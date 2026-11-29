@@ -1,6 +1,6 @@
 import { startPractice } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { setToggle, setPacing, notesMode } from './notes-setup-helpers.mjs';
 const browser = await ({chromium,firefox})[process.env.TUNO_BROWSER || 'chromium'].launch();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { cpus, platform, release as osRelease } from 'node:os';
 

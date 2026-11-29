@@ -1,11 +1,13 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { browserPlan, validateBrowserChecks } from './browser-checks.mjs';
-import { browserJobs } from './verification-browser.mjs';
+import { activeBrowserOverrides, browserJobs } from './verification-browser.mjs';
 import { createRun, runJobs, VerificationPool, withCheckoutLock, writeReport, GLOBAL_RUNNERS, TASK_RUNNERS } from './verification-runner.mjs';
 
 await withCheckoutLock(async signal => {
   if (process.argv.length > 2) throw Error('verify always runs the full release matrix. Use browser-suite.mjs --check/--engine for focused checks.');
+  const overrides = activeBrowserOverrides(process.env);
+  if (overrides.length) throw Error(`Unset ${overrides.join(', ')} before release verification. Use browser-suite.mjs for focused checks.`);
   const directory = createRun('release');
   const pool = new VerificationPool({ signal });
   const started = Date.now();
@@ -30,7 +32,7 @@ await withCheckoutLock(async signal => {
     validateBrowserChecks();
     results.push({ check: 'browser check registry', result: 'passed' });
     for (const job of [
-      { check: 'typecheck, unit tests, build', command: 'npm', args: ['run', 'check'] },
+      { check: 'typecheck, unit tests, build', command: 'npm', args: ['run', 'check'], env: { TUNO_EXHAUSTIVE_GENERATION: '1' } },
       { check: 'extended synthetic pitch benchmark', command: process.execPath, args: ['scripts/pitch-benchmark.ts', '--check'] },
       { check: 'release integrity', command: process.execPath, args: ['scripts/release-check.mjs'] },
     ]) {

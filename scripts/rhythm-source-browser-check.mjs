@@ -1,7 +1,7 @@
 /** Cross-browser completed capture checks; not a physical latency/device test.
  * Uses the local build; optional COUNT_WRITING_URL overrides the hosted fixture. */
 import assert from 'node:assert/strict';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
 const host = process.env.COUNT_WRITING_URL ? null : await hostBuild();
@@ -11,6 +11,51 @@ const browser = await ({ chromium, firefox })[engine].launch();
 const output = `dist/validation/rhythm-source-${engine}`;
 await mkdir(output, { recursive: true });
 const report = { engine, attempts: [], physicalDevice: false, screenReader: false };
+
+async function checkCalibration(page, input) {
+ const button = name => page.getByRole('button', { name, exact: true });
+ const dialog = page.getByRole('dialog', { name: 'Timing setup' });
+ const storageKey = 'tuno.rhythm-walk.timing.v1';
+ const readSaved = () => page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), storageKey);
+ await button('Perform').click();
+ await button('Calibrate').click();
+ await dialog.getByLabel('Calibration input').selectOption(input);
+ await button('Tap-along calibration').click();
+ const pad = button('Calibration pad');
+ await pad.waitFor();
+ assert.ok(await page.locator('.performance-surface .pad').isDisabled(), 'Calibration locks practice');
+ await page.waitForFunction(() => window.audioStarts.length === 16);
+
+ // Use the scheduled audio beats so pointer capture and keyboard focus go through the browser.
+ // Four warm-up clicks precede the twelve measured taps.
+ const bounds = await pad.boundingBox();
+ assert.ok(bounds);
+ for (let beat = 4; beat < 16; beat++) {
+  await page.waitForFunction(i => window.audioClock.currentTime >= window.audioStarts[i] + 0.12, beat);
+  if (input === 'keyboard') await page.keyboard.press('Space');
+  else await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+ }
+ await pad.waitFor({ state: 'hidden' });
+ const saved = await readSaved();
+ assert.equal(saved?.method, 'tap');
+ assert.equal(saved.input, input);
+ assert.ok(saved.seconds > 0.04 && saved.seconds < 0.3, `Saved the delayed ${input} taps: ${saved.seconds}s`);
+ await page.reload();
+ await button('Calibrate').click();
+ assert.equal(await dialog.getByLabel('Calibration input').inputValue(), input);
+ assert.match(await dialog.textContent(), /Tap-along timing offset:.*Saved for this session/);
+ assert.deepEqual(await readSaved(), saved);
+
+ await button('Tap-along calibration').click();
+ await pad.waitFor();
+ await button('Cancel calibration').click();
+ await pad.waitFor({ state: 'hidden' });
+ assert.match(await dialog.textContent(), /Calibration cancelled/);
+ assert.deepEqual(await readSaved(), saved, 'Cancelling retains the previously measured offset');
+ await button('Close timing setup').click();
+ assert.ok(await button('Performance pad').isEnabled(), 'Practice unlocks after cancellation');
+ return input;
+}
 try {
  for (const style of ['tap', 'hold']) {
   const context = await browser.newContext({ hasTouch: true });
@@ -86,7 +131,9 @@ try {
   await page.getByRole('button', { name: 'Counts', exact: true }).click();
   await page.reload();
   assert.equal(await page.getByRole('button', { name: 'Counts', exact: true }).getAttribute('aria-pressed'), 'true', 'reload restores Counts');
-  report.attempts.push({ style, result, status: record.status });
+  const calibrationInput = await checkCalibration(page, style === 'tap' ? 'keyboard' : 'pointer');
+  assert.deepEqual(errors, []);
+  report.attempts.push({ style, result, status: record.status, calibrationInput });
   await context.close();
  }
  report.passed = true;

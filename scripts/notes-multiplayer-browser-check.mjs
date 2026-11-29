@@ -1,7 +1,7 @@
 import { readNotesData } from './notes-storage-helpers.mjs';
 import { openRange, rangeDialog, configureMultiplayerNotes, selectPlayer, playerAction } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { hostBuild, prepareOfflineContext } from './test-host.mjs';
 

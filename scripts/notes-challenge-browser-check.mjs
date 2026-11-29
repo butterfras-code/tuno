@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { hostBuild, prepareOfflineContext } from './test-host.mjs';
 import { notesMode } from './notes-setup-helpers.mjs';

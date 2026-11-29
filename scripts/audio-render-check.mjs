@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 
 // Exercise the same pulse and click modules using the browser's audio renderer.

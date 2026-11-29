@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { chromium, firefox, webkit } from 'playwright';
+import { chromium, firefox, webkit } from './test-browsers.mjs';
 import { hostBuild, prepareOfflineContext } from './test-host.mjs';
 const engineName = process.env.TUNO_BROWSER || 'chromium';
 

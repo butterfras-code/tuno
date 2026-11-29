@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 
 const root = new URL('../dist/hosted/tune/', import.meta.url);
 const html = await readFile(new URL('index.html', root), 'utf8');

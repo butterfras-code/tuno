@@ -1,6 +1,6 @@
 import { startPractice, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
 import { setToggle } from './notes-setup-helpers.mjs';

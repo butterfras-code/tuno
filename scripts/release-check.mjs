@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { verifyAppChecksums } from './release-checksums.mjs';
 const dist = new URL('../dist/', import.meta.url);
 const manifestRelease = JSON.parse(await readFile(new URL('release.json', dist), 'utf8'));
 assert.deepEqual(Object.keys(manifestRelease.apps).sort(), ['rhythm', 'tuno', 'tunotes']);
@@ -11,10 +11,7 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
   assert.equal(release.version, manifestRelease.version);
   assert.equal(release.revision, manifestRelease.revision);
   assert.equal(release.dirty, manifestRelease.dirty);
-  const digest = (data) => createHash('sha256').update(data).digest('hex');
-  for (const [name, expected] of Object.entries(release.checksums)) {
-    assert.equal(digest(await readFile(new URL(`${hosted}${name}`, dist))), expected, name);
-  }
+  await verifyAppChecksums(id, new URL(hosted, dist), release.checksums);
   assert.equal('portableFile' in release, false);
   assert.equal('portableSha256' in release, false);
   assert.equal(Object.keys(release.checksums).some(name => /^.+-[a-f0-9]+\.html$/.test(name)), false);

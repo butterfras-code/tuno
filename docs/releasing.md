@@ -2,7 +2,7 @@
 
 Use Node 24.22.1 from `.nvmrc` and the pinned lockfile. Confirm `node --version` before validation. Install dependencies with `npm ci`, and install test browsers with `npx playwright install chromium firefox`. Browser system libraries, OpenSSL (for the local TLS fixture), and util-linux `flock` on PATH are required. The shared verification scheduler runs on Linux (including WSL); native Windows verification is not supported by this scheduler. Ordinary application builds do not use `flock`. No runtime package, account, or remote asset service is needed.
 
-Run `npm run verify` from the repository root. It type-checks, runs unit tests, builds once, verifies checksums/manifest/icon dimensions, and runs Chromium and Firefox integration, offline/update, audio-render, performance, HTTPS and installation-lifecycle checks. A preflight failure stops before browser work. Once the browser matrix starts, all selected checks run and all failures are collected; any failed, timed-out, or cancelled check makes the command fail. Results are updated incrementally in `dist/validation/summary.json`. Physical acceptance is always recorded separately. See [release validation](release-validation.md) for thresholds, measurements and gaps.
+Run `npm run verify` from the repository root. It type-checks, runs unit tests, builds once, verifies checksums/manifest/icon dimensions, and runs Chromium and Firefox integration, offline/update, audio-render, performance, HTTPS and installation-lifecycle checks. For local iteration, `npm test` and `npm run check` exercise 18 representative ingredient subsets in the meter-generation sweep. Every meter, measure count, notation option and pattern mode still runs. Release verification sets `TUNO_EXHAUSTIVE_GENERATION=1` to exercise all 256 subsets of the original eight ingredients. Use `TUNO_EXHAUSTIVE_GENERATION=1 npm test` to run the same sweep locally. A preflight failure stops before browser work. Once the browser matrix starts, all selected checks run and all failures are collected; any failed, timed-out, or cancelled check makes the command fail. Results are updated incrementally in `dist/validation/summary.json`. Physical acceptance is always recorded separately. See [release validation](release-validation.md) for thresholds, measurements and gaps.
 
 ## Responsive acceptance
 
@@ -36,11 +36,15 @@ After deployment, repeat production-HTTPS, offline-reopening and installation ch
 
 Uno234 uses `/rhythm/manifest.webmanifest` and `/rhythm/sw.js`, with its own relative manifest identity, directory scope and integrity cache. Tuner/Tone/Tempo retain the shared tUno installation. The launcher links the root tUno manifest. Verify each installation and offline reopening separately.
 
+## Test playback volume
+
+The Chromium and Firefox verification jobs start with speaker playback muted. Audio rendering, timing and microphone checks still run. To hear Firefox at a low level, use `TUNO_TEST_VOLUME=10 npm run verify`. The setting accepts whole percentages from 0 to 100 and also applies to focused Firefox runs and active check scripts launched directly. Headless Chromium stays muted at every setting.
+
 ## Browser check registration
 
 [`scripts/browser-checks.mjs`](../scripts/browser-checks.mjs) is the shared inventory for `npm run test:browser` and `npm run verify`. Both run every active check in Chromium and Firefox; `TUNO_BROWSER=firefox npm run test:browser` selects one engine for local iteration. `verify` always uses both engines. `node scripts/browser-suite.mjs` runs the browser matrix against an existing build without rebuilding. Browser-only results are written to `dist/validation/browser-summary.json`; release verification retains `dist/validation/summary.json`. Both use the shared scheduler described below and collect every browser failure.
 
-When adding a `*browser-check.mjs`, register its filename, active/retired status and supported engines. The inventory also includes `offline-check.mjs`, `audio-render-check.mjs` and `performance-check.mjs`. Unit validation rejects unclassified files, missing files, duplicates, unknown engines and unexplained retirement or engine limitations. Registration is explicit so a new file cannot silently disappear from release verification. The registry classifies executable check entry points, not helper/scenario modules. A new scenario must be called by an active registered runner to enter verification.
+When adding a `*browser-check.mjs`, import the browser types from [the test browser launcher](../scripts/test-browsers.mjs) for suite playback settings, and register its filename, active/retired status and supported engines. The inventory also includes `offline-check.mjs`, `audio-render-check.mjs` and `performance-check.mjs`. Unit validation rejects unclassified files, missing files, duplicates, unknown engines and unexplained retirement or engine limitations. Registration is explicit so a new file cannot silently disappear from release verification. The registry classifies executable check entry points, not helper/scenario modules. A new scenario must be called by an active registered runner to enter verification. The [rhythm scenario inventory](validation/rhythm-scenario-inventory.md) maps scenario cases to active checks and manual workflows.
 
 Four `count-writing-*` endpoint-editor runners are historical; the current editor is covered by counting-plan and counting-corrections. `ui-refinements-browser-check.mjs` is a historical before/after visual audit tied to removed setup tabs and previous layouts. Current note entry, practice/mobile layouts and responsive rhythm workflows supersede it. These files stay in the inventory with retirement reasons; failures in an active workflow are repaired rather than retired.
 
@@ -72,10 +76,24 @@ npm run verify
 
 After source changes, rebuild before using the direct `node scripts/browser-suite.mjs` command; it deliberately reuses existing artifacts and does not certify that they match current source.
 
-`TUNO_BROWSER=firefox npm run test:browser` remains supported. Explicit `--engine` options override that environment selection. Names must match active registered filenames; unknown or unsupported selections fail rather than silently skipping coverage. Focused summaries are marked `focused: true` and do not establish release acceptance.
+`TUNO_BROWSER=firefox npm run test:browser` remains supported. Explicit `--engine` options override that environment selection. Names must match active registered filenames; unknown or unsupported selections fail rather than silently skipping coverage. Focused summaries are marked `focused: true`. The local overrides `COUNT_WRITING_URL`, `TUNO_FINGERING_FIXTURE_ONLY` and `TUNO_FINGERING_INSTRUMENTS` also mark a browser-only run as focused. Unset all three before running `npm run verify`, which rejects them before creating artifacts.
 
 Each check has a ten-minute execution timeout (time waiting for a pool slot does not count). Ctrl-C/SIGTERM cancels pending checks and terminates active command process groups, with SIGKILL escalation after one second. Kernel locks release when their holders exit; killing just the scheduler does not prematurely release the slots held by still-running check wrappers. Do not delete pool lock files while verification is running: replacing a locked inode would create a second independent lock. A killed scheduler may leave its last incremental summary incomplete; only a final passing summary establishes success. Pool coordination uses OS locks, not PID files or stale-lock time guesses.
 
 ### Local benchmark
 
 On the development Linux host with Node 24.22.1, the full 92-check Chromium/Firefox matrix plus preflight completed in **18.7 minutes** with three task runners, compared with **44.9 minutes** for the preceding sequential release run (about 58% less elapsed time). All checks passed without retries; the new run also included the scheduler unit tests. This is one local measurement, not a guaranteed runtime. Concurrent verification tasks share the six slots and exclusive checks, so contention increases queue time; reports record that separately from execution time.
+
+### November 2026 verification baseline
+
+On 2026-11-28, a single uninterrupted `npm run verify` finished in **21 min 36 s** on a Ryzen 7 9800X3D with Node 24.22.1. All 594 Node tests and 96 browser jobs passed on the first run of the matrix. The local checkout was based on `b5c1f31` with the verification fixes in the working tree. Chromium 153.0.8010.12 and Firefox 155.0 each ran all 48 checks. Type checking, unit tests and build together took 38.2 s, followed by the 6.2 s pitch benchmark and the release integrity check. Physical acceptance remained pending.
+
+| Longest checks by combined execution time | Chromium | Firefox |
+| --- | ---: | ---: |
+| tuNotes fingering | 359 s | 492 s |
+| tuNotes viewport | 157 s | 219 s |
+| tuNotes multiplayer | 103 s | 155 s |
+| Rhythm UIL | 72 s | 139 s |
+| Counting plan | 68 s | 83 s |
+
+The browser jobs consumed 54.6 minutes of summed execution time across parallel runners. Fingering accounted for 26% of that total. The longest wait for a shared pool slot after dispatch was 0.16 s. For the first performance experiment, time the instrument/profile loop inside the fingering check and measure setup, interactions and screenshot capture individually. Compare changes against the same set of instruments, viewports, assertions and engines.

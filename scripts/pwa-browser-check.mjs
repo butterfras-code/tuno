@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 const host = await hostBuild();
 const origin = new URL(host.url).origin;
