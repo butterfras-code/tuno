@@ -1,7 +1,7 @@
 import { checkAutoEvery } from "./notes-auto-every-scenarios.mjs";
 import { readNotesData } from './notes-storage-helpers.mjs';
 import assert from 'node:assert/strict';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { notesMode, startPractice, setPacing } from './notes-setup-helpers.mjs';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';

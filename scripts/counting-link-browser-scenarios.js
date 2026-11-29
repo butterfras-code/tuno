@@ -1,5 +1,5 @@
 /** Native T3/browser harness supplies fresh-document load(search) and isolated storage. */
-async function countingLinkScenarios(load, storage) {
+async function countingLinkScenarios(load, storage, checkFallbackWidths) {
   const results = [], key = 'tuno.rhythm-walk.preferences.v1';
   const assert = (ok, message) => { if (!ok) throw new Error(message); results.push(message); };
   const defaults = {version:1,longNotes:true,dotted:false,includeRests:true,showDurationLine:true,linePlacement:'beside',internalAppearance:'raised',restAppearance:'parentheses',vocabulary:'numbers',offbeat:'&'};
@@ -38,6 +38,7 @@ async function countingLinkScenarios(load, storage) {
   click('Copy link'); await new Promise(r=>setTimeout(r,0));
   const input=q('.activity-share-url');
   assert(!input.closest('[hidden]')&&input.value===copied&&d.activeElement===input&&input.selectionEnd===copied.length, 'Clipboard failure provides focused selected link');
+  if (checkFallbackWidths) await checkFallbackWidths();
   assert(d.documentElement.scrollWidth<=w.innerWidth+1, 'Settings fallback has no horizontal page overflow');
   q('.activity-share-close').click();
   click('Save as my defaults');

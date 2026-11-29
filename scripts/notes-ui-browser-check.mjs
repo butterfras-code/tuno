@@ -1,7 +1,7 @@
 import { readNotesData } from './notes-storage-helpers.mjs';
 import { startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
 import { notesMode, setToggle, setPacing, openData, choosePreset } from './notes-setup-helpers.mjs';

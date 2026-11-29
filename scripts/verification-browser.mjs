@@ -4,6 +4,11 @@ import { browserPlan, validateBrowserChecks } from './browser-checks.mjs';
 // alongside other managed jobs, even when those belong to another worktree.
 export const exclusiveChecks = new Set(['performance-check.mjs', 'animation-browser-check.mjs', 'browser-check.mjs', 'audio-render-check.mjs']);
 
+export function activeBrowserOverrides(env) {
+  return ['COUNT_WRITING_URL', 'TUNO_FINGERING_FIXTURE_ONLY', 'TUNO_FINGERING_INSTRUMENTS']
+    .filter(name => env[name] !== undefined);
+}
+
 export function selectedBrowserPlan(args = [], env = process.env) {
   validateBrowserChecks();
   const engines = [], checks = [];
@@ -20,7 +25,7 @@ export function selectedBrowserPlan(args = [], env = process.env) {
   const chosenEngines = engines.length ? [...new Set(engines)] : env.TUNO_BROWSER ? [env.TUNO_BROWSER] : undefined;
   const all = browserPlan(chosenEngines);
   for (const file of checks) if (!all.some(item => item.file === file)) throw Error(`Unknown or unsupported check: ${file}`);
-  return { build, focused: Boolean(chosenEngines || checks.length), plan: checks.length ? all.filter(item => checks.includes(item.file)) : all };
+  return { build, focused: Boolean(chosenEngines || checks.length || activeBrowserOverrides(env).length), plan: checks.length ? all.filter(item => checks.includes(item.file)) : all };
 }
 
 export function browserJobs(plan = browserPlan()) {

@@ -159,3 +159,22 @@ test('focused selection is explicit, validates typos, and keeps sensitive checks
   assert.throws(() => selectedBrowserPlan(['--check'], {}), /Missing/);
   for (const file of ['performance-check.mjs', 'animation-browser-check.mjs', 'browser-check.mjs']) assert.ok(browserJobs().filter(j => j.file === file).every(j => j.exclusive));
 });
+
+test('release rejects local browser overrides before creating a run and browser-only runs mark them focused', async t => {
+  const { root } = setup(t);
+  const verify = fileURLToPath(new URL('../scripts/verify.mjs', import.meta.url));
+  for (const [name, value] of Object.entries({
+    COUNT_WRITING_URL: 'http://localhost/example',
+    TUNO_FINGERING_INSTRUMENTS: 'violin',
+    TUNO_FINGERING_FIXTURE_ONLY: '1',
+  })) {
+    assert.equal(selectedBrowserPlan([], { [name]: value }).focused, true);
+    const child = spawn(process.execPath, [verify], { cwd: root, env: { ...process.env, [name]: value }, stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', data => { stderr += data; });
+    const code = await new Promise((resolve, reject) => { child.once('error', reject); child.once('close', resolve); });
+    assert.equal(code, 1, stderr);
+    assert.match(stderr, new RegExp(name));
+    assert.equal(existsSync(join(root, '.verification-runs')), false);
+  }
+});

@@ -4,7 +4,7 @@ const require = createRequire(import.meta.url);
 import {mkdir} from 'node:fs/promises';
 import { choosePreset, openCustom, setEndpoint, useRange } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { activityUrl, readActivityLink } from '../src/shared/sharing/activity-link.ts';
 import { notesAdapter, captureRange } from '../src/apps/tunotes/sharing.ts';
