@@ -3,11 +3,10 @@ import { noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.
 import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
-import { chromatic, pitchLabel, spelling, type Accidental, type Letter } from '../domain/notation.ts';
-import { supportedAnswer } from '../domain/answer-layout.ts';
+import { chromatic, pitchLabel, spelling } from '../domain/notation.ts';
 import { clefForPitch, instruments } from '../domain/presets.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
-import { PressGate } from '../engine/practice.ts';
+import { arcadeKeys } from './arcade-keys.ts';
 import { NoteMemory, memoryTiming } from '../engine/memory.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { noteEntry } from './note-entry.ts';
@@ -55,22 +54,6 @@ export function memoryView(store: NotesStore) {
   let voice: ReturnType<typeof createReferenceTone> | undefined;
   let scoreKey = '', offset = 0, useMic = false;
   const records = new Map<string, number>();
-  const gate = new PressGate();
-  const arrows = new Set<string>();
-  let pendingLetter: {letter: Letter; onset: number; timer: number} | undefined;
-
-  function clearLetter() {
-    if (pendingLetter) window.clearTimeout(pendingLetter.timer);
-    pendingLetter = undefined;
-  }
-  function finishLetter(modifier: Accidental = 0) {
-    if (!pendingLetter) return;
-    const {letter, onset} = pendingLetter;
-    clearLetter();
-    const inWindow = performance.now() - onset <= memoryTiming.keyboardAccidental;
-    const answer = {letter, accidental: inWindow ? modifier : 0} as const;
-    if (supportedAnswer(answer)) scoreAnswer(answer, onset);
-  }
   function scoreAnswer(answer: NoteAnswer, onset?: number) {
     if (game?.phase !== 'response') return;
     game.answer(answer, performance.now(), onset);
@@ -87,7 +70,7 @@ export function memoryView(store: NotesStore) {
   }
   const entry = noteEntry((answer, captured) => {
     if (captured.session !== generation || captured.prompt !== prompt) return;
-    finishLetter(); // A tap or focused-button activation follows any earlier typed letter.
+    keys.finishLetter(); // A tap or focused-button activation follows any earlier typed letter.
     scoreAnswer(answer, useMic ? entry.micAttackStart : undefined);
   }, { fingering: true, submitOnPress: true,
     currentPitch: () => game?.phase === 'response' ? game.pitch : undefined,
@@ -124,12 +107,12 @@ export function memoryView(store: NotesStore) {
   }
   function reset() {
     generation++;
-    clearLetter();
+    keys.reset();
     game = undefined;
     cancelAnimationFrame(frame);
     stopTone();
     if (audio) { audio.onstatechange = null; void audio.close().catch(() => {}); audio = undefined; }
-    gate.reset(); arrows.clear(); entry.modifier(); entry.reset();
+    entry.modifier(); entry.reset();
   }
   function showSetup(message = '') {
     reset(); node.dataset.phase = 'setup';
@@ -202,7 +185,7 @@ export function memoryView(store: NotesStore) {
     const phase = game.phase;
     if (useMic && !entry.micState().live) { showSetup(entry.micState().error || 'Microphone disconnected. Start again when ready.'); return; }
     // A letter pressed in time gets its full spelling window at the deadline.
-    if (!pendingLetter) game.advance(now, useMic ? entry.micAttackStart : undefined);
+    if (keys.onset === undefined) game.advance(now, useMic ? entry.micAttackStart : undefined);
     if (game.phase !== phase) render();
     else if (phase === 'response') updateClock(now);
     if (game) frame = requestAnimationFrame(tick);
@@ -213,9 +196,10 @@ export function memoryView(store: NotesStore) {
     setup.inert = true; retry.disabled = true; split.close();
     const own = ++generation;
     try {
+      const input = entry.getInputState();
+      const nextGame = new NoteMemory(preset, Math.random, input.mode === 'mic' ? 'mic' : entry.isFingering ? 'fingering' : 'direct', entry.inputFingering);
       audio = new AudioContext();
       const resume = audio.resume();
-      const input = entry.getInputState();
       notice.textContent = input.mode === 'mic' ? 'Preparing microphone…' : 'Preparing audio…';
       await Promise.all([resume, input.mode === 'mic' ? entry.startMic() : undefined]);
       if (own !== generation) return;
@@ -228,43 +212,13 @@ export function memoryView(store: NotesStore) {
       offset = useMic ? Number(mic.transpositionOffset) : instruments.find(i => i.id === instrument)?.transpose ?? 0;
       scoreKey = 'tunotes:memory-best:' + JSON.stringify([preset.instrument ?? '', input.mode, input.mode === 'instrument' ? input.selectedInstrument.value : offset, preset.pool.map(pitchLabel).sort()]);
       notice.textContent = ''; setup.hidden = result.hidden = true; play.hidden = false; setup.inert = false;
-      panel.append(dog.node); game = new NoteMemory(preset, Math.random, useMic ? 'mic' : entry.isFingering ? 'fingering' : 'direct'); game.start(performance.now());
+      panel.append(dog.node); game = nextGame; game.start(performance.now());
       render(); heading.focus(); frame = requestAnimationFrame(tick);
     } catch (error) { if (own === generation) showSetup(error instanceof Error ? error.message : 'Audio unavailable. Start again when ready.'); }
   }
   const events = new AbortController();
   const options = { signal: events.signal };
-  document.addEventListener('keydown', event => {
-    const fresh = gate.down(event.code || event.key, event.repeat);
-    if (game?.phase !== 'response' || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (entry.isFingering) { if (fresh) entry.heldKeydown(event); return; }
-    if (entry.getInputState().mode !== 'names') return;
-    if (['ArrowUp','ArrowRight','ArrowDown'].includes(event.key)) {
-      event.preventDefault();
-      if (fresh) {
-        arrows.add(event.key);
-        showModifier();
-        if (arrows.size === 1) finishLetter(accidental());
-      }
-      return;
-    }
-    if (/^[a-g]$/i.test(event.key)) {
-      event.preventDefault();
-      if (!fresh) return;
-      finishLetter();
-      if (game?.phase !== 'response' || arrows.size > 1) return;
-      const letter = event.key.toUpperCase() as Letter;
-      const onset = performance.now();
-      if (arrows.size || onset >= game.deadline) entry.letter(letter, accidental());
-      else pendingLetter = {letter, onset, timer: window.setTimeout(finishLetter, memoryTiming.keyboardAccidental)};
-    } else entry.focusedKey(event, fresh);
-  }, options);
-  const accidental = () => arrows.has('ArrowUp') ? 1 : arrows.has('ArrowDown') ? -1 : 0;
-  const showModifier = () => entry.modifier(arrows.size === 1 ? accidental() : undefined);
-  document.addEventListener('keyup', event => {
-    entry.heldKeyup(event); gate.up(event.code || event.key); arrows.delete(event.key); showModifier();
-  }, options);
-  window.addEventListener('blur', () => { clearLetter(); gate.reset(); arrows.clear(); showModifier(); entry.resetGestures(); }, options);
+  const keys = arcadeKeys(entry, () => game?.phase === 'response', () => game!.deadline, scoreAnswer, events.signal);
   const leave = () => { if (game || setup.inert) showSetup(); else entry.reset(); };
   window.addEventListener('pagehide', leave, options);
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); }, options);

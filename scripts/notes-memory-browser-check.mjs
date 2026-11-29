@@ -162,6 +162,11 @@ try {
   await page.locator('.input-inst-option[data-instrument="trumpet-bb"]').click();
   await finishInput();
   await page.getByRole('button', {name:/Start game/}).click();
+  await page.getByText(/Choose two notes with no fingering in common/).waitFor();
+  await page.locator('.memory-pool summary').click();
+  await page.locator('.memory-pool button').filter({hasText:/^G4$/}).click();
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.getByRole('button', {name:/Start game/}).click();
   await page.locator('.memory-staff .notehead').waitFor();
   await page.clock.runFor(1600);
   await page.keyboard.down('j'); await page.keyboard.down('k'); // Written E4 uses valves 1 and 2.
@@ -192,10 +197,10 @@ try {
   await page.locator('.memory-staff .notehead').waitFor();
   await page.clock.runFor(2300);
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response', 'presentation audio crossing the transition is ignored');
-  const articulate = async () => {
+  const articulate = async (hz = 329.6276) => {
     await page.evaluate(() => { window.signalHz = 0; });
     await page.clock.runFor(400);
-    await page.evaluate(() => { window.signalHz = 329.6276; });
+    await page.evaluate(value => { window.signalHz = value; }, hz);
     await page.clock.runFor(500);
   };
   await articulate();
@@ -204,7 +209,7 @@ try {
   await articulate();
   await page.clock.runFor(600);
   assert.match(await page.locator('.memory-feedback').textContent(), /1 \/ 2/);
-  await articulate();
+  await articulate(391.9954); // G4 follows E4.
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
   await page.locator('.memory-play').getByRole('button', {name:'Back to setup'}).click();
   assert.ok(await page.evaluate(() => window.captures.every(stream => stream.getTracks().every(track => track.readyState === 'ended'))));

@@ -1,6 +1,7 @@
 import { MIC_HOLD_MS } from './microphone.ts';
-import { acceptsNote, type NoteAnswer } from '../domain/fingering.ts';
-import type { WrittenPitch } from '../domain/notation.ts';
+import { handCode, OPEN_FINGERING } from '../../../shared/input/fingering-code.ts';
+import { acceptsNote, type FingeringConfiguration, type NoteAnswer } from '../domain/fingering.ts';
+import { chromatic, type WrittenPitch } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 
 const tiers = [
@@ -22,10 +23,31 @@ export function memoryRoundTiming(length: number, input: MemoryInput) {
 }
 export type MemoryPhase = 'setup' | 'watch' | 'gap' | 'prepare' | 'response' | 'complete' | 'over';
 
+function sequenceChoices(pool: Preset['pool'], input: MemoryInput, chart?: FingeringConfiguration) {
+  if (input === 'direct') return () => pool;
+  if (input === 'mic') {
+    if (new Set(pool.map(chromatic)).size < 2) throw Error('Choose at least two different pitches for microphone play.');
+    return (last?: WrittenPitch) => last ? pool.filter(note => chromatic(note) !== chromatic(last)) : pool;
+  }
+  // String selection is optional, so compare the physical hand shapes of every accepted alternate.
+  const fingerings = pool.map(note => ({note, shapes: (chart?.pitches[chromatic(note)] ?? []).map(handCode)}))
+    .filter(candidate => candidate.shapes.length > 0);
+  const following = new Map<WrittenPitch, WrittenPitch[]>();
+  const opening: WrittenPitch[] = [];
+  for (const {note, shapes} of fingerings) {
+    const choices = fingerings.filter(other => shapes.every(code => !other.shapes.includes(code))).map(other => other.note);
+    following.set(note, choices);
+    if (choices.length && !shapes.includes(OPEN_FINGERING)) opening.push(note);
+  }
+  if (!opening.length) throw Error('Choose two notes with no fingering in common, including one that requires a finger or valve.');
+  return (last?: WrittenPitch) => last ? following.get(last)! : opening;
+}
+
 /** Each timed transition begins when it is shown, so a delayed frame cannot skip a cue. */
 export class NoteMemory {
   readonly preset: Preset;
   readonly input: MemoryInput;
+  private readonly choices: (last?: WrittenPitch) => Preset['pool'];
   private random: () => number;
   readonly sequence: WrittenPitch[] = [];
   phase: MemoryPhase = 'setup';
@@ -34,9 +56,10 @@ export class NoteMemory {
   deadline = 0;
   submitted?: NoteAnswer;
   timing: ReturnType<typeof memoryRoundTiming>;
-  constructor(preset: Preset, random = Math.random, input: MemoryInput = 'direct') {
+  constructor(preset: Preset, random = Math.random, input: MemoryInput = 'direct', chart?: FingeringConfiguration) {
     this.preset = preset;
     this.input = input;
+    this.choices = sequenceChoices(preset.pool, input, chart);
     this.random = random;
     this.timing = memoryRoundTiming(1, input);
   }
@@ -47,7 +70,7 @@ export class NoteMemory {
   }
   get pitch() { return this.sequence[this.index]!; }
   private nextRound(now: number) {
-    const pool = this.preset.pool;
+    const pool = this.choices(this.sequence.at(-1));
     this.sequence.push(pool[Math.floor(this.random() * pool.length)]!);
     this.timing = memoryRoundTiming(this.sequence.length, this.input);
     this.index = 0;

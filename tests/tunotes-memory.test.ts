@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NoteMemory, memoryRoundTiming, memoryTiming } from '../src/apps/tunotes/engine/memory.ts';
 import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
+import { trumpetFingering } from '../src/apps/tunotes/domain/fingering.ts';
 import { parsePitch } from '../src/apps/tunotes/domain/notation.ts';
 
 const pool = ['C4','F4','B5'].map(parsePitch);
@@ -68,4 +69,30 @@ test('late rounds shorten each next-note window down to its input-specific floor
       assert.deepEqual([timing.note, timing.gap], [400,100]);
     }
   }
+});
+
+
+test('microphone sequences exclude enharmonic repeats and allow octave changes', () => {
+  const notes = ['F#4', 'Gb4', 'F#5'].map(parsePitch);
+  const game = new NoteMemory({...preset, pool: notes}, () => 0, 'mic');
+  game.start(0);
+  game.advance(game.deadline);
+  game.advance(game.deadline);
+  game.answer(notes[0]!, game.deadline - 1);
+  game.advance(game.deadline);
+  assert.deepEqual(game.sequence, [notes[0], notes[2]]);
+  assert.throws(() => new NoteMemory({...preset, pool: notes.slice(0, 2)}, Math.random, 'mic'), /two different pitches/);
+});
+
+test('fingering sequences require a fingered opener and disjoint adjacent fingerings, including alternates', () => {
+  // Trumpet G4 can be open or 1+3. D4 uses 1+3, and E4 uses 1+2 or 3.
+  const g = parsePitch('G4'), d = parsePitch('D4'), e = parsePitch('E4');
+  const game = new NoteMemory({...preset, pool: [g,d,e]}, () => 0, 'fingering', trumpetFingering);
+  game.start(0);
+  assert.deepEqual(game.sequence, [d]);
+  game.advance(game.deadline);
+  game.answer(d, game.deadline - 1);
+  game.advance(game.deadline);
+  assert.deepEqual(game.sequence, [d,e]);
+  assert.throws(() => new NoteMemory({...preset, pool: [g,d]}, Math.random, 'fingering', trumpetFingering), /no fingering in common/);
 });
