@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { hostBuild } from './test-host.mjs';
 const engine = process.env.TUNO_BROWSER || 'chromium';
@@ -17,7 +17,8 @@ try {
   const context = await browser.newContext({ hasTouch: true });
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  for (const width of [320, 390, 768, 1024, 1280, 1366, 1440, 1536, 1920, 2560]) {
+  const widths = [320, 390, 768, 1024, 1280, 1366, 1440, 1536, 1920, 2560];
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${url}?fixture=half`);
     await page.evaluate(() => document.fonts.ready);
@@ -52,21 +53,36 @@ try {
     await page.locator('[data-count-id]').first().click();
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({ path: `${output}/${width}.png`, fullPage: true });
-    await page.addScriptTag({ content: linkSource });
-    report.checks.push(await page.evaluate(async () => {
-      const load = async search => {
-        document.querySelector('#link-test')?.remove();
-        const frame = document.createElement('iframe'); frame.id = 'link-test';
-        frame.style = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:white;z-index:999999';
-        frame.src = '/prototypes/rhythm-walk/' + search;
-        const ready = new Promise(resolve => { frame.onload = resolve; });
-        document.body.append(frame); await ready; await frame.contentDocument.fonts.ready;
-        return frame.contentWindow;
-      };
-      return countingLinkScenarios(load, localStorage);
-    }));
-    await page.evaluate(() => document.querySelector('#link-test').remove());
   }
+  // Exercise link semantics once. Resize the open fallback to keep every responsive assertion.
+  await page.exposeFunction('checkFallbackWidths', async () => {
+    const field = page.frameLocator('#link-test').locator('.activity-share-url');
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.ok(await field.isVisible(), `Fallback field is visible at ${width}px`);
+      const fits = await field.evaluate(el => {
+        const view = el.ownerDocument.defaultView;
+        const box = el.getBoundingClientRect();
+        return el.ownerDocument.documentElement.scrollWidth <= view.innerWidth + 1
+          && box.width > 0 && box.left >= -1 && box.right <= view.innerWidth + 1;
+      });
+      assert.ok(fits, `Fallback field and page fit at ${width}px`);
+    }
+  });
+  await page.addScriptTag({ content: linkSource });
+  report.checks.push(await page.evaluate(async () => {
+    const load = async search => {
+      document.querySelector('#link-test')?.remove();
+      const frame = document.createElement('iframe'); frame.id = 'link-test';
+      frame.style = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:white;z-index:999999';
+      frame.src = '/prototypes/rhythm-walk/' + search;
+      const ready = new Promise(resolve => { frame.onload = resolve; });
+      document.body.append(frame); await ready; await frame.contentDocument.fonts.ready;
+      return frame.contentWindow;
+    };
+    return countingLinkScenarios(load, localStorage, window.checkFallbackWidths);
+  }));
+  await page.evaluate(() => document.querySelector('#link-test').remove());
   // In-place counting saves, preview behavior, and settings layouts at shared profiles.
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);

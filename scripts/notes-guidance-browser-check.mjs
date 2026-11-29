@@ -1,7 +1,7 @@
 import { readNotesData } from './notes-storage-helpers.mjs';
 import { positivePhrases } from '../src/apps/tunotes/ui/answer-feedback.ts';
 import assert from 'node:assert/strict';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { emptySnapshot, validateSnapshot } from '../src/apps/tunotes/persistence/store.ts';
 import { keySignature } from '../src/apps/tunotes/domain/notation.ts';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { hostBuild } from './test-host.mjs';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { openRange, openCustom, saveCustom, rangeDialog, notesMode, startPractice, configureMultiplayerNotes, openData } from './notes-setup-helpers.mjs';
 const browser=await ({chromium,firefox})[process.env.TUNO_BROWSER || 'chromium'].launch(), host=await hostBuild();

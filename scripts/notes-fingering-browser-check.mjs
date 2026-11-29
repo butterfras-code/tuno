@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox } from './test-browsers.mjs';
 import { build } from 'esbuild';
 import { hostBuild } from './test-host.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
@@ -237,7 +237,6 @@ async function checkLayouts(page) {
     const finish=await presetPage.getByRole('button',{name:'Finish',exact:true}).boundingBox();
     await presetPage.screenshot({path:`dist/validation/notes-layout-${id}-${name}.png`,fullPage:true});
     assert.ok(finish && finish.y+finish.height<=800,`${id}: Finish must remain onscreen ${JSON.stringify(finish)}`);
-    await presetPage.screenshot({path:`dist/validation/notes-input-${id}-${name}.png`,fullPage:true});
     await presetPage.close();
   }
 
@@ -355,7 +354,7 @@ async function checkLayouts(page) {
       assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), `${instrument} ${profile.id} ${position}: overflow ${JSON.stringify(await screen.locator('body *').evaluateAll(es=>es.filter(e=>{const r=e.getBoundingClientRect();return r.width && r.right>innerWidth+1}).map(e=>({tag:e.tagName,cls:e.className,x:e.getBoundingClientRect().x,w:e.getBoundingClientRect().width})).slice(0,12)))}`);
       await adjustmentClick(screen, 'Flip finger order');
       await checkHand(screen,`${instrument} ${profile.id} ${position}`);
-      if (['horn-f','violin'].includes(instrument)) await checkResize(screen, `${instrument} ${profile.id} ${position}`);
+      if (['horn-f','violin'].includes(instrument) && position !== originalPosition) await checkResize(screen, `${instrument} ${profile.id} ${position}`);
     }
     assert.equal(await screen.locator('.note-entry').getAttribute('data-grip-position'),originalPosition);
     await checkResize(screen, `${instrument} ${profile.id}`);
