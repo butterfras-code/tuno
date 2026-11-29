@@ -10,6 +10,8 @@ import playArtwork from '../assets/launcher/play-time.svg';
 import playFiresideArtwork from '../assets/launcher/play-time-fireside.svg';
 import hotDogArtwork from '../assets/launcher/hot-dog.svg';
 import hotDogFiresideArtwork from '../assets/launcher/hot-dog-fireside.svg';
+import yardGuardArtwork from '../assets/launcher/yard-guard.svg';
+import yardGuardFiresideArtwork from '../assets/launcher/yard-guard-fireside.svg';
 import memoryArtwork from '../assets/uno-happy.svg';
 import memoryFiresideArtwork from '../assets/uno-happy-fireside.svg';
 import { el } from '../shared/ui/components.ts';
@@ -47,7 +49,11 @@ if (arcade) {
     { default: hotDogArtwork, fireside: hotDogFiresideArtwork });
   hotDog.classList.add('hot-dog-card');
   hotDog.setAttribute('aria-label', 'Play Hot Dog');
-  cards.append(memory, hotDog);
+  const yardGuard = launcherCard('Yard Guard', 'Read notes to power up Uno’s bark and guard the yard!', '/notes/?game=yard-guard',
+    { default: yardGuardArtwork, fireside: yardGuardFiresideArtwork });
+  yardGuard.classList.add('yard-guard-card');
+  yardGuard.setAttribute('aria-label', 'Play Yard Guard');
+  cards.append(memory, hotDog, yardGuard);
 } else {
   brand.append(el('h1', '', 'tUno'), el('p', '', "Uno's Practice Tools"));
   cards.append(

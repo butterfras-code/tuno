@@ -13,6 +13,7 @@ import './multiplayer-toolbar.css';
 import { el } from '../../shared/ui/components.ts';
 import { hotDogView } from './ui/hot-dog-view.ts';
 import { memoryView } from './ui/memory-view.ts';
+import { yardGuardView } from './ui/yard-guard-view.ts';
 import { practiceView } from './ui/practice-view.ts';
 import { multiplayerView } from './ui/multiplayer-view.ts';
 import { playSurface } from './ui/play-surface.ts';
@@ -53,12 +54,16 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     return () => { stopWatching(); dispose(); home.remove(); };
   };
   const arcade = new URLSearchParams(location.search).get('game');
-  if (arcade === 'memory' || arcade === 'hot-dog') {
-    const relay = arcade === 'hot-dog';
-    const name = relay ? 'Hot Dog' : 'Uno Says';
-    document.title = name + ' · Play Time';
-    const header = createAppHeader(name, relay ? "Play the note. Pass Uno. Don't run out of beats!" : 'Read, Remember, and Repeat the sequence to earn treats!');
-    const game = relay ? hotDogView(session.store) : memoryView(session.store);
+  if (arcade === 'memory' || arcade === 'hot-dog' || arcade === 'yard-guard') {
+    const games = {
+      memory: { name: 'Uno Says', tagline: 'Read, Remember, and Repeat the sequence to earn treats!', create: memoryView },
+      'hot-dog': { name: 'Hot Dog', tagline: "Play the note. Pass Uno. Don't run out of beats!", create: hotDogView },
+      'yard-guard': { name: 'Yard Guard', tagline: 'Read notes to earn treats and help Uno guard the yard!', create: yardGuardView },
+    } as const;
+    const entry = games[arcade];
+    document.title = entry.name + ' · Play Time';
+    const header = createAppHeader(entry.name, entry.tagline);
+    const game = entry.create(session.store);
     home.append(header, game.node, footer);
     root.append(home);
     return cleanup(game.dispose);

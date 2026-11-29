@@ -86,6 +86,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
   const tiles = el('div', 'input-mode-tiles');
   tiles.setAttribute('role', 'group');
   tiles.setAttribute('aria-label', 'Answer method');
+  if (!entry.allowMic) tiles.dataset.count = '2';
   const tileButtons = new Map<InputMode, HTMLButtonElement>();
   const micTileDot = el('span', 'input-live-dot input-tile-dot');
   micTileDot.setAttribute('aria-hidden', 'true');
@@ -95,6 +96,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
     const tile = el('button', 'control input-mode-tile');
     tile.type = 'button';
     tile.dataset.inputTile = mode;
+    if (mode === 'mic' && !entry.allowMic) tile.hidden = true;
     const iconWrap = el('span', 'input-mode-tile-icon');
     iconWrap.append(modeIcon(mode, true));
     const textWrap = el('span', 'input-mode-tile-label', label);
@@ -254,7 +256,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
 
     namesPanel.hidden = state.mode !== 'names';
     instPanel.hidden = state.mode !== 'instrument';
-    micPanel.hidden = state.mode !== 'mic';
+    micPanel.hidden = !entry.allowMic || state.mode !== 'mic';
 
     for (const item of state.instruments) {
       const btn = instButtons.get(item.value);

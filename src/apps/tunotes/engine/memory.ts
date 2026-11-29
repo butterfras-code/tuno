@@ -23,6 +23,17 @@ export function memoryRoundTiming(length: number, input: MemoryInput) {
 }
 export type MemoryPhase = 'setup' | 'watch' | 'gap' | 'prepare' | 'response' | 'complete' | 'over';
 
+/** Map each pitch in the pool to pitches whose accepted hand shapes never overlap it. */
+export function disjointFingeringNeighbors(pool: readonly WrittenPitch[], chart: FingeringConfiguration): Map<WrittenPitch, WrittenPitch[]> {
+  const fingerings = pool.map(note => ({note, shapes: (chart.pitches[chromatic(note)] ?? []).map(handCode)}))
+    .filter(candidate => candidate.shapes.length > 0);
+  const following = new Map<WrittenPitch, WrittenPitch[]>();
+  for (const {note, shapes} of fingerings) {
+    following.set(note, fingerings.filter(other => shapes.every(code => !other.shapes.includes(code))).map(other => other.note));
+  }
+  return following;
+}
+
 function sequenceChoices(pool: Preset['pool'], input: MemoryInput, chart?: FingeringConfiguration) {
   if (input === 'direct') return () => pool;
   if (input === 'mic') {
@@ -30,13 +41,10 @@ function sequenceChoices(pool: Preset['pool'], input: MemoryInput, chart?: Finge
     return (last?: WrittenPitch) => last ? pool.filter(note => chromatic(note) !== chromatic(last)) : pool;
   }
   // String selection is optional, so compare the physical hand shapes of every accepted alternate.
-  const fingerings = pool.map(note => ({note, shapes: (chart?.pitches[chromatic(note)] ?? []).map(handCode)}))
-    .filter(candidate => candidate.shapes.length > 0);
-  const following = new Map<WrittenPitch, WrittenPitch[]>();
+  const following = chart ? disjointFingeringNeighbors(pool, chart) : new Map<WrittenPitch, WrittenPitch[]>();
   const opening: WrittenPitch[] = [];
-  for (const {note, shapes} of fingerings) {
-    const choices = fingerings.filter(other => shapes.every(code => !other.shapes.includes(code))).map(other => other.note);
-    following.set(note, choices);
+  for (const [note, choices] of following) {
+    const shapes = (chart?.pitches[chromatic(note)] ?? []).map(handCode);
     if (choices.length && !shapes.includes(OPEN_FINGERING)) opening.push(note);
   }
   if (!opening.length) throw Error('Choose two notes with no fingering in common, including one that requires a finger or valve.');

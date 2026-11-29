@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
+
+const engine = process.env.TUNO_BROWSER || 'chromium';
+const browser = await ({ chromium, firefox })[engine].launch();
+const host = await hostBuild();
+const out = 'dist/validation/yard-guard-' + engine;
+await mkdir(out, { recursive: true });
+
+function buttonLabelForPitch(pitchLabel) {
+  const match = /^([A-G])([♯♭]?)/.exec(pitchLabel);
+  assert.ok(match, 'Unexpected pitch label: ' + pitchLabel);
+  return match[1] + match[2];
+}
+
+try {
+  const page = await browser.newPage({ viewport: viewportProfiles[0].viewport });
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+
+  await page.goto(new URL('/arcade/', host.url).href);
+  await page.getByRole('link', { name: 'Play Yard Guard' }).click();
+
+  const startBtn = page.getByRole('button', { name: 'Start game' });
+  await startBtn.waitFor();
+
+  // Verify Mic is hidden in input configuration popover.
+  await page.getByRole('button', { name: /Input method:/ }).click();
+  const inputPopover = page.getByRole('dialog', { name: 'Answer with' });
+  await inputPopover.waitFor();
+  assert.equal(await inputPopover.locator('.input-mode-tile:visible').count(), 2);
+  assert.equal(await inputPopover.locator('[data-input-tile="mic"]').count(), 1);
+  assert.equal(await inputPopover.locator('[data-input-tile="mic"]').isVisible(), false);
+  await page.keyboard.press('Escape');
+
+  async function capture(profile, state) {
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), profile.id + ' ' + state + ' overflow');
+    await page.screenshot({ path: `${out}/${profile.id}-${state}.png` });
+  }
+
+  for (const profile of viewportProfiles) {
+    await startBtn.waitFor();
+    await page.setViewportSize(profile.viewport);
+    await page.evaluate(() => scrollTo(0, 0));
+
+    await page.getByRole('button', { name: '5 min' }).click();
+    assert.equal(await page.getByRole('button', { name: '5 min' }).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: '2 min' }).click();
+    await capture(profile, 'setup');
+
+    await page.getByRole('button', { name: 'Choose notes', exact: true }).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.waitFor();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const bounds = await dialog.boundingBox();
+    assert.ok(
+      bounds && bounds.x >= -1 && bounds.y >= -1 && bounds.x + bounds.width <= profile.viewport.width + 1 && bounds.y + bounds.height <= profile.viewport.height + 1,
+      profile.id + ' dialog bounds ' + JSON.stringify(bounds),
+    );
+    await page.keyboard.press('Escape');
+
+    await startBtn.click();
+    const play = page.locator('.yard-play');
+    await play.locator('.queue-note--active').waitFor();
+    await page.evaluate(() => scrollTo(0, 0));
+
+    const queueCount = await play.locator('.queue-note').count();
+    assert.ok(queueCount >= 4, `${profile.id} queue should show >=4 notes (saw ${queueCount})`);
+    if (profile.id === 'classroom') {
+      assert.ok(queueCount >= 8, `classroom queue should scale up (saw ${queueCount})`);
+    }
+    await capture(profile, 'play');
+
+    // Wrong note keeps front note in place and floors Treats at 0.
+    const firstPitch = await play.locator('.queue-note--active').getAttribute('data-pitch');
+    const wrongTarget = firstPitch?.startsWith('F♯') ? 'C' : 'F♯';
+    await play.getByRole('button', { name: wrongTarget, exact: true }).first().click();
+    assert.equal(await play.locator('.queue-note--active').getAttribute('data-pitch'), firstPitch);
+    assert.match(await play.locator('.yard-hud-treats').textContent(), /^0 Treats/);
+
+    // Answer the front note correctly 3 times.
+    for (let i = 0; i < 3; i++) {
+      const pitch = await play.locator('.queue-note--active').getAttribute('data-pitch');
+      await play.getByRole('button', { name: buttonLabelForPitch(pitch), exact: true }).first().click();
+    }
+    assert.ok(!/^0 Treats/.test(await play.locator('.yard-hud-treats').textContent() ?? ''));
+
+    // Only run full mid-game picker + pause + setup check on primary profiles to keep check brisk.
+    if (['classroom', 'chromebook', 'phone', 'fold8-cover'].includes(profile.id)) {
+      await play.getByRole('button', { name: 'Change note range' }).click();
+      await page.locator('.yard-pause-overlay').waitFor({ state: 'visible' });
+      const midDialog = page.locator('dialog[open]');
+      await midDialog.waitFor();
+      await midDialog.getByRole('button', { name: /Clef/ }).click();
+      await midDialog.getByRole('button', { name: 'Treble' }).click();
+      await midDialog.locator('[data-preset-id="treble-spaces"]').click();
+      await midDialog.waitFor({ state: 'hidden' });
+      await page.locator('.yard-pause-overlay').waitFor({ state: 'hidden' });
+      const updatedNotes = await play.locator('.queue-note').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-pitch')));
+      for (const label of updatedNotes) assert.ok(['F4', 'A4', 'C5', 'E5'].includes(label), 'Queue note revalidated: ' + label);
+
+      await play.getByRole('button', { name: 'Pause' }).click();
+      await page.locator('.yard-pause-overlay').waitFor({ state: 'visible' });
+      await page.keyboard.press('Escape');
+      await page.locator('.yard-pause-overlay').waitFor({ state: 'hidden' });
+    }
+
+    await play.getByRole('button', { name: 'Setup' }).click();
+  }
+
+  // Verify Fingering mode -> incompatible mid-game range warning + fallback, and upgrades via keyboard & click.
+  await page.setViewportSize(viewportProfiles[1].viewport);
+  await page.getByRole('button', { name: 'Choose notes', exact: true }).click();
+  const picker = page.locator('dialog[open]');
+  await picker.getByRole('button', { name: 'Band instruments' }).click();
+  await picker.getByRole('button', { name: 'B♭ Trumpet' }).click();
+  await picker.locator('[data-preset-id="trumpet-bb-starter"]').click();
+  await picker.getByRole('button', { name: 'Keep this range' }).click();
+
+  await page.getByRole('button', { name: /Input method:/ }).click();
+  await inputPopover.locator('[data-input-tile="instrument"]').click();
+  await inputPopover.locator('[data-instrument="trumpet-bb"]').click();
+  await page.keyboard.press('Escape');
+
+  await startBtn.click();
+  const play = page.locator('.yard-play');
+  assert.equal(await play.locator('.note-entry').getAttribute('data-input-method'), 'fingering');
+
+  // Switch mid-game to Bass — Lines + Spaces (outside trumpet chart) -> falls back to Note Names with warning.
+  await play.getByRole('button', { name: 'Change note range' }).click();
+  const mid = page.locator('dialog[open]');
+  await mid.getByRole('button', { name: /Clef/ }).click();
+  await mid.getByRole('button', { name: 'Bass' }).click();
+  await mid.locator('[data-preset-id="bass-lines-and-spaces"]').click();
+  assert.equal(await play.locator('.note-entry').getAttribute('data-input-method'), 'names');
+  assert.match(await play.locator('.yard-notice').textContent(), /switched to Note Names/i);
+
+  // Earn enough Treats to buy Tempo (key '1') and trigger Fermata (key '5').
+  for (let i = 0; i < 6; i++) {
+    const pitch = await play.locator('.queue-note--active').getAttribute('data-pitch');
+    await play.getByRole('button', { name: buttonLabelForPitch(pitch), exact: true }).first().click();
+  }
+  await page.keyboard.press('1');
+  assert.match(await play.locator('[data-upgrade="tempo"] .yard-upgrade-detail').textContent(), /Lv 2/);
+  await page.keyboard.press('5');
+  assert.match(await play.locator('[data-upgrade="fermata"] .yard-upgrade-detail').textContent(), /Frozen!/);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await play.getByRole('button', { name: 'Setup' }).click();
+  await startBtn.waitFor();
+
+  assert.deepEqual(errors, []);
+  console.log(`Yard Guard passed across ${viewportProfiles.length} profiles in ${engine}`);
+} finally {
+  await browser.close();
+  await host.close();
+}

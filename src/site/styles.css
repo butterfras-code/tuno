@@ -52,3 +52,8 @@ html[data-theme="fireside"] .memory-card img {
   background: radial-gradient(circle closest-side at 50% 55%, var(--watch-face) 94%, transparent 95%);
 }
 html[data-theme="fireside"] .hot-dog-card img { --watch-face: #edbc78; }
+
+.yard-guard-card img {
+  height: auto;
+  aspect-ratio: 1;
+}
