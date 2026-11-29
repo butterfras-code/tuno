@@ -163,7 +163,10 @@ try {
   await page.locator('.launcher-card[href="/arcade/"]').click();
   await page.reload();
   assert.equal(await page.locator('h1').textContent(), 'Play Time');
-  assert.equal(await page.getByRole('navigation', {name:'Arcade games'}).getByRole('heading').textContent(), 'Uno Says');
+  const games = page.getByRole('navigation', {name:'Arcade games'});
+  assert.deepEqual(await games.getByRole('heading').allTextContents(), ['Uno Says', 'Hot Dog']);
+  assert.equal(await games.getByRole('link').count(), 1);
+  assert.equal(await games.getByRole('article').locator('.coming-soon').textContent(), 'Coming soon');
   await page.getByRole('link', {name:'← Practice tools'}).click();
   assert.equal(new URL(page.url()).pathname, '/');
   assert.deepEqual(errors, []);

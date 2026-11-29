@@ -8,6 +8,7 @@ import rhythmArtwork from '../assets/launcher/rhythm.svg';
 import rhythmFiresideArtwork from '../assets/launcher/rhythm-fireside.svg';
 import playArtwork from '../assets/launcher/play-time.svg';
 import playFiresideArtwork from '../assets/launcher/play-time-fireside.svg';
+import hotDogArtwork from '../assets/launcher/hot-dog.svg';
 import memoryArtwork from '../assets/uno-happy.svg';
 import memoryFiresideArtwork from '../assets/uno-happy-fireside.svg';
 import { el } from '../shared/ui/components.ts';
@@ -41,7 +42,10 @@ if (arcade) {
     { default: memoryArtwork, fireside: memoryFiresideArtwork });
   memory.classList.add('memory-card');
   memory.setAttribute('aria-label', 'Play Uno Says');
-  cards.append(memory);
+  const hotDog = el('article', 'launcher-card hot-dog-card');
+  hotDog.append(artwork({ default: hotDogArtwork }), el('h2', '', 'Hot Dog'),
+    el('p', '', 'Pass the note before time runs out!'), el('span', 'coming-soon', 'Coming soon'));
+  cards.append(memory, hotDog);
 } else {
   brand.append(el('h1', '', 'tUno'), el('p', '', "Uno's Practice Tools"));
   cards.append(
