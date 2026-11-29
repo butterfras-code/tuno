@@ -1,0 +1,4 @@
+.tempo-badge { display: inline-flex; align-items: center; gap: .65rem; color: var(--color-accent); }
+@media (max-width: 600px) {
+  .tempo-badge img { width: 36px; height: 36px; }
+}
