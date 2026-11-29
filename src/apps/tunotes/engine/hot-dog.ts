@@ -1,0 +1,115 @@
+import type { Preset } from '../domain/presets.ts';
+import { acceptsNote, type NoteAnswer } from '../domain/fingering.ts';
+import { createTimeline } from '../../../music/rhythm.ts';
+import { displayNames, MAX_PLAYERS } from './multiplayer.ts';
+
+export interface RelayRules { start: number; beats: number; minimum: number; increase: number; maximum?: number }
+export const speedPresets = {
+  Steady: { start: 60, beats: 4, minimum: 8, increase: 0 },
+  Gentle: { start: 60, beats: 4, minimum: 12, increase: 3 },
+  Classic: { start: 60, beats: 4, minimum: 8, increase: 5 },
+  Zoomies: { start: 60, beats: 4, minimum: 4, increase: 10 },
+} satisfies Record<string, RelayRules>;
+export interface RelaySeat { name: string; preset: Preset; input: string }
+export function relayRoster(seats: RelaySeat[], count: number, quick: boolean) {
+  if (!Number.isInteger(count) || count < 2 || count > MAX_PLAYERS) throw Error('Choose 2–' + MAX_PLAYERS + ' players.');
+  const players = Array.from({length: count}, (_, i) => {
+    const seat = seats[quick ? 0 : i];
+    if (!seat?.preset.pool.length) throw Error('Choose notes for every player.');
+    return {...seat, id: String(i), name: (!quick && seat.name.trim()) || 'Player ' + (i + 1)};
+  });
+  const names = displayNames(players);
+  return players.map(p => ({...p, name: names.get(p.id)!}));
+}
+
+export type PendingAttack = { onset: number; limit: number };
+export class HotDog {
+  readonly players: readonly RelaySeat[];
+  readonly rules: RelayRules;
+  readonly eliminated: {seat: number; reason: string}[] = [];
+  private rotation: number[];
+  private survivors: number[];
+  private turns = 0;
+  private clock: ReturnType<typeof createTimeline>;
+  private random: () => number;
+  bpm: number;
+  round = 1;
+  active = 0;
+  prompt = 0;
+  pitchIndex = 0;
+  left = 0;
+  opened = 0;
+  deadline = 0;
+  feedback = '';
+  lastOutcome?: 'pass' | 'out';
+  phase: 'waiting' | 'playing' | 'over' = 'waiting';
+  constructor(players: readonly RelaySeat[], rules: RelayRules, firstBeat: number, random = Math.random) {
+    if (players.length < 2 || players.some(p => !p.preset.pool.length)) throw Error('Choose players and notes.');
+    if (![rules.start, rules.beats, rules.minimum].every(n => Number.isSafeInteger(n) && n > 0)
+      || !Number.isSafeInteger(rules.increase) || rules.increase < 0
+      || (rules.maximum !== undefined && (!Number.isSafeInteger(rules.maximum) || rules.maximum < rules.start))) throw Error('Check the tempo settings. Maximum BPM must be at least the starting BPM.');
+    this.players = players; this.rules = {...rules}; this.random = random;
+    this.bpm = rules.start;
+    this.survivors = players.map((_, i) => i);
+    this.rotation = [...this.survivors];
+    this.clock = createTimeline(firstBeat / 1000);
+  }
+  get nextBeat() { return this.clock.time * 1000; }
+  get remaining() { return this.survivors.length; }
+  get next() { return this.rotation[0] ?? this.survivors[0]!; }
+  get player() { return this.players[this.active]!; }
+  get pitch() { return this.player.preset.pool[this.pitchIndex]!; }
+  private finish(reason = '') {
+    this.turns++;
+    this.lastOutcome = reason ? 'out' : 'pass';
+    if (reason) {
+      this.eliminated.push({seat: this.active, reason});
+      this.survivors = this.survivors.filter(i => i !== this.active);
+    }
+    this.feedback = this.player.name + (reason ? ' is out · ' + reason : ' passed Uno!');
+    this.phase = this.remaining === 1 ? 'over' : 'waiting';
+  }
+  eligible(attack: PendingAttack | undefined, now: number) {
+    return !!attack && attack.onset >= this.opened && attack.onset < this.deadline && now >= attack.onset && now <= attack.onset + attack.limit;
+  }
+  /** The next click stays on its scheduled boundary as the input decision changes. */
+  nextClick(attack?: PendingAttack): 'accent' | 'beat' | 'silent' {
+    if (this.phase === 'over') return 'silent';
+    if (this.phase === 'waiting') return 'accent';
+    if (this.nextBeat < this.deadline || this.eligible(attack,this.nextBeat)) return 'beat';
+    return this.remaining > 2 ? 'accent' : 'silent';
+  }
+  expire(now: number, attack?: PendingAttack) {
+    if (this.phase === 'playing' && now >= this.deadline && !this.eligible(attack, now)) this.finish('Time ran out');
+  }
+  answer(answer: NoteAnswer, prompt: number, now: number, attack?: PendingAttack) {
+    if (this.phase !== 'playing' || prompt !== this.prompt || now < this.opened) return;
+    if (attack && (attack.onset < this.opened || attack.onset > now)) return;
+    if (now >= this.deadline && !this.eligible(attack, now)) { this.expire(now); return; }
+    this.finish(acceptsNote(this.pitch, answer, this.player.preset.instrument) ? '' : 'Wrong note');
+  }
+  /** Called at each scheduled audio boundary. A timeout hands off on this boundary. */
+  beat(attack?: PendingAttack) {
+    const time = this.nextBeat;
+    this.expire(time, attack);
+    if (this.phase === 'over') return;
+    if (this.phase === 'waiting') {
+      if (!this.rotation.length) {
+        this.round++;
+        this.rotation = [...this.survivors];
+        if (this.turns >= this.rules.minimum) {
+          this.bpm = Math.min(this.rules.maximum ?? Infinity, this.bpm + this.rules.increase);
+          this.turns = 0;
+        }
+      }
+      this.active = this.rotation.shift()!;
+      this.pitchIndex = Math.floor(this.random() * this.player.preset.pool.length);
+      this.prompt++; this.opened = time; this.left = this.rules.beats;
+      this.phase = 'playing';
+    } else this.left = Math.max(0, this.left - 1);
+    this.clock.next({tempo: this.bpm, beats: 1, subdivision: 1});
+    // Derive expiry from the same accumulated boundaries as the audio clock.
+    if (this.left === this.rules.beats) this.deadline = time + this.left * 60000 / this.bpm;
+    if (this.left === 1) this.deadline = this.nextBeat;
+  }
+}

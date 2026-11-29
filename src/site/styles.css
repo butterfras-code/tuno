@@ -52,17 +52,3 @@ html[data-theme="fireside"] .memory-card img {
   background: radial-gradient(circle closest-side at 50% 55%, var(--watch-face) 94%, transparent 95%);
 }
 html[data-theme="fireside"] .hot-dog-card img { --watch-face: #edbc78; }
-.coming-soon {
-  margin-top: auto;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: var(--color-tint);
-  color: var(--color-accent);
-  font-weight: 700;
-  font-size: 14px;
-}
-@media (max-width: 700px) {
-  .hot-dog-card { grid-template-columns: 76px minmax(0, 1fr); }
-  .hot-dog-card img { grid-row: 1 / 4; }
-  .coming-soon { grid-column: 2; justify-self: start; margin-top: 6px; }
-}

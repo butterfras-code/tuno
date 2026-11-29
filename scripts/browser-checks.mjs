@@ -50,6 +50,7 @@ export const browserChecks = [
   { file: 'rhythm-source-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'rhythm-uil-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-mobile-layout-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'hot-dog-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-memory-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-entry-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-results-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
