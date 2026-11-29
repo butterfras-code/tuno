@@ -19,6 +19,19 @@ function staffAriaLabel(pitch: WrittenPitch, clef: Clef, key: KeySignature, keyl
   const base = `${clef} clef, ${keyless ? 'no key signature' : `${spelling(key.tonic)} major${showKeySignature ? '' : ', accidentals on notes'}`}, ${positionDescription(staffGeometry(pitch, clef).position)}`;
   return value ? `${base}, ${value.dots ? 'dotted ' : ''}${value.type} note` : base;
 }
+function clefGlyph(clef: Clef, transform?: string) {
+  const glyph = svgNode('g', { 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...(transform ? { transform } : {}) });
+  if (clef === 'treble' || clef === 'bass') {
+    glyph.append(svgNode('path', { d: clef === 'treble' ? treble : bass, transform: clef === 'treble' ? 'translate(0 10)' : 'translate(0 0)' }));
+    if (clef === 'bass') for (const y of [70, 90]) glyph.append(svgNode('circle', { cx: 88, cy: y, r: 3, fill: 'currentColor', stroke: 'none' }));
+  } else {
+    const center = staffY(clef === 'alto' ? 4 : 6);
+    glyph.append(svgNode('path', { d: `M 44 ${center - 40} V ${center + 40} M 51 ${center - 40} V ${center + 40}` }));
+    glyph.append(svgNode('path', { fill: 'currentColor', stroke: 'none', d: `M 57 ${center - 40} H 73 C 103 ${center - 40} 99 ${center - 4} 80 ${center - 4} L 65 ${center} L 80 ${center + 4} C 99 ${center + 4} 103 ${center + 40} 73 ${center + 40} H 57 V ${center + 32} H 72 C 87 ${center + 32} 87 ${center + 12} 72 ${center + 12} H 68 L 57 ${center} L 68 ${center - 12} H 72 C 87 ${center - 12} 87 ${center - 32} 72 ${center - 32} H 57 Z` }));
+  }
+  return glyph;
+}
+
 export function renderStaff(
   pitch: WrittenPitch,
   clef: Clef,
@@ -38,16 +51,7 @@ export function renderStaff(
   const bottom = Math.max(200, geometry.noteY + 30, ...(nextGeometry ? [nextGeometry.noteY + 30] : []));
   const svg = svgNode('svg', { viewBox: `0 ${top} ${width} ${bottom - top}`, role: 'img', 'aria-label': staffAriaLabel(pitch, clef, key, keyless, showKeySignature, value), class: 'staff' });
   for (let p = 0; p <= 8; p += 2) svg.append(svgNode('line', { x1: 24, x2: width - 24, y1: staffY(p), y2: staffY(p), stroke: 'currentColor', 'stroke-width': 1.5 }));
-  const glyph = svgNode('g', { 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-  if (clef === 'treble' || clef === 'bass') {
-    glyph.append(svgNode('path', { d: clef === 'treble' ? treble : bass, transform: clef === 'treble' ? 'translate(0 10)' : 'translate(0 0)' }));
-    if (clef === 'bass') for (const y of [70, 90]) glyph.append(svgNode('circle', { cx: 88, cy: y, r: 3, fill: 'currentColor', stroke: 'none' }));
-  } else {
-    const center = staffY(clef === 'alto' ? 4 : 6);
-    glyph.append(svgNode('path', { d: `M 44 ${center - 40} V ${center + 40} M 51 ${center - 40} V ${center + 40}` }));
-    glyph.append(svgNode('path', { fill: 'currentColor', stroke: 'none', d: `M 57 ${center - 40} H 73 C 103 ${center - 40} 99 ${center - 4} 80 ${center - 4} L 65 ${center} L 80 ${center + 4} C 99 ${center + 4} 103 ${center + 40} 73 ${center + 40} H 57 V ${center + 32} H 72 C 87 ${center + 32} 87 ${center + 12} 72 ${center + 12} H 68 L 57 ${center} L 68 ${center - 12} H 72 C 87 ${center - 12} 87 ${center - 32} 72 ${center - 32} H 57 Z` }));
-  }
-  svg.append(glyph);
+  svg.append(clefGlyph(clef));
   const positions = keyPositions[clef][key.fifths > 0 ? 'sharp' : 'flat'];
   positions.slice(0, signature ? Math.abs(key.fifths) : 0).forEach((p, i) => svg.append(accidentalGlyph(key.fifths > 0 ? 1 : -1, 117 + i * 19, staffY(p), 'key-accidental')));
   const drawPitch = (target: SVGElement, p: WrittenPitch, g: ReturnType<typeof staffGeometry>, x: number, noteValue?: Pick<WrittenNote, 'type' | 'dots'>) => {
@@ -64,6 +68,98 @@ export function renderStaff(
     drawPitch(nextGroup, sharedUpcoming.pitch, nextGeometry, 398 + offset, sharedUpcoming.value);
     svg.append(nextGroup);
   }
+  return svg;
+}
+
+/** Multi-note horizontal queue staff with a highlighted front target and mixed-clef transitions. */
+export function renderStaffQueue(
+  entries: readonly { pitch: WrittenPitch; clef: Clef }[],
+  key: KeySignature,
+  keyless = false,
+  showKeySignature = false,
+  options: { wrongFlash?: boolean } = {},
+) {
+  if (!entries.length) return svgNode('svg', { viewBox: '0 0 360 200', class: 'staff staff-queue', role: 'img', 'aria-label': 'Empty note queue' });
+  const signature = showKeySignature && !keyless;
+  const sigCount = signature ? Math.abs(key.fifths) : 0;
+  const offset = sigCount * 19;
+  const first = entries[0]!;
+  let currentClef = first.clef;
+  let cursorX = 196 + offset;
+  const placed: {
+    entry: { pitch: WrittenPitch; clef: Clef };
+    geometry: ReturnType<typeof staffGeometry>;
+    x: number;
+    hasAccidental: boolean;
+    clefChange?: { clef: Clef; barX: number; clefX: number };
+    separatorX?: number;
+  }[] = [];
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]!;
+    const hasAccidental = entry.pitch.accidental !== (signature ? keyAccidental(entry.pitch.letter, key) : 0);
+    let clefChange: { clef: Clef; barX: number; clefX: number } | undefined;
+    let separatorX: number | undefined;
+    if (i === 1) {
+      separatorX = cursorX + 44;
+      cursorX += 92;
+    } else if (i > 1) {
+      cursorX += 84;
+    }
+    if (i > 0 && entry.clef !== currentClef) {
+      const barX = separatorX ?? (cursorX - 38);
+      separatorX = undefined;
+      clefChange = { clef: entry.clef, barX, clefX: barX + 12 };
+      cursorX = Math.max(cursorX, barX + 106);
+      currentClef = entry.clef;
+    }
+    if (i > 0 && hasAccidental) cursorX += 10;
+    placed.push({ entry, geometry: staffGeometry(entry.pitch, entry.clef), x: cursorX, hasAccidental, clefChange, separatorX });
+  }
+
+  const width = Math.max(360, cursorX + 66);
+  const firstGeom = placed[0]!.geometry;
+  const top = Math.min(0, firstGeom.noteY - 38, ...placed.map(p => p.geometry.noteY - 30));
+  const bottom = Math.max(200, firstGeom.noteY + 38, ...placed.map(p => p.geometry.noteY + 30));
+  const activeAria = staffAriaLabel(first.pitch, first.clef, key, keyless, showKeySignature);
+  const queueAria = `Active note: ${activeAria}${entries.length > 1 ? `. ${entries.length - 1} upcoming in queue` : ''}`;
+  const svg = svgNode('svg', { viewBox: `0 ${top} ${width} ${bottom - top}`, role: 'img', 'aria-label': queueAria, class: 'staff staff-queue' });
+  const haloLeft = placed[0]!.x - (placed[0]!.hasAccidental ? 50 : 32);
+  const haloWidth = placed[0]!.hasAccidental ? 82 : 64;
+  svg.append(svgNode('rect', {
+    class: 'queue-active-halo',
+    x: haloLeft,
+    y: firstGeom.noteY - 28,
+    width: haloWidth,
+    height: 56,
+    rx: 14,
+    'data-wrong': options.wrongFlash ? 'true' : 'false',
+    'aria-hidden': 'true',
+  }));
+  for (let p = 0; p <= 8; p += 2) svg.append(svgNode('line', { x1: 24, x2: width - 24, y1: staffY(p), y2: staffY(p), stroke: 'currentColor', 'stroke-width': 1.5 }));
+  svg.append(clefGlyph(first.clef));
+  const positions = keyPositions[first.clef][key.fifths > 0 ? 'sharp' : 'flat'];
+  positions.slice(0, sigCount).forEach((p, i) => svg.append(accidentalGlyph(key.fifths > 0 ? 1 : -1, 117 + i * 19, staffY(p), 'key-accidental')));
+
+  placed.forEach((item, index) => {
+    if (item.separatorX !== undefined) {
+      svg.append(svgNode('line', { class: 'staff-barline', x1: item.separatorX, x2: item.separatorX, y1: staffY(8), y2: staffY(0), 'aria-hidden': 'true' }));
+    }
+    if (item.clefChange) {
+      svg.append(svgNode('line', { class: 'staff-barline queue-clef-barline', x1: item.clefChange.barX, x2: item.clefChange.barX, y1: staffY(8), y2: staffY(0), 'aria-hidden': 'true' }));
+      svg.append(clefGlyph(item.clefChange.clef, `translate(${item.clefChange.clefX} 16) scale(0.8) translate(-43 -10)`));
+    }
+    const group = svgNode('g', {
+      class: index === 0 ? 'queue-note queue-note--active' : 'queue-note queue-note--upcoming',
+      'data-index': index,
+      'data-pitch': pitchLabel(item.entry.pitch),
+      ...(index > 0 ? { style: `opacity: ${Math.max(0.45, 0.85 - (index - 1) * 0.05).toFixed(2)}` } : {}),
+    });
+    if (item.hasAccidental) group.append(accidentalGlyph(item.entry.pitch.accidental, item.x - 38, item.geometry.noteY, 'note-accidental'));
+    for (const ledger of item.geometry.ledgers) group.append(svgNode('line', { class: 'ledger', x1: item.x - 23, x2: item.x + 23, y1: ledger.y, y2: ledger.y, stroke: 'currentColor', 'stroke-width': 2 }));
+    appendNote(group, item.x, item.geometry.noteY, item.geometry.position);
+    svg.append(group);
+  });
   return svg;
 }
 

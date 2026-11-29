@@ -24,7 +24,7 @@ try {
       page.setDefaultTimeout(10000);
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      for (const route of ['/', '/tune/', '/tone/', '/tempo/', '/notes/', '/rhythm/']) {
+      for (const route of ['/', '/arcade/', '/tune/', '/tone/', '/tempo/', '/notes/', '/rhythm/']) {
         const result = { profile: profile.id, viewport: profile.viewport, provisional: profile.provisional, route, passed: false };
         report.results.push(result);
         try {
@@ -35,7 +35,7 @@ try {
           const name = route === '/' ? 'launcher' : route.replaceAll('/', '');
           await page.screenshot({ path: `${output}/${profile.id}-${name}.png` });
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Page horizontal overflow');
-          if (route !== '/') {
+          if (route !== '/' && route !== '/arcade/') {
             await page.locator('footer').getByRole('button', { name: 'About', exact: true }).click();
             const dialog = page.getByRole('dialog');
             await dialog.waitFor();

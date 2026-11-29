@@ -1,0 +1,844 @@
+import { el } from '../../../shared/ui/components.ts';
+import { animatedUno } from '../../../shared/ui/uno.ts';
+import { noteFrequency, writtenToConcert } from '../../../music/pitch.ts';
+import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
+import { chromatic, pitchLabel } from '../domain/notation.ts';
+import { defaultPreset, instruments, normalizePreset, presets, type Preset, type PresetSource } from '../domain/presets.ts';
+import { memoryTiming } from '../engine/memory.ts';
+import {
+  YARD_CONFIG,
+  YardGuard,
+  formatExpandedAnnouncement,
+  poolMultiplier,
+  type UpgradeId,
+  type YardEvent,
+  type YardPhase,
+  type YardTimerMode,
+} from '../engine/yard-guard.ts';
+import type { NotesStore } from '../persistence/store.ts';
+import { arcadeKeys } from './arcade-keys.ts';
+import { noteEntry } from './note-entry.ts';
+import { rangePicker } from './range-picker.ts';
+import { button, presetSetup } from './setup.ts';
+import { renderStaffQueue } from './staff.ts';
+import { startInputControl } from './start-input-control.ts';
+import { yardGuardScene } from './yard-guard-scene.ts';
+import './yard-guard.css';
+
+const SETTINGS_KEY = 'tunotes:yard-guard-settings';
+const BEST_PREFIX = 'tunotes:yard-guard-best:';
+const UPGRADE_ORDER: readonly UpgradeId[] = ['tempo', 'resonance', 'ensemble', 'dog-food', 'fermata', 'fortissimo'];
+
+interface SavedYardSettings {
+  timerMode: YardTimerMode;
+  adaptive: boolean;
+  muted: boolean;
+  presetId?: string;
+  customSource?: PresetSource;
+}
+
+interface BestRecord {
+  wins: number;
+  bestTreats: number;
+  bestWave: number;
+  bestElapsedMs: number;
+}
+
+function formatClock(ms: number) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatElapsed(ms: number) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function loadSettings(): SavedYardSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return { timerMode: '2m', adaptive: false, muted: false };
+    const parsed = JSON.parse(raw) as Partial<SavedYardSettings>;
+    return {
+      timerMode: parsed.timerMode === '5m' || parsed.timerMode === 'endless' ? parsed.timerMode : '2m',
+      adaptive: Boolean(parsed.adaptive),
+      muted: Boolean(parsed.muted),
+      presetId: typeof parsed.presetId === 'string' ? parsed.presetId : undefined,
+      customSource: parsed.customSource,
+    };
+  } catch {
+    return { timerMode: '2m', adaptive: false, muted: false };
+  }
+}
+
+function saveSettings(settings: SavedYardSettings) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    /* Memory-only settings when storage is blocked. */
+  }
+}
+
+function loadBest(mode: YardTimerMode): BestRecord {
+  try {
+    const raw = localStorage.getItem(BEST_PREFIX + mode);
+    if (raw) return JSON.parse(raw) as BestRecord;
+  } catch {
+    /* Ignore unavailable storage. */
+  }
+  return { wins: 0, bestTreats: 0, bestWave: 1, bestElapsedMs: 0 };
+}
+
+function saveBest(mode: YardTimerMode, game: YardGuard) {
+  const prev = loadBest(mode);
+  const next: BestRecord = {
+    wins: prev.wins + (game.phase === 'victory' ? 1 : 0),
+    bestTreats: Math.max(prev.bestTreats, game.treatsEarned),
+    bestWave: Math.max(prev.bestWave, game.wave),
+    bestElapsedMs: Math.max(prev.bestElapsedMs, Math.floor(game.elapsedMs)),
+  };
+  try {
+    localStorage.setItem(BEST_PREFIX + mode, JSON.stringify(next));
+  } catch {
+    /* Ignore unavailable storage. */
+  }
+  return next;
+}
+
+export function yardGuardView(store: NotesStore) {
+  const node = el('section', 'yard-guard-view');
+  const saved = loadSettings();
+  let timerMode: YardTimerMode = saved.timerMode;
+  let adaptive = saved.adaptive;
+  let muted = saved.muted;
+  let audio: AudioContext | undefined;
+
+  const persistSetup = (preset?: Preset) => {
+    const source = preset
+      ? (() => {
+          const { pool: _pool, version: _version, ...rest } = preset;
+          return rest;
+        })()
+      : saved.customSource;
+    saveSettings({
+      timerMode,
+      adaptive,
+      muted,
+      presetId: preset?.id ?? saved.presetId,
+      customSource: preset && !presets.some(p => p.id === preset.id) ? source : undefined,
+    });
+  };
+
+  // --- Setup screen ---
+  const setup = el('section', 'yard-setup practice-layout');
+  const picker = presetSetup(store, 'yard-guard-', undefined, true);
+  picker.setupPresentation(true);
+  picker.rangeContext('Yard Guard');
+  picker.rangeTrigger.textContent = 'Choose notes';
+
+  if (saved.customSource) {
+    try {
+      picker.loadRange(normalizePreset(saved.customSource, { legacySpellings: true }));
+    } catch {
+      /* Keep store default if saved custom range is invalid. */
+    }
+  } else if (saved.presetId) {
+    picker.selectPreset(saved.presetId);
+  }
+
+  let game: YardGuard | undefined;
+  let session = 0;
+  let prompt = 0;
+  let frame = 0;
+  let lastFrameAt = 0;
+  let wrongFlashUntil = 0;
+  let pausedByRange = false;
+  let lastQueueSignature = '';
+  let visibleQueueCount = 6;
+  let currentRunPreset: Preset = picker.selected() ?? defaultPreset;
+
+  const entry = noteEntry(
+    (answer, token) => {
+      if (token.session !== session || token.prompt !== prompt) return;
+      keys.finishLetter();
+      scoreAnswer(answer);
+    },
+    {
+      fingering: true,
+      allowMic: false,
+      shared: true,
+      submitOnPress: true,
+      currentPitch: () => game?.currentPitch,
+      fingeringTiming: {
+        settleMs: memoryTiming.fingeringSettle,
+        matches(code) {
+          const chart = entry.inputFingering;
+          return Boolean(chart && game?.phase === 'playing' && acceptsFingering(chart, game.currentPitch, code));
+        },
+      },
+      guidance: () => false,
+      disableGuidance() {},
+      showKeySignature: () => store.data.configuration.showKeySignature,
+    },
+  );
+  entry.hint('Answer the highlighted note in order. Press 1–6 for upgrades & abilities.');
+
+  const startButton = button('Start game', start);
+  startButton.classList.add('control--primary');
+  const split = startInputControl(startButton, entry);
+  const setupTools = el('div', 'activity-setup-toolbar');
+  setupTools.append(picker.rangeTrigger, split.node);
+
+  // Timer & Adaptive setup strip
+  const setupOptions = el('div', 'yard-setup-options');
+  const timerGroup = el('div', 'yard-timer-group');
+  timerGroup.setAttribute('role', 'group');
+  timerGroup.setAttribute('aria-label', 'Run timer');
+  const timerButtons = new Map<YardTimerMode, HTMLButtonElement>();
+  for (const [mode, label] of [['2m', '2 min'], ['5m', '5 min'], ['endless', 'Endless']] as const) {
+    const btn = button(label, () => {
+      timerMode = mode;
+      syncSetupControls();
+      persistSetup(picker.selected());
+    });
+    btn.classList.add('yard-timer-pill');
+    timerButtons.set(mode, btn);
+    timerGroup.append(btn);
+  }
+
+  const adaptiveBtn = button('', () => {
+    adaptive = !adaptive;
+    syncSetupControls();
+    persistSetup(picker.selected());
+  });
+  adaptiveBtn.classList.add('yard-adaptive-toggle');
+  const adaptiveTitle = el('strong', '', 'Adaptive range');
+  const adaptiveDesc = el('span', 'yard-adaptive-sub', 'Expand notes as you streak');
+  adaptiveBtn.replaceChildren(adaptiveTitle, adaptiveDesc);
+
+  const multiplierPreview = el('p', 'yard-multiplier-preview');
+  multiplierPreview.setAttribute('role', 'status');
+
+  setupOptions.append(timerGroup, adaptiveBtn, multiplierPreview);
+
+  const setupDog = animatedUno();
+  setupDog.pose('rest');
+  picker.companion.append(setupDog.node);
+
+  setup.append(setupTools, setupOptions, picker.node);
+
+  function syncSetupControls() {
+    for (const [mode, btn] of timerButtons) {
+      btn.setAttribute('aria-pressed', String(timerMode === mode));
+    }
+    adaptiveBtn.setAttribute('aria-pressed', String(adaptive));
+    adaptiveDesc.textContent = adaptive ? 'On · Expands automatically' : 'Off · Keep chosen range';
+    const preset = picker.selected();
+    startButton.disabled = !preset;
+    if (preset) {
+      currentRunPreset = preset;
+      const mult = poolMultiplier(preset.pool.length);
+      multiplierPreview.textContent = `${preset.pool.length} notes · ${mult}× Treats (${Math.round(YARD_CONFIG.baseReward * mult)} per note)`;
+      if (!game) entry.update(preset, { session, prompt: 0 }, true);
+    }
+  }
+
+  picker.onAdaptiveChoice(enabled => {
+    adaptive = enabled;
+    syncSetupControls();
+    persistSetup(picker.selected());
+  });
+  picker.onChange(() => {
+    syncSetupControls();
+    persistSetup(picker.selected());
+  });
+  picker.onRangeChoice(() => persistSetup(picker.selected()));
+
+  // --- Play screen ---
+  const play = el('section', 'yard-play');
+  const hud = el('div', 'yard-hud');
+  const hudStats = el('div', 'yard-hud-stats');
+  const timerBadge = el('strong', 'yard-hud-timer', '2:00');
+  const waveBadge = el('span', 'yard-hud-wave', 'Wave 1');
+  const treatsBadge = el('strong', 'yard-hud-treats', '0 Treats');
+  const multBadge = el('span', 'yard-hud-mult', '1×');
+  hudStats.append(timerBadge, waveBadge, treatsBadge, multBadge);
+
+  const hudActions = el('div', 'yard-hud-actions');
+  const midPicker = rangePicker(
+    'yard-guard-mid-',
+    (id, _adaptive, showSignature) => {
+      store.update(data => {
+        data.configuration.showKeySignature = showSignature;
+      });
+      const source = store.data.customPresets.find(p => p.id === id) ?? presets.find(p => p.id === id);
+      if (source) applyMidGameRange(normalizePreset(source, { legacySpellings: true }));
+    },
+    {
+      current: () => {
+        const { pool: _pool, version: _version, ...rest } = currentRunPreset;
+        return rest;
+      },
+      saved: () => store.data.customPresets,
+      apply: (source, showSignature, save) => {
+        const normalized = normalizePreset(source);
+        store.update(data => {
+          data.configuration.showKeySignature = showSignature;
+          if (save) data.customPresets.push(source);
+        });
+        applyMidGameRange(normalized);
+      },
+      showKeySignature: () => store.data.configuration.showKeySignature ?? false,
+    },
+    undefined,
+    false,
+  );
+  const rangeBtn = midPicker.trigger;
+  rangeBtn.textContent = 'Range';
+  rangeBtn.classList.add('yard-range-btn');
+  rangeBtn.setAttribute('aria-label', 'Change note range');
+  rangeBtn.addEventListener('click', () => {
+    if (game?.phase === 'playing') {
+      pausedByRange = true;
+      game.pause();
+      renderPlay();
+    }
+  });
+  midPicker.dialog.addEventListener('close', () => {
+    if (pausedByRange && game?.phase === 'paused') {
+      pausedByRange = false;
+      game.resume();
+      lastFrameAt = performance.now();
+      renderPlay();
+    }
+  });
+
+  const pauseBtn = button('Pause', togglePause);
+  pauseBtn.classList.add('yard-pause-btn');
+  const muteBtn = button('', () => {
+    muted = !muted;
+    syncMuteBtn();
+    persistSetup(picker.selected());
+  });
+  const exitBtn = button('Setup', () => showSetup());
+  hudActions.append(rangeBtn, pauseBtn, muteBtn, exitBtn);
+  hud.append(hudStats, hudActions);
+
+  function syncMuteBtn() {
+    muteBtn.textContent = muted ? 'Muted' : 'Sound';
+    muteBtn.setAttribute('aria-pressed', String(!muted));
+    muteBtn.setAttribute('aria-label', muted ? 'Sound muted, click to unmute' : 'Sound on, click to mute');
+  }
+  syncMuteBtn();
+
+  const playGrid = el('div', 'yard-play-grid');
+  const arenaCol = el('div', 'yard-arena');
+  const stageWrap = el('div', 'yard-stage-wrap');
+  const scene = yardGuardScene();
+
+  const pauseOverlay = el('div', 'yard-pause-overlay');
+  pauseOverlay.hidden = true;
+  const pauseHeading = el('h2', '', 'Paused');
+  pauseHeading.tabIndex = -1;
+  const resumeBtn = button('Resume', togglePause);
+  resumeBtn.classList.add('control--primary');
+  pauseOverlay.append(pauseHeading, resumeBtn);
+  stageWrap.append(scene.node, pauseOverlay);
+
+  const upgradesBar = el('div', 'yard-upgrades');
+  upgradesBar.setAttribute('role', 'group');
+  upgradesBar.setAttribute('aria-label', 'Upgrades and abilities');
+  const upgradeButtons = new Map<UpgradeId, { btn: HTMLButtonElement; detail: HTMLElement; cost: HTMLElement }>();
+  const pulseTimers = new Map<UpgradeId, number>();
+
+  function clearUpgradePulses() {
+    for (const [id, timer] of pulseTimers) {
+      window.clearTimeout(timer);
+      pulseTimers.delete(id);
+      upgradeButtons.get(id)?.btn.classList.remove('is-activated');
+    }
+  }
+
+  function pulseUpgradeButton(id: UpgradeId) {
+    const refs = upgradeButtons.get(id);
+    if (!refs) return;
+    const prev = pulseTimers.get(id);
+    if (prev !== undefined) window.clearTimeout(prev);
+    refs.btn.classList.remove('is-activated');
+    void refs.btn.offsetWidth;
+    refs.btn.classList.add('is-activated');
+    pulseTimers.set(
+      id,
+      window.setTimeout(() => {
+        pulseTimers.delete(id);
+        refs.btn.classList.remove('is-activated');
+      }, 520),
+    );
+  }
+  for (const id of UPGRADE_ORDER) {
+    const btn = button('', () => buyUpgrade(id));
+    btn.classList.add('yard-upgrade-btn');
+    btn.dataset.upgrade = id;
+    const topRow = el('span', 'yard-upgrade-top');
+    const keycap = el('kbd', 'yard-upgrade-key');
+    const nameEl = el('strong', 'yard-upgrade-name');
+    const costEl = el('span', 'yard-upgrade-cost');
+    topRow.append(keycap, nameEl, costEl);
+    const detailEl = el('span', 'yard-upgrade-detail');
+    btn.append(topRow, detailEl);
+    upgradesBar.append(btn);
+    upgradeButtons.set(id, { btn, detail: detailEl, cost: costEl });
+  }
+  arenaCol.append(stageWrap, upgradesBar);
+
+  const readingCol = el('div', 'yard-reading');
+  const queuePanel = el('section', 'yard-queue-panel');
+  queuePanel.setAttribute('aria-label', 'Upcoming note queue');
+  const queueHead = el('div', 'yard-queue-head');
+  const queueTitle = el('span', 'yard-queue-title', 'Read in order');
+  const streakBadge = el('span', 'yard-streak-badge');
+  streakBadge.hidden = true;
+  queueHead.append(queueTitle, streakBadge);
+  const queueStaff = el('div', 'yard-queue-staff');
+  queuePanel.append(queueHead, queueStaff);
+
+  const notice = el('p', 'yard-notice');
+  notice.setAttribute('role', 'status');
+  notice.setAttribute('aria-live', 'polite');
+
+  readingCol.append(queuePanel, notice, entry.node);
+  playGrid.append(arenaCol, readingCol);
+  play.append(hud, playGrid, midPicker.dialog);
+
+  const queueObserver = new ResizeObserver(entries => {
+    const width = entries[0]?.contentRect.width ?? 0;
+    if (!width) return;
+    const count = Math.max(YARD_CONFIG.minQueueVisible, Math.min(YARD_CONFIG.queueCapacity, Math.floor((width - 80) / 52)));
+    if (count !== visibleQueueCount) {
+      visibleQueueCount = count;
+      renderQueue(true);
+    }
+  });
+  queueObserver.observe(queuePanel);
+
+  // --- Result screen ---
+  const result = el('section', 'yard-result memory-result');
+  const resultTitle = el('h2', '', 'Yard Secured!');
+  resultTitle.tabIndex = -1;
+  const resultDog = animatedUno();
+  const resultSummary = el('strong', 'memory-score');
+  const resultStats = el('dl', 'yard-result-stats');
+  const resultBest = el('p', 'yard-result-best');
+  const resultActions = el('div', 'control-row');
+  const playAgainBtn = button('Play again', start);
+  playAgainBtn.classList.add('control--primary');
+  resultActions.append(playAgainBtn, button('Back to setup', () => showSetup()));
+  result.append(resultTitle, resultDog.node, resultSummary, resultStats, resultBest, resultActions);
+
+  node.append(setup, play, result);
+
+  // --- Web Audio SFX (best-effort, zero blocking) ---
+  function toneBurst(notes: readonly number[], duration = 0.08, type: OscillatorType = 'sine', gainLevel = 0.09, step = 0.055) {
+    if (muted || !audio || audio.state !== 'running') return;
+    const t0 = audio.currentTime;
+    notes.forEach((hz, idx) => {
+      const at = t0 + idx * step;
+      const osc = audio!.createOscillator();
+      const g = audio!.createGain();
+      osc.type = type;
+      osc.frequency.value = hz;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.linearRampToValueAtTime(gainLevel, at + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+      osc.connect(g);
+      g.connect(audio!.destination);
+      osc.start(at);
+      osc.stop(at + duration + 0.01);
+      osc.onended = () => {
+        osc.disconnect();
+        g.disconnect();
+      };
+    });
+  }
+
+  function playSfx(events: readonly YardEvent[]) {
+    if (muted || !audio || audio.state !== 'running') return;
+    for (const event of events) {
+      if (event.type === 'correct' && event.pitch) {
+        const instOffset = instruments.find(i => i.id === currentRunPreset.instrument)?.transpose ?? 0;
+        const hz = noteFrequency(writtenToConcert(chromatic(event.pitch), instOffset));
+        toneBurst([hz], 0.11, 'triangle', 0.1);
+      } else if (event.type === 'wrong') {
+        toneBurst([196, 164], 0.08, 'sawtooth', 0.05, 0.045);
+      } else if (event.type === 'shot') {
+        toneBurst([520, 660], 0.045, 'sine', 0.035, 0.02);
+      } else if (event.type === 'destroy') {
+        toneBurst([330, 440], 0.06, 'triangle', 0.05, 0.025);
+      } else if (event.type === 'bonk') {
+        toneBurst([150, 105], 0.11, 'triangle', 0.09, 0.04);
+      } else if (event.type === 'fermata') {
+        toneBurst([523.25, 659.25, 783.99], 0.22, 'sine', 0.08, 0.06);
+      } else if (event.type === 'fortissimo') {
+        toneBurst([261.63, 392.0, 523.25, 783.99], 0.24, 'triangle', 0.11, 0.025);
+      } else if (event.type === 'upgrade') {
+        toneBurst([523.25, 659.25], 0.09, 'triangle', 0.07, 0.05);
+      } else if (event.type === 'victory') {
+        toneBurst([392, 493.88, 587.33, 783.99], 0.16, 'triangle', 0.1, 0.08);
+      } else if (event.type === 'over') {
+        toneBurst([349.23, 293.66, 220], 0.18, 'triangle', 0.08, 0.09);
+      }
+    }
+  }
+
+  function setHomePlaying(playing: boolean) {
+    document.getElementById('home')?.classList.toggle('yard-guard-playing', playing);
+  }
+
+  function stopLoop() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
+
+  function closeAudio() {
+    if (audio) {
+      void audio.close().catch(() => {});
+      audio = undefined;
+    }
+  }
+
+  function showSetup() {
+    session++;
+    stopLoop();
+    closeAudio();
+    clearUpgradePulses();
+    keys.reset();
+    entry.reset();
+    game = undefined;
+    pausedByRange = false;
+    if (midPicker.dialog.open) midPicker.dialog.close();
+    setHomePlaying(false);
+    setup.hidden = false;
+    play.hidden = true;
+    result.hidden = true;
+    notice.textContent = '';
+    delete notice.dataset.tone;
+    setupDog.pose('rest');
+    syncSetupControls();
+  }
+
+  function applyMidGameRange(nextPreset: Preset) {
+    if (!game) return;
+    const wasFingering = entry.isFingering;
+    const chart = entry.inputFingering;
+    const compatible = !wasFingering || Boolean(chart && nextPreset.pool.every(p => Boolean(chart.pitches[chromatic(p)]?.length)));
+
+    currentRunPreset = nextPreset;
+    persistSetup(nextPreset);
+    if (wasFingering && !compatible) {
+      entry.setMethod('names');
+      entry.update(nextPreset, { session, prompt: ++prompt }, false);
+      game.setRange(nextPreset, undefined);
+      setNotice("This range isn't compatible with fingering input — switched to Note Names.", 'warn');
+    } else {
+      entry.update(nextPreset, { session, prompt: ++prompt }, false);
+      game.setRange(nextPreset, entry.inputFingering);
+      setNotice(`Range updated · ${nextPreset.pool.length} notes · ${game.multiplier}× Treats`, 'info');
+    }
+    picker.loadRange(nextPreset);
+    if (pausedByRange && game.phase === 'paused') {
+      pausedByRange = false;
+      game.resume();
+      lastFrameAt = performance.now();
+    }
+    renderQueue(true);
+    renderPlay();
+  }
+
+  function setNotice(message: string, tone: 'info' | 'warn' | 'good' = 'info') {
+    notice.textContent = message;
+    notice.dataset.tone = message ? tone : '';
+  }
+
+  function renderQueue(force = false) {
+    if (!game) return;
+    const slice = game.queueEntries.slice(0, visibleQueueCount);
+    const wrongFlash = performance.now() < wrongFlashUntil;
+    const sig = `${slice.map(e => `${e.clef}:${pitchLabel(e.pitch)}`).join(',')}|${store.data.configuration.showKeySignature}|${wrongFlash}`;
+    if (!force && sig === lastQueueSignature) return;
+    lastQueueSignature = sig;
+    queueStaff.replaceChildren(
+      renderStaffQueue(slice, game.preset.key, game.preset.keyless, store.data.configuration.showKeySignature, { wrongFlash }),
+    );
+  }
+
+  function renderUpgrades() {
+    if (!game) return;
+    const statuses = game.upgradeStatuses();
+    for (const status of statuses) {
+      const refs = upgradeButtons.get(status.id)!;
+      refs.btn.disabled = game.phase !== 'playing' || !status.affordable;
+      refs.btn.dataset.affordable = String(status.affordable);
+      refs.btn.querySelector('.yard-upgrade-key')!.textContent = status.key;
+      refs.btn.querySelector('.yard-upgrade-name')!.textContent = status.label;
+      refs.cost.textContent = status.enabled ? `${status.cost}` : 'MAX';
+      refs.detail.textContent = status.detail;
+      refs.btn.setAttribute('aria-label', `${status.label} (Key ${status.key}), ${status.enabled ? `${status.cost} Treats` : 'Maxed'}, ${status.detail}`);
+    }
+  }
+
+  function renderPlay() {
+    if (!game) return;
+    const remaining = game.remainingMs;
+    timerBadge.textContent = remaining !== null ? formatClock(remaining) : formatElapsed(game.elapsedMs);
+    waveBadge.textContent = `Wave ${game.wave}`;
+    treatsBadge.textContent = `${game.treats} Treats`;
+    multBadge.textContent = `${game.multiplier}×`;
+    rangeBtn.classList.toggle('is-nudged', game.needsRangeNudge);
+    streakBadge.hidden = game.streak < 2;
+    streakBadge.textContent = `${game.streak} streak`;
+
+    const paused = game.phase === 'paused';
+    pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    pauseBtn.setAttribute('aria-pressed', String(paused));
+    pauseOverlay.hidden = !paused;
+    entry.node.inert = paused;
+
+    renderUpgrades();
+  }
+
+  function finishRun() {
+    if (!game) return;
+    stopLoop();
+    keys.reset();
+    entry.reset();
+    entry.node.inert = true;
+    setHomePlaying(false);
+    play.hidden = true;
+    result.hidden = false;
+
+    const won = game.phase === 'victory';
+    resultTitle.textContent = won ? 'Yard Secured!' : 'The Squirrels Took the Yard!';
+    resultDog.pose(won ? 'wag' : 'rest');
+    const pct = game.accuracy === null ? '—' : `${Math.round(game.accuracy * 100)}%`;
+    resultSummary.textContent = `${game.treatsEarned} Treats earned`;
+
+    resultStats.replaceChildren();
+    const row = (label: string, val: string) => {
+      const wrap = el('div');
+      wrap.append(el('dt', '', label), el('dd', '', val));
+      resultStats.append(wrap);
+    };
+    row('Mode', timerMode === 'endless' ? `Endless · Wave ${game.wave} (${formatElapsed(game.elapsedMs)})` : `${timerMode === '2m' ? '2 min' : '5 min'} · ${won ? 'Victory' : formatElapsed(game.elapsedMs)}`);
+    row('Notes read', `${game.correct} / ${game.attempts} (${pct})`);
+    row('Best streak', String(game.bestStreak));
+    row('Threats cleared', String(game.threatsCleared));
+    row('Pack size', `${game.activeDogs.length} / ${YARD_CONFIG.maxDogs}`);
+
+    const best = saveBest(timerMode, game);
+    resultBest.textContent = timerMode === 'endless'
+      ? `Personal best · Wave ${best.bestWave} · ${best.bestTreats} Treats`
+      : `Personal best · ${best.wins} win${best.wins === 1 ? '' : 's'} · ${best.bestTreats} Treats`;
+    resultTitle.focus({ preventScroll: true });
+  }
+
+  function processEngineEvents(events: readonly YardEvent[]) {
+    if (!game) return;
+    playSfx(events);
+    for (const event of events) {
+      if (event.type === 'expanded' && event.addedNotes?.length) {
+        setNotice(`${formatExpandedAnnouncement(event.addedNotes)} Now ${event.multiplier}× Treats.`, 'good');
+      } else if (event.type === 'bonk') {
+        setNotice('Bonk! Answer notes to restore Patience.', 'warn');
+      }
+    }
+  }
+
+  function scoreAnswer(answer: NoteAnswer) {
+    if (!game || game.phase !== 'playing') return;
+    const ok = game.answer(answer);
+    const events = game.consumeEvents();
+    if (ok) {
+      wrongFlashUntil = 0;
+      if (notice.dataset.tone === 'warn') setNotice('', 'info');
+    } else {
+      wrongFlashUntil = performance.now() + 340;
+      setNotice(`Try again — wrong note (-${YARD_CONFIG.wrongPenalty} Treats)`, 'warn');
+    }
+    prompt++;
+    entry.update(game.preset, { session, prompt }, false);
+    processEngineEvents(events);
+    scene.render(game, events, 0);
+    renderQueue(true);
+    renderPlay();
+  }
+
+  function buyUpgrade(id: UpgradeId) {
+    if (!game || game.phase !== 'playing') return;
+    if (!game.buy(id)) return;
+    const events = game.consumeEvents();
+    processEngineEvents(events);
+    scene.render(game, events, 0);
+    renderPlay();
+    pulseUpgradeButton(id);
+  }
+
+  function togglePause() {
+    if (!game || (game.phase !== 'playing' && game.phase !== 'paused')) return;
+    pausedByRange = false;
+    if (game.phase === 'playing') {
+      game.pause();
+      keys.reset();
+      entry.reset();
+      setNotice('Paused.', 'info');
+      renderPlay();
+      pauseHeading.focus({ preventScroll: true });
+    } else {
+      game.resume();
+      lastFrameAt = performance.now();
+      if (notice.textContent === 'Paused.') setNotice('', 'info');
+      renderPlay();
+      entry.focus();
+    }
+  }
+
+  function tick(now: number) {
+    if (!game) return;
+    const dt = lastFrameAt ? Math.min(100, now - lastFrameAt) : 16;
+    lastFrameAt = now;
+    if (game.phase === 'playing') {
+      game.step(dt);
+      const events = game.consumeEvents();
+      processEngineEvents(events);
+      scene.render(game, events, dt);
+      renderPlay();
+      if (wrongFlashUntil && now >= wrongFlashUntil) {
+        wrongFlashUntil = 0;
+        renderQueue(true);
+      }
+    } else {
+      scene.render(game, [], 0);
+    }
+    const done: YardPhase = game.phase;
+    if (done === 'victory' || done === 'over') {
+      finishRun();
+      return;
+    }
+    frame = requestAnimationFrame(tick);
+  }
+
+  function start() {
+    const selected = picker.selected();
+    if (!selected) return;
+    session++;
+    prompt = 1;
+    stopLoop();
+    closeAudio();
+    try {
+      audio = new AudioContext();
+      void audio.resume().catch(() => {});
+    } catch {
+      /* Audio optional. */
+    }
+    currentRunPreset = selected;
+    persistSetup(selected);
+
+    game = new YardGuard({
+      preset: selected,
+      timerMode,
+      adaptive,
+      chart: entry.inputFingering,
+    });
+    scene.resetVisuals();
+    clearUpgradePulses();
+    wrongFlashUntil = 0;
+    lastQueueSignature = '';
+    pausedByRange = false;
+
+    setup.hidden = true;
+    result.hidden = true;
+    play.hidden = false;
+    setHomePlaying(true);
+
+    entry.node.inert = false;
+    entry.update(selected, { session, prompt }, false);
+    setNotice('', 'info');
+    renderQueue(true);
+    renderPlay();
+    scene.render(game, [], 0);
+
+    lastFrameAt = performance.now();
+    frame = requestAnimationFrame(tick);
+    entry.focus();
+  }
+
+  const events = new AbortController();
+  const keys = arcadeKeys(
+    entry,
+    () => game?.phase === 'playing' && !midPicker.dialog.open,
+    () => Infinity,
+    answer => scoreAnswer(answer),
+    events.signal,
+  );
+
+  document.addEventListener(
+    'keydown',
+    event => {
+      if (!game || play.hidden || midPicker.dialog.open || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        togglePause();
+        return;
+      }
+      if (game.phase !== 'playing') return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
+      if (/^[1-6]$/.test(event.key) && !event.repeat) {
+        const upgradeId = UPGRADE_ORDER[Number(event.key) - 1]!;
+        event.preventDefault();
+        buyUpgrade(upgradeId);
+      }
+    },
+    { signal: events.signal },
+  );
+
+  const autoPause = () => {
+    if (game?.phase === 'playing') {
+      game.pause();
+      keys.reset();
+      entry.reset();
+      renderPlay();
+    }
+  };
+  window.addEventListener('pagehide', autoPause, { signal: events.signal });
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) autoPause();
+    },
+    { signal: events.signal },
+  );
+
+  syncSetupControls();
+  showSetup();
+
+  return {
+    node,
+    dispose() {
+      events.abort();
+      stopLoop();
+      closeAudio();
+      clearUpgradePulses();
+      queueObserver.disconnect();
+      setHomePlaying(false);
+      split.dispose();
+      entry.dispose();
+      scene.dispose();
+      setupDog.dispose();
+      resultDog.dispose();
+    },
+  };
+}

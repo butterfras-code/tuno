@@ -2,11 +2,11 @@ import { musicalSeconds, quarterPulse } from '../../../music/tempo.ts';
 import { pitchedEvent, quarterBeats, validateAuto } from './auto-every.ts';
 import type { AutoSettings } from './auto-every.ts';
 import { handCode, validFingering, canonicalFingering } from '../../../shared/input/fingering-code.ts';
-import { acceptsFingering, acceptsKeyboard, fingeringFor } from '../domain/fingering.ts';
+import { acceptsNote, fingeringFor } from '../domain/fingering.ts';
 import type { FingeringConfiguration, NoteAnswer } from '../domain/fingering.ts';
 import { ALGORITHM_VERSION, activePool, initialAdaptive, learn, observe, selectAdaptive } from './adaptive.ts';
 import type { Learning, NoteHistory, AdaptiveState } from './adaptive.ts';
-import { chromatic, diatonic, pitchLabel, sameAnswer, spelling } from '../domain/notation.ts';
+import { chromatic, diatonic, pitchLabel, spelling } from '../domain/notation.ts';
 import type { WrittenPitch } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 export class ShuffledBag {
@@ -118,10 +118,7 @@ export class Practice {
     return true;
   }
   private accepts(pitch: WrittenPitch, answer: NoteAnswer) {
-    if (!('kind' in answer)) return sameAnswer(pitch,answer);
-    if (answer.kind === 'keyboard') return Number.isInteger(answer.note) && answer.note >= 12 && answer.note <= 119 && acceptsKeyboard(pitch,answer);
-    const config = fingeringFor(answer.instrument ?? this.preset.instrument,4);
-    return !!config && validFingering(answer.code) && acceptsFingering(config,pitch,answer.code);
+    return acceptsNote(pitch, answer, this.preset.instrument);
   }
   private normalizedAnswer(answer: NoteAnswer): NoteAnswer {
     if (!('kind' in answer)) return {letter:answer.letter,accidental:answer.accidental};

@@ -1,0 +1,820 @@
+.yard-guard-view {
+  max-width: 94rem;
+  margin: 0.5rem auto;
+}
+
+.yard-guard-view [hidden] {
+  display: none !important;
+}
+
+#home.yard-guard-playing {
+  max-width: 96rem;
+  padding: 8px 14px 12px;
+}
+
+#home.yard-guard-playing .app-header {
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+#home.yard-guard-playing .app-header .wordmark {
+  font-size: clamp(20px, 2.5vw, 28px);
+}
+
+#home.yard-guard-playing .app-header .tagline {
+  display: none;
+}
+
+#home.yard-guard-playing .suite-footer {
+  margin-top: 8px;
+}
+
+body:has(#home.yard-guard-playing) .theme-garland {
+  display: none;
+}
+
+.yard-setup,
+.yard-play,
+.yard-result {
+  padding: clamp(0.65rem, 1.8vw, 1.35rem);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.yard-setup {
+  max-width: 60rem;
+  margin-inline: auto;
+}
+
+.yard-setup .activity-setup-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 0.75rem;
+}
+
+.yard-setup .start-split {
+  width: 100%;
+}
+
+.yard-setup .preset-preview-scene {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.yard-setup .preset-preview {
+  flex: 1;
+  min-width: 0;
+}
+
+.yard-setup .preset-preview-companion .uno {
+  width: clamp(5rem, 12vw, 9.5rem);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.yard-setup-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 0.9rem;
+  margin-block: 0.35rem 0.4rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.yard-timer-group {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--color-tint);
+}
+
+.yard-timer-pill {
+  justify-content: center;
+  min-height: 48px;
+  padding-inline: 14px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 700;
+}
+
+.yard-timer-pill[aria-pressed='true'] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 1px 4px var(--color-shadow);
+}
+
+.yard-adaptive-toggle {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 1.5px solid var(--color-line);
+  background: var(--color-canvas);
+  line-height: 1.15;
+}
+
+.yard-adaptive-toggle strong {
+  font-size: 14px;
+}
+
+.yard-adaptive-sub {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.yard-adaptive-toggle[aria-pressed='true'] {
+  border-color: var(--color-teal);
+  background: color-mix(in srgb, var(--color-teal) 12%, var(--color-surface));
+}
+
+.yard-adaptive-toggle[aria-pressed='true'] .yard-adaptive-sub {
+  color: var(--color-teal);
+}
+
+.yard-multiplier-preview {
+  margin: 0 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--color-tint);
+  color: var(--color-accent);
+  font: 700 14px/1.2 var(--font-heading);
+}
+
+/* --- Active Play --- */
+
+.yard-play {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.yard-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.yard-hud-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.yard-hud-timer {
+  font: 800 clamp(1.1rem, 2.2vw, 1.5rem)/1 var(--font-heading);
+  color: var(--color-ink);
+}
+
+.yard-hud-wave {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-tint);
+  color: var(--color-accent);
+  font: 700 13px/1.2 var(--font-heading);
+}
+
+.yard-hud-treats {
+  font: 800 clamp(1rem, 2vw, 1.35rem)/1 var(--font-heading);
+  color: var(--color-teal);
+}
+
+.yard-hud-mult {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-teal) 14%, var(--color-surface));
+  color: var(--color-teal);
+  font: 800 13px/1.2 var(--font-heading);
+}
+
+.yard-hud-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.yard-hud-actions .control {
+  min-height: 48px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+.yard-range-btn.is-nudged {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+  color: var(--color-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+.yard-play-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.yard-arena,
+.yard-reading {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.yard-stage-wrap {
+  position: relative;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+}
+
+.yard-scene {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1000 / 540;
+  max-height: clamp(14rem, 43vh, 25rem);
+  background: var(--color-uno-window-sky);
+  user-select: none;
+}
+
+.yard-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.yard-dogs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.yard-dog-slot {
+  position: absolute;
+  bottom: 4%;
+  width: clamp(2.6rem, 11.5%, 6.2rem);
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  transition: transform 420ms ease-in, opacity 420ms ease-in;
+}
+
+.yard-dog-slot .uno {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.yard-dog-slot.is-bonked {
+  animation: yard-bonk 280ms ease-out;
+}
+
+.yard-dog-slot.is-stunned .uno {
+  filter: saturate(0.7);
+}
+
+.yard-dog-slot.is-retreating {
+  transform: translateX(260%) scale(0.82);
+  opacity: 0;
+}
+
+.yard-stun-stars {
+  position: absolute;
+  top: 22%;
+  font: 800 13px/1 var(--font-heading);
+  color: var(--color-destructive);
+  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  padding: 2px 5px;
+  border-radius: 999px;
+}
+
+.yard-patience-bone {
+  width: 96%;
+  height: auto;
+  filter: drop-shadow(0 1px 2px var(--color-shadow));
+}
+
+.yard-bone-track {
+  fill: var(--color-surface);
+}
+
+.yard-bone-fill {
+  fill: var(--color-teal);
+  transition: width 160ms ease-out, fill 180ms ease;
+}
+
+.yard-patience-bone[data-level='mid'] .yard-bone-fill {
+  fill: #d99b26;
+}
+
+.yard-patience-bone[data-level='low'] .yard-bone-fill {
+  fill: var(--color-destructive);
+}
+
+.yard-bone-outline {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 2.5;
+}
+
+.yard-pause-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  background: color-mix(in srgb, var(--color-canvas) 78%, transparent);
+  backdrop-filter: blur(3px);
+}
+
+.yard-pause-overlay h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+}
+
+/* --- Upgrades & Abilities --- */
+
+.yard-upgrades {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.yard-upgrade-btn {
+  --upgrade-pulse-color: var(--color-teal);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 8px;
+  text-align: left;
+  line-height: 1.15;
+  border: 1.5px solid var(--color-line);
+  background: var(--color-canvas);
+}
+
+.yard-upgrade-btn[data-upgrade='fermata'] {
+  --upgrade-pulse-color: #d7a12f;
+}
+
+.yard-upgrade-btn[data-upgrade='fortissimo'] {
+  --upgrade-pulse-color: var(--color-accent);
+}
+
+.yard-upgrade-btn.is-activated {
+  position: relative;
+  z-index: 1;
+  animation: yard-upgrade-flash 480ms ease-out;
+}
+
+.yard-upgrade-btn[data-affordable='true']:not(:disabled) {
+  border-color: var(--color-teal);
+  background: color-mix(in srgb, var(--color-teal) 10%, var(--color-surface));
+}
+
+.yard-upgrade-btn[data-affordable='true']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-teal) 18%, var(--color-surface));
+}
+
+.yard-upgrade-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.yard-upgrade-key {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--color-keycap-line);
+  border-radius: 4px;
+  background: var(--color-keycap-bg);
+  color: var(--color-keycap-ink);
+  font: 800 11px/1 var(--font-heading);
+}
+
+.yard-upgrade-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.yard-upgrade-cost {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  color: var(--color-teal);
+  font: 800 11px/1.1 var(--font-heading);
+  font-variant-numeric: tabular-nums;
+  transform-origin: right center;
+}
+
+.yard-upgrade-btn.is-activated .yard-upgrade-cost {
+  animation: yard-upgrade-cost-pop 480ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.yard-upgrade-detail {
+  display: block;
+  font-size: 11px;
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform-origin: left center;
+}
+
+.yard-upgrade-btn.is-activated .yard-upgrade-detail {
+  animation: yard-upgrade-detail-pop 480ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+/* --- Note Queue Staff & Entry --- */
+
+.yard-queue-panel {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-canvas);
+  min-width: 0;
+}
+
+.yard-queue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 12px;
+  color: var(--color-muted);
+  font-weight: 700;
+}
+
+.yard-streak-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-teal) 14%, var(--color-surface));
+  color: var(--color-teal);
+  font-weight: 800;
+}
+
+.yard-queue-staff .staff-queue {
+  width: 100%;
+  height: clamp(6.2rem, 19vh, 11.5rem);
+  min-height: 0;
+}
+
+.queue-active-halo {
+  fill: var(--color-teal);
+  fill-opacity: 0.14;
+  stroke: none;
+}
+
+.queue-active-halo[data-wrong='true'] {
+  fill: var(--color-destructive);
+  fill-opacity: 0.22;
+  stroke: none;
+}
+
+.queue-note--active {
+  color: var(--color-ink);
+}
+
+.queue-note--upcoming {
+  color: var(--color-muted);
+}
+
+.yard-notice {
+  margin: 0;
+  min-height: 1.4em;
+  font: 700 13.5px/1.3 var(--font-body);
+  color: var(--color-muted);
+}
+
+.yard-notice:empty {
+  display: none;
+}
+
+.yard-notice[data-tone='warn'] {
+  color: var(--color-feedback-revise);
+}
+
+.yard-notice[data-tone='good'] {
+  color: var(--color-teal);
+}
+
+.yard-play .interaction-selector,
+.yard-play .notes-mic-controls,
+.yard-play .notes-mic-status {
+  display: none;
+}
+
+.yard-play .note-entry {
+  margin: 0;
+  min-width: 0;
+}
+
+.yard-play .input-workspace {
+  min-width: 0;
+}
+
+.yard-play .answer-preview {
+  margin-bottom: 0;
+}
+
+.yard-result {
+  max-width: 44rem;
+  margin-inline: auto;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+}
+
+.yard-result .uno {
+  width: clamp(5rem, 14vw, 8.5rem);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.yard-result-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.6rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: var(--radius-card);
+  background: var(--color-canvas);
+  text-align: left;
+}
+
+.yard-result-stats dt {
+  font-size: 12px;
+  color: var(--color-muted);
+  font-weight: 700;
+}
+
+.yard-result-stats dd {
+  margin: 2px 0 0;
+  font: 800 16px/1.2 var(--font-heading);
+}
+
+.yard-result-best {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-accent);
+}
+
+@keyframes yard-bonk {
+  0%, 100% { transform: translateX(-50%); }
+  25% { transform: translateX(calc(-50% - 6px)) rotate(-4deg); }
+  75% { transform: translateX(calc(-50% + 6px)) rotate(4deg); }
+}
+
+@keyframes yard-upgrade-flash {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    border-color: var(--upgrade-pulse-color);
+    background: color-mix(in srgb, var(--upgrade-pulse-color) 32%, var(--color-surface));
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--upgrade-pulse-color) 45%, transparent);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.03);
+    border-color: var(--upgrade-pulse-color);
+    background: color-mix(in srgb, var(--upgrade-pulse-color) 26%, var(--color-surface));
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--upgrade-pulse-color) 20%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--upgrade-pulse-color) 0%, transparent);
+  }
+}
+
+@keyframes yard-upgrade-cost-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.28);
+    background: var(--upgrade-pulse-color);
+    border-color: var(--upgrade-pulse-color);
+    color: var(--color-surface);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes yard-upgrade-detail-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.14);
+    color: var(--upgrade-pulse-color);
+    font-weight: 800;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yard-dog-slot,
+  .yard-bone-fill {
+    transition: none;
+  }
+  .yard-dog-slot.is-bonked,
+  .yard-upgrade-btn.is-activated,
+  .yard-upgrade-btn.is-activated .yard-upgrade-cost,
+  .yard-upgrade-btn.is-activated .yard-upgrade-detail {
+    animation: none;
+  }
+  .yard-upgrade-btn.is-activated {
+    opacity: 1;
+    border-color: var(--upgrade-pulse-color);
+    background: color-mix(in srgb, var(--upgrade-pulse-color) 22%, var(--color-surface));
+  }
+}
+
+/* --- Tablet & Mobile Stack (< 960px) --- */
+@media (max-width: 960px) {
+  .yard-play-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+
+  .yard-arena,
+  .yard-reading {
+    display: contents;
+  }
+
+  .yard-stage-wrap {
+    order: 1;
+  }
+
+  .yard-queue-panel {
+    order: 2;
+  }
+
+  .yard-notice {
+    order: 3;
+  }
+
+  .yard-play .note-entry {
+    order: 4;
+  }
+
+  .yard-upgrades {
+    order: 5;
+  }
+
+  .yard-scene {
+    max-height: clamp(8rem, 22vh, 13.5rem);
+  }
+
+  .yard-queue-staff .staff-queue {
+    height: clamp(4.6rem, 13vh, 7.5rem);
+  }
+}
+
+@media (max-width: 600px) {
+  #home.yard-guard-playing {
+    padding: 4px 8px 8px;
+  }
+
+  #home.yard-guard-playing .app-header {
+    margin-bottom: 4px;
+  }
+
+  #home.yard-guard-playing .app-header .control {
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  #home.yard-guard-playing .suite-footer .information-navigation {
+    margin-inline: 0;
+  }
+
+  .yard-play .answer-rows {
+    display: block;
+  }
+
+  .yard-play .answer-key-hints {
+    display: none;
+  }
+
+  .yard-play .answers {
+    min-width: 0;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: repeat(3, 48px);
+    gap: 4px 2px;
+  }
+
+  .yard-play .answer {
+    min-width: 0;
+    min-height: 48px;
+    padding: 6px 0;
+    font-size: 15px;
+    grid-column: var(--answer-compact-column) !important;
+  }
+
+  .yard-play .answer[data-repeat='true'] {
+    display: none;
+  }
+
+  .yard-setup .activity-setup-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .yard-setup .preset-preview-scene {
+    flex-wrap: wrap;
+  }
+
+  .yard-multiplier-preview {
+    margin-left: 0;
+  }
+
+  .yard-play {
+    padding: 0.45rem;
+    gap: 0.35rem;
+  }
+
+  .yard-hud {
+    gap: 0.3rem 0.5rem;
+    padding-bottom: 0.35rem;
+  }
+
+  .yard-hud-actions .control {
+    padding: 4px 9px;
+    font-size: 13px;
+  }
+
+  .yard-scene {
+    max-height: clamp(7.2rem, 20vh, 11rem);
+  }
+
+  .yard-upgrades {
+    gap: 0.3rem;
+  }
+
+  .yard-upgrade-btn {
+    padding: 4px 6px;
+  }
+
+  .yard-upgrade-key {
+    display: none;
+  }
+
+  .yard-upgrade-name {
+    font-size: 12px;
+  }
+
+  .yard-queue-panel {
+    padding: 0.3rem 0.4rem;
+  }
+
+  .yard-queue-staff .staff-queue {
+    height: clamp(4.2rem, 11.5vh, 6rem);
+  }
+}
+
+@media (max-width: 360px) {
+  .yard-upgrade-cost {
+    padding: 1px 4px;
+    font-size: 10px;
+  }
+
+  .yard-upgrade-detail {
+    font-size: 10px;
+  }
+}

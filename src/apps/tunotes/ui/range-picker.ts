@@ -37,7 +37,7 @@ function instrumentIcon(asset: string) {
 export type CopyPlayers = () => readonly { id: string; name: string; preset: PresetSource }[];
 
 /** Guided visual range and exercise chooser. */
-export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers) {
+export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true) {
   let screen: 'home' | 'Clef' | 'Instrument' | 'Custom' | 'Presets' | 'Adaptive' | 'Players' = 'home';
   let contextName: string | undefined;
   let myPresets = false;
@@ -126,7 +126,9 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     for (const preset of available) {
       const ordered = [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
       const low = ordered[0]!, high = ordered.at(-1)!;
-      const tile = control('',() => { pendingPreset = preset.id; pendingName.textContent = preset.name; show('Adaptive'); });
+      const tile = control('',() => {
+        if (!allowAdaptive) { selectPreset(preset.id,false,showSignature); dialog.close(); return; }
+        pendingPreset = preset.id; pendingName.textContent = preset.name; show('Adaptive'); });
       tile.classList.add('range-picker-choice'); tile.dataset.presetId = preset.id;
       tile.append(el('strong','',myPresets ? preset.name : preset.name.split(' — ')[1] ?? preset.name),renderRangeStaff(low,high,preset.clef,preset.key,preset.keyless,showSignature));
       presetChoices.append(tile);
@@ -231,7 +233,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   choices.append(savedChoice);
   if (copyPlayers) {
     const copyChoice = control('',() => { renderPlayers(); show('Players'); });
-    copyChoice.classList.add('range-picker-choice');
+    copyChoice.classList.add('range-picker-choice','copy-player-choice');
     const icon = savedIcon.cloneNode(true) as SVGElement;
     icon.querySelector('path')!.setAttribute('d','M24 22h30v34H24Z M40 22V8H10v34h14');
     copyChoice.append(icon,el('strong','','Copy from player')); choices.append(copyChoice);

@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
+
+const engine = process.env.TUNO_BROWSER || 'chromium';
+const browser = await ({chromium,firefox})[engine].launch();
+const host = await hostBuild();
+const out = 'dist/validation/hot-dog-' + engine;
+await mkdir(out,{recursive:true});
+try {
+  const page = await browser.newPage({viewport:viewportProfiles[0].viewport});
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(new URL('/arcade/',host.url).href);
+  await page.getByRole('link',{name:'Play Hot Dog'}).click();
+  const go = page.getByRole('button',{name:'Start relay'});
+  const play = page.locator('.relay-play');
+  const speed = page.getByRole('combobox',{name:'Speed up by'});
+  const startingTempo = page.getByRole('spinbutton',{name:'Start at (BPM)'});
+  assert.equal(await startingTempo.inputValue(),'60');
+  assert.equal(await speed.inputValue(),'Classic');
+  assert.equal(await page.getByRole('button',{name:'Same notes for all'}).getAttribute('aria-pressed'),'true');
+  async function capture(profile, state) {
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),profile.id+' '+state);
+    await page.screenshot({path:out+'/'+profile.id+'-'+state+'.png'});
+  }
+  for (const profile of viewportProfiles) {
+    await go.waitFor();
+    if (profile !== viewportProfiles[0]) await page.setViewportSize(profile.viewport);
+    await page.evaluate(() => scrollTo(0,0));
+    const startBox = await startingTempo.boundingBox(), speedBox = await speed.boundingBox();
+    assert.ok(startBox && speedBox && Math.abs(startBox.y - speedBox.y) <= 1 && startBox.x + startBox.width < speedBox.x,
+      profile.id + ' starting tempo and speed increase share a row');
+    await capture(profile,'setup');
+    await page.getByRole('button',{name:'Choose notes',exact:true}).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.waitFor();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const bounds = await dialog.boundingBox();
+    assert.ok(bounds && bounds.x >= -1 && bounds.y >= -1 &&
+      bounds.x+bounds.width <= profile.viewport.width+1 && bounds.y+bounds.height <= profile.viewport.height+1, profile.id+' dialog bounds '+JSON.stringify(bounds));
+    await capture(profile,'picker');
+    await page.keyboard.press('Escape');
+    const presets = ['Classic','Steady','Gentle','Zoomies'];
+    await speed.selectOption(presets[viewportProfiles.indexOf(profile) % presets.length]);
+    await startingTempo.fill('88');
+    await go.click();
+    await play.locator('.notehead').waitFor();
+    assert.match(await play.locator('.relay-stats').textContent(),/Round 1 · 88 BPM/);
+    await capture(profile,'play');
+    // Default treble range contains natural notes only.
+    await play.getByRole('button',{name:'F♯',exact:true}).first().click();
+    await page.getByRole('heading',{name:'Player 2 wins!'}).waitFor();
+    await capture(profile,'results');
+    await page.getByRole('button',{name:'Play Again'}).click();
+    await play.locator('.notehead').waitFor();
+    await play.getByRole('button',{name:'Change Settings'}).click();
+    assert.equal(await startingTempo.inputValue(),'88');
+    await startingTempo.fill('60');
+    await speed.selectOption('Classic');
+  }
+  await page.getByRole('button',{name:'Notes per player',exact:true}).click();
+  const editPlayer = i => page.getByRole('button',{name:'Edit Player '+i,exact:true}).click();
+  const done = () => page.getByRole('button',{name:'Done',exact:true}).click();
+  await editPlayer(1);
+  await page.getByLabel('Player name').fill('Jordan');
+  async function onlyNote(label) {
+    const pool = page.locator('.relay-setup .memory-pool');
+    if (!await pool.evaluate(details => details.open)) await pool.locator('summary').click();
+    for (const b of await pool.getByRole('button').all())
+      if ((await b.textContent() === label) !== (await b.getAttribute('aria-pressed') === 'true')) await b.click();
+    assert.match(await pool.locator('summary').textContent(), /1 of/);
+  }
+  await onlyNote('E4');
+  await done();
+  await page.getByRole('button',{name:'Copy to all'}).click();
+  await page.getByLabel('Choose player').selectOption('1');
+  await editPlayer(2);
+  assert.match(await page.locator('.relay-editor .memory-pool summary').textContent(),/1 of/);
+  await page.getByLabel('Player name').fill('Riley');
+  await page.getByRole('combobox',{name:'Instrument',exact:true}).selectOption('trumpet-bb');
+  await onlyNote('C4');
+  await page.getByLabel('Input method').selectOption('mic'); await done();
+  await speed.selectOption('Custom');
+  await startingTempo.fill('74');
+  await page.getByLabel('Minimum turns').fill('2');
+  await speed.selectOption('Classic');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  for (const profile of viewportProfiles) {
+    await page.setViewportSize(profile.viewport);
+    await page.evaluate(() => scrollTo(0,0));
+    await capture(profile,'custom');
+    await editPlayer(2); await capture(profile,'editor'); await done();
+  }
+  await speed.selectOption('Custom');
+  await page.evaluate(() => {
+    window.clicks = [];
+    window.cues = [];
+    const start = OscillatorNode.prototype.start;
+    const stop = OscillatorNode.prototype.stop;
+    OscillatorNode.prototype.start = function(at) {
+      if (this.type === 'triangle') window.clicks.push({voice:this,time:at,hz:this.frequency.value});
+      if (this.type === 'sine') window.cues.push({time:at,hz:this.frequency.value});
+      return start.call(this,at);
+    };
+    OscillatorNode.prototype.stop = function(at) {
+      const click = window.clicks.find(c => c.voice === this);
+      if (click && this.context.currentTime < click.time && (at ?? 0) <= click.time) click.cancelled = true;
+      return stop.call(this,at);
+    };
+    window.hz = 0;
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new AudioContext();
+      window.capture = ctx.createMediaStreamDestination().stream;
+      return window.capture;
+    };
+    AnalyserNode.prototype.getFloatTimeDomainData = function(buffer) {
+      for (let i=0; i<buffer.length; i++) buffer[i] = .2*Math.sin(2*Math.PI*window.hz*i/this.context.sampleRate);
+    };
+  });
+  await go.click();
+  await play.locator('.notehead').waitFor();
+  await play.locator('.relay-beats').filter({hasText:'3'}).waitFor();
+  await page.keyboard.press('e');
+  await page.getByRole('heading',{name:'Riley',exact:true}).waitFor();
+  const clicks = await page.evaluate(() => window.clicks.filter(c => !c.cancelled).slice(0,3).map(c => [c.time,c.hz]));
+  assert.deepEqual(clicks.map(c => c[1]),[1500,1000,1500], 'beat one, regular beat, next player’s beat one');
+  assert.ok(Math.abs(clicks[2][0]-clicks[1][0]-60/74) < .00001, 'accent stays on the continuous clock');
+  await page.evaluate(() => { window.hz = 233.08188; }); // Sounding B-flat 3, written trumpet C4.
+  await page.getByRole('heading',{name:'Jordan',exact:true}).waitFor();
+  await page.getByText('Andante Airedale',{exact:true}).waitFor();
+  assert.match(await play.locator('.relay-stats').textContent(),/Round 2 · 79 BPM/);
+  const cues = await page.evaluate(() => window.cues);
+  assert.deepEqual(cues.map(c => c.hz),[659,659,523,784], 'one chime per pass, then two rising tones on speed-up');
+  assert.ok(cues[3].time - cues[2].time >= .09, 'speed-up tones are distinct');
+  await page.keyboard.press('e');
+  await page.getByRole('heading',{name:'Riley',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Jordan wins!'}).waitFor(); // Carrying the same note cannot pass again.
+  assert.match(await page.locator('.relay-result li').textContent(),/Riley · Time ran out/);
+  assert.ok(await page.evaluate(() => window.capture.getTracks().every(t => t.readyState === 'ended')));
+  await page.getByText('Offline ready',{exact:true}).waitFor();
+  await page.context().setOffline(true);
+  await page.reload();
+  assert.equal(await startingTempo.inputValue(),'74');
+  assert.equal(await speed.inputValue(),'Custom');
+  assert.equal(await page.getByRole('button',{name:'Notes per player',exact:true}).getAttribute('aria-pressed'),'true');
+  await page.getByLabel('Choose player').selectOption('1');
+  await editPlayer(2);
+  assert.equal(await page.getByLabel('Input method').inputValue(),'mic');
+  assert.equal(await page.getByRole('combobox',{name:'Instrument',exact:true}).inputValue(),'trumpet-bb');
+  await done();
+  await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied','NotAllowedError'); }; });
+  await go.click();
+  await page.getByText(/Microphone permission denied/).waitFor();
+  await page.getByRole('button',{name:'Same notes for all',exact:true}).click();
+  await page.getByRole('button',{name:'Edit shared settings'}).click();
+  await page.getByRole('combobox',{name:'Instrument',exact:true}).selectOption('trumpet-bb');
+  await onlyNote('E4');
+  await page.getByLabel('Input method').selectOption('trumpet-bb'); await done();
+  await go.click(); await play.locator('.notehead').waitFor();
+  await page.keyboard.down('j'); await page.keyboard.down('k');
+  await page.getByRole('heading',{name:'Player 2',exact:true}).waitFor();
+  await page.keyboard.up('j'); await page.keyboard.up('k');
+  await page.keyboard.down('j'); // Let the unfinished chord settle as a wrong answer.
+  await page.getByRole('heading',{name:'Player 1 wins!'}).waitFor(); await page.keyboard.up('j');
+  assert.match(await page.locator('.relay-result li').textContent(),/Player 2 · Wrong note/);
+  await page.locator('.relay-result').getByRole('button',{name:'Change Settings'}).click();
+  await page.getByRole('button',{name:'Notes per player',exact:true}).click();
+  const add = page.getByRole('button',{name:'Add player',exact:true});
+  assert.ok(await page.getByRole('button',{name:'Remove Player 1'}).isDisabled());
+  await add.click(); await done();
+  await page.getByRole('button',{name:'Remove Player 3'}).click();
+  assert.equal(await page.getByLabel('Choose player').locator('option').count(),2);
+  await add.click(); await done();
+  await page.getByLabel('Choose player').selectOption('0'); await editPlayer(1);
+  await page.getByLabel('Player name').fill('W'.repeat(40)); await done();
+  await page.getByLabel('Choose player').selectOption('1');
+  await editPlayer(2); await page.getByLabel('Input method').selectOption('names'); await done();
+  await page.setViewportSize(viewportProfiles.find(p => p.id === 'narrow').viewport);
+  await go.click(); await play.locator('.notehead').waitFor();
+  await play.getByRole('button',{name:'F♯',exact:true}).first().click();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'long player name in elimination feedback');
+  assert.deepEqual(errors,[]);
+  console.log('Hot Dog passed across '+viewportProfiles.length+' profiles in '+engine);
+} finally { await browser.close(); await host.close(); }

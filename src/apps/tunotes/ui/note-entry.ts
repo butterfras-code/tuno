@@ -5,7 +5,7 @@ import { fingeringResize, type FingerPosition, type FingerSize } from '../../../
 import { fingeringInput } from '../../../shared/input/fingering-input.ts';
 import { fingerSpacing, spacingPresets } from '../../../shared/input/fingering-layout.ts';
 import type { FingerSpacing } from '../../../shared/input/fingering-layout.ts';
-import { FingeringPolicy } from '../engine/fingering-policy.ts';
+import { FingeringPolicy, type FingeringTiming } from '../engine/fingering-policy.ts';
 import { fingeringFor } from '../domain/fingering.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { chromatic } from '../domain/notation.ts';
@@ -39,7 +39,10 @@ export type InputState = Readonly<{
 /** Shared entry surface and feedback lifecycle for every note-reading mode. */
 export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => void, options: {
   concurrentPointers?: boolean;
+  submitOnPress?: boolean;
+  fingeringTiming?: FingeringTiming;
   fingering?: boolean;
+  allowMic?: boolean;
   shared?: boolean;
   timedPrompts?: () => boolean;
   currentPitch?: () => WrittenPitch | undefined;
@@ -48,10 +51,11 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   showKeySignature: () => boolean | undefined;
   disableGuidance: () => void;
 }) {
+  const allowMic = options.allowMic !== false;
   const inputListeners = new Set<() => void>();
   const notifyInput = () => { for (const listener of inputListeners) listener(); };
   const microphone = microphoneInput(accept, notifyInput);
-  const answers = answerControls(accept, options.concurrentPointers);
+  const answers = answerControls(accept, options);
   const feedback = answerFeedback();
   const status = el('p', 'feedback'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const statusText = el('span');
@@ -82,7 +86,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const instrumentStorageKey = 'tunotes:input-instrument';
   const saveInputPreference = () => {
     if (!options.fingering || options.shared) return;
-    const savedMode: InputMode = method === 'names' || method === 'mic' ? method : 'instrument';
+    const savedMode: InputMode = method === 'names' || (allowMic && method === 'mic') ? method : 'instrument';
     try {
       localStorage.setItem(methodStorageKey, savedMode);
       if (instrumentChosen) localStorage.setItem(instrumentStorageKey, selectedInstrument.value);
@@ -93,7 +97,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       const savedMode = localStorage.getItem(methodStorageKey);
       const savedInst = instruments.find(item => item.value === localStorage.getItem(instrumentStorageKey));
       if (savedInst) { selectedInstrument = savedInst; instrumentChosen = true; }
-      if (savedMode === 'mic') method = 'mic';
+      if (savedMode === 'mic' && allowMic) method = 'mic';
       else if (savedMode === 'instrument') method = selectedInstrument.instrument ? 'fingering' : 'keyboard';
     } catch { /* Session-only preference. */ }
   }
@@ -104,6 +108,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   methodSelector.setAttribute('role', 'group'); methodSelector.setAttribute('aria-label', 'Answer method');
   const methodButtons = new Map<string, HTMLButtonElement>();
   const selectMode = (next: InputMode) => {
+    if (next === 'mic' && !allowMic) next = 'names';
     if (next === 'instrument') {
       const target = selectedInstrument.instrument ? 'fingering' : 'keyboard';
       if (method === target && instrumentChosen) return;
@@ -142,6 +147,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   };
   for (const [value, title] of [['names', 'Note Names'], ['instrument', 'Instrument'], ['mic', 'Mic']] as const) {
     const button = el('button', 'control', title); button.type = 'button';
+    if (value === 'mic' && !allowMic) button.hidden = true;
     button.addEventListener('click', () => {
       if (value === 'instrument') {
         reset();
@@ -162,7 +168,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     methodButtons.set(value, button); methodSelector.append(button);
   }
   const interactionBody = el('div', 'interaction-body');
-  const policy = new FingeringPolicy((code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token));
+  const policy = new FingeringPolicy((code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token), options.fingeringTiming);
   let configuration: ReturnType<typeof fingeringFor>;
   let fingers = fingeringInput([], (code, intentional) => policy.change(code, intentional));
   const keyboard = keyboardAnswers(accept);
@@ -353,6 +359,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     mic: microphone.getSnapshot(),
   });
   const refreshMethod = () => {
+    if (!allowMic && method === 'mic') method = 'names';
     const active = supported && method === 'fingering';
     answers.node.hidden = active || method === 'keyboard' || method === 'mic'; fingeringPanel.hidden = !active;
     microphone.enable(method === 'mic');
@@ -408,11 +415,15 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   // Keep controls and their live announcement together in every mode.
   node.append(feedback.node);
   return {
-    ...answers, node, feedback, status, reset, resetGestures, syncPreset,
+    ...answers, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
     getInputState,
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
+    startMic: microphone.start, micState: microphone.getSnapshot,
+    get fingeringAttackStart() { return policy.attackStart; },
+    get micAttackStart() { return microphone.attackStart; },
     toggleMic() {
+      if (!allowMic) return;
       if (method !== 'mic') selectMode('mic');
       microphone.toggle();
     },

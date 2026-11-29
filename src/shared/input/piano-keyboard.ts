@@ -34,7 +34,8 @@ export function pianoKeyboard(options: {
     const key = el('button'); key.type = 'button';
     key.addEventListener('click', event => {
       if (options.enabled?.() === false) return;
-      if (suppressClick && event.detail !== 0) { suppressClick = false; return; }
+      // Momentary keys already sound on pointerdown, even when several touches overlap.
+      if (event.detail !== 0 && (!options.sustain || suppressClick)) { suppressClick = false; return; }
       options.press(note());
     });
     key.addEventListener('pointerdown', event => {

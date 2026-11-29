@@ -1,9 +1,9 @@
 import { stringFingerings } from './string-fingering.ts';
 import type { FingerPosition } from '../../../shared/input/held-fingers.ts';
-import { chromatic } from './notation.ts';
+import { chromatic, sameAnswer } from './notation.ts';
 import type { AnswerSpelling, WrittenPitch } from './notation.ts';
 
-import { OPEN_FINGERING, parseFingering, handCode } from '../../../shared/input/fingering-code.ts';
+import { OPEN_FINGERING, parseFingering, handCode, validFingering } from '../../../shared/input/fingering-code.ts';
 import type { FingeringCode, FingerName } from '../../../shared/input/fingering-code.ts';
 export { OPEN_FINGERING, validFingering } from '../../../shared/input/fingering-code.ts';
 export type { FingeringCode } from '../../../shared/input/fingering-code.ts';
@@ -131,4 +131,11 @@ export const hornFingering: FingeringConfiguration = {
 /** Keyboard answers use written pitch class unless octave matching is requested. */
 export function acceptsKeyboard(pitch: WrittenPitch, answer: KeyboardAnswer): boolean {
   return answer.matchOctave ? chromatic(pitch) === answer.note : chromatic(pitch) % 12 === answer.note % 12;
+}
+
+export function acceptsNote(pitch: WrittenPitch, answer: NoteAnswer, instrument?: string) {
+  if (!('kind' in answer)) return sameAnswer(pitch,answer);
+  if (answer.kind === 'keyboard') return Number.isInteger(answer.note) && answer.note >= 12 && answer.note <= 119 && acceptsKeyboard(pitch,answer);
+  const config = fingeringFor(answer.instrument ?? instrument,4);
+  return !!config && validFingering(answer.code) && acceptsFingering(config,pitch,answer.code);
 }
