@@ -7,6 +7,7 @@ export const FINGERING_SETTLE_MS = 350;
 export interface FingeringTiming {
   matches: (code: FingeringCode) => boolean;
   settleMs: number;
+  boundFromFirstPress?: boolean;
 }
 /** A caller may score matching chords on contact while partial chords settle. */
 export class FingeringPolicy {
@@ -18,15 +19,16 @@ export class FingeringPolicy {
   private releaseOpen = false;
   private submit: (code: FingeringCode, token: PromptToken) => void;
   private timing?: FingeringTiming;
+  attackStart?: number;
   private formingChord = false;
   constructor(submit: (code: FingeringCode, token: PromptToken) => void, timing?: FingeringTiming) {
     this.submit = submit; this.timing = timing;
   }
   private clearTimer() { clearTimeout(this.timer); this.timer = undefined; }
-  cancel() { this.formingChord = false; this.clearTimer(); this.submitted = undefined; this.releaseOpen = false; }
+  cancel() { this.attackStart = undefined; this.formingChord = false; this.clearTimer(); this.submitted = undefined; this.releaseOpen = false; }
   update(token: PromptToken, locked: boolean, primaryOpen = false, overlap = false) {
     const changed = token.session !== this.token?.session || token.prompt !== this.token?.prompt;
-    if (locked || changed && !overlap) { this.clearTimer(); this.formingChord = false; }
+    if (locked || changed && !overlap) { this.attackStart = undefined; this.clearTimer(); this.formingChord = false; }
     if (changed) {
       // Only a still-held answer to the immediately preceding card can release
       // into open. Updating a card never submits by itself.
@@ -47,13 +49,15 @@ export class FingeringPolicy {
     if (!intentional || addedFinger) { this.submitted = undefined; this.releaseOpen = false; }
     const releasedOpen = this.releaseOpen && isOpenFingering(code);
     if (isOpenFingering(code)) { this.releaseOpen = false; this.submitted = undefined; }
-    if (!intentional || this.locked || !this.token) { this.formingChord = false; return; }
+    if (!intentional || this.locked || !this.token) { this.attackStart = undefined; this.formingChord = false; return; }
+    if (this.timing?.boundFromFirstPress && addedFinger) this.attackStart ??= performance.now();
     if (this.timing && addedFinger) this.formingChord = true;
     if (isOpenFingering(code) && !releasedOpen) {
       // Releasing a quick, unfinished chord commits it. Lifting an already scored chord is silent.
       const unfinished = this.formingChord;
       this.formingChord = false;
       if (unfinished) this.submit(previousCode, this.token);
+      this.attackStart = undefined;
       return;
     }
     const token = this.token;
@@ -62,9 +66,13 @@ export class FingeringPolicy {
       this.timer = undefined;
       this.submitted = isOpenFingering(code) ? undefined : token;
       this.submit(code, token);
+      this.attackStart = undefined;
     };
     if (this.timing?.matches(code)) commit();
-    else this.timer = setTimeout(commit, this.timing?.settleMs ?? FINGERING_SETTLE_MS);
+    else {
+      const elapsed = this.attackStart === undefined ? 0 : performance.now() - this.attackStart;
+      this.timer = setTimeout(commit, Math.max(0, (this.timing?.settleMs ?? FINGERING_SETTLE_MS) - elapsed));
+    }
   }
   open() {
     this.cancel();

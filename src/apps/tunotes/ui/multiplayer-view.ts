@@ -1,3 +1,4 @@
+import { rosterIcon } from './roster-icon.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { captureRange, resolveSharedPreset } from '../sharing.ts';
 import type { NotesActivity } from '../sharing.ts';
@@ -12,7 +13,7 @@ import { defaultPreset, fingerprint, clefForPitch, normalizePreset, presets } fr
 import type { Preset } from '../domain/presets.ts';
 import { Challenge, describeRules } from '../engine/challenge.ts';
 import type { ChallengeRules } from '../engine/challenge.ts';
-import { canPair, displayNames, schedule, standings } from '../engine/multiplayer.ts';
+import { MAX_PLAYERS, canPair, displayNames, schedule, standings } from '../engine/multiplayer.ts';
 import type { Format, PlayerEntry } from '../engine/multiplayer.ts';
 import { PressGate } from '../engine/practice.ts';
 import type { PromptToken } from '../engine/practice.ts';
@@ -22,7 +23,8 @@ import { NotesStore } from '../persistence/store.ts';
 import { noteEntry, keyboardGuidanceKey } from './note-entry.ts';
 import { activitySetup } from './activity-setup.ts';
 import { challengeSetup } from './challenge-setup.ts';
-import { button, presetSetup } from './setup.ts';
+import { multiplayerPresetSetup } from './multiplayer-preset-setup.ts';
+import { button } from './setup.ts';
 import { renderStaff } from './staff.ts';
 import { segments } from './range-editor.ts';
 
@@ -47,18 +49,13 @@ export function multiplayerView(store: NotesStore) {
   const setup = el('section','multiplayer-setup');
   const rosterSection = el('section','multiplayer-roster-section');
   const roster = el('div','multiplayer-roster'); roster.setAttribute('role','group'); roster.setAttribute('aria-label','Players');
-  const add = button('Add player',() => { if (players.length < 8 && commitEditor()) openPlayerEditor(newPlayer(players.length+1),true,add); });
+  const add = button('Add player',() => { if (players.length < MAX_PLAYERS && commitEditor()) openPlayerEditor(newPlayer(players.length+1),true,add); });
   add.classList.add('multiplayer-add'); add.textContent = '+'; add.setAttribute('aria-label','Add player');
   const playerMenu = el('div','multiplayer-player-menu'); playerMenu.id = 'multiplayer-player-menu';
   playerMenu.setAttribute('popover','auto'); playerMenu.setAttribute('role','dialog'); playerMenu.setAttribute('aria-label','Choose player');
   rosterSection.append(roster);
   const editor = el('section','multiplayer-editor');
-  const presetUI = presetSetup(store,'multi-',() => players.flatMap((player,index) => {
-    if (player.id === selectedId) return [];
-    const { pool,version,...source } = player.preset;
-    return [{ id: player.id, name: player.name.trim() || `Player ${index+1}`, preset: source }];
-  }));
-  presetUI.setupPresentation(true);
+  const presetUI = multiplayerPresetSetup(store,'multi-',() => players,() => selectedId);
   const setupDog = animatedUno(); setupDog.pose('rest'); presetUI.companion.append(setupDog.node);
   editor.append(presetUI.node);
   const rules = challengeSetup('Multi Player Mode',true); rules.node.hidden = false;
@@ -286,15 +283,6 @@ export function multiplayerView(store: NotesStore) {
     dialog.style.top = `${Math.max(8,Math.min(rect.top,innerHeight-height-8))}px`;
     name.focus(); name.select();
   }
-  function rosterIcon(path: string) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true');
-    svg.setAttribute('focusable','false');
-    const mark = document.createElementNS(svg.namespaceURI,'path');
-    mark.setAttribute('d',path); mark.setAttribute('fill','none'); mark.setAttribute('stroke','currentColor');
-    mark.setAttribute('stroke-width','2'); mark.setAttribute('stroke-linecap','round'); mark.setAttribute('stroke-linejoin','round');
-    svg.append(mark); return svg;
-  }
   function renderSetup() {
     const current = players.find(p => p.id === selectedId) ?? players[0]!; selectedId = current.id;
     const playerName = current.name.trim() || `Player ${players.indexOf(current)+1}`;
@@ -323,7 +311,7 @@ export function multiplayerView(store: NotesStore) {
         if (players.length > 1) playerMenu.append(order);
       } else slot.append(tab);
       const edit = button('',() => { if (commitEditor()) openPlayerEditor(player,false,edit); });
-      edit.append(rosterIcon('M4 16v4h4L20 8l-4-4Z M14 6l4 4'));
+      edit.append(rosterIcon('edit'));
       edit.classList.add('multiplayer-edit'); edit.setAttribute('aria-label',`Edit Player ${index+1}`);
       edit.setAttribute('aria-haspopup','dialog'); slot.append(edit);
       const remove = button('',() => {
@@ -333,7 +321,7 @@ export function multiplayerView(store: NotesStore) {
         renderSetup(); focusSelectedPlayer();
       });
       remove.classList.add('multiplayer-delete'); remove.setAttribute('aria-label',`Remove Player ${index+1}`);
-      remove.disabled = players.length === 1; remove.append(rosterIcon('M6 6l12 12 M18 6L6 18'));
+      remove.disabled = players.length === 1; remove.append(rosterIcon('remove'));
       slot.append(remove);
       if (player.id === selectedId) {
         if (players.length > 1) {
@@ -345,7 +333,7 @@ export function multiplayerView(store: NotesStore) {
         roster.append(slot);
       } else playerMenu.append(slot);
     });
-    add.disabled = players.length >= 8; roster.append(add);
+    add.disabled = players.length >= MAX_PLAYERS; roster.append(add);
     presetUI.loadRange(current.preset);
     refreshSetupInfo();
   }

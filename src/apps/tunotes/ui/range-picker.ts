@@ -233,7 +233,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   choices.append(savedChoice);
   if (copyPlayers) {
     const copyChoice = control('',() => { renderPlayers(); show('Players'); });
-    copyChoice.classList.add('range-picker-choice');
+    copyChoice.classList.add('range-picker-choice','copy-player-choice');
     const icon = savedIcon.cloneNode(true) as SVGElement;
     icon.querySelector('path')!.setAttribute('d','M24 22h30v34H24Z M40 22V8H10v34h14');
     copyChoice.append(icon,el('strong','','Copy from player')); choices.append(copyChoice);

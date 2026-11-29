@@ -415,6 +415,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
     startMic: microphone.start, micState: microphone.getSnapshot,
+    get fingeringAttackStart() { return policy.attackStart; },
     get micAttackStart() { return microphone.attackStart; },
     toggleMic() {
       if (method !== 'mic') selectMode('mic');
