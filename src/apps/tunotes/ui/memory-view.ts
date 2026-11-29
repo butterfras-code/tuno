@@ -1,4 +1,4 @@
-import { createReferenceTone } from '../../../audio/tone.ts';
+import { createReferenceTone } from '../../../shared/audio/tone.ts';
 import { noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';

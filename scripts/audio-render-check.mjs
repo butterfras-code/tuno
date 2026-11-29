@@ -8,7 +8,7 @@ const bundle = await build({ stdin: {
   contents: `import { createTimeline } from './src/music/rhythm.ts';
 import { scheduleClick } from './src/audio/click.ts';
 import { prepareMetronome } from './src/audio/metronome.ts';
-import { createReferenceTone, setToneSound } from './src/audio/tone.ts';
+import { createReferenceTone, setToneSound } from './src/shared/audio/tone.ts';
 window.captureMetronome = async (rate) => {
   const ac = new AudioContext({ sampleRate: rate });
   await ac.resume();

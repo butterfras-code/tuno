@@ -7,7 +7,7 @@ import { cpus, platform, release as osRelease } from 'node:os';
 const bundle = await build({ stdin: {
   contents: `import { detectPitch } from './src/audio/detector.ts';
 import { pitchSignal } from './tests/fixtures/pitch-signal.ts';
-import { createReferenceTone } from './src/audio/tone.ts';
+import { createReferenceTone } from './src/shared/audio/tone.ts';
 import { noteFrequency } from './src/music/pitch.ts';
 window.measure = async () => {
   const times = []; let maxCents = 0;

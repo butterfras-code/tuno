@@ -1,4 +1,4 @@
-import { createReferenceTone, setToneSound } from './tone.ts';
+import { createReferenceTone, setToneSound } from '../shared/audio/tone.ts';
 import { detectPitch } from './detector.ts';
 import { createTapTempo } from '../music/rhythm.ts';
 import { prepareMetronome } from './metronome.ts';
