@@ -25,6 +25,8 @@ try {
     await page.getByRole('button', { name: 'Start Practice', exact: true }).click();
     const staff = page.locator('.practice-play .staff');
     const answers = page.locator('.practice-play .answer-input');
+    // The first animation frame fits the play surface after setup closes.
+    await page.locator('.practice-view.play-stage .practice-play .staff').waitFor();
     const before = { staff: await staff.boundingBox(), answers: await answers.boundingBox() };
     const answer = async () => {
       if (pitch.includes('#')) await page.keyboard.down('ArrowUp');
