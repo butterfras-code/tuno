@@ -157,8 +157,15 @@ try {
     }
     await page.getByRole('link', { name: '← Tools' }).click();
     await page.locator('.launcher-card').first().waitFor();
-    assert.equal(await page.locator('.launcher-card').count(), 3);
+    assert.equal(await page.locator('a.launcher-card').count(), 4);
+    assert.equal(await page.locator('.launcher-card').nth(3).getAttribute('href'), '/arcade/');
   }
+  await page.locator('.launcher-card[href="/arcade/"]').click();
+  await page.reload();
+  assert.equal(await page.locator('h1').textContent(), 'Play Time');
+  assert.equal(await page.getByRole('navigation', {name:'Arcade games'}).getByRole('heading').textContent(), 'Uno Says');
+  await page.getByRole('link', {name:'← Practice tools'}).click();
+  assert.equal(new URL(page.url()).pathname, '/');
   assert.deepEqual(errors, []);
   await context.close();
   console.log('Suite: desktop/mobile, touch/keyboard, direct loads, refresh, history, audio exit, legacy rhythm links and offline routes passed.');

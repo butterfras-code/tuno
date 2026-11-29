@@ -7,6 +7,10 @@ async function writeLauncher(dev) {
   const template = await readFile(new URL('../src/site/index.html', import.meta.url), 'utf8');
   const launcher = template.replace('<link rel="manifest" href="/manifest.webmanifest">', dev ? '' : '<link rel="manifest" href="/manifest.webmanifest">').replace('<!-- styles -->', '<link rel="stylesheet" href="/launcher.css">').replace('<!-- scripts -->', '<script defer src="/launcher.js"></script>');
   await writeFile(new URL('index.html', out), launcher);
+  await mkdir(new URL('arcade/', out), { recursive: true });
+  const arcade = launcher.replace('<main>', '<main data-page="arcade">')
+    .replace(/<title>.*?<\/title>/, '<title>Play Time — tUno Arcade</title>');
+  await writeFile(new URL('arcade/index.html', out), arcade);
 }
 
 /** Static directory entries work on Pages, ordinary hosts, refresh and bookmarks. */
@@ -32,12 +36,14 @@ export async function buildSuite(dev) {
     await launcherContext.rebuild();
   } else await esbuild.build(options);
   const launcher = await readFile(new URL('index.html', out), 'utf8');
+  const arcade = await readFile(new URL('arcade/index.html', out), 'utf8');
   const tune = await readFile(new URL('tune/index.html', out), 'utf8');
   const tuneHtml = tune.replaceAll('href="./', 'href="/tune/').replaceAll('src="./', 'src="/tune/').replaceAll('content="./', 'content="/tune/');
   const rhythmNames = ['rhythm/index.html', 'rhythm/app.js', 'rhythm/app.css'];
   const rhythmBytes = dev ? [] : await Promise.all(rhythmNames.map(name => readFile(new URL(name, out))));
-  const version = createHash('sha256').update(launcher).update(tuneHtml).update(await readFile(new URL('launcher.js', out))).update(await readFile(new URL('launcher.css', out))).update(Buffer.concat(rhythmBytes)).digest('hex').slice(0, 16);
+  const version = createHash('sha256').update(launcher).update(arcade).update(tuneHtml).update(await readFile(new URL('launcher.js', out))).update(await readFile(new URL('launcher.css', out))).update(Buffer.concat(rhythmBytes)).digest('hex').slice(0, 16);
   await writeFile(new URL('index.html', out), launcher.replace('</head>', `<meta name="suite-version" content="${version}"></head>`));
+  await writeFile(new URL('arcade/index.html', out), arcade.replace('</head>', `<meta name="suite-version" content="${version}"></head>`));
   const alias = tuneHtml.replace('</head>', `<meta name="suite-version" content="${version}"></head>`);
   for (const route of ['tone', 'tempo']) {
     await mkdir(new URL(route + '/', out), { recursive: true });
@@ -45,7 +51,7 @@ export async function buildSuite(dev) {
   }
   if (dev) return;
   const release = JSON.parse(await readFile(new URL('../dist/release.json', import.meta.url), 'utf8'));
-  const names = [...Object.keys(release.apps.rhythm.checksums).filter(name => name !== 'sw.js').map(name => 'rhythm/' + name), 'manifest.webmanifest', 'index.html', 'launcher.js', 'launcher.css', 'tone/index.html', 'tempo/index.html', ...Object.keys(release.apps.tuno.checksums).filter(name => name !== 'sw.js').map(name => 'tune/' + name)];
+  const names = [...Object.keys(release.apps.rhythm.checksums).filter(name => name !== 'sw.js').map(name => 'rhythm/' + name), 'manifest.webmanifest', 'index.html', 'launcher.js', 'launcher.css', 'arcade/index.html', 'tone/index.html', 'tempo/index.html', ...Object.keys(release.apps.tuno.checksums).filter(name => name !== 'sw.js').map(name => 'tune/' + name)];
   const integrity = Object.fromEntries(await Promise.all(names.map(async name => [name, 'sha256-' + createHash('sha256').update(await readFile(new URL(name, out))).digest('base64')])));
   const worker = (await readFile(new URL('../src/distribution/service-worker.js', import.meta.url), 'utf8'))
     .replaceAll('__APP_ID__', 'suite').replace('__BUILD_VERSION__', version).replace('__EXCLUDED_PATHS__', JSON.stringify(['notes/', 'prototypes/'])).replace('__RESOURCE_INTEGRITY__', JSON.stringify(integrity));

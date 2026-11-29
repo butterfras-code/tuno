@@ -5,7 +5,7 @@ import { fingeringResize, type FingerPosition, type FingerSize } from '../../../
 import { fingeringInput } from '../../../shared/input/fingering-input.ts';
 import { fingerSpacing, spacingPresets } from '../../../shared/input/fingering-layout.ts';
 import type { FingerSpacing } from '../../../shared/input/fingering-layout.ts';
-import { FingeringPolicy } from '../engine/fingering-policy.ts';
+import { FingeringPolicy, type FingeringTiming } from '../engine/fingering-policy.ts';
 import { fingeringFor } from '../domain/fingering.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { chromatic } from '../domain/notation.ts';
@@ -39,6 +39,8 @@ export type InputState = Readonly<{
 /** Shared entry surface and feedback lifecycle for every note-reading mode. */
 export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => void, options: {
   concurrentPointers?: boolean;
+  submitOnPress?: boolean;
+  fingeringTiming?: FingeringTiming;
   fingering?: boolean;
   shared?: boolean;
   timedPrompts?: () => boolean;
@@ -51,7 +53,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const inputListeners = new Set<() => void>();
   const notifyInput = () => { for (const listener of inputListeners) listener(); };
   const microphone = microphoneInput(accept, notifyInput);
-  const answers = answerControls(accept, options.concurrentPointers);
+  const answers = answerControls(accept, options);
   const feedback = answerFeedback();
   const status = el('p', 'feedback'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const statusText = el('span');
@@ -162,7 +164,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     methodButtons.set(value, button); methodSelector.append(button);
   }
   const interactionBody = el('div', 'interaction-body');
-  const policy = new FingeringPolicy((code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token));
+  const policy = new FingeringPolicy((code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token), options.fingeringTiming);
   let configuration: ReturnType<typeof fingeringFor>;
   let fingers = fingeringInput([], (code, intentional) => policy.change(code, intentional));
   const keyboard = keyboardAnswers(accept);
@@ -412,6 +414,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     getInputState,
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
+    startMic: microphone.start, micState: microphone.getSnapshot,
+    get micAttackStart() { return microphone.attackStart; },
     toggleMic() {
       if (method !== 'mic') selectMode('mic');
       microphone.toggle();

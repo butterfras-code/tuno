@@ -6,7 +6,7 @@ import type { Preset } from '../domain/presets.ts';
 import type { PromptToken } from '../engine/practice.ts';
 
 /** One spelling model for tap targets and keyboard answers. */
-export function answerControls(accept: (answer: AnswerSpelling, token: PromptToken) => void, allowConcurrentPointers = false) {
+export function answerControls(accept: (answer: AnswerSpelling, token: PromptToken) => void, options: { concurrentPointers?: boolean; submitOnPress?: boolean } = {}) {
   const node = el('div', 'answer-input');
   const rows = el('div', 'answer-rows');
   const hints = el('div', 'answer-key-hints');
@@ -68,7 +68,13 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
       values.set(b, value); buttons.push(b); grid.append(b);
       // All displayed spellings accept guesses, including notes outside the exercise pool.
       b.addEventListener('pointerdown', event => {
-        if (gesture || event.button !== 0 || !allowConcurrentPointers && !event.isPrimary || locked || !token || event.timeStamp < since) return;
+        if (event.button !== 0 || locked || !token || event.timeStamp < since) return;
+        if (options.submitOnPress) {
+          event.preventDefault();
+          submit(value);
+          return;
+        }
+        if (gesture || !options.concurrentPointers && !event.isPrimary) return;
         event.preventDefault();
         gesture = { id: event.pointerId, origin: b, token };
         b.setPointerCapture(event.pointerId); highlight(enabled(b) ? b : undefined);
@@ -84,7 +90,7 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
       });
       b.addEventListener('pointercancel', event => { if (gesture?.id === event.pointerId) reset(); });
       b.addEventListener('lostpointercapture', event => { if (gesture?.id === event.pointerId) reset(); });
-      // Pointer submission happens on release; only assistive/programmatic clicks use this path.
+      // Pointer gestures have already been handled. Keep assistive activation available.
       b.addEventListener('click', event => { if (event.detail === 0 && event.timeStamp >= since) submit(value); });
     }
   };

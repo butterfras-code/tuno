@@ -11,6 +11,7 @@ import './workspace.css';
 import './mode-selectors.css';
 import './multiplayer-toolbar.css';
 import { el } from '../../shared/ui/components.ts';
+import { memoryView } from './ui/memory-view.ts';
 import { practiceView } from './ui/practice-view.ts';
 import { multiplayerView } from './ui/multiplayer-view.ts';
 import { playSurface } from './ui/play-surface.ts';
@@ -38,6 +39,26 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   const home = el('main', 'notes-home');
   home.id = 'home';
   home.tabIndex = -1;
+  const offline = el('p');
+  offline.id = 'offline-status';
+  prepareOffline(offline, tunotes);
+  const footer = createAppFooter({ app: tunotes, status: offline });
+  const cleanup = (disposeView: () => void) => {
+    const dispose = () => {
+      disposeView(); session.close();
+      window.removeEventListener('pagehide', suspend); document.removeEventListener('freeze', suspend);
+    };
+    const stopWatching = onUnmount(home, dispose);
+    return () => { stopWatching(); dispose(); home.remove(); };
+  };
+  if (new URLSearchParams(location.search).get('game') === 'memory') {
+    document.title = 'Uno Says · Play Time';
+    const header = createAppHeader('Uno Says', 'Read, Remember, and Repeat the sequence to earn treats!');
+    const game = memoryView(session.store);
+    home.append(header, game.node, footer);
+    root.append(home);
+    return cleanup(game.dispose);
+  }
   const header = createAppHeader('tuNotes', 'Read Notes with a friend.');
   header.append(createAreaNavigation('tunotes'));
   const workspace = el('div', 'notes-workspace');
@@ -94,10 +115,6 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   const updateFullscreen = () => { fullscreen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen'; };
   document.addEventListener('fullscreenchange',updateFullscreen);
   workspaceHeader.append(fullscreen,fullscreenStatus);
-  const offline = el('p');
-  offline.id = 'offline-status';
-  prepareOffline(offline, tunotes);
-  const footer = createAppFooter({ app: tunotes, status: offline });
   workspace.append(workspaceHeader, ...views);
   workspaceHeader.prepend(sharedActivityNotice(linked,notesAdapter));
   home.append(header, workspace, footer);
@@ -108,12 +125,9 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   }
   root.append(home);
   const stopFitting = playSurface(home,practice.options);
-  const dispose = () => {
-    stopFitting(); document.removeEventListener('fullscreenchange',updateFullscreen); practice.dispose(); multiplayer?.dispose();
-    session.close(); saving.dispose();
-    window.removeEventListener('pagehide', suspend); document.removeEventListener('freeze', suspend);
-  };
-  const stopWatching = onUnmount(home, dispose);
-  return () => { stopWatching(); dispose(); home.remove(); };
+  return cleanup(() => {
+    stopFitting(); document.removeEventListener('fullscreenchange',updateFullscreen);
+    practice.dispose(); multiplayer?.dispose(); saving.dispose();
+  });
 }
 void readActivityLink(location.href,notesAdapter).then(link => mountNotes(document.querySelector<HTMLElement>('#app')!,link));

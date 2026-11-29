@@ -505,3 +505,25 @@ test('prompt selection ignores string-only differences for finger-only input', (
   session.answer(session.token,{kind:'keyboard',note:60}); session.advance(session.token);
   assert.equal(chromatic(session.pitch),64);
 });
+
+test('immediate fingering accepts a formed chord once and settles an incorrect attempt', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const one = '00000|01000', two = '00000|00100', both = '00000|01100';
+  const seen: string[] = [];
+  const policy = new FingeringPolicy((code, token) => {
+    seen.push(code);
+    policy.update({session:1, prompt:token.prompt+1}, false);
+  }, {matches: code => code === both, settleMs:120});
+  policy.update({session:1, prompt:1}, false);
+  policy.change(one); t.mock.timers.tick(119);
+  assert.deepEqual(seen, []);
+  policy.change(both); policy.change(both); t.mock.timers.tick(500);
+  assert.deepEqual(seen, [both]);
+  policy.change(two); policy.change(OPEN_FINGERING);
+  assert.deepEqual(seen, [both], 'releasing an accepted chord is silent');
+  policy.change(one); policy.change(OPEN_FINGERING);
+  assert.deepEqual(seen, [both, one], 'a quick incorrect tap counts once');
+  policy.change(two); t.mock.timers.tick(120);
+  policy.change(OPEN_FINGERING);
+  assert.deepEqual(seen, [both, one, two], 'a held incorrect chord counts once');
+});

@@ -118,7 +118,7 @@ export function microphoneInput(
   });
   const visibility = () => { if (document.hidden) stop(); };
   document.addEventListener('visibilitychange', visibility);
-  return { node, stop, disarm, toggle: toggleCapture, setTransposition, getSnapshot, focus: () => toggle.focus(),
+  return { node, stop, disarm, start: audio.start, get attackStart() { return policy.attackStart; }, toggle: toggleCapture, setTransposition, getSnapshot, focus: () => toggle.focus(),
     setLocked(value: boolean) {
       locked = value;
       if (value) { lastBlocked = false; policy.reset(); hold.value = 0; }

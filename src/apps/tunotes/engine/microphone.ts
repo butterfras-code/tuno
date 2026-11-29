@@ -33,6 +33,7 @@ export class MicrophoneHold {
   }
   /** Prompt/feedback resets discard hold evidence, preserving the counted pitch and release evidence. */
   reset() { this.note = undefined; this.last = -Infinity; }
+  get attackStart() { return this.note === undefined ? undefined : this.since; }
   clear() { this.reset(); this.submitted = undefined; this.sounding = undefined; this.quietSince = undefined; this.lastFrame = -Infinity; }
   /** quiet must mean measured low input level, never merely a missing pitch estimate. */
   update(now: number, frequency: number | null, offset: number, enabled = true, quiet = false) {

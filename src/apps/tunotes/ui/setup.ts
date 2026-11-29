@@ -15,7 +15,7 @@ function select(label: string, values: readonly (string | readonly [string,strin
   for (const value of values) { const [id,name] = typeof value === 'string' ? [value,value] : value; const option = el('option','',name); option.value = id; input.append(option); }
   input.value = initial; node.append(input); return { node,input };
 }
-export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: CopyPlayers) {
+export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: CopyPlayers, allowAdaptive = true) {
   const node = el('div','preset-setup');
   const overview = el('div','preset-overview');
   let current: Preset | undefined, currentSource: PresetSource | undefined;
@@ -99,7 +99,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
       currentSource = source; current = normalized; selectionError = ''; closeEditor(false); rangeChoice();
     },
     showKeySignature: () => store.data.configuration.showKeySignature ?? false,
-  },copyPlayers);
+  },copyPlayers,allowAdaptive);
   picker.after(rangePickerUI.trigger);
   overview.append(pickerUI.node,previewScene,summary,adjustRange); node.append(overview,frame,rangePickerUI.dialog);
 
