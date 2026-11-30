@@ -8,10 +8,12 @@ import { normalizePreset, presets } from '../src/apps/tunotes/domain/presets.ts'
 const starterPreset = presets.find(p => p.id === 'treble-lines')!;
 const octavePreset = presets.find(p => p.id === 'flute-one-octave')!;
 
-test('poolMultiplier scales from 0.5x at <=5 notes through 1x, 1.5x, and 2x cap', () => {
-  assert.equal(poolMultiplier(3), 0.5);
-  assert.equal(poolMultiplier(4), 0.5);
-  assert.equal(poolMultiplier(5), 0.5);
+test('poolMultiplier scales from 0.7x at <=5 notes through 1x, 1.5x, and 2x cap', () => {
+  assert.equal(poolMultiplier(3), 0.7);
+  assert.equal(poolMultiplier(4), 0.7);
+  assert.equal(poolMultiplier(5), 0.7);
+  assert.equal(poolMultiplier(6), 0.7);
+  assert.equal(poolMultiplier(7), 0.83);
   assert.equal(poolMultiplier(8), 1);
   assert.equal(poolMultiplier(15), 1.5);
   assert.equal(poolMultiplier(30), 2);
@@ -113,7 +115,7 @@ test('mid-game setRange revalidates queue in place and rescales multiplier', () 
   game.queue[3] = parsePitch('A5');
 
   game.setRange(starterPreset);
-  assert.equal(game.multiplier, 0.5);
+  assert.equal(game.multiplier, 0.7);
   assert.equal(pitchLabel(game.queue[0]!), 'E4');
   assert.equal(pitchLabel(game.queue[2]!), 'G4');
   const allowed = new Set(starterPreset.pool.map(pitchLabel));
