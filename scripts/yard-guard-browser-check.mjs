@@ -71,7 +71,7 @@ try {
     const queueCount = await play.locator('.queue-note').count();
     assert.ok(queueCount >= 4, `${profile.id} queue should show >=4 notes (saw ${queueCount})`);
     if (profile.id === 'classroom') {
-      assert.ok(queueCount >= 8, `classroom queue should scale up (saw ${queueCount})`);
+      assert.equal(queueCount, 5, 'classroom queue keeps five large notes visible');
     }
     await capture(profile, 'play');
 
@@ -89,21 +89,27 @@ try {
     }
     assert.ok(!/^0 Treats/.test(await play.locator('.yard-hud-treats').textContent() ?? ''));
 
-    const upgrades = play.getByRole('button', {name:/^Upgrades/});
-    if (await upgrades.isVisible()) {
-      await upgrades.click();
-      const shop = page.getByRole('dialog', {name:'Upgrades'});
-      const front = play.locator('.queue-note--active');
-      const pitch = await front.getAttribute('data-pitch');
-      assert.ok(await front.isHidden() && await play.locator('.note-entry').isHidden());
-      await page.keyboard.press(pitch[0].toLowerCase());
-      assert.equal(await front.getAttribute('data-pitch'), pitch);
-      await capture(profile, 'upgrades');
-      await shop.locator('[data-upgrade="tempo"]').click();
-      assert.match(await shop.locator('[data-upgrade="tempo"]').innerText(), /Lv 2/);
-      await shop.getByRole('button', {name:'Keep playing'}).click();
-      await front.waitFor();
+    const upgrades = play.locator('.yard-upgrades');
+    assert.equal(await upgrades.locator('button:visible').count(), 6);
+    if (profile.viewport.width >= 961) {
+      const stage = await play.locator('.yard-stage-wrap').boundingBox();
+      const staff = await play.locator('.yard-queue-panel').boundingBox();
+      const keys = await play.locator('.note-entry').boundingBox();
+      const controls = await play.locator('.yard-hud-actions').boundingBox();
+      const shelf = await upgrades.boundingBox();
+      assert.ok(staff.x + staff.width <= stage.x && keys.y >= staff.y + staff.height);
+      assert.ok(shelf.y >= keys.y + keys.height && controls.y >= stage.y + stage.height);
+      assert.ok(shelf.y + shelf.height <= profile.viewport.height + 1, profile.id + ' visible upgrades');
     }
+    if (profile.viewport.width <= 600) {
+      const bounds = await upgrades.boundingBox();
+      assert.equal(Math.round(bounds.height), 46, profile.id + ' compact upgrade row');
+      assert.equal(await upgrades.locator('.yard-upgrade-hint:visible').count(), 6);
+    }
+    const tempo = upgrades.locator('[data-upgrade="tempo"]');
+    await tempo.click();
+    assert.match(await tempo.getAttribute('aria-label'), /Lv 2/);
+    await capture(profile, 'upgrades');
 
     // Only run full mid-game picker + pause + setup check on primary profiles to keep check brisk.
     if (['classroom', 'chromebook', 'phone', 'fold8-cover'].includes(profile.id)) {

@@ -21,7 +21,7 @@
 
 ### Note Queue Display
 - Built as a responsive extension of the shared vector staff (`renderStaffQueue` in `src/apps/tunotes/ui/staff.ts`).
-- Displays **4 notes minimum** on narrow/mobile screens (`320px–400px`) and scales dynamically with available width up to **10 notes** on wide/desktop screens.
+- Displays **4 notes minimum** on narrow/mobile screens (`320px–400px`) and shows **5 notes** when space permits to keep the notation large on classroom displays.
 - Clearly highlights the active front note and supports multi-clef custom presets cleanly with inline clef transitions.
 
 ### Input Modes
@@ -109,5 +109,5 @@
 ## 5. Responsive Layout Targets
 
 Validates cleanly across all primary profiles in `scripts/viewport-profiles.mjs` (plus secondary/stress profiles):
-- **Desktop / Classroom / Chromebook** (`1920×1080`, `1366×650`, `1280×600`): 2-column layout with Yard + Upgrades on the left and Queue Staff + Note Entry on the right so everything fits above the fold with up to 10 queued notes visible.
-- **Phone & Galaxy Z Fold8 Cover** (`390×844`, `360×640`, `400×650`, `400×550`, `320×568`): compact vertical stack (HUD → Yard → 3×2 Upgrade/Ability strip → 4+ note Queue Staff → Note Entry) with `>= 48px` primary touch targets and zero horizontal page overflow.
+- **Desktop / Classroom / Chromebook**: the left column groups the staff, time and Treats above the note input and six visible upgrades. The right column gives the yard the available height with session controls beneath it.
+- **Phone & Galaxy Z Fold8 Cover**: the yard, staff and input stack vertically. Six upgrades share one 46px-high row below the input. Each shows its symbol, Treat price and effect hint. Session controls follow the row.

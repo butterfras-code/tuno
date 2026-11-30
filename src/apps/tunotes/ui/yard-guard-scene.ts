@@ -186,11 +186,23 @@ export function yardGuardScene() {
   let widthCss = 600;
   let heightCss = 324;
   let dpr = 1;
+  let extraSky = 0;
+  let actorScale = 1;
+
+  // Extend only the flight path between the canopy and lawn in tall yards.
+  // Use the same projection for drops, their pursuers and impact feedback.
+  function sceneY(y: number) {
+    const canopyY = 90;
+    const progress = Math.max(0, Math.min(1, (y - canopyY) / (YARD_CONFIG.grassY - canopyY)));
+    return y + extraSky * progress;
+  }
   const resize = () => {
     const rect = node.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     widthCss = rect.width;
     heightCss = rect.height;
+    extraSky = Math.max(0, heightCss / widthCss * YARD_CONFIG.width - YARD_CONFIG.height);
+    actorScale = extraSky > 0 ? 1.3 : 1;
     dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.max(1, Math.round(widthCss * dpr));
     canvas.height = Math.max(1, Math.round(heightCss * dpr));
@@ -327,11 +339,13 @@ export function yardGuardScene() {
   function drawBackdrop(c: CanvasRenderingContext2D, game: YardGuard) {
     const W = YARD_CONFIG.width;
     const H = YARD_CONFIG.height;
-    const sky = c.createLinearGradient(0, 0, 0, YARD_CONFIG.grassY);
+    const sky = c.createLinearGradient(0, 0, 0, YARD_CONFIG.grassY + extraSky);
     sky.addColorStop(0, palette.skyTop);
     sky.addColorStop(1, palette.skyBottom);
     c.fillStyle = sky;
-    c.fillRect(0, 0, W, H);
+    c.fillRect(0, 0, W, H + extraSky);
+    c.save();
+    c.translate(0, extraSky);
 
     // Soft rolling background hills
     c.fillStyle = palette.hills;
@@ -389,10 +403,12 @@ export function yardGuardScene() {
     c.fillStyle = lawn;
     c.fillRect(0, YARD_CONFIG.grassY, W, H - YARD_CONFIG.grassY);
 
+    c.restore();
+
     // Side tree trunks framing the canopy
     c.fillStyle = palette.trunk;
-    c.fillRect(0, 48, 36, YARD_CONFIG.grassY - 48);
-    c.fillRect(W - 36, 48, 36, YARD_CONFIG.grassY - 48);
+    c.fillRect(0, 48, 36, YARD_CONFIG.grassY + extraSky - 48);
+    c.fillRect(W - 36, 48, 36, YARD_CONFIG.grassY + extraSky - 48);
 
     // Lush oak canopy overhead
     const sway = reducedMotion.matches ? 0 : Math.sin(game.elapsedMs / 950) * 3;
@@ -418,7 +434,8 @@ export function yardGuardScene() {
 
   function drawSquirrel(c: CanvasRenderingContext2D, x: number, y: number, windupMs: number, pendingKind: ThreatKind, facingRight: boolean) {
     c.save();
-    c.translate(x, y);
+    c.translate(x, sceneY(y));
+    c.scale(actorScale, actorScale);
     if (!facingRight) c.scale(-1, 1);
 
     // Bushy tail
@@ -479,7 +496,8 @@ export function yardGuardScene() {
   function drawFlyer(c: CanvasRenderingContext2D, flyer: YardFlyer, frozen: boolean) {
     const wave = reducedMotion.matches ? 0 : Math.sin(flyer.bobPhase);
     c.save();
-    c.translate(flyer.x, flyer.y + wave * (flyer.kind === 'bird' ? 4 : 2.5));
+    c.translate(flyer.x, sceneY(flyer.y) + wave * (flyer.kind === 'bird' ? 4 : 2.5));
+    c.scale(actorScale, actorScale);
 
     if (flyer.kind === 'bird') {
       const dir = flyer.vx >= 0 ? 1 : -1;
@@ -613,7 +631,8 @@ export function yardGuardScene() {
     mega = false,
   ) {
     c.save();
-    c.translate(x, y);
+    c.translate(x, sceneY(y));
+    c.scale(actorScale, actorScale);
     if (hitFlashMs > 0) c.scale(1.12, 1.12);
 
     if (kind === 'acorn') {
@@ -790,13 +809,13 @@ export function yardGuardScene() {
 
     if (!ctx) return;
     ctx.save();
-    ctx.scale((widthCss * dpr) / YARD_CONFIG.width, (heightCss * dpr) / YARD_CONFIG.height);
+    ctx.scale((widthCss * dpr) / YARD_CONFIG.width, (heightCss * dpr) / (YARD_CONFIG.height + extraSky));
     drawBackdrop(ctx, game);
 
     const frozen = game.fermataRemainingMs > 0;
     if (frozen) {
       ctx.fillStyle = 'rgba(244, 218, 128, 0.16)';
-      ctx.fillRect(0, 0, YARD_CONFIG.width, YARD_CONFIG.height);
+      ctx.fillRect(0, 0, YARD_CONFIG.width, YARD_CONFIG.height + extraSky);
     }
 
     for (const squirrel of game.squirrels) {
@@ -832,13 +851,13 @@ export function yardGuardScene() {
         ctx.lineCap = 'round';
         ctx.globalAlpha = bounced ? 0.65 : 0.45;
         ctx.beginPath();
-        ctx.moveTo(proj.trail[0]!.x, proj.trail[0]!.y);
-        for (let i = 1; i < proj.trail.length; i++) ctx.lineTo(proj.trail[i]!.x, proj.trail[i]!.y);
+        ctx.moveTo(proj.trail[0]!.x, sceneY(proj.trail[0]!.y));
+        for (let i = 1; i < proj.trail.length; i++) ctx.lineTo(proj.trail[i]!.x, sceneY(proj.trail[i]!.y));
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
       ctx.save();
-      ctx.translate(proj.x, proj.y);
+      ctx.translate(proj.x, sceneY(proj.y));
       ctx.strokeStyle = color;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
@@ -861,12 +880,12 @@ export function yardGuardScene() {
         ctx.strokeStyle = effect.color;
         ctx.lineWidth = 10 * (1 - t);
         ctx.beginPath();
-        ctx.arc(effect.x, effect.y, 40 + t * 520, Math.PI, Math.PI * 2);
+        ctx.arc(effect.x, sceneY(effect.y), 40 + t * 520, Math.PI, Math.PI * 2);
         ctx.stroke();
       } else if (effect.kind === 'splinter') {
         ctx.fillStyle = effect.color;
         ctx.beginPath();
-        ctx.arc(effect.x, effect.y, 4.5, 0, Math.PI * 2);
+        ctx.arc(effect.x, sceneY(effect.y), 4.5, 0, Math.PI * 2);
         ctx.fill();
       } else if (effect.text) {
         ctx.font = '800 26px Nunito, sans-serif';
@@ -874,9 +893,9 @@ export function yardGuardScene() {
         ctx.fillStyle = 'rgba(255,252,247,0.9)';
         ctx.lineWidth = 5;
         ctx.strokeStyle = 'rgba(255,252,247,0.9)';
-        ctx.strokeText(effect.text, effect.x, effect.y - t * 28);
+        ctx.strokeText(effect.text, effect.x, sceneY(effect.y) - t * 28);
         ctx.fillStyle = effect.color;
-        ctx.fillText(effect.text, effect.x, effect.y - t * 28);
+        ctx.fillText(effect.text, effect.x, sceneY(effect.y) - t * 28);
       }
       ctx.restore();
     }

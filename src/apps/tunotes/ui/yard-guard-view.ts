@@ -30,6 +30,33 @@ const SETTINGS_KEY = 'tunotes:yard-guard-settings';
 const BEST_PREFIX = 'tunotes:yard-guard-best:';
 const UPGRADE_ORDER: readonly UpgradeId[] = ['tempo', 'resonance', 'ensemble', 'dog-food', 'fermata', 'fortissimo'];
 
+// Compact buttons keep the full upgrade name and current cost in their accessible label.
+const compactUpgrades: Record<UpgradeId, { hint: string; path?: string }> = {
+  tempo: { hint: 'Faster', path: 'M9 3h4l5 17H4L9 3Zm2 13 7-10M6 17h10' },
+  resonance: { hint: 'Bounce', path: 'M7 2v8a4 4 0 0 0 8 0V2M11 14v7' },
+  ensemble: { hint: '+Uno', path: 'M7 17V5l12-2v12M7 8l12-2M7 17a2.5 2 0 1 1-5 0 2.5 2 0 0 1 5 0Zm12-2a2.5 2 0 1 1-5 0 2.5 2 0 0 1 5 0Z' },
+  'dog-food': { hint: 'Heal', path: 'M4 10h14l3 8H1l3-8Zm1 0c0-3 3-5 6-2 1-4 5-3 6 2' },
+  fermata: { hint: 'Freeze', path: 'M2 14c1-10 17-12 19 0M13 14a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z' },
+  fortissimo: { hint: 'Blast' },
+};
+
+function upgradeSymbol(id: UpgradeId) {
+  const symbol = el('span', 'yard-upgrade-symbol');
+  symbol.setAttribute('aria-hidden', 'true');
+  const { path } = compactUpgrades[id];
+  if (path) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 23 23');
+    const shape = document.createElementNS(svg.namespaceURI, 'path');
+    shape.setAttribute('d', path);
+    svg.append(shape);
+    symbol.append(svg);
+  } else {
+    symbol.textContent = 'ff';
+  }
+  return symbol;
+}
+
 interface SavedYardSettings {
   timerMode: YardTimerMode;
   adaptive: boolean;
@@ -159,7 +186,7 @@ export function yardGuardView(store: NotesStore) {
   let wrongFlashUntil = 0;
   let pausedByRange = false;
   let lastQueueSignature = '';
-  let visibleQueueCount = 6;
+  let visibleQueueCount = 5;
   let currentRunPreset: Preset = picker.selected() ?? defaultPreset;
 
   const entry = noteEntry(
@@ -269,7 +296,6 @@ export function yardGuardView(store: NotesStore) {
 
   // --- Play screen ---
   const play = el('section', 'yard-play');
-  const hud = el('div', 'yard-hud');
   const hudStats = el('div', 'yard-hud-stats');
   const timerBadge = el('strong', 'yard-hud-timer', '2:00');
   const waveBadge = el('span', 'yard-hud-wave', 'Wave 1');
@@ -338,7 +364,6 @@ export function yardGuardView(store: NotesStore) {
     if (resumeOnCancel) togglePause();
   }, () => { if (resumeOnCancel && game?.phase === 'paused') togglePause(); });
   hudActions.append(rangeBtn, pauseBtn, muteBtn, exit.button);
-  hud.append(hudStats, hudActions);
 
   function syncMuteBtn() {
     muteBtn.textContent = muted ? 'Muted' : 'Sound';
@@ -399,37 +424,13 @@ export function yardGuardView(store: NotesStore) {
     const keycap = el('kbd', 'yard-upgrade-key');
     const nameEl = el('strong', 'yard-upgrade-name');
     const costEl = el('span', 'yard-upgrade-cost');
-    topRow.append(keycap, nameEl, costEl);
+    topRow.append(keycap, nameEl, upgradeSymbol(id), costEl);
     const detailEl = el('span', 'yard-upgrade-detail');
-    btn.append(topRow, detailEl);
+    btn.append(topRow, detailEl, el('span', 'yard-upgrade-hint', compactUpgrades[id].hint));
     upgradesBar.append(btn);
     upgradeButtons.set(id, { btn, detail: detailEl, cost: costEl });
   }
-  const shop = el('dialog', 'arcade-dialog yard-shop');
-  shop.setAttribute('aria-label', 'Upgrades');
-  const balance = el('p');
-  const closeShop = button('Keep playing', () => shop.close());
-  shop.append(el('h2', '', 'Upgrades'), balance, closeShop);
-  const openShop = button('Upgrades', () => {
-    if (!game || game.phase !== 'playing') return;
-    stopLoop();
-    keys.reset(); entry.resetGestures();
-    shop.insertBefore(upgradesBar, closeShop);
-    shop.showModal();
-    renderPlay();
-  });
-  openShop.classList.add('yard-shop-trigger');
-  openShop.setAttribute('aria-haspopup', 'dialog');
-  hudStats.append(openShop);
-  shop.addEventListener('close', () => {
-    arenaCol.append(upgradesBar);
-    if (!game || play.hidden) return;
-    lastFrameAt = performance.now();
-    stopLoop();
-    frame = requestAnimationFrame(tick);
-    renderPlay();
-  });
-  arenaCol.append(stageWrap, upgradesBar);
+  arenaCol.append(stageWrap, hudActions);
 
   const readingCol = el('div', 'yard-reading');
   const queuePanel = el('section', 'yard-queue-panel');
@@ -438,7 +439,7 @@ export function yardGuardView(store: NotesStore) {
   const queueTitle = el('span', 'yard-queue-title', 'Read in order');
   const streakBadge = el('span', 'yard-streak-badge');
   streakBadge.hidden = true;
-  queueHead.append(queueTitle, streakBadge);
+  queueHead.append(queueTitle, hudStats, streakBadge);
   const queueStaff = el('div', 'yard-queue-staff');
   queuePanel.append(queueHead, queueStaff);
 
@@ -446,14 +447,14 @@ export function yardGuardView(store: NotesStore) {
   notice.setAttribute('role', 'status');
   notice.setAttribute('aria-live', 'polite');
 
-  readingCol.append(queuePanel, notice, entry.node);
-  playGrid.append(arenaCol, readingCol);
-  play.append(hud, playGrid, midPicker.dialog, shop, exit.dialog);
+  readingCol.append(queuePanel, notice, entry.node, upgradesBar);
+  playGrid.append(readingCol, arenaCol);
+  play.append(playGrid, midPicker.dialog, exit.dialog);
 
   const queueObserver = new ResizeObserver(entries => {
     const width = entries[0]?.contentRect.width ?? 0;
     if (!width) return;
-    const count = Math.max(YARD_CONFIG.minQueueVisible, Math.min(YARD_CONFIG.queueCapacity, Math.floor((width - 80) / 52)));
+    const count = Math.max(YARD_CONFIG.minQueueVisible, Math.min(5, Math.floor((width - 80) / 52)));
     if (count !== visibleQueueCount) {
       visibleQueueCount = count;
       renderQueue(true);
@@ -548,7 +549,6 @@ export function yardGuardView(store: NotesStore) {
 
   function showSetup() {
     exit.dismiss();
-    if (shop.open) shop.close();
     session++;
     stopLoop();
     closeAudio();
@@ -619,10 +619,6 @@ export function yardGuardView(store: NotesStore) {
   function renderUpgrades() {
     if (!game) return;
     const statuses = game.upgradeStatuses();
-    const affordable = statuses.filter(s => s.affordable).length;
-    openShop.textContent = affordable ? `Upgrades (${affordable})` : 'Upgrades';
-    openShop.disabled = game.phase !== 'playing';
-    balance.textContent = treatsBadge.textContent;
     for (const status of statuses) {
       const refs = upgradeButtons.get(status.id)!;
       refs.btn.disabled = game.phase !== 'playing' || !status.affordable;
@@ -650,10 +646,10 @@ export function yardGuardView(store: NotesStore) {
     pauseBtn.textContent = paused ? 'Resume' : 'Pause';
     pauseBtn.setAttribute('aria-pressed', String(paused));
     pauseOverlay.hidden = !paused;
-    const hideInput = shop.open || (paused && !entry.isFingering);
+    const hideInput = paused && !entry.isFingering;
     entry.node.inert = hideInput;
     entry.node.style.visibility = hideInput ? 'hidden' : '';
-    queuePanel.style.visibility = paused || shop.open ? 'hidden' : '';
+    queueStaff.style.visibility = paused ? 'hidden' : '';
 
     renderUpgrades();
   }
@@ -707,7 +703,7 @@ export function yardGuardView(store: NotesStore) {
   }
 
   function scoreAnswer(answer: NoteAnswer) {
-    if (!game || shop.open || game.phase !== 'playing') return;
+    if (!game || game.phase !== 'playing') return;
     const ok = game.answer(answer);
     const events = game.consumeEvents();
     if (ok) {
@@ -842,7 +838,7 @@ export function yardGuardView(store: NotesStore) {
   const events = new AbortController();
   const keys = arcadeKeys(
     entry,
-    () => game?.phase === 'playing' && !shop.open && !exit.dialog.open && !midPicker.dialog.open,
+    () => game?.phase === 'playing' && !exit.dialog.open && !midPicker.dialog.open,
     () => Infinity,
     answer => scoreAnswer(answer),
     events.signal,
@@ -851,7 +847,7 @@ export function yardGuardView(store: NotesStore) {
   document.addEventListener(
     'keydown',
     event => {
-      if (!game || play.hidden || shop.open || exit.dialog.open || midPicker.dialog.open || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (!game || play.hidden || exit.dialog.open || midPicker.dialog.open || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === 'Escape') {
         if (event.repeat || game.phase === 'paused' && entry.heldKeydown(event)) return;
         event.preventDefault();

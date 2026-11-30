@@ -83,12 +83,11 @@ test('faster run-scoped adaptive mode expands both catalog and custom ranges and
 
   const game = new YardGuard({ preset: custom, adaptive: true, random: () => 0 });
   const initialPool = game.activePool.length;
-  const initialMult = game.multiplier;
   for (let i = 0; i < YARD_CONFIG.adaptiveMinAnswers; i++) {
     assert.equal(game.answer(game.currentPitch), true);
   }
   assert.ok(game.activePool.length > initialPool);
-  assert.ok(game.multiplier > initialMult);
+  assert.equal(game.multiplier, poolMultiplier(game.activePool.length));
 
   // Also works with catalog presets.
   const catGame = new YardGuard({ preset: starterPreset, adaptive: true, random: () => 0.5 });
