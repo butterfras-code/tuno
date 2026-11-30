@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
+import { C_MAJOR } from '../src/apps/tunotes/domain/notation.ts';
+import { emptySnapshot, STORAGE_KEY } from '../src/apps/tunotes/persistence/store.ts';
 import { viewportProfiles } from './viewport-profiles.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
@@ -10,13 +12,38 @@ const host = await hostBuild();
 const out = 'dist/validation/note-memory-' + engine;
 await mkdir(out, {recursive: true});
 try {
-  const page = await browser.newPage();
+  const saved = emptySnapshot();
+  const source = {id:'two-octaves',name:'Two octaves',range:['C4','C6'],clef:'treble',
+    content:'lines-and-spaces',key:C_MAJOR,accidentals:'both',exactRange:true};
+  saved.customPresets.push(source);
+  saved.configuration.presetId = source.id;
+  const restored = await browser.newPage();
+  await restored.addInitScript(([key,snapshot]) => localStorage.setItem(key, JSON.stringify(snapshot)), [STORAGE_KEY,saved]);
+  await restored.goto(new URL('/notes/?game=memory', host.url).href);
+  const pool = restored.locator('.memory-pool');
+  await pool.locator('summary').click();
+  assert.match(await pool.innerText(), /35 of 35/);
+  await restored.getByRole('button', {name:/Input method:/}).click();
+  const options = restored.getByRole('dialog', {name:'Answer with'});
+  await options.locator('[data-input-tile="mic"]').click();
+  assert.match(await pool.innerText(), /43 of 43/);
+  assert.ok(await pool.getByRole('button', {name:'F♭4', exact:true}).isVisible());
+  await options.locator('[data-input-tile="instrument"]').click();
+  await options.locator('[data-instrument="trumpet-bb"]').click();
+  assert.match(await pool.innerText(), /43 of 43/);
+  assert.ok(await pool.getByRole('button', {name:'F♭4', exact:true}).isVisible());
+  await options.locator('[data-input-tile="names"]').click();
+  assert.match(await pool.innerText(), /35 of 35/);
+  assert.ok(await pool.getByRole('button', {name:'F♭4', exact:true}).isHidden());
+  await restored.close();
+  const page = await browser.newPage({viewport: viewportProfiles[0].viewport});
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.clock.install();
   await page.goto(new URL('/arcade/', host.url).href);
   await page.getByRole('link', {name:'Play Uno Says'}).click();
+  await page.getByRole('button', {name:'Start game', exact:true}).waitFor();
   const capture = async (profile, screen) => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), profile.id + ' ' + screen);
     await page.screenshot({path: out + '/' + profile.id + '-' + screen + '.png'});
@@ -59,7 +86,8 @@ try {
     await page.getByRole('button', {name:'Play again'}).click();
     await page.locator('.memory-staff .notehead').waitFor();
     assert.equal(await page.locator('.memory-heading strong').textContent(), 'Sequence · 1');
-    await page.locator('.memory-play').getByRole('button', {name:'Back to setup'}).click();
+    await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
+    await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
     await page.clock.runFor(6000);
     assert.ok(await page.locator('.memory-setup').isVisible());
   }
@@ -114,7 +142,8 @@ try {
     }
     assert.equal(await burst.locator('.memory-view').getAttribute('data-phase'), 'complete', 'burst of ' + n);
   }
-  await burst.locator('.memory-play').getByRole('button', {name:'Back to setup'}).click();
+  await burst.locator('.memory-play').getByRole('button', {name:'End run'}).click();
+  await burst.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
   await checkKeyboardAccidentals(burst);
   await burst.close();
   // Exercise an arbitrary subset and keep its record separate from the full range.
@@ -157,7 +186,8 @@ try {
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response', 'follow-up pointer clicks do not resubmit');
   await pianoE.click();
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
-  await page.locator('.memory-play').getByRole('button', {name:'Back to setup'}).click();
+  await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
+  await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
   await openInput();
   await page.locator('.input-inst-option[data-instrument="trumpet-bb"]').click();
   await finishInput();
@@ -173,7 +203,8 @@ try {
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete', 'matching valves score on keydown');
   await page.keyboard.up('k'); await page.keyboard.up('j');
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
-  await page.locator('.memory-play').getByRole('button', {name:'Back to setup'}).click();
+  await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
+  await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
 
   // Feed controlled audio frames through the real detector and hold policy.
   await page.evaluate(() => {
@@ -211,7 +242,8 @@ try {
   assert.match(await page.locator('.memory-feedback').textContent(), /1 \/ 2/);
   await articulate(391.9954); // G4 follows E4.
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
-  await page.locator('.memory-play').getByRole('button', {name:'Back to setup'}).click();
+  await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
+  await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
   assert.ok(await page.evaluate(() => window.captures.every(stream => stream.getTracks().every(track => track.readyState === 'ended'))));
   await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied', 'NotAllowedError'); }; });
   await page.getByRole('button', {name:/Start game/}).click();
@@ -236,13 +268,21 @@ async function checkKeyboardAccidentals(page) {
     await page.getByRole('button', {name:'Start game', exact:true}).click();
     await page.locator('.memory-staff .notehead').waitFor();
     await page.clock.runFor(860);
-    assert.ok(await page.getByText('Press ↓ for ♭ or ↑ for ♯, just before or after the letter.').isVisible());
+    assert.equal(await page.locator('.memory-play .keyboard-tip').isVisible(), !await page.evaluate(() => matchMedia('(pointer: coarse), (max-width: 600px)').matches));
+  }
+  async function returnToSetup() {
+    if (await page.locator('.memory-result').isVisible()) {
+      await page.locator('.memory-result').getByRole('button', {name:'Back to setup'}).click();
+    } else {
+      await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
+      await page.locator('dialog[open]').getByRole('button', {name:'End run'}).click();
+    }
   }
   await begin('B4');
   await page.keyboard.press('b');
   await page.keyboard.press('ArrowDown');
   assert.match(await page.locator('.memory-result').textContent(), /entered B♭.*Expected B4/);
-  await page.getByRole('button', {name:'Back to setup', exact:true}).click();
+  await returnToSetup();
 
   await begin('B4');
   const remaining = await page.locator('.memory-clock progress').evaluate(meter => meter.value);
@@ -256,7 +296,7 @@ async function checkKeyboardAccidentals(page) {
   await page.keyboard.press('b');
   await page.getByRole('button', {name:'C', exact:true}).first().evaluate(button => button.click());
   assert.equal(await board.getAttribute('data-phase'), 'complete', 'keyboard and explicit button answers retain their order');
-  await page.getByRole('button', {name:'Back to setup', exact:true}).click();
+  await returnToSetup();
 
   await selectInstrument('Band', 'Flute', 'flute-starter');
   for (const order of ['letter-first','arrow-first','natural','next-letter','blur']) {
@@ -277,7 +317,7 @@ async function checkKeyboardAccidentals(page) {
     if (order === 'natural' || order === 'next-letter') {
       assert.match(await page.locator('.memory-result').textContent(), /entered B\. Expected B♭4/);
     } else if (order !== 'blur') assert.equal(await board.getAttribute('data-phase'), 'complete');
-    await page.getByRole('button', {name:'Back to setup', exact:true}).click();
+    await returnToSetup();
   }
   await selectInstrument('Orchestra', 'Violin', 'violin-starter');
   await begin('F♯4');

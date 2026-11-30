@@ -1,3 +1,4 @@
+import { pitchLabel, spelling } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 import { acceptsNote, type NoteAnswer } from '../domain/fingering.ts';
 import { createTimeline } from '../../../music/rhythm.ts';
@@ -26,7 +27,7 @@ export type PendingAttack = { onset: number; limit: number };
 export class HotDog {
   readonly players: readonly RelaySeat[];
   readonly rules: RelayRules;
-  readonly eliminated: {seat: number; reason: string}[] = [];
+  readonly eliminated: {seat: number; reason: string; expected: string; entered?: string}[] = [];
   private rotation: number[];
   private survivors: number[];
   private turns = 0;
@@ -59,11 +60,12 @@ export class HotDog {
   get next() { return this.rotation[0] ?? this.survivors[0]!; }
   get player() { return this.players[this.active]!; }
   get pitch() { return this.player.preset.pool[this.pitchIndex]!; }
-  private finish(reason = '') {
+  private finish(reason = '', answer?: NoteAnswer) {
     this.turns++;
     this.lastOutcome = reason ? 'out' : 'pass';
     if (reason) {
-      this.eliminated.push({seat: this.active, reason});
+      this.eliminated.push({seat: this.active, reason, expected: pitchLabel(this.pitch),
+        ...(answer && !('kind' in answer) ? { entered: spelling(answer) } : {})});
       this.survivors = this.survivors.filter(i => i !== this.active);
     }
     this.feedback = this.player.name + (reason ? ' is out · ' + reason : ' passed Uno!');
@@ -86,7 +88,7 @@ export class HotDog {
     if (this.phase !== 'playing' || prompt !== this.prompt || now < this.opened) return;
     if (attack && (attack.onset < this.opened || attack.onset > now)) return;
     if (now >= this.deadline && !this.eligible(attack, now)) { this.expire(now); return; }
-    this.finish(acceptsNote(this.pitch, answer, this.player.preset.instrument) ? '' : 'Wrong note');
+    this.finish(acceptsNote(this.pitch, answer, this.player.preset.instrument) ? '' : 'Wrong note', answer);
   }
   /** Called at each scheduled audio boundary. A timeout hands off on this boundary. */
   beat(attack?: PendingAttack) {

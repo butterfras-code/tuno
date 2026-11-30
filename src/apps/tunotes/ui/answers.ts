@@ -67,6 +67,8 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
       b.type = 'button'; b.dataset.letter = letter; b.dataset.accidental = String(accidental);
       values.set(b, value); buttons.push(b); grid.append(b);
       // All displayed spellings accept guesses, including notes outside the exercise pool.
+      // A scored touch can replace the board before release. Suppress its synthetic click.
+      b.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
       b.addEventListener('pointerdown', event => {
         if (event.button !== 0 || locked || !token || event.timeStamp < since) return;
         if (options.submitOnPress) {
@@ -138,7 +140,10 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
     letter(letter: Letter, accidental: Accidental = 0) {
       if (preset) submit({ letter, accidental });
     },
-    hint(text = 'Tap a note to answer.') { preview.textContent = text; },
+    hint(text = 'Tap a note to answer.', keyboardTip?: string) {
+      preview.replaceChildren(document.createTextNode(text));
+      if (keyboardTip) preview.append(el('span', 'keyboard-tip', ' ' + keyboardTip));
+    },
     focused(button: HTMLButtonElement) { const value = values.get(button); if (value) submit(value); },
     focus() { buttons.find(enabled)?.focus(); },
   };

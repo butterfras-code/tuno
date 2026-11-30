@@ -30,7 +30,7 @@ test('early pass opens on next continuous beat with a fresh window; wrong answer
   g.answer(g.pitch,g.prompt,1200); assert.equal(g.phase,'waiting');
   g.beat(); assert.deepEqual([g.opened,g.deadline,g.left,g.active],[2000,6000,4,1]);
   g.answer(g.pitch,1,2010); assert.equal(g.phase,'playing');
-  miss(g); miss(g); assert.deepEqual(g.eliminated,[{seat:1,reason:'Wrong note'}]);
+  miss(g); miss(g); assert.deepEqual(g.eliminated,[{seat:1,reason:'Wrong note',expected:'C4',entered:'D'}]);
   g.beat(); assert.deepEqual([g.active,g.round],[2,1]); pass(g); g.beat();
   assert.deepEqual([g.active,g.next,g.round],[0,2,2]);
 });

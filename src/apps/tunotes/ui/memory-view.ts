@@ -1,10 +1,11 @@
+import { endRun } from './end-run.ts';
 import { createReferenceTone } from '../../../shared/audio/tone.ts';
 import { noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
 import { chromatic, pitchLabel, spelling } from '../domain/notation.ts';
-import { clefForPitch, instruments } from '../domain/presets.ts';
+import { playablePreset, clefForPitch, instruments } from '../domain/presets.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { NoteMemory, memoryTiming } from '../engine/memory.ts';
@@ -19,7 +20,7 @@ import './memory.css';
 export function memoryView(store: NotesStore) {
   const node = el('section', 'memory-view');
   const setup = el('section', 'memory-setup practice-layout');
-  const picker = presetSetup(store, 'memory-', undefined, false);
+  const picker = presetSetup(store, 'memory-', undefined, false, true);
   picker.setupPresentation(true);
   picker.rangeContext('Uno Says');
   picker.rangeTrigger.textContent = 'Choose notes';
@@ -43,10 +44,11 @@ export function memoryView(store: NotesStore) {
   const score = el('strong', 'memory-score');
   const best = el('p');
   const reason = el('p');
+  const recap = el('p');
   const actions = el('div', 'control-row');
   const retry = button('Play again', start); retry.classList.add('control--primary');
   actions.append(retry, button('Back to setup', () => showSetup()));
-  result.append(title, score, best, reason, actions);
+  result.append(title, score, best, reason, recap, actions);
 
   let game: NoteMemory | undefined;
   let generation = 0, prompt = 0, frame = 0;
@@ -55,7 +57,7 @@ export function memoryView(store: NotesStore) {
   let scoreKey = '', offset = 0, useMic = false;
   const records = new Map<string, number>();
   function scoreAnswer(answer: NoteAnswer, onset?: number) {
-    if (game?.phase !== 'response') return;
+    if (exit.dialog.open || game?.phase !== 'response') return;
     game.answer(answer, performance.now(), onset);
     if (game.phase === 'response') {
       dog.nod();
@@ -82,7 +84,7 @@ export function memoryView(store: NotesStore) {
       },
     },
     guidance: () => false, disableGuidance() {}, showKeySignature: () => store.data.configuration.showKeySignature });
-  entry.hint('Press ↓ for ♭ or ↑ for ♯, just before or after the letter.');
+  entry.hint('Repeat the notes in order.', 'Press ↓ for ♭ or ↑ for ♯, just before or after the letter.');
   const startButton = button('Start game', start); startButton.classList.add('control--primary');
   const split = startInputControl(startButton, entry);
   tools.append(picker.rangeTrigger, split.node);
@@ -97,15 +99,30 @@ export function memoryView(store: NotesStore) {
   }
   picker.onChange(syncSetup);
   entry.onInputChange(() => {
-    if (!setup.hidden && !setup.inert) startButton.disabled = !pool.selected() || entry.micState().requesting;
+    if (setup.hidden || setup.inert) return;
+    const input = entry.getInputState().mode;
+    pool.showInput(input);
+    startButton.disabled = !playablePreset(pool.selected(), input) || entry.micState().requesting;
   });
-  play.append(top, panel, clock, entry.node, button('Back to setup', () => showSetup()));
+  let heldAt = 0;
+  const exit = endRun(() => showSetup(), () => {
+    heldAt = performance.now();
+    cancelAnimationFrame(frame);
+    keys.reset(); entry.resetGestures(); stopTone();
+  }, () => {
+    if (!game) return;
+    game.deadline += performance.now() - heldAt;
+    if (game.phase === 'watch') { game.deadline = performance.now() + game.timing.note; render(); }
+    frame = requestAnimationFrame(tick);
+  });
+  play.append(top, panel, clock, entry.node, exit.button, exit.dialog);
   node.append(setup, play, result, notice);
 
   function stopTone() {
     if (voice) { voice.oscillator.stop(); voice = undefined; }
   }
   function reset() {
+    exit.dismiss();
     generation++;
     keys.reset();
     game = undefined;
@@ -150,6 +167,7 @@ export function memoryView(store: NotesStore) {
     if (phase === 'over') {
       const failure = game.submitted ? 'Incorrect note. You entered ' + describe(game.submitted) + '.' : 'Time ran out.';
       reason.textContent = failure + ' Expected ' + pitchLabel(game.pitch) + '.';
+      recap.textContent = 'Correct sequence: ' + sequence.map(pitchLabel).join(' → ');
       score.textContent = 'Score ' + game.score;
       best.textContent = 'Personal best · ' + record();
       reset(); play.hidden = true; result.hidden = false; retry.disabled = false;
@@ -191,7 +209,7 @@ export function memoryView(store: NotesStore) {
     if (game) frame = requestAnimationFrame(tick);
   }
   async function start() {
-    const preset = pool.selected();
+    const preset = playablePreset(pool.selected(), entry.getInputState().mode);
     if (!preset || setup.inert || !picker.saveConfiguration(store.data.configuration.selfPaced)) return;
     setup.inert = true; retry.disabled = true; split.close();
     const own = ++generation;
@@ -218,10 +236,10 @@ export function memoryView(store: NotesStore) {
   }
   const events = new AbortController();
   const options = { signal: events.signal };
-  const keys = arcadeKeys(entry, () => game?.phase === 'response', () => game!.deadline, scoreAnswer, events.signal);
+  const keys = arcadeKeys(entry, () => !exit.dialog.open && game?.phase === 'response', () => game!.deadline, scoreAnswer, events.signal);
   const leave = () => { if (game || setup.inert) showSetup(); else entry.reset(); };
   window.addEventListener('pagehide', leave, options);
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); }, options);
   showSetup();
-  return { node, dispose() { events.abort(); reset(); split.dispose(); entry.dispose(); dog.dispose(); } };
+  return { node, beforeLeave(leave: () => void) { if (game) exit.ask(leave); else leave(); }, dispose() { events.abort(); reset(); split.dispose(); entry.dispose(); dog.dispose(); } };
 }

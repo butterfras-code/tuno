@@ -11,6 +11,13 @@ export interface PresetSource {
   readonly instrument?: string; readonly expansion?: readonly [string, string];
 }
 export interface Preset extends PresetSource { readonly version: 1; readonly key: KeySignature; readonly pool: readonly WrittenPitch[] }
+/** A configured spelling may be playable by pitch or fingering even without a name button. */
+export function playablePreset(preset: Preset | undefined, input: string): Preset | undefined {
+  if (!preset || input !== 'names') return preset;
+  const pool = preset.pool.filter(supportedAnswer);
+  if (!pool.length) return undefined;
+  return pool.length === preset.pool.length ? preset : { ...preset, pool };
+}
 export function normalizePreset(source: PresetSource, options: { legacySpellings?: boolean } = {}): Preset {
   if (!source.id || !source.name || !['treble', 'bass', 'alto', 'tenor'].includes(source.clef)) throw new Error('Preset needs an ID, name and supported clef.');
   if (!['lines', 'spaces', 'lines-and-spaces'].includes(source.content)) throw new Error('Choose lines, spaces or both.');
