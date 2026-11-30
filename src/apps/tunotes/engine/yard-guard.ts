@@ -168,10 +168,10 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 const round4 = (value: number) => Math.round(value * 10_000) / 10_000;
 const round5 = (value: number) => Math.round(value / 5) * 5;
 
-/** Pool-size Treat multiplier, clamped at 0.5x minimum and 2.0x maximum. */
+/** Pool-size Treat multiplier, clamped at 0.7x minimum and 2.0x maximum. */
 export function poolMultiplier(poolSize: number): number {
-  if (poolSize <= 5) return 0.5;
-  if (poolSize <= 8) return round2(0.5 + ((poolSize - 5) / 3) * 0.5);
+  if (poolSize <= 5) return 0.7;
+  if (poolSize <= 8) return Math.max(0.7, round2(0.5 + ((poolSize - 5) / 3) * 0.5));
   if (poolSize <= 15) return round2(1 + ((poolSize - 8) / 7) * 0.5);
   if (poolSize < 30) return round2(1.5 + ((poolSize - 15) / 15) * 0.5);
   return 2;
