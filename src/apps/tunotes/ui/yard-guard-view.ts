@@ -1,9 +1,10 @@
+import { endRun } from './end-run.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
 import { noteFrequency, writtenToConcert } from '../../../music/pitch.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { chromatic, pitchLabel } from '../domain/notation.ts';
-import { defaultPreset, instruments, normalizePreset, presets, type Preset, type PresetSource } from '../domain/presets.ts';
+import { playablePreset, defaultPreset, instruments, normalizePreset, presets, type Preset, type PresetSource } from '../domain/presets.ts';
 import { memoryTiming } from '../engine/memory.ts';
 import {
   YARD_CONFIG,
@@ -135,7 +136,7 @@ export function yardGuardView(store: NotesStore) {
 
   // --- Setup screen ---
   const setup = el('section', 'yard-setup practice-layout');
-  const picker = presetSetup(store, 'yard-guard-', undefined, true);
+  const picker = presetSetup(store, 'yard-guard-', undefined, true, true);
   picker.setupPresentation(true);
   picker.rangeContext('Yard Guard');
   picker.rangeTrigger.textContent = 'Choose notes';
@@ -186,7 +187,7 @@ export function yardGuardView(store: NotesStore) {
       showKeySignature: () => store.data.configuration.showKeySignature,
     },
   );
-  entry.hint('Answer the highlighted note in order. Press 1–6 for upgrades & abilities.');
+  entry.hint('Answer the highlighted note in order. Spend Treats on upgrades.', 'Press 1–6 for upgrades & abilities.');
 
   const startButton = button('Start game', start);
   startButton.classList.add('control--primary');
@@ -242,11 +243,18 @@ export function yardGuardView(store: NotesStore) {
     startButton.disabled = !preset;
     if (preset) {
       currentRunPreset = preset;
-      const mult = poolMultiplier(preset.pool.length);
-      multiplierPreview.textContent = `${preset.pool.length} notes · ${mult}× Treats (${Math.round(YARD_CONFIG.baseReward * mult)} per note)`;
       if (!game) entry.update(preset, { session, prompt: 0 }, true);
+      updateRewardPreview();
     }
   }
+  function updateRewardPreview() {
+    const preset = playablePreset(picker.selected(), entry.getInputState().mode);
+    startButton.disabled = !preset;
+    if (!preset) { multiplierPreview.textContent = 'Choose a note range available for this input.'; return; }
+    const mult = poolMultiplier(preset.pool.length);
+    multiplierPreview.textContent = `${preset.pool.length} notes · ${mult}× Treats (${Math.round(YARD_CONFIG.baseReward * mult)} per note)`;
+  }
+  entry.onInputChange(() => { if (!game) updateRewardPreview(); });
 
   picker.onAdaptiveChoice(enabled => {
     adaptive = enabled;
@@ -286,7 +294,7 @@ export function yardGuardView(store: NotesStore) {
       },
       saved: () => store.data.customPresets,
       apply: (source, showSignature, save) => {
-        const normalized = normalizePreset(source);
+        const normalized = normalizePreset(source, { legacySpellings: true });
         store.update(data => {
           data.configuration.showKeySignature = showSignature;
           if (save) data.customPresets.push(source);
@@ -324,8 +332,12 @@ export function yardGuardView(store: NotesStore) {
     syncMuteBtn();
     persistSetup(picker.selected());
   });
-  const exitBtn = button('Setup', () => showSetup());
-  hudActions.append(rangeBtn, pauseBtn, muteBtn, exitBtn);
+  let resumeOnCancel = false;
+  const exit = endRun(showSetup, () => {
+    resumeOnCancel = game?.phase === 'playing';
+    if (resumeOnCancel) togglePause();
+  }, () => { if (resumeOnCancel && game?.phase === 'paused') togglePause(); });
+  hudActions.append(rangeBtn, pauseBtn, muteBtn, exit.button);
   hud.append(hudStats, hudActions);
 
   function syncMuteBtn() {
@@ -393,6 +405,30 @@ export function yardGuardView(store: NotesStore) {
     upgradesBar.append(btn);
     upgradeButtons.set(id, { btn, detail: detailEl, cost: costEl });
   }
+  const shop = el('dialog', 'arcade-dialog yard-shop');
+  shop.setAttribute('aria-label', 'Upgrades');
+  const balance = el('p');
+  const closeShop = button('Keep playing', () => shop.close());
+  shop.append(el('h2', '', 'Upgrades'), balance, closeShop);
+  const openShop = button('Upgrades', () => {
+    if (!game || game.phase !== 'playing') return;
+    stopLoop();
+    keys.reset(); entry.resetGestures();
+    shop.insertBefore(upgradesBar, closeShop);
+    shop.showModal();
+    renderPlay();
+  });
+  openShop.classList.add('yard-shop-trigger');
+  openShop.setAttribute('aria-haspopup', 'dialog');
+  hudStats.append(openShop);
+  shop.addEventListener('close', () => {
+    arenaCol.append(upgradesBar);
+    if (!game || play.hidden) return;
+    lastFrameAt = performance.now();
+    stopLoop();
+    frame = requestAnimationFrame(tick);
+    renderPlay();
+  });
   arenaCol.append(stageWrap, upgradesBar);
 
   const readingCol = el('div', 'yard-reading');
@@ -412,7 +448,7 @@ export function yardGuardView(store: NotesStore) {
 
   readingCol.append(queuePanel, notice, entry.node);
   playGrid.append(arenaCol, readingCol);
-  play.append(hud, playGrid, midPicker.dialog);
+  play.append(hud, playGrid, midPicker.dialog, shop, exit.dialog);
 
   const queueObserver = new ResizeObserver(entries => {
     const width = entries[0]?.contentRect.width ?? 0;
@@ -511,6 +547,8 @@ export function yardGuardView(store: NotesStore) {
   }
 
   function showSetup() {
+    exit.dismiss();
+    if (shop.open) shop.close();
     session++;
     stopLoop();
     closeAudio();
@@ -537,18 +575,20 @@ export function yardGuardView(store: NotesStore) {
     const chart = entry.inputFingering;
     const compatible = !wasFingering || Boolean(chart && nextPreset.pool.every(p => Boolean(chart.pitches[chromatic(p)]?.length)));
 
+    const playable = playablePreset(nextPreset, compatible ? entry.getInputState().mode : 'names');
+    if (!playable) { setNotice('Choose a range with notes available for this input.', 'warn'); return; }
     currentRunPreset = nextPreset;
     persistSetup(nextPreset);
     const locked = game.phase === 'paused';
     if (wasFingering && !compatible) {
       entry.setMethod('names');
-      entry.update(nextPreset, { session, prompt: ++prompt }, locked);
-      game.setRange(nextPreset, undefined);
+      entry.update(playable, { session, prompt: ++prompt }, locked);
+      game.setRange(playable, undefined);
       setNotice("This range isn't compatible with fingering input — switched to Note Names.", 'warn');
     } else {
-      entry.update(nextPreset, { session, prompt: ++prompt }, locked);
-      game.setRange(nextPreset, entry.inputFingering);
-      setNotice(`Range updated · ${nextPreset.pool.length} notes · ${game.multiplier}× Treats`, 'info');
+      entry.update(playable, { session, prompt: ++prompt }, locked);
+      game.setRange(playable, entry.inputFingering, entry.getInputState().mode === 'names');
+      setNotice(`Range updated · ${playable.pool.length} notes · ${game.multiplier}× Treats`, 'info');
     }
     picker.loadRange(nextPreset);
     if (pausedByRange && game.phase === 'paused') {
@@ -579,6 +619,10 @@ export function yardGuardView(store: NotesStore) {
   function renderUpgrades() {
     if (!game) return;
     const statuses = game.upgradeStatuses();
+    const affordable = statuses.filter(s => s.affordable).length;
+    openShop.textContent = affordable ? `Upgrades (${affordable})` : 'Upgrades';
+    openShop.disabled = game.phase !== 'playing';
+    balance.textContent = treatsBadge.textContent;
     for (const status of statuses) {
       const refs = upgradeButtons.get(status.id)!;
       refs.btn.disabled = game.phase !== 'playing' || !status.affordable;
@@ -606,7 +650,10 @@ export function yardGuardView(store: NotesStore) {
     pauseBtn.textContent = paused ? 'Resume' : 'Pause';
     pauseBtn.setAttribute('aria-pressed', String(paused));
     pauseOverlay.hidden = !paused;
-    entry.node.inert = paused && !entry.isFingering;
+    const hideInput = shop.open || (paused && !entry.isFingering);
+    entry.node.inert = hideInput;
+    entry.node.style.visibility = hideInput ? 'hidden' : '';
+    queuePanel.style.visibility = paused || shop.open ? 'hidden' : '';
 
     renderUpgrades();
   }
@@ -660,7 +707,7 @@ export function yardGuardView(store: NotesStore) {
   }
 
   function scoreAnswer(answer: NoteAnswer) {
-    if (!game || game.phase !== 'playing') return;
+    if (!game || shop.open || game.phase !== 'playing') return;
     const ok = game.answer(answer);
     const events = game.consumeEvents();
     if (ok) {
@@ -747,7 +794,8 @@ export function yardGuardView(store: NotesStore) {
 
   function start() {
     const selected = picker.selected();
-    if (!selected) return;
+    const playable = playablePreset(selected, entry.getInputState().mode);
+    if (!selected || !playable) return;
     session++;
     prompt = 1;
     stopLoop();
@@ -762,7 +810,8 @@ export function yardGuardView(store: NotesStore) {
     persistSetup(selected);
 
     game = new YardGuard({
-      preset: selected,
+      preset: playable,
+      namesOnly: entry.getInputState().mode === 'names',
       timerMode,
       adaptive,
       chart: entry.inputFingering,
@@ -779,7 +828,7 @@ export function yardGuardView(store: NotesStore) {
     setHomePlaying(true);
 
     entry.node.inert = false;
-    entry.update(selected, { session, prompt }, false);
+    entry.update(playable, { session, prompt }, false);
     setNotice('', 'info');
     renderQueue(true);
     renderPlay();
@@ -793,7 +842,7 @@ export function yardGuardView(store: NotesStore) {
   const events = new AbortController();
   const keys = arcadeKeys(
     entry,
-    () => game?.phase === 'playing' && !midPicker.dialog.open,
+    () => game?.phase === 'playing' && !shop.open && !exit.dialog.open && !midPicker.dialog.open,
     () => Infinity,
     answer => scoreAnswer(answer),
     events.signal,
@@ -802,7 +851,7 @@ export function yardGuardView(store: NotesStore) {
   document.addEventListener(
     'keydown',
     event => {
-      if (!game || play.hidden || midPicker.dialog.open || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (!game || play.hidden || shop.open || exit.dialog.open || midPicker.dialog.open || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === 'Escape') {
         if (event.repeat || game.phase === 'paused' && entry.heldKeydown(event)) return;
         event.preventDefault();
@@ -841,7 +890,9 @@ export function yardGuardView(store: NotesStore) {
 
   return {
     node,
+    beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); },
     dispose() {
+      exit.dismiss();
       events.abort();
       stopLoop();
       closeAudio();

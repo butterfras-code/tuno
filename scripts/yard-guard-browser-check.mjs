@@ -82,12 +82,28 @@ try {
     assert.equal(await play.locator('.queue-note--active').getAttribute('data-pitch'), firstPitch);
     assert.match(await play.locator('.yard-hud-treats').textContent(), /^0 Treats/);
 
-    // Answer the front note correctly 3 times.
-    for (let i = 0; i < 3; i++) {
+    // Answer the front note correctly six times to afford an upgrade even in the four-note range.
+    for (let i = 0; i < 6; i++) {
       const pitch = await play.locator('.queue-note--active').getAttribute('data-pitch');
       await play.getByRole('button', { name: buttonLabelForPitch(pitch), exact: true }).first().click();
     }
     assert.ok(!/^0 Treats/.test(await play.locator('.yard-hud-treats').textContent() ?? ''));
+
+    const upgrades = play.getByRole('button', {name:/^Upgrades/});
+    if (await upgrades.isVisible()) {
+      await upgrades.click();
+      const shop = page.getByRole('dialog', {name:'Upgrades'});
+      const front = play.locator('.queue-note--active');
+      const pitch = await front.getAttribute('data-pitch');
+      assert.ok(await front.isHidden() && await play.locator('.note-entry').isHidden());
+      await page.keyboard.press(pitch[0].toLowerCase());
+      assert.equal(await front.getAttribute('data-pitch'), pitch);
+      await capture(profile, 'upgrades');
+      await shop.locator('[data-upgrade="tempo"]').click();
+      assert.match(await shop.locator('[data-upgrade="tempo"]').innerText(), /Lv 2/);
+      await shop.getByRole('button', {name:'Keep playing'}).click();
+      await front.waitFor();
+    }
 
     // Only run full mid-game picker + pause + setup check on primary profiles to keep check brisk.
     if (['classroom', 'chromebook', 'phone', 'fold8-cover'].includes(profile.id)) {
@@ -109,7 +125,8 @@ try {
       await page.locator('.yard-pause-overlay').waitFor({ state: 'hidden' });
     }
 
-    await play.getByRole('button', { name: 'Setup' }).click();
+    await play.getByRole('button', { name: 'End run' }).click();
+    await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
   }
 
   // Verify Fingering mode -> incompatible mid-game range warning + fallback, and upgrades via keyboard & click.
@@ -144,6 +161,7 @@ try {
     const treats = await play.locator('.yard-hud-treats').textContent();
     const pitch = await play.locator('.queue-note--active').getAttribute('data-pitch');
 
+    assert.ok(await play.locator('.queue-note--active').isHidden());
     await adjust.click();
     await size.press('Home');
     await size.press('ArrowLeft');
@@ -184,7 +202,8 @@ try {
   await page.setViewportSize(viewportProfiles[1].viewport);
   await play.getByRole('button', { name: 'Pause' }).click();
   await adjust.click();
-  await play.getByRole('button', { name: 'Setup' }).click();
+  await play.getByRole('button', { name: 'End run' }).click();
+  await page.getByRole('dialog', { name: 'End this run?' }).getByRole('button', { name: 'End run' }).click();
   await startBtn.click();
   await size.waitFor({ state: 'hidden' });
   assert.equal(await open.isEnabled(), true);
@@ -211,7 +230,8 @@ try {
   assert.match(await play.locator('[data-upgrade="fermata"] .yard-upgrade-detail').textContent(), /Frozen!/);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await play.getByRole('button', { name: 'Setup' }).click();
+  await play.getByRole('button', { name: 'End run' }).click();
+  await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
   await startBtn.waitFor();
 
   assert.deepEqual(errors, []);

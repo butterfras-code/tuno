@@ -29,3 +29,20 @@
   .memory-setup .preset-preview-scene { flex-wrap: wrap; }
   .memory-setup .preset-preview { min-width: 70%; }
 }
+
+@media (pointer: coarse), (max-width: 600px) {
+  .memory-view .answer-rows { display: block; }
+  .memory-view .keyboard-tip, .memory-view .answer-key-hints, .yard-guard-view .keyboard-tip { display: none; }
+}
+.arcade-dialog::backdrop { background: var(--color-surface); }
+.arcade-dialog {
+  width: min(26rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.arcade-dialog h2 { margin: 0; }

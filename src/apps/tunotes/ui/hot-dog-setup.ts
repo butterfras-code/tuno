@@ -1,5 +1,5 @@
 import { button, el, field, numberInput, select } from '../../../shared/ui/components.ts';
-import { defaultPreset, instruments, instrumentPresets, normalizePreset, type Preset } from '../domain/presets.ts';
+import { playablePreset, defaultPreset, instruments, instrumentPresets, normalizePreset } from '../domain/presets.ts';
 import { MAX_PLAYERS } from '../engine/multiplayer.ts';
 import { relayRoster, speedPresets, type RelayRules } from '../engine/hot-dog.ts';
 import type { NotesStore } from '../persistence/store.ts';
@@ -76,7 +76,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
       slots.forEach((seat, i) => {
         const value = saved.slots[i];
         if (value && typeof value.name === 'string' && typeof value.input === 'string') {
-          seat.preset = normalizePreset(value.preset);
+          seat.preset = normalizePreset(value.preset, { legacySpellings: true });
           seat.instrument = instruments.find(i => i.id === value.instrument)?.id ?? seat.preset.instrument ?? '';
           seat.input = value.input; seat.name = value.name;
         }
@@ -86,7 +86,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   let index = 0;
   const slot = () => slots[index]!;
   const quick = () => mode === 'Quick Play';
-  const picker = multiplayerPresetSetup(store,'relay-',() => quick() ? [] : slots.slice(1,Number(count.value)+1),() => slot().id,false);
+  const picker = multiplayerPresetSetup(store,'relay-',() => quick() ? [] : slots.slice(1,Number(count.value)+1),() => slot().id,false,true);
   picker.rangeTrigger.textContent = 'Choose notes';
   const copied = el('span','muted'); copied.setAttribute('role','status');
   const copy = button('Copy to all',() => {
@@ -144,14 +144,17 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     slot().preset = preset;
     slot().pool.load(preset);
     const range = slot().pool.selected();
-    go.disabled = copy.disabled = !range;
+    copy.disabled = !range;
     entry.syncPreset(range ?? preset);
     const options = entry.getInputState().instruments.filter(i => !i.disabled);
     method.replaceChildren(new Option('Note names','names'), new Option('Microphone','mic'),
       ...options.map(i => new Option(i.label, i.value)));
     method.value = slot().input;
     if (!method.value) method.value = slot().input = 'names';
-    const size = range?.pool.length ?? 0;
+    slot().pool.showInput(slot().input);
+    const playable = playablePreset(range, slot().input);
+    go.disabled = !playable;
+    const size = playable?.pool.length ?? 0;
     const subset = size === preset.pool.length ? '' : size + (size === 1 ? ' note' : ' notes');
     selection.textContent = [preset.name,subset,method.selectedOptions[0]?.text].filter(Boolean).join(' · ');
     copied.textContent = '';
@@ -201,8 +204,8 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     };
     const seats = (quick() ? [slots[0]!] : slots.slice(1, Number(count.value)+1)).map((s,i) => {
       s.pool.load(s.preset);
-      const preset: Preset | undefined = s.pool.selected();
-      if (!preset) { edit(i); throw Error('Choose at least one note.'); }
+      const preset = playablePreset(s.pool.selected(), s.input);
+      if (!preset) { edit(i); throw Error('Choose at least one note available for this input.'); }
       return {name:s.name, input:s.input, preset:{...preset,instrument:s.instrument || undefined}};
     });
     try {

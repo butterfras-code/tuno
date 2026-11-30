@@ -62,8 +62,14 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     } as const;
     const entry = games[arcade];
     document.title = entry.name + ' · Play Time';
-    const header = createAppHeader(entry.name, entry.tagline);
+    const header = createAppHeader(entry.name, entry.tagline, { label: '← Play Time', href: '/arcade/' });
     const game = entry.create(session.store);
+    const back = header.querySelector('a')!;
+    back.addEventListener('click', event => {
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      game.beforeLeave(() => location.assign(back.href));
+    });
     home.append(header, game.node, footer);
     root.append(home);
     return cleanup(game.dispose);

@@ -1,4 +1,5 @@
 import { el } from '../../../shared/ui/components.ts';
+import { supportedAnswer } from '../domain/answer-layout.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 
@@ -12,7 +13,18 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
   let preset: Preset | undefined;
   let selected = new Set<string>();
   const selections = new Map<string, string[]>();
-  const updateLabel = () => { summary.textContent = 'Notes in play · ' + selected.size + ' of ' + (preset?.pool.length ?? 0); };
+  let namesOnly = false;
+  function updateLabel() {
+    const available = preset?.pool.filter(p => !namesOnly || supportedAnswer(p)) ?? [];
+    const count = available.filter(p => selected.has(pitchLabel(p))).length;
+    summary.textContent = 'Notes in play · ' + count + ' of ' + available.length;
+  }
+  function showChoices() {
+    preset?.pool.forEach((p, i) => {
+      (choices.children[i] as HTMLButtonElement).hidden = namesOnly && !supportedAnswer(p);
+    });
+    updateLabel();
+  }
   function saveSelection() {
     const values = [...selected];
     selections.set(key, values);
@@ -21,6 +33,11 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
   }
   return {
     node,
+    showInput(input: string) {
+      if (namesOnly === (input === 'names')) return;
+      namesOnly = input === 'names';
+      showChoices();
+    },
     load(next: Preset) {
       preset = next;
       const labels = next.pool.map(pitchLabel);
@@ -29,6 +46,13 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
       key = nextKey;
       let saved: unknown = selections.get(key);
       if (!saved) try { saved = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { /* Use the whole pool. */ }
+      // Earlier versions keyed the same configured range by its note-name subset.
+      if (!saved) {
+        const olderLabels = next.pool.filter(supportedAnswer).map(pitchLabel);
+        if (olderLabels.length !== labels.length) try {
+          saved = JSON.parse(localStorage.getItem(storagePrefix + JSON.stringify([next.instrument, olderLabels])) ?? 'null');
+        } catch { /* Keep the full selection when storage is unavailable. */ }
+      }
       selected = new Set(Array.isArray(saved) ? labels.filter(p => saved.includes(p)) : labels);
       choices.replaceChildren();
       for (const name of labels) {
@@ -41,7 +65,7 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
         });
         choices.append(choice);
       }
-      updateLabel();
+      showChoices();
     },
     selectNotes(pitches: Preset['pool']) {
       selected = new Set(pitches.map(pitchLabel));

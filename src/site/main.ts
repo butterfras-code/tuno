@@ -45,7 +45,7 @@ if (arcade) {
     { default: memoryArtwork, fireside: memoryFiresideArtwork });
   memory.classList.add('memory-card');
   memory.setAttribute('aria-label', 'Play Uno Says');
-  const hotDog = launcherCard('Hot Dog', 'Play the note. Pass Uno. Beat the clock!', '/notes/?game=hot-dog',
+  const hotDog = launcherCard('Hot Dog', '2–8 players · Take turns reading notes before the beat runs out.', '/notes/?game=hot-dog',
     { default: hotDogArtwork, fireside: hotDogFiresideArtwork });
   hotDog.classList.add('hot-dog-card');
   hotDog.setAttribute('aria-label', 'Play Hot Dog');

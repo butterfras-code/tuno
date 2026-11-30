@@ -1,3 +1,4 @@
+import { endRun } from './end-run.ts';
 import { createMicrophoneCapture } from '../../../shared/audio/microphone.ts';
 import { scheduleClick } from '../../../shared/audio/click.ts';
 import { button, el } from '../../../shared/ui/components.ts';
@@ -45,7 +46,7 @@ export function hotDogView(store: NotesStore) {
     if (entry.isFingering) return attackTime(entry.fingeringAttackStart, memoryTiming.fingeringSettle + 40);
     return attackTime(keys.onset, memoryTiming.keyboardAccidental + 40);
   }
-  const keys = arcadeKeys(entry, () => game?.phase === 'playing' && game.player.input !== 'mic',
+  const keys = arcadeKeys(entry, () => !held && game?.phase === 'playing' && game.player.input !== 'mic',
     () => clockOrigin + game!.deadline,
     (answer, onset) => submit(answer, game!.prompt, attackTime(onset, memoryTiming.keyboardAccidental + 40)), events.signal, () => clockOrigin + (game?.opened ?? 0));
   const setup = hotDogSetup(store, entry, start);
@@ -62,7 +63,22 @@ export function hotDogView(store: NotesStore) {
   stage.append(dog.node,staff,beats);
   const message = el('p','relay-feedback'); message.setAttribute('role','status');
   const micHint = el('p','relay-mic','🎙 Play and hold the note');
-  play.append(bar,players,stage,message,entry.node,micHint,button('Change Settings', () => showSetup()));
+  let held = false;
+  const exit = endRun(() => showSetup(), () => {
+    held = true;
+    keys.reset(); hold.clear(); entry.resetGestures();
+    const context = audio;
+    void context?.suspend().catch(() => { if (audio === context) showSetup('Audio interrupted. Start again when ready.'); });
+  }, () => {
+    const context = audio;
+    if (!context) return;
+    void context.resume().then(() => {
+      if (audio !== context || exit.dialog.open) return;
+      clockOrigin = performance.now() - now();
+      held = false;
+    }).catch(() => { if (audio === context) showSetup('Audio interrupted. Start again when ready.'); });
+  });
+  play.append(bar,players,stage,message,entry.node,micHint,exit.button,exit.dialog);
   const result = el('section','memory-result relay-result');
   const winner = el('h2'); winner.tabIndex = -1;
   const finalStats = el('p');
@@ -75,6 +91,7 @@ export function hotDogView(store: NotesStore) {
   node.append(setup.node,play,result,notice,cancel);
 
   function stop() {
+    held = false; exit.dismiss();
     session++; preparing = false; cancel.hidden = true;
     clearInterval(timer); click?.stop(); click = undefined; scheduledRole = undefined;
     if (audio) { audio.onstatechange = null; void audio.close().catch(() => {}); audio = undefined; }
@@ -105,7 +122,8 @@ export function hotDogView(store: NotesStore) {
     result.hidden = false; play.hidden = true; again.disabled = false;
     winner.textContent = g.players[g.next]!.name + ' wins!';
     finalStats.textContent = 'Round ' + g.round + ' · ' + g.bpm + ' BPM · ' + badge.node.textContent;
-    list.replaceChildren(...g.eliminated.map(e => el('li','',g.players[e.seat]!.name + ' · ' + e.reason)));
+    list.replaceChildren(...g.eliminated.map(e => el('li','',g.players[e.seat]!.name + ' · ' + e.reason +
+      (e.entered ? ' · Entered ' + e.entered : '') + ' · Expected ' + e.expected)));
     result.prepend(dog.node); dog.pose('wag'); winner.focus(); cue([392,494,587,784]);
     const context = audio!;
     context.onstatechange = null;
@@ -169,7 +187,7 @@ export function hotDogView(store: NotesStore) {
     document.addEventListener(event,refreshUpcomingClick,{signal:events.signal});
   function tick(attack = pending()) {
     const g = game;
-    if (!g || g.phase === 'over') return;
+    if (held || !g || g.phase === 'over') return;
     const t = now();
     const prompt = g.prompt, bpm = g.bpm, feedback = g.feedback, phase = g.phase;
     const due = t >= g.nextBeat;
@@ -184,7 +202,7 @@ export function hotDogView(store: NotesStore) {
   }
   function submit(answer: NoteAnswer, prompt: number, attack?: PendingAttack) {
     const g = game;
-    if (!g || g.phase !== 'playing') return;
+    if (held || !g || g.phase !== 'playing') return;
     tick(attack);
     if (game !== g || g.phase !== 'playing' || g.prompt !== prompt) return;
     const feedback = g.feedback;
@@ -205,7 +223,7 @@ export function hotDogView(store: NotesStore) {
         mic = createMicrophoneCapture(state => {
           if (state.audioError) { micError = state.audioError; if (game) showSetup(micError); return; }
           const g = game;
-          const listening = g?.phase === 'playing' && g.player.input === 'mic';
+          const listening = !held && g?.phase === 'playing' && g.player.input === 'mic';
           // Track concert pitch across every handoff, including changes of instrument.
           const reading = hold.update(state.pitchUpdatedAt,state.liveHz,0,listening,state.micStatus === 'no-signal');
           refreshUpcomingClick();
@@ -218,7 +236,7 @@ export function hotDogView(store: NotesStore) {
       await Promise.all([resume,mic?.start()]);
       if (session !== own) return;
       if (micError || audio.state !== 'running') throw Error(micError || 'Enable browser audio and start again.');
-      audio.onstatechange = () => { if (audio && audio.state !== 'running') showSetup('Audio interrupted. Start again when ready.'); };
+      audio.onstatechange = () => { if (!held && audio && audio.state !== 'running') showSetup('Audio interrupted. Start again when ready.'); };
       clockOrigin = performance.now() - now();
       game = new HotDog(players,rules,now()+100); cancel.hidden = true;
       setup.node.hidden = result.hidden = true; play.hidden = false; setup.node.inert = false; preparing = false;
@@ -231,5 +249,5 @@ export function hotDogView(store: NotesStore) {
   window.addEventListener('pagehide',leave,{signal:events.signal});
   document.addEventListener('visibilitychange',() => { if (document.hidden) leave(); },{signal:events.signal});
   showSetup();
-  return {node, dispose() { events.abort(); stop(); entry.dispose(); dog.dispose(); }};
+  return {node, beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); entry.dispose(); dog.dispose(); }};
 }

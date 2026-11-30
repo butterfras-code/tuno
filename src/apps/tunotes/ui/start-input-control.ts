@@ -110,15 +110,16 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
   // Names panel (real keyboard shortcuts from practice-view.ts)
   const namesPanel = el('div', 'input-popover-panel');
   const namesNote = el('p', 'input-popover-note');
-  namesNote.append(
-    el('strong', '', 'Default. '),
-    document.createTextNode('Tap note buttons or press '),
+  const keyboardTip = el('span', 'keyboard-tip');
+  keyboardTip.append(
+    document.createTextNode(' On a keyboard, press '),
     el('kbd', '', 'A'), document.createTextNode('–'), el('kbd', '', 'G'),
     document.createTextNode(' — hold '),
     el('kbd', '', '↑'), document.createTextNode(' + letter for ♯, '),
     el('kbd', '', '↓'), document.createTextNode(' for ♭, or '),
     el('kbd', '', '→'), document.createTextNode(' for ♮.'),
   );
+  namesNote.append(document.createTextNode('Tap a note to answer.'), keyboardTip);
   namesPanel.append(namesNote);
 
   // Fingering panel (populated strictly from entry.getInputState().instruments)

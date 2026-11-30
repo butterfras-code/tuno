@@ -15,7 +15,8 @@ function select(label: string, values: readonly (string | readonly [string,strin
   for (const value of values) { const [id,name] = typeof value === 'string' ? [value,value] : value; const option = el('option','',name); option.value = id; input.append(option); }
   input.value = initial; node.append(input); return { node,input };
 }
-export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: CopyPlayers, allowAdaptive = true) {
+export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: CopyPlayers, allowAdaptive = true, allSpellings = false) {
+  const normalize = (source: PresetSource) => normalizePreset(source, { legacySpellings: allSpellings });
   const node = el('div','preset-setup');
   const overview = el('div','preset-overview');
   let current: Preset | undefined, currentSource: PresetSource | undefined;
@@ -76,7 +77,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
         source = {...source,id:`custom-${crypto.randomUUID()}`};
         store.update(data => { data.customPresets.push(source); data.configuration.presetId = source.id; });
       }
-      currentSource = source; current = normalizePreset(source); closeEditor(); rangeChoice();
+      currentSource = source; current = normalize(source); closeEditor(); rangeChoice();
     } catch (error) { message.textContent = (error as Error).message; }
   }); apply.classList.add('control--primary');
   const cancel = button('Cancel',() => closeEditor());
@@ -91,7 +92,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     current: () => currentSource ?? defaultPreset,
     saved: () => store.data.customPresets,
     apply: (source,showKeySignature,save) => {
-      const normalized = normalizePreset(source);
+      const normalized = normalize(source);
       store.update(data => {
         data.configuration.showKeySignature = showKeySignature;
         if (save) { data.customPresets.push(source); data.configuration.presetId = source.id; }
@@ -113,7 +114,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   }
   function summarizeDraft() {
     message.textContent = '';
-    try { draft = normalizePreset(draftSource()); summary.textContent = describe(draft); editor.describe(draft); }
+    try { draft = normalize(draftSource()); summary.textContent = describe(draft); editor.describe(draft); }
     catch (error) {
       draft = undefined; editor.clearDescription();
       summary.textContent = (error as Error).message.replace('Select at least one modifier.', 'Turn on a key signature or choose an additional spelling.').replace('These settings produce an empty pool. Widen the range or change content or modifiers.', 'No notes match these settings. Widen the range or change staff content or spellings.');
@@ -149,7 +150,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   }
   function selectPreset(id: string) {
     currentSource = store.data.customPresets.find(p => p.id === id) ?? presets.find(p => p.id === id) ?? defaultPreset;
-    try { current = normalizePreset(currentSource); selectionError = ''; }
+    try { current = normalize(currentSource); selectionError = ''; }
     catch (error) { current = undefined; selectionError = (error as Error).message; }
     closeEditor(false);
   }
@@ -164,7 +165,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     return true;
   }
   refresh();
-  return { node,picker,loadRange: (preset: Preset) => { const {pool,version,...source} = preset; currentSource = source; current = preset; selectionError = ''; closeEditor(false); renderOverview(); },rangeTrigger: rangePickerUI.trigger,rangeContext: rangePickerUI.forContext,refresh,refreshNotation: renderOverview,companion, setupPresentation: (enabled: boolean) => {
+  return { node,picker,loadRange: (preset: Preset) => { const {pool,version,...source} = preset; currentSource = source; current = allSpellings ? normalize(source) : preset; selectionError = ''; closeEditor(false); renderOverview(); },rangeTrigger: rangePickerUI.trigger,rangeContext: rangePickerUI.forContext,refresh,refreshNotation: renderOverview,companion, setupPresentation: (enabled: boolean) => {
     pickerUI.separateName(enabled); companion.hidden = !enabled;
     adjustRange.textContent = enabled ? 'Customize…' : 'Adjust range';
     if (enabled) {
@@ -179,7 +180,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     saveForRoster: () => {
       if (editing || !currentSource) return undefined;
       try {
-        if (currentSource.id === 'custom-current') { currentSource = {...currentSource,id:`custom-${crypto.randomUUID()}`}; current = normalizePreset(currentSource); }
+        if (currentSource.id === 'custom-current') { currentSource = {...currentSource,id:`custom-${crypto.randomUUID()}`}; current = normalize(currentSource); }
         if (!persistCurrent()) return undefined;
         renderOverview(); return current;
       } catch (error) { summary.textContent = (error as Error).message; return undefined; }

@@ -38,6 +38,10 @@ export function pianoKeyboard(options: {
       if (event.detail !== 0 && (!options.sustain || suppressClick)) { suppressClick = false; return; }
       options.press(note());
     });
+    // Preserve swipe-to-scroll while suppressing a second activation after a played key.
+    key.addEventListener('touchend', event => {
+      if (!options.sustain?.()) event.preventDefault();
+    }, { passive: false });
     key.addEventListener('pointerdown', event => {
       if (options.enabled?.() === false || event.button !== 0 || options.sustain?.()) return;
       suppressClick = true;

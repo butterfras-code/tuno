@@ -57,7 +57,8 @@ try {
     await capture(profile,'results');
     await page.getByRole('button',{name:'Play Again'}).click();
     await play.locator('.notehead').waitFor();
-    await play.getByRole('button',{name:'Change Settings'}).click();
+    await play.getByRole('button',{name:'End run'}).click();
+    await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
     assert.equal(await startingTempo.inputValue(),'88');
     await startingTempo.fill('60');
     await speed.selectOption('Classic');
@@ -183,6 +184,30 @@ try {
   await go.click(); await play.locator('.notehead').waitFor();
   await play.getByRole('button',{name:'F♯',exact:true}).first().click();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'long player name in elimination feedback');
+  // A wrong note scored on touch-down must not click a newly revealed result action.
+  if (engine === 'chromium') {
+    const touch = await browser.newPage({viewport: viewportProfiles.find(p => p.id === 'phone').viewport, hasTouch:true, isMobile:true});
+    await touch.goto(new URL('/notes/?game=hot-dog', host.url).href);
+    await touch.getByRole('button', {name:'Start relay'}).tap();
+    await touch.locator('.relay-play .notehead').waitFor();
+    await touch.evaluate(() => {
+      window.resultClicks = 0;
+      document.querySelector('.relay-result').addEventListener('click', () => window.resultClicks++);
+    });
+    await touch.getByRole('button', {name:'F♯', exact:true}).first().tap();
+    await touch.getByRole('heading', {name:'Player 2 wins!'}).waitFor();
+    assert.equal(await touch.evaluate(() => window.resultClicks), 0);
+    assert.match(await touch.locator('.relay-result li').innerText(), /Entered F♯ · Expected/);
+    await touch.getByRole('button', {name:'Play Again'}).tap();
+    await touch.locator('.relay-play .notehead').waitFor();
+    await touch.getByRole('link', {name:'← Play Time'}).tap();
+    await touch.getByRole('button', {name:'Keep playing'}).tap();
+    await touch.locator('.relay-play .notehead').waitFor();
+    await touch.getByRole('link', {name:'← Play Time'}).tap();
+    await touch.locator('dialog[open]').getByRole('button', {name:'End run'}).tap();
+    await touch.waitForURL('**/arcade/');
+    await touch.close();
+  }
   assert.deepEqual(errors,[]);
   console.log('Hot Dog passed across '+viewportProfiles.length+' profiles in '+engine);
 } finally { await browser.close(); await host.close(); }

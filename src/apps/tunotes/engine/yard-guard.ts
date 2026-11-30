@@ -178,7 +178,7 @@ export function poolMultiplier(poolSize: number): number {
 }
 
 /** Outward diatonic expansion steps for both catalog presets and custom ranges. */
-export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration): readonly (readonly WrittenPitch[])[] {
+export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration, namesOnly = !chart): readonly (readonly WrittenPitch[])[] {
   const existing = new Set(preset.pool.map(pitchLabel));
   const chartFilter = (pitch: WrittenPitch) => !chart || Boolean(chart.pitches[chromatic(pitch)]?.length);
   const catalog = expansionPlan(preset);
@@ -207,7 +207,7 @@ export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration
       ...(preset.editorVersion === 2
         ? {}
         : { exactRange: true, ledgerBelow: undefined, ledgerAbove: undefined }),
-    });
+    }, { legacySpellings: !namesOnly });
   } catch {
     return [];
   }
@@ -216,7 +216,7 @@ export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration
   const groups = new Map<number, WrittenPitch[]>();
   for (const pitch of envelope.pool) {
     const label = pitchLabel(pitch);
-    if (existing.has(label) || !supportedAnswer(pitch) || !chartFilter(pitch)) continue;
+    if (existing.has(label) || (namesOnly && !supportedAnswer(pitch)) || !chartFilter(pitch)) continue;
     const pos = diatonic(pitch);
     if (pos < low || pos > high) groups.set(pos, [...(groups.get(pos) ?? []), pitch]);
   }
@@ -232,6 +232,7 @@ export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration
 
 export interface YardGuardOptions {
   preset: Preset;
+  namesOnly?: boolean;
   timerMode?: YardTimerMode;
   adaptive?: boolean;
   chart?: FingeringConfiguration;
@@ -288,7 +289,7 @@ export class YardGuard {
     this.timerMode = options.timerMode ?? '2m';
     this.adaptive = options.adaptive ?? false;
     this.random = options.random ?? Math.random;
-    this.plan = this.adaptive ? yardExpansionPlan(this.preset, this.chart) : [];
+    this.plan = this.adaptive ? yardExpansionPlan(this.preset, this.chart, options.namesOnly) : [];
 
     this.dogs = YARD_CONFIG.slotX.map((x, slot) => ({
       slot,
@@ -457,12 +458,12 @@ export class YardGuard {
   }
 
   /** Replace preset/chart mid-run, revalidating the queue in place and rescaling multiplier. */
-  setRange(preset: Preset, chart?: FingeringConfiguration) {
+  setRange(preset: Preset, chart?: FingeringConfiguration, namesOnly = !chart) {
     this.preset = preset;
     this.chart = chart;
     this.expansionCount = 0;
     this.sinceExpansion = 0;
-    this.plan = this.adaptive ? yardExpansionPlan(preset, chart) : [];
+    this.plan = this.adaptive ? yardExpansionPlan(preset, chart, namesOnly) : [];
     const allowed = new Set(this.activePool.map(pitchLabel));
     for (let i = 0; i < this.queue.length; i++) {
       if (!allowed.has(pitchLabel(this.queue[i]!))) {
