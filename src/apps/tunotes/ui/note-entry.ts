@@ -42,6 +42,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   submitOnPress?: boolean;
   fingeringTiming?: FingeringTiming;
   fingering?: boolean;
+  disableFingeringWhenLocked?: boolean;
   allowMic?: boolean;
   shared?: boolean;
   timedPrompts?: () => boolean;
@@ -65,6 +66,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   status.append(statusText, dismiss);
   let prompt = '';
   let method = 'names';
+  let inputPaused = false;
   let supported = false;
   const instruments = [
     ...['violin','viola','cello','double-bass'].map(instrument => ({value: instrument, label: instrument === 'double-bass' ? 'Double bass' : instrument[0]!.toUpperCase() + instrument.slice(1), instrument, valves: 3 as const})),
@@ -141,7 +143,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       refreshMethod();
     }
     if (focusAfter) {
-      if (method === 'keyboard') keyboard.focus();
+      if (inputPaused) (method === 'fingering' ? resize : instrumentButton).focus();
+      else if (method === 'keyboard') keyboard.focus();
       else fingers.node.querySelector('button')?.focus();
     }
   };
@@ -220,6 +223,12 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   }
   let resizer = fingeringResize(fingers.node, changeScale);
   resizer.outline.append(flip);
+  function syncFingeringControls() {
+    const locked = Boolean(lastUpdate?.[2]);
+    const suspended = inputPaused || resizing;
+    fingers.enable(supported && method === 'fingering' && !suspended && !(locked && options.disableFingeringWhenLocked));
+    open.disabled = locked || suspended;
+  }
   function editSize(value: boolean) {
     reset(); resizing = value;
     flip.style.visibility = value ? 'visible' : 'hidden';
@@ -227,9 +236,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     doneLabel.hidden = !value;
     resize.setAttribute('aria-pressed', String(value));
     resizer.edit(value);
-    fingers.enable(supported && method === 'fingering' && !value);
-    open.disabled = value || Boolean(lastUpdate?.[2]);
+    syncFingeringControls();
   }
+  function finishAdjustingInput() { if (resizing) editSize(false); }
   resize.setAttribute('aria-pressed', 'false');
   resize.addEventListener('click', () => editSize(!resizing));
   type Position = 'left' | 'bottom' | 'right';
@@ -368,7 +377,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     instrumentButton.textContent = instrumentChosen ? selectedInstrument.label : 'Instrument';
     instrumentButton.setAttribute('aria-label', instrumentChosen ? `Choose instrument: ${selectedInstrument.label}` : 'Choose instrument');
     if (!active && resizing) editSize(false);
-    fingers.enable(active && !resizing); node.dataset.inputMethod = active ? 'fingering' : method;
+    syncFingeringControls();
+    node.dataset.inputMethod = active ? 'fingering' : method;
     notifyInput();
   };
   if (options.fingering) {
@@ -404,7 +414,6 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     const pitch = options.currentPitch?.();
     const primary = pitch && config?.pitches[chromatic(pitch)]?.[0];
     policy.update(token, locked, Boolean(primary && isOpenFingering(primary)), overlap);
-    open.disabled = locked || resizing;
     refreshMethod();
     const identity = `${token.session}:${token.prompt}`;
     if (identity !== prompt || locked) dismiss.hidden = true;
@@ -419,6 +428,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     getInputState,
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
+    finishAdjustingInput,
     startMic: microphone.start, micState: microphone.getSnapshot,
     get fingeringAttackStart() { return policy.attackStart; },
     get micAttackStart() { return microphone.attackStart; },
@@ -466,7 +476,11 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     focus() { if (method === 'mic') microphone.focus(); else if (method === 'keyboard') keyboard.focus(); else if (supported && method === 'fingering') fingers.node.querySelector('button')?.focus(); else answers.focus(); },
     update,
     paused(paused: boolean) {
+      if (inputPaused === paused) return;
+      inputPaused = paused;
       if (paused) reset();
+      else finishAdjustingInput();
+      syncFingeringControls();
       statusText.textContent = paused ? 'Paused. Resume when you’re ready.' : '';
     },
     focusedKey(event: KeyboardEvent, fresh: boolean) {

@@ -428,6 +428,39 @@ async function checkLayouts(page) {
         const finish = await screen.getByRole('button',{name:'Finish',exact:true}).boundingBox();
         assert.ok(scene.width >= 100 && scene.height >= 80,`Challenge notation needs room: ${profile.id} ${position} ${JSON.stringify(scene)}`);
         assert.ok(finish.y + finish.height <= profile.viewport.height + 1, `Challenge Finish offscreen: ${profile.id} ${position} ${JSON.stringify(finish)}`);
+        const prompt = await screen.locator('.challenge-notation .notehead').getAttribute('transform');
+        await screen.getByRole('button',{name:'Pause',exact:true}).click();
+        assert.equal(await screen.locator('.challenge-cue').evaluate(cue=>cue===document.activeElement),true);
+        await screen.getByRole('button',{name:'Adjust Input',exact:true}).click();
+        const size = screen.getByRole('slider',{name:'Finger arrangement size'});
+        await size.press('ArrowLeft');
+        assert.equal(await screen.locator('.fingering-valve:enabled').count(),0);
+        assert.equal(await screen.getByRole('button',{name:'Open (Space)',exact:true}).isDisabled(),true);
+        const resume = screen.getByRole('button',{name:'Resume',exact:true});
+        const reachable = () => resume.evaluate(button=>{
+          const bounds = button.getBoundingClientRect();
+          return button.contains(document.elementFromPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2));
+        });
+        assert.ok(await reachable(),`Challenge Resume clipped: ${profile.id} ${position}`);
+        await screen.screenshot({path:`dist/validation/grip-challenge-${profile.id}-${position}-paused-${name}.png`});
+        if (profile.id === 'phone-landscape' && position === 'bottom') {
+          for (const viewport of [{width:667,height:375},{width:683,height:325}]) {
+            await screen.setViewportSize(viewport);
+            await screen.clock.runFor(100);
+            assert.ok(await reachable(),`Challenge Resume clipped: ${viewport.width}×${viewport.height}`);
+            await screen.screenshot({path:`dist/validation/grip-challenge-${viewport.width}-bottom-paused-${name}.png`});
+          }
+          await screen.setViewportSize(profile.viewport);
+          await screen.clock.runFor(100);
+        }
+        await screen.keyboard.press('Escape');
+        await size.waitFor({state:'hidden'});
+        assert.equal(await screen.locator('.fingering-valve:enabled').count(),0);
+        await screen.getByRole('button',{name:'Adjust Input',exact:true}).click();
+        await resume.click();
+        await size.waitFor({state:'hidden'});
+        assert.equal(await screen.locator('.fingering-valve:enabled').count(),4);
+        assert.equal(await screen.locator('.challenge-notation .notehead').getAttribute('transform'),prompt);
       }
       await screen.getByRole('button',{name:'Finish',exact:true}).click();
     }
