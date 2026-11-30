@@ -219,6 +219,30 @@ function deterministicRng(seed = 42) {
   };
 }
 
+test('a squirrel releases the limb it showed during windup and discards a canceled drop', () => {
+  const game = new YardGuard({ preset: starterPreset, random: () => 0 });
+  game.elapsedMs = 60000;
+  const squirrel = game.squirrels[0]!;
+  squirrel.dropTimerMs = 0;
+  game.step(20);
+  const limb = squirrel.pendingDrop;
+  assert.ok(limb?.kind === 'limb' && limb.mega);
+  assert.ok(!game.threats.includes(limb));
+  for (let i = 0; i < 4; i++) game.step(100);
+  assert.ok(game.threats.includes(limb));
+  assert.equal(squirrel.pendingDrop, null);
+
+  squirrel.dropTimerMs = 0;
+  game.step(20);
+  const canceled = squirrel.pendingDrop;
+  assert.ok(canceled);
+  game.treats = 1000;
+  assert.ok(game.buy('fortissimo'));
+  assert.equal(squirrel.pendingDrop, null);
+  for (let i = 0; i < 4; i++) game.step(100);
+  assert.ok(!game.threats.includes(canceled));
+});
+
 test('squirrels fire independently for multi-threat waves and spawn from both time and note milestones', () => {
   const timed = new YardGuard({ preset: octavePreset, random: deterministicRng(11) });
   assert.equal(timed.squirrels.length, YARD_CONFIG.startSquirrels);

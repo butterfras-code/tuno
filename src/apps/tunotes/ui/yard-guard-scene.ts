@@ -1,8 +1,9 @@
 import { el } from '../../../shared/ui/components.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
-import { YARD_CONFIG, type ThreatKind, type YardEvent, type YardFlyer, type YardGuard } from '../engine/yard-guard.ts';
+import { YARD_CONFIG, type ThreatKind, type YardEvent, type YardFlyer, type YardGuard, type YardSquirrel } from '../engine/yard-guard.ts';
 
+import { createYardActors } from './yard-guard-actors.ts';
 import { createShed } from './yard-guard-shed.ts';
 import { createYardTrees } from './yard-guard-trees.ts';
 
@@ -32,21 +33,11 @@ interface Palette {
   grassBottom: string;
   fence: string;
   canopyLight: string;
-  squirrelBody: string;
-  squirrelBelly: string;
-  acornCap: string;
   acornBody: string;
   pinecone: string;
-  limb: string;
-  birdBody: string;
-  birdWing: string;
   birdBeak: string;
   eggShell: string;
-  eggSpeckle: string;
-  droneBody: string;
-  droneAccent: string;
   packageBox: string;
-  packageTape: string;
   wave: string;
   ricochet: string;
   fermata: string;
@@ -68,21 +59,11 @@ function readPalette(host: HTMLElement): Palette {
     grassBottom: fireside ? '#9db6ad' : '#588656',
     fence: fireside ? '#cfc2b2' : '#dfd2be',
     canopyLight: fireside ? '#7ea597' : '#65a66c',
-    squirrelBody: '#a35b33',
-    squirrelBelly: '#efd2ab',
-    acornCap: '#5c3c24',
     acornBody: '#c4833e',
     pinecone: '#7a4b2a',
-    limb: '#6a462b',
-    birdBody: '#5d7b9b',
-    birdWing: '#3e5975',
     birdBeak: '#e59d2c',
     eggShell: '#f7efd8',
-    eggSpeckle: '#9c7e54',
-    droneBody: '#414c5a',
-    droneAccent: '#e2624b',
     packageBox: '#c79358',
-    packageTape: '#eee2c7',
     wave: token('--color-teal', '#397a78'),
     ricochet: '#d98c2b',
     fermata: '#d7a12f',
@@ -381,187 +362,72 @@ export function yardGuardScene() {
     trees.drawOak(c, extraSky, palette.fireside, sway);
   }
 
-  function drawSquirrel(c: CanvasRenderingContext2D, x: number, y: number, windupMs: number, pendingKind: ThreatKind, facingRight: boolean) {
+  const actors = createYardActors();
+
+  function drawSquirrel(c: CanvasRenderingContext2D, squirrel: YardSquirrel) {
+    const { x, y, targetX, pendingDrop, windupMs } = squirrel;
+    const dir = targetX >= x ? 1 : -1;
+    // The last part of the windup is the shove, using the actual release point.
+    const shove = pendingDrop && !reducedMotion.matches ? Math.max(0, 1 - windupMs / 170) : 0;
+    const braced = pendingDrop?.kind === 'limb';
     c.save();
     c.translate(x, sceneY(y));
     c.scale(actorScale, actorScale);
-    if (!facingRight) c.scale(-1, 1);
-
-    // Bushy tail
-    c.fillStyle = palette.squirrelBody;
-    c.beginPath();
-    c.ellipse(-18, -6, 13, 18, -0.45, 0, Math.PI * 2);
-    c.fill();
-
-    // Body & head
-    c.beginPath();
-    c.ellipse(0, 2, 13, 10, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = palette.squirrelBelly;
-    c.beginPath();
-    c.ellipse(3, 5, 7, 6, 0, 0, Math.PI * 2);
-    c.fill();
-
-    c.fillStyle = palette.squirrelBody;
-    c.beginPath();
-    c.arc(10, -8, 9, 0, Math.PI * 2);
-    c.fill();
-    // Ears
-    c.beginPath();
-    c.moveTo(6, -15);
-    c.lineTo(9, -23);
-    c.lineTo(13, -15);
-    c.fill();
-    // Eye
-    c.fillStyle = '#221c1a';
-    c.beginPath();
-    c.arc(13, -9, 2, 0, Math.PI * 2);
-    c.fill();
-
-    if (windupMs > 0) {
-      if (pendingKind === 'limb') {
-        c.strokeStyle = palette.bonk;
-        c.lineWidth = 4;
-        c.beginPath();
-        c.arc(6, 14, 16, 0, Math.PI * 2);
-        c.stroke();
-      } else if (pendingKind === 'pinecone') {
-        c.strokeStyle = palette.ricochet;
-        c.lineWidth = 3;
-        c.beginPath();
-        c.arc(6, 14, 12, 0, Math.PI * 2);
-        c.stroke();
-      } else {
-        c.strokeStyle = palette.fermata;
-        c.lineWidth = 2.5;
-        c.beginPath();
-        c.arc(6, 14, 8, 0, Math.PI * 2);
-        c.stroke();
-      }
+    if (pendingDrop) {
+      const gripX = dir * (braced ? 34 : 16);
+      const gripY = braced ? 11 : 19;
+      const endX = (pendingDrop.x - x) / actorScale;
+      const endY = (sceneY(pendingDrop.y) - sceneY(y)) / actorScale;
+      c.save();
+      c.translate(gripX + (endX - gripX) * shove, gripY + (endY - gripY) * shove);
+      actors.payload(c, pendingDrop.kind, pendingDrop.scale, pendingDrop.mega);
+      c.restore();
     }
+    c.scale(dir, 1);
+    actors.squirrel(c, shove, braced);
     c.restore();
   }
 
   function drawFlyer(c: CanvasRenderingContext2D, flyer: YardFlyer, frozen: boolean) {
-    const wave = reducedMotion.matches ? 0 : Math.sin(flyer.bobPhase);
+    const isDrone = flyer.kind === 'drone';
+    const moving = !reducedMotion.matches;
+    const wave = moving ? Math.sin(flyer.bobPhase) : 0;
+    const gap = isDrone ? 12 + 21 * flyer.payloadScale : 26;
+    // Anchor the carried object to the same point used by the falling sprite.
+    const payloadY = sceneY(flyer.y + 18);
+    const sinceRelease = Math.abs((flyer.x - flyer.dropX) / flyer.vx);
+    const recoil = isDrone && flyer.dropped && moving && sinceRelease < 0.38
+      ? 8 * Math.sin(Math.PI * sinceRelease / 0.38) : 0;
+    const bob = wave * (isDrone ? 1.2 : 2) * Math.min(1, sinceRelease * 6);
     c.save();
-    c.translate(flyer.x, sceneY(flyer.y) + wave * (flyer.kind === 'bird' ? 4 : 2.5));
+    c.translate(flyer.x, payloadY);
     c.scale(actorScale, actorScale);
-
-    if (flyer.kind === 'bird') {
-      const dir = flyer.vx >= 0 ? 1 : -1;
-      c.save();
-      c.scale(dir, 1);
-
-      // Slung egg until released
+    c.translate(0, bob);
+    if (!flyer.dropped) actors.payload(c, isDrone ? 'package' : 'egg', flyer.payloadScale, flyer.payloadMega);
+    c.translate(0, -gap - recoil);
+    if (isDrone) {
       if (!flyer.dropped) {
-        c.fillStyle = palette.eggShell;
-        c.strokeStyle = palette.ink;
-        c.lineWidth = 1.5;
+        c.strokeStyle = '#746c5c';
+        c.lineWidth = 2;
         c.beginPath();
-        c.ellipse(2, 13, 6, 8, 0, 0, Math.PI * 2);
-        c.fill();
+        c.moveTo(-10, 5);
+        c.lineTo(-6, 16);
+        c.lineTo(9, 5);
         c.stroke();
       }
-
-      // Tail feathers & body
-      c.fillStyle = palette.birdBody;
-      c.beginPath();
-      c.moveTo(-14, 0);
-      c.lineTo(-24, -6);
-      c.lineTo(-22, 4);
-      c.closePath();
-      c.fill();
-
-      c.beginPath();
-      c.ellipse(0, 0, 15, 10, 0, 0, Math.PI * 2);
-      c.fill();
-
-      // Cream chest patch
-      c.fillStyle = palette.eggShell;
-      c.beginPath();
-      c.ellipse(4, 3, 8, 5, 0, 0, Math.PI);
-      c.fill();
-
-      // Head & bright beak
-      c.fillStyle = palette.birdBody;
-      c.beginPath();
-      c.arc(13, -6, 7.5, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = palette.birdBeak;
-      c.beginPath();
-      c.moveTo(19, -8);
-      c.lineTo(27, -5);
-      c.lineTo(19, -2);
-      c.closePath();
-      c.fill();
-      c.fillStyle = '#221c1a';
-      c.beginPath();
-      c.arc(15, -7, 1.8, 0, Math.PI * 2);
-      c.fill();
-
-      // Flapping wing
-      const flapY = -12 + wave * 9;
-      c.fillStyle = palette.birdWing;
-      c.beginPath();
-      c.moveTo(-6, -2);
-      c.quadraticCurveTo(0, flapY - 8, 8, -2);
-      c.quadraticCurveTo(0, flapY * 0.3, -6, -2);
-      c.fill();
-      c.restore();
+      actors.drone(c, wave, !flyer.dropped);
     } else {
-      // Delivery quadcopter (drone)
-      if (!flyer.dropped) {
-        c.fillStyle = palette.packageBox;
-        c.strokeStyle = palette.ink;
-        c.lineWidth = 1.5;
-        c.beginPath();
-        c.roundRect(-10, 10, 20, 14, 3);
-        c.fill();
-        c.stroke();
-        c.fillStyle = palette.packageTape;
-        c.fillRect(-3, 10, 6, 14);
-      }
-
-      // Frame arms & landing skids
-      c.strokeStyle = palette.droneBody;
-      c.lineWidth = 3;
-      c.beginPath();
-      c.moveTo(-24, -4);
-      c.lineTo(24, -4);
-      c.moveTo(-12, 5);
-      c.lineTo(-16, 12);
-      c.moveTo(12, 5);
-      c.lineTo(16, 12);
-      c.stroke();
-
-      // Rotor pods & spinning blades
-      const rotorW = 14 + wave * 6;
-      for (const rx of [-24, 24]) {
-        c.fillStyle = palette.droneBody;
-        c.fillRect(rx - 2, -10, 4, 7);
-        c.fillStyle = 'rgba(255, 252, 247, 0.85)';
-        c.beginPath();
-        c.ellipse(rx, -11, rotorW, 2.5, 0, 0, Math.PI * 2);
-        c.fill();
-      }
-
-      // Central chassis & status beacon
-      c.fillStyle = palette.droneBody;
-      c.beginPath();
-      c.roundRect(-14, -6, 28, 13, 6);
-      c.fill();
-      c.fillStyle = flyer.dropped ? palette.wave : palette.droneAccent;
-      c.beginPath();
-      c.arc(0, 0, 3.5, 0, Math.PI * 2);
-      c.fill();
+      c.scale(flyer.vx >= 0 ? 1 : -1, 1);
+      actors.bird(c, moving ? flyer.bobPhase % (Math.PI * 6) : 0, flyer.dropped);
     }
 
     if (frozen) {
       c.strokeStyle = palette.fermata;
       c.lineWidth = 3;
       c.beginPath();
-      c.arc(0, 2, flyer.kind === 'drone' ? 34 : 26, 0, Math.PI * 2);
+      const bottom = flyer.dropped ? 14 : gap + (isDrone ? 21 * flyer.payloadScale : 18);
+      const center = (bottom - 18) / 2;
+      c.ellipse(0, center, isDrone ? 48 : 40, center + 25, 0, 0, Math.PI * 2);
       c.stroke();
     }
     c.restore();
@@ -584,112 +450,7 @@ export function yardGuardScene() {
     c.scale(actorScale, actorScale);
     if (hitFlashMs > 0) c.scale(1.12, 1.12);
 
-    if (kind === 'acorn') {
-      c.fillStyle = palette.acornBody;
-      c.beginPath();
-      c.ellipse(0, 4, 11, 13, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = palette.acornCap;
-      c.beginPath();
-      c.ellipse(0, -6, 13, 7, 0, Math.PI, Math.PI * 2);
-      c.fill();
-      c.fillRect(-13, -7, 26, 4);
-      c.fillRect(-2, -16, 4, 7);
-    } else if (kind === 'pinecone') {
-      c.fillStyle = palette.pinecone;
-      c.beginPath();
-      c.ellipse(0, 0, 15, 20, 0, 0, Math.PI * 2);
-      c.fill();
-      c.strokeStyle = '#d9b589';
-      c.lineWidth = 2;
-      for (const rowY of [-9, -1, 7]) {
-        c.beginPath();
-        c.moveTo(-10, rowY);
-        c.quadraticCurveTo(0, rowY + 5, 10, rowY);
-        c.stroke();
-      }
-    } else if (kind === 'egg') {
-      c.fillStyle = palette.eggShell;
-      c.strokeStyle = palette.ink;
-      c.lineWidth = 2;
-      c.beginPath();
-      c.ellipse(0, 2, 11, 15, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      c.fillStyle = palette.eggSpeckle;
-      for (const [sx, sy, sr] of [[-4, -3, 1.8], [4, 2, 2.1], [-2, 8, 1.5]] as const) {
-        c.beginPath();
-        c.arc(sx, sy, sr, 0, Math.PI * 2);
-        c.fill();
-      }
-    } else if (kind === 'package') {
-      const halfW = 24 * scale;
-      const halfH = 20 * scale;
-      c.fillStyle = palette.packageBox;
-      c.strokeStyle = palette.ink;
-      c.lineWidth = mega ? 2.8 : 2;
-      c.beginPath();
-      c.roundRect(-halfW, -halfH, halfW * 2, halfH * 2, 5 * scale);
-      c.fill();
-      c.stroke();
-      c.fillStyle = palette.packageTape;
-      c.fillRect(-5 * scale, -halfH + 1, 10 * scale, halfH * 2 - 2);
-      c.strokeStyle = '#8b5e32';
-      c.lineWidth = 1.5;
-      c.beginPath();
-      c.moveTo(-halfW + 3, -halfH + 8 * scale);
-      c.lineTo(halfW - 3, -halfH + 8 * scale);
-      c.stroke();
-    } else {
-      // Variable-size falling branch (including giant mega mini-bosses)
-      const isMega = mega || scale >= 1.5;
-      const halfW = 42 * scale;
-      const halfH = 13 * scale;
-      c.fillStyle = palette.limb;
-      c.beginPath();
-      c.roundRect(-halfW, -halfH, halfW * 2, halfH * 2, 10 * scale);
-      c.fill();
-      c.strokeStyle = '#3e2716';
-      c.lineWidth = isMega ? 3 : 2.5;
-      c.stroke();
-
-      // Right branch stub & leaf
-      c.fillStyle = palette.limb;
-      c.beginPath();
-      c.moveTo(14 * scale, -halfH);
-      c.lineTo(28 * scale, -26 * scale);
-      c.lineTo(35 * scale, -20 * scale);
-      c.lineTo(25 * scale, -10 * scale);
-      c.fill();
-      c.fillStyle = palette.canopyLight;
-      c.beginPath();
-      c.ellipse(34 * scale, -27 * scale, 9 * scale, 5 * scale, -0.4, 0, Math.PI * 2);
-      c.fill();
-
-      if (isMega) {
-        // Extra forked left twig, leaf cluster, and subtle bark knots for giant limbs
-        c.fillStyle = palette.limb;
-        c.beginPath();
-        c.moveTo(-18 * scale, -halfH);
-        c.lineTo(-30 * scale, -24 * scale);
-        c.lineTo(-22 * scale, -27 * scale);
-        c.lineTo(-10 * scale, -halfH);
-        c.fill();
-        c.fillStyle = palette.canopyLight;
-        c.beginPath();
-        c.ellipse(-28 * scale, -26 * scale, 8 * scale, 4.5 * scale, 0.45, 0, Math.PI * 2);
-        c.fill();
-        c.strokeStyle = '#4c301c';
-        c.lineWidth = 2;
-        c.beginPath();
-        c.ellipse(-6 * scale, 1 * scale, 9 * scale, 4 * scale, 0, 0, Math.PI * 2);
-        c.moveTo(8 * scale, -2 * scale);
-        c.lineTo(26 * scale, -2 * scale);
-        c.moveTo(-28 * scale, 3 * scale);
-        c.lineTo(-16 * scale, 3 * scale);
-        c.stroke();
-      }
-    }
+    actors.payload(c, kind, scale, mega);
 
     if (frozen) {
       c.strokeStyle = palette.fermata;
@@ -768,7 +529,7 @@ export function yardGuardScene() {
     }
 
     for (const squirrel of game.squirrels) {
-      drawSquirrel(ctx, squirrel.x, squirrel.y, squirrel.windupMs, squirrel.pendingKind, squirrel.targetX >= squirrel.x);
+      drawSquirrel(ctx, squirrel);
     }
 
     for (const flyer of game.flyers) {
