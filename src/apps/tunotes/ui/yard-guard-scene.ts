@@ -3,6 +3,9 @@ import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
 import { YARD_CONFIG, type ThreatKind, type YardEvent, type YardFlyer, type YardGuard } from '../engine/yard-guard.ts';
 
+import { createShed } from './yard-guard-shed.ts';
+import { createYardTrees } from './yard-guard-trees.ts';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const BONE_PATH =
   'M24 9 H96 C103 2 114 5 114 13 C114 15.5 112.5 17 110.5 17 C112.5 17 114 18.5 114 21 C114 29 103 32 96 25 H24 C17 32 6 29 6 21 C6 18.5 7.5 17 9.5 17 C7.5 17 6 15.5 6 13 C6 5 17 2 24 9 Z';
@@ -28,13 +31,7 @@ interface Palette {
   grassTop: string;
   grassBottom: string;
   fence: string;
-  canopyDark: string;
-  canopyMid: string;
   canopyLight: string;
-  trunk: string;
-  houseWall: string;
-  houseRoof: string;
-  houseDoor: string;
   squirrelBody: string;
   squirrelBelly: string;
   acornCap: string;
@@ -70,13 +67,7 @@ function readPalette(host: HTMLElement): Palette {
     grassTop: fireside ? '#d5e4df' : '#79aa75',
     grassBottom: fireside ? '#9db6ad' : '#588656',
     fence: fireside ? '#cfc2b2' : '#dfd2be',
-    canopyDark: fireside ? '#2d5347' : '#356c47',
-    canopyMid: fireside ? '#3f6e5e' : '#488859',
     canopyLight: fireside ? '#7ea597' : '#65a66c',
-    trunk: '#6f4e37',
-    houseWall: token('--color-surface', '#fffcf7'),
-    houseRoof: token('--color-accent', '#73556f'),
-    houseDoor: '#8b5a3c',
     squirrelBody: '#a35b33',
     squirrelBelly: '#efd2ab',
     acornCap: '#5c3c24',
@@ -336,6 +327,9 @@ export function yardGuardScene() {
     }
   }
 
+  const trees = createYardTrees();
+  const drawShed = createShed();
+
   function drawBackdrop(c: CanvasRenderingContext2D, game: YardGuard) {
     const W = YARD_CONFIG.width;
     const H = YARD_CONFIG.height;
@@ -372,64 +366,19 @@ export function yardGuardScene() {
       c.fill();
     }
 
-    // House on the right where annoyed dogs retreat
-    c.fillStyle = palette.houseWall;
-    c.strokeStyle = palette.ink;
-    c.lineWidth = 2.5;
-    c.fillRect(868, 300, 124, 152);
-    c.strokeRect(868, 300, 124, 152);
-    c.fillStyle = palette.houseRoof;
-    c.beginPath();
-    c.moveTo(852, 304);
-    c.lineTo(930, 246);
-    c.lineTo(1000, 304);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.fillStyle = palette.houseDoor;
-    c.beginPath();
-    c.roundRect(894, 366, 46, 86, [18, 18, 0, 0]);
-    c.fill();
-    c.stroke();
-    c.fillStyle = '#f4ce7a';
-    c.beginPath();
-    c.arc(931, 412, 3.5, 0, Math.PI * 2);
-    c.fill();
-
     // Grass lawn
     const lawn = c.createLinearGradient(0, YARD_CONFIG.grassY, 0, H);
     lawn.addColorStop(0, palette.grassTop);
     lawn.addColorStop(1, palette.grassBottom);
     c.fillStyle = lawn;
     c.fillRect(0, YARD_CONFIG.grassY, W, H - YARD_CONFIG.grassY);
+    trees.drawDistant(c, palette.fireside);
+    drawShed(c, palette.fireside);
 
     c.restore();
 
-    // Side tree trunks framing the canopy
-    c.fillStyle = palette.trunk;
-    c.fillRect(0, 48, 36, YARD_CONFIG.grassY + extraSky - 48);
-    c.fillRect(W - 36, 48, 36, YARD_CONFIG.grassY + extraSky - 48);
-
-    // Lush oak canopy overhead
-    const sway = reducedMotion.matches ? 0 : Math.sin(game.elapsedMs / 950) * 3;
-    c.fillStyle = palette.canopyDark;
-    for (let cx = 20; cx <= W - 20; cx += 92) {
-      c.beginPath();
-      c.arc(cx + sway * 0.5, 22, 68, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.fillStyle = palette.canopyMid;
-    for (let cx = 56; cx <= W - 40; cx += 88) {
-      c.beginPath();
-      c.arc(cx - sway * 0.6, 44, 54, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.fillStyle = palette.canopyLight;
-    for (let cx = 90; cx <= W - 60; cx += 126) {
-      c.beginPath();
-      c.arc(cx + sway, 28, 38, 0, Math.PI * 2);
-      c.fill();
-    }
+    const sway = reducedMotion.matches ? 0 : Math.sin(game.elapsedMs / 950) * 1.5;
+    trees.drawOak(c, extraSky, palette.fireside, sway);
   }
 
   function drawSquirrel(c: CanvasRenderingContext2D, x: number, y: number, windupMs: number, pendingKind: ThreatKind, facingRight: boolean) {
