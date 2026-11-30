@@ -192,7 +192,7 @@ export function practiceView(store: NotesStore, shared = false) {
     stopClick(); setupUI.select('notes');
     closePreview(); answerNotice.clear(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     if (hadActive) resetInput(); else resetGestures();
-    answers.lockForSetup(); answers.setSelectorDisabled(false); syncSetupInput();
+    answers.paused(false); answers.lockForSetup(); answers.setSelectorDisabled(false); syncSetupInput();
     presetsUI.companion.prepend(dog.node); play.insertBefore(staff,feedback); scene.node.hidden = true; node.classList.remove('challenge-active'); treatProgress.hidden = true; treatUntil = 0;
     node.dataset.screen = 'setup';
     setup.hidden = false; play.hidden = true; result.hidden = true; dog.pose('rest'); dog.look(false); dog.tail(0, false); if (!node.hidden) picker.focus();
@@ -215,6 +215,7 @@ export function practiceView(store: NotesStore, shared = false) {
     resultHeading.textContent = 'Practice results';
     rewardSummary.update(progress.treats,session.attempts ? 'treat' : 'rest');
     if (session instanceof Challenge) {
+      answers.paused(false);
       play.hidden = false; result.hidden = true;
       scene.finish(session,progress.treats,profileId ? store.data.profiles.find(p => p.id === profileId)?.name : undefined);
       answers.node.hidden = true; keyboardHelp.hidden = true; feedback.hidden = true; controls.hidden = true;
@@ -227,7 +228,11 @@ export function practiceView(store: NotesStore, shared = false) {
     if (!session) return;
     resetInput();
     if (session.state === 'paused') { if (session.auto) enableAudio(); session.resume(); inputSince = performance.now(); } else { syncAuto(); stopClick(); session.pause(); }
-    if (session.state === 'finished') finish(); else render();
+    if (session.state === 'finished') finish();
+    else {
+      render();
+      if (session instanceof Challenge && session.state === 'paused') scene.focus();
+    }
   });
   const continueButton = button('Continue', () => { if (session?.advance(session.token, true)) { render(); answers.focus(); } });
   const updateBeat = (s: Practice) => {
@@ -250,7 +255,7 @@ export function practiceView(store: NotesStore, shared = false) {
     scene.node.hidden = !isChallenge;
     playHeader.hidden = isChallenge;
     counts.hidden = isChallenge; heading.hidden = isChallenge;
-    answers.node.hidden = isChallenge && paused; keyboardHelp.hidden = waiting || isChallenge && paused;
+    answers.node.hidden = false; keyboardHelp.hidden = waiting || isChallenge && paused;
     answers.setSelectorDisabled(session instanceof Challenge && !paused && session.phase === 'countdown');
     feedback.hidden = isChallenge && (waiting || paused);
     controls.hidden = false; pause.hidden = isChallenge && paused;
@@ -407,8 +412,12 @@ export function practiceView(store: NotesStore, shared = false) {
   const keydown = (event: KeyboardEvent) => {
     const fresh = gate.down(event.code || event.key, event.repeat);
     if (node.hidden || !session || session.state === 'finished' || play.hidden || event.timeStamp < inputSince || event.altKey || event.ctrlKey || event.metaKey || (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, [contenteditable="true"]'))) return;
+    if (session.state === 'paused') {
+      if (event.key === 'Escape') answers.heldKeydown(event);
+      return;
+    }
     if (answers.isMusicalKeyboard) return;
-    if (answers.isFingering) { if (session.state !== 'paused') answers.heldKeydown(event); return; }
+    if (answers.isFingering) { answers.heldKeydown(event); return; }
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); if (fresh) arrows.add(event.key); showModifier(); return; }
     const letter = event.key.toUpperCase();
     if (/^[A-G]$/.test(letter)) {

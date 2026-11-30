@@ -1667,3 +1667,15 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 #home .play-stage--bottom .challenge-interlude { padding-bottom: 6px; }
 #home .play-stage--bottom .challenge-interlude .challenge-cue { font-size: 24px; }
 #home .play-stage--bottom .challenge-interlude .muted { font-size: 12px; margin: auto 0 4px; }
+#home .play-stage--bottom .challenge-scene[data-phase='paused'] { min-height: 0; }
+#home .play-stage--bottom .challenge-scene[data-phase='paused'] :is(.challenge-hud,.challenge-dog) { display: none; }
+#home .play-stage--bottom .challenge-scene[data-phase='paused'] .challenge-interlude { height: 100%; flex-direction: row; justify-content: center; gap: 12px; padding: 4px 12px; }
+#home .play-stage--bottom .challenge-scene[data-phase='paused'] .challenge-cue { min-height: 0; margin: 0; padding: 0; }
+#home .play-stage--bottom .challenge-scene[data-phase='paused'] .challenge-interlude .muted { margin: 0; }
+@media (max-height: 360px) {
+  #home.is-playing:has(.play-stage--bottom .challenge-scene[data-phase='paused']) { padding-block: 0 calc(var(--hand-depth) + 4px + env(safe-area-inset-bottom)); row-gap: 0; }
+  #home .play-stage--bottom:has(.challenge-scene[data-phase='paused']) { padding-block: 0; }
+  #home .play-stage--bottom:has(.challenge-scene[data-phase='paused']) .practice-play { grid-template-rows: minmax(0,1fr); }
+  #home .play-stage--bottom:has(.challenge-scene[data-phase='paused']) .practice-play > :is(.challenge-scene,.control-row) { grid-row: 1; }
+  #home .play-stage--bottom .challenge-scene[data-phase='paused'] .challenge-interlude { padding-block: 0; }
+}

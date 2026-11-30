@@ -130,7 +130,67 @@ try {
   const play = page.locator('.yard-play');
   assert.equal(await play.locator('.note-entry').getAttribute('data-input-method'), 'fingering');
 
+  const overlay = play.locator('.yard-pause-overlay');
+  const valves = play.locator('.fingering-valve');
+  const open = play.getByRole('button', { name: 'Open (Space)' });
+  const adjust = play.getByRole('button', { name: 'Adjust Input' });
+  const size = play.getByRole('slider', { name: 'Finger arrangement size' });
+  const position = play.getByRole('group', { name: 'Finger arrangement position' });
+  for (const profile of viewportProfiles) {
+    await page.setViewportSize(profile.viewport);
+    await play.getByRole('button', { name: 'Pause' }).click();
+    await overlay.waitFor({ state: 'visible' });
+    const timer = await play.locator('.yard-hud-timer').textContent();
+    const treats = await play.locator('.yard-hud-treats').textContent();
+    const pitch = await play.locator('.queue-note--active').getAttribute('data-pitch');
+
+    await adjust.click();
+    await size.press('Home');
+    await size.press('ArrowLeft');
+    await position.press('ArrowRight');
+    assert.equal(await play.locator('.fingering-valve:visible').count(), 3);
+    assert.equal(await play.locator('.fingering-valve:enabled').count(), 0);
+    assert.equal(await open.isDisabled(), true);
+    const flipped = await play.locator('.fingering-input').getAttribute('data-flipped');
+    await play.locator('.fingering-flip').click();
+    assert.notEqual(await play.locator('.fingering-input').getAttribute('data-flipped'), flipped);
+    await capture(profile, 'paused-adjust-input');
+
+    await page.keyboard.press('Escape');
+    await overlay.waitFor({ state: 'visible' });
+    await size.waitFor({ state: 'hidden' });
+    assert.equal(await open.isDisabled(), true);
+    await overlay.getByRole('heading', { name: 'Paused' }).focus();
+    await page.keyboard.press('j');
+    await page.keyboard.press('Space');
+    assert.equal(await play.locator('.yard-hud-timer').textContent(), timer);
+    assert.equal(await play.locator('.yard-hud-treats').textContent(), treats);
+    assert.equal(await play.locator('.queue-note--active').getAttribute('data-pitch'), pitch);
+    const orientation = profile.viewport.width > profile.viewport.height ? 'landscape' : 'portrait';
+    const layout = await page.evaluate(orientation => ({
+      scale: JSON.parse(localStorage.getItem(`tunotes:finger-scale:${orientation}`)),
+      position: JSON.parse(localStorage.getItem(`tunotes:finger-position:${orientation}`)),
+    }), orientation);
+    assert.ok(layout.scale.x < 1 && layout.position.x > 0.5);
+
+    await adjust.click();
+    await overlay.getByRole('button', { name: 'Resume' }).click();
+    await overlay.waitFor({ state: 'hidden' });
+    await size.waitFor({ state: 'hidden' });
+    assert.equal(await open.isEnabled(), true);
+    assert.equal(await valves.first().isEnabled(), true);
+  }
+
+  await page.setViewportSize(viewportProfiles[1].viewport);
+  await play.getByRole('button', { name: 'Pause' }).click();
+  await adjust.click();
+  await play.getByRole('button', { name: 'Setup' }).click();
+  await startBtn.click();
+  await size.waitFor({ state: 'hidden' });
+  assert.equal(await open.isEnabled(), true);
+
   // Switch mid-game to Bass — Lines + Spaces (outside trumpet chart) -> falls back to Note Names with warning.
+  await play.getByRole('button', { name: 'Pause' }).click();
   await play.getByRole('button', { name: 'Change note range' }).click();
   const mid = page.locator('dialog[open]');
   await mid.getByRole('button', { name: /Clef/ }).click();
@@ -138,6 +198,7 @@ try {
   await mid.locator('[data-preset-id="bass-lines-and-spaces"]').click();
   assert.equal(await play.locator('.note-entry').getAttribute('data-input-method'), 'names');
   assert.match(await play.locator('.yard-notice').textContent(), /switched to Note Names/i);
+  await overlay.getByRole('button', { name: 'Resume' }).click();
 
   // Earn enough Treats to buy Tempo (key '1') and trigger Fermata (key '5').
   for (let i = 0; i < 6; i++) {
