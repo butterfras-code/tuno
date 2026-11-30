@@ -78,8 +78,19 @@ async function run(page,url,label) {
   await button(page,'Play again').click();await button(page,'Ready').click();await page.clock.runFor(3050);
   // Visibility loss pauses with explicit Resume, and completion stays unranked.
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
-  assert.match(await page.locator('#challenge-status').textContent(),/Paused/);assert.equal(await page.locator('.challenge-scene').isVisible(),true);await save('paused');await page.clock.runFor(20000);
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});});
+  assert.match(await page.locator('#challenge-status').textContent(),/Paused/);
+  assert.equal(await page.locator('.challenge-scene').isVisible(),true);
+  const instrument = page.getByRole('button',{name:/^Choose instrument/});
+  await instrument.click();
+  await page.getByRole('dialog',{name:'Choose instrument'}).getByRole('button',{name:'Piano',exact:true}).click();
+  assert.equal(await page.locator('.keyboard-answers button:enabled').count(),0);
+  await button(page,'Mic').click();
+  assert.equal(await page.getByRole('combobox',{name:'Microphone transposition'}).isEnabled(),true);
+  await button(page,'Note Names').click();
+  await page.keyboard.press(await answer());
+  assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
+  await save('paused');await page.clock.runFor(20000);
   await button(page,'Resume').click();await page.keyboard.press(await answer());assert.match(await page.locator('#challenge-result').textContent(),/pause[\s\S]*Unranked.*Interrupted/);
   await button(page,'Play again').click();await button(page,'Ready').click();await page.clock.runFor(18050);assert.equal(await page.locator('#challenge-result').isVisible(),false);await page.clock.fastForward(105000);assert.match(await page.locator('#challenge-result').textContent(),/Nice practice.*0 of 1[\s\S]*Unranked/);
   await button(page,'Play again').click();await button(page,'Ready').click();await page.clock.runFor(3050);await button(page,'Finish').click();assert.match(await page.locator('#challenge-result').textContent(),/ended this round early[\s\S]*Unranked/);

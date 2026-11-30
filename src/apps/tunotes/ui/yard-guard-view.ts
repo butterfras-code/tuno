@@ -169,6 +169,7 @@ export function yardGuardView(store: NotesStore) {
     },
     {
       fingering: true,
+      disableFingeringWhenLocked: true,
       allowMic: false,
       shared: true,
       submitOnPress: true,
@@ -304,15 +305,14 @@ export function yardGuardView(store: NotesStore) {
   rangeBtn.addEventListener('click', () => {
     if (game?.phase === 'playing') {
       pausedByRange = true;
-      game.pause();
+      pauseRun();
       renderPlay();
     }
   });
   midPicker.dialog.addEventListener('close', () => {
     if (pausedByRange && game?.phase === 'paused') {
       pausedByRange = false;
-      game.resume();
-      lastFrameAt = performance.now();
+      resumeRun();
       renderPlay();
     }
   });
@@ -516,6 +516,7 @@ export function yardGuardView(store: NotesStore) {
     closeAudio();
     clearUpgradePulses();
     keys.reset();
+    entry.finishAdjustingInput();
     entry.reset();
     game = undefined;
     pausedByRange = false;
@@ -538,21 +539,21 @@ export function yardGuardView(store: NotesStore) {
 
     currentRunPreset = nextPreset;
     persistSetup(nextPreset);
+    const locked = game.phase === 'paused';
     if (wasFingering && !compatible) {
       entry.setMethod('names');
-      entry.update(nextPreset, { session, prompt: ++prompt }, false);
+      entry.update(nextPreset, { session, prompt: ++prompt }, locked);
       game.setRange(nextPreset, undefined);
       setNotice("This range isn't compatible with fingering input — switched to Note Names.", 'warn');
     } else {
-      entry.update(nextPreset, { session, prompt: ++prompt }, false);
+      entry.update(nextPreset, { session, prompt: ++prompt }, locked);
       game.setRange(nextPreset, entry.inputFingering);
       setNotice(`Range updated · ${nextPreset.pool.length} notes · ${game.multiplier}× Treats`, 'info');
     }
     picker.loadRange(nextPreset);
     if (pausedByRange && game.phase === 'paused') {
       pausedByRange = false;
-      game.resume();
-      lastFrameAt = performance.now();
+      resumeRun();
     }
     renderQueue(true);
     renderPlay();
@@ -605,7 +606,7 @@ export function yardGuardView(store: NotesStore) {
     pauseBtn.textContent = paused ? 'Resume' : 'Pause';
     pauseBtn.setAttribute('aria-pressed', String(paused));
     pauseOverlay.hidden = !paused;
-    entry.node.inert = paused;
+    entry.node.inert = paused && !entry.isFingering;
 
     renderUpgrades();
   }
@@ -614,6 +615,7 @@ export function yardGuardView(store: NotesStore) {
     if (!game) return;
     stopLoop();
     keys.reset();
+    entry.finishAdjustingInput();
     entry.reset();
     entry.node.inert = true;
     setHomePlaying(false);
@@ -686,19 +688,32 @@ export function yardGuardView(store: NotesStore) {
     pulseUpgradeButton(id);
   }
 
+  function pauseRun() {
+    if (!game) return;
+    game.pause();
+    keys.reset();
+    entry.reset();
+    entry.update(game.preset, { session, prompt }, true);
+  }
+
+  function resumeRun() {
+    if (!game) return;
+    entry.finishAdjustingInput();
+    game.resume();
+    lastFrameAt = performance.now();
+    entry.update(game.preset, { session, prompt }, false);
+  }
+
   function togglePause() {
     if (!game || (game.phase !== 'playing' && game.phase !== 'paused')) return;
     pausedByRange = false;
     if (game.phase === 'playing') {
-      game.pause();
-      keys.reset();
-      entry.reset();
+      pauseRun();
       setNotice('Paused.', 'info');
       renderPlay();
       pauseHeading.focus({ preventScroll: true });
     } else {
-      game.resume();
-      lastFrameAt = performance.now();
+      resumeRun();
       if (notice.textContent === 'Paused.') setNotice('', 'info');
       renderPlay();
       entry.focus();
@@ -787,8 +802,9 @@ export function yardGuardView(store: NotesStore) {
   document.addEventListener(
     'keydown',
     event => {
-      if (!game || play.hidden || midPicker.dialog.open || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (!game || play.hidden || midPicker.dialog.open || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === 'Escape') {
+        if (event.repeat || game.phase === 'paused' && entry.heldKeydown(event)) return;
         event.preventDefault();
         togglePause();
         return;
@@ -807,9 +823,7 @@ export function yardGuardView(store: NotesStore) {
 
   const autoPause = () => {
     if (game?.phase === 'playing') {
-      game.pause();
-      keys.reset();
-      entry.reset();
+      pauseRun();
       renderPlay();
     }
   };
