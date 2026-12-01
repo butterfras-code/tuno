@@ -254,7 +254,7 @@ export function yardGuardView(store: NotesStore) {
 
   setupOptions.append(timerGroup, adaptiveBtn, multiplierPreview);
 
-  const setupDog = animatedUno({ windowBackdrop: false });
+  const setupDog = animatedUno();
   setupDog.pose('rest');
   picker.companion.append(setupDog.node);
 
@@ -468,7 +468,7 @@ export function yardGuardView(store: NotesStore) {
   const result = el('section', 'yard-result memory-result');
   const resultTitle = el('h2', '', 'Yard Secured!');
   resultTitle.tabIndex = -1;
-  const resultDog = animatedUno({ windowBackdrop: false });
+  const resultDog = animatedUno();
   const resultSummary = el('strong', 'memory-score');
   const resultStats = el('dl', 'yard-result-stats');
   const resultBest = el('p', 'yard-result-best');

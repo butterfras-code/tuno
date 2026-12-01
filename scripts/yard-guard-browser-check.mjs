@@ -28,6 +28,9 @@ try {
   const startBtn = page.getByRole('button', { name: 'Start game' });
   await startBtn.waitFor();
 
+  assert.ok(await page.locator('.yard-setup .uno-rest .uno-window-sky').isVisible());
+  assert.equal(await page.locator('.yard-result .uno-rest .uno-window-sky').count(), 1);
+
   // Verify Mic is hidden in input configuration popover.
   await page.getByRole('button', { name: /Input method:/ }).click();
   const inputPopover = page.getByRole('dialog', { name: 'Answer with' });
@@ -67,6 +70,10 @@ try {
     const play = page.locator('.yard-play');
     await play.locator('.queue-note--active').waitFor();
     await page.evaluate(() => scrollTo(0, 0));
+
+    const unoRest = play.locator('.yard-pack-dog[data-member="Uno"] .yard-pack-rest');
+    assert.equal(await unoRest.count(), 1);
+    assert.equal(await unoRest.locator('.uno-window-sky').count(), 0, 'bonked Uno rests outdoors');
 
     const queueCount = await play.locator('.queue-note').count();
     assert.ok(queueCount >= 4, `${profile.id} queue should show >=4 notes (saw ${queueCount})`);

@@ -15,7 +15,7 @@ import { subscribeTheme } from '../theme/state.ts';
 
 const rewardBones = { default: boneAsset, fireside: firesideBoneAsset } as const;
 
-export function animatedUno({ windowBackdrop = true } = {}) {
+export function animatedUno() {
   const node = el('div', 'uno uno-animated');
   node.setAttribute('aria-hidden', 'true');
   const svg = artwork(happyAsset);
@@ -70,7 +70,7 @@ export function animatedUno({ windowBackdrop = true } = {}) {
   rest.setAttribute('class', 'uno-rest');
   rest.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   attachUnoCostumes({ frontHead: front, leftHead: left.firstElementChild!, sitBody: collar, restRoot: rest.firstElementChild! });
-  if (windowBackdrop) rest.prepend(artwork(windowAsset));
+  rest.prepend(artwork(windowAsset));
   attachBegCostume(beg);
   const bone = el('img', 'uno-reward');
   Object.assign(bone, { src: pickAsset(rewardBones), alt: '', draggable: false });
