@@ -28,7 +28,7 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
   let since = 0;
   let gesture: { id: number; origin: HTMLButtonElement; token: PromptToken } | undefined;
   let pending: HTMLButtonElement | undefined;
-  const enabled = (b: HTMLButtonElement) => !locked && values.has(b);
+  const enabled = (b: HTMLButtonElement) => !locked && !b.disabled && values.has(b);
   const highlight = (b?: HTMLButtonElement) => {
     pending?.classList.remove('answer-pending'); pending = b;
     pending?.classList.add('answer-pending');
@@ -41,8 +41,9 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
     const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('button');
     return target instanceof HTMLButtonElement && values.has(target) && enabled(target) ? target : undefined;
   };
+  const allowsSpelling = (answer: AnswerSpelling) => supportedAnswer(answer) && available.has(spelling(answer));
   const submit = (answer: AnswerSpelling, captured = token) => {
-    if (!locked && captured && supportedAnswer(answer)) accept(answer, captured);
+    if (!locked && captured && allowsSpelling(answer)) accept(answer, captured);
   };
   const build = (next: Preset) => {
     reset(); grid.replaceChildren(); buttons.length = 0; values.clear();
@@ -66,11 +67,10 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
       b.dataset.repeat = String(target.repeat);
       b.type = 'button'; b.dataset.letter = letter; b.dataset.accidental = String(accidental);
       values.set(b, value); buttons.push(b); grid.append(b);
-      // All displayed spellings accept guesses, including notes outside the exercise pool.
       // A scored touch can replace the board before release. Suppress its synthetic click.
       b.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
       b.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || locked || !token || event.timeStamp < since) return;
+        if (event.button !== 0 || !enabled(b) || !token || event.timeStamp < since) return;
         if (options.submitOnPress) {
           event.preventDefault();
           submit(value);
@@ -98,7 +98,7 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
   };
   scroll.append(grid); rows.append(hints, scroll); node.append(rows, preview);
   return {
-    node, buttons, reset,
+    node, buttons, reset, allowsSpelling,
     shortcuts(modifiers: readonly [string, string, string], notes?: readonly string[]) {
       keycaps.forEach(cap => {
         const index = Number(cap.dataset.accidental) + 1;
@@ -130,8 +130,9 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
         } else if (!sameSession) b.classList.remove('answer-added');
         b.classList.toggle('answer-unavailable', !active);
         b.classList.toggle('answer-default', value.accidental === keyAccidental(value.letter, next.key));
-        b.setAttribute('aria-disabled', String(locked));
-        b.tabIndex = locked ? -1 : 0;
+        b.disabled = !active;
+        b.setAttribute('aria-disabled', String(locked || !active));
+        b.tabIndex = locked || !active ? -1 : 0;
         if (value.accidental === 0) b.setAttribute('aria-keyshortcuts', value.letter);
         else b.removeAttribute('aria-keyshortcuts');
       }

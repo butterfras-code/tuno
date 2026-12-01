@@ -714,7 +714,7 @@ export function yardGuardView(store: NotesStore) {
       setNotice(`Try again — wrong note (-${YARD_CONFIG.wrongPenalty} Treats)`, 'warn');
     }
     prompt++;
-    entry.update(game.preset, { session, prompt }, false);
+    entry.update({ ...game.preset, pool: game.activePool }, { session, prompt }, false);
     processEngineEvents(events);
     scene.render(game, events, 0);
     renderQueue(true);
@@ -736,7 +736,7 @@ export function yardGuardView(store: NotesStore) {
     game.pause();
     keys.reset();
     entry.reset();
-    entry.update(game.preset, { session, prompt }, true);
+    entry.update({ ...game.preset, pool: game.activePool }, { session, prompt }, true);
   }
 
   function resumeRun() {
@@ -744,7 +744,7 @@ export function yardGuardView(store: NotesStore) {
     entry.finishAdjustingInput();
     game.resume();
     lastFrameAt = performance.now();
-    entry.update(game.preset, { session, prompt }, false);
+    entry.update({ ...game.preset, pool: game.activePool }, { session, prompt }, false);
   }
 
   function togglePause() {

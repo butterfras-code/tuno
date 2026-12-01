@@ -832,7 +832,8 @@ try {
   await page.keyboard.press('Space'); assert.equal(await correct(),3);
   await page.getByRole('button',{name:'Answer C5',exact:true}).click();
   assert.equal(await attempts(),4); assert.equal(await correct(),4);
-  await page.getByRole('button',{name:'Answer D4',exact:true}).click();
+  assert.ok(await page.getByRole('button',{name:'Answer D4',exact:true}).isDisabled());
+  assert.equal(await attempts(),4);
   assert.equal(await correct(),4);
   assert.equal(await page.getByRole('checkbox',{name:'Match octave',exact:true}).count(),0);
   assert.equal(await page.locator('.keyboard-help, .keyboard-answers select').count(),0);

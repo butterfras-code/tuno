@@ -118,7 +118,7 @@ async function loop(page, mode) {
   const bass = await expected(page); await page.keyboard.press(bass.toLowerCase()); await running(page);
   const bad = (await expected(page)) === 'A' ? 'C' : 'A'; await page.keyboard.press(bad.toLowerCase());
   assert.match(await page.locator('.answer-feedback-announcement').textContent(), /That note is/);
-  assert.equal(await page.locator('.answer').first().getAttribute('aria-disabled'), 'false', 'Normal-mode misses immediately enable the next note');
+  assert.equal(await page.locator('.answer:not(:disabled)').first().getAttribute('aria-disabled'), 'false', 'Normal-mode misses immediately enable the next note');
   await running(page); await count(page, 2);
   await page.getByRole('button', { name: 'A', exact: true }).first().focus(); await page.keyboard.press('Space'); await count(page, 3);
   for (const width of [360, 768, 1280]) {

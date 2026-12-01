@@ -281,8 +281,8 @@ async function run(page,url,label) {
   assert.ok(await panels.nth(1).locator('.answer-flat.answer-modifier').count()>0);
   assert.equal(await panels.nth(0).locator('.answer-modifier').count(),0);
   await page.keyboard.press('KeyZ');await page.keyboard.up('Digit8');
-  assert.match(await panels.nth(0).locator('.muted').first().textContent(),new RegExp(`${beforeLeft+1} attempts`));
-  assert.match(await panels.nth(1).locator('.muted').first().textContent(),new RegExp(`${beforeRight+1} attempts`));
+  assert.match(await panels.nth(0).locator('.muted').first().textContent(),new RegExp(`${beforeLeft} attempts`));
+  assert.match(await panels.nth(1).locator('.muted').first().textContent(),new RegExp(`${beforeRight} attempts`));
   await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-pair.png`});
   await page.clock.fastForward(16000);
   await page.locator('.multiplayer-round h2').getByText('Heat 2 of 2').waitFor({state:'visible'});

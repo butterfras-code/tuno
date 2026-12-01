@@ -76,8 +76,8 @@ try {
     // Turning guidance off does not score the intercepted attempt retroactively.
     assert.match(await page.locator('#practice-counts').textContent(), /1 correct \/ 1 attempts/);
     await page.keyboard.press(letter);
-    assert.match(await page.locator('#practice-counts').textContent(), /\/ 2 attempts/);
-    assert.match(await page.locator('#practice-counts').textContent(), new RegExp(`${pitch === 'B4' ? 2 : 1} correct`));
+    const expected = pitch === 'B4' ? 2 : 1;
+    assert.match(await page.locator('#practice-counts').textContent(), new RegExp(`${expected} correct / ${expected} attempts`));
     await page.reload();
     await notesMode(page, 'Options');
     assert.equal(await page.getByLabel('Keyboard accidental guidance', { exact: true }).isChecked(), false);

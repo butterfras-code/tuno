@@ -26,7 +26,7 @@ try {
   assert.equal(await page.locator('.key-accidental:visible').count(),0); assert.equal(await page.locator('.note-accidental:visible').count(),1);
   assert.ok(!(await page.locator('.staff').getAttribute('aria-label')).includes('F♯'));
   assert.equal(await page.locator('.answer').count(),18);
-  assert.equal(await page.getByRole('button',{name:'F',exact:true}).first().getAttribute('aria-disabled'),'false');
+  assert.equal(await page.getByRole('button',{name:'F',exact:true}).first().getAttribute('aria-disabled'),'true');
   await page.keyboard.down('ArrowUp'); await page.keyboard.press('f'); await page.keyboard.up('ArrowUp'); assert.match(await page.locator('#practice-counts').textContent(),/1 correct \/ 1 attempts/);
   await readyForAnswer(page);
   await page.getByRole('button',{name:'F♯',exact:true}).first().focus(); await page.keyboard.press('Enter'); assert.match(await page.locator('#practice-counts').textContent(),/2 correct \/ 2 attempts/);
@@ -40,7 +40,7 @@ try {
   assert.equal(await page.getByRole('button',{name:'Accept',exact:true}).isDisabled(),true); assert.match(await rangeDialog(page).locator('.visual-range-actions').textContent(),/empty pool/);
   await page.getByRole('group',{name:'Staff content',exact:true}).getByRole('button',{name:'Lines',exact:true}).click();
   await saveCustom(page,'Middle C');
-  results.push('Custom live spelling/key preview, empty-pool rejection, saved Custom, fixed spelling targets, answerable out-of-pool spellings, explicit sharp keyboard answer and focused Enter submission');
+  results.push('Custom live spelling/key preview, empty-pool rejection, saved Custom, fixed spelling targets, disabled out-of-pool spellings, explicit sharp keyboard answer and focused Enter submission');
   await expandData(page); await page.getByRole('button',{name:'Add profile',exact:true}).first().click(); await page.getByLabel('Profile name',{exact:true}).fill('<Student>'); await page.getByLabel('Profile name',{exact:true}).press('Enter');
   await startPractice(page);
   for(let i=0;i<20;i++) { await page.getByRole('button',{name:'C',exact:true}).first().click(); if(i<19) await readyForAnswer(page); }

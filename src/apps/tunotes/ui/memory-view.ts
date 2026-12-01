@@ -4,7 +4,7 @@ import { noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.
 import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
-import { chromatic, pitchLabel, spelling } from '../domain/notation.ts';
+import { chromatic, pitchLabel, spelling, type WrittenPitch } from '../domain/notation.ts';
 import { playablePreset, clefForPitch, instruments } from '../domain/presets.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { arcadeKeys } from './arcade-keys.ts';
@@ -13,7 +13,7 @@ import type { NotesStore } from '../persistence/store.ts';
 import { noteEntry } from './note-entry.ts';
 import { startInputControl } from './start-input-control.ts';
 import { button, presetSetup } from './setup.ts';
-import { renderStaff } from './staff.ts';
+import { renderStaff, renderStaffQueue } from './staff.ts';
 import { memoryPool } from './memory-pool.ts';
 import './memory.css';
 
@@ -58,17 +58,19 @@ export function memoryView(store: NotesStore) {
   const records = new Map<string, number>();
   function scoreAnswer(answer: NoteAnswer, onset?: number) {
     if (exit.dialog.open || game?.phase !== 'response') return;
+    const pitch = game.pitch, previousIndex = game.index;
     game.answer(answer, performance.now(), onset);
-    if (game.phase === 'response') {
-      dog.nod();
-      if (game.input === 'direct') {
-        // Keep one input window for the whole burst, including presses already in the browser queue.
-        feedback.textContent = 'Correct!  ' + game.index + ' / ' + game.sequence.length;
-        updateClock(performance.now());
-        return;
-      }
+    const accepted = game.index > previousIndex;
+    if (game.phase === 'response') dog.nod();
+    if (game.phase === 'response' && game.input === 'direct') {
+      // Keep one input window for the whole burst, including presses already in the browser queue.
+      feedback.textContent = 'Correct!  ' + game.index + ' / ' + game.sequence.length;
+      renderResponseStaff();
+      updateClock(performance.now());
+    } else {
+      render();
     }
-    render();
+    if (accepted && !useMic) playTone(pitch, 200);
   }
   const entry = noteEntry((answer, captured) => {
     if (captured.session !== generation || captured.prompt !== prompt) return;
@@ -153,6 +155,27 @@ export function memoryView(store: NotesStore) {
     if (high > previous) try { localStorage.setItem(scoreKey, String(high)); } catch { /* Keep the session best. */ }
     return high;
   }
+  function playTone(pitch: WrittenPitch, duration: number) {
+    if (!audio) return;
+    stopTone();
+    const tone = createReferenceTone(audio, noteFrequency(writtenToConcert(chromatic(pitch), offset)), 'sweet');
+    voice = tone;
+    const now = audio.currentTime, end = now + duration / 1000;
+    tone.gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+    tone.gain.gain.setValueAtTime(0.16, end - 0.03);
+    tone.gain.gain.linearRampToValueAtTime(0, end);
+    tone.oscillator.onended = () => { tone.oscillator.disconnect(); tone.gain.disconnect(); };
+    tone.oscillator.stop(end);
+  }
+  function renderResponseStaff() {
+    if (!game) return;
+    const { preset, sequence, index } = game;
+    const notes = sequence.slice(0, index).map(pitch => ({ pitch, clef: clefForPitch(preset, pitch) }));
+    const svg = renderStaffQueue(notes, preset.key, preset.keyless, store.data.configuration.showKeySignature, { responseClef: preset.clef });
+    svg.style.minWidth = svg.viewBox.baseVal.width * 0.45 + 'px';
+    staff.replaceChildren(svg);
+    staff.scrollLeft = staff.scrollWidth;
+  }
   function render() {
     if (!game || !audio) return;
     const { phase, index, sequence, preset } = game;
@@ -177,17 +200,11 @@ export function memoryView(store: NotesStore) {
     length.textContent = 'Sequence · ' + sequence.length;
     feedback.textContent = responding ? (index ? 'Correct!  ' : '') + index + ' / ' + sequence.length : phase === 'complete' ? '✓  ' + game.score + ' / ' + sequence.length : '';
     dog.pose(phase === 'complete' ? 'wag' : responding ? 'beg' : 'happy');
+    if (responding || phase === 'complete') renderResponseStaff();
     if (phase === 'complete') record();
     if (phase === 'watch') {
       staff.append(renderStaff(game.pitch, clefForPitch(preset, game.pitch), preset.key, preset.keyless, store.data.configuration.showKeySignature));
-      const tone = createReferenceTone(audio, noteFrequency(writtenToConcert(chromatic(game.pitch), offset)), 'sweet');
-      voice = tone;
-      const now = audio.currentTime, end = now + game.timing.note / 1000;
-      tone.gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
-      tone.gain.gain.setValueAtTime(0.16, end - 0.03);
-      tone.gain.gain.linearRampToValueAtTime(0, end);
-      tone.oscillator.onended = () => { tone.oscillator.disconnect(); tone.gain.disconnect(); };
-      tone.oscillator.stop(end);
+      playTone(game.pitch, game.timing.note);
       dog.nod();
     }
     if (responding) updateClock(performance.now());

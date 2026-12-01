@@ -1679,3 +1679,5 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   #home .play-stage--bottom:has(.challenge-scene[data-phase='paused']) .practice-play > :is(.challenge-scene,.control-row) { grid-row: 1; }
   #home .play-stage--bottom .challenge-scene[data-phase='paused'] .challenge-interlude { padding-block: 0; }
 }
+
+.answer-input .answer.answer-unavailable, .keyboard-answers .piano-key:disabled { opacity: .45; cursor: default; }

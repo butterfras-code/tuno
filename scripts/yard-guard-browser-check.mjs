@@ -77,7 +77,7 @@ try {
 
     // Wrong note keeps front note in place and floors Treats at 0.
     const firstPitch = await play.locator('.queue-note--active').getAttribute('data-pitch');
-    const wrongTarget = firstPitch?.startsWith('F♯') ? 'C' : 'F♯';
+    const wrongTarget = (await play.locator('.answer:enabled').allTextContents()).find(label => label !== buttonLabelForPitch(firstPitch));
     await play.getByRole('button', { name: wrongTarget, exact: true }).first().click();
     assert.equal(await play.locator('.queue-note--active').getAttribute('data-pitch'), firstPitch);
     assert.match(await play.locator('.yard-hud-treats').textContent(), /^0 Treats/);

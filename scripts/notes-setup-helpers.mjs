@@ -115,7 +115,7 @@ export async function startPractice(page) {
   await page.evaluate(() => document.fonts.ready);
 }
 export async function readyForAnswer(page) {
-  await page.waitForFunction(() => document.querySelector('.practice-play:not([hidden]) .answer')?.getAttribute('aria-disabled') === 'false');
+  await page.waitForFunction(() => document.querySelector('.practice-play:not([hidden]) .answer:not(:disabled)')?.getAttribute('aria-disabled') === 'false');
 }
 
 export async function openPlayers(page) {

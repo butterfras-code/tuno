@@ -410,7 +410,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     }
     if (!supported && method === 'fingering') method = 'names';
     microphone.update(token, locked, options.timedPrompts?.() ?? false, overlap);
-    keyboard.update(token,locked,preset.pool[0]!.octave);
+    keyboard.update(token, locked, preset.pool);
     const pitch = options.currentPitch?.();
     const primary = pitch && config?.pitches[chromatic(pitch)]?.[0];
     policy.update(token, locked, Boolean(primary && isOpenFingering(primary)), overlap);

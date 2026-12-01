@@ -48,7 +48,7 @@ try {
         const answer = correct ? expected : expected === 'C' ? 'D' : 'C';
         const before = svg();
         panel.querySelector(`.answer[data-letter="${answer}"][data-accidental="0"]`).click();
-        outcomes.push({ unlocked: [...panel.querySelectorAll('.answer')].every(b => b.getAttribute('aria-disabled') === 'false'), advanced: svg() !== before, toast: svg().querySelector('.answer-feedback')?.textContent, correct: svg().querySelector('.answer-feedback')?.dataset.correct });
+        outcomes.push({ unlocked: [...panel.querySelectorAll('.answer:not(:disabled)')].every(b => b.getAttribute('aria-disabled') === 'false'), advanced: svg() !== before, toast: svg().querySelector('.answer-feedback')?.textContent, correct: svg().querySelector('.answer-feedback')?.dataset.correct });
       }
       const css = selector => {
         const s = getComputedStyle(panel.querySelector(selector));
