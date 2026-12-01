@@ -351,11 +351,15 @@ try {
   await startPractice(modesPage);
   const liveStaff = modesPage.locator('.practice-play .staff');
   const retryPitch = await liveStaff.getAttribute('aria-label');
-  await modesPage.locator('.answer[data-letter="C"][data-accidental="1"]').first().click();
+  const positions = ['first line','first space','second line','second space','third line','third space','fourth line','fourth space','fifth line'];
+  const correctLetter = 'efgabcdef'[positions.findIndex(value => retryPitch.includes(value))];
+  assert.ok(correctLetter, retryPitch);
+  const wrongLetter = correctLetter === 'a' ? 'B' : 'A';
+  await modesPage.getByRole('button', {name: wrongLetter, exact: true}).first().click();
+  assert.match(await modesPage.locator('#practice-counts').textContent(), /0 correct \/ 1 attempts/);
   await modesPage.waitForTimeout(900);
   assert.equal(await liveStaff.getAttribute('aria-label'),retryPitch,'Correct Only keeps the missed note');
-  const positions = ['first line','first space','second line','second space','third line','third space','fourth line','fourth space','fifth line'];
-  await modesPage.keyboard.press('efgabcdef'[positions.findIndex(value=>retryPitch.includes(value))]);
+  await modesPage.keyboard.press(correctLetter);
   await modesPage.waitForTimeout(300);
   assert.notEqual(await liveStaff.getAttribute('aria-label'),retryPitch,'Correct Only advances after correct answer');
   for (const mode of ['Challenge','Multi Player']) {

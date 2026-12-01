@@ -34,7 +34,7 @@ async function startPractice(page) {
   if (await edit.isVisible()) await edit.click();
   await startNewPractice(page);
 }
-async function answer(page) { await readyForAnswer(page); await page.locator('.practice-play .answer:visible').first().click(); }
+async function answer(page) { await readyForAnswer(page); await page.locator('.practice-play .answer:enabled:visible').first().click(); }
 async function finish(page) { await page.getByRole('button', { name: 'Finish', exact: true }).first().click(); await waitNotesSaved(page); }
 async function screenshot(page, name) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
