@@ -55,7 +55,11 @@ export const YARD_CONFIG = Object.freeze({
   } as const,
 });
 
+export const yardPack = ['Uno', 'Daisy', 'Trooper', 'Percy'] as const;
+export type PackMember = typeof yardPack[number];
+
 export interface YardDog {
+  member: PackMember;
   readonly slot: number;
   readonly x: number;
   active: boolean;
@@ -73,7 +77,7 @@ export interface YardSquirrel {
   targetX: number;
   dropTimerMs: number;
   windupMs: number;
-  pendingKind: ThreatKind;
+  pendingDrop: YardThreat | null;
 }
 
 export interface YardThreat {
@@ -294,6 +298,7 @@ export class YardGuard {
     this.dogs = YARD_CONFIG.slotX.map((x, slot) => ({
       slot,
       x,
+      member: yardPack[slot]!,
       active: slot === 0,
       patience: slot === 0 ? YARD_CONFIG.leadPatience : 0,
       maxPatience: slot === 0 ? YARD_CONFIG.leadPatience : YARD_CONFIG.recruitPatience,
@@ -588,7 +593,7 @@ export class YardGuard {
         level: this.activeDogs.length,
         maxLevel: YARD_CONFIG.maxDogs,
         enabled: this.activeDogs.length < YARD_CONFIG.maxDogs,
-        detail: this.activeDogs.length >= YARD_CONFIG.maxDogs ? 'Pack full (4)' : `Add Uno (${this.activeDogs.length}/4)`,
+        detail: this.activeDogs.length >= YARD_CONFIG.maxDogs ? 'Pack full (4)' : `Recruit a dog (${this.activeDogs.length}/4)`,
       },
       {
         id: 'dog-food',
@@ -639,6 +644,9 @@ export class YardGuard {
       case 'ensemble': {
         const vacant = this.dogs.find(dog => !dog.active);
         if (!vacant) return false;
+        const active = this.activeDogs;
+        const remaining = yardPack.filter(member => !active.some(dog => dog.member === member));
+        vacant.member = remaining[this.sampleIndex(remaining.length)]!;
         vacant.active = true;
         vacant.maxPatience = YARD_CONFIG.recruitPatience;
         vacant.patience = YARD_CONFIG.recruitPatience;
@@ -686,7 +694,10 @@ export class YardGuard {
         threat.y = Math.max(YARD_CONFIG.canopyY + 12, threat.y - pushbackY);
       }
     }
-    for (const squirrel of this.squirrels) squirrel.windupMs = 0;
+    for (const squirrel of this.squirrels) {
+      squirrel.windupMs = 0;
+      squirrel.pendingDrop = null;
+    }
     this.pendingEvents.push({ type: 'fortissimo', upgrade: 'fortissimo' });
   }
 
@@ -725,7 +736,7 @@ export class YardGuard {
     return 'acorn';
   }
 
-  private createThreat(kind: ThreatKind, x: number, y: number): YardThreat {
+  private createThreat(kind: ThreatKind, x: number): YardThreat {
     const s = this.elapsedMs / 1000;
     const speedScale = 1 + Math.min(1.15, s / 230);
     const pineconeBonusHp = Math.floor(Math.max(0, s - 180) / 95);
@@ -749,12 +760,11 @@ export class YardGuard {
     } else {
       spec = { hp: 1, speed: 88, annoyance: 1.0, stunMs: 600, scale: 1, mega: false };
     }
-    const margin = kind === 'limb' ? Math.round(42 * spec.scale + 28) : 72;
     return {
       id: this.nextEntityId++,
       kind,
-      x: Math.max(margin, Math.min(YARD_CONFIG.width - margin, x)),
-      y,
+      x,
+      y: YARD_CONFIG.canopyY,
       speed: spec.speed * speedScale,
       hp: spec.hp,
       maxHp: spec.hp,
@@ -787,7 +797,7 @@ export class YardGuard {
         targetX: this.pickDropX(idx),
         dropTimerMs: initial ? 250 + idx * 450 : 250 + this.random() * 450,
         windupMs: 0,
-        pendingKind: 'acorn',
+        pendingDrop: null,
       });
       if (!initial) {
         this.pendingEvents.push({ type: 'squirrel', x, y });
@@ -935,16 +945,20 @@ export class YardGuard {
         if (Math.abs(dx) <= moveStep) squirrel.x = squirrel.targetX;
         else squirrel.x += Math.sign(dx) * moveStep;
 
-        if (squirrel.windupMs > 0) {
+        if (squirrel.pendingDrop) {
+          const drop = squirrel.pendingDrop;
+          const margin = drop.kind === 'limb' ? Math.round(42 * (drop.scale ?? 1) + 28) : 72;
+          drop.x = Math.max(margin, Math.min(YARD_CONFIG.width - margin, squirrel.x));
           squirrel.windupMs = Math.max(0, squirrel.windupMs - dt);
           if (squirrel.windupMs === 0) {
-            this.threats.push(this.createThreat(squirrel.pendingKind, squirrel.x, YARD_CONFIG.canopyY));
+            this.threats.push(drop);
+            squirrel.pendingDrop = null;
             squirrel.targetX = this.pickDropX(si);
           }
         } else {
           squirrel.dropTimerMs -= dt;
           if (squirrel.dropTimerMs <= 0) {
-            squirrel.pendingKind = this.rollThreatKind();
+            squirrel.pendingDrop = this.createThreat(this.rollThreatKind(), squirrel.x);
             squirrel.windupMs = windupMs;
             squirrel.dropTimerMs = this.squirrelFireIntervalMs() * (0.75 + this.random() * 0.5);
           }

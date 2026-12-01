@@ -1,3 +1,4 @@
+import { artwork, group } from './dog-artwork.ts';
 import { onUnmount } from './unmount.ts';
 import happyAsset from '../../assets/uno-happy.svg';
 import begAsset from '../../assets/uno-beg.svg';
@@ -7,26 +8,12 @@ import boneAsset from '../../assets/pitch-bone.svg';
 import firesideBoneAsset from '../../assets/pitch-bone-fireside.svg';
 import { el } from './components.ts';
 import type { UnoPose } from './uno-pose.ts';
-import { attachUnoCostumes } from '../theme/uno-costume.ts';
+import { attachBegCostume, attachUnoCostumes } from '../theme/uno-costume.ts';
 import { pickAsset } from '../theme/assets.ts';
 import { subscribeTheme } from '../theme/state.ts';
 
 const rewardBones = { default: boneAsset, fireside: firesideBoneAsset } as const;
 
-const ns = 'http://www.w3.org/2000/svg';
-/** Parse only bundled, project-owned SVGs. No remote artwork or HTML enters this path. */
-function artwork(url: string) {
-  const payload = url.slice(url.indexOf(',') + 1);
-  const xml = url.slice(0, url.indexOf(',')).includes(';base64') ? atob(payload) : decodeURIComponent(payload);
-  const svg = new DOMParser().parseFromString(xml, 'image/svg+xml').documentElement;
-  svg.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
-  return document.importNode(svg, true) as unknown as SVGSVGElement;
-}
-function group(name: string) {
-  const node = document.createElementNS(ns, 'g');
-  node.setAttribute('class', name);
-  return node;
-}
 export function animatedUno() {
   const node = el('div', 'uno uno-animated');
   node.setAttribute('aria-hidden', 'true');
@@ -42,12 +29,12 @@ export function animatedUno() {
   body.append(...paths.slice(2, 4));
   const paws = group('uno-paws');
   paws.append(paths[4]!, paths[5]!);
-  const beg = group('uno-beg-paws');
-  const begPaths = [...artwork(begAsset).firstElementChild!.children];
-  const scaled = group('');
-  scaled.setAttribute('transform', 'scale(1.376146789)');
-  scaled.append(begPaths[4]!, begPaths[5]!);
-  beg.append(scaled);
+  const beg = artwork(begAsset);
+  beg.setAttribute('class', 'uno-beg');
+  const begHead = group('uno-beg-head');
+  const begFace = beg.querySelector('.pack-head-art')!;
+  begFace.replaceWith(begHead);
+  begHead.append(begFace);
   const head = group('uno-head');
   const front = group('uno-head-front');
   front.append(...paths.slice(8));
@@ -76,16 +63,17 @@ export function animatedUno() {
   const defaultCollar = group('uno-default-collar');
   defaultCollar.append(paths[6]!, paths[7]!);
   collar.append(defaultCollar);
-  sit.append(paths[0]!, tailSide, body, paws, beg, collar, head);
+  sit.append(paths[0]!, tailSide, body, paws, collar, head);
   svg.replaceChildren(sit);
   const rest = artwork(restAsset);
   rest.setAttribute('class', 'uno-rest');
   rest.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   attachUnoCostumes({ frontHead: front, leftHead: left.firstElementChild!, sitBody: collar, restRoot: rest.firstElementChild! });
+  attachBegCostume(beg);
   const bone = el('img', 'uno-reward');
   Object.assign(bone, { src: pickAsset(rewardBones), alt: '', draggable: false });
   const stopTheme = subscribeTheme(theme => { bone.src = pickAsset(rewardBones, theme); });
-  node.append(svg, rest, bone);
+  node.append(svg, beg, rest, bone);
   let nod: Animation | undefined;
   let flight: Animation | undefined;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -124,9 +112,10 @@ export function animatedUno() {
     },
     nod() {
       if (disposed || reduced.matches) return;
-      const current = getComputedStyle(head).transform;
+      const movingHead = node.dataset.pose === 'beg' ? begHead : head;
+      const current = getComputedStyle(movingHead).transform;
       nod?.cancel();
-      nod = head.animate([
+      nod = movingHead.animate([
         { transform: current === 'none' ? 'rotate(0deg)' : current, offset: 0, easing: 'ease-out' },
         { transform: 'translateY(5.625px) rotate(10deg)', offset: 90 / 260, easing: 'ease-out' },
         { transform: 'rotate(0deg)', offset: 1 },
@@ -135,7 +124,9 @@ export function animatedUno() {
     look(holding: boolean, angle = 0) {
       nod?.cancel();
       node.classList.toggle('uno-looking', holding);
-      head.style.transform = `rotate(${holding && !reduced.matches ? angle : 0}deg)`;
+      const rotation = `rotate(${holding && !reduced.matches ? angle : 0}deg)`;
+      head.style.transform = rotation;
+      begHead.style.transform = rotation;
     },
     catch(marker: HTMLElement) {
       flight?.cancel();

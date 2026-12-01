@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300" role="img">
+  <title>Daisy resting</title>
+  <ellipse cx="149" cy="266" rx="121" ry="14" fill="#dcd2c5" />
+  <g transform="translate(7 0) scale(.94 1)">
+    <path d="M88 246Q63 249 42 233Q32 225 29 215Q28 211 25 216Q23 231 40 246Q58 261 89 259Z" fill="#946238" />
+    <path d="M47 245Q49 222 68 208Q88 194 108 198Q127 201 145 211Q157 217 169 213Q187 203 201 216Q211 229 206 244Q204 256 190 258Q171 261 155 252Q141 245 126 248Q108 254 93 258Q71 265 54 258Q45 255 47 245Z" fill="#bf8447" />
+    <path d="M139 208L146 211Q139 229 143 247L137 247Q131 228 139 208Z" fill="#51434a" />
+    <path d="M73 227Q93 215 106 232Q110 241 101 249Q110 251 130 249Q141 250 142 256Q140 263 119 263L84 262Q61 260 62 248Q62 236 73 227Z" fill="#d59b58" />
+    <path d="M96 251Q115 254 132 252" fill="none" stroke="#946238" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M166 239Q174 234 192 241L234 247Q250 247 251 255Q250 262 239 262L181 257Q165 254 166 239Z" fill="#bf8447" />
+    <path d="M154 245Q164 240 182 246L218 255Q232 255 232 263Q230 270 211 267L166 261Q153 259 154 245Z" fill="#d59b58" />
+    <g transform="translate(65 119) scale(.84) rotate(7 147 144)">
+      <g id="head" transform="rotate(-9 146 143)">
+        <g id="ears">
+          <path fill="#ac713b" d="M116 90Q100 87 89 68Q77 48 74 28Q73 23 79 26Q105 37 120 56Q128 68 127 78Z" />
+          <path fill="#946046" d="M113 78Q91 62 81 36Q105 49 117 67Z" />
+          <path fill="#ae733c" d="M161 62Q171 38 190 15Q194 10 195 18Q198 46 189 70Q185 81 173 86Z" />
+          <path fill="#925e47" d="M169 65Q177 43 190 25Q190 49 180 69Z" />
+        </g>
+        <path fill="#cd9150" d="M105 88Q105 59 132 54Q158 46 178 63Q192 74 188 99Q187 116 175 130Q168 139 164 149Q153 160 137 154Q126 151 122 141Q103 123 105 88Z" />
+        <path fill="#bc8146" d="M109 88Q116 73 128 78Q133 81 131 89Q123 98 109 98Z M155 80Q165 67 178 75Q183 79 181 87Q167 83 156 90Z" />
+        <path fill="#e0b67e" d="M130 114Q131 100 143 98Q154 96 161 106Q173 114 169 135Q167 151 151 155Q135 157 126 144Q119 131 130 114Z" />
+        <path fill="#b18f68" d="M126 127Q128 116 141 115Q158 111 166 123Q172 136 163 142Q156 147 149 141Q140 149 131 142Q124 137 126 127Z" />
+        <path fill="#43362e" d="M134 117Q138 111 153 113Q162 114 160 121Q157 129 149 132Q139 131 134 123Q132 120 134 117Z" />
+        <path d="M149 131L149 137Q146 142 141 141M149 137Q152 141 157 139" fill="none" stroke="#66503d" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M113 92q7 7 16 0" fill="none" stroke="#302821" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M160 88q7 7 16 0" fill="none" stroke="#302821" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+    </g>
+  </g>
+</svg>

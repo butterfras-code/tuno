@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300" role="img">
+  <title>Trooper begging, facing left in three-quarter view</title>
+  <ellipse cx="154" cy="278" rx="108" ry="10" fill="#d8d0c3" />
+  <g transform="translate(0)">
+    <path d="M184 243Q225 259 245 236Q254 225 254 212Q255 207 258 215Q270 248 235 264Q211 274 183 261Z" fill="#955e39" class="pack-tail" />
+    <path d="M137 210Q115 206 104 226Q96 244 105 255Q80 255 73 264Q68 272 83 273L125 272Q142 269 151 250Z" fill="#955e39" />
+    <path d="M141 127C126 141 120 161 114 182C106 206 109 228 117 240Q125 262 150 268Q176 273 196 260C214 248 214 224 202 199Q188 170 184 140L174 128Z" fill="#bc8050" />
+    <path d="M136 142Q151 151 165 144Q154 168 154 189Q153 210 162 225Q164 242 151 253Q139 256 128 244Q113 222 116 201Q119 176 136 142Z" fill="#f5ecdc" />
+    <path d="M170 208Q188 198 202 213Q217 229 210 249Q206 261 199 265Q202 272 193 275Q172 281 146 276Q137 274 142 268Q148 262 162 261Q151 253 150 239Q148 221 163 212Z" fill="#c88c5b" />
+    <path d="M164 260Q153 253 152 242Q150 225 165 215Q177 207 188 211" fill="none" stroke="#714d39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M147 272Q150 266 155 266M155 274Q158 268 162 268" fill="none" stroke="#714d39" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M127 132Q151 145 183 129L186 139Q152 157 124 142Z" fill="#383940" />
+    <g class="pack-raised-paws">
+      <path d="M131 158Q119 157 108 164L96 157Q88 151 80 156Q72 161 72 171L73 182Q73 188 79 189Q86 193 93 188Q99 183 101 173L111 182Q119 188 128 179Z" fill="#955e39" />
+      <path d="M99 162Q95 152 85 154Q76 154 72 166L69 180Q69 188 75 189Q79 193 86 189Q93 189 96 183L100 170Z" fill="#f3e6d4" />
+      <g transform="rotate(-5 183 154)">
+        <path d="M182 150Q192 157 190 173Q189 188 179 193Q170 198 159 192L143 183Q140 197 131 201Q122 206 113 200Q106 196 109 185L114 169Q118 157 130 156Q138 155 151 161L166 168Q172 158 176 151Z" fill="#c88c5b" />
+        <path d="M143 183Q140 197 131 201Q122 206 113 200Q106 196 109 185L114 169Q118 157 130 156Q134 156 137 157Q134 166 138 173Q142 179 143 183Z" fill="#f3e6d4" />
+        <path d="M187 178Q183 192 173 193Q165 194 145 181" fill="none" stroke="#714d39" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M111 187Q111 198 118 200M119 186Q117 196 124 201" fill="none" stroke="#bda38a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <path d="M77 178Q75 185 79 189" fill="none" stroke="#bda38a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <g class="pack-grounded-paws" display="none">
+      <path d="M125 163Q114 171 111 197L101 254Q90 259 90 266Q90 274 111 273Q120 271 121 259L135 196Z" fill="#ae6e40" />
+      <path d="M176 152Q188 164 181 186L157 257Q161 269 153 274Q143 280 128 276Q119 272 125 265L136 256L147 195Q145 177 155 161Z" fill="#c88c5b" />
+      <path d="M100 255Q106 259 113 255L121 259Q121 273 111 273Q92 276 90 269Q88 262 100 255Z M136 257Q142 261 149 256L158 259Q162 273 151 275Q136 281 126 276Q118 271 127 264Z" fill="#f3e6d4" />
+    </g>
+  </g>
+  <g transform="rotate(4 155 134)" class="pack-head-art">
+    <path d="M119 53Q108 45 97 53Q88 59 87 80L86 97Q87 104 93 100Q111 92 119 70Z" fill="#955e39" />
+    <path d="M111 61Q123 40 149 39Q171 37 190 49Q208 60 208 84Q210 109 193 126Q181 143 160 145Q133 148 114 134Q98 124 97 105Q96 79 111 61Z" fill="#bc8050" />
+    <path d="M174 49Q185 43 197 49L216 59Q229 65 222 82L207 110Q202 120 193 114Q180 105 178 91Q178 63 174 49Z" fill="#835236" />
+    <path d="M104.2 71q5.8 -6 9.569999999999999 -1" fill="none" stroke="#714d39" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" />
+    <ellipse cx="110" cy="84" rx="6.8" ry="6.8" fill="#785a40" />
+    <ellipse cx="109.3" cy="84" rx="4.814" ry="5.452" fill="#272222" />
+    <ellipse cx="107.3" cy="81" rx="1.55" ry="1.55" fill="#fff3df" />
+    <path d="M138 74q10 -6 16.5 -1" fill="none" stroke="#714d39" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" />
+    <ellipse cx="148" cy="87" rx="11" ry="11" fill="#785a40" />
+    <ellipse cx="147.3" cy="87" rx="8.299999999999999" ry="9.399999999999999" fill="#272222" />
+    <ellipse cx="145.3" cy="84" rx="1.55" ry="1.55" fill="#fff3df" />
+    <path d="M120 74Q123 71 124 76L122 99L113 105L107 101Q118 89 120 74Z" fill="#f5ead9" />
+    <path d="M89 112Q103 117 117 114Q126 112 135 111Q134 123 124 131Q115 138 104 133Q94 129 89 118Z" fill="#252225" />
+    <path d="M98 124Q103 121 110 124Q115 127 122 124Q119 133 111 133Q102 133 98 127Z" fill="#ce8994" />
+    <path d="M126 89Q112 88 103 94L89 97Q80 100 81 110Q82 122 94 124Q104 127 112 121Q120 124 127 119Q134 116 137 108Q138 95 126 89Z" fill="#986843" />
+    <path d="M85 99q6 -5 17 -4q7 1 7 6q-2 7 -11 9q-9 0 -13 -6q-1 -3 0 -5Z" fill="#242124" />
+    <path d="M90 99q4 -2 9 -1" fill="none" stroke="#5a5351" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+    <ellipse cx="101" cy="115" rx="1.3" ry="1.3" fill="#714d39" />
+    <ellipse cx="109" cy="112" rx="1.3" ry="1.3" fill="#714d39" />
+    <ellipse cx="131" cy="105" rx="1.3" ry="1.3" fill="#714d39" />
+  </g>
+</svg>

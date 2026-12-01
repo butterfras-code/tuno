@@ -51,6 +51,24 @@ test('strict sequential answering penalizes misses floored at 0 and heals all ac
   assert.equal(game.dogs[1]!.patience, 2.5); // 2 + 10% of 5
 });
 
+test('Ensemble samples only off-field dogs and can bring a retired lead back', () => {
+  for (const [roll, first] of [[0, 'Daisy'], [0.5, 'Trooper'], [0.99, 'Percy']] as const) {
+    const game = new YardGuard({ preset: starterPreset, random: () => roll });
+    game.treats = 1000;
+    assert.deepEqual(game.activeDogs.map(dog => dog.member), ['Uno']);
+    assert.ok(game.buy('ensemble'));
+    assert.equal(game.dogs[1]!.member, first);
+    assert.ok(game.buy('ensemble'));
+    assert.ok(game.buy('ensemble'));
+    assert.deepEqual(game.activeDogs.map(dog => dog.member).sort(), ['Daisy', 'Percy', 'Trooper', 'Uno']);
+    assert.equal(game.buy('ensemble'), false);
+    game.dogs[0]!.active = false;
+    assert.ok(game.buy('ensemble'));
+    assert.equal(game.dogs[0]!.member, 'Uno');
+    assert.equal(game.dogs[0]!.patience, YARD_CONFIG.recruitPatience);
+  }
+});
+
 test('fingering queue avoids overlapping consecutive fingerings across all queued notes', () => {
   const trumpetStarter = presets.find(p => p.id === 'trumpet-bb-starter')!;
   const game = new YardGuard({ preset: trumpetStarter, chart: trumpetFingering, random: () => 0.25 });
@@ -83,12 +101,11 @@ test('faster run-scoped adaptive mode expands both catalog and custom ranges and
 
   const game = new YardGuard({ preset: custom, adaptive: true, random: () => 0 });
   const initialPool = game.activePool.length;
-  const initialMult = game.multiplier;
   for (let i = 0; i < YARD_CONFIG.adaptiveMinAnswers; i++) {
     assert.equal(game.answer(game.currentPitch), true);
   }
   assert.ok(game.activePool.length > initialPool);
-  assert.ok(game.multiplier > initialMult);
+  assert.equal(game.multiplier, poolMultiplier(game.activePool.length));
 
   // Also works with catalog presets.
   const catGame = new YardGuard({ preset: starterPreset, adaptive: true, random: () => 0.5 });
@@ -219,6 +236,30 @@ function deterministicRng(seed = 42) {
     return state / 4294967296;
   };
 }
+
+test('a squirrel releases the limb it showed during windup and discards a canceled drop', () => {
+  const game = new YardGuard({ preset: starterPreset, random: () => 0 });
+  game.elapsedMs = 60000;
+  const squirrel = game.squirrels[0]!;
+  squirrel.dropTimerMs = 0;
+  game.step(20);
+  const limb = squirrel.pendingDrop;
+  assert.ok(limb?.kind === 'limb' && limb.mega);
+  assert.ok(!game.threats.includes(limb));
+  for (let i = 0; i < 4; i++) game.step(100);
+  assert.ok(game.threats.includes(limb));
+  assert.equal(squirrel.pendingDrop, null);
+
+  squirrel.dropTimerMs = 0;
+  game.step(20);
+  const canceled = squirrel.pendingDrop;
+  assert.ok(canceled);
+  game.treats = 1000;
+  assert.ok(game.buy('fortissimo'));
+  assert.equal(squirrel.pendingDrop, null);
+  for (let i = 0; i < 4; i++) game.step(100);
+  assert.ok(!game.threats.includes(canceled));
+});
 
 test('squirrels fire independently for multi-threat waves and spawn from both time and note milestones', () => {
   const timed = new YardGuard({ preset: octavePreset, random: deterministicRng(11) });
