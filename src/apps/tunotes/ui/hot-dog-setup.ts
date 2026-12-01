@@ -6,6 +6,7 @@ import type { NotesStore } from '../persistence/store.ts';
 import type { noteEntry } from './note-entry.ts';
 import { multiplayerPresetSetup } from './multiplayer-preset-setup.ts';
 import { memoryPool } from './memory-pool.ts';
+import { renderRangeEndpoints } from './setup.ts';
 import { rosterIcon } from './roster-icon.ts';
 
 export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntry>, start: () => void) {
@@ -52,7 +53,27 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   const shared = button('Edit settings',openEditor);
   shared.setAttribute('aria-label','Edit shared settings');
   shared.setAttribute('aria-haspopup','dialog');
-  const quickRow = el('div','relay-quick'); quickRow.append(field('Players',count),shared);
+  const namesDialog = el('dialog','multiplayer-player-popover relay-editor');
+  const namesTitle = el('h3','','Player names');
+  namesTitle.id = 'relay-names-title';
+  namesDialog.setAttribute('aria-labelledby',namesTitle.id);
+  const nameInputs = el('div');
+  namesDialog.append(namesTitle,nameInputs,button('Done',() => namesDialog.close(),true));
+  const editNames = button('Names',() => {
+    nameInputs.replaceChildren(...slots.slice(1,Number(count.value)+1).map((seat,i) => {
+      const input = el('input','control');
+      input.maxLength = 40;
+      input.value = seat.name;
+      input.placeholder = 'Player ' + (i+1);
+      input.oninput = () => { seat.name = input.value; };
+      return field(input.placeholder,input);
+    }));
+    namesDialog.showModal();
+    nameInputs.querySelector('input')?.select();
+  });
+  editNames.setAttribute('aria-label','Edit player names');
+  editNames.setAttribute('aria-haspopup','dialog');
+  const quickRow = el('div','relay-quick'); quickRow.append(field('Players',count),editNames,shared);
   const editor = el('dialog','multiplayer-player-popover relay-editor');
   const editorTitle = el('h3'); editorTitle.id = 'relay-editor-title';
   editor.setAttribute('aria-labelledby',editorTitle.id);
@@ -97,13 +118,14 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   });
   copy.title = 'Copy this instrument, input method and note pool to every player';
   const actions = el('div','relay-toolbar'); actions.append(picker.rangeTrigger,copy,go);
+  const rangePreview = el('div','preset-preview range-grid relay-range');
   const selection = el('p','relay-selection muted');
   const pace = el('div','relay-pace');
   pace.setAttribute('role','group'); pace.setAttribute('aria-label','How fast does Uno speed up?');
   pace.append(field('Start at (BPM)',fields.start),field('Speed up by',speed),custom);
   const instructions = el('p', 'arcade-instructions',
     'Read your note before the beats run out to pass Uno. A wrong note or a timeout knocks you out. The last player left wins!');
-  node.append(instructions, tabs,quickRow,roster,actions,selection,copied,pace,picker.node,editor);
+  node.append(instructions, tabs,quickRow,roster,actions,rangePreview,selection,copied,pace,picker.node,editor,namesDialog);
 
   function openEditor() {
     editorTitle.textContent = quick() ? 'Shared settings' : 'Edit ' + (slot().name || 'Player ' + index);
@@ -140,7 +162,9 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   function sync() {
     const preset = picker.selected();
     go.disabled = !preset;
-    if (!preset) return;
+    rangePreview.replaceChildren();
+    rangePreview.hidden = true;
+    if (!preset) { selection.textContent = ''; return; }
     if (slot().preset !== preset && preset.instrument) slot().instrument = preset.instrument;
     instrument.value = slot().instrument;
     slot().preset = preset;
@@ -156,6 +180,10 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     slot().pool.showInput(slot().input);
     const playable = playablePreset(range, slot().input);
     go.disabled = !playable;
+    if (playable) {
+      renderRangeEndpoints(rangePreview,playable,store.data.configuration.showKeySignature);
+      rangePreview.hidden = false;
+    }
     const size = playable?.pool.length ?? 0;
     const subset = size === preset.pool.length ? '' : size + (size === 1 ? ' note' : ' notes');
     selection.textContent = [preset.name,subset,method.selectedOptions[0]?.text].filter(Boolean).join(' · ');
@@ -215,6 +243,6 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
         fields:Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.value])),
         slots:slots.map(({name,input,preset,instrument}) => ({name,input,preset,instrument}))}));
     } catch { /* Settings still survive Play Again. */ }
-    return {players:relayRoster(seats,Number(count.value),quick()), rules};
+    return {players:relayRoster(seats,Number(count.value),quick(),slots.slice(1).map(s => s.name)), rules};
   }};
 }

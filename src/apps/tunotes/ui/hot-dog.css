@@ -36,10 +36,13 @@
 .relay-modes .control { justify-content: center; background: transparent; }
 .relay-setup .relay-modes .control[aria-pressed="true"] { color: var(--color-ink); background: var(--color-surface); box-shadow: 0 1px 4px var(--color-shadow); }
 .relay-quick, .relay-toolbar { display: grid; gap: .4rem; }
-.relay-quick { grid-template-columns: 1fr 1fr; align-items: end; }
+.relay-quick { display: flex; flex-wrap: wrap; align-items: center; }
+.relay-quick > button:last-child { margin-inline-start: auto; }
+.relay-range { margin: .65rem auto 0; }
+.relay-range .endpoint-staff { max-height: 6rem; }
 .relay-quick .field { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .relay-quick select { flex: 1; }
-.relay-quick button { min-width: 0; }
+.relay-quick button { min-width: 0; padding-inline: .65rem; }
 .relay-toolbar { grid-template-columns: minmax(0,2fr) minmax(0,1fr); margin-top: .4rem; }
 .relay-toolbar .control--primary { grid-column: 2; grid-row: 1 / span 2; }
 .relay-setup[data-quick="true"] .relay-toolbar .control--primary { grid-row: 1; }

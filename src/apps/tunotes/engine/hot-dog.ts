@@ -7,17 +7,17 @@ import { displayNames, MAX_PLAYERS } from './multiplayer.ts';
 export interface RelayRules { start: number; beats: number; minimum: number; increase: number; maximum?: number }
 export const speedPresets = {
   Steady: { start: 60, beats: 4, minimum: 8, increase: 0 },
-  Gentle: { start: 60, beats: 4, minimum: 12, increase: 3 },
-  Classic: { start: 60, beats: 4, minimum: 8, increase: 5 },
-  Zoomies: { start: 60, beats: 4, minimum: 4, increase: 10 },
+  Gentle: { start: 60, beats: 4, minimum: 12, increase: 5 },
+  Classic: { start: 60, beats: 4, minimum: 8, increase: 10 },
+  Zoomies: { start: 60, beats: 4, minimum: 4, increase: 20 },
 } satisfies Record<string, RelayRules>;
 export interface RelaySeat { name: string; preset: Preset; input: string }
-export function relayRoster(seats: RelaySeat[], count: number, quick: boolean) {
+export function relayRoster(seats: RelaySeat[], count: number, quick: boolean, sharedNames: readonly string[] = []) {
   if (!Number.isInteger(count) || count < 2 || count > MAX_PLAYERS) throw Error('Choose 2–' + MAX_PLAYERS + ' players.');
   const players = Array.from({length: count}, (_, i) => {
     const seat = seats[quick ? 0 : i];
     if (!seat?.preset.pool.length) throw Error('Choose notes for every player.');
-    return {...seat, id: String(i), name: (!quick && seat.name.trim()) || 'Player ' + (i + 1)};
+    return {...seat, id: String(i), name: (quick ? sharedNames[i]?.trim() : seat.name.trim()) || 'Player ' + (i + 1)};
   });
   const names = displayNames(players);
   return players.map(p => ({...p, name: names.get(p.id)!}));

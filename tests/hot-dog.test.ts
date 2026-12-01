@@ -79,8 +79,8 @@ test('tempo changes once on the first eligible round boundary, including oversiz
     const turns = Math.ceil(8/n)*n;
     for (let i=0; i<turns; i++) { g.beat(); assert.equal(g.bpm,60); pass(g); }
     const boundary = g.nextBeat; g.beat();
-    assert.deepEqual([g.bpm,g.active,g.round],[65,0,1+turns/n]);
-    assert.ok(Math.abs(g.nextBeat-boundary-60000/65) < 1e-8);
+    assert.deepEqual([g.bpm,g.active,g.round],[70,0,1+turns/n]);
+    assert.ok(Math.abs(g.nextBeat-boundary-60000/70) < 1e-8);
   }
 });
 test('shorter rounds after elimination still meet the turn minimum; each cycle starts fresh', () => {
@@ -89,9 +89,9 @@ test('shorter rounds after elimination still meet the turn minimum; each cycle s
     if (g.phase === 'eliminated') countIn(g); else g.beat();
     assert.equal(g.bpm,60); if (i===1) miss(g); else pass(g);
   }
-  g.beat(); assert.deepEqual([g.round,g.bpm,g.remaining],[4,65,3]);
-  for (let i=0;i<9;i++) { assert.equal(g.bpm,65); pass(g); g.beat(); }
-  assert.equal(g.bpm,70);
+  g.beat(); assert.deepEqual([g.round,g.bpm,g.remaining],[4,70,3]);
+  for (let i=0;i<9;i++) { assert.equal(g.bpm,70); pass(g); g.beat(); }
+  assert.equal(g.bpm,80);
 });
 test('speed presets, custom caps, and badge boundaries use actual BPM', () => {
   for (const rules of Object.values(speedPresets)) {

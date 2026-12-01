@@ -15,6 +15,14 @@ function select(label: string, values: readonly (string | readonly [string,strin
   for (const value of values) { const [id,name] = typeof value === 'string' ? [value,value] : value; const option = el('option','',name); option.value = id; input.append(option); }
   input.value = initial; node.append(input); return { node,input };
 }
+export function renderRangeEndpoints(preview: HTMLElement, preset: Preset, showSignature = false) {
+  const ordered = [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
+  for (const [label,pitch] of [['Low note',ordered[0]!],['High note',ordered.at(-1)!]] as const) {
+    const endpoint = el('div','range-endpoint');
+    const staff = renderStaff(pitch,clefForPitch(preset,pitch),preset.key,preset.keyless,showSignature); staff.classList.replace('staff','endpoint-staff');
+    endpoint.append(el('h4','',label),el('output','',pitchLabel(pitch)),staff); preview.append(endpoint);
+  }
+}
 export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: CopyPlayers, allowAdaptive = true, allSpellings = false) {
   const normalize = (source: PresetSource) => normalizePreset(source, { legacySpellings: allSpellings });
   const node = el('div','preset-setup');
@@ -127,12 +135,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (!current) summary.textContent = selectionError;
     if (current) {
       pickerUI.set(current.id,current.name); summary.textContent = describe(current);
-      const ordered = [...current.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
-      for (const [label,pitch] of [['Low note',ordered[0]!],['High note',ordered.at(-1)!]] as const) {
-        const endpoint = el('div','range-endpoint');
-        const staff = renderStaff(pitch,clefForPitch(current,pitch),current.key,current.keyless,store.data.configuration.showKeySignature); staff.classList.replace('staff','endpoint-staff');
-        endpoint.append(el('h4','',label),el('output','',pitchLabel(pitch)),staff); preview.append(endpoint);
-      }
+      renderRangeEndpoints(preview,current,store.data.configuration.showKeySignature);
     }
     changed();
   }
