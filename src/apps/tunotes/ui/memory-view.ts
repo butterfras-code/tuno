@@ -91,7 +91,9 @@ export function memoryView(store: NotesStore) {
   const split = startInputControl(startButton, entry);
   tools.append(picker.rangeTrigger, split.node);
   const pool = memoryPool(syncSetup);
-  setup.append(tools, picker.node, pool.node);
+  const instructions = el('p', 'arcade-instructions',
+    'Watch Uno’s notes, then repeat them in order. Each time you get the sequence right, Uno adds another note.');
+  setup.append(instructions, tools, picker.node, pool.node);
   function syncSetup() {
     const range = picker.selected();
     if (range) pool.load(range);

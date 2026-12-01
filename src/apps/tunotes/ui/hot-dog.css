@@ -59,3 +59,24 @@
 .relay-editor .field { display: grid; gap: .25rem; margin-bottom: .6rem; }
 .relay-editor > button { justify-content: center; width: 100%; margin-top: .75rem; }
 .relay-setup .preset-overview { display: none; }
+
+.relay-elimination {
+  position: fixed;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(26rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  display: grid;
+  gap: .5rem;
+  padding: 1rem;
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: 0 .4rem 1.5rem var(--color-shadow);
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.4rem, 4vw, 2.5rem);
+}
+.relay-elimination span { font-variant-numeric: tabular-nums; }

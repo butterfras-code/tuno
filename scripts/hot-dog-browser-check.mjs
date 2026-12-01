@@ -59,6 +59,8 @@ try {
     await capture(profile,'play');
     // Default treble range contains natural notes only.
     await (await wrongNatural(play)).click();
+    await play.getByText('Player 1 Eliminated',{exact:true}).waitFor();
+    await capture(profile,'elimination');
     await page.getByRole('heading',{name:'Player 2 wins!'}).waitFor();
     await capture(profile,'results');
     await page.getByRole('button',{name:'Play Again'}).click();

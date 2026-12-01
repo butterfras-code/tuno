@@ -1,0 +1,20 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="218" height="218" viewBox="0 0 218 218" fill="none" xmlns="http://www.w3.org/2000/svg">
+<!-- Recessed arched window: outdoor details stay inside the frame. -->
+<path d="M143 103V43C143 30 152 21 164 21C176 21 185 30 185 43V103Z" class="uno-window-sky" fill="#E4ECE8"/>
+<path d="M143 85Q154 68 166 80Q177 67 185 76V103H143Z" class="uno-window-hills" fill="#B7CBBE"/>
+<g class="uno-window-night" fill="#FFF4DF">
+<path d="M175 33A8 8 0 1 0 180 46A9 9 0 0 1 175 33Z"/>
+<circle cx="151" cy="47" r="1.2"/><circle cx="174" cy="62" r="1"/><circle cx="155" cy="72" r="1"/>
+</g>
+<path d="M140 104V43A24 24 0 0 1 188 43V104Z" stroke="#D5C9BA" stroke-width="6" stroke-linejoin="round"/>
+<path d="M164 22V103M142 64H186" stroke="#FFFCF7" stroke-width="3.5"/>
+<path d="M136 106H192" stroke="#C5B5A4" stroke-width="5" stroke-linecap="round"/>
+<g class="uno-costume uno-costume--fireside" display="none">
+    <g fill="#ffffff" opacity="0.9">
+      <circle cx="152" cy="38" r="2"/><circle cx="174" cy="48" r="1.8"/><circle cx="156" cy="58" r="1.6"/>
+      <circle cx="177" cy="34" r="1.5"/><circle cx="149" cy="74" r="1.7"/><circle cx="170" cy="69" r="2"/>
+    </g>
+    <circle cx="164" cy="44" r="9" fill="none" stroke="#245e4b" stroke-width="4.5"/>
+    <circle cx="164" cy="36" r="2.6" fill="#d42b38"/>
+</g>
+</svg>

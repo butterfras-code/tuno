@@ -254,11 +254,13 @@ export function yardGuardView(store: NotesStore) {
 
   setupOptions.append(timerGroup, adaptiveBtn, multiplierPreview);
 
-  const setupDog = animatedUno();
+  const setupDog = animatedUno({ windowBackdrop: false });
   setupDog.pose('rest');
   picker.companion.append(setupDog.node);
 
-  setup.append(setupTools, setupOptions, picker.node);
+  const instructions = el('p', 'arcade-instructions',
+    'Those pesky squirrels are pelting Uno and his friends with acorns! Read notes to earn treats and power up their barks to chase the squirrels away.');
+  setup.append(instructions, setupTools, setupOptions, picker.node);
 
   function syncSetupControls() {
     for (const [mode, btn] of timerButtons) {
@@ -466,7 +468,7 @@ export function yardGuardView(store: NotesStore) {
   const result = el('section', 'yard-result memory-result');
   const resultTitle = el('h2', '', 'Yard Secured!');
   resultTitle.tabIndex = -1;
-  const resultDog = animatedUno();
+  const resultDog = animatedUno({ windowBackdrop: false });
   const resultSummary = el('strong', 'memory-score');
   const resultStats = el('dl', 'yard-result-stats');
   const resultBest = el('p', 'yard-result-best');

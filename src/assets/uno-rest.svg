@@ -1,15 +1,5 @@
 <svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="218" height="218" viewBox="0 0 218 218" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g id="Uno &#194;&#183; 01  &#194;&#183;  REST">
-<!-- Recessed arched window: outdoor details stay inside the frame. -->
-<path d="M143 103V43C143 30 152 21 164 21C176 21 185 30 185 43V103Z" class="uno-window-sky" fill="#E4ECE8"/>
-<path d="M143 85Q154 68 166 80Q177 67 185 76V103H143Z" class="uno-window-hills" fill="#B7CBBE"/>
-<g class="uno-window-night" fill="#FFF4DF">
-<path d="M175 33A8 8 0 1 0 180 46A9 9 0 0 1 175 33Z"/>
-<circle cx="151" cy="47" r="1.2"/><circle cx="174" cy="62" r="1"/><circle cx="155" cy="72" r="1"/>
-</g>
-<path d="M140 104V43A24 24 0 0 1 188 43V104Z" stroke="#D5C9BA" stroke-width="6" stroke-linejoin="round"/>
-<path d="M164 22V103M142 64H186" stroke="#FFFCF7" stroke-width="3.5"/>
-<path d="M136 106H192" stroke="#C5B5A4" stroke-width="5" stroke-linecap="round"/>
 <path id="Rest pose artwork &#194;&#183; part 04" d="M102.869 199.606C155.543 199.606 198.244 189.541 198.244 177.125C198.244 164.709 155.543 154.644 102.869 154.644C50.1946 154.644 7.49375 164.709 7.49375 177.125C7.49375 189.541 50.1946 199.606 102.869 199.606Z" fill="#DCD2C5"/>
 <path id="Rest pose artwork &#194;&#183; part 05" d="M102.869 187.344C151.78 187.344 191.431 179.414 191.431 169.631C191.431 159.849 151.78 151.919 102.869 151.919C53.957 151.919 14.3062 159.849 14.3062 169.631C14.3062 179.414 53.957 187.344 102.869 187.344Z" fill="#EDE3EB"/>
 <path id="Rest pose artwork &#194;&#183; part 06" d="M33.3813 155.325C17.4854 154.417 12.4896 147.831 18.3938 135.569" stroke="#302C2B" stroke-width="8.85625" stroke-linecap="round"/>

@@ -1,16 +1,5 @@
 <svg preserveAspectRatio="xMidYMid meet" overflow="visible" style="display: block;" width="218" height="218" viewBox="0 0 218 218" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g id="Uno Fireside Rest">
-<path d="M143 103V43C143 30 152 21 164 21C176 21 185 30 185 43V103Z" fill="#2F435A"/>
-<path d="M143 85Q154 68 166 80Q177 67 185 76V103H143Z" fill="#EFF4F6"/>
-<g fill="#FFFFFF" opacity="0.9">
-<circle cx="152" cy="38" r="2"/><circle cx="174" cy="48" r="1.8"/><circle cx="156" cy="58" r="1.6"/>
-<circle cx="177" cy="34" r="1.5"/><circle cx="149" cy="74" r="1.7"/><circle cx="170" cy="69" r="2"/>
-</g>
-<path d="M140 104V43A24 24 0 0 1 188 43V104Z" stroke="#D5C9BA" stroke-width="6" stroke-linejoin="round"/>
-<path d="M164 22V103M142 64H186" stroke="#FFFCF7" stroke-width="3.5"/>
-<path d="M136 106H192" stroke="#C5B5A4" stroke-width="5" stroke-linecap="round"/>
-<circle cx="164" cy="44" r="9" fill="none" stroke="#245E4B" stroke-width="4.5"/>
-<circle cx="164" cy="36" r="2.6" fill="#D42B38"/>
 <path d="M102.869 199.606C155.543 199.606 198.244 189.541 198.244 177.125C198.244 164.709 155.543 154.644 102.869 154.644C50.1946 154.644 7.49375 164.709 7.49375 177.125C7.49375 189.541 50.1946 199.606 102.869 199.606Z" fill="#DDD0BE"/>
 <path d="M102.869 187.344C151.78 187.344 191.431 179.414 191.431 169.631C191.431 159.849 151.78 151.919 102.869 151.919C53.957 151.919 14.3062 159.849 14.3062 169.631C14.3062 179.414 53.957 187.344 102.869 187.344Z" fill="#F3E2E3"/>
 <path d="M33.3813 155.325C17.4854 154.417 12.4896 147.831 18.3938 135.569" stroke="#302C2B" stroke-width="8.85625" stroke-linecap="round"/>

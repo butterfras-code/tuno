@@ -101,7 +101,9 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   const pace = el('div','relay-pace');
   pace.setAttribute('role','group'); pace.setAttribute('aria-label','How fast does Uno speed up?');
   pace.append(field('Start at (BPM)',fields.start),field('Speed up by',speed),custom);
-  node.append(tabs,quickRow,roster,actions,selection,copied,pace,picker.node,editor);
+  const instructions = el('p', 'arcade-instructions',
+    'Read your note before the beats run out to pass Uno. A wrong note or a timeout knocks you out. The last player left wins!');
+  node.append(instructions, tabs,quickRow,roster,actions,selection,copied,pace,picker.node,editor);
 
   function openEditor() {
     editorTitle.textContent = quick() ? 'Shared settings' : 'Edit ' + (slot().name || 'Player ' + index);
