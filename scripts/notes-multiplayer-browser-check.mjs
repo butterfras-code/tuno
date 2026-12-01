@@ -18,11 +18,15 @@ async function addPlayers(page,size) {
   }
   assert.equal(await page.locator('.multiplayer-player-tab').count(),size);
 }
-async function answerLetter(panel) {
+async function writtenPitch(panel) {
   const transform=await panel.locator('.staff-panel .notehead').getAttribute('transform');
   const y=Number(/translate\([^ ]+ ([^)]+)\)/.exec(transform)[1]);
   const position=Math.round((140-y)/10);
-  return 'CDEFGAB'[(4*7+2+position)%7];
+  const diatonicIndex = 4 * 7 + 2 + position; // The bottom treble staff line is E4.
+  return 'CDEFGAB'[diatonicIndex % 7] + Math.floor(diatonicIndex / 7);
+}
+async function answerLetter(panel) {
+  return (await writtenPitch(panel))[0];
 }
 async function start(page,format='turns') {
   await configureMultiplayerNotes(page);
@@ -322,17 +326,17 @@ async function run(page,url,label) {
   assert.match(await page.locator('.multiplayer-round-summary').textContent(),/Correct Only/);
   await button(page,'Ready').click();await page.clock.runFor(3050);
   const firstLane = page.locator('.multiplayer-panel').nth(0);
-  const targetNote = await answerLetter(firstLane);
-  const wrongIdx = targetNote === 'A' ? 1 : 0;
-  const targetIdx = letters.indexOf(targetNote);
+  const targetPitch = await writtenPitch(firstLane);
+  const targetIdx = letters.indexOf(targetPitch[0]);
+  const wrongIdx = targetIdx === 0 ? 1 : 0;
   await page.keyboard.press(`Key${left[wrongIdx]}`);
   assert.match(await firstLane.locator('.muted').first().textContent(),/0 correct · 1 attempts/);
   assert.equal(await firstLane.locator('.answer-feedback-announcement').textContent(),'Try again');
   await page.clock.runFor(850);
-  assert.equal(await answerLetter(firstLane),targetNote,'Correct Only keeps missed note in Multi Player');
+  assert.equal(await writtenPitch(firstLane),targetPitch,'Correct Only keeps missed note in Multi Player');
   await page.keyboard.press(`Key${left[targetIdx]}`);
   assert.match(await firstLane.locator('.muted').first().textContent(),/1 correct · 2 attempts/);
-  assert.notEqual(await answerLetter(firstLane),targetNote,'Correct Only advances immediately on correct answer in Multi Player');
+  assert.notEqual(await writtenPitch(firstLane),targetPitch,'Correct Only advances immediately on correct answer in Multi Player');
   await button(page,'End round').click();await button(page,'Edit setup').click();
   await multiModes.getByRole('button',{name:'Correct Only',exact:true}).click();
   await button(page,'Start round').click();await button(page,'Continue to round').click();await button(page,'Ready').click();await page.clock.runFor(3050);
