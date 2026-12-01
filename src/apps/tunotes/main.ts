@@ -56,13 +56,13 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   const arcade = new URLSearchParams(location.search).get('game');
   if (arcade === 'memory' || arcade === 'hot-dog' || arcade === 'yard-guard') {
     const games = {
-      memory: { name: 'Uno Says', tagline: 'Read, Remember, and Repeat the sequence to earn treats!', create: memoryView },
-      'hot-dog': { name: 'Hot Dog', tagline: "Play the note. Pass Uno. Don't run out of beats!", create: hotDogView },
-      'yard-guard': { name: 'Yard Guard', tagline: 'Read notes to earn treats and help Uno guard the yard!', create: yardGuardView },
+      memory: { name: 'Uno Says', create: memoryView },
+      'hot-dog': { name: 'Hot Dog', create: hotDogView },
+      'yard-guard': { name: 'Yard Guard', create: yardGuardView },
     } as const;
     const entry = games[arcade];
     document.title = entry.name + ' · Play Time';
-    const header = createAppHeader(entry.name, entry.tagline, { label: '← Play Time', href: '/arcade/' });
+    const header = createAppHeader(entry.name, '', { label: '← Play Time', href: '/arcade/' });
     const game = entry.create(session.store);
     const back = header.querySelector('a')!;
     back.addEventListener('click', event => {

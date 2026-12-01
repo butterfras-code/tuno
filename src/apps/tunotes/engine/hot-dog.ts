@@ -44,7 +44,9 @@ export class HotDog {
   deadline = 0;
   feedback = '';
   lastOutcome?: 'pass' | 'out';
-  phase: 'waiting' | 'eliminated' | 'playing' | 'over' = 'waiting';
+  roundHandoffs = false;
+  private confirmedRound = 0;
+  phase: 'handoff' | 'waiting' | 'eliminated' | 'playing' | 'over' = 'waiting';
   constructor(players: readonly RelaySeat[], rules: RelayRules, firstBeat: number, random = Math.random) {
     if (players.length < 2 || players.some(p => !p.preset.pool.length)) throw Error('Choose players and notes.');
     if (![rules.start, rules.beats, rules.minimum].every(n => Number.isSafeInteger(n) && n > 0)
@@ -76,9 +78,20 @@ export class HotDog {
   eligible(attack: PendingAttack | undefined, now: number) {
     return !!attack && attack.onset >= this.opened && attack.onset < this.deadline && now >= attack.onset && now <= attack.onset + attack.limit;
   }
+  private get handoffDue() {
+    if (!this.roundHandoffs || this.rotation.length || this.remaining < 2 || this.confirmedRound === this.round) return false;
+    return this.phase === 'waiting' || (this.phase === 'eliminated' && this.countdown === 1);
+  }
+  continueRound(firstBeat: number, skipFuture: boolean) {
+    if (this.phase !== 'handoff') return;
+    this.confirmedRound = this.round;
+    this.roundHandoffs = !skipFuture;
+    this.clock = createTimeline(firstBeat / 1000);
+    this.phase = 'waiting';
+  }
   /** The next click stays on its scheduled boundary as the input decision changes. */
   nextClick(): 'accent' | 'beat' | 'silent' {
-    if (this.phase === 'over') return 'silent';
+    if (this.phase === 'over' || this.phase === 'handoff' || this.handoffDue) return 'silent';
     if (this.phase === 'eliminated') {
       if (this.countdown > 1) return 'beat';
       return this.remaining === 1 ? 'silent' : 'accent';
@@ -97,6 +110,12 @@ export class HotDog {
   }
   /** Called at each scheduled audio boundary. A timeout starts the count at this boundary. */
   beat(attack?: PendingAttack) {
+    if (this.phase === 'handoff') return;
+    if (this.handoffDue) {
+      this.countdown = 0;
+      this.phase = 'handoff';
+      return;
+    }
     const time = this.nextBeat;
     if (this.phase === 'eliminated' && --this.countdown === 0)
       this.phase = this.remaining === 1 ? 'over' : 'waiting';
