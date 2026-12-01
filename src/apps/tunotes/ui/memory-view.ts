@@ -9,6 +9,13 @@ import { playablePreset, clefForPitch, instruments } from '../domain/presets.ts'
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { NoteMemory, memoryTiming } from '../engine/memory.ts';
+import {
+  MIC_SEQUENCE_GLITCH_GRACE_MS,
+  MIC_SEQUENCE_HOLD_MS,
+  MIC_SEQUENCE_SUSTAIN_TOLERANCE_CENTS,
+  MIC_SEQUENCE_TRANSITION_BLANK_MS,
+  MIC_SEQUENCE_UNEXPECTED_HOLD_MS,
+} from '../engine/microphone.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { noteEntry } from './note-entry.ts';
 import { startInputControl } from './start-input-control.ts';
@@ -78,6 +85,14 @@ export function memoryView(store: NotesStore) {
     scoreAnswer(answer, useMic ? entry.micAttackStart : undefined);
   }, { fingering: true, submitOnPress: true,
     currentPitch: () => game?.phase === 'response' ? game.pitch : undefined,
+    micPolicy: {
+      holdMs: MIC_SEQUENCE_HOLD_MS,
+      unexpectedHoldMs: MIC_SEQUENCE_UNEXPECTED_HOLD_MS,
+      glitchGraceMs: MIC_SEQUENCE_GLITCH_GRACE_MS,
+      sustainToleranceCents: MIC_SEQUENCE_SUSTAIN_TOLERANCE_CENTS,
+      transitionBlankMs: MIC_SEQUENCE_TRANSITION_BLANK_MS,
+      expectedNote: () => game?.phase === 'response' ? chromatic(game.pitch) : undefined,
+    },
     fingeringTiming: {
       settleMs: memoryTiming.fingeringSettle,
       matches(code): boolean {
@@ -181,6 +196,8 @@ export function memoryView(store: NotesStore) {
     const { phase, index, sequence, preset } = game;
     const responding = phase === 'response';
     const token = {session: generation, prompt: ++prompt};
+    // Clear any counted pitch from the previous round so a repeating opener cannot stay latched.
+    if (phase === 'watch' && index === 0) entry.clearMicSubmission();
     entry.node.inert = !responding;
     entry.update(preset, token, !responding);
     node.dataset.phase = phase;

@@ -4,6 +4,7 @@ export function detectPitch(
   buf: Float32Array,
   sr: number,
   gate: number,
+  minFreq = 55,
 ): PitchEvidence {
   if (buf.length < 32 || !Number.isFinite(sr) || sr < 4000) return { frequency: null, rms: 0, quality: 0 };
   let rms = 0;
@@ -15,8 +16,9 @@ export function detectPitch(
   // filter startup so it cannot look like a low-frequency note.
   const filtered = lowPass(buf, sr);
   const samples = filtered.subarray(Math.floor(sr * 0.003));
+  const lowHz = Number.isFinite(minFreq) ? Math.max(55, Math.min(880, minFreq)) : 55;
   const min = Math.max(1, Math.floor(sr / 1760) - 1),
-    max = Math.min(Math.ceil(sr / 55) + 2, Math.floor(samples.length / 2) - 1),
+    max = Math.min(Math.ceil(sr / lowHz) + 2, Math.floor(samples.length / 2) - 1),
     count = samples.length - max - 1,
     diff = new Float32Array(max + 1);
   let total = 0;
@@ -57,7 +59,7 @@ export function detectPitch(
     den = left - 2 * mid + right,
     offset = den ? (left - right) / (2 * den) : 0,
     f = sr / (tau + offset);
-  return { frequency: Number.isFinite(f) && f >= 54.99 && f <= 1766 ? f : null, rms, quality: 1 - mid };
+  return { frequency: Number.isFinite(f) && f >= lowHz - 0.01 && f <= 1766 ? f : null, rms, quality: 1 - mid };
 }
 
 /** Two-pole Butterworth, 2 kHz cutoff; no target note or retained device state. */

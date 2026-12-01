@@ -226,6 +226,7 @@ try {
   // Feed controlled audio frames through the real detector and hold policy.
   await page.evaluate(() => {
     window.signalHz = 0;
+    window.roomNoise = 0;
     window.captures = [];
     navigator.mediaDevices.getUserMedia = async () => {
       const stream = new AudioContext().createMediaStreamDestination().stream;
@@ -233,8 +234,12 @@ try {
       return stream;
     };
     AnalyserNode.prototype.getFloatTimeDomainData = function(buffer) {
-      for (let i = 0; i < buffer.length; i++)
-        buffer[i] = .2 * Math.sin(2 * Math.PI * window.signalHz * i / this.context.sampleRate);
+      let seed = 1337;
+      for (let i = 0; i < buffer.length; i++) {
+        seed = (seed * 16807) % 2147483647;
+        const noise = window.roomNoise ? window.roomNoise * (2 * seed / 2147483647 - 1) : 0;
+        buffer[i] = noise + (window.signalHz ? .2 * Math.sin(2 * Math.PI * window.signalHz * i / this.context.sampleRate) : 0);
+      }
     };
   });
   await openInput();
@@ -253,12 +258,20 @@ try {
   };
   await articulate();
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
+  // Simulate steady room noise (> 0.005 RMS) between rounds: Round 2's repeating opener must still register,
+  // and a brief transition pitch between Note 1 and Note 2 must not falsely fail the run.
+  await page.evaluate(() => { window.signalHz = 0; window.roomNoise = 0.015; });
   await page.clock.runFor(3600);
-  await articulate();
-  await page.clock.runFor(600);
+  await page.evaluate(() => { window.signalHz = 329.6276; }); // E4
+  await page.clock.runFor(320);
   assert.match(await page.locator('.memory-feedback').textContent(), /1 \/ 2/);
-  await articulate(391.9954); // G4 follows E4.
+  await page.evaluate(() => { window.signalHz = 293.6648; }); // Brief wrong transition pitch (D4)
+  await page.clock.runFor(100);
+  assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response', 'brief transition pitch does not end run');
+  await page.evaluate(() => { window.signalHz = 391.9954; }); // G4 follows E4.
+  await page.clock.runFor(320);
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
+  await page.evaluate(() => { window.roomNoise = 0; });
   await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
   await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
   assert.ok(await page.evaluate(() => window.captures.every(stream => stream.getTracks().every(track => track.readyState === 'ended'))));

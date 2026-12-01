@@ -225,7 +225,7 @@ export function hotDogView(store: NotesStore) {
           const g = game;
           const listening = !held && g?.phase === 'playing' && g.player.input === 'mic';
           // Track concert pitch across every handoff, including changes of instrument.
-          const reading = hold.update(state.pitchUpdatedAt,state.liveHz,0,listening,state.micStatus === 'no-signal');
+          const reading = hold.update(state.pitchUpdatedAt,state.liveHz,0,listening,state.micStatus === 'no-signal',state.rms);
           refreshUpcomingClick();
           if (g && listening && reading.answer !== undefined) {
             const offset = instruments.find(i => i.id === g.player.preset.instrument)?.transpose ?? 0;

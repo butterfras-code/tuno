@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MicrophoneHold, microphoneTranspositions } from '../src/apps/tunotes/engine/microphone.ts';
+import {
+  MIC_SEQUENCE_GLITCH_GRACE_MS,
+  MIC_SEQUENCE_HOLD_MS,
+  MIC_SEQUENCE_SUSTAIN_TOLERANCE_CENTS,
+  MIC_SEQUENCE_TRANSITION_BLANK_MS,
+  MIC_SEQUENCE_UNEXPECTED_HOLD_MS,
+  MicrophoneHold,
+  microphoneTranspositions,
+} from '../src/apps/tunotes/engine/microphone.ts';
 import { noteFrequency, writtenToConcert } from '../src/music/pitch.ts';
 
 const hold = (policy: MicrophoneHold, note: number, offset = 0, start = 0) => {
@@ -129,4 +137,104 @@ test('timed prompts require a fresh note after a count-in or incomplete previous
   assert.equal(hold(policy,70,0,400).answer,undefined);
   for (const time of [750, 825, 900, 975, 1000]) policy.update(time, null, 0, true, true);
   assert.equal(hold(policy,70,0,1050).answer,70);
+});
+
+test('adaptive ambient noise floor releases a counted note above 0.005 RMS without trusting loud noise', () => {
+  const policy = new MicrophoneHold();
+  // Learn steady room hum around 0.010 RMS (above the hardcoded 0.005 gate).
+  for (let t = 0; t <= 100; t += 25) policy.update(t, null, 0, false, false, 0.01);
+  // Play A4 at 0.14 RMS.
+  let submitted;
+  for (let t = 125; t <= 425; t += 25) submitted = policy.update(t, 440, 0, true, false, 0.14);
+  assert.equal(submitted!.answer, 69);
+  policy.reset();
+  // Loud unreliable noise (0.115 RMS, as in white-noise tests) must NOT release the latch.
+  for (let t = 450; t <= 850; t += 25) policy.update(t, null, 0, true, false, 0.115);
+  assert.equal(hold(policy, 69, 0, 875).answer, undefined, 'loud unreliable noise cannot prove release');
+  // Dropping back to the learned room floor (0.010 RMS) for 250 ms cleanly rearms the pitch.
+  for (let t = 1200; t <= 1450; t += 25) policy.update(t, null, 0, true, false, 0.01);
+  let rearmed;
+  for (let t = 1475; t <= 1775; t += 25) rearmed = policy.update(t, 440, 0, true, false, 0.14);
+  assert.equal(rearmed!.answer, 69, 'returning to room noise floor releases the note');
+});
+
+test('clearSubmission unblocks a repeating round opener while preserving ambient noise calibration', () => {
+  const policy = new MicrophoneHold();
+  for (let t = 0; t <= 75; t += 25) policy.update(t, null, 2, false, false, 0.012);
+  let r;
+  for (let t = 100; t <= 400; t += 25) r = policy.update(t, noteFrequency(58), 2, true, false, 0.16);
+  assert.equal(r!.answer, 60);
+  // Round transition clears the previous round latch even without dead silence.
+  policy.clearSubmission();
+  for (let t = 425; t <= 725; t += 25) r = policy.update(t, noteFrequency(58), 2, true, false, 0.16);
+  assert.equal(r!.answer, 60);
+});
+
+test('sequence hold confirms expected notes quickly, absorbs brief glitches, blanks transitions, and delays wrong notes', () => {
+  let expected: number | undefined = 60; // Written C4 on Bb clarinet (sounding Bb3 = 58)
+  const policy = new MicrophoneHold({
+    holdMs: MIC_SEQUENCE_HOLD_MS,
+    unexpectedHoldMs: MIC_SEQUENCE_UNEXPECTED_HOLD_MS,
+    glitchGraceMs: MIC_SEQUENCE_GLITCH_GRACE_MS,
+    sustainToleranceCents: MIC_SEQUENCE_SUSTAIN_TOLERANCE_CENTS,
+    transitionBlankMs: MIC_SEQUENCE_TRANSITION_BLANK_MS,
+    expectedNote: () => expected,
+  });
+  // Expected note with a single dropped frame and a brief +46c vibrato excursion still completes cleanly
+  // without crediting the dropped frame toward the 180 ms hold requirement.
+  let t = 0, result;
+  const frames = [
+    noteFrequency(58),
+    noteFrequency(58),
+    noteFrequency(58) * 2 ** (46 / 1200), // Within sustain hysteresis (<= 48c)
+    null, // Single dropped frame absorbed by glitchGraceMs without resetting or crediting progress
+    noteFrequency(58),
+    noteFrequency(58),
+    noteFrequency(58),
+    noteFrequency(58),
+    noteFrequency(58),
+    noteFrequency(58),
+    noteFrequency(58),
+  ];
+  for (let i = 0; i < frames.length; i++) {
+    result = policy.update(t, frames[i]!, 2, true, false, 0.16);
+    if (i < frames.length - 1) assert.equal(result.answer, undefined, `frame ${i} should not confirm early`);
+    t += 25;
+  }
+  assert.equal(result!.answer, 60, 'expected note confirms after brief glitch and vibrato');
+  // Advance to Note 2 (written E4 = 64, sounding D4 = 62).
+  expected = 64;
+  policy.reset();
+  // Brief wrong transition pitches during the 120 ms transition blanking window do not start counting.
+  for (let i = 0; i < 4; i++) {
+    t += 25;
+    const tr = policy.update(t, noteFrequency(60), 2, true, false, 0.14); // Wrong pitch D4 written
+    assert.equal(tr.progress, 0, 'transition blank ignores unexpected pitch right after accepted note');
+    assert.equal(tr.answer, undefined);
+  }
+  // An unexpected pitch held for 250 ms after blanking still does not falsely fail (needs 420 ms).
+  for (let i = 0; i < 10; i++) {
+    t += 25;
+    const wrong = policy.update(t, noteFrequency(60), 2, true, false, 0.15);
+    assert.equal(wrong.answer, undefined, 'short wrong/harmonic note does not immediately end the game');
+  }
+  // Switching cleanly onto the expected Note 2 (E4) starts immediately and confirms in 180 ms.
+  let note2;
+  for (let i = 0; i < 9; i++) {
+    t += 25;
+    note2 = policy.update(t, noteFrequency(62), 2, true, false, 0.16);
+    if (note2.answer !== undefined) break;
+  }
+  assert.equal(note2!.answer, 64, 'expected second note confirms cleanly');
+  // A genuinely sustained wrong note (420 ms) still submits and fails as wrong.
+  expected = 60;
+  policy.reset();
+  t += 150;
+  let wrongFinal;
+  for (let i = 0; i < 20; i++) {
+    t += 25;
+    wrongFinal = policy.update(t, noteFrequency(65), 2, true, false, 0.16); // Written G4 = 67
+    if (wrongFinal.answer !== undefined) break;
+  }
+  assert.equal(wrongFinal!.answer, 67, 'sustained wrong note still registers as incorrect');
 });

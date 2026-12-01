@@ -34,3 +34,21 @@ test('fractional periods do not select an octave-down match for weak fundamental
     }
   }
 });
+
+test('2048-sample windows detect clarinet odd-harmonic spectra and honor minFreq lower bounds', () => {
+  const sampleRate = 48000;
+  for (const frequency of [146.832, 233.082, 293.665, 349.228, 466.164, 880]) {
+    const full = pitchSignal({ frequency, sampleRate, harmonics: [0.35, 0.05, 1, 0.05, 0.6], noise: 0.015 });
+    const short = full.subarray(2048);
+    const result = detectPitch(short, sampleRate, 0.005, 75);
+    assert.ok(result.frequency, `${frequency} Hz on 2048 samples`);
+    assert.ok(Math.abs(1200 * Math.log2(result.frequency / frequency)) < 5, `${frequency}: ${result.frequency}`);
+  }
+  // Two-note major-third overlap (Bb3 + D4) creates a ~58 Hz difference period; minFreq >= 110 prevents locking onto it.
+  const overlap = Float32Array.from({ length: 2048 }, (_, i) => {
+    const t = i / sampleRate;
+    return 0.12 * Math.sin(2 * Math.PI * 233.082 * t) + 0.12 * Math.sin(2 * Math.PI * 293.665 * t);
+  });
+  const bounded = detectPitch(overlap, sampleRate, 0.005, 110);
+  assert.ok(bounded.frequency === null || bounded.frequency >= 110);
+});
