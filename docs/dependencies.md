@@ -52,7 +52,7 @@ The manifest and install-event behavior follow [MDN's installability guidance](h
 
 ## Uno animation assets — 2026-09-19
 
-Additional SVG exports from the same user-owned Figma file:
+Original SVG exports from the same user-owned Figma file:
 
 | Asset | Figma node |
 | --- | --- |
@@ -60,7 +60,7 @@ Additional SVG exports from the same user-owned Figma file:
 | `src/assets/uno-beg.svg` | Raised-paw artwork `7:193` |
 | `src/assets/uno-head-left.svg` | Left-facing head `32:478` |
 
-`src/ui/uno.ts` assembles the existing happy-sit paths into independent body, head and tail groups, uses the exported beg paws and left head, and reuses the existing bone for the reward. The current Figma tail is coordinate-scaled into the retained 300px happy-sit canvas; the beg and left-head exports remain unchanged. Issue #15 refines the rest window and adds a closed eye plus moon/stars for the microphone-off scene. The volume slider bone (`src/assets/volume-bone.svg`) has also been redrawn for a cleaner small-size silhouette. All artwork is embedded in both builds, with no runtime Figma requests or added packages. Rights/provenance are unchanged from the bundled visual assets above.
+`src/shared/ui/uno.ts` assembles the happy-sit paths into independent body, head and tail groups. The shared three-quarter begging pose and the revised resting profile were drawn for the pack update using the owner’s references. Yard Guard also bundles the corresponding Daisy, Trooper and Percy artwork from `src/assets/yard-pack/`. Issue #15 refines the rest window and adds a closed eye plus moon/stars for the microphone-off scene. The volume slider bone (`src/assets/volume-bone.svg`) has also been redrawn for a cleaner small-size silhouette. All artwork is embedded in both builds, with no runtime Figma requests or added packages. Rights/provenance are unchanged from the bundled visual assets above.
 
 ## tuNotes notation — 2026-09-26
 

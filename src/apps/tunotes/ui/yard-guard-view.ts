@@ -34,7 +34,7 @@ const UPGRADE_ORDER: readonly UpgradeId[] = ['tempo', 'resonance', 'ensemble', '
 const compactUpgrades: Record<UpgradeId, { hint: string; path?: string }> = {
   tempo: { hint: 'Faster', path: 'M9 3h4l5 17H4L9 3Zm2 13 7-10M6 17h10' },
   resonance: { hint: 'Bounce', path: 'M7 2v8a4 4 0 0 0 8 0V2M11 14v7' },
-  ensemble: { hint: '+Uno', path: 'M7 17V5l12-2v12M7 8l12-2M7 17a2.5 2 0 1 1-5 0 2.5 2 0 0 1 5 0Zm12-2a2.5 2 0 1 1-5 0 2.5 2 0 0 1 5 0Z' },
+  ensemble: { hint: '+Dog', path: 'M7 17V5l12-2v12M7 8l12-2M7 17a2.5 2 0 1 1-5 0 2.5 2 0 0 1 5 0Zm12-2a2.5 2 0 1 1-5 0 2.5 2 0 0 1 5 0Z' },
   'dog-food': { hint: 'Heal', path: 'M4 10h14l3 8H1l3-8Zm1 0c0-3 3-5 6-2 1-4 5-3 6 2' },
   fermata: { hint: 'Freeze', path: 'M2 14c1-10 17-12 19 0M13 14a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z' },
   fortissimo: { hint: 'Blast' },

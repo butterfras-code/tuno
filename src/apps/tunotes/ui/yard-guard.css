@@ -270,6 +270,16 @@ body:has(#home.yard-guard-playing) .theme-garland {
   aspect-ratio: 1;
 }
 
+.yard-pack-dog { position: relative; }
+.yard-pack-dog > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.yard-face-right { transform: scaleX(-1); }
+.yard-bark-head { transform-origin: 155px 134px; }
+.yard-pack-dog .yard-pack-rest,
+.yard-pack-dog[data-pose='rest'] > svg:first-child,
+.yard-pack-dog:not([data-pose='beg']) .pack-raised-paws { display: none; }
+.yard-pack-dog[data-pose='rest'] .yard-pack-rest,
+.yard-pack-dog:not([data-pose='beg']) .pack-grounded-paws { display: inline; }
+
 .yard-dog-slot.is-bonked {
   animation: yard-bonk 280ms ease-out;
 }

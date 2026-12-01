@@ -63,8 +63,8 @@
 ## 3. Threats, Pack & Upgrades
 
 ### Pack & Patience
-- **Max pack size:** **4 active dogs** (all **Uno** instances via `animatedUno()` for v1, inheriting Fireside Holiday costumes and animations).
-- **Starting Patience:** Lead Uno starts with **10 Patience**; recruited Unos start with **5 Patience**.
+- **Max pack size:** **4 active dogs** (Uno, Daisy, Trooper and Percy). Uno starts alone. Ensemble randomly selects a dog who is currently off the field. A retreat makes that dog eligible again.
+- **Starting Patience:** Lead Uno starts with **10 Patience**; recruits start with **5 Patience**.
 - **Smooth bone-shaped Patience meters** sit directly above each dog.
 - **Bonk (Stun):** Un-intercepted debris reaching the grass bonks the nearest active dog horizontally, briefly stunning them and draining Patience.
 - **Retreat & Game Over:** When a dog's Patience reaches `0`, they trot back inside the house. Retreated slots can be refilled via **Ensemble**. When `0` active dogs remain, the run ends (`Game Over`).
@@ -76,14 +76,14 @@
 - **Independent squirrel pressure:** Starts with `2` squirrels and spawns additional squirrels (`2 → 10`) both over elapsed time (every `21 s` early with a `6 s` lead / `55 s` past `2 min`) and by note milestones (every `16` correct notes). Squirrels scurry faster, tighten windups (`420 ms → 240 ms`), fire faster (`2450 ms → 850 ms` floor), and objects fall faster (`1.0× → 2.15×` speed) as the run deepens.
 - **Sky Intruders (Gap-Bridging & Max-Level Overdrive):**
   - When a player's pack DPS potential (or unspent Treats before maxing out) exceeds baseline squirrel pressure, a **Sky Intruder Director** dispatches flying **Birds** (dropping fast speckled **Eggs**) and **Delivery Quadcopters / Drones** (dropping heavy cardboard **Packages**, including oversized high-HP deliveries) to close the power gap.
-  - Once all `4` Unos reach max **Tempo (Lv 8)** and **Resonance (Lv 6)**, **Max-Level Overdrive** scales sky-intruder HP/s upward continuously without a cap so maxed packs cannot coast AFK and must keep reading notes to fuel abilities (**Fermata**, **Fortissimo**, **Dog Food**). **Fermata** freezes flying Birds and Drones mid-air alongside falling debris.
+  - Once all `4` dogs reach max **Tempo (Lv 8)** and **Resonance (Lv 6)**, **Max-Level Overdrive** scales sky-intruder HP/s upward continuously without a cap so maxed packs cannot coast AFK and must keep reading notes to fuel abilities (**Fermata**, **Fortissimo**, **Dog Food**). **Fermata** freezes flying Birds and Drones mid-air alongside falling debris.
 
 ### Lasting Upgrades (Escalating Treat Cost)
 | Key | Upgrade | Effect | Initial Cost | Scaling | Cap |
 | --- | --- | --- | --- | --- | --- |
 | `1` | **Tempo** | Increases auto-fire rate (`1450 ms / (1 + 0.25 * Lv)`) | 25 | `×1.45` (rounded to 5) | Lv 8 |
 | `2` | **Resonance** | Soundwaves ricochet to extra targets (or rebound on surviving lone targets) | 35 | `×1.55` (rounded to 5) | Lv 6 |
-| `3` | **Ensemble** | Recruits another Uno (`5` max Patience) into an open slot | 60 | `×1.60` per recruit (rounded to 5) | 4 active dogs |
+| `3` | **Ensemble** | Recruits a random available dog (`5` max Patience) into an open slot | 60 | `×1.60` per recruit (rounded to 5) | 4 active dogs |
 | `4` | **Dog Food** | Raises max Patience by `+10%`, restores `+25%` Patience, and clears stuns on all visible active dogs | 25 | `×1.35` (rounded to 5) | Repeatable |
 
 ### Instant-Trigger Abilities (Escalating Treat Cost per Use, Not Banked)

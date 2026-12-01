@@ -55,7 +55,11 @@ export const YARD_CONFIG = Object.freeze({
   } as const,
 });
 
+export const yardPack = ['Uno', 'Daisy', 'Trooper', 'Percy'] as const;
+export type PackMember = typeof yardPack[number];
+
 export interface YardDog {
+  member: PackMember;
   readonly slot: number;
   readonly x: number;
   active: boolean;
@@ -294,6 +298,7 @@ export class YardGuard {
     this.dogs = YARD_CONFIG.slotX.map((x, slot) => ({
       slot,
       x,
+      member: yardPack[slot]!,
       active: slot === 0,
       patience: slot === 0 ? YARD_CONFIG.leadPatience : 0,
       maxPatience: slot === 0 ? YARD_CONFIG.leadPatience : YARD_CONFIG.recruitPatience,
@@ -588,7 +593,7 @@ export class YardGuard {
         level: this.activeDogs.length,
         maxLevel: YARD_CONFIG.maxDogs,
         enabled: this.activeDogs.length < YARD_CONFIG.maxDogs,
-        detail: this.activeDogs.length >= YARD_CONFIG.maxDogs ? 'Pack full (4)' : `Add Uno (${this.activeDogs.length}/4)`,
+        detail: this.activeDogs.length >= YARD_CONFIG.maxDogs ? 'Pack full (4)' : `Recruit a dog (${this.activeDogs.length}/4)`,
       },
       {
         id: 'dog-food',
@@ -639,6 +644,9 @@ export class YardGuard {
       case 'ensemble': {
         const vacant = this.dogs.find(dog => !dog.active);
         if (!vacant) return false;
+        const active = this.activeDogs;
+        const remaining = yardPack.filter(member => !active.some(dog => dog.member === member));
+        vacant.member = remaining[this.sampleIndex(remaining.length)]!;
         vacant.active = true;
         vacant.maxPatience = YARD_CONFIG.recruitPatience;
         vacant.patience = YARD_CONFIG.recruitPatience;

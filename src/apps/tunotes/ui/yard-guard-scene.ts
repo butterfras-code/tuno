@@ -1,7 +1,7 @@
 import { el } from '../../../shared/ui/components.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
-import { animatedUno } from '../../../shared/ui/uno.ts';
-import { YARD_CONFIG, type ThreatKind, type YardEvent, type YardFlyer, type YardGuard, type YardSquirrel } from '../engine/yard-guard.ts';
+import { yardDog } from './yard-guard-dog.ts';
+import { YARD_CONFIG, yardPack, type ThreatKind, type YardEvent, type YardFlyer, type YardGuard, type YardSquirrel } from '../engine/yard-guard.ts';
 
 import { createYardActors } from './yard-guard-actors.ts';
 import { createShed } from './yard-guard-shed.ts';
@@ -120,7 +120,7 @@ function createBoneMeter() {
   };
 }
 
-/** Hybrid Canvas + articulated-Uno stage for Yard Guard. */
+/** Hybrid Canvas + animated pack stage for Yard Guard. */
 export function yardGuardScene() {
   const node = el('div', 'yard-scene');
   const canvas = el('canvas', 'yard-canvas');
@@ -138,12 +138,13 @@ export function yardGuardScene() {
     stun.setAttribute('aria-hidden', 'true');
     stun.hidden = true;
 
-    const dog = animatedUno();
+    const faceRight = x < YARD_CONFIG.width / 2;
+    const dog = yardDog(yardPack[index]!, faceRight);
     dog.pose('happy');
 
     slot.append(bone.node, stun, dog.node);
     dogsLayer.append(slot);
-    return { slot, bone, stun, dog, wasActive: index === 0, retreatTimer: 0 };
+    return { slot, bone, stun, dog, faceRight, retreatTimer: 0 };
   });
 
   node.append(canvas, dogsLayer);
@@ -281,6 +282,9 @@ export function yardGuardScene() {
             vy: Math.sin(angle) * 55 - 20,
           });
         }
+      } else if (event.type === 'upgrade' && event.upgrade === 'ensemble' && event.slot !== undefined) {
+        const recruit = game.dogs[event.slot]!;
+        pushEffect({ kind: 'pop', x: recruit.x, y: YARD_CONFIG.grassY - 90, text: recruit.member, color: palette.wave, ageMs: 0, durationMs: 850 });
       } else if (event.type === 'upgrade' && event.upgrade === 'dog-food') {
         const lead = game.activeDogs[0];
         if (lead) {
@@ -487,10 +491,18 @@ export function yardGuardScene() {
   }
 
   function render(game: YardGuard, events: readonly YardEvent[], dtMs: number) {
+    for (const dog of game.dogs) {
+      const s = slots[dog.slot]!;
+      if (!dog.active || s.dog.member === dog.member) continue;
+      const next = yardDog(dog.member, s.faceRight);
+      s.dog.dispose();
+      s.dog.node.replaceWith(next.node);
+      s.dog = next;
+    }
     handleEvents(events, game);
     updateEffects(dtMs);
 
-    // Sync HTML Uno slots + smooth bone Patience meters
+    // Sync pack slots + smooth bone Patience meters
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i]!;
       const dogState = game.dogs[i]!;

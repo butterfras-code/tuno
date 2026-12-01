@@ -111,6 +111,22 @@ try {
     assert.match(await tempo.getAttribute('aria-label'), /Lv 2/);
     await capture(profile, 'upgrades');
 
+    if (['classroom', 'chromebook', 'phone', 'fold8-cover'].includes(profile.id)) {
+      const ensemble = upgrades.locator('[data-upgrade="ensemble"]');
+      for (let recruits = 0; recruits < 3; recruits++) {
+        for (let answers = 0; answers < 50 && await ensemble.isDisabled(); answers++) {
+          const pitch = await play.locator('.queue-note--active').getAttribute('data-pitch');
+          await play.getByRole('button', { name: buttonLabelForPitch(pitch), exact: true }).first().click();
+        }
+        await ensemble.click();
+      }
+      const names = await play.locator('.yard-dog-slot:visible .yard-pack-dog').evaluateAll(dogs => dogs.map(d => d.dataset.member));
+      assert.deepEqual(names.sort(), ['Daisy', 'Percy', 'Trooper', 'Uno']);
+      assert.equal(await play.locator('.yard-dog-slot:visible .yard-pack-rest:visible').count(), 0, 'rest art stays hidden during normal play');
+      await play.locator('.yard-stage-wrap').scrollIntoViewIfNeeded();
+      await capture(profile, 'pack');
+    }
+
     // Only run full mid-game picker + pause + setup check on primary profiles to keep check brisk.
     if (['classroom', 'chromebook', 'phone', 'fold8-cover'].includes(profile.id)) {
       await play.getByRole('button', { name: 'Change note range' }).click();

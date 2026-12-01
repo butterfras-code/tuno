@@ -51,6 +51,24 @@ test('strict sequential answering penalizes misses floored at 0 and heals all ac
   assert.equal(game.dogs[1]!.patience, 2.5); // 2 + 10% of 5
 });
 
+test('Ensemble samples only off-field dogs and can bring a retired lead back', () => {
+  for (const [roll, first] of [[0, 'Daisy'], [0.5, 'Trooper'], [0.99, 'Percy']] as const) {
+    const game = new YardGuard({ preset: starterPreset, random: () => roll });
+    game.treats = 1000;
+    assert.deepEqual(game.activeDogs.map(dog => dog.member), ['Uno']);
+    assert.ok(game.buy('ensemble'));
+    assert.equal(game.dogs[1]!.member, first);
+    assert.ok(game.buy('ensemble'));
+    assert.ok(game.buy('ensemble'));
+    assert.deepEqual(game.activeDogs.map(dog => dog.member).sort(), ['Daisy', 'Percy', 'Trooper', 'Uno']);
+    assert.equal(game.buy('ensemble'), false);
+    game.dogs[0]!.active = false;
+    assert.ok(game.buy('ensemble'));
+    assert.equal(game.dogs[0]!.member, 'Uno');
+    assert.equal(game.dogs[0]!.patience, YARD_CONFIG.recruitPatience);
+  }
+});
+
 test('fingering queue avoids overlapping consecutive fingerings across all queued notes', () => {
   const trumpetStarter = presets.find(p => p.id === 'trumpet-bb-starter')!;
   const game = new YardGuard({ preset: trumpetStarter, chart: trumpetFingering, random: () => 0.25 });
