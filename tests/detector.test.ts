@@ -52,3 +52,15 @@ test('2048-sample windows detect clarinet odd-harmonic spectra and honor minFreq
   const bounded = detectPitch(overlap, sampleRate, 0.005, 110);
   assert.ok(bounded.frequency === null || bounded.frequency >= 110);
 });
+
+test('a fluctuating third harmonic preserves the played note and a real fifth change', () => {
+  for (const sampleRate of [44100, 48000]) {
+    for (const frequency of [233.082, 349.228]) {
+      for (const gain of [0.05, 0.09, 0.15, 0.07]) {
+        const signal = pitchSignal({ sampleRate, frequency, harmonics: [gain, 0.01, 1], noise: 0.004 });
+        const { frequency: detected } = detectPitch(signal.subarray(2048), sampleRate, 0.005, 110);
+        assert.ok(detected && Math.abs(1200 * Math.log2(detected / frequency)) < 5, String(detected));
+      }
+    }
+  }
+});

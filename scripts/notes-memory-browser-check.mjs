@@ -227,6 +227,7 @@ try {
   await page.evaluate(() => {
     window.signalHz = 0;
     window.roomNoise = 0;
+    window.strongThird = false;
     window.captures = [];
     navigator.mediaDevices.getUserMedia = async () => {
       const stream = new AudioContext().createMediaStreamDestination().stream;
@@ -235,10 +236,12 @@ try {
     };
     AnalyserNode.prototype.getFloatTimeDomainData = function(buffer) {
       let seed = 1337;
+      const fundamental = window.strongThird ? (Math.floor(performance.now() / 75) % 2 ? .06 : .16) : 1;
       for (let i = 0; i < buffer.length; i++) {
         seed = (seed * 16807) % 2147483647;
         const noise = window.roomNoise ? window.roomNoise * (2 * seed / 2147483647 - 1) : 0;
-        buffer[i] = noise + (window.signalHz ? .2 * Math.sin(2 * Math.PI * window.signalHz * i / this.context.sampleRate) : 0);
+        const phase = 2 * Math.PI * window.signalHz * i / this.context.sampleRate;
+        buffer[i] = noise + .2 * (fundamental * Math.sin(phase) + (window.strongThird ? Math.sin(3 * phase) : 0));
       }
     };
   });
@@ -271,7 +274,16 @@ try {
   await page.evaluate(() => { window.signalHz = 391.9954; }); // G4 follows E4.
   await page.clock.runFor(320);
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
-  await page.evaluate(() => { window.roomNoise = 0; });
+  for (let length = 3; length <= 5; length++) {
+    await page.evaluate(() => { window.signalHz = 0; window.strongThird = true; });
+    await page.clock.runFor(850 + length * 1050 + 700);
+    for (let i = 0; i < length; i++) {
+      await page.evaluate(hz => { window.signalHz = hz; }, i % 2 ? 391.9954 : 329.6276);
+      await page.clock.runFor(350);
+      if (i + 1 < length) assert.ok((await page.locator('.memory-feedback').innerText()).includes((i + 1) + ' / ' + length));
+    }
+    assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
+  }
   await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
   await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
   assert.ok(await page.evaluate(() => window.captures.every(stream => stream.getTracks().every(track => track.readyState === 'ended'))));
