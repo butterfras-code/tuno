@@ -124,7 +124,7 @@ export interface YardProjectile {
   damage: number;
   bouncesLeft: number;
   reboundMs: number;
-  trail: { x: number; y: number }[];
+  bounceCount: number;
 }
 
 export interface YardEvent {
@@ -1027,7 +1027,7 @@ export class YardGuard {
             damage: 1,
             bouncesLeft: this.resonanceLevel,
             reboundMs: 0,
-            trail: [{ x: dog.x, y: startY }],
+            bounceCount: 0,
           });
           this.pendingEvents.push({ type: 'shot', slot: dog.slot, x: dog.x, y: startY });
         }
@@ -1057,8 +1057,6 @@ export class YardGuard {
       if (dist <= stepDist + 14) {
         proj.x = target.x;
         proj.y = target.y;
-        proj.trail.push({ x: proj.x, y: proj.y });
-        if (proj.trail.length > 8) proj.trail.shift();
 
         target.hp -= proj.damage;
         target.hitFlashMs = 180;
@@ -1077,6 +1075,7 @@ export class YardGuard {
             .sort((a, b) => Math.hypot(a.x - proj.x, a.y - proj.y) - Math.hypot(b.x - proj.x, b.y - proj.y))[0];
           if (other) {
             proj.bouncesLeft--;
+            proj.bounceCount++;
             proj.targetId = other.id;
             proj.startX = proj.x;
             proj.startY = proj.y;
@@ -1084,6 +1083,7 @@ export class YardGuard {
           }
           if (target.hp > 0) {
             proj.bouncesLeft--;
+            proj.bounceCount++;
             proj.reboundMs = 140;
             proj.startX = proj.x;
             proj.startY = proj.y;
@@ -1094,8 +1094,6 @@ export class YardGuard {
       } else {
         proj.x += (dx / dist) * stepDist;
         proj.y += (dy / dist) * stepDist;
-        proj.trail.push({ x: proj.x, y: proj.y });
-        if (proj.trail.length > 8) proj.trail.shift();
       }
     }
   }
