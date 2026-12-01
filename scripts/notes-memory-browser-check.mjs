@@ -61,7 +61,7 @@ try {
     await page.keyboard.press('Escape');
     await page.getByRole('button', {name:'Start game', exact:true}).click();
     const board = page.locator('.memory-view');
-    await page.locator('.memory-staff .notehead').waitFor();
+    await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
     const letter = await page.locator('.memory-staff .notehead').evaluate(head => {
       const y = Number(head.getAttribute('transform').match(/translate\(\S+ (\S+)\)/)[1]);
       return 'CDEFGAB'[(30 + Math.round((140-y)/10)) % 7];
@@ -86,7 +86,7 @@ try {
     assert.match(await page.locator('.memory-result').textContent(), /Score 1.*Time ran out/);
     await capture(profile, 'result');
     await page.getByRole('button', {name:'Play again'}).click();
-    await page.locator('.memory-staff .notehead').waitFor();
+    await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
     assert.equal(await page.locator('.memory-heading strong').textContent(), 'Sequence · 1');
     await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
     await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
@@ -118,7 +118,7 @@ try {
   });
   await burst.evaluate(first => { window.nextDraw = first; Math.random = () => window.nextDraw; }, samples[0]);
   await burst.getByRole('button', {name:'Start game', exact:true}).click();
-  await burst.locator('.memory-staff .notehead').waitFor();
+  await burst.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
   const touch = engine === 'chromium' ? await burst.context().newCDPSession(burst) : undefined;
   for (let n = 1; n <= pattern.length; n++) {
     const notes = pattern.slice(0,n).map(pitch => pitch[0].toLowerCase());
@@ -166,7 +166,7 @@ try {
     if (await choice.textContent() !== 'E4') await choice.click();
   }
   await page.getByRole('button', {name:'Start game', exact:true}).click();
-  await page.locator('.memory-staff .notehead').waitFor();
+  await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
   await page.clock.runFor(1600);
   await page.keyboard.press('D');
   await page.clock.runFor(100);
@@ -187,7 +187,7 @@ try {
   await page.locator('.input-inst-option[data-instrument="piano"]').click();
   await finishInput();
   await page.getByRole('button', {name:/Start game/}).click();
-  await page.locator('.memory-staff .notehead').waitFor();
+  await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
   await page.clock.runFor(1600);
   const pianoE = page.getByRole('button', {name:'Answer E4', exact:true});
   assert.ok(await page.getByRole('button', { name:'Answer F4', exact:true }).isDisabled());
@@ -214,7 +214,7 @@ try {
   await page.locator('.memory-pool button').filter({hasText:/^G4$/}).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.getByRole('button', {name:/Start game/}).click();
-  await page.locator('.memory-staff .notehead').waitFor();
+  await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
   await page.clock.runFor(1600);
   await page.keyboard.down('j'); await page.keyboard.down('k'); // Written E4 uses valves 1 and 2.
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete', 'matching valves score on keydown');
@@ -242,7 +242,7 @@ try {
   await page.getByRole('button', {name:'Close input options'}).click();
   await page.evaluate(() => { window.signalHz = 329.6276; }); // E4
   await page.getByRole('button', {name:/Start game/}).click();
-  await page.locator('.memory-staff .notehead').waitFor();
+  await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
   await page.clock.runFor(2300);
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response', 'presentation audio crossing the transition is ignored');
   const articulate = async (hz = 329.6276) => {
@@ -283,7 +283,7 @@ async function checkKeyboardAccidentals(page) {
     assert.ok(pool.includes(label));
     await page.evaluate(value => { window.nextDraw = value; }, (pool.indexOf(label) + .5) / pool.length);
     await page.getByRole('button', {name:'Start game', exact:true}).click();
-    await page.locator('.memory-staff .notehead').waitFor();
+    await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
     await page.clock.runFor(860);
     assert.equal(await page.locator('.memory-play .keyboard-tip').isVisible(), !await page.evaluate(() => matchMedia('(pointer: coarse), (max-width: 600px)').matches));
   }
