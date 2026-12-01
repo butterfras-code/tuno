@@ -35,21 +35,47 @@ export function yardDog(member: PackMember, faceRight: boolean) {
     attachRestCostume(rest.firstElementChild!);
   }
   const head = group('yard-bark-head');
-  const face = active.querySelector('.pack-head-art')!;
+  const face = active.querySelector<SVGGElement>('.pack-head-art')!;
   face.replaceWith(head);
   head.append(face);
   node.append(active, rest);
+  const callout = el('span', 'yard-bark-callout');
+  callout.hidden = true;
+  node.append(callout);
   let bark: Animation | undefined;
+  let jawTimer = 0;
+  let calloutTimer = 0;
+  function clearBark() {
+    bark?.cancel();
+    clearTimeout(jawTimer);
+    clearTimeout(calloutTimer);
+    node.classList.remove('is-barking');
+    callout.hidden = true;
+  }
   return {
     member, node,
     pose(value: UnoPose) { if (node.dataset.pose !== value) node.dataset.pose = value; },
-    nod() {
+    muzzlePosition() {
+      const matrix = face.getScreenCTM();
+      return matrix && new DOMPoint(member === 'Daisy' ? 99 : 92, 120).matrixTransform(matrix);
+    },
+    bark(label?: string) {
+      node.classList.add('is-barking');
+      clearTimeout(jawTimer);
+      jawTimer = window.setTimeout(() => node.classList.remove('is-barking'), 220);
+      if (label) {
+        callout.textContent = label;
+        callout.hidden = false;
+        clearTimeout(calloutTimer);
+        calloutTimer = window.setTimeout(() => { callout.hidden = true; }, 550);
+      }
       bark?.cancel();
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       bark = head.animate([
         { transform: 'rotate(0)' }, { transform: 'rotate(12deg)', offset: .35 }, { transform: 'rotate(0)' },
       ], { duration: 240, easing: 'ease-out' });
     },
-    dispose() { bark?.cancel(); },
+    clearBark,
+    dispose: clearBark,
   };
 }

@@ -273,6 +273,23 @@ body:has(#home.yard-guard-playing) .theme-garland {
 .yard-pack-dog { position: relative; }
 .yard-pack-dog > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .yard-face-right { transform: scaleX(-1); }
+.yard-pack-dog.is-barking .pack-bark-jaw { display: inline; }
+.yard-bark-callout {
+  position: absolute;
+  bottom: 68%;
+  right: 66%;
+  padding: 0.12em 0.45em;
+  border: 2px solid currentColor;
+  border-radius: 50% 50% 15% 50%;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 800 clamp(11px, 1vw, 15px)/1.1 var(--font-heading);
+}
+.yard-face-right ~ .yard-bark-callout {
+  right: auto;
+  left: 66%;
+  border-radius: 50% 50% 50% 15%;
+}
 .yard-bark-head { transform-origin: 155px 134px; }
 .yard-pack-dog .yard-pack-rest,
 .yard-pack-dog[data-pose='rest'] > svg:first-child,

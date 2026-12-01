@@ -144,7 +144,7 @@ export function yardGuardScene() {
 
     slot.append(bone.node, stun, dog.node);
     dogsLayer.append(slot);
-    return { slot, bone, stun, dog, faceRight, retreatTimer: 0 };
+    return { slot, bone, stun, dog, faceRight, muzzleX: 0, muzzleY: 0, retreatTimer: 0 };
   });
 
   node.append(canvas, dogsLayer);
@@ -191,10 +191,25 @@ export function yardGuardScene() {
     effects.push(effect);
   }
 
+  let nextBarkLabelMs = 0;
+  let barkLabelCount = 0;
+
   function handleEvents(events: readonly YardEvent[], game: YardGuard) {
     for (const event of events) {
       if (event.type === 'shot' && event.slot !== undefined) {
-        slots[event.slot]?.dog.nod();
+        let label: string | undefined;
+        if (game.elapsedMs >= nextBarkLabelMs) {
+          label = barkLabelCount++ % 2 === 0 ? 'Ruff!' : 'Woof!';
+          nextBarkLabelMs = game.elapsedMs + 4500;
+        }
+        const slot = slots[event.slot]!;
+        const muzzle = slot.dog.muzzlePosition();
+        if (muzzle && !slot.slot.hidden) {
+          const bounds = canvas.getBoundingClientRect();
+          slot.muzzleX = (muzzle.x - bounds.left) / widthCss * YARD_CONFIG.width;
+          slot.muzzleY = (muzzle.y - bounds.top) / heightCss * (YARD_CONFIG.height + extraSky);
+        }
+        slot.dog.bark(label);
       } else if (event.type === 'bonk' && event.x !== undefined && event.y !== undefined) {
         pushEffect({ kind: 'pop', x: event.x, y: event.y - 26, text: 'Bonk!', color: palette.bonk, ageMs: 0, durationMs: 650 });
         if (event.slot !== undefined) {
@@ -563,33 +578,38 @@ export function yardGuardScene() {
       );
     }
 
-    // Soundwaves & ricochet trails
     for (const proj of game.projectiles) {
-      const bounced = proj.bouncesLeft < game.resonanceLevel;
-      const color = bounced ? palette.ricochet : palette.wave;
-      if (proj.trail.length > 1) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = bounced ? 5 : 4;
-        ctx.lineCap = 'round';
-        ctx.globalAlpha = bounced ? 0.65 : 0.45;
-        ctx.beginPath();
-        ctx.moveTo(proj.trail[0]!.x, sceneY(proj.trail[0]!.y));
-        for (let i = 1; i < proj.trail.length; i++) ctx.lineTo(proj.trail[i]!.x, sceneY(proj.trail[i]!.y));
-        ctx.stroke();
-        ctx.globalAlpha = 1;
+      const target = game.threats.find(threat => threat.id === proj.targetId);
+      let x = proj.x;
+      let y = sceneY(proj.y);
+      const slot = slots[proj.sourceSlot]!;
+      if (target && proj.bounceCount === 0 && slot.muzzleY > 0) {
+        // Project the first leg from the visible muzzle into the simulation's moving target.
+        const traveled = Math.hypot(x - proj.startX, y - sceneY(proj.startY));
+        const remaining = Math.hypot(target.x - x, sceneY(target.y) - y);
+        const weight = remaining / Math.max(1, traveled + remaining);
+        x += (slot.muzzleX - proj.startX) * weight;
+        y += (slot.muzzleY - sceneY(proj.startY)) * weight;
       }
+      const angle = target && (target.x !== proj.x || target.y !== proj.y)
+        ? Math.atan2(sceneY(target.y) - y, target.x - x)
+        : -Math.PI / 2;
       ctx.save();
-      ctx.translate(proj.x, sceneY(proj.y));
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 3.5;
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(0, 0, 12, -Math.PI * 0.85, -Math.PI * 0.15);
+      for (let arc = 0; arc <= proj.bounceCount; arc++) {
+        const center = -12 - arc * 8;
+        ctx.moveTo(center + 12 * Math.cos(-0.9), 12 * Math.sin(-0.9));
+        ctx.arc(center, 0, 12, -0.9, 0.9);
+      }
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#fff5dc';
       ctx.stroke();
-      ctx.fillStyle = color;
-      ctx.font = '700 20px Nunito, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('♪', 0, 2);
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = proj.bounceCount ? palette.ricochet : palette.wave;
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -642,11 +662,14 @@ export function yardGuardScene() {
     render,
     resetVisuals() {
       effects.length = 0;
+      nextBarkLabelMs = 0;
+      barkLabelCount = 0;
       slots.forEach((s, i) => {
         s.retreatTimer = 0;
         s.slot.hidden = i !== 0;
         s.slot.classList.remove('is-retreating', 'is-stunned', 'is-bonked');
         s.stun.hidden = true;
+        s.dog.clearBark();
         s.dog.pose('happy');
       });
     },
