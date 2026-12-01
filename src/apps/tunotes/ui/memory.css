@@ -46,3 +46,15 @@
   color: var(--color-ink);
 }
 .arcade-dialog h2 { margin: 0; }
+
+.memory-stage { grid-template-columns: minmax(0, 1fr); }
+.memory-view:is([data-phase='response'], [data-phase='complete']) .memory-stage {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.memory-staff { overflow-x: auto; }
+.memory-view:is([data-phase='response'], [data-phase='complete']) .memory-feedback {
+  position: static; margin: 0; font-size: 1rem;
+}
+.memory-view:is([data-phase='response'], [data-phase='complete']) .memory-stage .uno {
+  width: 2.5rem; bottom: 0;
+}

@@ -27,6 +27,12 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),profile.id+' '+state);
     await page.screenshot({path:out+'/'+profile.id+'-'+state+'.png'});
   }
+  async function wrongNatural(board) {
+    const transform = await board.locator('.notehead').first().getAttribute('transform');
+    const y = Number(transform.match(/translate\(\S+ (\S+)\)/)[1]);
+    const letter = 'CDEFGAB'[(30 + Math.round((140-y)/10)) % 7];
+    return board.getByRole('button', { name: letter === 'A' ? 'B' : 'A', exact:true }).first();
+  }
   for (const profile of viewportProfiles) {
     await go.waitFor();
     if (profile !== viewportProfiles[0]) await page.setViewportSize(profile.viewport);
@@ -52,7 +58,7 @@ try {
     assert.match(await play.locator('.relay-stats').textContent(),/Round 1 · 88 BPM/);
     await capture(profile,'play');
     // Default treble range contains natural notes only.
-    await play.getByRole('button',{name:'F♯',exact:true}).first().click();
+    await (await wrongNatural(play)).click();
     await page.getByRole('heading',{name:'Player 2 wins!'}).waitFor();
     await capture(profile,'results');
     await page.getByRole('button',{name:'Play Again'}).click();
@@ -182,7 +188,7 @@ try {
   await editPlayer(2); await page.getByLabel('Input method').selectOption('names'); await done();
   await page.setViewportSize(viewportProfiles.find(p => p.id === 'narrow').viewport);
   await go.click(); await play.locator('.notehead').waitFor();
-  await play.getByRole('button',{name:'F♯',exact:true}).first().click();
+  await page.locator('.relay-result').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'long player name in elimination feedback');
   // A wrong note scored on touch-down must not click a newly revealed result action.
   if (engine === 'chromium') {
@@ -194,10 +200,10 @@ try {
       window.resultClicks = 0;
       document.querySelector('.relay-result').addEventListener('click', () => window.resultClicks++);
     });
-    await touch.getByRole('button', {name:'F♯', exact:true}).first().tap();
+    await (await wrongNatural(touch.locator('.relay-play'))).tap();
     await touch.getByRole('heading', {name:'Player 2 wins!'}).waitFor();
     assert.equal(await touch.evaluate(() => window.resultClicks), 0);
-    assert.match(await touch.locator('.relay-result li').innerText(), /Entered F♯ · Expected/);
+    assert.match(await touch.locator('.relay-result li').innerText(), /Entered [AB] · Expected/);
     await touch.getByRole('button', {name:'Play Again'}).tap();
     await touch.locator('.relay-play .notehead').waitFor();
     await touch.getByRole('link', {name:'← Play Time'}).tap();

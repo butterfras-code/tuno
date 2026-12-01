@@ -333,7 +333,7 @@ Custom preset names default to a deterministic `<low>–<high> <Line|Space|Both>
 
 ### Practice feedback correction (2026-09-27)
 
-All displayed supported answer spellings accept guesses, even outside the active exercise pool. Such guesses are scored normally rather than ignored; the pool controls which notes are asked, not which wrong answers can be submitted. This supersedes the Stage 2 requirement to disable out-of-pool spelling targets. Excluded B♯/C♭/E♯/F♭ remain absent.
+Keep the tonic-anchored layout fixed and disable spellings outside the active pool for pointer and keyboard input. Excluded B♯/C♭/E♯/F♭ remain absent.
 
 Normal advances correct responses immediately and briefly reveals misses. Correct Only counts every submitted guess and resets streak on a miss, but retries the same note until answered correctly. Feedback still gates duplicate input; each retry gets a fresh prompt token. Live statistics show correct/attempts, accuracy, and current/best streak. Feedback is drawn over the staff without covering notation, fades independently of answer pacing, and clears on pause. The engine retains legacy delay/click support for stored formats, but these are not setup controls.
 

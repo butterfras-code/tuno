@@ -26,8 +26,8 @@ try {
   assert.equal(await page.locator('.answer').count(), 18);
   assert.equal(await page.locator('#answer-accidental').count(), 0);
   assert.equal(await button(page, 'B', -1).evaluate(b => b.classList.contains('answer-default')), true);
-  assert.equal(await button(page, 'B').getAttribute('aria-disabled'), 'false');
-  assert.equal(await page.locator('.answer[aria-disabled="false"]').count(), 18);
+  assert.equal(await button(page, 'B').getAttribute('aria-disabled'), 'true');
+  assert.equal(await page.locator('.answer[aria-disabled="false"]').count(), await page.locator('.answer:not(.answer-unavailable)').count());
   // Held modifiers illuminate their whole row, including muted unavailable targets.
   for (const [arrow, accidental] of [['ArrowDown', -1], ['ArrowUp', 1], ['ArrowRight', 0]]) {
     await page.keyboard.down(arrow);
@@ -46,7 +46,7 @@ try {
   const glow = await button(page, 'B', -1).evaluate(b => ({ shadow: getComputedStyle(b.querySelector('.answer-bone')).filter, opacity: getComputedStyle(b).opacity }));
   const mutedGlow = await button(page, 'D', -1).evaluate(b => ({ shadow: getComputedStyle(b.querySelector('.answer-bone')).filter, opacity: getComputedStyle(b).opacity }));
   assert.notEqual(glow.shadow, 'none'); assert.notEqual(mutedGlow.shadow, 'none');
-  assert.equal(mutedGlow.opacity, '1');
+  assert.ok(Number(mutedGlow.opacity) < Number(glow.opacity));
   assert.notEqual(mutedGlow.shadow, glow.shadow, 'Ghosted notes retain a quieter modifier highlight');
   await page.locator('.answer-input').screenshot({path:`dist/validation/notes-input-${name}-flat-held.png`});
   await page.keyboard.down('ArrowUp'); assert.equal(await page.locator('.answer-modifier').count(), 0);
@@ -57,13 +57,13 @@ try {
   assert.equal(await page.locator('.answer-modifier').count(), 0);
   await page.keyboard.up('ArrowDown'); await page.getByRole('button', {name:'Resume', exact:true}).click();
   results.push('Held arrow highlights the matching row; unavailable keys have muted glow; release, conflicting arrows, blur and pause clear the highlight');
-  await button(page, 'B').click(); await count(page,1);
+  await button(page, 'B').click({force:true}); await count(page,0);
   assert.match(await page.locator('#practice-counts').textContent(),/0 correct.*Streak 0/);
   await readyForAnswer(page);
-  await page.keyboard.press('b'); await count(page,2);
+  await page.keyboard.press('b'); await count(page,0);
   assert.match(await page.locator('#practice-counts').textContent(),/0 correct.*Streak 0/);
   await readyForAnswer(page);
-  await page.keyboard.down('ArrowDown'); await page.keyboard.press('b'); await page.keyboard.up('ArrowDown'); await count(page,3);
+  await page.keyboard.down('ArrowDown'); await page.keyboard.press('b'); await page.keyboard.up('ArrowDown'); await count(page,1);
   const positions = await page.locator('.answer:visible').evaluateAll(bs => bs.map(b => { const r=b.getBoundingClientRect(); return [r.x+scrollX,r.y+scrollY,r.width,r.height]; }));
   await readyForAnswer(page);
   assert.deepEqual(await page.locator('.answer:visible').evaluateAll(bs => bs.map(b => { const r=b.getBoundingClientRect(); return [r.x+scrollX,r.y+scrollY,r.width,r.height]; })), positions);
@@ -72,21 +72,21 @@ try {
   await page.mouse.move(from.x,from.y); await page.mouse.down(); await page.mouse.move(to.x,to.y,{steps:4});
   assert.equal(await page.locator('.answer-preview').textContent(), 'Tap a note to answer.');
   assert.equal(await page.locator('.answer-pending').count(), 0);
-  await page.mouse.up(); await count(page,3);
-  await button(page,'B',-1).click(); await count(page,4);
+  await page.mouse.up(); await count(page,1);
+  await button(page,'B',-1).click(); await count(page,2);
   await readyForAnswer(page);
   from = await center(button(page,'B',-1));
-  await page.mouse.move(from.x,from.y); await page.mouse.down(); await page.mouse.move(1,1); await page.mouse.up(); await count(page,4);
+  await page.mouse.move(from.x,from.y); await page.mouse.down(); await page.mouse.move(1,1); await page.mouse.up(); await count(page,2);
   await page.mouse.move(from.x,from.y); await page.mouse.down();
   await page.getByRole('button', { name: 'Pause', exact: true }).first().dispatchEvent('click');
   await page.getByRole('button', { name: 'Resume', exact: true }).first().dispatchEvent('click');
-  await page.mouse.up(); await count(page,4);
+  await page.mouse.up(); await count(page,2);
   const starts=page.locator('.answer[data-letter="F"][data-accidental="0"]');
   assert.equal(await starts.count(),2);
-  await starts.last().click(); await count(page,5);
+  await starts.last().click(); await count(page,3);
   await readyForAnswer(page);
-  await starts.first().click(); await count(page,6);
-  results.push('Tonic-to-tonic targets with half-key offsets; F-major B-flat default; out-of-pool natural counts as a miss; positions stable across prompts; mouse drag between notes cancels; outside release and pause cancel');
+  await starts.first().click(); await count(page,4);
+  results.push('Tonic-to-tonic targets with half-key offsets; F-major B-flat default; out-of-pool natural is ignored; positions stable across prompts; mouse drag between notes cancels; outside release and pause cancel');
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click(); await page.getByRole('button', { name: 'Edit setup', exact: true }).first().click();
   await choosePreset(page,'custom');
   await setEndpoint(page,'Lowest note','Db4'); await setEndpoint(page,'Highest note','G4'); await setKey(page,'C'); await setModifiers(page,['key','flat','natural','sharp']); await saveCustom(page,'Input range');
@@ -128,11 +128,11 @@ try {
   await fixture.goto(new URL('/notes/', host.url).href); await fixture.evaluate(() => { document.body.replaceChildren(); });
   await fixture.addScriptTag({content:compiled.outputFiles[0].text});
   await fixture.evaluate(() => { window.control.letter('B'); window.control.letter('B',-1); });
-  assert.deepEqual(await fixture.evaluate(()=>window.received.map(r=>r.a)),[{letter:'B',accidental:0},{letter:'B',accidental:-1}]);
+  assert.deepEqual(await fixture.evaluate(()=>window.received.map(r=>r.a)),[{letter:'B',accidental:-1}]);
   await fixture.evaluate(()=>window.setPool('both'));
   assert.equal(await fixture.locator('.answer-added').count(),1);
   await fixture.evaluate(()=>{window.control.letter('B',0);window.control.letter('B',1);});
-  assert.deepEqual(await fixture.evaluate(()=>window.received.map(r=>r.a)),[{letter:'B',accidental:0},{letter:'B',accidental:-1},{letter:'B',accidental:0}]);
+  assert.deepEqual(await fixture.evaluate(()=>window.received.map(r=>r.a)),[{letter:'B',accidental:-1},{letter:'B',accidental:0}]);
   await fixture.evaluate(()=>{window.setPool('key-only','C',['C4','B4']); document.querySelectorAll('.answer-added').forEach(b=>b.classList.remove('answer-added')); window.setPool('key-only','C',['C3','B5']);});
   assert.equal(await fixture.locator('.answer-added').count(),0); // New octaves do not reactivate existing spellings.
   await fixture.evaluate(()=>{window.setPool('key-only','F',['B4','B4']);window.setPool('both');});

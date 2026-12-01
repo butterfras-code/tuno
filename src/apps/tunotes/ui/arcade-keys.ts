@@ -1,6 +1,5 @@
 import { PressGate } from '../engine/practice.ts';
 import { memoryTiming } from '../engine/memory.ts';
-import { supportedAnswer } from '../domain/answer-layout.ts';
 import type { Accidental, Letter, AnswerSpelling } from '../domain/notation.ts';
 import type { noteEntry } from './note-entry.ts';
 
@@ -22,7 +21,7 @@ export function arcadeKeys(entry: ReturnType<typeof noteEntry>, enabled: () => b
     clearLetter();
     const inWindow = performance.now() - onset <= memoryTiming.keyboardAccidental;
     const answer = {letter, accidental: inWindow ? modifier : 0} as const;
-    if (supportedAnswer(answer)) score(answer, onset);
+    if (entry.allowsSpelling(answer)) score(answer, onset);
   }
   document.addEventListener('keydown', event => {
     const fresh = gate.down(event.code || event.key, event.repeat);

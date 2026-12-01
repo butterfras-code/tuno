@@ -80,6 +80,8 @@ try {
     await page.keyboard.press(letter);
     await page.clock.runFor(100);
     assert.match(await page.locator('.memory-feedback').textContent(), /1 \/ 2/);
+    assert.equal(await page.locator('.memory-staff .queue-note').count(), 1);
+    await capture(profile, 'partial-response');
     await page.clock.runFor(5050);
     assert.match(await page.locator('.memory-result').textContent(), /Score 1.*Time ran out/);
     await capture(profile, 'result');
@@ -97,6 +99,14 @@ try {
   burst.setDefaultTimeout(15000);
   burst.on('pageerror', error => errors.push(error.message));
   await burst.clock.install();
+  await burst.addInitScript(() => {
+    window.tones = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function(...args) {
+      window.tones.push(this.frequency.value);
+      return start.apply(this, args);
+    };
+  });
   await burst.goto(new URL('/notes/?game=memory', host.url).href);
   await burst.getByRole('button', {name:'Start game',exact:true}).waitFor();
   const pitches = await burst.locator('.memory-pool button').allTextContents();
@@ -116,6 +126,8 @@ try {
     await burst.clock.runFor((n === 1 ? 0 : 850) + playback + 220);
     assert.equal(await burst.locator('.memory-view').getAttribute('data-phase'), 'response');
     if (n < pattern.length) await burst.evaluate(value => { window.nextDraw = value; }, samples[n]);
+    const heard = await burst.evaluate(n => window.tones.slice(-n), n);
+    const tonesBefore = await burst.evaluate(() => window.tones.length);
     if (n < 6) {
       for (const key of notes) {
         await burst.keyboard.down(key);
@@ -141,6 +153,8 @@ try {
       }, notes);
     }
     assert.equal(await burst.locator('.memory-view').getAttribute('data-phase'), 'complete', 'burst of ' + n);
+    assert.deepEqual(await burst.evaluate(index => window.tones.slice(index), tonesBefore), heard);
+    assert.deepEqual(await burst.locator('.memory-staff .queue-note').evaluateAll(notes => notes.map(note => note.dataset.pitch)), pattern.slice(0, n));
   }
   await burst.locator('.memory-play').getByRole('button', {name:'End run'}).click();
   await burst.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
@@ -156,7 +170,9 @@ try {
   await page.clock.runFor(1600);
   await page.keyboard.press('D');
   await page.clock.runFor(100);
-  assert.match(await page.locator('.memory-result').textContent(), /Score 0.*Personal best · 0.*Incorrect note.*entered D.*Expected E4/);
+  assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response');
+  await page.clock.runFor(5100);
+  assert.match(await page.locator('.memory-result').textContent(), /Score 0.*Personal best · 0.*Time ran out.*Expected E4/);
   await page.locator('.memory-result').getByRole('button', {name:'Back to setup'}).click();
   await page.getByText('Offline ready', {exact:true}).waitFor();
   await page.context().setOffline(true);
@@ -174,6 +190,7 @@ try {
   await page.locator('.memory-staff .notehead').waitFor();
   await page.clock.runFor(1600);
   const pianoE = page.getByRole('button', {name:'Answer E4', exact:true});
+  assert.ok(await page.getByRole('button', { name:'Answer F4', exact:true }).isDisabled());
   await pianoE.click();
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
   await page.clock.runFor(2850);
@@ -281,7 +298,7 @@ async function checkKeyboardAccidentals(page) {
   await begin('B4');
   await page.keyboard.press('b');
   await page.keyboard.press('ArrowDown');
-  assert.match(await page.locator('.memory-result').textContent(), /entered B♭.*Expected B4/);
+  assert.equal(await board.getAttribute('data-phase'), 'response');
   await returnToSetup();
 
   await begin('B4');
@@ -315,7 +332,11 @@ async function checkKeyboardAccidentals(page) {
       }
     }
     if (order === 'natural' || order === 'next-letter') {
-      assert.match(await page.locator('.memory-result').textContent(), /entered B\. Expected B♭4/);
+      assert.equal(await board.getAttribute('data-phase'), 'response');
+      if (order === 'next-letter') {
+        await page.clock.runFor(100);
+        assert.match(await page.locator('.memory-result').textContent(), /entered A.*Expected B♭4/);
+      }
     } else if (order !== 'blur') assert.equal(await board.getAttribute('data-phase'), 'complete');
     await returnToSetup();
   }
