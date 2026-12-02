@@ -179,7 +179,12 @@ try {
   const tip = play.getByRole('dialog',{name:'Make it feel like your instrument'});
   await tip.waitFor();
   assert.ok(await play.locator('.yard-pause-overlay').isVisible());
-  await tip.getByRole('button',{name:'Got it'}).click();
+  await tip.getByRole('button',{name:'Adjust input'}).click();
+  const guide = play.getByRole('dialog',{name:'Adjust input',exact:true});
+  await guide.getByRole('slider',{name:'Finger arrangement size'}).press('ArrowLeft');
+  assert.ok(await play.locator('.yard-pause-overlay').isVisible());
+  assert.equal(await play.locator('.fingering-valve:enabled').count(),0);
+  await guide.getByRole('button',{name:'Done & play'}).click();
   const overlay = play.locator('.yard-pause-overlay');
   const valves = play.locator('.fingering-valve');
   const open = play.getByRole('button', { name: 'Open (Space)' });
@@ -239,8 +244,7 @@ try {
   await page.getByRole('dialog', { name: 'End this run?' }).getByRole('button', { name: 'End run' }).click();
   await startBtn.click();
   await tip.waitFor();
-  await tip.getByRole('checkbox').check();
-  await tip.getByRole('button',{name:'Got it'}).click();
+  await tip.getByRole('button',{name:'Don’t show again'}).click();
   await size.waitFor({ state: 'hidden' });
   assert.equal(await open.isEnabled(), true);
 

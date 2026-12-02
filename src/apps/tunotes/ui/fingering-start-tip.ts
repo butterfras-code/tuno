@@ -3,58 +3,90 @@ import { button, el } from '../../../shared/ui/components.ts';
 const dismissalKey = 'tunotes:fingering-tip-dismissed';
 let dismissed = false;
 
-/** The owning activity holds its clock until the player acknowledges the tip. */
-export function fingeringStartTip(panel: HTMLElement) {
-  const dialog = el('dialog','fingering-start-tip');
+/** Keep the real panel in its layout while the owning activity holds its clock. */
+export function fingeringStartTip(workspace: HTMLElement, panel: HTMLElement, edit: (active: boolean) => void) {
   const heading = 'Make it feel like your instrument';
-  dialog.setAttribute('aria-label',heading);
-  const remember = el('input');
-  remember.type = 'checkbox';
-  const preference = el('label','fingering-tip-preference');
-  preference.append(remember,document.createTextNode('Don’t show again on this device'));
+  const cover = el('div','fingering-start-tip');
+  cover.setAttribute('role','dialog');
+  cover.setAttribute('aria-modal','true');
+  cover.setAttribute('aria-label',heading);
+  const copy = el('div','fingering-tip-copy');
+  copy.append(el('h2','',heading), el('p','','Fit the pads to your hand, or play with the keys shown.'));
+  const actions = el('div','fingering-tip-actions');
+  const play = button('Play',finish,true);
+  actions.append(play, button('Adjust input',adjust), button('Don’t show again',() => {
+    dismissed = true;
+    try { localStorage.setItem(dismissalKey,'true'); } catch { /* Remember for this visit. */ }
+    finish();
+  }));
+  cover.append(copy,actions);
+
   let resume: (() => void) | undefined;
-  let frame = 0;
-  function position() {
-    const rect = panel.getBoundingClientRect();
-    const place = (center: number, size: number, limit: number) =>
-      Math.max(8, Math.min(center - size / 2, limit - size - 8)) + 'px';
-    dialog.style.left = place(rect.left + rect.width / 2, dialog.offsetWidth, innerWidth);
-    dialog.style.top = place(rect.top + rect.height / 2, dialog.offsetHeight, innerHeight);
+  let scope: HTMLElement | undefined;
+  const suspended: HTMLElement[] = [];
+  function releaseScope() {
+    for (const sibling of suspended) sibling.inert = false;
+    suspended.length = 0;
+    scope?.removeEventListener('keydown',key);
+    scope?.removeEventListener('keyup',key);
+    scope = undefined;
+  }
+  function isolate(active: HTMLElement) {
+    releaseScope();
+    scope = active;
+    for (let child = active; child.parentElement && child !== document.body; child = child.parentElement) {
+      for (const sibling of child.parentElement.children) {
+        if (sibling === child || !(sibling instanceof HTMLElement) || sibling.inert) continue;
+        sibling.inert = true;
+        suspended.push(sibling);
+      }
+    }
+    active.addEventListener('keydown',key);
+    active.addEventListener('keyup',key);
+  }
+  function key(event: KeyboardEvent) {
+    event.stopPropagation();
+    if (event.type === 'keydown' && event.key === 'Escape') {
+      event.preventDefault();
+      finish();
+    }
+  }
+  function adjust() {
+    cover.remove();
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-label','Adjust input');
+    isolate(panel);
+    edit(true);
   }
   function close() {
     resume = undefined;
-    cancelAnimationFrame(frame);
-    window.removeEventListener('resize',position);
-    if (dialog.open) dialog.close();
-    dialog.remove();
+    releaseScope();
+    cover.remove();
+    if (panel.hasAttribute('aria-modal')) {
+      panel.removeAttribute('role');
+      panel.removeAttribute('aria-label');
+      panel.removeAttribute('aria-modal');
+      edit(false);
+    }
   }
-  function acknowledge() {
+  function finish() {
     const begin = resume;
     close();
-    if (remember.checked) {
-      dismissed = true;
-      try { localStorage.setItem(dismissalKey,'true'); } catch { /* Remember for this visit. */ }
-    }
     begin?.();
   }
-  dialog.append(el('h2','',heading),el('p','','Use Adjust Input to move or resize the pads to fit your hand. Hold the pads or the keys shown.'),
-    preference,button('Got it',acknowledge,true));
-  dialog.addEventListener('cancel',event => { event.preventDefault(); acknowledge(); });
-  for (const type of ['keydown','keyup']) dialog.addEventListener(type,event => event.stopPropagation());
   return {
     show(begin: () => void) {
       if (!dismissed) try { dismissed = localStorage.getItem(dismissalKey) === 'true'; } catch { /* Session only. */ }
       if (dismissed) return false;
-      if (dialog.open) return true;
+      if (resume) return true;
       resume = begin;
-      panel.append(dialog);
-      dialog.showModal();
-      dialog.querySelector('button')!.focus({preventScroll:true});
-      position();
-      frame = requestAnimationFrame(position);
-      window.addEventListener('resize',position);
+      workspace.append(cover);
+      isolate(cover);
+      play.focus();
       return true;
     },
-    close,
+    get adjusting() { return scope === panel; },
+    finish, close,
   };
 }

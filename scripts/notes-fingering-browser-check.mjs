@@ -23,8 +23,13 @@ const selectInstrument = async (page, value) => {
 async function acknowledgeTip(page) {
   const tip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
   if (await tip.isVisible()) {
-    await tip.getByRole('checkbox').check();
-    await tip.getByRole('button',{name:'Got it'}).click();
+    assert.ok(await tip.evaluate(cover => {
+      const panel = cover.closest('.input-workspace').getBoundingClientRect();
+      const bounds = cover.getBoundingClientRect();
+      return ['top','bottom','left','right'].every(edge => Math.abs(panel[edge] - bounds[edge]) < 1);
+    }), 'the splash covers the entire input workspace');
+    await tip.getByRole('button',{name:'Don’t show again'}).click();
+    assert.equal(await page.evaluate(() => localStorage.getItem('tunotes:fingering-tip-dismissed')),'true');
   }
 }
 const chooseMethod = async (page, value) => {

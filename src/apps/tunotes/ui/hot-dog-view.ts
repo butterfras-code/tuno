@@ -270,8 +270,9 @@ export function hotDogView(store: NotesStore) {
       board.hidden = false; handoff.hidden = true;
       setup.node.hidden = result.hidden = true; play.hidden = false; setup.node.inert = false;
       popup.hidden = true; stage.prepend(dog.node); message.textContent = 'Get ready!'; notice.textContent = '';
-      title.textContent = players[0]!.name; entry.node.inert = true; staff.replaceChildren();
+      title.textContent = players[0]!.name; entry.node.inert = false; staff.replaceChildren();
       const begin = () => {
+        entry.node.inert = true;
         clockOrigin = performance.now() - now();
         game = new HotDog(players,rules,now()+100); game.roundHandoffs = true;
         preparing = false;

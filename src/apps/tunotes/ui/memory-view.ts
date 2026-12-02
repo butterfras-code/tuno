@@ -254,6 +254,7 @@ export function memoryView(store: NotesStore) {
         nextGame.start(performance.now());
         render(); heading.focus(); frame = requestAnimationFrame(tick);
       };
+      entry.node.inert = false;
       if (!entry.showFingeringTip(begin)) begin();
     } catch (error) { if (own === generation) showSetup(error instanceof Error ? error.message : 'Audio unavailable. Start again when ready.'); }
   }

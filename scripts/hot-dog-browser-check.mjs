@@ -190,8 +190,11 @@ try {
   const tip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
   await tip.waitFor();
   assert.equal(await play.locator('.notehead').count(),0,'no turn starts under the fingering splash');
-  await tip.getByRole('checkbox').check();
-  await tip.getByRole('button',{name:'Got it'}).click();
+  await tip.getByRole('button',{name:'Adjust input'}).click();
+  const adjusting = page.getByRole('dialog',{name:'Adjust input',exact:true});
+  await adjusting.getByRole('group',{name:'Finger arrangement position'}).press('ArrowRight');
+  assert.equal(await play.locator('.notehead').count(),0);
+  await adjusting.getByRole('button',{name:'Done & play'}).click();
   await play.locator('.notehead').waitFor();
   await page.getByRole('heading',{name:'Casey',exact:true}).waitFor();
   await page.keyboard.down('j'); await page.keyboard.down('k');

@@ -218,8 +218,7 @@ try {
   await fingerTip.waitFor();
   await page.clock.runFor(5000);
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'),'setup');
-  await fingerTip.getByRole('checkbox').check();
-  await fingerTip.getByRole('button',{name:'Got it'}).click();
+  await fingerTip.getByRole('button',{name:'Play',exact:true}).click();
   await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
   await page.clock.runFor(1600);
   await page.keyboard.down('j'); await page.keyboard.down('k'); // Written E4 uses valves 1 and 2.

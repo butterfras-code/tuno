@@ -1348,11 +1348,33 @@ html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: ur
 @media (prefers-reduced-motion: reduce) { .valve-moving > span { transition: none; } }
 .fingering-valve kbd { color: var(--color-ink); font: 500 12px var(--font-body); }
 .fingering-open { margin-top: 8px; }
-.fingering-start-tip { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: min(22rem, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 1rem; border: 1px solid var(--color-teal); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-ink); text-align: center; }
-.fingering-tip-preference { display: flex; justify-content: center; align-items: center; gap: .35rem; margin-bottom: .65rem; font-size: .875rem; }
-.fingering-start-tip::backdrop { background: var(--color-backdrop-soft); }
-.fingering-start-tip h2 { margin: 0; font-size: 1.25rem; }
-.fingering-start-tip p { margin: .5rem 0 .75rem; }
+.note-entry .input-workspace { position: relative; }
+.fingering-start-tip {
+  position: absolute; inset: 0; z-index: 4; box-sizing: border-box; overflow: auto;
+  display: flex; flex-wrap: wrap; align-content: safe center; align-items: center; justify-content: center;
+  gap: .4rem 1rem; padding: .4rem; border: 1px solid var(--color-teal); border-radius: inherit;
+  background: var(--color-surface); color: var(--color-ink); text-align: center;
+}
+/* Keep onboarding readable when the notation stage scales down on small displays. */
+.fingering-tip-copy, .fingering-tip-actions, .fingering-edit-hints, .fingering-panel[aria-modal] .fingering-layout-tools { zoom: max(1, calc(1 / var(--play-scale, 1))); }
+.fingering-tip-copy { flex: 0 1 24rem; min-width: 0; }
+#home .fingering-start-tip h2 { margin: 0; padding: 0; min-height: 0; font-size: 1.1rem; line-height: 1.2; }
+.fingering-start-tip p { margin: .2rem 0 0; line-height: 1.25; }
+.fingering-tip-actions { max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3rem; }
+#home .fingering-tip-actions .control { min-width: 48px; min-height: 48px; padding: .25rem .4rem; font-size: 14px; }
+.fingering-edit-hints { display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem .55rem; font-size: .8rem; line-height: 1.2; }
+.fingering-edit-hints span { display: inline-flex; align-items: center; gap: .2rem; }
+.fingering-edit-hints b, .fingering-panel[aria-modal] :is(.fingering-resize-handle,.fingering-position-handle) {
+  border-radius: 50%; box-shadow: inset 0 0 0 2px var(--color-teal); background: var(--color-surface); color: var(--color-ink);
+}
+.fingering-edit-hints b { display: grid; place-items: center; width: 1.5em; height: 1.5em; flex: none; }
+.fingering-panel[aria-modal] :is(.fingering-open,.horn-side) { display: none; }
+.fingering-panel[aria-modal] .fingering-resize-handle { width: 28px; }
+#home .fingering-panel[aria-modal] .fingering-resize { min-height: 44px; padding: .25rem .4rem; background: var(--color-accent); color: var(--color-surface); }
+@media (max-width: 600px) {
+  #home .play-stage--grip .fingering-edit-hints { grid-column: 1 / -1; }
+}
+
 .keyboard-answers { max-width: 760px; margin: auto; min-width: 0; }
 .keyboard-answers .piano { min-width: 512px; height: 136px; }
 .horn-side { font-size: 12px; margin: 6px 0; }
