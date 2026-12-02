@@ -19,6 +19,7 @@ import {
 import type { NotesStore } from '../persistence/store.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { noteEntry } from './note-entry.ts';
+import { segments } from './range-editor.ts';
 import { rangePicker } from './range-picker.ts';
 import { button, presetSetup } from './setup.ts';
 import { renderStaffQueue } from './staff.ts';
@@ -222,37 +223,33 @@ export function yardGuardView(store: NotesStore) {
   const setupTools = el('div', 'activity-setup-toolbar');
   setupTools.append(picker.rangeTrigger, split.node);
 
-  // Timer & Adaptive setup strip
-  const setupOptions = el('div', 'yard-setup-options');
-  const timerGroup = el('div', 'yard-timer-group');
-  timerGroup.setAttribute('role', 'group');
-  timerGroup.setAttribute('aria-label', 'Run timer');
-  const timerButtons = new Map<YardTimerMode, HTMLButtonElement>();
-  for (const [mode, label] of [['2m', '2 min'], ['5m', '5 min'], ['endless', 'Endless']] as const) {
-    const btn = button(label, () => {
+  const setupOptions = el('div', 'yard-setup-options mode-pill-selector');
+  const timer = segments<YardTimerMode>('Run timer',
+    [['2m', '2 min'], ['5m', '5 min'], ['endless', 'Endless']], mode => {
       timerMode = mode;
       syncSetupControls();
       persistSetup(picker.selected());
     });
-    btn.classList.add('yard-timer-pill');
-    timerButtons.set(mode, btn);
-    timerGroup.append(btn);
-  }
+  timer.node.className = 'practice-mode-choices';
+  timer.buttons.forEach(control => control.classList.add('range-content-button'));
 
   const adaptiveBtn = button('', () => {
     adaptive = !adaptive;
     syncSetupControls();
     persistSetup(picker.selected());
   });
-  adaptiveBtn.classList.add('yard-adaptive-toggle');
+  adaptiveBtn.classList.add('auto-toggle', 'yard-adaptive-toggle');
+  adaptiveBtn.setAttribute('aria-label', 'Adaptive range');
+  adaptiveBtn.setAttribute('aria-describedby', 'yard-adaptive-description');
   const adaptiveTitle = el('strong', '', 'Adaptive range');
-  const adaptiveDesc = el('span', 'yard-adaptive-sub', 'Expand notes as you streak');
-  adaptiveBtn.replaceChildren(adaptiveTitle, adaptiveDesc);
+  const adaptiveDesc = el('span', 'yard-adaptive-sub');
+  adaptiveDesc.id = 'yard-adaptive-description';
+  adaptiveBtn.append(adaptiveTitle, adaptiveDesc);
 
   const multiplierPreview = el('p', 'yard-multiplier-preview');
   multiplierPreview.setAttribute('role', 'status');
 
-  setupOptions.append(timerGroup, adaptiveBtn, multiplierPreview);
+  setupOptions.append(timer.node, adaptiveBtn, multiplierPreview);
 
   const setupDog = animatedUno();
   setupDog.pose('rest');
@@ -260,12 +257,10 @@ export function yardGuardView(store: NotesStore) {
 
   const instructions = el('p', 'arcade-instructions',
     'Those pesky squirrels are pelting Uno and his friends with acorns! Read notes to earn treats and power up their barks to chase the squirrels away.');
-  setup.append(instructions, setupTools, setupOptions, picker.node);
+  setup.append(instructions, setupTools, picker.node, setupOptions);
 
   function syncSetupControls() {
-    for (const [mode, btn] of timerButtons) {
-      btn.setAttribute('aria-pressed', String(timerMode === mode));
-    }
+    timer.update([timerMode]);
     adaptiveBtn.setAttribute('aria-pressed', String(adaptive));
     adaptiveDesc.textContent = adaptive ? 'On · Expands automatically' : 'Off · Keep chosen range';
     const preset = picker.selected();
