@@ -238,3 +238,62 @@ test('sequence hold confirms expected notes quickly, absorbs brief glitches, bla
   }
   assert.equal(wrongFinal!.answer, 67, 'sustained wrong note still registers as incorrect');
 });
+
+test('Uno Says credits only post-window evidence for a fresh anticipated opener', () => {
+  for (const [start, note, accepts] of [[385, 71, true], [100, 71, false], [385, 72, false]] as const) {
+    let expected: number | undefined;
+    const policy = new MicrophoneHold({ openingLeadMs: 200, holdMs: 180, expectedNote: () => expected });
+    for (let t = 0; t < 500; t += 25) {
+      policy.update(t, t >= start ? noteFrequency(note) : null, 0, false);
+    }
+    expected = 71;
+    policy.beginWindow(500);
+    const answers = [];
+    for (let t = 500; t <= 750; t += 25) {
+      const result = policy.update(t, noteFrequency(note), 0);
+      if (result.answer !== undefined) answers.push([result.answer, t]);
+    }
+    assert.deepEqual(answers, accepts ? [[71, 700]] : []);
+  }
+});
+
+test('sequence opener survives harmonic changes and releases at a measured low room floor', () => {
+  const expected = 74;
+  const policy = new MicrophoneHold({ openingLeadMs: 500, holdMs: 180,
+    glitchGraceMs: MIC_SEQUENCE_GLITCH_GRACE_MS, expectedNote: () => expected });
+  for (let t = 0; t < 250; t += 26) policy.update(t, null, 0, false, false, 0.008);
+  for (let t = 260; t < 600; t += 26) {
+    policy.update(t, noteFrequency(t === 286 ? 62 : 74), 0, false, false, 0.009);
+  }
+  policy.beginWindow(600);
+  const answers = [];
+  for (let i = 0; i < 14; i++) {
+    const r = policy.update(600 + i * 26, noteFrequency(i === 4 || i === 5 ? 62 : 74), 0, true, false, 0.009);
+    if (r.answer !== undefined) answers.push(r.answer);
+  }
+  assert.deepEqual(answers, [74]);
+  // The player stops and retries. Room noise exceeds 40% of the note level.
+  for (let t = 970; t <= 1300; t += 26) policy.update(t, null, 0, true, false, 0.008);
+  for (let i = 0; i < 12; i++) {
+    const r = policy.update(1350 + i * 26, noteFrequency(expected), 0, true, false, 0.009);
+    if (r.answer !== undefined) answers.push(r.answer);
+  }
+  assert.deepEqual(answers, [74, 74]);
+});
+
+test('a separated wrong attack confirms sooner than a pitch change inside a sustained sound', () => {
+  for (const separated of [false, true]) {
+    const policy = new MicrophoneHold({ expectedNote: () => 65, unexpectedHoldMs: 420,
+      articulatedUnexpectedHoldMs: 250, glitchGraceMs: 90 });
+    for (let t = 0; t < 150; t += 25) {
+      policy.update(t, separated ? null : noteFrequency(71), 0, false);
+    }
+    const answers = [];
+    for (let t = 150; t <= 700; t += 25) {
+      const hz = noteFrequency(t === 250 ? 48 : 67);
+      const { answer } = policy.update(t, hz, 0);
+      if (answer !== undefined) answers.push([answer, t]);
+    }
+    assert.deepEqual(answers, [[67, separated ? 450 : 625]]);
+  }
+});

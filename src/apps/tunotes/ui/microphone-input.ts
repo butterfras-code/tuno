@@ -1,6 +1,6 @@
 import micAsset from '../../../assets/mic.svg';
 import { createMicrophoneCapture } from '../../../shared/audio/microphone.ts';
-import { noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.ts';
+import { type PitchReading, noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.ts';
 import { el } from '../../../shared/ui/components.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { instruments } from '../domain/presets.ts';
@@ -28,6 +28,7 @@ export function microphoneInput(
   accept: (answer: NoteAnswer, token: PromptToken) => void,
   onStateChange?: (snapshot: MicSnapshot) => void,
   holdOptions?: MicrophoneHoldOptions,
+  showMicPitch?: () => boolean,
 ) {
   const holdMs = holdOptions?.holdMs ?? MIC_HOLD_MS;
   const node = el('div', 'notes-mic'); node.hidden = true;
@@ -54,6 +55,29 @@ export function microphoneInput(
   const setCents = (cents: number | null) => { currentCents = cents; marker.hidden = cents === null; marker.style.left = `${50 + (cents ?? 0)}%`; meter.setAttribute('aria-valuenow', String(cents ?? 0)); };
   setCents(null);
   meter.setAttribute('aria-label', 'Pitch deviation in cents');
+  let displayed: PitchReading | null = null;
+  let candidate: number | undefined;
+  let candidateSince = 0;
+  const clearPitch = () => {
+    displayed = null; candidate = undefined;
+    pitch.textContent = '—'; pitch.title = 'Written pitch'; setCents(null);
+  };
+  function displayPitch(reading: PitchReading | null, now: number) {
+    if (showMicPitch) {
+      if (!showMicPitch()) { clearPitch(); return; }
+      // Require a sustained change before renaming the player's note. Short
+      // harmonic excursions and dropouts retain the last confirmed reading.
+      if (candidate !== reading?.writtenNote) {
+        candidate = reading?.writtenNote;
+        candidateSince = now;
+      }
+      if (reading?.writtenNote !== displayed?.writtenNote && now - candidateSince < 150) return;
+    }
+    displayed = reading;
+    pitch.textContent = reading ? `${noteName(reading.writtenNote)} · ${Math.round(reading.cents)}¢` : '—';
+    pitch.title = reading ? `Written pitch · sounding ${noteName(reading.concertNote)}` : 'Written pitch';
+    setCents(reading?.cents ?? null);
+  }
   const hold = el('progress', 'notes-mic-hold'); hold.max = 1; hold.value = 0; hold.setAttribute('aria-label', 'Stable pitch hold');
   const status = el('p', 'muted notes-mic-status', `Start mic, then hold a note for ${holdMs} ms within ±${MIC_TOLERANCE_CENTS} cents.`); status.setAttribute('role', 'status');
   node.append(controls, pitch, scale, meter, hold, status);
@@ -78,7 +102,9 @@ export function microphoneInput(
     const message = lastError || (lastRequesting
       ? 'Allow microphone access to begin.'
       : lastLive
-        ? locked
+        ? showMicPitch && !showMicPitch()
+          ? 'Mic is live. Scoring begins on your turn.'
+          : locked
           ? 'Mic is live — play a note to test. Scoring begins when you start.'
           : lastBlocked
             ? 'Note counted — change note or release to play again.'
@@ -98,6 +124,7 @@ export function microphoneInput(
     if (!microphoneTranspositions.some(item => String(item.offset) === offset)) return;
     select.value = offset;
     lastBlocked = false; policy.clear(); hold.value = 0;
+    clearPitch();
     manualTransposition = select.value;
     syncRangeHint();
     try { localStorage.setItem('tunotes:mic-transposition', select.value); } catch { /* Session-only preference. */ }
@@ -112,16 +139,17 @@ export function microphoneInput(
     lastRequesting = state.micStatus === 'requesting';
     lastError = state.audioError;
     toggle.setAttribute('aria-label', live ? 'Stop mic' : 'Start mic'); toggle.title = live ? 'Stop mic' : 'Start mic'; toggle.setAttribute('aria-pressed', String(live));
-    if (!live) { lastBlocked = false; policy.clear(); pitch.textContent = '—'; pitch.title = 'Written pitch'; hold.value = 0; setCents(null); }
+    if (!live) { lastBlocked = false; policy.clear(); clearPitch(); hold.value = 0; }
     if (!live || state.pitchUpdatedAt === lastFrame) { updateStatusMessage(); notify(); return; }
     lastFrame = state.pitchUpdatedAt;
     const result = policy.update(state.pitchUpdatedAt, state.micStatus === 'listening' ? state.liveHz : null, Number(select.value), active && !locked && !document.hidden, state.micStatus === 'no-signal', state.rms);
     lastBlocked = result.blocked;
     updateStatusMessage();
     if (result.progress === 0) attackToken = token;
-    hold.value = result.progress; setCents(result.reading?.cents ?? null);
-    pitch.textContent = result.reading ? `${noteName(result.reading.writtenNote)} · ${Math.round(result.reading.cents)}¢` : '—';
-    pitch.title = result.reading ? `Written pitch · sounding ${noteName(result.reading.concertNote)}` : 'Written pitch';
+    hold.value = result.progress;
+    // Keep a demo tone that carries into the response from revealing the opener.
+    const carriedTone = showMicPitch && !displayed && result.blocked && !result.progress;
+    displayPitch(carriedTone ? null : result.reading, state.pitchUpdatedAt);
     notify();
     if (result.answer !== undefined && attackToken) accept({ kind: 'keyboard', note: result.answer, matchOctave: true }, attackToken);
   });
@@ -140,15 +168,16 @@ export function microphoneInput(
     },
     setInstrument(instrument: string | undefined) {
       select.value = String(instruments.find(item => item.id === instrument)?.transpose ?? manualTransposition);
-      lastBlocked = false; policy.clear(); hold.value = 0; pitch.textContent = '—'; setCents(null);
+      lastBlocked = false; policy.clear(); hold.value = 0; clearPitch();
       syncRangeHint();
       updateStatusMessage();
       notify();
     },
     enable(value: boolean) { if (active && !value) stop(); active = value; node.hidden = !value; notify(); },
     update(next: PromptToken, disabled: boolean, timed: boolean, overlap = false) {
+      if (showMicPitch && !showMicPitch()) clearPitch();
       const key = `${next.session}:${next.prompt}`;
-      if (!disabled && (locked || timed && identity !== key && !overlap)) policy.beginWindow();
+      if (!disabled && (locked || timed && identity !== key && !overlap)) policy.beginWindow(performance.now());
       if (identity !== key && !overlap || disabled) { policy.reset(); hold.value = 0; attackToken = next; }
       identity = key; token = next; locked = disabled;
       updateStatusMessage();

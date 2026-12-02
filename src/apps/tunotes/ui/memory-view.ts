@@ -85,9 +85,12 @@ export function memoryView(store: NotesStore) {
     scoreAnswer(answer, useMic ? entry.micAttackStart : undefined);
   }, { fingering: true, submitOnPress: true,
     currentPitch: () => game?.phase === 'response' ? game.pitch : undefined,
+    showMicPitch: () => !game || game.phase === 'response',
     micPolicy: {
+      openingLeadMs: 500,
       holdMs: MIC_SEQUENCE_HOLD_MS,
       unexpectedHoldMs: MIC_SEQUENCE_UNEXPECTED_HOLD_MS,
+      articulatedUnexpectedHoldMs: 250,
       glitchGraceMs: MIC_SEQUENCE_GLITCH_GRACE_MS,
       sustainToleranceCents: MIC_SEQUENCE_SUSTAIN_TOLERANCE_CENTS,
       transitionBlankMs: MIC_SEQUENCE_TRANSITION_BLANK_MS,

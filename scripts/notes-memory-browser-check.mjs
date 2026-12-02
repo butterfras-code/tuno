@@ -251,7 +251,11 @@ try {
   await page.evaluate(() => { window.signalHz = 329.6276; }); // E4
   await page.getByRole('button', {name:/Start game/}).click();
   await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
-  await page.clock.runFor(2300);
+  const micPitch = page.locator('.memory-play .notes-mic-pitch');
+  await page.clock.runFor(450);
+  assert.equal(await micPitch.textContent(), '—', 'demo pitch stays private');
+  await page.clock.runFor(1850);
+  assert.equal(await micPitch.textContent(), '—', 'sustained demo tone stays private after the cue');
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response', 'presentation audio crossing the transition is ignored');
   const articulate = async (hz = 329.6276) => {
     await page.evaluate(() => { window.signalHz = 0; });
@@ -268,8 +272,10 @@ try {
   await page.evaluate(() => { window.signalHz = 329.6276; }); // E4
   await page.clock.runFor(320);
   assert.match(await page.locator('.memory-feedback').textContent(), /1 \/ 2/);
-  await page.evaluate(() => { window.signalHz = 293.6648; }); // Brief wrong transition pitch (D4)
+  assert.match(await micPitch.textContent(), /^E4/);
+  await page.evaluate(() => { window.signalHz = 987.766; }); // Brief third harmonic of E4
   await page.clock.runFor(100);
+  assert.match(await micPitch.textContent(), /^E4/, 'brief harmonic leaves the displayed note steady');
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response', 'brief transition pitch does not end run');
   await page.evaluate(() => { window.signalHz = 391.9954; }); // G4 follows E4.
   await page.clock.runFor(320);
