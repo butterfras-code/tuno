@@ -59,12 +59,15 @@ test('capture starts only on request and emits raw pitch without tuner smoothing
   const track = f.grant(); await pending;
   assert.equal(f.state().micStatus, 'listening');
   assert.ok(Math.abs(1200 * Math.log2(f.state().liveHz! / 440)) < 5, 'first frame contains unsmoothed evidence');
+  assert.ok(f.state().rms > 0.1, 'exposes measured RMS level');
   assert.ok(f.state().pitchUpdatedAt > 0);
   assert.equal(f.targets.length, 1, 'only the source-to-analyser connection exists');
+  f.capture.setRangeHint(233.082);
   f.capture.stop();
   assert.equal(track.stopped, true);
   assert.equal(track.onended, null);
   assert.equal(f.state().liveHz, null);
+  assert.equal(f.state().rms, 0);
   assert.equal(f.state().micStatus, 'idle');
 });
 

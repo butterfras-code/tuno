@@ -1,4 +1,5 @@
 import { microphoneInput, type MicSnapshot } from './microphone-input.ts';
+import type { MicrophoneHoldOptions } from '../engine/microphone.ts';
 import { fingerHeld, isOpenFingering } from '../../../shared/input/fingering-code.ts';
 import { keyboardAnswers } from './keyboard-answers.ts';
 import { fingeringResize, type FingerPosition, type FingerSize } from '../../../shared/input/fingering-resize.ts';
@@ -45,6 +46,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   fingering?: boolean;
   disableFingeringWhenLocked?: boolean;
   allowMic?: boolean;
+  showMicPitch?: () => boolean;
+  micPolicy?: MicrophoneHoldOptions;
   shared?: boolean;
   timedPrompts?: () => boolean;
   currentPitch?: () => WrittenPitch | undefined;
@@ -56,7 +59,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const allowMic = options.allowMic !== false;
   const inputListeners = new Set<() => void>();
   const notifyInput = () => { for (const listener of inputListeners) listener(); };
-  const microphone = microphoneInput(accept, notifyInput);
+  const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch);
   const answers = answerControls(accept, options);
   const feedback = answerFeedback();
   const status = el('p', 'feedback'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
@@ -425,6 +428,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       side.hidden = config?.instrument !== 'horn-f';
     }
     if (!supported && method === 'fingering') method = 'names';
+    microphone.setPoolRange(preset.pool.length ? Math.min(...preset.pool.map(chromatic)) : undefined);
     microphone.update(token, locked, options.timedPrompts?.() ?? false, overlap);
     keyboard.update(token, locked, preset.pool);
     const pitch = options.currentPitch?.();
@@ -447,7 +451,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
     finishAdjustingInput,
-    startMic: microphone.start, micState: microphone.getSnapshot,
+    startMic: microphone.start, micState: microphone.getSnapshot, clearMicSubmission: microphone.clearSubmission,
     get fingeringAttackStart() { return policy.attackStart; },
     get micAttackStart() { return microphone.attackStart; },
     toggleMic() {
