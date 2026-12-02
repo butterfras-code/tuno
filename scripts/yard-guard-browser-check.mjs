@@ -57,7 +57,7 @@ try {
     await page.setViewportSize(profile.viewport);
     await page.evaluate(() => scrollTo(0, 0));
 
-    const preview = await page.locator('.yard-setup .preset-preview-scene').boundingBox();
+    const preview = await page.locator('.yard-setup .preset-overview').boundingBox();
     const timerBounds = await timer.boundingBox();
     assert.ok(preview && timerBounds && timerBounds.y >= preview.y + preview.height,
       profile.id + ' timer below note preview');

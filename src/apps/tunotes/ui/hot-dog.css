@@ -55,7 +55,7 @@
   gap: .5rem;
 }
 .relay-quick select { min-width: 0; }
-.relay-preview { max-width: 36rem; margin: .5rem auto 0; }
+.relay-preview { margin-top: .5rem; }
 .relay-range { margin: 0; }
 .relay-range .range-endpoint { text-align: center; }
 .relay-range .endpoint-staff { max-height: 6rem; }
