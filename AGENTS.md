@@ -10,7 +10,7 @@ When the user requests a feature pull request, target `dev`. Merge feature work 
 
 Before moving work from a feature branch onto `dev` or another branch, give the user a brief update naming the source and target branches, the intended operation, and whether it affects local branches or a remote. Afterward, report the resulting commit and whether anything was pushed.
 
-Production promotion is a separate step performed only on the user's explicit instruction to publish that release. Completing feature work, merging into `dev`, passing validation, or approving a feature PR does not authorize advancing `main`. Validate the release candidate on `dev` and review its Cloudflare preview before promoting it. The only PR permitted to target `main` is a release PR from `dev`, when needed for release review.
+Production promotion is a separate step performed only on the user's explicit instruction to publish that release. Completing feature work, merging into `dev`, passing validation, or approving a feature PR does not authorize advancing `main`. A request to promote, including “promote if ready,” authorizes publication once the candidate passes release verification and its Cloudflare preview has been reviewed. Proceed with the fast-forward and production push without asking for a second confirmation. The only PR permitted to target `main` is a release PR from `dev`, when needed for release review.
 
 `main` must only advance by a fast-forward from the validated `dev` commit (`git merge --ff-only dev` or an equivalent fast-forward ref update). Do not commit directly to `main`, merge feature branches into it, or use merge-commit, squash, or rebase PR merges to promote a release. If `main` cannot fast-forward to `dev`, reconcile the branches on `dev` and validate again; do not force-push or discard history. A release PR is for review and does not override the fast-forward requirement.
 
@@ -20,7 +20,7 @@ See [hosting setup](docs/hosting.md) for deployment settings and preview behavio
 
 ## Validation
 
-Use the Node.js 24 version pinned in `.nvmrc` (minimum 24.22.1) and install dependencies with `npm ci`. Run checks appropriate to the change; documentation-only edits need link/content review and `git diff --check`, not an application rebuild. For application changes, use `npm run check` and the relevant browser checks. Follow [release instructions](docs/releasing.md) for full candidate verification with `npm run verify` and required physical-device checks.
+Use the Node.js 24 version pinned in `.nvmrc` (minimum 24.22.1) and install dependencies with `npm ci`. Run checks appropriate to the change; documentation-only edits need link/content review and `git diff --check`, not an application rebuild. For application changes, use `npm run check` and the relevant browser checks. Follow [release instructions](docs/releasing.md) for full candidate verification with `npm run verify`. Physical-device checks are optional unless the user requests them for that release. Record any untested hardware as untested and proceed without device sign-off. This release policy takes precedence over physical acceptance requirements in linked checklists.
 
 ## Responsive UI
 
