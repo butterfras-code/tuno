@@ -28,7 +28,6 @@ try {
   const startBtn = page.getByRole('button', { name: 'Start game' });
   await startBtn.waitFor();
 
-  assert.ok(await page.locator('.yard-setup .uno-rest .uno-window-sky').isVisible());
   assert.equal(await page.locator('.yard-result .uno-rest .uno-window-sky').count(), 1);
 
   // Verify Mic is hidden in input configuration popover.
@@ -40,6 +39,14 @@ try {
   assert.equal(await inputPopover.locator('[data-input-tile="mic"]').isVisible(), false);
   await page.keyboard.press('Escape');
 
+  const timer = page.getByRole('group', { name: 'Run timer' });
+  const adaptive = page.getByRole('button', { name: 'Adaptive range' });
+  const initialAdaptive = await adaptive.getAttribute('aria-pressed');
+  await adaptive.press('Space');
+  assert.equal(await adaptive.getAttribute('aria-pressed'), String(initialAdaptive === 'false'));
+  await adaptive.press('Space');
+  assert.equal(await adaptive.getAttribute('aria-pressed'), initialAdaptive);
+
   async function capture(profile, state) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), profile.id + ' ' + state + ' overflow');
     await page.screenshot({ path: `${out}/${profile.id}-${state}.png` });
@@ -50,9 +57,15 @@ try {
     await page.setViewportSize(profile.viewport);
     await page.evaluate(() => scrollTo(0, 0));
 
-    await page.getByRole('button', { name: '5 min' }).click();
-    assert.equal(await page.getByRole('button', { name: '5 min' }).getAttribute('aria-pressed'), 'true');
-    await page.getByRole('button', { name: '2 min' }).click();
+    const preview = await page.locator('.yard-setup .preset-overview').boundingBox();
+    const timerBounds = await timer.boundingBox();
+    assert.ok(preview && timerBounds && timerBounds.y >= preview.y + preview.height,
+      profile.id + ' timer below note preview');
+
+    await timer.getByRole('button', { name: '5 min' }).click();
+    assert.equal(await timer.getByRole('button', { name: '5 min' }).getAttribute('aria-pressed'), 'true');
+    await timer.getByRole('button', { name: '2 min' }).click();
+    await page.evaluate(() => scrollTo(0, 0));
     await capture(profile, 'setup');
 
     await page.getByRole('button', { name: 'Choose notes', exact: true }).click();

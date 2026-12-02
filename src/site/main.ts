@@ -8,12 +8,7 @@ import rhythmArtwork from '../assets/launcher/rhythm.svg';
 import rhythmFiresideArtwork from '../assets/launcher/rhythm-fireside.svg';
 import playArtwork from '../assets/launcher/play-time.svg';
 import playFiresideArtwork from '../assets/launcher/play-time-fireside.svg';
-import hotDogArtwork from '../assets/launcher/hot-dog.svg';
-import hotDogFiresideArtwork from '../assets/launcher/hot-dog-fireside.svg';
-import yardGuardArtwork from '../assets/launcher/yard-guard.svg';
-import yardGuardFiresideArtwork from '../assets/launcher/yard-guard-fireside.svg';
-import memoryArtwork from '../assets/uno-happy.svg';
-import memoryFiresideArtwork from '../assets/uno-happy-fireside.svg';
+import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { el } from '../shared/ui/components.ts';
 import { prepareSuiteOffline } from '../distribution/suite-offline.ts';
 import { initTheme, subscribeTheme } from '../shared/theme/state.ts';
@@ -31,10 +26,10 @@ function artwork(variants: ThemedAssetVariants) {
 }
 const cards = el('nav', 'launcher-cards');
 cards.setAttribute('aria-label', arcade ? 'Arcade games' : 'Practice tools');
-function launcherCard(name: string, subtitle: string, href: string, variants: ThemedAssetVariants) {
+function launcherCard(name: string, subtitle: string, href: string, image: HTMLImageElement) {
   const card = el('a', 'launcher-card'); card.href = href;
   const arrow = el('span', 'launcher-arrow', '→'); arrow.setAttribute('aria-hidden', 'true');
-  card.append(artwork(variants), el('h2', '', name), el('p', '', subtitle), arrow);
+  card.append(image, el('h2', '', name), el('p', '', subtitle), arrow);
   return card;
 }
 if (arcade) {
@@ -42,25 +37,22 @@ if (arcade) {
   main.append(back);
   brand.append(el('h1', '', 'Play Time'), el('p', '', 'Uno’s musical arcade'));
   const memory = launcherCard('Uno Says', 'Read, Remember, and Repeat the sequence to earn treats!', '/notes/?game=memory',
-    { default: memoryArtwork, fireside: memoryFiresideArtwork });
-  memory.classList.add('memory-card');
+    createArcadeArtwork('memory'));
   memory.setAttribute('aria-label', 'Play Uno Says');
   const hotDog = launcherCard('Hot Dog', '2–8 players · Take turns reading notes before the beat runs out.', '/notes/?game=hot-dog',
-    { default: hotDogArtwork, fireside: hotDogFiresideArtwork });
-  hotDog.classList.add('hot-dog-card');
+    createArcadeArtwork('hot-dog'));
   hotDog.setAttribute('aria-label', 'Play Hot Dog');
   const yardGuard = launcherCard('Yard Guard', 'Read notes to power up Uno’s bark and guard the yard!', '/notes/?game=yard-guard',
-    { default: yardGuardArtwork, fireside: yardGuardFiresideArtwork });
-  yardGuard.classList.add('yard-guard-card');
+    createArcadeArtwork('yard-guard'));
   yardGuard.setAttribute('aria-label', 'Play Yard Guard');
   cards.append(memory, hotDog, yardGuard);
 } else {
   brand.append(el('h1', '', 'tUno'), el('p', '', "Uno's Practice Tools"));
   cards.append(
-    launcherCard('tUno', 'Tuner, Tone Generator & Metronome', '/tune/', { default: tuneArtwork, fireside: tuneFiresideArtwork }),
-    launcherCard('tuNotes', 'Note Reading Practice', '/notes/', { default: notesArtwork, fireside: notesFiresideArtwork }),
-    launcherCard('Uno234', 'Rhythm & Counting Practice', '/rhythm/', { default: rhythmArtwork, fireside: rhythmFiresideArtwork }),
-    launcherCard('Play Time', 'Arcade', '/arcade/', { default: playArtwork, fireside: playFiresideArtwork }),
+    launcherCard('tUno', 'Tuner, Tone Generator & Metronome', '/tune/', artwork({ default: tuneArtwork, fireside: tuneFiresideArtwork })),
+    launcherCard('tuNotes', 'Note Reading Practice', '/notes/', artwork({ default: notesArtwork, fireside: notesFiresideArtwork })),
+    launcherCard('Uno234', 'Rhythm & Counting Practice', '/rhythm/', artwork({ default: rhythmArtwork, fireside: rhythmFiresideArtwork })),
+    launcherCard('Play Time', 'Arcade', '/arcade/', artwork({ default: playArtwork, fireside: playFiresideArtwork })),
   );
 }
 main.append(brand, cards);

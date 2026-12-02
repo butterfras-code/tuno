@@ -1,0 +1,27 @@
+.arcade-artwork {
+  display: block;
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.arcade-artwork[data-game='memory'] {
+  --memory-colors: #d59a95 0 25%, #94b4cd 25% 50%, #e8c87e 50% 75%, #a6c4ae 75%;
+  align-self: center;
+  padding: var(--arcade-artwork-padding, 5%);
+  border-radius: 50%;
+  background: conic-gradient(var(--memory-colors));
+}
+
+html[data-theme='fireside'] .arcade-artwork[data-game='memory'] {
+  --memory-colors: #cd8884 0 25%, #8ea9bd 25% 50%, #e3be72 50% 75%, #90b39d 75%;
+}
+
+.arcade-artwork[data-game='hot-dog'] {
+  --watch-face: #efd295;
+  background: radial-gradient(circle closest-side at 50% 55%, var(--watch-face) 94%, transparent 95%);
+}
+
+html[data-theme='fireside'] .arcade-artwork[data-game='hot-dog'] {
+  --watch-face: #edbc78;
+}

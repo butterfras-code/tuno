@@ -3,6 +3,8 @@ import { MIC_TOLERANCE_CENTS, microphoneTranspositions } from '../engine/microph
 import type { InputMode, noteEntry } from './note-entry.ts';
 
 type EntryController = ReturnType<typeof noteEntry>;
+type InputController = Pick<EntryController, 'allowMic' | 'getInputState' | 'setMethod' | 'selectInstrument'>
+  & Partial<Pick<EntryController, 'onInputChange' | 'setMicTransposition' | 'toggleMic'>>;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -48,7 +50,10 @@ function modeIcon(mode: InputMode, large = false): HTMLElement | SVGSVGElement {
 }
 
 /** Split Start action + anchored input-configuration popover (Names / Fingering / Mic). */
-export function startInputControl(startButton: HTMLButtonElement, entry: EntryController) {
+export function startInputControl(startButton: HTMLButtonElement, entry: InputController, options?: {
+  micInstructions: string;
+  perPlayer: { active: () => boolean; open: () => void };
+}) {
   const node = el('div', 'start-split');
   const labelSpan = el('span', 'start-split-label', startButton.textContent ?? 'Start Practice');
   const metaSpan = el('span', 'start-split-meta');
@@ -68,7 +73,10 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
   const iconSlot = el('span', 'start-split-icon');
   const caret = el('span', 'start-split-caret', '▾');
   iconRow.append(iconSlot, caret);
-  toggle.append(kicker, iconRow);
+  const perPlayerLabel = el('span', 'start-split-per-player', 'Per player');
+  perPlayerLabel.hidden = true;
+  perPlayerLabel.setAttribute('aria-hidden', 'true');
+  toggle.append(kicker, iconRow, perPlayerLabel);
 
   const popover = el('div', 'input-config-popover');
   popover.setAttribute('popover', 'auto');
@@ -150,14 +158,14 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
     option.value = String(item.offset);
     transSelect.append(option);
   }
-  transSelect.addEventListener('change', () => entry.setMicTransposition(transSelect.value));
+  transSelect.addEventListener('change', () => entry.setMicTransposition?.(transSelect.value));
   transField.append(transSelect);
 
   const micBox = el('div', 'input-mic-box');
   const micTop = el('div', 'input-mic-top');
   const micBtn = el('button', 'control input-mic-toggle', 'Start mic');
   micBtn.type = 'button';
-  micBtn.addEventListener('click', () => entry.toggleMic());
+  micBtn.addEventListener('click', () => entry.toggleMic?.());
   const micPitch = el('p', 'input-mic-pitch', '—');
   micTop.append(micBtn, micPitch);
 
@@ -176,7 +184,8 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
   const micStatus = el('p', 'muted input-mic-status');
   micStatus.setAttribute('role', 'status');
   micBox.append(micTop, micScale, micMeter, micStatus);
-  micPanel.append(transField, micBox);
+  if (options?.micInstructions) micPanel.append(el('p', 'input-popover-note', options.micInstructions));
+  else micPanel.append(transField, micBox);
 
   popover.append(head, tiles, namesPanel, instPanel, micPanel);
   node.append(startButton, toggle, popover);
@@ -205,6 +214,10 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
   });
 
   toggle.addEventListener('click', () => {
+    if (options?.perPlayer.active()) {
+      options.perPlayer.open();
+      return;
+    }
     if (popover.matches(':popover-open')) {
       popover.hidePopover();
       return;
@@ -221,6 +234,9 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
   let renderedIconMode: InputMode | undefined;
   function sync() {
     const state = entry.getInputState();
+    const perPlayer = options?.perPlayer.active() === true;
+    iconRow.hidden = perPlayer;
+    perPlayerLabel.hidden = !perPlayer;
     const isLive = state.mode === 'mic' && state.mic.live;
 
     if (renderedIconMode !== state.mode) {
@@ -248,6 +264,11 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
       metaSpan.append(document.createTextNode(`Mic · ${state.mic.transpositionShort}${isLive ? ' live' : ''}`));
       toggle.setAttribute('aria-label', `Input method: Mic (${state.mic.transpositionShort}${isLive ? ', live' : ''})`);
     }
+    if (perPlayer) {
+      metaSpan.hidden = true;
+      toggle.setAttribute('aria-label', 'Input method: Per player');
+      toggle.removeAttribute('aria-expanded');
+    } else toggle.setAttribute('aria-expanded', String(popover.matches(':popover-open')));
 
     for (const [mode, tile] of tileButtons) {
       tile.setAttribute('aria-pressed', String(state.mode === mode));
@@ -284,7 +305,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
     micStatus.textContent = popover.matches(':popover-open') ? state.mic.statusText : '';
   }
 
-  const unsubscribe = entry.onInputChange(sync);
+  const unsubscribe = entry.onInputChange?.(sync);
   sync();
 
   return {
@@ -294,7 +315,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: EntryCo
     close() { if (popover.matches(':popover-open')) popover.hidePopover(); },
     sync,
     dispose() {
-      unsubscribe();
+      unsubscribe?.();
       window.removeEventListener('resize', onViewportChange);
     },
   };

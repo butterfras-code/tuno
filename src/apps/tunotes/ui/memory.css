@@ -1,7 +1,6 @@
 .memory-view { max-width: 60rem; margin: 1rem auto; }
 .memory-view .activity-setup-toolbar { display: flex; gap: .75rem; flex-wrap: wrap; }
 .memory-setup .start-split { width: auto; }
-.memory-setup .preset-preview-companion .uno { width: clamp(5rem, 12vw, 10rem); height: auto; aspect-ratio: 1; }
 .memory-play, .memory-result, .memory-setup { padding: clamp(.65rem, 2vw, 1.6rem); border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
 .memory-heading, .memory-clock { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .memory-heading h2, .memory-result h2 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.6rem); }
@@ -19,16 +18,10 @@
 .memory-score { display: block; margin-top: 1rem; color: var(--color-teal); font: 700 clamp(2.5rem,7vw,5rem)/1 var(--font-heading); }
 .memory-view > p:empty { display: none; }
 .memory-setup .activity-setup-toolbar { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
-.memory-setup .preset-preview-scene { display: flex; align-items: center; justify-content: space-between; }
-.memory-setup .preset-preview { flex: 1; min-width: 0; }
 .memory-pool { margin-top: .5rem; border-top: 1px solid var(--color-line); }
 .memory-pool .control { min-height: 48px; }
 .memory-pool .control[aria-pressed='true'] { border-color: var(--color-teal); background: var(--color-teal); color: var(--color-surface); }
 .memory-play .note-entry[inert] { opacity: .65; }
-@media (max-width: 600px) {
-  .memory-setup .preset-preview-scene { flex-wrap: wrap; }
-  .memory-setup .preset-preview { min-width: 70%; }
-}
 
 @media (pointer: coarse), (max-width: 600px) {
   .memory-view .answer-rows { display: block; }

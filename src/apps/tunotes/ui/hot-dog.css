@@ -1,12 +1,11 @@
 .relay { max-width: 62rem; }
-.relay-setup[data-quick='true'] .copy-player-choice, .relay [hidden] { display: none !important; }
+.relay-setup:has(.relay-editor[data-shared='true']) .copy-player-choice, .relay [hidden] { display: none !important; }
 .relay-fields, .relay-actions, .relay-bar, .relay-players { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; }
 .relay-fields { margin-bottom: .75rem; align-items: end; }
 .relay-fields .field { flex: 1 1 10rem; min-width: 0; display: grid; gap: .3rem; }
 .relay .control { min-height: 48px; }
 .relay-fields .control { width: 100%; min-width: 0; }
 .relay-actions > button { flex: 1; }
-.relay-art { width: clamp(4rem,10vw,8rem); }
 .relay-bar, .relay-players { justify-content: space-between; }
 .relay-stats, .relay-next { font-weight: 650; }
 .relay-players { padding-top: .5rem; border-top: 1px solid var(--color-line); }
@@ -30,38 +29,63 @@
   .relay-fields .control { padding-inline: .45rem; }
 }
 
-/* The relay uses the tuNotes selected-player strip and keeps seat details in its editor. */
 .relay-setup { max-width: 46rem; margin-inline: auto; }
-.relay-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 1rem; border-radius: var(--radius-control); background: var(--color-tint); }
-.relay-modes .control { justify-content: center; background: transparent; }
-.relay-setup .relay-modes .control[aria-pressed="true"] { color: var(--color-ink); background: var(--color-surface); box-shadow: 0 1px 4px var(--color-shadow); }
-.relay-quick, .relay-toolbar { display: grid; gap: .4rem; }
-.relay-quick { display: flex; flex-wrap: wrap; align-items: center; }
-.relay-quick > button:last-child { margin-inline-start: auto; }
-.relay-range { margin: .65rem auto 0; }
+.relay .activity-setup-toolbar.relay-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,13rem);
+  align-items: stretch;
+  margin-bottom: .75rem;
+}
+.relay-note-actions { display: grid; grid-template-columns: repeat(2,minmax(0,10rem)); gap: 8px; }
+.relay .relay-note-actions .control {
+  flex-direction: column;
+  gap: 2px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.15;
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+}
+.relay-note-action-scope { color: var(--color-muted); font: 650 .8rem/1.15 var(--font-body); }
+.start-split-per-player { font: 700 10px/1.1 var(--font-heading); }
+.relay-quick, .relay-quick .field, .relay-tempo-summary, .relay-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.relay-quick select { min-width: 0; }
+.relay-preview { margin-top: .5rem; }
+.relay-range { margin: 0; }
+.relay-range .range-endpoint { text-align: center; }
 .relay-range .endpoint-staff { max-height: 6rem; }
-.relay-quick .field { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.relay-quick select { flex: 1; }
-.relay-quick button { min-width: 0; padding-inline: .65rem; }
-.relay-toolbar { grid-template-columns: minmax(0,2fr) minmax(0,1fr); margin-top: .4rem; }
-.relay-toolbar .control--primary { grid-column: 2; grid-row: 1 / span 2; }
-.relay-setup[data-quick="true"] .relay-toolbar .control--primary { grid-row: 1; }
-.relay-toolbar > button { justify-content: center; width: 100%; }
-.relay-toolbar > button:first-child { border: 1px solid var(--color-accent); color: var(--color-accent); }
-.relay-toolbar > button:nth-child(2) { border: 1px solid var(--color-line); background: var(--color-surface); }
-.relay-selection { margin: .55rem 0; overflow-wrap: anywhere; }
-.relay-pace { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.65fr); gap: .65rem; border-top: 1px solid var(--color-line); padding-top: .75rem; }
-.relay-pace > .field { display: grid; align-content: end; gap: .3rem; min-width: 0; }
-.relay-pace > .field .control { width: 100%; min-width: 0; padding-inline: .65rem; }
+.relay-selection { margin: .5rem 0 .75rem; text-align: center; overflow-wrap: anywhere; }
+.relay-selection, .relay-tempo-summary > span { font-size: .875rem; }
+.relay-settings-row { align-items: flex-start; justify-content: space-between; border-top: 1px solid var(--color-line); padding-top: .65rem; }
+.relay-help { max-width: 25rem; }
+.relay-help summary { display: list-item; align-content: center; min-height: 48px; padding: .35rem; cursor: pointer; color: var(--color-muted); }
+.relay-help .arcade-instructions { margin: .3rem 0 0; }
+.relay-pace { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.5fr); gap: .65rem; }
 .relay-pace .relay-fields { grid-column: 1 / -1; margin: 0; }
+.relay-roster { margin-bottom: .6rem; }
 .relay-roster select { min-width: 0; flex: 1; text-align: center; font-weight: 700; }
 .relay-roster option { color: var(--color-ink); background: var(--color-surface); }
-.relay-roster :is(.multiplayer-edit,.multiplayer-delete) { flex: 0 0 48px; padding: 0; }
+.relay-roster .multiplayer-delete { flex: 0 0 48px; padding: 0; }
 .relay-roster button svg { width: 18px; height: 18px; }
-.relay-editor { inset: 0; margin: auto; width: min(24rem,calc(100vw - 24px)); }
-.relay-editor .field { display: grid; gap: .25rem; margin-bottom: .6rem; }
-.relay-editor > button { justify-content: center; width: 100%; margin-top: .75rem; }
+.relay-editor { box-sizing: border-box; inset: 0; margin: auto; width: min(28rem,calc(100vw - 24px)); }
+.relay-editor .field { display: grid; align-content: end; gap: .25rem; margin-bottom: .6rem; min-width: 0; }
+.relay-editor .field .control { min-width: 0; padding-inline: .65rem; }
+.relay-editor-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .6rem; }
+.relay-editor-actions:last-child { justify-content: flex-end; margin: .75rem 0 0; }
+.relay-editor :is(.relay-editor-status,.relay-copy-status):empty { display: none; }
 .relay-setup .preset-overview { display: none; }
+@media (max-width: 540px) {
+  .relay .activity-setup-toolbar.relay-toolbar { grid-template-columns: minmax(0,1fr); }
+  .relay-note-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 430px) {
+  .relay-pace { grid-template-columns: minmax(0,1fr); gap: .25rem; }
+}
 
 .relay-elimination {
   position: fixed;

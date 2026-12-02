@@ -1714,3 +1714,46 @@ html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: ur
 .answer-input .answer.answer-unavailable, .keyboard-answers .piano-key:disabled { opacity: .45; cursor: default; }
 
 .arcade-instructions { margin: 0 0 .75rem; line-height: 1.45; overflow-wrap: anywhere; }
+
+:is(.memory-setup, .yard-setup) .preset-preview-scene,
+.relay-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(4.5rem, 22%, 8rem);
+  align-items: center;
+  gap: clamp(.5rem, 2vw, 1rem);
+}
+
+.notes-home .arcade-artwork {
+  --arcade-artwork-padding: min(7%, 1rem);
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.relay-preview .arcade-artwork { grid-column: 2; }
+
+@media (min-width: 44rem) {
+  :is(.memory-setup:not(.relay-setup), .yard-setup) .preset-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    column-gap: 1rem;
+  }
+
+  :is(.memory-setup, .yard-setup) .preset-preview-scene { display: contents; }
+  :is(.memory-setup, .yard-setup) .preset-overview :is(.preset-picker, .preset-preview, .preset-summary) {
+    grid-column: 1;
+  }
+
+  :is(.memory-setup, .yard-setup) .preset-preview-companion {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    align-self: center;
+  }
+
+  :is(.memory-setup, .yard-setup) .preset-preview-companion .arcade-artwork {
+    max-width: clamp(12rem, 28vw, 17rem);
+  }
+
+  .relay-preview { grid-template-columns: minmax(0, 1fr) minmax(0, 34%); }
+  .relay-preview .arcade-artwork { max-width: 12rem; }
+}

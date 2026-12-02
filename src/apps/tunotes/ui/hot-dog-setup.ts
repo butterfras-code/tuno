@@ -1,32 +1,27 @@
 import { button, el, field, numberInput, select } from '../../../shared/ui/components.ts';
+import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { playablePreset, defaultPreset, instruments, instrumentPresets, normalizePreset } from '../domain/presets.ts';
 import { MAX_PLAYERS } from '../engine/multiplayer.ts';
 import { relayRoster, speedPresets, type RelayRules } from '../engine/hot-dog.ts';
 import type { NotesStore } from '../persistence/store.ts';
-import type { noteEntry } from './note-entry.ts';
+import type { InputMode, InputState, noteEntry } from './note-entry.ts';
 import { multiplayerPresetSetup } from './multiplayer-preset-setup.ts';
 import { memoryPool } from './memory-pool.ts';
 import { renderRangeEndpoints } from './setup.ts';
 import { rosterIcon } from './roster-icon.ts';
+import { startInputControl } from './start-input-control.ts';
+
+type NoteAssignment = 'Quick Play' | 'Custom Play';
 
 export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntry>, start: () => void) {
-  const node = el('section', 'relay-setup memory-setup');
-  const modes = [
-    {value:'Quick Play', label:'Same notes for all'},
-    {value:'Custom Play', label:'Notes per player'},
-  ] as const;
-  let mode: typeof modes[number]['value'] = 'Quick Play';
-  const tabs = el('div','relay-modes');
-  tabs.setAttribute('role','group'); tabs.setAttribute('aria-label','Player note settings');
-  const modeButtons = modes.map(({value,label}) => button(label,() => { mode = value; edit(0); }));
-  tabs.append(...modeButtons);
-  const count = select(Array.from({length: MAX_PLAYERS - 1}, (_, i) => ({value: i+2, label: String(i+2)})), () => edit(0));
-  const seatSelect = select([], () => edit(Number(seatSelect.value)));
-  seatSelect.setAttribute('aria-label','Choose player');
-  const name = el('input', 'control'); name.maxLength = 40;
-  const nameField = field('Player name', name);
-  const instrument = select([{value:'', label:'Concert pitch'}, ...instruments.map(i => ({value:i.id, label:i.name}))]);
-  const method = select([]);
+  const node = el('section', 'relay-setup memory-setup practice-layout');
+  let mode: NoteAssignment = 'Quick Play';
+  let selectedSeat = 1;
+  const count = select(Array.from({length: MAX_PLAYERS - 1}, (_, i) => ({value: i+2, label: String(i+2)})), () => {
+    selectedSeat = Math.min(selectedSeat, Number(count.value));
+    save();
+    refresh();
+  });
   const speedOptions = Object.entries(speedPresets).map(([value, preset]) => ({
     value, label: preset.increase ? preset.increase + ' BPM · ' + value : 'Stay steady',
   }));
@@ -38,52 +33,13 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     minimum: numberInput(1, 256, 8), increase: numberInput(0, 100, 5), maximum: numberInput(20, 1000, 180),
   };
   fields.maximum.required = false; fields.maximum.value = ''; fields.maximum.placeholder = 'No limit';
-  custom.append(field('Beats per turn', fields.beats),
-    field('Minimum turns', fields.minimum), field('BPM increase', fields.increase), field('Maximum BPM (optional)', fields.maximum));
-  const go = button('Start relay', start, true);
-  const roster = el('div','multiplayer-roster relay-roster');
-  const active = el('div','multiplayer-slot selected');
-  const editButton = button('',openEditor);
-  editButton.append(rosterIcon('edit')); editButton.classList.add('multiplayer-edit');
-  editButton.setAttribute('aria-haspopup','dialog');
-  const remove = button('',removeSeat);
-  remove.append(rosterIcon('remove')); remove.classList.add('multiplayer-delete');
-  const add = button('+',addSeat); add.classList.add('multiplayer-add'); add.setAttribute('aria-label','Add player');
-  active.append(seatSelect,editButton,remove); roster.append(active,add);
-  const shared = button('Edit settings',openEditor);
-  shared.setAttribute('aria-label','Edit shared settings');
-  shared.setAttribute('aria-haspopup','dialog');
-  const namesDialog = el('dialog','multiplayer-player-popover relay-editor');
-  const namesTitle = el('h3','','Player names');
-  namesTitle.id = 'relay-names-title';
-  namesDialog.setAttribute('aria-labelledby',namesTitle.id);
-  const nameInputs = el('div');
-  namesDialog.append(namesTitle,nameInputs,button('Done',() => namesDialog.close(),true));
-  const editNames = button('Names',() => {
-    nameInputs.replaceChildren(...slots.slice(1,Number(count.value)+1).map((seat,i) => {
-      const input = el('input','control');
-      input.maxLength = 40;
-      input.value = seat.name;
-      input.placeholder = 'Player ' + (i+1);
-      input.oninput = () => { seat.name = input.value; };
-      return field(input.placeholder,input);
-    }));
-    namesDialog.showModal();
-    nameInputs.querySelector('input')?.select();
-  });
-  editNames.setAttribute('aria-label','Edit player names');
-  editNames.setAttribute('aria-haspopup','dialog');
-  const quickRow = el('div','relay-quick'); quickRow.append(field('Players',count),editNames,shared);
-  const editor = el('dialog','multiplayer-player-popover relay-editor');
-  const editorTitle = el('h3'); editorTitle.id = 'relay-editor-title';
-  editor.setAttribute('aria-labelledby',editorTitle.id);
-  const poolHost = el('div');
-  editor.append(editorTitle,nameField,field('Instrument',instrument),field('Input method',method),
-    poolHost,button('Done',() => editor.close(),true));
+  custom.append(field('Beats per turn', fields.beats), field('Minimum turns', fields.minimum),
+    field('BPM increase', fields.increase), field('Maximum BPM (optional)', fields.maximum));
   const slots = Array.from({length: MAX_PLAYERS + 1}, (_, i) => ({
     id: String(i), instrument:'', preset: defaultPreset, input: 'names', name: 'Player ' + Math.max(1,i),
-    pool: memoryPool(sync, 'tuno:relay-pool:' + i + ':'),
+    pool: memoryPool(syncDraft, 'tuno:relay-pool:' + i + ':'),
   }));
+  type Seat = typeof slots[number];
   const storageKey = 'tuno:hot-dog-setup';
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
@@ -93,9 +49,11 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
         const next = saved[key];
         if ([...control.options].some(o => o.value === next)) control.value = next;
       }
-      for (const key of Object.keys(fields) as (keyof typeof fields)[]) fields[key].value = saved.fields[key];
+      for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
+        if (typeof saved.fields?.[key] === 'string') fields[key].value = saved.fields[key];
+      }
       slots.forEach((seat, i) => {
-        const value = saved.slots[i];
+        const value = saved.slots?.[i];
         if (value && typeof value.name === 'string' && typeof value.input === 'string') {
           seat.preset = normalizePreset(value.preset, { legacySpellings: true });
           seat.instrument = instruments.find(i => i.id === value.instrument)?.id ?? seat.preset.instrument ?? '';
@@ -104,35 +62,176 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
       });
     }
   } catch { /* A fresh setup also works with unavailable storage. */ }
-  let index = 0;
-  const slot = () => slots[index]!;
-  const quick = () => mode === 'Quick Play';
-  const picker = multiplayerPresetSetup(store,'relay-',() => quick() ? [] : slots.slice(1,Number(count.value)+1),() => slot().id,false,true);
-  picker.rangeTrigger.textContent = 'Choose notes';
-  const copied = el('span','muted'); copied.setAttribute('role','status');
-  const copy = button('Copy to all',() => {
-    for (const seat of slots.slice(1,Number(count.value)+1)) {
-      if (seat !== slot()) copySettings(slot(),seat);
-    }
-    copied.textContent = 'Settings copied to all players.';
-  });
-  copy.title = 'Copy this instrument, input method and note pool to every player';
-  const actions = el('div','relay-toolbar'); actions.append(picker.rangeTrigger,copy,go);
-  const rangePreview = el('div','preset-preview range-grid relay-range');
-  const selection = el('p','relay-selection muted');
-  const pace = el('div','relay-pace');
-  pace.setAttribute('role','group'); pace.setAttribute('aria-label','How fast does Uno speed up?');
-  pace.append(field('Start at (BPM)',fields.start),field('Speed up by',speed),custom);
-  const instructions = el('p', 'arcade-instructions',
-    'Read your note before the beats run out to pass Uno. A wrong note or a timeout knocks you out. The last player left wins!');
-  node.append(instructions, tabs,quickRow,roster,actions,rangePreview,selection,copied,pace,picker.node,editor,namesDialog);
 
-  function openEditor() {
-    editorTitle.textContent = quick() ? 'Shared settings' : 'Edit ' + (slot().name || 'Player ' + index);
-    editor.showModal();
-    if (!quick()) { name.focus(); name.select(); }
+  let draft: { seats: Seat[]; count: number; showSignature?: boolean; finishPools: ((save: boolean) => void)[] } | undefined;
+  let index = 0;
+  const current = () => draft?.seats[index];
+  const playerName = (seat: Seat, position: number) => seat.name.trim() || 'Player ' + position;
+  const picker = multiplayerPresetSetup(store,'relay-',() => index ? draft?.seats.slice(1,(draft?.count ?? 0)+1) ?? [] : [],
+    () => current()?.id ?? '',false,true,{
+      get: () => draft?.showSignature ?? store.data.configuration.showKeySignature ?? false,
+      set: value => { if (draft) draft.showSignature = value; },
+    });
+  picker.rangeTrigger.textContent = 'Choose range';
+  const editor = el('dialog','multiplayer-player-popover relay-editor');
+  const editorTitle = el('h3'); editorTitle.id = 'relay-editor-title';
+  editor.setAttribute('aria-labelledby',editorTitle.id);
+  const seatSelect = select([], () => edit(Number(seatSelect.value)));
+  seatSelect.setAttribute('aria-label','Choose player');
+  const roster = el('div','multiplayer-roster relay-roster');
+  const active = el('div','multiplayer-slot selected');
+  const remove = button('',removeSeat);
+  remove.append(rosterIcon('remove')); remove.classList.add('multiplayer-delete');
+  const add = button('+',addSeat); add.classList.add('multiplayer-add'); add.setAttribute('aria-label','Add player');
+  active.append(seatSelect,remove); roster.append(active,add);
+  const name = el('input','control'); name.maxLength = 40;
+  const nameField = field('Player name',name);
+  const instrument = select([{value:'', label:'Concert pitch'}, ...instruments.map(i => ({value:i.id, label:i.name}))]);
+  const method = select([]);
+  const methodField = field('Input method',method);
+  const poolHost = el('div');
+  const copyStatus = el('p','muted relay-copy-status'); copyStatus.setAttribute('role','status');
+  const copy = button('Copy to all',() => {
+    const source = current();
+    if (!draft || !source) return;
+    for (const seat of draft.seats.slice(1,draft.count+1)) {
+      if (seat !== source) copySettings(source,seat);
+    }
+    copyStatus.textContent = 'Settings copied to all players.';
+  });
+  const noteActions = el('div','relay-editor-actions'); noteActions.append(picker.rangeTrigger,copy);
+  const editorStatus = el('p','feedback relay-editor-status'); editorStatus.setAttribute('role','alert');
+  const done = button('Use notes',applyNotes,true);
+  const editorFooter = el('div','relay-editor-actions'); editorFooter.append(button('Cancel',() => finishNotes(false)),done);
+  editor.append(editorTitle,roster,nameField,noteActions,field('Instrument',instrument),methodField,poolHost,copyStatus,editorStatus,editorFooter);
+  editor.addEventListener('cancel',event => { event.preventDefault(); finishNotes(false); });
+
+  const namesDialog = el('dialog','multiplayer-player-popover relay-editor');
+  const namesTitle = el('h3','','Player names');
+  namesTitle.id = 'relay-names-title';
+  namesDialog.setAttribute('aria-labelledby',namesTitle.id);
+  const nameInputs = el('div');
+  const nameFooter = el('div','relay-editor-actions');
+  nameFooter.append(button('Cancel',() => namesDialog.close()),button('Done',() => {
+    [...nameInputs.querySelectorAll('input')].forEach((input,i) => { slots[i+1]!.name = input.value; });
+    namesDialog.close();
+    save();
+    refresh();
+  },true));
+  namesDialog.append(namesTitle,nameInputs,nameFooter);
+  const editNames = button('Names',() => {
+    nameInputs.replaceChildren(...slots.slice(1,Number(count.value)+1).map((seat,i) => {
+      const input = el('input','control');
+      input.maxLength = 40;
+      input.value = seat.name;
+      input.placeholder = 'Player ' + (i+1);
+      return field(input.placeholder,input);
+    }));
+    namesDialog.showModal();
+    nameInputs.querySelector('input')?.select();
+  });
+  editNames.setAttribute('aria-label','Edit player names');
+  editNames.setAttribute('aria-haspopup','dialog');
+  const players = el('div','relay-quick'); players.append(field('Players',count),editNames);
+
+  const pace = el('dialog','multiplayer-player-popover relay-editor relay-tempo');
+  const paceTitle = el('h3','','Relay settings'); paceTitle.id = 'relay-settings-title';
+  pace.setAttribute('aria-labelledby',paceTitle.id);
+  const tempoFields = el('div','relay-pace');
+  tempoFields.append(field('Start at (BPM)',fields.start),field('Speed up by',speed),custom);
+  let cancelTempo = () => {};
+  const paceFooter = el('div','relay-editor-actions'); paceFooter.append(
+    button('Cancel',() => cancelTempo()),button('Done',() => {
+      if (!validTempo()) return;
+      pace.close();
+      updateSpeed();
+      save();
+    },true));
+  pace.append(paceTitle,tempoFields,paceFooter);
+  pace.addEventListener('cancel',event => { event.preventDefault(); cancelTempo(); });
+  const openTempo = button('Relay settings',showTempo);
+  openTempo.setAttribute('aria-haspopup','dialog');
+  const tempoSummary = el('span','muted');
+  const tempo = el('div','relay-tempo-summary'); tempo.append(openTempo,tempoSummary);
+  const how = el('details','relay-help');
+  how.append(el('summary','','How to play'),el('p','arcade-instructions',
+    'Read your note before the beats run out to pass Uno. A wrong note or a timeout knocks you out. The last player left wins!'));
+  const settings = el('div','relay-settings-row'); settings.append(tempo,how);
+
+  const choose = el('div','relay-note-actions');
+  for (const [label, seat] of [['for all',0],['per player',1]] as const) {
+    const choice = button('',() => openEditor(seat ? selectedSeat : 0));
+    choice.append(el('span','','Choose Notes'),el('small','relay-note-action-scope',label));
+    choice.setAttribute('aria-haspopup','dialog');
+    choose.append(choice);
   }
-  function copySettings(source: typeof slots[number], target: typeof slots[number]) {
+  const go = button('Start Relay',start,true);
+  let sharedInput = entry.getInputState();
+  const split = startInputControl(go,{
+    allowMic: true,
+    getInputState: () => sharedInput,
+    setMethod: (input: InputMode) => setSharedInput(input === 'instrument' ? sharedInput.selectedInstrument.value : input),
+    selectInstrument: setSharedInput,
+  },{
+    micInstructions: 'The microphone starts with the relay. Choose an instrument in Choose Notes for All to set the transposition.',
+    perPlayer: { active: () => mode === 'Custom Play', open: () => { openEditor(selectedSeat); method.focus(); } },
+  });
+  const actions = el('div','activity-setup-toolbar relay-toolbar'); actions.append(choose,split.node);
+  const rangePreview = el('div','preset-preview range-grid relay-range');
+  const preview = el('div','relay-preview');
+  preview.append(rangePreview, createArcadeArtwork('hot-dog'));
+  const selection = el('p','relay-selection muted'); selection.setAttribute('role','status');
+  node.append(actions,players,preview,selection,settings,picker.node,editor,namesDialog,pace);
+
+  function save() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({mode, count:count.value, speed:speed.value,
+        fields:Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.value])),
+        slots:slots.map(({name,input,preset,instrument}) => ({name,input,preset,instrument}))}));
+    } catch { /* The configuration remains in memory. */ }
+  }
+  function openEditor(seat: number) {
+    const seats = slots.map(value => ({...value}));
+    draft = {seats, count:Number(count.value),
+      finishPools:seats.map(value => value.pool.beginEdit())};
+    editorTitle.textContent = seat ? 'Choose Notes per Player' : 'Choose Notes for All';
+    roster.hidden = copy.hidden = nameField.hidden = methodField.hidden = !seat;
+    edit(seat);
+    editor.showModal();
+  }
+  function finishNotes(apply: boolean) {
+    if (!draft) return;
+    for (const finish of draft.finishPools) finish(apply);
+    if (apply) {
+      slots.splice(0,slots.length,...draft.seats);
+      mode = index ? 'Custom Play' : 'Quick Play';
+      if (index) selectedSeat = index;
+      count.value = String(draft.count);
+      const {showSignature} = draft;
+      if (showSignature !== undefined && showSignature !== (store.data.configuration.showKeySignature ?? false)) {
+        store.update(data => { data.configuration.showKeySignature = showSignature; });
+      }
+      save();
+    }
+    draft = undefined;
+    editor.close();
+    refresh();
+  }
+  function applyNotes() {
+    if (!draft) return;
+    const seats = index ? draft.seats.slice(1,draft.count+1) : [draft.seats[0]!];
+    const missing = seats.findIndex(seat => {
+      const range = selectedRange(seat);
+      return !range || (index !== 0 && !playablePreset(range,seat.input));
+    });
+    if (missing >= 0) {
+      edit(index ? missing+1 : 0);
+      editorStatus.textContent = 'Choose at least one note available for this input.';
+      return;
+    }
+    finishNotes(true);
+  }
+  function copySettings(source: Seat, target: Seat) {
     source.pool.load(source.preset);
     target.instrument = source.instrument;
     target.input = source.input;
@@ -141,108 +240,158 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     target.pool.selectNotes(source.pool.selected()?.pool ?? []);
   }
   function addSeat() {
-    const next = Number(count.value)+1;
-    if (next > MAX_PLAYERS) return;
-    const seat = slots[next]!;
-    seat.name = 'Player ' + next;
-    seat.preset = defaultPreset; seat.input = 'names'; seat.instrument = '';
+    if (!draft || draft.count >= MAX_PLAYERS) return;
+    const next = ++draft.count;
+    const seat = draft.seats[next]!;
+    Object.assign(seat,{name:'Player ' + next, preset:defaultPreset, input:'names', instrument:''});
     seat.pool.load(defaultPreset); seat.pool.selectNotes(defaultPreset.pool);
-    count.value = String(next); edit(next-1); openEditor();
+    edit(next); name.focus(); name.select();
   }
   function removeSeat() {
-    const size = Number(count.value);
-    if (size <= 2) return;
-    for (let i=index;i<size;i++) {
-      copySettings(slots[i+1]!,slots[i]!);
-      slots[i]!.name = slots[i+1]!.name;
+    if (!draft || draft.count <= 2) return;
+    for (let i=index;i<draft.count;i++) {
+      copySettings(draft.seats[i+1]!,draft.seats[i]!);
+      draft.seats[i]!.name = draft.seats[i+1]!.name;
     }
-    count.value = String(size-1);
-    edit(Math.min(index,size-1)-1); seatSelect.focus();
+    draft.count--;
+    edit(Math.min(index,draft.count)); seatSelect.focus();
   }
-  function sync() {
+  function playingRange(seat: Seat) {
+    return playablePreset(selectedRange(seat),seat.input);
+  }
+  function selectedRange(seat: Seat) {
+    seat.pool.load(seat.preset);
+    return seat.pool.selected();
+  }
+  function inputState(seat: Seat): InputState {
+    entry.syncPreset(selectedRange(seat) ?? seat.preset);
+    const state = entry.getInputState();
+    const chosen = state.instruments.find(item => !item.disabled && item.value === seat.input);
+    const instrumentChoice = chosen ?? state.instruments.find(item => !item.disabled &&
+      (item.value === seat.instrument || item.value.startsWith(seat.instrument + '-')))
+      ?? state.instruments.find(item => item.value === 'piano')!;
+    const mode = seat.input === 'mic' ? 'mic' : chosen ? 'instrument' : 'names';
+    const transposition = instruments.find(item => item.id === seat.instrument);
+    return {...state, mode, selectedInstrument:instrumentChoice, instrumentChosen:!!chosen,
+      instruments:state.instruments.map(item => ({...item,selected:item === instrumentChoice})),
+      mic:{...state.mic,live:false,transpositionShort:transposition?.transpose ? transposition.name : 'Concert pitch'}};
+  }
+  function syncDraft() {
+    const seat = current();
     const preset = picker.selected();
-    go.disabled = !preset;
-    rangePreview.replaceChildren();
-    rangePreview.hidden = true;
-    if (!preset) { selection.textContent = ''; return; }
-    if (slot().preset !== preset && preset.instrument) slot().instrument = preset.instrument;
-    instrument.value = slot().instrument;
-    slot().preset = preset;
-    slot().pool.load(preset);
-    const range = slot().pool.selected();
-    copy.disabled = !range;
-    entry.syncPreset(range ?? preset);
-    const options = entry.getInputState().instruments.filter(i => !i.disabled);
-    method.replaceChildren(new Option('Note names','names'), new Option('Microphone','mic'),
-      ...options.map(i => new Option(i.label, i.value)));
-    method.value = slot().input;
-    if (!method.value) method.value = slot().input = 'names';
-    slot().pool.showInput(slot().input);
-    const playable = playablePreset(range, slot().input);
-    go.disabled = !playable;
-    if (playable) {
-      renderRangeEndpoints(rangePreview,playable,store.data.configuration.showKeySignature);
-      rangePreview.hidden = false;
-    }
-    const size = playable?.pool.length ?? 0;
-    const subset = size === preset.pool.length ? '' : size + (size === 1 ? ' note' : ' notes');
-    selection.textContent = [preset.name,subset,method.selectedOptions[0]?.text].filter(Boolean).join(' · ');
-    copied.textContent = '';
+    if (!seat || !preset) return;
+    if (seat.preset !== preset && preset.instrument) seat.instrument = preset.instrument;
+    seat.preset = preset;
+    instrument.value = seat.instrument;
+    const state = inputState(seat);
+    method.replaceChildren(new Option('Note names','names'),new Option('Microphone','mic'),
+      ...state.instruments.filter(item => !item.disabled).map(item => new Option(item.label,item.value)));
+    method.value = seat.input;
+    if (!method.value) method.value = seat.input = 'names';
+    seat.pool.showInput(seat.input);
+    copy.disabled = !playingRange(seat);
+    editorStatus.textContent = '';
+    copyStatus.textContent = '';
   }
   function edit(seat: number) {
-    node.dataset.quick = String(quick());
-    index = quick() ? 0 : seat + 1;
-    seatSelect.replaceChildren(...slots.slice(1, Number(count.value)+1).map((p,i) => new Option(p.name || 'Player '+(i+1),String(i))));
-    seatSelect.value = String(seat); name.value = slot().name;
-    modeButtons.forEach((tab,i) => tab.setAttribute('aria-pressed',String(mode === modes[i]!.value)));
-    quickRow.hidden = !quick(); roster.hidden = copy.hidden = nameField.hidden = quick();
-    editButton.setAttribute('aria-label','Edit Player ' + index);
-    remove.setAttribute('aria-label','Remove Player ' + index);
-    remove.disabled = Number(count.value) <= 2;
-    add.disabled = Number(count.value) >= MAX_PLAYERS;
-    poolHost.replaceChildren(slot().pool.node);
-    picker.rangeContext(quick() ? 'Hot Dog' : slot().name || 'Player ' + index);
-    picker.loadRange(slot().preset);
+    if (!draft) return;
+    index = seat;
+    const selected = draft.seats[seat]!;
+    editor.dataset.shared = String(!seat);
+    seatSelect.replaceChildren(...draft.seats.slice(1,draft.count+1).map((p,i) => new Option(playerName(p,i+1),String(i+1))));
+    seatSelect.value = String(seat);
+    name.value = selected.name;
+    remove.setAttribute('aria-label','Remove Player ' + seat);
+    remove.disabled = draft.count <= 2;
+    add.disabled = draft.count >= MAX_PLAYERS;
+    poolHost.replaceChildren(selected.pool.node);
+    picker.rangeContext(seat ? playerName(selected,seat) : 'All Players');
+    picker.loadRange(selected.preset);
   }
   instrument.onchange = () => {
-    slot().instrument = instrument.value;
+    const seat = current()!;
+    seat.instrument = instrument.value;
     picker.loadRange(instrumentPresets.find(p => p.instrument === instrument.value) ?? defaultPreset);
   };
   name.oninput = () => {
-    slot().name = name.value;
-    seatSelect.selectedOptions[0]!.text = name.value.trim() || 'Player ' + index;
+    const seat = current()!;
+    seat.name = name.value;
+    seatSelect.selectedOptions[0]!.text = playerName(seat,index);
+    picker.rangeContext(playerName(seat,index));
   };
-  name.onchange = () => picker.rangeContext(name.value.trim() || 'Player ' + index);
-  method.onchange = () => { slot().input = method.value; sync(); };
-  function updateSpeed() {
-    const preset = speedPresets[speed.value as keyof typeof speedPresets];
-    custom.hidden = !!preset;
-    if (preset) {
-      speed.title = preset.increase ? '+' + preset.increase + ' BPM after at least ' + preset.minimum + ' turns' : 'Same speed all game';
-    } else speed.removeAttribute('title');
+  method.onchange = () => { current()!.input = method.value; syncDraft(); };
+  function setSharedInput(input: string) {
+    slots[0]!.input = input;
+    refresh();
+    save();
   }
-  picker.onChange(sync); edit(0); updateSpeed();
-  return {node, go, configuration() {
-    const preset = speedPresets[speed.value as keyof typeof speedPresets];
-    for (const input of preset ? [fields.start] : Object.values(fields)) {
-      if (!input.reportValidity()) throw Error('Check the highlighted tempo setting.');
+  function refresh() {
+    const shared = slots[0]!;
+    sharedInput = inputState(shared);
+    if (sharedInput.mode === 'names') shared.input = 'names';
+    split.sync();
+    const seat = mode === 'Quick Play' ? shared : slots[selectedSeat]!;
+    const range = playingRange(seat);
+    rangePreview.replaceChildren();
+    rangePreview.hidden = !range;
+    if (range) renderRangeEndpoints(rangePreview,range,store.data.configuration.showKeySignature);
+    go.disabled = mode === 'Quick Play' && !range;
+    const scope = mode === 'Quick Play' ? 'Shared notes' : 'Notes per player · ' + playerName(seat,selectedSeat);
+    const size = range?.pool.length ?? 0;
+    const subset = size === seat.preset.pool.length ? '' : size + (size === 1 ? ' note' : ' notes');
+    const inputLabel = seat.input === 'names' ? 'Note names' : seat.input === 'mic' ? 'Microphone'
+      : sharedInput.instruments.find(item => item.value === seat.input)?.label;
+    selection.textContent = [scope,seat.preset.name,range ? subset : 'Choose notes or change the input method',inputLabel].filter(Boolean).join(' · ');
+  }
+  function selectedSpeed() { return speedPresets[speed.value as keyof typeof speedPresets]; }
+  function updateSpeed() {
+    const preset = selectedSpeed();
+    custom.hidden = !!preset;
+    const increase = preset?.increase ?? fields.increase.valueAsNumber;
+    tempoSummary.textContent = [
+      fields.start.value + ' BPM',
+      increase ? '+' + increase + ' BPM' : '',
+      speed.value,
+    ].filter(Boolean).join(' · ');
+  }
+  function showTempo() {
+    const values = Object.values(fields).map(field => field.value);
+    const speedValue = speed.value;
+    cancelTempo = () => {
+      Object.values(fields).forEach((field,i) => { field.value = values[i]!; });
+      speed.value = speedValue;
+      updateSpeed();
+      pace.close();
+    };
+    pace.showModal();
+  }
+  function validTempo() {
+    const inputs = selectedSpeed() ? [fields.start] : Object.values(fields);
+    return inputs.every(input => input.reportValidity());
+  }
+
+  picker.onChange(syncDraft); refresh(); updateSpeed();
+  return {node, refresh, closeInput:split.close, dispose:split.dispose, configuration() {
+    const preset = selectedSpeed();
+    if (!(preset ? [fields.start] : Object.values(fields)).every(input => input.validity.valid)) {
+      showTempo(); validTempo();
+      throw Error('Check the highlighted tempo setting.');
     }
     const start = fields.start.valueAsNumber;
     const rules: RelayRules = preset ? {...preset, start} : {
       start, beats:fields.beats.valueAsNumber, minimum:fields.minimum.valueAsNumber,
       increase:fields.increase.valueAsNumber, maximum:fields.maximum.value ? fields.maximum.valueAsNumber : undefined,
     };
-    const seats = (quick() ? [slots[0]!] : slots.slice(1, Number(count.value)+1)).map((s,i) => {
-      s.pool.load(s.preset);
-      const preset = playablePreset(s.pool.selected(), s.input);
-      if (!preset) { edit(i); throw Error('Choose at least one note available for this input.'); }
-      return {name:s.name, input:s.input, preset:{...preset,instrument:s.instrument || undefined}};
+    const quick = mode === 'Quick Play';
+    const seats = (quick ? [slots[0]!] : slots.slice(1,Number(count.value)+1)).map((seat,i) => {
+      const preset = playingRange(seat);
+      if (!preset) {
+        openEditor(quick ? 0 : i+1);
+        throw Error('Choose at least one note available for this input.');
+      }
+      return {name:seat.name, input:seat.input, preset:{...preset,instrument:seat.instrument || undefined}};
     });
-    try {
-      localStorage.setItem(storageKey, JSON.stringify({mode, count:count.value, speed:speed.value,
-        fields:Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.value])),
-        slots:slots.map(({name,input,preset,instrument}) => ({name,input,preset,instrument}))}));
-    } catch { /* Settings still survive Play Again. */ }
-    return {players:relayRoster(seats,Number(count.value),quick(),slots.slice(1).map(s => s.name)), rules};
+    save();
+    return {players:relayRoster(seats,Number(count.value),quick,slots.slice(1).map(s => s.name)), rules};
   }};
 }

@@ -111,7 +111,7 @@ export function hotDogView(store: NotesStore) {
   node.append(setup.node,play,result,notice,cancel);
 
   function stop() {
-    held = false; exit.dismiss(); entry.closeFingeringTip();
+    held = false; exit.dismiss(); entry.closeFingeringTip(); setup.closeInput();
     session++; preparing = false; cancel.hidden = true;
     clearInterval(timer); click?.stop(); click = undefined; scheduledRole = undefined;
     if (audio) { audio.onstatechange = null; void audio.close().catch(() => {}); audio = undefined; }
@@ -120,7 +120,7 @@ export function hotDogView(store: NotesStore) {
     setup.node.inert = false; again.disabled = false;
   }
   function showSetup(info = '') {
-    stop(); setup.node.hidden = false; result.hidden = play.hidden = true; notice.textContent = info;
+    stop(); setup.refresh(); setup.node.hidden = false; result.hidden = play.hidden = true; notice.textContent = info;
   }
   function cue(notes: readonly number[], delay = 0) {
     if (!audio) return;
@@ -292,5 +292,5 @@ export function hotDogView(store: NotesStore) {
   window.addEventListener('pagehide',leave,{signal:events.signal});
   document.addEventListener('visibilitychange',() => { if (document.hidden) leave(); },{signal:events.signal});
   showSetup();
-  return {node, beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); entry.dispose(); dog.dispose(); }};
+  return {node, beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); setup.dispose(); entry.dispose(); dog.dispose(); }};
 }
