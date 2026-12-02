@@ -1714,3 +1714,25 @@ html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: ur
 .answer-input .answer.answer-unavailable, .keyboard-answers .piano-key:disabled { opacity: .45; cursor: default; }
 
 .arcade-instructions { margin: 0 0 .75rem; line-height: 1.45; overflow-wrap: anywhere; }
+
+:is(.memory-setup, .yard-setup) .preset-preview-scene,
+.relay-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(.5rem, 2vw, 1rem);
+}
+
+:is(.memory-setup, .yard-setup) .preset-preview-scene .preset-preview,
+.relay-preview .preset-preview {
+  flex: 1;
+  min-width: 0;
+}
+
+.notes-home .arcade-artwork {
+  --arcade-artwork-size: clamp(4.5rem, 14vw, 10rem);
+  --arcade-artwork-padding: calc(var(--arcade-artwork-size) * .07);
+  flex: none;
+  width: var(--arcade-artwork-size);
+  height: var(--arcade-artwork-size);
+}

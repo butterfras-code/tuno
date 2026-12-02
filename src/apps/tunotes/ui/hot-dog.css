@@ -6,7 +6,6 @@
 .relay .control { min-height: 48px; }
 .relay-fields .control { width: 100%; min-width: 0; }
 .relay-actions > button { flex: 1; }
-.relay-art { width: clamp(4rem,10vw,8rem); }
 .relay-bar, .relay-players { justify-content: space-between; }
 .relay-stats, .relay-next { font-weight: 650; }
 .relay-players { padding-top: .5rem; border-top: 1px solid var(--color-line); }
@@ -56,7 +55,8 @@
   gap: .5rem;
 }
 .relay-quick select { min-width: 0; }
-.relay-range { margin: .5rem auto 0; }
+.relay-preview { max-width: 36rem; margin: .5rem auto 0; }
+.relay-range { margin: 0; }
 .relay-range .range-endpoint { text-align: center; }
 .relay-range .endpoint-staff { max-height: 6rem; }
 .relay-selection { margin: .5rem 0 .75rem; text-align: center; overflow-wrap: anywhere; }

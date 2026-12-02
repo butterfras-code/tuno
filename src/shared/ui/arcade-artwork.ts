@@ -1,0 +1,27 @@
+import memory from '../../assets/uno-happy.svg';
+import memoryFireside from '../../assets/uno-happy-fireside.svg';
+import hotDog from '../../assets/launcher/hot-dog.svg';
+import hotDogFireside from '../../assets/launcher/hot-dog-fireside.svg';
+import yardGuard from '../../assets/launcher/yard-guard.svg';
+import yardGuardFireside from '../../assets/launcher/yard-guard-fireside.svg';
+import { pickAsset } from '../theme/assets.ts';
+import { subscribeTheme } from '../theme/state.ts';
+import { el } from './components.ts';
+import { onUnmount } from './unmount.ts';
+import './arcade-artwork.css';
+
+const artwork = {
+  memory: { default: memory, fireside: memoryFireside },
+  'hot-dog': { default: hotDog, fireside: hotDogFireside },
+  'yard-guard': { default: yardGuard, fireside: yardGuardFireside },
+};
+
+export function createArcadeArtwork(game: keyof typeof artwork) {
+  const image = el('img', 'arcade-artwork');
+  const variants = artwork[game];
+  image.dataset.game = game;
+  image.alt = '';
+  image.src = pickAsset(variants);
+  onUnmount(image, subscribeTheme(theme => { image.src = pickAsset(variants, theme); }));
+  return image;
+}

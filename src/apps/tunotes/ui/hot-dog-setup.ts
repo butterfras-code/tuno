@@ -1,4 +1,5 @@
 import { button, el, field, numberInput, select } from '../../../shared/ui/components.ts';
+import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { playablePreset, defaultPreset, instruments, instrumentPresets, normalizePreset } from '../domain/presets.ts';
 import { MAX_PLAYERS } from '../engine/multiplayer.ts';
 import { relayRoster, speedPresets, type RelayRules } from '../engine/hot-dog.ts';
@@ -177,8 +178,10 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   });
   const actions = el('div','activity-setup-toolbar relay-toolbar'); actions.append(choose,split.node);
   const rangePreview = el('div','preset-preview range-grid relay-range');
+  const preview = el('div','relay-preview');
+  preview.append(rangePreview, createArcadeArtwork('hot-dog'));
   const selection = el('p','relay-selection muted'); selection.setAttribute('role','status');
-  node.append(actions,players,rangePreview,selection,settings,picker.node,editor,namesDialog,pace);
+  node.append(actions,players,preview,selection,settings,picker.node,editor,namesDialog,pace);
 
   function save() {
     try {

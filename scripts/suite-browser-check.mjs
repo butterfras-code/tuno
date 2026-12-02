@@ -166,12 +166,17 @@ try {
   const games = page.getByRole('navigation', {name:'Arcade games'});
   assert.deepEqual(await games.getByRole('heading').allTextContents(), ['Uno Says', 'Hot Dog', 'Yard Guard']);
   assert.equal(await games.getByRole('link').count(), 3);
-  await games.getByRole('link', {name:'Play Hot Dog'}).click();
-  await page.getByRole('button', {name:'Start relay'}).waitFor();
-  await page.goBack();
-  await games.getByRole('link', {name:'Play Yard Guard'}).click();
-  await page.getByRole('button', {name:'Start game'}).waitFor();
-  await page.goBack();
+  for (const [name, start] of [['Uno Says', 'Start game'], ['Hot Dog', 'Start relay'], ['Yard Guard', 'Start game']]) {
+    const card = games.getByRole('link', {name:`Play ${name}`});
+    const cardArtwork = await card.locator('img').getAttribute('src');
+    await card.click();
+    await page.getByRole('button', {name:start}).waitFor();
+    const artwork = page.locator('.arcade-artwork');
+    assert.ok(await artwork.isVisible(), `${name} shows Uno on setup`);
+    assert.ok(await artwork.getAttribute('src') === cardArtwork, `${name} reuses its card image`);
+    await artwork.evaluate(image => image.decode());
+    await page.goBack();
+  }
   await page.getByRole('link', {name:'← Practice tools'}).click();
   assert.equal(new URL(page.url()).pathname, '/');
   assert.deepEqual(errors, []);

@@ -1,6 +1,7 @@
 import { endRun } from './end-run.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
+import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { noteFrequency, writtenToConcert } from '../../../music/pitch.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { chromatic, pitchLabel } from '../domain/notation.ts';
@@ -166,6 +167,7 @@ export function yardGuardView(store: NotesStore) {
   const setup = el('section', 'yard-setup practice-layout');
   const picker = presetSetup(store, 'yard-guard-', undefined, true, true);
   picker.setupPresentation(true);
+  picker.companion.append(createArcadeArtwork('yard-guard'));
   picker.rangeContext('Yard Guard');
   picker.rangeTrigger.textContent = 'Choose notes';
 
@@ -250,10 +252,6 @@ export function yardGuardView(store: NotesStore) {
   multiplierPreview.setAttribute('role', 'status');
 
   setupOptions.append(timer.node, adaptiveBtn, multiplierPreview);
-
-  const setupDog = animatedUno();
-  setupDog.pose('rest');
-  picker.companion.append(setupDog.node);
 
   const instructions = el('p', 'arcade-instructions',
     'Those pesky squirrels are pelting Uno and his friends with acorns! Read notes to earn treats and power up their barks to chase the squirrels away.');
@@ -562,7 +560,6 @@ export function yardGuardView(store: NotesStore) {
     result.hidden = true;
     notice.textContent = '';
     delete notice.dataset.tone;
-    setupDog.pose('rest');
     syncSetupControls();
   }
 
@@ -898,7 +895,6 @@ export function yardGuardView(store: NotesStore) {
       split.dispose();
       entry.dispose();
       scene.dispose();
-      setupDog.dispose();
       resultDog.dispose();
     },
   };

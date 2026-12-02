@@ -57,24 +57,6 @@ body:has(#home.yard-guard-playing) .theme-garland {
   width: 100%;
 }
 
-.yard-setup .preset-preview-scene {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.yard-setup .preset-preview {
-  flex: 1;
-  min-width: 0;
-}
-
-.yard-setup .preset-preview-companion .uno {
-  width: clamp(5rem, 12vw, 9.5rem);
-  height: auto;
-  aspect-ratio: 1;
-}
-
 .yard-setup-options {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -756,10 +738,6 @@ body:has(#home.yard-guard-playing) .theme-garland {
 
   .yard-setup .activity-setup-toolbar {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .yard-setup .preset-preview-scene {
-    flex-wrap: wrap;
   }
 
   .yard-play {

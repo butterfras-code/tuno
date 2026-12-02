@@ -28,7 +28,6 @@ try {
   const startBtn = page.getByRole('button', { name: 'Start game' });
   await startBtn.waitFor();
 
-  assert.ok(await page.locator('.yard-setup .uno-rest .uno-window-sky').isVisible());
   assert.equal(await page.locator('.yard-result .uno-rest .uno-window-sky').count(), 1);
 
   // Verify Mic is hidden in input configuration popover.

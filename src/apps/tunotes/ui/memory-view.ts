@@ -2,6 +2,7 @@ import { endRun } from './end-run.ts';
 import { createReferenceTone } from '../../../shared/audio/tone.ts';
 import { noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.ts';
 import { el } from '../../../shared/ui/components.ts';
+import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
 import { chromatic, pitchLabel, spelling, type WrittenPitch } from '../domain/notation.ts';
@@ -29,6 +30,7 @@ export function memoryView(store: NotesStore) {
   const setup = el('section', 'memory-setup practice-layout');
   const picker = presetSetup(store, 'memory-', undefined, false, true);
   picker.setupPresentation(true);
+  picker.companion.append(createArcadeArtwork('memory'));
   picker.rangeContext('Uno Says');
   picker.rangeTrigger.textContent = 'Choose notes';
   const tools = el('div', 'activity-setup-toolbar');
@@ -157,7 +159,7 @@ export function memoryView(store: NotesStore) {
     reset(); node.dataset.phase = 'setup';
     setup.hidden = false; play.hidden = result.hidden = true;
     setup.inert = false; retry.disabled = false;
-    picker.companion.append(dog.node); dog.pose('rest');
+    dog.pose('rest');
     syncSetup(); notice.textContent = message;
   }
   function describe(answer: NoteAnswer) {
@@ -269,7 +271,7 @@ export function memoryView(store: NotesStore) {
       offset = useMic ? Number(mic.transpositionOffset) : instruments.find(i => i.id === instrument)?.transpose ?? 0;
       scoreKey = 'tunotes:memory-best:' + JSON.stringify([preset.instrument ?? '', input.mode, input.mode === 'instrument' ? input.selectedInstrument.value : offset, preset.pool.map(pitchLabel).sort()]);
       notice.textContent = ''; setup.hidden = result.hidden = true; play.hidden = false; setup.inert = false;
-      panel.append(dog.node); game = nextGame;
+      game = nextGame;
       const begin = () => {
         nextGame.start(performance.now());
         render(); heading.focus(); frame = requestAnimationFrame(tick);
