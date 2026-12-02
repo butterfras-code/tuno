@@ -129,7 +129,7 @@ export function practiceView(store: NotesStore, shared = false) {
   refreshPreferences(); refreshSettingsSummary();
   let shownPresetId = store.data.configuration.presetId;
   const answers = noteEntry((answer, token) => submit(answer, token), {
-    fingering: true, shared, onMethodChange: () => resetGestures(),
+    fingering: true, shared, onMethodChange: () => { resetGestures(); queueMicrotask(showFingeringTip); },
     currentPitch: () => session?.inputPitch, timedPrompts: () => Boolean(session?.auto),
     guidance: () => { try { return storage ? storage.getItem(guidanceKey) !== 'false' : keyboardGuidance; } catch { return keyboardGuidance; } }, showKeySignature: () => store.data.configuration.showKeySignature,
     disableGuidance: () => setGuidance(false),
@@ -188,6 +188,7 @@ export function practiceView(store: NotesStore, shared = false) {
   const coaching = el('p'); coaching.id = 'recommendation';
   const accuracy = (s: Practice) => s.accuracy === null ? '—' : `${Math.round(s.accuracy * 100)}%`;
   const showSetup = () => {
+    answers.closeFingeringTip();
     const hadActive = Boolean(session || introduction);
     stopClick(); setupUI.select('notes');
     closePreview(); answerNotice.clear(); if (session) { session.finish(); store.endRound(session); } session = undefined;
@@ -338,6 +339,21 @@ export function practiceView(store: NotesStore, shared = false) {
     if (session.auto && session.state === 'running') { answerNotice.show('Try again',false); return; }
     showAnswer(previousAnnouncement);
   };
+  let tipSession: Practice | undefined;
+  function showFingeringTip() {
+    if (!session || session === tipSession || play.hidden || node.hidden || session.state === 'finished' || !answers.isFingering) return;
+    const started = session;
+    const wasPaused = started.state === 'paused';
+    if (answers.showFingeringTip(() => {
+      if (session !== started) return;
+      if (!wasPaused) started.resume();
+      resetGestures(); inputSince = performance.now(); render();
+      if (started instanceof Challenge) scene.focus(); else answers.focus();
+    })) {
+      started.pause(); stopClick(); render();
+    }
+    tipSession = started;
+  }
   const start = async () => {
     if (startButton.disabled) return;
     startControl.close();
@@ -372,6 +388,7 @@ export function practiceView(store: NotesStore, shared = false) {
       heading.textContent = `${rules ? `${store.profile()?.name ?? 'Player 1'} · ` : ''}${session.preset.name}`; dog.pose('rest'); dog.look(false); dog.tail(0, false);
       node.dataset.screen = 'playing';
       setup.hidden = true; result.hidden = true; play.hidden = false; render(); if (rules) scene.focus(); else heading.focus();
+      showFingeringTip();
     };
     if (showIntro && activity === 'practice') {
       node.dataset.screen = 'intro';

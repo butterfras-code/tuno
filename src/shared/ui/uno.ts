@@ -2,6 +2,7 @@ import { artwork, group } from './dog-artwork.ts';
 import { onUnmount } from './unmount.ts';
 import happyAsset from '../../assets/uno-happy.svg';
 import begAsset from '../../assets/uno-beg.svg';
+import windowAsset from '../../assets/uno-window.svg';
 import restAsset from '../../assets/uno-rest.svg';
 import leftAsset from '../../assets/uno-head-left.svg';
 import boneAsset from '../../assets/pitch-bone.svg';
@@ -69,6 +70,7 @@ export function animatedUno() {
   rest.setAttribute('class', 'uno-rest');
   rest.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   attachUnoCostumes({ frontHead: front, leftHead: left.firstElementChild!, sitBody: collar, restRoot: rest.firstElementChild! });
+  rest.prepend(artwork(windowAsset));
   attachBegCostume(beg);
   const bone = el('img', 'uno-reward');
   Object.assign(bone, { src: pickAsset(rewardBones), alt: '', draggable: false });

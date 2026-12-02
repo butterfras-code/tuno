@@ -40,7 +40,12 @@ try {
     const startBox = await startingTempo.boundingBox(), speedBox = await speed.boundingBox();
     assert.ok(startBox && speedBox && Math.abs(startBox.y - speedBox.y) <= 1 && startBox.x + startBox.width < speedBox.x,
       profile.id + ' starting tempo and speed increase share a row');
+    assert.deepEqual(await page.locator('.relay-range output').allTextContents(),['E4','F5']);
     await capture(profile,'setup');
+    await page.getByRole('button',{name:'Edit player names'}).click();
+    await page.getByRole('dialog',{name:'Player names'}).waitFor();
+    await capture(profile,'names');
+    await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'Choose notes',exact:true}).click();
     const dialog = page.locator('dialog[open]');
     await dialog.waitFor();
@@ -59,6 +64,8 @@ try {
     await capture(profile,'play');
     // Default treble range contains natural notes only.
     await (await wrongNatural(play)).click();
+    await play.getByText('Player 1 Eliminated',{exact:true}).waitFor();
+    await capture(profile,'elimination');
     await page.getByRole('heading',{name:'Player 2 wins!'}).waitFor();
     await capture(profile,'results');
     await page.getByRole('button',{name:'Play Again'}).click();
@@ -73,7 +80,7 @@ try {
   const editPlayer = i => page.getByRole('button',{name:'Edit Player '+i,exact:true}).click();
   const done = () => page.getByRole('button',{name:'Done',exact:true}).click();
   await editPlayer(1);
-  await page.getByLabel('Player name').fill('Jordan');
+  await page.getByLabel('Player name',{exact:true}).fill('Jordan');
   async function onlyNote(label) {
     const pool = page.locator('.relay-setup .memory-pool');
     if (!await pool.evaluate(details => details.open)) await pool.locator('summary').click();
@@ -87,7 +94,7 @@ try {
   await page.getByLabel('Choose player').selectOption('1');
   await editPlayer(2);
   assert.match(await page.locator('.relay-editor .memory-pool summary').textContent(),/1 of/);
-  await page.getByLabel('Player name').fill('Riley');
+  await page.getByLabel('Player name',{exact:true}).fill('Riley');
   await page.getByRole('combobox',{name:'Instrument',exact:true}).selectOption('trumpet-bb');
   await onlyNote('C4');
   await page.getByLabel('Input method').selectOption('mic'); await done();
@@ -137,6 +144,12 @@ try {
   assert.deepEqual(clicks.map(c => c[1]),[1500,1000,1500], 'beat one, regular beat, next player’s beat one');
   assert.ok(Math.abs(clicks[2][0]-clicks[1][0]-60/74) < .00001, 'accent stays on the continuous clock');
   await page.evaluate(() => { window.hz = 233.08188; }); // Sounding B-flat 3, written trumpet C4.
+  await page.getByRole('heading',{name:'Pass to Jordan',exact:true}).waitFor();
+  for (const profile of viewportProfiles) {
+    await page.setViewportSize(profile.viewport);
+    await capture(profile,'round-handoff');
+  }
+  await page.getByRole('button',{name:'Continue',exact:true}).click();
   await page.getByRole('heading',{name:'Jordan',exact:true}).waitFor();
   await page.getByText('Andante Airedale',{exact:true}).waitFor();
   assert.match(await play.locator('.relay-stats').textContent(),/Round 2 · 79 BPM/);
@@ -167,13 +180,29 @@ try {
   await page.getByRole('combobox',{name:'Instrument',exact:true}).selectOption('trumpet-bb');
   await onlyNote('E4');
   await page.getByLabel('Input method').selectOption('trumpet-bb'); await done();
-  await go.click(); await play.locator('.notehead').waitFor();
+  assert.deepEqual(await page.locator('.relay-range output').allTextContents(),['E4','E4']);
+  await page.getByRole('button',{name:'Edit player names'}).click();
+  const namesDialog = page.getByRole('dialog',{name:'Player names'});
+  await namesDialog.getByLabel('Player 1').fill('Casey');
+  await namesDialog.getByLabel('Player 2').fill('Robin');
+  await namesDialog.getByRole('button',{name:'Done'}).click();
+  await go.click();
+  const tip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
+  await tip.waitFor();
+  assert.equal(await play.locator('.notehead').count(),0,'no turn starts under the fingering splash');
+  await tip.getByRole('button',{name:'Adjust input'}).click();
+  const adjusting = page.getByRole('dialog',{name:'Adjust input',exact:true});
+  await adjusting.getByRole('group',{name:'Finger arrangement position'}).press('ArrowRight');
+  assert.equal(await play.locator('.notehead').count(),0);
+  await adjusting.getByRole('button',{name:'Done & play'}).click();
+  await play.locator('.notehead').waitFor();
+  await page.getByRole('heading',{name:'Casey',exact:true}).waitFor();
   await page.keyboard.down('j'); await page.keyboard.down('k');
-  await page.getByRole('heading',{name:'Player 2',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Robin',exact:true}).waitFor();
   await page.keyboard.up('j'); await page.keyboard.up('k');
   await page.keyboard.down('j'); // Let the unfinished chord settle as a wrong answer.
-  await page.getByRole('heading',{name:'Player 1 wins!'}).waitFor(); await page.keyboard.up('j');
-  assert.match(await page.locator('.relay-result li').textContent(),/Player 2 · Wrong note/);
+  await page.getByRole('heading',{name:'Casey wins!'}).waitFor(); await page.keyboard.up('j');
+  assert.match(await page.locator('.relay-result li').textContent(),/Robin · Wrong note/);
   await page.locator('.relay-result').getByRole('button',{name:'Change Settings'}).click();
   await page.getByRole('button',{name:'Notes per player',exact:true}).click();
   const add = page.getByRole('button',{name:'Add player',exact:true});
@@ -183,11 +212,12 @@ try {
   assert.equal(await page.getByLabel('Choose player').locator('option').count(),2);
   await add.click(); await done();
   await page.getByLabel('Choose player').selectOption('0'); await editPlayer(1);
-  await page.getByLabel('Player name').fill('W'.repeat(40)); await done();
+  await page.getByLabel('Player name',{exact:true}).fill('W'.repeat(40)); await done();
   await page.getByLabel('Choose player').selectOption('1');
   await editPlayer(2); await page.getByLabel('Input method').selectOption('names'); await done();
   await page.setViewportSize(viewportProfiles.find(p => p.id === 'narrow').viewport);
   await go.click(); await play.locator('.notehead').waitFor();
+  await play.getByText('Robin is up in 4',{exact:true}).waitFor();
   await page.locator('.relay-result').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'long player name in elimination feedback');
   // A wrong note scored on touch-down must not click a newly revealed result action.

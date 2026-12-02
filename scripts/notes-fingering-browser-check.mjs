@@ -20,7 +20,20 @@ const selectInstrument = async (page, value) => {
   const picker=page.getByRole('dialog',{name:'Choose instrument',exact:true});
   await picker.locator(`[data-instrument="${value}"]`).click();
 };
+async function acknowledgeTip(page) {
+  const tip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
+  if (await tip.isVisible()) {
+    assert.ok(await tip.evaluate(cover => {
+      const panel = cover.closest('.input-workspace').getBoundingClientRect();
+      const bounds = cover.getBoundingClientRect();
+      return ['top','bottom','left','right'].every(edge => Math.abs(panel[edge] - bounds[edge]) < 1);
+    }), 'the splash covers the entire input workspace');
+    await tip.getByRole('button',{name:'Don’t show again'}).click();
+    assert.equal(await page.evaluate(() => localStorage.getItem('tunotes:fingering-tip-dismissed')),'true');
+  }
+}
 const chooseMethod = async (page, value) => {
+  await acknowledgeTip(page);
   if (value==='names') {
     await page.getByRole('group', {name:'Answer method',exact:true}).getByRole('button', {name:'Note Names',exact:true}).click();
     return;
@@ -30,6 +43,7 @@ const chooseMethod = async (page, value) => {
   const picker=page.getByRole('dialog',{name:'Choose instrument',exact:true});
   const current=await picker.locator('[aria-pressed="true"]').getAttribute('data-instrument');
   await picker.locator(`[data-instrument="${current==='piano' ? 'trumpet-bb' : current}"]`).click();
+  await acknowledgeTip(page);
 };
 async function withAdjustment(page, action) {
   const opened = await page.getByRole('button',{name:'Adjust Input',exact:true}).isVisible();
@@ -59,13 +73,13 @@ async function checkHand(page, context) {
   const geometry = await page.locator('.fingering-panel').evaluate(panel => {
     const root = panel.querySelector('.fingering-input');
     const rect = el => { const r = el.getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}; };
-    return { stepX: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-x')), stepY: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-y')), scale: Number(getComputedStyle(root).getPropertyValue('--hand-scale') || 1), vertical: !!root.closest('.play-stage--grip'), flipped: root.dataset.flipped === 'true',
+    return { targetSize: Number(getComputedStyle(root).getPropertyValue('--finger-target-size')) || 64, stepX: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-x')), stepY: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-y')), scale: Number(getComputedStyle(root).getPropertyValue('--hand-scale') || 1), vertical: !!root.closest('.play-stage--grip'), flipped: root.dataset.flipped === 'true',
       controls: [...panel.querySelectorAll('button')].filter(el => el.checkVisibility() && !(el.classList.contains('fingering-valve') && panel.querySelector('.fingering-resize-outline:not([hidden])'))).map(el => ({...rect(el),label:el.getAttribute('aria-label') || el.textContent, finger:el.classList.contains('fingering-valve')})),
       fingers: [...root.querySelectorAll('.fingering-valve')].map(rect) };
   });
   const { controls, fingers, vertical, flipped, scale } = geometry;
   for (const [i,a] of controls.entries()) {
-    assert.ok(!a.finger || a.w >= 47 && a.h >= 47 && Math.abs(a.w - 64 * scale) < 0.75, `${context}: touch target ${JSON.stringify(a)}`);
+    assert.ok(!a.finger || a.w >= 47 && a.h >= 47 && Math.abs(a.w - geometry.targetSize * scale) < 0.75, `${context}: touch target ${JSON.stringify(a)}`);
     for (const b of controls.slice(i+1)) {
       const overlapX = Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
       const overlapY = Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
@@ -654,8 +668,11 @@ try {
     await page.setViewportSize({width:360,height:740});
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     const cdp = await page.context().newCDPSession(page);
-    const point = async (n,id) => { const b=await page.getByRole('button',{name:'Valve '+n,exact:true}).boundingBox(); return {x:b.x+b.width/2,y:b.y+b.height/2,id}; };
-    const a=await point(1,10), b=await point(2,11);
+    const point = async (n,part,id) => {
+      const b=await page.getByRole('button',{name:'Valve '+n,exact:true}).locator(part).boundingBox();
+      return {x:b.x+b.width/2,y:b.y+b.height/2,id};
+    };
+    const a=await point(1,'.valve-cap',10), b=await point(2,'.valve-stem',11);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});
     await page.waitForTimeout(70);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a,b]});
@@ -739,7 +756,6 @@ try {
     assert.equal(await control.locator('kbd').textContent(),key,`${label}: visible shortcut matches the mirrored keyboard`);
     assert.equal(await control.getAttribute('aria-keyshortcuts'),key);
   }
-  assert.equal(await page.locator('.fingering-help').textContent(), 'Hold fingers for best experience');
   // All horn key chords reach the held state, regardless of trigger press order or Flip.
   for (const triggerFirst of [true,false]) {
     await adjustmentClick(page, 'Flip finger order');

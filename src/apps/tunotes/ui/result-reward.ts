@@ -31,6 +31,7 @@ export function resultReward() {
     node,
     update(treats: number, pose: 'treat' | 'rest' | 'happy') {
       currentPose = pose;
+      image.dataset.pose = pose;
       syncArtwork();
       image.alt = pose === 'treat' ? 'Uno sitting with a treat' : pose === 'rest' ? 'Uno sleeping' : 'Uno sitting happily';
       total.textContent = `${treats} ${treats === 1 ? 'treat' : 'treats'} earned this session`;

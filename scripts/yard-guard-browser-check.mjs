@@ -28,6 +28,9 @@ try {
   const startBtn = page.getByRole('button', { name: 'Start game' });
   await startBtn.waitFor();
 
+  assert.ok(await page.locator('.yard-setup .uno-rest .uno-window-sky').isVisible());
+  assert.equal(await page.locator('.yard-result .uno-rest .uno-window-sky').count(), 1);
+
   // Verify Mic is hidden in input configuration popover.
   await page.getByRole('button', { name: /Input method:/ }).click();
   const inputPopover = page.getByRole('dialog', { name: 'Answer with' });
@@ -67,6 +70,10 @@ try {
     const play = page.locator('.yard-play');
     await play.locator('.queue-note--active').waitFor();
     await page.evaluate(() => scrollTo(0, 0));
+
+    const unoRest = play.locator('.yard-pack-dog[data-member="Uno"] .yard-pack-rest');
+    assert.equal(await unoRest.count(), 1);
+    assert.equal(await unoRest.locator('.uno-window-sky').count(), 0, 'bonked Uno rests outdoors');
 
     const queueCount = await play.locator('.queue-note').count();
     assert.ok(queueCount >= 4, `${profile.id} queue should show >=4 notes (saw ${queueCount})`);
@@ -169,6 +176,15 @@ try {
   const play = page.locator('.yard-play');
   assert.equal(await play.locator('.note-entry').getAttribute('data-input-method'), 'fingering');
 
+  const tip = play.getByRole('dialog',{name:'Make it feel like your instrument'});
+  await tip.waitFor();
+  assert.ok(await play.locator('.yard-pause-overlay').isVisible());
+  await tip.getByRole('button',{name:'Adjust input'}).click();
+  const guide = play.getByRole('dialog',{name:'Adjust input',exact:true});
+  await guide.getByRole('slider',{name:'Finger arrangement size'}).press('ArrowLeft');
+  assert.ok(await play.locator('.yard-pause-overlay').isVisible());
+  assert.equal(await play.locator('.fingering-valve:enabled').count(),0);
+  await guide.getByRole('button',{name:'Done & play'}).click();
   const overlay = play.locator('.yard-pause-overlay');
   const valves = play.locator('.fingering-valve');
   const open = play.getByRole('button', { name: 'Open (Space)' });
@@ -227,6 +243,8 @@ try {
   await play.getByRole('button', { name: 'End run' }).click();
   await page.getByRole('dialog', { name: 'End this run?' }).getByRole('button', { name: 'End run' }).click();
   await startBtn.click();
+  await tip.waitFor();
+  await tip.getByRole('button',{name:'Don’t show again'}).click();
   await size.waitFor({ state: 'hidden' });
   assert.equal(await open.isEnabled(), true);
 

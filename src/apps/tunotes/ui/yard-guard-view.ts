@@ -258,7 +258,9 @@ export function yardGuardView(store: NotesStore) {
   setupDog.pose('rest');
   picker.companion.append(setupDog.node);
 
-  setup.append(setupTools, setupOptions, picker.node);
+  const instructions = el('p', 'arcade-instructions',
+    'Those pesky squirrels are pelting Uno and his friends with acorns! Read notes to earn treats and power up their barks to chase the squirrels away.');
+  setup.append(instructions, setupTools, setupOptions, picker.node);
 
   function syncSetupControls() {
     for (const [mode, btn] of timerButtons) {
@@ -548,7 +550,7 @@ export function yardGuardView(store: NotesStore) {
   }
 
   function showSetup() {
-    exit.dismiss();
+    exit.dismiss(); entry.closeFingeringTip();
     session++;
     stopLoop();
     closeAudio();
@@ -833,6 +835,9 @@ export function yardGuardView(store: NotesStore) {
     lastFrameAt = performance.now();
     frame = requestAnimationFrame(tick);
     entry.focus();
+    if (entry.showFingeringTip(() => { resumeRun(); renderPlay(); entry.focus(); })) {
+      pauseRun(); renderPlay();
+    }
   }
 
   const events = new AbortController();

@@ -14,6 +14,15 @@ function game(n = 3, rules: RelayRules = speedPresets.Classic) {
 function pass(g: HotDog) { g.answer(g.pitch,g.prompt,g.opened + 1); }
 function miss(g: HotDog) { g.answer(parsePitch('D4'),g.prompt,g.opened + 1); }
 
+function countIn(g: HotDog) {
+  const prompt = g.prompt;
+  for (const beat of [4,3,2,1]) {
+    assert.deepEqual([g.phase,g.countdown,g.prompt], ['eliminated',beat,prompt]);
+    pass(g);
+    g.beat();
+  }
+}
+
 test('quick seats share settings and custom seats retain their instrument, input and exact pool', () => {
   const quick = relayRoster([seat],8,true);
   assert.deepEqual(quick.map(p => p.name),Array.from({length:8},(_,i) => 'Player '+(i+1)));
@@ -31,12 +40,12 @@ test('early pass opens on next continuous beat with a fresh window; wrong answer
   g.beat(); assert.deepEqual([g.opened,g.deadline,g.left,g.active],[2000,6000,4,1]);
   g.answer(g.pitch,1,2010); assert.equal(g.phase,'playing');
   miss(g); miss(g); assert.deepEqual(g.eliminated,[{seat:1,reason:'Wrong note',expected:'C4',entered:'D'}]);
-  g.beat(); assert.deepEqual([g.active,g.round],[2,1]); pass(g); g.beat();
+  countIn(g); assert.deepEqual([g.active,g.round],[2,1]); pass(g); g.beat();
   assert.deepEqual([g.active,g.next,g.round],[0,2,2]);
 });
-test('timeout at boundary hands off; victory freezes the clock and restarting resets the roster', () => {
+test('timeout starts a four-beat handoff; victory freezes the clock and restarting resets the roster', () => {
   const g = game(); for (let i=0; i<=4; i++) g.beat();
-  assert.deepEqual([g.active,g.opened,g.deadline],[1,4000,8000]); miss(g);
+  countIn(g); assert.deepEqual([g.active,g.opened,g.deadline],[1,8000,12000]); miss(g); countIn(g);
   assert.deepEqual(g.eliminated.map(e => e.seat),[0,1]); assert.equal(g.next,2);
   const time = g.nextBeat; g.beat(); pass(g); assert.equal(g.nextBeat,time);
   const restarted = new HotDog(g.players,g.rules,200); restarted.beat();
@@ -50,7 +59,8 @@ test('bounded pre-deadline attacks settle across a beat; late, abandoned and pre
       assert.deepEqual([g.left,g.prompt,g.nextBeat],[0,1,5000]);
       g.answer(correct ? g.pitch : parsePitch('D4'),1,3999+limit,attack);
       assert.equal(g.eliminated.length,correct ? 0 : 1);
-      g.beat(); assert.deepEqual([g.prompt,g.opened,g.left],[2,5000,4]);
+      if (correct) g.beat(); else countIn(g);
+      assert.deepEqual([g.prompt,g.opened,g.left],[2,correct ? 5000 : 8000,4]);
       g.answer(g.pitch,1,5001,attack); assert.equal(g.phase,'playing');
     }
   }
@@ -60,7 +70,7 @@ test('bounded pre-deadline attacks settle across a beat; late, abandoned and pre
   for (const onset of [3999,4000]) {
     const g = game(2); for (let i=0; i<4; i++) g.beat();
     g.beat({onset,limit:120}); g.expire(4120,{onset,limit:120});
-    assert.equal(g.phase,'over'); assert.equal(g.eliminated[0]?.reason,'Time ran out');
+    countIn(g); assert.equal(g.phase,'over'); assert.equal(g.eliminated[0]?.reason,'Time ran out');
   }
 });
 test('tempo changes once on the first eligible round boundary, including oversized rotations', () => {
@@ -69,18 +79,19 @@ test('tempo changes once on the first eligible round boundary, including oversiz
     const turns = Math.ceil(8/n)*n;
     for (let i=0; i<turns; i++) { g.beat(); assert.equal(g.bpm,60); pass(g); }
     const boundary = g.nextBeat; g.beat();
-    assert.deepEqual([g.bpm,g.active,g.round],[65,0,1+turns/n]);
-    assert.ok(Math.abs(g.nextBeat-boundary-60000/65) < 1e-8);
+    assert.deepEqual([g.bpm,g.active,g.round],[70,0,1+turns/n]);
+    assert.ok(Math.abs(g.nextBeat-boundary-60000/70) < 1e-8);
   }
 });
 test('shorter rounds after elimination still meet the turn minimum; each cycle starts fresh', () => {
   const g = game(4);
   for (let i=0;i<10;i++) {
-    g.beat(); assert.equal(g.bpm,60); if (i===1) miss(g); else pass(g);
+    if (g.phase === 'eliminated') countIn(g); else g.beat();
+    assert.equal(g.bpm,60); if (i===1) miss(g); else pass(g);
   }
-  g.beat(); assert.deepEqual([g.round,g.bpm,g.remaining],[4,65,3]);
-  for (let i=0;i<9;i++) { assert.equal(g.bpm,65); pass(g); g.beat(); }
-  assert.equal(g.bpm,70);
+  g.beat(); assert.deepEqual([g.round,g.bpm,g.remaining],[4,70,3]);
+  for (let i=0;i<9;i++) { assert.equal(g.bpm,70); pass(g); g.beat(); }
+  assert.equal(g.bpm,80);
 });
 test('speed presets, custom caps, and badge boundaries use actual BPM', () => {
   for (const rules of Object.values(speedPresets)) {
@@ -133,13 +144,32 @@ test('each turn starts with a downbeat on the existing clock, including settled 
   assert.deepEqual([g.opened,g.left,g.nextClick()],[handoff,4,'beat']);
   g.beat(); g.beat(); g.beat();
   const pending = {onset:g.deadline-25,limit:120};
-  assert.equal(g.nextClick(),'accent'); // Timeout with another surviving player.
-  assert.equal(g.nextClick(pending),'beat');
+  assert.equal(g.nextClick(),'beat');
   g.beat(pending);
   g.answer(g.pitch,g.prompt,g.deadline+50,pending);
   assert.equal(g.nextClick(),'accent');
   g.beat(); miss(g);
-  assert.equal(g.nextClick(),'accent');
+  assert.equal(g.nextClick(),'beat');
+  countIn(g);
   g.beat(); g.beat(); g.beat(); g.beat();
-  assert.equal(g.nextClick(),'silent'); // The timeout would end the game.
+  assert.equal(g.countdown,4);
+  g.beat(); g.beat(); g.beat();
+  assert.equal(g.nextClick(),'silent'); // The winner screen follows this count.
+});
+
+test('round handoffs wait for confirmation and skip applies to the rest of the run', () => {
+  const g = game(3);
+  g.roundHandoffs = true;
+  g.beat(); pass(g); g.beat(); pass(g); g.beat(); miss(g);
+  for (let i = 0; i < 3; i++) g.beat();
+  assert.equal(g.nextClick(),'silent');
+  g.beat(); assert.deepEqual([g.phase,g.round,g.next],['handoff',1,0]);
+  g.beat(); assert.equal(g.prompt,3);
+  g.continueRound(100000,false);
+  assert.equal(g.nextClick(),'accent');
+  g.beat(); assert.deepEqual([g.opened,g.round,g.active],[100000,2,0]);
+  pass(g); g.beat(); pass(g); g.beat(); assert.equal(g.phase,'handoff');
+  g.continueRound(200000,true);
+  g.beat(); pass(g); g.beat(); pass(g); g.beat();
+  assert.deepEqual([g.phase,g.round,g.active],['playing',4,0]);
 });

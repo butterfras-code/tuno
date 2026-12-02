@@ -36,10 +36,13 @@
 .relay-modes .control { justify-content: center; background: transparent; }
 .relay-setup .relay-modes .control[aria-pressed="true"] { color: var(--color-ink); background: var(--color-surface); box-shadow: 0 1px 4px var(--color-shadow); }
 .relay-quick, .relay-toolbar { display: grid; gap: .4rem; }
-.relay-quick { grid-template-columns: 1fr 1fr; align-items: end; }
+.relay-quick { display: flex; flex-wrap: wrap; align-items: center; }
+.relay-quick > button:last-child { margin-inline-start: auto; }
+.relay-range { margin: .65rem auto 0; }
+.relay-range .endpoint-staff { max-height: 6rem; }
 .relay-quick .field { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .relay-quick select { flex: 1; }
-.relay-quick button { min-width: 0; }
+.relay-quick button { min-width: 0; padding-inline: .65rem; }
 .relay-toolbar { grid-template-columns: minmax(0,2fr) minmax(0,1fr); margin-top: .4rem; }
 .relay-toolbar .control--primary { grid-column: 2; grid-row: 1 / span 2; }
 .relay-setup[data-quick="true"] .relay-toolbar .control--primary { grid-row: 1; }
@@ -59,3 +62,28 @@
 .relay-editor .field { display: grid; gap: .25rem; margin-bottom: .6rem; }
 .relay-editor > button { justify-content: center; width: 100%; margin-top: .75rem; }
 .relay-setup .preset-overview { display: none; }
+
+.relay-elimination {
+  position: fixed;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(26rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  display: grid;
+  gap: .5rem;
+  padding: 1rem;
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: 0 .4rem 1.5rem var(--color-shadow);
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.4rem, 4vw, 2.5rem);
+}
+.relay-elimination span { font-variant-numeric: tabular-nums; }
+
+.relay-handoff { display: grid; justify-items: center; gap: 1rem; padding: 2rem .5rem; text-align: center; }
+.relay-handoff h2 { margin: 0; font-size: clamp(1.75rem, 4vw, 3rem); overflow-wrap: anywhere; max-width: 100%; }
+.relay-handoff .control-row { justify-content: center; }

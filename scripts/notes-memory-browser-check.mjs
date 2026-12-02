@@ -214,6 +214,11 @@ try {
   await page.locator('.memory-pool button').filter({hasText:/^G4$/}).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.getByRole('button', {name:/Start game/}).click();
+  const fingerTip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
+  await fingerTip.waitFor();
+  await page.clock.runFor(5000);
+  assert.equal(await page.locator('.memory-view').getAttribute('data-phase'),'setup');
+  await fingerTip.getByRole('button',{name:'Play',exact:true}).click();
   await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
   await page.clock.runFor(1600);
   await page.keyboard.down('j'); await page.keyboard.down('k'); // Written E4 uses valves 1 and 2.

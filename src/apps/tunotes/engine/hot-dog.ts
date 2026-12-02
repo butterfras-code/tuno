@@ -7,17 +7,17 @@ import { displayNames, MAX_PLAYERS } from './multiplayer.ts';
 export interface RelayRules { start: number; beats: number; minimum: number; increase: number; maximum?: number }
 export const speedPresets = {
   Steady: { start: 60, beats: 4, minimum: 8, increase: 0 },
-  Gentle: { start: 60, beats: 4, minimum: 12, increase: 3 },
-  Classic: { start: 60, beats: 4, minimum: 8, increase: 5 },
-  Zoomies: { start: 60, beats: 4, minimum: 4, increase: 10 },
+  Gentle: { start: 60, beats: 4, minimum: 12, increase: 5 },
+  Classic: { start: 60, beats: 4, minimum: 8, increase: 10 },
+  Zoomies: { start: 60, beats: 4, minimum: 4, increase: 20 },
 } satisfies Record<string, RelayRules>;
 export interface RelaySeat { name: string; preset: Preset; input: string }
-export function relayRoster(seats: RelaySeat[], count: number, quick: boolean) {
+export function relayRoster(seats: RelaySeat[], count: number, quick: boolean, sharedNames: readonly string[] = []) {
   if (!Number.isInteger(count) || count < 2 || count > MAX_PLAYERS) throw Error('Choose 2–' + MAX_PLAYERS + ' players.');
   const players = Array.from({length: count}, (_, i) => {
     const seat = seats[quick ? 0 : i];
     if (!seat?.preset.pool.length) throw Error('Choose notes for every player.');
-    return {...seat, id: String(i), name: (!quick && seat.name.trim()) || 'Player ' + (i + 1)};
+    return {...seat, id: String(i), name: (quick ? sharedNames[i]?.trim() : seat.name.trim()) || 'Player ' + (i + 1)};
   });
   const names = displayNames(players);
   return players.map(p => ({...p, name: names.get(p.id)!}));
@@ -39,11 +39,14 @@ export class HotDog {
   prompt = 0;
   pitchIndex = 0;
   left = 0;
+  countdown = 0;
   opened = 0;
   deadline = 0;
   feedback = '';
   lastOutcome?: 'pass' | 'out';
-  phase: 'waiting' | 'playing' | 'over' = 'waiting';
+  roundHandoffs = false;
+  private confirmedRound = 0;
+  phase: 'handoff' | 'waiting' | 'eliminated' | 'playing' | 'over' = 'waiting';
   constructor(players: readonly RelaySeat[], rules: RelayRules, firstBeat: number, random = Math.random) {
     if (players.length < 2 || players.some(p => !p.preset.pool.length)) throw Error('Choose players and notes.');
     if (![rules.start, rules.beats, rules.minimum].every(n => Number.isSafeInteger(n) && n > 0)
@@ -69,17 +72,32 @@ export class HotDog {
       this.survivors = this.survivors.filter(i => i !== this.active);
     }
     this.feedback = this.player.name + (reason ? ' is out · ' + reason : ' passed Uno!');
-    this.phase = this.remaining === 1 ? 'over' : 'waiting';
+    this.countdown = reason ? 4 : 0;
+    this.phase = reason ? 'eliminated' : 'waiting';
   }
   eligible(attack: PendingAttack | undefined, now: number) {
     return !!attack && attack.onset >= this.opened && attack.onset < this.deadline && now >= attack.onset && now <= attack.onset + attack.limit;
   }
+  private get handoffDue() {
+    if (!this.roundHandoffs || this.rotation.length || this.remaining < 2 || this.confirmedRound === this.round) return false;
+    return this.phase === 'waiting' || (this.phase === 'eliminated' && this.countdown === 1);
+  }
+  continueRound(firstBeat: number, skipFuture: boolean) {
+    if (this.phase !== 'handoff') return;
+    this.confirmedRound = this.round;
+    this.roundHandoffs = !skipFuture;
+    this.clock = createTimeline(firstBeat / 1000);
+    this.phase = 'waiting';
+  }
   /** The next click stays on its scheduled boundary as the input decision changes. */
-  nextClick(attack?: PendingAttack): 'accent' | 'beat' | 'silent' {
-    if (this.phase === 'over') return 'silent';
+  nextClick(): 'accent' | 'beat' | 'silent' {
+    if (this.phase === 'over' || this.phase === 'handoff' || this.handoffDue) return 'silent';
+    if (this.phase === 'eliminated') {
+      if (this.countdown > 1) return 'beat';
+      return this.remaining === 1 ? 'silent' : 'accent';
+    }
     if (this.phase === 'waiting') return 'accent';
-    if (this.nextBeat < this.deadline || this.eligible(attack,this.nextBeat)) return 'beat';
-    return this.remaining > 2 ? 'accent' : 'silent';
+    return 'beat';
   }
   expire(now: number, attack?: PendingAttack) {
     if (this.phase === 'playing' && now >= this.deadline && !this.eligible(attack, now)) this.finish('Time ran out');
@@ -90,9 +108,17 @@ export class HotDog {
     if (now >= this.deadline && !this.eligible(attack, now)) { this.expire(now); return; }
     this.finish(acceptsNote(this.pitch, answer, this.player.preset.instrument) ? '' : 'Wrong note', answer);
   }
-  /** Called at each scheduled audio boundary. A timeout hands off on this boundary. */
+  /** Called at each scheduled audio boundary. A timeout starts the count at this boundary. */
   beat(attack?: PendingAttack) {
+    if (this.phase === 'handoff') return;
+    if (this.handoffDue) {
+      this.countdown = 0;
+      this.phase = 'handoff';
+      return;
+    }
     const time = this.nextBeat;
+    if (this.phase === 'eliminated' && --this.countdown === 0)
+      this.phase = this.remaining === 1 ? 'over' : 'waiting';
     this.expire(time, attack);
     if (this.phase === 'over') return;
     if (this.phase === 'waiting') {
@@ -108,9 +134,10 @@ export class HotDog {
       this.pitchIndex = Math.floor(this.random() * this.player.preset.pool.length);
       this.prompt++; this.opened = time; this.left = this.rules.beats;
       this.phase = 'playing';
-    } else this.left = Math.max(0, this.left - 1);
+    } else if (this.phase === 'playing') this.left = Math.max(0, this.left - 1);
     this.clock.next({tempo: this.bpm, beats: 1, subdivision: 1});
     // Derive expiry from the same accumulated boundaries as the audio clock.
+    if (this.phase !== 'playing') return;
     if (this.left === this.rules.beats) this.deadline = time + this.left * 60000 / this.bpm;
     if (this.left === 1) this.deadline = this.nextBeat;
   }

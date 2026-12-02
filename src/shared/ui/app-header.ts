@@ -10,7 +10,8 @@ export function createAppHeader(title: string, subtitle: string, parent = { labe
   const tools = el('a', 'control suite-tools', parent.label);
   tools.href = parent.href;
   const brand = el('div', 'brand');
-  brand.append(el('h1', 'wordmark', title), el('p', 'tagline', subtitle));
+  brand.append(el('h1', 'wordmark', title));
+  if (subtitle) brand.append(el('p', 'tagline', subtitle));
   header.append(tools, brand);
   prepareSuiteOffline();
   return header;

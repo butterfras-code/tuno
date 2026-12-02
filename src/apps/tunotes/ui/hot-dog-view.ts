@@ -60,7 +60,12 @@ export function hotDogView(store: NotesStore) {
   const stage = el('div','relay-stage');
   const dog = animatedUno(); const staff = el('div','relay-staff');
   const beats = el('strong','relay-beats');
-  stage.append(dog.node,staff,beats);
+  const popup = el('div','relay-elimination');
+  popup.setAttribute('role','status');
+  const eliminated = el('strong');
+  const countdown = el('span');
+  popup.append(eliminated,countdown);
+  stage.append(dog.node,staff,beats,popup);
   const message = el('p','relay-feedback'); message.setAttribute('role','status');
   const micHint = el('p','relay-mic','🎙 Play and hold the note');
   let held = false;
@@ -78,7 +83,22 @@ export function hotDogView(store: NotesStore) {
       held = false;
     }).catch(() => { if (audio === context) showSetup('Audio interrupted. Start again when ready.'); });
   });
-  play.append(bar,players,stage,message,entry.node,micHint,exit.button,exit.dialog);
+  const board = el('div');
+  board.append(bar,players,stage,message,entry.node,micHint);
+  const handoff = el('section','relay-handoff');
+  const passTo = el('h2');
+  passTo.tabIndex = -1;
+  const choices = el('div','control-row');
+  choices.append(button('Continue',() => continueRound(false),true),
+    button('Skip handoffs this game',() => continueRound(true)));
+  handoff.append(passTo,choices);
+  play.append(board,handoff,exit.button,exit.dialog);
+
+  function continueRound(skipFuture: boolean) {
+    if (!game || held || game.phase !== 'handoff') return;
+    game.continueRound(now()+100,skipFuture);
+    scheduleBeat();
+  }
   const result = el('section','memory-result relay-result');
   const winner = el('h2'); winner.tabIndex = -1;
   const finalStats = el('p');
@@ -91,7 +111,7 @@ export function hotDogView(store: NotesStore) {
   node.append(setup.node,play,result,notice,cancel);
 
   function stop() {
-    held = false; exit.dismiss();
+    held = false; exit.dismiss(); entry.closeFingeringTip();
     session++; preparing = false; cancel.hidden = true;
     clearInterval(timer); click?.stop(); click = undefined; scheduledRole = undefined;
     if (audio) { audio.onstatechange = null; void audio.close().catch(() => {}); audio = undefined; }
@@ -134,7 +154,19 @@ export function hotDogView(store: NotesStore) {
     if (g.feedback && g.feedback !== previousFeedback) {
       cue(g.lastOutcome === 'out' ? [262,175] : [659]); message.textContent = g.feedback;
     }
+    popup.hidden = g.phase !== 'eliminated';
+    beats.hidden = !popup.hidden;
+    if (!popup.hidden) {
+      eliminated.textContent = g.player.name + ' Eliminated';
+      countdown.textContent = (g.remaining === 1 ? 'Results in ' : g.players[g.next]!.name + ' is up in ') + g.countdown;
+    }
     if (g.phase === 'over') { victory(g); return; }
+    if (g.phase === 'handoff') {
+      board.hidden = true; handoff.hidden = false;
+      passTo.textContent = 'Pass to ' + g.players[g.next]!.name;
+      passTo.focus();
+      return;
+    }
     const token = {session, prompt:g.prompt};
     if (g.prompt !== previousPrompt) {
       keys.clear(); entry.resetGestures(); hold.beginWindow();
@@ -146,14 +178,18 @@ export function hotDogView(store: NotesStore) {
       entry.update(p.preset,token,false); entry.node.inert = false;
       title.textContent = p.name;
       staff.replaceChildren(renderStaff(g.pitch,clefForPitch(p.preset,g.pitch),p.preset.key,p.preset.keyless,store.data.configuration.showKeySignature));
-      if (g.prompt === 1) {
+      if (!handoff.hidden || g.prompt === 1) {
+        handoff.hidden = true;
+        board.hidden = false;
         title.focus({preventScroll:true});
+      }
+      if (g.prompt === 1) {
         if (play.getBoundingClientRect().bottom > innerHeight || play.getBoundingClientRect().top < 0)
           play.scrollIntoView({block:'start'});
         message.textContent = 'Play the note!';
       }
     }
-    if (g.phase === 'waiting') {
+    if (g.phase === 'waiting' || g.phase === 'eliminated') {
       keys.clear(); entry.update(g.player.preset,token,true); entry.node.inert = true;
     }
     next.textContent = 'Next · ' + g.players[g.next]!.name;
@@ -170,24 +206,18 @@ export function hotDogView(store: NotesStore) {
     }
     dog.pose(g.phase === 'waiting' ? 'wag' : 'beg'); if (beat) dog.nod();
   }
-  function scheduleBeat(attack = pending()) {
+  function scheduleBeat() {
     if (!game || !audio || game.phase === 'over') return;
-    const role = game.nextClick(attack);
+    const role = game.nextClick();
     if (role === scheduledRole) return;
     click?.stop(); click = undefined;
     scheduledRole = role;
     if (role !== 'silent') click = scheduleClick(audio,{time:game.nextBeat/1000, beat:0, part:0, downbeat:role === 'accent'},
       {accent:true, clickVolume:50, clickSound:'wood'});
   }
-  // A chord or letter can start settling immediately before the timeout click.
-  function refreshUpcomingClick() {
-    if (game && audio && now() < game.nextBeat) scheduleBeat();
-  }
-  for (const event of ['keydown','keyup','pointerdown','pointerup','pointercancel'])
-    document.addEventListener(event,refreshUpcomingClick,{signal:events.signal});
   function tick(attack = pending()) {
     const g = game;
-    if (held || !g || g.phase === 'over') return;
+    if (held || !g || g.phase === 'over' || g.phase === 'handoff') return;
     const t = now();
     const prompt = g.prompt, bpm = g.bpm, feedback = g.feedback, phase = g.phase;
     const due = t >= g.nextBeat;
@@ -197,7 +227,7 @@ export function hotDogView(store: NotesStore) {
       g.beat(attack);
     }
     g.expire(t,attack);
-    scheduleBeat(g.prompt === prompt ? attack : undefined);
+    scheduleBeat();
     if (due || g.phase !== phase) draw(prompt,bpm,feedback,due);
   }
   function submit(answer: NoteAnswer, prompt: number, attack?: PendingAttack) {
@@ -226,7 +256,6 @@ export function hotDogView(store: NotesStore) {
           const listening = !held && g?.phase === 'playing' && g.player.input === 'mic';
           // Track concert pitch across every handoff, including changes of instrument.
           const reading = hold.update(state.pitchUpdatedAt,state.liveHz,0,listening,state.micStatus === 'no-signal',state.rms);
-          refreshUpcomingClick();
           if (g && listening && reading.answer !== undefined) {
             const offset = instruments.find(i => i.id === g.player.preset.instrument)?.transpose ?? 0;
             submit({kind:'keyboard',note:reading.answer + offset,matchOctave:true},g.prompt,pending());
@@ -237,12 +266,26 @@ export function hotDogView(store: NotesStore) {
       if (session !== own) return;
       if (micError || audio.state !== 'running') throw Error(micError || 'Enable browser audio and start again.');
       audio.onstatechange = () => { if (!held && audio && audio.state !== 'running') showSetup('Audio interrupted. Start again when ready.'); };
-      clockOrigin = performance.now() - now();
-      game = new HotDog(players,rules,now()+100); cancel.hidden = true;
-      setup.node.hidden = result.hidden = true; play.hidden = false; setup.node.inert = false; preparing = false;
-      stage.prepend(dog.node); message.textContent = 'Get ready!'; notice.textContent = '';
-      title.textContent = players[0]!.name; entry.node.inert = true; staff.replaceChildren();
-      scheduleBeat(); timer = window.setInterval(() => tick(),10);
+      cancel.hidden = true;
+      board.hidden = false; handoff.hidden = true;
+      setup.node.hidden = result.hidden = true; play.hidden = false; setup.node.inert = false;
+      popup.hidden = true; stage.prepend(dog.node); message.textContent = 'Get ready!'; notice.textContent = '';
+      title.textContent = players[0]!.name; entry.node.inert = false; staff.replaceChildren();
+      const begin = () => {
+        entry.node.inert = true;
+        clockOrigin = performance.now() - now();
+        game = new HotDog(players,rules,now()+100); game.roundHandoffs = true;
+        preparing = false;
+        scheduleBeat(); timer = window.setInterval(() => tick(),10);
+      };
+      const fingerSeat = players.find(p => p.input !== 'names' && p.input !== 'mic' && p.input !== 'piano');
+      if (fingerSeat) {
+        entry.update(fingerSeat.preset,{session,prompt:0},true);
+        entry.selectInstrument(fingerSeat.input);
+        entry.node.hidden = false; micHint.hidden = true;
+        if (entry.showFingeringTip(begin)) return;
+      }
+      begin();
     } catch (error) { if (session === own) showSetup(error instanceof Error ? error.message : 'Audio unavailable. Try again.'); }
   }
   const leave = () => { if (game || preparing) showSetup(); };

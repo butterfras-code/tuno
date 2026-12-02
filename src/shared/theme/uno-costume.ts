@@ -36,18 +36,12 @@ export function attachUnoCostumes(parts: {
   // Fireside sitting body: Pine-and-gold knitted scarf + gold jingle bell over Uno's collar.
   parts.sitBody.append(holidayScarf());
 
-  // Fireside resting pose (218×218): Snowy window flakes + mini wreath + resting reindeer antlers.
+  // Fireside resting pose (218×218): Resting reindeer antlers.
   attachRestCostume(parts.restRoot);
 }
 
 export function attachRestCostume(restRoot: Element) {
   restRoot.append(svgGroup('uno-costume uno-costume--fireside', `
-    <g fill="#ffffff" opacity="0.9">
-      <circle cx="152" cy="38" r="2"/><circle cx="174" cy="48" r="1.8"/><circle cx="156" cy="58" r="1.6"/>
-      <circle cx="177" cy="34" r="1.5"/><circle cx="149" cy="74" r="1.7"/><circle cx="170" cy="69" r="2"/>
-    </g>
-    <circle cx="164" cy="44" r="9" fill="none" stroke="#245e4b" stroke-width="4.5"/>
-    <circle cx="164" cy="36" r="2.6" fill="#d42b38"/>
     <path d="M124 89 C119 77 114 69 109 61 M116 74 C111 73 106 74 102 70 M120 70 C122 65 125 62 126 58" stroke="#7c4e2d" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <path d="M145 87 C150 75 155 68 161 60 M153 73 C158 72 163 72 167 69 M149 69 C148 64 146 61 145 57" stroke="#7c4e2d" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <path d="M111 94 C126 83 144 82 159 93" stroke="#8c2f39" stroke-width="6" stroke-linecap="round" fill="none"/>

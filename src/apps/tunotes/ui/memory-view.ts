@@ -109,7 +109,9 @@ export function memoryView(store: NotesStore) {
   const split = startInputControl(startButton, entry);
   tools.append(picker.rangeTrigger, split.node);
   const pool = memoryPool(syncSetup);
-  setup.append(tools, picker.node, pool.node);
+  const instructions = el('p', 'arcade-instructions',
+    'Watch Uno’s notes, then repeat them in order. Each time you get the sequence right, Uno adds another note.');
+  setup.append(instructions, tools, picker.node, pool.node);
   function syncSetup() {
     const range = picker.selected();
     if (range) pool.load(range);
@@ -142,7 +144,7 @@ export function memoryView(store: NotesStore) {
     if (voice) { voice.oscillator.stop(); voice = undefined; }
   }
   function reset() {
-    exit.dismiss();
+    exit.dismiss(); entry.closeFingeringTip();
     generation++;
     keys.reset();
     game = undefined;
@@ -267,8 +269,13 @@ export function memoryView(store: NotesStore) {
       offset = useMic ? Number(mic.transpositionOffset) : instruments.find(i => i.id === instrument)?.transpose ?? 0;
       scoreKey = 'tunotes:memory-best:' + JSON.stringify([preset.instrument ?? '', input.mode, input.mode === 'instrument' ? input.selectedInstrument.value : offset, preset.pool.map(pitchLabel).sort()]);
       notice.textContent = ''; setup.hidden = result.hidden = true; play.hidden = false; setup.inert = false;
-      panel.append(dog.node); game = nextGame; game.start(performance.now());
-      render(); heading.focus(); frame = requestAnimationFrame(tick);
+      panel.append(dog.node); game = nextGame;
+      const begin = () => {
+        nextGame.start(performance.now());
+        render(); heading.focus(); frame = requestAnimationFrame(tick);
+      };
+      entry.node.inert = false;
+      if (!entry.showFingeringTip(begin)) begin();
     } catch (error) { if (own === generation) showSetup(error instanceof Error ? error.message : 'Audio unavailable. Start again when ready.'); }
   }
   const events = new AbortController();
