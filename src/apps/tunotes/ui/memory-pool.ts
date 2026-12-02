@@ -13,6 +13,7 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
   let preset: Preset | undefined;
   let selected = new Set<string>();
   const selections = new Map<string, string[]>();
+  let draft: Map<string, string[]> | undefined;
   let namesOnly = false;
   function updateLabel() {
     const available = preset?.pool.filter(p => !namesOnly || supportedAnswer(p)) ?? [];
@@ -25,14 +26,27 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
     });
     updateLabel();
   }
+  function persist(selectionKey: string, values: string[]) {
+    selections.set(selectionKey, values);
+    try { localStorage.setItem(selectionKey, JSON.stringify(values)); } catch { /* Retain the in-memory choice. */ }
+  }
   function saveSelection() {
     const values = [...selected];
-    selections.set(key, values);
-    try { localStorage.setItem(key, JSON.stringify(values)); } catch { /* Retain the in-memory choice. */ }
+    if (draft) draft.set(key, values);
+    else persist(key, values);
     updateLabel();
   }
   return {
     node,
+    beginEdit() {
+      const pending = new Map<string, string[]>();
+      draft = pending;
+      return (save: boolean) => {
+        if (save) pending.forEach((values, selectionKey) => persist(selectionKey, values));
+        draft = undefined;
+        key = '';
+      };
+    },
     showInput(input: string) {
       if (namesOnly === (input === 'names')) return;
       namesOnly = input === 'names';
@@ -44,7 +58,7 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
       const nextKey = storagePrefix + JSON.stringify([next.instrument, labels]);
       if (nextKey === key) return;
       key = nextKey;
-      let saved: unknown = selections.get(key);
+      let saved: unknown = draft?.get(key) ?? selections.get(key);
       if (!saved) try { saved = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { /* Use the whole pool. */ }
       // Earlier versions keyed the same configured range by its note-name subset.
       if (!saved) {

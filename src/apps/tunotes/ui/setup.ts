@@ -23,7 +23,10 @@ export function renderRangeEndpoints(preview: HTMLElement, preset: Preset, showS
     endpoint.append(el('h4','',label),el('output','',pitchLabel(pitch)),staff); preview.append(endpoint);
   }
 }
-export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: CopyPlayers, allowAdaptive = true, allSpellings = false) {
+export type RangeNotationPreference = { get: () => boolean; set: (value: boolean) => void };
+
+export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: CopyPlayers, allowAdaptive = true, allSpellings = false,
+  notation?: RangeNotationPreference) {
   const normalize = (source: PresetSource) => normalizePreset(source, { legacySpellings: allSpellings });
   const node = el('div','preset-setup');
   const overview = el('div','preset-overview');
@@ -32,6 +35,15 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   let changed = () => {}, editing = false, draft: Preset | undefined, returnFocus: HTMLElement | undefined;
   let adaptiveChoice = (_enabled: boolean) => {};
   let rangeChoice = () => {};
+  const showKeySignature = () => notation?.get() ?? store.data.configuration.showKeySignature ?? false;
+  function applyNotation(value: boolean, save?: PresetSource) {
+    notation?.set(value);
+    if (notation && !save) return;
+    store.update(data => {
+      if (!notation) data.configuration.showKeySignature = value;
+      if (save) { data.customPresets.push(save); data.configuration.presetId = save.id; }
+    });
+  }
   const pickerUI = presetPicker(() => store.data.customPresets,id => {
     if (id === 'custom') openEditor(defaultPreset); else selectPreset(id);
   },idPrefix,true,'Preset',{
@@ -42,10 +54,10 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     select: id => selectPreset(id),
     range: () => preview,
     notation: {
-      get: () => store.data.configuration.showKeySignature ?? false,
+      get: showKeySignature,
       preview: () => {}, // Gameplay notation does not alter preset previews.
       apply: value => {
-        store.update(data => { data.configuration.showKeySignature = value; });
+        applyNotation(value);
         renderOverview();
       },
     },
@@ -94,20 +106,17 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   frame.append(heading,editor.node,footer);
   const adjustRange = button('Adjust range',() => { if (currentSource) openEditor(current ?? currentSource); }); adjustRange.classList.add('adjust-range');
   const rangePickerUI = rangePicker(idPrefix,(id,enabled,showKeySignature) => {
-    store.update(data => { data.configuration.showKeySignature = showKeySignature; });
+    applyNotation(showKeySignature);
     selectPreset(id); adaptiveChoice(enabled); rangeChoice();
   },{
     current: () => currentSource ?? defaultPreset,
     saved: () => store.data.customPresets,
     apply: (source,showKeySignature,save) => {
       const normalized = normalize(source);
-      store.update(data => {
-        data.configuration.showKeySignature = showKeySignature;
-        if (save) { data.customPresets.push(source); data.configuration.presetId = source.id; }
-      });
+      applyNotation(showKeySignature,save ? source : undefined);
       currentSource = source; current = normalized; selectionError = ''; closeEditor(false); rangeChoice();
     },
-    showKeySignature: () => store.data.configuration.showKeySignature ?? false,
+    showKeySignature,
   },copyPlayers,allowAdaptive);
   picker.after(rangePickerUI.trigger);
   overview.append(pickerUI.node,previewScene,summary,adjustRange); node.append(overview,frame,rangePickerUI.dialog);
@@ -135,7 +144,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (!current) summary.textContent = selectionError;
     if (current) {
       pickerUI.set(current.id,current.name); summary.textContent = describe(current);
-      renderRangeEndpoints(preview,current,store.data.configuration.showKeySignature);
+      renderRangeEndpoints(preview,current,showKeySignature());
     }
     changed();
   }
