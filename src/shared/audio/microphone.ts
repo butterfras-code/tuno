@@ -5,8 +5,13 @@ export type MicrophoneState = Readonly<{
   micStatus: MicrophoneStatus;
   pitchUpdatedAt: number;
   liveHz: number | null;
+  rms: number;
   audioError: string;
 }>;
+
+const ANALYSIS_INTERVAL_MS = 25;
+const FULL_WINDOW = 4096;
+const SHORT_WINDOW = 2048;
 
 /** Capture and raw pitch evidence only; callers own answer and display policy. */
 export function createMicrophoneCapture(onChange: (state: MicrophoneState) => void) {
@@ -16,8 +21,9 @@ export function createMicrophoneCapture(onChange: (state: MicrophoneState) => vo
   let analyser: AnalyserNode | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let generation = 0, disposed = false;
-  let state: MicrophoneState = { micStatus: 'idle', pitchUpdatedAt: -1, liveHz: null, audioError: '' };
-  const buffer = new Float32Array(4096);
+  let windowSize = FULL_WINDOW, minFreq = 55;
+  let state: MicrophoneState = { micStatus: 'idle', pitchUpdatedAt: -1, liveHz: null, rms: 0, audioError: '' };
+  const buffer = new Float32Array(FULL_WINDOW);
   function update(value: Partial<MicrophoneState>) {
     state = { ...state, ...value };
     if (!disposed) onChange(state);
@@ -29,20 +35,31 @@ export function createMicrophoneCapture(onChange: (state: MicrophoneState) => vo
     source = undefined; analyser = undefined;
     stream?.getTracks().forEach(track => { track.onended = null; track.stop(); });
     stream = undefined;
-    update({ micStatus: 'idle', liveHz: null, audioError: '' });
+    update({ micStatus: 'idle', liveHz: null, rms: 0, audioError: '' });
   }
   function analyse() {
     if (!analyser || !context) return;
     analyser.getFloatTimeDomainData(buffer);
-    const evidence = detectPitch(buffer, context.sampleRate, 0.005);
-    update({ pitchUpdatedAt: performance.now(), liveHz: evidence.frequency,
+    const slice = windowSize < buffer.length ? buffer.subarray(buffer.length - windowSize) : buffer;
+    const evidence = detectPitch(slice, context.sampleRate, 0.005, minFreq);
+    update({ pitchUpdatedAt: performance.now(), liveHz: evidence.frequency, rms: evidence.rms,
       micStatus: evidence.rms < 0.005 ? 'no-signal' : evidence.frequency === null ? 'unreliable' : 'listening' });
-    if (analyser) timer = setTimeout(analyse, 70);
+    if (analyser) timer = setTimeout(analyse, ANALYSIS_INTERVAL_MS);
+  }
+  function setRangeHint(lowestSoundingHz?: number) {
+    if (lowestSoundingHz !== undefined && Number.isFinite(lowestSoundingHz) && lowestSoundingHz >= 110) {
+      windowSize = SHORT_WINDOW;
+      // Preserve a full octave below the lowest target note while filtering out lower beat subharmonics.
+      minFreq = Math.max(55, Math.min(130, lowestSoundingHz * 0.48));
+    } else {
+      windowSize = FULL_WINDOW;
+      minFreq = 55;
+    }
   }
   async function start() {
     if (disposed || stream || state.micStatus === 'requesting') return;
     const request = ++generation;
-    update({ micStatus: 'requesting', liveHz: null, audioError: '' });
+    update({ micStatus: 'requesting', liveHz: null, rms: 0, audioError: '' });
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw Error('Microphone access is unavailable in this browser or launch mode.');
       if (!context) {
@@ -79,7 +96,7 @@ export function createMicrophoneCapture(onChange: (state: MicrophoneState) => vo
     }
   }
   onChange(state);
-  return { start, stop,
+  return { start, stop, setRangeHint,
     toggle: () => stream || state.micStatus === 'requesting' ? stop() : void start(),
     dispose() {
       if (disposed) return;

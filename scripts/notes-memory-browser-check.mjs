@@ -226,6 +226,8 @@ try {
   // Feed controlled audio frames through the real detector and hold policy.
   await page.evaluate(() => {
     window.signalHz = 0;
+    window.roomNoise = 0;
+    window.strongThird = false;
     window.captures = [];
     navigator.mediaDevices.getUserMedia = async () => {
       const stream = new AudioContext().createMediaStreamDestination().stream;
@@ -233,8 +235,14 @@ try {
       return stream;
     };
     AnalyserNode.prototype.getFloatTimeDomainData = function(buffer) {
-      for (let i = 0; i < buffer.length; i++)
-        buffer[i] = .2 * Math.sin(2 * Math.PI * window.signalHz * i / this.context.sampleRate);
+      let seed = 1337;
+      const fundamental = window.strongThird ? (Math.floor(performance.now() / 75) % 2 ? .06 : .16) : 1;
+      for (let i = 0; i < buffer.length; i++) {
+        seed = (seed * 16807) % 2147483647;
+        const noise = window.roomNoise ? window.roomNoise * (2 * seed / 2147483647 - 1) : 0;
+        const phase = 2 * Math.PI * window.signalHz * i / this.context.sampleRate;
+        buffer[i] = noise + .2 * (fundamental * Math.sin(phase) + (window.strongThird ? Math.sin(3 * phase) : 0));
+      }
     };
   });
   await openInput();
@@ -243,7 +251,11 @@ try {
   await page.evaluate(() => { window.signalHz = 329.6276; }); // E4
   await page.getByRole('button', {name:/Start game/}).click();
   await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
-  await page.clock.runFor(2300);
+  const micPitch = page.locator('.memory-play .notes-mic-pitch');
+  await page.clock.runFor(450);
+  assert.equal(await micPitch.textContent(), '—', 'demo pitch stays private');
+  await page.clock.runFor(1850);
+  assert.equal(await micPitch.textContent(), '—', 'sustained demo tone stays private after the cue');
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response', 'presentation audio crossing the transition is ignored');
   const articulate = async (hz = 329.6276) => {
     await page.evaluate(() => { window.signalHz = 0; });
@@ -253,12 +265,31 @@ try {
   };
   await articulate();
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
+  // Simulate steady room noise (> 0.005 RMS) between rounds: Round 2's repeating opener must still register,
+  // and a brief transition pitch between Note 1 and Note 2 must not falsely fail the run.
+  await page.evaluate(() => { window.signalHz = 0; window.roomNoise = 0.015; });
   await page.clock.runFor(3600);
-  await articulate();
-  await page.clock.runFor(600);
+  await page.evaluate(() => { window.signalHz = 329.6276; }); // E4
+  await page.clock.runFor(320);
   assert.match(await page.locator('.memory-feedback').textContent(), /1 \/ 2/);
-  await articulate(391.9954); // G4 follows E4.
+  assert.match(await micPitch.textContent(), /^E4/);
+  await page.evaluate(() => { window.signalHz = 987.766; }); // Brief third harmonic of E4
+  await page.clock.runFor(100);
+  assert.match(await micPitch.textContent(), /^E4/, 'brief harmonic leaves the displayed note steady');
+  assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response', 'brief transition pitch does not end run');
+  await page.evaluate(() => { window.signalHz = 391.9954; }); // G4 follows E4.
+  await page.clock.runFor(320);
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
+  for (let length = 3; length <= 5; length++) {
+    await page.evaluate(() => { window.signalHz = 0; window.strongThird = true; });
+    await page.clock.runFor(850 + length * 1050 + 700);
+    for (let i = 0; i < length; i++) {
+      await page.evaluate(hz => { window.signalHz = hz; }, i % 2 ? 391.9954 : 329.6276);
+      await page.clock.runFor(350);
+      if (i + 1 < length) assert.ok((await page.locator('.memory-feedback').innerText()).includes((i + 1) + ' / ' + length));
+    }
+    assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
+  }
   await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
   await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
   assert.ok(await page.evaluate(() => window.captures.every(stream => stream.getTracks().every(track => track.readyState === 'ended'))));
