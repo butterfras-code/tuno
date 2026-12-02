@@ -176,6 +176,10 @@ try {
   const play = page.locator('.yard-play');
   assert.equal(await play.locator('.note-entry').getAttribute('data-input-method'), 'fingering');
 
+  const tip = play.getByRole('dialog',{name:'Make it feel like your instrument'});
+  await tip.waitFor();
+  assert.ok(await play.locator('.yard-pause-overlay').isVisible());
+  await tip.getByRole('button',{name:'Got it'}).click();
   const overlay = play.locator('.yard-pause-overlay');
   const valves = play.locator('.fingering-valve');
   const open = play.getByRole('button', { name: 'Open (Space)' });
@@ -234,6 +238,9 @@ try {
   await play.getByRole('button', { name: 'End run' }).click();
   await page.getByRole('dialog', { name: 'End this run?' }).getByRole('button', { name: 'End run' }).click();
   await startBtn.click();
+  await tip.waitFor();
+  await tip.getByRole('checkbox').check();
+  await tip.getByRole('button',{name:'Got it'}).click();
   await size.waitFor({ state: 'hidden' });
   assert.equal(await open.isEnabled(), true);
 

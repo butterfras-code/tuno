@@ -550,7 +550,7 @@ export function yardGuardView(store: NotesStore) {
   }
 
   function showSetup() {
-    exit.dismiss();
+    exit.dismiss(); entry.closeFingeringTip();
     session++;
     stopLoop();
     closeAudio();
@@ -835,6 +835,9 @@ export function yardGuardView(store: NotesStore) {
     lastFrameAt = performance.now();
     frame = requestAnimationFrame(tick);
     entry.focus();
+    if (entry.showFingeringTip(() => { resumeRun(); renderPlay(); entry.focus(); })) {
+      pauseRun(); renderPlay();
+    }
   }
 
   const events = new AbortController();

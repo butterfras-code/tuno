@@ -10,6 +10,7 @@ import { fingeringFor } from '../domain/fingering.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { chromatic } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
+import { fingeringStartTip } from './fingering-start-tip.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { missingAccidentalHint } from '../domain/keyboard-guidance.ts';
 import { spelling } from '../domain/notation.ts';
@@ -179,7 +180,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const open = el('button', 'control fingering-open', 'Open (Space)'); open.type = 'button'; open.setAttribute('aria-keyshortcuts','Space');
   open.addEventListener('click', () => policy.open());
   open.addEventListener('keydown', e => { if (e.repeat && (e.key === ' ' || e.key === 'Enter')) e.preventDefault(); });
-  const fingeringHelp = el('p', 'muted fingering-help', 'Hold fingers for best experience');
+  const tip = fingeringStartTip(fingeringPanel);
   const side = el('p','muted horn-side','F side'); side.hidden = true;
   const instrumentPicker = el('div', 'instrument-picker');
   instrumentPicker.setAttribute('popover', 'auto');
@@ -323,7 +324,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const orientationChanged = () => { if (method !== 'mic') loadLayout(); };
   if (options.fingering) orientation.addEventListener('change', orientationChanged);
   const fingeringActions = el('div','fingering-actions'); fingeringActions.append(side,open,layoutTools);
-  fingeringPanel.append(fingeringHelp, fingers.node, fingeringActions);
+  fingeringPanel.append(fingers.node, fingeringActions);
   const resetGestures = () => { answers.reset(); fingers.reset(); keyboard.reset(); policy.cancel(); microphone.disarm(); };
   const reset = () => { resetGestures(); microphone.stop(); };
   const instrumentReasons = new Map<string, string>();
@@ -425,6 +426,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   node.append(feedback.node);
   return {
     ...answers, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
+    showFingeringTip(begin: () => void) { return supported && method === 'fingering' && tip.show(begin); },
+    closeFingeringTip: tip.close,
     getInputState,
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
@@ -450,7 +453,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       inputListeners.add(listener);
       return () => { inputListeners.delete(listener); };
     },
-    dispose() { reset(); microphone.dispose(); resizer.dispose(); orientation.removeEventListener('change', orientationChanged); inputListeners.clear(); },
+    dispose() { tip.close(); reset(); microphone.dispose(); resizer.dispose(); orientation.removeEventListener('change', orientationChanged); inputListeners.clear(); },
     get isMusicalKeyboard() { return method === 'keyboard'; },
     get inputFingering() { return supported && method === 'fingering' ? configuration : undefined; },
     get isFingering() { return supported && method === 'fingering'; },

@@ -111,7 +111,7 @@ export function hotDogView(store: NotesStore) {
   node.append(setup.node,play,result,notice,cancel);
 
   function stop() {
-    held = false; exit.dismiss();
+    held = false; exit.dismiss(); entry.closeFingeringTip();
     session++; preparing = false; cancel.hidden = true;
     clearInterval(timer); click?.stop(); click = undefined; scheduledRole = undefined;
     if (audio) { audio.onstatechange = null; void audio.close().catch(() => {}); audio = undefined; }
@@ -266,13 +266,25 @@ export function hotDogView(store: NotesStore) {
       if (session !== own) return;
       if (micError || audio.state !== 'running') throw Error(micError || 'Enable browser audio and start again.');
       audio.onstatechange = () => { if (!held && audio && audio.state !== 'running') showSetup('Audio interrupted. Start again when ready.'); };
-      clockOrigin = performance.now() - now();
-      game = new HotDog(players,rules,now()+100); game.roundHandoffs = true; cancel.hidden = true;
+      cancel.hidden = true;
       board.hidden = false; handoff.hidden = true;
-      setup.node.hidden = result.hidden = true; play.hidden = false; setup.node.inert = false; preparing = false;
+      setup.node.hidden = result.hidden = true; play.hidden = false; setup.node.inert = false;
       popup.hidden = true; stage.prepend(dog.node); message.textContent = 'Get ready!'; notice.textContent = '';
       title.textContent = players[0]!.name; entry.node.inert = true; staff.replaceChildren();
-      scheduleBeat(); timer = window.setInterval(() => tick(),10);
+      const begin = () => {
+        clockOrigin = performance.now() - now();
+        game = new HotDog(players,rules,now()+100); game.roundHandoffs = true;
+        preparing = false;
+        scheduleBeat(); timer = window.setInterval(() => tick(),10);
+      };
+      const fingerSeat = players.find(p => p.input !== 'names' && p.input !== 'mic' && p.input !== 'piano');
+      if (fingerSeat) {
+        entry.update(fingerSeat.preset,{session,prompt:0},true);
+        entry.selectInstrument(fingerSeat.input);
+        entry.node.hidden = false; micHint.hidden = true;
+        if (entry.showFingeringTip(begin)) return;
+      }
+      begin();
     } catch (error) { if (session === own) showSetup(error instanceof Error ? error.message : 'Audio unavailable. Try again.'); }
   }
   const leave = () => { if (game || preparing) showSetup(); };

@@ -186,7 +186,13 @@ try {
   await namesDialog.getByLabel('Player 1').fill('Casey');
   await namesDialog.getByLabel('Player 2').fill('Robin');
   await namesDialog.getByRole('button',{name:'Done'}).click();
-  await go.click(); await play.locator('.notehead').waitFor();
+  await go.click();
+  const tip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
+  await tip.waitFor();
+  assert.equal(await play.locator('.notehead').count(),0,'no turn starts under the fingering splash');
+  await tip.getByRole('checkbox').check();
+  await tip.getByRole('button',{name:'Got it'}).click();
+  await play.locator('.notehead').waitFor();
   await page.getByRole('heading',{name:'Casey',exact:true}).waitFor();
   await page.keyboard.down('j'); await page.keyboard.down('k');
   await page.getByRole('heading',{name:'Robin',exact:true}).waitFor();

@@ -2,10 +2,10 @@ import { el } from '../ui/components.ts';
 
 export type FingerSize = { x: number; y: number };
 
-export function fitFingerArrangement(width: number, height: number, along: number, across: number, spacing: number, requested: number | FingerSize) {
+export function fitFingerArrangement(width: number, height: number, along: number, across: number, spacing: number, requested: number | FingerSize, targetSize = 64) {
   // Retain full-size pads before compressing the preset spacing on small screens.
-  const step = Math.max(64, Math.min(spacing, along ? (width - 64) / along : Infinity, across ? (height - 64) / across : Infinity));
-  const baseWidth = 64 + along * step, baseHeight = 64 + across * step;
+  const step = Math.max(targetSize, Math.min(spacing, along ? (width - targetSize) / along : Infinity, across ? (height - targetSize) / across : Infinity));
+  const baseWidth = targetSize + along * step, baseHeight = targetSize + across * step;
   const maximum = Math.max(0, Math.min(width / baseWidth, height / baseHeight));
   const size = typeof requested === 'number' ? { x: requested, y: requested } : requested;
   const scaleX = Math.min(size.x, width / baseWidth), scaleY = Math.min(size.y, height / baseHeight);
@@ -45,11 +45,12 @@ export function fingeringResize(node: HTMLElement, change: (scale: FingerSize, c
     const style = getComputedStyle(node);
     const widthSpan = Number(style.getPropertyValue('--layout-width'));
     const heightSpan = Number(style.getPropertyValue('--layout-height'));
-    geometry = fitFingerArrangement(rect.width, rect.height, widthSpan, heightSpan, spacing, requested);
+    const targetSize = Number(style.getPropertyValue('--finger-target-size')) || 64;
+    geometry = fitFingerArrangement(rect.width, rect.height, widthSpan, heightSpan, spacing, requested, targetSize);
     node.style.setProperty('--hand-scale', String(geometry.scale));
     node.style.setProperty('--finger-step', `${geometry.step}px`);
     // Keep each graphic proportional; the remaining extent becomes space between pads.
-    const padSize = 64 * geometry.scale;
+    const padSize = targetSize * geometry.scale;
     node.style.setProperty('--finger-step-x', `${widthSpan ? (geometry.baseWidth * geometry.scaleX - padSize) / widthSpan : 0}px`);
     node.style.setProperty('--finger-step-y', `${heightSpan ? (geometry.baseHeight * geometry.scaleY - padSize) / heightSpan : 0}px`);
     const offset = fingerArrangementOffset(rect.width, rect.height, geometry.baseWidth * geometry.scaleX, geometry.baseHeight * geometry.scaleY, position);
@@ -64,6 +65,7 @@ export function fingeringResize(node: HTMLElement, change: (scale: FingerSize, c
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(fit); };
   const observer = new ResizeObserver(schedule); observer.observe(node);
+  window.addEventListener('resize',schedule);
   const resize = (value: FingerSize, commit: boolean) => {
     requested = { x: Math.max(0.75, Math.min(20, value.x)), y: Math.max(0.75, Math.min(20, value.y)) };
     change(requested, commit, { ...position }); schedule();
@@ -124,6 +126,6 @@ export function fingeringResize(node: HTMLElement, change: (scale: FingerSize, c
       schedule();
       if (value) handle.focus({ preventScroll: true });
     },
-    dispose() { observer.disconnect(); cancelAnimationFrame(frame); outline.remove(); },
+    dispose() { window.removeEventListener('resize',schedule); observer.disconnect(); cancelAnimationFrame(frame); outline.remove(); },
   };
 }

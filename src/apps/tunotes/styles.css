@@ -1297,21 +1297,25 @@ html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: ur
 /* Resize adjusts both hand axes independently while keeping the graphics proportional. */
 .fingering-panel { width: 100%; max-width: none; margin: 0 auto; text-align: center; }
 /* Coordinates use finger-local axes; only this mapping changes for a hand column.
-   Container bounds cap the user scale; display size alone never enlarges targets. */
+   The available hand area bounds the requested size. */
 .fingering-input {
   position: relative; container-type: size; width: 100%; height: calc(var(--hand-depth, 112px) / var(--play-scale, 1));
   touch-action: none;
   --direction: 1; --flip: 1; --thumb-side: 1;
   --layout-width: var(--span-along); --layout-height: var(--span-across);
 }
+@media (min-width: 1200px) {
+  .fingering-input { --finger-target-size: 76; }
+}
 .fingering-input .fingering-valve {
+  --target: calc(var(--finger-target-size, 64) * 1px);
   --step-x: calc(var(--finger-step-x, 84px) / var(--play-scale, 1));
   --step-y: calc(var(--finger-step-y, 84px) / var(--play-scale, 1));
   --x: calc(var(--along) * var(--direction) * var(--flip));
   --y: calc(var(--across) * var(--direction) * var(--thumb-side) * var(--flip));
   position: absolute; left: calc(50% + var(--hand-offset-x, 0px) + var(--x) * var(--step-x)); top: calc(50% + var(--hand-offset-y, 0px) + var(--y) * var(--step-y));
   transform: translate(-50%, -50%) scale(calc(var(--hand-scale, 1) / var(--play-scale, 1)));
-  flex: none; min-width: 0; width: 64px; height: 64px; min-height: 64px;
+  flex: none; min-width: 0; width: var(--target); height: var(--target); min-height: var(--target);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0;
   border: 0; border-radius: 12px; background: transparent; touch-action: none;
 }
@@ -1320,13 +1324,14 @@ html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: ur
 /* Left-hand horn: 3–2–1 across the screen, with T below and right of valve 1. */
 .fingering-input[data-instrument='horn-f'] { --direction: -1; }
 .fingering-valve, .fingering-valve * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-#home .fingering-input .fingering-valve { background: transparent; border: 0; box-shadow: none; }
-.valve-outline { position: relative; display: block; flex: none; width: 56px; height: 42px; min-height: 0; color: var(--color-teal); pointer-events: none; }
+#home .fingering-input .fingering-valve { background: var(--color-surface); border: 1px solid var(--color-line); box-shadow: none; }
+#home .fingering-input .fingering-valve[aria-pressed='true'] { background: var(--color-tint); border-color: var(--color-teal); }
+.valve-outline { position: relative; display: block; flex: none; width: 56px; height: 42px; min-height: 0; color: var(--color-teal); }
 .valve-moving { position: absolute; inset: 0; }
 .valve-moving > span { transition: transform 90ms ease-out; }
-.valve-cap { position: absolute; z-index: 2; top: 0; left: 0; width: 100%; height: 28px; display: grid; place-items: center; border: 2px solid currentColor; border-radius: 50%; background: var(--color-surface); font: 800 24px/1 var(--font-heading); }
-.valve-stem { position: absolute; top: 26px; height: 12px; left: calc(50% - 5px); width: 10px; border: 2px solid currentColor; background: var(--color-surface); }
-.valve-casing { position: absolute; z-index: 1; bottom: 0; left: 25%; width: 50%; height: 42%; border: 2px solid currentColor; border-radius: 5px 5px 12px 12px; background: var(--color-surface); }
+.valve-cap { position: absolute; z-index: 2; top: 0; left: 0; width: 100%; height: 24px; display: grid; place-items: center; border: 2px solid currentColor; border-radius: 50%; background: var(--color-surface); font: 800 24px/1 var(--font-heading); }
+.valve-stem { position: absolute; top: 22px; height: 12px; left: calc(50% - 5px); width: 10px; border: 2px solid currentColor; background: var(--color-surface); }
+.valve-casing { position: absolute; z-index: 1; bottom: 0; left: 25%; width: 50%; height: 26%; border: 2px solid currentColor; border-radius: 5px 5px 12px 12px; background: var(--color-surface); }
 .fingering-valve[aria-pressed=true] .valve-moving > span { transform: translateY(8px); }
 .fingering-valve[aria-pressed=true] .valve-cap { background: var(--color-tint); }
 /* The cap stays in front of the casing as the stem descends into it.
@@ -1343,7 +1348,11 @@ html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: ur
 @media (prefers-reduced-motion: reduce) { .valve-moving > span { transition: none; } }
 .fingering-valve kbd { color: var(--color-ink); font: 500 12px var(--font-body); }
 .fingering-open { margin-top: 8px; }
-.fingering-help { font-size: 12px; line-height: 16px; margin: 0 0 2px; }
+.fingering-start-tip { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: min(22rem, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 1rem; border: 1px solid var(--color-teal); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-ink); text-align: center; }
+.fingering-tip-preference { display: flex; justify-content: center; align-items: center; gap: .35rem; margin-bottom: .65rem; font-size: .875rem; }
+.fingering-start-tip::backdrop { background: var(--color-backdrop-soft); }
+.fingering-start-tip h2 { margin: 0; font-size: 1.25rem; }
+.fingering-start-tip p { margin: .5rem 0 .75rem; }
 .keyboard-answers { max-width: 760px; margin: auto; min-width: 0; }
 .keyboard-answers .piano { min-width: 512px; height: 136px; }
 .horn-side { font-size: 12px; margin: 6px 0; }
@@ -1441,7 +1450,6 @@ html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: ur
   --y: calc(var(--along) * var(--direction) * var(--flip));
 }
 #home .play-stage--grip .fingering-input:is([data-control='finger'], [data-instrument='horn-f']) { --direction: 1; }
-#home .play-stage--grip .fingering-help { grid-column: 1 / -1; grid-row: 1; }
 #home .play-stage--grip .fingering-actions { grid-column: 1; grid-row: 2; flex-direction: column; align-self: end; margin: 0; gap: 4px; }
 #home .play-stage--grip .fingering-open { min-height: 44px; font-size: 12px; padding: 4px; white-space: nowrap; }
 #home .play-stage--grip .horn-side { display: none; }
@@ -1451,10 +1459,10 @@ html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: ur
 #home .play-stage--grip .note-entry[data-grip-position='left'] .fingering-input { grid-column: 1; }
 /* Let four valves use the full height; keep the selector beside the column. */
 #home .play-stage--grip .input-workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--hand-column); grid-template-rows: minmax(0, 1fr); gap: 6px; }
-#home .play-stage--grip .interaction-selector { grid-column: 1; grid-row: 1; grid-auto-flow: row; grid-auto-columns: auto; align-self: start; margin: 22px 0 0 6px; z-index: 1; }
+#home .play-stage--grip .interaction-selector { grid-column: 1; grid-row: 1; grid-auto-flow: row; grid-auto-columns: auto; align-self: start; margin: 6px 0 0 6px; z-index: 1; }
 #home .play-stage--grip .interaction-body { grid-column: 1 / -1; grid-row: 1; }
 #home .play-stage--grip:has(.note-entry[data-grip-position='left']) .input-workspace { grid-template-columns: var(--hand-column) minmax(0, 1fr); }
-#home .play-stage--grip:has(.note-entry[data-grip-position='left']) .interaction-selector { grid-column: 2; margin: 22px 6px 0 0; }
+#home .play-stage--grip:has(.note-entry[data-grip-position='left']) .interaction-selector { grid-column: 2; margin: 6px 6px 0 0; }
 
 /* Reserve the hand column beside the entire app, including its compact header. */
 #home.is-playing:has(.play-stage--grip) { padding-right: calc(var(--grip-width) + 8px + max(8px, env(safe-area-inset-right))); grid-template-rows: auto minmax(0, 1fr); padding-top: 4px; gap: 4px; }
@@ -1522,7 +1530,6 @@ html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: ur
 #home .play-stage--bottom .interaction-selector [aria-haspopup='dialog'] { grid-column: 1 / -1; grid-row: 2; }
 #home .play-stage--bottom .interaction-body { padding: 0 4px; min-height: 0; }
 #home .play-stage--bottom .fingering-panel { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); height: 100%; align-items: center; gap: 2px 6px; }
-#home .play-stage--bottom .fingering-help { grid-column: 1 / -1; }
 #home .play-stage--bottom .fingering-input { grid-column: 1; grid-row: 2; }
 #home .play-stage--bottom .fingering-actions { grid-column: 2; grid-row: 2; }
 #home .play-stage--bottom .fingering-actions { flex-wrap: nowrap; flex-direction: row; gap: 0; margin: 0; }
