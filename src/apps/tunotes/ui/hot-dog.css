@@ -16,6 +16,12 @@
 .relay-staff .staff { width: 100%; height: clamp(7rem,20vh,15rem); min-height: 0; }
 .relay-beats { text-align: center; font-size: clamp(1.3rem,4vw,3.6rem); color: var(--color-accent); overflow-wrap: anywhere; }
 .relay-beats::after { content: attr(data-label); display: block; font-size: 1rem; }
+@container (max-width: 260px) {
+  .arcade-fingering-stimulus .relay-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .arcade-fingering-stimulus .relay-staff { grid-area: 1 / 1 / 2 / -1; }
+  .arcade-fingering-stimulus .relay-stage .uno { grid-area: 2 / 1; width: 2.5rem; justify-self: center; }
+  .arcade-fingering-stimulus .relay-beats { grid-area: 2 / 2; }
+}
 .relay-feedback { overflow-wrap: anywhere; min-height: 1.5em; margin: .4rem 0; font-weight: 700; }
 .relay-result { text-align: center; }
 .relay-result ol { width: fit-content; text-align: start; margin: .75rem auto 1.5rem; overflow-wrap: anywhere; }

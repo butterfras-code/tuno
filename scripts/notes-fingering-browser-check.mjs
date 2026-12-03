@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { build } from 'esbuild';
 import { hostBuild } from './test-host.mjs';
-import { viewportProfiles } from './viewport-profiles.mjs';
+import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
 import { choosePreset, startPractice, notesMode } from './notes-setup-helpers.mjs';
 
 const strings = ['violin','viola','cello','double-bass'];
@@ -500,11 +500,95 @@ async function checkLayouts(page) {
 
 }
 
+async function checkArcadeStringLayouts() {
+  for (const game of ['memory', 'hot-dog', 'yard-guard']) {
+    const screen = await browser.newPage({ viewport: viewportProfiles[0].viewport });
+    screen.setDefaultTimeout(10000);
+    screen.on('pageerror', error => errors.push(error.message));
+    try {
+      await screen.goto(new URL(`/notes/?game=${game}`, host.url).href);
+      if (game === 'hot-dog') {
+        await screen.getByRole('button', { name: 'Choose Notes for all', exact: true }).click();
+        await screen.getByRole('button', { name: 'Choose range', exact: true }).click();
+      } else {
+        await screen.getByRole('button', { name: 'Choose notes', exact: true }).click();
+      }
+      const picker = screen.locator('.range-picker-dialog[open]');
+      await picker.getByRole('button', { name: 'Orchestra instruments', exact: true }).click();
+      await picker.getByRole('button', { name: 'Violin', exact: true }).click();
+      await picker.locator('[data-preset-id="violin-starter"]').click();
+      if (game === 'hot-dog') {
+        await screen.getByRole('dialog', { name: 'Choose Notes for All' }).getByRole('button', { name: 'Use notes' }).click();
+      } else if (game === 'yard-guard') {
+        await picker.getByRole('button', { name: 'Keep this range', exact: true }).click();
+      }
+      await screen.getByRole('button', { name: /^Input method:/ }).click();
+      const input = screen.getByRole('dialog', { name: 'Answer with' });
+      await input.locator('[data-input-tile="instrument"]').click();
+      await input.locator('[data-instrument="violin"]').click();
+      await input.getByRole('button', { name: 'Close input options' }).click();
+      await screen.getByRole('button', { name: game === 'hot-dog' ? 'Start Relay' : 'Start game', exact: true }).click();
+      await screen.getByRole('dialog', { name: 'Make it feel like your instrument' })
+        .getByRole('button', { name: 'Adjust input', exact: true }).click();
+      const move = screen.getByRole('button', { name: /^Move Panel:/ });
+      const entry = screen.locator('.arcade-fingering-layout > .note-entry:visible');
+      const stimulus = screen.locator('.arcade-fingering-stimulus').filter({ visible: true });
+      for (const profile of viewportProfiles) {
+        await screen.setViewportSize(profile.viewport);
+        await screen.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        assert.equal(await entry.getAttribute('data-grip-position'), 'bottom');
+        for (const side of ['right', 'left']) {
+          await move.click();
+          await screen.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          const context = `${game} ${profile.id} ${side}`;
+          assert.equal(await entry.getAttribute('data-grip-position'), side, context);
+          const inputBox = await entry.boundingBox();
+          const musicBox = await stimulus.boundingBox();
+          assert.ok(side === 'left' ? inputBox.x + inputBox.width <= musicBox.x : musicBox.x + musicBox.width <= inputBox.x,
+            `${context}: fingering panel sits beside the notation`);
+          const pads = await entry.locator('.fingering-valve').evaluateAll(buttons => buttons.map(button => {
+            const {x, y, width, height} = button.getBoundingClientRect();
+            return {x, y, width, height};
+          }));
+          assert.equal(pads.length, 4, context);
+          for (const [index, pad] of pads.entries()) {
+            assert.ok(pad.width >= 47 && pad.height >= 47, `${context}: usable touch target`);
+            if (index) assert.ok(Math.abs(pad.x - pads[0].x) < 1 && pad.y >= pads[index - 1].y + pads[index - 1].height - 1,
+              `${context}: 1–2–3–4 runs from top to bottom`);
+          }
+          assert.ok(await screen.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${context}: horizontal overflow`);
+          await screen.evaluate(() => scrollTo(0, 0));
+          await screen.screenshot({ path: `dist/validation/${game}-violin-${profile.id}-${side}-${name}.png`, fullPage: true });
+        }
+        await move.click();
+      }
+      await screen.setViewportSize(primaryViewports.find(profile => profile.id === 'phone').viewport);
+      await move.click();
+      await screen.getByRole('button', { name: 'Done & play', exact: true }).click();
+      await stimulus.locator(game === 'yard-guard' ? '.queue-note--active' : '.notehead').first().waitFor();
+      assert.equal(await entry.getAttribute('data-grip-position'), 'right', `${game}: Start keeps the selected side`);
+      if (game === 'hot-dog') {
+        const stage = await stimulus.locator('.relay-stage').boundingBox();
+        const staff = await stimulus.locator('.relay-staff').boundingBox();
+        assert.ok(staff.width >= stage.width - 10, 'Hot Dog notation uses the full stage width beside a phone grip');
+      }
+      await screen.evaluate(() => scrollTo(0, 0));
+      await screen.screenshot({ path: `dist/validation/${game}-violin-phone-playing-${name}.png`, fullPage: true });
+      console.log(`${game}: string fingerboard on either side across ${viewportProfiles.length} profiles`);
+    } finally {
+      await screen.close();
+    }
+  }
+}
+
 try {
   const page = await browser.newPage(); page.on('pageerror', e => errors.push(e.message));
   await page.goto(new URL('/notes/',host.url).href);
   await mkdir('dist/validation',{recursive:true});
-  if (!process.env.TUNO_FINGERING_FIXTURE_ONLY) await checkLayouts(page);
+  if (!process.env.TUNO_FINGERING_FIXTURE_ONLY) {
+    await checkArcadeStringLayouts();
+    await checkLayouts(page);
+  }
 
   // Deterministic fixture uses the production entry surface and scoring engine.
   // Fixed pitches expose repeated-card, held-state, and correct-only edge cases.

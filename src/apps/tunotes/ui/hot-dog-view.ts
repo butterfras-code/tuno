@@ -84,7 +84,11 @@ export function hotDogView(store: NotesStore) {
     }).catch(() => { if (audio === context) showSetup('Audio interrupted. Start again when ready.'); });
   });
   const board = el('div');
-  board.append(bar,players,stage,message,entry.node,micHint);
+  const fingeringLayout = el('div','arcade-fingering-layout');
+  const stimulus = el('div','arcade-fingering-stimulus');
+  stimulus.append(stage,message);
+  fingeringLayout.append(stimulus,entry.node);
+  board.append(bar,players,fingeringLayout,micHint);
   const handoff = el('section','relay-handoff');
   const passTo = el('h2');
   passTo.tabIndex = -1;

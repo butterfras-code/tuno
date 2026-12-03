@@ -139,7 +139,11 @@ export function memoryView(store: NotesStore) {
     if (game.phase === 'watch') { game.deadline = performance.now() + game.timing.note; render(); }
     frame = requestAnimationFrame(tick);
   });
-  play.append(top, panel, clock, entry.node, exit.button, exit.dialog);
+  const fingeringLayout = el('div','arcade-fingering-layout');
+  const stimulus = el('div','arcade-fingering-stimulus');
+  stimulus.append(panel,clock);
+  fingeringLayout.append(stimulus,entry.node);
+  play.append(top, fingeringLayout, exit.button, exit.dialog);
   node.append(setup, play, result, notice);
 
   function stopTone() {

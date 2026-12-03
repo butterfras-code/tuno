@@ -1463,12 +1463,51 @@ html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: ur
 #home .play-stage--grip .fingering-panel { display: grid; grid-template-columns: minmax(0, 1fr) var(--hand-column); grid-template-rows: auto minmax(0, 1fr); height: 100%; gap: 2px 6px; }
 #home .play-stage--grip .fingering-input {
   grid-column: 2; grid-row: 2; min-height: 0; height: 100%;
+}
+.note-entry:is([data-grip-position='left'], [data-grip-position='right']) .fingering-input {
   --layout-width: var(--span-across); --layout-height: var(--span-along);
 }
-#home .play-stage--grip .fingering-input .fingering-valve {
+.note-entry:is([data-grip-position='left'], [data-grip-position='right']) .fingering-valve {
   /* Rotate the same hand coordinates; Flip turns both axes together. */
   --x: calc(-1 * var(--across) * var(--direction) * var(--thumb-side) * var(--flip));
   --y: calc(var(--along) * var(--direction) * var(--flip));
+}
+
+/* Side panels in arcade games sit beside the notation, within the game board. */
+.arcade-fingering-layout, .arcade-fingering-stimulus { display: contents; }
+.arcade-fingering-layout:has(> .note-entry[data-input-method='fingering']:not([hidden]):is([data-grip-position='left'], [data-grip-position='right'])) {
+  --arcade-hand-width: min(42%, 112px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--arcade-hand-width);
+  gap: 8px;
+  align-items: start;
+}
+.arcade-fingering-layout:has(> .note-entry[data-input-method='fingering']:not([hidden]) .fingering-trigger) {
+  --arcade-hand-width: min(46%, 168px);
+}
+.arcade-fingering-layout:has(> .note-entry[data-input-method='fingering']:not([hidden])[data-grip-position='left']) {
+  grid-template-columns: var(--arcade-hand-width) minmax(0, 1fr);
+}
+.arcade-fingering-layout:has(> .note-entry[data-input-method='fingering']:not([hidden]):is([data-grip-position='left'], [data-grip-position='right'])) > .arcade-fingering-stimulus {
+  display: block;
+  container-type: inline-size;
+  min-width: 0;
+  grid-row: 1;
+}
+.arcade-fingering-layout > .note-entry[data-input-method='fingering']:is([data-grip-position='left'], [data-grip-position='right']) {
+  grid-row: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.arcade-fingering-layout > .note-entry[data-input-method='fingering'][data-grip-position='left'] { grid-column: 1; }
+.arcade-fingering-layout > .note-entry[data-input-method='fingering'][data-grip-position='right'] { grid-column: 2; }
+.arcade-fingering-layout > .note-entry:is([data-grip-position='left'], [data-grip-position='right']) .fingering-input {
+  height: calc((var(--span-along) + 1) * 64px);
+}
+.arcade-fingering-layout > .note-entry:is([data-grip-position='left'], [data-grip-position='right']) .fingering-actions {
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 0;
 }
 #home .play-stage--grip .fingering-actions { grid-column: 1; grid-row: 2; flex-direction: column; align-self: end; margin: 0; gap: 4px; }
 #home .play-stage--grip .fingering-open { min-height: 44px; font-size: 12px; padding: 4px; white-space: nowrap; }

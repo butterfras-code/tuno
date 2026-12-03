@@ -665,6 +665,10 @@ body:has(#home.yard-guard-playing) .theme-garland {
     order: 2;
   }
 
+  .yard-reading > .arcade-fingering-layout {
+    order: 2;
+  }
+
   .yard-notice {
     order: 3;
   }
