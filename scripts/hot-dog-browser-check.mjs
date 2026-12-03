@@ -173,17 +173,28 @@ try {
   await play.locator('.notehead').waitFor();
   await play.locator('.relay-beats').filter({hasText:'3'}).waitFor();
   await page.keyboard.press('e');
-  await page.getByRole('heading',{name:'Riley',exact:true}).waitFor();
-  const clicks = await page.evaluate(() => window.clicks.filter(c => !c.cancelled).slice(0,3).map(c => [c.time,c.hz]));
-  assert.deepEqual(clicks.map(c => c[1]),[1500,1000,1500], 'beat one, regular beat, next player’s beat one');
-  assert.ok(Math.abs(clicks[2][0]-clicks[1][0]-60/74) < .00001, 'accent stays on the continuous clock');
-  await page.evaluate(() => { window.hz = 233.08188; }); // Sounding B-flat 3, written trumpet C4.
-  await page.getByRole('heading',{name:'Pass to Jordan',exact:true}).waitFor();
+  const handoff = play.locator('.relay-handoff');
+  const continueTurn = handoff.getByRole('button',{name:'Continue',exact:true});
+  await handoff.getByRole('heading',{name:'Pass to Riley',exact:true}).waitFor();
+  await play.locator('.notehead').waitFor({state:'hidden'});
+  await page.keyboard.press('e');
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);
-    await capture(profile,'round-handoff');
+    const buttonBox = await continueTurn.boundingBox();
+    assert.ok(buttonBox && buttonBox.height >= 48,profile.id + ' Continue touch height');
+    await capture(profile,'turn-handoff');
   }
-  await page.getByRole('button',{name:'Continue',exact:true}).click();
+  const clicks = () => page.evaluate(() => window.clicks.filter(c => !c.cancelled).map(c => c.hz));
+  assert.deepEqual(await clicks(),[1500,1000], 'no metronome clicks are scheduled during the handoff');
+  await page.keyboard.press('Tab');
+  assert.ok(await continueTurn.evaluate(button => button === document.activeElement));
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading',{name:'Riley',exact:true}).waitFor();
+  assert.match(await play.locator('.relay-stats').textContent(),/Round 1 · 74 BPM/);
+  assert.deepEqual((await clicks()).slice(0,3),[1500,1000,1500], 'the next player starts on a new downbeat');
+  await page.evaluate(() => { window.hz = 233.08188; }); // Sounding B-flat 3, written trumpet C4.
+  await page.getByRole('heading',{name:'Pass to Jordan',exact:true}).waitFor();
+  await continueTurn.click();
   await page.getByRole('heading',{name:'Jordan',exact:true}).waitFor();
   await page.getByText('Andante Airedale',{exact:true}).waitFor();
   assert.match(await play.locator('.relay-stats').textContent(),/Round 2 · 79 BPM/);
@@ -191,6 +202,8 @@ try {
   assert.deepEqual(cues.map(c => c.hz),[659,659,523,784], 'one chime per pass, then two rising tones on speed-up');
   assert.ok(cues[3].time - cues[2].time >= .09, 'speed-up tones are distinct');
   await page.keyboard.press('e');
+  await handoff.getByRole('heading',{name:'Pass to Riley',exact:true}).waitFor();
+  await handoff.getByRole('button',{name:'Skip handoffs this game',exact:true}).click();
   await page.getByRole('heading',{name:'Riley',exact:true}).waitFor();
   await page.getByRole('heading',{name:'Jordan wins!'}).waitFor(); // Carrying the same note cannot pass again.
   assert.match(await page.locator('.relay-result li').textContent(),/Riley · Time ran out/);
@@ -240,8 +253,10 @@ try {
   await play.locator('.notehead').waitFor();
   await page.getByRole('heading',{name:'Casey',exact:true}).waitFor();
   await page.keyboard.down('j'); await page.keyboard.down('k');
-  await page.getByRole('heading',{name:'Robin',exact:true}).waitFor();
+  await handoff.getByRole('heading',{name:'Pass to Robin',exact:true}).waitFor();
   await page.keyboard.up('j'); await page.keyboard.up('k');
+  await continueTurn.click();
+  await page.getByRole('heading',{name:'Robin',exact:true}).waitFor();
   await page.keyboard.down('j'); // Let the unfinished chord settle as a wrong answer.
   await page.getByRole('heading',{name:'Casey wins!'}).waitFor(); await page.keyboard.up('j');
   assert.match(await page.locator('.relay-result li').textContent(),/Robin · Wrong note/);
@@ -263,8 +278,11 @@ try {
   await page.setViewportSize(viewportProfiles.find(p => p.id === 'narrow').viewport);
   await go.click(); await play.locator('.notehead').waitFor();
   await play.getByText('Robin is up in 4',{exact:true}).waitFor();
-  await page.locator('.relay-result').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'long player name in elimination feedback');
+  await handoff.getByRole('heading',{name:'Pass to Robin',exact:true}).waitFor();
+  await continueTurn.click();
+  await page.getByRole('heading',{name:'Robin',exact:true}).waitFor();
+  await page.locator('.relay-result').waitFor();
   // A wrong note scored on touch-down must not click a newly revealed result action.
   if (engine === 'chromium') {
     const touch = await browser.newPage({viewport: viewportProfiles.find(p => p.id === 'phone').viewport, hasTouch:true, isMobile:true});
