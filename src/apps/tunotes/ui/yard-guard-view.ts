@@ -442,7 +442,11 @@ export function yardGuardView(store: NotesStore) {
   notice.setAttribute('role', 'status');
   notice.setAttribute('aria-live', 'polite');
 
-  readingCol.append(queuePanel, notice, entry.node, upgradesBar);
+  const fingeringLayout = el('div','arcade-fingering-layout');
+  const stimulus = el('div','arcade-fingering-stimulus');
+  stimulus.append(queuePanel, notice);
+  fingeringLayout.append(stimulus, entry.node);
+  readingCol.append(fingeringLayout, upgradesBar);
   playGrid.append(readingCol, arenaCol);
   play.append(playGrid, midPicker.dialog, exit.dialog);
 

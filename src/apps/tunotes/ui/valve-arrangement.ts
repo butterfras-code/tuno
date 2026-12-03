@@ -1,6 +1,6 @@
 /** Direction of increasing finger numbers along the panel's horizontal/vertical axis.
  * The horn thumb shares this transform, anchored to valve 1 in hand coordinates.
- * Strings retain their existing policy until their layouts are reviewed separately.
+ * A side-mounted string panel follows the fingerboard, with the index finger at the top.
  */
 const directions = {
   brass: { bottom: 1, left: 1, right: -1 },
