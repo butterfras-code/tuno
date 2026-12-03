@@ -11,7 +11,11 @@ export function fingeringStartTip(workspace: HTMLElement, panel: HTMLElement, ed
   cover.setAttribute('aria-modal','true');
   cover.setAttribute('aria-label',heading);
   const copy = el('div','fingering-tip-copy');
-  copy.append(el('h2','',heading), el('p','','Fit the pads to your hand, or play with the keys shown.'));
+  copy.append(
+    el('h2','',heading),
+    el('p','','Fit the pads to your hand, or play with the keys shown.'),
+    el('p','','Hold the answer and release to enter Open.'),
+  );
   const actions = el('div','fingering-tip-actions');
   const play = button('Play',finish,true);
   actions.append(play, button('Adjust input',adjust), button('Don’t show again',() => {
