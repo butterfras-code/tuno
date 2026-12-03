@@ -157,19 +157,27 @@ test('each turn starts with a downbeat on the existing clock, including settled 
   assert.equal(g.nextClick(),'silent'); // The winner screen follows this count.
 });
 
-test('round handoffs wait for confirmation and skip applies to the rest of the run', () => {
-  const g = game(3);
-  g.roundHandoffs = true;
-  g.beat(); pass(g); g.beat(); pass(g); g.beat(); miss(g);
-  for (let i = 0; i < 3; i++) g.beat();
+test('every completed turn pauses for the next player unless handoffs are skipped', () => {
+  const g = game(3,{...speedPresets.Classic,minimum:3});
+  g.turnHandoffs = true;
+  g.beat(); pass(g);
   assert.equal(g.nextClick(),'silent');
-  g.beat(); assert.deepEqual([g.phase,g.round,g.next],['handoff',1,0]);
-  g.beat(); assert.equal(g.prompt,3);
-  g.continueRound(100000,false);
+  g.beat(); assert.deepEqual([g.phase,g.round,g.next],['handoff',1,1]);
+  const pausedBeat = g.nextBeat;
+  g.beat(); pass(g); assert.deepEqual([g.phase,g.prompt,g.nextBeat],['handoff',1,pausedBeat]);
+  g.continueTurn(100000,false);
   assert.equal(g.nextClick(),'accent');
-  g.beat(); assert.deepEqual([g.opened,g.round,g.active],[100000,2,0]);
-  pass(g); g.beat(); pass(g); g.beat(); assert.equal(g.phase,'handoff');
-  g.continueRound(200000,true);
+  g.beat(); assert.deepEqual([g.opened,g.round,g.active,g.left],[100000,1,1,4]);
+  miss(g); countIn(g);
+  assert.deepEqual([g.phase,g.round,g.next],['handoff',1,2]);
+  g.continueTurn(200000,false);
+  g.beat(); pass(g); g.beat();
+  assert.deepEqual([g.phase,g.round,g.next,g.bpm],['handoff',1,0,60]);
+  g.continueTurn(300000,false);
+  g.beat(); assert.deepEqual([g.phase,g.round,g.active,g.bpm],['playing',2,0,70]);
+  pass(g); g.beat();
+  assert.deepEqual([g.phase,g.round,g.next],['handoff',2,2]);
+  g.continueTurn(400000,true);
   g.beat(); pass(g); g.beat(); pass(g); g.beat();
-  assert.deepEqual([g.phase,g.round,g.active],['playing',4,0]);
+  assert.deepEqual([g.phase,g.round,g.active],['playing',3,2]);
 });

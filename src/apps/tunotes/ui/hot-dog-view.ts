@@ -89,14 +89,14 @@ export function hotDogView(store: NotesStore) {
   const passTo = el('h2');
   passTo.tabIndex = -1;
   const choices = el('div','control-row');
-  choices.append(button('Continue',() => continueRound(false),true),
-    button('Skip handoffs this game',() => continueRound(true)));
-  handoff.append(passTo,choices);
+  choices.append(button('Continue',() => continueTurn(false),true),
+    button('Skip handoffs this game',() => continueTurn(true)));
+  handoff.append(passTo,el('p','','Hand over the device. The next player presses Continue when ready.'),choices);
   play.append(board,handoff,exit.button,exit.dialog);
 
-  function continueRound(skipFuture: boolean) {
+  function continueTurn(skipFuture: boolean) {
     if (!game || held || game.phase !== 'handoff') return;
-    game.continueRound(now()+100,skipFuture);
+    game.continueTurn(now()+100,skipFuture);
     scheduleBeat();
   }
   const result = el('section','memory-result relay-result');
@@ -274,7 +274,7 @@ export function hotDogView(store: NotesStore) {
       const begin = () => {
         entry.node.inert = true;
         clockOrigin = performance.now() - now();
-        game = new HotDog(players,rules,now()+100); game.roundHandoffs = true;
+        game = new HotDog(players,rules,now()+100); game.turnHandoffs = true;
         preparing = false;
         scheduleBeat(); timer = window.setInterval(() => tick(),10);
       };

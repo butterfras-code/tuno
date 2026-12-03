@@ -155,7 +155,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   const tempo = el('div','relay-tempo-summary'); tempo.append(openTempo,tempoSummary);
   const how = el('details','relay-help');
   how.append(el('summary','','How to play'),el('p','arcade-instructions',
-    'Read your note before the beats run out to pass Uno. A wrong note or a timeout knocks you out. The last player left wins!'));
+    'Read your note before the beats run out. Hand the device to the player named on the pass screen so they can start their turn. A wrong note or a timeout knocks you out. The last player left wins!'));
   const settings = el('div','relay-settings-row'); settings.append(tempo,how);
 
   const choose = el('div','relay-note-actions');

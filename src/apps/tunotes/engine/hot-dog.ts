@@ -44,8 +44,8 @@ export class HotDog {
   deadline = 0;
   feedback = '';
   lastOutcome?: 'pass' | 'out';
-  roundHandoffs = false;
-  private confirmedRound = 0;
+  turnHandoffs = false;
+  private confirmedPrompt = 0;
   phase: 'handoff' | 'waiting' | 'eliminated' | 'playing' | 'over' = 'waiting';
   constructor(players: readonly RelaySeat[], rules: RelayRules, firstBeat: number, random = Math.random) {
     if (players.length < 2 || players.some(p => !p.preset.pool.length)) throw Error('Choose players and notes.');
@@ -79,13 +79,13 @@ export class HotDog {
     return !!attack && attack.onset >= this.opened && attack.onset < this.deadline && now >= attack.onset && now <= attack.onset + attack.limit;
   }
   private get handoffDue() {
-    if (!this.roundHandoffs || this.rotation.length || this.remaining < 2 || this.confirmedRound === this.round) return false;
+    if (!this.turnHandoffs || this.remaining < 2 || this.confirmedPrompt === this.prompt) return false;
     return this.phase === 'waiting' || (this.phase === 'eliminated' && this.countdown === 1);
   }
-  continueRound(firstBeat: number, skipFuture: boolean) {
+  continueTurn(firstBeat: number, skipFuture: boolean) {
     if (this.phase !== 'handoff') return;
-    this.confirmedRound = this.round;
-    this.roundHandoffs = !skipFuture;
+    this.confirmedPrompt = this.prompt;
+    this.turnHandoffs = !skipFuture;
     this.clock = createTimeline(firstBeat / 1000);
     this.phase = 'waiting';
   }
