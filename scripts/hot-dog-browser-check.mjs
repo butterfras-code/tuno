@@ -87,6 +87,12 @@ try {
     const pillBoxes = await Promise.all(presets.concat('Custom').map(preset => speed(preset).locator('..').boundingBox()));
     assert.ok(pillBoxes.every(box => box && box.height >= 47.9 && box.x >= 0 &&
       box.x + box.width <= profile.viewport.width),profile.id+' accessible preset pills '+JSON.stringify(pillBoxes));
+    assert.ok(pillBoxes.every(box => Math.abs(box.y - pillBoxes[0].y) <= 1 &&
+      Math.abs(box.width - pillBoxes[0].width) <= 1), profile.id+' equal segments on one track');
+    const labelHeights = await tempo.locator('.relay-presets label > span').evaluateAll(
+      labels => labels.map(label => label.getBoundingClientRect().height));
+    assert.ok(labelHeights.every(height => Math.abs(height - labelHeights[0]) <= 1),
+      profile.id+' preset labels stay on one line');
     await capture(profile,'tempo');
     await go.click();
     await play.locator('.notehead').waitFor();

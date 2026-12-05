@@ -144,10 +144,10 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   editNames.setAttribute('aria-haspopup','dialog');
   const players = el('div','relay-quick'); players.append(field('Players',count),editNames);
 
-  const pace = el('section','relay-pace');
+  const pace = el('section','relay-pace mode-pill-selector');
   const paceTitle = el('h2','','Relay settings'); paceTitle.id = 'relay-settings-title';
   pace.setAttribute('aria-labelledby',paceTitle.id);
-  const presets = el('fieldset','relay-presets');
+  const presets = el('fieldset','practice-mode-choices relay-presets');
   presets.setAttribute('aria-label','Speed preset');
   presets.append(...speedOptions.map(option => segmentedOption({
     label: option, content: el('span','',option), type:'radio', name:'hot-dog-speed',
