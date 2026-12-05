@@ -1,10 +1,7 @@
 .relay { max-width: 62rem; }
 .relay-setup:has(.relay-editor[data-shared='true']) .copy-player-choice, .relay [hidden] { display: none !important; }
-.relay-fields, .relay-actions, .relay-bar, .relay-players { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; }
-.relay-fields { margin-bottom: .75rem; align-items: end; }
-.relay-fields .field { flex: 1 1 10rem; min-width: 0; display: grid; gap: .3rem; }
+.relay-actions, .relay-bar, .relay-players { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; }
 .relay .control { min-height: 48px; }
-.relay-fields .control { width: 100%; min-width: 0; }
 .relay-actions > button { flex: 1; }
 .relay-bar, .relay-players { justify-content: space-between; }
 .relay-stats, .relay-next { font-weight: 650; }
@@ -28,12 +25,8 @@
 @media (max-width:600px) {
   .relay-bar { gap: .2rem; }
   .relay-stats { margin: .2rem 0; }
-  .relay-fields .field { flex-basis: 8rem; }
 }
 .relay-bar { position: sticky; top: 0; z-index: 1; background: var(--color-surface); }
-@media (max-width: 350px) {
-  .relay-fields .control { padding-inline: .45rem; }
-}
 
 .relay-setup { max-width: 46rem; margin-inline: auto; }
 .relay .activity-setup-toolbar.relay-toolbar {
@@ -54,7 +47,7 @@
 }
 .relay-note-action-scope { color: var(--color-muted); font: 650 .8rem/1.15 var(--font-body); }
 .start-split-per-player { font: 700 10px/1.1 var(--font-heading); }
-.relay-quick, .relay-quick .field, .relay-tempo-summary, .relay-settings-row {
+.relay-quick, .relay-quick .field {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -66,13 +59,81 @@
 .relay-range .range-endpoint { text-align: center; }
 .relay-range .endpoint-staff { max-height: 6rem; }
 .relay-selection { margin: .5rem 0 .75rem; text-align: center; overflow-wrap: anywhere; }
-.relay-selection, .relay-tempo-summary > span { font-size: .875rem; }
-.relay-settings-row { align-items: flex-start; justify-content: space-between; border-top: 1px solid var(--color-line); padding-top: .65rem; }
+.relay-selection { font-size: .875rem; }
 .relay-help { max-width: 25rem; }
 .relay-help summary { display: list-item; align-content: center; min-height: 48px; padding: .35rem; cursor: pointer; color: var(--color-muted); }
 .relay-help .arcade-instructions { margin: .3rem 0 0; }
-.relay-pace { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.5fr); gap: .65rem; }
-.relay-pace .relay-fields { grid-column: 1 / -1; margin: 0; }
+.relay-pace {
+  display: grid;
+  gap: .65rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: .75rem;
+}
+.relay-pace h2 { margin: 0; font-size: 1.125rem; }
+.relay-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.relay-presets .segmented-option {
+  position: relative;
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: .35rem clamp(.25rem, .9vw, .65rem);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  font: 700 clamp(.75rem, 2.6vw, .9375rem)/1.3 var(--font-heading);
+}
+.relay-presets input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.relay-presets .segmented-option:hover { border-color: var(--color-accent); }
+.relay-presets .segmented-option:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.relay-presets .segmented-option:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.relay-pace-values {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: .65rem;
+  align-items: end;
+  margin: 0;
+  padding: .75rem;
+  background: var(--color-tint);
+  border-radius: var(--radius-control);
+}
+.relay-pace-values .field { gap: .3rem; }
+.relay-pace-values .field-label { color: var(--color-muted); }
+.relay-pace-values dd {
+  margin: .2rem 0 0;
+  font: 800 1.125rem/1.25 var(--font-heading);
+}
+.relay-pace-values .control {
+  width: 100%;
+  min-width: 0;
+  padding-inline: .65rem;
+  background: var(--color-surface);
+  border-color: var(--color-line);
+}
+.relay-pace-forecast { margin: 0; font-size: .875rem; }
+.relay-pace-error { color: var(--color-destructive); }
 .relay-roster { margin-bottom: .6rem; }
 .relay-roster select { min-width: 0; flex: 1; text-align: center; font-weight: 700; }
 .relay-roster option { color: var(--color-ink); background: var(--color-surface); }
@@ -90,7 +151,7 @@
   .relay-note-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 430px) {
-  .relay-pace { grid-template-columns: minmax(0,1fr); gap: .25rem; }
+  .relay-pace-values { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 
 .relay-elimination {

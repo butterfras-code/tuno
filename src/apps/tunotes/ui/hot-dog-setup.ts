@@ -1,8 +1,8 @@
-import { button, el, field, numberInput, select } from '../../../shared/ui/components.ts';
+import { button, el, field, numberInput, segmentedOption, select } from '../../../shared/ui/components.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { playablePreset, defaultPreset, instruments, instrumentPresets, normalizePreset } from '../domain/presets.ts';
 import { MAX_PLAYERS } from '../engine/multiplayer.ts';
-import { relayRoster, speedPresets, type RelayRules } from '../engine/hot-dog.ts';
+import { relayPresetRules, relayRoster, speedPresets, type RelayRules } from '../engine/hot-dog.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import type { InputMode, InputState, noteEntry } from './note-entry.ts';
 import { multiplayerPresetSetup } from './multiplayer-preset-setup.ts';
@@ -12,29 +12,27 @@ import { rosterIcon } from './roster-icon.ts';
 import { startInputControl } from './start-input-control.ts';
 
 type NoteAssignment = 'Quick Play' | 'Custom Play';
+type SpeedPreset = keyof typeof speedPresets;
+const speedOptions = [...Object.keys(speedPresets) as SpeedPreset[], 'Custom'] as const;
+const defaultPace = relayPresetRules('Classic', 2);
 
 export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntry>, start: () => void) {
   const node = el('section', 'relay-setup memory-setup practice-layout');
   let mode: NoteAssignment = 'Quick Play';
   let selectedSeat = 1;
+  let speed: SpeedPreset | 'Custom' = 'Classic';
   const count = select(Array.from({length: MAX_PLAYERS - 1}, (_, i) => ({value: i+2, label: String(i+2)})), () => {
     selectedSeat = Math.min(selectedSeat, Number(count.value));
     save();
     refresh();
   });
-  const speedOptions = Object.entries(speedPresets).map(([value, preset]) => ({
-    value, label: preset.increase ? preset.increase + ' BPM · ' + value : 'Stay steady',
-  }));
-  const speed = select([...speedOptions, {value:'Custom', label:'Custom'}], updateSpeed);
-  speed.value = 'Classic';
-  const custom = el('div','relay-fields');
   const fields = {
-    start: numberInput(20, 300, speedPresets.Classic.start), beats: numberInput(1, 32, 4),
-    minimum: numberInput(1, 256, 8), increase: numberInput(0, 100, 5), maximum: numberInput(20, 1000, 180),
+    start: numberInput(20, 300, defaultPace.start),
+    increase: numberInput(0, 100, defaultPace.increase),
+    rounds: numberInput(1, 256, defaultPace.rounds),
+    maximum: numberInput(20, 1000, 180),
   };
   fields.maximum.required = false; fields.maximum.value = ''; fields.maximum.placeholder = 'No limit';
-  custom.append(field('Beats per turn', fields.beats), field('Minimum turns', fields.minimum),
-    field('BPM increase', fields.increase), field('Maximum BPM (optional)', fields.maximum));
   const slots = Array.from({length: MAX_PLAYERS + 1}, (_, i) => ({
     id: String(i), instrument:'', preset: defaultPreset, input: 'names', name: 'Player ' + Math.max(1,i),
     pool: memoryPool(syncDraft, 'tuno:relay-pool:' + i + ':'),
@@ -45,12 +43,24 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
     if (saved) {
       mode = saved.mode === 'Custom Play' ? 'Custom Play' : 'Quick Play';
-      for (const [key,control] of Object.entries({count,speed})) {
-        const next = saved[key];
-        if ([...control.options].some(o => o.value === next)) control.value = next;
-      }
+      if ([...count.options].some(option => option.value === saved.count)) count.value = saved.count;
+      speed = speedOptions.find(option => option === saved.speed) ?? speed;
       for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
         if (typeof saved.fields?.[key] === 'string') fields[key].value = saved.fields[key];
+      }
+      if (saved.fields && typeof saved.fields.rounds !== 'string') {
+        // Convert a saved turn threshold using the saved starting roster.
+        const minimum = Number(saved.fields.minimum);
+        if (Number.isInteger(minimum) && minimum >= 1 && minimum <= 256)
+          fields.rounds.value = String(Math.ceil(minimum / Number(count.value)));
+        // A named preset with an overridden start is now a custom pace.
+        if (speed !== 'Custom' && fields.start.validity.valid && fields.start.valueAsNumber !== defaultPace.start) {
+          const preset = relayPresetRules(speed, Number(count.value));
+          fields.rounds.value = String(preset.rounds);
+          fields.increase.value = String(preset.increase);
+          fields.maximum.value = '';
+          speed = 'Custom';
+        }
       }
       slots.forEach((seat, i) => {
         const value = saved.slots?.[i];
@@ -134,29 +144,43 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   editNames.setAttribute('aria-haspopup','dialog');
   const players = el('div','relay-quick'); players.append(field('Players',count),editNames);
 
-  const pace = el('dialog','multiplayer-player-popover relay-editor relay-tempo');
-  const paceTitle = el('h3','','Relay settings'); paceTitle.id = 'relay-settings-title';
+  const pace = el('section','relay-pace');
+  const paceTitle = el('h2','','Relay settings'); paceTitle.id = 'relay-settings-title';
   pace.setAttribute('aria-labelledby',paceTitle.id);
-  const tempoFields = el('div','relay-pace');
-  tempoFields.append(field('Start at (BPM)',fields.start),field('Speed up by',speed),custom);
-  let cancelTempo = () => {};
-  const paceFooter = el('div','relay-editor-actions'); paceFooter.append(
-    button('Cancel',() => cancelTempo()),button('Done',() => {
-      if (!validTempo()) return;
-      pace.close();
+  const presets = el('fieldset','relay-presets');
+  presets.setAttribute('aria-label','Speed preset');
+  presets.append(...speedOptions.map(option => segmentedOption({
+    label: option, content: el('span','',option), type:'radio', name:'hot-dog-speed',
+    value:option, checked:speed === option,
+    changed: input => {
+      if (!input.checked) return;
+      speed = option;
       updateSpeed();
       save();
-    },true));
-  pace.append(paceTitle,tempoFields,paceFooter);
-  pace.addEventListener('cancel',event => { event.preventDefault(); cancelTempo(); });
-  const openTempo = button('Relay settings',showTempo);
-  openTempo.setAttribute('aria-haspopup','dialog');
-  const tempoSummary = el('span','muted');
-  const tempo = el('div','relay-tempo-summary'); tempo.append(openTempo,tempoSummary);
+    },
+  }).label));
+  const tempoSummary = el('dl','relay-pace-values');
+  const custom = el('div','relay-pace-values');
+  const labels = { start:'Starting BPM', increase:'BPM increase', rounds:'After rounds', maximum:'Max BPM' };
+  const tempoValues = (Object.keys(fields) as (keyof typeof fields)[]).map(key => {
+    const item = el('div');
+    const output = el('dd');
+    item.append(el('dt','field-label',labels[key]),output);
+    tempoSummary.append(item);
+    const input = fields[key];
+    custom.append(field(labels[key],input));
+    input.addEventListener('input',() => {
+      updateSpeed();
+      save();
+    });
+    return output;
+  });
+  const tempoForecast = el('p','muted relay-pace-forecast');
+  tempoForecast.setAttribute('role','status');
+  pace.append(paceTitle,presets,tempoSummary,custom,tempoForecast);
   const how = el('details','relay-help');
   how.append(el('summary','','How to play'),el('p','arcade-instructions',
-    'Read your note before the beats run out. Hand the device to the player named on the pass screen so they can start their turn. A wrong note or a timeout knocks you out. The last player left wins!'));
-  const settings = el('div','relay-settings-row'); settings.append(tempo,how);
+    'You have four beats to read your note. Hand the device to the player named on the pass screen so they can start their turn. A round ends once everyone still in has had a turn. A wrong note or a timeout knocks you out. The last player left wins!'));
 
   const choose = el('div','relay-note-actions');
   for (const [label, seat] of [['for all',0],['per player',1]] as const) {
@@ -165,7 +189,9 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     choice.setAttribute('aria-haspopup','dialog');
     choose.append(choice);
   }
-  const go = button('Start Relay',start,true);
+  const go = button('Start Relay',() => {
+    if (speed !== 'Custom' || Object.values(fields).every(input => input.reportValidity())) start();
+  },true);
   let sharedInput = entry.getInputState();
   const split = startInputControl(go,{
     allowMic: true,
@@ -181,11 +207,11 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   const preview = el('div','relay-preview');
   preview.append(rangePreview, createArcadeArtwork('hot-dog'));
   const selection = el('p','relay-selection muted'); selection.setAttribute('role','status');
-  node.append(actions,players,preview,selection,settings,picker.node,editor,namesDialog,pace);
+  node.append(actions,players,preview,selection,how,pace,picker.node,editor,namesDialog);
 
   function save() {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({mode, count:count.value, speed:speed.value,
+      localStorage.setItem(storageKey, JSON.stringify({mode, count:count.value, speed,
         fields:Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.value])),
         slots:slots.map(({name,input,preset,instrument}) => ({name,input,preset,instrument}))}));
     } catch { /* The configuration remains in memory. */ }
@@ -342,46 +368,45 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     const inputLabel = seat.input === 'names' ? 'Note names' : seat.input === 'mic' ? 'Microphone'
       : sharedInput.instruments.find(item => item.value === seat.input)?.label;
     selection.textContent = [scope,seat.preset.name,range ? subset : 'Choose notes or change the input method',inputLabel].filter(Boolean).join(' · ');
+    updateSpeed();
   }
-  function selectedSpeed() { return speedPresets[speed.value as keyof typeof speedPresets]; }
-  function updateSpeed() {
-    const preset = selectedSpeed();
-    custom.hidden = !!preset;
-    const increase = preset?.increase ?? fields.increase.valueAsNumber;
-    tempoSummary.textContent = [
-      fields.start.value + ' BPM',
-      increase ? '+' + increase + ' BPM' : '',
-      speed.value,
-    ].filter(Boolean).join(' · ');
-  }
-  function showTempo() {
-    const values = Object.values(fields).map(field => field.value);
-    const speedValue = speed.value;
-    cancelTempo = () => {
-      Object.values(fields).forEach((field,i) => { field.value = values[i]!; });
-      speed.value = speedValue;
-      updateSpeed();
-      pace.close();
-    };
-    pace.showModal();
-  }
-  function validTempo() {
-    const inputs = selectedSpeed() ? [fields.start] : Object.values(fields);
-    return inputs.every(input => input.reportValidity());
-  }
-
-  picker.onChange(syncDraft); refresh(); updateSpeed();
-  return {node, refresh, closeInput:split.close, dispose:split.dispose, configuration() {
-    const preset = selectedSpeed();
-    if (!(preset ? [fields.start] : Object.values(fields)).every(input => input.validity.valid)) {
-      showTempo(); validTempo();
-      throw Error('Check the highlighted tempo setting.');
-    }
-    const start = fields.start.valueAsNumber;
-    const rules: RelayRules = preset ? {...preset, start} : {
-      start, beats:fields.beats.valueAsNumber, minimum:fields.minimum.valueAsNumber,
+  function relayRules(): RelayRules {
+    if (speed !== 'Custom') return relayPresetRules(speed,Number(count.value));
+    return {
+      start:fields.start.valueAsNumber, beats:defaultPace.beats, rounds:fields.rounds.valueAsNumber,
       increase:fields.increase.valueAsNumber, maximum:fields.maximum.value ? fields.maximum.valueAsNumber : undefined,
     };
+  }
+  function updateSpeed() {
+    const isCustom = speed === 'Custom';
+    custom.hidden = !isCustom;
+    tempoSummary.hidden = isCustom;
+    const rules = relayRules();
+    const capBelowStart = isCustom && fields.start.validity.valid && rules.maximum !== undefined && rules.maximum < rules.start;
+    const capError = capBelowStart ? 'Max BPM must be at least the starting BPM.' : '';
+    fields.maximum.setCustomValidity(capError);
+    tempoForecast.classList.toggle('relay-pace-error',capBelowStart);
+    if (!isCustom) {
+      const values = [String(rules.start), rules.increase ? '+' + rules.increase : 'None',
+        rules.increase ? String(rules.rounds) : '—', 'No limit'];
+      tempoValues.forEach((output,i) => { output.textContent = values[i]!; });
+    }
+    if (isCustom && Object.values(fields).some(input => !input.validity.valid)) {
+      tempoForecast.textContent = capError;
+      tempoForecast.hidden = !capError;
+      return;
+    }
+    const nextBpm = Math.min(rules.maximum ?? Infinity, rules.start + rules.increase);
+    tempoForecast.hidden = false;
+    tempoForecast.textContent = nextBpm === rules.start ? 'The tempo stays the same throughout the relay.'
+      : 'Round ' + (rules.rounds + 1) + ' starts at ' + nextBpm + ' BPM.';
+  }
+
+  picker.onChange(syncDraft); refresh();
+  return {node, refresh, closeInput:split.close, dispose:split.dispose, configuration() {
+    if (speed === 'Custom' && Object.values(fields).some(input => !input.validity.valid))
+      throw Error('Check the highlighted tempo setting.');
+    const rules = relayRules();
     const quick = mode === 'Quick Play';
     const seats = (quick ? [slots[0]!] : slots.slice(1,Number(count.value)+1)).map((seat,i) => {
       const preset = playingRange(seat);

@@ -18,20 +18,28 @@ try {
   await page.getByRole('link',{name:'Play Hot Dog'}).click();
   const go = page.getByRole('button',{name:'Start Relay'});
   const play = page.locator('.relay-play');
-  const tempo = page.getByRole('dialog',{name:'Relay settings'});
-  const openTempo = () => page.getByRole('button',{name:'Relay settings',exact:true}).click();
-  const speed = tempo.getByRole('combobox',{name:'Speed up by'});
-  const startingTempo = tempo.getByRole('spinbutton',{name:'Start at (BPM)'});
-  const doneTempo = () => tempo.getByRole('button',{name:'Done',exact:true}).click();
+  const tempo = page.getByRole('region',{name:'Relay settings'});
+  const speed = name => tempo.getByRole('radio',{name,exact:true});
+  const startingTempo = tempo.getByRole('spinbutton',{name:'Starting BPM'});
+  const afterRounds = tempo.getByRole('spinbutton',{name:'After rounds'});
+  const increase = tempo.getByRole('spinbutton',{name:'BPM increase'});
+  const maximum = tempo.getByRole('spinbutton',{name:'Max BPM'});
   const chooseAll = page.getByRole('button',{name:'Choose Notes for all',exact:true});
   const choosePlayers = page.getByRole('button',{name:'Choose Notes per player',exact:true});
   const allNotes = page.getByRole('dialog',{name:'Choose Notes for All'});
   const playerNotes = page.getByRole('dialog',{name:'Choose Notes per Player'});
   const useNotes = dialog => dialog.getByRole('button',{name:'Use notes',exact:true}).click();
-  await openTempo();
-  assert.equal(await startingTempo.inputValue(),'60');
-  assert.equal(await speed.inputValue(),'Classic');
-  await doneTempo();
+  assert.ok(await speed('Classic').isChecked());
+  assert.equal(await startingTempo.isVisible(),false);
+  assert.equal(await tempo.getByRole('status').textContent(),'Round 5 starts at 70 BPM.');
+  await page.getByLabel('Players',{exact:true}).selectOption('6');
+  assert.equal(await tempo.getByRole('status').textContent(),'Round 3 starts at 70 BPM.');
+  await speed('Classic').focus();
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await speed('Zoomies').isChecked());
+  assert.equal(await tempo.getByRole('status').textContent(),'Round 2 starts at 80 BPM.');
+  await page.getByLabel('Players',{exact:true}).selectOption('2');
+  await speed('Classic').check();
   assert.match(await page.locator('.relay-selection').textContent(),/^Shared notes/);
   async function capture(profile, state) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),profile.id+' '+state);
@@ -73,20 +81,16 @@ try {
     await capture(profile,'picker');
     await page.keyboard.press('Escape');
     await allNotes.getByRole('button',{name:'Cancel'}).click();
-    await openTempo();
-    const startBox = await startingTempo.boundingBox(), speedBox = await speed.boundingBox();
-    assert.ok(startBox && speedBox && (profile.viewport.width <= 430
-      ? startBox.x === speedBox.x && speedBox.y > startBox.y
-      : Math.abs(startBox.y - speedBox.y) <= 1 && startBox.x + startBox.width < speedBox.x),
-    profile.id + ' starting tempo and speed increase reflow');
-    await capture(profile,'tempo');
     const presets = ['Classic','Steady','Gentle','Zoomies'];
-    await speed.selectOption(presets[viewportProfiles.indexOf(profile) % presets.length]);
-    await startingTempo.fill('88');
-    await doneTempo();
+    await speed(presets[viewportProfiles.indexOf(profile) % presets.length]).check();
+    await tempo.scrollIntoViewIfNeeded();
+    const pillBoxes = await Promise.all(presets.concat('Custom').map(preset => speed(preset).locator('..').boundingBox()));
+    assert.ok(pillBoxes.every(box => box && box.height >= 47.9 && box.x >= 0 &&
+      box.x + box.width <= profile.viewport.width),profile.id+' accessible preset pills '+JSON.stringify(pillBoxes));
+    await capture(profile,'tempo');
     await go.click();
     await play.locator('.notehead').waitFor();
-    assert.match(await play.locator('.relay-stats').textContent(),/Round 1 · 88 BPM/);
+    assert.match(await play.locator('.relay-stats').textContent(),/Round 1 · 60 BPM/);
     await capture(profile,'play');
     // Default treble range contains natural notes only.
     await (await wrongNatural(play)).click();
@@ -98,11 +102,8 @@ try {
     await play.locator('.notehead').waitFor();
     await play.getByRole('button',{name:'End run'}).click();
     await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
-    await openTempo();
-    assert.equal(await startingTempo.inputValue(),'88');
-    await startingTempo.fill('60');
-    await speed.selectOption('Classic');
-    await doneTempo();
+    assert.ok(await speed(presets[viewportProfiles.indexOf(profile) % presets.length]).isChecked());
+    await speed('Classic').check();
   }
   await choosePlayers.click();
   await playerNotes.getByLabel('Player name',{exact:true}).fill('Discarded');
@@ -129,15 +130,30 @@ try {
   await onlyNote('C4');
   await playerNotes.getByLabel('Input method').selectOption('mic');
   await useNotes(playerNotes);
-  await openTempo();
-  await speed.selectOption('Custom');
+  await speed('Custom').check();
   await startingTempo.fill('74');
-  await tempo.getByLabel('Minimum turns').fill('2');
-  await doneTempo();
+  await increase.fill('5');
+  await afterRounds.fill('1');
+  await maximum.fill('70');
+  assert.equal(await tempo.getByRole('status').textContent(),'Max BPM must be at least the starting BPM.');
+  await go.click();
+  assert.ok(await maximum.evaluate(input => document.activeElement === input && !input.validity.valid));
+  await maximum.fill('79');
+  assert.equal(await tempo.getByRole('status').textContent(),'Round 2 starts at 79 BPM.');
+  assert.equal(await page.getByText('Check the highlighted tempo setting.',{exact:true}).isVisible(),false);
+  await speed('Classic').check();
+  assert.equal(await startingTempo.isVisible(),false);
+  await speed('Custom').check();
+  assert.equal(await startingTempo.inputValue(),'74');
   await page.emulateMedia({reducedMotion:'reduce'});
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);
-    await page.evaluate(() => scrollTo(0,0));
+    await tempo.scrollIntoViewIfNeeded();
+    const startBox = await startingTempo.boundingBox(), roundsBox = await afterRounds.boundingBox();
+    assert.ok(startBox && roundsBox && (profile.viewport.width <= 430
+      ? Math.abs(startBox.x - roundsBox.x) <= 1 && roundsBox.y > startBox.y
+      : Math.abs(startBox.y - roundsBox.y) <= 1 && startBox.x + startBox.width < roundsBox.x),
+    profile.id+' custom pace fields reflow');
     await capture(profile,'custom');
     await page.getByRole('button',{name:'Input method: Per player',exact:true}).click();
     assert.equal(await playerNotes.getByLabel('Input method').inputValue(),'mic');
@@ -211,10 +227,10 @@ try {
   await page.getByText('Offline ready',{exact:true}).waitFor();
   await page.context().setOffline(true);
   await page.reload();
-  await openTempo();
+  assert.ok(await speed('Custom').isChecked());
   assert.equal(await startingTempo.inputValue(),'74');
-  assert.equal(await speed.inputValue(),'Custom');
-  await doneTempo();
+  assert.equal(await afterRounds.inputValue(),'1');
+  assert.equal(await maximum.inputValue(),'79');
   assert.match(await page.locator('.relay-selection').textContent(),/^Notes per player/);
   await choosePlayers.click();
   await playerNotes.getByLabel('Choose player').selectOption('2');
@@ -307,6 +323,15 @@ try {
     await touch.waitForURL('**/arcade/');
     await touch.close();
   }
+  const legacy = await browser.newPage();
+  await legacy.addInitScript(() => localStorage.setItem('tuno:hot-dog-setup',JSON.stringify({
+    count:'6', speed:'Custom', fields:{start:'75', beats:'4', minimum:'8', increase:'12', maximum:'90'},
+  })));
+  await legacy.goto(new URL('/notes/?game=hot-dog',host.url).href);
+  assert.ok(await legacy.getByRole('radio',{name:'Custom',exact:true}).isChecked());
+  assert.equal(await legacy.getByRole('spinbutton',{name:'After rounds'}).inputValue(),'2');
+  assert.equal(await legacy.getByRole('region',{name:'Relay settings'}).getByRole('status').textContent(),'Round 3 starts at 87 BPM.');
+  await legacy.close();
   assert.deepEqual(errors,[]);
   console.log('Hot Dog passed across '+viewportProfiles.length+' profiles in '+engine);
 } finally { await browser.close(); await host.close(); }

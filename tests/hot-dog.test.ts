@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HotDog, relayRoster, speedPresets, type RelayRules } from '../src/apps/tunotes/engine/hot-dog.ts';
+import { HotDog, relayPresetRules, relayRoster, speedPresets, type RelayRules } from '../src/apps/tunotes/engine/hot-dog.ts';
 import { defaultPreset, instrumentPresets } from '../src/apps/tunotes/domain/presets.ts';
 import { parsePitch } from '../src/apps/tunotes/domain/notation.ts';
 import { MIC_HOLD_MS } from '../src/apps/tunotes/engine/microphone.ts';
@@ -8,7 +8,7 @@ import { memoryTiming } from '../src/apps/tunotes/engine/memory.ts';
 import { tempoDog, tempoDogs } from '../src/music/tempo-dogs.ts';
 
 const seat = {name:'Sam', input:'names', preset:{...defaultPreset,pool:[parsePitch('C4')]}};
-function game(n = 3, rules: RelayRules = speedPresets.Classic) {
+function game(n = 3, rules: RelayRules = relayPresetRules('Classic', n)) {
   return new HotDog(Array.from({length:n}, () => seat),rules,0,() => 0);
 }
 function pass(g: HotDog) { g.answer(g.pitch,g.prompt,g.opened + 1); }
@@ -28,7 +28,7 @@ test('quick seats share settings and custom seats retain their instrument, input
   assert.deepEqual(quick.map(p => p.name),Array.from({length:8},(_,i) => 'Player '+(i+1)));
   assert.ok(quick.every(p => p.input === 'names' && p.preset === seat.preset));
   const second = {name:'Jo',input:'mic',preset:instrumentPresets[1]!};
-  const g = new HotDog(relayRoster([seat,second],2,false),speedPresets.Classic,0,() => .999);
+  const g = new HotDog(relayRoster([seat,second],2,false),relayPresetRules('Classic', 2),0,() => .999);
   g.beat(); assert.deepEqual(g.pitch,seat.preset.pool[0]); pass(g); g.beat();
   assert.equal(g.player.name,'Jo'); assert.equal(g.player.input,'mic');
   assert.equal(g.pitch,second.preset.pool.at(-1));
@@ -73,8 +73,8 @@ test('bounded pre-deadline attacks settle across a beat; late, abandoned and pre
     countIn(g); assert.equal(g.phase,'over'); assert.equal(g.eliminated[0]?.reason,'Time ran out');
   }
 });
-test('tempo changes once on the first eligible round boundary, including oversized rotations', () => {
-  for (const n of [2,4,6,8,12,20]) {
+test('Classic sets the round interval from the starting roster', () => {
+  for (const n of [2,3,4,5,6,7,8]) {
     const g = game(n);
     const turns = Math.ceil(8/n)*n;
     for (let i=0; i<turns; i++) { g.beat(); assert.equal(g.bpm,60); pass(g); }
@@ -83,30 +83,32 @@ test('tempo changes once on the first eligible round boundary, including oversiz
     assert.ok(Math.abs(g.nextBeat-boundary-60000/70) < 1e-8);
   }
 });
-test('shorter rounds after elimination still meet the turn minimum; each cycle starts fresh', () => {
+test('eliminations shorten the rotation without delaying the next speed-up', () => {
   const g = game(4);
-  for (let i=0;i<10;i++) {
+  for (let i=0;i<7;i++) {
     if (g.phase === 'eliminated') countIn(g); else g.beat();
     assert.equal(g.bpm,60); if (i===1) miss(g); else pass(g);
   }
-  g.beat(); assert.deepEqual([g.round,g.bpm,g.remaining],[4,70,3]);
-  for (let i=0;i<9;i++) { assert.equal(g.bpm,70); pass(g); g.beat(); }
-  assert.equal(g.bpm,80);
+  g.beat(); assert.deepEqual([g.round,g.bpm,g.remaining],[3,70,3]);
+  for (let i=0;i<6;i++) { assert.equal(g.bpm,70); pass(g); g.beat(); }
+  assert.deepEqual([g.round,g.bpm],[5,80]);
 });
 test('speed presets, custom caps, and badge boundaries use actual BPM', () => {
-  for (const rules of Object.values(speedPresets)) {
+  for (const name of Object.keys(speedPresets) as (keyof typeof speedPresets)[]) {
+    const rules = relayPresetRules(name, 2);
     const g = game(2,rules);
-    for (let i=0;i<rules.minimum;i++) { g.beat(); pass(g); }
+    for (let i=0;i<rules.rounds*2;i++) { g.beat(); assert.equal(g.bpm,60); pass(g); }
     g.beat(); assert.equal(g.bpm,60+rules.increase);
   }
-  const g = game(2,{start:74,beats:1,minimum:1,increase:10,maximum:76});
+  const g = game(2,{start:74,beats:1,rounds:1,increase:10,maximum:76});
   g.beat(); assert.equal(g.deadline,g.nextBeat); pass(g); g.beat(); pass(g); g.beat();
   assert.equal(g.bpm,76); assert.equal(tempoDog(g.bpm).name,'Andante Airedale');
   for (const [i,dog] of tempoDogs.entries()) {
     assert.equal(tempoDog(dog.min),dog);
     if (i) assert.equal(tempoDog(dog.min-1),tempoDogs[i-1]);
   }
-  assert.throws(() => game(2,{...speedPresets.Classic,maximum:40}));
+  assert.throws(() => game(2,{...relayPresetRules('Classic', 2),maximum:40}));
+  assert.throws(() => game(2,{...relayPresetRules('Classic', 2),rounds:0}));
 });
 
 test('a partial chord can finish across the deadline without extending the first press budget', async t => {
@@ -158,7 +160,7 @@ test('each turn starts with a downbeat on the existing clock, including settled 
 });
 
 test('every completed turn pauses for the next player unless handoffs are skipped', () => {
-  const g = game(3,{...speedPresets.Classic,minimum:3});
+  const g = game(3,{...relayPresetRules('Classic', 3),rounds:1});
   g.turnHandoffs = true;
   g.beat(); pass(g);
   assert.equal(g.nextClick(),'silent');
