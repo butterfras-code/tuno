@@ -7,13 +7,12 @@ import './yard-sweeper.css';
 
 const settingsKey = 'tunotes:yard-sweeper-settings';
 function preferences() {
-  const defaults = { size: 'Small' as Size, difficulty: 'Easy' as Difficulty, key: false, introduced: false };
+  const defaults = { size: 'Small' as Size, difficulty: 'Easy' as Difficulty, key: false };
   try {
     const saved = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
     if (Object.hasOwn(yards, saved.size)) defaults.size = saved.size;
     if (['Easy', 'Normal', 'Hard'].includes(saved.difficulty)) defaults.difficulty = saved.difficulty;
     defaults.key = saved.key === true;
-    defaults.introduced = saved.introduced === true;
   } catch { /* Defaults also work with storage disabled. */ }
   return defaults;
 }
@@ -58,15 +57,22 @@ export function yardSweeperView() {
   size.onchange = difficulty.onchange = change;
   const restart = button('New game', () => beforeLeave(reset));
   controls.append(field('Board size', size), field('Difficulty', difficulty), restart);
-  const help = el('details', 'sweeper-help');
-  help.open = !prefs.introduced;
-  help.append(el('summary', '', 'How to play'),
-    el('p', '', 'Clear every safe square. A note’s beats count the hazards touching it, even diagonally. Open the Rhythm Key to look up any note.'),
-    el('p', '', 'Right-click, hold, or choose Mark to place Uno. Reveal a note again when its nearby hazards are marked to clear its other neighbors.'),
-    el('p', '', 'Use arrow keys to move, Space or Enter to reveal, and F to mark.'));
-  prefs.introduced = true;
-  save();
-  tools.append(heading, controls, help);
+  const helpDialog = el('dialog', 'arcade-dialog sweeper-help-dialog');
+  helpDialog.setAttribute('aria-label', 'How to play');
+  const helpHeader = el('div', 'sweeper-dialog-header');
+  helpHeader.append(el('h2', '', 'How to play'), button('Close', () => helpDialog.close()));
+  const helpBody = el('div', 'sweeper-dialog-body');
+  helpBody.append(
+    el('p', '', 'Uno had lots of treats and had to use the yard… as dogs do! Luckily, he left musical hints so you can watch your step. Count the beats of each note to know how many “Puppy Piles” touch that square (even diagonally). Can you count the notes and clear the yard?'),
+    el('p', '', 'Right-click, press and hold, or switch to Mark to place Uno over a Puppy Pile. Tap or click a note again once all its nearby piles are marked to clear the rest of its neighbors. Open the Rhythm Key anytime to check a note’s beats.'),
+    el('p', '', 'Keyboard: use arrow keys to move, Space or Enter to reveal, and F to mark.'),
+  );
+  helpDialog.append(helpHeader, helpBody);
+  const helpButton = button('How to play', () => helpDialog.showModal());
+  helpButton.classList.add('sweeper-help-trigger');
+  helpDialog.addEventListener('click', event => { if (event.target === helpDialog) helpDialog.close(); });
+  helpDialog.addEventListener('close', () => { if (node.isConnected) helpButton.focus(); });
+  tools.append(heading, controls, helpButton);
 
   const play = el('div', 'sweeper-play');
   const stats = el('div', 'sweeper-stats');
@@ -101,7 +107,7 @@ export function yardSweeperView() {
     item.append(clueSymbol(beats), el('span', '', name), el('b', '', String(beats)));
     legend.append(item);
   }
-  key.append(el('h2', '', 'Rhythm Key'), el('p', '', 'Beats = nearby hazards'), legend,
+  key.append(el('h2', '', 'Rhythm Key'), el('p', '', 'Beats = nearby Puppy Piles'), legend,
     button('Close key', () => { showKey(false); keyButton.focus(); }));
   showKey(prefs.key);
   const toolbar = el('div', 'sweeper-toolbar');
@@ -112,9 +118,9 @@ export function yardSweeperView() {
   grid.setAttribute('aria-label', 'Yard');
   scroll.append(grid);
   play.append(stats, toolbar, scroll);
-  node.append(tools, play, exit.dialog);
+  node.append(tools, play, helpDialog, exit.dialog);
   node.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && prefs.key && !exit.dialog.open) { showKey(false); keyButton.focus(); }
+    if (e.key === 'Escape' && prefs.key && !exit.dialog.open && !helpDialog.open) { showKey(false); keyButton.focus(); }
   });
 
   function tick() {
@@ -125,7 +131,7 @@ export function yardSweeperView() {
     const messages = { ready: 'Help Uno clear the yard!', playing: 'Clearing the yard', won: 'All clear! The yard is safe.', lost: 'Uh-oh. Watch your step!' };
     if (status.textContent !== messages[game.phase]) status.textContent = messages[game.phase];
     restart.textContent = game.finished ? 'Try another yard' : 'New game';
-    remaining.textContent = 'Hazards left ' + (game.count - game.marks.size);
+    remaining.textContent = 'Puppy Piles left ' + (game.count - game.marks.size);
     for (const [i, cell] of cells.entries()) {
       const value = game.board?.[i] ?? 0;
       const state = game.phase === 'lost' && value === -1 ? 'hazard' :
@@ -136,12 +142,12 @@ export function yardSweeperView() {
       let label: string = state;
       if (state === 'hazard') {
         cell.textContent = '💩';
-        label = game.revealed.has(i) ? 'Stepped on a hazard' : 'Hazard';
+        label = game.revealed.has(i) ? 'Stepped on a Puppy Pile' : 'Puppy Pile';
       } else if (state === 'marked') {
         cell.append(el('span', 'sweeper-marker'));
       } else if (state === 'cleared' && value) {
         cell.append(clueSymbol(value));
-        label = clueNames.get(value) + ', ' + value + ' nearby ' + (value === 1 ? 'hazard' : 'hazards');
+        label = clueNames.get(value) + ', ' + value + ' nearby ' + (value === 1 ? 'Puppy Pile' : 'Puppy Piles');
       }
       cell.setAttribute('aria-label', 'Row ' + (1 + Math.floor(i / game.width)) + ', column ' + (1 + i % game.width) + ', ' + label);
     }
@@ -223,6 +229,7 @@ export function yardSweeperView() {
     started = undefined;
     tick();
     game = new YardSweeper(prefs.size, prefs.difficulty);
+    node.dataset.size = game.size;
     setMode(false);
     focus = 0;
     cells.length = 0;
@@ -246,5 +253,5 @@ export function yardSweeperView() {
     render();
   }
   reset();
-  return { node, beforeLeave, dispose() { clearInterval(timer); cancelHold(); exit.dismiss(); } };
+  return { node, beforeLeave, dispose() { clearInterval(timer); cancelHold(); if (helpDialog.open) helpDialog.close(); exit.dismiss(); } };
 }

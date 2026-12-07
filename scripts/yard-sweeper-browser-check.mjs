@@ -25,11 +25,12 @@ try {
   const size = page.getByLabel('Board size');
   const level = page.getByLabel('Difficulty');
   const status = page.locator('.sweeper-heading [role=status]');
+  const helpBtn = page.getByRole('button', { name: 'How to play' });
+  const helpDialog = page.getByRole('dialog', { name: 'How to play' });
   assert.equal(await size.inputValue(), 'Small');
   assert.equal(await level.inputValue(), 'Easy');
   assert.equal(await key.getAttribute('aria-expanded'), 'false');
-  assert.ok(await page.locator('.sweeper-help').evaluate(e => e.open));
-  await page.locator('.sweeper-help summary').click();
+  assert.equal(await helpDialog.count(), 0);
   // Repeatable layouts keep a rare first-click win from skipping active-play checks.
   await page.evaluate(() => {
     let seed = 19;
@@ -38,6 +39,39 @@ try {
 
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const scrollBox = page.locator('.sweeper-scroll');
+    assert.ok(
+      await scrollBox.evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1),
+      profile.id + ': Small board should fit without scrolling'
+    );
+    const gridBox = await page.locator('.sweeper-grid').boundingBox();
+    assert.ok(
+      gridBox && gridBox.y >= 0 && gridBox.y + gridBox.height <= profile.viewport.height + 1,
+      profile.id + ': Small grid should fit above the fold'
+    );
+    const beforeHelp = await page.locator('.sweeper-play').boundingBox();
+    await helpBtn.click();
+    await helpDialog.waitFor();
+    const dialogBox = await helpDialog.boundingBox();
+    assert.ok(
+      dialogBox && dialogBox.y >= 0 && dialogBox.y + dialogBox.height <= profile.viewport.height + 1,
+      profile.id + ': How to play dialog should fit viewport'
+    );
+    assert.match(await helpDialog.textContent(), /Puppy Piles/);
+    const afterHelp = await page.locator('.sweeper-play').boundingBox();
+    assert.ok(
+      beforeHelp && afterHelp &&
+      Math.abs(afterHelp.y - beforeHelp.y) <= 0.5 &&
+      Math.abs(afterHelp.x - beforeHelp.x) <= 0.5,
+      profile.id + ': How to play dialog must not move play area'
+    );
+    if (profile.id === 'chromebook' || profile.id === 'phone') {
+      await page.screenshot({ path: out + '/' + profile.id + '-help.png' });
+    }
+    await page.keyboard.press('Escape');
+    await helpDialog.waitFor({ state: 'hidden' });
     await key.click();
     assert.deepEqual(await page.locator('.sweeper-key li').evaluateAll(items => items.map(item =>
       [item.querySelector('b').textContent, item.querySelectorAll('ellipse').length, item.querySelectorAll('circle').length, item.querySelectorAll('line').length, item.querySelectorAll('path').length])),
@@ -48,7 +82,7 @@ try {
     await first.click({ button: 'right' });
     await first.click();
     assert.equal(await first.getAttribute('data-state'), 'marked');
-    assert.equal(await page.locator('.sweeper-stats span').first().textContent(), 'Hazards left 9');
+    assert.equal(await page.locator('.sweeper-stats span').first().textContent(), 'Puppy Piles left 9');
     await first.press('f');
     await first.press('ArrowRight');
     await page.keyboard.press('Enter');
