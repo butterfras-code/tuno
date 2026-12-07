@@ -34,7 +34,8 @@ try {
       const controls = page.locator('.dw-rests button, .dw-pad button:visible, .dw-menu button');
       for (const control of await controls.all()) {
         const box = await control.boundingBox();
-        assert.ok(box && box.height >= 48 && box.y >= 0 && box.y + box.height <= viewport.height, id + ': first-screen control ' + await control.textContent());
+        // Firefox can report a 48 CSS pixel target as 47.99997 at fractional positions.
+        assert.ok(box && box.height >= 48 - 0.001 && box.y >= 0 && box.y + box.height <= viewport.height, id + ': first-screen control ' + await control.textContent());
       }
       const board = await page.locator('.dw-board').boundingBox();
       const goal = await page.locator('.dw-goal').boundingBox();
