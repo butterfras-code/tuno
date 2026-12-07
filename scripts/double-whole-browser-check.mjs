@@ -24,8 +24,12 @@ try {
       await link.click();
       const counter = page.locator('.dw-counter');
       await counter.waitFor();
-      await page.getByRole('heading', { name: '3×3 Challenge' }).waitFor();
-      assert.equal(await page.locator('.dw-cell').count(), 9);
+      await page.getByRole('heading', { name: '4×4 Corner Rests' }).waitFor();
+      assert.equal(await page.locator('.dw-cell').count(), 16);
+      const rests = page.locator('.dw-cell[aria-label$="fixed corner rest"]');
+      const corners = ['Row 1, column 1, fixed corner rest', 'Row 4, column 4, fixed corner rest'];
+      const restLabels = () => rests.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
+      assert.deepEqual(await restLabels(), corners);
       if (hasTouch && engine === 'chromium') {
         const client = await page.context().newCDPSession(page);
         const box = await page.locator('.dw-board').boundingBox();
@@ -55,7 +59,11 @@ try {
       });
       await settleTiles();
       await page.screenshot({ path: out + '/' + id + '-board.png' });
-      for (let i = 7; i < 48; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
+      assert.deepEqual(await restLabels(), corners);
+      await page.getByRole('button', { name: 'Play 3×3 Challenge' }).click();
+      await page.getByRole('button', { name: 'End run', exact: true }).click();
+      assert.equal(await rests.count(), 0);
+      for (let i = 0; i < 48; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
       await page.getByRole('heading', { name: 'No moves left' }).waitFor();
       await page.getByRole('button', { name: 'Play again' }).click();
       assert.equal(await page.locator('.dw-cell').count(), 9);

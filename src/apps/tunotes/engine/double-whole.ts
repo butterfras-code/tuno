@@ -3,28 +3,40 @@ export const noteNames = ['', '32nd', '16th', 'Eighth', 'Quarter', 'Half', 'Whol
 export const directions = ['left', 'up', 'down', 'right'] as const;
 export type Direction = typeof directions[number];
 
-export function openingBoard(random = Math.random, size: 3 | 4 = 4): number[] {
+export const fixedRest = -1;
+export type BoardLayout = 3 | 4 | 'corner-rests';
+
+export function openingBoard(random = Math.random, layout: BoardLayout = 4): number[] {
+  const size = layout === 3 ? 3 : 4;
   const board = Array<number>(size * size).fill(0);
   const row = Math.floor(random() * size) * size;
-  const first = Math.floor(random() * size);
-  board[row + first] = 1;
-  board[row + (first + 1 + Math.floor(random() * (size - 1))) % size] = 1;
+  if (layout === 'corner-rests') {
+    board[0] = fixedRest;
+    board[board.length - 1] = fixedRest;
+  }
+  const open = Array.from({ length: size }, (_, col) => row + col).filter(index => board[index] === 0);
+  const first = Math.floor(random() * open.length);
+  const offset = 1 + Math.floor(random() * (open.length - 1));
+  board[open[first]!] = 1;
+  board[open[(first + offset) % open.length]!] = 1;
   return board;
 }
 
 export function slide(board: readonly number[], direction: Direction) {
   const size = Math.sqrt(board.length);
-  const cells = Array<number>(board.length).fill(0);
+  const cells = board.map<number>(rank => rank === fixedRest ? fixedRest : 0);
   const travel: { from: number; to: number }[] = [];
   const horizontal = direction === 'left' || direction === 'right';
   for (let line = 0; line < size; line++) {
     const positions = Array.from({ length: size }, (_, offset) => horizontal ? line * size + offset : offset * size + line);
     if (direction === 'right' || direction === 'down') positions.reverse();
-    const occupied = positions.filter(index => board[index]);
+    // Fixed rests only occupy corners, so each line has one contiguous playable span.
+    const playable = positions.filter(index => board[index] !== fixedRest);
+    const occupied = playable.filter(index => board[index]);
     let output = 0;
     for (let i = 0; i < occupied.length; i++) {
       const from = occupied[i]!;
-      const to = positions[output++]!;
+      const to = playable[output++]!;
       let rank = board[from]!;
       travel.push({ from, to });
       const next = occupied[i + 1];
