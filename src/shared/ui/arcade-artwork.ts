@@ -1,3 +1,6 @@
+import doubleWhole from '../../assets/launcher/double-whole.svg';
+import tapHead from '../../assets/uno-tap-head.svg';
+import tapHeadFireside from '../../assets/uno-tap-head-fireside.svg';
 import memory from '../../assets/uno-happy.svg';
 import memoryFireside from '../../assets/uno-happy-fireside.svg';
 import hotDog from '../../assets/launcher/hot-dog.svg';
@@ -11,6 +14,8 @@ import { onUnmount } from './unmount.ts';
 import './arcade-artwork.css';
 
 const artwork = {
+  'double-whole': { default: doubleWhole },
+  'yard-sweeper': { default: tapHead, fireside: tapHeadFireside },
   memory: { default: memory, fireside: memoryFireside },
   'hot-dog': { default: hotDog, fireside: hotDogFireside },
   'yard-guard': { default: yardGuard, fireside: yardGuardFireside },
