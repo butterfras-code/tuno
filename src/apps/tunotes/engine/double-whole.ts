@@ -4,10 +4,10 @@ export const directions = ['left', 'up', 'down', 'right'] as const;
 export type Direction = typeof directions[number];
 
 export const fixedRest = -1;
-export type BoardLayout = 3 | 4 | 'corner-rests';
+export type BoardLayout = 3 | 4 | 'corner-rests' | 'deployable-rests';
 
 export function openingBoard(random = Math.random, layout: BoardLayout = 4): number[] {
-  const size = layout === 3 ? 3 : 4;
+  const size = layout === 3 || layout === 'deployable-rests' ? 3 : 4;
   const board = Array<number>(size * size).fill(0);
   const row = Math.floor(random() * size) * size;
   if (layout === 'corner-rests') {
@@ -51,10 +51,20 @@ export function slide(board: readonly number[], direction: Direction) {
   return { cells, travel, changed: travel.some(({ from, to }) => from !== to) };
 }
 
-export function boardStatus(board: readonly number[]) {
+export const restRanks = [4, 5, 6] as const;
+export type RestRank = typeof restRanks[number];
+
+export function deployRest(board: readonly number[], available: readonly RestRank[], rank: RestRank, target: number) {
+  if (board.includes(7) || !available.includes(rank) || board[target] !== rank) return;
+  const cells = [...board];
+  cells[target] = 0;
+  return { cells, remaining: available.filter(value => value !== rank) };
+}
+
+export function boardStatus(board: readonly number[], rests: readonly RestRank[] = []) {
   if (board.includes(7)) return 'won';
   if (board.includes(0) || directions.some(direction => slide(board, direction).changed)) return 'playing';
-  return 'lost';
+  return rests.some(rank => board.includes(rank)) ? 'needs-rest' : 'lost';
 }
 
 export function move(board: readonly number[], direction: Direction, random = Math.random) {

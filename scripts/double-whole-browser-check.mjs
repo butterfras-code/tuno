@@ -24,6 +24,47 @@ try {
       await link.click();
       const counter = page.locator('.dw-counter');
       await counter.waitFor();
+      await page.getByRole('heading', { name: '3×3 Rest Rescue' }).waitFor();
+      assert.equal(await page.locator('.dw-cell').count(), 9);
+      const quarter = page.getByRole('button', { name: 'Quarter rest', exact: true });
+      assert.equal(await quarter.isDisabled(), true);
+      for (let i = 0; i < 48; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
+      await page.getByRole('heading', { name: 'Use a rest to continue' }).waitFor();
+      const settleTiles = () => page.locator('.dw-board').evaluate(async board => {
+        await Promise.allSettled(board.getAnimations({ subtree: true }).map(animation => animation.finished));
+      });
+      await settleTiles();
+      await quarter.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: out + '/' + id + '-rest-rescue.png' });
+      const note = page.locator('.dw-cell[aria-label$="Quarter"]').last();
+      const before = await counter.textContent();
+      if (hasTouch && engine === 'chromium') {
+        const client = await page.context().newCDPSession(page);
+        const center = async element => {
+          const box = await element.boundingBox();
+          return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        };
+        const start = await center(quarter);
+        const end = await center(note);
+        await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await client.detach();
+      } else if (hasTouch) {
+        await quarter.tap();
+        await page.getByRole('button', { name: /Clear .*Quarter/ }).last().tap();
+      } else {
+        await quarter.dragTo(note);
+      }
+      assert.equal(await page.locator('.dw-cell[aria-label$="empty"]').count(), 1);
+      assert.equal(await counter.textContent(), before);
+      assert.equal(await page.getByRole('button', { name: 'Quarter · used' }).isDisabled(), true);
+      await page.getByRole('button', { name: 'Half rest', exact: true }).focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.locator('.dw-cell[aria-label$="empty"]').count(), 2);
+      await page.getByRole('button', { name: 'Play 4×4 Corner Rests' }).click();
+      await page.getByRole('button', { name: 'End run', exact: true }).click();
       await page.getByRole('heading', { name: '4×4 Corner Rests' }).waitFor();
       assert.equal(await page.locator('.dw-cell').count(), 16);
       const rests = page.locator('.dw-cell[aria-label$="fixed corner rest"]');
@@ -54,9 +95,6 @@ try {
       for (const key of ['Down', 'Right', 'Down', 'Left', 'Down', 'Right']) await page.keyboard.press('Arrow' + key);
       await page.evaluate(() => scrollTo(0, 0));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      const settleTiles = () => page.locator('.dw-board').evaluate(async board => {
-        await Promise.allSettled(board.getAnimations({ subtree: true }).map(animation => animation.finished));
-      });
       await settleTiles();
       await page.screenshot({ path: out + '/' + id + '-board.png' });
       assert.deepEqual(await restLabels(), corners);

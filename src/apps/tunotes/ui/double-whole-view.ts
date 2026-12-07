@@ -1,5 +1,6 @@
 import { button, el } from '../../../shared/ui/components.ts';
-import { boardStatus, directions, fixedRest, move, noteNames, openingBoard, type BoardLayout, type Direction } from '../engine/double-whole.ts';
+import { restTray } from './double-whole-rests.ts';
+import { deployRest, restRanks, type RestRank, boardStatus, directions, fixedRest, move, noteNames, openingBoard, type BoardLayout, type Direction } from '../engine/double-whole.ts';
 import { doubleWholeSymbol } from './double-whole-symbol.ts';
 import { endRun } from './end-run.ts';
 import './double-whole.css';
@@ -8,11 +9,14 @@ const arrows = { left: '←', up: '↑', down: '↓', right: '→' } as const;
 
 export function doubleWholeView() {
   const layouts = [
+    { value: 'deployable-rests', name: '3×3 Rest Rescue' },
     { value: 'corner-rests', name: '4×4 Corner Rests' },
     { value: 4, name: '4×4 Classic' },
     { value: 3, name: '3×3 Challenge' },
   ] as const;
-  let layout: BoardLayout = 'corner-rests';
+  let layout: BoardLayout = 'deployable-rests';
+  let available: readonly RestRank[] = restRanks;
+  let selected: RestRank | undefined;
   let cells = openingBoard(Math.random, layout);
   let moves = 0;
   let swipe: { id: number; x: number; y: number } | undefined;
@@ -36,7 +40,11 @@ export function doubleWholeView() {
   });
   const replay = button('Play again', reset, true);
   pad.append(...controls, replay);
-  stage.append(feedback, board, pad);
+  const tray = restTray(board, rank => {
+    selected = rank;
+    render();
+  }, clearNote);
+  stage.append(feedback, board, tray.node, pad);
 
   const guide = el('aside', 'dw-guide');
   const ladder = el('ol', 'dw-ladder');
@@ -71,15 +79,17 @@ export function doubleWholeView() {
     layoutButtons.forEach((control, i) => { control.hidden = layouts[i]!.value === layout; });
     rules.textContent = 'Swipe the board or use the arrows. Two matching notes become one twice as long.' +
       (layout === 'corner-rests' ? ' The two corner rests stay in place and block notes.' : '');
-    const status = boardStatus(cells);
+    tray.node.hidden = layout !== 'deployable-rests';
+    const status = boardStatus(cells, available);
+    if (!tray.node.hidden) tray.update(cells, available, selected);
     const highest = Math.max(...cells);
     heading.textContent = status === 'won' ? 'You made a double whole!' :
-      status === 'lost' ? 'No moves left' : layouts.find(item => item.value === layout)!.name;
+      status === 'lost' ? 'No moves left' : status === 'needs-rest' ? 'Use a rest to continue' : layouts.find(item => item.value === layout)!.name;
     counter.textContent = moves + (moves === 1 ? ' move' : ' moves');
     controls.forEach(control => { control.disabled = status !== 'playing'; });
     controls.forEach(control => { control.hidden = status !== 'playing'; });
-    replay.hidden = status === 'playing';
-    restart.hidden = status !== 'playing';
+    replay.hidden = status !== 'lost' && status !== 'won';
+    restart.hidden = !replay.hidden;
     slots.forEach((slot, index) => {
       const rank = cells[index]!;
       slot.replaceChildren();
@@ -90,14 +100,33 @@ export function doubleWholeView() {
       tile.dataset.rank = String(rank);
       tile.append(doubleWholeSymbol(rank));
       slot.append(tile);
+      if (rank === selected) {
+        const target = button('', () => clearNote(index));
+        target.classList.add('dw-target');
+        target.setAttribute('aria-label', 'Clear ' + slot.getAttribute('aria-label'));
+        slot.setAttribute('role', 'group');
+        slot.append(target);
+      }
     });
     steps.forEach((step, i) => { step.toggleAttribute('data-reached', i + 1 <= highest); });
+  }
+
+  function clearNote(index: number) {
+    if (selected === undefined || exit.dialog.open) return;
+    const result = deployRest(cells, available, selected, index);
+    if (!result) return;
+    cells = result.cells;
+    available = result.remaining;
+    selected = undefined;
+    render();
+    board.focus({ preventScroll: true });
   }
 
   function play(direction: Direction) {
     if (exit.dialog.open) return;
     const next = move(cells, direction);
     if (!next) return;
+    selected = undefined;
     const old = slots.map(slot => slot.firstElementChild);
     cells = next.cells;
     moves++;
@@ -126,26 +155,42 @@ export function doubleWholeView() {
   function reset() {
     cells = openingBoard(Math.random, layout);
     moves = 0;
+    available = layout === 'deployable-rests' ? restRanks : [];
+    selected = undefined;
     render();
     board.focus();
   }
 
   function beforeLeave(leave: () => void) {
-    if (moves && boardStatus(cells) === 'playing') exit.ask(leave);
+    const status = boardStatus(cells, available);
+    if (moves && (status === 'playing' || status === 'needs-rest')) exit.ask(leave);
     else leave();
   }
 
   function keydown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         document.querySelector('dialog[open]') || (document.activeElement !== document.body && !node.contains(document.activeElement))) return;
+    if (selected !== undefined && event.key === 'Escape') {
+      selected = undefined;
+      render();
+      board.focus();
+      return;
+    }
     const direction = directions.find(value => 'arrow' + value === event.key.toLowerCase());
     if (!direction) return;
     event.preventDefault();
-    play(direction);
+    if (selected !== undefined) {
+      const targets = Array.from(board.querySelectorAll<HTMLButtonElement>('.dw-target'));
+      if (targets.length) {
+        const current = targets.findIndex(target => target === document.activeElement);
+        const step = direction === 'left' || direction === 'up' ? -1 : 1;
+        targets[current < 0 ? 0 : (current + step + targets.length) % targets.length]!.focus();
+      }
+    } else play(direction);
   }
   document.addEventListener('keydown', keydown);
   board.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (selected !== undefined || !event.isPrimary || event.button !== 0) return;
     board.setPointerCapture(event.pointerId);
     swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
   });

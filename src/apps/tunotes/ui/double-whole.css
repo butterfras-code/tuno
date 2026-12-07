@@ -57,3 +57,14 @@
 
 .dw-pad .control--primary { width: auto; padding: 8px 22px; font-size: inherit; }
 body:has(.double-whole) .theme-garland { display: none; }
+
+.dw-rests { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.dw-rests .control { justify-content: center; gap: 3px; padding: 4px; min-height: 48px; font-size: 14px; line-height: 1.1; touch-action: none; user-select: none; cursor: grab; }
+.dw-rests .control:disabled { cursor: default; opacity: .65; }
+.dw-rests .control[aria-pressed="true"] { outline: 2px solid var(--color-teal); }
+.dw-rests .control.dw-spent { border-style: dashed; }
+.dw-rests .control svg { flex: none; width: 22px; height: 26px; }
+.dw-rest-hint { grid-column: 1 / -1; font-size: 14px; text-align: center; color: var(--color-muted); }
+.dw-target.control { position: absolute; inset: 0; z-index: 2; border-radius: inherit; background: transparent; border: 3px dashed var(--color-teal); }
+.dw-target.control:focus-visible { outline: 4px solid var(--color-accent); }
+.dw-rest-ghost { position: fixed; z-index: 10; pointer-events: none; transform: translate(-50%, -85%); display: grid; place-items: center; width: 44px; height: 44px; background: var(--color-surface); border: 2px solid var(--color-teal); border-radius: 12px; }
