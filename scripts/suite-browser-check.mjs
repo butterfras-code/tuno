@@ -164,9 +164,9 @@ try {
   await page.reload();
   assert.equal(await page.locator('h1').textContent(), 'Play Time');
   const games = page.getByRole('navigation', {name:'Arcade games'});
-  assert.deepEqual(await games.getByRole('heading').allTextContents(), ['Uno Says', 'Hot Dog', 'Yard Guard']);
-  assert.equal(await games.getByRole('link').count(), 3);
-  for (const [name, start] of [['Uno Says', 'Start game'], ['Hot Dog', 'Start relay'], ['Yard Guard', 'Start game']]) {
+  assert.deepEqual(await games.getByRole('heading').allTextContents(), ['Uno Says', 'Hot Dog', 'Yard Guard', 'Yard Sweeper']);
+  assert.equal(await games.getByRole('link').count(), 4);
+  for (const [name, start] of [['Uno Says', 'Start game'], ['Hot Dog', 'Start relay'], ['Yard Guard', 'Start game'], ['Yard Sweeper', 'New game']]) {
     const card = games.getByRole('link', {name:`Play ${name}`});
     const cardArtwork = await card.locator('img').getAttribute('src');
     await card.click();
