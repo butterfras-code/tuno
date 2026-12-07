@@ -74,8 +74,9 @@ export function restTray(board: HTMLElement, select: (rank: RestRank | undefined
         control.classList.toggle('dw-spent', spent);
         control.lastElementChild!.textContent = spent ? noteNames[rank] + ' · used' : noteNames[rank] + ' rest';
       });
+      hint.hidden = selected === undefined;
       hint.textContent = selected ? 'Choose a matching ' + noteNames[selected].toLowerCase() + ' note.' :
-        'Drag or tap a rest to clear a matching note. One use each.';
+        '';
     },
   };
 }

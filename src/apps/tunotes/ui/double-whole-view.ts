@@ -21,7 +21,7 @@ export function doubleWholeView() {
   let moves = 0;
   let swipe: { id: number; x: number; y: number } | undefined;
   const node = el('section', 'double-whole');
-  const stage = el('div', 'dw-stage');
+  const intro = el('div', 'dw-intro');
   const board = el('div', 'dw-board');
   board.tabIndex = 0;
   board.setAttribute('role', 'group');
@@ -44,9 +44,21 @@ export function doubleWholeView() {
     selected = rank;
     render();
   }, clearNote);
-  stage.append(feedback, board, tray.node, pad);
+  intro.append(feedback, el('p', 'dw-goal', 'Swipe matching notes together to make a double whole.'));
+  const tools = el('div', 'dw-tools');
+  tools.append(tray.node, pad);
 
-  const guide = el('aside', 'dw-guide');
+  function gameDialog(title: string) {
+    const dialog = el('dialog', 'arcade-dialog dw-dialog');
+    dialog.setAttribute('aria-label', title);
+    const header = el('div', 'dw-dialog-header');
+    header.append(el('h2', '', title), button('Close', () => dialog.close()));
+    const body = el('div', 'dw-dialog-body');
+    dialog.append(header, body);
+    return { dialog, body, trigger: button(title, () => dialog.showModal()) };
+  }
+  const help = gameDialog('How to play');
+  const options = gameDialog('Game options');
   const ladder = el('ol', 'dw-ladder');
   const steps = noteNames.slice(1).map((name, i) => {
     const item = el('li');
@@ -58,16 +70,24 @@ export function doubleWholeView() {
   });
   ladder.append(...steps);
   const exit = endRun(reset, () => { swipe = undefined; }, () => {});
-  const restart = button('New game', () => beforeLeave(reset));
+  function chooseGame(start: () => void) {
+    options.dialog.close();
+    beforeLeave(start);
+  }
+  const restart = button('New game', () => chooseGame(reset));
   const actions = el('div', 'control-row');
-  const layoutButtons = layouts.map(({ value, name }) => button('Play ' + name, () => beforeLeave(() => {
+  const layoutButtons = layouts.map(({ value, name }) => button('Play ' + name, () => chooseGame(() => {
     layout = value;
     reset();
   })));
   const rules = el('p');
   actions.append(restart, ...layoutButtons);
-  guide.append(el('h2', '', 'Make a double whole'), rules, ladder, actions);
-  node.append(stage, guide, exit.dialog);
+  help.body.append(el('p', '', 'Swipe the board, press an arrow key, or tap an arrow. Two matching notes merge into the next longer note.'), ladder, rules);
+  options.body.append(actions);
+  const menu = el('div', 'dw-menu');
+  menu.append(help.trigger, options.trigger);
+  tools.append(menu);
+  node.append(intro, board, tools, help.dialog, options.dialog, exit.dialog);
 
   function render() {
     const size = Math.sqrt(cells.length);
@@ -77,8 +97,9 @@ export function doubleWholeView() {
       board.style.setProperty('--board-size', String(size));
     }
     layoutButtons.forEach((control, i) => { control.hidden = layouts[i]!.value === layout; });
-    rules.textContent = 'Swipe the board or use the arrows. Two matching notes become one twice as long.' +
-      (layout === 'corner-rests' ? ' The two corner rests stay in place and block notes.' : '');
+    rules.hidden = layout === 3 || layout === 4;
+    rules.textContent = layout === 'corner-rests' ? 'The two corner rests stay in place and block notes.' :
+      'Drag a rest onto a matching note, or select the rest and then the note. Each rest clears one square once per game. You can still use it when the board jams.';
     tray.node.hidden = layout !== 'deployable-rests';
     const status = boardStatus(cells, available);
     if (!tray.node.hidden) tray.update(cells, available, selected);

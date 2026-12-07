@@ -28,6 +28,27 @@ try {
       assert.equal(await page.locator('.dw-cell').count(), 9);
       const quarter = page.getByRole('button', { name: 'Quarter rest', exact: true });
       assert.equal(await quarter.isDisabled(), true);
+      await page.evaluate(() => document.fonts.ready);
+      const controls = page.locator('.dw-rests button, .dw-pad button:visible, .dw-menu button');
+      for (const control of await controls.all()) {
+        const box = await control.boundingBox();
+        assert.ok(box && box.height >= 48 && box.y >= 0 && box.y + box.height <= viewport.height, id + ': first-screen control ' + await control.textContent());
+      }
+      const board = await page.locator('.dw-board').boundingBox();
+      const goal = await page.locator('.dw-goal').boundingBox();
+      assert.ok(goal.y >= 0 && goal.y + goal.height <= board.y + 1 && board.y + board.height <= viewport.height, id + ': goal and board');
+      await page.screenshot({ path: out + '/' + id + '-opening.png' });
+      for (const name of ['How to play', 'Game options']) {
+        await page.getByRole('button', { name }).click();
+        const dialog = page.getByRole('dialog', { name });
+        const rect = await dialog.boundingBox();
+        assert.ok(rect && rect.y >= 0 && rect.y + rect.height <= viewport.height + 1, id + ': ' + name);
+        await page.keyboard.press('ArrowLeft');
+        assert.equal(await counter.textContent(), '0 moves');
+        await page.screenshot({ path: out + '/' + id + (name === 'How to play' ? '-help.png' : '-options.png') });
+        await dialog.getByRole('button', { name: 'Close' }).click();
+      }
+      await page.locator('.dw-board').focus();
       for (let i = 0; i < 48; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
       await page.getByRole('heading', { name: 'Use a rest to continue' }).waitFor();
       const settleTiles = () => page.locator('.dw-board').evaluate(async board => {
@@ -63,6 +84,7 @@ try {
       await page.keyboard.press('Enter');
       await page.keyboard.press('Enter');
       assert.equal(await page.locator('.dw-cell[aria-label$="empty"]').count(), 2);
+      await page.getByRole('button', { name: 'Game options' }).click();
       await page.getByRole('button', { name: 'Play 4×4 Corner Rests' }).click();
       await page.getByRole('button', { name: 'End run', exact: true }).click();
       await page.getByRole('heading', { name: '4×4 Corner Rests' }).waitFor();
@@ -87,6 +109,7 @@ try {
       }
       assert.equal(await counter.textContent(), '1 move');
       assert.equal(await page.locator('.dw-cell[aria-label$="16th"]').count(), 1);
+      await page.getByRole('button', { name: 'Game options' }).click();
       await page.getByRole('button', { name: 'Play 4×4 Classic' }).click();
       await page.keyboard.press('ArrowDown');
       assert.equal(await counter.textContent(), '1 move');
@@ -98,6 +121,7 @@ try {
       await settleTiles();
       await page.screenshot({ path: out + '/' + id + '-board.png' });
       assert.deepEqual(await restLabels(), corners);
+      await page.getByRole('button', { name: 'Game options' }).click();
       await page.getByRole('button', { name: 'Play 3×3 Challenge' }).click();
       await page.getByRole('button', { name: 'End run', exact: true }).click();
       assert.equal(await rests.count(), 0);
@@ -106,6 +130,7 @@ try {
       await page.getByRole('button', { name: 'Play again' }).click();
       assert.equal(await page.locator('.dw-cell').count(), 9);
       await page.keyboard.press('ArrowLeft');
+      await page.getByRole('button', { name: 'Game options' }).click();
       await page.getByRole('button', { name: 'Play 4×4 Classic' }).click();
       await page.getByRole('button', { name: 'End run', exact: true }).click();
       assert.equal(await page.locator('.dw-cell').count(), 16);
