@@ -14,6 +14,12 @@ import {
   type CraftPuzzle,
   type WorkspaceState,
 } from '../src/apps/rhythm-craft/model.ts';
+import {
+  eventSpanX,
+  markGeometry,
+  noteheadX,
+  tieGeometry,
+} from '../src/apps/rhythm-craft/staff.ts';
 import { buildEffectiveTimeline, validatePuzzle } from '../src/apps/rhythm-craft/validator.ts';
 import {
   adjacentTiePairs,
@@ -338,4 +344,112 @@ test('validator catches incomplete puzzles and reports rhythm, dot, tie, dynamic
   assert.equal(timeline[0]!.articulation, 'accent');
   assert.deepEqual(timeline[2]!.duration, fraction(3, 4));
   assert.equal(timeline[3]!.dynamic, 'p');
+});
+
+test('staff geometry places noteheads at onset, separates markings vertically, and spans ties notehead-to-notehead', () => {
+  const customScore = score([
+    {
+      meter: [4, 4],
+      notes: [
+        note('half'),
+        note('quarter'),
+        note('quarter', { tieNext: true }),
+      ],
+    },
+    {
+      meter: [4, 4],
+      notes: [
+        note('quarter'),
+        note('quarter', { dots: 1 }),
+        note('eighth'),
+        note('quarter'),
+      ],
+    },
+  ]);
+
+  const puzzle: CraftPuzzle = {
+    id: 'test-staff-geom',
+    config: defaultCraftConfig(),
+    score: customScore,
+    meter: '4/4',
+    expressions: {
+      m1n1: { dynamic: 'mf', articulation: 'accent' },
+      m1n3: { dynamic: 'f', articulation: 'accent' },
+      m2n1: { articulation: 'staccato' },
+    },
+    pieces: [
+      { key: 'note:half', category: 'note', count: 1 },
+      { key: 'note:quarter', category: 'note', count: 5 },
+      { key: 'note:eighth', category: 'note', count: 1 },
+      { key: 'mod:dot', category: 'modifier', count: 1 },
+      { key: 'mod:tie', category: 'modifier', count: 1 },
+      { key: 'dyn:mf', category: 'expression', count: 1 },
+      { key: 'dyn:f', category: 'expression', count: 1 },
+      { key: 'art:accent', category: 'expression', count: 2 },
+      { key: 'art:staccato', category: 'expression', count: 1 },
+    ],
+    reward: { structure: 7, detail: 0, connectors: 2, decor: 5 },
+    snapStep: fraction(1, 8),
+  };
+
+  let ws = createEmptyWorkspace();
+  ws = must(placeEvent(ws, puzzle, 'note', 'half', 0, fraction(0)));
+  const h1 = ws.events.at(-1)!;
+  ws = must(attachDynamic(ws, puzzle, h1.id, 'mf'));
+  ws = must(attachArticulation(ws, puzzle, h1.id, 'accent'));
+
+  // Half note notehead is aligned at beat onset, well left of the half-note horizontal midpoint
+  const halfSpan = eventSpanX(puzzle, h1);
+  const halfNx = noteheadX(puzzle, ws.events.find(e => e.id === h1.id)!);
+  assert.ok(halfNx < halfSpan.rawX + halfSpan.rawW * 0.25, 'Half notehead sits near beat onset, not box center');
+
+  // Untied accent sits directly below notehead and clears the dynamic cleanly below it
+  const untiedMarks = markGeometry(puzzle, ws, ws.events.find(e => e.id === h1.id)!);
+  assert.ok(untiedMarks.articulation && untiedMarks.dynamic);
+  assert.equal(untiedMarks.articulation.x, halfNx);
+  assert.equal(untiedMarks.dynamic.x, halfNx);
+  assert.ok(untiedMarks.dynamic.y - untiedMarks.articulation.y >= 20, 'Dynamic sits cleanly below accent');
+
+  // Dotted quarter + within-bar and cross-bar ties
+  ws = must(placeEvent(ws, puzzle, 'note', 'quarter', 0, fraction(1, 2)));
+  const q12 = ws.events.at(-1)!;
+  ws = must(placeEvent(ws, puzzle, 'note', 'quarter', 0, fraction(3, 4)));
+  const q13Id = ws.events.at(-1)!.id;
+  ws = must(placeEvent(ws, puzzle, 'note', 'quarter', 1, fraction(0)));
+  const q21Id = ws.events.at(-1)!.id;
+  ws = must(placeEvent(ws, puzzle, 'note', 'quarter', 1, fraction(1, 4)));
+  const q22Id = ws.events.at(-1)!.id;
+  ws = must(attachDot(ws, puzzle, q22Id));
+  ws = must(attachArticulation(ws, puzzle, q13Id, 'accent'));
+  ws = must(attachDynamic(ws, puzzle, q13Id, 'f'));
+  ws = must(attachArticulation(ws, puzzle, q21Id, 'staccato'));
+
+  // Dot sits to the right of the dotted quarter notehead
+  const q22Updated = ws.events.find(e => e.id === q22Id)!;
+  const dotMarks = markGeometry(puzzle, ws, q22Updated);
+  assert.ok(dotMarks.dot && dotMarks.dot.x > noteheadX(puzzle, q22Updated));
+
+  // Cross-bar tie spans from m1 beat 4 notehead across center barline to m2 beat 1 notehead
+  ws = must(attachTie(ws, puzzle, q13Id, q21Id));
+  const q13Updated = ws.events.find(e => e.id === q13Id)!;
+  const q21Updated = ws.events.find(e => e.id === q21Id)!;
+  const crossTie = tieGeometry(puzzle, q13Updated, q21Updated);
+  assert.ok(crossTie.x1 > noteheadX(puzzle, q13Updated));
+  assert.ok(crossTie.x2 < noteheadX(puzzle, q21Updated));
+  assert.ok(crossTie.midX > crossTie.x1 && crossTie.midX < crossTie.x2);
+
+  // Tied note articulation drops lower than untied accent while still clearing dynamic below
+  const tiedMarks = markGeometry(puzzle, ws, q13Updated);
+  const q12Untied = markGeometry(puzzle, ws, q12);
+  void q12Untied;
+  assert.ok(tiedMarks.articulation && tiedMarks.dynamic);
+  assert.ok(tiedMarks.articulation.y > untiedMarks.articulation.y, 'Tied articulation clears tie shoulders');
+  assert.ok(tiedMarks.dynamic.y - tiedMarks.articulation.y >= 16);
+
+  // Within-bar tie connects adjacent quarter notes in Measure 1 cleanly
+  ws = must(removeTie(ws, ws.ties[0]!.id));
+  ws = must(attachTie(ws, puzzle, q12.id, q13Id));
+  const withinTie = tieGeometry(puzzle, ws.events.find(e => e.id === q12.id)!, q13Updated);
+  assert.ok(withinTie.x2 - withinTie.x1 > 50);
+  assert.ok(withinTie.pathD.startsWith('M '));
 });

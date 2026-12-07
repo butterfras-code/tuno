@@ -1,10 +1,8 @@
 import { add, compare, divide, fraction, toNumber } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
-import { note } from '../../music/measure.ts';
 import type { WrittenType } from '../../music/written.ts';
 import { createArcadeArtwork } from '../../shared/ui/arcade-artwork.ts';
 import { button, el, field, select } from '../../shared/ui/components.ts';
-import { renderRhythmSymbol, renderTimeSignature } from '../rhythm-walk/shared/notation.ts';
 import {
   BAR_GAP,
   BLUEPRINT_LEFT,
@@ -13,6 +11,15 @@ import {
   renderBlueprint,
   renderBlueprintKey,
 } from './blueprint.ts';
+import {
+  STAFF_HEIGHT,
+  STAFF_Y,
+  eventSpanX,
+  markGeometry,
+  renderNotationStaff,
+  tieGeometry,
+  type MarkRect,
+} from './staff.ts';
 import {
   compatibleMeters,
   craftPresets,
@@ -439,18 +446,8 @@ export function createRhythmCraftView() {
     workspaceTrack.dataset.selectedCategory = selectedPiece ? pieceMetadata(selectedPiece).category : '';
     workspaceTrack.dataset.selectedPiece = selectedPiece ?? '';
 
-    const gutter = el('div', 'rc-ws-gutter');
-    gutter.style.left = '0%';
-    gutter.style.width = pct(BLUEPRINT_LEFT);
-    gutter.append(renderTimeSignature(puzzle.score.measures[0]!.meter));
-    workspaceTrack.append(gutter);
-
-    const tieOverlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    tieOverlay.setAttribute('viewBox', `0 0 ${TOTAL_WIDTH} 86`);
-    tieOverlay.setAttribute('class', 'rc-ws-ties-svg');
-    tieOverlay.setAttribute('aria-hidden', 'true');
-
-    const measureBoxes: HTMLElement[] = [];
+    workspaceTrack.append(renderNotationStaff(puzzle, workspace));
+    const overlay = el('div', 'rc-ws-overlay');
 
     for (let m = 0; m < 2; m++) {
       const bar = puzzle.score.measures[m]!;
@@ -459,10 +456,6 @@ export function createRhythmCraftView() {
       mBox.dataset.measure = String(m);
       mBox.style.left = pct(BLUEPRINT_LEFT + m * (MEASURE_SPAN + BAR_GAP));
       mBox.style.width = pct(MEASURE_SPAN);
-
-      // Horizontal staff line
-      const staffLine = el('div', 'rc-ws-staff-line');
-      mBox.append(staffLine);
 
       // Mismatch highlight overlays for this measure
       if (validation && !validation.ok) {
@@ -550,11 +543,6 @@ export function createRhythmCraftView() {
           `${ev.dots ? 'Dotted ' : ''}${ev.type} ${ev.kind} at ${posLabel}${ev.dynamic ? `, ${ev.dynamic}` : ''}${ev.articulation ? `, ${ev.articulation}` : ''} — activate to remove or apply selected piece`,
         );
 
-        const glyph = renderRhythmSymbol(note(ev.type, { kind: ev.kind, dots: ev.dots })) as SVGSVGElement;
-        glyph.classList.add('rc-placed-glyph');
-        const durationBar = el('span', 'rc-placed-bar');
-        bodyBtn.append(glyph, durationBar);
-
         bodyBtn.addEventListener('click', () => {
           if (suppressDragClick) return;
           if (selectedPiece) {
@@ -590,67 +578,71 @@ export function createRhythmCraftView() {
 
         card.append(bodyBtn);
 
-        // Attached individual removable chips (Dynamic, Articulation, Dot)
-        if (ev.dynamic) {
-          const dynChip = el('button', 'rc-chip rc-chip-dyn', ev.dynamic);
-          dynChip.type = 'button';
-          dynChip.setAttribute('aria-label', `Remove dynamic ${ev.dynamic} from ${posLabel}`);
-          dynChip.addEventListener('click', e => {
+        // Transparent interactive hit targets directly over engraved markings
+        const { rawX, rawW } = eventSpanX(puzzle, ev);
+        const marks = markGeometry(puzzle, workspace, ev);
+        const appendMarkHit = (
+          className: string,
+          rect: MarkRect,
+          label: string,
+          titleText: string,
+          onRemove: () => void,
+        ) => {
+          const hit = el('button', `rc-mark-hit ${className}`);
+          hit.type = 'button';
+          hit.style.left = `${((rect.x - rawX) / rawW) * 100}%`;
+          hit.style.top = `${(rect.y / STAFF_HEIGHT) * 100}%`;
+          hit.style.width = `${(rect.w / rawW) * 100}%`;
+          hit.style.height = `${(rect.h / STAFF_HEIGHT) * 100}%`;
+          hit.setAttribute('aria-label', label);
+          hit.title = titleText;
+          hit.addEventListener('click', e => {
             e.stopPropagation();
-            applyMutation(removeDynamic(workspace, ev.id), 'Dynamic returned to palette.');
+            if (suppressDragClick) return;
+            onRemove();
           });
-          card.append(dynChip);
-        }
+          card.append(hit);
+        };
 
-        if (ev.articulation) {
-          const artChip = el(
-            'button',
-            'rc-chip rc-chip-art',
-            ev.articulation === 'accent' ? '>' : '•',
-          );
-          artChip.type = 'button';
-          artChip.setAttribute('aria-label', `Remove ${ev.articulation} from ${posLabel}`);
-          artChip.addEventListener('click', e => {
-            e.stopPropagation();
-            applyMutation(removeArticulation(workspace, ev.id), 'Articulation returned to palette.');
-          });
-          card.append(artChip);
-        }
-
-        if (ev.dots === 1) {
-          const dotChip = el('button', 'rc-chip rc-chip-dot', '•+½');
-          dotChip.type = 'button';
-          dotChip.setAttribute('aria-label', `Remove dot from ${posLabel}`);
-          dotChip.addEventListener('click', e => {
-            e.stopPropagation();
+        if (marks.dot) {
+          appendMarkHit('rc-chip-dot', marks.dot, `Remove dot from ${posLabel}`, 'Remove dot', () => {
             applyMutation(removeDot(workspace, puzzle, ev.id), 'Dot returned to palette.');
           });
-          card.append(dotChip);
+        }
+
+        if (marks.articulation && ev.articulation) {
+          const artKind = ev.articulation;
+          appendMarkHit(
+            'rc-chip-art',
+            marks.articulation,
+            `Remove ${artKind} from ${posLabel}`,
+            `Remove ${artKind}`,
+            () => {
+              applyMutation(removeArticulation(workspace, ev.id), 'Articulation returned to palette.');
+            },
+          );
+        }
+
+        if (marks.dynamic && ev.dynamic) {
+          const dynMark = ev.dynamic;
+          appendMarkHit(
+            'rc-chip-dyn',
+            marks.dynamic,
+            `Remove dynamic ${dynMark} from ${posLabel}`,
+            `Remove dynamic ${dynMark}`,
+            () => {
+              applyMutation(removeDynamic(workspace, ev.id), 'Dynamic returned to palette.');
+            },
+          );
         }
 
         mBox.append(card);
       }
 
-      workspaceTrack.append(mBox);
-      measureBoxes.push(mBox);
+      overlay.append(mBox);
     }
 
-    // Center barline in workspace
-    const wsBarline = el('div', 'rc-ws-barline');
-    wsBarline.style.left = pct(BLUEPRINT_LEFT + MEASURE_SPAN + BAR_GAP / 2);
-    workspaceTrack.append(wsBarline);
-
-    // Adjacent note tie arcs and interactive tie-target drop zones
-    const pairs = adjacentTiePairs(workspace, puzzle);
-    const byId = new Map(workspace.events.map(e => [e.id, e]));
-    const centerOf = (ev: PlacedEvent): number => {
-      const m = puzzle.score.measures[ev.measure]!;
-      const barLen = fraction(m.meter[0], m.meter[1]);
-      const startRatio = toNumber(divide(ev.start, barLen));
-      const durRatio = toNumber(divide(placedEventDuration(ev), barLen));
-      const mX = BLUEPRINT_LEFT + ev.measure * (MEASURE_SPAN + BAR_GAP);
-      return mX + (startRatio + durRatio * 0.5) * MEASURE_SPAN;
-    };
+    // Adjacent note tie remove hit targets and interactive tie-target drop zones
     const seamOf = (from: PlacedEvent): number => {
       const m = puzzle.score.measures[from.measure]!;
       const barLen = fraction(m.meter[0], m.meter[1]);
@@ -659,41 +651,35 @@ export function createRhythmCraftView() {
       return mX + endRatio * MEASURE_SPAN;
     };
 
-    for (const pair of pairs) {
-      const x1 = centerOf(pair.from);
-      const x2 = centerOf(pair.to);
-      const seamX = pair.crossBar ? BLUEPRINT_LEFT + MEASURE_SPAN + BAR_GAP / 2 : seamOf(pair.from);
-
+    for (const pair of adjacentTiePairs(workspace, puzzle)) {
       if (pair.alreadyTied && pair.existingTieId) {
-        const midX = (x1 + x2) / 2;
-        const arc = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        arc.setAttribute(
-          'd',
-          `M ${x1} 58 Q ${midX} 78 ${x2} 58`,
-        );
-        arc.setAttribute('class', 'rc-ws-tie-arc');
-        tieOverlay.append(arc);
-
-        const tieBtn = el('button', 'rc-tie-pill', 'Tie ×');
+        const tg = tieGeometry(puzzle, pair.from, pair.to);
+        const tieBtn = el('button', 'rc-mark-hit rc-chip-tie');
         tieBtn.type = 'button';
-        tieBtn.style.left = pct(midX);
+        tieBtn.style.left = pct(tg.midX);
+        tieBtn.style.top = `${(tg.bellyY / STAFF_HEIGHT) * 100}%`;
+        tieBtn.style.width = pct(tg.hitW);
+        tieBtn.style.height = `${(tg.hitH / STAFF_HEIGHT) * 100}%`;
         tieBtn.setAttribute(
           'aria-label',
           `Remove tie from ${formatBeatPosition(pair.from.measure, pair.from.start, puzzle.meter)}`,
         );
+        tieBtn.title = 'Remove tie';
         const tieId = pair.existingTieId;
         tieBtn.addEventListener('click', () => {
+          if (suppressDragClick) return;
           applyMutation(removeTie(workspace, tieId), 'Tie returned to palette.');
         });
-        workspaceTrack.append(tieBtn);
+        overlay.append(tieBtn);
       } else {
-        // Explicit interactive tie drop/click zone between contiguous notes
+        const seamX = pair.crossBar ? BLUEPRINT_LEFT + MEASURE_SPAN + BAR_GAP / 2 : seamOf(pair.from);
         const tieZone = el('button', 'rc-tie-zone', '⌒');
         tieZone.type = 'button';
         tieZone.dataset.dropTie = `${pair.from.id}:${pair.to.id}`;
         tieZone.dataset.fromId = pair.from.id;
         tieZone.dataset.toId = pair.to.id;
         tieZone.style.left = pct(seamX);
+        tieZone.style.top = `${(STAFF_Y / STAFF_HEIGHT) * 100}%`;
         tieZone.setAttribute(
           'aria-label',
           `Tie ${formatBeatPosition(pair.from.measure, pair.from.start, puzzle.meter)} to ${formatBeatPosition(pair.to.measure, pair.to.start, puzzle.meter)}`,
@@ -702,12 +688,11 @@ export function createRhythmCraftView() {
           if (suppressDragClick) return;
           applyMutation(attachTie(workspace, puzzle, pair.from.id, pair.to.id), 'Notes tied!');
         });
-        workspaceTrack.append(tieZone);
+        overlay.append(tieZone);
       }
     }
 
-    workspaceTrack.append(tieOverlay);
-    void byId;
+    workspaceTrack.append(overlay);
   }
 
   function renderPaletteArea() {

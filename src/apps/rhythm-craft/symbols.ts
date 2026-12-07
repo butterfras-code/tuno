@@ -120,24 +120,24 @@ export function renderPieceIcon(key: PieceKey): SVGSVGElement {
 
   if (key === 'art:accent') {
     svg.append(
+      svgEl('ellipse', {
+        cx: 28,
+        cy: 16,
+        rx: 8,
+        ry: 5.5,
+        transform: 'rotate(-18 28 16)',
+        fill: 'none',
+        stroke: 'currentColor',
+        'stroke-width': 2,
+        opacity: '0.35',
+      }),
       svgEl('path', {
-        d: 'M 15 11 L 41 18 L 15 25',
+        d: 'M 16 28 L 40 34 L 16 40',
         fill: 'none',
         stroke: 'currentColor',
         'stroke-width': 4,
         'stroke-linecap': 'round',
         'stroke-linejoin': 'round',
-      }),
-      svgEl('ellipse', {
-        cx: 28,
-        cy: 36,
-        rx: 8,
-        ry: 5.5,
-        transform: 'rotate(-18 28 36)',
-        fill: 'none',
-        stroke: 'currentColor',
-        'stroke-width': 2,
-        opacity: '0.35',
       }),
     );
     return svg;

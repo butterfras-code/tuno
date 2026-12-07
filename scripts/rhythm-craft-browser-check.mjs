@@ -33,6 +33,17 @@ async function readPuzzleSolution(page) {
       const mStart = leftGutter + measure * (measureSpan + barGap);
       return { x, w, kind, measure, dotted, dyn, explicitDyn, art, relStart: (x - mStart) / measureSpan, paperWidth };
     });
+    for (let i = 0; i < blocks.length; i++) {
+      const curr = blocks[i];
+      const next = blocks[i + 1];
+      curr.tieNext = Boolean(
+        next &&
+        curr.kind === 'note' &&
+        next.kind === 'note' &&
+        ((curr.measure === next.measure && Math.abs(curr.x + curr.w - next.x) < 0.5) ||
+          (curr.measure === 0 && next.measure === 1 && curr.x + curr.w >= 483.5 && next.x <= 500.5)),
+      );
+    }
     void paper;
     return blocks;
   });
@@ -175,9 +186,33 @@ try {
   await page.getByRole('button', { name: 'Submit' }).click();
   assert.match(await page.locator('.rc-foreman-speech').textContent(), /Not quite yet/);
   assert.ok((await page.locator('[data-mismatch="true"]').count()) >= 2, 'Mismatch highlights appear on Blueprint and Workspace');
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: `${out}/chromebook-mismatch.png` });
 
-  // Return swapped dynamic chips and place them on their exact target notes
+  // Verify legacy card/badge elements are gone and engraved staff notation is rendered
+  const uno1StaffCheck = await page.evaluate(() => {
+    const ws = document.querySelector('.rc-workspace-track');
+    return {
+      legacyBars: ws.querySelectorAll('.rc-placed-bar').length,
+      legacyTiePills: ws.querySelectorAll('.rc-tie-pill').length,
+      legacyPlacedGlyphs: ws.querySelectorAll('.rc-placed-glyph').length,
+      dotBadgeText: [...ws.querySelectorAll('.rc-chip-dot')].some(el => el.textContent?.includes('•+½')),
+      staffLines: ws.querySelectorAll('.rc-notation-svg .rc-staff-line').length,
+      noteheads: ws.querySelectorAll('.rc-notation-svg .rc-staff-notehead').length,
+      dynMarks: ws.querySelectorAll('.rc-notation-svg .rc-staff-dyn').length,
+      artMarks: ws.querySelectorAll('.rc-notation-svg .rc-staff-art').length,
+    };
+  });
+  assert.equal(uno1StaffCheck.legacyBars, 0, 'No green bottom bars in staff workspace');
+  assert.equal(uno1StaffCheck.legacyTiePills, 0, 'No Tie × pills in staff workspace');
+  assert.equal(uno1StaffCheck.legacyPlacedGlyphs, 0, 'No boxed placed glyph SVGs');
+  assert.equal(uno1StaffCheck.dotBadgeText, false, 'No •+½ text badge');
+  assert.equal(uno1StaffCheck.staffLines, 1, 'Single continuous rhythm staff line rendered');
+  assert.equal(uno1StaffCheck.noteheads, bpBlocks.length, 'Staff renders every placed notehead');
+  assert.ok(uno1StaffCheck.dynMarks >= 2, 'Engraved dynamics appear on staff');
+  assert.ok(uno1StaffCheck.artMarks >= 1, 'Engraved articulations appear on staff');
+
+  // Return swapped dynamic markings and place them on their exact target notes
   while (await page.locator('.rc-chip-dyn').count()) {
     await page.locator('.rc-chip-dyn').first().click();
   }
@@ -189,6 +224,7 @@ try {
 
   await page.getByRole('button', { name: 'Submit' }).click();
   assert.match(await page.locator('.rc-foreman-speech').textContent(), /Blueprint matched/);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: `${out}/chromebook-solved.png` });
 
   const expectedStruct = String(bpBlocks.length);
@@ -206,13 +242,139 @@ try {
   assert.equal(await page.locator('[data-material="structure"] .rc-material-count').textContent(), expectedStruct);
   assert.equal(await page.locator('[data-material="decor"] .rc-material-count').textContent(), expectedDecor);
 
-  // Re-enable all elements on Uno3 4/4 for full visual inspection across every viewport profile
+  // Re-enable all elements on Uno3 4/4 and test full engraving (dots, ties, articulations, dynamics, rests)
   await presetSelect.selectOption('uno-3');
   await meterSelect.selectOption('4/4');
   for (const label of ['Rests', 'Dots', 'Ties', 'Dynamics', 'Articulations']) {
     const toggle = page.getByLabel(label);
     if (!(await toggle.isChecked())) await toggle.check();
   }
+
+  let hasAllElements = false;
+  for (let roll = 0; roll < 10; roll++) {
+    await page.getByRole('button', { name: 'New Puzzle' }).click();
+    const counts = await Promise.all([
+      page.locator('.rc-piece[data-piece-key="mod:dot"]').count(),
+      page.locator('.rc-piece[data-piece-key="mod:tie"]').count(),
+      page.locator('.rc-piece[data-piece-key^="art:"]').count(),
+      page.locator('.rc-piece[data-piece-key^="dyn:"]').count(),
+    ]);
+    if (counts.every(c => c > 0)) {
+      hasAllElements = true;
+      break;
+    }
+  }
+  assert.ok(hasAllElements, 'Uno3 puzzle generated with dot, tie, articulation, and dynamic pieces');
+
+  const uno3Blocks = await readPuzzleSolution(page);
+  for (const blk of uno3Blocks) {
+    const baseW = blk.dotted ? (blk.w + 4) * (2 / 3) : blk.w + 4;
+    const type = baseW > 360 ? 'whole' : baseW > 170 ? 'half' : baseW > 75 ? 'quarter' : 'eighth';
+    const pieceKey = `${blk.kind}:${type}`;
+    const btn = page.locator(`.rc-piece[data-piece-key="${pieceKey}"]`);
+    if ((await btn.getAttribute('aria-pressed')) !== 'true') await btn.click();
+    await page.evaluate(({ measure, relStart }) => {
+      const slots = [...document.querySelectorAll(`.rc-ws-measure[data-measure="${measure}"] .rc-slot`)];
+      const match = slots.find(s => {
+        const num = Number(s.getAttribute('data-start-num'));
+        const den = Number(s.getAttribute('data-start-den'));
+        return Math.abs(num / den - relStart) < 0.005;
+      });
+      if (!match) throw new Error(`Missing slot for measure ${measure} relStart=${relStart}`);
+      match.click();
+    }, { measure: blk.measure, relStart: blk.relStart });
+  }
+
+  for (const [idx, blk] of uno3Blocks.entries()) {
+    if (blk.dotted) {
+      const dotBtn = page.locator('.rc-piece[data-piece-key="mod:dot"]');
+      if ((await dotBtn.getAttribute('aria-pressed')) !== 'true') await dotBtn.click();
+      await page.locator('.rc-placed .rc-placed-body').nth(idx).click();
+    }
+    if (blk.art) {
+      const artBtn = page.locator(`.rc-piece[data-piece-key="art:${blk.art}"]`);
+      if ((await artBtn.getAttribute('aria-pressed')) !== 'true') await artBtn.click();
+      await page.locator('.rc-placed .rc-placed-body').nth(idx).click();
+    }
+    if (blk.explicitDyn) {
+      const dynBtn = page.locator(`.rc-piece[data-piece-key="dyn:${blk.explicitDyn}"]`);
+      if ((await dynBtn.getAttribute('aria-pressed')) !== 'true') await dynBtn.click();
+      await page.locator('.rc-placed .rc-placed-body').nth(idx).click();
+    }
+  }
+
+  const tieStartIndices = uno3Blocks
+    .map((blk, idx) => (blk.tieNext ? idx : -1))
+    .filter(idx => idx >= 0);
+  if (tieStartIndices.length > 0) {
+    for (const idx of tieStartIndices) {
+      const tieBtn = page.locator('.rc-piece[data-piece-key="mod:tie"]');
+      if ((await tieBtn.getAttribute('aria-pressed')) !== 'true') await tieBtn.click();
+      const ids = await page.evaluate(i => {
+        const placed = [...document.querySelectorAll('.rc-placed')];
+        return {
+          fromId: placed[i]?.getAttribute('data-placed-event-id'),
+          toId: placed[i + 1]?.getAttribute('data-placed-event-id'),
+        };
+      }, idx);
+      await page.locator(`.rc-tie-zone[data-drop-tie="${ids.fromId}:${ids.toId}"]`).click();
+    }
+  } else {
+    while ((await page.locator('.rc-piece[data-piece-key="mod:tie"]:not([disabled])').count()) > 0 && (await page.locator('.rc-tie-zone').count()) > 0) {
+      const tieBtn = page.locator('.rc-piece[data-piece-key="mod:tie"]');
+      if ((await tieBtn.getAttribute('aria-pressed')) !== 'true') await tieBtn.click();
+      await page.locator('.rc-tie-zone').first().click();
+    }
+  }
+
+  // Ensure no piece remains selected before checking engraved marks & screenshots
+  if ((await page.locator('.rc-cancel-select').count()) > 0 && await page.locator('.rc-cancel-select').isVisible()) {
+    await page.locator('.rc-cancel-select').click();
+  }
+
+  const engravedCheck = await page.evaluate(() => {
+    const svg = document.querySelector('.rc-notation-svg');
+    const ws = document.querySelector('.rc-workspace-track');
+    return {
+      dots: svg.querySelectorAll('.rc-staff-dot').length,
+      ties: svg.querySelectorAll('.rc-staff-tie').length,
+      arts: svg.querySelectorAll('.rc-staff-art').length,
+      dyns: svg.querySelectorAll('.rc-staff-dyn').length,
+      legacyBars: ws.querySelectorAll('.rc-placed-bar').length,
+      legacyTiePills: ws.querySelectorAll('.rc-tie-pill').length,
+      dotTextBadges: [...ws.querySelectorAll('.rc-chip-dot')].some(el => el.textContent?.includes('•+½')),
+    };
+  });
+  assert.ok(engravedCheck.dots >= 1, 'Engraved augmentation dot renders beside notehead');
+  assert.ok(engravedCheck.ties >= 1, 'Engraved tapered tie curve renders on staff');
+  assert.ok(engravedCheck.arts >= 1, 'Engraved articulation renders below notehead');
+  assert.ok(engravedCheck.dyns >= 1, 'Engraved dynamic renders below staff');
+  assert.equal(engravedCheck.legacyBars, 0);
+  assert.equal(engravedCheck.legacyTiePills, 0);
+  assert.equal(engravedCheck.dotTextBadges, false);
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${out}/chromebook-engraving.png` });
+
+  // Clicking engraved tie and dot hit targets individually returns them to palette
+  const tieCountBefore = Number((await page.locator('.rc-piece[data-piece-key="mod:tie"] .rc-piece-count').textContent()).slice(1));
+  const tiesBefore = await page.locator('.rc-notation-svg .rc-staff-tie').count();
+  await page.locator('.rc-chip-tie').first().click();
+  assert.equal(await page.locator('.rc-notation-svg .rc-staff-tie').count(), tiesBefore - 1, 'Clicking engraved tie removes it');
+  assert.equal(
+    await page.locator('.rc-piece[data-piece-key="mod:tie"] .rc-piece-count').textContent(),
+    `×${tieCountBefore + 1}`,
+  );
+
+  const dotCountBefore = Number((await page.locator('.rc-piece[data-piece-key="mod:dot"] .rc-piece-count').textContent()).slice(1));
+  const dotsBefore = await page.locator('.rc-notation-svg .rc-staff-dot').count();
+  await page.locator('.rc-chip-dot').first().click();
+  assert.equal(await page.locator('.rc-notation-svg .rc-staff-dot').count(), dotsBefore - 1, 'Clicking engraved dot removes it');
+  assert.equal(
+    await page.locator('.rc-piece[data-piece-key="mod:dot"] .rc-piece-count').textContent(),
+    `×${dotCountBefore + 1}`,
+  );
+
   await page.getByRole('button', { name: 'New Puzzle' }).click();
 
   // Verify Target Blueprint contains zero musical notation and shows vertical VOLUME axis
