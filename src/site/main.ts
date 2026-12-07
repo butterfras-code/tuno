@@ -51,7 +51,10 @@ if (arcade) {
   const sweeper = launcherCard('Yard Sweeper', 'Watch your step! Read musical rhythms to find hidden surprises and help Uno clear the yard.', '/notes/?game=yard-sweeper',
     createArcadeArtwork('yard-sweeper'));
   sweeper.setAttribute('aria-label', 'Play Yard Sweeper');
-  cards.append(memory, hotDog, yardGuard, doubleWhole, sweeper);
+  const rhythmCraft = launcherCard('Rhythm Craft', 'Read Uno’s rhythm blueprint and build the matching notation.', '/rhythm/?game=rhythm-craft',
+    createArcadeArtwork('rhythm-craft'));
+  rhythmCraft.setAttribute('aria-label', 'Play Rhythm Craft');
+  cards.append(memory, hotDog, yardGuard, doubleWhole, sweeper, rhythmCraft);
 } else {
   brand.append(el('h1', '', 'tUno'), el('p', '', "Uno's Practice Tools"));
   cards.append(

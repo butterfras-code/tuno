@@ -34,3 +34,8 @@ html[data-theme='fireside'] .arcade-artwork[data-game='hot-dog'] {
   background-image: conic-gradient(#a7c6a1 25%, transparent 0 50%, #a7c6a1 0 75%, transparent 0);
   background-size: 50% 50%;
 }
+
+.arcade-artwork[data-game='rhythm-craft'] {
+  image-rendering: pixelated;
+  border-radius: 18%;
+}

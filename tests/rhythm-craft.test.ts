@@ -1,0 +1,325 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fraction } from '../src/music/fraction.ts';
+import { note, score } from '../src/music/measure.ts';
+import { deriveScore } from '../src/music/score.ts';
+import { compatibleMeters, craftPresets, defaultCraftConfig } from '../src/apps/rhythm-craft/config.ts';
+import { generateCraftPuzzle } from '../src/apps/rhythm-craft/generator.ts';
+import {
+  createEmptyWorkspace,
+  eventPieceKey,
+  remainingPieceCounts,
+  totalRemainingPieces,
+  type CraftElementsConfig,
+  type CraftPuzzle,
+  type WorkspaceState,
+} from '../src/apps/rhythm-craft/model.ts';
+import { buildEffectiveTimeline, validatePuzzle } from '../src/apps/rhythm-craft/validator.ts';
+import {
+  adjacentTiePairs,
+  attachArticulation,
+  attachDot,
+  attachDynamic,
+  attachTie,
+  moveEvent,
+  placeEvent,
+  removeDot,
+  removeEvent,
+  removeTie,
+  type WorkspaceMutationResult,
+} from '../src/apps/rhythm-craft/workspace-state.ts';
+
+function must(result: WorkspaceMutationResult): WorkspaceState {
+  if (!result.ok) assert.fail(result.reason);
+  return result.state;
+}
+
+function seededRandom(initial = 42) {
+  let state = initial >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+}
+
+function reconstructTargetWorkspace(puzzle: CraftPuzzle): WorkspaceState {
+  let ws = createEmptyWorkspace();
+  const derived = deriveScore(puzzle.score);
+  const placedIds: string[] = [];
+
+  for (const sym of derived.symbols) {
+    ws = must(placeEvent(ws, puzzle, sym.source.kind, sym.source.type, sym.measure, sym.localStart));
+    const placedId = ws.events[ws.events.length - 1]!.id;
+    placedIds.push(placedId);
+
+    if (sym.source.dots === 1) {
+      ws = must(attachDot(ws, puzzle, placedId));
+    }
+
+    const expr = puzzle.expressions[sym.source.id];
+    if (expr?.dynamic) {
+      ws = must(attachDynamic(ws, puzzle, placedId, expr.dynamic));
+    }
+    if (expr?.articulation) {
+      ws = must(attachArticulation(ws, puzzle, placedId, expr.articulation));
+    }
+  }
+
+  for (let i = 0; i < derived.symbols.length - 1; i++) {
+    if (derived.symbols[i]!.source.tieNext) {
+      ws = must(attachTie(ws, puzzle, placedIds[i]!, placedIds[i + 1]!));
+    }
+  }
+  return ws;
+}
+
+test('all presets, compatible meters, and all 32 element combinations generate valid 2-measure puzzles', () => {
+  const rand = seededRandom(1337);
+  for (const preset of craftPresets) {
+    for (const meter of compatibleMeters(preset.id)) {
+      for (let mask = 0; mask < 32; mask++) {
+        const elements: CraftElementsConfig = {
+          notes: true,
+          rests: Boolean(mask & 1),
+          dots: Boolean(mask & 2),
+          ties: Boolean(mask & 4),
+          dynamics: Boolean(mask & 8),
+          articulations: Boolean(mask & 16),
+        };
+        const puzzle = generateCraftPuzzle({ presetId: preset.id, meter, elements }, rand);
+        assert.equal(puzzle.score.measures.length, 2);
+        assert.equal(puzzle.meter, meter);
+
+        const derived = deriveScore(puzzle.score);
+        for (const sym of derived.symbols) {
+          assert.equal(sym.source.timeModification, undefined, 'No tuplets in MVP');
+          if (!elements.rests) assert.equal(sym.source.kind, 'note');
+          if (!elements.dots) assert.equal(sym.source.dots, 0);
+          if (!elements.ties) assert.equal(sym.source.tieNext, false);
+          const expr = puzzle.expressions[sym.source.id];
+          if (!elements.dynamics) assert.equal(expr?.dynamic, undefined);
+          if (!elements.articulations) assert.equal(expr?.articulation, undefined);
+          assert.notEqual(expr?.articulation as string | undefined, 'tenuto');
+        }
+
+        // Exact palette inventory & reward mapping check
+        const specMap = new Map(puzzle.pieces.map(p => [p.key, p.count]));
+        let noteSum = 0;
+        let restSum = 0;
+        let connSum = 0;
+        let decorSum = 0;
+        for (const sym of derived.symbols) {
+          const baseKey = eventPieceKey(sym.source.kind, sym.source.type);
+          assert.ok((specMap.get(baseKey) ?? 0) > 0);
+          if (sym.source.kind === 'note') noteSum++;
+          else restSum++;
+          if (sym.source.dots === 1) connSum++;
+          if (sym.source.tieNext) connSum++;
+          const expr = puzzle.expressions[sym.source.id];
+          if (expr?.dynamic) decorSum++;
+          if (expr?.articulation) decorSum++;
+        }
+        assert.equal(puzzle.reward.structure, noteSum);
+        assert.equal(puzzle.reward.detail, restSum);
+        assert.equal(puzzle.reward.connectors, connSum);
+        assert.equal(puzzle.reward.decor, decorSum);
+
+        // Full target reconstruction passes exact validation
+        const ws = reconstructTargetWorkspace(puzzle);
+        assert.equal(totalRemainingPieces(puzzle, ws), 0);
+        const validation = validatePuzzle(puzzle, ws, 'exact');
+        assert.equal(validation.ok, true, `${preset.id} ${meter} mask=${mask}: ${validation.summary}`);
+      }
+    }
+  }
+});
+
+test('workspace state enforces overlaps, dot auto-shift, tie detachment, and palette restoration', () => {
+  const customScore = score([
+    {
+      meter: [4, 4],
+      notes: [
+        note('quarter', { dots: 1 }),
+        note('eighth'),
+        note('quarter', { kind: 'rest' }),
+        note('quarter', { tieNext: true }),
+      ],
+    },
+    {
+      meter: [4, 4],
+      notes: [
+        note('half'),
+        note('quarter'),
+        note('quarter'),
+      ],
+    },
+  ]);
+
+  const puzzle: CraftPuzzle = {
+    id: 'test-ws',
+    config: defaultCraftConfig(),
+    score: customScore,
+    meter: '4/4',
+    expressions: {
+      m1n1: { dynamic: 'mf', articulation: 'accent' },
+      m2n2: { dynamic: 'p', articulation: 'staccato' },
+    },
+    pieces: [
+      { key: 'note:half', category: 'note', count: 1 },
+      { key: 'note:quarter', category: 'note', count: 4 },
+      { key: 'note:eighth', category: 'note', count: 1 },
+      { key: 'rest:quarter', category: 'rest', count: 1 },
+      { key: 'mod:dot', category: 'modifier', count: 1 },
+      { key: 'mod:tie', category: 'modifier', count: 1 },
+      { key: 'dyn:p', category: 'expression', count: 1 },
+      { key: 'dyn:mf', category: 'expression', count: 1 },
+      { key: 'art:accent', category: 'expression', count: 1 },
+      { key: 'art:staccato', category: 'expression', count: 1 },
+    ],
+    reward: { structure: 6, detail: 1, connectors: 2, decor: 4 },
+    snapStep: fraction(1, 8),
+  };
+
+  let ws = createEmptyWorkspace();
+  // Place quarter at 0 and quarter at 1/4, then attach dot to first quarter -> second shifts to 3/8!
+  ws = must(placeEvent(ws, puzzle, 'note', 'quarter', 0, fraction(0)));
+  const q1 = ws.events[0]!.id;
+  ws = must(placeEvent(ws, puzzle, 'note', 'quarter', 0, fraction(1, 4)));
+  const q2 = ws.events[1]!.id;
+
+  // Overlap blocked
+  const overlap = placeEvent(ws, puzzle, 'rest', 'quarter', 0, fraction(1, 8));
+  assert.equal(overlap.ok, false);
+
+  // Dot auto-shifts q2 from 1/4 to 3/8
+  ws = must(attachDot(ws, puzzle, q1));
+  assert.deepEqual(ws.events.find(e => e.id === q2)!.start, fraction(3, 8));
+
+  // Cross-bar tie between m1 end (quarter at 3/4) and m2 start (half at 0)
+  ws = must(moveEvent(ws, puzzle, q2, 0, fraction(3, 4)));
+  ws = must(placeEvent(ws, puzzle, 'note', 'half', 1, fraction(0)));
+  const h2 = ws.events.find(e => e.measure === 1)!.id;
+  const pairs = adjacentTiePairs(ws, puzzle);
+  const crossPair = pairs.find(p => p.from.id === q2 && p.to.id === h2);
+  assert.ok(crossPair && crossPair.crossBar);
+
+  ws = must(attachTie(ws, puzzle, q2, h2));
+  assert.equal(ws.ties.length, 1);
+
+  // Removing dot from q1 leaves q2 in place and keeps valid cross-bar tie
+  ws = must(removeDot(ws, puzzle, q1));
+  assert.equal(ws.ties.length, 1);
+
+  // Moving q2 away breaks its cross-bar tie cleanly
+  ws = must(moveEvent(ws, puzzle, q2, 0, fraction(1, 2)));
+  assert.equal(ws.ties.length, 0);
+
+  // Re-tie at 3/4, attach expressions, then remove event and verify palette restores completely
+  ws = must(moveEvent(ws, puzzle, q2, 0, fraction(3, 4)));
+  ws = must(attachTie(ws, puzzle, q2, h2));
+  ws = must(attachDynamic(ws, puzzle, q1, 'mf'));
+  ws = must(attachArticulation(ws, puzzle, q1, 'accent'));
+  ws = must(attachDot(ws, puzzle, q1));
+
+  ws = must(removeEvent(ws, q1));
+  ws = must(removeEvent(ws, q2));
+  assert.equal(removeTie(ws, 'nonexistent').ok, false);
+  ws = must(removeEvent(ws, h2));
+
+  const rem = remainingPieceCounts(puzzle, ws);
+  assert.equal(rem['note:quarter'], 4);
+  assert.equal(rem['note:half'], 1);
+  assert.equal(rem['mod:dot'], 1);
+  assert.equal(rem['mod:tie'], 1);
+  assert.equal(rem['dyn:mf'], 1);
+  assert.equal(rem['art:accent'], 1);
+});
+
+test('validator catches incomplete puzzles and reports rhythm, dot, tie, dynamic, and articulation mismatches', () => {
+  const customScore = score([
+    {
+      meter: [4, 4],
+      notes: [
+        note('quarter', { dots: 1 }),
+        note('eighth'),
+        note('quarter', { kind: 'rest' }),
+        note('quarter', { tieNext: true }),
+      ],
+    },
+    {
+      meter: [4, 4],
+      notes: [
+        note('half'),
+        note('half'),
+      ],
+    },
+  ]);
+
+  const puzzle: CraftPuzzle = {
+    id: 'test-val',
+    config: defaultCraftConfig(),
+    score: customScore,
+    meter: '4/4',
+    expressions: {
+      m1n1: { dynamic: 'f', articulation: 'accent' },
+      m2n2: { dynamic: 'p', articulation: 'staccato' },
+    },
+    pieces: [
+      { key: 'note:half', category: 'note', count: 2 },
+      { key: 'note:quarter', category: 'note', count: 2 },
+      { key: 'note:eighth', category: 'note', count: 1 },
+      { key: 'rest:quarter', category: 'rest', count: 1 },
+      { key: 'mod:dot', category: 'modifier', count: 1 },
+      { key: 'mod:tie', category: 'modifier', count: 1 },
+      { key: 'dyn:p', category: 'expression', count: 1 },
+      { key: 'dyn:f', category: 'expression', count: 1 },
+      { key: 'art:accent', category: 'expression', count: 1 },
+      { key: 'art:staccato', category: 'expression', count: 1 },
+    ],
+    reward: { structure: 5, detail: 1, connectors: 2, decor: 4 },
+    snapStep: fraction(1, 8),
+  };
+
+  // Incomplete check
+  const emptyCheck = validatePuzzle(puzzle, createEmptyWorkspace());
+  assert.equal(emptyCheck.ok, false);
+  assert.equal(emptyCheck.unplacedCount, 12);
+
+  // Exact match check
+  const exactWs = reconstructTargetWorkspace(puzzle);
+  const pass = validatePuzzle(puzzle, exactWs);
+  assert.equal(pass.ok, true);
+  assert.deepEqual(pass.measureOk, [true, true]);
+
+  // Swap dynamic positions (p on m1n1, f on m2n2) + move tie to m2n1->m2n2
+  let wrongWs = createEmptyWorkspace();
+  wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'quarter', 0, fraction(0)));
+  const e1 = wrongWs.events.at(-1)!.id;
+  wrongWs = must(attachDot(wrongWs, puzzle, e1));
+  wrongWs = must(attachDynamic(wrongWs, puzzle, e1, 'p'));
+  wrongWs = must(attachArticulation(wrongWs, puzzle, e1, 'staccato'));
+  wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'eighth', 0, fraction(3, 8)));
+  wrongWs = must(placeEvent(wrongWs, puzzle, 'rest', 'quarter', 0, fraction(1, 2)));
+  wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'quarter', 0, fraction(3, 4)));
+  wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'half', 1, fraction(0)));
+  const e5 = wrongWs.events.at(-1)!.id;
+  wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'half', 1, fraction(1, 2)));
+  const e6 = wrongWs.events.at(-1)!.id;
+  wrongWs = must(attachDynamic(wrongWs, puzzle, e6, 'f'));
+  wrongWs = must(attachArticulation(wrongWs, puzzle, e6, 'accent'));
+  wrongWs = must(attachTie(wrongWs, puzzle, e5, e6));
+
+  const wrongResult = validatePuzzle(puzzle, wrongWs);
+  assert.equal(wrongResult.ok, false);
+  const kinds = new Set(wrongResult.mismatches.map(m => m.kind));
+  assert.ok(kinds.has('dynamic'));
+  assert.ok(kinds.has('articulation'));
+  assert.ok(kinds.has('tie'));
+
+  // Future equivalent timeline helper preserves inherited dynamic across tie
+  const timeline = buildEffectiveTimeline(customScore, puzzle.expressions);
+  assert.equal(timeline[0]!.dynamic, 'f');
+  assert.equal(timeline[0]!.articulation, 'accent');
+  assert.deepEqual(timeline[2]!.duration, fraction(3, 4));
+  assert.equal(timeline[3]!.dynamic, 'p');
+});

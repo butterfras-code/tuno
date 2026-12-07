@@ -16,7 +16,9 @@ import '../../shared/ui/fonts.css';
 import '../count-writing/styles.css';
 import './styles.css';
 import './workspace.css';
+import '../rhythm-craft/styles.css';
 import { button, el, field, select } from '../../shared/ui/components.ts';
+import { createRhythmCraftView } from '../rhythm-craft/view.ts';
 import { Activity, presets as practiceFixtures, preferenceKey, fixtureAccess } from './activity.ts';
 import { createPerformance } from './performance.ts';
 import { createHelpPage } from './help.ts';
@@ -35,6 +37,21 @@ import { createWritingWorkspace } from './writing-workspace.ts';
 import { keepCountingDockClear } from './counting-dock.ts';
 
 async function startRhythm() {
+if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
+  document.title = 'Rhythm Craft · Play Time';
+  const app = document.querySelector<HTMLElement>('#app')!;
+  const main = el('main', 'rhythm-app rhythm-craft-shell');
+  main.id = 'rhythm-craft';
+  const header = createAppHeader('Rhythm Craft', 'Uno’s rhythm construction site', { label: '← Play Time', href: '/arcade/' });
+  const offlineStatus = el('p', 'small');
+  offlineStatus.id = 'offline-status';
+  prepareOffline(offlineStatus, { id: 'rhythm', name: 'Uno234' }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
+  const game = createRhythmCraftView();
+  const footer = createAppFooter({ app: { id: 'rhythm', name: 'Uno234' }, status: offlineStatus });
+  main.append(header, game.node, footer);
+  app.append(main);
+  return;
+}
 const linked = await readActivityLink(location.href,rhythmAdapter);
 if (linked.kind === 'error') { document.querySelector('#app')!.append(sharedActivityNotice(linked,rhythmAdapter)); return; }
 let saved: string | null = null;

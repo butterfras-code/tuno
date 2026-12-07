@@ -1,0 +1,958 @@
+import { add, compare, divide, fraction, toNumber } from '../../music/fraction.ts';
+import type { Fraction } from '../../music/fraction.ts';
+import { note } from '../../music/measure.ts';
+import type { WrittenType } from '../../music/written.ts';
+import { createArcadeArtwork } from '../../shared/ui/arcade-artwork.ts';
+import { button, el, field, select } from '../../shared/ui/components.ts';
+import { renderRhythmSymbol, renderTimeSignature } from '../rhythm-walk/shared/notation.ts';
+import {
+  BAR_GAP,
+  BLUEPRINT_LEFT,
+  MEASURE_SPAN,
+  TOTAL_WIDTH,
+  renderBlueprint,
+  renderBlueprintKey,
+} from './blueprint.ts';
+import {
+  compatibleMeters,
+  craftPresets,
+  getCraftPreset,
+  loadCraftConfig,
+  saveCraftConfig,
+} from './config.ts';
+import { generateCraftPuzzle } from './generator.ts';
+import {
+  createEmptyWorkspace,
+  formatBeatPosition,
+  placedEventDuration,
+  remainingPieceCounts,
+  snapPositionsForMeasure,
+  totalRemainingPieces,
+  type ArticulationMark,
+  type CraftConfig,
+  type CraftElementsConfig,
+  type CraftMeterChoice,
+  type CraftPresetId,
+  type CraftPuzzle,
+  type DynamicMark,
+  type MaterialCounts,
+  type PieceKey,
+  type PlacedEvent,
+  type WorkspaceState,
+} from './model.ts';
+import {
+  addMaterials,
+  loadMaterials,
+  materialCatalog,
+  renderMaterialIcon,
+  saveMaterials,
+} from './rewards.ts';
+import { pieceMetadata, renderPieceIcon } from './symbols.ts';
+import { validatePuzzle, type ValidationResult } from './validator.ts';
+import {
+  adjacentTiePairs,
+  attachArticulation,
+  attachDot,
+  attachDynamic,
+  attachTie,
+  moveEvent,
+  placeEvent,
+  removeArticulation,
+  removeDot,
+  removeDynamic,
+  removeEvent,
+  removeTie,
+  type WorkspaceMutationResult,
+} from './workspace-state.ts';
+
+interface DragSession {
+  readonly source: 'palette' | 'placed';
+  readonly key: PieceKey;
+  readonly eventId?: string;
+  readonly startX: number;
+  readonly startY: number;
+  active: boolean;
+  ghost: HTMLElement | null;
+}
+
+const pct = (value: number) => `${(value / TOTAL_WIDTH) * 100}%`;
+
+export function createRhythmCraftView() {
+  let config: CraftConfig = loadCraftConfig();
+  let materials: MaterialCounts = loadMaterials();
+  let puzzle: CraftPuzzle = generateCraftPuzzle(config);
+  let workspace: WorkspaceState = createEmptyWorkspace();
+  let validation: ValidationResult | null = null;
+  let selectedPiece: PieceKey | null = null;
+  let solved = false;
+  let lastAward: MaterialCounts | null = null;
+  let drag: DragSession | null = null;
+  let suppressDragClick = false;
+
+  const node = el('section', 'rc-app');
+  node.setAttribute('aria-label', 'Rhythm Craft');
+
+  // --- HUD: Pixel-art Uno Foreman + 4 Material Counters ---
+  const hud = el('section', 'card rc-hud');
+  const foremanWrap = el('div', 'rc-foreman');
+  const unoArt = createArcadeArtwork('rhythm-craft');
+  unoArt.classList.add('rc-foreman-art');
+  const foremanCopy = el('div', 'rc-foreman-copy');
+  const foremanName = el('span', 'rc-foreman-name', 'Foreman Uno');
+  const foremanStatus = el('p', 'rc-foreman-speech');
+  foremanStatus.setAttribute('role', 'status');
+  foremanCopy.append(foremanName, foremanStatus);
+  foremanWrap.append(unoArt, foremanCopy);
+
+  const materialsGrid = el('div', 'rc-materials');
+  materialsGrid.setAttribute('aria-label', 'Construction materials');
+  const materialValueEls = new Map<keyof MaterialCounts, { count: HTMLElement; delta: HTMLElement }>();
+  for (const meta of materialCatalog) {
+    const item = el('div', 'rc-material-pill');
+    item.dataset.material = meta.id;
+    item.title = `${meta.label} (${meta.sourceLabel})`;
+    const icon = renderMaterialIcon(meta.id);
+    const label = el('span', 'rc-material-label', meta.label);
+    const count = el('strong', 'rc-material-count', String(materials[meta.id]));
+    const delta = el('span', 'rc-material-delta');
+    delta.hidden = true;
+    item.append(icon, label, count, delta);
+    materialsGrid.append(item);
+    materialValueEls.set(meta.id, { count, delta });
+  }
+  hud.append(foremanWrap, materialsGrid);
+
+  // --- Configuration Bar (2 independent axes: Vocabulary Preset + Included Elements) ---
+  const configCard = el('section', 'card rc-config');
+  configCard.setAttribute('aria-label', 'Puzzle settings');
+  configCard.dataset.open = 'false';
+
+  const configToggleBtn = button('Puzzle settings', () => {
+    const nextOpen = configCard.dataset.open !== 'true';
+    configCard.dataset.open = String(nextOpen);
+    configToggleBtn.setAttribute('aria-expanded', String(nextOpen));
+  });
+  configToggleBtn.classList.add('rc-config-toggle');
+  configToggleBtn.setAttribute('aria-expanded', 'false');
+  const configBody = el('div', 'rc-config-body');
+  configBody.id = 'rc-config-body';
+  configToggleBtn.setAttribute('aria-controls', configBody.id);
+
+  const presetSelect = select(
+    craftPresets.map(p => ({ value: p.id, label: p.label })),
+    value => {
+      const nextPreset = value as CraftPresetId;
+      const allowed = compatibleMeters(nextPreset);
+      const nextMeter: CraftMeterChoice =
+        config.meter !== 'auto' && allowed.includes(config.meter) ? config.meter : 'auto';
+      applyConfig({ ...config, presetId: nextPreset, meter: nextMeter });
+    },
+  );
+  presetSelect.value = config.presetId;
+
+  const meterSelect = select([{ value: 'auto', label: 'Auto' }], value => {
+    applyConfig({ ...config, meter: value as CraftMeterChoice });
+  });
+
+  function syncMeterSelect() {
+    const allowed = compatibleMeters(config.presetId);
+    const current = config.meter;
+    meterSelect.replaceChildren();
+    meterSelect.add(new Option(allowed.length > 1 ? `Auto (${allowed.join(', ')})` : allowed[0]!, 'auto'));
+    for (const m of allowed) meterSelect.add(new Option(m, m));
+    meterSelect.value = current !== 'auto' && allowed.includes(current) ? current : 'auto';
+  }
+  syncMeterSelect();
+
+  const vocabGroup = el('div', 'rc-config-vocab');
+  vocabGroup.append(field('Rhythm preset', presetSelect), field('Meter', meterSelect));
+
+  const elementsFieldset = el('fieldset', 'rc-elements-fieldset');
+  elementsFieldset.append(el('legend', 'rc-elements-legend', 'Included elements'));
+  const elementsRow = el('div', 'rc-elements-row');
+
+  const elementSpecs: readonly { key: keyof CraftElementsConfig; label: string; locked?: boolean }[] = [
+    { key: 'notes', label: 'Notes', locked: true },
+    { key: 'rests', label: 'Rests' },
+    { key: 'dots', label: 'Dots' },
+    { key: 'ties', label: 'Ties' },
+    { key: 'dynamics', label: 'Dynamics' },
+    { key: 'articulations', label: 'Articulations' },
+  ];
+
+  const elementInputs = new Map<keyof CraftElementsConfig, HTMLInputElement>();
+  for (const spec of elementSpecs) {
+    const chip = el('label', 'rhythm-toggle rc-element-chip');
+    const input = el('input');
+    input.type = 'checkbox';
+    input.checked = config.elements[spec.key];
+    if (spec.locked) {
+      input.disabled = true;
+      input.title = 'Notes are always required';
+    } else {
+      input.addEventListener('change', () => {
+        applyConfig({
+          ...config,
+          elements: {
+            ...config.elements,
+            [spec.key]: input.checked,
+          },
+        });
+      });
+    }
+    chip.append(input, el('span', '', spec.label));
+    elementsRow.append(chip);
+    elementInputs.set(spec.key, input);
+  }
+  elementsFieldset.append(elementsRow);
+  configBody.append(vocabGroup, elementsFieldset);
+  configCard.append(configToggleBtn, configBody);
+
+  function updateConfigSummary() {
+    const presetShort = getCraftPreset(config.presetId).label.split(' — ')[0]!;
+    const meterText = config.meter === 'auto' ? `Auto (${puzzle.meter})` : config.meter;
+    const enabledCount = Object.values(config.elements).filter(Boolean).length;
+    configToggleBtn.textContent = `Puzzle settings · ${presetShort} · ${meterText} · ${enabledCount}/6 elements`;
+  }
+
+  // --- Stage: Aligned Target Blueprint + Student Notation Workspace ---
+  const stage = el('section', 'card rc-stage');
+  const stageHeader = el('div', 'rc-stage-header');
+  const stageTitleWrap = el('div', 'rc-stage-title-wrap');
+  const stageTitle = el('h2', 'rc-stage-title', 'Rhythm Blueprint & Workspace');
+  const stageMeta = el('p', 'rc-stage-meta');
+  stageTitleWrap.append(stageTitle, stageMeta);
+
+  const stageTools = el('div', 'rc-stage-tools');
+  const jumpM1 = button('M1', () => { boardScroll.scrollTo({ left: 0, behavior: 'smooth' }); });
+  jumpM1.classList.add('rc-jump-btn');
+  jumpM1.setAttribute('aria-label', 'Scroll to Measure 1');
+  const jumpM2 = button('M2', () => {
+    boardScroll.scrollTo({ left: Math.max(0, boardScroll.scrollWidth - boardScroll.clientWidth), behavior: 'smooth' });
+  });
+  jumpM2.classList.add('rc-jump-btn');
+  jumpM2.setAttribute('aria-label', 'Scroll to Measure 2');
+  const keyTrigger = button('Blueprint Key', () => keyDialog.showModal());
+  keyTrigger.classList.add('rc-key-trigger');
+  stageTools.append(jumpM1, jumpM2, keyTrigger);
+  stageHeader.append(stageTitleWrap, stageTools);
+
+  const boardScroll = el('div', 'rc-board-scroll');
+  const board = el('div', 'rc-board');
+  board.style.setProperty('--rc-gutter-w', pct(BLUEPRINT_LEFT));
+  board.style.setProperty('--rc-measure-w', pct(MEASURE_SPAN));
+  board.style.setProperty('--rc-gap-w', pct(BAR_GAP));
+
+  const blueprintSection = el('section', 'rc-blueprint-section');
+  blueprintSection.setAttribute('aria-label', 'Target rhythm blueprint');
+  const blueprintLabelRow = el('div', 'rc-band-header');
+  blueprintLabelRow.append(
+    el('span', 'rc-band-title', 'Target Blueprint'),
+    el('span', 'rc-band-hint', 'Match timing, dots, ties & expression'),
+  );
+  const blueprintHost = el('div', 'rc-blueprint-host');
+  blueprintSection.append(blueprintLabelRow, blueprintHost);
+
+  const workspaceSection = el('section', 'rc-workspace-section');
+  workspaceSection.setAttribute('aria-label', 'Student notation workspace');
+  const workspaceLabelRow = el('div', 'rc-band-header');
+  workspaceLabelRow.append(
+    el('span', 'rc-band-title', 'Your Notation'),
+    el('span', 'rc-band-hint', 'Drag or select pieces below, then click slots or placed notes'),
+  );
+  const workspaceTrack = el('div', 'rc-workspace-track');
+  workspaceSection.append(workspaceLabelRow, workspaceTrack);
+
+  board.append(blueprintSection, workspaceSection);
+  boardScroll.append(board);
+  stage.append(stageHeader, boardScroll);
+
+  // --- Dock: Required Pieces Palette + Submit / Reset / New Puzzle ---
+  const dock = el('section', 'card rc-dock');
+  const dockTop = el('div', 'rc-dock-top');
+  const selectionBanner = el('p', 'rc-selection-banner', '');
+  selectionBanner.setAttribute('aria-live', 'polite');
+  const cancelSelectBtn = button('Cancel selection', () => {
+    selectedPiece = null;
+    renderAll();
+  });
+  cancelSelectBtn.classList.add('rc-cancel-select');
+  cancelSelectBtn.hidden = true;
+  dockTop.append(selectionBanner, cancelSelectBtn);
+
+  const paletteHost = el('div', 'rc-palette');
+  paletteHost.setAttribute('role', 'group');
+  paletteHost.setAttribute('aria-label', 'Required notation pieces');
+
+  const actionsBar = el('div', 'rc-actions');
+  const submitBtn = button('Submit', handleSubmit, true);
+  submitBtn.classList.add('rc-submit-btn');
+  const resetBtn = button('Reset', handleReset);
+  const newPuzzleBtn = button('New Puzzle', handleNewPuzzle);
+  actionsBar.append(submitBtn, resetBtn, newPuzzleBtn);
+
+  const paletteRow = el('div', 'rc-dock-main');
+  paletteRow.append(paletteHost, actionsBar);
+  dock.append(dockTop, paletteRow);
+
+  // --- Blueprint Key Modal Dialog ---
+  const keyDialog = el('dialog', 'rc-key-dialog');
+  keyDialog.setAttribute('aria-labelledby', 'rc-key-dialog-title');
+  const keyHeader = el('div', 'rc-key-dialog-header');
+  const keyTitle = el('h2', '', 'Blueprint Key');
+  keyTitle.id = 'rc-key-dialog-title';
+  const closeKeyBtn = button('Close', () => keyDialog.close());
+  keyHeader.append(keyTitle, closeKeyBtn);
+  const keyBody = el('div', 'rc-key-dialog-body');
+  keyBody.append(renderBlueprintKey());
+  keyDialog.append(keyHeader, keyBody);
+  keyDialog.addEventListener('click', e => {
+    if (e.target === keyDialog) keyDialog.close();
+  });
+  keyDialog.addEventListener('close', () => {
+    if (node.isConnected) keyTrigger.focus();
+  });
+
+  node.append(hud, configCard, stage, dock, keyDialog);
+
+  function setStatus(message: string, tone: 'neutral' | 'error' | 'success' = 'neutral') {
+    foremanStatus.textContent = message;
+    hud.dataset.tone = tone;
+  }
+
+  function applyConfig(next: CraftConfig) {
+    config = next;
+    saveCraftConfig(config);
+    presetSelect.value = config.presetId;
+    syncMeterSelect();
+    for (const [k, input] of elementInputs) input.checked = config.elements[k];
+    handleNewPuzzle();
+  }
+
+  function handleNewPuzzle() {
+    puzzle = generateCraftPuzzle(config);
+    workspace = createEmptyWorkspace();
+    validation = null;
+    selectedPiece = null;
+    solved = false;
+    lastAward = null;
+    setStatus('Inspect the blueprint and build the matching 2-measure rhythm!');
+    renderAll();
+  }
+
+  function handleReset() {
+    workspace = createEmptyWorkspace();
+    validation = null;
+    selectedPiece = null;
+    if (!solved) setStatus('Workspace cleared — all pieces returned to the palette.');
+    else setStatus('Workspace cleared! You already earned materials for this blueprint.');
+    renderAll();
+  }
+
+  function handleSubmit() {
+    const result = validatePuzzle(puzzle, workspace, 'exact');
+    validation = result;
+    selectedPiece = null;
+
+    if (result.unplacedCount > 0) {
+      setStatus(result.summary, 'error');
+      renderAll();
+      return;
+    }
+
+    if (result.ok) {
+      if (!solved) {
+        solved = true;
+        materials = addMaterials(materials, puzzle.reward);
+        saveMaterials(materials);
+        lastAward = puzzle.reward;
+        setStatus('Blueprint matched! Uno approves the build — materials added!', 'success');
+      } else {
+        setStatus('Blueprint matched! Press New Puzzle for more materials.', 'success');
+      }
+      renderAll();
+      return;
+    }
+
+    setStatus(result.summary, 'error');
+    renderAll();
+  }
+
+  function applyMutation(result: WorkspaceMutationResult, successNote?: string) {
+    if (!result.ok) {
+      setStatus(result.reason, 'error');
+      return false;
+    }
+    workspace = result.state;
+    validation = null;
+    if (successNote) setStatus(successNote);
+    else setStatus(`Placed! ${totalRemainingPieces(puzzle, workspace)} pieces remaining.`);
+
+    if (selectedPiece) {
+      const rem = remainingPieceCounts(puzzle, workspace)[selectedPiece] ?? 0;
+      if (rem <= 0) selectedPiece = null;
+    }
+    renderAll();
+    return true;
+  }
+
+  function applyPieceToSlot(key: PieceKey, measure: number, start: Fraction) {
+    if (!key.startsWith('note:') && !key.startsWith('rest:')) return false;
+    const [kind, type] = key.split(':') as ['note' | 'rest', WrittenType];
+    return applyMutation(placeEvent(workspace, puzzle, kind, type, measure, start));
+  }
+
+  function applyPieceToEvent(key: PieceKey, eventId: string) {
+    if (key === 'mod:dot') return applyMutation(attachDot(workspace, puzzle, eventId));
+    if (key.startsWith('art:')) {
+      return applyMutation(
+        attachArticulation(workspace, puzzle, eventId, key.slice(4) as ArticulationMark),
+      );
+    }
+    if (key.startsWith('dyn:')) {
+      return applyMutation(
+        attachDynamic(workspace, puzzle, eventId, key.slice(4) as DynamicMark),
+      );
+    }
+    return false;
+  }
+
+  function renderMaterials() {
+    for (const meta of materialCatalog) {
+      const entry = materialValueEls.get(meta.id)!;
+      entry.count.textContent = String(materials[meta.id]);
+      const gained = lastAward ? lastAward[meta.id] : 0;
+      entry.delta.hidden = !gained;
+      if (gained) entry.delta.textContent = `+${gained}`;
+    }
+  }
+
+  function renderBlueprintArea() {
+    const presetLabel = getCraftPreset(config.presetId).label.split(' — ')[0]!;
+    stageMeta.textContent = `${puzzle.meter} · 2 measures · ${presetLabel}`;
+    updateConfigSummary();
+    blueprintHost.replaceChildren(renderBlueprint(puzzle, validation));
+  }
+
+  function renderWorkspaceArea() {
+    workspaceTrack.replaceChildren();
+    workspaceTrack.dataset.selectedCategory = selectedPiece ? pieceMetadata(selectedPiece).category : '';
+    workspaceTrack.dataset.selectedPiece = selectedPiece ?? '';
+
+    const gutter = el('div', 'rc-ws-gutter');
+    gutter.style.left = '0%';
+    gutter.style.width = pct(BLUEPRINT_LEFT);
+    gutter.append(renderTimeSignature(puzzle.score.measures[0]!.meter));
+    workspaceTrack.append(gutter);
+
+    const tieOverlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    tieOverlay.setAttribute('viewBox', `0 0 ${TOTAL_WIDTH} 86`);
+    tieOverlay.setAttribute('class', 'rc-ws-ties-svg');
+    tieOverlay.setAttribute('aria-hidden', 'true');
+
+    const measureBoxes: HTMLElement[] = [];
+
+    for (let m = 0; m < 2; m++) {
+      const bar = puzzle.score.measures[m]!;
+      const barLen = fraction(bar.meter[0], bar.meter[1]);
+      const mBox = el('div', 'rc-ws-measure');
+      mBox.dataset.measure = String(m);
+      mBox.style.left = pct(BLUEPRINT_LEFT + m * (MEASURE_SPAN + BAR_GAP));
+      mBox.style.width = pct(MEASURE_SPAN);
+
+      // Horizontal staff line
+      const staffLine = el('div', 'rc-ws-staff-line');
+      mBox.append(staffLine);
+
+      // Mismatch highlight overlays for this measure
+      if (validation && !validation.ok) {
+        for (const mis of validation.mismatches.filter(item => item.measure === m)) {
+          const highlight = el('div', 'rc-ws-mismatch');
+          highlight.dataset.mismatch = 'true';
+          highlight.dataset.mismatchKind = mis.kind;
+          const leftFrac = toNumber(divide(mis.start, barLen));
+          const spanFrac = toNumber(divide(add(mis.end, [-mis.start[0], mis.start[1]]), barLen));
+          highlight.style.left = `${leftFrac * 100}%`;
+          highlight.style.width = `${spanFrac * 100}%`;
+          highlight.title = mis.message;
+          mBox.append(highlight);
+        }
+      }
+
+      // Snap drop slots
+      const positions = snapPositionsForMeasure(puzzle.meter, puzzle.snapStep);
+      const stepRatio = toNumber(divide(puzzle.snapStep, barLen));
+      for (const pos of positions) {
+        const covered = workspace.events.some(
+          e =>
+            e.measure === m &&
+            compare(e.start, pos) <= 0 &&
+            compare(pos, add(e.start, placedEventDuration(e))) < 0,
+        );
+        const slot = el('button', 'rc-slot');
+        slot.type = 'button';
+        slot.dataset.dropSlot = 'true';
+        slot.dataset.measure = String(m);
+        slot.dataset.startNum = String(pos[0]);
+        slot.dataset.startDen = String(pos[1]);
+        slot.style.left = `${toNumber(divide(pos, barLen)) * 100}%`;
+        slot.style.width = `${stepRatio * 100}%`;
+        const isBeat = puzzle.meter === '6/8'
+          ? divide(pos, fraction(1, 8))[1] === 1
+          : divide(pos, fraction(1, 4))[1] === 1;
+        if (isBeat) slot.classList.add('is-beat');
+        if (covered) {
+          slot.classList.add('is-covered');
+          slot.tabIndex = -1;
+          slot.setAttribute('aria-hidden', 'true');
+        } else {
+          const posLabel = formatBeatPosition(m, pos, puzzle.meter);
+          slot.setAttribute('aria-label', `${posLabel} empty slot`);
+          slot.addEventListener('click', () => {
+            if (suppressDragClick) return;
+            if (!selectedPiece) {
+              setStatus(`Choose a note or rest from the palette to place at ${posLabel}.`);
+              return;
+            }
+            if (selectedPiece.startsWith('note:') || selectedPiece.startsWith('rest:')) {
+              applyPieceToSlot(selectedPiece, m, pos);
+            } else {
+              setStatus(pieceMetadata(selectedPiece).hint, 'error');
+            }
+          });
+        }
+        mBox.append(slot);
+      }
+
+      // Placed events in this measure
+      const placed = workspace.events
+        .filter(e => e.measure === m)
+        .sort((a, b) => compare(a.start, b.start));
+
+      for (const ev of placed) {
+        const evDur = placedEventDuration(ev);
+        const leftPct = toNumber(divide(ev.start, barLen)) * 100;
+        const widthPct = toNumber(divide(evDur, barLen)) * 100;
+        const posLabel = formatBeatPosition(m, ev.start, puzzle.meter);
+
+        const card = el('div', 'rc-placed');
+        card.dataset.placedEventId = ev.id;
+        card.dataset.kind = ev.kind;
+        card.dataset.dropEvent = ev.id;
+        card.style.left = `${leftPct}%`;
+        card.style.width = `${widthPct}%`;
+
+        const bodyBtn = el('button', 'rc-placed-body');
+        bodyBtn.type = 'button';
+        bodyBtn.dataset.placedDrag = ev.id;
+        bodyBtn.setAttribute(
+          'aria-label',
+          `${ev.dots ? 'Dotted ' : ''}${ev.type} ${ev.kind} at ${posLabel}${ev.dynamic ? `, ${ev.dynamic}` : ''}${ev.articulation ? `, ${ev.articulation}` : ''} — activate to remove or apply selected piece`,
+        );
+
+        const glyph = renderRhythmSymbol(note(ev.type, { kind: ev.kind, dots: ev.dots })) as SVGSVGElement;
+        glyph.classList.add('rc-placed-glyph');
+        const durationBar = el('span', 'rc-placed-bar');
+        bodyBtn.append(glyph, durationBar);
+
+        bodyBtn.addEventListener('click', () => {
+          if (suppressDragClick) return;
+          if (selectedPiece) {
+            if (
+              selectedPiece === 'mod:dot' ||
+              selectedPiece.startsWith('art:') ||
+              selectedPiece.startsWith('dyn:')
+            ) {
+              applyPieceToEvent(selectedPiece, ev.id);
+              return;
+            }
+            if (selectedPiece === 'mod:tie') {
+              const pair = adjacentTiePairs(workspace, puzzle).find(
+                p => !p.alreadyTied && (p.from.id === ev.id || p.to.id === ev.id),
+              );
+              if (pair) {
+                applyMutation(attachTie(workspace, puzzle, pair.from.id, pair.to.id), 'Notes tied!');
+              } else {
+                setStatus('Ties connect two adjacent placed notes with no gap.', 'error');
+              }
+              return;
+            }
+          }
+          applyMutation(removeEvent(workspace, ev.id), 'Piece returned to palette.');
+        });
+
+        bodyBtn.addEventListener('keydown', e => {
+          if (e.key === 'Backspace' || e.key === 'Delete') {
+            e.preventDefault();
+            applyMutation(removeEvent(workspace, ev.id), 'Piece returned to palette.');
+          }
+        });
+
+        card.append(bodyBtn);
+
+        // Attached individual removable chips (Dynamic, Articulation, Dot)
+        if (ev.dynamic) {
+          const dynChip = el('button', 'rc-chip rc-chip-dyn', ev.dynamic);
+          dynChip.type = 'button';
+          dynChip.setAttribute('aria-label', `Remove dynamic ${ev.dynamic} from ${posLabel}`);
+          dynChip.addEventListener('click', e => {
+            e.stopPropagation();
+            applyMutation(removeDynamic(workspace, ev.id), 'Dynamic returned to palette.');
+          });
+          card.append(dynChip);
+        }
+
+        if (ev.articulation) {
+          const artChip = el(
+            'button',
+            'rc-chip rc-chip-art',
+            ev.articulation === 'accent' ? '>' : '•',
+          );
+          artChip.type = 'button';
+          artChip.setAttribute('aria-label', `Remove ${ev.articulation} from ${posLabel}`);
+          artChip.addEventListener('click', e => {
+            e.stopPropagation();
+            applyMutation(removeArticulation(workspace, ev.id), 'Articulation returned to palette.');
+          });
+          card.append(artChip);
+        }
+
+        if (ev.dots === 1) {
+          const dotChip = el('button', 'rc-chip rc-chip-dot', '•+½');
+          dotChip.type = 'button';
+          dotChip.setAttribute('aria-label', `Remove dot from ${posLabel}`);
+          dotChip.addEventListener('click', e => {
+            e.stopPropagation();
+            applyMutation(removeDot(workspace, puzzle, ev.id), 'Dot returned to palette.');
+          });
+          card.append(dotChip);
+        }
+
+        mBox.append(card);
+      }
+
+      workspaceTrack.append(mBox);
+      measureBoxes.push(mBox);
+    }
+
+    // Center barline in workspace
+    const wsBarline = el('div', 'rc-ws-barline');
+    wsBarline.style.left = pct(BLUEPRINT_LEFT + MEASURE_SPAN + BAR_GAP / 2);
+    workspaceTrack.append(wsBarline);
+
+    // Adjacent note tie arcs and interactive tie-target drop zones
+    const pairs = adjacentTiePairs(workspace, puzzle);
+    const byId = new Map(workspace.events.map(e => [e.id, e]));
+    const centerOf = (ev: PlacedEvent): number => {
+      const m = puzzle.score.measures[ev.measure]!;
+      const barLen = fraction(m.meter[0], m.meter[1]);
+      const startRatio = toNumber(divide(ev.start, barLen));
+      const durRatio = toNumber(divide(placedEventDuration(ev), barLen));
+      const mX = BLUEPRINT_LEFT + ev.measure * (MEASURE_SPAN + BAR_GAP);
+      return mX + (startRatio + durRatio * 0.5) * MEASURE_SPAN;
+    };
+    const seamOf = (from: PlacedEvent): number => {
+      const m = puzzle.score.measures[from.measure]!;
+      const barLen = fraction(m.meter[0], m.meter[1]);
+      const endRatio = toNumber(divide(add(from.start, placedEventDuration(from)), barLen));
+      const mX = BLUEPRINT_LEFT + from.measure * (MEASURE_SPAN + BAR_GAP);
+      return mX + endRatio * MEASURE_SPAN;
+    };
+
+    for (const pair of pairs) {
+      const x1 = centerOf(pair.from);
+      const x2 = centerOf(pair.to);
+      const seamX = pair.crossBar ? BLUEPRINT_LEFT + MEASURE_SPAN + BAR_GAP / 2 : seamOf(pair.from);
+
+      if (pair.alreadyTied && pair.existingTieId) {
+        const midX = (x1 + x2) / 2;
+        const arc = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        arc.setAttribute(
+          'd',
+          `M ${x1} 58 Q ${midX} 78 ${x2} 58`,
+        );
+        arc.setAttribute('class', 'rc-ws-tie-arc');
+        tieOverlay.append(arc);
+
+        const tieBtn = el('button', 'rc-tie-pill', 'Tie ×');
+        tieBtn.type = 'button';
+        tieBtn.style.left = pct(midX);
+        tieBtn.setAttribute(
+          'aria-label',
+          `Remove tie from ${formatBeatPosition(pair.from.measure, pair.from.start, puzzle.meter)}`,
+        );
+        const tieId = pair.existingTieId;
+        tieBtn.addEventListener('click', () => {
+          applyMutation(removeTie(workspace, tieId), 'Tie returned to palette.');
+        });
+        workspaceTrack.append(tieBtn);
+      } else {
+        // Explicit interactive tie drop/click zone between contiguous notes
+        const tieZone = el('button', 'rc-tie-zone', '⌒');
+        tieZone.type = 'button';
+        tieZone.dataset.dropTie = `${pair.from.id}:${pair.to.id}`;
+        tieZone.dataset.fromId = pair.from.id;
+        tieZone.dataset.toId = pair.to.id;
+        tieZone.style.left = pct(seamX);
+        tieZone.setAttribute(
+          'aria-label',
+          `Tie ${formatBeatPosition(pair.from.measure, pair.from.start, puzzle.meter)} to ${formatBeatPosition(pair.to.measure, pair.to.start, puzzle.meter)}`,
+        );
+        tieZone.addEventListener('click', () => {
+          if (suppressDragClick) return;
+          applyMutation(attachTie(workspace, puzzle, pair.from.id, pair.to.id), 'Notes tied!');
+        });
+        workspaceTrack.append(tieZone);
+      }
+    }
+
+    workspaceTrack.append(tieOverlay);
+    void byId;
+  }
+
+  function renderPaletteArea() {
+    const remaining = remainingPieceCounts(puzzle, workspace);
+    const totalLeft = totalRemainingPieces(puzzle, workspace);
+
+    if (selectedPiece) {
+      const meta = pieceMetadata(selectedPiece);
+      selectionBanner.textContent = `Selected: ${meta.label} — ${meta.hint}`;
+      cancelSelectBtn.hidden = false;
+    } else if (totalLeft === 0) {
+      selectionBanner.textContent = solved
+        ? 'Puzzle solved! Start a New Puzzle anytime.'
+        : 'All pieces placed — press Submit to check your blueprint!';
+      cancelSelectBtn.hidden = true;
+    } else {
+      selectionBanner.textContent = `${totalLeft} ${totalLeft === 1 ? 'piece' : 'pieces'} left to place — drag or tap a piece, then tap its spot.`;
+      cancelSelectBtn.hidden = true;
+    }
+
+    paletteHost.replaceChildren();
+    for (const spec of puzzle.pieces) {
+      const left = Math.max(0, remaining[spec.key] ?? 0);
+      const meta = pieceMetadata(spec.key);
+      const btn = el('button', 'control rc-piece');
+      btn.type = 'button';
+      btn.dataset.pieceKey = spec.key;
+      btn.dataset.category = spec.category;
+      btn.disabled = left === 0;
+      btn.setAttribute('aria-pressed', String(selectedPiece === spec.key));
+      btn.setAttribute('aria-label', `${meta.label}, ${left} of ${spec.count} remaining`);
+      btn.title = `${meta.label} — ${meta.hint}`;
+
+      const iconWrap = el('span', 'rc-piece-icon');
+      iconWrap.append(renderPieceIcon(spec.key));
+      const labelEl = el('span', 'rc-piece-label', meta.shortLabel);
+      const countEl = el('span', 'rc-piece-count', `×${left}`);
+      btn.append(iconWrap, labelEl, countEl);
+
+      btn.addEventListener('click', e => {
+        if (suppressDragClick && e.detail > 0) return;
+        const wasFocused = document.activeElement === btn;
+        selectedPiece = selectedPiece === spec.key ? null : spec.key;
+        renderWorkspaceArea();
+        renderPaletteArea();
+        if (wasFocused) {
+          paletteHost.querySelector<HTMLButtonElement>(`[data-piece-key="${spec.key}"]`)?.focus();
+        }
+      });
+
+      btn.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || btn.disabled) return;
+        startDragSession({
+          source: 'palette',
+          key: spec.key,
+          startX: e.clientX,
+          startY: e.clientY,
+          active: false,
+          ghost: null,
+        });
+      });
+
+      paletteHost.append(btn);
+    }
+
+    submitBtn.textContent = solved ? 'Solved ✓' : 'Submit';
+    resetBtn.disabled = workspace.events.length === 0 && workspace.ties.length === 0;
+  }
+
+  function renderAll() {
+    renderMaterials();
+    renderBlueprintArea();
+    renderWorkspaceArea();
+    renderPaletteArea();
+  }
+
+  // --- Pointer Drag & Drop Support ---
+  function clearDropHover() {
+    board.querySelectorAll('.is-drop-hover').forEach(el => el.classList.remove('is-drop-hover'));
+  }
+
+  function findDropTarget(x: number, y: number, key: PieceKey): HTMLElement | null {
+    const stack = document.elementsFromPoint(x, y);
+    if (key.startsWith('note:') || key.startsWith('rest:')) {
+      for (const elUnder of stack) {
+        const slot = elUnder.closest<HTMLElement>('[data-drop-slot]');
+        if (slot && !slot.classList.contains('is-covered')) return slot;
+      }
+      return null;
+    }
+    if (key === 'mod:tie') {
+      for (const elUnder of stack) {
+        const tieZone = elUnder.closest<HTMLElement>('[data-drop-tie]');
+        if (tieZone) return tieZone;
+      }
+      for (const elUnder of stack) {
+        const evEl = elUnder.closest<HTMLElement>('[data-drop-event]');
+        if (evEl && evEl.dataset.kind === 'note') return evEl;
+      }
+      return null;
+    }
+    for (const elUnder of stack) {
+      const evEl = elUnder.closest<HTMLElement>('[data-drop-event]');
+      if (evEl && evEl.dataset.kind === 'note') return evEl;
+    }
+    return null;
+  }
+
+  function endDragSession() {
+    if (!drag) return;
+    drag.ghost?.remove();
+    drag = null;
+    clearDropHover();
+    delete board.dataset.dragCategory;
+    delete board.dataset.dragPiece;
+    document.body.classList.remove('rc-dragging');
+  }
+
+  function onWindowPointerMove(e: PointerEvent) {
+    if (!drag) return;
+    if (!drag.active) {
+      if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+      drag.active = true;
+      const ghost = el('div', 'rc-drag-ghost');
+      ghost.append(renderPieceIcon(drag.key), el('span', '', pieceMetadata(drag.key).shortLabel));
+      document.body.append(ghost);
+      drag.ghost = ghost;
+      document.body.classList.add('rc-dragging');
+      board.dataset.dragCategory = pieceMetadata(drag.key).category;
+      board.dataset.dragPiece = drag.key;
+    }
+
+    if (drag.ghost) {
+      drag.ghost.style.left = `${e.clientX}px`;
+      drag.ghost.style.top = `${e.clientY}px`;
+    }
+    clearDropHover();
+    const target = findDropTarget(e.clientX, e.clientY, drag.key);
+    if (target) target.classList.add('is-drop-hover');
+  }
+
+  function onWindowPointerUp(e: PointerEvent) {
+    if (!drag) return;
+    const current = drag;
+    const wasActive = current.active;
+    const target = wasActive ? findDropTarget(e.clientX, e.clientY, current.key) : null;
+    endDragSession();
+    if (!wasActive) return;
+
+    suppressDragClick = true;
+    setTimeout(() => {
+      suppressDragClick = false;
+    }, 0);
+    if (current.source === 'palette') {
+      if (!target) return;
+      if (target.dataset.dropSlot) {
+        const m = Number(target.dataset.measure);
+        const start = fraction(Number(target.dataset.startNum), Number(target.dataset.startDen));
+        applyPieceToSlot(current.key, m, start);
+      } else if (target.dataset.dropTie) {
+        const fromId = target.dataset.fromId!;
+        const toId = target.dataset.toId!;
+        applyMutation(attachTie(workspace, puzzle, fromId, toId), 'Notes tied!');
+      } else if (target.dataset.dropEvent) {
+        if (current.key === 'mod:tie') {
+          const evId = target.dataset.dropEvent;
+          const pair = adjacentTiePairs(workspace, puzzle).find(
+            p => !p.alreadyTied && (p.from.id === evId || p.to.id === evId),
+          );
+          if (pair) applyMutation(attachTie(workspace, puzzle, pair.from.id, pair.to.id), 'Notes tied!');
+          else setStatus('Ties connect two adjacent placed notes with no gap.', 'error');
+        } else {
+          applyPieceToEvent(current.key, target.dataset.dropEvent);
+        }
+      }
+      return;
+    }
+
+    if (current.source === 'placed' && current.eventId) {
+      if (target?.dataset.dropSlot) {
+        const m = Number(target.dataset.measure);
+        const start = fraction(Number(target.dataset.startNum), Number(target.dataset.startDen));
+        applyMutation(moveEvent(workspace, puzzle, current.eventId, m, start), 'Piece moved.');
+      } else {
+        const overWorkspace = document
+          .elementsFromPoint(e.clientX, e.clientY)
+          .some(elUnder => elUnder.closest('.rc-workspace-track'));
+        if (!overWorkspace) {
+          applyMutation(removeEvent(workspace, current.eventId), 'Piece returned to palette.');
+        }
+      }
+    }
+  }
+
+  function startDragSession(session: DragSession) {
+    endDragSession();
+    drag = session;
+  }
+
+  workspaceTrack.addEventListener('pointerdown', e => {
+    const target = (e.target as Element | null)?.closest<HTMLElement>('[data-placed-drag]');
+    if (!target || e.button !== 0) return;
+    const eventId = target.dataset.placedDrag!;
+    const placed = workspace.events.find(ev => ev.id === eventId);
+    if (!placed) return;
+    startDragSession({
+      source: 'placed',
+      key: `${placed.kind}:${placed.type}` as PieceKey,
+      eventId,
+      startX: e.clientX,
+      startY: e.clientY,
+      active: false,
+      ghost: null,
+    });
+  });
+
+  function onWindowKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && !keyDialog.open) {
+      if (drag) {
+        endDragSession();
+      } else if (selectedPiece) {
+        selectedPiece = null;
+        renderWorkspaceArea();
+        renderPaletteArea();
+      }
+    }
+  }
+
+  window.addEventListener('pointermove', onWindowPointerMove);
+  window.addEventListener('pointerup', onWindowPointerUp);
+  window.addEventListener('pointercancel', endDragSession);
+  window.addEventListener('keydown', onWindowKeyDown);
+
+  setStatus('Inspect the blueprint and build the matching 2-measure rhythm!');
+  renderAll();
+
+  return {
+    node,
+    dispose() {
+      endDragSession();
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      window.removeEventListener('pointerup', onWindowPointerUp);
+      window.removeEventListener('pointercancel', endDragSession);
+      window.removeEventListener('keydown', onWindowKeyDown);
+      if (keyDialog.open) keyDialog.close();
+    },
+  };
+}
