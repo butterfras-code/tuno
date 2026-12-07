@@ -1,0 +1,63 @@
+.notes-home:has(> .sweeper) { container: sweeper-home / inline-size; }
+.sweeper {
+  display: grid; grid-template-columns: minmax(220px, 290px) minmax(0, 1fr);
+  gap: clamp(14px, 3vw, 36px); align-items: start;
+}
+.sweeper-tools, .sweeper-play, .sweeper-key {
+  padding: 18px; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-card);
+}
+.sweeper-heading { display: flex; align-items: center; gap: 12px; }
+.sweeper-heading .arcade-artwork { width: 60px; padding: 9px; margin: 0; }
+.sweeper h2 { margin: 0; font: 750 22px/1.18 var(--font-heading); }
+.sweeper-settings { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin: 16px 0 8px; }
+.sweeper-settings .field { display: grid; gap: 2px; }
+.sweeper .field-label, .sweeper-help { font-size: 15px; }
+.sweeper-help summary { font-weight: 700; }
+.sweeper .control { min-height: 48px; padding: 6px 12px; font-size: 16px; font-weight: 700; }
+.sweeper-play { min-width: 0; container-type: inline-size; }
+.sweeper-stats, .sweeper-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.sweeper-stats { color: var(--color-teal); font: 750 18px var(--font-heading); font-variant-numeric: tabular-nums; }
+.sweeper-toolbar { position: relative; margin: 8px 0 12px; }
+.sweeper-modes { display: flex; }
+.sweeper-modes button:first-child { border-radius: 12px 0 0 12px; }
+.sweeper-modes button:last-child { border-radius: 0 12px 12px 0; }
+.sweeper-modes [aria-pressed=true] { color: var(--color-on-teal); background: var(--color-teal); border-color: var(--color-teal); }
+.sweeper-key { position: absolute; z-index: 3; right: 0; top: 100%; width: min(100%, 320px); max-height: 55dvh; overflow: auto; box-shadow: 0 8px 24px var(--color-shadow-strong); }
+.sweeper-key p { margin: 4px 0; }
+.sweeper-key ul { padding: 0; margin: 8px 0; }
+.sweeper-key li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 8px; padding: 3px 0; border-top: 1px solid var(--color-line); font-size: 16px; }
+.sweeper-scroll { width: fit-content; max-width: 100%; margin-inline: auto; overflow: auto; max-height: min(72dvh, 760px); overscroll-behavior: contain; border-radius: 8px; background: #708878; }
+.sweeper-grid { width: max-content; padding: 3px; }
+.sweeper-row { display: grid; grid-template-columns: repeat(var(--columns), clamp(36px, calc((100cqi - 6px) / var(--columns)), clamp(42px, 7dvh, 64px))); }
+.sweeper-cell {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; min-width: 0;
+  margin: 0; border: 1px solid #718d71; border-radius: 4px; color: var(--color-ink); background: #bdd5ae;
+  box-shadow: inset 0 2px #e2edda, inset 0 -3px #94b48b; cursor: pointer;
+  touch-action: manipulation; user-select: none; -webkit-touch-callout: none; font: inherit;
+}
+.sweeper-row:nth-child(even) .sweeper-cell:nth-child(odd), .sweeper-row:nth-child(odd) .sweeper-cell:nth-child(even) { background-color: #b1cda5; }
+.sweeper-cell[data-state=cleared], .sweeper-cell[data-state=hazard] {
+  background: var(--color-surface) !important; border-color: var(--color-line); box-shadow: none; border-radius: 1px;
+}
+.sweeper-cell[data-state=hazard] { background: var(--color-destructive-tint) !important; }
+.sweeper-cell[data-state=covered]::before {
+  content: ''; position: absolute; bottom: 22%; left: 17%; width: 8px; height: 6px;
+  background: #72966e; clip-path: polygon(0 15%, 45% 65%, 65% 0, 70% 62%, 100% 32%, 72% 100%, 35% 100%);
+}
+.sweeper-cell:focus-visible { z-index: 1; outline: 3px solid var(--color-ink); outline-offset: -4px; }
+@media (hover: hover) { .sweeper-cell:hover { filter: brightness(.94); } }
+.sweeper-cell:active { box-shadow: inset 0 0 0 2px var(--color-teal); }
+.sweeper-note, .sweeper-marker { display: block; height: 82%; width: 82%; pointer-events: none; }
+.sweeper-key .sweeper-note { width: 30px; height: 30px; }
+.sweeper-marker { background: center / contain no-repeat url('../../../assets/uno-tap-head.svg'); }
+html[data-theme=fireside] .sweeper-marker { background-image: url('../../../assets/uno-tap-head-fireside.svg'); }
+@container sweeper-home (max-width: 720px) {
+  .sweeper { display: flex; flex-direction: column; gap: 8px; }
+  .sweeper-tools, .sweeper-play { width: 100%; padding: 10px; }
+  .sweeper-heading .arcade-artwork { width: 38px; padding: 5px; }
+  .sweeper h2 { font-size: 19px; }
+  .sweeper-settings { margin: 6px 0 0; gap: 5px; }
+  .sweeper .control { font-size: 14px; padding-inline: 8px; }
+  .sweeper-help summary { padding-block: 5px; }
+  .sweeper-help p { margin: 5px 0; }
+}

@@ -14,6 +14,7 @@ import { el } from '../../shared/ui/components.ts';
 import { hotDogView } from './ui/hot-dog-view.ts';
 import { memoryView } from './ui/memory-view.ts';
 import { doubleWholeView } from './ui/double-whole-view.ts';
+import { yardSweeperView } from './ui/yard-sweeper-view.ts';
 import { yardGuardView } from './ui/yard-guard-view.ts';
 import { practiceView } from './ui/practice-view.ts';
 import { multiplayerView } from './ui/multiplayer-view.ts';
@@ -55,16 +56,17 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     return () => { stopWatching(); dispose(); home.remove(); };
   };
   const arcade = new URLSearchParams(location.search).get('game');
-  if (arcade === 'memory' || arcade === 'hot-dog' || arcade === 'yard-guard' || arcade === 'mutt-merge') {
+  if (arcade === 'memory' || arcade === 'hot-dog' || arcade === 'yard-guard' || arcade === 'mutt-merge' || arcade === 'yard-sweeper') {
     const games = {
       'mutt-merge': { name: 'Mutt Merge', create: doubleWholeView },
       memory: { name: 'Uno Says', create: memoryView },
       'hot-dog': { name: 'Hot Dog', create: hotDogView },
+      'yard-sweeper': { name: 'Yard Sweeper', create: yardSweeperView },
       'yard-guard': { name: 'Yard Guard', create: yardGuardView },
     } as const;
     const entry = games[arcade];
     document.title = entry.name + ' · Play Time';
-    const header = createAppHeader(entry.name, '', { label: '← Play Time', href: '/arcade/' });
+    const header = createAppHeader(entry.name, arcade === 'yard-sweeper' ? 'Watch your step!' : '', { label: '← Play Time', href: '/arcade/' });
     const game = entry.create(session.store);
     const back = header.querySelector('a')!;
     back.addEventListener('click', event => {
