@@ -60,6 +60,39 @@ function blockHeightFor(dynamic: DynamicMark | undefined, dynamicsEnabled: boole
   return Math.round(MAX_BLOCK_HEIGHT * ratio);
 }
 
+function accentBlockPaths(
+  x: number,
+  y: number,
+  w: number,
+  bottom: number,
+  peakY: number,
+): { bodyD: string; capD: string } {
+  const r = Math.min(3, w / 4);
+  const taperSpan = Math.min(w - r - 1, Math.min(96, Math.max(20, Math.round(w * 0.55))));
+  const taperEndX = x + Math.max(r + 2, taperSpan);
+  const ctrlX = x + (taperEndX - x) * 0.35;
+  const plateauRight = x + w - r;
+  const bodyD = [
+    `M ${x} ${peakY + r}`,
+    `Q ${x} ${peakY} ${x + r} ${peakY}`,
+    `Q ${ctrlX} ${y} ${taperEndX} ${y}`,
+    ...(taperEndX < plateauRight ? [`L ${plateauRight} ${y}`] : []),
+    `Q ${x + w} ${y} ${x + w} ${y + r}`,
+    `L ${x + w} ${bottom - r}`,
+    `Q ${x + w} ${bottom} ${x + w - r} ${bottom}`,
+    `L ${x + r} ${bottom}`,
+    `Q ${x} ${bottom} ${x} ${bottom - r}`,
+    'Z',
+  ].join(' ');
+  const capEnd = Math.max(taperEndX, x + w - 3);
+  const capD = [
+    `M ${x + 2.5} ${peakY + 2.2}`,
+    `Q ${ctrlX} ${y + 2.2} ${taperEndX} ${y + 2.2}`,
+    ...(taperEndX < capEnd ? [`L ${capEnd} ${y + 2.2}`] : []),
+  ].join(' ');
+  return { bodyD, capD };
+}
+
 /**
  * Render Uno's instructional graphical rhythm blueprint (notation-free):
  * - Unmarked note: solid construction block
@@ -273,6 +306,8 @@ export function renderBlueprint(
       const group = svgEl('g', {
         'data-bp-kind': 'rest',
         'data-bp-measure': sym.measure,
+        'data-bp-x': x,
+        'data-bp-w': w,
       });
       group.append(
         svgEl('rect', {
@@ -301,6 +336,8 @@ export function renderBlueprint(
     const group = svgEl('g', {
       'data-bp-kind': 'note',
       'data-bp-measure': sym.measure,
+      'data-bp-x': x,
+      'data-bp-w': w,
       'data-bp-dotted': String(isDotted),
       ...(expr?.articulation ? { 'data-bp-articulation': expr.articulation } : {}),
       ...(dyn ? { 'data-bp-dynamic': dyn } : {}),
@@ -338,6 +375,13 @@ export function renderBlueprint(
           class: 'rc-bp-note-cap',
         }),
       );
+    } else if (isAccent) {
+      const peakY = Math.max(TRACK_TOP + 2, y - 14);
+      const { bodyD, capD } = accentBlockPaths(x, y, w, TRACK_BOTTOM, peakY);
+      group.append(
+        svgEl('path', { d: bodyD, class: 'rc-bp-note' }),
+        svgEl('path', { d: capD, class: 'rc-bp-note-cap-stroke' }),
+      );
     } else {
       // Unmarked and dotted notes render as one continuous unbroken solid block
       group.append(
@@ -360,29 +404,6 @@ export function renderBlueprint(
       );
     }
 
-    if (isAccent) {
-      const prowTop = Math.max(TRACK_TOP + 2, y - 10);
-      const prowW = Math.min(10, Math.max(6, w * 0.22));
-      group.append(
-        svgEl('rect', {
-          x,
-          y: prowTop,
-          width: prowW,
-          height: TRACK_BOTTOM - prowTop,
-          rx: 2,
-          class: 'rc-bp-accent-prow',
-        }),
-        svgEl('rect', {
-          x,
-          y: prowTop,
-          width: prowW,
-          height: 3,
-          rx: 1,
-          class: 'rc-bp-accent-prow-cap',
-        }),
-      );
-    }
-
     svg.append(group);
   }
 
@@ -398,7 +419,10 @@ export function renderBlueprint(
 
     const dyn = activeDynamicById.get(first.source.id);
     const blockH = blockHeightFor(dyn, dynamicsEnabled);
-    const topY = TRACK_BOTTOM - blockH - 5;
+    const hasAccentPeak = puzzle.expressions[first.source.id]?.articulation === 'accent';
+    const topY = hasAccentPeak
+      ? Math.max(TRACK_TOP, TRACK_BOTTOM - blockH - 14 - 4)
+      : TRACK_BOTTOM - blockH - 5;
 
     const tieContainer = svgEl('g', {
       'data-blueprint-tie': 'true',
@@ -411,7 +435,7 @@ export function renderBlueprint(
         x: startX,
         y: topY,
         width: Math.max(16, endX - startX),
-        height: blockH + 8,
+        height: TRACK_BOTTOM - topY + 3,
         rx: 6,
         class: 'rc-bp-tie-container',
       }),
@@ -542,13 +566,13 @@ export function renderBlueprintKey(): HTMLElement {
     },
     {
       title: 'Accent',
-      detail: 'Taller gold leading attack edge.',
+      detail: 'Tapered front peak showing a stronger attack.',
       swatch: () => {
         const s = svgEl('svg', { viewBox: '0 0 80 42', class: 'rc-key-swatch', 'aria-hidden': 'true' });
+        const { bodyD, capD } = accentBlockPaths(8, 18, 64, 36, 6);
         s.append(
-          svgEl('rect', { x: 10, y: 14, width: 60, height: 22, rx: 3, class: 'rc-bp-note' }),
-          svgEl('rect', { x: 10, y: 7, width: 9, height: 29, rx: 2, class: 'rc-bp-accent-prow' }),
-          svgEl('rect', { x: 10, y: 7, width: 9, height: 3, rx: 1, class: 'rc-bp-accent-prow-cap' }),
+          svgEl('path', { d: bodyD, class: 'rc-bp-note' }),
+          svgEl('path', { d: capD, class: 'rc-bp-note-cap-stroke' }),
         );
         return s;
       },

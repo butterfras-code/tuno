@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fraction } from '../src/music/fraction.ts';
+import { compare, fraction } from '../src/music/fraction.ts';
 import { note, score } from '../src/music/measure.ts';
 import { deriveScore } from '../src/music/score.ts';
 import { compatibleMeters, craftPresets, defaultCraftConfig } from '../src/apps/rhythm-craft/config.ts';
@@ -100,6 +100,9 @@ test('all presets, compatible meters, and all 32 element combinations generate v
           if (!elements.dynamics) assert.equal(expr?.dynamic, undefined);
           if (!elements.articulations) assert.equal(expr?.articulation, undefined);
           assert.notEqual(expr?.articulation as string | undefined, 'tenuto');
+          if (expr?.articulation === 'staccato') {
+            assert.ok(compare(sym.duration, fraction(1, 4)) <= 0, 'Staccato only attaches to quarter notes or shorter');
+          }
         }
 
         // Exact palette inventory & reward mapping check
@@ -233,6 +236,16 @@ test('workspace state enforces overlaps, dot auto-shift, tie detachment, and pal
   assert.equal(rem['mod:tie'], 1);
   assert.equal(rem['dyn:mf'], 1);
   assert.equal(rem['art:accent'], 1);
+
+  // Staccato cannot attach to half notes or dotted quarter notes
+  let staccatoWs = createEmptyWorkspace();
+  staccatoWs = must(placeEvent(staccatoWs, puzzle, 'note', 'half', 1, fraction(0)));
+  const halfId = staccatoWs.events[0]!.id;
+  assert.equal(attachArticulation(staccatoWs, puzzle, halfId, 'staccato').ok, false);
+  staccatoWs = must(placeEvent(staccatoWs, puzzle, 'note', 'quarter', 0, fraction(0)));
+  const quarterId = staccatoWs.events[1]!.id;
+  staccatoWs = must(attachArticulation(staccatoWs, puzzle, quarterId, 'staccato'));
+  assert.equal(attachDot(staccatoWs, puzzle, quarterId).ok, false);
 });
 
 test('validator catches incomplete puzzles and reports rhythm, dot, tie, dynamic, and articulation mismatches', () => {
@@ -250,7 +263,8 @@ test('validator catches incomplete puzzles and reports rhythm, dot, tie, dynamic
       meter: [4, 4],
       notes: [
         note('half'),
-        note('half'),
+        note('quarter'),
+        note('quarter'),
       ],
     },
   ]);
@@ -265,8 +279,8 @@ test('validator catches incomplete puzzles and reports rhythm, dot, tie, dynamic
       m2n2: { dynamic: 'p', articulation: 'staccato' },
     },
     pieces: [
-      { key: 'note:half', category: 'note', count: 2 },
-      { key: 'note:quarter', category: 'note', count: 2 },
+      { key: 'note:half', category: 'note', count: 1 },
+      { key: 'note:quarter', category: 'note', count: 4 },
       { key: 'note:eighth', category: 'note', count: 1 },
       { key: 'rest:quarter', category: 'rest', count: 1 },
       { key: 'mod:dot', category: 'modifier', count: 1 },
@@ -276,14 +290,14 @@ test('validator catches incomplete puzzles and reports rhythm, dot, tie, dynamic
       { key: 'art:accent', category: 'expression', count: 1 },
       { key: 'art:staccato', category: 'expression', count: 1 },
     ],
-    reward: { structure: 5, detail: 1, connectors: 2, decor: 4 },
+    reward: { structure: 6, detail: 1, connectors: 2, decor: 4 },
     snapStep: fraction(1, 8),
   };
 
   // Incomplete check
   const emptyCheck = validatePuzzle(puzzle, createEmptyWorkspace());
   assert.equal(emptyCheck.ok, false);
-  assert.equal(emptyCheck.unplacedCount, 12);
+  assert.equal(emptyCheck.unplacedCount, 13);
 
   // Exact match check
   const exactWs = reconstructTargetWorkspace(puzzle);
@@ -291,22 +305,24 @@ test('validator catches incomplete puzzles and reports rhythm, dot, tie, dynamic
   assert.equal(pass.ok, true);
   assert.deepEqual(pass.measureOk, [true, true]);
 
-  // Swap dynamic positions (p on m1n1, f on m2n2) + move tie to m2n1->m2n2
+  // Swap dynamic positions (p on m1n1, f on m2n2) + swap tie to m2n1->m2n2
   let wrongWs = createEmptyWorkspace();
   wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'quarter', 0, fraction(0)));
   const e1 = wrongWs.events.at(-1)!.id;
   wrongWs = must(attachDot(wrongWs, puzzle, e1));
   wrongWs = must(attachDynamic(wrongWs, puzzle, e1, 'p'));
-  wrongWs = must(attachArticulation(wrongWs, puzzle, e1, 'staccato'));
   wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'eighth', 0, fraction(3, 8)));
+  const e2 = wrongWs.events.at(-1)!.id;
+  wrongWs = must(attachArticulation(wrongWs, puzzle, e2, 'staccato'));
   wrongWs = must(placeEvent(wrongWs, puzzle, 'rest', 'quarter', 0, fraction(1, 2)));
   wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'quarter', 0, fraction(3, 4)));
   wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'half', 1, fraction(0)));
   const e5 = wrongWs.events.at(-1)!.id;
-  wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'half', 1, fraction(1, 2)));
+  wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'quarter', 1, fraction(1, 2)));
   const e6 = wrongWs.events.at(-1)!.id;
   wrongWs = must(attachDynamic(wrongWs, puzzle, e6, 'f'));
   wrongWs = must(attachArticulation(wrongWs, puzzle, e6, 'accent'));
+  wrongWs = must(placeEvent(wrongWs, puzzle, 'note', 'quarter', 1, fraction(3, 4)));
   wrongWs = must(attachTie(wrongWs, puzzle, e5, e6));
 
   const wrongResult = validatePuzzle(puzzle, wrongWs);

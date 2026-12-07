@@ -189,11 +189,14 @@ export function canAttachDot(
   if (target.type === 'whole' || target.type === '16th') {
     return { ok: false, reason: 'Whole and 16th notes cannot take a dot here.' };
   }
+  const baseDur = placedEventDuration(target);
+  const extra = divide(baseDur, fraction(2));
+  if (target.articulation === 'staccato' && compare(add(baseDur, extra), fraction(1, 4)) > 0) {
+    return { ok: false, reason: 'Remove staccato before adding a dot to a quarter note.' };
+  }
   if (remainingPieceCounts(puzzle, state)['mod:dot'] <= 0) {
     return { ok: false, reason: 'No dot pieces remaining in the palette.' };
   }
-  const baseDur = placedEventDuration(target);
-  const extra = divide(baseDur, fraction(2));
   const newEnd = add(target.start, add(baseDur, extra));
   const barLen = measureLengthOf(puzzle, target.measure);
   if (compare(newEnd, barLen) > 0) {
@@ -276,6 +279,9 @@ export function attachArticulation(
   const target = state.events.find(e => e.id === eventId);
   if (!target) return { ok: false, reason: 'Select a placed note first.' };
   if (target.kind !== 'note') return { ok: false, reason: 'Articulations attach to notes, not rests.' };
+  if (articulation === 'staccato' && compare(placedEventDuration(target), fraction(1, 4)) > 0) {
+    return { ok: false, reason: 'Staccato only goes on quarter notes or shorter.' };
+  }
   if (target.articulation === articulation) return { ok: true, state };
   const key = `art:${articulation}` as PieceKey;
   if (remainingPieceCounts(puzzle, state)[key] <= 0) {

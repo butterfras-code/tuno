@@ -1,3 +1,4 @@
+import { compare, fraction } from '../../music/fraction.ts';
 import { deriveMeasure, derivePassage, score } from '../../music/measure.ts';
 import type { RhythmEvent, RhythmMeasure } from '../../music/measure.ts';
 import { deriveScore } from '../../music/score.ts';
@@ -130,7 +131,12 @@ function generateExpressions(
   if (elements.articulations && attacks.length > 0) {
     const accentEligible = attacks.map(a => a.sources[0]!);
     const staccatoEligible = attacks
-      .filter(a => a.sources.length === 1 && !a.sources[0]!.source.tieNext && a.sources[0]!.source.type !== 'whole')
+      .filter(
+        a =>
+          a.sources.length === 1 &&
+          !a.sources[0]!.source.tieNext &&
+          compare(a.duration, fraction(1, 4)) <= 0,
+      )
       .map(a => a.sources[0]!);
 
     const eligibleIds = [...new Set([...accentEligible, ...staccatoEligible].map(s => s.source.id))];

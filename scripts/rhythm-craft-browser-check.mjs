@@ -22,8 +22,8 @@ async function readPuzzleSolution(page) {
     const measureOfX = x => (x < leftGutter + measureSpan + barGap / 2 ? 0 : 1);
     const blocks = [...bp.querySelectorAll('g[data-bp-kind]')].map(g => {
       const rect = g.querySelector('rect');
-      const x = Number(rect.getAttribute('x'));
-      const w = Number(rect.getAttribute('width'));
+      const x = Number(g.getAttribute('data-bp-x') ?? rect?.getAttribute('x'));
+      const w = Number(g.getAttribute('data-bp-w') ?? rect?.getAttribute('width'));
       const kind = g.getAttribute('data-bp-kind');
       const measure = Number(g.getAttribute('data-bp-measure'));
       const dotted = g.getAttribute('data-bp-dotted') === 'true';
@@ -228,14 +228,20 @@ try {
       '.rc-bp-dot-seam',
       '.rc-bp-dot-pip',
       '.rc-bp-rest-label',
+      '.rc-bp-accent-prow',
     ];
+    const staccatoWidths = [...bp.querySelectorAll('g[data-bp-articulation="staccato"]')].map(g =>
+      Number(g.getAttribute('data-bp-w')),
+    );
     return {
       forbiddenCount: forbidden.reduce((sum, sel) => sum + bp.querySelectorAll(sel).length, 0),
       axisLabel: bp.querySelector('.rc-bp-axis-label')?.textContent ?? '',
+      staccatoTooWide: staccatoWidths.some(w => w > 110),
     };
   });
-  assert.equal(blueprintCheck.forbiddenCount, 0, 'Blueprint must contain zero notation/dot-cut elements');
+  assert.equal(blueprintCheck.forbiddenCount, 0, 'Blueprint must contain zero notation/dot-cut/prow elements');
   assert.equal(blueprintCheck.axisLabel, 'VOLUME');
+  assert.equal(blueprintCheck.staccatoTooWide, false, 'Staccato never exceeds a quarter note width');
 
   // Verify mobile settings disclosure on phone viewport before capturing viewport screenshots
   await page.setViewportSize(primaryViewports[2].viewport);
