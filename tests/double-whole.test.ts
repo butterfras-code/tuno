@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { boardStatus, move, openingBoard, slide } from '../src/apps/tunotes/engine/double-whole.ts';
+
+const board = (...first: number[]) => [...first, ...Array<number>(16 - first.length).fill(0)];
+
+test('the opening pair can always merge horizontally', () => {
+  for (const random of [0, 0.25, 0.5, 0.75, 0.999]) {
+    const start = openingBoard(() => random);
+    assert.equal(start.filter(Boolean).length, 2);
+    assert.ok(slide(start, 'left').cells.includes(2));
+  }
+});
+
+test('merges compact through gaps, from the leading edge, once per tile', () => {
+  assert.deepEqual(slide(board(1, 1, 1, 1), 'left').cells, board(2, 2));
+  assert.deepEqual(slide(board(2, 0, 2, 3), 'right').cells, board(0, 0, 3, 3));
+  assert.deepEqual(slide(board(1, 1, 1), 'right').cells, board(0, 0, 1, 2));
+  assert.deepEqual(slide(board(2, 0, 0, 0, 2), 'down').cells, board(...Array(12).fill(0), 3));
+});
+
+test('only a changed non-winning slide spawns a tile', () => {
+  const never = () => { throw Error('unexpected spawn'); };
+  assert.equal(move(board(1), 'left', never), undefined);
+  assert.deepEqual(move(board(1, 1), 'left', () => 0)?.cells, board(2, 1));
+  assert.deepEqual(move(board(6, 6), 'left', never)?.cells, board(7));
+  assert.equal(boardStatus(board(7)), 'won');
+  assert.equal(move(board(7), 'down', never), undefined);
+  const full = [1,2,1,2, 2,1,2,1, 1,2,1,2, 2,1,2,1];
+  assert.equal(boardStatus(full), 'lost');
+  full[15] = 2;
+  assert.equal(boardStatus(full), 'playing');
+});

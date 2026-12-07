@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
+
+const engine = process.env.TUNO_BROWSER || 'chromium';
+const browser = await ({ chromium, firefox })[engine].launch();
+const host = await hostBuild();
+const out = 'dist/validation/double-whole-' + engine;
+await mkdir(out, { recursive: true });
+try {
+  for (const { id, viewport, hasTouch } of viewportProfiles) {
+    const page = await browser.newPage({ viewport, hasTouch, reducedMotion: id === 'narrow' ? 'reduce' : 'no-preference' });
+    try {
+      await page.addInitScript(theme => {
+        Math.random = () => 0;
+        localStorage.setItem('tuno.theme.v1', theme);
+      }, id === 'phone' || id === 'chromebook' ? 'default' : 'fireside');
+      await page.goto(new URL('/arcade/', host.url).href);
+      const link = page.getByRole('link', { name: 'Play Double Whole' });
+      await link.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: out + '/' + id + '-menu.png' });
+      await link.click();
+      const counter = page.locator('.dw-counter');
+      await counter.waitFor();
+      if (hasTouch && engine === 'chromium') {
+        const client = await page.context().newCDPSession(page);
+        const box = await page.locator('.dw-board').boundingBox();
+        const x = box.x + box.width * 0.7;
+        const y = box.y + box.height / 2;
+        await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 80, y }] });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await client.detach();
+      } else if (hasTouch) {
+        await page.getByRole('button', { name: 'Slide left' }).tap();
+      } else {
+        await page.keyboard.press('ArrowLeft');
+      }
+      assert.equal(await counter.textContent(), '1 move');
+      assert.equal(await page.locator('.dw-cell[aria-label$="16th"]').count(), 1);
+      await page.getByRole('button', { name: 'New game' }).click();
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await counter.textContent(), '1 move');
+      await page.getByRole('button', { name: 'Keep playing' }).click();
+      await page.locator('.dw-board').focus();
+      for (const key of ['Down', 'Right', 'Down', 'Left', 'Down', 'Right']) await page.keyboard.press('Arrow' + key);
+      await page.evaluate(() => scrollTo(0, 0));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const settleTiles = () => page.locator('.dw-board').evaluate(async board => {
+        await Promise.allSettled(board.getAnimations({ subtree: true }).map(animation => animation.finished));
+      });
+      await settleTiles();
+      await page.screenshot({ path: out + '/' + id + '-board.png' });
+      for (let i = 7; i < 77; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
+      await page.getByRole('heading', { name: 'You made a double whole!' }).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Slide up' }).count(), 0);
+      await settleTiles();
+      await page.screenshot({ path: out + '/' + id + '-win.png' });
+      await page.getByRole('button', { name: 'Play again' }).click();
+      assert.equal(await counter.textContent(), '0 moves');
+    } finally { await page.close(); }
+  }
+  console.log('Double Whole passed at all ' + viewportProfiles.length + ' profiles (' + engine + ').');
+} finally {
+  await browser.close();
+  await host.close();
+}

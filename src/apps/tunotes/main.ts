@@ -13,6 +13,7 @@ import './multiplayer-toolbar.css';
 import { el } from '../../shared/ui/components.ts';
 import { hotDogView } from './ui/hot-dog-view.ts';
 import { memoryView } from './ui/memory-view.ts';
+import { doubleWholeView } from './ui/double-whole-view.ts';
 import { yardGuardView } from './ui/yard-guard-view.ts';
 import { practiceView } from './ui/practice-view.ts';
 import { multiplayerView } from './ui/multiplayer-view.ts';
@@ -54,8 +55,9 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     return () => { stopWatching(); dispose(); home.remove(); };
   };
   const arcade = new URLSearchParams(location.search).get('game');
-  if (arcade === 'memory' || arcade === 'hot-dog' || arcade === 'yard-guard') {
+  if (arcade === 'memory' || arcade === 'hot-dog' || arcade === 'yard-guard' || arcade === 'double-whole') {
     const games = {
+      'double-whole': { name: 'Double Whole', create: doubleWholeView },
       memory: { name: 'Uno Says', create: memoryView },
       'hot-dog': { name: 'Hot Dog', create: hotDogView },
       'yard-guard': { name: 'Yard Guard', create: yardGuardView },

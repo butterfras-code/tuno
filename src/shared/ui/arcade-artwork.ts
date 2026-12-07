@@ -1,3 +1,4 @@
+import doubleWhole from '../../assets/launcher/double-whole.svg';
 import memory from '../../assets/uno-happy.svg';
 import memoryFireside from '../../assets/uno-happy-fireside.svg';
 import hotDog from '../../assets/launcher/hot-dog.svg';
@@ -11,6 +12,7 @@ import { onUnmount } from './unmount.ts';
 import './arcade-artwork.css';
 
 const artwork = {
+  'double-whole': { default: doubleWhole },
   memory: { default: memory, fireside: memoryFireside },
   'hot-dog': { default: hotDog, fireside: hotDogFireside },
   'yard-guard': { default: yardGuard, fireside: yardGuardFireside },
