@@ -28,7 +28,7 @@ async function readPuzzleSolution(page) {
       const measure = Number(g.getAttribute('data-bp-measure'));
       const dotted = g.getAttribute('data-bp-dotted') === 'true';
       const dyn = g.getAttribute('data-bp-dynamic');
-      const explicitDyn = g.querySelector('.rc-bp-dyn-pill-text')?.textContent ?? null;
+      const explicitDyn = g.getAttribute('data-bp-dynamic-change');
       const art = g.getAttribute('data-bp-articulation');
       const mStart = leftGutter + measure * (measureSpan + barGap);
       return { x, w, kind, measure, dotted, dyn, explicitDyn, art, relStart: (x - mStart) / measureSpan, paperWidth };
@@ -214,6 +214,28 @@ try {
     if (!(await toggle.isChecked())) await toggle.check();
   }
   await page.getByRole('button', { name: 'New Puzzle' }).click();
+
+  // Verify Target Blueprint contains zero musical notation and shows vertical VOLUME axis
+  const blueprintCheck = await page.evaluate(() => {
+    const bp = document.querySelector('.rc-blueprint-svg');
+    const forbidden = [
+      '.rc-bp-meter',
+      '.rc-bp-dyn-guide-label',
+      '.rc-bp-dyn-pill',
+      '.rc-bp-accent-chevron',
+      '.rc-bp-articulation-mark',
+      '.rc-bp-tie-arch',
+      '.rc-bp-dot-seam',
+      '.rc-bp-dot-pip',
+      '.rc-bp-rest-label',
+    ];
+    return {
+      forbiddenCount: forbidden.reduce((sum, sel) => sum + bp.querySelectorAll(sel).length, 0),
+      axisLabel: bp.querySelector('.rc-bp-axis-label')?.textContent ?? '',
+    };
+  });
+  assert.equal(blueprintCheck.forbiddenCount, 0, 'Blueprint must contain zero notation/dot-cut elements');
+  assert.equal(blueprintCheck.axisLabel, 'VOLUME');
 
   // Verify mobile settings disclosure on phone viewport before capturing viewport screenshots
   await page.setViewportSize(primaryViewports[2].viewport);

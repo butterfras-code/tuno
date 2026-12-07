@@ -17,7 +17,7 @@ export const BLUEPRINT_HEIGHT = 142;
 const TRACK_TOP = 20;
 const TRACK_BOTTOM = 124;
 const TRACK_HEIGHT = TRACK_BOTTOM - TRACK_TOP;
-const MAX_BLOCK_HEIGHT = 82;
+const MAX_BLOCK_HEIGHT = 88;
 
 export function measureStartX(measure: number): number {
   return BLUEPRINT_LEFT + measure * (MEASURE_SPAN + BAR_GAP);
@@ -36,9 +36,9 @@ export function widthForFraction(duration: Fraction, measureLength: Fraction): n
 }
 
 const dynamicScale: Record<DynamicMark, number> = {
-  p: 0.34,
-  mp: 0.54,
-  mf: 0.76,
+  p: 0.28,
+  mp: 0.50,
+  mf: 0.74,
   f: 0.96,
 };
 
@@ -61,13 +61,13 @@ function blockHeightFor(dynamic: DynamicMark | undefined, dynamicsEnabled: boole
 }
 
 /**
- * Render Uno's instructional graphical rhythm blueprint:
- * - Unmarked note: filled construction block
+ * Render Uno's instructional graphical rhythm blueprint (notation-free):
+ * - Unmarked note: solid construction block
  * - Rest: empty dashed-outline slot
- * - Dot: original-value block + lighter +½ extension seam
+ * - Dot: continuous unbroken block extending 1.5x across beat grid
  * - Staccato: shorter fill inside full rhythmic slot
- * - Accent: taller/emphasized leading attack edge + chevron
- * - Dynamics: height scaling (p, mp, mf, f)
+ * - Accent: taller/emphasized gold leading attack edge
+ * - Volume (Dynamics): vertical axis + height scaling across 4 tiers
  * - Tie: shared outer container grouping adjacent tied blocks
  */
 export function renderBlueprint(
@@ -104,25 +104,7 @@ export function renderBlueprint(
       opacity: '0.16',
     }),
   );
-  const dotHatch = svgEl('pattern', {
-    id: 'rc-dot-hatch',
-    width: 6,
-    height: 6,
-    patternUnits: 'userSpaceOnUse',
-    patternTransform: 'rotate(-45)',
-  });
-  dotHatch.append(
-    svgEl('line', {
-      x1: 0,
-      y1: 0,
-      x2: 0,
-      y2: 6,
-      stroke: '#ffffff',
-      'stroke-width': 2,
-      opacity: '0.26',
-    }),
-  );
-  defs.append(hatch, dotHatch);
+  defs.append(hatch);
   svg.append(defs);
 
   // Blueprint sheet backing
@@ -137,37 +119,47 @@ export function renderBlueprint(
     }),
   );
 
-  // Left gutter time signature
-  const [num, den] = puzzle.score.measures[0]!.meter;
-  const meterTop = svgEl('text', {
-    x: 22,
-    y: 66,
-    class: 'rc-bp-meter',
-    'text-anchor': 'middle',
-  });
-  meterTop.textContent = String(num);
-  const meterBottom = svgEl('text', {
-    x: 22,
-    y: 96,
-    class: 'rc-bp-meter',
-    'text-anchor': 'middle',
-  });
-  meterBottom.textContent = String(den);
-  svg.append(meterTop, meterBottom);
-
-  // Dynamic level guide lanes when dynamics are active
+  // Vertical VOLUME axis and unmarked height guide lines when dynamics are active
   if (dynamicsEnabled) {
+    const axisX = BLUEPRINT_LEFT - 14;
+    const axisTop = TRACK_TOP + 6;
+    const labelX = 24;
+    const labelY = Math.round((TRACK_TOP + TRACK_BOTTOM) / 2);
+    const axisLabel = svgEl('text', {
+      x: labelX,
+      y: labelY,
+      transform: `rotate(-90 ${labelX} ${labelY})`,
+      class: 'rc-bp-axis-label',
+      'text-anchor': 'middle',
+      'dominant-baseline': 'central',
+    });
+    axisLabel.textContent = 'VOLUME';
+    svg.append(
+      axisLabel,
+      svgEl('line', {
+        x1: axisX,
+        x2: axisX,
+        y1: axisTop,
+        y2: TRACK_BOTTOM,
+        class: 'rc-bp-axis-line',
+      }),
+      svgEl('path', {
+        d: `M ${axisX - 4} ${axisTop + 6} L ${axisX} ${axisTop} L ${axisX + 4} ${axisTop + 6}`,
+        fill: 'none',
+        class: 'rc-bp-axis-arrow',
+      }),
+    );
+
     for (const mark of ['f', 'mf', 'mp', 'p'] as const) {
       const y = TRACK_BOTTOM - blockHeightFor(mark, true);
-      const label = svgEl('text', {
-        x: BLUEPRINT_LEFT - 10,
-        y: y + 4,
-        class: 'rc-bp-dyn-guide-label',
-        'text-anchor': 'end',
-      });
-      label.textContent = mark;
       svg.append(
-        label,
+        svgEl('line', {
+          x1: axisX - 4,
+          x2: axisX + 4,
+          y1: y,
+          y2: y,
+          class: 'rc-bp-axis-tick',
+        }),
         svgEl('line', {
           x1: BLUEPRINT_LEFT,
           x2: BLUEPRINT_LEFT + MEASURE_SPAN * 2 + BAR_GAP,
@@ -293,16 +285,6 @@ export function renderBlueprint(
           class: 'rc-bp-rest',
         }),
       );
-      if (w >= 34) {
-        const restTag = svgEl('text', {
-          x: x + w / 2,
-          y: restY + 23,
-          'text-anchor': 'middle',
-          class: 'rc-bp-rest-label',
-        });
-        restTag.textContent = 'REST';
-        group.append(restTag);
-      }
       svg.append(group);
       continue;
     }
@@ -322,6 +304,7 @@ export function renderBlueprint(
       'data-bp-dotted': String(isDotted),
       ...(expr?.articulation ? { 'data-bp-articulation': expr.articulation } : {}),
       ...(dyn ? { 'data-bp-dynamic': dyn } : {}),
+      ...(explicitDyn ? { 'data-bp-dynamic-change': explicitDyn } : {}),
     });
 
     if (isStaccato) {
@@ -354,70 +337,9 @@ export function renderBlueprint(
           rx: 2,
           class: 'rc-bp-note-cap',
         }),
-        svgEl('circle', {
-          cx: x + Math.min(fillW / 2, 16),
-          cy: Math.max(TRACK_TOP + 6, y - 8),
-          r: 3.5,
-          class: 'rc-bp-articulation-mark',
-        }),
       );
-    } else if (isDotted) {
-      // Base 2/3 original value + 1/3 extended dotted half segment
-      const baseW = Math.max(6, Math.round(w * (2 / 3)));
-      const extW = Math.max(4, w - baseW);
-      group.append(
-        svgEl('rect', {
-          x,
-          y,
-          width: baseW,
-          height: h,
-          rx: 3,
-          class: 'rc-bp-note',
-        }),
-        svgEl('rect', {
-          x: x + baseW,
-          y,
-          width: extW,
-          height: h,
-          rx: 2,
-          class: 'rc-bp-note-dot-ext',
-        }),
-        svgEl('rect', {
-          x: x + baseW,
-          y,
-          width: extW,
-          height: h,
-          rx: 2,
-          fill: 'url(#rc-dot-hatch)',
-          'pointer-events': 'none',
-        }),
-        svgEl('rect', {
-          x,
-          y,
-          width: w,
-          height: 5,
-          rx: 2,
-          class: 'rc-bp-note-cap',
-        }),
-        svgEl('line', {
-          x1: x + baseW,
-          x2: x + baseW,
-          y1: y + 3,
-          y2: TRACK_BOTTOM - 2,
-          class: 'rc-bp-dot-seam',
-        }),
-      );
-      if (extW >= 12) {
-        group.append(
-          svgEl('circle', {
-            cx: x + baseW + extW / 2,
-            cy: y + Math.min(22, h / 2),
-            r: 3.5,
-            class: 'rc-bp-dot-pip',
-          }),
-        );
-      }
     } else {
+      // Unmarked and dotted notes render as one continuous unbroken solid block
       group.append(
         svgEl('rect', {
           x,
@@ -440,7 +362,7 @@ export function renderBlueprint(
 
     if (isAccent) {
       const prowTop = Math.max(TRACK_TOP + 2, y - 10);
-      const prowW = Math.min(9, Math.max(5, w * 0.22));
+      const prowW = Math.min(10, Math.max(6, w * 0.22));
       group.append(
         svgEl('rect', {
           x,
@@ -450,36 +372,15 @@ export function renderBlueprint(
           rx: 2,
           class: 'rc-bp-accent-prow',
         }),
-        svgEl('path', {
-          d: `M ${x + 1} ${Math.max(TRACK_TOP + 1, prowTop - 10)} L ${x + 11} ${Math.max(TRACK_TOP + 5, prowTop - 6)} L ${x + 1} ${Math.max(TRACK_TOP + 9, prowTop - 2)}`,
-          fill: 'none',
-          class: 'rc-bp-accent-chevron',
-        }),
-      );
-    }
-
-    if (dynamicsEnabled && explicitDyn) {
-      const badgeW = 24;
-      const badgeX = x + 4;
-      const badgeY = Math.max(TRACK_TOP + 2, y - (isAccent ? 24 : 18));
-      group.append(
         svgEl('rect', {
-          x: badgeX,
-          y: badgeY - 11,
-          width: badgeW,
-          height: 14,
-          rx: 4,
-          class: 'rc-bp-dyn-pill',
+          x,
+          y: prowTop,
+          width: prowW,
+          height: 3,
+          rx: 1,
+          class: 'rc-bp-accent-prow-cap',
         }),
       );
-      const label = svgEl('text', {
-        x: badgeX + badgeW / 2,
-        y: badgeY,
-        'text-anchor': 'middle',
-        class: 'rc-bp-dyn-pill-text',
-      });
-      label.textContent = explicitDyn;
-      group.append(label);
     }
 
     svg.append(group);
@@ -546,16 +447,6 @@ export function renderBlueprint(
       }
     }
 
-    // Small pixel tie arch badge centered at top of the container
-    const midX = (startX + endX) / 2;
-    tieContainer.append(
-      svgEl('path', {
-        d: `M ${midX - 14} ${topY + 2} Q ${midX} ${topY - 9} ${midX + 14} ${topY + 2}`,
-        fill: 'none',
-        class: 'rc-bp-tie-arch',
-      }),
-    );
-
     svg.append(tieContainer);
   }
 
@@ -611,21 +502,20 @@ export function renderBlueprintKey(): HTMLElement {
     },
     {
       title: 'Dot (+½)',
-      detail: 'Extends the block by half its original width.',
+      detail: 'Unbroken block extending half again past a beat line.',
       swatch: () => {
         const s = svgEl('svg', { viewBox: '0 0 80 42', class: 'rc-key-swatch', 'aria-hidden': 'true' });
         s.append(
-          svgEl('rect', { x: 6, y: 8, width: 44, height: 28, rx: 3, class: 'rc-bp-note' }),
-          svgEl('rect', { x: 50, y: 8, width: 22, height: 28, rx: 2, class: 'rc-bp-note-dot-ext' }),
-          svgEl('line', { x1: 50, x2: 50, y1: 10, y2: 34, class: 'rc-bp-dot-seam' }),
-          svgEl('circle', { cx: 61, cy: 22, r: 3, class: 'rc-bp-dot-pip' }),
+          svgEl('line', { x1: 52, x2: 52, y1: 2, y2: 40, class: 'rc-bp-beat-line' }),
+          svgEl('rect', { x: 6, y: 8, width: 68, height: 28, rx: 3, class: 'rc-bp-note' }),
+          svgEl('rect', { x: 6, y: 8, width: 68, height: 4, rx: 2, class: 'rc-bp-note-cap' }),
         );
         return s;
       },
     },
     {
       title: 'Tie',
-      detail: 'Outer container binds adjacent notes into one sound.',
+      detail: 'Outer container binds adjacent blocks into one sound.',
       swatch: () => {
         const s = svgEl('svg', { viewBox: '0 0 80 42', class: 'rc-key-swatch', 'aria-hidden': 'true' });
         s.append(
@@ -633,7 +523,6 @@ export function renderBlueprintKey(): HTMLElement {
           svgEl('rect', { x: 40, y: 12, width: 32, height: 24, rx: 2, class: 'rc-bp-note' }),
           svgEl('rect', { x: 6, y: 9, width: 68, height: 29, rx: 5, class: 'rc-bp-tie-container' }),
           svgEl('line', { x1: 40, x2: 40, y1: 13, y2: 34, class: 'rc-bp-tie-seam' }),
-          svgEl('path', { d: 'M 28 10 Q 40 2 52 10', fill: 'none', class: 'rc-bp-tie-arch' }),
         );
         return s;
       },
@@ -646,27 +535,27 @@ export function renderBlueprintKey(): HTMLElement {
         s.append(
           svgEl('rect', { x: 8, y: 10, width: 64, height: 26, rx: 3, class: 'rc-bp-staccato-slot' }),
           svgEl('rect', { x: 8, y: 10, width: 30, height: 26, rx: 3, class: 'rc-bp-note' }),
-          svgEl('circle', { cx: 23, cy: 5, r: 3, class: 'rc-bp-articulation-mark' }),
+          svgEl('rect', { x: 8, y: 10, width: 30, height: 4, rx: 2, class: 'rc-bp-note-cap' }),
         );
         return s;
       },
     },
     {
       title: 'Accent',
-      detail: 'Tall gold leading attack edge with chevron (>).',
+      detail: 'Taller gold leading attack edge.',
       swatch: () => {
         const s = svgEl('svg', { viewBox: '0 0 80 42', class: 'rc-key-swatch', 'aria-hidden': 'true' });
         s.append(
           svgEl('rect', { x: 10, y: 14, width: 60, height: 22, rx: 3, class: 'rc-bp-note' }),
-          svgEl('rect', { x: 10, y: 7, width: 8, height: 29, rx: 2, class: 'rc-bp-accent-prow' }),
-          svgEl('path', { d: 'M 10 2 L 19 5 L 10 8', fill: 'none', class: 'rc-bp-accent-chevron' }),
+          svgEl('rect', { x: 10, y: 7, width: 9, height: 29, rx: 2, class: 'rc-bp-accent-prow' }),
+          svgEl('rect', { x: 10, y: 7, width: 9, height: 3, rx: 1, class: 'rc-bp-accent-prow-cap' }),
         );
         return s;
       },
     },
     {
-      title: 'Dynamics (p–f)',
-      detail: 'Block height scales from soft (p) to loud (f).',
+      title: 'Volume (Dynamics)',
+      detail: 'Block height scales across 4 volume levels (p to f).',
       swatch: () => {
         const s = svgEl('svg', { viewBox: '0 0 80 42', class: 'rc-key-swatch', 'aria-hidden': 'true' });
         s.append(
