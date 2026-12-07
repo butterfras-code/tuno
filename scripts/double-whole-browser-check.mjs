@@ -24,6 +24,8 @@ try {
       await link.click();
       const counter = page.locator('.dw-counter');
       await counter.waitFor();
+      await page.getByRole('heading', { name: '3×3 Challenge' }).waitFor();
+      assert.equal(await page.locator('.dw-cell').count(), 9);
       if (hasTouch && engine === 'chromium') {
         const client = await page.context().newCDPSession(page);
         const box = await page.locator('.dw-board').boundingBox();
@@ -40,7 +42,7 @@ try {
       }
       assert.equal(await counter.textContent(), '1 move');
       assert.equal(await page.locator('.dw-cell[aria-label$="16th"]').count(), 1);
-      await page.getByRole('button', { name: 'New game' }).click();
+      await page.getByRole('button', { name: 'Play 4×4 Classic' }).click();
       await page.keyboard.press('ArrowDown');
       assert.equal(await counter.textContent(), '1 move');
       await page.getByRole('button', { name: 'Keep playing' }).click();
@@ -53,7 +55,16 @@ try {
       });
       await settleTiles();
       await page.screenshot({ path: out + '/' + id + '-board.png' });
-      for (let i = 7; i < 77; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
+      for (let i = 7; i < 48; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
+      await page.getByRole('heading', { name: 'No moves left' }).waitFor();
+      await page.getByRole('button', { name: 'Play again' }).click();
+      assert.equal(await page.locator('.dw-cell').count(), 9);
+      await page.keyboard.press('ArrowLeft');
+      await page.getByRole('button', { name: 'Play 4×4 Classic' }).click();
+      await page.getByRole('button', { name: 'End run', exact: true }).click();
+      assert.equal(await page.locator('.dw-cell').count(), 16);
+      assert.equal(await counter.textContent(), '0 moves');
+      for (let i = 0; i < 77; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
       await page.getByRole('heading', { name: 'You made a double whole!' }).waitFor();
       assert.equal(await page.getByRole('button', { name: 'Slide up' }).count(), 0);
       await settleTiles();

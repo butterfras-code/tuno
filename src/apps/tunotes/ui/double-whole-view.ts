@@ -7,7 +7,8 @@ import './double-whole.css';
 const arrows = { left: '←', up: '↑', down: '↓', right: '→' } as const;
 
 export function doubleWholeView() {
-  let cells = openingBoard();
+  let size: 3 | 4 = 3;
+  let cells = openingBoard(Math.random, size);
   let moves = 0;
   let swipe: { id: number; x: number; y: number } | undefined;
   const node = el('section', 'double-whole');
@@ -16,8 +17,7 @@ export function doubleWholeView() {
   board.tabIndex = 0;
   board.setAttribute('role', 'group');
   board.setAttribute('aria-label', 'Note board. Use the arrow keys to slide.');
-  const slots = cells.map(() => el('div', 'dw-cell'));
-  board.append(...slots);
+  let slots: HTMLDivElement[] = [];
   const counter = el('strong', 'dw-counter');
   const heading = el('h2');
   const feedback = el('div', 'dw-feedback');
@@ -46,14 +46,26 @@ export function doubleWholeView() {
   ladder.append(...steps);
   const exit = endRun(reset, () => { swipe = undefined; }, () => {});
   const restart = button('New game', () => beforeLeave(reset));
-  guide.append(el('h2', '', 'Make a double whole'), el('p', '', 'Swipe the board or use the arrows. Two matching notes become one twice as long.'), ladder, restart);
+  const switchSize = button('', () => beforeLeave(() => {
+    size = size === 3 ? 4 : 3;
+    reset();
+  }));
+  const actions = el('div', 'control-row');
+  actions.append(restart, switchSize);
+  guide.append(el('h2', '', 'Make a double whole'), el('p', '', 'Swipe the board or use the arrows. Two matching notes become one twice as long.'), ladder, actions);
   node.append(stage, guide, exit.dialog);
 
   function render() {
+    if (cells.length !== slots.length) {
+      slots = cells.map(() => el('div', 'dw-cell'));
+      board.replaceChildren(...slots);
+      board.style.setProperty('--board-size', String(size));
+      switchSize.textContent = size === 3 ? 'Play 4×4 Classic' : 'Play 3×3 Challenge';
+    }
     const status = boardStatus(cells);
     const highest = Math.max(...cells);
     heading.textContent = status === 'won' ? 'You made a double whole!' :
-      status === 'lost' ? 'No moves left' : 'Your board';
+      status === 'lost' ? 'No moves left' : size === 3 ? '3×3 Challenge' : '4×4 Classic';
     counter.textContent = moves + (moves === 1 ? ' move' : ' moves');
     controls.forEach(control => { control.disabled = status !== 'playing'; });
     controls.forEach(control => { control.hidden = status !== 'playing'; });
@@ -63,7 +75,7 @@ export function doubleWholeView() {
       const rank = cells[index]!;
       slot.replaceChildren();
       slot.setAttribute('role', 'img');
-      slot.setAttribute('aria-label', 'Row ' + (1 + Math.floor(index / 4)) + ', column ' + (1 + index % 4) + ', ' + (noteNames[rank] || 'empty'));
+      slot.setAttribute('aria-label', 'Row ' + (1 + Math.floor(index / size)) + ', column ' + (1 + index % size) + ', ' + (noteNames[rank] || 'empty'));
       if (!rank) return;
       const tile = el('span', 'dw-tile');
       tile.dataset.rank = String(rank);
@@ -102,7 +114,7 @@ export function doubleWholeView() {
   }
 
   function reset() {
-    cells = openingBoard();
+    cells = openingBoard(Math.random, size);
     moves = 0;
     render();
     board.focus();

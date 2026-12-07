@@ -31,3 +31,12 @@ test('only a changed non-winning slide spawns a tile', () => {
   full[15] = 2;
   assert.equal(boardStatus(full), 'playing');
 });
+
+test('Challenge uses three columns for vertical merges and ends on a breve', () => {
+  const start = openingBoard(() => 0.999, 3);
+  assert.equal(start.length, 9);
+  assert.equal(start[8], 1);
+  assert.deepEqual(slide([0,6,0, 0,0,0, 0,6,0], 'down').cells, [0,0,0, 0,0,0, 0,7,0]);
+  assert.equal(boardStatus([1,2,1, 2,1,2, 1,2,1]), 'lost');
+  assert.equal(boardStatus([0,0,0, 0,0,0, 0,7,0]), 'won');
+});

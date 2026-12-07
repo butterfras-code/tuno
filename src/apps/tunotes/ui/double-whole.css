@@ -13,7 +13,7 @@
 .dw-counter { white-space: nowrap; font-size: 0.9em; color: var(--color-muted); }
 .dw-board {
   position: relative;
-  display: grid; grid-template: repeat(4, 1fr) / repeat(4, 1fr);
+  display: grid; grid-template: repeat(var(--board-size), 1fr) / repeat(var(--board-size), 1fr);
   aspect-ratio: 1; padding: 2.5%; gap: 2%;
   border-radius: var(--radius-card); background: var(--color-line);
   touch-action: none; user-select: none;
