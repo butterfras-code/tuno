@@ -55,9 +55,9 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     return () => { stopWatching(); dispose(); home.remove(); };
   };
   const arcade = new URLSearchParams(location.search).get('game');
-  if (arcade === 'memory' || arcade === 'hot-dog' || arcade === 'yard-guard' || arcade === 'double-whole') {
+  if (arcade === 'memory' || arcade === 'hot-dog' || arcade === 'yard-guard' || arcade === 'mutt-merge') {
     const games = {
-      'double-whole': { name: 'Double Whole', create: doubleWholeView },
+      'mutt-merge': { name: 'Mutt Merge', create: doubleWholeView },
       memory: { name: 'Uno Says', create: memoryView },
       'hot-dog': { name: 'Hot Dog', create: hotDogView },
       'yard-guard': { name: 'Yard Guard', create: yardGuardView },

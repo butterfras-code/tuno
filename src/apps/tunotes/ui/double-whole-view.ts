@@ -1,6 +1,6 @@
 import { button, el } from '../../../shared/ui/components.ts';
 import { restTray } from './double-whole-rests.ts';
-import { deployRest, restRanks, type RestRank, boardStatus, directions, fixedRest, move, noteNames, openingBoard, type BoardLayout, type Direction } from '../engine/double-whole.ts';
+import { deployRest, restRanks, type RestRank, boardStatus, directions, move, noteNames, openingBoard, type BoardLayout, type Direction } from '../engine/double-whole.ts';
 import { doubleWholeSymbol } from './double-whole-symbol.ts';
 import { endRun } from './end-run.ts';
 import './double-whole.css';
@@ -9,12 +9,10 @@ const arrows = { left: '←', up: '↑', down: '↓', right: '→' } as const;
 
 export function doubleWholeView() {
   const layouts = [
-    { value: 'deployable-rests', name: '3×3 Rest Rescue' },
-    { value: 'corner-rests', name: '4×4 Corner Rests' },
-    { value: 4, name: '4×4 Classic' },
-    { value: 3, name: '3×3 Challenge' },
+    { value: 4, name: '4×4' },
+    { value: 3, name: '3×3' },
   ] as const;
-  let layout: BoardLayout = 'deployable-rests';
+  let layout: BoardLayout = 3;
   let available: readonly RestRank[] = restRanks;
   let selected: RestRank | undefined;
   let cells = openingBoard(Math.random, layout);
@@ -58,7 +56,6 @@ export function doubleWholeView() {
     return { dialog, body, trigger: button(title, () => dialog.showModal()) };
   }
   const help = gameDialog('How to play');
-  const options = gameDialog('Game options');
   const ladder = el('ol', 'dw-ladder');
   const steps = noteNames.slice(1).map((name, i) => {
     const item = el('li');
@@ -70,24 +67,27 @@ export function doubleWholeView() {
   });
   ladder.append(...steps);
   const exit = endRun(reset, () => { swipe = undefined; }, () => {});
-  function chooseGame(start: () => void) {
-    options.dialog.close();
-    beforeLeave(start);
-  }
-  const restart = button('New game', () => chooseGame(reset));
-  const actions = el('div', 'control-row');
-  const layoutButtons = layouts.map(({ value, name }) => button('Play ' + name, () => chooseGame(() => {
-    layout = value;
-    reset();
-  })));
+  const options = el('div', 'dw-options');
+  const modes = el('div', 'dw-modes');
+  modes.setAttribute('role', 'group');
+  modes.setAttribute('aria-label', 'Board size');
+  const layoutButtons = layouts.map(({ value, name }) => button(name, () => {
+    if (value === layout) return;
+    beforeLeave(() => {
+      layout = value;
+      reset();
+    });
+  }));
+  modes.append(...layoutButtons);
+  const restart = button('New Game', () => beforeLeave(reset), true);
+  restart.classList.add('dw-new-game');
+  options.append(modes, restart);
   const rules = el('p');
-  actions.append(restart, ...layoutButtons);
   help.body.append(el('p', '', 'Swipe the board, press an arrow key, or tap an arrow. Two matching notes merge into the next longer note.'), ladder, rules);
-  options.body.append(actions);
   const menu = el('div', 'dw-menu');
-  menu.append(help.trigger, options.trigger);
+  menu.append(help.trigger);
   tools.append(menu);
-  node.append(intro, board, tools, help.dialog, options.dialog, exit.dialog);
+  node.append(options, intro, board, tools, help.dialog, exit.dialog);
 
   function render() {
     const size = Math.sqrt(cells.length);
@@ -96,11 +96,12 @@ export function doubleWholeView() {
       board.replaceChildren(...slots);
       board.style.setProperty('--board-size', String(size));
     }
-    layoutButtons.forEach((control, i) => { control.hidden = layouts[i]!.value === layout; });
-    rules.hidden = layout === 3 || layout === 4;
-    rules.textContent = layout === 'corner-rests' ? 'The two corner rests stay in place and block notes.' :
-      'Drag a rest onto a matching note, or select the rest and then the note. Each rest clears one square once per game. You can still use it when the board jams.';
-    tray.node.hidden = layout !== 'deployable-rests';
+    layoutButtons.forEach((control, i) => {
+      control.setAttribute('aria-pressed', String(layouts[i]!.value === layout));
+    });
+    rules.hidden = layout !== 3;
+    rules.textContent = 'Drag a rest onto a matching note, or select the rest and then the note. Each rest clears one square once per game. You can still use it when the board jams.';
+    tray.node.hidden = layout !== 3;
     const status = boardStatus(cells, available);
     if (!tray.node.hidden) {
       tray.update(cells, available, selected);
@@ -108,17 +109,17 @@ export function doubleWholeView() {
     }
     const highest = Math.max(...cells);
     heading.textContent = status === 'won' ? 'You made a double whole!' :
-      status === 'lost' ? 'No moves left' : status === 'needs-rest' ? 'Use a rest to continue' : layouts.find(item => item.value === layout)!.name;
+      status === 'lost' ? 'No moves left' : status === 'needs-rest' ? 'Use a rest to continue' :
+      layouts.find(item => item.value === layout)!.name + ' board';
     counter.textContent = moves + (moves === 1 ? ' move' : ' moves');
     controls.forEach(control => { control.disabled = status !== 'playing'; });
     controls.forEach(control => { control.hidden = status !== 'playing'; });
     replay.hidden = status !== 'lost' && status !== 'won';
-    restart.hidden = !replay.hidden;
     slots.forEach((slot, index) => {
       const rank = cells[index]!;
       slot.replaceChildren();
       slot.setAttribute('role', 'img');
-      slot.setAttribute('aria-label', 'Row ' + (1 + Math.floor(index / size)) + ', column ' + (1 + index % size) + ', ' + (rank === fixedRest ? 'fixed corner rest' : noteNames[rank] || 'empty'));
+      slot.setAttribute('aria-label', 'Row ' + (1 + Math.floor(index / size)) + ', column ' + (1 + index % size) + ', ' + (noteNames[rank] || 'empty'));
       if (!rank) return;
       const tile = el('span', 'dw-tile');
       tile.dataset.rank = String(rank);
@@ -157,7 +158,6 @@ export function doubleWholeView() {
     render();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (const slot of slots) {
-        if (slot.firstElementChild?.getAttribute('data-rank') === String(fixedRest)) continue;
         slot.firstElementChild?.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 110, duration: 65, fill: 'backwards' });
       }
       for (const { from, to } of next.travel) {
@@ -179,7 +179,7 @@ export function doubleWholeView() {
   function reset() {
     cells = openingBoard(Math.random, layout);
     moves = 0;
-    available = layout === 'deployable-rests' ? restRanks : [];
+    available = layout === 3 ? restRanks : [];
     selected = undefined;
     render();
     board.focus();

@@ -1,5 +1,3 @@
-import { fixedRest } from '../engine/double-whole.ts';
-
 // Draw isolated notes at a consistent optical size, including the barred oval breve.
 export function doubleWholeSymbol(rank: number, rest = false) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -17,7 +15,7 @@ export function doubleWholeSymbol(rank: number, rest = false) {
     // A half rest sits on the line. A whole rest hangs below it.
     path('M8 33h48v2H8z');
     path(rank === 5 ? 'M19 23h26v11H19z' : 'M19 34h26v11H19z');
-  } else if (rest || rank === fixedRest) {
+  } else if (rest) {
     path('M24 6l17 15-8 11 9 10c-8-4-14-4-16 0-2 5 2 11 7 17-12-5-19-13-15-21 3-5 9-6 15-4l-9-10 8-10z');
   } else if (rank >= 6) {
     path('M32 23c20 0 20 23 0 23s-20-23 0-23z M28 27c-6 2-1 17 7 15s0-18-7-15z');

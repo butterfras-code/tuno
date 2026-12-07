@@ -45,9 +45,9 @@ if (arcade) {
   const yardGuard = launcherCard('Yard Guard', 'Read notes to power up Uno’s bark and guard the yard!', '/notes/?game=yard-guard',
     createArcadeArtwork('yard-guard'));
   yardGuard.setAttribute('aria-label', 'Play Yard Guard');
-  const doubleWhole = launcherCard('Double Whole', 'Slide matching notes together to make a double whole.', '/notes/?game=double-whole',
+  const doubleWhole = launcherCard('Mutt Merge', 'Slide matching notes together to make a double whole.', '/notes/?game=mutt-merge',
     createArcadeArtwork('double-whole'));
-  doubleWhole.setAttribute('aria-label', 'Play Double Whole');
+  doubleWhole.setAttribute('aria-label', 'Play Mutt Merge');
   cards.append(memory, hotDog, yardGuard, doubleWhole);
 } else {
   brand.append(el('h1', '', 'tUno'), el('p', '', "Uno's Practice Tools"));

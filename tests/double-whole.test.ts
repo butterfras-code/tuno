@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boardStatus, deployRest, restRanks, directions, fixedRest, move, openingBoard, slide } from '../src/apps/tunotes/engine/double-whole.ts';
+import { boardStatus, deployRest, restRanks, move, openingBoard, slide } from '../src/apps/tunotes/engine/double-whole.ts';
 
 const board = (...first: number[]) => [...first, ...Array<number>(16 - first.length).fill(0)];
 
@@ -39,25 +39,6 @@ test('Challenge uses three columns for vertical merges and ends on a breve', () 
   assert.deepEqual(slide([0,6,0, 0,0,0, 0,6,0], 'down').cells, [0,0,0, 0,0,0, 0,7,0]);
   assert.equal(boardStatus([1,2,1, 2,1,2, 1,2,1]), 'lost');
   assert.equal(boardStatus([0,0,0, 0,0,0, 0,7,0]), 'won');
-});
-
-test('corner rests reserve the same two cells during setup, slides and spawns', () => {
-  for (const sample of [0, 0.3, 0.7, 0.999]) {
-    const random = () => sample;
-    const start = openingBoard(random, 'corner-rests');
-    assert.equal(start.filter(rank => rank === 1).length, 2);
-    assert.equal(start.filter(rank => rank === 0).length, 12);
-    assert.ok(slide(start, 'left').cells.includes(2));
-    for (const direction of directions) {
-      const result = move(start, direction, random)?.cells ?? start;
-      assert.equal(result[0], fixedRest);
-      assert.equal(result[15], fixedRest);
-    }
-  }
-  const full = [fixedRest,2,1,2, 2,1,2,1, 1,2,1,2, 2,1,2,fixedRest];
-  assert.equal(boardStatus(full), 'lost');
-  full[2] = full[1] = 6;
-  assert.equal(boardStatus(slide(full, 'left').cells), 'won');
 });
 
 test('a matching unspent rest can rescue a jammed board without spawning or moving notes', () => {
