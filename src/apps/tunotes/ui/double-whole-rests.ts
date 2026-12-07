@@ -64,7 +64,7 @@ export function restTray(board: HTMLElement, select: (rank: RestRank | undefined
   });
   node.append(hint);
   return {
-    node,
+    node, hint,
     update(cells: readonly number[], available: readonly RestRank[], selected: RestRank | undefined) {
       restRanks.forEach((rank, i) => {
         const control = controls[i]!;
@@ -74,9 +74,9 @@ export function restTray(board: HTMLElement, select: (rank: RestRank | undefined
         control.classList.toggle('dw-spent', spent);
         control.lastElementChild!.textContent = spent ? noteNames[rank] + ' · used' : noteNames[rank] + ' rest';
       });
-      hint.hidden = selected === undefined;
-      hint.textContent = selected ? 'Choose a matching ' + noteNames[selected].toLowerCase() + ' note.' :
-        '';
+      const message = selected ? 'Choose a matching ' + noteNames[selected].toLowerCase() + ' note.' :
+        'Use a matching rest to clear a square and keep playing.';
+      if (hint.textContent !== message) hint.textContent = message;
     },
   };
 }

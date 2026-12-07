@@ -64,6 +64,9 @@
   }
   .dw-goal { font-size: 16px; }
   .dw-board { justify-self: center; width: min(100%, max(200px, calc(100svh - 310px))); }
+  .double-whole:has(.dw-rests:not([hidden])) .dw-board {
+    width: min(100%, max(196px, calc(100svh - 354px)));
+  }
   .dw-tools { gap: 5px; }
 }
 @media (min-width: 621px) and (max-height: 450px) {

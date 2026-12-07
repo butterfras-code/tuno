@@ -102,7 +102,10 @@ export function doubleWholeView() {
       'Drag a rest onto a matching note, or select the rest and then the note. Each rest clears one square once per game. You can still use it when the board jams.';
     tray.node.hidden = layout !== 'deployable-rests';
     const status = boardStatus(cells, available);
-    if (!tray.node.hidden) tray.update(cells, available, selected);
+    if (!tray.node.hidden) {
+      tray.update(cells, available, selected);
+      tray.hint.hidden = available.length === 0 || status === 'won' || status === 'lost';
+    }
     const highest = Math.max(...cells);
     heading.textContent = status === 'won' ? 'You made a double whole!' :
       status === 'lost' ? 'No moves left' : status === 'needs-rest' ? 'Use a rest to continue' : layouts.find(item => item.value === layout)!.name;

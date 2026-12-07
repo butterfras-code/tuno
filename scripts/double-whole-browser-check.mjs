@@ -28,6 +28,8 @@ try {
       assert.equal(await page.locator('.dw-cell').count(), 9);
       const quarter = page.getByRole('button', { name: 'Quarter rest', exact: true });
       assert.equal(await quarter.isDisabled(), true);
+      const restHint = page.getByText('Use a matching rest to clear a square and keep playing.', { exact: true });
+      assert.equal(await restHint.isVisible(), true);
       await page.evaluate(() => document.fonts.ready);
       const controls = page.locator('.dw-rests button, .dw-pad button:visible, .dw-menu button');
       for (const control of await controls.all()) {
