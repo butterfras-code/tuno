@@ -1,3 +1,4 @@
+import { acceptsSolfege, type SolfegeAnswer } from './solfege.ts';
 import { stringFingerings } from './string-fingering.ts';
 import type { FingerPosition } from '../../../shared/input/held-fingers.ts';
 import { chromatic, sameAnswer } from './notation.ts';
@@ -22,7 +23,7 @@ export interface FingeringConfiguration {
 }
 export interface FingeringAnswer { readonly kind: 'fingering'; readonly code: FingeringCode; readonly instrument?: string }
 export interface KeyboardAnswer { readonly kind: 'keyboard'; readonly note: number; readonly matchOctave?: boolean }
-export type NoteAnswer = AnswerSpelling | FingeringAnswer | KeyboardAnswer;
+export type NoteAnswer = SolfegeAnswer | AnswerSpelling | FingeringAnswer | KeyboardAnswer;
 /** Instrument validation is separate from syntax and pitch acceptance. */
 export function validInstrumentFingering(config: FingeringConfiguration, code: FingeringCode): boolean {
   try {
@@ -135,6 +136,7 @@ export function acceptsKeyboard(pitch: WrittenPitch, answer: KeyboardAnswer): bo
 
 export function acceptsNote(pitch: WrittenPitch, answer: NoteAnswer, instrument?: string) {
   if (!('kind' in answer)) return sameAnswer(pitch,answer);
+  if (answer.kind === 'solfege') return acceptsSolfege(pitch,answer);
   if (answer.kind === 'keyboard') return Number.isInteger(answer.note) && answer.note >= 12 && answer.note <= 119 && acceptsKeyboard(pitch,answer);
   const config = fingeringFor(answer.instrument ?? instrument,4);
   return !!config && validFingering(answer.code) && acceptsFingering(config,pitch,answer.code);

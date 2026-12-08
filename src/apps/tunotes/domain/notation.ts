@@ -3,10 +3,11 @@ export type Letter = typeof letters[number];
 export type Accidental = -1 | 0 | 1;
 export interface AnswerSpelling { readonly letter: Letter; readonly accidental: Accidental }
 export interface WrittenPitch extends AnswerSpelling { readonly octave: number }
-export type Clef = 'treble' | 'bass' | 'alto' | 'tenor';
+export type Clef = 'treble' | 'bass' | 'alto' | 'tenor' | 'treble-8';
 export interface KeySignature { readonly tonic: AnswerSpelling; readonly fifths: number; readonly mode: 'major' }
 export const C_MAJOR: KeySignature = Object.freeze({ tonic: Object.freeze({ letter: 'C', accidental: 0 }), fifths: 0, mode: 'major' });
 export const anchors: Readonly<Record<Clef, WrittenPitch>> = {
+  'treble-8': { letter: 'E', accidental: 0, octave: 3 },
   treble: { letter: 'E', accidental: 0, octave: 4 }, bass: { letter: 'G', accidental: 0, octave: 2 },
   alto: { letter: 'F', accidental: 0, octave: 3 }, tenor: { letter: 'D', accidental: 0, octave: 3 },
 };
@@ -50,6 +51,7 @@ export function keyAccidental(letter: Letter, key: KeySignature): Accidental {
 export function chromatic(p: WrittenPitch) { return (p.octave + 1) * 12 + [0, 2, 4, 5, 7, 9, 11][letters.indexOf(p.letter)]! + p.accidental; }
 // Standard engraving placements, in half-spaces from each clef's bottom line.
 export const keyPositions: Record<Clef, { sharp: readonly number[]; flat: readonly number[] }> = {
+  'treble-8': { sharp: [8,5,9,6,3,7,4], flat: [4,7,3,6,2,5,1] },
   treble: { sharp: [8,5,9,6,3,7,4], flat: [4,7,3,6,2,5,1] },
   bass: { sharp: [6,3,7,4,1,5,2], flat: [2,5,1,4,0,3,-1] },
   alto: { sharp: [7,4,8,5,2,6,3], flat: [3,6,2,5,1,4,0] },

@@ -149,9 +149,9 @@ try {
   await splitToggle.click();
   const inputDialog = page.getByRole('dialog', { name: 'Answer with', exact: true });
   await inputDialog.waitFor();
-  assert.equal(await inputDialog.locator('[data-input-tile]').count(), 3, 'popover shows Names, Fingering, and Mic tiles');
+  assert.equal(await inputDialog.locator('[data-input-tile]').count(), 4, 'popover shows Names, Solfège, Fingering, and Mic tiles');
   await inputDialog.locator('[data-input-tile="names"]').click();
-  assert.match(await inputDialog.locator('.input-popover-note').textContent(), /↑.*♯.*↓.*♭.*→.*♮/, 'Names hint documents real arrow-key shortcuts');
+  assert.match(await inputDialog.locator('.input-popover-note:visible').textContent(), /↑.*♯.*↓.*♭.*→.*♮/, 'Names hint documents real arrow-key shortcuts');
   await inputDialog.locator('[data-input-tile="instrument"]').click();
   assert.equal(await inputDialog.locator('.input-inst-option').count(), 11, 'Fingering grid matches the 11 real instruments');
   await inputDialog.locator('[data-input-tile="mic"]').click();

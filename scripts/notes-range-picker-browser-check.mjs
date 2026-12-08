@@ -77,7 +77,7 @@ try {
     await open();
     assert.deepEqual(await selectedClefs(),['Treble'],'cancel discards practice-clef draft');
     const keyOptions = dialog.getByRole('group',{name:'Key signature',exact:true});
-    assert.equal(await keyOptions.getByRole('button',{name:'Key',exact:true}).getAttribute('aria-pressed'),'true','Custom preserves the current preset key');
+    assert.equal(await keyOptions.getByRole('button',{name:'No Key',exact:true}).getAttribute('aria-pressed'),'true','Custom preserves the unkeyed clef exercise');
     await keyOptions.getByRole('button',{name:'No Key',exact:true}).click();
     await keyOptions.getByRole('button',{name:'Key',exact:true}).click();
     const keyPicker = page.getByRole('dialog',{name:'Choose a key',exact:true});
@@ -273,7 +273,7 @@ try {
   previewPage.on('pageerror',error => errors.push(error.message));
   await previewPage.goto(new URL('/notes/',host.url).href);
   await previewPage.getByRole('button',{name:'Choose Notes',exact:true}).click();
-  assert.deepEqual(await previewPage.locator('.range-picker-instrument-label').allTextContents(),['Band','Orchestra'],'Band and Orchestra labels are visible in Instrument card');
+  assert.deepEqual(await previewPage.locator('.range-picker-choice[data-ensemble] strong').allTextContents(),['Band','Orchestra'],'Band and Orchestra have individual cards');
   await previewPage.getByRole('button',{name:'Orchestra instruments',exact:true}).click();
   assert.equal(await previewPage.getByRole('button',{name:'Orchestra',exact:true}).getAttribute('aria-pressed'),'true','Orchestra shortcut opens Orchestra catalog');
   assert.equal(await previewPage.getByRole('button',{name:'Violin',exact:true}).isVisible(),true);
