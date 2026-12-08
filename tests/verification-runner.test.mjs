@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { runJobs, VerificationPool, TASK_RUNNERS, GLOBAL_RUNNERS, requireLocks } from '../scripts/verification-runner.mjs';
-import { selectedBrowserPlan, browserJobs } from '../scripts/verification-browser.mjs';
+import { selectedBrowserPlan, browserJobs, releaseBrowserJobs } from '../scripts/verification-browser.mjs';
 
 requireLocks();
 const fixture = fileURLToPath(new URL('./fixtures/verification-task.mjs', import.meta.url));
@@ -158,6 +158,17 @@ test('focused selection is explicit, validates typos, and keeps sensitive checks
   assert.throws(() => selectedBrowserPlan(['--engine', 'webkit'], {}), /Unsupported/);
   assert.throws(() => selectedBrowserPlan(['--check'], {}), /Missing/);
   for (const file of ['performance-check.mjs', 'animation-browser-check.mjs', 'browser-check.mjs']) assert.ok(browserJobs().filter(j => j.file === file).every(j => j.exclusive));
+});
+
+test('release schedules every browser check and each fingering section exactly once', () => {
+  const plan = selectedBrowserPlan([], {}).plan;
+  const jobs = releaseBrowserJobs(plan);
+  const sections = ['shared', 'horn-f', 'trumpet-bb', 'tuba', 'euphonium', 'violin', 'viola', 'cello', 'double-bass'];
+  for (const { engine, file } of plan) {
+    const scheduled = jobs.filter(job => job.engine === engine && job.file === file);
+    const expected = file === 'notes-fingering-browser-check.mjs' ? sections : [undefined];
+    assert.deepEqual(scheduled.map(job => job.args[1]), expected, `${engine}: ${file}`);
+  }
 });
 
 test('release rejects local browser overrides before creating a run and browser-only runs mark them focused', async t => {

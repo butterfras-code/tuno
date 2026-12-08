@@ -50,7 +50,7 @@ Four `count-writing-*` endpoint-editor runners are historical; the current edito
 
 ## Verification scheduling and focused checks
 
-Verification has a six-runner pool shared by all participating processes and worktrees for the current OS user on this machine. Each invocation uses at most three runners. A runner is one check command, not each browser page or subprocess that command creates. Locks live in the OS temporary directory, outside the checkout, so using another worktree does not create another six slots. Different users or machines have separate pools. Directly executing an individual check script bypasses this scheduler; use the commands below when sharing the machine.
+Verification shares runner slots across processes and worktrees for the current OS user. Browser-only invocations use at most three of the first six slots. A release can use up to eight slots on a larger machine. The release runner count allows two logical CPUs and 3 GiB of installed memory per runner, with a minimum of one. It distributes the fingering layout scenarios by instrument. Every instrument still runs in both engines across all viewport profiles. A runner is one check command, not each browser page or subprocess that command creates. Locks live in the OS temporary directory, outside the checkout, so every checkout uses the same numbered slots and exclusive lock. Different users or machines have separate pools. Directly executing an individual check script bypasses this scheduler; use the commands below when sharing the machine.
 
 `verify` and `test:browser` use the same runner. Performance, animation, and integrated real-time audio checks run exclusively across the entire pool. Preflight builds, unit tests and pitch benchmarks also run exclusively. Exclusive work runs before parallel browser work; an exclusive waiter reserves admission so existing jobs can finish without being replaced by new shared jobs. It starts only when other managed jobs have released their locks. Unrelated applications and development servers are not controlled by this pool.
 
@@ -97,3 +97,7 @@ On 2026-11-28, a single uninterrupted `npm run verify` finished in **21 min 36 s
 | Counting plan | 68 s | 83 s |
 
 The browser jobs consumed 54.6 minutes of summed execution time across parallel runners. Fingering accounted for 26% of that total. The longest wait for a shared pool slot after dispatch was 0.16 s. For the first performance experiment, time the instrument/profile loop inside the fingering check and measure setup, interactions and screenshot capture individually. Compare changes against the same set of instruments, viewports, assertions and engines.
+
+### December 2026 verification benchmark
+
+On the Ryzen 7 9800X3D with Node 24.22.1, full verification on the same application revision took **11 min 11 s** with eight release runners, down from **22 min 36 s** with three. The passing run included 654 unit tests and 122 browser jobs covering the same 53 checks in both engines. The extra jobs divide the fingering check by instrument. The elapsed time includes 18 s waiting for two diagnostic runs on the shared machine. Preflight and the isolated browser checks took 3 min 48 s of execution time.

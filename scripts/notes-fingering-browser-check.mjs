@@ -5,9 +5,11 @@ import { build } from 'esbuild';
 import { hostBuild } from './test-host.mjs';
 import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
 import { choosePreset, startPractice, notesMode } from './notes-setup-helpers.mjs';
+import { layoutInstruments } from './verification-browser.mjs';
 
 const strings = ['violin','viola','cello','double-bass'];
-const layoutInstruments = ['horn-f','trumpet-bb','tuba','euphonium',...strings];
+const section = process.argv[2];
+assert.ok(!section || section === 'shared' || layoutInstruments.includes(section), 'Unknown fingering section');
 const selectedLayouts = process.env.TUNO_FINGERING_INSTRUMENTS?.split(',') ?? layoutInstruments;
 assert.ok(selectedLayouts.every(instrument => layoutInstruments.includes(instrument)), 'Unknown fingering layout instrument');
 const name = process.env.TUNO_BROWSER || 'chromium';
@@ -255,9 +257,11 @@ async function checkLayouts(page) {
     assert.ok(finish && finish.y+finish.height<=800,`${id}: Finish must remain onscreen ${JSON.stringify(finish)}`);
     await presetPage.close();
   }
+}
 
+async function checkInstrumentLayouts(instruments) {
   // Panel placement is user-controlled, including after phone rotation.
-  for (const instrument of selectedLayouts) {
+  for (const instrument of instruments) {
     const left = instrument==='horn-f';
     const context=await browser.newContext({hasTouch:true,viewport:{width:390,height:844}});
     const phone=await context.newPage(); phone.on('pageerror',e=>errors.push(e.message));
@@ -328,7 +332,7 @@ async function checkLayouts(page) {
     await context.close();
   }
 
-  for (const instrument of selectedLayouts) for (const profile of viewportProfiles) {
+  for (const instrument of instruments) for (const profile of viewportProfiles) {
     const context=await browser.newContext({viewport:profile.viewport,hasTouch:profile.hasTouch});
     const screen=await context.newPage();
     await screen.goto(new URL('/notes/',host.url).href);
@@ -372,7 +376,13 @@ async function checkLayouts(page) {
         assert.ok(r.x >= bounds.x-1 && r.y >= bounds.y-1 && r.x+r.width <= bounds.x+bounds.width+1 && r.y+r.height <= bounds.y+bounds.height+1,
           `${instrument} ${profile.id} ${position}: control outside panel ${JSON.stringify({r,bounds})}`);
       }
-      assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), `${instrument} ${profile.id} ${position}: overflow ${JSON.stringify(await screen.locator('body *').evaluateAll(es=>es.filter(e=>{const r=e.getBoundingClientRect();return r.width && r.right>innerWidth+1}).map(e=>({tag:e.tagName,cls:e.className,x:e.getBoundingClientRect().x,w:e.getBoundingClientRect().width})).slice(0,12)))}`);
+      if (!await screen.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) {
+        const overflow = await screen.locator('body *').evaluateAll(elements => elements
+          .map(element => ({ tag: element.tagName, cls: element.className, rect: element.getBoundingClientRect() }))
+          .filter(({ rect }) => rect.width && rect.right > innerWidth + 1)
+          .slice(0, 12).map(({ tag, cls, rect }) => ({ tag, cls, x: rect.x, w: rect.width })));
+        assert.fail(`${instrument} ${profile.id} ${position}: overflow ${JSON.stringify(overflow)}`);
+      }
       await adjustmentClick(screen, 'Reset arrangement');
       assert.equal(await flip.getAttribute('aria-pressed'), 'false', 'Reset restores default order');
       await checkHand(screen,`${instrument} ${profile.id} ${position}`);
@@ -445,7 +455,8 @@ async function checkLayouts(page) {
       await screen.getByRole('button',{name:'Start Challenge',exact:true}).click();
       await screen.clock.install();
       await screen.getByRole('button',{name:'Ready',exact:true}).click();
-      await screen.clock.runFor(3100);
+      await screen.clock.fastForward(3000);
+      await screen.clock.runFor(100);
       await chooseMethod(screen,'fingering');
       for (let step = 0; step < 3; step++) {
         await move.click(); await screen.clock.runFor(100);
@@ -581,13 +592,14 @@ async function checkArcadeStringLayouts() {
   }
 }
 
-try {
+async function checkShared() {
   const page = await browser.newPage(); page.on('pageerror', e => errors.push(e.message));
   await page.goto(new URL('/notes/',host.url).href);
   await mkdir('dist/validation',{recursive:true});
   if (!process.env.TUNO_FINGERING_FIXTURE_ONLY) {
     await checkArcadeStringLayouts();
     await checkLayouts(page);
+    if (!section) await checkInstrumentLayouts(selectedLayouts);
   }
 
   // Deterministic fixture uses the production entry surface and scoring engine.
@@ -998,6 +1010,15 @@ try {
     assert.equal(await page.locator('.fingering-input').getAttribute('data-spacing'),selected);
     assert.equal(await page.locator('.note-entry').getAttribute('data-hand-scale'),selectedSize,'Session size survives failed writes and rotation');
   } finally { await page.evaluate(()=>window.fixture.restoreStorage()); }
-  assert.deepEqual(errors,[]);
   console.log(`${name}: fingering keyboard, touch, scoring, repeated notes, open, cancellation, and method switching passed`);
+}
+
+try {
+  if (layoutInstruments.includes(section)) {
+    await mkdir('dist/validation', { recursive: true });
+    await checkInstrumentLayouts([section]);
+  } else {
+    await checkShared();
+  }
+  assert.deepEqual(errors, []);
 } finally { await browser.close(); await host.close(); }
