@@ -16,6 +16,7 @@ export interface View {
     yard?: YardSettings;
     rangePolicy?: 'personal' | 'assigned';
   };
+  timerSeconds?: number;
   projectedName?: string;
   now: number;
   revision?: number;

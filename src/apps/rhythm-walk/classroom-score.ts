@@ -2,7 +2,7 @@ import { el } from '../../shared/ui/components.ts';
 import { buildCountingPlan } from '../../music/counting/plan.ts';
 import { initializeAnswer } from '../../music/counting/answer.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
-import { createPlanEditor } from '../count-writing/plan-editor.ts';
+import { initialCountPosition, createPlanEditor } from '../count-writing/plan-editor.ts';
 import { createWritingWorkspace } from './writing-workspace.ts';
 import { renderPassageTies } from './shared/notation.ts';
 import type { RhythmActivity } from './sharing.ts';
@@ -87,6 +87,10 @@ export function classroomScore(
   const ties = renderPassageTies(exercise.score.measures, strip);
   return {
     passage,
+    focusInitial: (restoredId?: string) => {
+      const target = plan.counts.find(count => count.id === restoredId) ?? initialCountPosition(plan, answer);
+      if (editable && target) editors[target.measure]?.focusPosition(target.id);
+    },
     answer: () => answer,
     setAnswer: (value: CountingAnswer) => { answer = value; editors.forEach(editor => editor.refresh()); },
     erase: () => editors[active]?.erase(),

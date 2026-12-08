@@ -69,8 +69,11 @@ export function createInformationControls(app: AppIdentity = tuno) {
   ]);
   const privacy = createDialog('privacy-information', 'Your privacy', [
     el('p', '', 'When you use a tool that listens, your microphone audio is processed on your device. The tools do not record it or send it to a server.'),
-    el('p', '', 'Your practice settings and progress are saved in this browser when storage is available. Clear this site’s data in your browser to remove them.'),
-    el('p', '', 'There are no ads or tracking analytics in Uno’s Practice Tools. Opening the website or getting an update uses the internet. Open each tool online first. Once it says “Offline ready,” you can practice without a connection.'),
+    el('p', '', 'Your solo practice settings and progress are saved in this browser when storage is available. Clear this site’s data in your browser to remove them.'),
+    el('p', '', 'Joining a class gives you a nickname. The online room keeps the class activity, its settings and the list of nicknames.'),
+    el('p', '', 'In Uno234, your counts stay on your device until you tap Submit. The room saves your latest submission with your nickname. Your teacher can see who submitted and privately read your answer. If your teacher projects it, classmates see a copy of your counts without your nickname.'),
+    el('p', '', 'Starting another activity or round clears the previous answers. Ending the class deletes the room data. Otherwise the room expires eight hours after it was created and its data is deleted.'),
+    el('p', '', 'There are no ads or tracking analytics in Uno’s Practice Tools. Opening the website or getting an update uses the internet. Open each tool online first. Once it says “Offline ready,” you can practice solo without a connection.'),
   ]);
   const tips = createDialog('tips-information', 'Tech tips', [
     el('p', '', 'Open each tool online and wait for “Offline ready” before practicing without a connection. Use Install for browser-specific installation help.'),

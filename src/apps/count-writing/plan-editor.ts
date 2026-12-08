@@ -23,6 +23,10 @@ export function unitPieces(plan: CountingPlan, measure: number) {
   }));
 }
 
+export function initialCountPosition(plan: CountingPlan, answer: CountingAnswer) {
+  return plan.counts.find(count => !answer.counts[count.id]) ?? plan.counts[0];
+}
+
 /** Each bar is a view of the same passage plan/answer. No measure-local answers. */
 export function createPlanEditor(source: RhythmMeasure, measureIndex: number, options: {
   plan: CountingPlan; answer: () => CountingAnswer; result: () => CountingEvaluation | null; checked?: () => CountingAnswer | null;

@@ -41,7 +41,19 @@ const reject = async (p, cmd) => {
 };
 try {
   const host = await page();
-  await host.goto(base + '/rhythm/?fixture=half');
+  await host.goto(base);
+  await host.getByText('Free and ad-free. Solo practice stays on this device.', {exact:true}).waitFor();
+  await btn(host,'Privacy').click();
+  const privacy = host.getByRole('dialog',{name:'Your privacy'});
+  await privacy.getByText(/until you tap Submit/).waitFor();
+  await privacy.getByText(/eight hours after it was created/).waitFor();
+  await btn(privacy,'Close').click();
+  await host.goto(base + '/rhythm/');
+  await btn(host,'Choose rhythms').click();
+  await host.getByRole('tab',{name:'Custom',exact:true}).click();
+  await host.locator('[data-ingredient=eighth]').check();
+  for (const other of await host.locator('[data-ingredient]:not([data-ingredient=eighth])').all()) await other.uncheck();
+  await btn(host,'Use preset').click();
   await btn(host, 'Start a class room').click();
   await wait(host, () => window.roomView?.role === 'teacher');
   const code = new URL(host.url()).searchParams.get('room');
@@ -117,13 +129,16 @@ try {
   const notation = await host.locator('.measure .notation').first().elementHandle();
   const notationBox = await notation.boundingBox();
   assert(await btn(host,'Reveal expected counts').isHidden());
+  assert(await a.locator('.count-slot').first().evaluate(b => b === document.activeElement));
+  await a.keyboard.press('1');
+  assert.equal(await a.locator('.count-slot').first().textContent(),'1');
   await enter(a, '2');
   await submit(a);
   assert(await originalSeat.evaluate(b => b.isConnected && b.textContent.endsWith('Preview')));
   const partial = (await view(a)).accepted;
   assert.equal(Object.values(partial.counts)[0], '2');
   assert(Object.values(partial.counts).includes(''));
-  await b.locator('.count-slot').first().tap();
+  await b.setViewportSize({width:390,height:844});
   await btn(b,'Enter 1').tap();
   await submit(b);
   await btn(host, names[0] + ' · Preview').click();
@@ -134,9 +149,11 @@ try {
   assert.deepEqual(await notation.boundingBox(),notationBox);
   await host.getByText('On projector · '+names[0],{exact:true}).waitFor();
   await enter(a, '1');
+  await a.locator('.count-slot').nth(3).click();
   await a.reload();
   await wait(a, () => document.querySelector('.count-slot')?.textContent === '1');
   assert.equal((await view(a)).name, names[0]);
+  assert(await a.locator('.count-slot').nth(3).evaluate(b => b === document.activeElement));
   await submit(a);
   assert.deepEqual((await view(projector)).projected.answer, partial);
   assert.equal(await projector.locator('.count-slot').first().textContent(), '2');
@@ -152,10 +169,40 @@ try {
     action: 'submit',
     answer: { ...partial, counts: { ...partial.counts, [Object.keys(partial.counts)[0]]: 'invalid' } },
   });
+  const acceptedBeforeSettings = (await view(a)).accepted;
+  const personalKey = 'tuno.rhythm-walk.preferences.v1';
+  const personalBefore = await host.evaluate(key=>localStorage.getItem(key),personalKey);
+  await host.getByLabel('Round options').click();
+  await host.getByText('Configure next round').click();
+  await host.locator('[data-counting-style=te]').check();
+  await btn(host, 'Use settings for next round').click();
+  await wait(host, () => window.roomView?.role === 'teacher');
+  assert.deepEqual((await view(host)).exercise, first.exercise);
+  await btn(c,'Enter +').click();
+  assert.equal(await c.locator('.count-slot').first().textContent(),'+');
+  assert.deepEqual((await view(a)).accepted, acceptedBeforeSettings);
+  assert.equal(await host.evaluate(key=>localStorage.getItem(key),personalKey),personalBefore);
   await host.evaluate(() => roomSocket.send(JSON.stringify({action:'time',round:roomView.round,seconds:1})));
   for (const p of [a, host, projector]) await p.getByText('Time’s up', { exact: true }).waitFor();
+  assert(await c.locator('.count-slot').nth(1).evaluate(b => b === document.activeElement));
   await btn(host,'+30 sec').click();
   await wait(host,() => roomView.deadline > Date.now()+25000);
+  const timerMenu = host.locator('summary').filter({hasText:'Timer'});
+  await timerMenu.click();
+  await btn(host,'1 min').click();
+  await wait(host,() => roomView.timerSeconds === 60 && roomView.deadline-roomView.now <= 60000);
+  await btn(host,'+30 sec').click();
+  await wait(host,() => roomView.deadline-roomView.now > 85000);
+  await btn(host,'Eyes up').click();
+  await wait(host,() => roomView.classMode.remainingMs > 80000);
+  const remaining = (await view(host)).classMode.remainingMs;
+  await btn(host,'Resume class').click();
+  await wait(host,() => !!roomView.deadline);
+  const resumed = await view(host);
+  assert(Math.abs(resumed.deadline-resumed.now-remaining)<1000);
+  await host.reload();
+  await wait(host,() => window.roomView?.timerSeconds === 60);
+  assert.equal((await view(host)).deadline,resumed.deadline);
   await btn(host, 'Close submissions').click();
   await wait(a, () => !roomView.open);
   await reject(a, { action: 'submit', answer: partial });
@@ -175,13 +222,6 @@ try {
   await wait(projector, () => roomView.projected.kind === 'rhythm');
   await host.reload();
   await wait(host, () => window.roomView?.roster.length === 4);
-  await host.getByLabel('Round options').click();
-  await host.getByText('Configure next round').click();
-  await host.locator('[data-counting-style=te]').check();
-  await btn(host, 'Save').click();
-  await btn(host, 'Use settings for next round').click();
-  await wait(host, () => window.roomView?.role === 'teacher');
-  assert.deepEqual((await view(host)).exercise, first.exercise);
   await btn(host, 'Next rhythm').click();
   for (const p of [host, ...students, projector])
     await wait(p, (id) => roomView.round !== id && roomView.open, first.round);
@@ -189,9 +229,11 @@ try {
   assert.equal((await view(a)).exercise.preferences.counting.vocabulary, 'syllables');
   await host.getByText('0 of 4 submitted').waitFor();
   await host.locator('summary').filter({hasText:'Timer'}).click();
-  await btn(host,'30 sec').click();
-  await btn(host,'+30 sec').click();
-  await wait(host,() => roomView.deadline > Date.now()+45000);
+  const second = await view(host);
+  assert(second.deadline-second.now > 58000 && second.deadline-second.now <= 60000);
+  await btn(host,'Off').click();
+  await wait(host,() => roomView.deadline === null && roomView.timerSeconds === 0);
+  await btn(a,'Enter te').waitFor();
   await reject(a, { action: 'submit', round: first.round, answer: partial });
   await enter(c, '1');
   await submit(c);
@@ -220,6 +262,11 @@ try {
     }
   }
   await btn(host, 'Close submissions').click();
+  await btn(host,'Reveal expected counts').click();
+  await projector.locator('.count-slot').filter({hasText:/^te$/}).first().waitFor();
+  await btn(host,'Next rhythm').click();
+  await wait(a,id => roomView.round !== id && roomView.open,second.round);
+  assert.equal((await view(a)).deadline,null);
   await host.locator('summary').filter({hasText:'Room '+code}).click();
   host.once('dialog', (d) => d.accept());
   await btn(host, 'End room').click();

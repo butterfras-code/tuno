@@ -106,6 +106,7 @@ export class Room {
     if (actor.role === 'teacher')
       return {
         ...common,
+        timerSeconds: s.timerSeconds ?? 0,
         displaying: s.projected.kind,
         projectedName: s.projectedName,
         preview: s.preview,
@@ -276,6 +277,12 @@ export class Room {
             cmd.action === 'show' ? { kind: 'answer', answer: s.preview.answer } : { kind: cmd.action };
           audience = (actor) => actor.role !== 'student';
           break;
+        case 'setTimer':
+          requireValue(!s.paused && s.open && [0,30,60,120].includes(cmd.seconds));
+          s.timerSeconds = cmd.seconds;
+          s.deadline = cmd.seconds ? Date.now() + cmd.seconds * 1000 : null;
+          audience = () => true;
+          break;
         case 'time':
           requireValue(!s.paused && s.open && Number.isInteger(cmd.seconds) && cmd.seconds >= 1 && cmd.seconds <= 3600);
           s.deadline = Math.max(Date.now(), s.deadline || 0) + cmd.seconds * 1000;
@@ -321,6 +328,7 @@ export class Room {
             requireValue(!s.open);
             Object.assign(s, newRound(cmd.exercise));
           }
+          if (s.open && s.timerSeconds) s.deadline = Date.now() + s.timerSeconds * 1000;
           this.ctx.storage.transactionSync(() => {
             this.query('UPDATE seats SET answer=NULL,revision=0');
             this.save(s);

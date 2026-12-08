@@ -109,6 +109,11 @@ export function openClassroom() {
     signature = '',
     sending = false;
   const draftKey = key + 'draft';
+  const cursorKey = key + 'cursor';
+  if (role === 'student') scoreArea.addEventListener('focusin', (event) => {
+    const id = event.target instanceof HTMLElement && event.target.dataset.countId;
+    if (id && state?.open) sessionStorage.setItem(cursorKey, JSON.stringify({round:state.round, id}));
+  });
   const draft = () =>
     JSON.parse(sessionStorage.getItem(draftKey) ?? 'null') as { round: string; answer: CountingAnswer } | null;
   function send(action: string, extra = {}) {
@@ -180,7 +185,7 @@ export function openClassroom() {
     }
     const view = role === 'teacher' ? s.preview : s.projected;
     const nextSignature = role === 'teacher' ? s.round : JSON.stringify([s.round, s.open, view]);
-    if (nextSignature !== signature || (role === 'student' && revisionChanged && !draft())) {
+    if (nextSignature !== signature) {
       signature = nextSignature;
       score?.destroy();
       const answer =
@@ -200,6 +205,12 @@ export function openClassroom() {
         },
       );
       scoreArea.replaceChildren(score.passage);
+      if (role === 'student' && s.open && !s.classMode?.paused) {
+        const cursor = JSON.parse(sessionStorage.getItem(cursorKey) ?? 'null');
+        score.focusInitial(cursor?.round === s.round ? cursor.id : undefined);
+      }
+    } else if (role === 'student' && revisionChanged && !draft() && s.accepted) {
+      score!.setAnswer(s.accepted);
     }
     if (role === 'teacher') {
       if (!teacher) {

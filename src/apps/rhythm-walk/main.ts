@@ -25,7 +25,7 @@ import { createHelpPage } from './help.ts';
 import type { AttemptRecord } from './capture.ts';
 import { timingTimelines, renderTimingTimeline } from './timeline.ts';
 import { evaluateAttempt } from './evaluation.ts';
-import { createPlanEditor } from '../count-writing/plan-editor.ts';
+import { initialCountPosition, createPlanEditor } from '../count-writing/plan-editor.ts';
 import { evaluateAnswer as evaluateCountingAnswer, initializeAnswer } from '../../music/counting/answer.ts';
 import { createPreferenceSession } from './counting-session.ts';
 import { createSettingsPage } from './shared/settings.ts';
@@ -153,8 +153,7 @@ const performance = createPerformance({
   completed: () => showFeedback(),
 });
 function focusCounts() {
-  const counts = activity.countingPlan.counts;
-  const first = counts.find(count => !activity.countingAnswer.counts[count.id]) ?? counts[0];
+  const first = initialCountPosition(activity.countingPlan, activity.countingAnswer);
   if (first) editors[first.measure]?.focusPosition(first.id);
 }
 function focusProblem(id: CountId) {
@@ -251,6 +250,7 @@ const roomEntry = classroomEntry(() => {
     const issue = generationIssue(generation);
     if (issue) throw Error(issue);
     exercise.preferences.generation = generation;
+    exercise.preferences.counting = settings.countingSelection();
   }
   return exercise;
 });

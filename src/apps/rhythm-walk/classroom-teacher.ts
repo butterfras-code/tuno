@@ -66,21 +66,21 @@ export function teacherScreen(
   const random = button('Pick random', () => actions.send('random'));
   const choices = el('div', 'teacher-menu-body');
   const timer = disclosure('Timer', choices);
-  timer.summary.append(' · Off');
-  const countdown = el('span', 'teacher-countdown', 'Timer · ');
-  countdown.append(clock);
+  timer.summary.append(' · ', clock);
+  const durations = new Map<number, HTMLButtonElement>();
   for (const [seconds, label] of [
+    [0, 'Off'],
     [30, '30 sec'],
     [60, '1 min'],
     [120, '2 min'],
   ] as const) {
-    choices.append(
-      button(label, () => {
-        actions.send('time', { seconds });
-        timer.details.open = false;
-        timer.summary.focus();
-      }),
-    );
+    const option = button(label, () => {
+      actions.send('setTimer', { seconds });
+      timer.details.open = false;
+      timer.summary.focus();
+    });
+    durations.set(seconds, option);
+    choices.append(option);
   }
   const extend = button('+30 sec', () => actions.send('time', { seconds: 30 }));
   const waiting = el('strong', 'teacher-waiting', 'Waiting for students');
@@ -97,7 +97,7 @@ export function teacherScreen(
   options.summary.setAttribute('aria-label', 'Round options');
   options.summary.classList.add('round-options');
   const toolbar = el('div', 'teacher-toolbar');
-  toolbar.append(row(progress, random), row(timer.details, countdown, extend, waiting, primary, options.details));
+  toolbar.append(row(progress, random), row(timer.details, extend, waiting, primary, options.details));
   const privateLabel = el('strong'),
     share = button('Show on projector', () => actions.send('show', { preview: current.preview?.id }));
   const preview = row(privateLabel, share);
@@ -132,10 +132,12 @@ export function teacherScreen(
     primary.hidden = !members.length && state.open;
     primary.textContent = state.open ? 'Close submissions' : 'Next rhythm';
     const timed = !!state.deadline || state.classMode?.remainingMs != null;
-    timer.details.hidden = !state.open || !members.length || timed || !!state.classMode?.paused;
-    if (state.deadline) timer.details.open = false;
-    countdown.hidden = !state.open || !timed;
-    extend.hidden = countdown.hidden || !!state.classMode?.paused;
+    timer.details.hidden = !state.open || !members.length;
+    for (const [seconds, option] of durations) {
+      option.disabled = !!state.classMode?.paused;
+      option.setAttribute('aria-pressed', String(seconds === (state.timerSeconds ?? 0)));
+    }
+    extend.hidden = timer.details.hidden || !timed || !!state.classMode?.paused;
     options.details.hidden = !members.length;
     privateLabel.textContent = state.preview ? 'Private preview · ' + state.preview.name : '';
     preview.hidden = !state.preview;
