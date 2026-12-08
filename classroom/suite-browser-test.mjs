@@ -86,7 +86,7 @@ try {
   await b.goto(join);
   await teacher.locator('.suite-menu summary').click();
   await teacher.getByLabel('Practice notes in lobby').uncheck();
-  await wait(b, () => roomView?.classMode?.warmup === false);
+  await wait(b, () => window.roomView?.classMode?.warmup === false);
   assert.equal(await b.getByRole('link', { name: 'Practice notes while you wait' }).count(), 0);
   await teacher.getByLabel('Practice notes in lobby').check();
   await teacher.locator('.suite-menu summary').click();
