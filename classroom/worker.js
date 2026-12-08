@@ -12,9 +12,42 @@ import { measurePalette } from '../src/apps/count-writing/palette.ts';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const limit = 32768;
 const lifetime = 8 * 3600_000;
-const adjectives = 'Bright Calm Clever Gentle Happy Jolly Kind Merry Nimble Quiet Swift Sunny'.split(' ');
-const nouns = 'Badger Crane Dolphin Finch Fox Heron Lark Otter Panda Robin Seal Wren'.split(' ');
-const names = adjectives.flatMap((a) => nouns.map((n) => a + ' ' + n));
+const names = [
+  'Acoustic Akita', 'Alto Akita', 'Amplifido', 'Aretha Barklin',
+  'B.B. Bark', 'Banjo Boxer', 'Barkarolle', 'Barkitone', 'Barkpeggio', 'Barkthoven',
+  'Barkturne', 'Bass-et Hound', 'Bebop Beagle', 'Bela Barktok', 'Blues Hound',
+  'Bongo Beagle', 'Boogie Basset', 'Boombox Boxer', 'Bossa Pawva', 'Brahms Beagle',
+  'Calypso Collie', 'Canine Cadence', 'Cello Collie', 'Chopin Corgi', 'Coda Corgi',
+  'Conga Corgi', 'Copland Collie', 'Cornet Corgi', 'Count Basset', 'Crescendog',
+  'Decibark', 'Disco Doodle', 'Djembe Doodle', 'Duke Barkington', 'Dvor-bark',
+  'Ella Fetchgerald', 'Elvis Pawsley', 'Encore Hound',
+  'Fiddle Foxhound', 'Frenchie Horn', 'Funky Fido', 'Fur Elise', 'Furmata',
+  'Glissandog', 'Glockenspaniel', 'Grace Hound', 'Groove Hound',
+  'Handel Hound', 'Harp Husky', 'Haydn Hound', 'Hi-Fi Hound', 'Hip-Hop Hound', 'Howl Note',
+  'J.S. Bark', 'Jazz Hound',
+  'Kazoo Kelpie', 'Keytar Corgi',
+  'Labrachord', 'Legato Lab', 'Liszt Lab', 'Lo-Fi Lab', 'Louis Barkstrong',
+  'Mahler Malamute', 'Major Paws', 'Mambo Mastiff', 'Marimba Malamute',
+  'Nina Sim-bone',
+  'Octave Hound',
+  'Paw-varotti', 'Pawcussion', 'Paws & Rests', 'Pawstinato', 'Pawverture',
+  'Perfect Fetch', 'Piccolo Pug', 'Pizzicato Pug', 'Polka Poodle', 'Poochini',
+  'Pug Rock', 'Puganini', 'Pup Rock',
+  'Quarter Paws',
+  'Ragtime Rover', 'Ravel Retriever', 'Reggae Rover', 'Reverb Rover', 'Rhythm Rover',
+  'Riff Retriever', 'Ruff Rhythm', 'Ruff Riff', 'Ruffsody', 'Rumba Retriever',
+  'Salsa Samoyed', 'Samba Shiba', 'Saxobone', 'Setter-nade', 'Sforzandog', 'Sharp Pup',
+  'Sitar Shiba', 'Ska Spaniel', 'Snare Spaniel', 'Sonata Setter', 'Soprano Spaniel',
+  'Sousahound', 'Staccato Pug', 'Stevie Woofer', 'Subwoofer', 'Swing Setter',
+  'Symphound', 'Syncopaw',
+  'Tango Terrier', 'Tchaikwoofsky', 'Tempo Tail', 'Tenor Terrier', 'Treble Tail',
+  'Trill Terrier', 'Trom-bone', 'Tuba Terrier',
+  'Ukulele Lab', 'Unplugged Pug', 'Upbeat Pup',
+  'Vibrato Vizsla', 'Vinyl Vizsla', 'Viola Vizsla', 'Vivaldi Vizsla',
+  'Wagtime', 'Waltz Whippet', 'Wolf Tone', 'Wolfgang Pup', 'Woofstock',
+  'Xylobone',
+  'Yo-Yo Paw',
+];
 const json = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
 function requireValue(condition) {
   if (!condition) throw new Error('Invalid request.');
