@@ -12,7 +12,7 @@
 .memory-clock { min-height: 2rem; font-variant-numeric: tabular-nums; }
 .memory-clock[hidden] { display: flex !important; visibility: hidden; }
 .memory-clock progress { flex: 1; min-width: 0; accent-color: var(--color-teal); }
-.memory-play .interaction-selector, .memory-play .notes-mic-controls, .memory-play .notes-mic-status { display: none; }
+.memory-play .solfege-systems, .memory-play .interaction-selector, .memory-play .notes-mic-controls, .memory-play .notes-mic-status { display: none; }
 .memory-play .input-workspace { min-width: 0; }
 .memory-play .note-entry { margin-bottom: .5rem; }
 .memory-score { display: block; margin-top: 1rem; color: var(--color-teal); font: 700 clamp(2.5rem,7vw,5rem)/1 var(--font-heading); }

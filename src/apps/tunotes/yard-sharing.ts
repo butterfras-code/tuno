@@ -3,6 +3,8 @@ import { validateRange, type RangeSelection } from './sharing.ts';
 
 export const yardInputs = [
   'names',
+  'fixed-do',
+  'movable-do',
   'piano',
   'trumpet-bb',
   'horn-f',
@@ -21,8 +23,10 @@ export interface YardSettings {
   muted: boolean;
   range: RangeSelection;
 }
-export const yardInput = (mode: string, instrument: string) =>
-  choice(mode === 'names' ? 'names' : instrument, yardInputs);
+export function arcadeInput(mode: string, instrument: string, system: 'fixed' | 'movable') {
+  if (mode === 'solfege') return system === 'fixed' ? 'fixed-do' : 'movable-do';
+  return mode === 'instrument' ? instrument : mode;
+}
 export const yardAdapter: ActivityAdapter<YardSettings> = {
   app: 'yard-guard',
   version: 1,

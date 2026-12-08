@@ -168,7 +168,7 @@ export function microphoneInput(
       syncRangeHint();
     },
     setInstrument(instrument: string | undefined) {
-      select.value = String(instruments.find(item => item.id === instrument)?.transpose ?? manualTransposition);
+      select.value = String(instruments.find(item => item.id === instrument)?.transpose ?? (instrument?.startsWith('vocal-') ? 0 : manualTransposition));
       lastBlocked = false; policy.clear(); hold.value = 0; clearPitch();
       syncRangeHint();
       updateStatusMessage();

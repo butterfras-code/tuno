@@ -26,6 +26,7 @@ export function arcadeKeys(entry: ReturnType<typeof noteEntry>, enabled: () => b
   document.addEventListener('keydown', event => {
     const fresh = gate.down(event.code || event.key, event.repeat);
     if (!enabled() || event.timeStamp < openedAt() || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (entry.syllableKey(event,fresh)) return;
     if (entry.isFingering) { if (fresh) entry.heldKeydown(event); return; }
     if (entry.getInputState().mode !== 'names') return;
     if (['ArrowUp','ArrowRight','ArrowDown'].includes(event.key)) {

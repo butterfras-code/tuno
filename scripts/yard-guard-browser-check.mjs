@@ -34,7 +34,7 @@ try {
   await page.getByRole('button', { name: /Input method:/ }).click();
   const inputPopover = page.getByRole('dialog', { name: 'Answer with' });
   await inputPopover.waitFor();
-  assert.equal(await inputPopover.locator('.input-mode-tile:visible').count(), 2);
+  assert.equal(await inputPopover.locator('.input-mode-tile:visible').count(), 3);
   assert.equal(await inputPopover.locator('[data-input-tile="mic"]').count(), 1);
   assert.equal(await inputPopover.locator('[data-input-tile="mic"]').isVisible(), false);
   await page.keyboard.press('Escape');

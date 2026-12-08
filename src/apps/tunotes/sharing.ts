@@ -13,6 +13,7 @@ export interface RangeSelection { source: PresetSource; pool: string[]; expansio
 export interface NotesActivity {
   mode: 'practice' | 'challenge' | 'multiplayer';
   ranges: RangeSelection[];
+  solfege?: 'movable' | 'fixed';
   pace: 'instant' | 'correct' | 'auto';
   auto?: AutoSettings;
   intro: boolean;
@@ -55,7 +56,7 @@ export function validateRange(input: unknown, legacySpellings = false): RangeSel
 export const notesAdapter: ActivityAdapter<NotesActivity> = {
   app:'tunotes',version:1,path:() => '/notes/',
   validate(input) {
-    const raw = record(input,['mode','ranges','pace','intro','rules','format','auto']);
+    const raw = record(input,['mode','ranges','pace','intro','rules','format','auto','solfege']);
     const mode = choice(raw.mode,['practice','challenge','multiplayer']);
     const ranges = list(raw.ranges,8).map(range => validateRange(range));
     if (!ranges.length || mode !== 'multiplayer' && ranges.length !== 1) throw new Error('Invalid number of player ranges.');
@@ -65,7 +66,8 @@ export const notesAdapter: ActivityAdapter<NotesActivity> = {
     const pace = choice(raw.pace,['instant','correct','auto']);
     if (raw.auto !== undefined && pace !== 'auto') throw new Error('Unexpected automatic pacing settings.');
     if (pace === 'auto' && mode !== 'practice') throw new Error('Automatic pacing requires Practice.');
-    return {mode,ranges,pace,...(pace === 'auto' ? { auto: validateAuto(raw.auto) } : {}),intro:bool(raw.intro),rules:mode === 'practice' ? defaultTimed : rules,format:choice(raw.format,['turns','pairs','head-to-head'])};
+    const solfege = raw.solfege === undefined ? undefined : choice(raw.solfege,['fixed','movable']);
+    return {mode,ranges,pace,...(solfege ? {solfege} : {}),...(pace === 'auto' ? { auto: validateAuto(raw.auto) } : {}),intro:bool(raw.intro),rules:mode === 'practice' ? defaultTimed : rules,format:choice(raw.format,['turns','pairs','head-to-head'])};
   },
   describe(value) {
     const range = value.ranges[0]!;

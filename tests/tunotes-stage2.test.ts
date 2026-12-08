@@ -11,10 +11,10 @@ test('every key has the expected signature and explicitly spelled single acciden
     const key = keySignature(name); assert.equal(key.fifths,index-7);
     const expected = (key.fifths > 0 ? 'FCGDAEB' : 'BEADGCF').slice(0,Math.abs(key.fifths));
     for (const letter of ['C','D','E','F','G','A','B'] as const) assert.equal(keyAccidental(letter,key),expected.includes(letter) ? Math.sign(key.fifths) : 0);
-    if (name === 'Cb') { assert.throws(() => normalizePreset({...defaultPreset,key}), /unavailable/); continue; }
+    if (name === 'Cb') { assert.throws(() => normalizePreset({...defaultPreset,keyless:false,key}), /unavailable/); continue; }
     for (const clef of clefs) {
       for (const policy of ['key-only','sharps','flats','both'] as const) {
-        const p = normalizePreset({ ...defaultPreset,clef,key,range:['C4','B4'],accidentals:policy });
+        const p = normalizePreset({ ...defaultPreset,keyless:false,clef,key,range:['C4','B4'],accidentals:policy });
         const expectedPool = [...'CDEFGAB'].flatMap(letter => {
           const alteration = expected.includes(letter) ? Math.sign(key.fifths) : 0;
           const values = [...new Set([alteration,...(policy === 'key-only' ? [] : [0]),...(policy === 'sharps' || policy === 'both' ? [1] : []),...(policy === 'flats' || policy === 'both' ? [-1] : [])])];
@@ -29,8 +29,8 @@ test('every key has the expected signature and explicitly spelled single acciden
   assert.equal(parsePitch('B#3').octave,3);
 });
 test('catalog pools exactly follow specified staff and ledger envelopes', () => {
-  assert.equal(presets.length,108);
-  for (const p of presets) {
+  assert.equal(presets.length,144);
+  for (const p of presets.filter(p => !p.id.startsWith("vocal-"))) {
     const start = staffPosition(parsePitch(p.range[0]),p.clef), end = staffPosition(parsePitch(p.range[1]),p.clef);
     const positions = Array.from({length:end-start+1},(_,i) => start+i).filter(n => p.content === 'lines-and-spaces' || Math.abs(n%2) === (p.content === 'lines' ? 0 : 1));
     assert.deepEqual(p.pool.map(note => staffPosition(note,p.clef)),positions);
@@ -46,7 +46,7 @@ test('catalog pools exactly follow specified staff and ledger envelopes', () => 
   assert.throws(() => normalizePreset({...defaultPreset,range:['C4','C4'],ledgerBelow:0}),/empty/);
 });
 test('exact endpoints are independent of the key and keyless chromatic ranges are bounded', () => {
-  const source = { ...defaultPreset, id: 'exact-range', clef: 'bass' as const, range: ['Bb2','F#3'] as const, exactRange: true, key: keySignature('G') };
+  const source = { ...defaultPreset, keyless:false, id: 'exact-range', clef: 'bass' as const, range: ['Bb2','F#3'] as const, exactRange: true, key: keySignature('G') };
   const keyed = normalizePreset(source);
   assert.equal(pitchLabel(keyed.pool[0]!), 'B♭2');
   assert.equal(pitchLabel(keyed.pool.at(-1)!), 'F♯3');
@@ -66,7 +66,7 @@ test('signature placement fixtures follow the actual letter order in every clef'
     treble: { sharp:[8,5,9,6,3,7,4],flat:[4,7,3,6,2,5,1] }, bass:{sharp:[6,3,7,4,1,5,2],flat:[2,5,1,4,0,3,-1]},
     alto:{sharp:[7,4,8,5,2,6,3],flat:[3,6,2,5,1,4,0]},tenor:{sharp:[2,6,3,7,4,8,5],flat:[5,8,4,7,3,6,2]},
   };
-  assert.deepEqual(keyPositions,expected);
+  assert.deepEqual(keyPositions,{...expected,"treble-8":expected.treble});
 });
 test('all instrument written-to-concert fixtures preserve sign and octave', () => {
   const expected = [60,60,60,60,58,51,58,53,60,60,60,60,60,60,48];
@@ -170,7 +170,7 @@ test('context LRU stays bounded and profiles never share learning', () => {
   const store = new NotesStore(memory()); profile(store);
   store.update(d => d.profiles.push({id:'second',name:'Student',results:[],contexts:[],defaultPresetId:d.configuration.presetId}));
   for(const clef of clefs) for(const key of keyNames.filter(k=>k!=='Cb')) for(const content of ['lines','spaces','lines-and-spaces'] as const) {
-    const p = normalizePreset({...defaultPreset,clef,key:keySignature(key),content}); const s = new Practice(p); s.answer(s.token,s.pitch); store.observe('student',p,s.last!);
+    const p = normalizePreset({...defaultPreset,keyless:false,clef,key:keySignature(key),content}); const s = new Practice(p); s.answer(s.token,s.pitch); store.observe('student',p,s.last!);
   }
   store.flush(); assert.equal(store.profile()!.contexts.length,128); assert.equal(store.data.profiles[1]!.contexts.length,0);
   const bad = structuredClone(store.data); bad.profiles[0]!.contexts[0]!.fingerprint = bad.profiles[0]!.contexts[0]!.fingerprint.replace(defaultPreset.id,'missing-preset'); assert.throws(() => validateSnapshot(bad),/missing preset/);

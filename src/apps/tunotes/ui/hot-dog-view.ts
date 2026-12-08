@@ -181,9 +181,12 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
       const p = g.player;
       entry.update(p.preset,token,true);
       if (p.input === 'names' || p.input === 'mic') entry.setMethod('names');
-      else entry.selectInstrument(p.input);
+      else if (p.input === 'fixed-do' || p.input === 'movable-do') {
+        entry.setMethod('solfege'); entry.solfege.setSystem(p.input === 'fixed-do' ? 'fixed' : 'movable');
+      } else entry.selectInstrument(p.input);
       entry.node.hidden = p.input === 'mic'; micHint.hidden = !entry.node.hidden;
       entry.update(p.preset,token,false); entry.node.inert = false;
+      entry.hint(entry.isSolfege ? entry.solfege.context + ' · Tap a syllable or press 1–7.' : undefined);
       title.textContent = p.name;
       staff.replaceChildren(renderStaff(g.pitch,clefForPitch(p.preset,g.pitch),p.preset.key,p.preset.keyless,store.data.configuration.showKeySignature));
       if (!handoff.hidden || g.prompt === 1) {
@@ -286,7 +289,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
         preparing = false;
         scheduleBeat(); timer = window.setInterval(() => tick(),10);
       };
-      const fingerSeat = players.find(p => p.input !== 'names' && p.input !== 'mic' && p.input !== 'piano');
+      const fingerSeat = players.find(p => p.input !== 'names' && p.input !== 'mic' && p.input !== 'piano' && !p.input.endsWith('-do'));
       if (fingerSeat) {
         entry.update(fingerSeat.preset,{session,prompt:0},true);
         entry.selectInstrument(fingerSeat.input);

@@ -10,7 +10,8 @@ import { activitySetup } from './activity-setup.ts';
 import { challengeScene } from './challenge-scene.ts';
 import { defaultTimed, Challenge } from '../engine/challenge.ts';
 import { challengeSetup } from './challenge-setup.ts';
-import { activePool, recommendation } from '../engine/adaptive.ts';
+import { movableReady } from '../domain/solfege.ts';
+import { activePool, expansionPlan, recommendation } from '../engine/adaptive.ts';
 import { notePreview } from './note-preview.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
@@ -129,7 +130,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   refreshPreferences(); refreshSettingsSummary();
   let shownPresetId = store.data.configuration.presetId;
   const answers = noteEntry((answer, token) => submit(answer, token), {
-    fingering: !namesOnly, allowMic: !namesOnly, shared, onMethodChange: () => { resetGestures(); queueMicrotask(showFingeringTip); },
+    movableDoAllowed: preset => {
+      const active = setup.hidden ? session : undefined;
+      return movableReady(preset,(active?.adaptive ?? useAdaptation) ? expansionPlan(active?.preset ?? preset) : []);
+    },
+    fingering: !namesOnly, allowMic: !namesOnly, shared, onMethodChange: () => { resetGestures(); queueMicrotask(() => { if (session && !play.hidden) render(); showFingeringTip(); }); },
     currentPitch: () => session?.inputPitch, timedPrompts: () => Boolean(session?.auto),
     guidance: () => { try { return storage ? storage.getItem(guidanceKey) !== 'false' : keyboardGuidance; } catch { return keyboardGuidance; } }, showKeySignature: () => store.data.configuration.showKeySignature,
     disableGuidance: () => setGuidance(false),
@@ -293,7 +298,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     }
     const countingInLocked = Boolean(session.auto && session.countingIn && !session.inputOpen);
     staff.classList.toggle('staff-counting-in', countingInLocked);
-    answers.hint(countingInLocked ? 'Count in — get ready…' : undefined);
+    const solfege = answers.isSolfege;
+    answers.hint(solfege && !countingInLocked ? answers.solfege.context + ' · Tap a syllable or press 1–7.' : countingInLocked ? 'Count in — get ready…' : undefined);
     answerNotice.mount(staff.querySelector('svg')!);
     if (paused || waiting) answerNotice.clear();
     staff.hidden = !isChallenge && paused;
@@ -434,7 +440,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (event.key === 'Escape') answers.heldKeydown(event);
       return;
     }
-    if (answers.isMusicalKeyboard) return;
+    if (answers.syllableKey(event,fresh) || answers.isMusicalKeyboard) return;
     if (answers.isFingering) { answers.heldKeydown(event); return; }
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); if (fresh) arrows.add(event.key); showModifier(); return; }
     const letter = event.key.toUpperCase();
@@ -511,9 +517,13 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (!rules) throw new Error('Fix the challenge rules before sharing.');
       const selectedPace = setup.hidden && session ? session.continueAfter : pace;
       const automatic = activity === 'practice' && selectedPace === 'auto';
-      return {mode:activity,ranges:[captureRange(preset,session && setup.hidden ? session.adaptive : useAdaptation,store.data.configuration.showKeySignature ?? false)],...(automatic ? {auto} : {}),pace:automatic ? 'auto' : selectedPace === 'correct' ? 'correct' : 'instant',intro:showIntro,rules,format:'turns'};
+      return {mode:activity,...(answers.isSolfege ? {solfege:answers.solfege.preferredSystem} : {}),ranges:[captureRange(preset,session && setup.hidden ? session.adaptive : useAdaptation,store.data.configuration.showKeySignature ?? false)],...(automatic ? {auto} : {}),pace:automatic ? 'auto' : selectedPace === 'correct' ? 'correct' : 'instant',intro:showIntro,rules,format:'turns'};
     },
     loadActivity: (value: NotesActivity) => {
+      if (value.solfege && !namesOnly) {
+        answers.setMethod('solfege');
+        answers.solfege.setSystem(value.solfege);
+      }
       const range = value.ranges[0]!;
       const source = {...range.source,id: range.source.id === 'custom-shared' ? 'custom-shared-solo' : range.source.id};
       if (source.id.startsWith('custom-shared')) store.transientPreset(source.id);

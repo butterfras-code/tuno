@@ -1,5 +1,8 @@
 import { captureRange, resolveSharedPreset } from '../sharing.ts';
-import { yardInput, type YardSettings } from '../yard-sharing.ts';
+import { choice } from '../../../shared/sharing/activity-link.ts';
+import { arcadeInput, yardInputs, type YardSettings } from '../yard-sharing.ts';
+import { movableReady } from '../domain/solfege.ts';
+import { expansionPlan } from '../engine/adaptive.ts';
 import { endRun } from './end-run.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
@@ -205,10 +208,11 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       scoreAnswer(answer);
     },
     {
+      shared: !!assigned,
       fingering: true,
       disableFingeringWhenLocked: true,
       allowMic: false,
-      shared: true,
+      movableDoAllowed: preset => movableReady(preset,adaptive ? expansionPlan(currentRunPreset) : []),
       submitOnPress: true,
       currentPitch: () => game?.currentPitch,
       fingeringTiming: {
@@ -233,7 +237,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     const preset = picker.selected();
     if (!preset) throw new Error('Choose a note range first.');
     const state = entry.getInputState();
-    const input = yardInput(state.mode,state.selectedInstrument.value);
+    const input = choice(arcadeInput(state.mode,state.selectedInstrument.value,entry.solfege.preferredSystem),yardInputs);
     const allSpellings = input !== 'names';
     const selected = resolveSharedPreset(preset,allSpellings);
     return {timerMode,muted,input,range:captureRange(selected,adaptive,!!store.data.configuration.showKeySignature,allSpellings)};
@@ -291,7 +295,11 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     const mult = poolMultiplier(preset.pool.length);
     multiplierPreview.textContent = `${preset.pool.length} notes · ${mult}× Treats (${Math.round(YARD_CONFIG.baseReward * mult)} per note)`;
   }
-  entry.onInputChange(() => { if (!game) updateRewardPreview(); });
+  entry.onInputChange(() => {
+    if (!game) updateRewardPreview();
+    else entry.hint(entry.isSolfege ? entry.solfege.context : 'Answer the highlighted note in order.',
+      entry.isSolfege ? 'Press 1–7 for Do through Ti.' : 'Press 1–6 for upgrades & abilities.');
+  });
 
   picker.onAdaptiveChoice(enabled => {
     adaptive = enabled;
@@ -910,7 +918,10 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     classPausedRun=false;
   },{signal:events.signal});
   syncSetupControls();
-  if (assigned && assigned.input !== 'names') {
+  if (assigned?.input === 'fixed-do' || assigned?.input === 'movable-do') {
+    entry.setMethod('solfege');
+    entry.solfege.setSystem(assigned.input === 'fixed-do' ? 'fixed' : 'movable');
+  } else if (assigned && assigned.input !== 'names') {
     const available=entry.getInputState().instruments.some(i=>i.value===assigned.input && !i.disabled);
     entry.selectInstrument(available ? assigned.input : 'piano');
   }

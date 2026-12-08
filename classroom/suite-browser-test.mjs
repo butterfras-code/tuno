@@ -244,6 +244,16 @@ try {
     await a.locator('.eyes-up').waitFor({state:'hidden'});
   }
   await teacher.goto(base + '/notes/?game=yard-guard');
+  await button(teacher,'Choose notes').click();
+  const chooser = teacher.locator('dialog.range-picker-dialog[open]');
+  await button(chooser,'Vocal').click();
+  await button(chooser,'Alto').click();
+  await chooser.locator('[data-preset-id="vocal-alto-uil-1-f"]').click();
+  await teacher.getByRole('button',{name:/^Input method:/}).click();
+  const inputDialog = teacher.getByRole('dialog',{name:'Answer with'});
+  await button(inputDialog,'Solfège').click();
+  await button(inputDialog,'Movable Do').click();
+  await button(inputDialog,'Close input options').click();
   const share = button(teacher, 'Share activity');
   await share.click();
   await wait(teacher, () => document.querySelector('.activity-share-url')?.value);
@@ -251,6 +261,7 @@ try {
   await button(teacher, 'Close').click();
   const solo = await page();
   await solo.goto(url);
+  await button(solo, 'Input method: Solfège, Movable Do').waitFor();
   await button(solo, 'Start game').click();
   await solo.close();
   const own = await Promise.all(
@@ -268,6 +279,10 @@ try {
     lastRound = current.round;
     for (const [i, p] of [a, b].entries()) {
       await p.waitForURL('**/notes/?game=yard-guard&launch=' + lastRound);
+      if (policy === 'assigned') {
+        await button(p,'Input method: Solfège, Movable Do').waitFor();
+        assert.equal(current.classMode.yard.range.source.id,'vocal-alto-uil-1-f');
+      }
       const title = p.locator('#yard-guard-preset-name');
       await title.waitFor();
       assert.equal(
