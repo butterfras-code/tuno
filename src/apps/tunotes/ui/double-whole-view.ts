@@ -7,12 +7,12 @@ import './double-whole.css';
 
 const arrows = { left: '←', up: '↑', down: '↓', right: '→' } as const;
 
-export function doubleWholeView() {
+export function doubleWholeView(assigned?: {layout: BoardLayout}) {
   const layouts = [
     { value: 4, name: '4×4' },
     { value: 3, name: '3×3' },
   ] as const;
-  let layout: BoardLayout = 3;
+  let layout: BoardLayout = assigned?.layout ?? 3;
   let available: readonly RestRank[] = restRanks;
   let selected: RestRank | undefined;
   let cells = openingBoard(Math.random, layout);
@@ -230,5 +230,5 @@ export function doubleWholeView() {
     play(Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
   });
   render();
-  return { node, beforeLeave, dispose() { document.removeEventListener('keydown', keydown); exit.dismiss(); } };
+  return { node, capture: () => ({layout}), beforeLeave, dispose() { document.removeEventListener('keydown', keydown); exit.dismiss(); } };
 }

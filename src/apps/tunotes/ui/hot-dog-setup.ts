@@ -1,3 +1,6 @@
+import { gameNotes, type RelaySettings } from '../arcade-sharing.ts';
+import { pitchLabel } from '../domain/notation.ts';
+import { resolveSharedPreset } from '../sharing.ts';
 import { button, el, field, numberInput, segmentedOption, select } from '../../../shared/ui/components.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { playablePreset, defaultPreset, instruments, instrumentPresets, normalizePreset } from '../domain/presets.ts';
@@ -16,7 +19,7 @@ type SpeedPreset = keyof typeof speedPresets;
 const speedOptions = [...Object.keys(speedPresets) as SpeedPreset[], 'Custom'] as const;
 const defaultPace = relayPresetRules('Classic', 2);
 
-export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntry>, start: () => void) {
+export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntry>, start: () => void, assigned?: RelaySettings) {
   const node = el('section', 'relay-setup memory-setup practice-layout');
   let mode: NoteAssignment = 'Quick Play';
   let selectedSeat = 1;
@@ -35,11 +38,34 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   fields.maximum.required = false; fields.maximum.value = ''; fields.maximum.placeholder = 'No limit';
   const slots = Array.from({length: MAX_PLAYERS + 1}, (_, i) => ({
     id: String(i), instrument:'', preset: defaultPreset, input: 'names', name: 'Player ' + Math.max(1,i),
-    pool: memoryPool(syncDraft, 'tuno:relay-pool:' + i + ':'),
+    pool: memoryPool(syncDraft, 'tuno:relay-pool:' + i + ':', !assigned),
   }));
   type Seat = typeof slots[number];
   const storageKey = 'tuno:hot-dog-setup';
-  try {
+  if (assigned) {
+    mode = assigned.seats.length === 1 ? 'Quick Play' : 'Custom Play';
+    speed = assigned.speed;
+    count.value = String(assigned.players);
+    store.data.configuration.showKeySignature = assigned.showKeySignature;
+    if (assigned.pace) {
+      for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
+        fields[key].value = String(assigned.pace[key] ?? '');
+      }
+    }
+    assigned.seats.forEach((value,index) => {
+      const seat = slots[mode === 'Quick Play' ? 0 : index+1]!;
+      seat.preset = resolveSharedPreset(value.source,true);
+      seat.input = value.input;
+      seat.instrument = value.instrument;
+      seat.pool.load(seat.preset);
+      seat.pool.selectNotes(seat.preset.pool.filter(p => value.notes.includes(pitchLabel(p))));
+      if (value.input !== 'mic' && value.input !== 'names' && !value.input.endsWith('-do')) {
+        entry.syncPreset(seat.pool.selected()!);
+        if (!entry.getInputState().instruments.some(i => i.value === value.input && !i.disabled))
+          seat.input = 'piano';
+      }
+    });
+  } else try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
     if (saved) {
       mode = saved.mode === 'Custom Play' ? 'Custom Play' : 'Quick Play';
@@ -204,7 +230,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
       get movableAvailable() { return entry.solfege.movableAvailable; },
       setSystem(value) {
         sharedSystem = value;
-        try { localStorage.setItem('tunotes:do-system',value); } catch { /* Session-only choice. */ }
+        try { if (!assigned) localStorage.setItem('tunotes:do-system',value); } catch { /* Session-only choice. */ }
         setSharedInput(value + '-do');
       },
     },
@@ -223,6 +249,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   node.append(actions,players,preview,selection,how,pace,picker.node,editor,namesDialog);
 
   function save() {
+    if (assigned) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify({mode, count:count.value, speed,
         fields:Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.value])),
@@ -418,8 +445,19 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
       : 'Round ' + (rules.rounds + 1) + ' starts at ' + nextBpm + ' BPM.';
   }
 
+  function capture(): RelaySettings {
+    if (speed === 'Custom' && Object.values(fields).some(input => !input.validity.valid))
+      throw Error('Check the highlighted tempo setting.');
+    const players = Number(count.value);
+    const seats = (mode === 'Quick Play' ? [slots[0]!] : slots.slice(1,players+1)).map(seat => ({
+      ...gameNotes(selectedRange(seat),seat.input), instrument:seat.instrument,
+    }));
+    const {beats, ...pace} = relayRules();
+    return {players,seats,speed,showKeySignature:!!store.data.configuration.showKeySignature,
+      ...(speed === 'Custom' ? {pace} : {})};
+  }
   picker.onChange(syncDraft); refresh();
-  return {node, refresh, closeInput:split.close, dispose:split.dispose, configuration() {
+  return {node, capture, refresh, closeInput:split.close, dispose:split.dispose, configuration() {
     if (speed === 'Custom' && Object.values(fields).some(input => !input.validity.valid))
       throw Error('Check the highlighted tempo setting.');
     const rules = relayRules();

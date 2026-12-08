@@ -1,0 +1,176 @@
+.suite-toolbar,
+.suite-entry,
+.class-launch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.suite-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.4rem 1rem;
+  font: 500 1rem/1.3 var(--font-body);
+}
+.suite-toolbar > a:first-child {
+  font: 700 1.45rem var(--font-heading);
+  margin-right: auto;
+}
+.suite-toolbar .control,
+.suite-entry button,
+.suite-join button,
+.suite-join input,
+.suite-toolbar summary,
+.class-lobby a {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  padding: 0.45rem 0.8rem;
+  font: inherit;
+  cursor: pointer;
+}
+.suite-toolbar .control--primary,
+.suite-entry button:first-child,
+.class-lobby a {
+  background: var(--color-accent);
+  color: var(--color-surface);
+}
+.suite-entry {
+  margin: -1rem auto 1.5rem;
+}
+.suite-join {
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  padding: 1.5rem;
+}
+.suite-join .field {
+  display: grid;
+  margin: 1rem 0;
+}
+.suite-join input {
+  text-transform: uppercase;
+}
+.suite-toolbar details {
+  position: relative;
+}
+.suite-menu-body {
+  position: absolute;
+  right: 0;
+  z-index: 6;
+  display: grid;
+  justify-items: start;
+  gap: 0.55rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  box-shadow: 0 6px 24px #24202422;
+  border-radius: 0.7rem;
+  padding: 1rem;
+  width: max-content;
+  max-width: 90vw;
+  max-height: 75dvh;
+  overflow: auto;
+}
+.suite-menu a,
+.class-link {
+  color: var(--color-accent);
+  overflow-wrap: anywhere;
+}
+.class-qr {
+  display: block;
+  width: 8rem;
+  height: auto;
+}
+.class-lobby {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1rem;
+  text-align: center;
+  min-height: 65vh;
+}
+.class-lobby .class-qr {
+  width: min(34vh, 60vw);
+}
+.class-lobby .class-code {
+  font-size: clamp(3rem, 10vw, 8rem);
+  letter-spacing: 0.06em;
+}
+.class-connection {
+  text-align: center;
+  margin: 0.4rem;
+}
+.eyes-up[open] {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: var(--color-canvas);
+  color: var(--color-accent);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1.5rem;
+}
+.eyes-up svg {
+  width: min(65vw, 58vh);
+}
+.eyes-up h1 {
+  font: 700 clamp(3rem, 7vw, 6rem) / 1 var(--font-heading);
+}
+@media (max-width: 650px) {
+  .suite-menu-body {
+    position: fixed;
+    right: 5vw;
+    left: 5vw;
+    width: auto;
+  }
+  .suite-toolbar {
+    gap: 0.35rem;
+    padding: 0.35rem;
+  }
+  .suite-entry {
+    margin: 0.5rem auto 1rem;
+  }
+}
+
+.class-range {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  max-width: 36rem;
+  margin: 2rem auto;
+  padding: 1.5rem;
+}
+@media (pointer: coarse) {
+  .suite-toolbar .control,
+  .suite-toolbar summary,
+  .suite-entry button,
+  .suite-join button {
+    min-height: 48px;
+  }
+}
+
+.class-student-bar {
+  text-align: center;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  padding: 0.3rem 0.6rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.class-launch[hidden],
+.class-launch [role='status']:empty {
+  display: none;
+}

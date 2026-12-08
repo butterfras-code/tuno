@@ -34,6 +34,7 @@ export type CopyPlayers = () => readonly { id: string; name: string; preset: Pre
 /** Guided visual range and exercise chooser. */
 export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true) {
   let screen: 'home' | 'Clef' | 'Instrument' | 'Custom' | 'Presets' | 'Adaptive' | 'Players' | 'Vocal' = 'home';
+  let instrumentOnly = false;
   let contextName: string | undefined;
   let myPresets = false;
   let selectedClef: Clef = 'treble';
@@ -44,6 +45,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   const heading = el('h3','','Select range'); heading.id = `${idPrefix}range-picker-title`; heading.tabIndex = -1;
   dialog.setAttribute('aria-labelledby',heading.id);
   const trigger = control('Select range',() => {
+    instrumentOnly = false;
     pendingPreset = undefined;
     savedChoice.hidden = !custom.saved().length;
     showSignature = custom.showKeySignature();
@@ -57,7 +59,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   trigger.setAttribute('aria-haspopup','dialog');
   const stepHeading = el('h4','range-picker-step'); stepHeading.hidden = true;
   const header = el('div','picker-header');
-  const back = control('←',() => show(screen === 'Adaptive' ? 'Presets' : screen === 'Presets' ? myPresets ? 'home' : selectedInstrument?.id.startsWith('vocal-') ? 'Vocal' : selectedInstrument ? 'Instrument' : 'Clef' : 'home')); back.setAttribute('aria-label','Back to range options'); back.hidden = true;
+  const back = control('←',() => show(screen === 'Adaptive' ? 'Presets' : screen === 'Presets' ? myPresets ? 'home' : selectedInstrument?.id.startsWith('vocal-') ? 'Vocal' : selectedInstrument ? 'Instrument' : 'Clef' : screen === 'Vocal' && instrumentOnly ? 'Instrument' : 'home')); back.setAttribute('aria-label','Back to range options'); back.hidden = true;
   const close = control('×',() => dialog.close()); close.setAttribute('aria-label','Close range selection');
   header.append(back,heading,close);
   const intro = el('p','muted range-picker-intro','Select preset options or create your own.');
@@ -187,19 +189,23 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     });
     tile.append(voiceIcon(voice),el('span','',name)); tile.classList.add('range-picker-choice'); voices.append(tile);
   }
+  const lobbyVocal = control('Vocal',() => show('Vocal'));
+  lobbyVocal.hidden = true;
+  instrumentPanel.append(lobbyVocal);
   const vocalChoice = control('',() => show('Vocal'));
   vocalChoice.classList.add('range-picker-choice');
   vocalChoice.append(instrumentIcon(ensembleIcons.Vocal),el('strong','','Vocal'));
   const panels = { home, Vocal: voices, Clef: clefPanel, Instrument: instrumentPanel, Custom: customPanel, Presets: presetPanel, Adaptive: adaptivePanel, Players: playerPanel };
   function show(nextScreen: keyof typeof panels, focus = true) {
     screen = nextScreen;
+    lobbyVocal.hidden = !instrumentOnly;
     dialog.dataset.screen = screen;
     for (const [name,panel] of Object.entries(panels)) panel.hidden = name !== screen;
     const stepTitle = {home:'Select range',Clef:'Choose a clef',Instrument:'Choose an instrument',Vocal:'Choose a voice',Custom:'Custom range',Presets:myPresets ? 'My Presets' : `${selectedInstrument?.name ?? titleCase(selectedClef)} presets`,Adaptive:'Let Uno add new notes?',Players:'Copy from player'}[screen];
     heading.textContent = contextName ? `Choose Notes for ${contextName}` : stepTitle;
     stepHeading.textContent = stepTitle; stepHeading.hidden = !contextName || screen === 'home';
     back.setAttribute('aria-label',screen === 'Adaptive' ? 'Back to presets' : screen === 'Presets' ? myPresets ? 'Back to range options' : selectedInstrument?.id.startsWith('vocal-') ? 'Back to voices' : selectedInstrument ? 'Back to instruments' : 'Back to clefs' : 'Back to range options');
-    back.hidden = screen === 'home'; dialog.scrollTop = 0;
+    back.hidden = screen === 'home' || instrumentOnly && screen === 'Instrument'; dialog.scrollTop = 0;
     if (dialog.open) position();
     if (focus) heading.focus();
   }
@@ -274,5 +280,13 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   });
   dialog.addEventListener('close',() => { customEditor.closePopovers(); window.removeEventListener('resize',position); trigger.focus(); });
   onUnmount(trigger,() => { window.removeEventListener('resize',position); dialog.close(); });
-  return { trigger,dialog, forContext: (name: string) => { contextName = name; show(screen,false); } };
+  return { trigger,dialog, openInstrument: (id?: string) => {
+    trigger.click();
+    instrumentOnly = true;
+    myPresets = false;
+    const voice = vocalRanges.find(v => 'vocal-' + v.name.toLowerCase() === id);
+    selectedInstrument = voice && id ? {id,name:voice.name} : instruments.find(instrument => instrument.id === id);
+    if (selectedInstrument) { renderPresets(); show('Presets'); }
+    else { renderInstruments(); show('Instrument'); }
+  }, forContext: (name: string) => { contextName = name; show(screen,false); } };
 }

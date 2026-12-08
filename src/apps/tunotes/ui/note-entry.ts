@@ -63,7 +63,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const allowMic = options.allowMic !== false;
   const inputListeners = new Set<() => void>();
   const notifyInput = () => { for (const listener of inputListeners) listener(); };
-  const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch);
+  const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch, options.shared);
   let system: DoSystem = 'movable';
   let currentPreset: Preset | undefined;
   const allowsMovable = options.movableDoAllowed ?? movableReady;
@@ -506,6 +506,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     get isSolfege() { return method === 'solfege'; },
     getInputState,
     solfege: {
+      get preferredSystem() { return system; },
       get system() { return effectiveSystem(); },
       get movableAvailable() { return canMove(); },
       get context() {

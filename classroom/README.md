@@ -1,10 +1,16 @@
-# Uno234 class rooms
+# tUno Class Mode
+
+Select **Start class** on the tUno home page or at `/class`. Students can scan the room QR, follow the join link, or enter the code at `/join`. The room menu contains the QR, copy action and remembered lobby warm-up preference. The director can browse the suite while students practice notes for their instruments. **Practice notes while you wait** starts note-name practice with the student’s saved range. If a range is missing, the tuNotes picker opens at the known instrument’s presets or asks for an instrument. Choosing a range starts practice immediately.
+
+With a class open, configure an activity on the teacher’s device. The class toolbar offers **Send to Class** for tuNotes Practice, tuNotes Challenge, all five Play Time games, Tuner, Reference tone, and Metronome. For note-reading activities, choose **Keep student ranges** or **Use my range**. Each game also has **Share activity** in its header for links and QR codes. Hot Dog starts a pass-and-play relay on each device with the shared player count, tempo, inputs, and ranges. Each device supplies its own player names. In Uno234, **Start Class Round** launches the displayed rhythm. Browsing and changing settings are private until the teacher sends. Each send starts a fresh launch. **Eyes up** pauses the students and any round countdown. Resume in place or launch the next activity directly. Use **Open projector** for the public display.
 
 Open Uno234, choose the exercise to display, and select **Start a class room** below the exercise. Share the join link or have students select **Join room** in Uno234 and enter the six-character code. Use **Open projector** on the classroom display. Keep the host tab on the teacher’s screen.
 
 A student can submit any combination of blanks and allowed count symbols, including incorrect counts. The teacher can preview by nickname or draw randomly from submissions. **Show on projector** copies that private preview, including its rest and duration marks. **Return to rhythm** clears the display and **Reveal expected counts** shows the counting plan. Both actions leave submissions alone.
 
 Rounds start untimed. Open **Timer · Off** to choose a duration. **+30 sec** extends a running or expired countdown. At zero, students can still submit until **Close submissions**. To change the next round, choose **Configure next round** from **Round options**, save the counting settings or choose a rhythm preset, then select **Use settings for next round**. After closure, **Next rhythm** starts a fresh round for every connected device.
+
+Class Mode uses the existing Worker route, SQLite binding, and room expiry. The Durable Object stores the current launch and pause state alongside the Uno234 data. Its round UUID identifies each launch, including repeated sends of the same game. Each participating page resumes one role-specific WebSocket. Independent practice runs locally. Pausing stores the remaining countdown duration and resuming creates a new deadline.
 
 ## Run locally
 
@@ -24,7 +30,10 @@ With Wrangler running, execute the integration check from the root:
 ```sh
 npx playwright install chromium
 node classroom/browser-test.mjs
+node classroom/suite-browser-test.mjs
 ```
+
+The suite rehearsal checks independent browser profiles, the three range launches, Eyes up, reconnects, and live projection. Its screenshots are written to `screenshots/class-mode/`.
 
 Set `CLASSROOM_URL` to test another local port. The check exercises two rounds, role permissions, closed and stale submissions, draft recovery, display snapshots, the timer, responsive layouts and cached solo practice. Screenshots go under `dist/validation/classroom/`.
 

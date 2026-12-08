@@ -1,4 +1,9 @@
+import { classActivities } from '../src/shared/classroom/activities.ts';
 // One named object per room. SQLite mutations are synchronous and serialized.
+import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
+import { notesAdapter } from '../src/apps/tunotes/sharing.ts';
+import { toolAdapter } from '../src/practice/sharing.ts';
+import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
 import { buildCountingPlan } from '../src/music/counting/plan.ts';
 import { record } from '../src/shared/sharing/activity-link.ts';
@@ -25,11 +30,12 @@ export default {
     return env.ROOMS.get(env.ROOMS.idFromName(match[1])).fetch(request);
   },
 };
-function newRound(exercise) {
+function newRound(exercise, mode = 'rhythm') {
   return {
-    exercise: rhythmAdapter.validate(exercise),
+    mode, paused: false, remainingMs: null, settings: null, yard: null, rangePolicy: null,
+    exercise: mode === 'rhythm' ? rhythmAdapter.validate(exercise) : null,
     round: crypto.randomUUID(),
-    open: true,
+    open: mode === 'rhythm',
     deadline: null,
     preview: null,
     projected: { kind: 'rhythm' },
@@ -91,6 +97,11 @@ export class Room {
       open: s.open,
       deadline: s.deadline,
     };
+    if (s.suite) common.classMode = {
+      mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
+      ...(actor.role !== 'projector' && s.mode === 'yard-guard' ? { yard: s.yard, rangePolicy: s.rangePolicy } : {}),
+      ...(actor.role !== 'projector' && s.settings ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
+    };
     if (actor.role === 'projector') return { ...common, projected: s.projected };
     if (actor.role === 'teacher')
       return {
@@ -135,8 +146,13 @@ export class Room {
       }
       let state = this.load();
       if (action === 'create' && !state) {
+        if (exercise?.mode === 'lobby') {
+          record(exercise, ['mode', 'warmup']);
+          requireValue(typeof exercise.warmup === 'boolean');
+        }
         state = {
-          ...newRound(exercise),
+          ...(exercise?.mode === 'lobby' ? newRound(null, 'lobby') : newRound(exercise)),
+          suite: true, warmup: exercise?.warmup !== false,
           teacher: token,
           projector: crypto.randomUUID(),
           expires: Date.now() + lifetime,
@@ -189,7 +205,7 @@ export class Room {
         a = ws.deserializeAttachment();
       requireValue(s && Date.now() < s.expires && cmd.round === s.round);
       if (a.role === 'student' && cmd.action === 'submit') {
-        requireValue(s.open && Number.isSafeInteger(cmd.revision));
+        requireValue(!s.paused && s.open && Number.isSafeInteger(cmd.revision));
         if (this.planRound !== s.round) {
           this.plan = buildCountingPlan(s.exercise.score, s.exercise.preferences.counting);
           this.planRound = s.round;
@@ -207,7 +223,30 @@ export class Room {
       }
       requireValue(a.role === 'teacher');
       let audience = (actor) => actor.role === 'teacher';
+      if ((s.mode ?? 'rhythm') !== 'rhythm') requireValue(['pause','resume','warmup','launch','end'].includes(cmd.action));
       switch (cmd.action) {
+        case 'pause':
+        case 'resume': {
+          requireValue(s.suite);
+          const pause = cmd.action === 'pause';
+          if (s.paused !== pause) {
+            if (pause) {
+              s.remainingMs = s.deadline === null ? null : Math.max(0, s.deadline - Date.now());
+              s.deadline = null;
+            } else {
+              s.deadline = s.remainingMs === null ? null : Date.now() + s.remainingMs;
+              s.remainingMs = null;
+            }
+            s.paused = pause;
+          }
+          audience = () => true;
+          break;
+        }
+        case 'warmup':
+          requireValue(s.suite && typeof cmd.enabled === 'boolean');
+          s.warmup = cmd.enabled;
+          audience = () => true;
+          break;
         case 'random':
         case 'preview': {
           let name = cmd.name;
@@ -230,6 +269,7 @@ export class Room {
         case 'show':
         case 'rhythm':
         case 'expected':
+          if (cmd.action === 'expected') requireValue(!s.open);
           if (cmd.action === 'show') requireValue(s.preview && s.preview.id === cmd.preview);
           s.projectedName = cmd.action === 'show' ? s.preview.name : null;
           s.projected =
@@ -237,7 +277,7 @@ export class Room {
           audience = (actor) => actor.role !== 'student';
           break;
         case 'time':
-          requireValue(s.open && Number.isInteger(cmd.seconds) && cmd.seconds >= 1 && cmd.seconds <= 3600);
+          requireValue(!s.paused && s.open && Number.isInteger(cmd.seconds) && cmd.seconds >= 1 && cmd.seconds <= 3600);
           s.deadline = Math.max(Date.now(), s.deadline || 0) + cmd.seconds * 1000;
           audience = () => true;
           break;
@@ -245,8 +285,42 @@ export class Room {
           s.open = false;
           audience = () => true;
           break;
+        case 'launch':
         case 'next':
-          Object.assign(s, newRound(cmd.exercise));
+          if (cmd.action === 'launch') {
+            requireValue(s.suite && (!s.open || cmd.closeCurrent === true));
+            requireValue(Object.hasOwn(classActivities, cmd.activity));
+            const activity = classActivities[cmd.activity];
+            if (activity.personalRanges) requireValue(['personal','assigned'].includes(cmd.rangePolicy));
+            switch (activity.kind) {
+              case 'live':
+                Object.assign(s, newRound(cmd.exercise));
+                break;
+              case 'yard':
+                Object.assign(s, newRound(null, cmd.activity), { yard: yardAdapter.validate(cmd.settings), rangePolicy: cmd.rangePolicy });
+                break;
+              case 'arcade': {
+                const settings = arcadeAdapters[cmd.activity].validate(cmd.settings);
+                Object.assign(s, newRound(null, cmd.activity), { settings, rangePolicy: activity.personalRanges ? cmd.rangePolicy : null });
+                break;
+              }
+              case 'notes': {
+                const settings = notesAdapter.validate(cmd.settings);
+                requireValue(settings.mode === cmd.activity);
+                Object.assign(s, newRound(null, cmd.activity), { settings, rangePolicy: cmd.rangePolicy });
+                break;
+              }
+              case 'tools': {
+                const settings = toolAdapter.validate(cmd.settings);
+                requireValue(settings.focus === cmd.activity);
+                Object.assign(s, newRound(null, cmd.activity), { settings });
+                break;
+              }
+            }
+          } else {
+            requireValue(!s.open);
+            Object.assign(s, newRound(cmd.exercise));
+          }
           this.ctx.storage.transactionSync(() => {
             this.query('UPDATE seats SET answer=NULL,revision=0');
             this.save(s);

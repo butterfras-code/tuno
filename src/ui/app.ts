@@ -32,6 +32,7 @@ import { toolLabel } from './tool-label.ts';
 export function mountApp(root: HTMLElement, store: PracticeStore) {
   const audio = createAudioController(store);
   window.addEventListener('pagehide', audio.stopAll);
+  window.addEventListener('class-pause', audio.stopAll);
   document.addEventListener('visibilitychange', () => audio.visibilityChanged(document.hidden));
   const settings = createSettings(store);
   const header = createAppHeader('tUno', 'Practice with a friend.');

@@ -17,9 +17,10 @@ function preferences() {
   return defaults;
 }
 
-export function yardSweeperView() {
-  const prefs = preferences();
+export function yardSweeperView(assigned?: ReturnType<typeof preferences>) {
+  const prefs = assigned ? {...assigned} : preferences();
   function save() {
+    if (assigned) return;
     try { localStorage.setItem(settingsKey, JSON.stringify(prefs)); } catch { /* Memory-only session. */ }
   }
   let game = new YardSweeper(prefs.size, prefs.difficulty);
@@ -252,6 +253,22 @@ export function yardSweeperView() {
     scroll.scrollTo(0, 0);
     render();
   }
+  const events = new AbortController();
+  let pausedAt: number | undefined;
+  window.addEventListener('class-pause', () => {
+    cancelHold();
+    if (started !== undefined && !game.finished) {
+      clearInterval(timer);
+      pausedAt = performance.now();
+    }
+  }, {signal:events.signal});
+  window.addEventListener('class-resume', () => {
+    if (started !== undefined && pausedAt !== undefined) {
+      started += performance.now() - pausedAt;
+      timer = window.setInterval(tick,250);
+    }
+    pausedAt = undefined;
+  }, {signal:events.signal});
   reset();
-  return { node, beforeLeave, dispose() { clearInterval(timer); cancelHold(); if (helpDialog.open) helpDialog.close(); exit.dismiss(); } };
+  return { node, capture: () => ({...prefs}), beforeLeave, dispose() { events.abort(); clearInterval(timer); cancelHold(); if (helpDialog.open) helpDialog.close(); exit.dismiss(); } };
 }

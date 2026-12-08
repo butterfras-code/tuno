@@ -669,9 +669,11 @@ export function multiplayerView(store: NotesStore) {
       if (!presetUI.selected()) throw new Error('Apply a valid note range before sharing.');
       const roundRules = setup.hidden ? rulesValue : rules.read();
       if (!roundRules) throw new Error('Fix the round rules before sharing.');
-      return {mode:'multiplayer',ranges:players.map(player => captureRange(player.preset,adaptive,store.data.configuration.showKeySignature ?? false)),pace:'instant',intro:false,rules:roundRules,format:selectedFormat};
+      return {mode:'multiplayer',...(roundInput.value === 'solfege' ? {solfege:preferredSystem} : {}),ranges:players.map(player => captureRange(player.preset,adaptive,store.data.configuration.showKeySignature ?? false)),pace:'instant',intro:false,rules:roundRules,format:selectedFormat};
     },
     loadActivity: (value: NotesActivity) => {
+      roundInput.value = value.solfege ? 'solfege' : 'names';
+      if (value.solfege) preferredSystem = value.solfege;
       players = value.ranges.map((range,index) => {
         const source = {...range.source,id:range.source.id === 'custom-shared' ? `custom-shared-player-${index+1}` : range.source.id};
         if (source.id.startsWith('custom-shared')) store.transientPreset(source.id);
