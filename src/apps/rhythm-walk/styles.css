@@ -883,3 +883,60 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
   .rhythm-settings .position-choice-content { gap: 0; }
   .rhythm-settings .position-choice-content svg { width: 40px; }
 }
+
+.class-entry, .class-controls { margin-block: 1rem; }
+.class-join-dialog {
+  box-sizing: border-box; width: min(24rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem);
+  padding: 1.25rem; border: 1px solid var(--color-line); border-radius: var(--radius-surface);
+  background: var(--color-surface); color: var(--color-ink); overflow: auto;
+}
+.class-join-dialog::backdrop { background: var(--color-backdrop); }
+.class-join-dialog h2 { margin-top: 0; }
+.class-join-dialog input { box-sizing: border-box; width: 100%; text-transform: uppercase; }
+.class-join-dialog .control-row { justify-content: flex-end; }
+.class-room .activity-surface { min-width: 0; overflow-wrap: anywhere; }
+.class-room .control-row, .class-entry .control-row { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-block: .5rem; }
+.class-room .control, .class-entry .control { min-height: 48px; }
+.class-room input[type=number] { width: 6em; }
+.class-room .passage { min-width: 0; }
+.class-room .count-palette { margin-block: .5rem; }
+.class-room h1 { color: var(--color-accent); font-family: var(--font-heading); }
+.class-room h2 { margin-block: .3em; }
+.class-room .class-controls + div { display: flex; flex-wrap: wrap; gap: .4rem; }
+.class-room .class-controls + div h3 { flex-basis: 100%; }
+.class-room .count-slot:disabled { opacity: 1; color: var(--color-ink); }
+.class-room[data-role='projector'] h2 { font-size: clamp(2rem,4vw,4rem); }
+.class-room[data-role='projector'] .activity-surface > p { font-size: clamp(1rem,1.8vw,2rem); }
+
+main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
+.teacher-header, .teacher-header-tools, .teacher-toolbar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem;
+}
+.teacher-header { margin-bottom: 1rem; }
+.teacher-header h1 { margin: 0; }
+.teacher-header-tools { align-items: flex-start; }
+.teacher-menu { position: relative; }
+.teacher-menu > summary { display: flex; gap: .3rem; align-items: center; cursor: pointer; list-style: none; }
+.teacher-menu > summary::-webkit-details-marker { display: none; }
+.teacher-menu > summary:not(.round-options)::after, .teacher-disclosure::after {
+  content: ''; display: inline-block; vertical-align: middle; margin-inline-start: .3em;
+  border: .3em solid transparent; border-bottom: 0; border-top-color: currentColor;
+}
+.teacher-menu[open] > summary:not(.round-options)::after, .teacher-disclosure[aria-expanded='true']::after { transform: rotate(180deg); }
+.teacher-menu-body { display: grid; gap: .5rem; overflow-wrap: anywhere; }
+.teacher-menu[open] > :last-child { padding: .75rem; border-radius: var(--radius-control); background: var(--color-surface); border: 1px solid var(--color-line); }
+.teacher-header-tools .teacher-menu-body { max-width: 21rem; }
+.teacher-toolbar .teacher-menu[open] > :last-child { position: absolute; top: 100%; z-index: 4; right: 0; min-width: max-content; }
+.teacher-toolbar .teacher-menu-body { min-width: 7rem; }
+.teacher-header .projector-link { display: inline-flex; align-items: center; text-decoration: none; }
+.projector-link::after { content: ' ↗'; white-space: pre; }
+.teacher-roster { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(14rem,100%),1fr)); gap: .5rem; }
+.teacher-waiting { align-self: center; }
+.class-room .without-preview .answer-area { visibility: hidden; }
+.class-room[data-role='teacher'] .class-controls { margin: 0; }
+.class-room[data-role='teacher'] [role='status']:empty { display: none; }
+.teacher-toolbar .round-options { padding-inline: .75rem; }
+
+.teacher-header { align-items: flex-start; }
+.teacher-countdown, .teacher-waiting { align-self: center; }
+.class-room[data-role='teacher'] .passage { max-inline-size: var(--teacher-score-width); margin-inline: auto; }
