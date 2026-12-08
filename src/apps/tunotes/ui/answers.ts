@@ -1,3 +1,4 @@
+import { syllableFor } from '../domain/solfege.ts';
 import { answerLayout, supportedAnswer } from '../domain/answer-layout.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { keyAccidental, letters, spelling } from '../domain/notation.ts';
@@ -6,7 +7,7 @@ import type { Preset } from '../domain/presets.ts';
 import type { PromptToken } from '../engine/practice.ts';
 
 /** One spelling model for tap targets and keyboard answers. */
-export function answerControls(accept: (answer: AnswerSpelling, token: PromptToken) => void, options: { concurrentPointers?: boolean; submitOnPress?: boolean } = {}) {
+export function answerControls(accept: (answer: AnswerSpelling, token: PromptToken) => void, options: { concurrentPointers?: boolean; submitOnPress?: boolean; doLetter?: () => Letter | undefined } = {}) {
   const node = el('div', 'answer-input');
   const rows = el('div', 'answer-rows');
   const hints = el('div', 'answer-key-hints');
@@ -41,17 +42,25 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
     const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('button');
     return target instanceof HTMLButtonElement && values.has(target) && enabled(target) ? target : undefined;
   };
+  let doLetter: Letter | undefined;
   const allowsSpelling = (answer: AnswerSpelling) => supportedAnswer(answer) && available.has(spelling(answer));
   const submit = (answer: AnswerSpelling, captured = token) => {
     if (!locked && captured && allowsSpelling(answer)) accept(answer, captured);
   };
   const build = (next: Preset) => {
     reset(); grid.replaceChildren(); buttons.length = 0; values.clear();
-    for (const target of answerLayout(next.key)) {
+    const layout = doLetter ? letters.map((_,i) => ({
+      answer:{letter:letters[(letters.indexOf(doLetter!) + i) % 7]!, accidental:0 as const},
+      column:i*2+1,row:2,repeat:false,
+    })) : answerLayout(next.key);
+    hints.hidden = !!doLetter;
+    grid.setAttribute('aria-label',doLetter ? 'Solfège answers' : 'Answer spelling');
+    for (const target of layout) {
       const value = target.answer;
       const { letter, accidental } = value;
       const b = el('button', `control answer answer-${accidental === 1 ? 'sharp' : accidental === -1 ? 'flat' : 'natural'}`, spelling(value));
-      b.setAttribute('aria-label', spelling(value));
+      if (doLetter) b.textContent = syllableFor(letter,doLetter);
+      b.setAttribute('aria-label', b.textContent!);
       if (accidental) b.replaceChildren(document.createTextNode(letter), el('span', 'answer-accidental', accidental === 1 ? '♯' : '♭'));
       const bone = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       bone.setAttribute('viewBox', '0 0 100 52'); bone.setAttribute('preserveAspectRatio', 'none');
@@ -63,7 +72,7 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
       outline.setAttribute('vector-effect', 'non-scaling-stroke'); bone.append(outline); b.prepend(bone);
       b.style.gridColumn = `${target.column} / span 2`; b.style.gridRow = String(target.row);
       // Compact layouts stack spellings by letter, starting at the same tonic.
-      b.style.setProperty('--answer-compact-column', String((letters.indexOf(letter) - letters.indexOf(next.key.tonic.letter) + letters.length) % letters.length + 1));
+      b.style.setProperty('--answer-compact-column', String((letters.indexOf(letter) - letters.indexOf(doLetter ?? next.key.tonic.letter) + letters.length) % letters.length + 1));
       b.dataset.repeat = String(target.repeat);
       b.type = 'button'; b.dataset.letter = letter; b.dataset.accidental = String(accidental);
       values.set(b, value); buttons.push(b); grid.append(b);
@@ -115,11 +124,14 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
       for (const cap of keycaps) cap.classList.toggle('keycap-held', cap.dataset.accidental === String(accidental));
     },
     update(next: Preset, nextToken: PromptToken, nextLocked: boolean, overlap = false) {
-      if (!preset || preset.key.fifths !== next.key.fifths) build(next);
+      const nextDo = options.doLetter?.();
+      if (!preset || doLetter !== nextDo || preset.key.fifths !== next.key.fifths) {
+        doLetter = nextDo; build(next);
+      }
       const changed = token?.session !== nextToken.session || token?.prompt !== nextToken.prompt;
       if (changed && !overlap || nextLocked) reset();
       if (changed || locked && !nextLocked) since = performance.now();
-      const nextAvailable = new Set(next.pool.map(spelling));
+      const nextAvailable = new Set(next.pool.map(p => doLetter ? p.letter : spelling(p)));
       const sameSession = token?.session === nextToken.session;
       preset = next; token = nextToken; locked = nextLocked;
       for (const b of buttons) {
@@ -133,7 +145,7 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
         b.disabled = !active;
         b.setAttribute('aria-disabled', String(locked || !active));
         b.tabIndex = locked || !active ? -1 : 0;
-        if (value.accidental === 0) b.setAttribute('aria-keyshortcuts', value.letter);
+        if (value.accidental === 0) b.setAttribute('aria-keyshortcuts', doLetter ? String((letters.indexOf(value.letter)-letters.indexOf(doLetter)+7)%7+1) : value.letter);
         else b.removeAttribute('aria-keyshortcuts');
       }
       available = nextAvailable;

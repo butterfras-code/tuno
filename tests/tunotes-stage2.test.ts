@@ -29,8 +29,8 @@ test('every key has the expected signature and explicitly spelled single acciden
   assert.equal(parsePitch('B#3').octave,3);
 });
 test('catalog pools exactly follow specified staff and ledger envelopes', () => {
-  assert.equal(presets.length,108);
-  for (const p of presets) {
+  assert.equal(presets.length,144);
+  for (const p of presets.filter(p => !p.id.startsWith("vocal-"))) {
     const start = staffPosition(parsePitch(p.range[0]),p.clef), end = staffPosition(parsePitch(p.range[1]),p.clef);
     const positions = Array.from({length:end-start+1},(_,i) => start+i).filter(n => p.content === 'lines-and-spaces' || Math.abs(n%2) === (p.content === 'lines' ? 0 : 1));
     assert.deepEqual(p.pool.map(note => staffPosition(note,p.clef)),positions);
@@ -66,7 +66,7 @@ test('signature placement fixtures follow the actual letter order in every clef'
     treble: { sharp:[8,5,9,6,3,7,4],flat:[4,7,3,6,2,5,1] }, bass:{sharp:[6,3,7,4,1,5,2],flat:[2,5,1,4,0,3,-1]},
     alto:{sharp:[7,4,8,5,2,6,3],flat:[3,6,2,5,1,4,0]},tenor:{sharp:[2,6,3,7,4,8,5],flat:[5,8,4,7,3,6,2]},
   };
-  assert.deepEqual(keyPositions,expected);
+  assert.deepEqual(keyPositions,{...expected,"treble-8":expected.treble});
 });
 test('all instrument written-to-concert fixtures preserve sign and octave', () => {
   const expected = [60,60,60,60,58,51,58,53,60,60,60,60,60,60,48];

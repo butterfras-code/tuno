@@ -1,6 +1,6 @@
 import { el } from '../../../shared/ui/components.ts';
 import { control, titleCase } from './preset-picker.ts';
-import { clefs, instruments, presets, stringInstruments, normalizePreset } from '../domain/presets.ts';
+import { clefs, instruments, presets, vocalRanges, stringInstruments, normalizePreset } from '../domain/presets.ts';
 import type { Clef } from '../domain/notation.ts';
 import { renderStaff, renderRangeStaff } from './staff.ts';
 import { C_MAJOR, parsePitch, diatonic, chromatic } from '../domain/notation.ts';
@@ -38,7 +38,7 @@ export type CopyPlayers = () => readonly { id: string; name: string; preset: Pre
 
 /** Guided visual range and exercise chooser. */
 export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true) {
-  let screen: 'home' | 'Clef' | 'Instrument' | 'Custom' | 'Presets' | 'Adaptive' | 'Players' = 'home';
+  let screen: 'home' | 'Clef' | 'Instrument' | 'Custom' | 'Presets' | 'Adaptive' | 'Players' | 'Vocal' = 'home';
   let contextName: string | undefined;
   let myPresets = false;
   let selectedClef: Clef = 'treble';
@@ -62,7 +62,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   trigger.setAttribute('aria-haspopup','dialog');
   const stepHeading = el('h4','range-picker-step'); stepHeading.hidden = true;
   const header = el('div','picker-header');
-  const back = control('←',() => show(screen === 'Adaptive' ? 'Presets' : screen === 'Presets' ? myPresets ? 'home' : selectedInstrument ? 'Instrument' : 'Clef' : 'home')); back.setAttribute('aria-label','Back to range options'); back.hidden = true;
+  const back = control('←',() => show(screen === 'Adaptive' ? 'Presets' : screen === 'Presets' ? myPresets ? 'home' : selectedInstrument?.id.startsWith('vocal-') ? 'Vocal' : selectedInstrument ? 'Instrument' : 'Clef' : 'home')); back.setAttribute('aria-label','Back to range options'); back.hidden = true;
   const close = control('×',() => dialog.close()); close.setAttribute('aria-label','Close range selection');
   header.append(back,heading,close);
   const intro = el('p','muted range-picker-intro','Select preset options or create your own.');
@@ -118,19 +118,26 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   function renderPresets() {
     presetChoices.replaceChildren();
     const available = myPresets ? custom.saved().map(p => normalizePreset(p,{legacySpellings:true})) : presets.filter(preset => selectedInstrument ? preset.instrument === selectedInstrument.id : !preset.instrument && preset.clef === selectedClef);
-    notation.hidden = !available.some(p => !p.keyless && p.key.fifths !== 0);
+    const vocal = !myPresets && selectedInstrument?.id.startsWith('vocal-');
+    notation.hidden = !!vocal || !available.some(p => !p.keyless && p.key.fifths !== 0);
     updateNotation();
     if (!myPresets && selectedInstrument && stringIds.has(selectedInstrument.id)) available.sort((a,b) => diatonic(a.pool[0]!)-diatonic(b.pool[0]!));
     emptyPresets.hidden = available.length > 0;
     emptyPresets.textContent = available.length ? '' : myPresets ? 'No saved presets yet.' : `Range presets for ${selectedInstrument!.name} are coming soon.`;
+    let lastLevel = '';
     for (const preset of available) {
       const ordered = [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
       const low = ordered[0]!, high = ordered.at(-1)!;
+      const level = preset.name.split(' — ')[1]?.split(' in ')[0] ?? '';
+      if (vocal && level !== lastLevel) {
+        presetChoices.append(el('h4','vocal-level',level)); lastLevel = level;
+      }
       const tile = control('',() => {
+        if (vocal) { selectPreset(preset.id,false,true); dialog.close(); return; }
         if (!allowAdaptive) { selectPreset(preset.id,false,showSignature); dialog.close(); return; }
         pendingPreset = preset.id; pendingName.textContent = preset.name; show('Adaptive'); });
       tile.classList.add('range-picker-choice'); tile.dataset.presetId = preset.id;
-      tile.append(el('strong','',myPresets ? preset.name : preset.name.split(' — ')[1] ?? preset.name),renderRangeStaff(low,high,preset.clef,preset.key,preset.keyless,showSignature));
+      tile.append(el('strong','',myPresets ? preset.name : preset.name.split(' — ')[1] ?? preset.name),renderRangeStaff(low,high,preset.clef,preset.key,preset.keyless,!!vocal || showSignature));
       presetChoices.append(tile);
     }
   }
@@ -176,15 +183,25 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     }
     playerPanel.replaceChildren(players.length ? options : el('p','muted','Add another player to copy their notes.'));
   }
-  const panels = { home, Clef: clefPanel, Instrument: instrumentPanel, Custom: customPanel, Presets: presetPanel, Adaptive: adaptivePanel, Players: playerPanel };
+  const voices = el('div','range-picker-choices');
+  for (const {name} of vocalRanges) {
+    const tile = control(name,() => {
+      myPresets = false; selectedInstrument = {id:'vocal-' + name.toLowerCase(),name};
+      renderPresets(); show('Presets');
+    });
+    tile.classList.add('range-picker-choice'); voices.append(tile);
+  }
+  const vocalChoice = control('Vocal',() => show('Vocal'));
+  vocalChoice.classList.add('range-picker-choice');
+  const panels = { home, Vocal: voices, Clef: clefPanel, Instrument: instrumentPanel, Custom: customPanel, Presets: presetPanel, Adaptive: adaptivePanel, Players: playerPanel };
   function show(nextScreen: keyof typeof panels, focus = true) {
     screen = nextScreen;
     dialog.dataset.screen = screen;
     for (const [name,panel] of Object.entries(panels)) panel.hidden = name !== screen;
-    const stepTitle = {home:'Select range',Clef:'Choose a clef',Instrument:'Choose an instrument',Custom:'Custom range',Presets:myPresets ? 'My Presets' : `${selectedInstrument?.name ?? titleCase(selectedClef)} presets`,Adaptive:'Let Uno add new notes?',Players:'Copy from player'}[screen];
+    const stepTitle = {home:'Select range',Clef:'Choose a clef',Instrument:'Choose an instrument',Vocal:'Choose a voice',Custom:'Custom range',Presets:myPresets ? 'My Presets' : `${selectedInstrument?.name ?? titleCase(selectedClef)} presets`,Adaptive:'Let Uno add new notes?',Players:'Copy from player'}[screen];
     heading.textContent = contextName ? `Choose Notes for ${contextName}` : stepTitle;
     stepHeading.textContent = stepTitle; stepHeading.hidden = !contextName || screen === 'home';
-    back.setAttribute('aria-label',screen === 'Adaptive' ? 'Back to presets' : screen === 'Presets' ? myPresets ? 'Back to range options' : selectedInstrument ? 'Back to instruments' : 'Back to clefs' : 'Back to range options');
+    back.setAttribute('aria-label',screen === 'Adaptive' ? 'Back to presets' : screen === 'Presets' ? myPresets ? 'Back to range options' : selectedInstrument?.id.startsWith('vocal-') ? 'Back to voices' : selectedInstrument ? 'Back to instruments' : 'Back to clefs' : 'Back to range options');
     back.hidden = screen === 'home'; dialog.scrollTop = 0;
     if (dialog.open) position();
     if (focus) heading.focus();
@@ -204,7 +221,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
         shortcut.append(instrumentIcon(asset),caption); shortcuts.append(shortcut);
       }
       group.addEventListener('click',event => { if (!(event.target as Element).closest('button')) { renderInstruments(); show('Instrument'); } });
-      group.append(shortcuts,el('strong','','Instrument')); choices.append(group);
+      group.append(shortcuts,el('strong','','Instrument')); choices.append(group,vocalChoice);
       continue;
     }
     const tile = control('',() => { if (name === 'Custom') customEditor.load(custom.current(),custom.showKeySignature()); show(name); });
@@ -238,7 +255,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     icon.querySelector('path')!.setAttribute('d','M24 22h30v34H24Z M40 22V8H10v34h14');
     copyChoice.append(icon,el('strong','','Copy from player')); choices.append(copyChoice);
   }
-  dialog.append(header,stepHeading,home,clefPanel,instrumentPanel,customPanel,presetPanel,adaptivePanel,playerPanel); show('home',false);
+  dialog.append(header,stepHeading,home,voices,clefPanel,instrumentPanel,customPanel,presetPanel,adaptivePanel,playerPanel); show('home',false);
   function position() {
     const scale = dialog.getBoundingClientRect().width / dialog.offsetWidth || 1;
     if (window.matchMedia('(max-width: 600px)').matches) {

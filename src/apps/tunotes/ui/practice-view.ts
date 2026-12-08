@@ -10,7 +10,8 @@ import { activitySetup } from './activity-setup.ts';
 import { challengeScene } from './challenge-scene.ts';
 import { defaultTimed, Challenge } from '../engine/challenge.ts';
 import { challengeSetup } from './challenge-setup.ts';
-import { activePool, recommendation } from '../engine/adaptive.ts';
+import { movableReady } from '../domain/solfege.ts';
+import { activePool, expansionPlan, recommendation } from '../engine/adaptive.ts';
 import { notePreview } from './note-preview.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
@@ -22,7 +23,7 @@ import { onUnmount } from '../../../shared/ui/unmount.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { presetSetup, localData } from './setup.ts';
 import { clefForPitch } from '../domain/presets.ts';
-import { pitchLabel } from '../domain/notation.ts';
+import { spelling, pitchLabel } from '../domain/notation.ts';
 import type { Letter } from '../domain/notation.ts';
 import { Practice, PressGate } from '../engine/practice.ts';
 import type { ContinueAfter, PromptToken } from '../engine/practice.ts';
@@ -129,7 +130,11 @@ export function practiceView(store: NotesStore, shared = false) {
   refreshPreferences(); refreshSettingsSummary();
   let shownPresetId = store.data.configuration.presetId;
   const answers = noteEntry((answer, token) => submit(answer, token), {
-    fingering: true, shared, onMethodChange: () => { resetGestures(); queueMicrotask(showFingeringTip); },
+    movableDoAllowed: preset => {
+      const active = setup.hidden ? session : undefined;
+      return movableReady(preset,(active?.adaptive ?? useAdaptation) ? expansionPlan(active?.preset ?? preset) : []);
+    },
+    fingering: true, shared, onMethodChange: () => { resetGestures(); queueMicrotask(() => { if (session && !play.hidden) render(); showFingeringTip(); }); },
     currentPitch: () => session?.inputPitch, timedPrompts: () => Boolean(session?.auto),
     guidance: () => { try { return storage ? storage.getItem(guidanceKey) !== 'false' : keyboardGuidance; } catch { return keyboardGuidance; } }, showKeySignature: () => store.data.configuration.showKeySignature,
     disableGuidance: () => setGuidance(false),
@@ -293,7 +298,8 @@ export function practiceView(store: NotesStore, shared = false) {
     }
     const countingInLocked = Boolean(session.auto && session.countingIn && !session.inputOpen);
     staff.classList.toggle('staff-counting-in', countingInLocked);
-    answers.hint(countingInLocked ? 'Count in — get ready…' : undefined);
+    const solfege = answers.isSolfege;
+    answers.hint(solfege && !countingInLocked ? (session.preset.keyless ? 'No key signature' : spelling(session.preset.key.tonic) + ' major') + ' · Tap a syllable or press 1–7.' : countingInLocked ? 'Count in — get ready…' : undefined);
     answerNotice.mount(staff.querySelector('svg')!);
     if (paused || waiting) answerNotice.clear();
     staff.hidden = !isChallenge && paused;
@@ -365,7 +371,7 @@ export function practiceView(store: NotesStore, shared = false) {
     await store.refresh();
     startControl.setDisabled(false);
     if (disposed) return;
-    const preset = selected(); if (!preset) return;
+    const preset = selected(); if (!preset || answers.isSolfege && !answers.solfege?.ready) return;
     const rules = activity === 'challenge' ? rulesUI.read() : undefined;
     if (activity === 'challenge' && !rules) return;
     if (!presetsUI.saveConfiguration(pace === 'click')) return;
@@ -401,6 +407,12 @@ export function practiceView(store: NotesStore, shared = false) {
   startButton.classList.add('control--primary');
   const startControl = startInputControl(startButton, answers);
   startControl.setDisabled(!selected());
+  const scopeHint = el('p','muted','Movable Do needs a diatonic major range. Use Choose Notes to select a keyed preset or set a major key in Custom. Keep the range if adaptive notes would add accidentals.');
+  setup.append(scopeHint);
+  answers.onInputChange(() => {
+    scopeHint.hidden = !answers.isSolfege || !!answers.solfege?.ready;
+    if (!setup.hidden) startButton.disabled = !selected() || !scopeHint.hidden;
+  });
   syncSetupInput();
   presetsUI.onChange(() => { startControl.setDisabled(!selected()); refreshPreferences(); refreshSettingsSummary(); syncSetupInput(); });
   setupUI.action(startControl.node);
@@ -433,7 +445,7 @@ export function practiceView(store: NotesStore, shared = false) {
       if (event.key === 'Escape') answers.heldKeydown(event);
       return;
     }
-    if (answers.isMusicalKeyboard) return;
+    if (answers.syllableKey(event,fresh) || answers.isMusicalKeyboard) return;
     if (answers.isFingering) { answers.heldKeydown(event); return; }
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); if (fresh) arrows.add(event.key); showModifier(); return; }
     const letter = event.key.toUpperCase();

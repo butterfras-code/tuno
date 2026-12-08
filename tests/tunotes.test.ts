@@ -18,6 +18,7 @@ test('written spelling preserves enharmonics and octave identity', () => {
 });
 test('all four natural staff fixtures and middle C anchors', () => {
   const fixtures: Record<Clef, string[]> = {
+    'treble-8': ['E3','F3','G3','A3','B3','C4','D4','E4','F4'],
     treble: ['E4','F4','G4','A4','B4','C5','D5','E5','F5'],
     bass: ['G2','A2','B2','C3','D3','E3','F3','G3','A3'],
     alto: ['F3','G3','A3','B3','C4','D4','E4','F4','G4'],

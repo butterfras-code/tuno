@@ -169,6 +169,7 @@ export function memoryView(store: NotesStore) {
   function describe(answer: NoteAnswer) {
     if (!('kind' in answer)) return spelling(answer);
     if (answer.kind === 'keyboard') return answer.matchOctave ? noteName(answer.note) : noteName(answer.note).replace(/-?\d+$/, '');
+    if (answer.kind === 'solfege') return answer.syllable;
     const held = parseFingering(answer.code);
     const labels = entry.inputFingering?.fingers.filter(f => held.fingers[f.position].length).map(f => f.label) ?? [];
     return labels.length ? 'fingering ' + labels.join(' + ') : 'open fingering';

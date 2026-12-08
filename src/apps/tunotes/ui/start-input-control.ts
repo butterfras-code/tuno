@@ -4,7 +4,7 @@ import type { InputMode, noteEntry } from './note-entry.ts';
 
 type EntryController = ReturnType<typeof noteEntry>;
 type InputController = Pick<EntryController, 'allowMic' | 'getInputState' | 'setMethod' | 'selectInstrument'>
-  & Partial<Pick<EntryController, 'onInputChange' | 'setMicTransposition' | 'toggleMic'>>;
+  & Partial<Pick<EntryController, 'solfege' | 'onInputChange' | 'setMicTransposition' | 'toggleMic'>>;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -41,8 +41,8 @@ const MIC_PATHS = [
 ];
 
 function modeIcon(mode: InputMode, large = false): HTMLElement | SVGSVGElement {
-  if (mode === 'names') {
-    const badge = el('span', `input-abc-glyph${large ? ' input-abc-glyph--tile' : ''}`, 'ABC');
+  if (mode === 'names' || mode === 'solfege') {
+    const badge = el('span', `input-abc-glyph${large ? ' input-abc-glyph--tile' : ''}`, mode === 'names' ? 'ABC' : 'Do');
     badge.setAttribute('aria-hidden', 'true');
     return badge;
   }
@@ -100,7 +100,8 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   micTileDot.setAttribute('aria-hidden', 'true');
   micTileDot.hidden = true;
 
-  for (const [mode, label] of [['names', 'Names'], ['instrument', 'Fingering'], ['mic', 'Mic']] as const) {
+  for (const [mode, label] of [['names', 'Names'], ['solfege','Solfège'], ['instrument', 'Fingering'], ['mic', 'Mic']] as const) {
+    if (mode === 'solfege' && !entry.solfege) continue;
     const tile = el('button', 'control input-mode-tile');
     tile.type = 'button';
     tile.dataset.inputTile = mode;
@@ -115,6 +116,18 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
     tiles.append(tile);
   }
 
+  const systems = el('div','input-popover-panel');
+  const systemChoices = el('div','segments');
+  systemChoices.setAttribute('role','group'); systemChoices.setAttribute('aria-label','Solfège system');
+  for (const value of ['fixed','movable'] as const) {
+    const button = el('button','control',value === 'fixed' ? 'Fixed Do' : 'Movable Do');
+    button.type = 'button'; button.dataset.system = value;
+    button.onclick = () => entry.solfege?.setSystem(value);
+    systemChoices.append(button);
+  }
+  const systemHint = el('p','input-popover-note');
+  systems.append(systemChoices,systemHint);
+  if (entry.solfege) tiles.dataset.count = '4';
   // Names panel (real keyboard shortcuts from practice-view.ts)
   const namesPanel = el('div', 'input-popover-panel');
   const namesNote = el('p', 'input-popover-note');
@@ -187,7 +200,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   if (options?.micInstructions) micPanel.append(el('p', 'input-popover-note', options.micInstructions));
   else micPanel.append(transField, micBox);
 
-  popover.append(head, tiles, namesPanel, instPanel, micPanel);
+  popover.append(head, tiles, systems, namesPanel, instPanel, micPanel);
   node.append(startButton, toggle, popover);
 
   function positionPopover() {
@@ -245,7 +258,13 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
     }
 
     toggle.classList.toggle('is-live', isLive);
-    if (state.mode === 'names') {
+    systems.hidden = state.mode !== 'solfege';
+    for (const button of systemChoices.querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.system === entry.solfege?.system));
+    systemHint.textContent = entry.solfege?.ready ? (entry.solfege.system === 'fixed' ? 'Fixed Do follows the note letter, including accidentals.' : 'Movable Do follows the written major key.') + ' Press 1–7 for Do through Ti.' : 'Movable Do uses diatonic major notes. In Choose Notes → Custom, select a key signature and use only its notes.';
+    if (state.mode === 'solfege') {
+      metaSpan.hidden = false; metaSpan.textContent = entry.solfege?.system === 'fixed' ? 'Fixed Do' : 'Movable Do';
+      toggle.setAttribute('aria-label','Input method: Solfège, ' + metaSpan.textContent);
+    } else if (state.mode === 'names') {
       metaSpan.hidden = true;
       metaSpan.replaceChildren();
       toggle.setAttribute('aria-label', 'Input method: Note Names');

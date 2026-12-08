@@ -122,13 +122,14 @@ export function customConfigurator(changed: () => void, idPrefix = '') {
   body.append(notice);
   const source = (id: string, name: string): PresetSource => ({id,name,editorVersion:2,clef:available[0]!,range:endpoints.map(e => pitchLabel(e.pitch).replace('♯','#').replace('♭','b')) as [string,string],content,key:keySignature(key.value),accidentals:'key-only',modifiers:[...modifiers],availableClefs:[...available],endpointClefs:endpoints.map(e => e.clef) as [Clef,Clef]});
   const load = (p: PresetSource) => {
-    content = p.content; modifiers = [...modifiersFor(p)]; available = [...p.availableClefs ?? [p.clef]]; explicitClefs = p.editorVersion === 2; firstClefChange = undefined;
+    const editableClef = p.clef === 'treble-8' ? 'bass' : p.clef;
+    content = p.content; modifiers = [...modifiersFor(p)]; available = [...p.availableClefs ?? [editableClef]]; explicitClefs = p.editorVersion === 2; firstClefChange = undefined;
     let bounds = p.range;
     if (p.editorVersion !== 2) { // Preserve the old ledger-clipped extent when opening it in the graphical editor.
       const pool = [...normalizePreset(p,{legacySpellings:true}).pool].sort((a,b) => diatonic(a)-diatonic(b) || a.accidental-b.accidental);
       bounds = [pitchLabel(pool[0]!),pitchLabel(pool.at(-1)!)];
     }
-    endpoints[0].set(bounds[0],p.endpointClefs?.[0] ?? p.clef); endpoints[1].set(bounds[1],p.endpointClefs?.[1] ?? p.clef);
+    endpoints[0].set(bounds[0],p.endpointClefs?.[0] ?? editableClef); endpoints[1].set(bounds[1],p.endpointClefs?.[1] ?? editableClef);
     const name = keyName(p.key ?? keySignature('C'));
     if (![...key.options].some(o => o.value === name)) { const option = el('option','',`${spelling(keySignature(name).tonic)} major (saved)`); option.value = name; key.append(option); }
     key.value = name; notice.textContent = ''; syncLimits(); update();

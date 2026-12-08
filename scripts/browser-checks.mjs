@@ -30,6 +30,7 @@ export const browserChecks = [
   { file: 'notes-guidance-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-feedback-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-range-picker-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'notes-solfege-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-saved-presets-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-configurator-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-preset-preview-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

@@ -19,7 +19,7 @@ export function playablePreset(preset: Preset | undefined, input: string): Prese
   return pool.length === preset.pool.length ? preset : { ...preset, pool };
 }
 export function normalizePreset(source: PresetSource, options: { legacySpellings?: boolean } = {}): Preset {
-  if (!source.id || !source.name || !['treble', 'bass', 'alto', 'tenor'].includes(source.clef)) throw new Error('Preset needs an ID, name and supported clef.');
+  if (!source.id || !source.name || !['treble', 'bass', 'alto', 'tenor', 'treble-8'].includes(source.clef)) throw new Error('Preset needs an ID, name and supported clef.');
   if (!['lines', 'spaces', 'lines-and-spaces'].includes(source.content)) throw new Error('Choose lines, spaces or both.');
   const low = parsePitch(source.range[0]), high = parsePitch(source.range[1]);
   if (diatonic(low) > diatonic(high) || chromatic(low) > chromatic(high)) throw new Error('Lowest note must not be above highest note.');
@@ -76,10 +76,11 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
   const keyless = source.keyless || source.editorVersion === 2 && !source.modifiers!.includes('key');
   return Object.freeze({ ...source, ...graphical, ...(keyless ? { keyless: true } : {}), accidentals: policy, range: Object.freeze([...source.range]) as readonly [string, string], version: 1, key, pool: Object.freeze(pool) });
 }
-export const clefs = ['treble','bass','alto','tenor'] as const;
+export const clefs: readonly Clef[] = ['treble','bass','alto','tenor'];
 /** Stable assignment keeps each note in the most readable enabled clef. */
 export function clefForPitch(source: PresetSource, pitch: WrittenPitch): Clef {
-  const enabled = source.availableClefs ?? [source.clef];
+  if (!source.availableClefs) return source.clef;
+  const enabled = source.availableClefs;
   return clefs.filter(c => enabled.includes(c)).sort((a,b) => {
     const pa = staffPosition(pitch,a), pb = staffPosition(pitch,b);
     return ledgerPositions(pa).length - ledgerPositions(pb).length || Math.abs(pa-4) - Math.abs(pb-4);
@@ -249,7 +250,38 @@ for (const i of instruments) {
 }
 export const instrumentPresets = instruments.map((i: InstrumentDefinition) => instrumentPreset(i,{ ...i.ranges.start, id: 'starter', name: i.ranges.start.name ?? 'Big 5' }));
 export const instrumentRangePresets = instruments.flatMap(i => (i.ranges.levels ?? []).map(level => instrumentPreset(i,level)));
-export const presets: readonly Preset[] = Object.freeze([...staffPresets, ...ledgerPresets, ...instrumentPresets, ...instrumentRangePresets]);
+// https://www.uiltexas.org/music/concert-sight-reading/choir-sight-reading-criteria
+// Endpoints are sounding pitches. The tenor octave clef places E3 on the bottom line.
+export const vocalRanges = [
+  {name:'Soprano', clef:'treble', parts:['Sop. I','Sop. I','Sop. I'], ranges:[['D4','E5'],['D4','E5'],['C4','F5']]},
+  {name:'Alto', clef:'treble', parts:['Alto','Alto','Alto'], ranges:[['C4','C5'],['C4','C5'],['A3','C5']]},
+  {name:'Tenor', clef:'treble-8', parts:['Ten. I','Ten. I','Ten. I'], ranges:[['A3','F#4'],['A3','F#4'],['E3','F4']]},
+  {name:'Bass', clef:'bass', parts:['Bass 2','Bass','Bass'], ranges:[['C3','B3'],['C3','B3'],['Ab2','C4']]},
+] as const;
+const uilKeys = [['F','G'],['F','G'],['Bb','F','C','G','D']] as const;
+export const vocalPresets = vocalRanges.flatMap(voice => uilKeys.flatMap((keys,index) => keys.map(name => {
+  const key = keySignature(name);
+  const [low,high] = voice.ranges[index]!.map(parsePitch) as [WrittenPitch,WrittenPitch];
+  // Resolve to in-key endpoints before normalizing an exact range (which preserves
+  // explicitly spelled endpoints, including chromatic ones in instrumental presets).
+  const boundary = (limit: WrittenPitch, direction: 1 | -1) => {
+    const position = staffPosition(limit,voice.clef);
+    let pitch = {...limit,accidental:keyAccidental(limit.letter,key)};
+    if (direction * (chromatic(pitch) - chromatic(limit)) < 0) {
+      const adjacent = pitchAt(position + direction,voice.clef);
+      pitch = {...adjacent,accidental:keyAccidental(adjacent.letter,key)};
+    }
+    return pitchLabel(pitch).replace('♭','b').replace('♯','#');
+  };
+  const range = [boundary(low,1),boundary(high,-1)] as const;
+  const instrument = 'vocal-' + voice.name.toLowerCase();
+  return normalizePreset({
+    id: instrument + '-uil-' + (index+1) + '-' + name.toLowerCase(),
+    name: voice.name + ' — UIL ' + (index+1) + ' in ' + spelling(key.tonic),
+    clef: voice.clef, instrument, range, exactRange:true, content:'lines-and-spaces', key,
+  });
+})));
+export const presets: readonly Preset[] = Object.freeze([...staffPresets, ...ledgerPresets, ...instrumentPresets, ...instrumentRangePresets, ...vocalPresets]);
 if (new Set(presets.map(p => p.id)).size !== presets.length) throw new Error('Duplicate catalog preset IDs.');
 export const defaultPreset = presets[2]!;
 export function fingerprint(p: Preset, adaptive = false, activity: 'practice' | 'challenge' = 'practice') {

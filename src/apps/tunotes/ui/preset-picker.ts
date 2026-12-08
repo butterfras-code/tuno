@@ -1,7 +1,8 @@
+import { renderRangeStaff } from './staff.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
-import { clefs, instruments, presets } from '../domain/presets.ts';
+import { clefs, instruments, vocalRanges, presets } from '../domain/presets.ts';
 import type { PresetSource } from '../domain/presets.ts';
 
 export const titleCase = (text: string) => text[0]!.toUpperCase() + text.slice(1);
@@ -41,7 +42,7 @@ export function presetPicker(customs: () => readonly PresetSource[], select: (id
   signature.addEventListener('change',() => { preview?.notation.preview(signature.checked); position(); });
   notation.append(signature,el('span','','Show key signature'));
   notation.hidden = !preview;
-  let step = 0, category: 'clef' | 'instrument' = 'clef', item = '';
+  let step = 0, category: 'clef' | 'instrument' | 'vocal' = 'clef', item = '';
   const back = control('← Back',() => { step--; render(); });
   header.append(back,heading,close); dialog.append(rangePreview,header,trail,choices,notation,footer);
   const markSelection = () => {
@@ -52,12 +53,14 @@ export function presetPicker(customs: () => readonly PresetSource[], select: (id
     pendingId = id; preview!.select(id); markSelection(); position();
   };
   const render = () => {
-    choices.replaceChildren(); back.hidden = step === 0;
-    heading.textContent = ['Choose a preset', category === 'clef' ? 'Choose a clef' : 'Choose an instrument', 'Choose a level'][step]!;
-    trail.textContent = step === 0 ? 'Start with a clef or an instrument.' : `${titleCase(category)}${step === 2 ? ` › ${category === 'clef' ? titleCase(item) : instruments.find(i => i.id === item)!.name}` : ''} · Step ${step + 1} of 3`;
+    choices.replaceChildren();
+    choices.classList.toggle('vocal-cards',category === 'vocal' && step === 2);
+    back.hidden = step === 0;
+    heading.textContent = ['Choose a preset', category === 'clef' ? 'Choose a clef' : category === 'vocal' ? 'Choose a voice' : 'Choose an instrument', 'Choose a level'][step]!;
+    trail.textContent = step === 0 ? 'Choose a clef, instrument or voice.' : `${titleCase(category)}${step === 2 ? ` › ${category === 'clef' ? titleCase(item) : category === 'vocal' ? titleCase(item.slice(6)) : instruments.find(i => i.id === item)!.name}` : ''} · Step ${step + 1} of 3`;
     if (step === 0) {
       const categories = el('div','picker-categories');
-      for (const value of ['clef','instrument'] as const) categories.append(control(titleCase(value),() => { category = value; step = 1; render(); }));
+      for (const value of ['clef','instrument','vocal'] as const) categories.append(control(titleCase(value),() => { category = value; step = 1; render(); }));
       choices.append(categories);
       if (allowCreateCustom) choices.append(control('＋ Create custom',() => choose('custom')));
       if (customs().length) {
@@ -65,11 +68,21 @@ export function presetPicker(customs: () => readonly PresetSource[], select: (id
         for (const p of customs()) { const choice = control(p.name,() => choose(p.id)); choice.dataset.presetId = p.id; choices.append(choice); }
       }
     } else if (step === 1) {
-      for (const option of category === 'clef' ? clefs.map(c => ({id:c,name:titleCase(c)})) : instruments) choices.append(control(option.name,() => { item = option.id; step = 2; render(); }));
+      for (const option of category === 'clef' ? clefs.map(c => ({id:c,name:titleCase(c)})) : category === 'vocal' ? vocalRanges.map(v => ({id:'vocal-'+v.name.toLowerCase(),name:v.name})) : instruments) choices.append(control(option.name,() => { item = option.id; step = 2; render(); }));
     } else {
+      let lastLevel = '';
       for (const p of presets.filter(p => category === 'clef' ? !p.instrument && p.clef === item : p.instrument === item)) {
-        const choice = control(p.name.split(' — ')[1] ?? p.name,() => choose(p.id));
+        const choice = control(p.name.split(' — ')[1] ?? p.name,() => {
+          if (category !== 'vocal') { choose(p.id); return; }
+          rollback = undefined; dialog.close(); select(p.id); preview?.notation.apply(true);
+        });
         choice.dataset.presetId = p.id;
+        if (category === 'vocal') {
+          const level = p.name.split(' — ')[1]!.split(' in ')[0]!;
+          if (level !== lastLevel) { choices.append(el('h4','vocal-level',level)); lastLevel = level; }
+          choice.append(renderRangeStaff(p.pool[0]!,p.pool.at(-1)!,p.clef,p.key,false,true));
+          choices.append(choice); continue;
+        }
         choice.append(el('small','muted',`${pitchLabel(p.pool[0]!)} – ${pitchLabel(p.pool.at(-1)!)}`)); choices.append(choice);
       }
     }
