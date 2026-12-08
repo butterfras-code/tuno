@@ -1,3 +1,4 @@
+import { ensembleIcons, instrumentIcon, voiceIcon } from './catalog-icons.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { control, titleCase } from './preset-picker.ts';
 import { clefs, instruments, presets, vocalRanges, stringInstruments, normalizePreset } from '../domain/presets.ts';
@@ -28,12 +29,6 @@ const instrumentIcons: Readonly<Record<string,string>> = {
   'F Horn': hornIcon, Trombone: tromboneIcon, 'Tuba (bass clef)': tubaIcon, 'Euphonium (bass clef)': euphoniumIcon,
   Violin: violinIcon, Viola: violinIcon, Cello: celloIcon, 'Double bass': celloIcon, Xylophone: xylophoneIcon,
 };
-function instrumentIcon(asset: string) {
-  const icon = el('span','range-picker-instrument-icon'); icon.setAttribute('aria-hidden','true');
-  icon.style.maskImage = `url(${JSON.stringify(asset)})`;
-  return icon;
-}
-
 export type CopyPlayers = () => readonly { id: string; name: string; preset: PresetSource }[];
 
 /** Guided visual range and exercise chooser. */
@@ -66,7 +61,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   const close = control('×',() => dialog.close()); close.setAttribute('aria-label','Close range selection');
   header.append(back,heading,close);
   const intro = el('p','muted range-picker-intro','Select preset options or create your own.');
-  const choices = el('div','range-picker-choices');
+  const choices = el('div','range-picker-choices range-picker-home');
   const home = el('div'); home.append(intro,choices);
   const clefPanel = el('div','range-picker-panel');
   const clefChoices = el('div','range-picker-choices range-picker-clefs');
@@ -183,16 +178,18 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     }
     playerPanel.replaceChildren(players.length ? options : el('p','muted','Add another player to copy their notes.'));
   }
-  const voices = el('div','range-picker-choices');
-  for (const {name} of vocalRanges) {
-    const tile = control(name,() => {
+  const voices = el('div','range-picker-choices range-picker-instruments');
+  for (const voice of vocalRanges) {
+    const {name} = voice;
+    const tile = control('',() => {
       myPresets = false; selectedInstrument = {id:'vocal-' + name.toLowerCase(),name};
       renderPresets(); show('Presets');
     });
-    tile.classList.add('range-picker-choice'); voices.append(tile);
+    tile.append(voiceIcon(voice),el('span','',name)); tile.classList.add('range-picker-choice'); voices.append(tile);
   }
-  const vocalChoice = control('Vocal',() => show('Vocal'));
+  const vocalChoice = control('',() => show('Vocal'));
   vocalChoice.classList.add('range-picker-choice');
+  vocalChoice.append(instrumentIcon(ensembleIcons.Vocal),el('strong','','Vocal'));
   const panels = { home, Vocal: voices, Clef: clefPanel, Instrument: instrumentPanel, Custom: customPanel, Presets: presetPanel, Adaptive: adaptivePanel, Players: playerPanel };
   function show(nextScreen: keyof typeof panels, focus = true) {
     screen = nextScreen;
@@ -211,17 +208,13 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   };
   for (const name of ['Clef','Instrument','Custom'] as const) {
     if (name === 'Instrument') {
-      const group = el('div','range-picker-instrument-entry'); group.setAttribute('role','group'); group.setAttribute('aria-label','Instrument');
-      const shortcuts = el('div','range-picker-instrument-shortcuts');
       for (const [filter,asset] of [['Band',trumpetIcon],['Orchestra',violinIcon]] as const) {
-        const shortcut = control('',() => { ensemble = filter; renderInstruments(); show('Instrument'); });
-        shortcut.classList.add('range-picker-instrument-target'); shortcut.setAttribute('aria-label',`${filter} instruments`);
-        shortcut.dataset.ensemble = filter;
-        const caption = el('span','range-picker-instrument-label',filter); caption.setAttribute('aria-hidden','true');
-        shortcut.append(instrumentIcon(asset),caption); shortcuts.append(shortcut);
+        const card = control('',() => { ensemble = filter; renderInstruments(); show('Instrument'); });
+        card.classList.add('range-picker-choice'); card.setAttribute('aria-label',filter+' instruments');
+        card.dataset.ensemble = filter;
+        card.append(instrumentIcon(asset),el('strong','',filter)); choices.append(card);
       }
-      group.addEventListener('click',event => { if (!(event.target as Element).closest('button')) { renderInstruments(); show('Instrument'); } });
-      group.append(shortcuts,el('strong','','Instrument')); choices.append(group,vocalChoice);
+      choices.append(vocalChoice);
       continue;
     }
     const tile = control('',() => { if (name === 'Custom') customEditor.load(custom.current(),custom.showKeySignature()); show(name); });

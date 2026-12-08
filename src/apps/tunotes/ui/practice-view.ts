@@ -23,7 +23,7 @@ import { onUnmount } from '../../../shared/ui/unmount.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { presetSetup, localData } from './setup.ts';
 import { clefForPitch } from '../domain/presets.ts';
-import { spelling, pitchLabel } from '../domain/notation.ts';
+import { pitchLabel } from '../domain/notation.ts';
 import type { Letter } from '../domain/notation.ts';
 import { Practice, PressGate } from '../engine/practice.ts';
 import type { ContinueAfter, PromptToken } from '../engine/practice.ts';
@@ -299,7 +299,7 @@ export function practiceView(store: NotesStore, shared = false) {
     const countingInLocked = Boolean(session.auto && session.countingIn && !session.inputOpen);
     staff.classList.toggle('staff-counting-in', countingInLocked);
     const solfege = answers.isSolfege;
-    answers.hint(solfege && !countingInLocked ? (session.preset.keyless ? 'No key signature' : spelling(session.preset.key.tonic) + ' major') + ' · Tap a syllable or press 1–7.' : countingInLocked ? 'Count in — get ready…' : undefined);
+    answers.hint(solfege && !countingInLocked ? answers.solfege.context + ' · Tap a syllable or press 1–7.' : countingInLocked ? 'Count in — get ready…' : undefined);
     answerNotice.mount(staff.querySelector('svg')!);
     if (paused || waiting) answerNotice.clear();
     staff.hidden = !isChallenge && paused;
@@ -371,7 +371,7 @@ export function practiceView(store: NotesStore, shared = false) {
     await store.refresh();
     startControl.setDisabled(false);
     if (disposed) return;
-    const preset = selected(); if (!preset || answers.isSolfege && !answers.solfege?.ready) return;
+    const preset = selected(); if (!preset) return;
     const rules = activity === 'challenge' ? rulesUI.read() : undefined;
     if (activity === 'challenge' && !rules) return;
     if (!presetsUI.saveConfiguration(pace === 'click')) return;
@@ -407,12 +407,6 @@ export function practiceView(store: NotesStore, shared = false) {
   startButton.classList.add('control--primary');
   const startControl = startInputControl(startButton, answers);
   startControl.setDisabled(!selected());
-  const scopeHint = el('p','muted','Movable Do needs a diatonic major range. Use Choose Notes to select a keyed preset or set a major key in Custom. Keep the range if adaptive notes would add accidentals.');
-  setup.append(scopeHint);
-  answers.onInputChange(() => {
-    scopeHint.hidden = !answers.isSolfege || !!answers.solfege?.ready;
-    if (!setup.hidden) startButton.disabled = !selected() || !scopeHint.hidden;
-  });
   syncSetupInput();
   presetsUI.onChange(() => { startControl.setDisabled(!selected()); refreshPreferences(); refreshSettingsSummary(); syncSetupInput(); });
   setupUI.action(startControl.node);

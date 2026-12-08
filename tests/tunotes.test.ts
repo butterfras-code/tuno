@@ -52,7 +52,7 @@ test('six presets normalize to exact finite C-major pools', () => {
   ]);
   assert.equal(defaultPreset.id, 'treble-lines-and-spaces');
   assert.ok(presets.filter(p => !p.instrument).every(p => p.key.fifths === 0 && Object.isFrozen(p.pool)));
-  for (const range of [['F5','E4'], ['F#4','F5'], ['H4','F5']] as const) assert.throws(() => normalizePreset({ ...defaultPreset, range }));
+  for (const range of [['F5','E4'], ['F#4','F5'], ['H4','F5']] as const) assert.throws(() => normalizePreset({ ...defaultPreset, keyless:false, range }));
   assert.throws(() => normalizePreset({ ...defaultPreset, range: ['E4','E4'], content: 'spaces' }), /empty pool/);
 });
 test('bags cover every pitch per cycle and avoid boundary repeats; one-note bags terminate', () => {

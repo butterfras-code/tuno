@@ -212,14 +212,16 @@ export function memoryView(store: NotesStore) {
     if (phase === 'watch' && index === 0) entry.clearMicSubmission();
     entry.node.inert = !responding;
     entry.update(preset, token, !responding);
+    entry.hint(entry.isSolfege ? 'Repeat the notes in order. ' + entry.solfege.context : 'Repeat the notes in order.', entry.isSolfege ? 'Press 1–7 for Do through Ti.' : 'Press ↓ for ♭ or ↑ for ♯, just before or after the letter.');
     node.dataset.phase = phase;
     clock.hidden = !responding;
     staff.replaceChildren();
     stopTone();
     if (phase === 'over') {
       const failure = game.submitted ? 'Incorrect note. You entered ' + describe(game.submitted) + '.' : 'Time ran out.';
-      reason.textContent = failure + ' Expected ' + pitchLabel(game.pitch) + '.';
-      recap.textContent = 'Correct sequence: ' + sequence.map(pitchLabel).join(' → ');
+      const label = entry.isSolfege ? entry.answerLabel : pitchLabel;
+      reason.textContent = failure + ' Expected ' + label(game.pitch) + '.';
+      recap.textContent = 'Correct sequence: ' + sequence.map(label).join(' → ');
       score.textContent = 'Score ' + game.score;
       best.textContent = 'Personal best · ' + record();
       reset(); play.hidden = true; result.hidden = false; retry.disabled = false;

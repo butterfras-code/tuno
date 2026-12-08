@@ -1,4 +1,4 @@
-import { syllableFor, type DoSystem } from '../domain/solfege.ts';
+import { movableReady, syllableFor, type DoSystem } from '../domain/solfege.ts';
 import { letters } from '../domain/notation.ts';
 import { microphoneInput, type MicSnapshot } from './microphone-input.ts';
 import type { MicrophoneHoldOptions } from '../engine/microphone.ts';
@@ -66,7 +66,10 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch);
   let system: DoSystem = 'movable';
   let currentPreset: Preset | undefined;
-  const doLetter = () => method === 'solfege' ? system === 'fixed' ? 'C' : currentPreset?.key.tonic.letter : undefined;
+  const allowsMovable = options.movableDoAllowed ?? movableReady;
+  const canMove = () => !!currentPreset && allowsMovable(currentPreset);
+  const effectiveSystem = () => canMove() ? system : 'fixed';
+  const doLetter = () => method === 'solfege' ? effectiveSystem() === 'fixed' ? 'C' : currentPreset?.key.tonic.letter : undefined;
   const answers = answerControls((value,token) => {
     const tonic = doLetter();
     accept(tonic ? {kind:'solfege',syllable:syllableFor(value.letter,tonic),doLetter:tonic} : value,token);
@@ -112,7 +115,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     try {
       const savedMode = localStorage.getItem(methodStorageKey);
       if (localStorage.getItem('tunotes:do-system') === 'fixed') system = 'fixed';
-      if (options.movableDoAllowed && savedMode === 'solfege') method = savedMode;
+      if (savedMode === 'solfege') method = savedMode;
       const savedInst = instruments.find(item => item.value === localStorage.getItem(instrumentStorageKey));
       if (savedInst) { selectedInstrument = savedInst; instrumentChosen = true; }
       if (savedMode === 'mic' && allowMic) method = 'mic';
@@ -127,7 +130,6 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const methodButtons = new Map<string, HTMLButtonElement>();
   let selectorDisabled = false;
   const selectMode = (next: InputMode) => {
-    if (next === 'solfege' && !options.movableDoAllowed) return;
     if (next === 'mic' && !allowMic) next = 'names';
     if (next === 'instrument') {
       const target = selectedInstrument.instrument ? 'fingering' : 'keyboard';
@@ -169,7 +171,6 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   };
   for (const [value, title] of [['names', 'Note Names'], ['solfege','Solfège'], ['instrument', 'Instrument'], ['mic', 'Mic']] as const) {
     const button = el('button', 'control', title); button.type = 'button';
-    if (value === 'solfege' && !options.movableDoAllowed) continue;
     if (value === 'mic' && !allowMic) button.hidden = true;
     button.addEventListener('click', () => {
       if (value === 'instrument') {
@@ -440,15 +441,11 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     const active = supported && method === 'fingering';
     answers.node.hidden = active || method === 'keyboard' || method === 'mic'; fingeringPanel.hidden = !active;
     systems.hidden = method !== 'solfege';
-    if (options.movableDoAllowed) {
-      const ready = !!currentPreset && options.movableDoAllowed!(currentPreset);
-      const selector = methodButtons.get('solfege')!;
-      selector.disabled = selectorDisabled || !!lastUpdate && system === 'movable' && !ready;
-      systems.querySelectorAll('button').forEach(button => {
-        button.setAttribute('aria-pressed',String(button.dataset.system === system));
-        button.disabled = selectorDisabled || button.dataset.system === 'movable' && !ready;
-      });
-    }
+    const ready = canMove();
+    systems.querySelectorAll('button').forEach(button => {
+      button.setAttribute('aria-pressed',String(button.dataset.system === effectiveSystem()));
+      button.disabled = selectorDisabled || button.dataset.system === 'movable' && !ready;
+    });
     microphone.enable(method === 'mic');
     keyboard.node.hidden = method !== 'keyboard'; keyboard.enable(method === 'keyboard');
     for (const [value, button] of methodButtons) button.setAttribute('aria-pressed', String(value === (method === 'names' || method === 'solfege' || method === 'mic' ? method : 'instrument')));
@@ -508,11 +505,16 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     closeFingeringTip: tip.close,
     get isSolfege() { return method === 'solfege'; },
     getInputState,
-    solfege: options.movableDoAllowed ? {
-      get system() { return system; },
-      get ready() { return system === 'fixed' || !!currentPreset && options.movableDoAllowed!(currentPreset); },
+    solfege: {
+      get system() { return effectiveSystem(); },
+      get movableAvailable() { return canMove(); },
+      get context() {
+        const key = currentPreset && !currentPreset.keyless ? spelling(currentPreset.key.tonic) + ' major' : 'No key signature';
+        return key + ' · ' + (effectiveSystem() === 'fixed' ? 'Fixed Do' : 'Movable Do');
+      },
       setSystem,
-    } : undefined,
+    },
+    answerLabel(pitch: WrittenPitch) { const tonic = doLetter(); return tonic ? syllableFor(pitch.letter,tonic) : spelling(pitch); },
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
     finishAdjustingInput,
@@ -542,6 +544,10 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     get isMusicalKeyboard() { return method === 'keyboard'; },
     get inputFingering() { return supported && method === 'fingering' ? configuration : undefined; },
     get isFingering() { return supported && method === 'fingering'; },
+    syllableIndex(index: number) {
+      const tonic = doLetter();
+      if (tonic && index >= 0 && index < 7) answers.letter(letters[(letters.indexOf(tonic)+index)%7]!);
+    },
     syllableKey(event: KeyboardEvent, fresh: boolean) {
       const tonic = doLetter();
       if (!tonic || !/^[1-7]$/.test(event.key)) return false;

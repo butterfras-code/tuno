@@ -1,3 +1,5 @@
+import { movableReady } from '../domain/solfege.ts';
+import { expansionPlan } from '../engine/adaptive.ts';
 import { endRun } from './end-run.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
@@ -202,7 +204,7 @@ export function yardGuardView(store: NotesStore) {
       fingering: true,
       disableFingeringWhenLocked: true,
       allowMic: false,
-      shared: true,
+      movableDoAllowed: preset => movableReady(preset,adaptive ? expansionPlan(currentRunPreset) : []),
       submitOnPress: true,
       currentPitch: () => game?.currentPitch,
       fingeringTiming: {
@@ -276,7 +278,11 @@ export function yardGuardView(store: NotesStore) {
     const mult = poolMultiplier(preset.pool.length);
     multiplierPreview.textContent = `${preset.pool.length} notes · ${mult}× Treats (${Math.round(YARD_CONFIG.baseReward * mult)} per note)`;
   }
-  entry.onInputChange(() => { if (!game) updateRewardPreview(); });
+  entry.onInputChange(() => {
+    if (!game) updateRewardPreview();
+    else entry.hint(entry.isSolfege ? entry.solfege.context : 'Answer the highlighted note in order.',
+      entry.isSolfege ? 'Press 1–7 for Do through Ti.' : 'Press 1–6 for upgrades & abilities.');
+  });
 
   picker.onAdaptiveChoice(enabled => {
     adaptive = enabled;

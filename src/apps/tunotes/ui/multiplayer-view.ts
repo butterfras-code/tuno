@@ -1,3 +1,5 @@
+import { movableReady, type DoSystem } from '../domain/solfege.ts';
+import { expansionPlan } from '../engine/adaptive.ts';
 import { rosterIcon } from './roster-icon.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { captureRange, resolveSharedPreset } from '../sharing.ts';
@@ -98,6 +100,37 @@ export function multiplayerView(store: NotesStore) {
   const continueRound = button('Continue to round',() => { styleDialog.close(); startRound(); });
   continueRound.classList.add('control--primary');
   styleActions.append(button('Cancel',() => styleDialog.close()),continueRound);
+  const inputLabel = el('label','setting','Answer with');
+  const roundInput = el('select','control');
+  roundInput.setAttribute('aria-label','Answer with');
+  roundInput.append(new Option('Note names','names'),new Option('Solfège','solfege'));
+  inputLabel.append(roundInput);
+  let preferredSystem: DoSystem = 'movable';
+  const inputPreference = 'tunotes:multiplayer-answer-method';
+  const systemPreference = 'tunotes:do-system';
+  try {
+    if (localStorage.getItem(inputPreference) === 'solfege') roundInput.value = 'solfege';
+    if (localStorage.getItem(systemPreference) === 'fixed') preferredSystem = 'fixed';
+  } catch { /* Session-only settings. */ }
+  const systems = segments<DoSystem>('Solfège system',[['fixed','Fixed Do'],['movable','Movable Do']],value => {
+    preferredSystem = value;
+    try { localStorage.setItem(systemPreference,value); } catch { /* Session-only settings. */ }
+    refreshInput();
+  });
+  const inputHint = el('p','muted');
+  roundSetup.append(inputLabel,systems.node,inputHint);
+  const supportsMovable = (preset: Preset) => movableReady(preset,adaptive ? expansionPlan(preset) : []);
+  function refreshInput() {
+    const available = players.some(player => supportsMovable(player.preset));
+    systems.node.hidden = inputHint.hidden = roundInput.value !== 'solfege';
+    systems.update([available ? preferredSystem : 'fixed']);
+    systems.buttons[1]!.disabled = !available;
+    inputHint.textContent = 'Each player uses their written key. Keyless and chromatic ranges use Fixed Do.';
+  }
+  roundInput.onchange = () => {
+    try { localStorage.setItem(inputPreference,roundInput.value); } catch { /* Session-only settings. */ }
+    refreshInput();
+  };
   styleDialog.append(styleTitle,styleDescription,formatGroup,styleActions);
   styleDialog.addEventListener('click',event => {
     const rect = styleDialog.getBoundingClientRect();
@@ -226,6 +259,7 @@ export function multiplayerView(store: NotesStore) {
     updateFullscreen(); updateSetupSummary();
   }
   function updateSetupSummary() {
+    refreshInput();
     const remaining = players.filter(player => !player.notesChosen).length;
     start.dataset.notesRemaining = String(remaining);
     start.title = remaining ? `Choose notes for ${remaining} more ${remaining === 1 ? 'player' : 'players'} before starting.` : 'Start round';
@@ -416,11 +450,17 @@ export function multiplayerView(store: NotesStore) {
     intro.append(blankStaff,cue,el('p','muted',player.preset.name));
     const dog = animatedUno(); dog.pose('wag');
     const lane = { player, session, progress, node: panel, heading, status, stats, announcement, staff, feedback: undefined as unknown as ReturnType<typeof noteEntry>['feedback'], note, intro, cue, dog, answers: undefined as unknown as ReturnType<typeof noteEntry>, keyHelp: el('p','muted keyboard-help'), recorded: false, prompt: '', phase: '', inputSince: 0, tenSeconds: false };
+    const movable = supportsMovable(player.preset);
     lane.answers = noteEntry((answer,token) => submit(lane,answer,token), {
-      concurrentPointers: true, guidance: () => { try { return localStorage.getItem(keyboardGuidanceKey) !== 'false'; } catch { return keyboardGuidance; } },
+      movableDoAllowed: () => movable, shared: true, concurrentPointers: true, guidance: () => { try { return localStorage.getItem(keyboardGuidanceKey) !== 'false'; } catch { return keyboardGuidance; } },
       showKeySignature: () => store.data.configuration.showKeySignature,
       disableGuidance: () => { keyboardGuidance = false; try { localStorage.setItem(keyboardGuidanceKey,'false'); } catch { /* Session stays usable without storage. */ } },
     });
+    if (roundInput.value !== 'names') {
+      lane.answers.syncPreset(player.preset);
+      lane.answers.setMethod('solfege');
+      lane.answers.solfege.setSystem(preferredSystem);
+    }
     lane.feedback = lane.answers.feedback;
     panel.append(heading,status,stats,announcement,note,intro,dog.node,lane.answers.status,lane.answers.node,lane.keyHelp);
     return lane;
@@ -553,7 +593,10 @@ export function multiplayerView(store: NotesStore) {
     const seats = portrait ? ['Top','Bottom'] : ['Left','Right'];
     const keys = ['Q–U = A–G · hold 1/2/3','Z–M = A–G · hold 8/9/0'];
     active.forEach((lane,index) => {
-      lane.keyHelp.textContent = `${seats[index]}: ${keys[index]} for ♭/♮/♯.`;
+      if (lane.answers.isSolfege) lane.answers.hint(lane.answers.solfege.context);
+      lane.keyHelp.textContent = lane.answers.isSolfege
+        ? `${seats[index]}: ${index === 0 ? 'Q–U' : 'Z–M'} = Do–Ti · ${lane.answers.solfege.system === 'fixed' ? 'Fixed' : 'Movable'} Do`
+        : `${seats[index]}: ${keys[index]} for ♭/♮/♯.`;
     });
   }
   function indexModifiers(index: number): [string,string,string] {
@@ -581,7 +624,9 @@ export function multiplayerView(store: NotesStore) {
     if (modifierCodes[panelIndex]!.includes(code)) { set.add(code); showModifier(lane); return; }
     if (lane.session.phase !== 'playing' || lane.session.state !== 'running' || event.timeStamp < lane.inputSince) return;
     const letters = panelIndex === 0 ? leftLetters : rightLetters;
-    const letter = letterNames[letters.indexOf(code.slice(3))];
+    const index = letters.indexOf(code.slice(3));
+    if (lane.answers.isSolfege) { lane.answers.syllableIndex(index); return; }
+    const letter = letterNames[index];
     const codes = modifierCodes[panelIndex]!; const pressed = codes.filter(v => set.has(v));
     if (letter && pressed.length < 2) lane.answers.keyboard(letter,pressed[0] === codes[0] ? -1 : pressed[0] === codes[2] ? 1 : 0,pressed.length > 0,lane.session, hint =>
       hint.replace(/[↓→↑]/, arrow => codes[arrow === '↓' ? 0 : arrow === '↑' ? 2 : 1]!.replace('Digit','')).replace(` + ${letter} `, ` + ${letters[letterNames.indexOf(letter)]} `));

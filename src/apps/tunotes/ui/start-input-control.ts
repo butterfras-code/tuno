@@ -3,8 +3,8 @@ import { MIC_TOLERANCE_CENTS, microphoneTranspositions } from '../engine/microph
 import type { InputMode, noteEntry } from './note-entry.ts';
 
 type EntryController = ReturnType<typeof noteEntry>;
-type InputController = Pick<EntryController, 'allowMic' | 'getInputState' | 'setMethod' | 'selectInstrument'>
-  & Partial<Pick<EntryController, 'solfege' | 'onInputChange' | 'setMicTransposition' | 'toggleMic'>>;
+type InputController = { solfege: Pick<EntryController['solfege'], 'system' | 'movableAvailable' | 'setSystem'> } & Pick<EntryController, 'allowMic' | 'getInputState' | 'setMethod' | 'selectInstrument'>
+  & Partial<Pick<EntryController, 'onInputChange' | 'setMicTransposition' | 'toggleMic'>>;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -49,7 +49,7 @@ function modeIcon(mode: InputMode, large = false): HTMLElement | SVGSVGElement {
   return svgIcon(mode === 'instrument' ? HAND_PATHS : MIC_PATHS, large ? 22 : 16);
 }
 
-/** Split Start action + anchored input-configuration popover (Names / Fingering / Mic). */
+/** Split Start action + anchored input-configuration popover. */
 export function startInputControl(startButton: HTMLButtonElement, entry: InputController, options?: {
   micInstructions: string;
   perPlayer: { active: () => boolean; open: () => void };
@@ -94,14 +94,13 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   const tiles = el('div', 'input-mode-tiles');
   tiles.setAttribute('role', 'group');
   tiles.setAttribute('aria-label', 'Answer method');
-  if (!entry.allowMic) tiles.dataset.count = '2';
+  tiles.dataset.count = entry.allowMic ? '4' : '3';
   const tileButtons = new Map<InputMode, HTMLButtonElement>();
   const micTileDot = el('span', 'input-live-dot input-tile-dot');
   micTileDot.setAttribute('aria-hidden', 'true');
   micTileDot.hidden = true;
 
   for (const [mode, label] of [['names', 'Names'], ['solfege','Solfège'], ['instrument', 'Fingering'], ['mic', 'Mic']] as const) {
-    if (mode === 'solfege' && !entry.solfege) continue;
     const tile = el('button', 'control input-mode-tile');
     tile.type = 'button';
     tile.dataset.inputTile = mode;
@@ -122,12 +121,11 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   for (const value of ['fixed','movable'] as const) {
     const button = el('button','control',value === 'fixed' ? 'Fixed Do' : 'Movable Do');
     button.type = 'button'; button.dataset.system = value;
-    button.onclick = () => entry.solfege?.setSystem(value);
+    button.onclick = () => entry.solfege.setSystem(value);
     systemChoices.append(button);
   }
   const systemHint = el('p','input-popover-note');
   systems.append(systemChoices,systemHint);
-  if (entry.solfege) tiles.dataset.count = '4';
   // Names panel (real keyboard shortcuts from practice-view.ts)
   const namesPanel = el('div', 'input-popover-panel');
   const namesNote = el('p', 'input-popover-note');
@@ -259,10 +257,13 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
 
     toggle.classList.toggle('is-live', isLive);
     systems.hidden = state.mode !== 'solfege';
-    for (const button of systemChoices.querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.system === entry.solfege?.system));
-    systemHint.textContent = entry.solfege?.ready ? (entry.solfege.system === 'fixed' ? 'Fixed Do follows the note letter, including accidentals.' : 'Movable Do follows the written major key.') + ' Press 1–7 for Do through Ti.' : 'Movable Do uses diatonic major notes. In Choose Notes → Custom, select a key signature and use only its notes.';
+    for (const button of systemChoices.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed',String(button.dataset.system === entry.solfege.system));
+      button.disabled = button.dataset.system === 'movable' && !entry.solfege.movableAvailable;
+    }
+    systemHint.textContent = entry.solfege.movableAvailable ? (entry.solfege.system === 'fixed' ? 'Fixed Do follows the note letter, including accidentals.' : 'Movable Do follows the written major key.') + ' Press 1–7 for Do through Ti.' : 'Fixed Do follows the written letter. Choose a diatonic major range to use Movable Do.';
     if (state.mode === 'solfege') {
-      metaSpan.hidden = false; metaSpan.textContent = entry.solfege?.system === 'fixed' ? 'Fixed Do' : 'Movable Do';
+      metaSpan.hidden = false; metaSpan.textContent = entry.solfege.system === 'fixed' ? 'Fixed Do' : 'Movable Do';
       toggle.setAttribute('aria-label','Input method: Solfège, ' + metaSpan.textContent);
     } else if (state.mode === 'names') {
       metaSpan.hidden = true;

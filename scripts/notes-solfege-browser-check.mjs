@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
-import { openRange, openCustom, setKey, setModifiers, useRange, rangeDialog, notesMode, startPractice } from './notes-setup-helpers.mjs';
+import { openRange, openCustom, setKey, setModifiers, useRange, rangeDialog, notesMode, startPractice, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import { vocalPresets } from '../src/apps/tunotes/domain/presets.ts';
 import { pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 
@@ -12,7 +12,75 @@ const browser = await ({chromium,firefox})[engine].launch();
 const host = await hostBuild();
 const output = 'dist/validation/solfege-' + engine;
 await mkdir(output,{recursive:true});
+async function trebleDegree(notehead) {
+  const transform = await notehead.getAttribute('transform');
+  const y = Number(/translate\(\S+ ([-\d.]+)\)/.exec(transform)[1]);
+  return (30 + Math.round((140 - y) / 10)) % 7;
+}
+
+async function scoreAcrossActivities() {
+  const page = await browser.newPage({viewport:{width:1366,height:650},reducedMotion:'reduce'});
+  page.setDefaultTimeout(8000);
+  await page.clock.install();
+  for (const game of ['memory','yard-guard','hot-dog']) {
+    await page.goto(new URL('/notes/?game='+game,host.url).href);
+    await page.getByRole('button',{name:/^Input method:/}).click();
+    const input = page.getByRole('dialog',{name:'Answer with'});
+    await input.getByRole('button',{name:'Solfège',exact:true}).click();
+    const fixed = input.getByRole('button',{name:'Fixed Do'});
+    assert.equal(await fixed.getAttribute('aria-pressed'),'true','unkeyed '+game+' defaults to Fixed Do');
+    assert.ok(await input.getByRole('button',{name:'Movable Do'}).isDisabled());
+    await input.getByRole('button',{name:'Close input options'}).click();
+    await page.getByRole('button',{name:game === 'hot-dog' ? 'Start Relay' : 'Start game', exact:true}).click();
+    if (game === 'memory') {
+      const degree = await trebleDegree(page.locator('.memory-staff .notehead'));
+      await page.clock.runFor(1550);
+      await page.keyboard.press(String(degree+1));
+      assert.equal(await page.locator('.memory-view').getAttribute('data-phase'),'complete');
+    } else if (game === 'yard-guard') {
+      const pitch = await page.locator('.yard-play .queue-note--active').getAttribute('data-pitch');
+      await page.keyboard.press(String(1+'CDEFGAB'.indexOf(pitch[0])));
+      assert.doesNotMatch(await page.locator('.yard-hud-treats').textContent(),/^0 Treats/);
+    } else {
+      const degree = await trebleDegree(page.locator('.relay-play .notehead'));
+      await page.keyboard.press(String(degree+1));
+      await page.locator('.relay-play').getByText('Pass!',{exact:true}).waitFor();
+    }
+  }
+  await page.goto(new URL('/notes/',host.url).href);
+  await notesMode(page,'Challenge');
+  await page.getByRole('button',{name:'Input method: Solfège, Fixed Do'}).waitFor();
+  await page.getByRole('button',{name:'Start Challenge',exact:true}).click();
+  await page.getByRole('button',{name:'Ready',exact:true}).click();
+  await page.clock.runFor(3050);
+  const challengeDegree = await trebleDegree(page.locator('.staff-panel .notehead:visible'));
+  await page.keyboard.press(String(challengeDegree+1));
+  assert.match(await page.locator('#practice-counts').textContent(),/1 correct \/ 1 attempts/);
+  await page.getByRole('button',{name:'Finish',exact:true}).click();
+  await notesMode(page,'Multi Player');
+  await page.getByRole('button',{name:'Add player',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();
+  await configureMultiplayerNotes(page);
+  await page.getByRole('combobox',{name:'Answer with',exact:true}).selectOption('solfege');
+  await page.getByRole('group',{name:'Solfège system'}).getByRole('button',{name:'Fixed Do'}).click();
+  await page.getByRole('button',{name:'Start round',exact:true}).click();
+  await page.getByRole('button',{name:'Side by Side'}).click();
+  await page.getByRole('button',{name:'Continue to round'}).click();
+  await page.getByRole('button',{name:'Ready',exact:true}).click();
+  await page.clock.fastForward(3000);
+  await page.clock.runFor(50);
+  const panels = page.locator('.multiplayer-panel');
+  for (const [i,keys] of ['QWERTYU','ZXCVBNM'].entries()) {
+    const panel = panels.nth(i);
+    const degree = await trebleDegree(panel.locator('.staff-panel .notehead'));
+    await page.keyboard.press(keys[degree]);
+    assert.match(await panel.locator('.muted').first().textContent(),/1 correct.*1 attempts/);
+  }
+  await page.close();
+}
+
 try {
+  await scoreAcrossActivities();
   for (const {id,viewport,hasTouch} of viewportProfiles) {
     const page = await browser.newPage({viewport,hasTouch,reducedMotion:'reduce'});
     page.setDefaultTimeout(8000);
@@ -26,7 +94,9 @@ try {
     await openRange(page);
     const dialog = rangeDialog(page);
     const press = async locator => hasTouch ? locator.tap() : locator.click();
+    await page.screenshot({path:output+'/'+id+'-categories.png'});
     await press(dialog.getByRole('button',{name:'Vocal',exact:true}));
+    await page.screenshot({path:output+'/'+id+'-voices.png'});
     const voice = ({tablet:'Tenor',narrow:'Bass','fold8-inner':'Soprano'})[id] ?? 'Alto';
     await press(dialog.getByRole('button',{name:voice,exact:true}));
     for (const p of vocalPresets.filter(p => p.name.startsWith(voice))) {
@@ -66,7 +136,9 @@ try {
       const y = Number(/translate\(\S+ ([-\d.]+)\)/.exec(transform)[1]);
       const degree = ((140-y)/10 + (voice === 'Bass' ? 4 : 2) + 70) % 7; // bass bottom line G, treble E
       const target = (degree - (fixed ? 0 : key === 'g' ? 4 : key === 'bb' ? 6 : 3) + 7) % 7;
-      const index = correct ? target : (target+1)%7;
+      const enabled = await answers.evaluateAll(buttons => buttons.map(button => !button.disabled));
+      const index = correct ? target : enabled.findIndex((active,i) => active && i !== target);
+      assert.ok(index >= 0 && enabled[target], 'the staff note has an available answer');
       if (hasTouch) await answers.nth(index).tap();
       else await page.keyboard.press(String(index+1));
       if (!correct) assert.match(await play.locator('.answer-feedback-announcement').textContent(),new RegExp('That note is '+labels[target]));
@@ -80,9 +152,11 @@ try {
     if (id === 'classroom') {
       await openCustom(page); await setModifiers(page,[]); await useRange(page);
       const start = page.getByRole('button',{name:'Start Practice',exact:true});
-      assert.ok(await start.isDisabled());
+      assert.ok(await start.isEnabled());
+      await page.getByRole('button',{name:'Input method: Solfège, Fixed Do'}).waitFor();
       await openCustom(page); await setKey(page,'D'); await setModifiers(page,['key']); await useRange(page);
       assert.ok(await start.isEnabled());
+      await page.getByRole('button',{name:'Input method: Solfège, Movable Do'}).waitFor();
       await startPractice(page);
       assert.match(await play.locator('.answer-preview').textContent(),/D major/);
     }
@@ -105,5 +179,5 @@ try {
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  console.log('Solfège scoring, corrections, reload and vocal picker passed across all viewport profiles.');
+  console.log('Solfège scoring passed in Challenge, Uno Says, Yard Guard, Hot Dog and both multiplayer lanes. Practice scoring, corrections, reload and vocal picker passed across all viewport profiles.');
 } finally { await browser.close(); await host.close(); }

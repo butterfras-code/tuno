@@ -115,9 +115,11 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
         const label = `Hold ${modifiers[index]} for ${index === 0 ? 'flats' : index === 2 ? 'sharps' : 'naturals'}`;
         cap.title = label; cap.setAttribute('aria-label', label);
       });
-      for (const b of buttons) {
-        if (b.dataset.accidental === '0') b.setAttribute('aria-keyshortcuts', notes?.[['A','B','C','D','E','F','G'].indexOf(b.dataset.letter!)] ?? b.dataset.letter!);
-      }
+      if (notes) buttons.forEach((button,i) => {
+        if (button.dataset.accidental !== '0') return;
+        const index = doLetter ? i : 'ABCDEFG'.indexOf(button.dataset.letter!);
+        button.setAttribute('aria-keyshortcuts',notes[index]!);
+      });
     },
     modifier(accidental?: Accidental) {
       for (const b of buttons) b.classList.toggle('answer-modifier', values.get(b)!.accidental === accidental);

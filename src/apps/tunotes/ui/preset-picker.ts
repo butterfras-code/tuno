@@ -1,8 +1,9 @@
+import { ensembleIcons, instrumentIcon, voiceIcon } from './catalog-icons.ts';
 import { renderRangeStaff } from './staff.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
-import { clefs, instruments, vocalRanges, presets } from '../domain/presets.ts';
+import { clefs, instruments, stringInstruments, vocalRanges, presets } from '../domain/presets.ts';
 import type { PresetSource } from '../domain/presets.ts';
 
 export const titleCase = (text: string) => text[0]!.toUpperCase() + text.slice(1);
@@ -42,7 +43,7 @@ export function presetPicker(customs: () => readonly PresetSource[], select: (id
   signature.addEventListener('change',() => { preview?.notation.preview(signature.checked); position(); });
   notation.append(signature,el('span','','Show key signature'));
   notation.hidden = !preview;
-  let step = 0, category: 'clef' | 'instrument' | 'vocal' = 'clef', item = '';
+  let step = 0, category: 'clef' | 'Band' | 'Orchestra' | 'vocal' = 'clef', item = '';
   const back = control('← Back',() => { step--; render(); });
   header.append(back,heading,close); dialog.append(rangePreview,header,trail,choices,notation,footer);
   const markSelection = () => {
@@ -60,7 +61,11 @@ export function presetPicker(customs: () => readonly PresetSource[], select: (id
     trail.textContent = step === 0 ? 'Choose a clef, instrument or voice.' : `${titleCase(category)}${step === 2 ? ` › ${category === 'clef' ? titleCase(item) : category === 'vocal' ? titleCase(item.slice(6)) : instruments.find(i => i.id === item)!.name}` : ''} · Step ${step + 1} of 3`;
     if (step === 0) {
       const categories = el('div','picker-categories');
-      for (const value of ['clef','instrument','vocal'] as const) categories.append(control(titleCase(value),() => { category = value; step = 1; render(); }));
+      for (const value of ['clef','Band','Orchestra','vocal'] as const) {
+        const tile = control(titleCase(value),() => { category = value; step = 1; render(); });
+        if (value !== 'clef') tile.prepend(instrumentIcon(ensembleIcons[value === 'vocal' ? 'Vocal' : value]));
+        categories.append(tile);
+      }
       choices.append(categories);
       if (allowCreateCustom) choices.append(control('＋ Create custom',() => choose('custom')));
       if (customs().length) {
@@ -68,7 +73,13 @@ export function presetPicker(customs: () => readonly PresetSource[], select: (id
         for (const p of customs()) { const choice = control(p.name,() => choose(p.id)); choice.dataset.presetId = p.id; choices.append(choice); }
       }
     } else if (step === 1) {
-      for (const option of category === 'clef' ? clefs.map(c => ({id:c,name:titleCase(c)})) : category === 'vocal' ? vocalRanges.map(v => ({id:'vocal-'+v.name.toLowerCase(),name:v.name})) : instruments) choices.append(control(option.name,() => { item = option.id; step = 2; render(); }));
+      const catalog = category === 'Orchestra' ? stringInstruments : instruments.filter(i => !stringInstruments.some(s => s.id === i.id));
+      for (const option of category === 'clef' ? clefs.map(c => ({id:c,name:titleCase(c)})) : category === 'vocal' ? vocalRanges.map(v => ({id:'vocal-'+v.name.toLowerCase(),name:v.name})) : catalog) {
+        const tile = control(option.name,() => { item = option.id; step = 2; render(); });
+        const voice = category === 'vocal' && vocalRanges.find(v => v.name === option.name);
+        if (voice) tile.prepend(voiceIcon(voice));
+        choices.append(tile);
+      }
     } else {
       let lastLevel = '';
       for (const p of presets.filter(p => category === 'clef' ? !p.instrument && p.clef === item : p.instrument === item)) {

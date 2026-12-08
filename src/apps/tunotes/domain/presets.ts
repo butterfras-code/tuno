@@ -18,6 +18,13 @@ export function playablePreset(preset: Preset | undefined, input: string): Prese
   if (!pool.length) return undefined;
   return pool.length === preset.pool.length ? preset : { ...preset, pool };
 }
+// Older snapshots of the clef and ledger exercises store the internal C spelling
+// key, even though these catalog ranges do not establish a tonic.
+const unkeyedStaffIds = new Set<string>();
+function staffPreset(source: PresetSource) {
+  unkeyedStaffIds.add(source.id);
+  return normalizePreset(source);
+}
 export function normalizePreset(source: PresetSource, options: { legacySpellings?: boolean } = {}): Preset {
   if (!source.id || !source.name || !['treble', 'bass', 'alto', 'tenor', 'treble-8'].includes(source.clef)) throw new Error('Preset needs an ID, name and supported clef.');
   if (!['lines', 'spaces', 'lines-and-spaces'].includes(source.content)) throw new Error('Choose lines, spaces or both.');
@@ -34,7 +41,9 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
     if (source.ledgerBelow !== undefined || source.ledgerAbove !== undefined) throw new Error('Graphical ranges do not use ledger limits.');
   } else if (source.modifiers || source.availableClefs || source.endpointClefs) throw new Error('Graphical settings require editor version 2.');
   const selectedKey = source.key ?? keySignature('C');
-  const exactRange = source.exactRange || source.keyless || Boolean(low.accidental || high.accidental);
+  const keyless = source.editorVersion === 2 ? !source.modifiers!.includes('key')
+    : source.keyless ?? (!source.key || unkeyedStaffIds.has(source.id) && selectedKey.fifths === 0);
+  const exactRange = source.exactRange || keyless || Boolean(low.accidental || high.accidental);
   if (source.keyless && selectedKey.fifths !== 0) throw new Error('An exercise without a key signature must use natural key settings.');
   if (source.keyless && source.modifiers?.includes('key')) throw new Error('An exercise without a key signature cannot enable the key modifier.');
   const key = source.editorVersion === 2 && !source.modifiers!.includes('key') ? keySignature('C') : selectedKey, policy = source.accidentals ?? 'key-only';
@@ -73,7 +82,6 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
   }
   if (!pool.length) throw new Error('These settings produce an empty pool. Widen the range or change content or modifiers.');
   const graphical = source.editorVersion === 2 ? { modifiers: Object.freeze([...source.modifiers!]), availableClefs: Object.freeze([...source.availableClefs!]), endpointClefs: Object.freeze([...source.endpointClefs!]) as readonly [Clef,Clef] } : {};
-  const keyless = source.keyless || source.editorVersion === 2 && !source.modifiers!.includes('key');
   return Object.freeze({ ...source, ...graphical, ...(keyless ? { keyless: true } : {}), accidentals: policy, range: Object.freeze([...source.range]) as readonly [string, string], version: 1, key, pool: Object.freeze(pool) });
 }
 export const clefs: readonly Clef[] = ['treble','bass','alto','tenor'];
@@ -88,7 +96,9 @@ export function clefForPitch(source: PresetSource, pitch: WrittenPitch): Clef {
 }
 export function modifiersFor(source: PresetSource): readonly Modifier[] {
   if (source.modifiers) return source.modifiers;
-  return [...(source.keyless ? ['natural' as const] : ['key' as const]), ...(!source.keyless && source.accidentals && source.accidentals !== 'key-only' ? ['natural' as const] : []), ...(source.accidentals === 'flats' || source.accidentals === 'both' ? ['flat' as const] : []), ...(source.accidentals === 'sharps' || source.accidentals === 'both' ? ['sharp' as const] : [])];
+  const base: Modifier[] = source.keyless ? [] : ['key'];
+  if (source.keyless && !unkeyedStaffIds.has(source.id)) base.push('natural');
+  return [...base, ...(!source.keyless && source.accidentals && source.accidentals !== 'key-only' ? ['natural' as const] : []), ...(source.accidentals === 'flats' || source.accidentals === 'both' ? ['flat' as const] : []), ...(source.accidentals === 'sharps' || source.accidentals === 'both' ? ['sharp' as const] : [])];
 }
 /** Stable default label; modifier order follows the configurator, not click order. */
 export function generatedPresetName(source: PresetSource): string {
@@ -99,11 +109,11 @@ export function generatedPresetName(source: PresetSource): string {
   const accidentals = ([['flat','♭'],['natural','♮'],['sharp','♯']] as const).filter(([id]) => modifiers.includes(id)).map(([,symbol]) => symbol).join(' ');
   return `${range} ${content}${key}${accidentals ? ` + ${accidentals}` : ''}`;
 }
-const staffPresets = clefs.flatMap(clef => (['lines','spaces','lines-and-spaces'] as const).map(content => normalizePreset({
+const staffPresets = clefs.flatMap(clef => (['lines','spaces','lines-and-spaces'] as const).map(content => staffPreset({
   id: `${clef}-${content}`, name: `${clef[0]!.toUpperCase() + clef.slice(1)} — ${content === 'lines-and-spaces' ? 'Lines + Spaces' : content === 'lines' ? 'Lines' : 'Spaces'}`,
   clef, range: [pitchLabel(pitchAt(0, clef)), pitchLabel(pitchAt(8, clef))], content,
 })));
-const ledgerPresets = clefs.flatMap(clef => ([1,2,4] as const).flatMap(count => (['above','below','both'] as const).filter(side => count !== 4 || side !== 'both').map(side => normalizePreset({
+const ledgerPresets = clefs.flatMap(clef => ([1,2,4] as const).flatMap(count => (['above','below','both'] as const).filter(side => count !== 4 || side !== 'both').map(side => staffPreset({
   id: `${clef}-ledger-${count}-${side}`, name: `${clef} — ${count} ledger ${count === 1 ? 'line' : 'lines'} ${side}`,
   clef, range: [pitchLabel(pitchAt(side === 'above' ? 0 : -count * 2, clef)), pitchLabel(pitchAt(side === 'below' ? 8 : 8 + count * 2, clef))], content: 'lines-and-spaces',
 }))));
@@ -285,7 +295,9 @@ export const presets: readonly Preset[] = Object.freeze([...staffPresets, ...led
 if (new Set(presets.map(p => p.id)).size !== presets.length) throw new Error('Duplicate catalog preset IDs.');
 export const defaultPreset = presets[2]!;
 export function fingerprint(p: Preset, adaptive = false, activity: 'practice' | 'challenge' = 'practice') {
-  const parts: unknown[] = [p.id, p.version, p.clef, p.keyless && p.editorVersion !== 2 ? 'none' : keyName(p.key), p.accidentals, p.pool.map(pitchLabel), activity, adaptive, 'letters'];
+  // Keep the original C-based history IDs for the unkeyed staff catalog.
+  const contextKey = p.keyless && p.editorVersion !== 2 && !unkeyedStaffIds.has(p.id) ? 'none' : keyName(p.key);
+  const parts: unknown[] = [p.id, p.version, p.clef, contextKey, p.accidentals, p.pool.map(pitchLabel), activity, adaptive, 'letters'];
   if (p.editorVersion === 2) parts.push({ version: 2, clefs: clefs.filter(c => p.availableClefs!.includes(c)), modifiers: ['key','flat','natural','sharp'].filter(m => p.modifiers!.includes(m as Modifier)) });
   return JSON.stringify(parts);
 }

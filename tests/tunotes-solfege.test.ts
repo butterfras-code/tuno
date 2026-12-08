@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { syllableFor, movableReady } from '../src/apps/tunotes/domain/solfege.ts';
 import { acceptsNote } from '../src/apps/tunotes/domain/fingering.ts';
-import { vocalPresets, normalizePreset, defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
-import { chromatic, keyAccidental, keyName, letters, parsePitch, pitchLabel, staffPosition } from '../src/apps/tunotes/domain/notation.ts';
+import { vocalPresets, normalizePreset, defaultPreset, fingerprint } from '../src/apps/tunotes/domain/presets.ts';
+import { chromatic, keySignature, keyAccidental, keyName, letters, parsePitch, pitchLabel, staffPosition } from '../src/apps/tunotes/domain/notation.ts';
 
 test('each UIL card contains every in-key pitch within the published sounding bounds', () => {
   const fixtures = [
@@ -47,4 +47,13 @@ test('fixed and movable Do score written spellings with the same mapping as the 
   }
   assert.equal(movableReady(normalizePreset({...defaultPreset,keyless:true})),false);
   assert.equal(movableReady(normalizePreset({...defaultPreset,accidentals:'both'})),false);
+});
+
+test('staff-only ranges and their older saved forms have no tonic, while an explicit C major range does', () => {
+  const {keyless: _keyless,...oldStaff} = defaultPreset;
+  assert.equal(movableReady(defaultPreset),false);
+  assert.equal(movableReady(normalizePreset(oldStaff)),false);
+  assert.equal(fingerprint(normalizePreset(oldStaff),true),fingerprint({...defaultPreset,keyless:false},true));
+  assert.equal(movableReady(normalizePreset({...oldStaff,id:'custom',key:undefined})),false);
+  assert.equal(movableReady(normalizePreset({...oldStaff,id:'custom',key:keySignature('C')})),true);
 });
