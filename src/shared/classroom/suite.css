@@ -121,13 +121,38 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 1.5rem;
+  gap: clamp(0.35rem, 1.2dvh, 0.85rem);
+  text-align: center;
 }
-.eyes-up svg {
-  width: min(65vw, 58vh);
+.eyes-up-portrait {
+  position: relative;
+  width: min(90vw, 69dvh);
+}
+.eyes-up-portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--squirrel-costume, none) center / contain no-repeat;
+}
+html[data-theme='fireside'] .eyes-up-portrait {
+  --squirrel-costume: url('../../assets/eyes-up-fireside.svg');
+}
+html[data-theme='wonderland'] .eyes-up-portrait {
+  --squirrel-costume: url('../../assets/eyes-up-wonderland.svg');
+}
+.eyes-up-portrait img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .eyes-up h1 {
+  margin: 0;
   font: 700 clamp(3rem, 7vw, 6rem) / 1 var(--font-heading);
+}
+.eyes-up p {
+  margin: 0;
+  color: var(--color-ink);
+  font: 500 clamp(1.25rem, 2.8vw, 2.25rem) / 1.3 var(--font-body);
 }
 @media (max-width: 650px) {
   .suite-menu-body {

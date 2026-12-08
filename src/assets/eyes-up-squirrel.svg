@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 352">
+  <defs>
+    <linearGradient id="brush" x2=".7" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#efa45b"/><stop offset=".5" stop-color="#c46536"/><stop offset="1" stop-color="#883e2d"/>
+    </linearGradient>
+    <linearGradient id="coat" x2=".3" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#e29551"/><stop offset=".65" stop-color="#c06a3b"/><stop offset="1" stop-color="#975032"/>
+    </linearGradient>
+    <linearGradient id="cream" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff1d3"/><stop offset="1" stop-color="#e9bf88"/>
+    </linearGradient>
+    <g id="pupil">
+      <ellipse rx="12" ry="14" fill="#855238"/>
+      <ellipse rx="8.5" ry="10.5" fill="#342727"/>
+      <circle cx="-3" cy="-5" r="3.2" fill="#fffaf0"/>
+    </g>
+  </defs>
+  <style>
+    #look-up:target ~ g .left-iris { transform: translate(209px, 133px); }
+    #look-up:target ~ g .right-iris { transform: translate(258px, 133px); }
+  </style>
+  <g id="look-up"/>
+  <ellipse cx="198" cy="327" rx="131" ry="8" fill="#936c53" opacity=".15"/>
+  <!-- The tail curls back over the shoulder in a single broad brush. -->
+  <path fill="url(#brush)" d="M200 317C135 337 62 316 40 268L51 275C23 247 15 204 25 166L29 178C22 128 34 84 64 52L58 67C85 31 119 18 156 22L145 27C180 26 205 49 203 76C201 103 174 121 151 111C166 109 174 98 171 87C166 67 140 72 130 88C102 134 157 163 176 199C200 240 185 273 213 296Z"/>
+  <path fill="#f2b06c" d="M39 166C37 104 67 55 116 39C83 58 66 83 59 106C80 74 99 62 126 56C80 81 54 124 48 170L47 151Z"/>
+  <path fill="#a45032" d="M135 104C131 140 171 159 187 193C157 166 129 156 116 123C118 145 132 163 145 175C110 155 104 120 111 99C118 78 138 66 152 70C139 76 132 87 131 99Z"/>
+  <path d="M47 209C47 238 61 260 84 276M53 200Q59 227 70 239" fill="none" stroke="#e39757" stroke-width="4" stroke-linecap="round"/>
+  <!-- Haunches and cream bib. -->
+  <path fill="url(#coat)" d="M187 191Q229 168 279 192C294 214 301 232 307 253C337 266 337 303 311 315Q275 332 216 324C185 327 152 316 148 293C144 267 164 253 174 242Q178 211 187 191Z"/>
+  <path fill="url(#cream)" d="M193 198Q231 184 272 199L266 211L279 207C295 232 289 272 274 293C256 318 224 318 203 294C181 270 178 237 187 212L196 216Z"/>
+  <path fill="#914b33" d="M195 302Q211 308 217 321Q219 328 206 329L166 329Q153 329 159 319Q173 302 195 302ZM288 302Q310 300 324 316Q334 328 321 329H278Q265 328 271 317Q277 307 288 302Z"/>
+  <g fill="none" stroke="#713d31" stroke-width="2.4" stroke-linecap="round">
+    <path d="M167 325L175 318M178 327L186 319M314 325L307 318M303 327L296 320"/>
+  </g>
+  <!-- Tall tufted ears frame the face. -->
+  <g fill="url(#coat)">
+    <path d="M173 121C158 97 155 65 156 34L164 44L164 22L174 37L176 18C187 31 206 61 207 89L199 111Z"/>
+    <path d="M262 93C264 64 282 36 298 21L296 40L306 29L303 49L312 41C308 76 304 102 288 121Z"/>
+  </g>
+  <g fill="#95503f">
+    <path d="M174 97Q165 75 169 49Q188 65 196 91Z"/>
+    <path d="M273 92Q279 66 296 49Q295 80 286 101Z"/>
+  </g>
+  <path fill="url(#coat)" d="M165 123C169 99 186 79 214 76L210 69Q222 69 230 76L238 68L241 76C271 74 292 91 303 117Q308 130 307 146L317 153L311 155L322 164L313 165L316 173C307 194 282 209 251 215C223 224 182 212 163 192Q150 182 146 169L152 169L144 160L156 155L149 151L160 144Q159 133 165 123Z"/>
+  <!-- Two large ivory eye whites keep the direction legible at a distance. -->
+  <g fill="#fffae9" stroke="#a65c39" stroke-width="2">
+    <ellipse cx="207" cy="141" rx="20" ry="25" transform="rotate(-7 207 141)"/>
+    <ellipse cx="260" cy="141" rx="20" ry="25" transform="rotate(7 260 141)"/>
+  </g>
+  <g>
+    <use class="left-iris" href="#pupil" transform="translate(212 142)"/>
+    <use class="right-iris" href="#pupil" transform="translate(255 142)"/>
+  </g>
+  <path d="M189 112Q197 104 208 107M259 107Q269 104 277 112" fill="none" stroke="#814530" stroke-width="4" stroke-linecap="round"/>
+  <path fill="url(#cream)" d="M160 164C174 171 186 170 200 163C216 154 226 155 234 163C244 154 256 155 269 163Q290 174 306 162C298 188 278 204 255 205Q235 220 213 206C185 205 167 188 160 164Z"/>
+  <path fill="#57332d" d="M222 164C225 158 244 157 247 163C248 168 240 174 235 175C230 175 222 169 222 164Z"/>
+  <path d="M227 163Q231 161 235 162" fill="none" stroke="#b17b68" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M235 174V180M221 181Q228 188 235 180Q242 188 249 180" fill="none" stroke="#7c4a38" stroke-width="2.6" stroke-linecap="round"/>
+  <g fill="#ae805a">
+    <circle cx="194" cy="176" r="2"/><circle cx="202" cy="180" r="1.6"/><circle cx="273" cy="179" r="1.6"/><circle cx="280" cy="175" r="2"/>
+  </g>
+  <!-- Forepaws cup a small oak acorn. -->
+  <g transform="rotate(-9 233 251)">
+    <path fill="#a7693e" d="M209 245Q209 269 230 280L234 284L239 279Q257 267 256 245Z"/>
+    <path d="M216 250Q217 262 225 269" fill="none" stroke="#d5995d" stroke-width="3" stroke-linecap="round"/>
+    <path d="M233 234Q231 223 240 219" fill="none" stroke="#694336" stroke-width="5" stroke-linecap="round"/>
+    <path fill="#704636" d="M205 247C203 238 213 228 231 228C247 226 258 232 260 242Q254 252 235 254Q215 256 205 247Z"/>
+    <path d="M215 238L220 240M227 234L232 236M239 237L244 239" fill="none" stroke="#ad7955" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  <g fill="#d58047">
+    <path d="M180 224C183 238 193 245 208 246C217 245 224 250 221 257C218 265 207 268 193 263C179 258 172 247 173 237Z"/>
+    <path d="M287 225C284 238 274 245 260 246C250 245 244 251 247 258C251 266 262 267 275 262C289 255 295 241 292 234Z"/>
+  </g>
+  <path d="M205 254Q212 254 217 257M253 257Q258 254 264 254" fill="none" stroke="#a65e3c" stroke-width="2.3" stroke-linecap="round"/>
+</svg>

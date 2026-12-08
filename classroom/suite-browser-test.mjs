@@ -71,6 +71,7 @@ try {
   await layout(teacher, '.suite-toolbar', 'teacher-toolbar');
   await projector.goto(new URL(display, base).href);
   await projector.getByRole('heading', { name: 'Join class' }).waitFor();
+  await a.addInitScript(() => localStorage.setItem('tuno.theme.v1', 'fireside'));
   // Choose a real solo preset first, as a returning student's browser would.
   await a.goto(base + '/notes/?game=yard-guard');
   await button(a, 'Choose notes').click();
@@ -304,15 +305,34 @@ try {
   await button(teacher, 'Eyes up').click();
   await a.getByRole('dialog', { name: 'Eyes up!' }).waitFor();
   const yardTime = await a.locator('.yard-hud-timer').textContent();
+  const prompt = 'Look at your teacher';
+  await a.getByRole('dialog', { name: 'Eyes up!' }).getByText(prompt, { exact: true }).waitFor();
+  const displayPause = projector.getByRole('dialog', { name: 'Eyes up!' });
+  await displayPause.waitFor();
+  assert.equal(await displayPause.getByText(prompt, { exact: true }).count(), 0);
+  const displayArt = await displayPause.locator('img').getAttribute('src');
+  assert.equal(await a.locator('.eyes-up img').getAttribute('src'), displayArt + '#look-up');
   await layout(a, '.eyes-up', 'student-eyes-up');
+  await layout(projector, '.eyes-up', 'projector-eyes-up');
   await new Promise((r) => setTimeout(r, 1200));
   assert.equal(await a.locator('.yard-hud-timer').textContent(), yardTime);
   const late = await page();
   await late.goto(base);
-  await late.evaluate(() => localStorage.setItem('tunotes:input-instrument', 'violin'));
+  await late.evaluate(() => {
+    localStorage.setItem('tunotes:input-instrument', 'violin');
+    localStorage.setItem('tuno.theme.v1', 'wonderland');
+  });
   await late.goto(join);
   await late.getByRole('heading', { name: 'Eyes up!' }).waitFor();
   assert.equal(await late.locator('.yard-guard-view,.range-picker-dialog').count(), 0);
+  const costume = (p) => p.locator('.eyes-up-portrait').evaluate(
+    (portrait) => getComputedStyle(portrait, '::after').backgroundImage,
+  );
+  assert.equal(await late.locator('html').getAttribute('data-theme'), 'wonderland');
+  const [fireside, wonderland] = await Promise.all([costume(a), costume(late)]);
+  assert.notEqual(fireside, 'none');
+  assert.notEqual(wonderland, 'none');
+  assert.notEqual(fireside, wonderland);
   await reject(b, { action: 'resume' });
   await reject(projector, { action: 'launch', activity: 'rhythm' });
   assert.equal((await state(b)).roster, undefined);

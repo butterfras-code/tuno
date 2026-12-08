@@ -1,6 +1,7 @@
 import { classActivities, type ClassActivity } from './activities.ts';
+import { initTheme } from '../theme/state.ts';
 import QRCode from 'qrcode';
-import squirrelArt from '../../assets/launcher/yard-guard.svg';
+import squirrelArt from '../../assets/eyes-up-squirrel.svg';
 import { activeRoom, createRoom, remember, namespace, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
 import './suite.css';
@@ -66,17 +67,23 @@ function qr(url: string) {
     .catch(() => (image.hidden = true));
   return image;
 }
-function takeover() {
+function takeover(role: 'student' | 'projector') {
+  // A late join can reach the takeover before the activity initializes its theme.
+  initTheme();
   const dialog = el('dialog', 'eyes-up');
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '98 40 46 38');
-  svg.setAttribute('aria-hidden', 'true');
-  const data = squirrelArt.slice(squirrelArt.indexOf(',') + 1);
-  const xml = squirrelArt.startsWith('data:image/svg+xml;base64,') ? atob(data) : decodeURIComponent(data);
-  const squirrel = new DOMParser().parseFromString(xml, 'image/svg+xml').getElementById('yard-squirrel')!;
-  svg.append(document.importNode(squirrel, true));
-  dialog.append(svg, el('h1', '', 'Eyes up!'));
+  const portrait = el('div', 'eyes-up-portrait');
+  const squirrel = el('img');
+  squirrel.alt = '';
+  squirrel.src = role === 'student' ? squirrelArt + '#look-up' : squirrelArt;
+  portrait.append(squirrel);
+  dialog.append(portrait, el('h1', '', 'Eyes up!'));
   dialog.setAttribute('aria-label', 'Eyes up!');
+  if (role === 'student') {
+    const prompt = el('p', '', 'Look at your teacher');
+    prompt.id = 'eyes-up-instruction';
+    dialog.append(prompt);
+    dialog.setAttribute('aria-describedby', prompt.id);
+  }
   dialog.oncancel = (e) => e.preventDefault();
   for (const type of ['keydown', 'keyup', 'keypress'])
     window.addEventListener(
@@ -289,7 +296,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       if (!paused) {
         paused = true;
         window.dispatchEvent(new Event('class-pause'));
-        overlay ??= takeover();
+        overlay ??= takeover(role);
         overlay.showModal();
       }
       return;

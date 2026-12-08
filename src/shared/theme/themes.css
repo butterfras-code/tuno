@@ -182,7 +182,7 @@ html[data-theme='wonderland'] .theme-snowfall--wonderland {
   display: block;
   z-index: 0;
 }
-html[data-theme='wonderland'] body > :not(.theme-snowfall):not(.theme-frame):not(.theme-garland):not(.theme-toast--wonderland) {
+html[data-theme='wonderland'] body > :not(.theme-snowfall):not(.theme-frame):not(.theme-garland):not(.theme-toast--wonderland):not(.eyes-up) {
   position: relative;
   z-index: 1;
 }
