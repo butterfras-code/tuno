@@ -1,3 +1,5 @@
+import { canonical } from '../canonical.ts';
+export { canonical } from '../canonical.ts';
 /** Version one is self-contained canonical JSON, optionally deflate-compressed. */
 export const activityLimits = Object.freeze({ encoded: 16000, decodedBytes: 65536, depth: 16, collection: 1024 });
 export interface ActivityAdapter<T> {
@@ -36,11 +38,6 @@ function bounded(value: unknown, depth = 0): void {
       bounded(child, depth + 1);
     }
   }
-}
-export function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0).map(([k,v]) => [k,canonical(v)]));
-  return value;
 }
 async function transform(bytes: Uint8Array, decompress: boolean): Promise<Uint8Array> {
   if (decompress && typeof DecompressionStream === 'undefined') throw new Error('Update your browser to open compressed activity links.');

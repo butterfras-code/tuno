@@ -1,9 +1,10 @@
+import type { DoSystem } from '../domain/solfege.ts';
+import { decodeInput, encodeInput } from '../domain/input.ts';
 import { gameNotes, type RelaySettings } from '../arcade-sharing.ts';
-import { pitchLabel } from '../domain/notation.ts';
 import { resolveSharedPreset } from '../sharing.ts';
 import { button, el, field, numberInput, segmentedOption, select } from '../../../shared/ui/components.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
-import { playablePreset, defaultPreset, instruments, instrumentPresets, normalizePreset } from '../domain/presets.ts';
+import { selectedPitches, playablePreset, defaultPreset, instruments, instrumentPresets, normalizePreset } from '../domain/presets.ts';
 import { MAX_PLAYERS } from '../engine/multiplayer.ts';
 import { relayPresetRules, relayRoster, speedPresets, type RelayRules } from '../engine/hot-dog.ts';
 import type { NotesStore } from '../persistence/store.ts';
@@ -58,8 +59,8 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
       seat.input = value.input;
       seat.instrument = value.instrument;
       seat.pool.load(seat.preset);
-      seat.pool.selectNotes(seat.preset.pool.filter(p => value.notes.includes(pitchLabel(p))));
-      if (value.input !== 'mic' && value.input !== 'names' && !value.input.endsWith('-do')) {
+      seat.pool.selectNotes(selectedPitches(seat.preset, value.notes));
+      if (decodeInput(value.input).mode === 'instrument') {
         entry.syncPreset(seat.pool.selected()!);
         if (!entry.getInputState().instruments.some(i => i.value === value.input && !i.disabled))
           seat.input = 'piano';
@@ -219,9 +220,10 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     if (speed !== 'Custom' || Object.values(fields).every(input => input.reportValidity())) start();
   },true);
   let sharedInput = entry.getInputState();
-  let sharedSystem = slots[0]!.input === 'fixed-do' ? 'fixed' : 'movable';
+  const initialInput = decodeInput(slots[0]!.input);
+  let sharedSystem: DoSystem = initialInput.mode === 'solfege' ? initialInput.system : 'movable';
   try {
-    if (!slots[0]!.input.endsWith('-do') && localStorage.getItem('tunotes:do-system') === 'fixed') sharedSystem = 'fixed';
+    if (initialInput.mode !== 'solfege' && localStorage.getItem('tunotes:do-system') === 'fixed') sharedSystem = 'fixed';
   } catch { /* Session-only choice. */ }
   const split = startInputControl(go,{
     allowMic: true,
@@ -231,11 +233,11 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
       setSystem(value) {
         sharedSystem = value;
         try { if (!assigned) localStorage.setItem('tunotes:do-system',value); } catch { /* Session-only choice. */ }
-        setSharedInput(value + '-do');
+        setSharedInput(encodeInput('solfege', sharedInput.selectedInstrument.value, value));
       },
     },
     getInputState: () => sharedInput,
-    setMethod: (input: InputMode) => setSharedInput(input === 'instrument' ? sharedInput.selectedInstrument.value : input === 'solfege' ? sharedSystem + '-do' : input),
+    setMethod: (input: InputMode) => setSharedInput(encodeInput(input, sharedInput.selectedInstrument.value, sharedSystem)),
     selectInstrument: setSharedInput,
   },{
     micInstructions: 'The microphone starts with the relay. Choose an instrument in Choose Notes for All to set the transposition.',
@@ -336,7 +338,8 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     const instrumentChoice = chosen ?? state.instruments.find(item => !item.disabled &&
       (item.value === seat.instrument || item.value.startsWith(seat.instrument + '-')))
       ?? state.instruments.find(item => item.value === 'piano')!;
-    const mode = seat.input === 'fixed-do' || seat.input === 'movable-do' ? 'solfege' : seat.input === 'mic' ? 'mic' : chosen ? 'instrument' : 'names';
+    const requested = decodeInput(seat.input).mode;
+    const mode = requested === 'instrument' && !chosen ? 'names' : requested;
     const transposition = instruments.find(item => item.id === seat.instrument);
     return {...state, mode, selectedInstrument:instrumentChoice, instrumentChosen:!!chosen,
       instruments:state.instruments.map(item => ({...item,selected:item === instrumentChoice})),
@@ -395,7 +398,8 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   }
   function refresh() {
     const shared = slots[0]!;
-    if (shared.input.endsWith('-do')) sharedSystem = shared.input === 'fixed-do' ? 'fixed' : 'movable';
+    const choice = decodeInput(shared.input);
+    if (choice.mode === 'solfege') sharedSystem = choice.system;
     sharedInput = inputState(shared);
     if (sharedInput.mode === 'names') shared.input = 'names';
     split.sync();
@@ -408,7 +412,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     const scope = mode === 'Quick Play' ? 'Shared notes' : 'Notes per player · ' + playerName(seat,selectedSeat);
     const size = range?.pool.length ?? 0;
     const subset = size === seat.preset.pool.length ? '' : size + (size === 1 ? ' note' : ' notes');
-    const inputLabel = seat.input === 'names' ? 'Note names' : seat.input.endsWith('-do') ? 'Solfège' : seat.input === 'mic' ? 'Microphone'
+    const inputLabel = seat.input === 'names' ? 'Note names' : decodeInput(seat.input).mode === 'solfege' ? 'Solfège' : seat.input === 'mic' ? 'Microphone'
       : sharedInput.instruments.find(item => item.value === seat.input)?.label;
     selection.textContent = [scope,seat.preset.name,range ? subset : 'Choose notes or change the input method',inputLabel].filter(Boolean).join(' · ');
     updateSpeed();

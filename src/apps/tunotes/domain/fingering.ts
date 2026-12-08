@@ -141,3 +141,14 @@ export function acceptsNote(pitch: WrittenPitch, answer: NoteAnswer, instrument?
   const config = fingeringFor(answer.instrument ?? instrument,4);
   return !!config && validFingering(answer.code) && acceptsFingering(config,pitch,answer.code);
 }
+
+/** Map each pitch in the pool to pitches whose accepted hand shapes never overlap it. */
+export function disjointFingeringNeighbors(pool: readonly WrittenPitch[], chart: FingeringConfiguration): Map<WrittenPitch, WrittenPitch[]> {
+  const fingerings = pool.map(note => ({note, shapes: (chart.pitches[chromatic(note)] ?? []).map(handCode)}))
+    .filter(candidate => candidate.shapes.length > 0);
+  const following = new Map<WrittenPitch, WrittenPitch[]>();
+  for (const {note, shapes} of fingerings) {
+    following.set(note, fingerings.filter(other => shapes.every(code => !other.shapes.includes(code))).map(other => other.note));
+  }
+  return following;
+}

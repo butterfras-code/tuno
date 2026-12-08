@@ -1,6 +1,7 @@
-import { captureRange, resolveSharedPreset } from '../sharing.ts';
+import { resolveSharedPreset } from '../sharing.ts';
 import { choice } from '../../../shared/sharing/activity-link.ts';
-import { arcadeInput, yardInputs, type YardSettings } from '../yard-sharing.ts';
+import { encodeInput, nonMicInputs } from '../domain/input.ts';
+import { captureYardRange, type YardSettings } from '../yard-sharing.ts';
 import { movableReady } from '../domain/solfege.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import { endRun } from './end-run.ts';
@@ -10,7 +11,7 @@ import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { noteFrequency, writtenToConcert } from '../../../music/pitch.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { chromatic, pitchLabel } from '../domain/notation.ts';
-import { playablePreset, defaultPreset, instruments, normalizePreset, presets, type Preset, type PresetSource } from '../domain/presets.ts';
+import { playablePreset, defaultPreset, instruments, findPresetSource, normalizePreset, presets, type Preset, type PresetSource } from '../domain/presets.ts';
 import { memoryTiming } from '../engine/memory.ts';
 import {
   YARD_CONFIG,
@@ -179,7 +180,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
 
   if (assigned) {
     store.data.configuration.showKeySignature = assigned.range.showKeySignature;
-    picker.loadRange(resolveSharedPreset(assigned.range.source,assigned.input!=='names'));
+    picker.loadRange(resolveSharedPreset(assigned.range.source,!!assigned.expansionModel || assigned.input!=='names'));
   } else if (saved.customSource) {
     try {
       picker.loadRange(normalizePreset(saved.customSource, { legacySpellings: true }));
@@ -237,10 +238,9 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     const preset = picker.selected();
     if (!preset) throw new Error('Choose a note range first.');
     const state = entry.getInputState();
-    const input = choice(arcadeInput(state.mode,state.selectedInstrument.value,entry.solfege.preferredSystem),yardInputs);
-    const allSpellings = input !== 'names';
-    const selected = resolveSharedPreset(preset,allSpellings);
-    return {timerMode,muted,input,range:captureRange(selected,adaptive,!!store.data.configuration.showKeySignature,allSpellings)};
+    const input = choice(encodeInput(state.mode,state.selectedInstrument.value,entry.solfege.preferredSystem),nonMicInputs);
+    return {timerMode, muted, input, expansionModel: 'yard-v1',
+      range: captureYardRange(preset, input, adaptive, !!store.data.configuration.showKeySignature)};
   };
   setupTools.append(picker.rangeTrigger, split.node);
 
@@ -328,7 +328,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       store.update(data => {
         data.configuration.showKeySignature = showSignature;
       });
-      const source = store.data.customPresets.find(p => p.id === id) ?? presets.find(p => p.id === id);
+      const source = findPresetSource(id, store.data.customPresets, 'custom');
       if (source) applyMidGameRange(normalizePreset(source, { legacySpellings: true }));
     },
     {
@@ -918,13 +918,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     classPausedRun=false;
   },{signal:events.signal});
   syncSetupControls();
-  if (assigned?.input === 'fixed-do' || assigned?.input === 'movable-do') {
-    entry.setMethod('solfege');
-    entry.solfege.setSystem(assigned.input === 'fixed-do' ? 'fixed' : 'movable');
-  } else if (assigned && assigned.input !== 'names') {
-    const available=entry.getInputState().instruments.some(i=>i.value===assigned.input && !i.disabled);
-    entry.selectInstrument(available ? assigned.input : 'piano');
-  }
+  if (assigned) entry.applyInput(assigned.input);
   showSetup();
 
   return {

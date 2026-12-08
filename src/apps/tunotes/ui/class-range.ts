@@ -1,5 +1,5 @@
 import { button, el } from '../../../shared/ui/components.ts';
-import { defaultPreset, instruments, normalizePreset, presets, type Preset } from '../domain/presets.ts';
+import { defaultPreset, instruments, findPresetSource, normalizePreset, type Preset } from '../domain/presets.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { captureRange, validateRange, type RangeSelection } from '../sharing.ts';
 import { rangePicker } from './range-picker.ts';
@@ -24,8 +24,7 @@ export function personalRange(store: NotesStore): RangeSelection | undefined {
   }
   for (const id of [store.data.configuration.presetId, store.profile()?.defaultPresetId, yard.presetId]) {
     const preset =
-      presets.find((p) => p.id === id) ??
-      store.data.customPresets.find((p) => p.id === id) ??
+      findPresetSource(id, store.data.customPresets, 'catalog') ??
       (id === yard.presetId ? yard.customSource : undefined);
     const chosen = id !== defaultPreset.id || id === yard.presetId || id === store.profile()?.defaultPresetId;
     if (preset && chosen) {
@@ -50,7 +49,7 @@ export function personalRangePicker(
   const picker = rangePicker(
     'class-',
     (id, _adaptive, signature) => {
-      const preset = presets.find((p) => p.id === id) ?? store.data.customPresets.find((p) => p.id === id);
+      const preset = findPresetSource(id, store.data.customPresets, 'catalog');
       if (preset) use(normalizePreset(preset), signature);
     },
     {

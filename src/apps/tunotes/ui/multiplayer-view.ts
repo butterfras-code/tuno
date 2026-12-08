@@ -11,7 +11,7 @@ import sideBySideIcon from '../../../assets/uno-side-by-side.svg';
 import passAndPlayIcon from '../../../assets/uno-pass-and-play.svg';
 import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
-import { defaultPreset, fingerprint, clefForPitch, normalizePreset, presets } from '../domain/presets.ts';
+import { defaultPreset, fingerprint, clefForPitch, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset } from '../domain/presets.ts';
 import { Challenge, describeRules } from '../engine/challenge.ts';
 import type { ChallengeRules } from '../engine/challenge.ts';
@@ -248,7 +248,11 @@ export function multiplayerView(store: NotesStore) {
     const profile = number === 1 ? store.profile() : undefined;
     return { id: crypto.randomUUID(), name: profile?.name ?? `Player ${number}`, preset: profile ? profilePreset(profile.defaultPresetId) : defaultPreset, profileId: profile?.id, notesChosen: false };
   }
-  function profilePreset(id: string): Preset { return presets.find(p => p.id === id) ?? normalizePreset(store.data.customPresets.find(p => p.id === id)!); }
+  function profilePreset(id: string): Preset {
+    const source = findPresetSource(id, store.data.customPresets, 'catalog');
+    if (!source) throw new Error('Unknown profile preset.');
+    return normalizePreset(source);
+  }
   function pairFits() {
     const viewport = node.closest<HTMLElement>('.play-viewport');
     const visibleWidth = Math.min(window.innerWidth,window.visualViewport?.width ?? window.innerWidth,viewport?.clientWidth ?? Infinity);

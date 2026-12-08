@@ -1,3 +1,4 @@
+import { canonical } from '../../../shared/canonical.ts';
 import { supportedAnswer } from './answer-layout.ts';
 import { diatonic, parsePitch, pitchAt, staffPosition, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
 import type { Accidental, Clef, KeySignature, WrittenPitch } from './notation.ts';
@@ -300,4 +301,24 @@ export function fingerprint(p: Preset, adaptive = false, activity: 'practice' | 
   const parts: unknown[] = [p.id, p.version, p.clef, contextKey, p.accidentals, p.pool.map(pitchLabel), activity, adaptive, 'letters'];
   if (p.editorVersion === 2) parts.push({ version: 2, clefs: clefs.filter(c => p.availableClefs!.includes(c)), modifiers: ['key','flat','natural','sharp'].filter(m => p.modifiers!.includes(m as Modifier)) });
   return JSON.stringify(parts);
+}
+
+// Normalization and link decoding may reconstruct the same preset in a different key order.
+export function matchingCatalogPreset(preset: Preset): Preset | undefined {
+  const builtin = presets.find(item => item.id === preset.id);
+  if (builtin === preset) return builtin;
+  return builtin && JSON.stringify(canonical(builtin)) === JSON.stringify(canonical(preset)) ? builtin : undefined;
+}
+
+export function findPresetSource(id: string | undefined, custom: readonly PresetSource[], first: 'catalog' | 'custom') {
+  const catalogs = first === 'catalog' ? [presets, custom] : [custom, presets];
+  for (const catalog of catalogs) {
+    const source = catalog.find(item => item.id === id);
+    if (source) return source;
+  }
+}
+
+export function selectedPitches(preset: Preset, labels: readonly string[]) {
+  const selected = new Set(labels);
+  return preset.pool.filter(pitch => selected.has(pitchLabel(pitch)));
 }

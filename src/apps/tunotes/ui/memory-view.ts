@@ -1,4 +1,4 @@
-import { arcadeInput } from '../yard-sharing.ts';
+import { encodeInput } from '../domain/input.ts';
 import { gameNotes, type MemorySettings } from '../arcade-sharing.ts';
 import { resolveSharedPreset } from '../sharing.ts';
 import { endRun } from './end-run.ts';
@@ -9,7 +9,7 @@ import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
 import { chromatic, pitchLabel, spelling, type WrittenPitch } from '../domain/notation.ts';
-import { playablePreset, clefForPitch, instruments } from '../domain/presets.ts';
+import { selectedPitches, playablePreset, clefForPitch, instruments } from '../domain/presets.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { NoteMemory, memoryTiming } from '../engine/memory.ts';
@@ -301,14 +301,9 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     const preset = resolveSharedPreset(assigned.range.source,true);
     picker.loadRange(preset);
     pool.load(preset);
-    pool.selectNotes(preset.pool.filter(p => assigned.range.notes.includes(pitchLabel(p))));
+    pool.selectNotes(selectedPitches(preset, assigned.range.notes));
     entry.syncPreset(pool.selected()!);
-    const input = assigned.range.input;
-    if (input === 'fixed-do' || input === 'movable-do') {
-      entry.setMethod('solfege');
-      entry.solfege.setSystem(input === 'fixed-do' ? 'fixed' : 'movable');
-    } else if (input === 'names' || input === 'mic') entry.setMethod(input);
-    else entry.selectInstrument(entry.getInputState().instruments.some(i => i.value === input && !i.disabled) ? input : 'piano');
+    entry.applyInput(assigned.range.input);
     entry.setMicTransposition(assigned.micOffset);
   }
   window.addEventListener('class-pause', () => {
@@ -329,7 +324,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   }, options);
   function capture(): MemorySettings {
     const state = entry.getInputState();
-    return {range:gameNotes(pool.selected(),arcadeInput(state.mode,state.selectedInstrument.value,entry.solfege.preferredSystem)),
+    return {range:gameNotes(pool.selected(),encodeInput(state.mode,state.selectedInstrument.value,entry.solfege.preferredSystem)),
       showKeySignature:!!store.data.configuration.showKeySignature, micOffset:state.mic.transpositionOffset};
   }
   showSetup();

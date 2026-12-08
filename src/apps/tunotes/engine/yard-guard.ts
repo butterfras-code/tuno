@@ -1,9 +1,9 @@
-import { supportedAnswer } from '../domain/answer-layout.ts';
-import { acceptsNote, type FingeringConfiguration, type NoteAnswer } from '../domain/fingering.ts';
-import { chromatic, diatonic, pitchAt, pitchLabel, spelling, type WrittenPitch } from '../domain/notation.ts';
-import { clefForPitch, normalizePreset, type Preset } from '../domain/presets.ts';
-import { expansionPlan, observe, weight, type NoteHistory } from './adaptive.ts';
-import { disjointFingeringNeighbors } from './memory.ts';
+import { disjointFingeringNeighbors, acceptsNote, type FingeringConfiguration, type NoteAnswer } from '../domain/fingering.ts';
+import { pitchLabel, spelling, type WrittenPitch } from '../domain/notation.ts';
+import { clefForPitch, type Preset } from '../domain/presets.ts';
+import { observe, weight, type NoteHistory } from './adaptive.ts';
+import { yardExpansionPlan } from './yard-expansion.ts';
+export { yardExpansionPlan } from './yard-expansion.ts';
 import type { Observation } from './practice.ts';
 
 export type YardTimerMode = '2m' | '5m' | 'endless';
@@ -179,59 +179,6 @@ export function poolMultiplier(poolSize: number): number {
   if (poolSize <= 15) return round2(1 + ((poolSize - 8) / 7) * 0.5);
   if (poolSize < 30) return round2(1.5 + ((poolSize - 15) / 15) * 0.5);
   return 2;
-}
-
-/** Outward diatonic expansion steps for both catalog presets and custom ranges. */
-export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration, namesOnly = !chart): readonly (readonly WrittenPitch[])[] {
-  const existing = new Set(preset.pool.map(pitchLabel));
-  const chartFilter = (pitch: WrittenPitch) => !chart || Boolean(chart.pitches[chromatic(pitch)]?.length);
-  const catalog = expansionPlan(preset);
-  if (catalog.length) {
-    return catalog
-      .map(group => group.filter(p => !existing.has(pitchLabel(p)) && chartFilter(p)))
-      .filter(group => group.length > 0);
-  }
-  const enabledClefs = preset.availableClefs?.length ? preset.availableClefs : [preset.clef];
-  const minDi = Math.max(0, Math.min(...enabledClefs.map(clef => diatonic(pitchAt(-8, clef)))));
-  const maxDi = Math.min(62, Math.max(...enabledClefs.map(clef => diatonic(pitchAt(16, clef)))));
-  const toPitch = (value: number): WrittenPitch => ({
-    letter: (['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const)[value % 7]!,
-    accidental: 0,
-    octave: Math.floor(value / 7),
-  });
-  const baseRange: readonly [string, string] = [
-    pitchLabel(toPitch(Math.min(minDi, ...preset.pool.map(diatonic)))),
-    pitchLabel(toPitch(Math.max(maxDi, ...preset.pool.map(diatonic)))),
-  ];
-  let envelope: Preset;
-  try {
-    envelope = normalizePreset({
-      ...preset,
-      range: baseRange,
-      ...(preset.editorVersion === 2
-        ? {}
-        : { exactRange: true, ledgerBelow: undefined, ledgerAbove: undefined }),
-    }, { legacySpellings: !namesOnly });
-  } catch {
-    return [];
-  }
-  const low = Math.min(...preset.pool.map(diatonic));
-  const high = Math.max(...preset.pool.map(diatonic));
-  const groups = new Map<number, WrittenPitch[]>();
-  for (const pitch of envelope.pool) {
-    const label = pitchLabel(pitch);
-    if (existing.has(label) || (namesOnly && !supportedAnswer(pitch)) || !chartFilter(pitch)) continue;
-    const pos = diatonic(pitch);
-    if (pos < low || pos > high) groups.set(pos, [...(groups.get(pos) ?? []), pitch]);
-  }
-  const lower = [...groups.keys()].filter(pos => pos < low).sort((a, b) => b - a);
-  const upper = [...groups.keys()].filter(pos => pos > high).sort((a, b) => a - b);
-  const plan: WrittenPitch[][] = [];
-  while (lower.length || upper.length) {
-    if (lower.length) plan.push(groups.get(lower.shift()!)!);
-    if (upper.length) plan.push(groups.get(upper.shift()!)!);
-  }
-  return plan;
 }
 
 export interface YardGuardOptions {
