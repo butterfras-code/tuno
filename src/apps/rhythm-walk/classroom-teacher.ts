@@ -131,10 +131,11 @@ export function teacherScreen(
     waiting.hidden = !!members.length;
     primary.hidden = !members.length && state.open;
     primary.textContent = state.open ? 'Close submissions' : 'Next rhythm';
-    timer.details.hidden = !state.open || !members.length || !!state.deadline;
+    const timed = !!state.deadline || state.classMode?.remainingMs != null;
+    timer.details.hidden = !state.open || !members.length || timed || !!state.classMode?.paused;
     if (state.deadline) timer.details.open = false;
-    countdown.hidden = !state.open || !state.deadline;
-    extend.hidden = countdown.hidden;
+    countdown.hidden = !state.open || !timed;
+    extend.hidden = countdown.hidden || !!state.classMode?.paused;
     options.details.hidden = !members.length;
     privateLabel.textContent = state.preview ? 'Private preview · ' + state.preview.name : '';
     preview.hidden = !state.preview;

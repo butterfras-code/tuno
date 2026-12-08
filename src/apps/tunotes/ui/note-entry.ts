@@ -60,7 +60,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const allowMic = options.allowMic !== false;
   const inputListeners = new Set<() => void>();
   const notifyInput = () => { for (const listener of inputListeners) listener(); };
-  const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch);
+  const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch, options.shared);
   const answers = answerControls(accept, options);
   const feedback = answerFeedback();
   const status = el('p', 'feedback'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');

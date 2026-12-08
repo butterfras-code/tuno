@@ -1,3 +1,5 @@
+import { captureRange, resolveSharedPreset } from '../sharing.ts';
+import { yardInput, type YardSettings } from '../yard-sharing.ts';
 import { endRun } from './end-run.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
@@ -139,15 +141,16 @@ function saveBest(mode: YardTimerMode, game: YardGuard) {
   return next;
 }
 
-export function yardGuardView(store: NotesStore) {
+export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   const node = el('section', 'yard-guard-view');
   const saved = loadSettings();
-  let timerMode: YardTimerMode = saved.timerMode;
-  let adaptive = saved.adaptive;
-  let muted = saved.muted;
+  let timerMode: YardTimerMode = assigned?.timerMode ?? saved.timerMode;
+  let adaptive = assigned?.range.adaptive ?? saved.adaptive;
+  let muted = assigned?.muted ?? saved.muted;
   let audio: AudioContext | undefined;
 
   const persistSetup = (preset?: Preset) => {
+    if (assigned) return;
     const source = preset
       ? (() => {
           const { pool: _pool, version: _version, ...rest } = preset;
@@ -171,7 +174,10 @@ export function yardGuardView(store: NotesStore) {
   picker.rangeContext('Yard Guard');
   picker.rangeTrigger.textContent = 'Choose notes';
 
-  if (saved.customSource) {
+  if (assigned) {
+    store.data.configuration.showKeySignature = assigned.range.showKeySignature;
+    picker.loadRange(resolveSharedPreset(assigned.range.source,assigned.input!=='names'));
+  } else if (saved.customSource) {
     try {
       picker.loadRange(normalizePreset(saved.customSource, { legacySpellings: true }));
     } catch {
@@ -223,6 +229,15 @@ export function yardGuardView(store: NotesStore) {
   startButton.classList.add('control--primary');
   const split = startInputControl(startButton, entry);
   const setupTools = el('div', 'activity-setup-toolbar');
+  const capture = (): YardSettings => {
+    const preset = picker.selected();
+    if (!preset) throw new Error('Choose a note range first.');
+    const state = entry.getInputState();
+    const input = yardInput(state.mode,state.selectedInstrument.value);
+    const allSpellings = input !== 'names';
+    const selected = resolveSharedPreset(preset,allSpellings);
+    return {timerMode,muted,input,range:captureRange(selected,adaptive,!!store.data.configuration.showKeySignature,allSpellings)};
+  };
   setupTools.append(picker.rangeTrigger, split.node);
 
   const setupOptions = el('div', 'yard-setup-options mode-pill-selector');
@@ -882,11 +897,27 @@ export function yardGuardView(store: NotesStore) {
     { signal: events.signal },
   );
 
+  let classPausedRun = false;
+  window.addEventListener('class-pause',()=>{
+    classPausedRun = game?.phase === 'playing';
+    if (classPausedRun) pauseRun();
+    stopLoop();
+    void audio?.suspend().catch(()=>{});
+  },{signal:events.signal});
+  window.addEventListener('class-resume',()=>{
+    if (classPausedRun) { resumeRun(); void audio?.resume().catch(()=>{}); }
+    if (game && !play.hidden && !frame) frame=requestAnimationFrame(tick);
+    classPausedRun=false;
+  },{signal:events.signal});
   syncSetupControls();
+  if (assigned && assigned.input !== 'names') {
+    const available=entry.getInputState().instruments.some(i=>i.value===assigned.input && !i.disabled);
+    entry.selectInstrument(available ? assigned.input : 'piano');
+  }
   showSetup();
 
   return {
-    node,
+    node, capture,
     beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); },
     dispose() {
       exit.dismiss();

@@ -4,7 +4,7 @@ import { pitchLabel } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 
 /** Narrow a tuNotes range to any subset without editing the shared preset. */
-export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-pool:') {
+export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-pool:', persistent = true) {
   const node = el('details', 'memory-pool');
   const summary = el('summary');
   const choices = el('div', 'control-row');
@@ -28,6 +28,7 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
   }
   function persist(selectionKey: string, values: string[]) {
     selections.set(selectionKey, values);
+    if (!persistent) return;
     try { localStorage.setItem(selectionKey, JSON.stringify(values)); } catch { /* Retain the in-memory choice. */ }
   }
   function saveSelection() {
@@ -59,9 +60,9 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
       if (nextKey === key) return;
       key = nextKey;
       let saved: unknown = draft?.get(key) ?? selections.get(key);
-      if (!saved) try { saved = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { /* Use the whole pool. */ }
+      if (!saved && persistent) try { saved = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { /* Use the whole pool. */ }
       // Earlier versions keyed the same configured range by its note-name subset.
-      if (!saved) {
+      if (!saved && persistent) {
         const olderLabels = next.pool.filter(supportedAnswer).map(pitchLabel);
         if (olderLabels.length !== labels.length) try {
           saved = JSON.parse(localStorage.getItem(storagePrefix + JSON.stringify([next.instrument, olderLabels])) ?? 'null');

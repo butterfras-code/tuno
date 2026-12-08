@@ -92,14 +92,14 @@ try {
     assert.equal(v.round, first.round);
     assert.deepEqual(
       Object.keys(v).sort(),
-      ['role', 'now', 'exercise', 'round', 'open', 'deadline', 'name', 'accepted', 'revision'].sort(),
+      ['classMode', 'role', 'now', 'exercise', 'round', 'open', 'deadline', 'name', 'accepted', 'revision'].sort(),
     );
     await reject(p, { action: 'close' });
   }
   assert.equal(new Set(names).size, 3);
   assert.deepEqual(
     Object.keys(await view(projector)).sort(),
-    ['role', 'now', 'exercise', 'round', 'open', 'deadline', 'projected'].sort(),
+    ['classMode', 'role', 'now', 'exercise', 'round', 'open', 'deadline', 'projected'].sort(),
   );
   await reject(projector, { action: 'next' });
   const [a, b, c] = students;

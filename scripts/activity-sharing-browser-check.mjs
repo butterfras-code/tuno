@@ -10,6 +10,9 @@ import { activityUrl, readActivityLink } from '../src/shared/sharing/activity-li
 import { notesAdapter, captureRange } from '../src/apps/tunotes/sharing.ts';
 import { defaultPreset, normalizePreset, presets } from '../src/apps/tunotes/domain/presets.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
+import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
+import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
+import { viewportProfiles } from './viewport-profiles.mjs';
 import { toolAdapter, captureTools } from '../src/practice/sharing.ts';
 import { createPracticeStore } from '../src/practice/state.ts';
 import { rhythmAdapter, captureRhythm } from '../src/apps/rhythm-walk/sharing.ts';
@@ -69,6 +72,58 @@ async function open(adapter,value,width=390) {
   return {page,context,url};
 }
 try {
+  // Start at each game's ordinary entry point, then follow its actual QR/link in a fresh profile.
+  for (const [id,adapter] of Object.entries({...arcadeAdapters,'yard-guard':yardAdapter})) {
+    const origin = await browser.newPage();
+    await origin.goto(new URL('/notes/?game=' + id,host.url).href);
+    if (id === 'memory') {
+      await origin.locator('.memory-pool summary').click();
+      await origin.locator('.memory-pool button:visible').first().click();
+    } else if (id === 'hot-dog') {
+      await origin.getByLabel('Players',{exact:true}).selectOption('4');
+      await origin.getByRole('radio',{name:'Custom',exact:true}).check();
+      await origin.getByLabel('Starting BPM').fill('88');
+      await origin.getByLabel('Max BPM').fill('144');
+      await origin.getByRole('button',{name:'Edit player names'}).click();
+      await origin.getByRole('textbox',{name:'Player 1'}).fill('Private test name');
+      await origin.getByRole('button',{name:'Done',exact:true}).click();
+      await origin.getByRole('button',{name:'Choose Notes per player',exact:true}).click();
+      const players = origin.getByRole('dialog',{name:'Choose Notes per Player'});
+      await players.getByLabel('Choose player').selectOption('2');
+      await players.getByLabel('Instrument',{exact:true}).selectOption('trumpet-bb');
+      await players.getByLabel('Input method').selectOption('mic');
+      await players.getByRole('button',{name:'Use notes',exact:true}).click();
+    } else if (id === 'mutt-merge') {
+      await origin.getByRole('button',{name:'4×4',exact:true}).click();
+    } else if (id === 'yard-sweeper') {
+      await origin.getByLabel('Board size').selectOption('Medium');
+      await origin.getByLabel('Difficulty').selectOption('Hard');
+      await origin.getByRole('button',{name:'Rhythm Key'}).click();
+    }
+    const initial = await share(origin,adapter);
+    if (id === 'hot-dog') {
+      assert.equal(initial.seats.length,4);
+      assert.equal(initial.seats[1].input,'mic');
+      assert.equal(initial.seats[1].instrument,'trumpet-bb');
+    }
+    const url = await origin.locator('.activity-share-url').inputValue();
+    assert.equal(new URL(url).searchParams.get('game'),id);
+    assert.ok(!JSON.stringify(initial).includes('Private test name'));
+    const recipient = await browser.newPage();
+    recipient.on('pageerror',e=>errors.push(e.message));
+    await recipient.goto(url);
+    assert.equal(await recipient.getByLabel('Leave shared activity').getAttribute('href'),'/notes/?game='+id);
+    assert.deepEqual(await share(recipient,adapter),initial);
+    if (id === 'yard-sweeper') assert.equal(await recipient.evaluate(()=>localStorage.getItem('tunotes:yard-sweeper-settings')),null);
+    if (id === 'memory') assert.equal(await recipient.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('tunotes:memory-pool:'))),false);
+    for (const profile of viewportProfiles) {
+      await origin.setViewportSize(profile.viewport);
+      const rect = await origin.locator('.activity-share-button').boundingBox();
+      assert.ok(rect && rect.x >= 0 && rect.x+rect.width <= profile.viewport.width+1,id+' header '+profile.id);
+      assert.ok(await origin.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),id+' overflow '+profile.id);
+    }
+    await origin.close(); await recipient.close();
+  }
   // Capture actual chooser output before testing recipient round trips.
   const teacher=await browser.newPage({viewport:{width:390,height:900}});teacher.on('pageerror',e=>errors.push(e.message));
   await teacher.goto(new URL('/notes/',host.url).href);

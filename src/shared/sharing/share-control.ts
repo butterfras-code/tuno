@@ -80,11 +80,11 @@ export function shareControl<T>(adapter: ActivityAdapter<T>, capture: () => T, n
   });
   node.append(button,dialog); return node;
 }
-export function sharedActivityNotice<T>(link: ActivityLink<T>, adapter: ActivityAdapter<T>): HTMLElement {
+export function sharedActivityNotice<T>(link: ActivityLink<T>, adapter: ActivityAdapter<T>, leaveUrl = ordinaryUrl(location.href)): HTMLElement {
   const node = el('section',`shared-activity-notice${link.kind === 'error' ? ' shared-activity-error' : ''}`); node.setAttribute('aria-label','Shared activity');
   if (link.kind === 'none') { node.hidden = true; return node; }
   const message = el('p','',link.kind === 'error' ? link.message : `Shared activity · ${adapter.describe(link.value)}`);
   if (link.kind === 'error') message.setAttribute('role','alert'); else message.title = message.textContent ?? '';
-  const leave = el('a','control shared-activity-leave',link.kind === 'error' ? 'Open app normally' : 'Leave'); leave.href = ordinaryUrl(location.href); if (link.kind === 'loaded') leave.setAttribute('aria-label','Leave shared activity');
+  const leave = el('a','control shared-activity-leave',link.kind === 'error' ? 'Open app normally' : 'Leave'); leave.href = leaveUrl; if (link.kind === 'loaded') leave.setAttribute('aria-label','Leave shared activity');
   node.append(message,leave); return node;
 }

@@ -25,7 +25,7 @@
     <path d="M79 16Q86 0 108 5Q125-12 149-1Q176-7 191 6Q216 8 208 34Q221 54 202 64Q190 80 172 68Q155 76 144 61Q128 65 121 49Q104 54 97 40Q77 41 79 16Z" fill="#69886a"/>
     <path d="M85 15Q91 2 107 7Q119-7 135 1Q144-5 157 1Q151 15 136 16Q129 30 114 25Q101 37 89 29Q81 27 85 15Z" fill="#8ea17b"/>
     <!-- Squirrel perched on the branch, with a curled brush tail. -->
-    <g transform="translate(116 64)">
+    <g id="yard-squirrel" transform="translate(116 64)">
       <path d="M7 7C25 11 28-14 17-19C8-23 2-14 8-10C12-8 15-11 15-14C21-11 17 1 8-1Z" fill="#a3613e"/>
       <path d="M-6 8Q-11 5-8-1L-13-3Q-16-5-11-8L-7-10L-6-17L-1-12Q5-11 5-5Q13-2 11 6L12 9H-8Z" fill="#af7045"/>
       <circle cx="-7" cy="-7" r="1.5" fill="#332622"/>

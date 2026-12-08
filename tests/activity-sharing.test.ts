@@ -184,3 +184,35 @@ test('automatic custom selections stay temporary while explicit custom saves per
   store.update(data => {data.customPresets.push({...source,id:'custom-explicit',name:'Saved explicitly'});});
   assert.equal(JSON.parse(saved).customPresets[0].id,'custom-explicit');
 });
+
+test('Yard Guard preserves the playable pool for both note names and instrument input', async () => {
+  const { yardAdapter } = await import('../src/apps/tunotes/yard-sharing.ts');
+  const raw = { ...defaultPreset, id:'custom-yard', name:'Custom', range:['C4','G5'] as const, exactRange:true, accidentals:'both' as const };
+  const names = captureRange(normalizePreset(raw),false,true);
+  const instrumental = captureRange(normalizePreset(raw,{legacySpellings:true}),false,true,true);
+  assert(instrumental.pool.length > names.pool.length);
+  for (const [input,range] of [['names',names],['piano',instrumental]] as const) {
+    const value = {input,range,muted:true,timerMode:'endless' as const};
+    const url = await activityUrl(base,yardAdapter,value);
+    assert.deepEqual(await readActivityLink(url,yardAdapter),{kind:'loaded',value});
+    assert.throws(()=>yardAdapter.validate({...value,range:{...range,pool:[]}}));
+  }
+});
+
+test('Play Time links identify their game and validate relay seats and selected pitches',async () => {
+  const { relayAdapter, gameNotes } = await import('../src/apps/tunotes/arcade-sharing.ts');
+  const range = gameNotes({...defaultPreset,pool:defaultPreset.pool.slice(0,2)},'names');
+  const seats = [{...range,instrument:''},{...range,input:'piano' as const,instrument:''}];
+  const value = {players:2,seats,speed:'Custom' as const,showKeySignature:false,
+    pace:{start:90,increase:5,rounds:3,maximum:140}};
+  const url = new URL(await activityUrl(base,relayAdapter,value));
+  assert.equal(url.searchParams.get('game'),'hot-dog');
+  assert.deepEqual(await readActivityLink(url.href,relayAdapter),{kind:'loaded',value});
+  url.searchParams.set('game','memory');
+  assert.equal((await readActivityLink(url.href,relayAdapter)).kind,'error');
+  for (const invalid of [
+    {...value,players:3}, {...value,pace:{...value.pace,maximum:80}},
+    {...value,seats:[{...seats[0],notes:['C0']}]},
+    {...value,seats:[{...seats[0],name:'Private'}]},
+  ]) assert.throws(() => relayAdapter.validate(invalid));
+});

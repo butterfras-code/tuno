@@ -29,6 +29,7 @@ export function microphoneInput(
   onStateChange?: (snapshot: MicSnapshot) => void,
   holdOptions?: MicrophoneHoldOptions,
   showMicPitch?: () => boolean,
+  shared = false,
 ) {
   const holdMs = holdOptions?.holdMs ?? MIC_HOLD_MS;
   const node = el('div', 'notes-mic'); node.hidden = true;
@@ -127,7 +128,7 @@ export function microphoneInput(
     clearPitch();
     manualTransposition = select.value;
     syncRangeHint();
-    try { localStorage.setItem('tunotes:mic-transposition', select.value); } catch { /* Session-only preference. */ }
+    if (!shared) try { localStorage.setItem('tunotes:mic-transposition', select.value); } catch { /* Session-only preference. */ }
     updateStatusMessage();
     notify();
   };

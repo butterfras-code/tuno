@@ -39,6 +39,7 @@ export type CopyPlayers = () => readonly { id: string; name: string; preset: Pre
 /** Guided visual range and exercise chooser. */
 export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true) {
   let screen: 'home' | 'Clef' | 'Instrument' | 'Custom' | 'Presets' | 'Adaptive' | 'Players' = 'home';
+  let instrumentOnly = false;
   let contextName: string | undefined;
   let myPresets = false;
   let selectedClef: Clef = 'treble';
@@ -49,6 +50,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   const heading = el('h3','','Select range'); heading.id = `${idPrefix}range-picker-title`; heading.tabIndex = -1;
   dialog.setAttribute('aria-labelledby',heading.id);
   const trigger = control('Select range',() => {
+    instrumentOnly = false;
     pendingPreset = undefined;
     savedChoice.hidden = !custom.saved().length;
     showSignature = custom.showKeySignature();
@@ -185,7 +187,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     heading.textContent = contextName ? `Choose Notes for ${contextName}` : stepTitle;
     stepHeading.textContent = stepTitle; stepHeading.hidden = !contextName || screen === 'home';
     back.setAttribute('aria-label',screen === 'Adaptive' ? 'Back to presets' : screen === 'Presets' ? myPresets ? 'Back to range options' : selectedInstrument ? 'Back to instruments' : 'Back to clefs' : 'Back to range options');
-    back.hidden = screen === 'home'; dialog.scrollTop = 0;
+    back.hidden = screen === 'home' || instrumentOnly && screen === 'Instrument'; dialog.scrollTop = 0;
     if (dialog.open) position();
     if (focus) heading.focus();
   }
@@ -264,5 +266,12 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   });
   dialog.addEventListener('close',() => { customEditor.closePopovers(); window.removeEventListener('resize',position); trigger.focus(); });
   onUnmount(trigger,() => { window.removeEventListener('resize',position); dialog.close(); });
-  return { trigger,dialog, forContext: (name: string) => { contextName = name; show(screen,false); } };
+  return { trigger,dialog, openInstrument: (id?: string) => {
+    trigger.click();
+    instrumentOnly = true;
+    myPresets = false;
+    selectedInstrument = instruments.find(instrument => instrument.id === id);
+    if (selectedInstrument) { renderPresets(); show('Presets'); }
+    else { renderInstruments(); show('Instrument'); }
+  }, forContext: (name: string) => { contextName = name; show(screen,false); } };
 }

@@ -30,7 +30,7 @@ try {
       assert.equal(source,'https://github.com/butterfras-code/tuno/tree/'+revision);
     }
     await teacher.getByRole('button',{name:'Start a class room',exact:true}).click();
-    const join = await teacher.locator('.teacher-menu-body a').getAttribute('href');
+    const join = await teacher.locator('.suite-menu-body a, .teacher-menu-body a').getAttribute('href');
     const marker = await teacher.evaluate(() => window.smokeDocument = crypto.randomUUID());
     await student.goto(join);
     await teacher.getByRole('button',{name:'0 of 1 submitted',exact:true}).waitFor();

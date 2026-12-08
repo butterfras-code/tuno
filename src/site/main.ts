@@ -14,6 +14,9 @@ import { prepareSuiteOffline } from '../distribution/suite-offline.ts';
 import { initTheme, subscribeTheme } from '../shared/theme/state.ts';
 import { pickAsset, type ThemedAssetVariants } from '../shared/theme/assets.ts';
 
+import { startWithClass, classEntry } from '../shared/classroom/suite.ts';
+import { activeRoom } from '../shared/classroom/connection.ts';
+startWithClass(() => {
 initTheme();
 const main = document.querySelector('main')!;
 const arcade = main.dataset.page === 'arcade';
@@ -61,7 +64,9 @@ if (arcade) {
     launcherCard('Play Time', 'Arcade', '/arcade/', artwork({ default: playArtwork, fireside: playFiresideArtwork })),
   );
 }
-main.append(brand, cards);
+main.append(brand);
+if (!arcade && !activeRoom()) main.append(classEntry());
+main.append(cards);
 subscribeTheme(theme => {
   for (const item of cardImages) item.image.src = pickAsset(item.variants, theme);
 });
@@ -69,3 +74,5 @@ const status = el('div');
 const footer = createAppFooter({ status });
 main.append(footer);
 prepareSuiteOffline(status);
+
+});

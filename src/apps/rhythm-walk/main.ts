@@ -1,3 +1,5 @@
+import { activeRoom } from '../../shared/classroom/connection.ts';
+import { startWithClass, setClassActivity } from '../../shared/classroom/suite.ts';
 import { captureCountingPreferences } from '../../music/counting/preferences.ts';
 import type { CountingPreferences } from '../../music/counting/preferences.ts';
 import { countingPreferencesUrl } from '../../music/counting/link.ts';
@@ -252,7 +254,7 @@ const roomEntry = classroomEntry(() => {
   }
   return exercise;
 });
-if (!preparing) practiceView.append(roomEntry);
+if (!preparing && !activeRoom()?.state?.classMode) practiceView.append(roomEntry);
 const nav = el('nav', 'rhythm-nav'); nav.setAttribute('aria-label', 'Rhythm pages');
 const practiceLink = el('a', 'control', 'Practice'); practiceLink.href = '#practice';
 const settingsLink = el('a', 'control', 'Settings'); settingsLink.href = '#settings';
@@ -343,6 +345,7 @@ function showPage(focus = true) {
   const isSettings = location.hash === '#settings';
   const isHelp = location.hash === '#help';
   main.dataset.view = isHelp ? 'help' : isSettings ? 'settings' : 'practice';
+  setClassActivity(isSettings || isHelp || preparing ? null : 'rhythm', () => captureRhythm(activity));
   practiceView.hidden = isSettings || isHelp; settings.page.hidden = !isSettings; help.page.hidden = !isHelp;
   for (const link of [practiceLink, settingsLink, helpLink]) link.removeAttribute('aria-current');
   (isHelp ? helpLink : isSettings ? settingsLink : practiceLink).setAttribute('aria-current', 'page');
@@ -439,4 +442,4 @@ function decoratePerformance(record: AttemptRecord | null) {
 loadExercise(activity.exercise.score, false, false);
 showPage(false);
 }
-void startRhythm();
+startWithClass(startRhythm);

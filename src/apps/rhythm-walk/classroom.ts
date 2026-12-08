@@ -7,76 +7,12 @@ import { classroomScore } from './classroom-score.ts';
 
 import { teacherScreen } from './classroom-teacher.ts';
 
-export interface View {
-  projectedName?: string;
-  now: number;
-  revision?: number;
-  displaying?: string;
-  round: string;
-  exercise: RhythmActivity;
-  open: boolean;
-  deadline: number | null;
-  role: 'teacher' | 'student' | 'projector';
-  name?: string;
-  accepted?: CountingAnswer;
-  projector?: string;
-  preview?: { id: string; name: string; answer: CountingAnswer };
-  projected?: { kind: 'rhythm' | 'expected' | 'answer'; answer?: CountingAnswer };
-  roster?: { name: string; submitted: number }[];
-}
+import { activeRoom, createRoom, namespace, isRhythmRound, type RoundView } from '../../shared/classroom/connection.ts';
+export type { View } from '../../shared/classroom/connection.ts';
 const params = new URLSearchParams(location.search);
-const namespace = (code: string) => 'uno234.room.' + code + '.';
 export const preparing = params.get('prepare');
 export const pendingKey = (code: string) => namespace(code) + 'settings';
-const roomUrl = (code: string, suffix = '') => location.pathname + '?room=' + encodeURIComponent(code) + suffix;
-function credential(key: string) {
-  let value = sessionStorage.getItem(key);
-  if (!value) {
-    value = crypto.randomUUID();
-    sessionStorage.setItem(key, value);
-  }
-  return value;
-}
-// Reopening a join link in another tab of the same browser restores its seat.
-async function studentCredential(key: string) {
-  return navigator.locks.request(key, () => {
-    const prefix = 'uno234.seat.';
-    for (const k of Object.keys(localStorage).filter((k) => k.startsWith(prefix))) {
-      if (Number(localStorage.getItem(k)?.split('/')[0]) <= Date.now()) localStorage.removeItem(k);
-    }
-    const seatKey = prefix + key,
-      saved = localStorage.getItem(seatKey);
-    if (saved) return saved.split('/')[1]!;
-    const token = crypto.randomUUID();
-    localStorage.setItem(seatKey, Date.now() + 8 * 3600_000 + '/' + token);
-    return token;
-  });
-}
-class RoomError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-async function request(code: string, action: string, token: string, body?: unknown) {
-  const response = await fetch('/class-api/' + code + '/' + action, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body ?? {}),
-  });
-  if (!response.ok)
-    throw new RoomError(
-      response.status,
-      response.status === 410
-        ? 'Room ended or expired.'
-        : response.status === 409
-          ? 'Room or code unavailable.'
-          : response.status === 403
-            ? 'This browser does not have access to this view.'
-            : 'Classroom service unavailable. Check your connection.',
-    );
-}
+const roomUrl = (code: string, suffix = '') => '/rhythm/?room=' + encodeURIComponent(code) + suffix;
 export function classroomEntry(capture: () => RhythmActivity) {
   const box = el('section', 'class-entry'),
     status = el('span');
@@ -102,17 +38,9 @@ export function classroomEntry(capture: () => RhythmActivity) {
   const start = button('Start a class room', async () => {
     start.disabled = true;
     try {
-      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      const code =
-        sessionStorage.getItem('uno234.creating') ??
-        Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => alphabet[n % 32]).join('');
-      sessionStorage.setItem('uno234.creating', code);
-      await request(code, 'create', credential(namespace(code) + 'teacher'), capture());
-      sessionStorage.removeItem('uno234.creating');
+      const code = await createRoom(capture());
       location.assign(roomUrl(code, '&host'));
     } catch (error) {
-      if (error instanceof RoomError && [409, 410].includes(error.status))
-        sessionStorage.removeItem('uno234.creating');
       status.textContent = (error as Error).message;
       start.disabled = false;
     }
@@ -172,25 +100,11 @@ export function openClassroom() {
     notice.textContent = 'Invalid room code.';
     return true;
   }
-  const role = params.has('display') ? 'projector' : params.has('host') ? 'teacher' : 'student';
-  const key = namespace(code),
-    authKey = key + role;
-  if (role === 'projector' && location.hash) {
-    sessionStorage.setItem(authKey, location.hash.slice(1));
-    history.replaceState(null, '', location.pathname + location.search);
-  }
+  const connection = activeRoom()!;
+  const role = connection.role, key=namespace(code);
   main.dataset.role = role;
   if (role !== 'student') panel.insertBefore(notice, scoreArea);
-  let token = sessionStorage.getItem(authKey);
-  if (role !== 'student' && !token) {
-    notice.textContent = 'Open the room on the browser that started it.';
-    return true;
-  }
-  let socket: WebSocket | undefined,
-    state: View | undefined,
-    connected = false,
-    ended = false,
-    retry = 500;
+  let state: RoundView | undefined, connected = false;
   let score: ReturnType<typeof classroomScore> | undefined,
     signature = '',
     sending = false;
@@ -198,17 +112,16 @@ export function openClassroom() {
   const draft = () =>
     JSON.parse(sessionStorage.getItem(draftKey) ?? 'null') as { round: string; answer: CountingAnswer } | null;
   function send(action: string, extra = {}) {
-    if (connected && socket?.readyState === WebSocket.OPEN)
-      socket.send(JSON.stringify({ action, round: state!.round, ...extra }));
-    else notice.textContent = 'Disconnected. Request was not sent.';
+    if (!connection.send(action, extra)) notice.textContent = 'Disconnected. Request was not sent.';
   }
   let serverOffset = 0;
   function tick() {
-    if (!state?.deadline || !state.open) {
+    const frozen = state?.classMode?.remainingMs;
+    if ((!state?.deadline && frozen == null) || !state?.open) {
       clock.textContent = role === 'teacher' ? 'Off' : '';
       return;
     }
-    const seconds = Math.max(0, Math.ceil((state.deadline - Date.now() - serverOffset) / 1000));
+    const seconds = Math.max(0, Math.ceil((frozen ?? (state.deadline! - Date.now() - serverOffset)) / 1000));
     clock.textContent = seconds
       ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
       : 'Time’s up';
@@ -242,7 +155,7 @@ export function openClassroom() {
     true,
   );
   let teacher: ReturnType<typeof teacherScreen> | undefined;
-  function render(s: View) {
+  function render(s: RoundView) {
     const previous = state;
     serverOffset = s.now - Date.now();
     state = s;
@@ -301,6 +214,7 @@ export function openClassroom() {
             send('next',{exercise:{score:generateExercise(preferences.generation),preferences}});
           }
         });
+        if (s.classMode) teacher.header.querySelector('.teacher-header-tools')?.remove();
         title.replaceWith(teacher.header);
         panel.replaceChildren(scoreArea,controls,notice);
         controls.append(teacher.controls);
@@ -312,6 +226,7 @@ export function openClassroom() {
       notice.textContent = '';
       return;
     }
+    if (s.classMode && role === 'student') home.hidden = true;
     if (role === 'student') {
       controls.replaceChildren();
       submit.disabled = !s.open || sending;
@@ -321,13 +236,13 @@ export function openClassroom() {
       if (lost) notice.textContent = 'New round. Receipt of the previous draft could not be confirmed.';
       return;
     }
-    const joinLink = el('a','',location.host + location.pathname);
-    joinLink.href = roomUrl(code!);
+    const joinLink = el('a','',location.host + (s.classMode ? '/join' : location.pathname));
+    joinLink.href = s.classMode ? '/join/?room='+code : roomUrl(code!);
     instructions.replaceChildren('Enter the room code at ',joinLink);
     notice.textContent = s.projected?.kind === 'expected' ? 'Expected counts' : s.projected?.kind === 'answer' ? 'Anonymous response' : '';
   }
   function finish() {
-    ended = true;
+
     teacher?.header.replaceWith(title);
     clearInterval(timer);
     score?.destroy();
@@ -338,57 +253,22 @@ export function openClassroom() {
     phase.replaceChildren();
     clock.replaceChildren();
     identity.textContent = 'Room ' + code;
-    if (role === 'student') localStorage.removeItem('uno234.seat.' + authKey);
-    for (const k of [authKey, draftKey, pendingKey(code!)]) sessionStorage.removeItem(k);
     notice.textContent = 'Room ended or expired.';
   }
-  async function connect() {
-    try {
-      if (role === 'student' && !token) token = await studentCredential(authKey);
-      await request(code!, role === 'student' ? 'join' : 'resume', token!);
-      const url = new URL('/class-api/' + code + '/live', location.href);
-      url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      socket = new WebSocket(url, ['room', token!]);
-      socket.onmessage = (e) => {
-        const data = JSON.parse(e.data);
-        if (data.role && data.role !== role) {
-          ended = true;
-          socket?.close();
-          notice.textContent = 'Open the link for your room role.';
-          return;
-        }
-        if (data.error) {
-          sending = false;
-          submit.disabled = !state?.open;
-          notice.textContent = data.error;
-          return;
-        }
-        connected = true;
-        sending = false;
-        retry = 500;
-        controls.inert = false;
-        render(data);
-      };
-      socket.onclose = (e) => {
-        if (e.code === 4001) finish();
-        else reconnect();
-      };
-    } catch (error) {
-      if (error instanceof RoomError && error.status === 410) finish();
-      else if (error instanceof RoomError && [403, 409].includes(error.status))
-        notice.textContent = error.status === 409 ? 'Room is full.' : error.message;
-      else reconnect();
-    }
-  }
-  function reconnect() {
-    if (ended) return;
-    connected = false;
+  connection.subscribe((event) => {
+    if (event.kind === 'ended') { finish(); return; }
     sending = false;
-    controls.inert = true;
-    notice.textContent = 'Disconnected. Draft kept on this device. Reconnecting to verify receipt…';
-    setTimeout(connect, retry);
-    retry = Math.min(15000, retry * 2);
-  }
-  void connect();
+    if (event.kind === 'state') {
+      if (!isRhythmRound(event.state)) return;
+      connected = true;
+      controls.inert = false;
+      render(event.state);
+    } else {
+      connected = connection.connected;
+      controls.inert = !connected;
+      submit.disabled = !state?.open;
+      notice.textContent = event.message;
+    }
+  });
   return true;
 }
