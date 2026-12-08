@@ -1,7 +1,7 @@
 import { LIMITS, TRANSPOSITIONS } from '../practice/state.ts';
 import type { PracticeStore } from '../practice/state.ts';
 import { button, el, field, numberInput, row, select } from './components.ts';
-import { THEMES, type ThemeId } from '../shared/theme/registry.ts';
+import { PUBLIC_THEMES, getThemeDefinition, isSecretTheme, type ThemeId } from '../shared/theme/registry.ts';
 import { getTheme, setTheme } from '../shared/theme/state.ts';
 
 export function createSettings(store: PracticeStore) {
@@ -18,7 +18,7 @@ export function createSettings(store: PracticeStore) {
   showUno.type = 'checkbox';
   const display = field('Show Uno', showUno);
   display.classList.add('checkbox-field');
-  const appearance = select(THEMES.map(theme => ({ value: theme.id, label: theme.label })));
+  const appearance = select(PUBLIC_THEMES.map(theme => ({ value: theme.id, label: theme.label })));
   appearance.id = 'appearance-theme';
   const save = button('Save settings', undefined, true);
   save.type = 'submit';
@@ -44,7 +44,19 @@ export function createSettings(store: PracticeStore) {
       calibration.value = String(state.a4);
       transposition.value = String(state.transposition);
       showUno.checked = state.showUno;
-      appearance.value = getTheme();
+      const activeTheme = getTheme();
+      const existingSecret = appearance.querySelector('option[data-secret-option="true"]');
+      if (isSecretTheme(activeTheme)) {
+        if (!existingSecret) {
+          const def = getThemeDefinition(activeTheme);
+          const option = new Option(def.label, def.id);
+          option.dataset.secretOption = 'true';
+          appearance.add(option);
+        }
+      } else {
+        existingSecret?.remove();
+      }
+      appearance.value = activeTheme;
       dialog.showModal();
     },
   };

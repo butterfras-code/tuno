@@ -1,7 +1,9 @@
 import boneAsset from '../assets/volume-bone.svg';
 import firesideBoneAsset from '../assets/volume-bone-fireside.svg';
+import wonderlandBoneAsset from '../assets/volume-bone-wonderland.svg';
 import unoAsset from '../assets/uno-happy.svg';
 import firesideUnoAsset from '../assets/uno-happy-fireside.svg';
+import wonderlandUnoAsset from '../assets/uno-happy-wonderland.svg';
 import { noteName } from '../music/pitch.ts';
 import { pitchReading, displayedHz } from '../practice/state.ts';
 import type { PracticeState } from '../practice/state.ts';
@@ -9,8 +11,8 @@ import { pickAsset } from '../shared/theme/assets.ts';
 import { subscribeTheme, type ThemeId } from '../shared/theme/state.ts';
 import { onUnmount } from '../shared/ui/unmount.ts';
 
-const volumeBones = { default: boneAsset, fireside: firesideBoneAsset } as const;
-const unoArt = { default: unoAsset, fireside: firesideUnoAsset } as const;
+const volumeBones = { default: boneAsset, fireside: firesideBoneAsset, wonderland: wonderlandBoneAsset } as const;
+const unoArt = { default: unoAsset, fireside: firesideUnoAsset, wonderland: wonderlandUnoAsset } as const;
 
 export { el, button, unavailableButton, row, field, select, numberInput } from '../shared/ui/components.ts';
 import { el, button } from '../shared/ui/components.ts';

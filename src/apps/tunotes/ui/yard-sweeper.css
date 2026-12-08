@@ -83,6 +83,12 @@ body:has(.sweeper) .theme-garland { display: none; }
 .sweeper-key .sweeper-note { width: 30px; height: 30px; }
 .sweeper-marker { background: center / contain no-repeat url('../../../assets/uno-tap-head.svg'); }
 html[data-theme=fireside] .sweeper-marker { background-image: url('../../../assets/uno-tap-head-fireside.svg'); }
+html[data-theme=wonderland] .sweeper-marker { background-image: url('../../../assets/uno-tap-head-wonderland.svg'); }
+html[data-theme=wonderland] .sweeper-scroll { background: #b00b26; }
+html[data-theme=wonderland] .sweeper-cell { border-color: #0b7a3e; background: #e8faef; box-shadow: inset 0 2px #ffffff, inset 0 -3px #9ee0b8; }
+html[data-theme=wonderland] .sweeper-row:nth-child(even) .sweeper-cell:nth-child(odd),
+html[data-theme=wonderland] .sweeper-row:nth-child(odd) .sweeper-cell:nth-child(even) { background-color: #ffe8ec; box-shadow: inset 0 2px #ffffff, inset 0 -3px #f4b6c1; }
+html[data-theme=wonderland] .sweeper-cell[data-state=covered]::before { background: #c8102e; }
 @media (max-width: 719px) {
   .notes-home:has(> .sweeper) { padding-block: 6px 8px; }
   .notes-home:has(> .sweeper) > .app-header { margin-bottom: 4px; gap: 10px; }

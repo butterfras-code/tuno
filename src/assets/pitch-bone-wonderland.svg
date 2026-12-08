@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="114" height="30" viewBox="0 0 114 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern id="wl-pitch-cane" width="16" height="30" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+<rect width="16" height="30" fill="#FFFDF7"/>
+<rect width="6" height="30" fill="#D4132F"/>
+<rect x="8" width="4" height="30" fill="#0D8544"/>
+<rect x="6" width="2" height="30" fill="#FFD23F"/>
+</pattern>
+</defs>
+<path d="M23 11H91C94 -2 109 1.19209e-07 108 10C119 16 110 32 100 25C93 29 89 23 91 19H23C25 27 15 32 9 25C-2 28 -5 14 5 10C3 -1 19 -3 23 11Z" fill="url(#wl-pitch-cane)" stroke="#D4A428" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M57 15 C51 9 45 11 45 16 C49 18 53 18 57 15 Z" fill="#0D8544" stroke="#084D25" stroke-width="0.9"/>
+<path d="M57 15 C63 9 69 11 69 16 C65 18 61 18 57 15 Z" fill="#0D8544" stroke="#084D25" stroke-width="0.9"/>
+<circle cx="57" cy="15" r="3" fill="#FF2640"/>
+<circle cx="53.5" cy="17" r="2.2" fill="#D4132F"/>
+<circle cx="60.5" cy="17" r="2.2" fill="#D4132F"/>
+</svg>

@@ -1,0 +1,27 @@
+<svg preserveAspectRatio="xMidYMid meet" overflow="visible" style="display: block;" width="218" height="218" viewBox="0 0 218 218" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Uno Wonderland Rest">
+<path d="M102.869 199.606C155.543 199.606 198.244 189.541 198.244 177.125C198.244 164.709 155.543 154.644 102.869 154.644C50.1946 154.644 7.49375 164.709 7.49375 177.125C7.49375 189.541 50.1946 199.606 102.869 199.606Z" fill="#D4A428" opacity="0.35"/>
+<path d="M102.869 187.344C151.78 187.344 191.431 179.414 191.431 169.631C191.431 159.849 151.78 151.919 102.869 151.919C53.957 151.919 14.3062 159.849 14.3062 169.631C14.3062 179.414 53.957 187.344 102.869 187.344Z" fill="#D4132F" stroke="#FFD23F" stroke-width="2.5"/>
+<path d="M33.3813 155.325C17.4854 154.417 12.4896 147.831 18.3938 135.569" stroke="#302C2B" stroke-width="8.85625" stroke-linecap="round"/>
+<path d="M27 157C28 137 43 121 66 119C88 115 100 123 115 131Q135 143 156 153Q169 161 160 166Q146 173 126 168Q103 160 88 163Q70 169 47 170Q26 172 27 157Z" fill="#302C2B"/>
+<path d="M47 135Q62 125 78 134Q91 142 86 153Q83 159 75 161Q88 160 98 163Q105 167 97 170L60 171Q43 169 40 158Q38 144 47 135Z" fill="#3d3633"/>
+<path d="M125.35 147.15L153.963 151.919L167.588 162.819L158.731 168.269L122.625 165.544L125.35 147.15Z" fill="#F7F0E4"/>
+<path d="M105 128C102 109 108 93 121 89Q144 80 157 94Q164 99 166 109Q168 118 176 121L191 126Q197 128 196 134Q195 142 184 145Q172 149 157 149Q144 152 133 145Q115 142 105 128Z" fill="#302C2B"/>
+<path d="M108 100Q120 90 130 101Q133 109 126 119Q122 126 116 125Q106 118 108 100Z" fill="#252321"/>
+<path d="M112 122C118 135 128 146 141 154" stroke="#0D7A3E" stroke-width="8" stroke-linecap="round"/>
+<path d="M113 123C119 135 128 145 140 153" stroke="#D4132F" stroke-width="3.2" stroke-dasharray="6 5" stroke-linecap="round"/>
+<circle cx="131" cy="147" r="5" fill="#FFD23F" stroke="#8B6518" stroke-width="1.2"/>
+<path d="M139.656 151.238L181.894 164.863C188.252 171.221 187.571 174.854 179.85 175.763L133.525 168.269" fill="#393331"/>
+<path transform="translate(-2 -7)" d="M154 120Q159 124 163 119" stroke="#9B7750" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="193" cy="130" r="9" fill="#FF2640" opacity="0.35"/>
+<circle cx="193" cy="130" r="5.5" fill="#E61630" stroke="#7A091A" stroke-width="1"/>
+<circle cx="191.5" cy="128.2" r="1.6" fill="#FFFFFF" opacity="0.85"/>
+<path d="M124 89 C119 77 114 69 109 61 M116 74 C111 73 106 74 102 70 M120 70 C122 65 125 62 126 58" stroke="#C99522" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M145 87 C150 75 155 68 161 60 M153 73 C158 72 163 72 167 69 M149 69 C148 64 146 61 145 57" stroke="#C99522" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="109" cy="61" r="2.7" fill="#FF2640"/><circle cx="102" cy="70" r="2.5" fill="#32B5FF"/><circle cx="126" cy="58" r="2.5" fill="#FFD23F"/>
+<circle cx="161" cy="60" r="2.7" fill="#2EE87A"/><circle cx="167" cy="69" r="2.5" fill="#FF47BC"/><circle cx="145" cy="57" r="2.5" fill="#FFD23F"/>
+<path d="M113 92 C116 70 130 61 146 66 C154 68 158 75 161 81 C154 81 150 85 152 91 Z" fill="#D4132F" stroke="#7D0919" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M109 94 C124 83 144 82 158 92" stroke="#FFFFFF" stroke-width="7.5" stroke-linecap="round"/>
+<circle cx="162" cy="82" r="4.8" fill="#FFFFFF" stroke="#DDE7EE" stroke-width="1"/>
+</g>
+</svg>

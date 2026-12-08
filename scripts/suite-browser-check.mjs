@@ -132,7 +132,12 @@ try {
   await page.getByRole('button', { name: 'Start metronome', exact: true }).first().waitFor();
   // Keyboard links and old rhythm links retain their query/hash state.
   await page.goto(origin);
-  await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
+  const tuneCard = page.locator('a.launcher-card[href="/tune/"]');
+  for (let i = 0; i < 6 && !(await tuneCard.evaluate(node => node === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
+  assert.ok(await tuneCard.evaluate(node => node === document.activeElement), 'tUno launcher card is reachable via Tab');
+  await page.keyboard.press('Enter');
   await page.waitForURL(origin + '/tune/');
   assert.equal(new URL(page.url()).pathname, '/tune/');
   for (const path of ['/prototypes/rhythm-walk/', '/prototypes/count-writing/']) {

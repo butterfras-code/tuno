@@ -58,6 +58,7 @@ export const browserChecks = [
   { file: 'notes-memory-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-entry-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-results-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'theme-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'count-writing-browser-check.mjs', status: 'retired', engines: [], reason: 'Historical endpoint editor; replaced by counting-plan-browser-check and counting-corrections-browser-check.' },
   { file: 'count-writing-meters-browser-check.mjs', status: 'retired', engines: [], reason: 'Historical endpoint editor; replaced by counting-plan-browser-check and counting-corrections-browser-check.' },
   { file: 'count-writing-practice-browser-check.mjs', status: 'retired', engines: [], reason: 'Historical endpoint editor; replaced by counting-plan-browser-check and counting-corrections-browser-check.' },

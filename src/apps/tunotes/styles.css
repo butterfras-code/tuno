@@ -1098,6 +1098,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .result-reward { text-align: center; }
 .result-uno[data-pose='rest'] { background: url('../../assets/uno-window.svg') center / contain no-repeat; }
 html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: url('../../assets/uno-window-fireside.svg'); }
+html[data-theme='wonderland'] .result-uno[data-pose='rest'] { background-image: url('../../assets/uno-window-wonderland.svg'); }
 .result-uno { display: block; width: min(100%,280px); aspect-ratio: 1; object-fit: contain; margin: 0 auto; }
 .result-treats { margin: 0 0 16px; font-weight: 700; color: var(--color-accent); }
 .practice-result-overview { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; gap: 24px; max-width: 760px; margin: 8px 0 20px; }

@@ -5,11 +5,12 @@ import { noteName } from '../../music/pitch.ts';
 import { TONE_SOUNDS, type ToneSound } from '../../music/tone-sounds.ts';
 import boneAsset from '../../assets/pitch-bone.svg';
 import firesideBoneAsset from '../../assets/pitch-bone-fireside.svg';
+import wonderlandBoneAsset from '../../assets/pitch-bone-wonderland.svg';
 import micAsset from '../../assets/mic.svg';
 import { pickAsset } from '../../shared/theme/assets.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
 
-const pitchBones = { default: boneAsset, fireside: firesideBoneAsset } as const;
+const pitchBones = { default: boneAsset, fireside: firesideBoneAsset, wonderland: wonderlandBoneAsset } as const;
 import { LIMITS, toneHz, pitchReading } from '../../practice/state.ts';
 import type { PracticeStore } from '../../practice/state.ts';
 import { button, el, micStatusText, field, select, pitchText, responsiveLabel, row, uno, view, volumePopover, selectorPopover } from '../components.ts';
