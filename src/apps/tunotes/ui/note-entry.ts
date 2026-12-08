@@ -1,3 +1,4 @@
+import { inputInstruments as instruments, decodeInput, instrumentAvailability, type InputMode } from '../domain/input.ts';
 import { movableReady, syllableFor, type DoSystem } from '../domain/solfege.ts';
 import { letters } from '../domain/notation.ts';
 import { microphoneInput, type MicSnapshot } from './microphone-input.ts';
@@ -24,7 +25,7 @@ import { answerControls } from './answers.ts';
 import { answerFeedback } from './answer-feedback.ts';
 
 export const keyboardGuidanceKey = 'tunotes:keyboard-accidental-guidance';
-export type InputMode = 'names' | 'instrument' | 'mic' | 'solfege';
+export type { InputMode } from '../domain/input.ts';
 export type InstrumentChoiceState = Readonly<{
   value: string;
   label: string;
@@ -85,18 +86,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   let method = 'names';
   let inputPaused = false;
   let supported = false;
-  const instruments = [
-    ...['violin','viola','cello','double-bass'].map(instrument => ({value: instrument, label: instrument === 'double-bass' ? 'Double bass' : instrument[0]!.toUpperCase() + instrument.slice(1), instrument, valves: 3 as const})),
-    { value: 'piano', label: 'Piano', instrument: undefined, valves: 3 as const },
-    { value: 'trumpet-bb', label: 'B♭ Trumpet', instrument: 'trumpet-bb', valves: 3 as const },
-    { value: 'horn-f', label: 'Horn in F (Dbl)', instrument: 'horn-f', valves: 3 as const },
-    { value: 'euphonium-3', label: 'Euphonium – 3V', instrument: 'euphonium', valves: 3 as const },
-    { value: 'euphonium-4', label: 'Euphonium – 4V', instrument: 'euphonium', valves: 4 as const },
-    { value: 'tuba-3', label: 'B♭ Tuba – 3V', instrument: 'tuba', valves: 3 as const },
-    { value: 'tuba-4', label: 'B♭ Tuba – 4V', instrument: 'tuba', valves: 4 as const },
-  ];
   const pianoInstrument = instruments.find(item => item.value === 'piano')!;
-  let selectedInstrument = pianoInstrument;
+  let selectedInstrument: typeof instruments[number] = pianoInstrument;
   let presetInstrument: string | undefined;
   let initialized = false;
   let instrumentChosen = false;
@@ -409,8 +400,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     anyInstrumentDisabled = false;
     for (const item of instruments) {
       const choice = instrumentChoices.get(item.value)!;
-      const chart = fingeringFor(item.instrument, item.valves);
-      choice.disabled = Boolean(item.instrument && (!chart || !preset.pool.every(p => chart.pitches[chromatic(p)])));
+      const { chart, disabled } = instrumentAvailability(item, preset);
+      choice.disabled = disabled;
       if (choice.disabled) anyInstrumentDisabled = true;
       const reason = choice.disabled ? (chart?.control === 'finger' ? 'string presets only' : 'outside note range') : '';
       instrumentReasons.set(item.value, reason);
@@ -465,8 +456,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     lastUpdate = args;
     const [preset, token, locked, overlap] = args;
     syncPreset(preset);
-    const config = options.fingering ? fingeringFor(selectedInstrument.instrument, selectedInstrument.valves) : undefined;
-    supported = Boolean(config && preset.pool.every(p => config.pitches[chromatic(p)]));
+    const availability = options.fingering && instrumentAvailability(selectedInstrument, preset);
+    const config = availability ? availability.chart : undefined;
+    supported = Boolean(availability && config && !availability.disabled);
     if (configuration !== config) {
       editSize(false); resizer.dispose(); configuration = config;
       const previous = fingers.node;
@@ -543,6 +535,16 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     },
     dispose() { tip.close(); reset(); microphone.dispose(); resizer.dispose(); orientation.removeEventListener('change', orientationChanged); inputListeners.clear(); },
     get isMusicalKeyboard() { return method === 'keyboard'; },
+    applyInput(input: string) {
+      const choice = decodeInput(input);
+      if (choice.mode === 'instrument') {
+        const option = instrumentChoices.get(choice.instrument);
+        selectInstrumentByValue(option && !option.disabled ? choice.instrument : 'piano');
+      } else {
+        selectMode(choice.mode);
+        if (choice.mode === 'solfege') setSystem(choice.system);
+      }
+    },
     get inputFingering() { return supported && method === 'fingering' ? configuration : undefined; },
     get isFingering() { return supported && method === 'fingering'; },
     syllableIndex(index: number) {

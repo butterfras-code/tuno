@@ -1,6 +1,6 @@
 import { MIC_HOLD_MS } from './microphone.ts';
 import { handCode, OPEN_FINGERING } from '../../../shared/input/fingering-code.ts';
-import { acceptsNote, type FingeringConfiguration, type NoteAnswer } from '../domain/fingering.ts';
+import { disjointFingeringNeighbors, acceptsNote, type FingeringConfiguration, type NoteAnswer } from '../domain/fingering.ts';
 import { chromatic, type WrittenPitch } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 
@@ -22,17 +22,6 @@ export function memoryRoundTiming(length: number, input: MemoryInput) {
   return {...tier, response: Math.max(memoryTiming.minimumResponse[input], tier.response - steps * memoryTiming.responseStep)};
 }
 export type MemoryPhase = 'setup' | 'watch' | 'gap' | 'prepare' | 'response' | 'complete' | 'over';
-
-/** Map each pitch in the pool to pitches whose accepted hand shapes never overlap it. */
-export function disjointFingeringNeighbors(pool: readonly WrittenPitch[], chart: FingeringConfiguration): Map<WrittenPitch, WrittenPitch[]> {
-  const fingerings = pool.map(note => ({note, shapes: (chart.pitches[chromatic(note)] ?? []).map(handCode)}))
-    .filter(candidate => candidate.shapes.length > 0);
-  const following = new Map<WrittenPitch, WrittenPitch[]>();
-  for (const {note, shapes} of fingerings) {
-    following.set(note, fingerings.filter(other => shapes.every(code => !other.shapes.includes(code))).map(other => other.note));
-  }
-  return following;
-}
 
 function sequenceChoices(pool: Preset['pool'], input: MemoryInput, chart?: FingeringConfiguration) {
   if (input === 'direct') return () => pool;

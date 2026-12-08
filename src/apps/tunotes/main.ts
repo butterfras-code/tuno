@@ -1,13 +1,13 @@
 import { startWithClass, setClassActivity } from '../../shared/classroom/suite.ts';
 import { activeRoom } from '../../shared/classroom/connection.ts';
 import { arcadeAdapters, type GameNotes } from './arcade-sharing.ts';
-import { classActivities, type ClassActivity } from '../../shared/classroom/activities.ts';
-import { yardAdapter } from './yard-sharing.ts';
+import { isArcadeActivity, classActivities, type ClassActivity } from '../../shared/classroom/activities.ts';
+import { captureYardRange, yardAdapter } from './yard-sharing.ts';
 import { mountClassWarmup } from './ui/class-warmup.ts';
 import { chooseClassRange, personalRange } from './ui/class-range.ts';
 import { readActivityLink, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { shareControl, sharedActivityNotice } from '../../shared/sharing/share-control.ts';
-import { notesAdapter } from './sharing.ts';
+import { notesAdapter, resolveSharedPreset } from './sharing.ts';
 import type { ActivityLink } from '../../shared/sharing/activity-link.ts';
 import type { NotesActivity, RangeSelection } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
@@ -100,7 +100,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
       practice.dispose();
     });
   }
-  if (arcade === 'memory' || arcade === 'hot-dog' || arcade === 'yard-guard' || arcade === 'mutt-merge' || arcade === 'yard-sweeper') {
+  if (isArcadeActivity(arcade)) {
     const {name,path} = classActivities[arcade];
     document.title = name + ' · Play Time';
     const header = createAppHeader(name, arcade === 'yard-sweeper' ? 'Watch your step!' : '', { label: '← Play Time', href: '/arcade/' });
@@ -139,7 +139,9 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
         break;
       case 'yard-guard':
         game = await open(arcade,yardAdapter,s => yardGuardView(store,s),
-          (s,r) => ({...s,range:{...r,adaptive:s.range.adaptive,showKeySignature:s.range.showKeySignature}}));
+          (s,r) => ({...s, range: s.expansionModel
+            ? captureYardRange(resolveSharedPreset(r.source,true),s.input,s.range.adaptive,s.range.showKeySignature)
+            : {...r,adaptive:s.range.adaptive,showKeySignature:s.range.showKeySignature}}));
         break;
       case 'mutt-merge':
         game = await open(arcade,arcadeAdapters[arcade],doubleWholeView);
@@ -239,6 +241,6 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
 }
 startWithClass(async ()=>{
   const game = new URLSearchParams(location.search).get('game') ?? '';
-  const arcade = game === 'yard-guard' || Object.hasOwn(arcadeAdapters,game);
+  const arcade = isArcadeActivity(game);
   await mountNotes(document.querySelector<HTMLElement>('#app')!,arcade ? {kind:'none'} : await readActivityLink(location.href,notesAdapter));
 });

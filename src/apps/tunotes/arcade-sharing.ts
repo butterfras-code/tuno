@@ -1,13 +1,12 @@
+import { arcadeActivities } from '../../shared/classroom/activities.ts';
 import { bool, choice, list, number, record, text, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { pitchLabel } from './domain/notation.ts';
-import { instruments, vocalRanges, type Preset, type PresetSource } from './domain/presets.ts';
+import { selectedPitches, instruments, vocalRanges, type Preset, type PresetSource } from './domain/presets.ts';
 import { speedPresets } from './engine/hot-dog.ts';
 import { microphoneTranspositions } from './engine/microphone.ts';
 import { MAX_PLAYERS } from './engine/multiplayer.ts';
 import { portableSource, validateRangeSource } from './sharing.ts';
-import { yardInputs } from './yard-sharing.ts';
-
-const inputs = [...yardInputs, 'mic'] as const;
+import { arcadeInputs as inputs } from './domain/input.ts';
 
 export interface GameNotes {
   source: PresetSource;
@@ -22,8 +21,7 @@ function validateNotes(value: unknown): GameNotes {
   const raw = record(value, ['source','notes','input']);
   const preset = validateRangeSource(raw.source,true);
   const notes = list(raw.notes,189).map(n => text(n,5));
-  const selected = new Set(notes);
-  const pool = preset.pool.filter(p => selected.has(pitchLabel(p)));
+  const pool = selectedPitches(preset, notes);
   if (!pool.length || notes.length !== pool.length) throw new Error('Choose notes from the selected range.');
   return gameNotes({...preset,pool},choice(raw.input,inputs));
 }
@@ -34,7 +32,7 @@ export interface MemorySettings {
   micOffset: string;
 }
 export const memoryAdapter: ActivityAdapter<MemorySettings> = {
-  app:'memory', version:1, path:() => '/notes/?game=memory',
+  app:'memory', version:1, path: () => arcadeActivities['memory'].path,
   validate(value) {
     const raw = record(value,['range','showKeySignature','micOffset']);
     return {range:validateNotes(raw.range), showKeySignature:bool(raw.showKeySignature),
@@ -51,7 +49,7 @@ export interface RelaySettings {
   pace?: {start: number; increase: number; rounds: number; maximum?: number};
 }
 export const relayAdapter: ActivityAdapter<RelaySettings> = {
-  app:'hot-dog', version:1, path:() => '/notes/?game=hot-dog',
+  app:'hot-dog', version:1, path: () => arcadeActivities['hot-dog'].path,
   validate(value) {
     const raw = record(value,['players','seats','showKeySignature','speed','pace']);
     const players = number(raw.players,2,MAX_PLAYERS);
@@ -75,13 +73,13 @@ export const relayAdapter: ActivityAdapter<RelaySettings> = {
 };
 export interface MergeSettings { layout: 3 | 4 }
 export const mergeAdapter: ActivityAdapter<MergeSettings> = {
-  app:'mutt-merge', version:1, path:() => '/notes/?game=mutt-merge',
+  app:'mutt-merge', version:1, path: () => arcadeActivities['mutt-merge'].path,
   validate(value) { return {layout:number(record(value,['layout']).layout,3,4) as 3 | 4}; },
   describe: s => 'Mutt Merge · ' + s.layout + '×' + s.layout,
 };
 export interface SweeperSettings { size: 'Small' | 'Medium' | 'Large'; difficulty: 'Easy' | 'Normal' | 'Hard'; key: boolean }
 export const sweeperAdapter: ActivityAdapter<SweeperSettings> = {
-  app:'yard-sweeper', version:1, path:() => '/notes/?game=yard-sweeper',
+  app:'yard-sweeper', version:1, path: () => arcadeActivities['yard-sweeper'].path,
   validate(value) {
     const raw = record(value,['size','difficulty','key']);
     return {size:choice(raw.size,['Small','Medium','Large']),difficulty:choice(raw.difficulty,['Easy','Normal','Hard']),key:bool(raw.key)};

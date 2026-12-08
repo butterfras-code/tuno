@@ -180,10 +180,8 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
       keys.clear(); entry.resetGestures(); hold.beginWindow();
       const p = g.player;
       entry.update(p.preset,token,true);
-      if (p.input === 'names' || p.input === 'mic') entry.setMethod('names');
-      else if (p.input === 'fixed-do' || p.input === 'movable-do') {
-        entry.setMethod('solfege'); entry.solfege.setSystem(p.input === 'fixed-do' ? 'fixed' : 'movable');
-      } else entry.selectInstrument(p.input);
+      // Relay captures the microphone separately from its visible answer controls.
+      entry.applyInput(p.input === 'mic' ? 'names' : p.input);
       entry.node.hidden = p.input === 'mic'; micHint.hidden = !entry.node.hidden;
       entry.update(p.preset,token,false); entry.node.inert = false;
       entry.hint(entry.isSolfege ? entry.solfege.context + ' · Tap a syllable or press 1–7.' : undefined);
