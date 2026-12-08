@@ -1,6 +1,7 @@
 import {
   INITIAL_THEME_ID,
-  THEMES,
+  PUBLIC_THEMES,
+  SECRET_THEME_ID,
   getThemeDefinition,
   isThemeId,
   type ThemeId,
@@ -58,8 +59,17 @@ export function setTheme(id: ThemeId, persist = true) {
 }
 
 export function cycleTheme(): ThemeId {
-  const index = THEMES.findIndex(theme => theme.id === currentTheme);
-  const next = THEMES[(index + 1) % THEMES.length]!.id;
+  const index = PUBLIC_THEMES.findIndex(theme => theme.id === currentTheme);
+  const next = index >= 0
+    ? PUBLIC_THEMES[(index + 1) % PUBLIC_THEMES.length]!.id
+    : 'default';
+  setTheme(next, true);
+  return next;
+}
+
+/** Toggle the secret Easter-egg Festive Wonderland theme (returns to Fireside if already active). */
+export function toggleSecretTheme(): ThemeId {
+  const next: ThemeId = currentTheme === SECRET_THEME_ID ? 'fireside' : SECRET_THEME_ID;
   setTheme(next, true);
   return next;
 }
@@ -76,7 +86,11 @@ export function initTheme(): ThemeId {
       initialized = true;
       let storage: Storage | null = null;
       try { storage = window.localStorage; } catch { /* Memory-only fallback. */ }
+      const previousTheme = currentTheme;
       currentTheme = resolveStoredTheme(storage, window.location.search);
+      if (currentTheme !== previousTheme) {
+        listeners.forEach(listener => listener(currentTheme));
+      }
       window.addEventListener('storage', event => {
         if (event.key !== THEME_STORAGE_KEY) return;
         const synced = isThemeId(event.newValue) ? event.newValue : INITIAL_THEME_ID;

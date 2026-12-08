@@ -1,9 +1,12 @@
 import tuneArtwork from '../../assets/launcher/tune.svg';
 import tuneFiresideArtwork from '../../assets/launcher/tune-fireside.svg';
+import tuneWonderlandArtwork from '../../assets/launcher/tune-wonderland.svg';
 import notesArtwork from '../../assets/launcher/notes.svg';
 import notesFiresideArtwork from '../../assets/launcher/notes-fireside.svg';
+import notesWonderlandArtwork from '../../assets/launcher/notes-wonderland.svg';
 import rhythmArtwork from '../../assets/launcher/rhythm.svg';
 import rhythmFiresideArtwork from '../../assets/launcher/rhythm-fireside.svg';
+import rhythmWonderlandArtwork from '../../assets/launcher/rhythm-wonderland.svg';
 import { el } from './components.ts';
 import { onUnmount } from './unmount.ts';
 import { pickAsset, type ThemedAssetVariants } from '../theme/assets.ts';
@@ -11,9 +14,9 @@ import { subscribeTheme, type ThemeId } from '../theme/state.ts';
 import './area-navigation.css';
 
 const areaArt: Record<'tuno' | 'tunotes' | 'rhythm', ThemedAssetVariants> = {
-  tuno: { default: tuneArtwork, fireside: tuneFiresideArtwork },
-  tunotes: { default: notesArtwork, fireside: notesFiresideArtwork },
-  rhythm: { default: rhythmArtwork, fireside: rhythmFiresideArtwork },
+  tuno: { default: tuneArtwork, fireside: tuneFiresideArtwork, wonderland: tuneWonderlandArtwork },
+  tunotes: { default: notesArtwork, fireside: notesFiresideArtwork, wonderland: notesWonderlandArtwork },
+  rhythm: { default: rhythmArtwork, fireside: rhythmFiresideArtwork, wonderland: rhythmWonderlandArtwork },
 };
 
 export function createAreaNavigation(current: 'tuno' | 'tunotes' | 'rhythm') {
