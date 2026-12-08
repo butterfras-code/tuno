@@ -187,11 +187,12 @@ export function createWonderlandGarland(): HTMLElement {
 export function createWonderlandSnowfall(): HTMLElement {
   const host = el('div', 'theme-snowfall theme-snowfall--wonderland');
   host.setAttribute('aria-hidden', 'true');
-  host.append(
-    el('div', 'theme-snow-layer theme-snow-layer--far'),
-    el('div', 'theme-snow-layer theme-snow-layer--mid'),
-    el('div', 'theme-snow-layer theme-snow-layer--near'),
-  );
+  const layer = (depth: 'far' | 'mid' | 'near') => {
+    const drift = el('div', `theme-snow-drift theme-snow-drift--${depth}`);
+    drift.append(el('div', `theme-snow-layer theme-snow-layer--${depth}`));
+    return drift;
+  };
+  host.append(layer('far'), layer('mid'), layer('near'));
   return host;
 }
 

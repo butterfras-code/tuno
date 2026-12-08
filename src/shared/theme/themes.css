@@ -190,6 +190,14 @@ html[data-theme='wonderland'] .theme-frame--wonderland {
   display: block;
   z-index: 36;
 }
+.theme-snow-drift {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.theme-snow-drift--far { animation: wl-drift-far 11s ease-in-out infinite alternate; }
+.theme-snow-drift--mid { animation: wl-drift-mid 8.3s ease-in-out infinite alternate; }
+.theme-snow-drift--near { animation: wl-drift-near 6.1s ease-in-out infinite alternate; }
 .theme-snow-layer {
   position: absolute;
   left: -40px;
@@ -503,15 +511,27 @@ html[data-theme='wonderland'] .hold-caption {
 }
 @keyframes wl-snow-far {
   from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(18px, 240px, 0); }
+  to { transform: translate3d(0, 240px, 0); }
 }
 @keyframes wl-snow-mid {
   from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-16px, 200px, 0); }
+  to { transform: translate3d(0, 200px, 0); }
 }
 @keyframes wl-snow-near {
   from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(24px, 260px, 0); }
+  to { transform: translate3d(0, 260px, 0); }
+}
+@keyframes wl-drift-far {
+  from { transform: translate3d(-14px, 0, 0); }
+  to { transform: translate3d(14px, 0, 0); }
+}
+@keyframes wl-drift-mid {
+  from { transform: translate3d(18px, 0, 0); }
+  to { transform: translate3d(-18px, 0, 0); }
+}
+@keyframes wl-drift-near {
+  from { transform: translate3d(-24px, 0, 0); }
+  to { transform: translate3d(24px, 0, 0); }
 }
 @keyframes wl-toast {
   0% { opacity: 0; transform: translate(-50%, -14px) scale(0.92); }
@@ -538,6 +558,7 @@ html[data-theme='wonderland'] .wl-nose-glow {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html[data-theme='wonderland'] .theme-snow-drift,
   html[data-theme='wonderland'] .theme-snow-layer,
   html[data-theme='wonderland'] .wl-bulb-a,
   html[data-theme='wonderland'] .wl-bulb-b,
