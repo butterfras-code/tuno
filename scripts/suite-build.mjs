@@ -7,6 +7,10 @@ async function writeLauncher(dev) {
   const template = await readFile(new URL('../src/site/index.html', import.meta.url), 'utf8');
   const launcher = template.replace('<link rel="manifest" href="/manifest.webmanifest">', dev ? '' : '<link rel="manifest" href="/manifest.webmanifest">').replace('<!-- styles -->', '<link rel="stylesheet" href="/launcher.css">').replace('<!-- scripts -->', '<script defer src="/launcher.js"></script>');
   await writeFile(new URL('index.html', out), launcher);
+  for (const path of ['class/','join/']) {
+    await mkdir(new URL(path,out), {recursive:true});
+    await writeFile(new URL(path+'index.html',out),launcher);
+  }
   await mkdir(new URL('arcade/', out), { recursive: true });
   const arcade = launcher.replace('<main>', '<main data-page="arcade">')
     .replace(/<title>.*?<\/title>/, '<title>Play Time — tUno Arcade</title>');

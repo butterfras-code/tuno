@@ -1,0 +1,363 @@
+import { classActivities } from '../src/shared/classroom/activities.ts';
+// One named object per room. SQLite mutations are synchronous and serialized.
+import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
+import { notesAdapter } from '../src/apps/tunotes/sharing.ts';
+import { toolAdapter } from '../src/practice/sharing.ts';
+import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
+import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
+import { buildCountingPlan } from '../src/music/counting/plan.ts';
+import { record } from '../src/shared/sharing/activity-link.ts';
+import { measurePalette } from '../src/apps/count-writing/palette.ts';
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const limit = 32768;
+const lifetime = 8 * 3600_000;
+const adjectives = 'Bright Calm Clever Gentle Happy Jolly Kind Merry Nimble Quiet Swift Sunny'.split(' ');
+const nouns = 'Badger Crane Dolphin Finch Fox Heron Lark Otter Panda Robin Seal Wren'.split(' ');
+const names = adjectives.flatMap((a) => nouns.map((n) => a + ' ' + n));
+const json = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
+function requireValue(condition) {
+  if (!condition) throw new Error('Invalid request.');
+}
+export default {
+  fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/class-api/revision' && env.CLASSROOM_REVISION)
+      return json(env.CLASSROOM_REVISION);
+    const match = /^\/class-api\/([A-Z2-9]{6})\/(create|join|resume|live)$/.exec(url.pathname);
+    if (!match) return new Response(null, { status: 404 });
+    if (request.headers.get('Origin') !== url.origin) return json('Forbidden', 403);
+    return env.ROOMS.get(env.ROOMS.idFromName(match[1])).fetch(request);
+  },
+};
+function newRound(exercise, mode = 'rhythm') {
+  return {
+    mode, paused: false, remainingMs: null, settings: null, yard: null, rangePolicy: null,
+    exercise: mode === 'rhythm' ? rhythmAdapter.validate(exercise) : null,
+    round: crypto.randomUUID(),
+    open: mode === 'rhythm',
+    deadline: null,
+    preview: null,
+    projected: { kind: 'rhythm' },
+    projectedName: null,
+    drawn: [],
+  };
+}
+function validateAnswer(plan, answer) {
+  record(answer, ['counts', 'units']);
+  record(
+    answer.counts,
+    plan.counts.map((c) => c.id),
+  );
+  record(
+    answer.units,
+    plan.units.map((u) => u.id),
+  );
+  const palettes = plan.source.measures.map((m) => measurePalette(m, plan));
+  for (const c of plan.counts)
+    requireValue(answer.counts[c.id] === '' || palettes[c.measure].includes(answer.counts[c.id]));
+  for (const u of plan.units) {
+    const flags = record(answer.units[u.id], ['restMarked', 'durationIndicated']);
+    for (const [key, allowed] of [
+      ['restMarked', u.restApplicable],
+      ['durationIndicated', u.durationApplicable],
+    ]) {
+      requireValue(flags[key] === false || (allowed && flags[key] === true));
+    }
+  }
+}
+export class Room {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.sql = ctx.storage.sql;
+  }
+  query(sql, ...params) {
+    return this.sql.exec(sql, ...params).toArray();
+  }
+  load() {
+    if (!this.query("SELECT name FROM sqlite_master WHERE type='table' AND name='room'").length) return null;
+    const row = this.query('SELECT data FROM room')[0];
+    return row && JSON.parse(row.data);
+  }
+  save(state) {
+    this.query('INSERT OR REPLACE INTO room VALUES (1, ?)', JSON.stringify(state));
+  }
+  identity(state, token) {
+    if (token === state.teacher) return { role: 'teacher' };
+    if (token === state.projector) return { role: 'projector' };
+    const seat = this.query('SELECT name FROM seats WHERE token=?', token)[0];
+    return seat && { role: 'student', name: seat.name };
+  }
+  view(s, actor) {
+    const common = {
+      role: actor.role,
+      now: Date.now(),
+      exercise: s.exercise,
+      round: s.round,
+      open: s.open,
+      deadline: s.deadline,
+    };
+    if (s.suite) common.classMode = {
+      mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
+      ...(actor.role !== 'projector' && s.mode === 'yard-guard' ? { yard: s.yard, rangePolicy: s.rangePolicy } : {}),
+      ...(actor.role !== 'projector' && s.settings ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
+    };
+    if (actor.role === 'projector') return { ...common, projected: s.projected };
+    if (actor.role === 'teacher')
+      return {
+        ...common,
+        timerSeconds: s.timerSeconds ?? 0,
+        displaying: s.projected.kind,
+        projectedName: s.projectedName,
+        preview: s.preview,
+        projector: s.projector,
+        roster: this.query('SELECT name, answer IS NOT NULL AS submitted FROM seats ORDER BY name'),
+      };
+    const seat = this.query('SELECT answer, revision FROM seats WHERE name=?', actor.name)[0];
+    return { ...common, name: actor.name, accepted: JSON.parse(seat.answer), revision: seat.revision };
+  }
+  broadcast(state, include) {
+    for (const ws of this.ctx.getWebSockets()) {
+      const actor = ws.deserializeAttachment();
+      if (include(actor))
+        try {
+          ws.send(JSON.stringify(this.view(state, actor)));
+        } catch {
+          ws.close();
+        }
+    }
+  }
+  async fetch(req) {
+    const action = new URL(req.url).pathname.split('/').pop();
+    const live = action === 'live';
+    const token = live
+      ? (req.headers.get('Sec-WebSocket-Protocol') || '').split(',')[1]?.trim()
+      : req.headers.get('Authorization')?.replace(/^Bearer /, '');
+    if (!uuid.test(token)) return json('Invalid credential', 403);
+    try {
+      let exercise;
+      if (action === 'create') {
+        if (
+          req.method !== 'POST' ||
+          !req.headers.has('Content-Length') ||
+          Number(req.headers.get('Content-Length')) > limit
+        )
+          return json('Invalid request', 413);
+        exercise = await req.json();
+      }
+      let state = this.load();
+      if (action === 'create' && !state) {
+        if (exercise?.mode === 'lobby') {
+          record(exercise, ['mode', 'warmup']);
+          requireValue(typeof exercise.warmup === 'boolean');
+        }
+        state = {
+          ...(exercise?.mode === 'lobby' ? newRound(null, 'lobby') : newRound(exercise)),
+          suite: true, warmup: exercise?.warmup !== false,
+          teacher: token,
+          projector: crypto.randomUUID(),
+          expires: Date.now() + lifetime,
+        };
+        await this.ctx.blockConcurrencyWhile(async () => {
+          this.query('CREATE TABLE room (id INTEGER PRIMARY KEY,data TEXT)');
+          this.query(
+            'CREATE TABLE seats (name TEXT PRIMARY KEY,token TEXT UNIQUE,answer TEXT, revision INTEGER DEFAULT 0)',
+          );
+          this.save(state);
+          await this.ctx.storage.setAlarm(state.expires);
+        });
+      }
+      if (!state || Date.now() >= state.expires) return json('Room ended or expired', 410);
+      if (action === 'create') return state.teacher === token ? json(true) : json('Code in use', 409);
+      let actor = this.identity(state, token);
+      if (action === 'resume') return actor ? json(true) : json('Forbidden', 403);
+      if (action === 'join' && req.method === 'POST') {
+        if (!actor) {
+          const used = new Set(this.query('SELECT name FROM seats').map((row) => row.name));
+          if (used.size >= 64) return json('Room is full', 409);
+          const available = names.filter((n) => !used.has(n));
+          const name = available[Math.floor(Math.random() * available.length)];
+          this.query('INSERT INTO seats (name,token) VALUES (?,?)', name, token);
+          this.broadcast(state, (a) => a.role === 'teacher');
+        }
+        return json(true);
+      }
+      if (!live || !actor || req.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
+        return json('Forbidden', 403);
+      if (this.ctx.getWebSockets().length >= 150) return json('Connection limit reached', 429);
+      const [client, server] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(server);
+      server.serializeAttachment(actor);
+      server.send(JSON.stringify(this.view(state, actor)));
+      return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'room' } });
+    } catch {
+      return json('Invalid room request', 400);
+    }
+  }
+  async webSocketMessage(ws, message) {
+    try {
+      requireValue(
+        typeof message === 'string' &&
+          message.length <= limit &&
+          new TextEncoder().encode(message).length <= limit,
+      );
+      const cmd = JSON.parse(message),
+        s = this.load(),
+        a = ws.deserializeAttachment();
+      requireValue(s && Date.now() < s.expires && cmd.round === s.round);
+      if (a.role === 'student' && cmd.action === 'submit') {
+        requireValue(!s.paused && s.open && Number.isSafeInteger(cmd.revision));
+        if (this.planRound !== s.round) {
+          this.plan = buildCountingPlan(s.exercise.score, s.exercise.preferences.counting);
+          this.planRound = s.round;
+        }
+        validateAnswer(this.plan, cmd.answer);
+        const updated = this.query(
+          'UPDATE seats SET answer=?,revision=revision+1 WHERE name=? AND revision=? RETURNING revision',
+          JSON.stringify(cmd.answer),
+          a.name,
+          cmd.revision,
+        );
+        requireValue(updated.length);
+        this.broadcast(s, (other) => other.role === 'teacher' || other.name === a.name);
+        return;
+      }
+      requireValue(a.role === 'teacher');
+      let audience = (actor) => actor.role === 'teacher';
+      if ((s.mode ?? 'rhythm') !== 'rhythm') requireValue(['pause','resume','warmup','launch','end'].includes(cmd.action));
+      switch (cmd.action) {
+        case 'pause':
+        case 'resume': {
+          requireValue(s.suite);
+          const pause = cmd.action === 'pause';
+          if (s.paused !== pause) {
+            if (pause) {
+              s.remainingMs = s.deadline === null ? null : Math.max(0, s.deadline - Date.now());
+              s.deadline = null;
+            } else {
+              s.deadline = s.remainingMs === null ? null : Date.now() + s.remainingMs;
+              s.remainingMs = null;
+            }
+            s.paused = pause;
+          }
+          audience = () => true;
+          break;
+        }
+        case 'warmup':
+          requireValue(s.suite && typeof cmd.enabled === 'boolean');
+          s.warmup = cmd.enabled;
+          audience = () => true;
+          break;
+        case 'random':
+        case 'preview': {
+          let name = cmd.name;
+          if (cmd.action === 'random') {
+            const all = this.query('SELECT name FROM seats WHERE answer IS NOT NULL').map((row) => row.name);
+            let pool = all.filter((n) => !s.drawn.includes(n));
+            if (!pool.length) {
+              pool = all;
+              s.drawn = [];
+            }
+            requireValue(pool.length);
+            name = pool[Math.floor(Math.random() * pool.length)];
+            s.drawn.push(name);
+          }
+          const row = this.query('SELECT answer FROM seats WHERE name=?', name)[0];
+          requireValue(row?.answer);
+          s.preview = { id: crypto.randomUUID(), name, answer: JSON.parse(row.answer) };
+          break;
+        }
+        case 'show':
+        case 'rhythm':
+        case 'expected':
+          if (cmd.action === 'expected') requireValue(!s.open);
+          if (cmd.action === 'show') requireValue(s.preview && s.preview.id === cmd.preview);
+          s.projectedName = cmd.action === 'show' ? s.preview.name : null;
+          s.projected =
+            cmd.action === 'show' ? { kind: 'answer', answer: s.preview.answer } : { kind: cmd.action };
+          audience = (actor) => actor.role !== 'student';
+          break;
+        case 'setTimer':
+          requireValue(!s.paused && s.open && [0,30,60,120].includes(cmd.seconds));
+          s.timerSeconds = cmd.seconds;
+          s.deadline = cmd.seconds ? Date.now() + cmd.seconds * 1000 : null;
+          audience = () => true;
+          break;
+        case 'time':
+          requireValue(!s.paused && s.open && Number.isInteger(cmd.seconds) && cmd.seconds >= 1 && cmd.seconds <= 3600);
+          s.deadline = Math.max(Date.now(), s.deadline || 0) + cmd.seconds * 1000;
+          audience = () => true;
+          break;
+        case 'close':
+          s.open = false;
+          audience = () => true;
+          break;
+        case 'launch':
+        case 'next':
+          if (cmd.action === 'launch') {
+            requireValue(s.suite && (!s.open || cmd.closeCurrent === true));
+            requireValue(Object.hasOwn(classActivities, cmd.activity));
+            const activity = classActivities[cmd.activity];
+            if (activity.personalRanges) requireValue(['personal','assigned'].includes(cmd.rangePolicy));
+            switch (activity.kind) {
+              case 'live':
+                Object.assign(s, newRound(cmd.exercise));
+                break;
+              case 'yard':
+                Object.assign(s, newRound(null, cmd.activity), { yard: yardAdapter.validate(cmd.settings), rangePolicy: cmd.rangePolicy });
+                break;
+              case 'arcade': {
+                const settings = arcadeAdapters[cmd.activity].validate(cmd.settings);
+                Object.assign(s, newRound(null, cmd.activity), { settings, rangePolicy: activity.personalRanges ? cmd.rangePolicy : null });
+                break;
+              }
+              case 'notes': {
+                const settings = notesAdapter.validate(cmd.settings);
+                requireValue(settings.mode === cmd.activity);
+                Object.assign(s, newRound(null, cmd.activity), { settings, rangePolicy: cmd.rangePolicy });
+                break;
+              }
+              case 'tools': {
+                const settings = toolAdapter.validate(cmd.settings);
+                requireValue(settings.focus === cmd.activity);
+                Object.assign(s, newRound(null, cmd.activity), { settings });
+                break;
+              }
+            }
+          } else {
+            requireValue(!s.open);
+            Object.assign(s, newRound(cmd.exercise));
+          }
+          if (s.open && s.timerSeconds) s.deadline = Date.now() + s.timerSeconds * 1000;
+          this.ctx.storage.transactionSync(() => {
+            this.query('UPDATE seats SET answer=NULL,revision=0');
+            this.save(s);
+          });
+          this.broadcast(s, () => true);
+          return;
+        case 'end':
+          await this.erase();
+          return;
+        default:
+          throw new Error();
+      }
+      this.save(s);
+      this.broadcast(s, audience);
+    } catch {
+      ws.send(JSON.stringify({ error: 'Request was not accepted. Check the current round and try again.' }));
+    }
+  }
+  async erase() {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      for (const ws of this.ctx.getWebSockets()) ws.close(4001, 'Room ended');
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+    });
+  }
+  alarm() {
+    return this.erase();
+  }
+  webSocketClose(ws) {
+    ws.close(1000);
+  }
+}

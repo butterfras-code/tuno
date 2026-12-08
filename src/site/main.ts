@@ -2,18 +2,25 @@ import { createAppFooter } from '../shared/ui/app-footer.ts';
 import './styles.css';
 import tuneArtwork from '../assets/launcher/tune.svg';
 import tuneFiresideArtwork from '../assets/launcher/tune-fireside.svg';
+import tuneWonderlandArtwork from '../assets/launcher/tune-wonderland.svg';
 import notesArtwork from '../assets/launcher/notes.svg';
 import notesFiresideArtwork from '../assets/launcher/notes-fireside.svg';
+import notesWonderlandArtwork from '../assets/launcher/notes-wonderland.svg';
 import rhythmArtwork from '../assets/launcher/rhythm.svg';
 import rhythmFiresideArtwork from '../assets/launcher/rhythm-fireside.svg';
+import rhythmWonderlandArtwork from '../assets/launcher/rhythm-wonderland.svg';
 import playArtwork from '../assets/launcher/play-time.svg';
 import playFiresideArtwork from '../assets/launcher/play-time-fireside.svg';
+import playWonderlandArtwork from '../assets/launcher/play-time-wonderland.svg';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { el } from '../shared/ui/components.ts';
 import { prepareSuiteOffline } from '../distribution/suite-offline.ts';
 import { initTheme, subscribeTheme } from '../shared/theme/state.ts';
 import { pickAsset, type ThemedAssetVariants } from '../shared/theme/assets.ts';
 
+import { startWithClass, classEntry } from '../shared/classroom/suite.ts';
+import { activeRoom } from '../shared/classroom/connection.ts';
+startWithClass(() => {
 initTheme();
 const main = document.querySelector('main')!;
 const arcade = main.dataset.page === 'arcade';
@@ -55,13 +62,15 @@ if (arcade) {
 } else {
   brand.append(el('h1', '', 'tUno'), el('p', '', "Uno's Practice Tools"));
   cards.append(
-    launcherCard('tUno', 'Tuner, Tone Generator & Metronome', '/tune/', artwork({ default: tuneArtwork, fireside: tuneFiresideArtwork })),
-    launcherCard('tuNotes', 'Note Reading Practice', '/notes/', artwork({ default: notesArtwork, fireside: notesFiresideArtwork })),
-    launcherCard('Uno234', 'Rhythm & Counting Practice', '/rhythm/', artwork({ default: rhythmArtwork, fireside: rhythmFiresideArtwork })),
-    launcherCard('Play Time', 'Arcade', '/arcade/', artwork({ default: playArtwork, fireside: playFiresideArtwork })),
+    launcherCard('tUno', 'Tuner, Tone Generator & Metronome', '/tune/', artwork({ default: tuneArtwork, fireside: tuneFiresideArtwork, wonderland: tuneWonderlandArtwork })),
+    launcherCard('tuNotes', 'Note Reading Practice', '/notes/', artwork({ default: notesArtwork, fireside: notesFiresideArtwork, wonderland: notesWonderlandArtwork })),
+    launcherCard('Uno234', 'Rhythm & Counting Practice', '/rhythm/', artwork({ default: rhythmArtwork, fireside: rhythmFiresideArtwork, wonderland: rhythmWonderlandArtwork })),
+    launcherCard('Play Time', 'Arcade', '/arcade/', artwork({ default: playArtwork, fireside: playFiresideArtwork, wonderland: playWonderlandArtwork })),
   );
 }
-main.append(brand, cards);
+main.append(brand);
+if (!arcade && !activeRoom()) main.append(classEntry());
+main.append(cards);
 subscribeTheme(theme => {
   for (const item of cardImages) item.image.src = pickAsset(item.variants, theme);
 });
@@ -69,3 +78,5 @@ const status = el('div');
 const footer = createAppFooter({ status });
 main.append(footer);
 prepareSuiteOffline(status);
+
+});

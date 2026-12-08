@@ -494,6 +494,7 @@ body:has(#home.yard-guard-playing) .theme-garland {
   color: var(--color-teal);
 }
 
+.yard-play .solfege-systems,
 .yard-play .interaction-selector,
 .yard-play .notes-mic-controls,
 .yard-play .notes-mic-status {
@@ -509,7 +510,7 @@ body:has(#home.yard-guard-playing) .theme-garland {
   min-width: 0;
 }
 
-.yard-play .answer-preview {
+.yard-play .note-entry:not([data-input-method="solfege"]) .answer-preview {
   display: none;
 }
 

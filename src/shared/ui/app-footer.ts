@@ -10,7 +10,7 @@ export function createAppFooter(options: { app?: AppIdentity; status?: HTMLEleme
   footerNavigation.prepend(createThemeControl());
   const node = el('footer', 'suite-footer');
   const reassurance = el('div', 'suite-footer-status');
-  reassurance.append(el('p', '', 'Free and ad-free. Your practice stays on your device.'));
+  reassurance.append(el('p', '', 'Free and ad-free. Solo practice stays on this device.'));
   if (options.status) reassurance.append(options.status);
   node.append(reassurance, footerNavigation);
   if (options.message) node.append(options.message);

@@ -20,7 +20,7 @@ const plans = new WeakMap<Preset, readonly (readonly WrittenPitch[])[]>();
 export function expansionPlan(preset: Preset): readonly (readonly WrittenPitch[])[] {
   const cached = plans.get(preset); if (cached) return cached;
   const catalog = presets.find(p => p === preset || p.id === preset.id && JSON.stringify(p) === JSON.stringify(preset));
-  if (!catalog) return [];
+  if (!catalog || preset.instrument && !preset.expansion) return [];
   const envelope = normalizePreset({ ...preset, range: preset.instrument ? preset.expansion! : [pitchLabel(pitchAt(-8,preset.clef)), pitchLabel(pitchAt(16,preset.clef))] });
   const low = Math.min(...preset.pool.map(diatonic)), high = Math.max(...preset.pool.map(diatonic));
   const groups = new Map<number, WrittenPitch[]>();

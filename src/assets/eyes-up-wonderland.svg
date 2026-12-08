@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 352" fill="none">
+  <!-- The stocking cap sits between the ears and flops to one side. -->
+  <path d="M184 82Q184 52 202 31C221 8 244 9 267 18Q291 28 311 48Q290 48 274 39Q281 58 286 81Q236 94 184 82Z" fill="#c82941" stroke="#912039" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M198 63Q203 32 231 23Q213 38 209 63Z" fill="#ef5360"/>
+  <path d="M260 30Q273 31 284 40L274 39Q279 55 281 65Q267 52 260 30Z" fill="#a4213b"/>
+  <path d="M181 76Q229 60 287 73Q293 78 289 89Q289 94 283 94Q236 83 186 98Q180 99 178 91Q175 81 181 76Z" fill="#fff2d9" stroke="#ddc49f" stroke-width="2.5"/>
+  <path d="M307 38Q315 34 319 41Q328 41 327 49Q332 55 325 61Q323 69 315 66Q307 71 302 64Q294 63 297 55Q292 47 301 45Q299 39 307 38Z" fill="#fff2d9" stroke="#ddc49f" stroke-width="2"/>
+  <!-- A peppermint-striped scarf and the acorn, wrapped as a little present. -->
+  <path d="M267 211Q272 230 287 250L306 241Q291 225 282 205Z" fill="#ffedd0" stroke="#b1293d" stroke-width="2"/>
+  <path d="M274 227L289 217L294 224L279 236ZM284 244L298 231L304 238L289 249Z" fill="#cf3547"/>
+  <path d="M177 198Q233 224 286 195L290 207Q239 242 174 212Z" fill="#fff0d9" stroke="#b1293d" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M184 202L196 206L188 217L177 213ZM210 211L222 213L215 225L202 222ZM239 213L251 210L246 224L233 226ZM269 204L281 199L280 213L266 220Z" fill="#d43546"/>
+  <g transform="rotate(-9 233 251)">
+    <path d="M229 251L237 251L239 277L234 282L229 277Z" fill="#e5b347"/>
+    <path d="M232 234C219 236 213 225 219 223Q226 222 232 234ZM234 234Q241 218 248 222C254 228 244 235 234 234Z" fill="#eac85a" stroke="#bb8336" stroke-width="2"/>
+    <circle cx="233" cy="234" r="3.7" fill="#ffe68a"/>
+  </g>
+</svg>

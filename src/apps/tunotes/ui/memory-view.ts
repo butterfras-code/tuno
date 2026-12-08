@@ -1,3 +1,6 @@
+import { arcadeInput } from '../yard-sharing.ts';
+import { gameNotes, type MemorySettings } from '../arcade-sharing.ts';
+import { resolveSharedPreset } from '../sharing.ts';
 import { endRun } from './end-run.ts';
 import { createReferenceTone } from '../../../shared/audio/tone.ts';
 import { noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.ts';
@@ -25,9 +28,10 @@ import { renderStaff, renderStaffQueue } from './staff.ts';
 import { memoryPool } from './memory-pool.ts';
 import './memory.css';
 
-export function memoryView(store: NotesStore) {
+export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   const node = el('section', 'memory-view');
   const setup = el('section', 'memory-setup practice-layout');
+  if (assigned) store.data.configuration.showKeySignature = assigned.showKeySignature;
   const picker = presetSetup(store, 'memory-', undefined, false, true);
   picker.setupPresentation(true);
   picker.companion.append(createArcadeArtwork('memory'));
@@ -66,7 +70,7 @@ export function memoryView(store: NotesStore) {
   let scoreKey = '', offset = 0, useMic = false;
   const records = new Map<string, number>();
   function scoreAnswer(answer: NoteAnswer, onset?: number) {
-    if (exit.dialog.open || game?.phase !== 'response') return;
+    if (classPaused || exit.dialog.open || game?.phase !== 'response') return;
     const pitch = game.pitch, previousIndex = game.index;
     game.answer(answer, performance.now(), onset);
     const accepted = game.index > previousIndex;
@@ -85,7 +89,7 @@ export function memoryView(store: NotesStore) {
     if (captured.session !== generation || captured.prompt !== prompt) return;
     keys.finishLetter(); // A tap or focused-button activation follows any earlier typed letter.
     scoreAnswer(answer, useMic ? entry.micAttackStart : undefined);
-  }, { fingering: true, submitOnPress: true,
+  }, { shared: !!assigned, fingering: true, submitOnPress: true,
     currentPitch: () => game?.phase === 'response' ? game.pitch : undefined,
     showMicPitch: () => !game || game.phase === 'response',
     micPolicy: {
@@ -110,7 +114,7 @@ export function memoryView(store: NotesStore) {
   const startButton = button('Start game', start); startButton.classList.add('control--primary');
   const split = startInputControl(startButton, entry);
   tools.append(picker.rangeTrigger, split.node);
-  const pool = memoryPool(syncSetup);
+  const pool = memoryPool(syncSetup,undefined,!assigned);
   const instructions = el('p', 'arcade-instructions',
     'Watch Uno’s notes, then repeat them in order. Each time you get the sequence right, Uno adds another note.');
   setup.append(instructions, tools, picker.node, pool.node);
@@ -128,13 +132,13 @@ export function memoryView(store: NotesStore) {
     pool.showInput(input);
     startButton.disabled = !playablePreset(pool.selected(), input) || entry.micState().requesting;
   });
-  let heldAt = 0;
+  let heldAt = 0, classPaused = false;
   const exit = endRun(() => showSetup(), () => {
     heldAt = performance.now();
     cancelAnimationFrame(frame);
     keys.reset(); entry.resetGestures(); stopTone();
   }, () => {
-    if (!game) return;
+    if (!game || classPaused) return;
     game.deadline += performance.now() - heldAt;
     if (game.phase === 'watch') { game.deadline = performance.now() + game.timing.note; render(); }
     frame = requestAnimationFrame(tick);
@@ -169,6 +173,7 @@ export function memoryView(store: NotesStore) {
   function describe(answer: NoteAnswer) {
     if (!('kind' in answer)) return spelling(answer);
     if (answer.kind === 'keyboard') return answer.matchOctave ? noteName(answer.note) : noteName(answer.note).replace(/-?\d+$/, '');
+    if (answer.kind === 'solfege') return answer.syllable;
     const held = parseFingering(answer.code);
     const labels = entry.inputFingering?.fingers.filter(f => held.fingers[f.position].length).map(f => f.label) ?? [];
     return labels.length ? 'fingering ' + labels.join(' + ') : 'open fingering';
@@ -211,14 +216,16 @@ export function memoryView(store: NotesStore) {
     if (phase === 'watch' && index === 0) entry.clearMicSubmission();
     entry.node.inert = !responding;
     entry.update(preset, token, !responding);
+    entry.hint(entry.isSolfege ? 'Repeat the notes in order. ' + entry.solfege.context : 'Repeat the notes in order.', entry.isSolfege ? 'Press 1–7 for Do through Ti.' : 'Press ↓ for ♭ or ↑ for ♯, just before or after the letter.');
     node.dataset.phase = phase;
     clock.hidden = !responding;
     staff.replaceChildren();
     stopTone();
     if (phase === 'over') {
       const failure = game.submitted ? 'Incorrect note. You entered ' + describe(game.submitted) + '.' : 'Time ran out.';
-      reason.textContent = failure + ' Expected ' + pitchLabel(game.pitch) + '.';
-      recap.textContent = 'Correct sequence: ' + sequence.map(pitchLabel).join(' → ');
+      const label = entry.isSolfege ? entry.answerLabel : pitchLabel;
+      reason.textContent = failure + ' Expected ' + label(game.pitch) + '.';
+      recap.textContent = 'Correct sequence: ' + sequence.map(label).join(' → ');
       score.textContent = 'Score ' + game.score;
       best.textContent = 'Personal best · ' + record();
       reset(); play.hidden = true; result.hidden = false; retry.disabled = false;
@@ -290,6 +297,41 @@ export function memoryView(store: NotesStore) {
   const leave = () => { if (game || setup.inert) showSetup(); else entry.reset(); };
   window.addEventListener('pagehide', leave, options);
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); }, options);
+  if (assigned) {
+    const preset = resolveSharedPreset(assigned.range.source,true);
+    picker.loadRange(preset);
+    pool.load(preset);
+    pool.selectNotes(preset.pool.filter(p => assigned.range.notes.includes(pitchLabel(p))));
+    entry.syncPreset(pool.selected()!);
+    const input = assigned.range.input;
+    if (input === 'fixed-do' || input === 'movable-do') {
+      entry.setMethod('solfege');
+      entry.solfege.setSystem(input === 'fixed-do' ? 'fixed' : 'movable');
+    } else if (input === 'names' || input === 'mic') entry.setMethod(input);
+    else entry.selectInstrument(entry.getInputState().instruments.some(i => i.value === input && !i.disabled) ? input : 'piano');
+    entry.setMicTransposition(assigned.micOffset);
+  }
+  window.addEventListener('class-pause', () => {
+    if (setup.inert) { showSetup(); return; }
+    if (!game || exit.dialog.open) return;
+    classPaused = true;
+    heldAt = performance.now();
+    cancelAnimationFrame(frame);
+    keys.reset(); entry.resetGestures(); stopTone();
+  }, options);
+  window.addEventListener('class-resume', () => {
+    if (!classPaused) return;
+    classPaused = false;
+    if (!game || game.phase === 'setup') return;
+    game.deadline += performance.now() - heldAt;
+    if (game.phase === 'watch') playTone(game.pitch, Math.max(0,game.deadline - performance.now()));
+    frame = requestAnimationFrame(tick);
+  }, options);
+  function capture(): MemorySettings {
+    const state = entry.getInputState();
+    return {range:gameNotes(pool.selected(),arcadeInput(state.mode,state.selectedInstrument.value,entry.solfege.preferredSystem)),
+      showKeySignature:!!store.data.configuration.showKeySignature, micOffset:state.mic.transpositionOffset};
+  }
   showSetup();
-  return { node, beforeLeave(leave: () => void) { if (game) exit.ask(leave); else leave(); }, dispose() { events.abort(); reset(); split.dispose(); entry.dispose(); dog.dispose(); } };
+  return { node, capture, beforeLeave(leave: () => void) { if (game) exit.ask(leave); else leave(); }, dispose() { events.abort(); reset(); split.dispose(); entry.dispose(); dog.dispose(); } };
 }

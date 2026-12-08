@@ -1,16 +1,21 @@
+import { syllableFor, movableReady } from '../domain/solfege.ts';
 import { pitchLabel, spelling } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 import { acceptsNote, type NoteAnswer } from '../domain/fingering.ts';
 import { createTimeline } from '../../../music/rhythm.ts';
 import { displayNames, MAX_PLAYERS } from './multiplayer.ts';
 
-export interface RelayRules { start: number; beats: number; minimum: number; increase: number; maximum?: number }
+export interface RelayRules { start: number; beats: number; rounds: number; increase: number; maximum?: number }
 export const speedPresets = {
-  Steady: { start: 60, beats: 4, minimum: 8, increase: 0 },
-  Gentle: { start: 60, beats: 4, minimum: 12, increase: 5 },
-  Classic: { start: 60, beats: 4, minimum: 8, increase: 10 },
-  Zoomies: { start: 60, beats: 4, minimum: 4, increase: 20 },
-} satisfies Record<string, RelayRules>;
+  Steady: { turns: 0, increase: 0 },
+  Gentle: { turns: 12, increase: 5 },
+  Classic: { turns: 8, increase: 10 },
+  Zoomies: { turns: 4, increase: 20 },
+};
+export function relayPresetRules(name: keyof typeof speedPresets, playerCount: number): RelayRules {
+  const { turns, increase } = speedPresets[name];
+  return { start: 60, beats: 4, rounds: Math.max(1, Math.ceil(turns / playerCount)), increase };
+}
 export interface RelaySeat { name: string; preset: Preset; input: string }
 export function relayRoster(seats: RelaySeat[], count: number, quick: boolean, sharedNames: readonly string[] = []) {
   if (!Number.isInteger(count) || count < 2 || count > MAX_PLAYERS) throw Error('Choose 2–' + MAX_PLAYERS + ' players.');
@@ -30,7 +35,6 @@ export class HotDog {
   readonly eliminated: {seat: number; reason: string; expected: string; entered?: string}[] = [];
   private rotation: number[];
   private survivors: number[];
-  private turns = 0;
   private clock: ReturnType<typeof createTimeline>;
   private random: () => number;
   bpm: number;
@@ -49,7 +53,7 @@ export class HotDog {
   phase: 'handoff' | 'waiting' | 'eliminated' | 'playing' | 'over' = 'waiting';
   constructor(players: readonly RelaySeat[], rules: RelayRules, firstBeat: number, random = Math.random) {
     if (players.length < 2 || players.some(p => !p.preset.pool.length)) throw Error('Choose players and notes.');
-    if (![rules.start, rules.beats, rules.minimum].every(n => Number.isSafeInteger(n) && n > 0)
+    if (![rules.start, rules.beats, rules.rounds].every(n => Number.isSafeInteger(n) && n > 0)
       || !Number.isSafeInteger(rules.increase) || rules.increase < 0
       || (rules.maximum !== undefined && (!Number.isSafeInteger(rules.maximum) || rules.maximum < rules.start))) throw Error('Check the tempo settings. Maximum BPM must be at least the starting BPM.');
     this.players = players; this.rules = {...rules}; this.random = random;
@@ -64,11 +68,14 @@ export class HotDog {
   get player() { return this.players[this.active]!; }
   get pitch() { return this.player.preset.pool[this.pitchIndex]!; }
   private finish(reason = '', answer?: NoteAnswer) {
-    this.turns++;
     this.lastOutcome = reason ? 'out' : 'pass';
     if (reason) {
-      this.eliminated.push({seat: this.active, reason, expected: pitchLabel(this.pitch),
-        ...(answer && !('kind' in answer) ? { entered: spelling(answer) } : {})});
+      const {input,preset} = this.player;
+      const solfege = answer && 'kind' in answer && answer.kind === 'solfege' ? answer : undefined;
+      const tonic = solfege?.doLetter ?? (input === 'movable-do' && movableReady(preset) ? preset.key.tonic.letter : 'C');
+      const expected = solfege || input === 'movable-do' || input === 'fixed-do' ? syllableFor(this.pitch.letter,tonic) : pitchLabel(this.pitch);
+      const entered = solfege?.syllable ?? (answer && !('kind' in answer) ? spelling(answer) : undefined);
+      this.eliminated.push({seat:this.active,reason,expected,...(entered ? {entered} : {})});
       this.survivors = this.survivors.filter(i => i !== this.active);
     }
     this.feedback = this.player.name + (reason ? ' is out · ' + reason : ' passed Uno!');
@@ -125,9 +132,8 @@ export class HotDog {
       if (!this.rotation.length) {
         this.round++;
         this.rotation = [...this.survivors];
-        if (this.turns >= this.rules.minimum) {
+        if ((this.round - 1) % this.rules.rounds === 0) {
           this.bpm = Math.min(this.rules.maximum ?? Infinity, this.bpm + this.rules.increase);
-          this.turns = 0;
         }
       }
       this.active = this.rotation.shift()!;

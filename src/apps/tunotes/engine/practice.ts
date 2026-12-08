@@ -122,6 +122,7 @@ export class Practice {
   }
   private normalizedAnswer(answer: NoteAnswer): NoteAnswer {
     if (!('kind' in answer)) return {letter:answer.letter,accidental:answer.accidental};
+    if (answer.kind === 'solfege') return {...answer};
     if (answer.kind === 'keyboard') return {...answer,matchOctave:answer.matchOctave ?? false};
     return {...answer,code:canonicalFingering(answer.code)};
   }

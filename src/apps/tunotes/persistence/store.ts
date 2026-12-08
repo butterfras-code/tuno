@@ -1,3 +1,5 @@
+import { syllables, acceptsSolfege } from '../domain/solfege.ts';
+import type { Letter } from '../domain/notation.ts';
 import { validateAuto, type AutoSettings } from '../engine/auto-every.ts';
 import { applyObservation, changes } from './operations.ts';
 import type { Mutation, Operation, Repository, SavedState } from './operations.ts';
@@ -54,12 +56,18 @@ function observation(v: unknown, version: number): Observation {
   const p = object(o.pitch,['letter','accidental','octave']);
   if (!letters.includes(p.letter as never) || !['practice','challenge'].includes(String(o.activity))) fail('Invalid observation.');
   const pitch = parsePitch(`${p.letter}${integer(p.accidental,-1,1) === 1 ? '#' : p.accidental === -1 ? 'b' : ''}${integer(p.octave,0,8)}`);
-  const a = object(o.answer,['letter','accidental','kind','mask','code','note','matchOctave','instrument']);
+  const a = object(o.answer,['letter','accidental','kind','mask','code','note','matchOctave','instrument','syllable','doLetter']);
   const correct = boolean(o.correct);
   let answer: Observation['answer'];
   if (a.kind === 'unanswered') {
     object(a,['kind']); if (correct || o.activity !== 'practice') fail('Invalid unanswered note.');
     answer = {kind:'unanswered'};
+  } else if (a.kind === 'solfege') {
+    object(a,['kind','syllable','doLetter']);
+    const syllable = syllables.find(value => value === a.syllable);
+    if (!syllable || !letters.includes(a.doLetter as Letter)) fail('Invalid solfège answer.');
+    answer = {kind:'solfege',syllable:syllable!,doLetter:a.doLetter as Letter};
+    if (correct !== acceptsSolfege(pitch,answer)) fail('Invalid solfège observation.');
   } else if (a.kind === 'fingering') {
     const field = version < 7 ? 'mask' : 'code';
     object(a,['kind',field,'instrument']);
@@ -166,7 +174,7 @@ function validateContext(value: string, validPresets: Set<string>) {
   if (!Array.isArray(parts) || ![9,10].includes(parts.length)) fail('Invalid practice context.');
   const [preset,version,clef,key,policy,pool,activity,adaptive,input] = parts;
   if (!validPresets.has(id(preset))) fail('History refers to a missing preset.');
-  if (version !== 1 || !['treble','bass','alto','tenor'].includes(String(clef)) || !['key-only','sharps','flats','both'].includes(String(policy)) || !['practice','challenge'].includes(String(activity)) || typeof adaptive !== 'boolean' || input !== 'letters') fail('Unsupported practice context.');
+  if (version !== 1 || !['treble','bass','alto','tenor','treble-8'].includes(String(clef)) || !['key-only','sharps','flats','both'].includes(String(policy)) || !['practice','challenge'].includes(String(activity)) || typeof adaptive !== 'boolean' || input !== 'letters') fail('Unsupported practice context.');
   if (parts.length === 10) {
     const extra = object(parts[9],['version','clefs','modifiers']);
     const clefs = array(extra.clefs,4).map(v => string(v));

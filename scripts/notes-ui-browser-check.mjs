@@ -11,7 +11,7 @@ try {
   const page = await browser.newPage(); const errors=[]; page.on('pageerror',e=>errors.push(e.message));
   await page.goto(new URL('/notes/', host.url).href);
   assert.equal(await page.locator('.preset-preview .notehead').count(),2);
-  assert.match(await page.locator('#preset-summary').textContent(),/C Major · E4–F5/);
+  assert.match(await page.locator('#preset-summary').textContent(),/No key signature · E4–F5/);
   assert.equal(await page.locator('#adaptive, #meet-notes').count(),0);
   await setPacing(page,'Correct Only');await page.reload();
   assert.equal(await page.getByRole('button',{name:'Correct Only',exact:true}).getAttribute('aria-pressed'),'true');

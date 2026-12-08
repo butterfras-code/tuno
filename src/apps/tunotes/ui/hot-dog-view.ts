@@ -1,3 +1,4 @@
+import type { RelaySettings } from '../arcade-sharing.ts';
 import { endRun } from './end-run.ts';
 import { createMicrophoneCapture } from '../../../shared/audio/microphone.ts';
 import { scheduleClick } from '../../../shared/audio/click.ts';
@@ -16,7 +17,7 @@ import { noteEntry } from './note-entry.ts';
 import { renderStaff } from './staff.ts';
 import './hot-dog.css';
 
-export function hotDogView(store: NotesStore) {
+export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   const node = el('section','relay memory-view');
   const events = new AbortController();
   let game: HotDog | undefined, audio: AudioContext | undefined;
@@ -49,7 +50,7 @@ export function hotDogView(store: NotesStore) {
   const keys = arcadeKeys(entry, () => !held && game?.phase === 'playing' && game.player.input !== 'mic',
     () => clockOrigin + game!.deadline,
     (answer, onset) => submit(answer, game!.prompt, attackTime(onset, memoryTiming.keyboardAccidental + 40)), events.signal, () => clockOrigin + (game?.opened ?? 0));
-  const setup = hotDogSetup(store, entry, start);
+  const setup = hotDogSetup(store, entry, start, assigned);
   const play = el('section','relay-play memory-play');
   const badge = tempoBadge();
   const status = el('p','relay-stats');
@@ -69,20 +70,23 @@ export function hotDogView(store: NotesStore) {
   const message = el('p','relay-feedback'); message.setAttribute('role','status');
   const micHint = el('p','relay-mic','🎙 Play and hold the note');
   let held = false;
-  const exit = endRun(() => showSetup(), () => {
+  let classPaused = false;
+  function pause() {
     held = true;
     keys.reset(); hold.clear(); entry.resetGestures();
     const context = audio;
     void context?.suspend().catch(() => { if (audio === context) showSetup('Audio interrupted. Start again when ready.'); });
-  }, () => {
+  }
+  function resume() {
     const context = audio;
     if (!context) return;
     void context.resume().then(() => {
-      if (audio !== context || exit.dialog.open) return;
+      if (audio !== context || exit.dialog.open || classPaused) return;
       clockOrigin = performance.now() - now();
       held = false;
     }).catch(() => { if (audio === context) showSetup('Audio interrupted. Start again when ready.'); });
-  });
+  }
+  const exit = endRun(() => showSetup(), pause, resume);
   const board = el('div');
   const fingeringLayout = el('div','arcade-fingering-layout');
   const stimulus = el('div','arcade-fingering-stimulus');
@@ -177,9 +181,12 @@ export function hotDogView(store: NotesStore) {
       const p = g.player;
       entry.update(p.preset,token,true);
       if (p.input === 'names' || p.input === 'mic') entry.setMethod('names');
-      else entry.selectInstrument(p.input);
+      else if (p.input === 'fixed-do' || p.input === 'movable-do') {
+        entry.setMethod('solfege'); entry.solfege.setSystem(p.input === 'fixed-do' ? 'fixed' : 'movable');
+      } else entry.selectInstrument(p.input);
       entry.node.hidden = p.input === 'mic'; micHint.hidden = !entry.node.hidden;
       entry.update(p.preset,token,false); entry.node.inert = false;
+      entry.hint(entry.isSolfege ? entry.solfege.context + ' · Tap a syllable or press 1–7.' : undefined);
       title.textContent = p.name;
       staff.replaceChildren(renderStaff(g.pitch,clefForPitch(p.preset,g.pitch),p.preset.key,p.preset.keyless,store.data.configuration.showKeySignature));
       if (!handoff.hidden || g.prompt === 1) {
@@ -282,7 +289,7 @@ export function hotDogView(store: NotesStore) {
         preparing = false;
         scheduleBeat(); timer = window.setInterval(() => tick(),10);
       };
-      const fingerSeat = players.find(p => p.input !== 'names' && p.input !== 'mic' && p.input !== 'piano');
+      const fingerSeat = players.find(p => p.input !== 'names' && p.input !== 'mic' && p.input !== 'piano' && !p.input.endsWith('-do'));
       if (fingerSeat) {
         entry.update(fingerSeat.preset,{session,prompt:0},true);
         entry.selectInstrument(fingerSeat.input);
@@ -293,8 +300,19 @@ export function hotDogView(store: NotesStore) {
     } catch (error) { if (session === own) showSetup(error instanceof Error ? error.message : 'Audio unavailable. Try again.'); }
   }
   const leave = () => { if (game || preparing) showSetup(); };
+  window.addEventListener('class-pause', () => {
+    if (preparing) { showSetup(); return; }
+    if (!game || play.hidden || exit.dialog.open) return;
+    classPaused = true;
+    pause();
+  }, {signal:events.signal});
+  window.addEventListener('class-resume', () => {
+    if (!classPaused) return;
+    classPaused = false;
+    resume();
+  }, {signal:events.signal});
   window.addEventListener('pagehide',leave,{signal:events.signal});
   document.addEventListener('visibilitychange',() => { if (document.hidden) leave(); },{signal:events.signal});
   showSetup();
-  return {node, beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); setup.dispose(); entry.dispose(); dog.dispose(); }};
+  return {node, capture:setup.capture, beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); setup.dispose(); entry.dispose(); dog.dispose(); }};
 }

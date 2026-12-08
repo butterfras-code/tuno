@@ -36,6 +36,11 @@ async function start(page,format='turns') {
   await page.getByRole('group',{name:'Play Style'}).getByRole('button',{name:format==='pairs'?'Side by Side':format==='turns'?'Pass and Play':'Head to Head'}).click();
   await button(page,'Continue to round').click(); await page.locator('.multiplayer-round').waitFor(); await page.clock.runFor(50); assert.equal(await page.locator('.multiplayer-round').isVisible(),true);
 }
+async function startPlaying(page) {
+  await button(page,'Ready').click();
+  await page.clock.fastForward(3000);
+  await page.clock.runFor(50);
+}
 async function readyAndExpire(page) { await button(page,'Ready').click(); await page.clock.fastForward(18100); }
 async function run(page,url,label) {
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -116,7 +121,7 @@ async function run(page,url,label) {
     assert.ok(Math.abs(panel.x-seats[i].x)<3 && Math.abs(panel.y-seats[i].y)<3);
     assert.ok(Math.abs(panel.width-seats[i].width)<3 && Math.abs(panel.height-seats[i].height)<3);
   }
-  await button(page,'Ready').click();await page.clock.runFor(3050);
+  await startPlaying(page);
   for(let i=0;i<2;i++) {
     const target=headPanels.nth(i).locator('.answer-natural').first();
     const box=await target.boundingBox();
@@ -166,7 +171,7 @@ async function run(page,url,label) {
   }
   await page.setViewportSize({width:960,height:600});await start(page,'head-to-head');
   assert.equal(await page.locator('.multiplayer-panel').count(),2);
-  await button(page,'Ready').click();await page.clock.runFor(3050);
+  await startPlaying(page);
   for(const panel of await page.locator('.multiplayer-panel').all()) {
     assert.equal(await panel.evaluate(node=>node.scrollHeight<=node.clientHeight+1),true);
     await panel.locator('.answer-natural').first().click();
@@ -177,7 +182,7 @@ async function run(page,url,label) {
   await readyAndExpire(page);
   assert.equal(await page.locator('.multiplayer-result-row').count(),3);
   await open(page,url);await addPlayers(page,2);await page.setViewportSize({width:600,height:960});await start(page,'head-to-head');
-  await button(page,'Ready').click();await page.clock.runFor(3050);
+  await startPlaying(page);
   for(const panel of await page.locator('.multiplayer-panel').all()) {
     assert.equal(await panel.evaluate(node=>node.scrollHeight<=node.clientHeight+1),true);
     await panel.locator('.answer-natural').first().click();
@@ -186,7 +191,7 @@ async function run(page,url,label) {
   await button(page,'End round').click();
   await open(page,url);await addPlayers(page,2);await page.setViewportSize({width:390,height:844});await start(page,'head-to-head');
   assert.equal(await page.locator('.multiplayer-panel').count(),2);
-  await button(page,'Ready').click();await page.clock.runFor(3050);
+  await startPlaying(page);
   for(const panel of await page.locator('.multiplayer-panel').all()) {
     await panel.locator('.answer-natural').first().click();
     assert.match(await panel.locator('.muted').first().textContent(),/1 attempts/);
@@ -247,7 +252,7 @@ async function run(page,url,label) {
   await page.setViewportSize({width:1280,height:900});
   await start(page,'pairs');
   assert.equal(await page.locator('.multiplayer-panel').count(),2);
-  await button(page,'Ready').click();await page.clock.runFor(3050);
+  await startPlaying(page);
   const panels=page.locator('.multiplayer-panel');
   await page.keyboard.down('KeyQ');
   assert.match(await panels.nth(0).locator('.muted').first().textContent(),/1 attempts/);
@@ -301,7 +306,7 @@ async function run(page,url,label) {
   await button(page,'End round').click();await button(page,'Edit setup').click();
 
   await button(page,'Goal').click();await page.locator('.multiplayer-view').getByLabel('Correct notes',{exact:true}).fill('1');assert.equal(await page.locator('.multiplayer-view').getByLabel('Timeout (seconds)').count(),0);
-  await button(page,'Start round').click();await button(page,'Continue to round').click();await button(page,'Ready').click();await page.clock.runFor(3050);
+  await button(page,'Start round').click();await button(page,'Continue to round').click();await startPlaying(page);
   const first=page.locator('.multiplayer-panel').nth(0),second=page.locator('.multiplayer-panel').nth(1);
   const left='QWERTYU',right='ZXCVBNM',letters='ABCDEFG';
   await page.keyboard.press(`Key${left[letters.indexOf(await answerLetter(first))]}`);
@@ -309,7 +314,7 @@ async function run(page,url,label) {
   assert.match(await second.locator('.muted').first().textContent(),/0 attempts/);
   await page.keyboard.press(`Key${right[letters.indexOf(await answerLetter(second))]}`);
   assert.match(await page.locator('.multiplayer-round h2').textContent(),/Heat 2 of 2/);
-  await button(page,'Ready').click();await page.clock.runFor(3050);
+  await startPlaying(page);
   await page.keyboard.press(`Key${left[letters.indexOf(await answerLetter(page.locator('.multiplayer-panel')))]}`);
   assert.equal(await page.locator('.multiplayer-result-row').count(),3);
   assert.match(await page.locator('.multiplayer-result').innerText(),/#1/);
@@ -324,7 +329,7 @@ async function run(page,url,label) {
   await button(page,'Start round').click();await button(page,'Continue to round').click();
   await page.locator('.multiplayer-round').waitFor();
   assert.match(await page.locator('.multiplayer-round-summary').textContent(),/Correct Only/);
-  await button(page,'Ready').click();await page.clock.runFor(3050);
+  await startPlaying(page);
   const firstLane = page.locator('.multiplayer-panel').nth(0);
   const targetPitch = await writtenPitch(firstLane);
   const targetIdx = letters.indexOf(targetPitch[0]);
@@ -339,7 +344,7 @@ async function run(page,url,label) {
   assert.notEqual(await writtenPitch(firstLane),targetPitch,'Correct Only advances immediately on correct answer in Multi Player');
   await button(page,'End round').click();await button(page,'Edit setup').click();
   await multiModes.getByRole('button',{name:'Correct Only',exact:true}).click();
-  await button(page,'Start round').click();await button(page,'Continue to round').click();await button(page,'Ready').click();await page.clock.runFor(3050);
+  await button(page,'Start round').click();await button(page,'Continue to round').click();await startPlaying(page);
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
   assert.equal(await page.locator('.multiplayer-panel[data-phase="paused"]').count(),2);
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});});
@@ -399,7 +404,7 @@ async function run(page,url,label) {
   assert.equal(await page.locator('.multiplayer-player-tab').count(),3);
 
   assert.match(await page.locator('.multiplayer-setup .practice-setup-summary').textContent(),/Adapt Range on/);
-  await start(page,'pairs');await button(page,'Ready').click();await page.clock.runFor(3050);
+  await start(page,'pairs');await startPlaying(page);
   assert.match(await page.locator('.multiplayer-panel').nth(0).locator('.staff-panel .staff').getAttribute('aria-label'),/treble/i);
   assert.match(await page.locator('.multiplayer-panel').nth(1).locator('.staff-panel .staff').getAttribute('aria-label'),/bass/i);
   await button(page,'End round').click();

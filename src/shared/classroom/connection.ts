@@ -1,0 +1,224 @@
+import type { ClassActivity } from './activities.ts';
+import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
+import type { ToolActivity } from '../../practice/sharing.ts';
+import type { CountingAnswer } from '../../music/counting/answer.ts';
+import type { RhythmActivity } from '../../apps/rhythm-walk/sharing.ts';
+import type { YardSettings } from '../../apps/tunotes/yard-sharing.ts';
+export interface View {
+  classMode?: {
+    mode: 'lobby' | ClassActivity;
+    notes?: NotesActivity;
+    arcade?: unknown;
+    tools?: ToolActivity;
+    paused: boolean;
+    remainingMs: number | null;
+    warmup: boolean;
+    yard?: YardSettings;
+    rangePolicy?: 'personal' | 'assigned';
+  };
+  timerSeconds?: number;
+  projectedName?: string;
+  now: number;
+  revision?: number;
+  displaying?: string;
+  round: string;
+  exercise: RhythmActivity | null;
+  open: boolean;
+  deadline: number | null;
+  role: 'teacher' | 'student' | 'projector';
+  name?: string;
+  accepted?: CountingAnswer;
+  projector?: string;
+  preview?: { id: string; name: string; answer: CountingAnswer };
+  projected?: { kind: 'rhythm' | 'expected' | 'answer'; answer?: CountingAnswer };
+  roster?: { name: string; submitted: number }[];
+}
+
+export type RoundView = View & { exercise: RhythmActivity };
+export function isRhythmRound(view: View): view is RoundView {
+  return !!view.exercise && (!view.classMode || view.classMode.mode === 'rhythm');
+}
+
+export const namespace = (code: string) => 'uno234.room.' + code + '.';
+export function credential(key: string) {
+  let value = sessionStorage.getItem(key);
+  if (!value) {
+    value = crypto.randomUUID();
+    sessionStorage.setItem(key, value);
+  }
+  return value;
+}
+// Reopening a join link in another tab of the same browser restores its seat.
+async function studentCredential(key: string) {
+  return navigator.locks.request(key, () => {
+    const prefix = 'uno234.seat.';
+    for (const k of Object.keys(localStorage).filter((k) => k.startsWith(prefix))) {
+      if (Number(localStorage.getItem(k)?.split('/')[0]) <= Date.now()) localStorage.removeItem(k);
+    }
+    const seatKey = prefix + key,
+      saved = localStorage.getItem(seatKey);
+    if (saved) return saved.split('/')[1]!;
+    const token = crypto.randomUUID();
+    localStorage.setItem(seatKey, Date.now() + 8 * 3600_000 + '/' + token);
+    return token;
+  });
+}
+export class RoomError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+export async function request(code: string, action: string, token: string, body?: unknown) {
+  const response = await fetch('/class-api/' + code + '/' + action, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body ?? {}),
+  });
+  if (!response.ok)
+    throw new RoomError(
+      response.status,
+      response.status === 410
+        ? 'Room ended or expired.'
+        : response.status === 409
+          ? 'Room or code unavailable.'
+          : response.status === 403
+            ? 'This browser does not have access to this view.'
+            : 'Classroom service unavailable. Check your connection.',
+    );
+}
+export async function createRoom(snapshot: unknown) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const code =
+    sessionStorage.getItem('uno234.creating') ??
+    Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => alphabet[n % 32]).join('');
+  sessionStorage.setItem('uno234.creating', code);
+  try {
+    await request(code, 'create', credential(namespace(code) + 'teacher'), snapshot);
+  } catch (error) {
+    if (error instanceof RoomError && [409, 410].includes(error.status))
+      sessionStorage.removeItem('uno234.creating');
+    throw error;
+  }
+  sessionStorage.removeItem('uno234.creating');
+  return code;
+}
+
+type Role = View['role'];
+type Event = { kind: 'state'; state: View } | { kind: 'ended' } | { kind: 'notice'; message: string };
+const membership = 'tuno.class.seat';
+export function remember(code: string, role: Role) {
+  sessionStorage.setItem(membership, JSON.stringify({ code, role }));
+}
+
+class Connection {
+  state?: View;
+  connected = false;
+  private socket?: WebSocket;
+  private listeners = new Set<(event: Event) => void>();
+  private latest?: Event;
+  private retry = 500;
+  private stopped = false;
+  readonly code: string;
+  readonly role: Role;
+  constructor(code: string, role: Role) {
+    this.code = code;
+    this.role = role;
+    void this.connect();
+  }
+  subscribe(listener: (event: Event) => void) {
+    this.listeners.add(listener);
+    if (this.latest) listener(this.latest);
+    return () => this.listeners.delete(listener);
+  }
+  private emit(event: Event) {
+    this.latest = event;
+    for (const listener of [...this.listeners]) listener(event);
+  }
+  send(action: string, extra: object = {}) {
+    if (!this.connected || !this.state || this.socket?.readyState !== WebSocket.OPEN) return false;
+    this.socket.send(JSON.stringify({ action, round: this.state.round, ...extra }));
+    return true;
+  }
+  private finish() {
+    this.stopped = true;
+    this.connected = false;
+    sessionStorage.removeItem(membership);
+    const key = namespace(this.code);
+    if (this.role === 'student') localStorage.removeItem('uno234.seat.' + key + this.role);
+    for (const suffix of [this.role, 'draft', 'settings']) sessionStorage.removeItem(key + suffix);
+    this.emit({ kind: 'ended' });
+  }
+  private reconnect() {
+    if (this.stopped) return;
+    this.connected = false;
+    this.emit({
+      kind: 'notice',
+      message: 'Disconnected. Draft kept on this device. Reconnecting to verify receipt…',
+    });
+    setTimeout(() => void this.connect(), this.retry);
+    this.retry = Math.min(15000, this.retry * 2);
+  }
+  private async connect() {
+    const key = namespace(this.code) + this.role;
+    try {
+      const token = this.role === 'student' ? await studentCredential(key) : sessionStorage.getItem(key);
+      if (!token) throw new RoomError(403, 'Open the room on the browser that started it.');
+      await request(this.code, this.role === 'student' ? 'join' : 'resume', token);
+      const url = new URL('/class-api/' + this.code + '/live', location.href);
+      url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const socket = (this.socket = new WebSocket(url, ['room', token]));
+      socket.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        if (data.error) {
+          this.emit({ kind: 'notice', message: data.error });
+          return;
+        }
+        if (data.role !== this.role) {
+          this.stopped = true;
+          socket.close();
+          this.emit({ kind: 'notice', message: 'Open the link for your room role.' });
+          return;
+        }
+        this.connected = true;
+        this.retry = 500;
+        this.state = data;
+        if (data.classMode) remember(this.code, this.role);
+        this.emit({ kind: 'state', state: data });
+      };
+      socket.onclose = (e) => (e.code === 4001 ? this.finish() : this.reconnect());
+    } catch (error) {
+      if (error instanceof RoomError && error.status === 410) this.finish();
+      else if (error instanceof RoomError && [403, 409].includes(error.status))
+        this.emit({ kind: 'notice', message: error.message });
+      else this.reconnect();
+    }
+  }
+}
+let singleton: Connection | undefined;
+export function activeRoom() {
+  if (singleton) return singleton;
+  const params = new URLSearchParams(location.search);
+  const direct = params.get('room');
+  let saved: { code: string; role: Role } | null = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(membership) ?? 'null');
+  } catch {
+    /* Solo can run without storage. */
+  }
+  const code = direct ?? saved?.code;
+  if (!code || !/^[A-Z2-9]{6}$/.test(code)) return;
+  const role = direct
+    ? params.has('display')
+      ? 'projector'
+      : params.has('host')
+        ? 'teacher'
+        : 'student'
+    : saved!.role;
+  if (direct && role === 'projector' && location.hash) {
+    sessionStorage.setItem(namespace(code) + role, location.hash.slice(1));
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  return (singleton = new Connection(code, role));
+}

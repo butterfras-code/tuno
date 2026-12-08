@@ -72,7 +72,12 @@ try {
       }
       const label=`${engine} ${width}×${height} ${mode}`;
       await check(page,`${label} ready`);
-      if (mode !== 'Practice') {await button(page,'Ready').click();await page.clock.runFor(3100);}
+      if (mode !== 'Practice') {
+        await button(page,'Ready').click();
+        // Inspect the playing layout once the countdown deadline has passed.
+        await page.clock.fastForward(3000);
+        await page.clock.runFor(100);
+      }
       assert.ok((await check(page,`${label} playing`)).answers>0,`${label}: answers displayed`);
       if(width===1920 || width===390) await page.screenshot({path:`dist/validation/viewport-${engine}-${width}-${mode.replaceAll(' ','-')}.png`});
       // Pointer targeting must still work through any fitting transform/rotation.

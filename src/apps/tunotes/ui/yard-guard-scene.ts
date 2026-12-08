@@ -45,20 +45,23 @@ interface Palette {
   bonk: string;
   ink: string;
   fireside: boolean;
+  wonderland: boolean;
 }
 
 function readPalette(host: HTMLElement): Palette {
   const styles = getComputedStyle(host);
   const token = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
-  const fireside = document.documentElement.dataset.theme === 'fireside';
+  const theme = document.documentElement.dataset.theme;
+  const fireside = theme === 'fireside' || theme === 'wonderland';
+  const wonderland = theme === 'wonderland';
   return {
-    skyTop: token('--color-uno-window-sky', fireside ? '#2f435a' : '#e4ece8'),
-    skyBottom: fireside ? '#4b6178' : '#f4f7f2',
-    hills: token('--color-uno-window-hills', fireside ? '#dbe5ec' : '#b7cbbe'),
-    grassTop: fireside ? '#d5e4df' : '#79aa75',
-    grassBottom: fireside ? '#9db6ad' : '#588656',
-    fence: fireside ? '#cfc2b2' : '#dfd2be',
-    canopyLight: fireside ? '#7ea597' : '#65a66c',
+    skyTop: token('--color-uno-window-sky', wonderland ? '#0b224a' : fireside ? '#2f435a' : '#e4ece8'),
+    skyBottom: wonderland ? '#1a3c70' : fireside ? '#4b6178' : '#f4f7f2',
+    hills: token('--color-uno-window-hills', wonderland ? '#e8f4fc' : fireside ? '#dbe5ec' : '#b7cbbe'),
+    grassTop: wonderland ? '#f2fbff' : fireside ? '#d5e4df' : '#79aa75',
+    grassBottom: wonderland ? '#cbe3f2' : fireside ? '#9db6ad' : '#588656',
+    fence: wonderland ? '#fffef7' : fireside ? '#cfc2b2' : '#dfd2be',
+    canopyLight: wonderland ? '#1c9450' : fireside ? '#7ea597' : '#65a66c',
     acornBody: '#c4833e',
     pinecone: '#7a4b2a',
     birdBeak: '#e59d2c',
@@ -71,6 +74,7 @@ function readPalette(host: HTMLElement): Palette {
     bonk: token('--color-destructive', '#8b454b'),
     ink: token('--color-ink', '#342f2d'),
     fireside,
+    wonderland,
   };
 }
 
@@ -338,6 +342,31 @@ export function yardGuardScene() {
     sky.addColorStop(1, palette.skyBottom);
     c.fillStyle = sky;
     c.fillRect(0, 0, W, H + extraSky);
+
+    if (palette.wonderland) {
+      c.save();
+      c.lineCap = 'round';
+      c.strokeStyle = 'rgba(46, 232, 122, 0.25)';
+      c.lineWidth = 42;
+      c.beginPath();
+      c.moveTo(40, 120);
+      c.bezierCurveTo(280, 40, 560, 170, 960, 75);
+      c.stroke();
+      c.strokeStyle = 'rgba(255, 82, 194, 0.2)';
+      c.lineWidth = 28;
+      c.beginPath();
+      c.moveTo(90, 165);
+      c.bezierCurveTo(360, 95, 640, 210, 950, 120);
+      c.stroke();
+      c.fillStyle = 'rgba(255, 254, 240, 0.85)';
+      for (const [sx, sy, sr] of [[85, 78, 2], [190, 112, 1.8], [320, 62, 2.2], [440, 128, 1.6], [620, 88, 2.2], [740, 56, 1.8], [890, 98, 2.1], [935, 148, 1.6]] as const) {
+        c.beginPath();
+        c.arc(sx, sy, sr, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+
     c.save();
     c.translate(0, extraSky);
 
@@ -364,6 +393,11 @@ export function yardGuardScene() {
       c.lineTo(fx + 22, YARD_CONFIG.grassY);
       c.closePath();
       c.fill();
+      if (palette.wonderland) {
+        c.fillStyle = ((fx / 34) | 0) % 2 === 0 ? '#d4132f' : '#0d8544';
+        c.fillRect(fx, YARD_CONFIG.grassY - 48, 22, 6);
+        c.fillStyle = palette.fence;
+      }
     }
 
     // Grass lawn
@@ -375,10 +409,59 @@ export function yardGuardScene() {
     trees.drawDistant(c, palette.fireside);
     drawShed(c, palette.fireside);
 
+    if (palette.wonderland) {
+      // Star topper & baubles on the distant pine, plus Christmas lights on the shed fascia
+      c.fillStyle = '#ffd23f';
+      c.beginPath();
+      c.arc(804, 141, 7, 0, Math.PI * 2);
+      c.fill();
+      const lights = ['#ff2640', '#ffd23f', '#32b5ff', '#2ee87a', '#ff47bc'] as const;
+      for (const [i, [lx, ly]] of ([[788, 212], [822, 232], [770, 266], [840, 286], [760, 316], [835, 326]] as const).entries()) {
+        c.fillStyle = lights[i % lights.length]!;
+        c.beginPath();
+        c.arc(lx, ly, 4.2, 0, Math.PI * 2);
+        c.fill();
+      }
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        const lx = 834 + t * 108;
+        const ly = 324 - Math.sin(t * Math.PI) * 56;
+        c.fillStyle = lights[i % lights.length]!;
+        c.beginPath();
+        c.arc(lx, ly, 4, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
     c.restore();
 
     const sway = reducedMotion.matches ? 0 : Math.sin(game.elapsedMs / 950) * 1.5;
     trees.drawOak(c, extraSky, palette.fireside, sway);
+
+    if (palette.wonderland) {
+      const lights = ['#ff2640', '#ffd23f', '#32b5ff', '#2ee87a', '#ff47bc'] as const;
+      const phase = reducedMotion.matches ? 0 : Math.floor(game.elapsedMs / 450);
+      c.save();
+      c.translate(sway, 0);
+      for (let i = 0; i < 16; i++) {
+        const lx = 36 + i * 62;
+        const ly = 28 + Math.sin(i * 1.4) * 18;
+        c.fillStyle = lights[(i + phase) % lights.length]!;
+        c.beginPath();
+        c.arc(lx, ly, 5, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+      const tSec = reducedMotion.matches ? 0 : game.elapsedMs / 1000;
+      c.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      for (let i = 0; i < 24; i++) {
+        const fx = ((i * 173 + tSec * (18 + (i % 4) * 5)) % (W + 20)) - 10;
+        const fy = (i * 97 + tSec * (26 + (i % 3) * 8)) % (YARD_CONFIG.grassY + extraSky);
+        c.beginPath();
+        c.arc(fx, fy, 2 + (i % 3) * 0.8, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
   }
 
   const actors = createYardActors();

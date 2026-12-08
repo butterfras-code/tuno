@@ -3,13 +3,13 @@ import { button, el } from '../../shared/ui/components.ts';
 import type { RhythmMeasure } from '../../music/measure.ts';
 import { compare, divide, subtract } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
-import type { CountingPlan, CountId } from '../../music/counting/plan.ts';
+import type { CountingPlan, CountId, CountPosition } from '../../music/counting/plan.ts';
 import { enterToken, toggleUnit } from '../../music/counting/answer.ts';
 import type { CountingAnswer, CountingEvaluation, UnitAnswer } from '../../music/counting/answer.ts';
 import type { CountToken } from '../../music/counting/vocabulary.ts';
 import { renderMeasure, responsiveNotation } from '../rhythm-walk/shared/notation.ts';
 import { countGrid, slotX } from './grid.ts';
-import { paletteSymbols } from './palette.ts';
+import { measurePalette } from './palette.ts';
 import { countKey, displayCount, syllableBuffer } from './input.ts';
 
 /** Project full inferred extents into bars. Pieces contain no student state. */
@@ -23,14 +23,24 @@ export function unitPieces(plan: CountingPlan, measure: number) {
   }));
 }
 
+export function initialCountPosition(plan: CountingPlan, answer: CountingAnswer) {
+  return plan.counts.find(count => !answer.counts[count.id]) ?? plan.counts[0];
+}
+
 /** Each bar is a view of the same passage plan/answer. No measure-local answers. */
 export function createPlanEditor(source: RhythmMeasure, measureIndex: number, options: {
   plan: CountingPlan; answer: () => CountingAnswer; result: () => CountingEvaluation | null; checked?: () => CountingAnswer | null;
   change: (answer: CountingAnswer) => void; palette: HTMLElement; activated: () => void;
   hidden: () => boolean; check: () => void; navigate: (id: CountId, delta: number) => void;
+  classroom?: boolean;
   reveal: (target: HTMLElement) => void;
 }) {
   const plan = options.plan, prefs = plan.preferences;
+  function positionLabel(count: CountPosition) {
+    if (!options.classroom) return count.label.split(', offset')[0];
+    const positions = plan.counts.filter(c => c.measure === count.measure);
+    return `Measure ${count.measure + 1}, position ${positions.indexOf(count) + 1}`;
+  }
   const counts = plan.counts.filter(c => c.measure === measureIndex);
   // Temporary engraving geometry only. Never use the lattice for answers or rule interpretation.
   const grid = countGrid(source);
@@ -59,8 +69,9 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
   const marks = el('div', 'unit-marks'); marks.setAttribute('aria-hidden', 'true');
   const buffer = syllableBuffer(); let selected: CountId | null = null; let active = false;
   const buttons = new Map<CountId, HTMLButtonElement>();
+  const tokens = measurePalette(source, plan);
   function commit(token: CountToken) {
-    if (!selected || options.hidden()) return;
+    if (!selected || options.hidden() || (options.classroom && !tokens.includes(token))) return;
     active = true; options.activated();
     buffer.clear(); options.change(enterToken(plan, options.answer(), selected, token));
     options.navigate(selected, 1);
@@ -76,7 +87,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     if (event.key.toLowerCase() === 'r' || event.key.toLowerCase() === 'c') { event.preventDefault(); buffer.clear(); if (!event.repeat) toggle(event.key.toLowerCase() === 'r' ? 'restMarked' : 'durationIndicated'); return; }
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); buffer.clear(); if (selected) options.navigate(selected, event.key === 'ArrowLeft' ? -1 : 1); return; }
     if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); buffer.clear(); const c = event.key === 'Home' ? counts[0] : counts.at(-1); if (c) focusPosition(c.id); return; }
-    if (event.key === 'Enter') { event.preventDefault(); options.check(); return; }
+    if (event.key === 'Enter') { event.preventDefault(); if (!options.classroom) options.check(); return; }
     if (event.key === 'Escape') { event.preventDefault(); buffer.clear(); suspend(); return; }
     if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); if (buffer.active()) buffer.clear(); else if (selected) options.change(enterToken(plan, options.answer(), selected, '')); return; }
     if (prefs.vocabulary === 'syllables' && event.key === 't') { event.preventDefault(); buffer.key('t'); status.textContent = 'Type a or e to complete ta or te.'; return; }
@@ -90,12 +101,8 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     const unit = plan.units.find(u => u.id === count.unitId)!;
     const state = options.answer().units[unit.id]!;
     // Vocabulary choices are entry tools, never inferred requirements.
-    const tokens = paletteSymbols(source.meter[0], source.meter[1] === 8, prefs.vocabulary, {
-      sixteenths: plan.symbols.some(s => s.source.type === '16th' || s.source.type === 'eighth' && s.source.dots > 0),
-      triplets: plan.symbols.some(s => s.source.timeModification !== undefined),
-    });
-    const title = el('p', 'palette-context', count.label.split(', offset')[0]);
-    title.append(el('span', 'palette-keyboard-hint', ' · arrows move · Enter checks'));
+    const title = el('p', 'palette-context', positionLabel(count));
+    title.append(el('span', 'palette-keyboard-hint', options.classroom ? ' · arrows move' : ' · arrows move · Enter checks'));
     const problems = countingProblems(plan, options.result(), options.checked?.() ?? null, options.answer()).filter(p => p.item.countIds.includes(selected!));
     const explanation = el('p', 'count-correction-context', problems.map(p => p.message).join(' '));
     explanation.id = `count-correction-${measureIndex}`; explanation.setAttribute('role', 'status');
@@ -106,7 +113,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     for (const [control, name, shortcut, applicable] of [['restMarked', 'Rest', 'r', unit.restApplicable], ['durationIndicated', 'Connect', 'c', unit.durationApplicable]] as const) {
       if (!applicable) continue;
       const b = button(`${name} (${shortcut.toUpperCase()})`, () => { toggle(control); buttons.get(selected!)?.focus({ preventScroll: true }); });
-      b.dataset.unitControl = control; b.setAttribute('aria-pressed', String(state[control])); b.setAttribute('aria-keyshortcuts', shortcut); b.setAttribute('aria-label', `${name} for entire unit at ${unit.counts[0]!.label.split(', offset')[0]}`); controls.append(b);
+      b.dataset.unitControl = control; b.setAttribute('aria-pressed', String(state[control])); b.setAttribute('aria-keyshortcuts', shortcut); b.setAttribute('aria-label', `${name} for entire unit at ${positionLabel(unit.counts[0]!)}`); controls.append(b);
     }
     const restoreFocus = options.palette.contains(options.palette.ownerDocument.activeElement);
     options.palette.replaceChildren(title, explanation, row, controls, el('p', 'setting-hint', 'Rest (R) and Connect (C) affect the whole written unit, including tied notes.'));
@@ -141,7 +148,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     const unit = plan.units.find(u => u.id === symbol?.unitId);
     const target = symbol?.counts[0] ?? unit?.counts.find(c => c.measure === measureIndex) ?? unit?.counts[0];
     if (!target) return;
-    glyph.dataset.entryLabel = `Enter ${target.label.split(', offset')[0]}`; glyph.setAttribute('aria-label', glyph.dataset.entryLabel); glyph.setAttribute('role', 'button'); glyph.setAttribute('tabindex', '0');
+    glyph.dataset.entryLabel = `Enter ${positionLabel(target)}`; glyph.setAttribute('aria-label', glyph.dataset.entryLabel); glyph.setAttribute('role', 'button'); glyph.setAttribute('tabindex', '0');
     glyph.addEventListener('click', () => { if (!options.hidden()) options.navigate(target.id, 0); }); glyph.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!options.hidden()) options.navigate(target.id, 0); } });
   });
   area.append(marks, positions); measure.append(notation, area); score.append(measure); card.append(heading, score, status);
@@ -151,7 +158,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     counts.forEach(count => {
       const b = buttons.get(count.id)!, unit = plan.units.find(u => u.id === count.unitId)!, state = answer.units[unit.id]!;
       const token = displayCount(answer.counts[count.id]!, prefs.offbeat);
-      b.textContent = token || '·'; b.setAttribute('aria-label', `${count.label.split(', offset')[0]}, ${token || 'empty'}${state.restMarked ? ', marked as rest' : ''}${state.durationIndicated ? ', counts connected' : ''}`);
+      b.textContent = token || '·'; b.setAttribute('aria-label', `${positionLabel(count)}, ${token || 'empty'}${state.restMarked ? ', marked as rest' : ''}${state.durationIndicated ? ', counts connected' : ''}`);
       b.setAttribute('aria-pressed', String(active && selected === count.id));
       b.classList.toggle('sustained', state.durationIndicated && count.id !== unit.counts[0]!.id);
       b.classList.toggle('rest-slashed', state.restMarked && prefs.restAppearance === 'slashes');
@@ -212,7 +219,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     card.style.setProperty('--count-font-size', `${Math.min(22, Math.max(10, target * .65))}px`);
     card.style.setProperty('--rest-extent', `${target / 2}px`);
     card.style.setProperty('--rest-bracket-width', `${target * .22}px`);
-    layoutNotation(width, .6);
+    layoutNotation(width, card.closest('[data-role=projector]') && desktop ? 1 : .6);
   });
   layoutObserver.observe(measure);
   refresh();

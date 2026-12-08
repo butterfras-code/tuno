@@ -39,7 +39,28 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
     stage.replaceChildren(svg);
     previous.disabled = noteIndex===0; next.disabled = noteIndex===total-1;
   }
-  const cancel = () => { clearTimeout(timer); flight?.cancel(); flight = undefined; };
+  let nextStep: (() => void) | undefined, due = 0, remaining = 0, paused = false;
+  function schedule(step: () => void, delay = 750) {
+    nextStep = step;
+    remaining = delay;
+    if (paused) return;
+    due = performance.now() + delay;
+    timer = setTimeout(() => { nextStep = undefined; step(); }, delay);
+  }
+  function pause() {
+    if (paused || disposed) return;
+    paused = true;
+    remaining = Math.max(0,due - performance.now());
+    clearTimeout(timer);
+    flight?.pause();
+  }
+  function resume() {
+    if (!paused || disposed) return;
+    paused = false;
+    if (flight?.playState === 'paused') flight.play();
+    if (nextStep) schedule(nextStep,remaining);
+  }
+  const cancel = () => { clearTimeout(timer); nextStep = undefined; flight?.cancel(); flight = undefined; };
   const dispose = () => { if (disposed) return; disposed = true; cancel(); media.removeEventListener('change',replay); dog.dispose(); };
   const enter = (skipped: boolean) => { if (disposed) return; const exposure = { shown: true, skipped, completed }; dispose(); begin(exposure); };
   const start = button('',() => enter(introducing));
@@ -75,7 +96,7 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
     const dx = (origin.left-target.left)/scale, dy = (origin.top-target.top)/scale;
     dog.pose('catch');
     flight = toy.animate([{ transform: `translate(${dx}px,${dy}px) rotate(-30deg)` },{ transform: 'translate(0,0) rotate(20deg)' }],{ duration: 750, easing: 'ease-out', fill: 'forwards' });
-    timer = setTimeout(caught,750);
+    schedule(caught);
   };
   function replay() {
     if (disposed) return; cancel(); node.classList.add('preview-introducing'); dog.pose('happy'); toy.hidden = true;
@@ -108,11 +129,11 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
         {transform:`translate(${right/2}px,${apex}px) rotate(10deg)`,offset:.75},
         {transform:`translate(${right}px,${edge}px) rotate(20deg)`,offset:1},
       ],{duration:1500,fill:'forwards'});
-      timer = setTimeout(() => {
+      schedule(() => {
         if (disposed) return;
         stage.querySelector('.preview-note')!.classList.add('revealed');
         status.textContent = `${spelling(pitches[index]!)} · ${index+1} of ${total}`;
-        index++; timer = setTimeout(bounce,750);
+        index++; schedule(bounce);
       },750);
     };
     bounce();
@@ -121,5 +142,5 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
   header.append(heading,actions,caption);
   node.append(controls,header,status,scene);
   media.addEventListener('change',replay);
-  return { node, dispose, start: () => { heading.focus(); replay(); } };
+  return { node, dispose, pause, resume, start: () => { heading.focus(); replay(); } };
 }

@@ -18,6 +18,7 @@ test('written spelling preserves enharmonics and octave identity', () => {
 });
 test('all four natural staff fixtures and middle C anchors', () => {
   const fixtures: Record<Clef, string[]> = {
+    'treble-8': ['E3','F3','G3','A3','B3','C4','D4','E4','F4'],
     treble: ['E4','F4','G4','A4','B4','C5','D5','E5','F5'],
     bass: ['G2','A2','B2','C3','D3','E3','F3','G3','A3'],
     alto: ['F3','G3','A3','B3','C4','D4','E4','F4','G4'],
@@ -51,7 +52,7 @@ test('six presets normalize to exact finite C-major pools', () => {
   ]);
   assert.equal(defaultPreset.id, 'treble-lines-and-spaces');
   assert.ok(presets.filter(p => !p.instrument).every(p => p.key.fifths === 0 && Object.isFrozen(p.pool)));
-  for (const range of [['F5','E4'], ['F#4','F5'], ['H4','F5']] as const) assert.throws(() => normalizePreset({ ...defaultPreset, range }));
+  for (const range of [['F5','E4'], ['F#4','F5'], ['H4','F5']] as const) assert.throws(() => normalizePreset({ ...defaultPreset, keyless:false, range }));
   assert.throws(() => normalizePreset({ ...defaultPreset, range: ['E4','E4'], content: 'spaces' }), /empty pool/);
 });
 test('bags cover every pitch per cycle and avoid boundary repeats; one-note bags terminate', () => {
