@@ -1,6 +1,6 @@
 # Hosting and deployment
 
-tUno uses Cloudflare Pages with the custom domain **tuno.cc**, registered at Cloudflare. Cloudflare manages the domain's DNS and HTTPS. The app runs entirely in the browser; production serves the static files generated in `dist/hosted/` and requires no application server or database.
+tUno uses Cloudflare Pages with the custom domain **tuno.cc**, registered at Cloudflare. Cloudflare manages the domain's DNS and HTTPS. Pages serves the static files generated in `dist/hosted/`. Solo activities run in the browser. The optional [Uno234 classroom service](../classroom/README.md) uses a separate Worker route and SQLite-backed Durable Objects.
 
 ## Pages project settings
 

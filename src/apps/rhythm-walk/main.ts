@@ -34,13 +34,17 @@ import { teachingPresetLabel } from './shared/teaching-presets.ts';
 import { createWritingWorkspace } from './writing-workspace.ts';
 import { keepCountingDockClear } from './counting-dock.ts';
 
+import { classroomEntry, openClassroom, preparing, pendingKey } from './classroom.ts';
+
 async function startRhythm() {
+if (openClassroom()) return;
 const linked = await readActivityLink(location.href,rhythmAdapter);
 if (linked.kind === 'error') { document.querySelector('#app')!.append(sharedActivityNotice(linked,rhythmAdapter)); return; }
 let saved: string | null = null;
 try { saved = localStorage.getItem(preferenceKey); } catch { /* Memory fallback. */ }
 const preferenceSession = createPreferenceSession(saved, location.search, linked.kind === 'loaded' ? linked.value.preferences : undefined);
 const preferences = preferenceSession.preferences;
+if (preparing) Object.assign(preferences, JSON.parse(sessionStorage.getItem(pendingKey(preparing)) ?? '{}'));
 if (linked.kind === 'loaded') preferences.preset = 'generated';
 let migratedCounting = false;
 try { migratedCounting = Boolean(saved && !JSON.parse(saved)?.counting); } catch { /* malformed preferences use defaults */ }
@@ -51,7 +55,7 @@ let fixtureId = preferences.preset;
 const activity = new Activity(preferences, linked.kind === 'loaded' ? linked.value.score : fixtureId === 'generated' ? generateExercise(generationIssue(generation) ? defaultGeneration() : generation) : practiceFixtures.find(f => f.id === fixtureId)!.score);
 function persist() {
   Object.assign(preferences, { generation, preset: fixtureId });
-  try { if (linked.kind !== 'loaded') localStorage.setItem(preferenceKey, preferenceSession.serialize()); } catch { /* Memory fallback. */ }
+  try { if (!preparing && linked.kind !== 'loaded') localStorage.setItem(preferenceKey, preferenceSession.serialize()); } catch { /* Memory fallback. */ }
 }
 let editors: ReturnType<typeof createPlanEditor>[] = [];
 let tieNotation: ReturnType<typeof renderPassageTies> | null = null;
@@ -239,6 +243,16 @@ if (testing.enabled) {
   customDialog.append(fixtures);
 }
 practiceView.append(exerciseSummary);
+const roomEntry = classroomEntry(() => {
+  const exercise = captureRhythm(activity);
+  if (preparing) {
+    const issue = generationIssue(generation);
+    if (issue) throw Error(issue);
+    exercise.preferences.generation = generation;
+  }
+  return exercise;
+});
+if (!preparing) practiceView.append(roomEntry);
 const nav = el('nav', 'rhythm-nav'); nav.setAttribute('aria-label', 'Rhythm pages');
 const practiceLink = el('a', 'control', 'Practice'); practiceLink.href = '#practice';
 const settingsLink = el('a', 'control', 'Settings'); settingsLink.href = '#settings';
@@ -256,6 +270,7 @@ const shareSlot = el('div', 'rhythm-share-slot'); shareSlot.append(sharing);
 const activityToolbar = el('div','activity-toolbar'); activityToolbar.append(nav,shareSlot);
 activitySurface.append(activityToolbar, sharedActivityNotice(linked,rhythmAdapter), pageTitle, practiceView, settings.page, help.page);
 const footer = createAppFooter({ app: { id: 'rhythm', name: 'Uno234' }, status: offlineStatus });
+if (preparing) activitySurface.prepend(roomEntry);
 main.append(header, activitySurface, footer, customDialog); app.append(main);
 function chooseFixture(id: string) {
   if (!testing.enabled || !practiceFixtures.some(f => f.id === id)) return;

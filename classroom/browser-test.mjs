@@ -1,0 +1,243 @@
+// Run against the local Wrangler service with a built Pages directory.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium } from '../scripts/test-browsers.mjs';
+import { viewportProfiles } from '../scripts/viewport-profiles.mjs';
+const base = process.env.CLASSROOM_URL ?? 'http://localhost:8787';
+const browser = await chromium.launch();
+const output = new URL('../dist/validation/classroom/', import.meta.url);
+await mkdir(output, { recursive: true });
+const errors = [];
+async function page() {
+  const context = await browser.newContext({hasTouch:true});
+  await context.addInitScript(() => {
+    // Inspect the actual role-specific frames and exercise server permissions.
+    const Native = WebSocket;
+    window.WebSocket = class extends Native {
+      constructor(...args) {
+        super(...args);
+        window.roomSocket = this;
+        this.addEventListener('message', (event) => {
+          const data = JSON.parse(event.data);
+          if (data.error) window.rejections = (window.rejections || 0) + 1;
+          else window.roomView = data;
+        });
+      }
+    };
+  });
+  const p = await context.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  return p;
+}
+const btn = (p, name) => p.getByRole('button', { name, exact: true });
+const wait = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 8000 });
+const view = (p) => p.evaluate(() => window.roomView);
+const reject = async (p, cmd) => {
+  const before = await p.evaluate((cmd) => {
+    roomSocket.send(JSON.stringify({ round: roomView.round, revision: roomView.revision, ...cmd }));
+    return window.rejections || 0;
+  }, cmd);
+  await wait(p, (b) => window.rejections > b, before);
+};
+try {
+  const host = await page();
+  await host.goto(base + '/rhythm/?fixture=half');
+  await btn(host, 'Start a class room').click();
+  await wait(host, () => window.roomView?.role === 'teacher');
+  const code = new URL(host.url()).searchParams.get('room');
+  const join = base + '/rhythm/?room=' + code;
+  await host.getByText('Waiting for students').waitFor();
+  assert(await btn(host,'Copy join link').isVisible());
+  assert(await btn(host,'Close submissions').isHidden());
+  await host.screenshot({path:new URL('waiting-teacher.png',output).pathname});
+  const projector = await page();
+  await projector.goto(
+    await host
+      .getByText('Open projector')
+      .getAttribute('href')
+      .then((h) => new URL(h, base).href),
+  );
+  const students = await Promise.all([page(), page(), page()]);
+  await students[0].goto(base + '/rhythm/');
+  const joining = students[0];
+  const openJoin = btn(joining, 'Join room');
+  await openJoin.tap();
+  const dialog = joining.getByRole('dialog', {name:'Join a class room'});
+  const codeField = dialog.getByRole('textbox', {name:/Room code/});
+  assert(await codeField.evaluate(input => input === document.activeElement));
+  await codeField.fill('abc');
+  await codeField.press('Enter');
+  assert(await dialog.isVisible() && await codeField.evaluate(input => !input.validity.valid));
+  await codeField.press('Escape');
+  assert(await openJoin.evaluate(button => button === document.activeElement));
+  await openJoin.press('Enter');
+  for (const profile of viewportProfiles) {
+    await joining.setViewportSize(profile.viewport);
+    const bounds = await dialog.boundingBox();
+    assert(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= profile.viewport.width && bounds.y + bounds.height <= profile.viewport.height);
+    await dialog.screenshot({path:new URL(profile.id+'-join.png',output).pathname});
+  }
+  await dialog.getByRole('button', {name:'Cancel'}).tap();
+  await openJoin.tap();
+  await codeField.fill(code.toLowerCase());
+  await codeField.press('Enter');
+  await Promise.all(students.slice(1).map((p) => p.goto(join)));
+  for (const p of [...students, projector]) await wait(p, () => window.roomView?.round);
+  const first = await view(host),
+    names = [];
+  for (const p of students) {
+    const v = await view(p);
+    names.push(v.name);
+    assert.deepEqual(v.exercise, first.exercise);
+    assert.equal(v.round, first.round);
+    assert.deepEqual(
+      Object.keys(v).sort(),
+      ['role', 'now', 'exercise', 'round', 'open', 'deadline', 'name', 'accepted', 'revision'].sort(),
+    );
+    await reject(p, { action: 'close' });
+  }
+  assert.equal(new Set(names).size, 3);
+  assert.deepEqual(
+    Object.keys(await view(projector)).sort(),
+    ['role', 'now', 'exercise', 'round', 'open', 'deadline', 'projected'].sort(),
+  );
+  await reject(projector, { action: 'next' });
+  const [a, b, c] = students;
+  async function enter(p, value) {
+    await p.locator('.count-slot').first().click();
+    await p.keyboard.press(value);
+  }
+  async function submit(p) {
+    await btn(p, 'Submit').click();
+    await p.getByText('Submission received.', { exact: true }).waitFor();
+  }
+  await btn(host,'0 of 3 submitted').click();
+  const seat = host.getByRole('button',{name:names[0]+' · Working'});
+  const originalSeat = await seat.elementHandle();
+  const notation = await host.locator('.measure .notation').first().elementHandle();
+  const notationBox = await notation.boundingBox();
+  assert(await btn(host,'Reveal expected counts').isHidden());
+  await enter(a, '2');
+  await submit(a);
+  assert(await originalSeat.evaluate(b => b.isConnected && b.textContent.endsWith('Preview')));
+  const partial = (await view(a)).accepted;
+  assert.equal(Object.values(partial.counts)[0], '2');
+  assert(Object.values(partial.counts).includes(''));
+  await b.locator('.count-slot').first().tap();
+  await btn(b,'Enter 1').tap();
+  await submit(b);
+  await btn(host, names[0] + ' · Preview').click();
+  await btn(host, 'Show on projector').click();
+  await wait(projector, () => roomView.projected.kind === 'answer');
+  await btn(host, names[1] + ' · Preview').click();
+  await wait(host, (n) => roomView.preview.name === n, names[1]);
+  assert.deepEqual(await notation.boundingBox(),notationBox);
+  await host.getByText('On projector · '+names[0],{exact:true}).waitFor();
+  await enter(a, '1');
+  await a.reload();
+  await wait(a, () => document.querySelector('.count-slot')?.textContent === '1');
+  assert.equal((await view(a)).name, names[0]);
+  await submit(a);
+  assert.deepEqual((await view(projector)).projected.answer, partial);
+  assert.equal(await projector.locator('.count-slot').first().textContent(), '2');
+  const beforeDraw = (await view(host)).preview.id;
+  await btn(host, 'Pick random').click();
+  await wait(host, (id) => roomView.preview.id !== id, beforeDraw);
+  const picked = (await view(host)).preview.name;
+  await btn(host, 'Pick random').click();
+  await wait(host, (n) => roomView.preview.name !== n, picked);
+  await host.getByText('2 of 3 submitted').waitFor();
+  await reject(a, { action: 'submit', answer: { ...partial, counts: { ...partial.counts, unknown: '1' } } });
+  await reject(a, {
+    action: 'submit',
+    answer: { ...partial, counts: { ...partial.counts, [Object.keys(partial.counts)[0]]: 'invalid' } },
+  });
+  await host.evaluate(() => roomSocket.send(JSON.stringify({action:'time',round:roomView.round,seconds:1})));
+  for (const p of [a, host, projector]) await p.getByText('Time’s up', { exact: true }).waitFor();
+  await btn(host,'+30 sec').click();
+  await wait(host,() => roomView.deadline > Date.now()+25000);
+  await btn(host, 'Close submissions').click();
+  await wait(a, () => !roomView.open);
+  await reject(a, { action: 'submit', answer: partial });
+  await c.reload();
+  await wait(c, () => window.roomView?.open === false);
+  const late = await page();
+  await late.goto(join);
+  await wait(late, () => window.roomView?.open === false);
+  assert(await btn(late, 'Submit').isDisabled());
+  const sameSeat = await a.context().newPage();
+  await sameSeat.goto(join);
+  await sameSeat.getByText(names[0], { exact: true }).waitFor();
+  await sameSeat.close();
+  await btn(host, 'Reveal expected counts').click();
+  await wait(projector, () => roomView.projected.kind === 'expected');
+  await btn(host, 'Return to rhythm').click();
+  await wait(projector, () => roomView.projected.kind === 'rhythm');
+  await host.reload();
+  await wait(host, () => window.roomView?.roster.length === 4);
+  await host.getByLabel('Round options').click();
+  await host.getByText('Configure next round').click();
+  await host.locator('[data-counting-style=te]').check();
+  await btn(host, 'Save').click();
+  await btn(host, 'Use settings for next round').click();
+  await wait(host, () => window.roomView?.role === 'teacher');
+  assert.deepEqual((await view(host)).exercise, first.exercise);
+  await btn(host, 'Next rhythm').click();
+  for (const p of [host, ...students, projector])
+    await wait(p, (id) => roomView.round !== id && roomView.open, first.round);
+  assert.equal((await view(projector)).projected.kind, 'rhythm');
+  assert.equal((await view(a)).exercise.preferences.counting.vocabulary, 'syllables');
+  await host.getByText('0 of 4 submitted').waitFor();
+  await host.locator('summary').filter({hasText:'Timer'}).click();
+  await btn(host,'30 sec').click();
+  await btn(host,'+30 sec').click();
+  await wait(host,() => roomView.deadline > Date.now()+45000);
+  await reject(a, { action: 'submit', round: first.round, answer: partial });
+  await enter(c, '1');
+  await submit(c);
+  await enter(c, '2');
+  await c.evaluate(() => { window.previousSocket = window.roomSocket; window.roomSocket.close(); });
+  await wait(c, () => roomSocket !== window.previousSocket && roomSocket.readyState === WebSocket.OPEN);
+  await c.getByText('Unsent edits. These changes have not been accepted.', { exact: true }).waitFor();
+  await submit(c);
+  await reject(c, { action: 'submit', revision: 0, answer: (await view(c)).accepted });
+  await btn(host,'1 of 4 submitted').click();
+  await btn(host,names[2]+' · Preview').click();
+  await btn(host,'Show on projector').click();
+  await wait(projector,() => roomView.projected.kind === 'answer');
+  for (const profile of viewportProfiles) {
+    for (const [role, p] of [
+      ['teacher', host],
+      ['student', c],
+      ['projector', projector],
+    ]) {
+      await p.setViewportSize(profile.viewport);
+      assert(
+        await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        role + ' ' + profile.id,
+      );
+      await p.screenshot({ path: new URL(profile.id + '-' + role + '.png', output).pathname, fullPage: true });
+    }
+  }
+  await btn(host, 'Close submissions').click();
+  await host.locator('summary').filter({hasText:'Room '+code}).click();
+  host.once('dialog', (d) => d.accept());
+  await btn(host, 'End room').click();
+  for (const p of [...students, projector, host])
+    await p.getByText('Room ended or expired.', { exact: true }).waitFor();
+  const solo = await page();
+  await solo.goto(base + '/rhythm/');
+  await solo.waitForFunction(() => document.querySelector('#offline-status')?.textContent === 'Offline ready');
+  await solo.context().setOffline(true);
+  await solo.reload();
+  await btn(solo, 'Next Exercise').click();
+  await enter(solo, '1');
+  await btn(solo, 'Check').click();
+  const ended = await page();
+  await ended.goto(join);
+  await ended.getByText('Room ended or expired.', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+  console.log('Classroom rounds, permissions, responsive layouts and offline practice passed.');
+} finally {
+  await browser.close();
+}
