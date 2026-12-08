@@ -16,7 +16,7 @@ try {
     const stage=document.createElement('div'); stage.className='play-stage'; stage.style.cssText='display:block;position:relative;width:100%';
     root.append(stage); document.body.replaceChildren(root);
     const controls=answerControls(a=>window.received.push(a)); stage.append(controls.node);
-    window.setKey=name=>{const key=keySignature(name); controls.update(normalizePreset({...defaultPreset,key}),{session:1,prompt:1},false); return key.tonic;};
+    window.setKey=name=>{const key=keySignature(name); controls.update(normalizePreset({...defaultPreset,key,keyless:false}),{session:1,prompt:1},false); return key.tonic;};
   `, resolveDir: process.cwd() }, bundle: true, write: false, format: 'iife' });
   const page = await browser.newPage();
   await page.goto(new URL('/notes/', host.url).href);

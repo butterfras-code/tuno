@@ -22,8 +22,8 @@ function requireValue(condition) {
 export default {
   fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === 'GET' && url.pathname === '/class-api/revision' && env.BETA_REVISION)
-      return json(env.BETA_REVISION);
+    if (request.method === 'GET' && url.pathname === '/class-api/revision' && env.CLASSROOM_REVISION)
+      return json(env.CLASSROOM_REVISION);
     const match = /^\/class-api\/([A-Z2-9]{6})\/(create|join|resume|live)$/.exec(url.pathname);
     if (!match) return new Response(null, { status: 404 });
     if (request.headers.get('Origin') !== url.origin) return json('Forbidden', 403);

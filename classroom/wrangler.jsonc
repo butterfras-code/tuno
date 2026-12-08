@@ -6,6 +6,12 @@
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   "env": {
+    "production": {
+      "name": "tuno-classroom",
+      "workers_dev": false,
+      "routes": [{ "pattern": "tuno.cc/class-api/*", "zone_name": "tuno.cc" }],
+      "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] }
+    },
     "beta": {
       "name": "tuno-classroom-beta",
       "workers_dev": false,

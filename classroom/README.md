@@ -39,22 +39,18 @@ Set `CLASSROOM_URL` to test another local port. The check exercises two rounds, 
 
 ## Cloudflare setup for the maintainer
 
-Keep the Pages build and its output directory as configured. Install the separate Worker dependencies with `npm ci --prefix classroom`. The configuration in [wrangler.jsonc](wrangler.jsonc) declares the `ROOMS` binding and the initial SQLite class migration. On an explicitly authorized deployment, authenticate Wrangler to the intended Cloudflare account, run `npx wrangler deploy` from this directory and attach the Worker to the **route** `tuno.cc/class-api/*` in the existing proxied zone. The local `--assets` flag is only for development. The Pages site serves the UI. For a staging pilot, use a separate Worker and the same path on a staging hostname in a zone you control. [Cloudflare route setup](https://developers.cloudflare.com/workers/configuration/routing/routes/)
+Pages serves the UI. The [deployment workflow](../.github/workflows/classroom-deploy.yml) waits for Pages to serve the triggering commit, deploys the matching Worker, checks both revision identifiers, and runs a live submission using separate teacher and student browsers. The two services can briefly serve different revisions during rollout.
 
-### Beta deployments
+| Branch | GitHub and Wrangler environment | Worker | Route |
+| --- | --- | --- | --- |
+| `dev` | `beta` | `tuno-classroom-beta` | `beta.tuno.cc/class-api/*` |
+| `main` | `production` | `tuno-classroom` | `tuno.cc/class-api/*` |
 
-The beta frontend follows `dev` through the existing Pages Git integration. The [beta deployment workflow](../.github/workflows/classroom-beta.yml) checks out the triggering commit on every push to `dev`, waits for the public beta rhythm page to advertise that SHA, and deploys `tuno-classroom-beta` from the same checkout. The `beta` Wrangler environment binds `ROOMS` to its own local `Room` class and inherits the v1 SQLite migration. Its route is `beta.tuno.cc/class-api/*`. Pages and Workers deploy separately, so there can be a short transition while the Worker rolls out.
+Before promoting a release, configure the GitHub **production** environment and restrict its deployment branch to `main`. Configure **beta** separately for `dev`. Each environment needs a `CLOUDFLARE_API_TOKEN` secret for its Worker and a `CLOUDFLARE_ACCOUNT_ID` variable for the hosting account.
 
-Under GitHub **Settings → Environments → beta**, set the deployment branch to `dev` and configure:
+For routine deployments, grant the token **Editor** on the named Worker, plus **Workers Routes Write** and **Zone Read** on the proxied `tuno.cc` zone. An administrator can create the named Worker beforehand. Creating it during deployment requires Workers product-level **Admin** access. Each Worker has its own SQLite-backed `ROOMS` binding to `Room` and uses the v1 migration in [wrangler.jsonc](wrangler.jsonc). The workflow does not need Pages credentials. [Cloudflare Workers authorization](https://developers.cloudflare.com/workers/authorization/workers/)
 
-| Setting | Type | Value |
-| --- | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | Environment secret | Cloudflare deployment token for the account hosting the Worker |
-| `CLOUDFLARE_ACCOUNT_ID` | Environment variable | That account’s ID |
-
-For the first deployment, creating a new Worker requires the Workers product-level **Admin** permission. Alternatively, an account administrator can create the named beta Worker first. For routine deployments, grant the CI token **Editor** on `tuno-classroom-beta`, **Workers Routes Write** on the `tuno.cc` zone, and **Zone Read** there for Wrangler’s `zone_name` lookup. The SQLite namespace is created by the Worker migration. The workflow reads the public Pages revision and uses GitHub’s built-in read-only repository token for checkout. [Cloudflare Workers authorization](https://developers.cloudflare.com/workers/authorization/workers/)
-
-The workflow waits for `/class-api/revision` to report the same SHA, then checks the live Pages SHA in Chromium. Its [submission check](submission-smoke.mjs) opens separate teacher and student sessions, submits one count, checks the teacher’s tally and private preview in the original document, and ends the test room. A failed run is visible in GitHub Actions. Once credentials or routing are corrected, rerun the workflow for the current `dev` commit. For a manual check against an already deployed beta revision:
+After resolving a failed deployment, rerun the workflow for the current branch tip. To repeat the [submission check](submission-smoke.mjs) against beta:
 
 ```sh
 CLASSROOM_URL=https://beta.tuno.cc EXPECTED_REVISION="$(git rev-parse origin/dev)" node classroom/submission-smoke.mjs

@@ -121,8 +121,8 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .picker-choices small { white-space: nowrap; font: 13px var(--font-body); }
 .picker-choices > .control[aria-pressed='true'] small { color: inherit; }
 .picker-choices h4 { margin: 8px 0 0; }
-.picker-categories { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.picker-categories .control { justify-content: center; }
+.picker-categories { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.picker-categories .control { justify-content: center; flex-wrap: wrap; min-width: 0; }
 .range-picker-dialog { position: fixed; margin: 0; padding: 24px; width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; box-sizing: border-box; color: var(--color-ink); background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-card); box-shadow: 0 12px 36px color-mix(in srgb, var(--color-ink) 20%, transparent); }
 .range-picker-dialog::backdrop { background: color-mix(in srgb, var(--color-ink) 18%, transparent); }
 .range-picker-dialog .picker-header h3 { font-size: 24px; }
@@ -1387,6 +1387,11 @@ html[data-theme='wonderland'] .result-uno[data-pose='rest'] { background-image: 
 .instrument-picker-hint { margin: 4px 6px 2px; font-size: 12px; line-height: 1.35; }
 .note-entry .interaction-selector [aria-haspopup='dialog']::after { content: '▾'; margin-left: 6px; font-size: 12px; }
 
+@media (max-width: 400px) {
+  .note-entry .input-workspace .interaction-selector .control { padding-inline: 2px; font-size: 12px; }
+  .note-entry .interaction-selector [aria-haspopup='dialog']::after { margin-left: 2px; }
+}
+
 /* The bone is decorative: the full rectangular button remains a touch target. */
 .answer-input .answer, #home .answer-input .answer {
   --bone-fill: var(--color-surface);
@@ -1570,9 +1575,8 @@ html[data-theme='wonderland'] .result-uno[data-pose='rest'] { background-image: 
 #home .play-stage--bottom .practice-play { display: grid; grid-template-columns: minmax(0, 1fr); }
 #home .play-stage--bottom .practice-play > :is(h2,.counts,.staff-panel,.feedback,.control-row,.challenge-scene) { grid-column: 1; }
 #home .play-stage--bottom .note-entry { position: fixed; bottom: max(4px, env(safe-area-inset-bottom)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); height: var(--hand-depth); z-index: 2; }
-#home .play-stage--bottom .input-workspace { height: 100%; grid-template-columns: 120px minmax(0, 1fr); gap: 6px; }
+#home .play-stage--bottom .input-workspace { height: 100%; grid-template-columns: min(30vw, 216px) minmax(0, 1fr); gap: 6px; }
 #home .play-stage--bottom .interaction-selector { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: center; }
-#home .play-stage--bottom .interaction-selector [aria-haspopup='dialog'] { grid-column: 1 / -1; grid-row: 2; }
 #home .play-stage--bottom .interaction-body { padding: 0 4px; min-height: 0; }
 #home .play-stage--bottom .fingering-panel { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); height: 100%; align-items: center; gap: 2px 6px; }
 #home .play-stage--bottom .fingering-input { grid-column: 1; grid-row: 2; }
