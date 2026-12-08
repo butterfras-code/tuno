@@ -1,15 +1,15 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { browserPlan, validateBrowserChecks } from './browser-checks.mjs';
-import { activeBrowserOverrides, browserJobs } from './verification-browser.mjs';
-import { createRun, runJobs, VerificationPool, withCheckoutLock, writeReport, GLOBAL_RUNNERS, TASK_RUNNERS } from './verification-runner.mjs';
+import { activeBrowserOverrides, releaseBrowserJobs } from './verification-browser.mjs';
+import { createRun, runJobs, VerificationPool, withCheckoutLock, writeReport, GLOBAL_RUNNERS, RELEASE_RUNNERS } from './verification-runner.mjs';
 
 await withCheckoutLock(async signal => {
   if (process.argv.length > 2) throw Error('verify always runs the full release matrix. Use browser-suite.mjs --check/--engine for focused checks.');
   const overrides = activeBrowserOverrides(process.env);
   if (overrides.length) throw Error(`Unset ${overrides.join(', ')} before release verification. Use browser-suite.mjs for focused checks.`);
   const directory = createRun('release');
-  const pool = new VerificationPool({ signal });
+  const pool = new VerificationPool({ signal, slots: Math.max(GLOBAL_RUNNERS, RELEASE_RUNNERS) });
   const started = Date.now();
   let results = [], automatedChecksPassed = false, failure;
   const save = () => {
@@ -19,7 +19,7 @@ await withCheckoutLock(async signal => {
       build: release.build, revision: release.revision, dirty: release.dirty,
       checkedAt: new Date().toISOString(), elapsedMs: Date.now() - started,
       automatedChecksPassed, physicalAcceptance: 'pending', failure, results,
-      runners: { global: GLOBAL_RUNNERS, perTask: TASK_RUNNERS }, runDirectory: directory,
+      runners: { global: pool.slots, perTask: RELEASE_RUNNERS }, runDirectory: directory,
       untested: ['Managed Chromebook', 'Physical Safari', 'Real microphone/speakers/headphones', 'OS installation', 'Production HTTPS deployment', 'Classroom projection', 'Galaxy Z Fold8 measured viewports and physical fold/unfold transition'],
       unavailable: ['Automated WebKit: required system libraries absent on this host'],
     };
@@ -27,7 +27,7 @@ await withCheckoutLock(async signal => {
     mkdirSync('dist/validation', { recursive: true });
     writeReport('dist/validation/summary.json', report);
   };
-  console.log(`Release verification: 3 runners per task / 6 shared. Reports: ${directory}`);
+  console.log(`Release verification: ${RELEASE_RUNNERS} runners / ${pool.slots} shared. Reports: ${directory}`);
   try {
     validateBrowserChecks();
     results.push({ check: 'browser check registry', result: 'passed' });
@@ -42,8 +42,8 @@ await withCheckoutLock(async signal => {
       if (checked.some(item => item.result !== 'passed')) throw Error(`Preflight failed: ${job.check}. See ${checked[0].log}`);
     }
     const preflight = [...results];
-    await runJobs(browserJobs(browserPlan()), {
-      directory: join(directory, 'browser'), pool,
+    await runJobs(releaseBrowserJobs(browserPlan()), {
+      directory: join(directory, 'browser'), pool, workers: RELEASE_RUNNERS,
       onUpdate: browser => { results = [...preflight, ...browser.map(item => ({ ...item }))]; save(); },
     });
     automatedChecksPassed = results.every(item => item.result === 'passed');

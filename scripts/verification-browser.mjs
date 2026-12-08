@@ -34,3 +34,21 @@ export function browserJobs(plan = browserPlan()) {
     command: process.execPath, args: [`scripts/${file}`], env: { TUNO_BROWSER: engine },
   }));
 }
+
+export const layoutInstruments = ['horn-f', 'trumpet-bb', 'tuba', 'euphonium', 'violin', 'viola', 'cello', 'double-bass'];
+
+export function releaseBrowserJobs(plan = browserPlan()) {
+  // Queue the longest intact scenarios early so the final worker has a short tail.
+  const longest = [
+    'notes-viewport-browser-check.mjs', 'notes-multiplayer-browser-check.mjs',
+    'rhythm-uil-browser-check.mjs', 'hot-dog-browser-check.mjs', 'notes-memory-browser-check.mjs',
+    'responsive-workspace-browser-check.mjs',
+  ];
+  const jobs = browserJobs(plan).sort((a, b) => Number(longest.includes(b.file)) - Number(longest.includes(a.file)));
+  return jobs.flatMap(job => {
+    if (job.file !== 'notes-fingering-browser-check.mjs') return [job];
+    return ['shared', ...layoutInstruments].map(section => ({
+      ...job, check: `${job.check} (${section})`, args: [...job.args, section],
+    }));
+  });
+}
