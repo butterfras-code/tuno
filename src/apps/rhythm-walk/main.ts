@@ -41,7 +41,9 @@ import { classroomEntry, openClassroom, preparing, pendingKey } from './classroo
 async function startRhythm() {
 if (openClassroom()) return;
 const room = activeRoom();
-const sent = room?.state?.classMode?.independentRhythm;
+const sent = room?.role === 'teacher' && preparing === room.code
+  ? room.state?.exercise
+  : room && room.role !== 'teacher' ? room.state?.classMode?.independentRhythm : undefined;
 const linked = sent ? {kind:'loaded' as const,value:sent} : await readActivityLink(location.href,rhythmAdapter);
 if (linked.kind === 'error') { document.querySelector('#app')!.append(sharedActivityNotice(linked,rhythmAdapter)); return; }
 let saved: string | null = null;
@@ -347,7 +349,7 @@ function showPage(focus = true) {
   const isSettings = location.hash === '#settings';
   const isHelp = location.hash === '#help';
   main.dataset.view = isHelp ? 'help' : isSettings ? 'settings' : 'practice';
-  setClassActivity(isSettings || isHelp || preparing ? null : 'rhythm', () => captureRhythm(activity));
+  setClassActivity(isSettings || isHelp ? null : 'rhythm', () => captureRhythm(activity));
   practiceView.hidden = isSettings || isHelp; settings.page.hidden = !isSettings; help.page.hidden = !isHelp;
   for (const link of [practiceLink, settingsLink, helpLink]) link.removeAttribute('aria-current');
   (isHelp ? helpLink : isSettings ? settingsLink : practiceLink).setAttribute('aria-current', 'page');

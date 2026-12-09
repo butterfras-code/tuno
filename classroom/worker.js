@@ -7,6 +7,7 @@ import { notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { toolAdapter } from '../src/practice/sharing.ts';
 import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
+import { evaluateAnswer } from '../src/music/counting/answer.ts';
 import { buildCountingPlan } from '../src/music/counting/plan.ts';
 import { record } from '../src/shared/sharing/activity-link.ts';
 import { measurePalette } from '../src/apps/count-writing/palette.ts';
@@ -59,7 +60,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/class-api/revision' && env.CLASSROOM_REVISION)
       return json(env.CLASSROOM_REVISION);
-    const match = /^\/class-api\/([A-Z2-9]{6})\/(create|join|resume|live)$/.exec(url.pathname);
+    const match = /^\/class-api\/([A-Z2-9]{6})\/(create|join|projector|resume|live)$/.exec(url.pathname);
     if (!match) return new Response(null, { status: 404 });
     if (request.headers.get('Origin') !== url.origin) return json('Forbidden', 403);
     return env.ROOMS.get(env.ROOMS.idFromName(match[1])).fetch(request);
@@ -123,6 +124,42 @@ export class Room {
     const seat = this.query('SELECT name FROM seats WHERE token=?', token)[0];
     return seat && { role: 'student', name: seat.name };
   }
+  registerStudent(token) {
+    const used = new Set(this.query('SELECT name FROM seats').map(row => row.name));
+    if (used.size >= 64) return;
+    const available = names.filter(name => !used.has(name));
+    const name = available[Math.floor(Math.random() * available.length)];
+    this.query('INSERT INTO seats (name,token) VALUES (?,?)', name, token);
+    return { role: 'student', name };
+  }
+  countingPlan(s) {
+    if (this.planRound !== s.round) {
+      this.plan = buildCountingPlan(s.exercise.score, s.exercise.preferences.counting);
+      this.planRound = s.round;
+      this.grades = new Map();
+    }
+    return this.plan;
+  }
+  roster(s) {
+    const online = new Set(this.ctx.getWebSockets()
+      .filter(ws => ws.readyState === WebSocket.OPEN)
+      .map(ws => ws.deserializeAttachment().name));
+    return this.query('SELECT name, answer, revision FROM seats ORDER BY name').map(({ name, answer, revision }) => {
+      const seat = { name, connected: online.has(name), submitted: answer === null ? 0 : 1 };
+      if (answer && s.collective) seat.response = JSON.parse(answer);
+      if (answer && s.exercise) {
+        const plan = this.countingPlan(s);
+        let grade = this.grades.get(name);
+        if (grade?.revision !== revision) {
+          const feedback = evaluateAnswer(plan, JSON.parse(answer));
+          grade = { revision, correct: Object.values(feedback).every(d => d.verdict !== 'incorrect') };
+          this.grades.set(name, grade);
+        }
+        seat.correct = grade.correct;
+      }
+      return seat;
+    });
+  }
   view(s, actor) {
     const common = {
       role: actor.role,
@@ -140,9 +177,9 @@ export class Room {
     if (s.suite) common.classMode = {
       collective: s.collective, prompt, revealed: s.revealed,
       activeMs: s.startedAt ? (s.pausedAt ?? common.now) - s.startedAt - s.pauseTotal : 0,
-      mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
-      ...(actor.role !== 'projector' && s.mode === 'yard-guard' ? { yard: s.yard, rangePolicy: s.rangePolicy } : {}),
-      ...(actor.role !== 'projector' && s.settings ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
+      showJoin: !!s.showJoin, mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
+      ...(s.mode === 'yard-guard' ? { yard: s.yard, rangePolicy: s.rangePolicy } : {}),
+      ...(s.settings && (actor.role !== 'projector' || !s.collective || s.mode === 'challenge') ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
     };
     if (actor.role === 'projector') return { ...common, projected: s.projected };
     if (actor.role === 'teacher')
@@ -153,7 +190,7 @@ export class Room {
         projectedName: s.projectedName,
         preview: s.preview,
         projector: s.projector,
-        roster: this.query('SELECT name, answer, answer IS NOT NULL AS submitted FROM seats ORDER BY name').map(({name,answer,submitted}) => ({name, submitted, ...(s.collective && answer ? { response: JSON.parse(answer) } : {})})),
+        roster: this.roster(s),
       };
     const seat = this.query('SELECT answer, revision FROM seats WHERE name=?', actor.name)[0];
     return { ...common, name: actor.name, ...(s.collective ? (seat.answer ? {response: JSON.parse(seat.answer)} : {}) : {accepted: JSON.parse(seat.answer)}), revision: seat.revision };
@@ -211,26 +248,26 @@ export class Room {
       }
       if (!state || Date.now() >= state.expires) return json('Room ended or expired', 410);
       if (action === 'create') return state.teacher === token ? json(true) : json('Code in use', 409);
+      if (action === 'projector' && req.method === 'POST') return json(state.projector);
       let actor = this.identity(state, token);
       if (action === 'resume') return actor ? json(true) : json('Forbidden', 403);
       if (action === 'join' && req.method === 'POST') {
+        // Older clients reserve a seat here. New clients register on the socket upgrade.
         if (!actor) {
-          const used = new Set(this.query('SELECT name FROM seats').map((row) => row.name));
-          if (used.size >= 64) return json('Room is full', 409);
-          const available = names.filter((n) => !used.has(n));
-          const name = available[Math.floor(Math.random() * available.length)];
-          this.query('INSERT INTO seats (name,token) VALUES (?,?)', name, token);
-          this.broadcast(state, (a) => a.role === 'teacher');
+          if (this.query('SELECT count(*) AS n FROM seats')[0].n >= 64) return json('Room is full', 409);
+          if (!new URL(req.url).searchParams.has('connect')) this.registerStudent(token);
         }
         return json(true);
       }
-      if (!live || !actor || req.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
-        return json('Forbidden', 403);
+      if (!live || req.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return json('Forbidden', 403);
       if (this.ctx.getWebSockets().length >= 150) return json('Connection limit reached', 429);
+      if (!actor && new URL(req.url).searchParams.has('student')) actor = this.registerStudent(token);
+      if (!actor) return json('Forbidden', 403);
       const [client, server] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(server);
       server.serializeAttachment(actor);
       server.send(JSON.stringify(this.view(state, actor)));
+      if (actor.role === 'student') this.broadcast(state, a => a.role === 'teacher');
       return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'room' } });
     } catch {
       return json('Invalid room request', 400);
@@ -266,11 +303,7 @@ export class Room {
       }
       if (a.role === 'student' && cmd.action === 'submit') {
         requireValue(!s.paused && s.open && Number.isSafeInteger(cmd.revision));
-        if (this.planRound !== s.round) {
-          this.plan = buildCountingPlan(s.exercise.score, s.exercise.preferences.counting);
-          this.planRound = s.round;
-        }
-        validateAnswer(this.plan, cmd.answer);
+        validateAnswer(this.countingPlan(s), cmd.answer);
         const updated = this.query(
           'UPDATE seats SET answer=?,revision=revision+1 WHERE name=? AND revision=? RETURNING revision',
           JSON.stringify(cmd.answer),
@@ -283,7 +316,7 @@ export class Room {
       }
       requireValue(a.role === 'teacher');
       let audience = (actor) => actor.role === 'teacher';
-      if ((s.mode ?? 'rhythm') !== 'rhythm') requireValue(['pause','resume','warmup','launch','end','nextNote','revealNote'].includes(cmd.action));
+      if ((s.mode ?? 'rhythm') !== 'rhythm') requireValue(['pause','resume','warmup','launch','end','endRound','joinInfo','nextNote','revealNote'].includes(cmd.action));
       switch (cmd.action) {
         case 'nextNote':
         case 'revealNote':
@@ -318,6 +351,11 @@ export class Room {
           audience = () => true;
           break;
         }
+        case 'joinInfo':
+          requireValue(typeof cmd.visible === 'boolean');
+          s.showJoin = cmd.visible;
+          audience = actor => actor.role !== 'student';
+          break;
         case 'warmup':
           requireValue(s.suite && typeof cmd.enabled === 'boolean');
           s.warmup = cmd.enabled;
@@ -367,9 +405,13 @@ export class Room {
           s.open = false;
           audience = () => true;
           break;
+        case 'endRound':
         case 'launch':
         case 'next':
-          if (cmd.action === 'launch') {
+          if (cmd.action === 'endRound') {
+            requireValue(s.collective || s.mode === 'rhythm');
+            Object.assign(s, newRound(null, 'lobby'));
+          } else if (cmd.action === 'launch') {
             requireValue(s.suite && (!s.open || cmd.closeCurrent === true));
             requireValue(Object.hasOwn(classActivities, cmd.activity));
             const activity = classActivities[cmd.activity];
@@ -410,7 +452,7 @@ export class Room {
               }
             }
           } else {
-            requireValue(!s.open);
+            requireValue(!s.open || cmd.closeCurrent === true);
             Object.assign(s, newRound(cmd.exercise));
           }
           if (s.open && s.timerSeconds) s.deadline = Date.now() + s.timerSeconds * 1000;
@@ -444,5 +486,9 @@ export class Room {
   }
   webSocketClose(ws) {
     ws.close(1000);
+    if (ws.deserializeAttachment()?.role === 'student') {
+      const state = this.load();
+      if (state) this.broadcast(state, a => a.role === 'teacher');
+    }
   }
 }

@@ -70,7 +70,7 @@ export function createInformationControls(app: AppIdentity = tuno) {
   const privacy = createDialog('privacy-information', 'Your privacy', [
     el('p', '', 'When you use a tool that listens, your microphone audio is processed on your device. The tools do not record it or send it to a server.'),
     el('p', '', 'Your solo practice settings and progress are saved in this browser when storage is available. Clear this site’s data in your browser to remove them.'),
-    el('p', '', 'Joining a class gives you a nickname. The online room keeps the class activity, its settings and the list of nicknames.'),
+    el('p', '', 'Joining a class gives you a nickname. The room keeps the class activity, its settings and student nicknames. Anyone with the code can open the projector. It shows the class activity and examples your teacher chooses. Only the teacher sees the class roster.'),
     el('p', '', 'Independent class activities keep answers and scores on your device. In a shared tuNotes Practice round, your teacher sees your nickname and your answer to the current note. In a class Challenge, your device sends your range and result summary when the attempt ends.'),
     el('p', '', 'In Uno234, your counts stay on your device until you tap Submit. The room saves your latest submission with your nickname. Your teacher can see who submitted and privately read your answer. If your teacher projects it, classmates see a copy of your counts without your nickname.'),
     el('p', '', 'Starting another activity or round clears the previous answers. Ending the class deletes the room data. Otherwise the room expires eight hours after it was created and its data is deleted.'),

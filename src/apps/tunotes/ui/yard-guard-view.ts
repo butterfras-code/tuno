@@ -485,7 +485,9 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   queueObserver.observe(queuePanel);
 
   // --- Result screen ---
-  const result = el('section', 'yard-result memory-result');
+  const result = el('dialog', 'arcade-dialog yard-result memory-result');
+  result.setAttribute('aria-label', 'Yard results');
+  result.addEventListener('cancel', event => { event.preventDefault(); showSetup(); });
   const resultTitle = el('h2', '', 'Yard Secured!');
   resultTitle.tabIndex = -1;
   const resultDog = animatedUno();
@@ -570,6 +572,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   }
 
   function showSetup() {
+    result.close();
     exit.dismiss(); entry.closeFingeringTip();
     session++;
     stopLoop();
@@ -682,9 +685,8 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     entry.finishAdjustingInput();
     entry.reset();
     entry.node.inert = true;
-    setHomePlaying(false);
-    play.hidden = true;
     result.hidden = false;
+    result.showModal();
 
     const won = game.phase === 'victory';
     resultTitle.textContent = won ? 'Yard Secured!' : 'The Squirrels Took the Yard!';
@@ -839,6 +841,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     lastQueueSignature = '';
     pausedByRange = false;
 
+    result.close();
     setup.hidden = true;
     result.hidden = true;
     play.hidden = false;

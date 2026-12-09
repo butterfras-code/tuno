@@ -40,7 +40,7 @@ try {
     await student.getByText('Submission received.',{exact:true}).waitFor();
     const progress = teacher.getByRole('button',{name:'1 of 1 submitted',exact:true});
     await progress.click();
-    await teacher.getByRole('button',{name:/ · Preview$/}).click();
+    await teacher.getByRole('button',{name:/ · (× Incorrect|✓ Correct)$/}).click();
     await teacher.getByText(/^Private preview · /).waitFor();
     assert.equal(await teacher.locator('.count-slot').first().textContent(),'1');
     assert.equal(await teacher.evaluate(() => window.smokeDocument), marker, 'Teacher document was reloaded.');
@@ -48,8 +48,8 @@ try {
     if (new URL(teacher.url()).searchParams.has('room')) {
       const end = teacher.getByRole('button',{name:'End room',exact:true});
       if (!(await end.isVisible())) await teacher.locator('summary').filter({hasText:/^Room /}).click();
-      teacher.once('dialog',dialog => dialog.accept());
       await end.click();
+      await teacher.getByRole('dialog',{name:'End this class?'}).getByRole('button',{name:'End room'}).click();
       await teacher.getByText('Room ended or expired.',{exact:true}).waitFor();
     }
   }

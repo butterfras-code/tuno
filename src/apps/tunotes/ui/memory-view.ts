@@ -52,7 +52,9 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   const meter = el('progress'); meter.setAttribute('aria-label', 'Response time remaining');
   const time = el('span', 'memory-time');
   const clock = el('div', 'memory-clock'); clock.append(meter, time);
-  const result = el('section', 'memory-result');
+  const result = el('dialog', 'arcade-dialog memory-result');
+  result.setAttribute('aria-label', 'Game over');
+  result.addEventListener('cancel', event => { event.preventDefault(); showSetup(); });
   const title = el('h2', '', 'Game over'); title.tabIndex = -1;
   const score = el('strong', 'memory-score');
   const best = el('p');
@@ -164,6 +166,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     entry.modifier(); entry.reset();
   }
   function showSetup(message = '') {
+    result.close();
     reset(); node.dataset.phase = 'setup';
     setup.hidden = false; play.hidden = result.hidden = true;
     setup.inert = false; retry.disabled = false;
@@ -219,7 +222,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     entry.hint(entry.isSolfege ? 'Repeat the notes in order. ' + entry.solfege.context : 'Repeat the notes in order.', entry.isSolfege ? 'Press 1–7 for Do through Ti.' : 'Press ↓ for ♭ or ↑ for ♯, just before or after the letter.');
     node.dataset.phase = phase;
     clock.hidden = !responding;
-    staff.replaceChildren();
+    if (phase !== 'over') staff.replaceChildren();
     stopTone();
     if (phase === 'over') {
       const failure = game.submitted ? 'Incorrect note. You entered ' + describe(game.submitted) + '.' : 'Time ran out.';
@@ -228,7 +231,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
       recap.textContent = 'Correct sequence: ' + sequence.map(label).join(' → ');
       score.textContent = 'Score ' + game.score;
       best.textContent = 'Personal best · ' + record();
-      reset(); play.hidden = true; result.hidden = false; retry.disabled = false;
+      reset(); result.hidden = false; result.showModal(); retry.disabled = false;
       title.focus(); return;
     }
     heading.textContent = {setup: '', watch: 'Watch', gap: 'Watch', prepare: 'Get ready', response: 'Your turn', complete: 'Round complete!'}[phase];
@@ -261,6 +264,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     if (game) frame = requestAnimationFrame(tick);
   }
   async function start() {
+    result.close();
     const preset = playablePreset(pool.selected(), entry.getInputState().mode);
     if (!preset || setup.inert || !picker.saveConfiguration(store.data.configuration.selfPaced)) return;
     setup.inert = true; retry.disabled = true; split.close();

@@ -17,7 +17,7 @@ const root = document.querySelector<HTMLElement>('#app')!;
 if (link.kind === 'error') { root.append(sharedActivityNotice(link,toolAdapter)); return; }
 const store = createPracticeStore();
 const room = activeRoom();
-const assigned = room?.role === 'student' ? room.state?.classMode?.tools : undefined;
+const assigned = room && room.role !== 'teacher' ? room.state?.classMode?.tools : undefined;
 try { keepPreferences(store, window.localStorage, link.kind !== 'loaded' && !assigned); } catch { /* Some browsers block local storage. */ }
 if (link.kind === 'loaded') applyTools(store,link.value);
 if (assigned) applyTools(store,assigned);

@@ -1,4 +1,6 @@
 import { button, el, row } from '../../shared/ui/components.ts';
+import { confirmClassAction } from '../../shared/classroom/dialog.ts';
+import { participating } from '../../shared/classroom/connection.ts';
 import type { View } from './classroom.ts';
 
 function disclosure(label: string, content: HTMLElement) {
@@ -23,6 +25,7 @@ export function teacherScreen(
     send: (command: string, extra?: object) => void;
     configure: () => void;
     next: () => void;
+    generate: () => void;
   },
 ) {
   const header = el('header', 'teacher-header'),
@@ -43,8 +46,8 @@ export function teacherScreen(
       copyStatus.textContent = 'Select the join link above to copy it.';
     }
   });
-  const end = button('End room', () => {
-    if (confirm('End this room and delete all submissions?')) actions.send('end');
+  const end = button('End room', async () => {
+    if (await confirmClassAction('End this class?', 'Room responses will be deleted.', 'End room')) actions.send('end');
   });
   const joinInfo = el('div', 'teacher-menu-body');
   joinInfo.append(el('strong', '', 'Join link'), link, row(copy, copyStatus), end);
@@ -93,11 +96,9 @@ export function teacherScreen(
     true,
   );
   const prepare = button('Configure next round', actions.configure);
-  const options = disclosure('▾', prepare);
-  options.summary.setAttribute('aria-label', 'Round options');
-  options.summary.classList.add('round-options');
+  const generate = button('Preview next rhythm', actions.generate);
   const toolbar = el('div', 'teacher-toolbar');
-  toolbar.append(row(progress, random), row(timer.details, extend, waiting, primary, options.details));
+  toolbar.append(row(progress, random), row(timer.details, extend, waiting, primary), row(prepare, generate));
   const privateLabel = el('strong'),
     share = button('Show on projector', () => actions.send('show', { preview: current.preview?.id }));
   const preview = row(privateLabel, share);
@@ -105,7 +106,7 @@ export function teacherScreen(
     rhythm = button('Return to rhythm', () => actions.send('rhythm'));
   const expected = button('Reveal expected counts', () => actions.send('expected'));
   const discussion = row(projected, rhythm, expected);
-  controls.append(toolbar, preview, discussion, roster);
+  controls.append(toolbar, roster, preview, discussion);
   const seats = new Map<string, HTMLButtonElement>();
   let current: View;
   let autoOpened = false;
@@ -125,7 +126,7 @@ export function teacherScreen(
       autoOpened = false;
     }
     current = state;
-    progress.textContent = count + ' of ' + members.length + ' submitted';
+    progress.textContent = count + ' of ' + members.filter(participating).length + ' submitted';
     progress.hidden = !members.length;
     random.hidden = !count;
     waiting.hidden = !!members.length;
@@ -138,8 +139,8 @@ export function teacherScreen(
       option.setAttribute('aria-pressed', String(seconds === (state.timerSeconds ?? 0)));
     }
     extend.hidden = timer.details.hidden || !timed || !!state.classMode?.paused;
-    options.details.hidden = !members.length;
-    privateLabel.textContent = state.preview ? 'Private preview · ' + state.preview.name : '';
+
+    privateLabel.textContent = state.preview ? 'Private preview · ' + state.preview.name + ' · Projects anonymously' : '';
     preview.hidden = !state.preview;
     projected.textContent =
       'On projector · ' +
@@ -157,7 +158,9 @@ export function teacherScreen(
         roster.append(item);
         seats.set(member.name, item);
       }
-      item.textContent = member.name + ' · ' + (member.submitted ? 'Preview' : 'Working');
+      const status = member.submitted ? (member.correct ? '✓ Correct' : '× Incorrect') : '… Working';
+      item.textContent = member.name + ' · ' + (member.connected === false ?
+        (member.submitted ? status + ' · ' : '') + 'Disconnected' : status);
       item.disabled = !member.submitted;
     }
   }

@@ -28,6 +28,7 @@ export interface View {
     paused: boolean;
     remainingMs: number | null;
     warmup: boolean;
+    showJoin?: boolean;
     yard?: YardSettings;
     rangePolicy?: 'personal' | 'assigned';
   };
@@ -47,9 +48,13 @@ export interface View {
   preview?: { id: string; name: string; answer: CountingAnswer };
   projected?: { kind: 'rhythm' | 'expected' | 'answer'; answer?: CountingAnswer };
   response?: string | ChallengeResult;
-  roster?: { name: string; submitted: number; response?: string | ChallengeResult }[];
+  roster?: { name: string; connected?: boolean; correct?: boolean; submitted: number; response?: string | ChallengeResult }[];
 }
 
+export function participating(seat: NonNullable<View['roster']>[number]) {
+  // An accepted submission stays in the total if its author disconnects.
+  return seat.connected !== false || !!seat.submitted;
+}
 export type RoundView = View & { exercise: RhythmActivity };
 export function isRhythmRound(view: View): view is RoundView {
   return !!view.exercise && (!view.classMode || view.classMode.mode === 'rhythm');
@@ -103,6 +108,7 @@ export async function request(code: string, action: string, token: string, body?
             ? 'This browser does not have access to this view.'
             : 'Classroom service unavailable. Check your connection.',
     );
+  return response;
 }
 export async function createRoom(snapshot: unknown) {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -137,6 +143,7 @@ class Connection {
   private latest?: Event;
   private retry = 500;
   private stopped = false;
+  ended = false;
   readonly code: string;
   readonly role: Role;
   constructor(code: string, role: Role) {
@@ -159,12 +166,14 @@ class Connection {
     return true;
   }
   private finish() {
+    this.ended = true;
     this.stopped = true;
     this.connected = false;
     sessionStorage.removeItem(membership);
     const key = namespace(this.code);
     if (this.role === 'student') localStorage.removeItem('uno234.seat.' + key + this.role);
     for (const suffix of [this.role, 'draft', 'settings', 'attempt']) sessionStorage.removeItem(key + suffix);
+    if (this.state?.classMode) this.state.classMode.paused = false;
     this.emit({ kind: 'ended' });
   }
   private reconnect() {
@@ -180,10 +189,16 @@ class Connection {
   private async connect() {
     const key = namespace(this.code) + this.role;
     try {
-      const token = this.role === 'student' ? await studentCredential(key) : sessionStorage.getItem(key);
+      let token = this.role === 'student' ? await studentCredential(key) : sessionStorage.getItem(key);
+      if (!token && this.role === 'projector') {
+        const response = await request(this.code, 'projector', crypto.randomUUID());
+        token = await response.json() as string;
+        sessionStorage.setItem(key, token);
+      }
       if (!token) throw new RoomError(403, 'Open the room on the browser that started it.');
-      await request(this.code, this.role === 'student' ? 'join' : 'resume', token);
+      await request(this.code, this.role === 'student' ? 'join?connect=1' : 'resume', token);
       const url = new URL('/class-api/' + this.code + '/live', location.href);
+      if (this.role === 'student') url.searchParams.set('student', '1');
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const socket = (this.socket = new WebSocket(url, ['room', token]));
       socket.onmessage = (e) => {
@@ -216,7 +231,7 @@ class Connection {
 }
 let singleton: Connection | undefined;
 export function activeRoom() {
-  if (singleton) return singleton;
+  if (singleton) return singleton.ended ? undefined : singleton;
   const params = new URLSearchParams(location.search);
   const direct = params.get('room');
   let saved: { code: string; role: Role } | null = null;

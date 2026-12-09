@@ -1,3 +1,4 @@
+import { confirmClassAction, joinRoleSelect } from '../../shared/classroom/dialog.ts';
 import { setClassActivity } from '../../shared/classroom/suite.ts';
 import { button, el, field, row } from '../../shared/ui/components.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
@@ -24,8 +25,13 @@ export function classroomEntry(capture: () => RhythmActivity) {
         'Use settings for next round',
         () => {
           try {
-            sessionStorage.setItem(pendingKey(preparing), JSON.stringify(capture().preferences));
-            location.assign(roomUrl(preparing, '&host'));
+            const exercise = capture();
+            sessionStorage.setItem(pendingKey(preparing), JSON.stringify(exercise.preferences));
+            const round = activeRoom()?.state?.round;
+            sessionStorage.setItem(namespace(preparing) + 'preview', JSON.stringify({round, exercise: {
+              score: generateExercise(exercise.preferences.generation), preferences: exercise.preferences
+            }}));
+            location.assign(roomUrl(preparing, params.has('embedded') ? '&host&embedded' : '&host'));
           } catch (error) {
             status.textContent = (error as Error).message;
           }
@@ -62,10 +68,11 @@ export function classroomEntry(capture: () => RhythmActivity) {
   input.autofocus = true;
   const submit = button('Join', undefined, true);
   submit.type = 'submit';
-  form.append(heading, field('Room code (6 characters)', input), row(button('Cancel', () => dialog.close()), submit));
+  const joinRole = joinRoleSelect();
+  form.append(heading, field('Room code (6 characters)', input), field('Join as', joinRole), row(button('Cancel', () => dialog.close()), submit));
   form.onsubmit = (event) => {
     event.preventDefault();
-    location.assign(roomUrl(input.value.toUpperCase()));
+    location.assign(roomUrl(input.value.toUpperCase(), joinRole.value === 'projector' ? '&display' : ''));
   };
   const open = button('Join room', () => {
     form.reset();
@@ -160,6 +167,30 @@ export function openClassroom() {
     },
     true,
   );
+  const prepared = el('section', 'class-prepared');
+  const preparedScore = el('div');
+  const previewKey = key + 'preview';
+  let staged: RhythmActivity | undefined;
+  let stagedScore: ReturnType<typeof classroomScore> | undefined;
+  function previewNext(exercise: RhythmActivity) {
+    staged = exercise;
+    stagedScore?.destroy();
+    stagedScore = classroomScore(exercise, null, false, true, () => {});
+    preparedScore.replaceChildren(stagedScore.passage);
+    prepared.hidden = false;
+    sessionStorage.setItem(previewKey, JSON.stringify({round: state!.round, exercise}));
+  }
+  function generateNext() {
+    const preferences = JSON.parse(sessionStorage.getItem(pendingKey(code!)) ?? 'null') ?? state!.exercise.preferences;
+    return { score: generateExercise(preferences.generation), preferences };
+  }
+  async function launchNext() {
+    const round = state!.round;
+    if (state!.open && !await confirmClassAction('Launch next round?', 'Current submissions will close.', 'Launch next round')) return;
+    send('next', { round, exercise: staged ?? generateNext(), closeCurrent: true });
+  }
+  prepared.hidden = true;
+  prepared.append(el('h2', '', 'Next rhythm · Private preview'), preparedScore, button('Launch next round', launchNext, true));
   let teacher: ReturnType<typeof teacherScreen> | undefined;
   function render(s: RoundView) {
     const previous = state;
@@ -220,17 +251,27 @@ export function openClassroom() {
           send,
           configure: () => {
             if (!sessionStorage.getItem(pendingKey(code!))) sessionStorage.setItem(pendingKey(code!),JSON.stringify(state!.exercise.preferences));
-            location.assign(location.pathname+'?prepare='+code+'#settings');
+            const target = new URL(location.pathname, location.href);
+            target.searchParams.set('prepare', code!);
+            if (params.has('embedded')) target.searchParams.set('embedded', '');
+            target.hash = 'settings';
+            location.assign(target.href);
           },
-          next: () => {
-            const preferences: RhythmActivity['preferences'] = JSON.parse(sessionStorage.getItem(pendingKey(code!)) ?? 'null') ?? state!.exercise.preferences;
-            send('next',{exercise:{score:generateExercise(preferences.generation),preferences}});
-          }
+          next: launchNext,
+          generate: () => previewNext(generateNext()),
         });
         if (s.classMode) teacher.header.querySelector('.teacher-header-tools')?.remove();
         title.replaceWith(teacher.header);
         panel.replaceChildren(scoreArea,controls,notice);
-        controls.append(teacher.controls);
+        controls.append(teacher.controls, prepared);
+      }
+      if (previous?.round !== s.round) {
+        staged = undefined;
+        stagedScore?.destroy();
+        prepared.hidden = true;
+        const saved = JSON.parse(sessionStorage.getItem(previewKey) ?? 'null');
+        if (saved?.round === s.round) previewNext(saved.exercise);
+        else sessionStorage.removeItem(previewKey);
       }
       if (s.preview && s.preview.id !== previous?.preview?.id) score!.setAnswer(s.preview.answer);
       scoreArea.style.setProperty('--teacher-score-width',s.exercise.score.measures.length * 30 + 'rem');
@@ -251,13 +292,16 @@ export function openClassroom() {
     }
     const joinLink = el('a','',location.host + (s.classMode ? '/join' : location.pathname));
     joinLink.href = s.classMode ? '/join/?room='+code : roomUrl(code!);
-    instructions.replaceChildren('Enter the room code at ',joinLink);
-    notice.textContent = s.projected?.kind === 'expected' ? 'Expected counts' : s.projected?.kind === 'answer' ? 'Anonymous response' : '';
+    if (!s.classMode) instructions.replaceChildren('Enter the room code at ',joinLink);
+    else identity.hidden = true;
+    notice.textContent = s.projected?.kind === 'expected' ? 'Expected counts' : '';
   }
   function finish() {
 
     teacher?.header.replaceWith(title);
     clearInterval(timer);
+    home.hidden = false;
+    stagedScore?.destroy();
     score?.destroy();
     scoreArea.replaceChildren();
     controls.replaceChildren();

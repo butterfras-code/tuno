@@ -80,7 +80,6 @@ try {
   const [teacher, projector, a, b, c] = await Promise.all(
     [undefined, undefined, ...ranges, undefined].map(seat),
   );
-  teacher.on('dialog', (d) => d.accept());
   await teacher.goto(base);
   await btn(teacher, 'Start class').click();
   const join = await teacher.locator('.suite-menu-body a').getAttribute('href');
@@ -102,6 +101,7 @@ try {
   await a.locator('.answer:enabled:visible').first().tap();
   assert.equal(await b.locator('.practice-view .staff:visible').first().innerHTML(), ownStaff);
   await start.click();
+  await btn(teacher, 'Start round').click();
   const shared = '.class-staff .staff';
   for (const p of [a, b, c, projector]) await p.locator(shared).waitFor();
   const note = await teacher.locator('.class-round-results .staff').innerHTML();
@@ -147,6 +147,7 @@ try {
   );
   await a.waitForFunction(() => window.rejected);
   for (const p of [a, b, c, projector]) await p.waitForFunction(() => view.classMode.prompt.id === 2);
+  await btn(teacher, 'Prepare next').click();
   await btn(teacher, 'Challenge').click();
   await send.click();
   await b.getByLabel('Duration (seconds)').fill('20');
@@ -154,6 +155,7 @@ try {
   await b.locator('.practice-view[data-screen=playing]').waitFor();
   await teacher.getByLabel('Duration (seconds)').fill('60');
   await start.click();
+  await btn(teacher, 'Start round').click();
   await c.getByRole('heading', { name: 'Choose an instrument' }).waitFor();
   await a.locator(shared).waitFor();
   await a.locator('.answer:enabled:visible').first().tap();
@@ -212,12 +214,14 @@ try {
   await start.click();
   await btn(a, 'Submit').click();
   await btn(teacher, '1 of 3 submitted').click();
-  await btn(teacher, initial.name + ' · Preview').click();
+  await btn(teacher, initial.name + ' · × Incorrect').click();
   await btn(teacher, 'Show on projector').click();
   await projector.waitForFunction(() => view.projected?.kind === 'answer');
   const exercise = (await state(a)).exercise;
   assert.equal(exercise.preferences.counting.vocabulary, 'syllables');
+  await btn(teacher, 'Prepare next').click();
   await send.click();
+  await btn(teacher, 'Send activity').click();
   for (const p of [a, b, c]) {
     await p.waitForURL('**/rhythm/?launch=*');
     await p.locator('#practice-view').waitFor();

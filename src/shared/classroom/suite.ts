@@ -5,8 +5,9 @@ import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
 import QRCode from 'qrcode';
 import squirrelArt from '../../assets/eyes-up-squirrel.svg';
-import { activeRoom, createRoom, remember, namespace, type View } from './connection.ts';
-import { button, el, field, select } from '../ui/components.ts';
+import { activeRoom, createRoom, remember, namespace, participating, type View } from './connection.ts';
+import { button, el, field, row as controlRow, select } from '../ui/components.ts';
+import { confirmClassAction, joinRoleSelect } from './dialog.ts';
 import './suite.css';
 
 const params = new URLSearchParams(location.search);
@@ -42,15 +43,16 @@ export function classEntry() {
   input.spellcheck = false;
   const join = button('Join class', undefined, true);
   join.type = 'submit';
+  const role = joinRoleSelect();
   form.append(
     el('h2', '', 'Join class'),
     field('Room code', input),
-    button('Cancel', () => dialog.close()),
-    join,
+    field('Join as', role),
+    controlRow(button('Cancel', () => dialog.close()), join),
   );
   form.onsubmit = (event) => {
     event.preventDefault();
-    location.assign('/join/?room=' + input.value.toUpperCase());
+    location.assign('/join/?room=' + input.value.toUpperCase() + (role.value === 'projector' ? '&display' : ''));
   };
   dialog.setAttribute('aria-label', 'Join class');
   dialog.append(form);
@@ -122,20 +124,22 @@ export function setClassActivity(id: ClassActivity | null, capture?: () => unkno
   if (activity.personalRanges) launchSlot.append(range);
   const status = el('span');
   status.setAttribute('role', 'status');
-  const launch = (collective: boolean) => {
+  const launch = async (collective: boolean) => {
     try {
       const value = capture();
       const target = live && !collective ? 'rhythm-practice' : id;
+      const round = room.state?.round;
       if (collective && activity.kind === 'notes') {
         const notes = value as NotesActivity;
         const detail =
           id === 'practice'
             ? notes.ranges[0]!.source.name + ' · ' + notes.ranges[0]!.source.range.join('–')
-            : describeRules(notes.rules);
-        if (!confirm('Start round with class?\n' + detail)) return;
-      } else if (room.state?.open && !confirm('Close this round and send ' + activity.name + '?')) return;
+            : [describeRules(notes.rules), range.value === 'personal' ? 'Student ranges' : notes.ranges[0]!.source.name].join(' · ');
+        if (!await confirmClassAction('Start round with class?', detail, 'Start round')) return;
+      } else if (room.state?.open && !await confirmClassAction('Replace the current round?',
+        'Submissions will close and students will open ' + activity.name + '.', collective ? 'Start round' : 'Send activity')) return;
       const sent = room.send('launch', {
-        activity: target,
+        activity: target, round,
         collective,
         closeCurrent: !!room.state?.open,
         ...(live && collective ? { exercise: value } : { settings: value }),
@@ -153,7 +157,13 @@ export function setClassActivity(id: ClassActivity | null, capture?: () => unkno
   const both = live || activity.kind === 'notes';
   launchSlot.append(button('Send to class', () => launch(false)));
   if (both) launchSlot.append(button('Start round with class', () => launch(true), true));
-  launchSlot.append(status);
+  const help = el('details', 'class-action-help');
+  const summary = el('summary', '', 'ⓘ');
+  summary.setAttribute('aria-label', 'About class actions');
+  help.append(summary, el('div', 'suite-menu-body', 'Send to class shares these settings for independent practice.' +
+    (both ? ' Start round with class collects responses.' : '') +
+    (id === 'practice' ? ' A shared note round always uses your selected range.' : '')));
+  launchSlot.append(help, status);
 }
 
 function teacherToolbar(
@@ -190,8 +200,8 @@ function teacherToolbar(
     }),
     copied,
     toggle,
-    button('End room', () => {
-      if (confirm('End this class and delete all submissions?')) room.send('end');
+    button('End room', async () => {
+      if (await confirmClassAction('End this class?', 'Room responses will be deleted. Independent activities can continue.', 'End room')) room.send('end');
     }),
   );
   menu.append(summary, menuBody);
@@ -200,16 +210,50 @@ function teacherToolbar(
   const projector = link('Open projector ↗', '');
   projector.target = '_blank';
   projector.rel = 'noopener';
-  const home = link('tUno', '/'),
-    live = link('View round', liveUrl);
+  const home = link('tUno', '/');
+  const live = button('Live class', () => choose(true));
+  const prepare = button('Prepare next', () => {
+    if (onLive && room.state?.exercise) {
+      if (!sessionStorage.getItem(namespace(code) + 'settings'))
+        sessionStorage.setItem(namespace(code) + 'settings', JSON.stringify(room.state.exercise.preferences));
+      location.assign('/rhythm/?prepare=' + code);
+    } else choose(false);
+  });
+  const endRound = button('End round', () => room.send('endRound'));
+  endRound.title = 'Return students to the waiting room';
+  const joinInfo = button('Show join info', () => room.send('joinInfo', {visible: !room.state?.classMode?.showJoin}));
+  menuBody.append(joinInfo);
   launchSlot = el('div', 'class-launch');
   launchSlot.hidden = true;
-  toolbar.append(home, menu, joined, launchSlot, pause, live, projector);
+  toolbar.append(home, menu, joined, live, prepare, pause, projector, launchSlot);
   const results = el('section', 'class-round-results');
-  const notation = el('div'),
-    answered = el('h3'),
-    list = el('ul');
-  results.append(notation, answered, list);
+  const liveHeading = el('h2');
+  const notation = el('div'), answered = el('h3'), list = el('ul');
+  const rhythmHost = el('div');
+  results.append(liveHeading, notation, answered, list, rhythmHost);
+  if (onLive) toolbar.insertBefore(endRound, projector);
+  else liveHeading.after(endRound);
+  const app = document.querySelector<HTMLElement>('#app, main')!;
+  let showingLive = onLive;
+  function choose(show: boolean) {
+    showingLive = show;
+    live.setAttribute('aria-pressed', String(show));
+    prepare.setAttribute('aria-pressed', String(!show));
+    results.hidden = !show || onLive;
+    const mode = room.state?.classMode;
+    endRound.hidden = !show || !(mode?.collective || mode?.mode === 'rhythm');
+    app.hidden = show && !onLive;
+    toolbar.classList.toggle('show-live', show);
+    if (show && !pendingLaunch && !onLive && room.state?.classMode?.mode === 'rhythm' && !rhythmHost.firstChild) {
+      // Keep the current preparation mounted while Uno234 displays its own private live controls.
+      const frame = el('iframe', 'class-live-frame');
+      frame.title = 'Live Uno234 round';
+      frame.src = liveUrl + '&embedded';
+      rhythmHost.append(frame);
+    }
+  }
+  const badge = el('strong', 'class-answer');
+  badge.setAttribute('role', 'status');
   let promptKey = '';
   let init = false;
   function update(s: View) {
@@ -219,12 +263,23 @@ function teacherToolbar(
       menu.open = !s.roster?.length;
       init = true;
     } else if (joined.textContent === '0 joined' && s.roster?.length) menu.open = false;
-    joined.textContent = s.roster!.length + ' joined';
+    joined.textContent = s.roster!.filter(seat => seat.connected !== false).length + ' joined';
+    const coordinated = !!mode.collective || mode.mode === 'rhythm';
+    if (pendingLaunch && pendingLaunch.round !== s.round && coordinated) showingLive = true;
+    if (mode.mode !== 'rhythm' && rhythmHost.firstChild) rhythmHost.replaceChildren();
+    choose(showingLive);
+    liveHeading.textContent = mode.mode === 'lobby' ? 'Waiting room' : classActivities[mode.mode].name;
+    if (mode.mode === 'metronome' && mode.tools) liveHeading.append(' · ' + mode.tools.tempo + ' BPM');
+    liveHeading.hidden = onLive || !!mode.collective;
+    notation.hidden = answered.hidden = !mode.collective;
+    list.hidden = mode.mode === 'rhythm';
+    if (!mode.collective && mode.mode !== 'rhythm') list.replaceChildren(...s.roster!.map(seat =>
+      el('li', '', seat.name + (seat.connected === false ? ' · Disconnected' : ''))));
+    joinInfo.textContent = mode.showJoin ? 'Hide join info' : 'Show join info';
     pause.textContent = mode.paused ? 'Resume class' : 'Eyes up';
-    live.hidden = mode.mode !== 'rhythm' || onLive;
     projector.href = '/class/?room=' + code + '&display#' + s.projector;
     enabled.checked = mode.warmup;
-    results.hidden = !mode.collective;
+
     if (mode.collective) {
       const p = mode.prompt;
       const roster = s.roster!;
@@ -233,18 +288,23 @@ function teacherToolbar(
         promptKey = key;
         notation.replaceChildren();
         if (!p) notation.append(el('h2', '', 'tuNotes Challenge results'));
-        else
+        else {
+          const staff = el('div', 'class-staff');
+          staff.append(renderStaff(p.pitch, p.clef, p.key, p.keyless, p.signature), badge);
           notation.append(
             el('h2', '', 'Shared range · ' + mode.notes!.ranges[0]!.source.name),
-            renderStaff(p.pitch, p.clef, p.key, p.keyless, p.signature),
+            staff,
             button('Next note', () => room.send('nextNote', { prompt: p.id, round: s.round })),
             button('Reveal answer', () => room.send('revealNote', { prompt: p.id, round: s.round })),
           );
+        }
       }
+      badge.hidden = !mode.revealed;
+      badge.textContent = mode.revealed ? 'Answer · ' + p?.answer : '';
       answered.textContent =
         roster.filter((seat) => seat.submitted).length +
         ' of ' +
-        roster.length +
+        roster.filter(participating).length +
         (p ? ' answered' : ' results received');
       list.replaceChildren();
       for (const seat of roster) {
@@ -253,20 +313,37 @@ function teacherToolbar(
           typeof r === 'string' && p
             ? r + (r === p.answer ? ' · Correct' : ' · Incorrect')
             : r && typeof r === 'object'
-              ? r.range + ' · ' + r.correct + ' of ' + r.attempts + ' correct'
+              ? r.range + ' · ' + r.correct + '/' + r.attempts + ' correct'
               : p
                 ? 'Still working'
                 : 'Awaiting result';
-        list.append(el('li', '', seat.name + ' · ' + detail));
+        const rules = mode.notes?.rules;
+        const goal = rules?.goal === 'target' && typeof r === 'object' ? ' · Goal ' + r.correct + '/' + rules.target : '';
+        list.append(el('li', '', seat.name + ' · ' + (seat.connected === false ?
+          (seat.submitted ? detail + ' · ' : '') + 'Disconnected' : detail) + goal));
       }
     }
   }
   return { toolbar, update };
 }
 
+const endedNoticeKey = 'tuno.class.ended-notice';
+function classEndedToast(message: string) {
+  const notice = el('p', 'class-toast', message);
+  notice.setAttribute('role', 'status');
+  document.body.append(notice);
+  window.setTimeout(() => notice.remove(), 6500);
+}
+
 export function startWithClass(mount: () => void | Promise<unknown>) {
   const room = activeRoom();
   if (!room) {
+    let endedNotice: string | null = null;
+    try {
+      endedNotice = sessionStorage.getItem(endedNoticeKey);
+      if (endedNotice) sessionStorage.removeItem(endedNoticeKey);
+    } catch { /* Solo activities also work without session storage. */ }
+    if (endedNotice) classEndedToast(endedNotice);
     void mount();
     return;
   }
@@ -278,6 +355,9 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
   const join = new URL('/join/?room=' + code, location.href).href;
   let teacher: ReturnType<typeof teacherToolbar> | undefined;
   let studentBar: HTMLElement | undefined;
+  let projectorJoin: HTMLElement | undefined;
+  let projectorControl: HTMLButtonElement | undefined;
+  let lastShowJoin: boolean | undefined;
   const notice = el('p', 'class-connection', 'Connecting to class…');
   notice.setAttribute('role', 'status');
   document.body.prepend(notice);
@@ -298,8 +378,21 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       teacher?.toolbar.remove();
       document.querySelector('.class-round-results')?.remove();
       studentBar?.remove();
+      projectorJoin?.remove();
+      projectorControl?.remove();
       panel?.remove();
-      if (!onLive || !mounted) {
+      const last = room.state?.classMode;
+      const independent = role === 'student' && mounted && !onLive && !last?.collective;
+      if (independent) {
+        if (paused) window.dispatchEvent(new Event('class-resume'));
+        notice.remove();
+        classEndedToast('Class has ended. You can finish your current activity.');
+      } else if (role === 'student' && last) {
+        sessionStorage.setItem(endedNoticeKey, 'Class has ended. Choose an activity to continue.');
+        location.replace(last.mode === 'rhythm' ? '/rhythm/' : last.collective ? '/notes/' : '/');
+      } else if (!onLive || !mounted) {
+        const root = document.querySelector<HTMLElement>('#app, main');
+        if (root) root.hidden = false;
         document.querySelector('#app, main')?.replaceChildren();
         notice.hidden = false;
         notice.replaceChildren(el('span', '', 'Room ended or expired.'), ' ', link('Return to tUno', '/'));
@@ -322,6 +415,10 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       return;
     }
     if (role === 'teacher') {
+      if (params.has('embedded') && (onLive || params.get('prepare') === code)) {
+        if (mode.mode === 'rhythm') mountOnce();
+        return;
+      }
       teacher ??= teacherToolbar(room, join, liveUrl, onLive);
       teacher.update(s);
       if (pendingLaunch && s.round !== pendingLaunch.round) {
@@ -345,6 +442,22 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       mountOnce();
       return;
     }
+    if (role === 'projector') {
+      if (!projectorJoin) {
+        projectorJoin = el('aside', 'projector-join');
+        projectorJoin.append(el('strong', 'class-code', code), qr(join), link(location.host + '/join', join));
+        projectorControl = button('Join info', () => showJoin(!!projectorJoin!.hidden));
+        projectorControl.classList.add('projector-toggle');
+        document.body.append(projectorJoin, projectorControl);
+      }
+      function showJoin(show: boolean) {
+        projectorJoin!.hidden = !show;
+        projectorControl!.setAttribute('aria-expanded', String(show));
+      }
+      projectorControl!.hidden = mode.mode === 'lobby';
+      if (lastShowJoin !== !!mode.showJoin || mode.mode === 'lobby') showJoin(!!mode.showJoin && mode.mode !== 'lobby');
+      lastShowJoin = !!mode.showJoin;
+    }
     if (mode.paused) {
       if (!paused) {
         paused = true;
@@ -361,7 +474,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       location.replace(liveUrl);
       return;
     }
-    if (mode.mode !== 'rhythm' && mode.mode !== 'lobby' && (role === 'student' || mode.prompt)) {
+    if (mode.mode !== 'rhythm' && mode.mode !== 'lobby' && !(role === 'projector' && mode.collective && mode.mode === 'challenge')) {
       const target = new URL(classActivities[mode.mode].path, location.origin);
       target.searchParams.set('launch', s.round);
       if (location.pathname !== target.pathname || location.search !== target.search) {
@@ -370,7 +483,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       }
     }
     const waiting =
-      !mode.prompt && mode.mode !== 'rhythm' && !warmup && (role === 'projector' || mode.mode === 'lobby');
+      !mode.prompt && mode.mode !== 'rhythm' && !warmup && (mode.mode === 'lobby' || role === 'projector' && mode.collective === true && mode.mode === 'challenge');
     if (waiting && !['/class', '/class/', '/join', '/join/'].includes(location.pathname)) {
       location.replace('/class/?room=' + code + (role === 'projector' ? '&display' : ''));
       return;
@@ -396,8 +509,9 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
     panel = el('section', 'class-lobby');
     const root = document.querySelector('#app, main')!;
     if (role === 'projector') {
-      panel.append(
-        el('h2', '', mode.mode === 'lobby' ? 'Join class' : classActivities[mode.mode].name),
+      if (mode.mode === 'challenge') panel.append(el('h2', '', 'tuNotes Challenge'), el('p', '', describeRules(mode.notes!.rules)));
+      else panel.append(
+        el('h2', '', 'Join class'),
         el('h1', 'class-code', code),
         qr(join),
         link(location.host + '/join', join),

@@ -135,7 +135,11 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     options.change(enterToken(plan, options.answer(), selected, ''));
     focusPosition(selected);
   }
-  function suspend() { active = false; buffer.clear(); }
+  function suspend() {
+    active = false;
+    buffer.clear();
+    if (selected) buttons.get(selected)?.setAttribute('aria-pressed', 'false');
+  }
   counts.forEach(count => {
     const b = button('', () => focusPosition(count.id)); b.className = 'count-slot'; b.dataset.countId = count.id; b.dataset.unitId = count.unitId;
     b.style.left = `${x(count.localPosition)}%`; b.setAttribute('aria-keyshortcuts', 'r c');

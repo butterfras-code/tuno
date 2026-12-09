@@ -8,7 +8,8 @@ import { clefForPitch } from '../domain/presets.ts';
 import { letters, spelling, type Letter } from '../domain/notation.ts';
 import { resolveSharedPreset, type RangeSelection } from '../sharing.ts';
 import { answerControls } from './answers.ts';
-import { renderStaff, renderPreviewStaff } from './staff.ts';
+import { classNoteReference } from './class-note-reference.ts';
+import { renderStaff } from './staff.ts';
 
 type Room = NonNullable<ReturnType<typeof activeRoom>>;
 interface Attempt {
@@ -107,24 +108,10 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
   );
   if (preset) {
     panel.append(controls.node);
-    const aid = el('details');
-    aid.append(el('summary', '', 'Meet your notes'));
-    aid.addEventListener('toggle', () => {
-      if (aid.open && aid.children.length === 1) {
-        for (const pitch of preset.pool)
-          aid.append(
-            renderPreviewStaff(
-              pitch,
-              clefForPitch(preset, pitch),
-              preset.key,
-              preset.keyless,
-              range!.showKeySignature,
-            ),
-          );
-      }
-    });
-    panel.append(aid);
+    panel.append(classNoteReference(() => range!));
   }
+  const badge = el('strong', 'class-answer');
+  badge.setAttribute('role', 'status');
   let drawn = -1,
     lastSend = -Infinity;
   function render() {
@@ -192,11 +179,11 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
       );
     } else if (current.prompt) {
       const p = current.prompt;
-      if (drawn !== p.id) staff.replaceChildren(renderStaff(p.pitch, p.clef, p.key, p.keyless, p.signature));
+      if (drawn !== p.id) staff.replaceChildren(renderStaff(p.pitch, p.clef, p.key, p.keyless, p.signature), badge);
       drawn = p.id;
-      status.textContent = current.revealed
-        ? 'Answer · ' + p.answer
-        : state.response
+      badge.hidden = !current.revealed;
+      badge.textContent = current.revealed ? 'Answer · ' + p.answer : '';
+      status.textContent = state.response
           ? 'Answered · ' + state.response
           : '';
       if (preset) controls.update(preset, { session: 1, prompt: p.id }, !!state.response || current.paused);

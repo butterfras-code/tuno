@@ -144,7 +144,8 @@ try {
   assert.equal(sentPractice.mode, 'practice');
   assert.equal(sentPractice.pace, 'correct');
   assert.equal(await button(a, 'Correct Only').getAttribute('aria-pressed'), 'true');
-  assert.equal((await state(projector)).classMode.notes, undefined);
+  await projector.getByRole('heading', {name:'tuNotes Practice',exact:true}).waitFor();
+  assert.equal((await state(projector)).roster, undefined);
   await button(a, 'Start Practice').click();
   if (sentPractice.intro) await a.locator('.preview-start').click();
   await playing(a).getByRole('heading', { name: sentPractice.ranges[0].source.name, exact: true }).waitFor();
@@ -183,7 +184,8 @@ try {
     await wait(b, (tool) => window.roomView?.classMode.tools?.focus === tool, tool);
     if (tool === 'metronome')
       assert.equal(await b.getByLabel('Tempo (BPM)', { exact: true }).inputValue(), '123');
-    await projector.getByRole('heading', { name: label, exact: true }).waitFor();
+    await wait(projector, tool => window.roomView?.classMode.tools?.focus === tool, tool);
+    if (tool === 'metronome') assert.equal(await projector.getByLabel('Tempo (BPM)', {exact:true}).inputValue(), '123');
   }
   for (const [id,title,ranged] of [
     ['memory','Uno Says',true], ['hot-dog','Hot Dog',true],
@@ -198,7 +200,7 @@ try {
     if (id === 'yard-sweeper') await teacher.getByLabel('Difficulty').selectOption('Hard');
     await send.click();
     await projector.getByRole('heading',{name:title,exact:true}).waitFor();
-    assert.equal((await state(projector)).classMode.arcade,undefined);
+    assert.equal((await state(projector)).roster,undefined);
     for (const p of [a,b]) {
       await p.waitForURL(url => url.searchParams.get('game') === id && url.searchParams.has('launch'));
       await p.getByRole('heading',{name:title,exact:true}).waitFor();
@@ -336,7 +338,7 @@ try {
   await reject(b, { action: 'resume' });
   await reject(projector, { action: 'launch', activity: 'rhythm' });
   assert.equal((await state(b)).roster, undefined);
-  assert.equal((await state(projector)).classMode.yard, undefined);
+  assert.equal((await state(projector)).name, undefined);
   await button(teacher, 'Resume class').click();
   await a.locator('.eyes-up').waitFor({ state: 'hidden' });
   assert.equal(await a.evaluate(() => window.marker), documentId);
@@ -354,11 +356,11 @@ try {
     await p.getByText('Submission received.', { exact: true }).waitFor();
   }
   await button(teacher, '2 of 3 submitted').click();
-  await button(teacher, names[0] + ' · Preview').click();
+  await button(teacher, names[0] + ' · × Incorrect').click();
   await button(teacher, 'Show on projector').click();
   await wait(projector, () => roomView.projected.kind === 'answer');
   const published = (await state(projector)).projected;
-  await button(teacher, names[1] + ' · Preview').click();
+  await button(teacher, names[1] + ' · × Incorrect').click();
   await wait(teacher, (n) => roomView.preview.name === n, names[1]);
   assert.deepEqual((await state(projector)).projected, published);
   await layout(teacher, '.teacher-toolbar', 'uno234-teacher');
@@ -383,14 +385,11 @@ try {
   // Sending a replacement from another suite page needs explicit closure while work is open.
   await teacher.goto(base + '/notes/?game=yard-guard');
   await teacher.getByLabel('Class note range').selectOption('assigned');
-  teacher.once('dialog', (d) => {
-    assert.equal(d.message(), 'Close this round and send Yard Guard?');
-    return d.dismiss();
-  });
   await button(teacher, 'Send to class').click();
+  await button(teacher, 'Cancel').click();
   assert.equal((await state(a)).open, true);
-  teacher.once('dialog', (d) => d.accept());
   await button(teacher, 'Send to class').click();
+  await button(teacher, 'Send activity').click();
   await button(late, 'Start game').click();
   assert.equal(await late.evaluate(() => localStorage.getItem('tunotes:class-personal-range')), null);
   await reject(teacher, {
@@ -404,16 +403,16 @@ try {
   await teacher.locator('.suite-menu summary').click();
   await teacher.getByLabel('Practice notes in lobby').uncheck();
   await wait(teacher, () => roomView.classMode.warmup === false);
-  teacher.once('dialog', (d) => d.accept());
   await button(teacher, 'End room').click();
-  await a.getByText('Room ended or expired.', { exact: true }).waitFor();
+  await teacher.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End room'}).click();
+  await a.getByText('Class has ended. You can finish your current activity.', { exact: true }).waitFor();
   assert.equal(await a.evaluate(() => localStorage.getItem('tunotes:yard-guard-settings')), soloPreference);
   await teacher.goto(base + '/class');
   await button(teacher, 'Start class').click();
   await teacher.locator('.suite-toolbar').waitFor();
   assert.equal((await state(teacher)).classMode.warmup, false);
-  teacher.once('dialog', (d) => d.accept());
   await button(teacher, 'End room').click();
+  await teacher.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End room'}).click();
   await teacher.getByText('Room ended or expired.', { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log(

@@ -1,4 +1,4 @@
-import { button } from '../../../shared/ui/components.ts';
+import { button, el } from '../../../shared/ui/components.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { personalRange, personalRangePicker } from './class-range.ts';
 import { practiceView } from './practice-view.ts';
@@ -50,7 +50,12 @@ export function mountClassWarmup(home: HTMLElement, store: NotesStore, classPaus
   });
   practice.node.hidden = true;
   change.hidden = true;
-  home.append(practice.node, change, picker.trigger, picker.dialog);
+  practice.activityControls.prepend(change);
+  const panel = el('section');
+  panel.id = 'notes-practice';
+  panel.append(practice.node);
+  home.classList.add('class-warmup');
+  home.append(panel, picker.trigger, picker.dialog);
   window.addEventListener('class-pause', pause);
   window.addEventListener('class-resume', resume);
   resume();

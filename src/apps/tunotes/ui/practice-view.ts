@@ -424,6 +424,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   keyboardHelp.append(el('summary','','How to answer'),el('p', 'muted keyboard-help', 'Strings: F/D/S/A = fingers 1–4 (index to little finger). Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.'));
   controls.append(keyboardHelp);
   play.append(playHeader, counts, scene.node, staff, feedback, answers.node, controls);
+  if (namesOnly) playHeader.after(controls);
   const resultControls = el('div', 'control-row result-controls');
   const retry = button('Retry',start); retry.classList.add('control--primary');
   resultControls.append(retry, button('Edit setup', showSetup));
@@ -508,16 +509,22 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       resumeAfterClass = false;
     }
   }
-  return { node, options, store, dispose, pauseClass, resumeClass,
+  function currentRange() {
+    const preset = setup.hidden && session ? session.preset : selected();
+    if (preset) return captureRange(preset, session && setup.hidden ? session.adaptive : useAdaptation,
+      store.data.configuration.showKeySignature ?? false);
+  }
+  return { node, options, store, dispose, pauseClass, resumeClass, currentRange,
+    activityControls: controls,
     startWarmup: () => { answers.setMethod('names'); return start(); },
     captureActivity: (): NotesActivity => {
-      const preset = setup.hidden && session ? session.preset : selected();
-      if (!preset) throw new Error('Apply a valid note range before sharing.');
+      const range = currentRange();
+      if (!range) throw new Error('Apply a valid note range before sharing.');
       const rules = activity === 'practice' ? defaultTimed : setup.hidden && session instanceof Challenge ? session.rules : rulesUI.read();
       if (!rules) throw new Error('Fix the challenge rules before sharing.');
       const selectedPace = setup.hidden && session ? session.continueAfter : pace;
       const automatic = activity === 'practice' && selectedPace === 'auto';
-      return {mode:activity,...(answers.isSolfege ? {solfege:answers.solfege.preferredSystem} : {}),ranges:[captureRange(preset,session && setup.hidden ? session.adaptive : useAdaptation,store.data.configuration.showKeySignature ?? false)],...(automatic ? {auto} : {}),pace:automatic ? 'auto' : selectedPace === 'correct' ? 'correct' : 'instant',intro:showIntro,rules,format:'turns'};
+      return {mode:activity,...(answers.isSolfege ? {solfege:answers.solfege.preferredSystem} : {}),ranges:[range],...(automatic ? {auto} : {}),pace:automatic ? 'auto' : selectedPace === 'correct' ? 'correct' : 'instant',intro:showIntro,rules,format:'turns'};
     },
     loadActivity: (value: NotesActivity) => {
       if (value.solfege && !namesOnly) {

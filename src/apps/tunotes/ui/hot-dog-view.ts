@@ -107,7 +107,9 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
     game.continueTurn(now()+100,skipFuture);
     scheduleBeat();
   }
-  const result = el('section','memory-result relay-result');
+  const result = el('dialog', 'arcade-dialog memory-result relay-result');
+  result.setAttribute('aria-label', 'Relay results');
+  result.addEventListener('cancel', event => { event.preventDefault(); showSetup(); });
   const winner = el('h2'); winner.tabIndex = -1;
   const finalStats = el('p');
   const list = el('ol');
@@ -128,6 +130,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
     setup.node.inert = false; again.disabled = false;
   }
   function showSetup(info = '') {
+    result.close();
     stop(); setup.refresh(); setup.node.hidden = false; result.hidden = play.hidden = true; notice.textContent = info;
   }
   function cue(notes: readonly number[], delay = 0) {
@@ -147,7 +150,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
     clearInterval(timer); click?.stop(); click = undefined; scheduledRole = undefined;
     mic?.dispose(); mic = undefined; keys.clear(); entry.reset();
     entry.node.inert = true;
-    result.hidden = false; play.hidden = true; again.disabled = false;
+    result.hidden = false; result.showModal(); again.disabled = false;
     winner.textContent = g.players[g.next]!.name + ' wins!';
     finalStats.textContent = 'Round ' + g.round + ' · ' + g.bpm + ' BPM · ' + badge.node.textContent;
     list.replaceChildren(...g.eliminated.map(e => el('li','',g.players[e.seat]!.name + ' · ' + e.reason +
@@ -249,6 +252,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
     if (g.phase !== 'playing') { scheduleBeat(); draw(prompt,g.bpm,feedback,false); }
   }
   async function start() {
+    result.close();
     if (preparing) return;
     stop(); const own = session; preparing = true; again.disabled = true;
     try {

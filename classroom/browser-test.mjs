@@ -124,7 +124,7 @@ try {
     await p.getByText('Submission received.', { exact: true }).waitFor();
   }
   await btn(host,'0 of 3 submitted').click();
-  const seat = host.getByRole('button',{name:names[0]+' · Working'});
+  const seat = host.getByRole('button',{name:names[0]+' · … Working'});
   const originalSeat = await seat.elementHandle();
   const notation = await host.locator('.measure .notation').first().elementHandle();
   const notationBox = await notation.boundingBox();
@@ -134,17 +134,17 @@ try {
   assert.equal(await a.locator('.count-slot').first().textContent(),'1');
   await enter(a, '2');
   await submit(a);
-  assert(await originalSeat.evaluate(b => b.isConnected && b.textContent.endsWith('Preview')));
+  assert(await originalSeat.evaluate(b => b.isConnected && b.textContent.endsWith('Incorrect')));
   const partial = (await view(a)).accepted;
   assert.equal(Object.values(partial.counts)[0], '2');
   assert(Object.values(partial.counts).includes(''));
   await b.setViewportSize({width:390,height:844});
   await btn(b,'Enter 1').tap();
   await submit(b);
-  await btn(host, names[0] + ' · Preview').click();
+  await btn(host, names[0] + ' · × Incorrect').click();
   await btn(host, 'Show on projector').click();
   await wait(projector, () => roomView.projected.kind === 'answer');
-  await btn(host, names[1] + ' · Preview').click();
+  await btn(host, names[1] + ' · × Incorrect').click();
   await wait(host, (n) => roomView.preview.name === n, names[1]);
   assert.deepEqual(await notation.boundingBox(),notationBox);
   await host.getByText('On projector · '+names[0],{exact:true}).waitFor();
@@ -172,7 +172,6 @@ try {
   const acceptedBeforeSettings = (await view(a)).accepted;
   const personalKey = 'tuno.rhythm-walk.preferences.v1';
   const personalBefore = await host.evaluate(key=>localStorage.getItem(key),personalKey);
-  await host.getByLabel('Round options').click();
   await host.getByText('Configure next round').click();
   await host.locator('[data-counting-style=te]').check();
   await btn(host, 'Use settings for next round').click();
@@ -244,7 +243,7 @@ try {
   await submit(c);
   await reject(c, { action: 'submit', revision: 0, answer: (await view(c)).accepted });
   await btn(host,'1 of 4 submitted').click();
-  await btn(host,names[2]+' · Preview').click();
+  await btn(host,names[2] + ' · × Incorrect').click();
   await btn(host,'Show on projector').click();
   await wait(projector,() => roomView.projected.kind === 'answer');
   for (const profile of viewportProfiles) {
@@ -268,10 +267,13 @@ try {
   await wait(a,id => roomView.round !== id && roomView.open,second.round);
   assert.equal((await view(a)).deadline,null);
   await host.locator('summary').filter({hasText:'Room '+code}).click();
-  host.once('dialog', (d) => d.accept());
   await btn(host, 'End room').click();
-  for (const p of [...students, projector, host])
-    await p.getByText('Room ended or expired.', { exact: true }).waitFor();
+  await host.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End room'}).click();
+  for (const p of [...students, late]) {
+    await p.getByText('Class has ended. Choose an activity to continue.', { exact: true }).waitFor();
+    await btn(p,'Start a class room').waitFor();
+  }
+  for (const p of [projector, host]) await p.getByText('Room ended or expired.', { exact: true }).waitFor();
   const solo = await page();
   await solo.goto(base + '/rhythm/');
   await solo.waitForFunction(() => document.querySelector('#offline-status')?.textContent === 'Offline ready');
