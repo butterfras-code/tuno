@@ -66,6 +66,60 @@ try {
   assert.ok(await foremanArt.isVisible());
   assert.equal(await foremanArt.getAttribute('src'), cardArtSrc, 'Rhythm Craft reuses its Arcade card pixel art');
 
+  // 1b. Four-path crafting overview opens at Level 0 for all paths before selection
+  await page.setViewportSize(primaryViewports[1].viewport);
+  const workshop = page.locator('.rc-workshop');
+  await workshop.waitFor();
+  assert.equal(await workshop.getAttribute('data-view'), 'overview');
+  const expectedInitialCards = [
+    { path: 'house', category: 'House', name: 'Basic Doghouse', level: 'Level 0' },
+    { path: 'toy', category: 'Toy', name: 'Stick', level: 'Level 0' },
+    { path: 'food', category: 'Food & Dining', name: 'Plastic Bowls', level: 'Level 0' },
+    { path: 'bed', category: 'Bed & Comfort', name: 'Blanket', level: 'Level 0' },
+  ];
+  for (const item of expectedInitialCards) {
+    const pathCard = workshop.locator(`.rc-path-card[data-path="${item.path}"]`);
+    assert.ok(await pathCard.isVisible(), `${item.path} overview card visible`);
+    assert.equal(await pathCard.locator('.rc-path-category').textContent(), item.category);
+    assert.equal(await pathCard.locator('.rc-path-name').textContent(), item.name);
+    assert.equal(await pathCard.locator('.rc-path-level').textContent(), item.level);
+    const artStats = await pathCard.locator('svg.rc-pixel-art').evaluate(svg => {
+      const box = svg.getBoundingClientRect();
+      return {
+        viewBox: svg.getAttribute('viewBox'),
+        rendering: svg.getAttribute('shape-rendering'),
+        rectCount: svg.querySelectorAll('rect').length,
+        width: box.width,
+        height: box.height,
+      };
+    });
+    assert.equal(artStats.viewBox, '0 0 48 36');
+    assert.equal(artStats.rendering, 'crispEdges');
+    assert.ok(artStats.rectCount > 10, `${item.path} renders pixel rects`);
+    assert.equal(Math.round(artStats.width), 144, `${item.path} overview art renders at exact 3x width`);
+    assert.equal(Math.round(artStats.height), 108, `${item.path} overview art renders at exact 3x height`);
+  }
+  await workshop.scrollIntoViewIfNeeded();
+  await workshop.screenshot({ path: `${out}/overview-chromebook.png` });
+
+  // Selecting each path opens its crafting detail view and keyboard Back restores focus
+  for (const item of expectedInitialCards) {
+    const pathCard = workshop.locator(`.rc-path-card[data-path="${item.path}"]`);
+    await pathCard.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await workshop.getAttribute('data-view'), 'detail');
+    assert.equal(await workshop.getAttribute('data-path'), item.path);
+    assert.equal(await workshop.locator('.rc-item-caption').textContent(), `${item.name} · Level 0 of 5`);
+    assert.match(await workshop.locator('.rc-item-missing').textContent(), /Missing: 4 Structure/);
+    assert.equal(await workshop.locator('.rc-upgrade-btn').isDisabled(), true);
+    const backBtn = workshop.locator('.rc-workshop-back');
+    assert.ok(await backBtn.evaluate(n => document.activeElement === n), `${item.path} detail focuses back button`);
+    await page.keyboard.press('Enter');
+    assert.equal(await workshop.getAttribute('data-view'), 'overview');
+    assert.ok(await pathCard.evaluate(n => document.activeElement === n), `Back restores focus to ${item.path} card`);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+
   // Playback is explicit, exclusive, stoppable, and unavailable for an empty response.
   const playBlueprint = page.getByRole('button', { name: 'Play blueprint', exact: true });
   const playResponse = page.getByRole('button', { name: 'Play response', exact: true });
@@ -233,15 +287,23 @@ try {
   await page.getByRole('button', { name: 'Submit' }).click();
   assert.equal(await structureCount.textContent(), beforeBuild);
 
-  // Partial-credit earnings can buy a house before the blueprint is solved.
-  await page.getByRole('button', { name: 'Build the shelter' }).click();
-  await page.getByText('Starter Shelter · Tier 1 of 5', { exact: true }).waitFor();
+  // Partial-credit earnings can upgrade a chosen path before the blueprint is solved.
+  await workshop.locator('.rc-path-card[data-path="house"]').click();
+  await page.getByRole('button', { name: 'Upgrade to Painted Doghouse' }).click();
+  await page.getByText('Painted Doghouse · Level 1 of 5', { exact: true }).waitFor();
   const expectedStruct = String(Number(beforeBuild) - 4);
   assert.equal(await structureCount.textContent(), expectedStruct);
-  assert.equal(await page.locator('.rc-house-hints').textContent(), 'Turn on Rests to earn Detail.');
-  assert.equal(await page.getByRole('button', { name: 'Build the cozy doghouse' }).isDisabled(), true);
+  assert.equal(await page.locator('.rc-item-hints').textContent(), 'Turn on Rests to earn Detail.');
+  assert.match(await page.locator('.rc-item-missing').textContent(), /Missing:.*Structure.*Detail/);
+  assert.equal(await page.getByRole('button', { name: 'Upgrade to Deluxe Doghouse' }).isDisabled(), true);
   await page.getByRole('button', { name: 'Submit' }).click();
   assert.equal(await structureCount.textContent(), expectedStruct);
+  // Returning to overview preserves House Level 1 while other paths remain at Level 0 and puzzle stays intact.
+  await workshop.locator('.rc-workshop-back').click();
+  assert.equal(await workshop.locator('.rc-path-card[data-path="house"] .rc-path-level').textContent(), 'Level 1');
+  assert.equal(await workshop.locator('.rc-path-card[data-path="house"] .rc-path-name').textContent(), 'Painted Doghouse');
+  assert.equal(await workshop.locator('.rc-path-card[data-path="toy"] .rc-path-level').textContent(), 'Level 0');
+  assert.equal(await page.locator('.rc-placed').count(), bpBlocks.length, 'Switching paths preserves rhythm workspace');
 
   // Place articulations accurately
   for (const [idx, blk] of bpBlocks.entries()) {
@@ -520,7 +582,7 @@ try {
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => window.scrollTo(0, 0));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
-    assert.ok(overflow, `${profile.id}: page must not have horizontal overflow`);
+    assert.ok(overflow, `${profile.id}: page must not have horizontal overflow (overview)`);
     const footer = page.locator('.rc-workspace-section .rc-workspace-footer');
     assert.deepEqual(await footer.getByRole('button').allTextContents(), ['New Puzzle', 'Reset', 'Submit']);
     const controlsFit = await footer.evaluate(row => {
@@ -538,29 +600,122 @@ try {
     await playBlueprint.click();
     await page.getByRole('button', { name: 'Stop blueprint', exact: true }).click();
     assert.ok(controlsFit, `${profile.id}: workspace actions stay visible under the staff at Measure 2`);
+    if (profile.id === 'phone') {
+      await workshop.scrollIntoViewIfNeeded();
+      await workshop.screenshot({ path: `${out}/overview-phone.png` });
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
     if (primaryViewports.some(p => p.id === profile.id)) {
       await page.screenshot({ path: `${out}/${profile.id}.png` });
       await page.locator('.rc-workshop').screenshot({ path: `${out}/workshop-${profile.id}.png` });
     }
+    // Also check detail view overflow on every profile
+    await workshop.locator('.rc-path-card[data-path="house"]').click();
+    const detailOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+    assert.ok(detailOverflow, `${profile.id}: page must not have horizontal overflow (detail)`);
+    await workshop.locator('.rc-workshop-back').click();
   }
 
-  // Existing wallets can spend each recipe in sequence and retain the finished house.
-  const builder = await browser.newContext();
+  // Independent multi-path upgrades across all 4 paths + persistence + representative screenshots
+  const builder = await browser.newContext({ viewport: primaryViewports[1].viewport });
   const yard = await builder.newPage();
   await yard.goto(page.url());
   await yard.evaluate(() => localStorage.setItem('tuno:rhythm-craft:materials', JSON.stringify({
-    structure: 55, detail: 7, connectors: 13, decor: 12,
+    structure: 215, detail: 28, connectors: 50, decor: 52,
   })));
   await yard.reload();
-  for (const [i, name] of ['Starter Shelter', 'Cozy Doghouse', 'Porch House', 'Painted Cottage', 'Clubhouse'].entries()) {
-    await yard.locator('.rc-workshop button').click();
-    await yard.getByText(`${name} · Tier ${i + 1} of 5`, { exact: true }).waitFor();
+
+  const pathUpgrades = [
+    { path: 'house', names: ['Painted Doghouse', 'Deluxe Doghouse', 'Dog Cottage', 'Luxury Dog Villa', 'Uno Manor'], shotAt: { 5: 'upgrade-house-l5.png' } },
+    { path: 'toy', names: ['Chew Bone', 'Tennis Ball', 'Squirrel Plushie', 'Treat Puzzle Toy', 'Automatic Ball Launcher'], shotAt: { 3: 'upgrade-toy-l3.png' } },
+    { path: 'food', names: ['Matching Bowls', 'Raised Feeder', 'Automatic Feeder', 'Deluxe Feeding Station', 'Doggy Diner'], shotAt: { 5: 'upgrade-food-l5.png' } },
+    { path: 'bed', names: ['Cushion', 'Bolstered Dog Bed', 'Orthopedic Bed', 'Luxury Four-Poster Bed', 'Royal Throne'], shotAt: { 5: 'upgrade-bed-l5.png' } },
+  ];
+  for (const spec of pathUpgrades) {
+    await yard.locator(`.rc-path-card[data-path="${spec.path}"]`).click();
+    for (const [idx, name] of spec.names.entries()) {
+      const nextLevel = idx + 1;
+      await yard.locator('.rc-upgrade-btn').click();
+      await yard.getByText(`${name} · Level ${nextLevel} of 5`, { exact: true }).waitFor();
+      if (spec.shotAt[nextLevel]) {
+        await yard.locator('.rc-workshop').scrollIntoViewIfNeeded();
+        await yard.locator('.rc-workshop').screenshot({ path: `${out}/${spec.shotAt[nextLevel]}` });
+      }
+    }
+    assert.equal(await yard.locator('.rc-upgrade-btn').count(), 0);
+    await yard.locator('.rc-workshop-back').click();
   }
   await yard.reload();
-  await yard.getByText('Clubhouse · Tier 5 of 5', { exact: true }).waitFor();
   assert.deepEqual(await yard.locator('.rc-material-count').allTextContents(), ['0', '0', '0', '0']);
-  assert.ok(await yard.locator('.rc-workshop button').isHidden());
+  assert.equal(await yard.locator('.rc-path-card[data-path="house"] .rc-path-name').textContent(), 'Uno Manor');
+  assert.equal(await yard.locator('.rc-path-card[data-path="toy"] .rc-path-name').textContent(), 'Automatic Ball Launcher');
+  assert.equal(await yard.locator('.rc-path-card[data-path="food"] .rc-path-name').textContent(), 'Doggy Diner');
+  assert.equal(await yard.locator('.rc-path-card[data-path="bed"] .rc-path-name').textContent(), 'Royal Throne');
+
+  // Render an all-24-items visual audit sheet (4 paths x 6 levels at 4x and 2x pixel scales)
+  await yard.setViewportSize({ width: 1440, height: 1120 });
+  const sheetData = await Promise.all(
+    ['house', 'toy', 'food', 'bed'].map(async pathId => {
+      const { craftPaths } = await import('../src/apps/rhythm-craft/crafting.ts');
+      const { getItemPixelGrid } = await import('../src/apps/rhythm-craft/art/index.ts');
+      const { gridToSvgMarkup } = await import('../src/apps/rhythm-craft/art/pixel-engine.ts');
+      const def = craftPaths.find(p => p.id === pathId);
+      return {
+        label: def.label,
+        levels: def.levels.map(lvl => ({
+          level: lvl.level,
+          name: lvl.name,
+          svg: gridToSvgMarkup(getItemPixelGrid(pathId, lvl.level)),
+        })),
+      };
+    }),
+  );
+  await yard.setContent(`<!doctype html><html><head><style>
+    body { margin: 16px; background: #f4efe7; font-family: system-ui, sans-serif; color: #342f2d; }
+    h1 { margin: 0 0 12px; font-size: 20px; }
+    .row { display: grid; grid-template-columns: 110px repeat(6, 204px); gap: 8px; align-items: center; margin-bottom: 12px; }
+    .row-title { font-weight: 800; font-size: 14px; }
+    .cell { background: #fffcf7; border: 2px solid #dcd2c5; border-radius: 10px; padding: 6px; display: grid; justify-items: center; gap: 4px; }
+    .art-4x svg { width: 192px; height: 144px; display: block; shape-rendering: crispEdges; }
+    .art-2x { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: #ede3eb; border-radius: 6px; }
+    .art-2x svg { width: 96px; height: 72px; display: block; shape-rendering: crispEdges; }
+    .lbl { font-size: 11.5px; font-weight: 700; text-align: center; }
+  </style></head><body>
+    <h1>Rhythm Craft — All 24 Pixel-Art Items (4× &amp; 2× scales)</h1>
+    ${sheetData.map(row => `<div class="row">
+      <div class="row-title">${row.label}</div>
+      ${row.levels.map(cell => `<div class="cell">
+        <div class="lbl">L${cell.level} · ${cell.name}</div>
+        <div class="art-4x">${cell.svg}</div>
+        <div class="art-2x">${cell.svg}<span>2×</span></div>
+      </div>`).join('')}
+    </div>`).join('')}
+  </body></html>`);
+  await yard.screenshot({ path: `${out}/pixel-art-sheet.png`, fullPage: true });
   await builder.close();
+
+  // Legacy save migration check: existing house tier & materials migrate cleanly without data loss
+  const legacyCtx = await browser.newContext();
+  const legacyPage = await legacyCtx.newPage();
+  await legacyPage.goto(page.url());
+  await legacyPage.evaluate(() => localStorage.setItem('tuno:rhythm-craft:materials', JSON.stringify({
+    structure: 18, detail: 2, connectors: 4, decor: 1, tier: 2,
+  })));
+  await legacyPage.reload();
+  assert.deepEqual(await legacyPage.locator('.rc-material-count').allTextContents(), ['18', '2', '4', '1']);
+  assert.equal(await legacyPage.locator('.rc-path-card[data-path="house"] .rc-path-level').textContent(), 'Level 2');
+  assert.equal(await legacyPage.locator('.rc-path-card[data-path="house"] .rc-path-name').textContent(), 'Deluxe Doghouse');
+  assert.equal(await legacyPage.locator('.rc-path-card[data-path="toy"] .rc-path-level').textContent(), 'Level 0');
+  assert.equal(await legacyPage.locator('.rc-path-card[data-path="food"] .rc-path-level').textContent(), 'Level 0');
+  assert.equal(await legacyPage.locator('.rc-path-card[data-path="bed"] .rc-path-level').textContent(), 'Level 0');
+  await legacyPage.locator('.rc-path-card[data-path="toy"]').click();
+  await legacyPage.locator('.rc-upgrade-btn').click();
+  await legacyPage.getByText('Chew Bone · Level 1 of 5', { exact: true }).waitFor();
+  await legacyPage.reload();
+  assert.equal(await legacyPage.locator('.rc-path-card[data-path="house"] .rc-path-level').textContent(), 'Level 2');
+  assert.equal(await legacyPage.locator('.rc-path-card[data-path="toy"] .rc-path-level').textContent(), 'Level 1');
+  assert.equal(await legacyPage.locator('[data-material="structure"] .rc-material-count').textContent(), '14');
+  await legacyCtx.close();
 
   // Offline reload works cleanly
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
@@ -568,8 +723,8 @@ try {
   await page.reload();
   assert.equal(await page.locator('h1').textContent(), 'Rhythm Craft');
   assert.equal(await page.locator('[data-material="structure"] .rc-material-count').textContent(), expectedStruct);
-
-  assert.equal(await page.locator('.rc-house-caption').textContent(), 'Starter Shelter · Tier 1 of 5');
+  assert.equal(await workshop.locator('.rc-path-card[data-path="house"] .rc-path-level').textContent(), 'Level 1');
+  assert.equal(await workshop.locator('.rc-path-card[data-path="house"] .rc-path-name').textContent(), 'Painted Doghouse');
   assert.deepEqual(errors, []);
   console.log(`${engine}: Rhythm Craft passed all interactions, validation, rewards, offline reload, and ${viewportProfiles.length} viewport profiles.`);
 } finally {

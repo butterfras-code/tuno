@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildHouse, houseRecipes } from '../src/apps/rhythm-craft/doghouse.ts';
+import {
+  canUpgradePath,
+  craftPathIds,
+  craftPaths,
+  getItemLevel,
+  getNextItemLevel,
+  MAX_ITEM_LEVEL,
+  missingMaterialsForUpgrade,
+  parseSavedProgress,
+  serializeProgress,
+  upgradePath,
+  upgradeReadiness,
+  zeroPathLevels,
+  type CraftProgress,
+} from '../src/apps/rhythm-craft/crafting.ts';
+import { getItemPixelGrid, itemArtworkGrids } from '../src/apps/rhythm-craft/art/index.ts';
+import {
+  ART_HEIGHT,
+  ART_WIDTH,
+  gridToSvgMarkup,
+  PALETTE,
+} from '../src/apps/rhythm-craft/art/pixel-engine.ts';
 import { materialCatalog, zeroMaterials } from '../src/apps/rhythm-craft/rewards.ts';
 import { compare, fraction } from '../src/music/fraction.ts';
 import { note, score } from '../src/music/measure.ts';
@@ -487,17 +508,183 @@ test('staff geometry places noteheads at onset, separates markings vertically, a
   assert.ok(withinTie.pathD.startsWith('M '));
 });
 
-test('each house upgrade spends only its own recipe and requires the current tier', () => {
-  for (const [tier, recipe] of houseRecipes.entries()) {
-    const ready = { tier, materials: recipe.cost };
-    assert.deepEqual(buildHouse(ready, tier), { tier: tier + 1, materials: zeroMaterials() });
-    assert.equal(buildHouse(ready, tier + 1), ready);
-    for (const { id } of materialCatalog) {
-      if (!recipe.cost[id]) continue;
-      const short = { tier, materials: { ...recipe.cost, [id]: recipe.cost[id] - 1 } };
-      assert.equal(buildHouse(short, tier), short);
+test('all four crafting paths define Level 0–5 with free Level 0 and independent upgrades', () => {
+  assert.deepEqual(craftPaths.map(p => p.id), [...craftPathIds]);
+  const expectedNames = {
+    house: ['Basic Doghouse', 'Painted Doghouse', 'Deluxe Doghouse', 'Dog Cottage', 'Luxury Dog Villa', 'Uno Manor'],
+    toy: ['Stick', 'Chew Bone', 'Tennis Ball', 'Squirrel Plushie', 'Treat Puzzle Toy', 'Automatic Ball Launcher'],
+    food: ['Plastic Bowls', 'Matching Bowls', 'Raised Feeder', 'Automatic Feeder', 'Deluxe Feeding Station', 'Doggy Diner'],
+    bed: ['Blanket', 'Cushion', 'Bolstered Dog Bed', 'Orthopedic Bed', 'Luxury Four-Poster Bed', 'Royal Throne'],
+  } as const;
+
+  for (const path of craftPaths) {
+    assert.equal(path.levels.length, MAX_ITEM_LEVEL + 1);
+    assert.deepEqual(path.levels.map(l => l.name), [...expectedNames[path.id]]);
+    assert.deepEqual(path.levels[0]!.cost, zeroMaterials());
+
+    for (let level = 0; level < MAX_ITEM_LEVEL; level++) {
+      const next = getNextItemLevel(path.id, level);
+      assert.ok(next);
+      assert.equal(next.level, level + 1);
+
+      const otherLevels = { ...zeroPathLevels(), [path.id]: level, bed: path.id === 'bed' ? level : 3 };
+      const ready = { levels: otherLevels, materials: next.cost };
+      assert.equal(canUpgradePath(ready, path.id), true);
+
+      const upgraded = upgradePath(ready, path.id, level);
+      assert.deepEqual(upgraded.materials, zeroMaterials());
+      assert.equal(upgraded.levels[path.id], level + 1);
+      for (const otherId of craftPathIds) {
+        if (otherId !== path.id) {
+          assert.equal(upgraded.levels[otherId], otherLevels[otherId], 'Upgrading one path leaves others unchanged');
+        }
+      }
+
+      // Guard against stale expectedLevel
+      assert.equal(upgradePath(ready, path.id, level + 1), ready);
+
+      // Guard against material shortage
+      for (const { id: matId } of materialCatalog) {
+        if (!next.cost[matId]) continue;
+        const short: CraftProgress = {
+          levels: otherLevels,
+          materials: { ...next.cost, [matId]: next.cost[matId] - 1 },
+        };
+        assert.equal(canUpgradePath(short, path.id), false);
+        assert.equal(upgradePath(short, path.id, level), short);
+      }
+    }
+
+    const maxed = { levels: { ...zeroPathLevels(), [path.id]: MAX_ITEM_LEVEL }, materials: { structure: 99, detail: 99, connectors: 99, decor: 99 } };
+    assert.equal(getNextItemLevel(path.id, MAX_ITEM_LEVEL), null);
+    assert.equal(canUpgradePath(maxed, path.id), false);
+    assert.equal(upgradePath(maxed, path.id, MAX_ITEM_LEVEL), maxed);
+  }
+});
+
+test('upgradeReadiness and missingMaterialsForUpgrade track partial and complete affordability', () => {
+  const progress = {
+    levels: { house: 1, toy: 0, food: 5, bed: 2 },
+    materials: { structure: 5, detail: 0, connectors: 0, decor: 0 },
+  };
+  // House Level 1 -> 2 costs structure 7, detail 1
+  const houseReady = upgradeReadiness(progress, 'house');
+  assert.equal(houseReady.have, 5);
+  assert.equal(houseReady.total, 8);
+  assert.equal(houseReady.ready, false);
+  assert.equal(houseReady.maxed, false);
+  assert.deepEqual(missingMaterialsForUpgrade(progress, 'house'), {
+    structure: 2,
+    detail: 1,
+    connectors: 0,
+    decor: 0,
+  });
+
+  // Toy Level 0 -> 1 costs structure 4
+  const toyReady = upgradeReadiness(progress, 'toy');
+  assert.equal(toyReady.have, 4);
+  assert.equal(toyReady.total, 4);
+  assert.equal(toyReady.ready, true);
+  assert.equal(toyReady.maxed, false);
+  assert.deepEqual(missingMaterialsForUpgrade(progress, 'toy'), zeroMaterials());
+
+  // Food Level 5 is maxed
+  const foodReady = upgradeReadiness(progress, 'food');
+  assert.equal(foodReady.maxed, true);
+  assert.equal(foodReady.ready, false);
+  assert.equal(foodReady.ratio, 1);
+});
+
+test('parseSavedProgress migrates legacy house tier & wallet safely and round-trips multi-path progress', () => {
+  // Fresh empty or malformed storage starts all four paths at Level 0 with zero materials
+  for (const blank of [undefined, null, {}, [], 'bad', 42]) {
+    assert.deepEqual(parseSavedProgress(blank), {
+      levels: zeroPathLevels(),
+      materials: zeroMaterials(),
+    });
+  }
+
+  // Legacy house-only save with tier & materials migrates cleanly
+  const legacyWithTier = parseSavedProgress({
+    structure: 18,
+    detail: 2,
+    connectors: 4,
+    decor: 1,
+    tier: 2,
+  });
+  assert.deepEqual(legacyWithTier, {
+    levels: { house: 2, toy: 0, food: 0, bed: 0 },
+    materials: { structure: 18, detail: 2, connectors: 4, decor: 1 },
+  });
+
+  // Legacy wallet-only save without tier starts all items at Level 0 while preserving materials
+  const legacyWallet = parseSavedProgress({
+    structure: 12,
+    detail: 3,
+    connectors: 1,
+    decor: 0,
+  });
+  assert.deepEqual(legacyWallet, {
+    levels: { house: 0, toy: 0, food: 0, bed: 0 },
+    materials: { structure: 12, detail: 3, connectors: 1, decor: 0 },
+  });
+
+  // Multi-path serialization round-trip preserves materials, levels, and legacy tier mirror
+  const multi = {
+    levels: { house: 4, toy: 3, food: 5, bed: 1 },
+    materials: { structure: 10, detail: 4, connectors: 2, decor: 7 },
+  };
+  const serialized = JSON.parse(serializeProgress(multi));
+  assert.equal(serialized.tier, 4);
+  assert.deepEqual(parseSavedProgress(serialized), multi);
+
+  // Out-of-range / non-integer values are sanitized cleanly
+  const sanitized = parseSavedProgress({
+    structure: -5,
+    detail: 2.5,
+    connectors: 3,
+    decor: 1,
+    tier: 99,
+    levels: { house: -1, toy: 2.2, food: 4, bed: 'max' },
+  });
+  assert.deepEqual(sanitized, {
+    levels: { house: 0, toy: 0, food: 4, bed: 0 },
+    materials: { structure: 0, detail: 0, connectors: 3, decor: 1 },
+  });
+});
+
+test('all 24 item pixel-art grids are valid 48x36 crisp-rect SVGs, visually distinct, and obey item rules', () => {
+  const seen = new Set<string>();
+  for (const pathId of craftPathIds) {
+    assert.equal(itemArtworkGrids[pathId].length, MAX_ITEM_LEVEL + 1);
+    for (let level = 0; level <= MAX_ITEM_LEVEL; level++) {
+      const grid = getItemPixelGrid(pathId, level);
+      assert.equal(grid.length, ART_HEIGHT, `${pathId} level ${level} height`);
+      for (const row of grid) {
+        assert.equal(row.length, ART_WIDTH, `${pathId} level ${level} width`);
+        for (const ch of row) {
+          assert.ok(ch === '.' || Object.hasOwn(PALETTE, ch), `Invalid palette key "${ch}" in ${pathId} L${level}`);
+        }
+      }
+      const signature = grid.join('\n');
+      assert.equal(seen.has(signature), false, `${pathId} level ${level} must be visually distinct`);
+      seen.add(signature);
+
+      const svgMarkup = gridToSvgMarkup(grid);
+      assert.ok(svgMarkup.includes(`viewBox="0 0 ${ART_WIDTH} ${ART_HEIGHT}"`));
+      assert.ok(svgMarkup.includes('shape-rendering="crispEdges"'));
+      assert.ok(svgMarkup.includes('<rect '));
+      assert.equal(svgMarkup.includes('<path'), false);
+      assert.equal(svgMarkup.includes('<circle'), false);
     }
   }
-  const complete = { tier: houseRecipes.length, materials: zeroMaterials() };
-  assert.equal(buildHouse(complete, complete.tier), complete);
+
+  // Food Level 0 (Plastic Bowls) must strictly have no colored trim, paw prints, or decorative hues
+  assert.equal(getItemLevel('food', 0).name, 'Plastic Bowls');
+  const forbiddenFood0Keys = new Set(['e', 'a', 'E', 'p', 'P', 'v', 'r', 'R', 'o', 'y', 'Y', 'h', 'T', 't', 'g', 'G', 'l', 'q', 'Q', 'f']);
+  for (const row of getItemPixelGrid('food', 0)) {
+    for (const ch of row) {
+      assert.equal(forbiddenFood0Keys.has(ch), false, `Food L0 plastic bowls must not use decorative key "${ch}"`);
+    }
+  }
 });
