@@ -17,7 +17,7 @@ export function gameNotes(preset: Preset | undefined, input: string): GameNotes 
   if (!preset?.pool.length) throw new Error('Choose at least one note to share.');
   return { source: portableSource(preset), notes: preset.pool.map(pitchLabel), input: choice(input,inputs) };
 }
-function validateNotes(value: unknown): GameNotes {
+export function validateGameNotes(value: unknown): GameNotes {
   const raw = record(value, ['source','notes','input']);
   const preset = validateRangeSource(raw.source,true);
   const notes = list(raw.notes,189).map(n => text(n,5));
@@ -35,7 +35,7 @@ export const memoryAdapter: ActivityAdapter<MemorySettings> = {
   app:'memory', version:1, path: () => arcadeActivities['memory'].path,
   validate(value) {
     const raw = record(value,['range','showKeySignature','micOffset']);
-    return {range:validateNotes(raw.range), showKeySignature:bool(raw.showKeySignature),
+    return {range:validateGameNotes(raw.range), showKeySignature:bool(raw.showKeySignature),
       micOffset:choice(raw.micOffset,microphoneTranspositions.map(t => String(t.offset)))};
   },
   describe: s => 'Uno Says · ' + s.range.source.name + ' · ' + s.range.notes.length + ' notes',
@@ -55,7 +55,7 @@ export const relayAdapter: ActivityAdapter<RelaySettings> = {
     const players = number(raw.players,2,MAX_PLAYERS);
     const seats = list(raw.seats,MAX_PLAYERS).map(value => {
       const {instrument,...notes} = record(value,['instrument','source','notes','input']);
-      return {...validateNotes(notes), instrument:choice(instrument,['', ...instruments.map(i => i.id), ...vocalRanges.map(v => 'vocal-' + v.name.toLowerCase())])};
+      return {...validateGameNotes(notes), instrument:choice(instrument,['', ...instruments.map(i => i.id), ...vocalRanges.map(v => 'vocal-' + v.name.toLowerCase())])};
     });
     if (seats.length !== 1 && seats.length !== players) throw new Error('Choose notes for every player.');
     const speed = choice(raw.speed,[...Object.keys(speedPresets) as (keyof typeof speedPresets)[],'Custom'] as const);

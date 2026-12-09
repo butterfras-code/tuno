@@ -4,6 +4,7 @@ import { arcadeAdapters, type GameNotes } from './arcade-sharing.ts';
 import { isArcadeActivity, classActivities, type ClassActivity } from '../../shared/classroom/activities.ts';
 import { captureYardRange, yardAdapter } from './yard-sharing.ts';
 import { classNoteReference } from './ui/class-note-reference.ts';
+import { classHotDog } from './ui/class-hot-dog.ts';
 import { classRound } from './ui/class-round.ts';
 import { mountClassWarmup } from './ui/class-warmup.ts';
 import { chooseClassRange, personalRange } from './ui/class-range.ts';
@@ -87,6 +88,29 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     if (room?.role === 'projector' || mode?.rangePolicy !== 'personal') return assigned;
     const range = await studentRange(name);
     return {...range,adaptive:assigned.adaptive,showKeySignature:assigned.showKeySignature};
+  }
+  if (mode?.relay && room) {
+    document.title = 'Class Hot Dog';
+    let range = mode.relay.range;
+    if (room.role === 'student' && !range && mode.relay.phase === 'ready') {
+      if (mode.rangePolicy === 'assigned') range = arcadeAdapters['hot-dog'].validate(mode.arcade).seats[0];
+      else {
+        const personal = await Promise.race([
+          studentRange('Hot Dog'),
+          new Promise<undefined>(resolve => {
+            const stop = room.subscribe(event => {
+              if (event.kind === 'state' && event.state.classMode?.relay?.phase !== 'ready') {
+                queueMicrotask(stop);
+                resolve(undefined);
+              }
+            });
+          }),
+        ]);
+        if (personal) range = { source: personal.source, notes: personal.pool, input: 'names' };
+      }
+    }
+    root.append(home);
+    return cleanup(classHotDog(home, room, range));
   }
   if ((mode?.mode === 'practice' || mode?.mode === 'challenge') && mode.notes) {
     const name = mode.mode === 'practice' ? 'tuNotes Practice' : 'tuNotes Challenge';
