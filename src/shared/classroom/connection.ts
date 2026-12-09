@@ -1,3 +1,4 @@
+import type { GameNotes } from '../../apps/tunotes/arcade-sharing.ts';
 import type { ClassActivity } from './activities.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import type { ToolActivity } from '../../practice/sharing.ts';
@@ -14,10 +15,26 @@ export interface ChallengeResult {
   end: string;
   activeMs: number;
 }
+export interface RelayView {
+  phase: 'ready' | 'cue' | 'playing' | 'over';
+  ready: string[];
+  remaining: string[];
+  active?: string;
+  next?: string;
+  turn: number;
+  bpm: number;
+  opens?: number;
+  confirmed: boolean;
+  note?: Omit<ReturnType<typeof nextClassPrompt>, 'answer' | 'id'>;
+  range?: GameNotes;
+  feedback?: string;
+}
 export interface View {
   classMode?: {
     mode: 'lobby' | ClassActivity;
     collective?: boolean;
+    supportsRelay?: boolean;
+    relay?: RelayView;
     activeMs: number;
     revealed?: boolean;
     prompt?: Omit<ReturnType<typeof nextClassPrompt>, 'answer'> & { answer?: string };
@@ -137,6 +154,7 @@ export function remember(code: string, role: Role) {
 class Connection {
   state?: View;
   receivedAt = 0;
+  receivedAtMonotonic = 0;
   connected = false;
   private socket?: WebSocket;
   private listeners = new Set<(event: Event) => void>();
@@ -216,6 +234,7 @@ class Connection {
         this.connected = true;
         this.retry = 500;
         this.receivedAt = Date.now();
+        this.receivedAtMonotonic = performance.now();
         this.state = data;
         if (data.classMode) remember(this.code, this.role);
         this.emit({ kind: 'state', state: data });

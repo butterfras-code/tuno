@@ -264,3 +264,30 @@ body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - 3rem); }
   }
   .class-warmup #notes-practice .practice-companion .uno { width: 3rem; height: 3rem; }
 }
+
+.class-relay { width: min(52rem, 100%); box-sizing: border-box; text-align: center; }
+.class-relay h2 { margin-block: .4em; font-size: clamp(1.6rem, 4vw, 3.5rem); }
+.class-relay-beats { display: block; font-size: clamp(2rem, 7vmin, 5rem); font-variant-numeric: tabular-nums; }
+.class-relay-roster { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 1rem; padding: 0; list-style: none; }
+.class-relay [hidden] { display: none; }
+@media (max-height: 680px) {
+  .class-relay { margin-block: .25rem; padding: .5rem; }
+  .class-relay .staff { height: clamp(6rem, 22dvh, 9rem); }
+}
+.class-relay-heading { display: flex; justify-content: center; align-items: center; gap: .65rem; }
+.class-relay .class-relay-heading .arcade-artwork { flex: none; width: clamp(2.25rem, 5vmin, 4rem); margin: 0; }
+.class-relay-pulses { display: flex; justify-content: center; gap: .35rem; margin-block: .25rem .65rem; }
+.class-relay-pulses span { width: clamp(1.5rem, 5vw, 3rem); height: .5rem; border: 1px solid currentColor; border-radius: 1rem; }
+.class-relay-pulses .lit { background: currentColor; }
+.class-relay[data-role=projector] { width: min(90rem, 100%); padding-block: clamp(1rem, 5vh, 4rem); }
+.class-relay[data-role=projector] h2 { font-size: clamp(2rem, 6vw, 7rem); }
+.class-relay[data-role=projector] p, .class-relay-roster { font-size: clamp(1rem, 2.3vw, 2rem); }
+.class-relay[data-role=projector] .class-relay-beats { font-size: clamp(3rem, 13vmin, 9rem); }
+.class-relay-roster li { padding: .3em .7em; border-radius: var(--radius-control); background: var(--color-surface); }
+.class-relay-heading h1 { min-width: 0; max-width: 100%; font-size: clamp(1.5rem, 4vw, 2.75rem); overflow-wrap: anywhere; }
+@media (max-height: 700px) {
+  .class-relay[data-role=student] .class-relay-heading h1 { margin: 0; font-size: 1.5rem; }
+  .class-relay[data-role=student] h2 { margin: .2rem 0; font-size: 1.8rem; line-height: 1.2; }
+  .class-relay[data-role=student] p { margin-block: .25rem; }
+  .class-relay[data-role=student] .class-relay-beats { font-size: 2.5rem; line-height: 1.15; }
+}

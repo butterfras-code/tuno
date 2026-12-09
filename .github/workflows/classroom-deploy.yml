@@ -62,3 +62,6 @@ jobs:
         env:
           EXPECTED_REVISION: ${{ github.sha }}
         run: node classroom/submission-smoke.mjs
+
+      - name: Verify class Hot Dog handoff and projection
+        run: node classroom/hot-dog-browser-test.mjs --smoke

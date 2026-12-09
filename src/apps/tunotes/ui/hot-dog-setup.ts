@@ -1,3 +1,4 @@
+import { activeRoom } from '../../../shared/classroom/connection.ts';
 import type { DoSystem } from '../domain/solfege.ts';
 import { decodeInput, encodeInput } from '../domain/input.ts';
 import { gameNotes, type RelaySettings } from '../arcade-sharing.ts';
@@ -24,7 +25,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   const node = el('section', 'relay-setup memory-setup practice-layout');
   let mode: NoteAssignment = 'Quick Play';
   let selectedSeat = 1;
-  let speed: SpeedPreset | 'Custom' = 'Classic';
+  let speed: SpeedPreset | 'Custom' = activeRoom()?.role === 'teacher' ? 'Steady' : 'Classic';
   const count = select(Array.from({length: MAX_PLAYERS - 1}, (_, i) => ({value: i+2, label: String(i+2)})), () => {
     selectedSeat = Math.min(selectedSeat, Number(count.value));
     save();

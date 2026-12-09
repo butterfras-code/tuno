@@ -1,3 +1,4 @@
+import type { RelaySettings } from '../../apps/tunotes/arcade-sharing.ts';
 import { classActivities, type ClassActivity } from './activities.ts';
 import { initTheme } from '../theme/state.ts';
 import { describeRules } from '../../apps/tunotes/engine/challenge.ts';
@@ -129,7 +130,12 @@ export function setClassActivity(id: ClassActivity | null, capture?: () => unkno
       const value = capture();
       const target = live && !collective ? 'rhythm-practice' : id;
       const round = room.state?.round;
-      if (collective && activity.kind === 'notes') {
+      if (collective && id === 'hot-dog') {
+        const settings = value as RelaySettings;
+        const rangeName = range.value === 'personal' ? 'Each student’s range' : 'Shared range · ' + settings.seats[0]!.source.name;
+        if (!await confirmClassAction('Start class Hot Dog?', rangeName + ' · ' + settings.speed +
+          ' pace. Students answer with note names. Ready devices fill the roster.', 'Open relay')) return;
+      } else if (collective && activity.kind === 'notes') {
         const notes = value as NotesActivity;
         const detail =
           id === 'practice'
@@ -154,14 +160,14 @@ export function setClassActivity(id: ClassActivity | null, capture?: () => unkno
       status.textContent = (error as Error).message;
     }
   };
-  const both = live || activity.kind === 'notes';
+  const both = live || activity.kind === 'notes' || id === 'hot-dog' && room.state?.classMode?.supportsRelay;
   launchSlot.append(button('Send to class', () => launch(false)));
   if (both) launchSlot.append(button('Start round with class', () => launch(true), true));
   const help = el('details', 'class-action-help');
   const summary = el('summary', '', 'ⓘ');
   summary.setAttribute('aria-label', 'About class actions');
   help.append(summary, el('div', 'suite-menu-body', 'Send to class shares these settings for independent practice.' +
-    (both ? ' Start round with class collects responses.' : '') +
+    (id === 'hot-dog' && both ? ' Start round with class runs one relay. Use my range shares the first player’s selected notes.' : both ? ' Start round with class collects responses.' : '') +
     (id === 'practice' ? ' A shared note round always uses your selected range.' : '')));
   launchSlot.append(help, status);
 }
@@ -259,6 +265,7 @@ function teacherToolbar(
   function update(s: View) {
     const mode = s.classMode!;
     if (!init) {
+      if (mode.relay) showingLive = true;
       document.body.prepend(toolbar, results);
       menu.open = !s.roster?.length;
       init = true;
@@ -280,7 +287,29 @@ function teacherToolbar(
     projector.href = '/class/?room=' + code + '&display#' + s.projector;
     enabled.checked = mode.warmup;
 
-    if (mode.collective) {
+    if (mode.relay) {
+      const relay = mode.relay;
+      const ready = s.roster!.filter(seat => seat.connected && relay.ready.includes(seat.name));
+      notation.replaceChildren(el('h2', '', 'Class Hot Dog'));
+      if (relay.phase === 'ready') {
+        const start = button('Start relay', () => room.send('relayStart', {round: s.round}), true);
+        start.disabled = mode.paused || ready.length < 2;
+        notation.append(start);
+        answered.textContent = ready.length + ' ready · ' + s.roster!.filter(seat => seat.connected).length + ' joined';
+      } else if (relay.phase === 'over') {
+        answered.textContent = relay.remaining.length ? relay.remaining[0] + ' wins!' : 'Round finished';
+        notation.append(button('Rematch', () => room.send('launch', {activity: 'hot-dog', collective: true,
+          round: s.round, settings: mode.arcade, rangePolicy: mode.rangePolicy})));
+      } else {
+        answered.textContent = relay.active + ' has Uno · ' + relay.remaining.length + ' still in';
+        const skip = button('Skip this player', () => room.send('relaySkip', {round: s.round, turn: relay.turn}));
+        skip.disabled = mode.paused;
+        notation.append(el('p', '', 'On deck · ' + relay.next), skip);
+      }
+      list.replaceChildren(...s.roster!.map(seat => el('li', '', seat.name + ' · ' + (!seat.connected ? 'Disconnected' :
+        relay.phase === 'ready' ? relay.ready.includes(seat.name) ? 'Ready' : 'Getting ready' :
+        relay.remaining.includes(seat.name) ? 'Still in' : 'Watching'))));
+    } else if (mode.collective) {
       const p = mode.prompt;
       const roster = s.roster!;
       const key = s.round + '/' + (p?.id ?? '');
