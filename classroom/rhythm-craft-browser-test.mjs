@@ -284,11 +284,28 @@ try {
   await studentA.getByText(/Blueprint matched!/).waitFor();
   await studentA.locator('.rc-class-receipt').filter({ hasText: /Score submitted · 100%/ }).waitFor();
 
-  // Materials wallet increased & building progression works
+  // Materials wallet increased & 4-path pixel-art workshop progression works
   const aStructureAfter = Number(await studentA.locator('[data-material="structure"] .rc-material-count').textContent());
   assert.ok(aStructureAfter > initialMaterials.structure, 'Student A earned Structure materials');
-  await btn(studentA, 'Build the shelter').click();
-  await studentA.getByText('Starter Shelter · Tier 1 of 5', { exact: true }).waitFor();
+  assert.equal(await studentA.locator('.rc-workshop').getAttribute('data-view'), 'overview');
+  assert.equal(await studentA.locator('.rc-path-card').count(), 4);
+  assert.deepEqual(
+    await studentA.locator('.rc-path-card .rc-path-name').allTextContents(),
+    ['Basic Doghouse', 'Stick', 'Plastic Bowls', 'Blanket'],
+  );
+  assert.deepEqual(
+    await studentA.locator('.rc-path-card .rc-path-level').allTextContents(),
+    ['Level 0', 'Level 0', 'Level 0', 'Level 0'],
+  );
+  await studentA.locator('.rc-path-card[data-path="house"]').click();
+  await studentA.locator('.rc-upgrade-btn').click();
+  await studentA.getByText('Painted Doghouse · Level 1 of 5', { exact: true }).waitFor();
+  await studentA.locator('.rc-workshop-back').click();
+  assert.equal(await studentA.locator('.rc-path-card[data-path="house"] .rc-path-level').textContent(), 'Level 1');
+  assert.equal(await studentA.locator('.rc-path-card[data-path="house"] .rc-path-name').textContent(), 'Painted Doghouse');
+  for (const pathId of ['toy', 'food', 'bed']) {
+    assert.equal(await studentA.locator(`.rc-path-card[data-path="${pathId}"] .rc-path-level`).textContent(), 'Level 0');
+  }
 
   // Re-submitting unchanged solved workspace does not double-credit or send duplicate attempts
   await btn(studentA, 'Solved ✓').click();
@@ -325,10 +342,12 @@ try {
     }
   }
 
-  // Scenario 6: Reload Student A preserves workspace and does not double-credit on re-submit
+  // Scenario 6: Reload Student A preserves workspace, upgraded path levels, and does not double-credit on re-submit
   await studentA.reload();
   await studentA.locator('.rc-blueprint-svg').waitFor();
   assert.equal(await studentA.locator('.rc-placed').count(), blocks.length);
+  assert.equal(await studentA.locator('.rc-path-card[data-path="house"] .rc-path-level').textContent(), 'Level 1');
+  assert.equal(await studentA.locator('.rc-path-card[data-path="toy"] .rc-path-level').textContent(), 'Level 0');
   await btn(studentA, 'Solved ✓').click();
   assert.equal(
     Number(await studentA.locator('[data-material="structure"] .rc-material-count').textContent()),

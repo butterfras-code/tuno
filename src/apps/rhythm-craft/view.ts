@@ -63,7 +63,7 @@ import {
   totalMaterialCount,
   type RhythmCraftActivity,
 } from './sharing.ts';
-import { buildHouse, createProgressStore, progressKey } from './doghouse.ts';
+import { createProgressStore, progressKey, upgradePath } from './crafting.ts';
 import { createWorkshop } from './workshop.ts';
 import { pieceMetadata, renderPieceIcon } from './symbols.ts';
 import { validatePuzzle, type ValidationResult } from './validator.ts';
@@ -486,16 +486,16 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     if (node.isConnected) keyTrigger.focus();
   });
 
-  const workshop = createWorkshop(async expectedTier => {
+  const workshop = createWorkshop(async (pathId, expectedLevel) => {
     let built = false;
     progress = await progressStore.update(previous => {
-      const next = buildHouse(previous, expectedTier);
+      const next = upgradePath(previous, pathId, expectedLevel);
       built = next !== previous;
       return next;
     });
     lastAward = null;
     renderMaterials();
-    workshop.update(progress, config.elements, built);
+    workshop.update(progress, config.elements, built ? { pathId, level: progress.levels[pathId] } : undefined);
   });
   if (hideRewards) {
     materialsGrid.hidden = true;
