@@ -1,7 +1,7 @@
 import { activeRoom } from '../../../shared/classroom/connection.ts';
 import { button, el } from '../../../shared/ui/components.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
-import { scheduleClick } from '../../../shared/audio/click.ts';
+import { relayClick } from '../../../shared/classroom/relay-click.ts';
 import { spelling, type Letter } from '../domain/notation.ts';
 import { resolveSharedPreset } from '../sharing.ts';
 import { selectedPitches } from '../domain/presets.ts';
@@ -25,15 +25,8 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
   pulses.append(...dots);
   const roster = el('ul', 'class-relay-roster');
   const ready = button('I’m ready', () => room.send('relayReady', {round, range: selection}), true);
-  let audio: AudioContext | undefined;
-  const sound = button('Enable projector click', async () => {
-    try {
-      if (audio) { await audio.close(); audio = undefined; }
-      else { audio = new AudioContext(); await audio.resume(); }
-      sound.textContent = audio ? 'Mute projector click' : 'Enable projector click';
-    } catch { audio = undefined; sound.textContent = 'Retry projector click'; }
-  });
-  let sent = -1, acknowledged = '', drawn = -1, lastBeat = '', anchor = performance.now();
+  const sound = display ? relayClick(room) : undefined;
+  let sent = -1, acknowledged = '', drawn = -1, anchor = performance.now();
   let displayNow = 0, unlocked = false;
   let timedTurn = -1, cueSentAt = 0;
   const now = () => displayNow + performance.now() - anchor;
@@ -47,7 +40,7 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     }
   }, {submitOnPress: true});
   panel.append(heading, status, detail, ready, beat, pulses, staff, controls.node, roster);
-  if (display) panel.append(sound);
+  if (sound) panel.append(sound.control);
   home.replaceChildren(panel);
   let controlsTurn = -1;
   let preset: ReturnType<typeof resolveSharedPreset> | undefined;
@@ -86,12 +79,6 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     if (beat.textContent !== label) beat.textContent = label;
     pulses.hidden = beat.hidden;
     dots.forEach((dot, i) => dot.classList.toggle('lit', i < left));
-    const key = r.turn + '/' + left;
-    if (display && playing && lastBeat !== key && audio?.state === 'running') {
-      scheduleClick(audio, {time: audio.currentTime, beat: 4-left, part: 0, downbeat: left === 4},
-        {accent: true, clickVolume: 65, clickSound: 'wood'});
-    }
-    if (playing) lastBeat = key;
     staff.hidden = controls.node.hidden = !own || !r.note || elapsed < 0 || mode!.paused;
     if (!staff.hidden && r.note && drawn !== r.turn) {
       const n = r.note;
@@ -148,5 +135,5 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
   }, options);
   window.addEventListener('keyup', e => held.delete(e.key), options);
   window.addEventListener('blur', () => held.clear(), options);
-  return () => { clearTimeout(timer); off(); events.abort(); void audio?.close(); };
+  return () => { clearTimeout(timer); off(); events.abort(); sound?.dispose(); };
 }

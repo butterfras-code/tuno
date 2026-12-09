@@ -1,3 +1,5 @@
+import { craftPlaybackPlan, createCraftPlayer, TONE_SOUNDS } from './playback.ts';
+import type { ToneSound } from '../../music/tone-sounds.ts';
 import { add, compare, divide, fraction, toNumber } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
 import type { WrittenType } from '../../music/written.ts';
@@ -97,6 +99,33 @@ export function createRhythmCraftView() {
   let drag: DragSession | null = null;
   let suppressDragClick = false;
 
+  let playing: 'blueprint' | 'response' | null = null;
+  let bpm = 80;
+  let sound: ToneSound = 'triangle';
+  const player = createCraftPlayer(() => { playing = null; syncPlayback(); });
+  const blueprintPlay = button('▶', () => { void togglePlayback('blueprint'); });
+  const responsePlay = button('▶', () => { void togglePlayback('response'); });
+  for (const control of [blueprintPlay, responsePlay]) control.classList.add('rc-play');
+  function syncPlayback() {
+    for (const [target, control] of [['blueprint', blueprintPlay], ['response', responsePlay]] as const) {
+      const active = playing === target;
+      control.textContent = active ? '■' : '▶';
+      control.setAttribute('aria-label', `${active ? 'Stop' : 'Play'} ${target}`);
+      control.title = `${active ? 'Stop' : 'Play'} ${target}`;
+      control.setAttribute('aria-pressed', String(active));
+    }
+    responsePlay.disabled = !workspace.events.some(event => event.kind === 'note');
+  }
+  async function togglePlayback(target: 'blueprint' | 'response') {
+    if (playing === target) { player.stop(); return; }
+    const pending = player.play(craftPlaybackPlan(puzzle, target === 'response' ? workspace : undefined), puzzle.meter, bpm, sound);
+    playing = target; syncPlayback();
+    try { await pending; } catch (error) { setStatus(error instanceof Error ? error.message : 'Unable to play audio.', 'error'); }
+  }
+  function stopWhenHidden() { if (document.hidden) player.stop(); }
+  document.addEventListener('visibilitychange', stopWhenHidden);
+  window.addEventListener('pagehide', player.stop);
+
   const node = el('section', 'rc-app');
   node.setAttribute('aria-label', 'Rhythm Craft');
 
@@ -174,6 +203,16 @@ export function createRhythmCraftView() {
 
   const vocabGroup = el('div', 'rc-config-vocab');
   vocabGroup.append(field('Rhythm preset', presetSelect), field('Meter', meterSelect));
+  const toneSelect = select([...TONE_SOUNDS], value => { player.stop(); sound = value as ToneSound; });
+  toneSelect.value = sound;
+  const tempoInput = el('input', 'control');
+  tempoInput.type = 'number'; tempoInput.min = '40'; tempoInput.max = '200'; tempoInput.value = String(bpm);
+  tempoInput.addEventListener('change', () => {
+    player.stop();
+    bpm = Math.min(200, Math.max(40, Number(tempoInput.value) || 80));
+    tempoInput.value = String(bpm);
+  });
+  vocabGroup.append(field('Playback tone', toneSelect), field('Tempo (BPM)', tempoInput));
 
   const elementsFieldset = el('fieldset', 'rc-elements-fieldset');
   elementsFieldset.append(el('legend', 'rc-elements-legend', 'Included elements'));
@@ -255,7 +294,7 @@ export function createRhythmCraftView() {
   blueprintSection.setAttribute('aria-label', 'Target rhythm blueprint');
   const blueprintLabelRow = el('div', 'rc-band-header');
   blueprintLabelRow.append(
-    el('span', 'rc-band-title', 'Target Blueprint'),
+    el('span', 'rc-band-title', 'Target Blueprint'), blueprintPlay,
     el('span', 'rc-band-hint', 'Match timing, dots, ties & expression'),
   );
   const blueprintHost = el('div', 'rc-blueprint-host');
@@ -265,7 +304,7 @@ export function createRhythmCraftView() {
   workspaceSection.setAttribute('aria-label', 'Student notation workspace');
   const workspaceLabelRow = el('div', 'rc-band-header');
   workspaceLabelRow.append(
-    el('span', 'rc-band-title', 'Your Notation'),
+    el('span', 'rc-band-title', 'Your Notation'), responsePlay,
     el('span', 'rc-band-hint', 'Drag or select pieces below, then click slots or placed notes'),
   );
   const workspaceTrack = el('div', 'rc-workspace-track');
@@ -374,6 +413,7 @@ export function createRhythmCraftView() {
   }
 
   function handleNewPuzzle() {
+    player.stop();
     puzzle = generateCraftPuzzle(config);
     workspace = createEmptyWorkspace();
     validation = null;
@@ -385,6 +425,7 @@ export function createRhythmCraftView() {
   }
 
   function handleReset() {
+    player.stop();
     workspace = createEmptyWorkspace();
     validation = null;
     selectedPiece = null;
@@ -425,6 +466,7 @@ export function createRhythmCraftView() {
       setStatus(result.reason, 'error');
       return false;
     }
+    player.stop();
     workspace = result.state;
     validation = null;
     lastAward = null;
@@ -827,6 +869,7 @@ export function createRhythmCraftView() {
   }
 
   function renderAll() {
+    syncPlayback();
     renderMaterials();
     renderBlueprintArea();
     renderWorkspaceArea();
@@ -971,6 +1014,7 @@ export function createRhythmCraftView() {
   });
 
   function onWindowKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape') player.stop();
     if (e.key === 'Escape' && !keyDialog.open && !paletteHost.querySelector(':popover-open')) {
       if (drag) {
         endDragSession();
@@ -995,6 +1039,9 @@ export function createRhythmCraftView() {
   return {
     node,
     dispose() {
+      player.stop();
+      document.removeEventListener('visibilitychange', stopWhenHidden);
+      window.removeEventListener('pagehide', player.stop);
       endDragSession();
       window.removeEventListener('storage', syncProgress);
       window.removeEventListener('resize', positionOpenHelp);

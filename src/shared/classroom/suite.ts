@@ -9,6 +9,7 @@ import squirrelArt from '../../assets/eyes-up-squirrel.svg';
 import { activeRoom, createRoom, remember, namespace, participating, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
 import { confirmClassAction, joinActions } from './dialog.ts';
+import { relayClick } from './relay-click.ts';
 import './suite.css';
 
 const params = new URLSearchParams(location.search);
@@ -253,10 +254,12 @@ function teacherToolbar(
   }
   const badge = el('strong', 'class-answer');
   badge.setAttribute('role', 'status');
+  let click: ReturnType<typeof relayClick> | undefined;
   let promptKey = '';
   let init = false;
   function update(s: View) {
     const mode = s.classMode!;
+    if (!mode.relay && click) { click.dispose(); click = undefined; }
     if (!init) {
       if (mode.relay) showingLive = true;
       document.body.prepend(toolbar, results);
@@ -281,6 +284,7 @@ function teacherToolbar(
     enabled.checked = mode.warmup;
 
     if (mode.relay) {
+      click ??= relayClick(room);
       const relay = mode.relay;
       const ready = s.roster!.filter(seat => seat.connected && relay.ready.includes(seat.name));
       notation.replaceChildren(el('h2', '', 'Class Hot Dog'));
@@ -299,6 +303,7 @@ function teacherToolbar(
         skip.disabled = mode.paused;
         notation.append(el('p', '', 'On deck · ' + relay.next), skip);
       }
+      if (relay.phase !== 'over') notation.append(click.control);
       list.replaceChildren(...s.roster!.map(seat => el('li', '', seat.name + ' · ' + (!seat.connected ? 'Disconnected' :
         relay.phase === 'ready' ? relay.ready.includes(seat.name) ? 'Ready' : 'Getting ready' :
         relay.remaining.includes(seat.name) ? 'Still in' : 'Watching'))));
@@ -346,7 +351,7 @@ function teacherToolbar(
       }
     }
   }
-  return { toolbar, update };
+  return { toolbar, update, dispose() { click?.dispose(); } };
 }
 
 const endedNoticeKey = 'tuno.class.ended-notice';
@@ -397,6 +402,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
   room.subscribe((event) => {
     if (event.kind === 'ended') {
       overlay?.close();
+      teacher?.dispose();
       teacher?.toolbar.remove();
       document.querySelector('.class-round-results')?.remove();
       studentBar?.remove();

@@ -1143,3 +1143,16 @@ body.rc-dragging {
   .rc-app .rc-workshop { grid-template-columns: 1fr; }
   .rc-house-yard { max-width: 170px; }
 }
+
+/* Keep listening beside each heading without adding another toolbar. */
+.rc-band-header .rc-band-hint { margin-left: auto; }
+.rc-band-header .rc-play {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px 10px;
+  flex: 0 0 auto;
+}
+.rc-config-vocab input.control { width: 5.5rem; min-width: 0; }
+@media (max-width: 600px) {
+  .rc-config-vocab input.control { width: 100%; }
+}

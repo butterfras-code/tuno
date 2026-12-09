@@ -49,6 +49,14 @@ async function layouts(p, state) {
 }
 const teacher = await page();
 try {
+  await teacher.addInitScript(() => {
+    window.clicksPlayed = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function(...args) {
+      window.clicksPlayed++;
+      return start.apply(this, args);
+    };
+  });
   await teacher.goto(base);
   await btn(teacher, 'Start class').click();
   const join = await teacher.locator('.suite-menu-body a').getAttribute('href');
@@ -69,7 +77,18 @@ try {
     await teacher.getByText('3 ready · 3 joined').waitFor();
   };
   await launch('assigned');
-  if (!smoke) await Promise.all([layouts(a,'ready'),layouts(teacher,'teacher-ready')]);
+  if (!smoke) {
+    const unblock = btn(display, 'Tap to enable sound');
+    const mute = btn(display, 'Mute projector click');
+    await unblock.or(mute).waitFor();
+    if (await unblock.isVisible()) await unblock.click();
+    await mute.click();
+    await display.reload();
+    await btn(display, 'Enable projector click').click();
+    await mute.waitFor();
+    assert.equal(await a.getByRole('button', {name:/projector click|enable sound/i}).count(), 0);
+    await Promise.all([layouts(a,'ready'),layouts(teacher,'teacher-ready')]);
+  }
   await btn(teacher, 'Start relay').click();
   await a.locator('.class-staff .staff').waitFor();
   const name = await a.evaluate(() => window.view.name);
@@ -117,6 +136,15 @@ try {
     await launch('personal');
     for (const [p, instrument] of [[a,'clarinet'],[b,'trumpet']])
       assert.match(await p.locator('.class-relay p').first().innerText(), new RegExp(instrument,'i'));
+    await display.close();
+    const playClick = btn(teacher, 'Play click on this device');
+    await playClick.click();
+    await btn(teacher, 'Mute click on this device').waitFor();
+    const before = await teacher.evaluate(() => window.clicksPlayed);
+    await btn(teacher, 'Start relay').click();
+    await teacher.waitForFunction(count => window.clicksPlayed >= count + 2, before);
+    await btn(teacher, 'Mute click on this device').click();
+    await playClick.waitFor();
   }
   assert.deepEqual(errors, []);
   console.log('Class Hot Dog relay passed' + (smoke ? ' the deployment smoke.' : ' the classroom rehearsal.'));
