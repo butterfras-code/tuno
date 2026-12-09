@@ -7,8 +7,8 @@ import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
 import QRCode from 'qrcode';
 import squirrelArt from '../../assets/eyes-up-squirrel.svg';
 import { activeRoom, createRoom, remember, namespace, participating, type View } from './connection.ts';
-import { button, el, field, row as controlRow, select } from '../ui/components.ts';
-import { confirmClassAction, joinRoleSelect } from './dialog.ts';
+import { button, el, field, select } from '../ui/components.ts';
+import { confirmClassAction, joinActions } from './dialog.ts';
 import './suite.css';
 
 const params = new URLSearchParams(location.search);
@@ -42,19 +42,12 @@ export function classEntry() {
   input.autocapitalize = 'characters';
   input.autocomplete = 'off';
   input.spellcheck = false;
-  const join = button('Join class', undefined, true);
-  join.type = 'submit';
-  const role = joinRoleSelect();
   form.append(
     el('h2', '', 'Join class'),
     field('Room code', input),
-    field('Join as', role),
-    controlRow(button('Cancel', () => dialog.close()), join),
+    joinActions(form, dialog, 'Join class', projector =>
+      location.assign('/join/?room=' + input.value.toUpperCase() + (projector ? '&display' : ''))),
   );
-  form.onsubmit = (event) => {
-    event.preventDefault();
-    location.assign('/join/?room=' + input.value.toUpperCase() + (role.value === 'projector' ? '&display' : ''));
-  };
   dialog.setAttribute('aria-label', 'Join class');
   dialog.append(form);
   const open = () => {

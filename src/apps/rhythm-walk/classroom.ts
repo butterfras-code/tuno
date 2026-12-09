@@ -1,4 +1,4 @@
-import { confirmClassAction, joinRoleSelect } from '../../shared/classroom/dialog.ts';
+import { confirmClassAction, joinActions } from '../../shared/classroom/dialog.ts';
 import { setClassActivity } from '../../shared/classroom/suite.ts';
 import { button, el, field, row } from '../../shared/ui/components.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
@@ -66,14 +66,12 @@ export function classroomEntry(capture: () => RhythmActivity) {
   input.autocomplete = 'off';
   input.spellcheck = false;
   input.autofocus = true;
-  const submit = button('Join', undefined, true);
-  submit.type = 'submit';
-  const joinRole = joinRoleSelect();
-  form.append(heading, field('Room code (6 characters)', input), field('Join as', joinRole), row(button('Cancel', () => dialog.close()), submit));
-  form.onsubmit = (event) => {
-    event.preventDefault();
-    location.assign(roomUrl(input.value.toUpperCase(), joinRole.value === 'projector' ? '&display' : ''));
-  };
+  form.append(
+    heading,
+    field('Room code (6 characters)', input),
+    joinActions(form, dialog, 'Join', projector =>
+      location.assign(roomUrl(input.value.toUpperCase(), projector ? '&display' : ''))),
+  );
   const open = button('Join room', () => {
     form.reset();
     dialog.showModal();

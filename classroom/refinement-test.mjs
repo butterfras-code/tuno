@@ -39,8 +39,8 @@ async function joinManually(p, code, role) {
   await p.goto(base + '/join/');
   const form = p.getByRole('dialog', {name:'Join class'});
   await form.getByLabel('Room code').fill(code.toLowerCase());
-  await form.getByLabel('Join as').selectOption(role);
-  await button(form,'Join class').click();
+  if (role === 'projector') await button(form,'Join as projector').click();
+  else await form.getByLabel('Room code').press('Enter');
   await p.waitForFunction(role => window.roomView?.role === role, role);
 }
 async function fillCounts(p, exercise) {

@@ -35,7 +35,8 @@
   cursor: pointer;
 }
 .suite-toolbar .control--primary,
-.suite-entry button:first-child,
+.suite-entry > button:first-child,
+.suite-join .control--primary,
 .class-lobby a {
   background: var(--color-accent);
   color: var(--color-surface);
@@ -291,3 +292,6 @@ body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - 3rem); }
   .class-relay[data-role=student] p { margin-block: .25rem; }
   .class-relay[data-role=student] .class-relay-beats { font-size: 2.5rem; line-height: 1.15; }
 }
+
+.class-join-actions { display: grid; justify-items: end; gap: .5rem; }
+.class-join-actions > button.control { border: 0; background: transparent; color: var(--color-accent); text-decoration: underline; min-height: 48px; }

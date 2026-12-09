@@ -1,7 +1,16 @@
-import { button, el, row, select } from '../ui/components.ts';
+import { button, el, row } from '../ui/components.ts';
 
-export function joinRoleSelect() {
-  return select([{value: 'student', label: 'Student'}, {value: 'projector', label: 'Projector'}]);
+export function joinActions(form: HTMLFormElement, dialog: HTMLDialogElement, label: string, join: (projector: boolean) => void) {
+  const student = button(label, undefined, true);
+  const projector = button('Join as projector');
+  student.type = projector.type = 'submit';
+  const actions = el('div', 'class-join-actions');
+  actions.append(row(button('Cancel', () => dialog.close()), student), projector);
+  form.onsubmit = event => {
+    event.preventDefault();
+    join(event.submitter === projector);
+  };
+  return actions;
 }
 
 export function confirmClassAction(title: string, detail: string, action: string) {
