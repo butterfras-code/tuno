@@ -1,4 +1,8 @@
 import type { RelaySettings } from '../../apps/tunotes/arcade-sharing.ts';
+import '../../apps/rhythm-craft/blueprint.css';
+import { renderBlueprint } from '../../apps/rhythm-craft/blueprint.ts';
+import { craftPlaybackPlan, createCraftPlayer } from '../../apps/rhythm-craft/playback.ts';
+import { describeRhythmCraft, hydrateCraftPuzzle, type RhythmCraftActivity } from '../../apps/rhythm-craft/sharing.ts';
 import { classActivities, type ClassActivity } from './activities.ts';
 import { initTheme } from '../theme/state.ts';
 import { describeRules } from '../../apps/tunotes/engine/challenge.ts';
@@ -6,7 +10,7 @@ import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
 import QRCode from 'qrcode';
 import squirrelArt from '../../assets/eyes-up-squirrel.svg';
-import { activeRoom, createRoom, remember, namespace, participating, type View } from './connection.ts';
+import { activeRoom, createRoom, remember, namespace, participating, type RhythmCraftResult, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
 import { confirmClassAction, joinActions } from './dialog.ts';
 import { relayClick } from './relay-click.ts';
@@ -103,7 +107,7 @@ function takeover(role: 'student' | 'projector') {
 // Each app registers its current activity after mounting. The teacher toolbar owns the controls.
 let launchSlot: HTMLElement | undefined;
 let pendingLaunch: { round: string; activity: ClassActivity; status: HTMLElement } | undefined;
-export function setClassActivity(id: ClassActivity | null, capture?: () => unknown) {
+export function setClassActivity(id: ClassActivity | null, capture?: (collective?: boolean) => unknown) {
   const room = activeRoom();
   if (!launchSlot || room?.role !== 'teacher') return;
   launchSlot.replaceChildren();
@@ -121,7 +125,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: () => unkno
   status.setAttribute('role', 'status');
   const launch = async (collective: boolean) => {
     try {
-      const value = capture();
+      const value = capture(collective);
       const target = live && !collective ? 'rhythm-practice' : id;
       const round = room.state?.round;
       if (collective && id === 'hot-dog') {
@@ -136,6 +140,9 @@ export function setClassActivity(id: ClassActivity | null, capture?: () => unkno
             ? notes.ranges[0]!.source.name + ' · ' + notes.ranges[0]!.source.range.join('–')
             : [describeRules(notes.rules), range.value === 'personal' ? 'Student ranges' : notes.ranges[0]!.source.name].join(' · ');
         if (!await confirmClassAction('Start round with class?', detail, 'Start round')) return;
+      } else if (collective && id === 'rhythm-craft') {
+        const craft = value as RhythmCraftActivity;
+        if (!await confirmClassAction('Start round with class?', describeRhythmCraft(craft), 'Start round')) return;
       } else if (room.state?.open && !await confirmClassAction('Replace the current round?',
         'Submissions will close and students will open ' + activity.name + '.', collective ? 'Start round' : 'Send activity')) return;
       const sent = room.send('launch', {
@@ -154,14 +161,16 @@ export function setClassActivity(id: ClassActivity | null, capture?: () => unkno
       status.textContent = (error as Error).message;
     }
   };
-  const both = live || activity.kind === 'notes' || id === 'hot-dog' && room.state?.classMode?.supportsRelay;
+  const both = live || activity.kind === 'notes' || id === 'rhythm-craft' || id === 'hot-dog' && room.state?.classMode?.supportsRelay;
   launchSlot.append(button('Send to class', () => launch(false)));
   if (both) launchSlot.append(button('Start round with class', () => launch(true), true));
   const help = el('details', 'class-action-help');
   const summary = el('summary', '', 'ⓘ');
   summary.setAttribute('aria-label', 'About class actions');
   help.append(summary, el('div', 'suite-menu-body', 'Send to class shares these settings for independent practice.' +
-    (id === 'hot-dog' && both ? ' Start round with class runs one relay. Use my range shares the first player’s selected notes.' : both ? ' Start round with class collects responses.' : '') +
+    (id === 'hot-dog' && both ? ' Start round with class runs one relay. Use my range shares the first player’s selected notes.'
+      : id === 'rhythm-craft' ? ' Start round with class shares this exact puzzle and collects each student’s score.'
+      : both ? ' Start round with class collects responses.' : '') +
     (id === 'practice' ? ' A shared note round always uses your selected range.' : '')));
   launchSlot.append(help, status);
 }
@@ -235,8 +244,23 @@ function teacherToolbar(
   else liveHeading.after(endRound);
   const app = document.querySelector<HTMLElement>('#app, main')!;
   let showingLive = onLive;
+  let craftPlaying = false;
+  let craftPlayBtn: HTMLButtonElement | undefined;
+  const craftPlayer = createCraftPlayer(() => {
+    craftPlaying = false;
+    if (craftPlayBtn) {
+      craftPlayBtn.textContent = 'Play blueprint';
+      craftPlayBtn.setAttribute('aria-pressed', 'false');
+    }
+  });
+  const stopCraftWhenHidden = () => { if (document.hidden) craftPlayer.stop(); };
+  document.addEventListener('visibilitychange', stopCraftWhenHidden);
+  window.addEventListener('pagehide', craftPlayer.stop);
   function choose(show: boolean) {
+    const changed = showingLive !== show;
     showingLive = show;
+    if (!show) craftPlayer.stop();
+    if (changed) window.dispatchEvent(new CustomEvent('class-live-change', { detail: { live: show } }));
     live.setAttribute('aria-pressed', String(show));
     prepare.setAttribute('aria-pressed', String(!show));
     results.hidden = !show || onLive;
@@ -260,6 +284,10 @@ function teacherToolbar(
   function update(s: View) {
     const mode = s.classMode!;
     if (!mode.relay && click) { click.dispose(); click = undefined; }
+    if (mode.mode !== 'rhythm-craft' || !mode.collective) {
+      craftPlayer.stop();
+      craftPlayBtn = undefined;
+    }
     if (!init) {
       if (mode.relay) showingLive = true;
       document.body.prepend(toolbar, results);
@@ -273,6 +301,7 @@ function teacherToolbar(
     choose(showingLive);
     liveHeading.textContent = mode.mode === 'lobby' ? 'Waiting room' : classActivities[mode.mode].name;
     if (mode.mode === 'metronome' && mode.tools) liveHeading.append(' · ' + mode.tools.tempo + ' BPM');
+    if (mode.mode === 'rhythm-craft' && mode.rhythmCraft) liveHeading.append(' · ' + describeRhythmCraft(mode.rhythmCraft));
     liveHeading.hidden = onLive || !!mode.collective;
     notation.hidden = answered.hidden = !mode.collective;
     list.hidden = mode.mode === 'rhythm';
@@ -307,6 +336,73 @@ function teacherToolbar(
       list.replaceChildren(...s.roster!.map(seat => el('li', '', seat.name + ' · ' + (!seat.connected ? 'Disconnected' :
         relay.phase === 'ready' ? relay.ready.includes(seat.name) ? 'Ready' : 'Getting ready' :
         relay.remaining.includes(seat.name) ? 'Still in' : 'Watching'))));
+    } else if (mode.collective && mode.mode === 'rhythm-craft' && mode.rhythmCraft?.puzzle) {
+      const roster = s.roster!;
+      const craft = mode.rhythmCraft;
+      const key = s.round + '/craft';
+      if (key !== promptKey) {
+        craftPlayer.stop();
+        promptKey = key;
+        const sharedPuzzle = hydrateCraftPuzzle(s.round, craft.config, craft.puzzle!);
+        const header = el('div', 'class-craft-header');
+        const playBtn = button('Play blueprint', () => {
+          if (craftPlaying) {
+            craftPlayer.stop();
+            return;
+          }
+          const pending = craftPlayer.play(
+            craftPlaybackPlan(sharedPuzzle),
+            sharedPuzzle.meter,
+            craft.bpm,
+            craft.sound,
+          );
+          craftPlaying = true;
+          playBtn.textContent = 'Stop blueprint';
+          playBtn.setAttribute('aria-pressed', 'true');
+          void pending.catch(() => {
+            craftPlayer.stop();
+          });
+        });
+        playBtn.classList.add('class-craft-play');
+        playBtn.setAttribute('aria-pressed', 'false');
+        craftPlayBtn = playBtn;
+        header.append(el('h2', '', 'Rhythm Craft · ' + describeRhythmCraft(craft)), playBtn);
+        const blueprintWrap = el('div', 'class-craft-blueprint');
+        blueprintWrap.append(renderBlueprint(sharedPuzzle));
+        notation.replaceChildren(header, blueprintWrap);
+      }
+      const submittedCount = roster.filter(seat => seat.submitted).length;
+      const solvedCount = roster.filter(seat => {
+        const r = seat.response;
+        return r && typeof r === 'object' && 'solved' in r && r.solved;
+      }).length;
+      answered.textContent =
+        submittedCount +
+        ' of ' +
+        roster.filter(participating).length +
+        ' submitted' +
+        (submittedCount ? ' · ' + solvedCount + ' solved' : '');
+      list.replaceChildren();
+      for (const seat of roster) {
+        const r = seat.response as RhythmCraftResult | undefined;
+        let detail = 'Still working';
+        if (r && typeof r === 'object') {
+          const pct = r.total > 0 ? Math.round((r.correct / r.total) * 100) : 0;
+          const sec = Math.max(0, Math.round(r.activeMs / 1000));
+          const time = sec >= 60 ? `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s` : `${sec}s`;
+          const tries = r.attempts > 1 ? ` · Try ${r.attempts}` : '';
+          detail = `${r.solved ? '✓ Solved' : 'Submitted'} · ${pct}% (${r.correct}/${r.total}) · ${time}${tries}`;
+        }
+        list.append(
+          el(
+            'li',
+            '',
+            seat.name +
+              ' · ' +
+              (seat.connected === false ? (seat.submitted ? detail + ' · ' : '') + 'Disconnected' : detail),
+          ),
+        );
+      }
     } else if (mode.collective) {
       const p = mode.prompt;
       const roster = s.roster!;
@@ -339,19 +435,28 @@ function teacherToolbar(
         const detail =
           typeof r === 'string' && p
             ? r + (r === p.answer ? ' · Correct' : ' · Incorrect')
-            : r && typeof r === 'object'
+            : r && typeof r === 'object' && 'range' in r
               ? r.range + ' · ' + r.correct + '/' + r.attempts + ' correct'
               : p
                 ? 'Still working'
                 : 'Awaiting result';
         const rules = mode.notes?.rules;
-        const goal = rules?.goal === 'target' && typeof r === 'object' ? ' · Goal ' + r.correct + '/' + rules.target : '';
+        const goal = rules?.goal === 'target' && typeof r === 'object' && 'range' in r ? ' · Goal ' + r.correct + '/' + rules.target : '';
         list.append(el('li', '', seat.name + ' · ' + (seat.connected === false ?
           (seat.submitted ? detail + ' · ' : '') + 'Disconnected' : detail) + goal));
       }
     }
   }
-  return { toolbar, update, dispose() { click?.dispose(); } };
+  return {
+    toolbar,
+    update,
+    dispose() {
+      click?.dispose();
+      craftPlayer.stop();
+      document.removeEventListener('visibilitychange', stopCraftWhenHidden);
+      window.removeEventListener('pagehide', craftPlayer.stop);
+    },
+  };
 }
 
 const endedNoticeKey = 'tuno.class.ended-notice';
@@ -410,14 +515,14 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       projectorControl?.remove();
       panel?.remove();
       const last = room.state?.classMode;
-      const independent = role === 'student' && mounted && !onLive && !last?.collective;
+      const independent = role === 'student' && mounted && !onLive && (!last?.collective || last.mode === 'rhythm-craft');
       if (independent) {
         if (paused) window.dispatchEvent(new Event('class-resume'));
         notice.remove();
         classEndedToast('Class has ended. You can finish your current activity.');
       } else if (role === 'student' && last) {
         sessionStorage.setItem(endedNoticeKey, 'Class has ended. Choose an activity to continue.');
-        location.replace(last.mode === 'rhythm' ? '/rhythm/' : last.collective ? '/notes/' : '/');
+        location.replace(last.mode === 'rhythm' ? '/rhythm/' : last.mode === 'rhythm-craft' ? '/rhythm/?game=rhythm-craft' : last.collective ? '/notes/' : '/');
       } else if (!onLive || !mounted) {
         const root = document.querySelector<HTMLElement>('#app, main');
         if (root) root.hidden = false;

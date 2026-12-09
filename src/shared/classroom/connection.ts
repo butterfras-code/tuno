@@ -4,6 +4,7 @@ import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import type { ToolActivity } from '../../practice/sharing.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
 import type { RhythmActivity } from '../../apps/rhythm-walk/sharing.ts';
+import type { RhythmCraftActivity } from '../../apps/rhythm-craft/sharing.ts';
 import type { YardSettings } from '../../apps/tunotes/yard-sharing.ts';
 import type { nextClassPrompt } from '../../apps/tunotes/class-prompt.ts';
 export interface ChallengeResult {
@@ -13,6 +14,13 @@ export interface ChallengeResult {
   score: number;
   qualified: boolean;
   end: string;
+  activeMs: number;
+}
+export interface RhythmCraftResult {
+  correct: number;
+  total: number;
+  solved: boolean;
+  attempts: number;
   activeMs: number;
 }
 export interface RelayView {
@@ -39,6 +47,7 @@ export interface View {
     revealed?: boolean;
     prompt?: Omit<ReturnType<typeof nextClassPrompt>, 'answer'> & { answer?: string };
     independentRhythm?: RhythmActivity;
+    rhythmCraft?: RhythmCraftActivity;
     notes?: NotesActivity;
     arcade?: unknown;
     tools?: ToolActivity;
@@ -64,8 +73,8 @@ export interface View {
   projector?: string;
   preview?: { id: string; name: string; answer: CountingAnswer };
   projected?: { kind: 'rhythm' | 'expected' | 'answer'; answer?: CountingAnswer };
-  response?: string | ChallengeResult;
-  roster?: { name: string; connected?: boolean; correct?: boolean; submitted: number; response?: string | ChallengeResult }[];
+  response?: string | ChallengeResult | RhythmCraftResult;
+  roster?: { name: string; connected?: boolean; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
 }
 
 export function participating(seat: NonNullable<View['roster']>[number]) {
@@ -190,7 +199,7 @@ class Connection {
     sessionStorage.removeItem(membership);
     const key = namespace(this.code);
     if (this.role === 'student') localStorage.removeItem('uno234.seat.' + key + this.role);
-    for (const suffix of [this.role, 'draft', 'settings', 'attempt']) sessionStorage.removeItem(key + suffix);
+    for (const suffix of [this.role, 'draft', 'settings', 'attempt', 'craft']) sessionStorage.removeItem(key + suffix);
     if (this.state?.classMode) this.state.classMode.paused = false;
     this.emit({ kind: 'ended' });
   }

@@ -1,3 +1,4 @@
+import { activeRoom, namespace, type RhythmCraftResult, type View } from '../../shared/classroom/connection.ts';
 import { craftPlaybackPlan, createCraftPlayer, TONE_SOUNDS } from './playback.ts';
 import type { ToneSound } from '../../music/tone-sounds.ts';
 import { add, compare, divide, fraction, toNumber } from '../../music/fraction.ts';
@@ -27,6 +28,7 @@ import {
   craftPresets,
   getCraftPreset,
   loadCraftConfig,
+  sanitizeCraftConfig,
   saveCraftConfig,
 } from './config.ts';
 import { generateCraftPuzzle } from './generator.ts';
@@ -54,6 +56,13 @@ import {
   renderMaterialIcon,
   zeroMaterials,
 } from './rewards.ts';
+import {
+  captureRhythmCraft,
+  craftPuzzleTotal,
+  hydrateCraftPuzzle,
+  totalMaterialCount,
+  type RhythmCraftActivity,
+} from './sharing.ts';
 import { buildHouse, createProgressStore, progressKey } from './doghouse.ts';
 import { createWorkshop } from './workshop.ts';
 import { pieceMetadata, renderPieceIcon } from './symbols.ts';
@@ -84,24 +93,124 @@ interface DragSession {
   ghost: HTMLElement | null;
 }
 
+export interface RhythmCraftClassroomOptions {
+  readonly room: NonNullable<ReturnType<typeof activeRoom>>;
+  readonly mode?: NonNullable<View['classMode']>;
+  readonly onRoomEnded?: () => void;
+}
+
+interface CraftRoundDraft {
+  readonly round: string;
+  readonly workspace: WorkspaceState;
+  readonly credited: MaterialCounts;
+  readonly attempts: number;
+  readonly submittedDigest?: string;
+  readonly pendingResult?: RhythmCraftResult;
+}
+
 const pct = (value: number) => `${(value / TOTAL_WIDTH) * 100}%`;
 
-export function createRhythmCraftView() {
-  let config: CraftConfig = loadCraftConfig();
+function workspaceDigest(ws: WorkspaceState): string {
+  return JSON.stringify([ws.events, ws.ties]);
+}
+
+function sanitizeMaterials(raw: unknown): MaterialCounts {
+  const base = zeroMaterials();
+  if (!raw || typeof raw !== 'object') return base;
+  const obj = raw as Record<string, unknown>;
+  return {
+    structure: Number.isSafeInteger(obj.structure) && (obj.structure as number) >= 0 ? (obj.structure as number) : 0,
+    detail: Number.isSafeInteger(obj.detail) && (obj.detail as number) >= 0 ? (obj.detail as number) : 0,
+    connectors: Number.isSafeInteger(obj.connectors) && (obj.connectors as number) >= 0 ? (obj.connectors as number) : 0,
+    decor: Number.isSafeInteger(obj.decor) && (obj.decor as number) >= 0 ? (obj.decor as number) : 0,
+  };
+}
+
+function sanitizeWorkspace(raw: unknown): WorkspaceState {
+  if (!raw || typeof raw !== 'object') return createEmptyWorkspace();
+  const obj = raw as Record<string, unknown>;
+  if (!Array.isArray(obj.events) || !Array.isArray(obj.ties) || !Number.isSafeInteger(obj.nextId) || (obj.nextId as number) < 1) {
+    return createEmptyWorkspace();
+  }
+  return {
+    events: obj.events as WorkspaceState['events'],
+    ties: obj.ties as WorkspaceState['ties'],
+    nextId: obj.nextId as number,
+  };
+}
+
+function readCraftDraft(key: string, roundId: string): CraftRoundDraft | null {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(key) ?? 'null') as Partial<CraftRoundDraft> | null;
+    if (!raw || raw.round !== roundId) return null;
+    return {
+      round: roundId,
+      workspace: sanitizeWorkspace(raw.workspace),
+      credited: sanitizeMaterials(raw.credited),
+      attempts: Number.isSafeInteger(raw.attempts) && (raw.attempts as number) >= 0 ? (raw.attempts as number) : 0,
+      ...(typeof raw.submittedDigest === 'string' ? { submittedDigest: raw.submittedDigest } : {}),
+      ...(raw.pendingResult && typeof raw.pendingResult === 'object' ? { pendingResult: raw.pendingResult } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
+  const room = classroom?.room;
+  const classRole = room?.role;
+  const initialMode = classroom?.mode ?? room?.state?.classMode;
+  const initialCraft = initialMode?.mode === 'rhythm-craft' ? initialMode.rhythmCraft : undefined;
+  const persistConfig = !room || classRole === 'teacher';
+  const hideRewards = classRole === 'teacher' || classRole === 'projector';
+  const craftStorageKey = room ? namespace(room.code) + 'craft' : null;
+  const roundId = room?.state?.round ?? '';
+  let synchronizedRound = Boolean(
+    room && (classRole === 'student' || classRole === 'projector') && initialMode?.collective && initialCraft?.puzzle,
+  );
+  let roomEnded = false;
+
+  let config: CraftConfig = initialCraft && classRole !== 'teacher'
+    ? sanitizeCraftConfig(initialCraft.config)
+    : loadCraftConfig();
   const progressStore = createProgressStore();
   let progress = progressStore.read();
-  let puzzle: CraftPuzzle = generateCraftPuzzle(config);
-  let workspace: WorkspaceState = createEmptyWorkspace();
-  let validation: ValidationResult | null = null;
+  let puzzle: CraftPuzzle =
+    synchronizedRound && initialCraft?.puzzle
+      ? hydrateCraftPuzzle('rc-round-' + roundId, config, initialCraft.puzzle)
+      : generateCraftPuzzle(config);
+
+  const restoredDraft =
+    synchronizedRound && classRole === 'student' && craftStorageKey
+      ? readCraftDraft(craftStorageKey, roundId)
+      : null;
+  const serverResponse =
+    synchronizedRound && classRole === 'student'
+      ? (room?.state?.response as RhythmCraftResult | undefined)
+      : undefined;
+
+  let workspace: WorkspaceState = restoredDraft ? restoredDraft.workspace : createEmptyWorkspace();
+  let validation: ValidationResult | null =
+    restoredDraft && restoredDraft.submittedDigest === workspaceDigest(workspace)
+      ? validatePuzzle(puzzle, workspace, 'exact')
+      : null;
   let selectedPiece: PieceKey | null = null;
-  let credited = zeroMaterials();
+  let credited = restoredDraft ? restoredDraft.credited : zeroMaterials();
   let lastAward: MaterialCounts | null = null;
+  let attempts = Math.max(restoredDraft?.attempts ?? 0, serverResponse?.attempts ?? 0);
+  let submittedDigest: string | undefined = restoredDraft?.submittedDigest;
+  let pendingResult: RhythmCraftResult | undefined =
+    restoredDraft?.pendingResult && (!serverResponse || serverResponse.attempts < restoredDraft.pendingResult.attempts)
+      ? restoredDraft.pendingResult
+      : undefined;
+  let lastSentAttempt = 0;
+  let lastSentAt = 0;
   let drag: DragSession | null = null;
   let suppressDragClick = false;
 
   let playing: 'blueprint' | 'response' | null = null;
-  let bpm = 80;
-  let sound: ToneSound = 'triangle';
+  let bpm = initialCraft && classRole !== 'teacher' ? initialCraft.bpm : 80;
+  let sound: ToneSound = initialCraft && classRole !== 'teacher' ? initialCraft.sound : 'triangle';
   const player = createCraftPlayer(() => { playing = null; syncPlayback(); });
   const blueprintPlay = button('▶', () => { void togglePlayback('blueprint'); });
   const responsePlay = button('▶', () => { void togglePlayback('response'); });
@@ -138,7 +247,10 @@ export function createRhythmCraftView() {
   const foremanName = el('span', 'rc-foreman-name', 'Foreman Uno');
   const foremanStatus = el('p', 'rc-foreman-speech');
   foremanStatus.setAttribute('role', 'status');
-  foremanCopy.append(foremanName, foremanStatus);
+  const classReceipt = el('p', 'rc-class-receipt');
+  classReceipt.setAttribute('role', 'status');
+  classReceipt.hidden = true;
+  foremanCopy.append(foremanName, foremanStatus, classReceipt);
   foremanWrap.append(unoArt, foremanCopy);
 
   const materialsGrid = el('div', 'rc-materials');
@@ -385,11 +497,101 @@ export function createRhythmCraftView() {
     renderMaterials();
     workshop.update(progress, config.elements, built);
   });
-  workshop.update(progress, config.elements);
+  if (hideRewards) {
+    materialsGrid.hidden = true;
+    blueprintValue.hidden = true;
+    workshop.node.hidden = true;
+  } else {
+    workshop.update(progress, config.elements);
+  }
   node.append(hud, configCard, stage, dock, workshop.node, keyDialog);
 
+  function saveRoundDraft() {
+    if (!synchronizedRound || classRole !== 'student' || !craftStorageKey) return;
+    try {
+      const draft: CraftRoundDraft = {
+        round: roundId,
+        workspace,
+        credited,
+        attempts,
+        ...(submittedDigest !== undefined ? { submittedDigest } : {}),
+        ...(pendingResult ? { pendingResult } : {}),
+      };
+      sessionStorage.setItem(craftStorageKey, JSON.stringify(draft));
+    } catch { /* Solo / memory fallback when storage is unavailable. */ }
+  }
+
+  function clearRoundDraft() {
+    if (!craftStorageKey) return;
+    try { sessionStorage.removeItem(craftStorageKey); } catch { /* Ignore storage errors. */ }
+  }
+
+  function computeActiveMs(): number {
+    const state = room?.state;
+    const cm = state?.classMode;
+    if (!room || !cm) return 0;
+    const raw = cm.activeMs + (cm.paused ? 0 : Math.max(0, Date.now() - room.receivedAt));
+    return Math.min(8 * 3600_000, Math.max(0, Math.round(raw)));
+  }
+
+  function syncClassReceipt() {
+    if (!synchronizedRound || classRole !== 'student' || roomEnded) {
+      classReceipt.hidden = true;
+      classReceipt.textContent = '';
+      return;
+    }
+    classReceipt.hidden = false;
+    const state = room?.state;
+    const serverRes = state?.response as RhythmCraftResult | undefined;
+    if (pendingResult) {
+      if (!room?.connected) {
+        classReceipt.textContent = 'Draft saved locally. Reconnecting to submit score…';
+      } else if (state?.classMode?.paused) {
+        classReceipt.textContent = 'Paused for Eyes up. Your score will submit when class resumes.';
+      } else {
+        classReceipt.textContent = 'Submitting score…';
+      }
+      return;
+    }
+    if (serverRes && typeof serverRes === 'object') {
+      const pctScore = serverRes.total > 0 ? Math.round((serverRes.correct / serverRes.total) * 100) : 0;
+      classReceipt.textContent = serverRes.solved
+        ? `Score submitted · 100% (${serverRes.correct}/${serverRes.total})`
+        : `Score submitted · ${pctScore}% (${serverRes.correct}/${serverRes.total}) — keep refining or wait for the next round.`;
+      return;
+    }
+    classReceipt.textContent = 'Round open · Build the rhythm and press Submit to send your score.';
+  }
+
+  function flushPendingResult() {
+    if (!synchronizedRound || classRole !== 'student' || !room || !pendingResult || roomEnded) return;
+    const state = room.state;
+    if (!room.connected || !state || state.round !== roundId || state.classMode?.paused) return;
+    if (lastSentAttempt === pendingResult.attempts && Date.now() - lastSentAt < 1500) return;
+    if (room.send('craftResult', { round: roundId, result: pendingResult })) {
+      lastSentAttempt = pendingResult.attempts;
+      lastSentAt = Date.now();
+    }
+  }
+
+  function syncClassControls() {
+    const locked = synchronizedRound && !roomEnded;
+    newPuzzleBtn.hidden = locked;
+    presetSelect.disabled = locked;
+    meterSelect.disabled = locked;
+    for (const spec of elementSpecs) {
+      if (!spec.locked) elementInputs.get(spec.key)!.disabled = locked;
+    }
+    if (classRole === 'projector') {
+      configCard.hidden = locked;
+      workspaceSection.hidden = locked;
+      paletteHost.inert = locked;
+    }
+    syncClassReceipt();
+  }
+
   function syncProgress(event: StorageEvent) {
-    if (event.key !== progressKey && event.key !== null) return;
+    if (hideRewards || (event.key !== progressKey && event.key !== null)) return;
     progress = progressStore.read();
     lastAward = null;
     renderMaterials();
@@ -403,9 +605,10 @@ export function createRhythmCraftView() {
   }
 
   function applyConfig(next: CraftConfig) {
+    if (synchronizedRound) return;
     config = next;
-    workshop.update(progress, config.elements);
-    saveCraftConfig(config);
+    if (!hideRewards) workshop.update(progress, config.elements);
+    if (persistConfig) saveCraftConfig(config);
     presetSelect.value = config.presetId;
     syncMeterSelect();
     for (const [k, input] of elementInputs) input.checked = config.elements[k];
@@ -413,6 +616,7 @@ export function createRhythmCraftView() {
   }
 
   function handleNewPuzzle() {
+    if (synchronizedRound) return;
     player.stop();
     puzzle = generateCraftPuzzle(config);
     workspace = createEmptyWorkspace();
@@ -430,6 +634,7 @@ export function createRhythmCraftView() {
     validation = null;
     selectedPiece = null;
     lastAward = null;
+    saveRoundDraft();
     setStatus('Workspace cleared — all pieces returned to the palette.');
     renderAll();
   }
@@ -438,6 +643,13 @@ export function createRhythmCraftView() {
     const result = validatePuzzle(puzzle, workspace, 'exact');
     validation = result;
     selectedPiece = null;
+
+    if (hideRewards) {
+      lastAward = null;
+      setStatus(result.summary, result.ok ? 'success' : 'error');
+      renderAll();
+      return;
+    }
 
     const gained = { ...zeroMaterials() };
     const gains: string[] = [];
@@ -456,6 +668,25 @@ export function createRhythmCraftView() {
         workshop.update(progress, config.elements);
       });
     }
+    if (synchronizedRound && classRole === 'student' && !roomEnded) {
+      const digest = workspaceDigest(workspace);
+      if (attempts === 0 || digest !== submittedDigest) {
+        attempts += 1;
+        submittedDigest = digest;
+        const total = craftPuzzleTotal(puzzle);
+        const correct = Math.min(total, totalMaterialCount(result.earned));
+        pendingResult = {
+          correct,
+          total,
+          solved: result.ok,
+          attempts,
+          activeMs: computeActiveMs(),
+        };
+      }
+      saveRoundDraft();
+      flushPendingResult();
+      syncClassReceipt();
+    }
     const feedback = gains.length ? gains.join(', ') + '. ' : '';
     setStatus(feedback + result.summary, result.ok ? 'success' : gains.length ? 'neutral' : 'error');
     renderAll();
@@ -470,6 +701,7 @@ export function createRhythmCraftView() {
     workspace = result.state;
     validation = null;
     lastAward = null;
+    saveRoundDraft();
     if (successNote) setStatus(successNote);
     else setStatus(`Placed! ${totalRemainingPieces(puzzle, workspace)} pieces remaining.`);
 
@@ -1026,19 +1258,73 @@ export function createRhythmCraftView() {
     }
   }
 
+  function onClassPause() {
+    player.stop();
+  }
+
+  function onClassLiveChange(event: Event) {
+    const detail = (event as CustomEvent<{ live: boolean }>).detail;
+    if (detail?.live) player.stop();
+  }
+
   window.addEventListener('resize', positionOpenHelp);
   window.addEventListener('scroll', positionOpenHelp, true);
   window.addEventListener('pointermove', onWindowPointerMove);
   window.addEventListener('pointerup', onWindowPointerUp);
   window.addEventListener('pointercancel', endDragSession);
   window.addEventListener('keydown', onWindowKeyDown);
+  window.addEventListener('class-pause', onClassPause);
+  window.addEventListener('class-live-change', onClassLiveChange);
 
-  setStatus('Match the blueprint. Submit anytime to earn materials for correct pieces.');
+  const unsubscribeRoom = room?.subscribe(event => {
+    if (event.kind === 'ended') {
+      roomEnded = true;
+      synchronizedRound = false;
+      pendingResult = undefined;
+      lastSentAttempt = 0;
+      clearRoundDraft();
+      syncClassControls();
+      classroom?.onRoomEnded?.();
+      return;
+    }
+    if (event.kind === 'notice') {
+      lastSentAttempt = 0;
+      syncClassReceipt();
+      return;
+    }
+    const serverRes = event.state.response as RhythmCraftResult | undefined;
+    if (pendingResult && serverRes && serverRes.attempts >= pendingResult.attempts) {
+      pendingResult = undefined;
+      lastSentAttempt = 0;
+      saveRoundDraft();
+    }
+    flushPendingResult();
+    syncClassReceipt();
+  });
+
+  if (classRole === 'teacher') {
+    setStatus('Choose puzzle settings, then Send to class or Start round with class.');
+  } else if (classRole === 'projector') {
+    setStatus(
+      synchronizedRound
+        ? 'Match the blueprint on your device.'
+        : 'Independent practice with the teacher’s settings.',
+    );
+  } else if (synchronizedRound && validation) {
+    setStatus(validation.summary, validation.ok ? 'success' : 'error');
+  } else {
+    setStatus('Match the blueprint. Submit anytime to earn materials for correct pieces.');
+  }
+  syncClassControls();
   renderAll();
 
   return {
     node,
+    capture(collective = false): RhythmCraftActivity {
+      return captureRhythmCraft(config, bpm, sound, collective ? puzzle : undefined);
+    },
     dispose() {
+      unsubscribeRoom?.();
       player.stop();
       document.removeEventListener('visibilitychange', stopWhenHidden);
       window.removeEventListener('pagehide', player.stop);
@@ -1050,6 +1336,8 @@ export function createRhythmCraftView() {
       window.removeEventListener('pointerup', onWindowPointerUp);
       window.removeEventListener('pointercancel', endDragSession);
       window.removeEventListener('keydown', onWindowKeyDown);
+      window.removeEventListener('class-pause', onClassPause);
+      window.removeEventListener('class-live-change', onClassLiveChange);
       if (keyDialog.open) keyDialog.close();
     },
   };

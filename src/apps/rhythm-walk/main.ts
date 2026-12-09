@@ -18,6 +18,7 @@ import '../../shared/ui/fonts.css';
 import '../count-writing/styles.css';
 import './styles.css';
 import './workspace.css';
+import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
 import { button, el, field, select } from '../../shared/ui/components.ts';
 import { createRhythmCraftView } from '../rhythm-craft/view.ts';
@@ -43,15 +44,31 @@ import { classroomEntry, openClassroom, preparing, pendingKey } from './classroo
 async function startRhythm() {
 if (openClassroom()) return;
 if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
+  const room = activeRoom();
   document.title = 'Rhythm Craft · Play Time';
   const app = document.querySelector<HTMLElement>('#app')!;
   const main = el('main', 'rhythm-app rhythm-craft-shell');
   main.id = 'rhythm-craft';
+  if (room) main.dataset.classRole = room.role;
   const header = createAppHeader('Rhythm Craft', 'Uno’s rhythm construction site', { label: '← Play Time', href: '/arcade/' });
+  const backLink = header.querySelector<HTMLAnchorElement>('a');
+  if (room && room.role !== 'teacher' && backLink) backLink.hidden = true;
   const offlineStatus = el('p', 'small');
   offlineStatus.id = 'offline-status';
   prepareOffline(offlineStatus, { id: 'rhythm', name: 'Uno234' }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
-  const game = createRhythmCraftView();
+  const game = createRhythmCraftView(
+    room
+      ? {
+          room,
+          mode: room.state?.classMode,
+          onRoomEnded: () => {
+            delete main.dataset.classRole;
+            if (backLink) backLink.hidden = false;
+          },
+        }
+      : undefined,
+  );
+  if (room?.role === 'teacher') setClassActivity('rhythm-craft', game.capture);
   const footer = createAppFooter({ app: { id: 'rhythm', name: 'Uno234' }, status: offlineStatus });
   main.append(header, game.node, footer);
   app.append(main);

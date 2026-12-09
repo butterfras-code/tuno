@@ -7,9 +7,12 @@ const notesArcadeActivities = {
   'yard-sweeper': { name: 'Yard Sweeper', path: '/notes/?game=yard-sweeper', kind: 'arcade', personalRanges: false },
   'yard-guard': { name: 'Yard Guard', path: '/notes/?game=yard-guard', kind: 'yard', personalRanges: true },
 } as const;
+const rhythmCraftActivity = {
+  'rhythm-craft': { name: 'Rhythm Craft', path: '/rhythm/?game=rhythm-craft', kind: 'rhythmCraft', personalRanges: false },
+} as const;
 export const arcadeActivities = {
   ...notesArcadeActivities,
-  'rhythm-craft': { name: 'Rhythm Craft', path: '/rhythm/?game=rhythm-craft' },
+  ...rhythmCraftActivity,
 } as const;
 export type ArcadeActivity = keyof typeof arcadeActivities;
 export function isNotesArcadeActivity(id: string | null): id is keyof typeof notesArcadeActivities {
@@ -20,6 +23,7 @@ export const classActivities = {
   practice: { name: 'tuNotes Practice', path: '/notes/', kind: 'notes', personalRanges: true },
   challenge: { name: 'tuNotes Challenge', path: '/notes/', kind: 'notes', personalRanges: true },
   ...notesArcadeActivities,
+  ...rhythmCraftActivity,
   'rhythm-practice': { name: 'Uno234', path: '/rhythm/', kind: 'independentRhythm', personalRanges: false },
   rhythm: { name: 'Uno234', path: '/rhythm/', kind: 'live', personalRanges: false },
   tuner: { name: 'Tuner', path: toolPaths.tuner, kind: 'tools', personalRanges: false },

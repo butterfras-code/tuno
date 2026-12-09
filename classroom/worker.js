@@ -8,6 +8,7 @@ import { notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { toolAdapter } from '../src/practice/sharing.ts';
 import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
+import { craftPuzzleTotal, rhythmCraftAdapter } from '../src/apps/rhythm-craft/sharing.ts';
 import { evaluateAnswer } from '../src/music/counting/answer.ts';
 import { buildCountingPlan } from '../src/music/counting/plan.ts';
 import { record } from '../src/shared/sharing/activity-link.ts';
@@ -181,7 +182,7 @@ export class Room {
       activeMs: s.startedAt ? (s.pausedAt ?? common.now) - s.startedAt - s.pauseTotal : 0,
       showJoin: !!s.showJoin, mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
       ...(s.mode === 'yard-guard' ? { yard: s.yard, rangePolicy: s.rangePolicy } : {}),
-      ...(s.settings && (actor.role !== 'projector' || !s.collective || s.mode === 'challenge') ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
+      ...(s.settings && (actor.role !== 'projector' || !s.collective || s.mode === 'challenge' || s.mode === 'rhythm-craft') ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
     };
     if (actor.role === 'projector') return { ...common, projected: s.projected };
     if (actor.role === 'teacher')
@@ -308,6 +309,36 @@ export class Room {
         }
         this.query('UPDATE seats SET answer=? WHERE name=? AND answer IS NULL', JSON.stringify(response), a.name);
         this.broadcast(s, other => other.role === 'teacher' || other.name === a.name);
+        return;
+      }
+      if (a.role === 'student' && cmd.action === 'craftResult') {
+        requireValue(s.collective && !s.paused && s.mode === 'rhythm-craft' && s.settings?.puzzle);
+        const response = record(cmd.result, ['correct', 'total', 'solved', 'attempts', 'activeMs']);
+        const expectedTotal = craftPuzzleTotal(s.settings.puzzle);
+        requireValue(
+          Number.isSafeInteger(response.correct) &&
+            response.correct >= 0 &&
+            response.correct <= expectedTotal &&
+            response.total === expectedTotal &&
+            typeof response.solved === 'boolean' &&
+            (!response.solved || response.correct === expectedTotal) &&
+            Number.isSafeInteger(response.attempts) &&
+            response.attempts >= 1 &&
+            response.attempts <= 1000 &&
+            Number.isFinite(response.activeMs) &&
+            response.activeMs >= 0 &&
+            response.activeMs <= lifetime,
+        );
+        const current = this.query('SELECT answer FROM seats WHERE name=?', a.name)[0];
+        const existing = current?.answer ? JSON.parse(current.answer) : null;
+        if (!existing || response.attempts > existing.attempts) {
+          this.query(
+            'UPDATE seats SET answer=?,revision=revision+1 WHERE name=?',
+            JSON.stringify(response),
+            a.name,
+          );
+          this.broadcast(s, (other) => other.role === 'teacher' || other.name === a.name);
+        }
         return;
       }
       if (a.role === 'student' && cmd.action === 'submit') {
@@ -462,6 +493,17 @@ export class Room {
                 const settings = toolAdapter.validate(cmd.settings);
                 requireValue(settings.focus === cmd.activity);
                 Object.assign(s, newRound(null, cmd.activity), { settings });
+                break;
+              }
+              case 'rhythmCraft': {
+                const settings = rhythmCraftAdapter.validate(cmd.settings);
+                if (cmd.collective === true) {
+                  requireValue(Boolean(settings.puzzle));
+                  Object.assign(s, newRound(null, cmd.activity), { settings, collective: true });
+                } else {
+                  const { puzzle: _omit, ...configOnly } = settings;
+                  Object.assign(s, newRound(null, cmd.activity), { settings: configOnly });
+                }
                 break;
               }
             }

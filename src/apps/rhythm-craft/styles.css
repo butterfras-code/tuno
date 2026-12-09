@@ -325,128 +325,7 @@ main.rhythm-craft-shell {
   color: var(--color-muted);
 }
 
-/* --- Graphical Blueprint SVG --- */
-.rc-blueprint-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.rc-bp-paper {
-  fill: color-mix(in srgb, var(--color-teal) 9%, var(--color-surface));
-  stroke: color-mix(in srgb, var(--color-teal) 30%, var(--color-line));
-  stroke-width: 2;
-}
-
-html[data-theme='fireside'] .rc-bp-paper {
-  fill: color-mix(in srgb, var(--color-cream) 36%, var(--color-surface));
-  stroke: var(--color-line);
-}
-
-.rc-bp-measure-box {
-  fill: color-mix(in srgb, var(--color-surface) 84%, transparent);
-  stroke: color-mix(in srgb, var(--color-teal) 24%, var(--color-line));
-  stroke-width: 1.5;
-}
-
-.rc-bp-axis-label {
-  font: 800 10.5px/1 var(--font-heading);
-  letter-spacing: 0.14em;
-  fill: var(--color-accent);
-}
-
-.rc-bp-axis-line,
-.rc-bp-axis-arrow,
-.rc-bp-axis-tick {
-  stroke: var(--color-accent);
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.rc-bp-measure-label {
-  font: 800 12px/1 var(--font-heading);
-  fill: var(--color-teal);
-  letter-spacing: 0.03em;
-}
-
-.rc-bp-beat-num {
-  font: 700 12px/1 var(--font-heading);
-  fill: var(--color-muted);
-}
-
-.rc-bp-beat-line {
-  stroke: color-mix(in srgb, var(--color-teal) 28%, var(--color-line));
-  stroke-width: 1.25;
-}
-
-.rc-bp-sub-line {
-  stroke: color-mix(in srgb, var(--color-line) 65%, transparent);
-  stroke-width: 1;
-  stroke-dasharray: 2 3;
-}
-
-.rc-bp-barline {
-  stroke: var(--color-ink);
-  stroke-width: 3;
-}
-
-.rc-bp-dyn-guide-line {
-  stroke: color-mix(in srgb, var(--color-accent) 32%, transparent);
-  stroke-width: 1;
-  stroke-dasharray: 4 4;
-}
-
-.rc-bp-note {
-  fill: var(--color-teal);
-  stroke: color-mix(in srgb, var(--color-teal) 60%, black);
-  stroke-width: 2;
-}
-
-.rc-bp-note-cap {
-  fill: color-mix(in srgb, white 26%, var(--color-teal));
-}
-
-.rc-bp-note-cap-stroke {
-  fill: none;
-  stroke: color-mix(in srgb, white 26%, var(--color-teal));
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  pointer-events: none;
-}
-
-.rc-bp-rest {
-  stroke: var(--color-muted);
-  stroke-width: 2;
-  stroke-dasharray: 5 4;
-}
-
-.rc-bp-staccato-fill {
-  fill: var(--color-teal);
-}
-
-.rc-bp-staccato-slot {
-  fill: none;
-  stroke: color-mix(in srgb, var(--color-teal) 60%, black);
-  stroke-width: 2;
-}
-
-.rc-bp-tie-plate {
-  fill: #f2c14e;
-  stroke: #81591c;
-  stroke-width: 1;
-}
-
-.rc-bp-tie-rivet {
-  fill: #664818;
-}
-
-.rc-bp-mismatch {
-  fill: color-mix(in srgb, var(--color-feedback-revise) 18%, transparent);
-  stroke: var(--color-feedback-revise);
-  stroke-width: 2.5;
-  stroke-dasharray: 5 3;
-}
+/* Blueprint SVG styles live in ./blueprint.css so shared classroom views can reuse them. */
 
 /* --- Student Notation Workspace --- */
 .rc-workspace-track {
@@ -1155,4 +1034,21 @@ body.rc-dragging {
 .rc-config-vocab input.control { width: 5.5rem; min-width: 0; }
 @media (max-width: 600px) {
   .rc-config-vocab input.control { width: 100%; }
+}
+
+/* Classroom receipt line inside Foreman HUD and projector read-only layout */
+.rc-class-receipt {
+  margin: 2px 0 0;
+  font: 600 12.5px/1.25 var(--font-body);
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.rc-class-receipt[hidden],
+.rc-class-receipt:empty {
+  display: none;
+}
+
+main.rhythm-craft-shell[data-class-role='projector'] .rc-piece {
+  cursor: default;
 }
