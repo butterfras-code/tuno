@@ -66,6 +66,32 @@ try {
   assert.ok(await foremanArt.isVisible());
   assert.equal(await foremanArt.getAttribute('src'), cardArtSrc, 'Rhythm Craft reuses its Arcade card pixel art');
 
+  // Playback is explicit, exclusive, stoppable, and unavailable for an empty response.
+  const playBlueprint = page.getByRole('button', { name: 'Play blueprint', exact: true });
+  const playResponse = page.getByRole('button', { name: 'Play response', exact: true });
+  assert.ok(await playResponse.isDisabled());
+  const tones = page.getByLabel('Playback tone');
+  assert.deepEqual(await tones.locator('option').allTextContents(), ['Sine', 'Triangle', 'Rich', 'Sweet', 'Clear']);
+  await playBlueprint.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Stop blueprint', exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await playBlueprint.waitFor();
+
+  const tempo = page.getByLabel('Tempo (BPM)');
+  const beforeAudioSettings = await page.locator('.rc-blueprint-svg').innerHTML();
+  await tones.selectOption('sweet');
+  await tempo.fill('200');
+  await tempo.dispatchEvent('change');
+  assert.equal(await page.locator('.rc-blueprint-svg').innerHTML(), beforeAudioSettings, 'Audio settings retain the puzzle');
+  await playBlueprint.click();
+  await page.getByRole('button', { name: 'Stop blueprint', exact: true }).waitFor();
+  await playBlueprint.waitFor();
+  await playBlueprint.click();
+  await tempo.fill('80');
+  await tempo.dispatchEvent('change');
+  await playBlueprint.waitFor();
+
   // 2. Test Blueprint Key dialog open / viewport containment / Escape focus restore
   const keyBtn = page.getByRole('button', { name: 'Blueprint Key' });
   await keyBtn.click();
@@ -113,6 +139,13 @@ try {
   assert.equal(await page.locator('.rc-placed').count(), 1, 'Pointer drag-and-drop placed piece');
   assert.notEqual(await firstNotePiece.locator('.rc-piece-count').textContent(), firstCountBefore);
 
+  await playResponse.click();
+  await page.getByRole('button', { name: 'Stop response', exact: true }).waitFor();
+  await playBlueprint.click();
+  await page.getByRole('button', { name: 'Stop blueprint', exact: true }).waitFor();
+  assert.equal(await playResponse.getAttribute('aria-pressed'), 'false');
+  await page.getByRole('button', { name: 'Stop blueprint', exact: true }).click();
+
   // 4b. Submit incomplete puzzle and keep any earned credit after reset
   await page.getByRole('button', { name: 'Submit' }).click();
   assert.match(await page.locator('.rc-foreman-speech').textContent(), /Not quite yet/);
@@ -133,9 +166,12 @@ try {
   await page.keyboard.press('Delete');
   assert.equal(await page.locator('.rc-placed').count(), 1, 'Delete key returns placed piece to palette');
 
-  // 4d. Reset returns remaining piece
+  // 4d. Reset returns remaining piece and stops response audio
+  await playResponse.click();
   await page.getByRole('button', { name: 'Reset' }).click();
   assert.equal(await page.locator('.rc-placed').count(), 0);
+  assert.ok(await playResponse.isDisabled());
+  assert.equal(await playResponse.getAttribute('aria-pressed'), 'false');
   assert.equal(await page.locator(`.rc-piece[data-piece-key="${firstPieceKey}"] .rc-piece-count`).textContent(), firstCountBefore);
 
   // 5. Deterministic mismatch highlight check + full solve + material rewards on Uno1 with Dynamics & Articulations
@@ -499,6 +535,8 @@ try {
       scroller.scrollLeft = 0;
       return fits;
     });
+    await playBlueprint.click();
+    await page.getByRole('button', { name: 'Stop blueprint', exact: true }).click();
     assert.ok(controlsFit, `${profile.id}: workspace actions stay visible under the staff at Measure 2`);
     if (primaryViewports.some(p => p.id === profile.id)) {
       await page.screenshot({ path: `${out}/${profile.id}.png` });
