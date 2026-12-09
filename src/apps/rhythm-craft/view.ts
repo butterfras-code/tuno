@@ -3,6 +3,7 @@ import { craftPlaybackPlan, createCraftPlayer, TONE_SOUNDS } from './playback.ts
 import type { ToneSound } from '../../music/tone-sounds.ts';
 import { add, compare, divide, fraction, toNumber } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
+import { deriveScore } from '../../music/score.ts';
 import type { WrittenType } from '../../music/written.ts';
 import { createArcadeArtwork } from '../../shared/ui/arcade-artwork.ts';
 import { button, el, field, select } from '../../shared/ui/components.ts';
@@ -24,16 +25,21 @@ import {
   type MarkRect,
 } from './staff.ts';
 import {
-  compatibleMeters,
-  craftPresets,
+  craftConfigForPreset,
   getCraftPreset,
   loadCraftConfig,
+  loadCraftEntryState,
+  markWalkthroughDismissed,
   sanitizeCraftConfig,
   saveCraftConfig,
+  saveCraftEntryState,
+  type CraftEntryState,
 } from './config.ts';
+import { createBuildPicker, createLevelPicker, createWalkthroughPanel } from './entry.ts';
 import { generateCraftPuzzle } from './generator.ts';
 import {
   createEmptyWorkspace,
+  eventPieceKey,
   formatBeatPosition,
   placedEventDuration,
   remainingPieceCounts,
@@ -41,8 +47,6 @@ import {
   totalRemainingPieces,
   type ArticulationMark,
   type CraftConfig,
-  type CraftElementsConfig,
-  type CraftMeterChoice,
   type CraftPresetId,
   type CraftPuzzle,
   type DynamicMark,
@@ -63,8 +67,15 @@ import {
   totalMaterialCount,
   type RhythmCraftActivity,
 } from './sharing.ts';
-import { createProgressStore, progressKey, upgradePath } from './crafting.ts';
-import { createWorkshop } from './workshop.ts';
+import {
+  craftPathIds,
+  createProgressStore,
+  getItemLevel,
+  progressKey,
+  upgradePath,
+  type CraftPathId,
+} from './crafting.ts';
+import { createBuildGoalBar, type WorkshopUpgradeNotice } from './workshop.ts';
 import { pieceMetadata, renderPieceIcon } from './symbols.ts';
 import { validatePuzzle, type ValidationResult } from './validator.ts';
 import {
@@ -82,6 +93,8 @@ import {
   removeTie,
   type WorkspaceMutationResult,
 } from './workspace-state.ts';
+
+type EntryStep = 'level' | 'build' | 'workspace';
 
 interface DragSession {
   readonly source: 'palette' | 'placed';
@@ -104,6 +117,7 @@ interface CraftRoundDraft {
   readonly workspace: WorkspaceState;
   readonly credited: MaterialCounts;
   readonly attempts: number;
+  readonly buildGoal?: CraftPathId;
   readonly submittedDigest?: string;
   readonly pendingResult?: RhythmCraftResult;
 }
@@ -143,11 +157,13 @@ function readCraftDraft(key: string, roundId: string): CraftRoundDraft | null {
   try {
     const raw = JSON.parse(sessionStorage.getItem(key) ?? 'null') as Partial<CraftRoundDraft> | null;
     if (!raw || raw.round !== roundId) return null;
+    const buildGoal = craftPathIds.includes(raw.buildGoal as CraftPathId) ? raw.buildGoal : undefined;
     return {
       round: roundId,
       workspace: sanitizeWorkspace(raw.workspace),
       credited: sanitizeMaterials(raw.credited),
       attempts: Number.isSafeInteger(raw.attempts) && (raw.attempts as number) >= 0 ? (raw.attempts as number) : 0,
+      ...(buildGoal ? { buildGoal } : {}),
       ...(typeof raw.submittedDigest === 'string' ? { submittedDigest: raw.submittedDigest } : {}),
       ...(raw.pendingResult && typeof raw.pendingResult === 'object' ? { pendingResult: raw.pendingResult } : {}),
     };
@@ -170,15 +186,28 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   );
   let roomEnded = false;
 
+  const isClassroomPresetLocked = () => Boolean(room && classRole === 'student' && initialCraft && !roomEnded);
+
+  const prevScrollRestoration =
+    typeof history !== 'undefined' && 'scrollRestoration' in history
+      ? history.scrollRestoration
+      : null;
+  if (prevScrollRestoration !== null) {
+    history.scrollRestoration = 'manual';
+  }
+
+  let entryState: CraftEntryState = loadCraftEntryState();
+  const savedConfig = loadCraftConfig();
   let config: CraftConfig = initialCraft && classRole !== 'teacher'
     ? sanitizeCraftConfig(initialCraft.config)
-    : loadCraftConfig();
+    : craftConfigForPreset(
+        classRole === 'teacher'
+          ? savedConfig.presetId
+          : (entryState.presetId ?? savedConfig.presetId),
+      );
+
   const progressStore = createProgressStore();
   let progress = progressStore.read();
-  let puzzle: CraftPuzzle =
-    synchronizedRound && initialCraft?.puzzle
-      ? hydrateCraftPuzzle('rc-round-' + roundId, config, initialCraft.puzzle)
-      : generateCraftPuzzle(config);
 
   const restoredDraft =
     synchronizedRound && classRole === 'student' && craftStorageKey
@@ -188,6 +217,25 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     synchronizedRound && classRole === 'student'
       ? (room?.state?.response as RhythmCraftResult | undefined)
       : undefined;
+
+  let activeGoalPath: CraftPathId = restoredDraft?.buildGoal ?? entryState.buildGoal ?? 'house';
+  let step: EntryStep =
+    classRole === 'teacher' || classRole === 'projector'
+      ? 'workspace'
+      : classRole === 'student' && initialCraft
+        ? restoredDraft?.buildGoal
+          ? 'workspace'
+          : 'build'
+        : 'level';
+  let hasEnteredWorkspace = step === 'workspace';
+  let lastRenderedStep: EntryStep | null = null;
+  let walkthroughOpen = false;
+  let justBuilt: WorkshopUpgradeNotice | undefined;
+
+  let puzzle: CraftPuzzle =
+    synchronizedRound && initialCraft?.puzzle
+      ? hydrateCraftPuzzle('rc-round-' + roundId, config, initialCraft.puzzle)
+      : generateCraftPuzzle(config);
 
   let workspace: WorkspaceState = restoredDraft ? restoredDraft.workspace : createEmptyWorkspace();
   let validation: ValidationResult | null =
@@ -215,6 +263,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   const blueprintPlay = button('▶', () => { void togglePlayback('blueprint'); });
   const responsePlay = button('▶', () => { void togglePlayback('response'); });
   for (const control of [blueprintPlay, responsePlay]) control.classList.add('rc-play');
+
   function syncPlayback() {
     for (const [target, control] of [['blueprint', blueprintPlay], ['response', responsePlay]] as const) {
       const active = playing === target;
@@ -225,12 +274,14 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     }
     responsePlay.disabled = !workspace.events.some(event => event.kind === 'note');
   }
+
   async function togglePlayback(target: 'blueprint' | 'response') {
     if (playing === target) { player.stop(); return; }
     const pending = player.play(craftPlaybackPlan(puzzle, target === 'response' ? workspace : undefined), puzzle.meter, bpm, sound);
     playing = target; syncPlayback();
     try { await pending; } catch (error) { setStatus(error instanceof Error ? error.message : 'Unable to play audio.', 'error'); }
   }
+
   function stopWhenHidden() { if (document.hidden) player.stop(); }
   document.addEventListener('visibilitychange', stopWhenHidden);
   window.addEventListener('pagehide', player.stop);
@@ -271,108 +322,30 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   }
   hud.append(foremanWrap, materialsGrid);
 
-  // --- Configuration Bar (2 independent axes: Vocabulary Preset + Included Elements) ---
-  const configCard = el('section', 'card rc-config');
-  configCard.setAttribute('aria-label', 'Puzzle settings');
-  configCard.dataset.open = 'false';
-
-  const configToggleBtn = button('Puzzle settings', () => {
-    const nextOpen = configCard.dataset.open !== 'true';
-    configCard.dataset.open = String(nextOpen);
-    configToggleBtn.setAttribute('aria-expanded', String(nextOpen));
-  });
-  configToggleBtn.classList.add('rc-config-toggle');
-  configToggleBtn.setAttribute('aria-expanded', 'false');
-  const configBody = el('div', 'rc-config-body');
-  configBody.id = 'rc-config-body';
-  configToggleBtn.setAttribute('aria-controls', configBody.id);
-
-  const presetSelect = select(
-    craftPresets.map(p => ({ value: p.id, label: p.label })),
-    value => {
-      const nextPreset = value as CraftPresetId;
-      const allowed = compatibleMeters(nextPreset);
-      const nextMeter: CraftMeterChoice =
-        config.meter !== 'auto' && allowed.includes(config.meter) ? config.meter : 'auto';
-      applyConfig({ ...config, presetId: nextPreset, meter: nextMeter });
-    },
-  );
-  presetSelect.value = config.presetId;
-
-  const meterSelect = select([{ value: 'auto', label: 'Auto' }], value => {
-    applyConfig({ ...config, meter: value as CraftMeterChoice });
-  });
-
-  function syncMeterSelect() {
-    const allowed = compatibleMeters(config.presetId);
-    const current = config.meter;
-    meterSelect.replaceChildren();
-    meterSelect.add(new Option(allowed.length > 1 ? `Auto (${allowed.join(', ')})` : allowed[0]!, 'auto'));
-    for (const m of allowed) meterSelect.add(new Option(m, m));
-    meterSelect.value = current !== 'auto' && allowed.includes(current) ? current : 'auto';
-  }
-  syncMeterSelect();
-
-  const vocabGroup = el('div', 'rc-config-vocab');
-  vocabGroup.append(field('Rhythm preset', presetSelect), field('Meter', meterSelect));
-  const toneSelect = select([...TONE_SOUNDS], value => { player.stop(); sound = value as ToneSound; });
-  toneSelect.value = sound;
-  const tempoInput = el('input', 'control');
-  tempoInput.type = 'number'; tempoInput.min = '40'; tempoInput.max = '200'; tempoInput.value = String(bpm);
-  tempoInput.addEventListener('change', () => {
-    player.stop();
-    bpm = Math.min(200, Math.max(40, Number(tempoInput.value) || 80));
-    tempoInput.value = String(bpm);
-  });
-  vocabGroup.append(field('Playback tone', toneSelect), field('Tempo (BPM)', tempoInput));
-
-  const elementsFieldset = el('fieldset', 'rc-elements-fieldset');
-  elementsFieldset.append(el('legend', 'rc-elements-legend', 'Included elements'));
-  const elementsRow = el('div', 'rc-elements-row');
-
-  const elementSpecs: readonly { key: keyof CraftElementsConfig; label: string; locked?: boolean }[] = [
-    { key: 'notes', label: 'Notes', locked: true },
-    { key: 'rests', label: 'Rests' },
-    { key: 'dots', label: 'Dots' },
-    { key: 'ties', label: 'Ties' },
-    { key: 'dynamics', label: 'Dynamics' },
-    { key: 'articulations', label: 'Articulations' },
-  ];
-
-  const elementInputs = new Map<keyof CraftElementsConfig, HTMLInputElement>();
-  for (const spec of elementSpecs) {
-    const chip = el('label', 'rhythm-toggle rc-element-chip');
-    const input = el('input');
-    input.type = 'checkbox';
-    input.checked = config.elements[spec.key];
-    if (spec.locked) {
-      input.disabled = true;
-      input.title = 'Notes are always required';
-    } else {
-      input.addEventListener('change', () => {
-        applyConfig({
-          ...config,
-          elements: {
-            ...config.elements,
-            [spec.key]: input.checked,
-          },
-        });
+  // --- Active Build Goal Bar (near Blueprint) ---
+  const goalBar = createBuildGoalBar({
+    onBuild: async (pathId, expectedLevel) => {
+      let built = false;
+      progress = await progressStore.update(previous => {
+        const next = upgradePath(previous, pathId, expectedLevel);
+        built = next !== previous;
+        return next;
       });
-    }
-    chip.append(input, el('span', '', spec.label));
-    elementsRow.append(chip);
-    elementInputs.set(spec.key, input);
-  }
-  elementsFieldset.append(elementsRow);
-  configBody.append(vocabGroup, elementsFieldset);
-  configCard.append(configToggleBtn, configBody);
-
-  function updateConfigSummary() {
-    const presetShort = getCraftPreset(config.presetId).label.split(' — ')[0]!;
-    const meterText = config.meter === 'auto' ? `Auto (${puzzle.meter})` : config.meter;
-    const enabledCount = Object.values(config.elements).filter(Boolean).length;
-    configToggleBtn.textContent = `Puzzle settings · ${presetShort} · ${meterText} · ${enabledCount}/6 elements`;
-  }
+      if (built) {
+        justBuilt = { pathId, level: progress.levels[pathId] };
+        lastAward = null;
+        const builtItem = getItemLevel(pathId, progress.levels[pathId]);
+        setStatus(`Built ${builtItem.name}! (Level ${builtItem.level} of 5)`, 'success');
+      }
+      renderAll();
+    },
+    onChangeBuild: () => {
+      player.stop();
+      step = 'build';
+      renderAll();
+      buildPicker.node.querySelector<HTMLButtonElement>(`.rc-build-card[data-path="${activeGoalPath}"]`)?.focus();
+    },
+  });
 
   // --- Stage: Aligned Target Blueprint + Student Notation Workspace ---
   const stage = el('section', 'card rc-stage');
@@ -391,10 +364,45 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   });
   jumpM2.classList.add('rc-jump-btn');
   jumpM2.setAttribute('aria-label', 'Scroll to Measure 2');
+
+  const changeLevelBtn = button('Change level', () => {
+    if (isClassroomPresetLocked()) return;
+    player.stop();
+    step = 'level';
+    renderAll();
+    levelPicker.node.querySelector<HTMLButtonElement>(`.rc-level-card[data-preset="${config.presetId}"]`)?.focus();
+  });
+  changeLevelBtn.classList.add('rc-change-level-btn');
+
+  const howToPlayBtn = button('How to play', () => {
+    walkthroughOpen = !walkthroughOpen;
+    renderAll();
+    if (walkthroughOpen) {
+      walkthroughPanel.startBtn.focus();
+    }
+  });
+  howToPlayBtn.classList.add('rc-howto-btn');
+
   const keyTrigger = button('Blueprint Key', () => keyDialog.showModal());
   keyTrigger.classList.add('rc-key-trigger');
-  stageTools.append(jumpM1, jumpM2, keyTrigger);
+  stageTools.append(jumpM1, jumpM2, changeLevelBtn, howToPlayBtn, keyTrigger);
   stageHeader.append(stageTitleWrap, stageTools);
+
+  // Listening controls near playback (Tempo + Playback tone)
+  const toneSelect = select([...TONE_SOUNDS], value => { player.stop(); sound = value as ToneSound; });
+  toneSelect.value = sound;
+  const tempoInput = el('input', 'control');
+  tempoInput.type = 'number';
+  tempoInput.min = '40';
+  tempoInput.max = '200';
+  tempoInput.value = String(bpm);
+  tempoInput.addEventListener('change', () => {
+    player.stop();
+    bpm = Math.min(200, Math.max(40, Number(tempoInput.value) || 80));
+    tempoInput.value = String(bpm);
+  });
+  const listeningBar = el('div', 'rc-listening-bar');
+  listeningBar.append(field('Tempo (BPM)', tempoInput), field('Playback tone', toneSelect));
 
   const boardScroll = el('div', 'rc-board-scroll');
   const board = el('div', 'rc-board');
@@ -424,6 +432,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
 
   board.append(blueprintSection, workspaceSection);
   boardScroll.append(board);
+
   const blueprintValue = el('div', 'rc-blueprint-value');
   blueprintValue.append(el('strong', '', 'Blueprint value'));
   const rewardValues = materialCatalog.map(meta => {
@@ -434,7 +443,10 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     blueprintValue.append(item);
     return { id: meta.id, count };
   });
-  stage.append(stageHeader, blueprintValue, boardScroll);
+
+  const stageSubRow = el('div', 'rc-stage-subrow');
+  stageSubRow.append(blueprintValue, listeningBar);
+  stage.append(stageHeader, stageSubRow, boardScroll);
 
   // --- Workspace actions and notation palette ---
   const dock = el('section', 'card rc-dock');
@@ -458,7 +470,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   const submitBtn = button('Submit', handleSubmit, true);
   submitBtn.classList.add('rc-submit-btn');
   const resetBtn = button('Reset', handleReset);
-  const newPuzzleBtn = button('New Puzzle', handleNewPuzzle);
+  const newPuzzleBtn = button('Next puzzle', handleNewPuzzle);
   actionsBar.append(newPuzzleBtn, resetBtn, submitBtn);
   const workspaceFooter = el('div', 'rc-workspace-footer');
   const remainingStatus = el('p', 'rc-selection-banner');
@@ -486,25 +498,135 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     if (node.isConnected) keyTrigger.focus();
   });
 
-  const workshop = createWorkshop(async (pathId, expectedLevel) => {
-    let built = false;
-    progress = await progressStore.update(previous => {
-      const next = upgradePath(previous, pathId, expectedLevel);
-      built = next !== previous;
-      return next;
-    });
-    lastAward = null;
-    renderMaterials();
-    workshop.update(progress, config.elements, built ? { pathId, level: progress.levels[pathId] } : undefined);
+  // --- Entry Flow Screens & Walkthrough Panel ---
+  const dismissWalkthrough = () => {
+    walkthroughOpen = false;
+    entryState = markWalkthroughDismissed();
+    renderAll();
+    blueprintPlay.focus();
+  };
+
+  const walkthroughPanel = createWalkthroughPanel({
+    onStart: dismissWalkthrough,
+    onSkip: dismissWalkthrough,
   });
+
+  const levelPicker = createLevelPicker({
+    onSelectPreset: (presetId: CraftPresetId) => {
+      player.stop();
+      const nextConfig = craftConfigForPreset(presetId);
+      const changed = config.presetId !== nextConfig.presetId;
+      config = nextConfig;
+      if (persistConfig) {
+        saveCraftConfig(config);
+        if (!room) {
+          entryState = { ...entryState, presetId };
+          saveCraftEntryState(entryState);
+        }
+      }
+      if (changed && !synchronizedRound) {
+        regeneratePuzzle();
+      }
+      if (classRole === 'teacher') {
+        hasEnteredWorkspace = true;
+        step = 'workspace';
+        renderAll();
+        return;
+      }
+      step = 'build';
+      renderAll();
+      buildPicker.node.querySelector<HTMLButtonElement>(`.rc-build-card[data-path="${activeGoalPath}"]`)?.focus();
+    },
+    onContinueBuilding: () => {
+      if (!entryState.presetId || !entryState.buildGoal) return;
+      player.stop();
+      const nextConfig = craftConfigForPreset(entryState.presetId);
+      const changed = config.presetId !== nextConfig.presetId;
+      config = nextConfig;
+      activeGoalPath = entryState.buildGoal;
+      justBuilt = undefined;
+      if (changed && !synchronizedRound) {
+        regeneratePuzzle();
+      }
+      hasEnteredWorkspace = true;
+      step = 'workspace';
+      walkthroughOpen = !hideRewards && !entryState.walkthroughDismissed;
+      renderAll();
+      if (walkthroughOpen) walkthroughPanel.startBtn.focus();
+      else blueprintPlay.focus();
+    },
+    onChangeBuildFromReturn: () => {
+      if (!entryState.presetId || !entryState.buildGoal) return;
+      player.stop();
+      const nextConfig = craftConfigForPreset(entryState.presetId);
+      if (config.presetId !== nextConfig.presetId && !synchronizedRound) {
+        config = nextConfig;
+        regeneratePuzzle();
+      } else {
+        config = nextConfig;
+      }
+      activeGoalPath = entryState.buildGoal;
+      step = 'build';
+      renderAll();
+      buildPicker.node.querySelector<HTMLButtonElement>(`.rc-build-card[data-path="${activeGoalPath}"]`)?.focus();
+    },
+    onBackToPuzzle: () => {
+      step = 'workspace';
+      renderAll();
+      blueprintPlay.focus();
+    },
+  });
+
+  const buildPicker = createBuildPicker({
+    onSelectBuild: (pathId: CraftPathId) => {
+      activeGoalPath = pathId;
+      justBuilt = undefined;
+      if (!room) {
+        entryState = {
+          ...entryState,
+          presetId: config.presetId,
+          buildGoal: pathId,
+        };
+        saveCraftEntryState(entryState);
+        saveCraftConfig(config);
+      }
+      saveRoundDraft();
+      hasEnteredWorkspace = true;
+      step = 'workspace';
+      walkthroughOpen = !hideRewards && !entryState.walkthroughDismissed;
+      renderAll();
+      if (walkthroughOpen) walkthroughPanel.startBtn.focus();
+      else blueprintPlay.focus();
+    },
+    onBackToLevel: () => {
+      if (isClassroomPresetLocked()) return;
+      player.stop();
+      step = 'level';
+      renderAll();
+      levelPicker.node.querySelector<HTMLButtonElement>(`.rc-level-card[data-preset="${config.presetId}"]`)?.focus();
+    },
+    onBackToPuzzle: () => {
+      step = 'workspace';
+      renderAll();
+      blueprintPlay.focus();
+    },
+  });
+
+  const workspaceMain = el('div', 'rc-workspace-main');
+  workspaceMain.append(hud, goalBar.node, stage, dock);
+
+  const workspaceShell = el('div', 'rc-workspace-shell');
+  workspaceShell.append(workspaceMain, walkthroughPanel.node);
+
   if (hideRewards) {
     materialsGrid.hidden = true;
     blueprintValue.hidden = true;
-    workshop.node.hidden = true;
-  } else {
-    workshop.update(progress, config.elements);
+    goalBar.node.hidden = true;
+    howToPlayBtn.hidden = true;
+    walkthroughPanel.node.hidden = true;
   }
-  node.append(hud, configCard, stage, dock, workshop.node, keyDialog);
+
+  node.append(levelPicker.node, buildPicker.node, workspaceShell, keyDialog);
 
   function saveRoundDraft() {
     if (!synchronizedRound || classRole !== 'student' || !craftStorageKey) return;
@@ -514,6 +636,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         workspace,
         credited,
         attempts,
+        buildGoal: activeGoalPath,
         ...(submittedDigest !== undefined ? { submittedDigest } : {}),
         ...(pendingResult ? { pendingResult } : {}),
       };
@@ -576,14 +699,11 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
 
   function syncClassControls() {
     const locked = synchronizedRound && !roomEnded;
+    const presetLocked = isClassroomPresetLocked();
     newPuzzleBtn.hidden = locked;
-    presetSelect.disabled = locked;
-    meterSelect.disabled = locked;
-    for (const spec of elementSpecs) {
-      if (!spec.locked) elementInputs.get(spec.key)!.disabled = locked;
-    }
+    changeLevelBtn.hidden = presetLocked || classRole === 'projector';
     if (classRole === 'projector') {
-      configCard.hidden = locked;
+      listeningBar.hidden = locked;
       workspaceSection.hidden = locked;
       paletteHost.inert = locked;
     }
@@ -594,8 +714,8 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     if (hideRewards || (event.key !== progressKey && event.key !== null)) return;
     progress = progressStore.read();
     lastAward = null;
-    renderMaterials();
-    workshop.update(progress, config.elements);
+    justBuilt = undefined;
+    renderAll();
   }
   window.addEventListener('storage', syncProgress);
 
@@ -604,19 +724,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     hud.dataset.tone = tone;
   }
 
-  function applyConfig(next: CraftConfig) {
-    if (synchronizedRound) return;
-    config = next;
-    if (!hideRewards) workshop.update(progress, config.elements);
-    if (persistConfig) saveCraftConfig(config);
-    presetSelect.value = config.presetId;
-    syncMeterSelect();
-    for (const [k, input] of elementInputs) input.checked = config.elements[k];
-    handleNewPuzzle();
-  }
-
-  function handleNewPuzzle() {
-    if (synchronizedRound) return;
+  function regeneratePuzzle() {
     player.stop();
     puzzle = generateCraftPuzzle(config);
     workspace = createEmptyWorkspace();
@@ -624,7 +732,13 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     selectedPiece = null;
     credited = zeroMaterials();
     lastAward = null;
+    justBuilt = undefined;
     setStatus('Match the blueprint. Submit anytime to earn materials for correct pieces.');
+  }
+
+  function handleNewPuzzle() {
+    if (synchronizedRound) return;
+    regeneratePuzzle();
     renderAll();
   }
 
@@ -634,6 +748,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     validation = null;
     selectedPiece = null;
     lastAward = null;
+    justBuilt = undefined;
     saveRoundDraft();
     setStatus('Workspace cleared — all pieces returned to the palette.');
     renderAll();
@@ -643,6 +758,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     const result = validatePuzzle(puzzle, workspace, 'exact');
     validation = result;
     selectedPiece = null;
+    justBuilt = undefined;
 
     if (hideRewards) {
       lastAward = null;
@@ -665,7 +781,13 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       })).then(updated => {
         progress = updated;
         renderMaterials();
-        workshop.update(progress, config.elements);
+        goalBar.update({
+          progress,
+          pathId: activeGoalPath,
+          config,
+          lastAward,
+          justBuilt,
+        });
       });
     }
     if (synchronizedRound && classRole === 'student' && !roomEnded) {
@@ -701,6 +823,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     workspace = result.state;
     validation = null;
     lastAward = null;
+    justBuilt = undefined;
     saveRoundDraft();
     if (successNote) setStatus(successNote);
     else setStatus(`Placed! ${totalRemainingPieces(puzzle, workspace)} pieces remaining.`);
@@ -734,6 +857,25 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     return false;
   }
 
+  function computeDemoTarget() {
+    if (!walkthroughOpen || hideRewards || step !== 'workspace') return null;
+    const derived = deriveScore(puzzle.score);
+    const openSymbol = derived.symbols.find(sym => {
+      const symEnd = add(sym.localStart, sym.duration);
+      return !workspace.events.some(
+        ev =>
+          ev.measure === sym.measure &&
+          compare(ev.start, symEnd) < 0 &&
+          compare(sym.localStart, add(ev.start, placedEventDuration(ev))) < 0,
+      );
+    }) ?? derived.symbols[0];
+    if (!openSymbol) return null;
+    return {
+      symbol: openSymbol,
+      key: eventPieceKey(openSymbol.source.kind, openSymbol.source.type),
+    };
+  }
+
   function renderMaterials() {
     for (const meta of materialCatalog) {
       const entry = materialValueEls.get(meta.id)!;
@@ -745,14 +887,13 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   }
 
   function renderBlueprintArea() {
-    const presetLabel = getCraftPreset(config.presetId).label.split(' — ')[0]!;
-    stageMeta.textContent = `${puzzle.meter} · 2 measures · ${presetLabel}`;
-    updateConfigSummary();
+    const presetName = getCraftPreset(config.presetId).name;
+    stageMeta.textContent = `${puzzle.meter} · 2 measures · ${presetName}`;
     for (const { id, count } of rewardValues) count.textContent = String(puzzle.reward[id]);
     blueprintHost.replaceChildren(renderBlueprint(puzzle, validation));
   }
 
-  function renderWorkspaceArea() {
+  function renderWorkspaceArea(demo: ReturnType<typeof computeDemoTarget>) {
     workspaceTrack.replaceChildren();
     workspaceTrack.dataset.selectedCategory = selectedPiece ? pieceMetadata(selectedPiece).category : '';
     workspaceTrack.dataset.selectedPiece = selectedPiece ?? '';
@@ -828,6 +969,28 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         mBox.append(slot);
       }
 
+      // Non-destructive walkthrough demo ghost (kept completely outside workspace.events)
+      if (demo && demo.symbol.measure === m) {
+        const sym = demo.symbol;
+        const symEnd = add(sym.localStart, sym.duration);
+        const slotFree = !workspace.events.some(
+          ev =>
+            ev.measure === m &&
+            compare(ev.start, symEnd) < 0 &&
+            compare(sym.localStart, add(ev.start, placedEventDuration(ev))) < 0,
+        );
+        if (slotFree) {
+          const demoGhost = el('div', 'rc-demo-ghost');
+          demoGhost.setAttribute('aria-hidden', 'true');
+          demoGhost.dataset.demoKey = demo.key;
+          demoGhost.style.left = `${toNumber(divide(sym.localStart, barLen)) * 100}%`;
+          demoGhost.style.width = `${toNumber(divide(sym.duration, barLen)) * 100}%`;
+          const badge = el('span', 'rc-demo-tag', 'Example');
+          demoGhost.append(renderPieceIcon(demo.key), badge);
+          mBox.append(demoGhost);
+        }
+      }
+
       // Placed events in this measure
       const placed = workspace.events
         .filter(e => e.measure === m)
@@ -883,7 +1046,6 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
 
         card.append(bodyBtn);
 
-        // Transparent interactive hit targets directly over engraved markings
         const { rawX, rawW } = eventSpanX(puzzle, ev);
         const marks = markGeometry(puzzle, workspace, ev);
         const appendMarkHit = (
@@ -947,7 +1109,6 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       overlay.append(mBox);
     }
 
-    // Adjacent note tie remove hit targets and interactive tie-target drop zones
     const pairs = adjacentTiePairs(workspace, puzzle);
     const available = pairs.filter(pair => !pair.alreadyTied);
     const incoming = new Set(available.map(pair => pair.to.id));
@@ -973,7 +1134,6 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         });
         overlay.append(tieBtn);
       } else {
-        // At a shared notehead, the incoming target ends and the outgoing one begins.
         const from = eventSpanX(puzzle, pair.from);
         const to = eventSpanX(puzzle, pair.to);
         const left = incoming.has(pair.from.id) ? noteheadX(puzzle, pair.from) : from.rawX;
@@ -1020,7 +1180,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     popup.style.top = `${Math.max(margin, Math.min(top, innerHeight - popup.offsetHeight - margin))}px`;
   }
 
-  function renderPaletteArea() {
+  function renderPaletteArea(demo: ReturnType<typeof computeDemoTarget>) {
     const remaining = remainingPieceCounts(puzzle, workspace);
     const totalLeft = totalRemainingPieces(puzzle, workspace);
 
@@ -1044,6 +1204,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       btn.dataset.pieceKey = spec.key;
       btn.dataset.category = spec.category;
       btn.disabled = left === 0;
+      if (demo && demo.key === spec.key) {
+        btn.classList.add('is-walkthrough-demo-source');
+      }
       btn.setAttribute('aria-pressed', String(selectedPiece === spec.key));
       btn.setAttribute('aria-label', `${meta.label}, ${left} of ${spec.count} remaining`);
       btn.title = `${meta.label} — ${meta.hint}`;
@@ -1073,8 +1236,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         if (suppressDragClick && e.detail > 0) return;
         const wasFocused = document.activeElement === btn;
         selectedPiece = selectedPiece === spec.key ? null : spec.key;
-        renderWorkspaceArea();
-        renderPaletteArea();
+        const activeDemo = computeDemoTarget();
+        renderWorkspaceArea(activeDemo);
+        renderPaletteArea(activeDemo);
         if (wasFocused) {
           paletteHost.querySelector<HTMLButtonElement>(`[data-piece-key="${spec.key}"]`)?.focus();
         }
@@ -1100,12 +1264,74 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     resetBtn.disabled = workspace.events.length === 0 && workspace.ties.length === 0;
   }
 
+  function renderWalkthroughUI(demo: ReturnType<typeof computeDemoTarget>) {
+    const active = walkthroughOpen && !hideRewards && step === 'workspace';
+    workspaceShell.dataset.walkthrough = active ? 'open' : 'closed';
+    walkthroughPanel.node.hidden = !active;
+    howToPlayBtn.setAttribute('aria-pressed', String(active));
+    blueprintPlay.classList.toggle('is-walkthrough-highlight', active);
+    if (active && demo) {
+      const meta = pieceMetadata(demo.key);
+      const posLabel = formatBeatPosition(demo.symbol.measure, demo.symbol.localStart, puzzle.meter);
+      walkthroughPanel.updateDemo(
+        `Demo: showing a ${meta.label.toLowerCase()} at ${posLabel} — your answer stays empty until you place pieces.`,
+      );
+    } else if (active) {
+      walkthroughPanel.updateDemo('Tap or drag pieces from the palette onto the beats above.');
+    }
+  }
+
   function renderAll() {
+    const stepChanged = lastRenderedStep !== step;
+    lastRenderedStep = step;
+    node.dataset.step = step;
+    levelPicker.node.hidden = step !== 'level';
+    buildPicker.node.hidden = step !== 'build';
+    workspaceShell.hidden = step !== 'workspace';
+    if (stepChanged) {
+      window.scrollTo?.({ top: 0, behavior: 'auto' });
+      requestAnimationFrame(() => window.scrollTo?.({ top: 0, behavior: 'auto' }));
+    }
+
+    if (step === 'level') {
+      levelPicker.update({
+        progress,
+        entry: entryState,
+        currentPresetId: config.presetId,
+        canReturnToPuzzle: hasEnteredWorkspace,
+        isTeacher: classRole === 'teacher',
+      });
+      return;
+    }
+
+    if (step === 'build') {
+      buildPicker.update({
+        progress,
+        config,
+        activeGoalPath,
+        assignedByTeacher: isClassroomPresetLocked(),
+        canReturnToPuzzle: hasEnteredWorkspace,
+      });
+      return;
+    }
+
+    syncClassControls();
     syncPlayback();
     renderMaterials();
+    if (!hideRewards) {
+      goalBar.update({
+        progress,
+        pathId: activeGoalPath,
+        config,
+        lastAward,
+        justBuilt,
+      });
+    }
+    const demo = computeDemoTarget();
+    renderWalkthroughUI(demo);
     renderBlueprintArea();
-    renderWorkspaceArea();
-    renderPaletteArea();
+    renderWorkspaceArea(demo);
+    renderPaletteArea(demo);
   }
 
   // --- Pointer Drag & Drop Support ---
@@ -1252,8 +1478,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         endDragSession();
       } else if (selectedPiece) {
         selectedPiece = null;
-        renderWorkspaceArea();
-        renderPaletteArea();
+        const demo = computeDemoTarget();
+        renderWorkspaceArea(demo);
+        renderPaletteArea(demo);
       }
     }
   }
@@ -1283,7 +1510,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       pendingResult = undefined;
       lastSentAttempt = 0;
       clearRoundDraft();
-      syncClassControls();
+      renderAll();
       classroom?.onRoomEnded?.();
       return;
     }
@@ -1303,7 +1530,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   });
 
   if (classRole === 'teacher') {
-    setStatus('Choose puzzle settings, then Send to class or Start round with class.');
+    setStatus('Choose rhythm level or listening settings, then Send to class or Start round with class.');
   } else if (classRole === 'projector') {
     setStatus(
       synchronizedRound
@@ -1315,7 +1542,6 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   } else {
     setStatus('Match the blueprint. Submit anytime to earn materials for correct pieces.');
   }
-  syncClassControls();
   renderAll();
 
   return {
@@ -1326,6 +1552,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     dispose() {
       unsubscribeRoom?.();
       player.stop();
+      if (prevScrollRestoration !== null) {
+        history.scrollRestoration = prevScrollRestoration;
+      }
       document.removeEventListener('visibilitychange', stopWhenHidden);
       window.removeEventListener('pagehide', player.stop);
       endDragSession();

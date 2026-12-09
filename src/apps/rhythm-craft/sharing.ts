@@ -102,14 +102,13 @@ export function hydrateCraftPuzzle(
 }
 
 export function describeRhythmCraft(activity: RhythmCraftActivity): string {
-  const presetShort = getCraftPreset(activity.config.presetId).label.split(' — ')[0]!;
+  const preset = getCraftPreset(activity.config.presetId);
   const meterText = activity.puzzle
     ? activity.puzzle.score.measures[0]!.meter.join('/')
     : activity.config.meter === 'auto'
-      ? 'Auto'
+      ? preset.metersLabel
       : activity.config.meter;
-  const enabledCount = Object.values(activity.config.elements).filter(Boolean).length;
-  return `${presetShort} · ${meterText} · ${enabledCount}/6 elements · ${activity.bpm} BPM`;
+  return `${preset.name} · ${meterText} · ${activity.bpm} BPM`;
 }
 
 function validateConfig(raw: unknown): CraftConfig {

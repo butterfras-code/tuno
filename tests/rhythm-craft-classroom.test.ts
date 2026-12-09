@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultCraftConfig } from '../src/apps/rhythm-craft/config.ts';
+import { craftConfigForPreset } from '../src/apps/rhythm-craft/config.ts';
 import { generateCraftPuzzle } from '../src/apps/rhythm-craft/generator.ts';
 import { createEmptyWorkspace } from '../src/apps/rhythm-craft/model.ts';
 import {
@@ -137,13 +137,13 @@ function createFakeRoom(seatsList: string[] = ['Acoustic Akita', 'Bebop Beagle']
 
 test('rhythmCraftAdapter validates config-only and canonical puzzle payloads and hydrates identically', () => {
   const rand = seededRandom(101);
-  const config = defaultCraftConfig();
+  const config = { ...craftConfigForPreset('uno-3'), meter: '4/4' as const };
   const puzzle = generateCraftPuzzle(config, rand);
 
   const configOnly = captureRhythmCraft(config, 92, 'sweet');
   assert.equal(configOnly.puzzle, undefined);
   assert.deepEqual(rhythmCraftAdapter.validate(structuredClone(configOnly)), configOnly);
-  assert.match(describeRhythmCraft(configOnly), /Uno3 · 4\/4 · 6\/6 elements · 92 BPM/);
+  assert.match(describeRhythmCraft(configOnly), /Uno3 · 4\/4 · 92 BPM/);
 
   const withPuzzle = captureRhythmCraft(config, 92, 'sweet', puzzle);
   assert.ok(withPuzzle.puzzle);
@@ -218,7 +218,7 @@ test('rhythmCraftAdapter validates config-only and canonical puzzle payloads and
 
 test('Room handles Rhythm Craft Send to class, Start round with class, craftResult scoring, and role isolation', async () => {
   const rand = seededRandom(202);
-  const config = defaultCraftConfig();
+  const config = { ...craftConfigForPreset('uno-3'), meter: '4/4' as const };
   const puzzle = generateCraftPuzzle(config, rand);
   const total = craftPuzzleTotal(puzzle);
   const fullPayload = captureRhythmCraft(config, 84, 'triangle', puzzle);

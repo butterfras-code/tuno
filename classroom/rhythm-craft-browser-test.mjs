@@ -65,6 +65,10 @@ async function createParticipant({ soloConfig, soloMaterials } = {}) {
 async function readBlueprintBlocks(page) {
   return page.evaluate(() => {
     const bp = document.querySelector('.rc-blueprint-svg');
+    const meterDigits = [...document.querySelectorAll('.rc-notation-svg .rc-staff-meter')].map(t =>
+      Number(t.textContent),
+    );
+    const measureLen = meterDigits.length === 2 ? meterDigits[0] / meterDigits[1] : 1;
     const leftGutter = 64;
     const measureSpan = 420;
     const barGap = 16;
@@ -87,8 +91,18 @@ async function readBlueprintBlocks(page) {
       const leftPad = tiedToPrev ? (prev.measure !== curr.measure ? -barGap / 2 : 0) : 2;
       const rightPad = tieNext ? (next.measure !== curr.measure ? -barGap / 2 : 0) : 2;
       const rawW = curr.w + leftPad + rightPad;
-      const baseW = curr.dotted ? rawW * (2 / 3) : rawW;
-      const type = baseW > 360 ? 'whole' : baseW > 170 ? 'half' : baseW > 75 ? 'quarter' : baseW > 36 ? 'eighth' : '16th';
+      const durationFrac = (rawW / measureSpan) * measureLen;
+      const baseFrac = curr.dotted ? durationFrac * (2 / 3) : durationFrac;
+      const type =
+        baseFrac > 0.75
+          ? 'whole'
+          : baseFrac > 0.375
+            ? 'half'
+            : baseFrac > 0.1875
+              ? 'quarter'
+              : baseFrac > 0.09375
+                ? 'eighth'
+                : '16th';
       const mStart = leftGutter + curr.measure * (measureSpan + barGap);
       const relStart = Math.max(0, (curr.x - leftPad) - mStart) / measureSpan;
       return { ...curr, type, relStart, tieNext };
@@ -96,21 +110,47 @@ async function readBlueprintBlocks(page) {
   });
 }
 
+async function enterClassroomBuild(page, pathId, dismissTutorial = true) {
+  await page.locator('.rc-build-picker').waitFor();
+  assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'build');
+  assert.equal(await page.getByRole('button', { name: '← Change rhythm level' }).count(), 0);
+  assert.ok(await page.locator('.rc-assigned-pill').isVisible());
+  await page.locator(`.rc-build-card[data-path="${pathId}"]`).click();
+  await page.locator('.rc-workspace-shell').waitFor();
+  if (dismissTutorial && (await page.locator('.rc-walkthrough-panel').isVisible())) {
+    await btn(page, 'Start puzzle').click();
+    await page.locator('.rc-walkthrough-panel').waitFor({ state: 'hidden' });
+  }
+}
+
+async function clickSlotAt(page, measure, relStart) {
+  await page.evaluate(
+    ({ measure: m, relStart: rs }) => {
+      const meterDigits = [...document.querySelectorAll('.rc-notation-svg .rc-staff-meter')].map(t =>
+        Number(t.textContent),
+      );
+      const measureLen = meterDigits.length === 2 ? meterDigits[0] / meterDigits[1] : 1;
+      const slots = [
+        ...document.querySelectorAll(`.rc-ws-measure[data-measure="${m}"] .rc-slot:not(.is-covered)`),
+      ];
+      const match = slots.find(s => {
+        const num = Number(s.getAttribute('data-start-num'));
+        const den = Number(s.getAttribute('data-start-den'));
+        return Math.abs(num / den / measureLen - rs) < 0.005;
+      });
+      if (!match) throw new Error(`Missing slot for measure ${m} relStart=${rs}`);
+      match.click();
+    },
+    { measure, relStart },
+  );
+}
+
 async function solveFromBlueprint(page) {
   const blocks = await readBlueprintBlocks(page);
   for (const blk of blocks) {
     const pieceBtn = page.locator(`.rc-piece[data-piece-key="${blk.kind}:${blk.type}"]`);
     if ((await pieceBtn.getAttribute('aria-pressed')) !== 'true') await pieceBtn.click();
-    await page.evaluate(({ measure, relStart }) => {
-      const slots = [...document.querySelectorAll(`.rc-ws-measure[data-measure="${measure}"] .rc-slot:not(.is-covered)`)];
-      const match = slots.find(s => {
-        const num = Number(s.getAttribute('data-start-num'));
-        const den = Number(s.getAttribute('data-start-den'));
-        return Math.abs(num / den - relStart) < 0.005;
-      });
-      if (!match) throw new Error(`Missing slot for measure ${measure} relStart=${relStart}`);
-      match.click();
-    }, { measure: blk.measure, relStart: blk.relStart });
+    await clickSlotAt(page, blk.measure, blk.relStart);
   }
   for (const [idx, blk] of blocks.entries()) {
     if (blk.dotted) {
@@ -161,7 +201,7 @@ async function reviewProfiles(page, screen) {
 const soloConfig = {
   presetId: 'uno-1',
   meter: 'auto',
-  elements: { notes: true, rests: false, dots: false, ties: false, dynamics: false, articulations: false },
+  elements: { notes: true, rests: true, dots: false, ties: false, dynamics: false, articulations: false },
 };
 const initialMaterials = { structure: 4, detail: 1, connectors: 0, decor: 0 };
 
@@ -190,23 +230,20 @@ try {
   ]);
   await teacher.getByText('2 joined', { exact: true }).waitFor();
 
-  // Teacher navigates to Rhythm Craft and configures a 4/4 Uno3 puzzle with all elements
+  // Teacher navigates to Rhythm Craft and configures Uno3 via preset picker + listening controls
   await teacher.goto(base + '/rhythm/?game=rhythm-craft');
   assert.equal(await teacher.locator('.rc-materials').isVisible(), false, 'Teacher hides student materials wallet');
   assert.equal(await teacher.locator('.rc-blueprint-value').isVisible(), false);
-  assert.equal(await teacher.locator('.rc-workshop').isVisible(), false);
+  assert.equal(await teacher.locator('.rc-goal-bar').isVisible(), false);
 
-  await teacher.getByLabel('Rhythm preset').selectOption('uno-3');
-  await teacher.getByLabel('Meter').selectOption('4/4');
+  await btn(teacher, 'Change level').click();
+  await teacher.locator('.rc-level-card[data-preset="uno-3"]').click();
+  await teacher.locator('.rc-blueprint-svg').waitFor();
   await teacher.getByLabel('Playback tone').selectOption('sweet');
   await teacher.getByLabel('Tempo (BPM)').fill('96');
   await teacher.getByLabel('Tempo (BPM)').dispatchEvent('change');
-  for (const label of ['Rests', 'Dots', 'Ties', 'Dynamics', 'Articulations']) {
-    const toggle = teacher.getByLabel(label);
-    if (!(await toggle.isChecked())) await toggle.check();
-  }
 
-  // Scenario 1: Start Round with Class -> all receive identical canonical puzzle
+  // Scenario 1: Start Round with Class -> teacher & projector open workspace; students start at Build choice
   await btn(teacher, 'Start round with class').click();
   await btn(teacher, 'Start round').click();
 
@@ -215,8 +252,19 @@ try {
 
   for (const p of [projector, studentA, studentB]) {
     await p.waitForURL(url => url.searchParams.get('game') === 'rhythm-craft' && url.searchParams.has('launch'));
-    await p.locator('.rc-blueprint-svg').waitFor();
   }
+
+  // Projector skips entry screens and stays read-only on workspace
+  await projector.locator('.rc-blueprint-svg').waitFor();
+  assert.equal((await state(projector)).roster, undefined);
+  assert.equal(await projector.locator('.rc-workspace-section').isVisible(), false);
+  assert.equal(await projector.locator('.rc-listening-bar').isVisible(), false);
+  assert.equal(await projector.locator('.rc-materials').isVisible(), false);
+  assert.equal(await projector.locator('.rc-goal-bar').isVisible(), false);
+
+  // Teacher-assigned entry: students open on Step 2 (Build choice) with Uno3 assigned
+  await enterClassroomBuild(studentA, 'house', true);
+  await enterClassroomBuild(studentB, 'toy', true);
 
   // Verify exact identical puzzle on teacher, projector, studentA, and studentB
   const teacherPuzzle = (await state(teacher)).classMode.rhythmCraft.puzzle;
@@ -229,17 +277,9 @@ try {
   assert.equal(await studentA.locator('.rc-blueprint-svg').innerHTML(), await studentB.locator('.rc-blueprint-svg').innerHTML());
   assert.equal(await projector.locator('.rc-blueprint-svg').innerHTML(), await studentA.locator('.rc-blueprint-svg').innerHTML());
 
-  // Projector hides workspace/settings and exposes no roster
-  assert.equal((await state(projector)).roster, undefined);
-  assert.equal(await projector.locator('.rc-workspace-section').isVisible(), false);
-  assert.equal(await projector.locator('.rc-config').isVisible(), false);
-  assert.equal(await projector.locator('.rc-materials').isVisible(), false);
-
   // Student round locks puzzle-changing controls while keeping playback controls enabled
-  assert.equal(await studentA.getByRole('button', { name: 'New Puzzle' }).count(), 0);
-  assert.equal(await studentA.getByLabel('Rhythm preset').isDisabled(), true);
-  assert.equal(await studentA.getByLabel('Meter').isDisabled(), true);
-  assert.equal(await studentA.getByLabel('Rests').isDisabled(), true);
+  assert.equal(await studentA.getByRole('button', { name: 'Next puzzle' }).count(), 0);
+  assert.equal(await studentA.getByRole('button', { name: 'Change level' }).count(), 0);
   assert.equal(await studentA.getByLabel('Playback tone').isEnabled(), true);
   assert.equal(await studentA.getByLabel('Tempo (BPM)').isEnabled(), true);
 
@@ -270,10 +310,9 @@ try {
   await reviewProfiles(studentA, 'student-round');
   await reviewProfiles(projector, 'projector-round');
 
-  // Scenario 2 & 5: Student A solves 100%, submits, earns materials, builds Doghouse Tier 1
+  // Scenario 2 & 5: Student A solves 100%, submits, earns materials, builds Painted Doghouse
   const roundId = (await state(studentA)).round;
   const blocks = await solveFromBlueprint(studentA);
-  // Test response playback on Student A
   const respAudioBefore = await studentA.evaluate(() => window.audioStarted);
   await btn(studentA, 'Play response').click();
   await btn(studentA, 'Stop response').waitFor();
@@ -284,28 +323,12 @@ try {
   await studentA.getByText(/Blueprint matched!/).waitFor();
   await studentA.locator('.rc-class-receipt').filter({ hasText: /Score submitted · 100%/ }).waitFor();
 
-  // Materials wallet increased & 4-path pixel-art workshop progression works
   const aStructureAfter = Number(await studentA.locator('[data-material="structure"] .rc-material-count').textContent());
   assert.ok(aStructureAfter > initialMaterials.structure, 'Student A earned Structure materials');
-  assert.equal(await studentA.locator('.rc-workshop').getAttribute('data-view'), 'overview');
-  assert.equal(await studentA.locator('.rc-path-card').count(), 4);
-  assert.deepEqual(
-    await studentA.locator('.rc-path-card .rc-path-name').allTextContents(),
-    ['Basic Doghouse', 'Stick', 'Plastic Bowls', 'Blanket'],
-  );
-  assert.deepEqual(
-    await studentA.locator('.rc-path-card .rc-path-level').allTextContents(),
-    ['Level 0', 'Level 0', 'Level 0', 'Level 0'],
-  );
-  await studentA.locator('.rc-path-card[data-path="house"]').click();
-  await studentA.locator('.rc-upgrade-btn').click();
-  await studentA.getByText('Painted Doghouse · Level 1 of 5', { exact: true }).waitFor();
-  await studentA.locator('.rc-workshop-back').click();
-  assert.equal(await studentA.locator('.rc-path-card[data-path="house"] .rc-path-level').textContent(), 'Level 1');
-  assert.equal(await studentA.locator('.rc-path-card[data-path="house"] .rc-path-name').textContent(), 'Painted Doghouse');
-  for (const pathId of ['toy', 'food', 'bed']) {
-    assert.equal(await studentA.locator(`.rc-path-card[data-path="${pathId}"] .rc-path-level`).textContent(), 'Level 0');
-  }
+  assert.match(await studentA.locator('.rc-goal-title').textContent(), /^Painted Doghouse/);
+  await btn(studentA, 'Build Painted Doghouse').click();
+  await studentA.locator('.rc-goal-built-note').filter({ hasText: 'Painted Doghouse built — Level 1 of 5!' }).waitFor();
+  assert.match(await studentA.locator('.rc-goal-title').textContent(), /^Deluxe Doghouse/);
 
   // Re-submitting unchanged solved workspace does not double-credit or send duplicate attempts
   await btn(studentA, 'Solved ✓').click();
@@ -317,11 +340,7 @@ try {
   // Student B submits a partial/incomplete answer first
   const firstPieceBtn = studentB.locator(`.rc-piece[data-piece-key="${blocks[0].kind}:${blocks[0].type}"]`);
   await firstPieceBtn.click();
-  await studentB.evaluate(({ measure, relStart }) => {
-    const slots = [...document.querySelectorAll(`.rc-ws-measure[data-measure="${measure}"] .rc-slot:not(.is-covered)`)];
-    const match = slots.find(s => Math.abs(Number(s.dataset.startNum) / Number(s.dataset.startDen) - relStart) < 0.005);
-    match.click();
-  }, { measure: blocks[0].measure, relStart: blocks[0].relStart });
+  await clickSlotAt(studentB, blocks[0].measure, blocks[0].relStart);
   await btn(studentB, 'Submit').click();
   await studentB.getByText(/Not quite yet/).waitFor();
   await studentB.locator('.rc-class-receipt').filter({ hasText: /Score submitted · \d+%/ }).waitFor();
@@ -342,12 +361,12 @@ try {
     }
   }
 
-  // Scenario 6: Reload Student A preserves workspace, upgraded path levels, and does not double-credit on re-submit
+  // Scenario 6: Reload Student A resumes directly in workspace with placed pieces & upgraded House Level 1
   await studentA.reload();
   await studentA.locator('.rc-blueprint-svg').waitFor();
+  assert.equal(await studentA.locator('.rc-app').getAttribute('data-step'), 'workspace');
   assert.equal(await studentA.locator('.rc-placed').count(), blocks.length);
-  assert.equal(await studentA.locator('.rc-path-card[data-path="house"] .rc-path-level').textContent(), 'Level 1');
-  assert.equal(await studentA.locator('.rc-path-card[data-path="toy"] .rc-path-level').textContent(), 'Level 0');
+  assert.match(await studentA.locator('.rc-goal-title').textContent(), /^Deluxe Doghouse/);
   await btn(studentA, 'Solved ✓').click();
   assert.equal(
     Number(await studentA.locator('[data-material="structure"] .rc-material-count').textContent()),
@@ -363,9 +382,10 @@ try {
   await teacher.getByText('2 of 2 submitted · 2 solved', { exact: true }).waitFor();
   await teacher.locator('.class-round-results li').filter({ hasText: new RegExp(`^${bName} · ✓ Solved · 100%.*Try 2`) }).waitFor();
 
-  // Late student joins active round and receives exact same puzzle
+  // Late student joins active round, starts at Build choice, and receives exact same puzzle
   await lateC.goto(joinUrl);
   await lateC.waitForURL(url => url.searchParams.get('game') === 'rhythm-craft' && url.searchParams.get('launch') === roundId);
+  await enterClassroomBuild(lateC, 'bed', true);
   await lateC.locator('.rc-blueprint-svg').waitFor();
   assert.equal(await lateC.locator('.rc-blueprint-svg').innerHTML(), await studentA.locator('.rc-blueprint-svg').innerHTML());
   await teacher.getByText('2 of 3 submitted · 2 solved', { exact: true }).waitFor();
@@ -379,28 +399,26 @@ try {
 
   // Scenario 3: Send to class -> shared config, independent puzzles, solo localStorage preserved
   await btn(teacher, 'Prepare next').click();
-  await teacher.getByLabel('Rhythm preset').selectOption('uno-2');
-  await teacher.getByLabel('Meter').selectOption({ value: '4/4' });
+  await btn(teacher, 'Change level').click();
+  await teacher.locator('.rc-level-card[data-preset="uno-2"]').click();
+  await teacher.locator('.rc-stage .rc-blueprint-svg').waitFor();
   await teacher.getByLabel('Tempo (BPM)').fill('112');
   await teacher.getByLabel('Tempo (BPM)').dispatchEvent('change');
-  const tiesToggle = teacher.getByLabel('Ties');
-  if (await tiesToggle.isChecked()) await tiesToggle.uncheck();
 
   await btn(teacher, 'Send to class').click();
   for (const p of [studentA, studentB]) {
     await p.waitForURL(url => url.searchParams.get('game') === 'rhythm-craft' && url.searchParams.has('launch'));
-    assert.equal(await p.getByLabel('Rhythm preset').inputValue(), 'uno-2');
-    assert.equal(await p.getByLabel('Meter').inputValue(), '4/4');
+    await enterClassroomBuild(p, 'food', false);
+    assert.match(await p.locator('.rc-stage-meta').textContent(), /Uno2$/);
     assert.equal(await p.getByLabel('Tempo (BPM)').inputValue(), '112');
-    assert.equal(await p.getByLabel('Ties').isChecked(), false);
-    assert.equal(await p.getByRole('button', { name: 'New Puzzle' }).isVisible(), true);
+    assert.equal(await btn(p, 'Next puzzle').isVisible(), true);
   }
   // Independent puzzles: studentA generates a new puzzle without changing studentB's puzzle
   const bHtmlBefore = await studentB.locator('.rc-blueprint-svg').innerHTML();
   const aHtmlBefore = await studentA.locator('.rc-blueprint-svg').innerHTML();
   let aChanged = false;
   for (let i = 0; i < 6; i++) {
-    await btn(studentA, 'New Puzzle').click();
+    await btn(studentA, 'Next puzzle').click();
     if ((await studentA.locator('.rc-blueprint-svg').innerHTML()) !== aHtmlBefore) {
       aChanged = true;
       break;
@@ -414,13 +432,8 @@ try {
   // Scenario 7a: End room during Send to class preserves student's active puzzle
   const sendBlocks = await readBlueprintBlocks(studentA);
   await studentA.locator(`.rc-piece[data-piece-key="${sendBlocks[0].kind}:${sendBlocks[0].type}"]`).click();
-  await studentA.evaluate(({ measure, relStart }) => {
-    const slots = [...document.querySelectorAll(`.rc-ws-measure[data-measure="${measure}"] .rc-slot:not(.is-covered)`)];
-    const match = slots.find(s => Math.abs(Number(s.dataset.startNum) / Number(s.dataset.startDen) - relStart) < 0.005);
-    match.click();
-  }, { measure: sendBlocks[0].measure, relStart: sendBlocks[0].relStart });
-  const aPlacedSend = await studentA.locator('.rc-placed').count();
-  assert.equal(aPlacedSend, 1);
+  await clickSlotAt(studentA, sendBlocks[0].measure, sendBlocks[0].relStart);
+  assert.equal(await studentA.locator('.rc-placed').count(), 1);
 
   await teacher.locator('.suite-menu summary').click();
   await btn(teacher, 'End room').click();
@@ -431,7 +444,7 @@ try {
   assert.equal(await studentA.locator('.class-student-bar').count(), 0);
   await studentA.getByRole('link', { name: '← Play Time' }).waitFor();
 
-  // Scenario 7b: End room during Start round with class ALSO preserves student's active puzzle locally
+  // Scenario 7b: End room during Start round with class ALSO preserves student's active puzzle locally and unlocks Change level
   await teacher.goto(base);
   await btn(teacher, 'Start class').click();
   const join2 = await teacher.locator('.suite-menu-body a').getAttribute('href');
@@ -442,15 +455,12 @@ try {
   await btn(teacher, 'Start round').click();
 
   await studentB.waitForURL(url => url.searchParams.get('game') === 'rhythm-craft' && url.searchParams.has('launch'));
+  await enterClassroomBuild(studentB, 'toy', false);
   await studentB.locator('.rc-blueprint-svg').waitFor();
   const round2Blocks = await readBlueprintBlocks(studentB);
   const round2Html = await studentB.locator('.rc-blueprint-svg').innerHTML();
   await studentB.locator(`.rc-piece[data-piece-key="${round2Blocks[0].kind}:${round2Blocks[0].type}"]`).click();
-  await studentB.evaluate(({ measure, relStart }) => {
-    const slots = [...document.querySelectorAll(`.rc-ws-measure[data-measure="${measure}"] .rc-slot:not(.is-covered)`)];
-    const match = slots.find(s => Math.abs(Number(s.dataset.startNum) / Number(s.dataset.startDen) - relStart) < 0.005);
-    match.click();
-  }, { measure: round2Blocks[0].measure, relStart: round2Blocks[0].relStart });
+  await clickSlotAt(studentB, round2Blocks[0].measure, round2Blocks[0].relStart);
 
   await teacher.locator('.suite-menu summary').click();
   await btn(teacher, 'End room').click();
@@ -459,8 +469,8 @@ try {
   await studentB.getByText('Class has ended. You can finish your current activity.', { exact: true }).waitFor();
   assert.equal(await studentB.locator('.rc-blueprint-svg').innerHTML(), round2Html);
   assert.equal(await studentB.locator('.rc-placed').count(), 1);
-  assert.equal(await studentB.getByRole('button', { name: 'New Puzzle' }).isVisible(), true);
-  assert.equal(await studentB.getByLabel('Rhythm preset').isEnabled(), true);
+  assert.equal(await btn(studentB, 'Next puzzle').isVisible(), true);
+  assert.equal(await btn(studentB, 'Change level').isVisible(), true);
   // Student B can still finish and submit locally after room ends
   await btn(studentB, 'Reset').click();
   await solveFromBlueprint(studentB);
@@ -468,7 +478,7 @@ try {
   await studentB.getByText(/Blueprint matched!/).waitFor();
 
   assert.deepEqual(errors, []);
-  console.log('Rhythm Craft Classroom Mode browser rehearsal passed all 8 scenarios and 12 viewport profiles.');
+  console.log('Rhythm Craft Classroom Mode browser rehearsal passed all scenarios, teacher-assigned entry flow, and 12 viewport profiles.');
 } finally {
   await Promise.all([
     teacherCtx.context.close(),

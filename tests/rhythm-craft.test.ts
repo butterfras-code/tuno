@@ -26,7 +26,18 @@ import { materialCatalog, zeroMaterials } from '../src/apps/rhythm-craft/rewards
 import { compare, fraction } from '../src/music/fraction.ts';
 import { note, score } from '../src/music/measure.ts';
 import { deriveScore } from '../src/music/score.ts';
-import { compatibleMeters, craftPresets, defaultCraftConfig } from '../src/apps/rhythm-craft/config.ts';
+import {
+  compatibleMeters,
+  configSuppliedMaterials,
+  craftConfigForPreset,
+  craftPresets,
+  defaultCraftConfig,
+  formatPresetRestrictionNotice,
+  hasReturningSoloSession,
+  parseCraftEntryState,
+  sanitizeSoloCraftConfig,
+  unsuppliedMissingMaterials,
+} from '../src/apps/rhythm-craft/config.ts';
 import { generateCraftPuzzle } from '../src/apps/rhythm-craft/generator.ts';
 import {
   createEmptyWorkspace,
@@ -167,7 +178,7 @@ test('all presets, compatible meters, and all 32 element combinations generate v
 });
 
 test('a generated cross-bar chain uses and scores one tie piece per adjacent pair', () => {
-  const puzzle = generateCraftPuzzle(defaultCraftConfig(), seededRandom(18));
+  const puzzle = generateCraftPuzzle({ ...craftConfigForPreset('uno-3'), meter: '4/4' }, seededRandom(18));
   const chain = deriveScore(puzzle.score).attacks.find(a => a.sources.length === 3);
   assert.ok(chain);
   assert.notEqual(chain.sources[0]!.measure, chain.sources[2]!.measure);
@@ -687,4 +698,102 @@ test('all 24 item pixel-art grids are valid 48x36 crisp-rect SVGs, visually dist
       assert.equal(forbiddenFood0Keys.has(ch), false, `Food L0 plastic bowls must not use decorative key "${ch}"`);
     }
   }
+});
+
+test('preset recipes accurately govern generated vocabulary, meters, elements, and material supply', () => {
+  const rand = seededRandom(9001);
+  for (const preset of craftPresets) {
+    const cfg = craftConfigForPreset(preset.id);
+    assert.equal(cfg.meter, 'auto');
+    const seenMeters = new Set<string>();
+
+    for (let i = 0; i < 12; i++) {
+      const puzzle = generateCraftPuzzle(cfg, rand);
+      seenMeters.add(puzzle.meter);
+      assert.ok(compatibleMeters(preset.id).includes(puzzle.meter));
+      const derived = deriveScore(puzzle.score);
+
+      for (const sym of derived.symbols) {
+        assert.equal(sym.source.timeModification, undefined, `${preset.id} omits tuplets`);
+        if (!preset.elements.dots) assert.equal(sym.source.dots, 0, `${preset.id} omits dots`);
+        if (!preset.elements.ties) assert.equal(sym.source.tieNext, false, `${preset.id} omits ties`);
+        const expr = puzzle.expressions[sym.source.id];
+        if (!preset.elements.dynamics) assert.equal(expr?.dynamic, undefined, `${preset.id} omits dynamics`);
+        if (!preset.elements.articulations) {
+          assert.equal(expr?.articulation, undefined, `${preset.id} omits articulations`);
+        }
+        if (preset.id === 'uno-1') {
+          assert.ok(['quarter', 'half'].includes(sym.source.type));
+          if (sym.source.kind === 'rest') assert.equal(sym.source.type, 'quarter');
+        }
+      }
+    }
+
+    const supplied = configSuppliedMaterials(cfg);
+    assert.equal(supplied.structure, true);
+    assert.equal(supplied.detail, true);
+    if (preset.id === 'uno-1') {
+      assert.deepEqual(supplied, { structure: true, detail: true, connectors: false, decor: false });
+    } else if (preset.id === 'uno-2') {
+      assert.deepEqual(supplied, { structure: true, detail: true, connectors: false, decor: true });
+    } else {
+      assert.deepEqual(supplied, { structure: true, detail: true, connectors: true, decor: true });
+    }
+  }
+});
+
+test('unsuppliedMissingMaterials accounts for preset supply and already-owned wallet materials', () => {
+  const fresh: CraftProgress = { levels: zeroPathLevels(), materials: zeroMaterials() };
+  const uno1 = craftConfigForPreset('uno-1');
+  const uno2 = craftConfigForPreset('uno-2');
+  const uno3 = craftConfigForPreset('uno-3');
+
+  // Fresh save (Level 0 -> Level 1 only needs Structure) has zero warnings on any preset
+  for (const pathId of craftPathIds) {
+    assert.deepEqual(unsuppliedMissingMaterials(fresh, pathId, uno1), []);
+  }
+
+  // Toy Level 2 -> 3 costs { structure: 9, detail: 1, connectors: 2, decor: 2 }
+  const toyLevel2: CraftProgress = {
+    levels: { house: 0, toy: 2, food: 0, bed: 0 },
+    materials: zeroMaterials(),
+  };
+  assert.deepEqual(unsuppliedMissingMaterials(toyLevel2, 'toy', uno1), ['connectors', 'decor']);
+  assert.match(
+    formatPresetRestrictionNotice('uno-1', ['connectors', 'decor']),
+    /Needs Connectors & Decor — Uno1 doesn’t include/,
+  );
+  assert.deepEqual(unsuppliedMissingMaterials(toyLevel2, 'toy', uno2), ['connectors']);
+  assert.deepEqual(unsuppliedMissingMaterials(toyLevel2, 'toy', uno3), []);
+
+  // When student already owns required Connectors and Decor, warning clears even on Uno1
+  const alreadyOwned: CraftProgress = {
+    levels: { house: 0, toy: 2, food: 0, bed: 0 },
+    materials: { structure: 3, detail: 0, connectors: 2, decor: 2 },
+  };
+  assert.deepEqual(unsuppliedMissingMaterials(alreadyOwned, 'toy', uno1), []);
+});
+
+test('entry state persistence and solo preset config sanitization behave safely across legacy and fresh data', () => {
+  assert.deepEqual(parseCraftEntryState(null), { walkthroughDismissed: false });
+  assert.equal(hasReturningSoloSession({ presetId: 'uno-1', walkthroughDismissed: false }), false);
+  assert.equal(hasReturningSoloSession({ buildGoal: 'toy', walkthroughDismissed: true }), false);
+  assert.equal(
+    hasReturningSoloSession({ presetId: 'uno-2', buildGoal: 'food', walkthroughDismissed: true }),
+    true,
+  );
+
+  // Invalid fields sanitize cleanly
+  assert.deepEqual(
+    parseCraftEntryState({ presetId: 'invalid', buildGoal: 'rocket', walkthroughDismissed: 'yes' }),
+    { walkthroughDismissed: false },
+  );
+
+  // Legacy solo config with disabled element toggles still resolves to the full Uno3 recipe
+  const migrated = sanitizeSoloCraftConfig({
+    presetId: 'uno-3',
+    meter: '4/4',
+    elements: { notes: true, rests: false, dots: false, ties: false, dynamics: false, articulations: false },
+  });
+  assert.deepEqual(migrated, craftConfigForPreset('uno-3'));
 });
