@@ -2,6 +2,8 @@ import { add, compare, toNumber } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
 import { deriveScore } from '../../music/score.ts';
 import { TONE_SOUNDS, type ToneSound } from '../../music/tone-sounds.ts';
+import { createTimeline } from '../../music/rhythm.ts';
+import { scheduleClick } from '../../shared/audio/click.ts';
 import { setToneSound } from '../../shared/audio/tone.ts';
 import { measureOffset, placedEventDuration, type CraftPuzzle, type DynamicMark, type EventExpression, type WorkspaceState } from './model.ts';
 
@@ -61,6 +63,15 @@ export function playbackSeconds(value: Fraction, meter: CraftPuzzle['meter'], bp
 export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackPlan, meter: CraftPuzzle['meter'], bpm: number, sound: ToneSound, start: number) {
   const voices: OscillatorNode[] = [];
   const seconds = (value: Fraction) => playbackSeconds(value, meter, bpm);
+  // Keep the beat audible through rests and unfinished response slots, using
+  // the same grouped pulse and audio clock as the rhythm (two beats in 6/8).
+  const timeline = createTimeline(start);
+  const duration = seconds(plan.length);
+  const beats = meter === '6/8' ? 2 : Number(meter[0]);
+  while (timeline.time < start + duration - 0.000001) {
+    const pulse = timeline.next({ tempo: bpm, beats, subdivision: 1 });
+    voices.push(scheduleClick(context, pulse, { accent: true, clickVolume: 20, clickSound: 'wood' }).oscillator);
+  }
   for (const attack of plan.attacks) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
@@ -77,8 +88,16 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
       const time = start + seconds(segment.start);
       const level = levels[segment.dynamic];
       if (i === 0) {
-        gain.gain.linearRampToValueAtTime(level * (attack.articulation === 'accent' ? 1.5 : 1), onset + 0.004);
-        if (attack.articulation === 'accent') gain.gain.linearRampToValueAtTime(level, Math.min(onset + 0.09, end - release));
+        const accented = attack.articulation === 'accent';
+        const peak = level * (accented ? 3 : 1);
+        gain.gain.linearRampToValueAtTime(peak, onset + 0.004);
+        if (accented) {
+          // A distinct front peak, then return to the written dynamic. Scale
+          // the envelope for short notes and never carry it into a tied member.
+          const firstDuration = seconds(segment.duration);
+          gain.gain.setValueAtTime(peak, onset + Math.min(0.035, firstDuration * 0.2));
+          gain.gain.linearRampToValueAtTime(level, Math.min(onset + Math.min(0.14, firstDuration * 0.8), end - release));
+        }
       } else gain.gain.linearRampToValueAtTime(level, time + 0.004);
     }
     gain.gain.setValueAtTime(levels[last.dynamic], end - release);
@@ -87,7 +106,7 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
     oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
     voices.push(oscillator);
   }
-  return { duration: seconds(plan.length), stop() { for (const voice of voices) { try { voice.stop(); } catch { /* Already ended. */ } } } };
+  return { duration, stop() { for (const voice of voices) { try { voice.stop(); } catch { /* Already ended. */ } } } };
 }
 
 export function createCraftPlayer(onStop: () => void) {
