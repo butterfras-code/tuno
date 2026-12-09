@@ -1,7 +1,7 @@
 import { startWithClass, setClassActivity } from '../../shared/classroom/suite.ts';
 import { activeRoom } from '../../shared/classroom/connection.ts';
 import { arcadeAdapters, type GameNotes } from './arcade-sharing.ts';
-import { isArcadeActivity, classActivities, type ClassActivity } from '../../shared/classroom/activities.ts';
+import { isNotesArcadeActivity, classActivities, type ClassActivity } from '../../shared/classroom/activities.ts';
 import { captureYardRange, yardAdapter } from './yard-sharing.ts';
 import { classNoteReference } from './ui/class-note-reference.ts';
 import { classHotDog } from './ui/class-hot-dog.ts';
@@ -142,7 +142,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
       practice.dispose();
     });
   }
-  if (isArcadeActivity(arcade)) {
+  if (isNotesArcadeActivity(arcade)) {
     const {name,path} = classActivities[arcade];
     document.title = name + ' · Play Time';
     const header = createAppHeader(name, arcade === 'yard-sweeper' ? 'Watch your step!' : '', { label: '← Play Time', href: '/arcade/' });
@@ -283,6 +283,6 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
 }
 startWithClass(async ()=>{
   const game = new URLSearchParams(location.search).get('game') ?? '';
-  const arcade = isArcadeActivity(game);
+  const arcade = isNotesArcadeActivity(game);
   await mountNotes(document.querySelector<HTMLElement>('#app')!,arcade ? {kind:'none'} : await readActivityLink(location.href,notesAdapter));
 });

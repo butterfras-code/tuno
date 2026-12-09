@@ -11,6 +11,8 @@ import hotDogWonderland from '../../assets/launcher/hot-dog-wonderland.svg';
 import yardGuard from '../../assets/launcher/yard-guard.svg';
 import yardGuardFireside from '../../assets/launcher/yard-guard-fireside.svg';
 import yardGuardWonderland from '../../assets/launcher/yard-guard-wonderland.svg';
+import rhythmCraft from '../../assets/launcher/rhythm-craft.svg';
+import rhythmCraftFireside from '../../assets/launcher/rhythm-craft-fireside.svg';
 import { pickAsset } from '../theme/assets.ts';
 import { subscribeTheme } from '../theme/state.ts';
 import { el } from './components.ts';
@@ -18,6 +20,7 @@ import { onUnmount } from './unmount.ts';
 import './arcade-artwork.css';
 
 const artwork = {
+  'rhythm-craft': { default: rhythmCraft, fireside: rhythmCraftFireside },
   'double-whole': { default: doubleWhole },
   'yard-sweeper': { default: tapHead, fireside: tapHeadFireside, wonderland: tapHeadWonderland },
   memory: { default: memory, fireside: memoryFireside, wonderland: memoryWonderland },

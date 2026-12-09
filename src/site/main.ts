@@ -50,6 +50,7 @@ if (arcade) {
     'yard-guard': { description: 'Read notes to power up Uno’s bark and guard the yard!', art: 'yard-guard' },
     'mutt-merge': { description: 'Slide matching notes together to make a double whole.', art: 'double-whole' },
     'yard-sweeper': { description: 'Watch your step! Read musical rhythms to find hidden surprises and help Uno clear the yard.', art: 'yard-sweeper' },
+    'rhythm-craft': { description: 'Read Uno’s rhythm blueprint and build the matching notation.', art: 'rhythm-craft' },
   } as const satisfies Record<ArcadeActivity, { description: string; art: Parameters<typeof createArcadeArtwork>[0] }>;
   for (const id of Object.keys(cardsByGame) as ArcadeActivity[]) {
     const { name, path } = arcadeActivities[id];
