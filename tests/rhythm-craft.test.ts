@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { buildHouse, houseRecipes } from '../src/apps/rhythm-craft/doghouse.ts';
+import { materialCatalog, zeroMaterials } from '../src/apps/rhythm-craft/rewards.ts';
 import { compare, fraction } from '../src/music/fraction.ts';
 import { note, score } from '../src/music/measure.ts';
 import { deriveScore } from '../src/music/score.ts';
@@ -140,6 +142,26 @@ test('all presets, compatible meters, and all 32 element combinations generate v
         assert.equal(validation.ok, true, `${preset.id} ${meter} mask=${mask}: ${validation.summary}`);
       }
     }
+  }
+});
+
+test('a generated cross-bar chain uses and scores one tie piece per adjacent pair', () => {
+  const puzzle = generateCraftPuzzle(defaultCraftConfig(), seededRandom(18));
+  const chain = deriveScore(puzzle.score).attacks.find(a => a.sources.length === 3);
+  assert.ok(chain);
+  assert.notEqual(chain.sources[0]!.measure, chain.sources[2]!.measure);
+  const complete = reconstructTargetWorkspace(puzzle);
+  assert.equal(complete.ties.length, 2);
+  assert.equal(puzzle.pieces.find(p => p.key === 'mod:tie')?.count, 2);
+  assert.deepEqual(validatePuzzle(puzzle, complete).earned, puzzle.reward);
+  for (const tie of complete.ties) {
+    const partial = must(removeTie(complete, tie.id));
+    assert.equal(remainingPieceCounts(puzzle, partial)['mod:tie'], 1);
+    assert.equal(attachTie(partial, puzzle, complete.ties[0]!.fromId, complete.ties[1]!.toId).ok, false);
+    const result = validatePuzzle(puzzle, partial);
+    assert.deepEqual(result.mismatches.map(m => m.kind), ['tie']);
+    assert.deepEqual(result.earned, { ...puzzle.reward, connectors: puzzle.reward.connectors - 1 });
+    assert.ok(validatePuzzle(puzzle, must(attachTie(partial, puzzle, tie.fromId, tie.toId))).ok);
   }
 });
 
@@ -304,12 +326,22 @@ test('validator catches incomplete puzzles and reports rhythm, dot, tie, dynamic
   const emptyCheck = validatePuzzle(puzzle, createEmptyWorkspace());
   assert.equal(emptyCheck.ok, false);
   assert.equal(emptyCheck.unplacedCount, 13);
+  assert.deepEqual(emptyCheck.earned, { structure: 0, detail: 0, connectors: 0, decor: 0 });
 
   // Exact match check
   const exactWs = reconstructTargetWorkspace(puzzle);
   const pass = validatePuzzle(puzzle, exactWs);
   assert.equal(pass.ok, true);
   assert.deepEqual(pass.measureOk, [true, true]);
+  assert.deepEqual(pass.earned, puzzle.reward);
+
+  const baseOnly = validatePuzzle(puzzle, {
+    ...exactWs,
+    events: exactWs.events.map(({ dynamic, articulation, ...event }) => ({ ...event, dots: 0 })),
+    ties: [],
+  });
+  assert.equal(baseOnly.ok, false);
+  assert.deepEqual(baseOnly.earned, { structure: 6, detail: 1, connectors: 0, decor: 0 });
 
   // Swap dynamic positions (p on m1n1, f on m2n2) + swap tie to m2n1->m2n2
   let wrongWs = createEmptyWorkspace();
@@ -333,6 +365,7 @@ test('validator catches incomplete puzzles and reports rhythm, dot, tie, dynamic
 
   const wrongResult = validatePuzzle(puzzle, wrongWs);
   assert.equal(wrongResult.ok, false);
+  assert.deepEqual(wrongResult.earned, { structure: 6, detail: 1, connectors: 1, decor: 0 });
   const kinds = new Set(wrongResult.mismatches.map(m => m.kind));
   assert.ok(kinds.has('dynamic'));
   assert.ok(kinds.has('articulation'));
@@ -452,4 +485,19 @@ test('staff geometry places noteheads at onset, separates markings vertically, a
   const withinTie = tieGeometry(puzzle, ws.events.find(e => e.id === q12.id)!, q13Updated);
   assert.ok(withinTie.x2 - withinTie.x1 > 50);
   assert.ok(withinTie.pathD.startsWith('M '));
+});
+
+test('each house upgrade spends only its own recipe and requires the current tier', () => {
+  for (const [tier, recipe] of houseRecipes.entries()) {
+    const ready = { tier, materials: recipe.cost };
+    assert.deepEqual(buildHouse(ready, tier), { tier: tier + 1, materials: zeroMaterials() });
+    assert.equal(buildHouse(ready, tier + 1), ready);
+    for (const { id } of materialCatalog) {
+      if (!recipe.cost[id]) continue;
+      const short = { tier, materials: { ...recipe.cost, [id]: recipe.cost[id] - 1 } };
+      assert.equal(buildHouse(short, tier), short);
+    }
+  }
+  const complete = { tier: houseRecipes.length, materials: zeroMaterials() };
+  assert.equal(buildHouse(complete, complete.tier), complete);
 });

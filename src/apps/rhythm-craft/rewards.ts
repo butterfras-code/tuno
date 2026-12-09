@@ -29,36 +29,6 @@ export function addMaterials(a: MaterialCounts, b: MaterialCounts): MaterialCoun
   };
 }
 
-const materialsStorageKey = 'tuno:rhythm-craft:materials';
-
-function nonNegativeInt(value: unknown): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
-}
-
-export function loadMaterials(): MaterialCounts {
-  try {
-    const raw = localStorage.getItem(materialsStorageKey);
-    if (!raw) return zeroMaterials();
-    const parsed = JSON.parse(raw) as Partial<MaterialCounts>;
-    return {
-      structure: nonNegativeInt(parsed.structure),
-      detail: nonNegativeInt(parsed.detail),
-      connectors: nonNegativeInt(parsed.connectors),
-      decor: nonNegativeInt(parsed.decor),
-    };
-  } catch {
-    return zeroMaterials();
-  }
-}
-
-export function saveMaterials(counts: MaterialCounts): void {
-  try {
-    localStorage.setItem(materialsStorageKey, JSON.stringify(counts));
-  } catch {
-    /* Memory-only session when storage is blocked. */
-  }
-}
-
 const ns = 'http://www.w3.org/2000/svg';
 
 function rect(x: number, y: number, width: number, height: number, fill: string): SVGRectElement {

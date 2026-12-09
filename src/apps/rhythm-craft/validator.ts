@@ -9,6 +9,7 @@ import {
   type ArticulationMark,
   type CraftPuzzle,
   type DynamicMark,
+  type MaterialCounts,
   type EventExpression,
   type PlacedEvent,
   type WorkspaceState,
@@ -28,6 +29,7 @@ export interface SectionMismatch {
 
 export interface ValidationResult {
   readonly ok: boolean;
+  readonly earned: MaterialCounts;
   readonly unplacedCount: number;
   readonly measureOk: readonly [boolean, boolean];
   readonly mismatches: readonly SectionMismatch[];
@@ -88,18 +90,10 @@ export const exactValidator: PuzzleValidator = {
   mode: 'exact',
   validate(puzzle: CraftPuzzle, workspace: WorkspaceState): ValidationResult {
     const unplacedCount = totalRemainingPieces(puzzle, workspace);
-    if (unplacedCount > 0) {
-      return {
-        ok: false,
-        unplacedCount,
-        measureOk: [false, false],
-        mismatches: [],
-        summary: `Place all remaining pieces (${unplacedCount} left) before submitting.`,
-      };
-    }
-
+    const earned = { structure: 0, detail: 0, connectors: 0, decor: 0 };
     const derived = deriveScore(puzzle.score);
-    const studentTieOut = new Set(workspace.ties.map(t => t.fromId));
+    const studentTieOut = new Map(workspace.ties.map(t => [t.fromId, t.toId]));
+    const tieTargets = new Map(derived.symbols.map((symbol, i) => [symbol.source.id, derived.symbols[i + 1]]));
     const mismatches: SectionMismatch[] = [];
 
     for (let m = 0; m < puzzle.score.measures.length; m++) {
@@ -132,6 +126,10 @@ export const exactValidator: PuzzleValidator = {
 
         matchedStudentIds.add(match.id);
 
+        if (match.kind === 'note') earned.structure++;
+        else earned.detail++;
+        if (match.dots === ts.source.dots) earned.connectors += match.dots;
+
         if (match.dots !== ts.source.dots) {
           mismatches.push({
             measure: m,
@@ -142,8 +140,14 @@ export const exactValidator: PuzzleValidator = {
           });
         }
 
-        const hasStudentTie = studentTieOut.has(match.id);
-        if (hasStudentTie !== ts.source.tieNext) {
+        const tiedTo = studentTieOut.get(match.id);
+        const next = tieTargets.get(ts.source.id);
+        const correctTie = ts.source.tieNext && tiedTo !== undefined && next && workspace.events.some(e =>
+          e.id === tiedTo && e.measure === next.measure && compare(e.start, next.localStart) === 0 &&
+          e.kind === next.source.kind && e.type === next.source.type,
+        );
+        if (correctTie) earned.connectors++;
+        if (ts.source.tieNext ? !correctTie : tiedTo !== undefined) {
           mismatches.push({
             measure: m,
             start: ts.localStart,
@@ -155,6 +159,7 @@ export const exactValidator: PuzzleValidator = {
 
         const targetExpr = puzzle.expressions[ts.source.id];
         const targetDynamic = targetExpr?.dynamic;
+        if (targetDynamic && match.dynamic === targetDynamic) earned.decor++;
         if (match.dynamic !== targetDynamic) {
           mismatches.push({
             measure: m,
@@ -166,6 +171,7 @@ export const exactValidator: PuzzleValidator = {
         }
 
         const targetArt = targetExpr?.articulation;
+        if (targetArt && match.articulation === targetArt) earned.decor++;
         if (match.articulation !== targetArt) {
           mismatches.push({
             measure: m,
@@ -211,10 +217,11 @@ export const exactValidator: PuzzleValidator = {
 
     const m0Ok = !mismatches.some(x => x.measure === 0);
     const m1Ok = !mismatches.some(x => x.measure === 1);
-    const ok = mismatches.length === 0;
+    const ok = mismatches.length === 0 && unplacedCount === 0;
     return {
       ok,
-      unplacedCount: 0,
+      earned,
+      unplacedCount,
       measureOk: [m0Ok, m1Ok],
       mismatches,
       summary: ok ? 'Blueprint matched! Uno approves the build.' : describeMismatches(mismatches),

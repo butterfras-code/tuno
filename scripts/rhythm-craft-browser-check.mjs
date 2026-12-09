@@ -31,7 +31,7 @@ async function readPuzzleSolution(page) {
       const explicitDyn = g.getAttribute('data-bp-dynamic-change');
       const art = g.getAttribute('data-bp-articulation');
       const mStart = leftGutter + measure * (measureSpan + barGap);
-      return { x, w, kind, measure, dotted, dyn, explicitDyn, art, relStart: (x - mStart) / measureSpan, paperWidth };
+      return { x, w, kind, measure, dotted, dyn, explicitDyn, art, relStart: Math.max(0, x - mStart) / measureSpan, paperWidth };
     });
     for (let i = 0; i < blocks.length; i++) {
       const curr = blocks[i];
@@ -40,8 +40,7 @@ async function readPuzzleSolution(page) {
         next &&
         curr.kind === 'note' &&
         next.kind === 'note' &&
-        ((curr.measure === next.measure && Math.abs(curr.x + curr.w - next.x) < 0.5) ||
-          (curr.measure === 0 && next.measure === 1 && curr.x + curr.w >= 483.5 && next.x <= 500.5)),
+        Math.abs(curr.x + curr.w - next.x) < 0.5,
       );
     }
     void paper;
@@ -114,10 +113,13 @@ try {
   assert.equal(await page.locator('.rc-placed').count(), 1, 'Pointer drag-and-drop placed piece');
   assert.notEqual(await firstNotePiece.locator('.rc-piece-count').textContent(), firstCountBefore);
 
-  // 4b. Submit incomplete puzzle -> shows guidance and does not award materials
+  // 4b. Submit incomplete puzzle and keep any earned credit after reset
   await page.getByRole('button', { name: 'Submit' }).click();
-  assert.match(await page.locator('.rc-foreman-speech').textContent(), /Place all remaining pieces/);
-  assert.equal(await page.locator('[data-material="structure"] .rc-material-count').textContent(), '0');
+  assert.match(await page.locator('.rc-foreman-speech').textContent(), /Not quite yet/);
+  const structureCount = page.locator('[data-material="structure"] .rc-material-count');
+  const firstBlock = (await readPuzzleSolution(page))[0];
+  const priorCredit = firstPieceKey === (firstBlock.w > 150 ? 'note:half' : 'note:quarter') ? 1 : 0;
+  await structureCount.filter({ hasText: new RegExp(`^${priorCredit}$`) }).waitFor();
 
   // 4c. Keyboard placement & removal via Delete
   const remainingPiece = page.locator('.rc-piece:not([disabled])').first();
@@ -161,6 +163,49 @@ try {
     if ((await btn.getAttribute('aria-pressed')) !== 'true') await btn.click();
     await page.locator(`.rc-ws-measure[data-measure="${blk.measure}"] .rc-slot`).nth(beatIndex).click();
   }
+
+  // Help stays available after the last copy is placed and preserves the active piece.
+  const exhaustedCard = page.locator('.rc-piece-card:has(.rc-piece:disabled)').first();
+  const helpButton = exhaustedCard.locator('.rc-piece-help');
+  const definition = exhaustedCard.locator('.rc-piece-definition');
+  const available = page.locator('.rc-piece:enabled').first();
+  await available.click();
+  await helpButton.focus();
+  await page.keyboard.press('Enter');
+  await definition.waitFor({ state: 'visible' });
+  assert.ok((await definition.locator('p').textContent()).length > 10);
+  await page.keyboard.press('Escape');
+  await definition.waitFor({ state: 'hidden' });
+  assert.equal(await available.getAttribute('aria-pressed'), 'true');
+  await helpButton.tap();
+  await definition.waitFor({ state: 'visible' });
+  await helpButton.tap();
+  await definition.waitFor({ state: 'hidden' });
+  await helpButton.click();
+  await page.locator('.rc-band-title').first().click();
+  await definition.waitFor({ state: 'hidden' });
+  assert.equal(await available.getAttribute('aria-pressed'), 'true');
+
+  const beforeBuild = String(priorCredit + bpBlocks.length);
+  const blueprintValues = page.locator('.rc-blueprint-material strong');
+  assert.deepEqual(await blueprintValues.allTextContents(), [
+    String(bpBlocks.length), '0', '0', String(bpBlocks.filter(b => b.art).length + bpBlocks.filter(b => b.explicitDyn).length),
+  ]);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await structureCount.filter({ hasText: new RegExp(`^${beforeBuild}$`) }).waitFor();
+  assert.equal(await page.locator('[data-material="decor"] .rc-material-count').textContent(), '0');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  assert.equal(await structureCount.textContent(), beforeBuild);
+
+  // Partial-credit earnings can buy a house before the blueprint is solved.
+  await page.getByRole('button', { name: 'Build the shelter' }).click();
+  await page.getByText('Starter Shelter · Tier 1 of 5', { exact: true }).waitFor();
+  const expectedStruct = String(Number(beforeBuild) - 4);
+  assert.equal(await structureCount.textContent(), expectedStruct);
+  assert.equal(await page.locator('.rc-house-hints').textContent(), 'Turn on Rests to earn Detail.');
+  assert.equal(await page.getByRole('button', { name: 'Build the cozy doghouse' }).isDisabled(), true);
+  await page.getByRole('button', { name: 'Submit' }).click();
+  assert.equal(await structureCount.textContent(), expectedStruct);
 
   // Place articulations accurately
   for (const [idx, blk] of bpBlocks.entries()) {
@@ -227,10 +272,9 @@ try {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: `${out}/chromebook-solved.png` });
 
-  const expectedStruct = String(bpBlocks.length);
   const expectedDecor = String(bpBlocks.filter(b => b.art).length + dynEntries.length);
   assert.equal(await page.locator('[data-material="structure"] .rc-material-count').textContent(), expectedStruct);
-  assert.equal(await page.locator('[data-material="decor"] .rc-material-count').textContent(), expectedDecor);
+  await page.locator('[data-material="decor"] .rc-material-count').filter({ hasText: new RegExp(`^${expectedDecor}$`) }).waitFor();
 
   // Re-submitting same solved puzzle must NOT double-increment material counters
   await page.locator('.rc-submit-btn').click();
@@ -267,6 +311,9 @@ try {
   assert.ok(hasAllElements, 'Uno3 puzzle generated with dot, tie, articulation, and dynamic pieces');
 
   const uno3Blocks = await readPuzzleSolution(page);
+  const tieCount = uno3Blocks.filter(block => block.tieNext).length;
+  assert.equal(await page.locator('.rc-blueprint-svg .rc-bp-tie-fastener').count(), tieCount);
+  assert.equal(await page.locator('.rc-piece[data-piece-key="mod:tie"] .rc-piece-count').textContent(), `×${tieCount}`);
   for (const blk of uno3Blocks) {
     const baseW = blk.dotted ? (blk.w + 4) * (2 / 3) : blk.w + 4;
     const type = baseW > 360 ? 'whole' : baseW > 170 ? 'half' : baseW > 75 ? 'quarter' : 'eighth';
@@ -309,7 +356,7 @@ try {
   if (tieStartIndices.length > 0) {
     for (const idx of tieStartIndices) {
       const tieBtn = page.locator('.rc-piece[data-piece-key="mod:tie"]');
-      if ((await tieBtn.getAttribute('aria-pressed')) !== 'true') await tieBtn.click();
+      await tieBtn.scrollIntoViewIfNeeded();
       const ids = await page.evaluate(i => {
         const placed = [...document.querySelectorAll('.rc-placed')];
         return {
@@ -317,7 +364,22 @@ try {
           toId: placed[i + 1]?.getAttribute('data-placed-event-id'),
         };
       }, idx);
-      await page.locator(`.rc-tie-zone[data-drop-tie="${ids.fromId}:${ids.toId}"]`).click();
+      const zone = page.locator(`.rc-tie-zone[data-drop-tie="${ids.fromId}:${ids.toId}"]`);
+      const source = await tieBtn.boundingBox();
+      const firstNote = await page.locator(`[data-drop-event="${ids.fromId}"]`).boundingBox();
+      await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(source.x + source.width / 2, source.y - 8);
+      const target = await zone.boundingBox();
+      const x = (target.x + firstNote.x + firstNote.width) / 2;
+      const y = target.y + target.height / 2;
+      await page.mouse.move(x, y, { steps: 10 });
+      assert.deepEqual(await page.locator('.rc-placed.is-drop-hover').evaluateAll(
+        notes => notes.map(note => note.dataset.placedEventId),
+      ), [ids.fromId, ids.toId], 'Dragging over the first note highlights both endpoints');
+      await page.mouse.up();
+      assert.equal(await zone.count(), 0, 'Dropping on the first note ties the previewed pair');
+      assert.equal(await page.locator('.rc-placed.is-drop-hover').count(), 0);
     }
   } else {
     while ((await page.locator('.rc-piece[data-piece-key="mod:tie"]:not([disabled])').count()) > 0 && (await page.locator('.rc-tie-zone').count()) > 0) {
@@ -423,10 +485,44 @@ try {
     await page.evaluate(() => window.scrollTo(0, 0));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     assert.ok(overflow, `${profile.id}: page must not have horizontal overflow`);
+    const footer = page.locator('.rc-workspace-section .rc-workspace-footer');
+    assert.deepEqual(await footer.getByRole('button').allTextContents(), ['New Puzzle', 'Reset', 'Submit']);
+    const controlsFit = await footer.evaluate(row => {
+      const scroller = row.closest('.rc-board-scroll');
+      const bounds = scroller.getBoundingClientRect();
+      const track = row.previousElementSibling.getBoundingClientRect();
+      scroller.scrollLeft = scroller.scrollWidth;
+      const fits = [...row.querySelectorAll('button')].every(button => {
+        const box = button.getBoundingClientRect();
+        return box.left >= bounds.left && box.right <= bounds.right + 1 && box.top >= track.bottom;
+      });
+      scroller.scrollLeft = 0;
+      return fits;
+    });
+    assert.ok(controlsFit, `${profile.id}: workspace actions stay visible under the staff at Measure 2`);
     if (primaryViewports.some(p => p.id === profile.id)) {
       await page.screenshot({ path: `${out}/${profile.id}.png` });
+      await page.locator('.rc-workshop').screenshot({ path: `${out}/workshop-${profile.id}.png` });
     }
   }
+
+  // Existing wallets can spend each recipe in sequence and retain the finished house.
+  const builder = await browser.newContext();
+  const yard = await builder.newPage();
+  await yard.goto(page.url());
+  await yard.evaluate(() => localStorage.setItem('tuno:rhythm-craft:materials', JSON.stringify({
+    structure: 55, detail: 7, connectors: 13, decor: 12,
+  })));
+  await yard.reload();
+  for (const [i, name] of ['Starter Shelter', 'Cozy Doghouse', 'Porch House', 'Painted Cottage', 'Clubhouse'].entries()) {
+    await yard.locator('.rc-workshop button').click();
+    await yard.getByText(`${name} · Tier ${i + 1} of 5`, { exact: true }).waitFor();
+  }
+  await yard.reload();
+  await yard.getByText('Clubhouse · Tier 5 of 5', { exact: true }).waitFor();
+  assert.deepEqual(await yard.locator('.rc-material-count').allTextContents(), ['0', '0', '0', '0']);
+  assert.ok(await yard.locator('.rc-workshop button').isHidden());
+  await builder.close();
 
   // Offline reload works cleanly
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
@@ -435,6 +531,7 @@ try {
   assert.equal(await page.locator('h1').textContent(), 'Rhythm Craft');
   assert.equal(await page.locator('[data-material="structure"] .rc-material-count').textContent(), expectedStruct);
 
+  assert.equal(await page.locator('.rc-house-caption').textContent(), 'Starter Shelter · Tier 1 of 5');
   assert.deepEqual(errors, []);
   console.log(`${engine}: Rhythm Craft passed all interactions, validation, rewards, offline reload, and ${viewportProfiles.length} viewport profiles.`);
 } finally {

@@ -10,27 +10,28 @@ export interface PieceMeta {
   readonly shortLabel: string;
   readonly category: PieceCategory;
   readonly hint: string;
+  readonly definition: string;
 }
 
 const metaTable: Record<PieceKey, Omit<PieceMeta, 'key' | 'category'>> = {
-  'note:whole': { label: 'Whole Note', shortLabel: 'Whole', hint: 'Place on Beat 1 of an empty measure' },
-  'note:half': { label: 'Half Note', shortLabel: 'Half', hint: 'Place in a valid beat slot' },
-  'note:quarter': { label: 'Quarter Note', shortLabel: 'Quarter', hint: 'Place in a valid beat slot' },
-  'note:eighth': { label: 'Eighth Note', shortLabel: 'Eighth', hint: 'Place in a valid rhythmic slot' },
-  'note:16th': { label: 'Sixteenth Note', shortLabel: '16th', hint: 'Place in a valid sixteenth slot' },
-  'rest:whole': { label: 'Whole Rest', shortLabel: 'W. Rest', hint: 'Place on Beat 1 of an empty measure' },
-  'rest:half': { label: 'Half Rest', shortLabel: 'H. Rest', hint: 'Place in a valid beat slot' },
-  'rest:quarter': { label: 'Quarter Rest', shortLabel: 'Q. Rest', hint: 'Place in a valid beat slot' },
-  'rest:eighth': { label: 'Eighth Rest', shortLabel: '8th Rest', hint: 'Place in a valid rhythmic slot' },
-  'rest:16th': { label: 'Sixteenth Rest', shortLabel: '16th Rest', hint: 'Place in a valid sixteenth slot' },
-  'mod:dot': { label: 'Augmentation Dot', shortLabel: 'Dot', hint: 'Attach to a placed note (+½ duration)' },
-  'mod:tie': { label: 'Tie', shortLabel: 'Tie', hint: 'Connect two adjacent placed notes' },
-  'dyn:p': { label: 'Piano (p)', shortLabel: 'p', hint: 'Attach soft dynamic (p) to a placed note' },
-  'dyn:mp': { label: 'Mezzo-piano (mp)', shortLabel: 'mp', hint: 'Attach medium-soft dynamic (mp) to a placed note' },
-  'dyn:mf': { label: 'Mezzo-forte (mf)', shortLabel: 'mf', hint: 'Attach medium-loud dynamic (mf) to a placed note' },
-  'dyn:f': { label: 'Forte (f)', shortLabel: 'f', hint: 'Attach loud dynamic (f) to a placed note' },
-  'art:accent': { label: 'Accent (>)', shortLabel: 'Accent', hint: 'Attach an accent (>) to a placed note' },
-  'art:staccato': { label: 'Staccato (·)', shortLabel: 'Staccato', hint: 'Attach a staccato mark to a placed note' },
+  'note:whole': { label: 'Whole Note', shortLabel: 'Whole', hint: 'Place on Beat 1 of an empty measure', definition: 'Hold the sound for the length of four quarter notes. In 4/4 time, that is four beats.' },
+  'note:half': { label: 'Half Note', shortLabel: 'Half', hint: 'Place in a valid beat slot', definition: 'Hold the sound for the length of two quarter notes. In 4/4 time, that is two beats.' },
+  'note:quarter': { label: 'Quarter Note', shortLabel: 'Quarter', hint: 'Place in a valid beat slot', definition: 'In 4/4 time, play this note for one beat.' },
+  'note:eighth': { label: 'Eighth Note', shortLabel: 'Eighth', hint: 'Place in a valid rhythmic slot', definition: 'Two eighth notes last as long as one quarter note. In 4/4 time, each lasts half a beat.' },
+  'note:16th': { label: 'Sixteenth Note', shortLabel: '16th', hint: 'Place in a valid sixteenth slot', definition: 'Four sixteenth notes last as long as one quarter note. In 4/4 time, each lasts a quarter of a beat.' },
+  'rest:whole': { label: 'Whole Rest', shortLabel: 'W. Rest', hint: 'Place on Beat 1 of an empty measure', definition: 'Stay silent for a whole measure when this rest appears alone in the measure.' },
+  'rest:half': { label: 'Half Rest', shortLabel: 'H. Rest', hint: 'Place in a valid beat slot', definition: 'Stay silent for the length of two quarter notes. In 4/4 time, that is two beats.' },
+  'rest:quarter': { label: 'Quarter Rest', shortLabel: 'Q. Rest', hint: 'Place in a valid beat slot', definition: 'Stay silent for the length of one quarter note. In 4/4 time, that is one beat.' },
+  'rest:eighth': { label: 'Eighth Rest', shortLabel: '8th Rest', hint: 'Place in a valid rhythmic slot', definition: 'Stay silent for the length of an eighth note. In 4/4 time, that is half a beat.' },
+  'rest:16th': { label: 'Sixteenth Rest', shortLabel: '16th Rest', hint: 'Place in a valid sixteenth slot', definition: 'Stay silent for the length of a sixteenth note. In 4/4 time, that is a quarter of a beat.' },
+  'mod:dot': { label: 'Dot', shortLabel: 'Dot', hint: 'Attach to a placed note (+½ duration)', definition: 'A dot after a note or rest adds half its length. A dotted half note lasts as long as three quarter notes.' },
+  'mod:tie': { label: 'Tie', shortLabel: 'Tie', hint: 'Drop between two adjacent notes, or tap the pair', definition: 'Join two notes of the same pitch into one sound. Keep playing through the second note.' },
+  'dyn:p': { label: 'Piano', shortLabel: 'p', hint: 'Attach soft dynamic (p) to a placed note', definition: 'Play softly.' },
+  'dyn:mp': { label: 'Mezzo Piano', shortLabel: 'mp', hint: 'Attach medium-soft dynamic (mp) to a placed note', definition: 'Play moderately softly.' },
+  'dyn:mf': { label: 'Mezzo Forte', shortLabel: 'mf', hint: 'Attach medium-loud dynamic (mf) to a placed note', definition: 'Play moderately loudly.' },
+  'dyn:f': { label: 'Forte', shortLabel: 'f', hint: 'Attach loud dynamic (f) to a placed note', definition: 'Play loudly.' },
+  'art:accent': { label: 'Accent', shortLabel: 'Accent', hint: 'Attach an accent (>) to a placed note', definition: 'Give the start of the note extra emphasis.' },
+  'art:staccato': { label: 'Staccato', shortLabel: 'Staccato', hint: 'Attach a staccato mark to a placed note', definition: 'Play a short sound, then leave a little silence. The sound often lasts about half the written length.' },
 };
 
 export function pieceMetadata(key: PieceKey): PieceMeta {
@@ -56,7 +57,12 @@ function svgEl<K extends keyof SVGElementTagNameMap>(
 export function renderPieceIcon(key: PieceKey): SVGSVGElement {
   if (key.startsWith('note:') || key.startsWith('rest:')) {
     const [kind, type] = key.split(':') as ['note' | 'rest', WrittenType];
-    return renderRhythmSymbol(note(type, { kind })) as SVGSVGElement;
+    const svg = renderRhythmSymbol(note(type, { kind })) as SVGSVGElement;
+    // Frame the standalone glyph more tightly than a score ingredient preview.
+    const compact = type === 'whole' || (kind === 'rest' && type === 'half');
+    const viewBox = compact ? '2 76 48 48' : kind === 'rest' ? '0 67 52 68' : '0 36 60 80';
+    svg.setAttribute('viewBox', viewBox);
+    return svg;
   }
 
   const svg = svgEl('svg', {

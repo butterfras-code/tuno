@@ -1,7 +1,6 @@
 import { add, compare, divide, fraction, toNumber } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
 import { deriveScore } from '../../music/score.ts';
-import type { ScoreSymbol } from '../../music/score.ts';
 import { el } from '../../shared/ui/components.ts';
 import { meterPolicy } from '../rhythm-walk/shared/meter.ts';
 import type { CraftPuzzle, DynamicMark } from './model.ts';
@@ -60,6 +59,40 @@ function blockHeightFor(dynamic: DynamicMark | undefined, dynamicsEnabled: boole
   return Math.round(MAX_BLOCK_HEIGHT * ratio);
 }
 
+function tieFastener(x: number, bottom: number, blockHeight: number): SVGGElement {
+  const width = 22;
+  const height = blockHeight * 0.4;
+  const left = x - width / 2;
+  const top = bottom - (blockHeight + height) / 2;
+  const inset = Math.min(3.5, height / 4);
+  const strap = svgEl('g', { class: 'rc-bp-tie-fastener' });
+  strap.append(svgEl('rect', { x: left, y: top, width, height, rx: 2, class: 'rc-bp-tie-plate' }));
+  for (const cx of [left + inset, left + width - inset]) {
+    for (const cy of [top + inset, top + height - inset]) {
+      strap.append(svgEl('circle', { cx, cy, r: inset / 2, class: 'rc-bp-tie-rivet' }));
+    }
+  }
+  return strap;
+}
+
+function drawStaccato(x: number, y: number, width: number, height: number): SVGGElement {
+  const block = svgEl('g', {});
+  const radius = 4;
+  const endOfSound = x + width * 0.46;
+  const bottom = y + height;
+  // Only the outside corners are rounded. The sound ends at a straight fill edge.
+  const sounding = [
+    `M ${endOfSound} ${y} V ${bottom} H ${x + radius}`,
+    `Q ${x} ${bottom} ${x} ${bottom - radius} V ${y + radius}`,
+    `Q ${x} ${y} ${x + radius} ${y} Z`,
+  ].join(' ');
+  block.append(
+    svgEl('path', { d: sounding, class: 'rc-bp-staccato-fill' }),
+    svgEl('rect', { x, y, width, height, rx: radius, class: 'rc-bp-staccato-slot' }),
+  );
+  return block;
+}
+
 function accentBlockPaths(
   x: number,
   y: number,
@@ -101,7 +134,7 @@ function accentBlockPaths(
  * - Staccato: shorter fill inside full rhythmic slot
  * - Accent: taller/emphasized gold leading attack edge
  * - Volume (Dynamics): vertical axis + height scaling across 4 tiers
- * - Tie: shared outer container grouping adjacent tied blocks
+ * - Tie: one gold fastener at each shared boundary
  */
 export function renderBlueprint(
   puzzle: CraftPuzzle,
@@ -259,18 +292,6 @@ export function renderBlueprint(
     }
   }
 
-  // Center barline divider
-  const barlineX = BLUEPRINT_LEFT + MEASURE_SPAN + BAR_GAP / 2;
-  svg.append(
-    svgEl('line', {
-      x1: barlineX,
-      x2: barlineX,
-      y1: TRACK_TOP - 4,
-      y2: TRACK_BOTTOM + 4,
-      class: 'rc-bp-barline',
-    }),
-  );
-
   // Track active inherited dynamic across attacks
   let currentDynamic: DynamicMark | undefined;
   const activeDynamicById = new Map<string, DynamicMark | undefined>();
@@ -284,19 +305,18 @@ export function renderBlueprint(
     activeDynamicById.set(sym.source.id, currentDynamic);
   }
 
-  // Track tie groups from derived attacks so tied blocks share an outer boundary
-  const attackBySymbolId = new Map<string, (typeof derived.attacks)[number]>();
-  for (const attack of derived.attacks) {
-    for (const s of attack.sources) attackBySymbolId.set(s.source.id, attack);
-  }
-
-  // Render individual note and rest blocks
-  for (const sym of derived.symbols) {
+  const fasteners: SVGGElement[] = [];
+  for (const [i, sym] of derived.symbols.entries()) {
+    const previous = derived.symbols[i - 1];
+    const next = derived.symbols[i + 1];
     const barLen = fraction(puzzle.score.measures[sym.measure]!.meter[0], puzzle.score.measures[sym.measure]!.meter[1]);
     const rawX = xForMeasureFraction(sym.measure, sym.localStart, barLen);
     const rawW = widthForFraction(sym.duration, barLen);
-    const leftPad = sym.tiedToPrevious ? 0 : 2;
-    const rightPad = sym.source.tieNext ? 0 : 2;
+    // A cross-bar pair meets at the barline, halfway through the measure gutter.
+    const leftPad = sym.tiedToPrevious && previous?.measure !== sym.measure ? -BAR_GAP / 2
+      : sym.tiedToPrevious ? 0 : 2;
+    const rightPad = sym.source.tieNext && next?.measure !== sym.measure ? -BAR_GAP / 2
+      : sym.source.tieNext ? 0 : 2;
     const x = rawX + leftPad;
     const w = Math.max(8, rawW - leftPad - rightPad);
 
@@ -329,6 +349,10 @@ export function renderBlueprint(
     const expr = puzzle.expressions[sym.source.id];
     const h = blockHeightFor(dyn, dynamicsEnabled);
     const y = TRACK_BOTTOM - h;
+    if (sym.tiedToPrevious && previous) {
+      const previousH = blockHeightFor(activeDynamicById.get(previous.source.id), dynamicsEnabled);
+      fasteners.push(tieFastener(x, TRACK_BOTTOM, Math.min(previousH, h)));
+    }
     const isStaccato = expr?.articulation === 'staccato';
     const isAccent = expr?.articulation === 'accent';
     const isDotted = sym.source.dots > 0;
@@ -345,36 +369,7 @@ export function renderBlueprint(
     });
 
     if (isStaccato) {
-      // Full rhythmic slot outline + shorter internal fill (~46%)
-      group.append(
-        svgEl('rect', {
-          x,
-          y,
-          width: w,
-          height: h,
-          rx: 4,
-          class: 'rc-bp-staccato-slot',
-        }),
-      );
-      const fillW = Math.max(8, Math.min(w - 4, Math.round(w * 0.46)));
-      group.append(
-        svgEl('rect', {
-          x,
-          y,
-          width: fillW,
-          height: h,
-          rx: 3,
-          class: 'rc-bp-note',
-        }),
-        svgEl('rect', {
-          x,
-          y,
-          width: fillW,
-          height: 5,
-          rx: 2,
-          class: 'rc-bp-note-cap',
-        }),
-      );
+      group.append(drawStaccato(x, y, w, h));
     } else if (isAccent) {
       const peakY = Math.max(TRACK_TOP + 2, y - 14);
       const { bodyD, capD } = accentBlockPaths(x, y, w, TRACK_BOTTOM, peakY);
@@ -407,72 +402,19 @@ export function renderBlueprint(
     svg.append(group);
   }
 
-  // Render shared outer boundary containers around every tied chain
-  for (const attack of derived.attacks) {
-    if (attack.sources.length <= 1) continue;
-    const first = attack.sources[0]!;
-    const last = attack.sources[attack.sources.length - 1]!;
-    const firstBarLen = fraction(puzzle.score.measures[first.measure]!.meter[0], puzzle.score.measures[first.measure]!.meter[1]);
-    const lastBarLen = fraction(puzzle.score.measures[last.measure]!.meter[0], puzzle.score.measures[last.measure]!.meter[1]);
-    const startX = xForMeasureFraction(first.measure, first.localStart, firstBarLen);
-    const endX = xForMeasureFraction(last.measure, add(last.localStart, last.duration), lastBarLen);
+  // Center barline divider
+  const barlineX = BLUEPRINT_LEFT + MEASURE_SPAN + BAR_GAP / 2;
+  svg.append(
+    svgEl('line', {
+      x1: barlineX,
+      x2: barlineX,
+      y1: TRACK_TOP - 4,
+      y2: TRACK_BOTTOM + 4,
+      class: 'rc-bp-barline',
+    }),
+  );
 
-    const dyn = activeDynamicById.get(first.source.id);
-    const blockH = blockHeightFor(dyn, dynamicsEnabled);
-    const hasAccentPeak = puzzle.expressions[first.source.id]?.articulation === 'accent';
-    const topY = hasAccentPeak
-      ? Math.max(TRACK_TOP, TRACK_BOTTOM - blockH - 14 - 4)
-      : TRACK_BOTTOM - blockH - 5;
-
-    const tieContainer = svgEl('g', {
-      'data-blueprint-tie': 'true',
-      'data-cross-bar': String(first.measure !== last.measure),
-    });
-
-    // Outer container boundary showing grouped tied notes as one sustained event
-    tieContainer.append(
-      svgEl('rect', {
-        x: startX,
-        y: topY,
-        width: Math.max(16, endX - startX),
-        height: TRACK_BOTTOM - topY + 3,
-        rx: 6,
-        class: 'rc-bp-tie-container',
-      }),
-    );
-
-    // Subtle vertical divider at each internal note boundary so underlying values stay visible
-    for (let i = 1; i < attack.sources.length; i++) {
-      const sym: ScoreSymbol = attack.sources[i]!;
-      const mLen = fraction(puzzle.score.measures[sym.measure]!.meter[0], puzzle.score.measures[sym.measure]!.meter[1]);
-      const seamX = xForMeasureFraction(sym.measure, sym.localStart, mLen);
-      if (sym.measure === attack.sources[i - 1]!.measure) {
-        tieContainer.append(
-          svgEl('line', {
-            x1: seamX,
-            x2: seamX,
-            y1: topY + 6,
-            y2: TRACK_BOTTOM - 2,
-            class: 'rc-bp-tie-seam',
-          }),
-        );
-      } else {
-        // Cross-bar bridge strip across the barline gap
-        const prevEndX = measureStartX(attack.sources[i - 1]!.measure) + MEASURE_SPAN;
-        tieContainer.append(
-          svgEl('rect', {
-            x: prevEndX - 1,
-            y: TRACK_BOTTOM - blockH,
-            width: seamX - prevEndX + 2,
-            height: blockH,
-            class: 'rc-bp-tie-bridge',
-          }),
-        );
-      }
-    }
-
-    svg.append(tieContainer);
-  }
+  svg.append(...fasteners);
 
   // Highlight mismatched sections after submission
   if (validation && !validation.ok && validation.mismatches.length > 0) {
@@ -539,28 +481,23 @@ export function renderBlueprintKey(): HTMLElement {
     },
     {
       title: 'Tie',
-      detail: 'Outer container binds adjacent blocks into one sound.',
+      detail: 'Each gold strap joins two notes. Hold the sound through every joined block.',
       swatch: () => {
         const s = svgEl('svg', { viewBox: '0 0 80 42', class: 'rc-key-swatch', 'aria-hidden': 'true' });
         s.append(
           svgEl('rect', { x: 8, y: 12, width: 32, height: 24, rx: 2, class: 'rc-bp-note' }),
           svgEl('rect', { x: 40, y: 12, width: 32, height: 24, rx: 2, class: 'rc-bp-note' }),
-          svgEl('rect', { x: 6, y: 9, width: 68, height: 29, rx: 5, class: 'rc-bp-tie-container' }),
-          svgEl('line', { x1: 40, x2: 40, y1: 13, y2: 34, class: 'rc-bp-tie-seam' }),
+          tieFastener(40, 36, 24),
         );
         return s;
       },
     },
     {
       title: 'Staccato',
-      detail: 'Short sound fill inside a dashed beat slot.',
+      detail: 'The outline spans the whole note. The filled part shows how long it sounds.',
       swatch: () => {
         const s = svgEl('svg', { viewBox: '0 0 80 42', class: 'rc-key-swatch', 'aria-hidden': 'true' });
-        s.append(
-          svgEl('rect', { x: 8, y: 10, width: 64, height: 26, rx: 3, class: 'rc-bp-staccato-slot' }),
-          svgEl('rect', { x: 8, y: 10, width: 30, height: 26, rx: 3, class: 'rc-bp-note' }),
-          svgEl('rect', { x: 8, y: 10, width: 30, height: 4, rx: 2, class: 'rc-bp-note-cap' }),
-        );
+        s.append(drawStaccato(8, 10, 64, 26));
         return s;
       },
     },

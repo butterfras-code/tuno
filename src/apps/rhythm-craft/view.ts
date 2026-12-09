@@ -13,7 +13,7 @@ import {
 } from './blueprint.ts';
 import {
   STAFF_HEIGHT,
-  STAFF_Y,
+  noteheadX,
   eventSpanX,
   markGeometry,
   renderNotationStaff,
@@ -44,16 +44,16 @@ import {
   type DynamicMark,
   type MaterialCounts,
   type PieceKey,
-  type PlacedEvent,
   type WorkspaceState,
 } from './model.ts';
 import {
   addMaterials,
-  loadMaterials,
   materialCatalog,
   renderMaterialIcon,
-  saveMaterials,
+  zeroMaterials,
 } from './rewards.ts';
+import { buildHouse, createProgressStore, progressKey } from './doghouse.ts';
+import { createWorkshop } from './workshop.ts';
 import { pieceMetadata, renderPieceIcon } from './symbols.ts';
 import { validatePuzzle, type ValidationResult } from './validator.ts';
 import {
@@ -86,12 +86,13 @@ const pct = (value: number) => `${(value / TOTAL_WIDTH) * 100}%`;
 
 export function createRhythmCraftView() {
   let config: CraftConfig = loadCraftConfig();
-  let materials: MaterialCounts = loadMaterials();
+  const progressStore = createProgressStore();
+  let progress = progressStore.read();
   let puzzle: CraftPuzzle = generateCraftPuzzle(config);
   let workspace: WorkspaceState = createEmptyWorkspace();
   let validation: ValidationResult | null = null;
   let selectedPiece: PieceKey | null = null;
-  let solved = false;
+  let credited = zeroMaterials();
   let lastAward: MaterialCounts | null = null;
   let drag: DragSession | null = null;
   let suppressDragClick = false;
@@ -120,7 +121,7 @@ export function createRhythmCraftView() {
     item.title = `${meta.label} (${meta.sourceLabel})`;
     const icon = renderMaterialIcon(meta.id);
     const label = el('span', 'rc-material-label', meta.label);
-    const count = el('strong', 'rc-material-count', String(materials[meta.id]));
+    const count = el('strong', 'rc-material-count', String(progress.materials[meta.id]));
     const delta = el('span', 'rc-material-delta');
     delta.hidden = true;
     item.append(icon, label, count, delta);
@@ -272,9 +273,19 @@ export function createRhythmCraftView() {
 
   board.append(blueprintSection, workspaceSection);
   boardScroll.append(board);
-  stage.append(stageHeader, boardScroll);
+  const blueprintValue = el('div', 'rc-blueprint-value');
+  blueprintValue.append(el('strong', '', 'Blueprint value'));
+  const rewardValues = materialCatalog.map(meta => {
+    const item = el('span', 'rc-blueprint-material');
+    const count = el('strong');
+    item.title = meta.sourceLabel;
+    item.append(renderMaterialIcon(meta.id), meta.label + ' ', count);
+    blueprintValue.append(item);
+    return { id: meta.id, count };
+  });
+  stage.append(stageHeader, blueprintValue, boardScroll);
 
-  // --- Dock: Required Pieces Palette + Submit / Reset / New Puzzle ---
+  // --- Workspace actions and notation palette ---
   const dock = el('section', 'card rc-dock');
   const dockTop = el('div', 'rc-dock-top');
   const selectionBanner = el('p', 'rc-selection-banner', '');
@@ -285,7 +296,8 @@ export function createRhythmCraftView() {
   });
   cancelSelectBtn.classList.add('rc-cancel-select');
   cancelSelectBtn.hidden = true;
-  dockTop.append(selectionBanner, cancelSelectBtn);
+  const paletteHeading = el('h2', 'rc-stage-title', 'Notation Palette');
+  dockTop.append(paletteHeading, selectionBanner, cancelSelectBtn);
 
   const paletteHost = el('div', 'rc-palette');
   paletteHost.setAttribute('role', 'group');
@@ -296,11 +308,14 @@ export function createRhythmCraftView() {
   submitBtn.classList.add('rc-submit-btn');
   const resetBtn = button('Reset', handleReset);
   const newPuzzleBtn = button('New Puzzle', handleNewPuzzle);
-  actionsBar.append(submitBtn, resetBtn, newPuzzleBtn);
+  actionsBar.append(newPuzzleBtn, resetBtn, submitBtn);
+  const workspaceFooter = el('div', 'rc-workspace-footer');
+  const remainingStatus = el('p', 'rc-selection-banner');
+  remainingStatus.setAttribute('role', 'status');
+  workspaceFooter.append(remainingStatus, actionsBar);
+  workspaceSection.append(workspaceFooter);
 
-  const paletteRow = el('div', 'rc-dock-main');
-  paletteRow.append(paletteHost, actionsBar);
-  dock.append(dockTop, paletteRow);
+  dock.append(dockTop, paletteHost);
 
   // --- Blueprint Key Modal Dialog ---
   const keyDialog = el('dialog', 'rc-key-dialog');
@@ -320,7 +335,28 @@ export function createRhythmCraftView() {
     if (node.isConnected) keyTrigger.focus();
   });
 
-  node.append(hud, configCard, stage, dock, keyDialog);
+  const workshop = createWorkshop(async expectedTier => {
+    let built = false;
+    progress = await progressStore.update(previous => {
+      const next = buildHouse(previous, expectedTier);
+      built = next !== previous;
+      return next;
+    });
+    lastAward = null;
+    renderMaterials();
+    workshop.update(progress, config.elements, built);
+  });
+  workshop.update(progress, config.elements);
+  node.append(hud, configCard, stage, dock, workshop.node, keyDialog);
+
+  function syncProgress(event: StorageEvent) {
+    if (event.key !== progressKey && event.key !== null) return;
+    progress = progressStore.read();
+    lastAward = null;
+    renderMaterials();
+    workshop.update(progress, config.elements);
+  }
+  window.addEventListener('storage', syncProgress);
 
   function setStatus(message: string, tone: 'neutral' | 'error' | 'success' = 'neutral') {
     foremanStatus.textContent = message;
@@ -329,6 +365,7 @@ export function createRhythmCraftView() {
 
   function applyConfig(next: CraftConfig) {
     config = next;
+    workshop.update(progress, config.elements);
     saveCraftConfig(config);
     presetSelect.value = config.presetId;
     syncMeterSelect();
@@ -341,9 +378,9 @@ export function createRhythmCraftView() {
     workspace = createEmptyWorkspace();
     validation = null;
     selectedPiece = null;
-    solved = false;
+    credited = zeroMaterials();
     lastAward = null;
-    setStatus('Inspect the blueprint and build the matching 2-measure rhythm!');
+    setStatus('Match the blueprint. Submit anytime to earn materials for correct pieces.');
     renderAll();
   }
 
@@ -351,8 +388,8 @@ export function createRhythmCraftView() {
     workspace = createEmptyWorkspace();
     validation = null;
     selectedPiece = null;
-    if (!solved) setStatus('Workspace cleared — all pieces returned to the palette.');
-    else setStatus('Workspace cleared! You already earned materials for this blueprint.');
+    lastAward = null;
+    setStatus('Workspace cleared — all pieces returned to the palette.');
     renderAll();
   }
 
@@ -361,27 +398,25 @@ export function createRhythmCraftView() {
     validation = result;
     selectedPiece = null;
 
-    if (result.unplacedCount > 0) {
-      setStatus(result.summary, 'error');
-      renderAll();
-      return;
+    const gained = { ...zeroMaterials() };
+    const gains: string[] = [];
+    for (const { id, label } of materialCatalog) {
+      gained[id] = Math.max(0, result.earned[id] - credited[id]);
+      if (gained[id]) gains.push(`+${gained[id]} ${label}`);
     }
-
-    if (result.ok) {
-      if (!solved) {
-        solved = true;
-        materials = addMaterials(materials, puzzle.reward);
-        saveMaterials(materials);
-        lastAward = puzzle.reward;
-        setStatus('Blueprint matched! Uno approves the build — materials added!', 'success');
-      } else {
-        setStatus('Blueprint matched! Press New Puzzle for more materials.', 'success');
-      }
-      renderAll();
-      return;
+    lastAward = gained;
+    if (gains.length) {
+      credited = addMaterials(credited, gained);
+      void progressStore.update(previous => ({
+        ...previous, materials: addMaterials(previous.materials, gained),
+      })).then(updated => {
+        progress = updated;
+        renderMaterials();
+        workshop.update(progress, config.elements);
+      });
     }
-
-    setStatus(result.summary, 'error');
+    const feedback = gains.length ? gains.join(', ') + '. ' : '';
+    setStatus(feedback + result.summary, result.ok ? 'success' : gains.length ? 'neutral' : 'error');
     renderAll();
   }
 
@@ -392,6 +427,7 @@ export function createRhythmCraftView() {
     }
     workspace = result.state;
     validation = null;
+    lastAward = null;
     if (successNote) setStatus(successNote);
     else setStatus(`Placed! ${totalRemainingPieces(puzzle, workspace)} pieces remaining.`);
 
@@ -427,7 +463,7 @@ export function createRhythmCraftView() {
   function renderMaterials() {
     for (const meta of materialCatalog) {
       const entry = materialValueEls.get(meta.id)!;
-      entry.count.textContent = String(materials[meta.id]);
+      entry.count.textContent = String(progress.materials[meta.id]);
       const gained = lastAward ? lastAward[meta.id] : 0;
       entry.delta.hidden = !gained;
       if (gained) entry.delta.textContent = `+${gained}`;
@@ -438,6 +474,7 @@ export function createRhythmCraftView() {
     const presetLabel = getCraftPreset(config.presetId).label.split(' — ')[0]!;
     stageMeta.textContent = `${puzzle.meter} · 2 measures · ${presetLabel}`;
     updateConfigSummary();
+    for (const { id, count } of rewardValues) count.textContent = String(puzzle.reward[id]);
     blueprintHost.replaceChildren(renderBlueprint(puzzle, validation));
   }
 
@@ -537,6 +574,7 @@ export function createRhythmCraftView() {
 
         const bodyBtn = el('button', 'rc-placed-body');
         bodyBtn.type = 'button';
+        if (selectedPiece === 'mod:tie') bodyBtn.tabIndex = -1;
         bodyBtn.dataset.placedDrag = ev.id;
         bodyBtn.setAttribute(
           'aria-label',
@@ -555,14 +593,7 @@ export function createRhythmCraftView() {
               return;
             }
             if (selectedPiece === 'mod:tie') {
-              const pair = adjacentTiePairs(workspace, puzzle).find(
-                p => !p.alreadyTied && (p.from.id === ev.id || p.to.id === ev.id),
-              );
-              if (pair) {
-                applyMutation(attachTie(workspace, puzzle, pair.from.id, pair.to.id), 'Notes tied!');
-              } else {
-                setStatus('Ties connect two adjacent placed notes with no gap.', 'error');
-              }
+              setStatus('Choose two adjacent notes to tie.', 'error');
               return;
             }
           }
@@ -643,15 +674,11 @@ export function createRhythmCraftView() {
     }
 
     // Adjacent note tie remove hit targets and interactive tie-target drop zones
-    const seamOf = (from: PlacedEvent): number => {
-      const m = puzzle.score.measures[from.measure]!;
-      const barLen = fraction(m.meter[0], m.meter[1]);
-      const endRatio = toNumber(divide(add(from.start, placedEventDuration(from)), barLen));
-      const mX = BLUEPRINT_LEFT + from.measure * (MEASURE_SPAN + BAR_GAP);
-      return mX + endRatio * MEASURE_SPAN;
-    };
-
-    for (const pair of adjacentTiePairs(workspace, puzzle)) {
+    const pairs = adjacentTiePairs(workspace, puzzle);
+    const available = pairs.filter(pair => !pair.alreadyTied);
+    const incoming = new Set(available.map(pair => pair.to.id));
+    const outgoing = new Set(available.map(pair => pair.from.id));
+    for (const pair of pairs) {
       if (pair.alreadyTied && pair.existingTieId) {
         const tg = tieGeometry(puzzle, pair.from, pair.to);
         const tieBtn = el('button', 'rc-mark-hit rc-chip-tie');
@@ -672,14 +699,22 @@ export function createRhythmCraftView() {
         });
         overlay.append(tieBtn);
       } else {
-        const seamX = pair.crossBar ? BLUEPRINT_LEFT + MEASURE_SPAN + BAR_GAP / 2 : seamOf(pair.from);
-        const tieZone = el('button', 'rc-tie-zone', '⌒');
+        // At a shared notehead, the incoming target ends and the outgoing one begins.
+        const from = eventSpanX(puzzle, pair.from);
+        const to = eventSpanX(puzzle, pair.to);
+        const left = incoming.has(pair.from.id) ? noteheadX(puzzle, pair.from) : from.rawX;
+        const right = outgoing.has(pair.to.id) ? noteheadX(puzzle, pair.to) : to.rawX + to.rawW;
+        const tieZone = el('button', 'rc-tie-zone');
         tieZone.type = 'button';
         tieZone.dataset.dropTie = `${pair.from.id}:${pair.to.id}`;
         tieZone.dataset.fromId = pair.from.id;
         tieZone.dataset.toId = pair.to.id;
-        tieZone.style.left = pct(seamX);
-        tieZone.style.top = `${(STAFF_Y / STAFF_HEIGHT) * 100}%`;
+        tieZone.style.left = pct(left);
+        tieZone.style.width = pct(right - left);
+        tieZone.addEventListener('pointerenter', () => showDropHover(tieZone));
+        tieZone.addEventListener('pointerleave', clearDropHover);
+        tieZone.addEventListener('focus', () => showDropHover(tieZone));
+        tieZone.addEventListener('blur', clearDropHover);
         tieZone.setAttribute(
           'aria-label',
           `Tie ${formatBeatPosition(pair.from.measure, pair.from.start, puzzle.meter)} to ${formatBeatPosition(pair.to.measure, pair.to.start, puzzle.meter)}`,
@@ -695,29 +730,42 @@ export function createRhythmCraftView() {
     workspaceTrack.append(overlay);
   }
 
+  function positionOpenHelp() {
+    const popup = paletteHost.querySelector<HTMLElement>('.rc-piece-definition:popover-open');
+    if (!popup) return;
+    const anchor = popup.previousElementSibling!.getBoundingClientRect();
+    if (anchor.bottom <= 0 || anchor.top >= innerHeight) {
+      popup.hidePopover();
+      return;
+    }
+    const margin = 8;
+    const below = anchor.bottom + 4;
+    const above = anchor.top - 4 - popup.offsetHeight;
+    popup.style.left = `${Math.max(margin, Math.min(anchor.right - popup.offsetWidth, document.documentElement.clientWidth - popup.offsetWidth - margin))}px`;
+    const top = below + popup.offsetHeight <= innerHeight - margin ? below : above;
+    popup.style.top = `${Math.max(margin, Math.min(top, innerHeight - popup.offsetHeight - margin))}px`;
+  }
+
   function renderPaletteArea() {
     const remaining = remainingPieceCounts(puzzle, workspace);
     const totalLeft = totalRemainingPieces(puzzle, workspace);
 
+    remainingStatus.textContent = totalLeft > 0
+      ? `${totalLeft} ${totalLeft === 1 ? 'piece' : 'pieces'} remaining`
+      : validation?.ok ? 'Puzzle solved!' : 'All pieces placed — ready to submit.';
+    selectionBanner.hidden = !selectedPiece;
+    cancelSelectBtn.hidden = !selectedPiece;
     if (selectedPiece) {
       const meta = pieceMetadata(selectedPiece);
       selectionBanner.textContent = `Selected: ${meta.label} — ${meta.hint}`;
-      cancelSelectBtn.hidden = false;
-    } else if (totalLeft === 0) {
-      selectionBanner.textContent = solved
-        ? 'Puzzle solved! Start a New Puzzle anytime.'
-        : 'All pieces placed — press Submit to check your blueprint!';
-      cancelSelectBtn.hidden = true;
-    } else {
-      selectionBanner.textContent = `${totalLeft} ${totalLeft === 1 ? 'piece' : 'pieces'} left to place — drag or tap a piece, then tap its spot.`;
-      cancelSelectBtn.hidden = true;
     }
 
     paletteHost.replaceChildren();
     for (const spec of puzzle.pieces) {
       const left = Math.max(0, remaining[spec.key] ?? 0);
       const meta = pieceMetadata(spec.key);
-      const btn = el('button', 'control rc-piece');
+      const card = el('div', 'rc-piece-card');
+      const btn = el('button', 'rc-piece');
       btn.type = 'button';
       btn.dataset.pieceKey = spec.key;
       btn.dataset.category = spec.category;
@@ -728,9 +776,24 @@ export function createRhythmCraftView() {
 
       const iconWrap = el('span', 'rc-piece-icon');
       iconWrap.append(renderPieceIcon(spec.key));
-      const labelEl = el('span', 'rc-piece-label', meta.shortLabel);
+      const labelEl = el('span', 'rc-piece-label', meta.label);
+      const row = el('span', 'rc-piece-row');
       const countEl = el('span', 'rc-piece-count', `×${left}`);
-      btn.append(iconWrap, labelEl, countEl);
+      row.append(iconWrap, countEl);
+      btn.append(labelEl, row);
+
+      const help = el('button', 'rc-piece-help', '?');
+      help.type = 'button';
+      help.setAttribute('aria-label', `About ${meta.label}`);
+      const popup = el('div', 'rc-piece-definition');
+      popup.popover = 'auto';
+      popup.id = `rc-help-${spec.key.replace(':', '-')}`;
+      popup.append(el('strong', '', meta.label), el('p', '', meta.definition));
+      help.popoverTargetElement = popup;
+      help.setAttribute('aria-describedby', popup.id);
+      popup.addEventListener('beforetoggle', event => {
+        if (event.newState === 'open') requestAnimationFrame(positionOpenHelp);
+      });
 
       btn.addEventListener('click', e => {
         if (suppressDragClick && e.detail > 0) return;
@@ -755,10 +818,11 @@ export function createRhythmCraftView() {
         });
       });
 
-      paletteHost.append(btn);
+      card.append(btn, help, popup);
+      paletteHost.append(card);
     }
 
-    submitBtn.textContent = solved ? 'Solved ✓' : 'Submit';
+    submitBtn.textContent = validation?.ok ? 'Solved ✓' : 'Submit';
     resetBtn.disabled = workspace.events.length === 0 && workspace.ties.length === 0;
   }
 
@@ -774,6 +838,18 @@ export function createRhythmCraftView() {
     board.querySelectorAll('.is-drop-hover').forEach(el => el.classList.remove('is-drop-hover'));
   }
 
+  function showDropHover(target: HTMLElement | null) {
+    clearDropHover();
+    if (!target) return;
+    if (target.dataset.dropTie) {
+      for (const id of [target.dataset.fromId, target.dataset.toId]) {
+        workspaceTrack.querySelector(`[data-placed-event-id="${id}"]`)?.classList.add('is-drop-hover');
+      }
+    } else {
+      target.classList.add('is-drop-hover');
+    }
+  }
+
   function findDropTarget(x: number, y: number, key: PieceKey): HTMLElement | null {
     const stack = document.elementsFromPoint(x, y);
     if (key.startsWith('note:') || key.startsWith('rest:')) {
@@ -787,10 +863,6 @@ export function createRhythmCraftView() {
       for (const elUnder of stack) {
         const tieZone = elUnder.closest<HTMLElement>('[data-drop-tie]');
         if (tieZone) return tieZone;
-      }
-      for (const elUnder of stack) {
-        const evEl = elUnder.closest<HTMLElement>('[data-drop-event]');
-        if (evEl && evEl.dataset.kind === 'note') return evEl;
       }
       return null;
     }
@@ -829,9 +901,7 @@ export function createRhythmCraftView() {
       drag.ghost.style.left = `${e.clientX}px`;
       drag.ghost.style.top = `${e.clientY}px`;
     }
-    clearDropHover();
-    const target = findDropTarget(e.clientX, e.clientY, drag.key);
-    if (target) target.classList.add('is-drop-hover');
+    showDropHover(findDropTarget(e.clientX, e.clientY, drag.key));
   }
 
   function onWindowPointerUp(e: PointerEvent) {
@@ -857,16 +927,7 @@ export function createRhythmCraftView() {
         const toId = target.dataset.toId!;
         applyMutation(attachTie(workspace, puzzle, fromId, toId), 'Notes tied!');
       } else if (target.dataset.dropEvent) {
-        if (current.key === 'mod:tie') {
-          const evId = target.dataset.dropEvent;
-          const pair = adjacentTiePairs(workspace, puzzle).find(
-            p => !p.alreadyTied && (p.from.id === evId || p.to.id === evId),
-          );
-          if (pair) applyMutation(attachTie(workspace, puzzle, pair.from.id, pair.to.id), 'Notes tied!');
-          else setStatus('Ties connect two adjacent placed notes with no gap.', 'error');
-        } else {
-          applyPieceToEvent(current.key, target.dataset.dropEvent);
-        }
+        applyPieceToEvent(current.key, target.dataset.dropEvent);
       }
       return;
     }
@@ -910,7 +971,7 @@ export function createRhythmCraftView() {
   });
 
   function onWindowKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && !keyDialog.open) {
+    if (e.key === 'Escape' && !keyDialog.open && !paletteHost.querySelector(':popover-open')) {
       if (drag) {
         endDragSession();
       } else if (selectedPiece) {
@@ -921,18 +982,23 @@ export function createRhythmCraftView() {
     }
   }
 
+  window.addEventListener('resize', positionOpenHelp);
+  window.addEventListener('scroll', positionOpenHelp, true);
   window.addEventListener('pointermove', onWindowPointerMove);
   window.addEventListener('pointerup', onWindowPointerUp);
   window.addEventListener('pointercancel', endDragSession);
   window.addEventListener('keydown', onWindowKeyDown);
 
-  setStatus('Inspect the blueprint and build the matching 2-measure rhythm!');
+  setStatus('Match the blueprint. Submit anytime to earn materials for correct pieces.');
   renderAll();
 
   return {
     node,
     dispose() {
       endDragSession();
+      window.removeEventListener('storage', syncProgress);
+      window.removeEventListener('resize', positionOpenHelp);
+      window.removeEventListener('scroll', positionOpenHelp, true);
       window.removeEventListener('pointermove', onWindowPointerMove);
       window.removeEventListener('pointerup', onWindowPointerUp);
       window.removeEventListener('pointercancel', endDragSession);

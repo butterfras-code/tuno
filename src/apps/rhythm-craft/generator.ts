@@ -1,5 +1,5 @@
 import { compare, fraction } from '../../music/fraction.ts';
-import { deriveMeasure, derivePassage, score } from '../../music/measure.ts';
+import { derivePassage, score } from '../../music/measure.ts';
 import type { RhythmEvent, RhythmMeasure } from '../../music/measure.ts';
 import { deriveScore } from '../../music/score.ts';
 import type { RhythmScore } from '../../music/score.ts';
@@ -49,38 +49,27 @@ function collectTieCandidates(
   allowSyncopated: boolean,
 ): RhythmMeasure[][] {
   const policy = meterPolicy(`${rhythmScore.measures[0]!.meter[0]}/${rhythmScore.measures[0]!.meter[1]}` as CountMeter);
-  const refs = rhythmScore.measures.flatMap((bar, measure) =>
-    deriveMeasure(bar).events.map(event => ({ measure, event: event.index })),
-  );
+  const notes = rhythmScore.measures.flatMap(bar => bar.notes);
   const preferred: RhythmMeasure[][] = [];
   const fallback: RhythmMeasure[][] = [];
 
-  for (let start = 0; start < refs.length - 1; start++) {
-    const first = refs[start]!;
-    const second = refs[start + 1]!;
-    const firstNote = rhythmScore.measures[first.measure]!.notes[first.event]!;
-    const secondNote = rhythmScore.measures[second.measure]!.notes[second.event]!;
-    if (
-      firstNote.kind !== 'note' ||
-      secondNote.kind !== 'note' ||
-      firstNote.timeModification ||
-      secondNote.timeModification
-    ) {
-      continue;
+  for (let start = 0; start < notes.length - 1; start++) {
+    for (const size of [2, 3]) {
+      const chain = notes.slice(start, start + size);
+      if (chain.length < size || chain.some(n => n.kind !== 'note' || n.timeModification)) break;
+      const outgoing = new Set(chain.slice(0, -1).map(n => n.id));
+      const candidate = rhythmScore.measures.map(bar => ({
+        meter: bar.meter,
+        notes: bar.notes.map(n => outgoing.has(n.id) ? { ...n, tieNext: true } : n),
+      }));
+      const derived = derivePassage(candidate);
+      if (derived.attacks.length < minimumExerciseAttacks) continue;
+      if (allowSyncopated || derived.attacks.every(a => !syncopated(a.start, a.duration, policy.pulse))) {
+        preferred.push(candidate);
+      } else {
+        fallback.push(candidate);
+      }
     }
-    const candidate: RhythmMeasure[] = rhythmScore.measures.map((bar, mi) => ({
-      meter: bar.meter,
-      notes: bar.notes.map((n, ni) =>
-        mi === first.measure && ni === first.event ? { ...n, tieNext: true } : { ...n },
-      ),
-    }));
-    const derived = derivePassage(candidate);
-    if (derived.attacks.length < minimumExerciseAttacks) continue;
-    const syncCount = derived.attacks.filter(attack =>
-      syncopated(attack.start, attack.duration, policy.pulse),
-    ).length;
-    if (allowSyncopated || syncCount === 0) preferred.push(candidate);
-    else fallback.push(candidate);
   }
   return preferred.length ? preferred : fallback;
 }
