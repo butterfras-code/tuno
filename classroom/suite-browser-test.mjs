@@ -129,6 +129,11 @@ try {
   await teacher.goto(base + '/notes/');
   const toolbar = teacher.getByRole('navigation', { name: 'Class controls' });
   const send = button(toolbar, 'Send to class');
+  const startRound = button(toolbar, 'Start round with class');
+  assert.equal(await send.locator('.class-action-hint').textContent(), 'Solo practice');
+  assert.equal(await startRound.locator('.class-action-hint').textContent(), 'Live notes · your range');
+  assert.equal(await send.getAttribute('aria-describedby'), 'class-send-hint');
+  assert.equal(await startRound.getAttribute('aria-describedby'), 'class-round-hint');
   await layout(teacher, '.suite-toolbar', 'send-activity');
   await button(teacher, 'Multi Player').click();
   assert.equal(await send.count(), 0);
@@ -137,12 +142,24 @@ try {
   await button(teacher, 'Practice').click();
   await button(teacher, 'Correct Only').click();
   assert.equal((await state(a)).classMode.mode, 'lobby');
+  await button(teacher, 'Choose Notes').click();
+  const practiceChooser = teacher.locator('dialog.range-picker-dialog[open]');
+  await button(practiceChooser, 'Orchestra instruments').click();
+  await button(practiceChooser, 'Violin').click();
+  await button(practiceChooser, 'Key Signature').click();
+  await practiceChooser.locator('[data-preset-id="violin-starter"]').click();
+  await button(practiceChooser, 'Keep this range').click();
   await teacher.getByLabel('Class note range').selectOption('assigned');
   await send.click();
+  await toolbar.getByText('Sent to class (your range).', { exact: true }).waitFor();
   await a.getByRole('heading', { name: 'tuNotes Practice', exact: true }).waitFor();
   const sentPractice = (await state(a)).classMode.notes;
   assert.equal(sentPractice.mode, 'practice');
   assert.equal(sentPractice.pace, 'correct');
+  assert.equal(sentPractice.ranges[0].source.name, 'Violin — Big 5: D');
+  assert.equal(sentPractice.ranges[0].showKeySignature, true);
+  assert.equal(await a.locator('.practice-view .preset-name:visible').textContent(), 'Violin — Big 5: D');
+  assert((await a.locator('.practice-view .endpoint-staff .key-accidental').count()) > 0);
   assert.equal(await button(a, 'Correct Only').getAttribute('aria-pressed'), 'true');
   await projector.getByRole('heading', {name:'tuNotes Practice',exact:true}).waitFor();
   assert.equal((await state(projector)).roster, undefined);
@@ -154,12 +171,24 @@ try {
   await button(teacher, 'Resume class').click();
   await a.locator('.eyes-up').waitFor({ state: 'hidden' });
   await button(teacher, 'Challenge').click();
+  assert.equal(await teacher.getByLabel('Class note range').inputValue(), 'assigned');
+  assert.equal(await startRound.locator('.class-action-hint').textContent(), 'Collect final scores');
   await send.click();
+  await toolbar.getByText('Sent to class (your range).', { exact: true }).waitFor();
   await b.getByRole('heading', { name: 'tuNotes Challenge', exact: true }).waitFor();
   await button(b, 'Start Challenge').waitFor();
   const personalName = await b.evaluate(
     () => JSON.parse(localStorage.getItem('tunotes:class-personal-range')).source.name,
   );
+  assert.notEqual(personalName, 'Violin — Big 5: D');
+  assert.equal(await b.locator('.practice-view .preset-name:visible').textContent(), 'Violin — Big 5: D');
+  const assignedChallengeRound = (await state(teacher)).round;
+  await teacher.getByLabel('Class note range').selectOption('personal');
+  await send.click();
+  await toolbar.getByText('Sent to class (student ranges).', { exact: true }).waitFor();
+  await b.waitForURL((url) => url.pathname === '/notes/' && url.searchParams.get('launch') !== assignedChallengeRound);
+  await b.getByRole('heading', { name: 'tuNotes Challenge', exact: true }).waitFor();
+  await button(b, 'Start Challenge').waitFor();
   assert.equal(await b.locator('.practice-view .preset-name:visible').textContent(), personalName);
   await teacher.goto(base + '/tune/');
   for (const [tool, label] of [

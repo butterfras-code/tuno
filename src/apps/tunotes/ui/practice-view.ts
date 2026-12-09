@@ -534,10 +534,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const range = value.ranges[0]!;
       const source = {...range.source,id: range.source.id === 'custom-shared' ? 'custom-shared-solo' : range.source.id};
       if (source.id.startsWith('custom-shared')) store.transientPreset(source.id);
-      presetsUI.loadRange(resolveSharedPreset(source));
       store.data.configuration.showKeySignature = range.showKeySignature;
       guestAdaptive = range.adaptive; linkedIntro = value.intro; pace = value.pace; auto = value.auto ?? auto;
-      rulesUI.load(value.rules); refreshPreferences(); refreshPacing(); refreshSettingsSummary(); syncSetupInput();
+      rulesUI.load(value.rules);
+      presetsUI.loadRange(resolveSharedPreset(source));
+      refreshPreferences(); refreshPacing(); refreshSettingsSummary(); syncSetupInput();
     }, enter: () => { presetsUI.refreshNotation(); dataUI.refresh(); refreshPreferences(); refreshSettingsSummary(); syncSetupInput(); }, setActivity: (next: 'practice' | 'challenge') => {
     if (next === activity) return;
     startControl.close();
