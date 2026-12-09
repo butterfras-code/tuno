@@ -20,7 +20,19 @@ window.renderCraftAudio = async () => {
       for (let i = a; i < b; i++) sum += data[i] ** 2;
       return Math.sqrt(sum / (b - a));
     };
-    results.push({sound, quiet: rms(.15,.3), loud: rms(.65,.8), accent: rms(1.06,1.08),
+    // Project a click-free sustained sine window onto the two octave pitches.
+    // An integer number of F3 cycles keeps the two measurements independent.
+    const f3 = 440 * 2 ** ((53 - 69) / 12);
+    const amplitude = frequency => {
+      const a = Math.floor(.15 * 48000), b = a + Math.round(20 / f3 * 48000);
+      let real = 0, imaginary = 0;
+      for (let i = a; i < b; i++) {
+        const phase = 2 * Math.PI * frequency * i / 48000;
+        real += data[i] * Math.cos(phase); imaginary += data[i] * Math.sin(phase);
+      }
+      return 2 * Math.hypot(real, imaginary) / (b - a);
+    };
+    results.push({sound, octaves: [amplitude(f3), amplitude(f3 * 2)], quiet: rms(.15,.3), loud: rms(.65,.8), accent: rms(1.06,1.08),
       sustain: rms(1.25,1.4), short: rms(1.6,1.7), gap: rms(1.85,2.02), rest: rms(2.1,2.4)});
   }
   return results;
@@ -55,6 +67,9 @@ try {
     assert.equal(result.gap, 0, `${result.sound}: staccato releases early`);
     assert.equal(result.rest, 0, `${result.sound}: silence after notes`);
   }
+  const sine = results.find(result => result.sound === 'sine');
+  assert.ok(sine.octaves.every(level => Math.abs(level - .055 / 2) < .001), 'F3 and F4 are both present at equal, half-level gain');
+  assert.ok(Math.abs(sine.octaves[0] / sine.octaves[1] - 1) < .01, 'Octave levels are balanced');
   for (const [meter, length, beatCount] of [['2/4', [1,1], 4], ['3/4', [3,2], 6], ['4/4', [1,1], 4], ['6/8', [3,2], 4]]) {
     const result = await page.evaluate(args => window.renderCraftClick(...args), [meter, length]);
     assert.equal(result.duration, beatCount * .5, `${meter}: click shares grouped tempo`);
@@ -66,5 +81,5 @@ try {
   }
   const stopped = await page.evaluate(() => window.renderCraftClick('4/4', [1,1], true));
   assert.ok(stopped.beats.every(level => level === 0), 'Stop cancels queued clicks');
-  console.log(`${engine}: grouped beat clicks and cancellation passed; all ${results.length} tUno tones passed rendered Rhythm Craft dynamics, accent, staccato and silence checks.`);
+  console.log(`${engine}: balanced F3/F4 octaves, grouped beat clicks and cancellation passed; all ${results.length} tUno tones passed rendered Rhythm Craft dynamics, accent, staccato and silence checks.`);
 } finally { await browser.close(); await host.close(); }

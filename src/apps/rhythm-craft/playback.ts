@@ -2,6 +2,7 @@ import { add, compare, toNumber } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
 import { deriveScore } from '../../music/score.ts';
 import { TONE_SOUNDS, type ToneSound } from '../../music/tone-sounds.ts';
+import { noteFrequency } from '../../music/pitch.ts';
 import { createTimeline } from '../../music/rhythm.ts';
 import { scheduleClick } from '../../shared/audio/click.ts';
 import { setToneSound } from '../../shared/audio/tone.ts';
@@ -73,11 +74,17 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
     voices.push(scheduleClick(context, pulse, { accent: true, clickVolume: 20, clickSound: 'wood' }).oscillator);
   }
   for (const attack of plan.attacks) {
-    const oscillator = context.createOscillator();
     const gain = context.createGain();
-    setToneSound(context, oscillator, sound);
-    oscillator.frequency.value = 440;
-    oscillator.connect(gain); gain.connect(context.destination);
+    // Balanced F3/F4 octaves share one envelope; split the existing level so
+    // adding the second pitch preserves playback headroom and dynamics.
+    const oscillators = [53, 65].map(note => {
+      const oscillator = context.createOscillator();
+      setToneSound(context, oscillator, sound);
+      oscillator.frequency.value = noteFrequency(note);
+      oscillator.connect(gain);
+      return oscillator;
+    });
+    gain.connect(context.destination);
     const onset = start + seconds(attack.start);
     const last = attack.segments.at(-1)!;
     const end = start + seconds(add(last.start, last.duration)) -
@@ -86,7 +93,7 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
     gain.gain.setValueAtTime(0, onset);
     for (const [i, segment] of attack.segments.entries()) {
       const time = start + seconds(segment.start);
-      const level = levels[segment.dynamic];
+      const level = levels[segment.dynamic] / 2;
       if (i === 0) {
         const accented = attack.articulation === 'accent';
         const peak = level * (accented ? 3 : 1);
@@ -100,11 +107,17 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
         }
       } else gain.gain.linearRampToValueAtTime(level, time + 0.004);
     }
-    gain.gain.setValueAtTime(levels[last.dynamic], end - release);
+    gain.gain.setValueAtTime(levels[last.dynamic] / 2, end - release);
     gain.gain.linearRampToValueAtTime(0, end);
-    oscillator.start(onset); oscillator.stop(end);
-    oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
-    voices.push(oscillator);
+    let remaining = oscillators.length;
+    for (const oscillator of oscillators) {
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        if (--remaining === 0) gain.disconnect();
+      };
+      oscillator.start(onset); oscillator.stop(end);
+      voices.push(oscillator);
+    }
   }
   return { duration, stop() { for (const voice of voices) { try { voice.stop(); } catch { /* Already ended. */ } } } };
 }
