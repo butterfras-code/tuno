@@ -69,7 +69,7 @@ export function personalRangePicker(
   };
 }
 
-export function chooseClassRange(store: NotesStore, label: string, proceed: (range: RangeSelection) => void) {
+export function chooseClassRange(store: NotesStore, label: string, proceed: (range: RangeSelection) => void, direct = false) {
   const node = el('section', 'card class-range'),
     summary = el('p');
   let selected = personalRange(store);
@@ -86,7 +86,8 @@ export function chooseClassRange(store: NotesStore, label: string, proceed: (ran
     () => selected,
     (range) => {
       selected = range;
-      refresh();
+      if (direct) proceed(range);
+      else refresh();
     },
   );
   const change = button('Change', picker.open);
@@ -100,5 +101,6 @@ export function chooseClassRange(store: NotesStore, label: string, proceed: (ran
   node.append(el('h2', '', 'Your note range'), summary, change, start, picker.trigger, picker.dialog);
   refresh();
   if (!selected && instrument) change.textContent = 'Choose range';
+  if (direct) queueMicrotask(picker.open);
   return node;
 }

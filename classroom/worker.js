@@ -1,6 +1,8 @@
 import { classActivities } from '../src/shared/classroom/activities.ts';
 // One named object per room. SQLite mutations are synchronous and serialized.
 import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
+import { nextClassPrompt } from '../src/apps/tunotes/class-prompt.ts';
+import { syllables } from '../src/apps/tunotes/domain/solfege.ts';
 import { notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { toolAdapter } from '../src/practice/sharing.ts';
 import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
@@ -32,7 +34,7 @@ export default {
 };
 function newRound(exercise, mode = 'rhythm') {
   return {
-    mode, paused: false, remainingMs: null, settings: null, yard: null, rangePolicy: null,
+    mode, collective: false, prompt: null, revealed: false, startedAt: Date.now(), pausedAt: null, pauseTotal: 0, paused: false, remainingMs: null, settings: null, yard: null, rangePolicy: null,
     exercise: mode === 'rhythm' ? rhythmAdapter.validate(exercise) : null,
     round: crypto.randomUUID(),
     open: mode === 'rhythm',
@@ -97,7 +99,14 @@ export class Room {
       open: s.open,
       deadline: s.deadline,
     };
+    let prompt;
+    if (s.prompt) {
+      const { answer, ...notation } = s.prompt;
+      prompt = actor.role === 'teacher' || s.revealed ? s.prompt : notation;
+    }
     if (s.suite) common.classMode = {
+      collective: s.collective, prompt, revealed: s.revealed,
+      activeMs: s.startedAt ? (s.pausedAt ?? common.now) - s.startedAt - s.pauseTotal : 0,
       mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
       ...(actor.role !== 'projector' && s.mode === 'yard-guard' ? { yard: s.yard, rangePolicy: s.rangePolicy } : {}),
       ...(actor.role !== 'projector' && s.settings ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
@@ -111,10 +120,10 @@ export class Room {
         projectedName: s.projectedName,
         preview: s.preview,
         projector: s.projector,
-        roster: this.query('SELECT name, answer IS NOT NULL AS submitted FROM seats ORDER BY name'),
+        roster: this.query('SELECT name, answer, answer IS NOT NULL AS submitted FROM seats ORDER BY name').map(({name,answer,submitted}) => ({name, submitted, ...(s.collective && answer ? { response: JSON.parse(answer) } : {})})),
       };
     const seat = this.query('SELECT answer, revision FROM seats WHERE name=?', actor.name)[0];
-    return { ...common, name: actor.name, accepted: JSON.parse(seat.answer), revision: seat.revision };
+    return { ...common, name: actor.name, ...(s.collective ? (seat.answer ? {response: JSON.parse(seat.answer)} : {}) : {accepted: JSON.parse(seat.answer)}), revision: seat.revision };
   }
   broadcast(state, include) {
     for (const ws of this.ctx.getWebSockets()) {
@@ -205,6 +214,23 @@ export class Room {
         s = this.load(),
         a = ws.deserializeAttachment();
       requireValue(s && Date.now() < s.expires && cmd.round === s.round);
+      if (a.role === 'student' && ['noteAnswer','challengeResult'].includes(cmd.action)) {
+        requireValue(s.collective && !s.paused);
+        let response = cmd.answer;
+        if (cmd.action === 'noteAnswer') {
+          requireValue(s.mode === 'practice' && cmd.prompt === s.prompt.id && typeof response === 'string' && (s.settings.solfege ? syllables.includes(response) : /^[A-G][♯♭]?$/.test(response)));
+        } else {
+          requireValue(s.mode === 'challenge');
+          response = record(cmd.result,['range','attempts','correct','score','qualified','end','activeMs']);
+          requireValue(typeof response.range === 'string' && response.range.length <= 240 &&
+            Number.isSafeInteger(response.attempts) && Number.isSafeInteger(response.correct) &&
+            response.correct >= 0 && response.correct <= response.attempts && Number.isFinite(response.score) &&
+            Number.isFinite(response.activeMs) && typeof response.qualified === 'boolean' && ['completed','timeout'].includes(response.end));
+        }
+        this.query('UPDATE seats SET answer=? WHERE name=? AND answer IS NULL', JSON.stringify(response), a.name);
+        this.broadcast(s, other => other.role === 'teacher' || other.name === a.name);
+        return;
+      }
       if (a.role === 'student' && cmd.action === 'submit') {
         requireValue(!s.paused && s.open && Number.isSafeInteger(cmd.revision));
         if (this.planRound !== s.round) {
@@ -224,17 +250,33 @@ export class Room {
       }
       requireValue(a.role === 'teacher');
       let audience = (actor) => actor.role === 'teacher';
-      if ((s.mode ?? 'rhythm') !== 'rhythm') requireValue(['pause','resume','warmup','launch','end'].includes(cmd.action));
+      if ((s.mode ?? 'rhythm') !== 'rhythm') requireValue(['pause','resume','warmup','launch','end','nextNote','revealNote'].includes(cmd.action));
       switch (cmd.action) {
+        case 'nextNote':
+        case 'revealNote':
+          requireValue(s.collective && !s.paused && s.mode === 'practice' && cmd.prompt === s.prompt.id);
+          s.revealed = cmd.action === 'revealNote';
+          if (!s.revealed) {
+            s.prompt = nextClassPrompt(s.settings.ranges[0], s.settings.solfege, s.prompt);
+            this.ctx.storage.transactionSync(() => {
+              this.query('UPDATE seats SET answer=NULL');
+              this.save(s);
+            });
+          }
+          audience = () => true;
+          break;
         case 'pause':
         case 'resume': {
           requireValue(s.suite);
           const pause = cmd.action === 'pause';
           if (s.paused !== pause) {
             if (pause) {
+              s.pausedAt = Date.now();
               s.remainingMs = s.deadline === null ? null : Math.max(0, s.deadline - Date.now());
               s.deadline = null;
             } else {
+              s.pauseTotal += Date.now() - s.pausedAt;
+              s.pausedAt = null;
               s.deadline = s.remainingMs === null ? null : Date.now() + s.remainingMs;
               s.remainingMs = null;
             }
@@ -300,6 +342,9 @@ export class Room {
             const activity = classActivities[cmd.activity];
             if (activity.personalRanges) requireValue(['personal','assigned'].includes(cmd.rangePolicy));
             switch (activity.kind) {
+              case 'independentRhythm':
+                Object.assign(s, newRound(null, cmd.activity), {settings: rhythmAdapter.validate(cmd.settings)});
+                break;
               case 'live':
                 Object.assign(s, newRound(cmd.exercise));
                 break;
@@ -315,6 +360,13 @@ export class Room {
                 const settings = notesAdapter.validate(cmd.settings);
                 requireValue(settings.mode === cmd.activity);
                 Object.assign(s, newRound(null, cmd.activity), { settings, rangePolicy: cmd.rangePolicy });
+                if (cmd.collective === true) {
+                  s.collective = true;
+                  if (s.mode === 'practice') {
+                    s.rangePolicy = 'assigned';
+                    s.prompt = nextClassPrompt(s.settings.ranges[0], s.settings.solfege, s.prompt);
+                  }
+                }
                 break;
               }
               case 'tools': {

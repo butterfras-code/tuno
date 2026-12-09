@@ -3,6 +3,7 @@ import { activeRoom } from '../../shared/classroom/connection.ts';
 import { arcadeAdapters, type GameNotes } from './arcade-sharing.ts';
 import { isArcadeActivity, classActivities, type ClassActivity } from '../../shared/classroom/activities.ts';
 import { captureYardRange, yardAdapter } from './yard-sharing.ts';
+import { classRound } from './ui/class-round.ts';
 import { mountClassWarmup } from './ui/class-warmup.ts';
 import { chooseClassRange, personalRange } from './ui/class-range.ts';
 import { readActivityLink, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
@@ -65,6 +66,10 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   const arcade = new URLSearchParams(location.search).get('game');
   const room = activeRoom();
   const mode = room?.role === 'student' ? room.state?.classMode : undefined;
+  if (room?.role === 'projector' && room.state?.classMode?.prompt) {
+    root.append(home);
+    return cleanup(classRound(home,room));
+  }
   if (mode?.mode === 'lobby' && new URLSearchParams(location.search).has('warmup')) {
     root.append(home);
     return cleanup(mountClassWarmup(home, session.store, () => !!room?.state?.classMode?.paused));
@@ -73,7 +78,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     let range = personalRange(session!.store);
     if (!range) {
       root.append(home);
-      range = await new Promise<RangeSelection>(resolve => home.append(chooseClassRange(session!.store,'Open '+name,resolve)));
+      range = await new Promise<RangeSelection>(resolve => home.append(chooseClassRange(session!.store,'Open '+name,resolve,!!mode?.collective)));
     }
     return range;
   }
@@ -85,16 +90,26 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   if ((mode?.mode === 'practice' || mode?.mode === 'challenge') && mode.notes) {
     const name = mode.mode === 'practice' ? 'tuNotes Practice' : 'tuNotes Challenge';
     const range = await launchRange(mode.notes.ranges[0]!,name);
+    if (mode.collective && room) {
+      root.append(home);
+      return cleanup(classRound(home,room,range));
+    }
     const practice = practiceView(session.store,true);
     practice.setActivity(mode.mode);
     practice.loadActivity({...mode.notes,ranges:[range]});
     document.title = name;
-    home.replaceChildren(createAppHeader(name,''),practice.node,footer);
+    const workspace = el('div','notes-workspace'), section = el('section');
+    const source = el('p','notes-workspace-header',(mode.rangePolicy === 'assigned' ? 'Teacher’s range' : 'Your range') + ' · ' + range.source.name + ' · ' + range.source.range.join('–'));
+    section.append(practice.node);
+    workspace.append(source,section);
+    home.replaceChildren(createAppHeader(name,''),workspace,footer);
     root.append(home);
+    const stopFitting = playSurface(home,practice.options);
     window.addEventListener('class-pause',practice.pauseClass);
     window.addEventListener('class-resume',practice.resumeClass);
     if (room?.state?.classMode?.paused) practice.pauseClass();
     return cleanup(()=>{
+      stopFitting();
       window.removeEventListener('class-pause',practice.pauseClass);
       window.removeEventListener('class-resume',practice.resumeClass);
       practice.dispose();

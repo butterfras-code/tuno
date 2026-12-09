@@ -1802,3 +1802,19 @@ html[data-theme='wonderland'] .result-uno[data-pose='rest'] { background-image: 
 .vocal-cards svg { width: 100%; }
 
 .range-picker-instruments .voice-register-icon, .picker-choices .voice-register-icon { width: 96px; height: 48px; }
+
+#home:has(.class-note-round) { padding-block: .5rem; }
+#home:has(.class-note-round[data-role='projector']) { max-width: none; }
+.class-note-round[data-role='projector'] { max-width: 96rem; }
+.class-note-round[data-role='projector'] .staff { height: 65dvh; max-height: none; }
+@media (max-height: 50rem) {
+  .class-note-round { margin-block: .25rem; padding: .75rem; }
+  .class-note-round h1 { font-size: clamp(1.6rem, 4vw, 2.5rem); }
+  .class-note-round p:empty { display: none; }
+}
+@media (max-width: 40rem) {
+  .class-note-round .answer-rows { display: block; }
+  .class-note-round .answer-key-hints, .class-note-round .answer[data-repeat='true'] { display: none; }
+  .class-note-round .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px 2px; }
+  .class-note-round .answer { min-width: 0; padding-inline: 0; grid-column: var(--answer-compact-column) !important; }
+}

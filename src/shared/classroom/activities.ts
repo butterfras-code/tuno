@@ -16,6 +16,7 @@ export const classActivities = {
   practice: { name: 'tuNotes Practice', path: '/notes/', kind: 'notes', personalRanges: true },
   challenge: { name: 'tuNotes Challenge', path: '/notes/', kind: 'notes', personalRanges: true },
   ...arcadeActivities,
+  'rhythm-practice': { name: 'Uno234', path: '/rhythm/', kind: 'independentRhythm', personalRanges: false },
   rhythm: { name: 'Uno234', path: '/rhythm/', kind: 'live', personalRanges: false },
   tuner: { name: 'Tuner', path: toolPaths.tuner, kind: 'tools', personalRanges: false },
   tone: { name: 'Reference tone', path: toolPaths.tone, kind: 'tools', personalRanges: false },

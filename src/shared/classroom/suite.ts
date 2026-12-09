@@ -1,5 +1,8 @@
 import { classActivities, type ClassActivity } from './activities.ts';
 import { initTheme } from '../theme/state.ts';
+import { describeRules } from '../../apps/tunotes/engine/challenge.ts';
+import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
+import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
 import QRCode from 'qrcode';
 import squirrelArt from '../../assets/eyes-up-squirrel.svg';
 import { activeRoom, createRoom, remember, namespace, type View } from './connection.ts';
@@ -119,35 +122,38 @@ export function setClassActivity(id: ClassActivity | null, capture?: () => unkno
   if (activity.personalRanges) launchSlot.append(range);
   const status = el('span');
   status.setAttribute('role', 'status');
-  const send = button(
-    live ? 'Start Class Round' : 'Send to Class',
-    () => {
-      const closeCurrent = !!room.state?.open;
-      if (
-        closeCurrent &&
-        !confirm(
-          'Close this round and ' + (live ? 'start a new Uno234 round?' : 'send ' + activity.name + '?'),
-        )
-      )
-        return;
-      try {
-        const value = capture();
-        const sent = room.send('launch', {
-          activity: id,
-          closeCurrent,
-          ...(live ? { exercise: value } : { settings: value }),
-          ...(activity.personalRanges ? { rangePolicy: range.value } : {}),
-        });
-        if (!sent) throw new Error('Disconnected. Activity was not sent.');
-        pendingLaunch = { round: room.state!.round, activity: id, status };
-        status.textContent = 'Sending…';
-      } catch (error) {
-        status.textContent = (error as Error).message;
-      }
-    },
-    true,
-  );
-  launchSlot.append(send, status);
+  const launch = (collective: boolean) => {
+    try {
+      const value = capture();
+      const target = live && !collective ? 'rhythm-practice' : id;
+      if (collective && activity.kind === 'notes') {
+        const notes = value as NotesActivity;
+        const detail =
+          id === 'practice'
+            ? notes.ranges[0]!.source.name + ' · ' + notes.ranges[0]!.source.range.join('–')
+            : describeRules(notes.rules);
+        if (!confirm('Start round with class?\n' + detail)) return;
+      } else if (room.state?.open && !confirm('Close this round and send ' + activity.name + '?')) return;
+      const sent = room.send('launch', {
+        activity: target,
+        collective,
+        closeCurrent: !!room.state?.open,
+        ...(live && collective ? { exercise: value } : { settings: value }),
+        ...(activity.personalRanges
+          ? { rangePolicy: collective && id === 'practice' ? 'assigned' : range.value }
+          : {}),
+      });
+      if (!sent) throw new Error('Disconnected. Activity was not sent.');
+      pendingLaunch = { round: room.state!.round, activity: target, status };
+      status.textContent = 'Sending…';
+    } catch (error) {
+      status.textContent = (error as Error).message;
+    }
+  };
+  const both = live || activity.kind === 'notes';
+  launchSlot.append(button('Send to class', () => launch(false)));
+  if (both) launchSlot.append(button('Start round with class', () => launch(true), true));
+  launchSlot.append(status);
 }
 
 function teacherToolbar(
@@ -199,11 +205,17 @@ function teacherToolbar(
   launchSlot = el('div', 'class-launch');
   launchSlot.hidden = true;
   toolbar.append(home, menu, joined, launchSlot, pause, live, projector);
+  const results = el('section', 'class-round-results');
+  const notation = el('div'),
+    answered = el('h3'),
+    list = el('ul');
+  results.append(notation, answered, list);
+  let promptKey = '';
   let init = false;
   function update(s: View) {
     const mode = s.classMode!;
     if (!init) {
-      document.body.prepend(toolbar);
+      document.body.prepend(toolbar, results);
       menu.open = !s.roster?.length;
       init = true;
     } else if (joined.textContent === '0 joined' && s.roster?.length) menu.open = false;
@@ -212,6 +224,42 @@ function teacherToolbar(
     live.hidden = mode.mode !== 'rhythm' || onLive;
     projector.href = '/class/?room=' + code + '&display#' + s.projector;
     enabled.checked = mode.warmup;
+    results.hidden = !mode.collective;
+    if (mode.collective) {
+      const p = mode.prompt;
+      const roster = s.roster!;
+      const key = s.round + '/' + (p?.id ?? '');
+      if (key !== promptKey) {
+        promptKey = key;
+        notation.replaceChildren();
+        if (!p) notation.append(el('h2', '', 'tuNotes Challenge results'));
+        else
+          notation.append(
+            el('h2', '', 'Shared range · ' + mode.notes!.ranges[0]!.source.name),
+            renderStaff(p.pitch, p.clef, p.key, p.keyless, p.signature),
+            button('Next note', () => room.send('nextNote', { prompt: p.id, round: s.round })),
+            button('Reveal answer', () => room.send('revealNote', { prompt: p.id, round: s.round })),
+          );
+      }
+      answered.textContent =
+        roster.filter((seat) => seat.submitted).length +
+        ' of ' +
+        roster.length +
+        (p ? ' answered' : ' results received');
+      list.replaceChildren();
+      for (const seat of roster) {
+        const r = seat.response;
+        const detail =
+          typeof r === 'string' && p
+            ? r + (r === p.answer ? ' · Correct' : ' · Incorrect')
+            : r && typeof r === 'object'
+              ? r.range + ' · ' + r.correct + ' of ' + r.attempts + ' correct'
+              : p
+                ? 'Still working'
+                : 'Awaiting result';
+        list.append(el('li', '', seat.name + ' · ' + detail));
+      }
+    }
   }
   return { toolbar, update };
 }
@@ -248,6 +296,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
     if (event.kind === 'ended') {
       overlay?.close();
       teacher?.toolbar.remove();
+      document.querySelector('.class-round-results')?.remove();
       studentBar?.remove();
       panel?.remove();
       if (!onLive || !mounted) {
@@ -277,7 +326,11 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       teacher.update(s);
       if (pendingLaunch && s.round !== pendingLaunch.round) {
         const accepted = mode.mode === pendingLaunch.activity;
-        pendingLaunch.status.textContent = accepted ? 'Sent to class.' : '';
+        pendingLaunch.status.textContent = accepted
+          ? mode.collective || mode.mode === 'rhythm'
+            ? 'Round started.'
+            : 'Sent to class.'
+          : '';
         pendingLaunch = undefined;
         if (accepted && mode.mode === 'rhythm' && !onLive) {
           sessionStorage.removeItem(namespace(code) + 'settings');
@@ -286,7 +339,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
         }
       }
       if (onLive && mode.mode !== 'rhythm') {
-        location.replace('/');
+        location.replace(mode.mode === 'rhythm-practice' ? '/rhythm/' : '/');
         return;
       }
       mountOnce();
@@ -308,7 +361,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       location.replace(liveUrl);
       return;
     }
-    if (mode.mode !== 'rhythm' && mode.mode !== 'lobby' && role === 'student') {
+    if (mode.mode !== 'rhythm' && mode.mode !== 'lobby' && (role === 'student' || mode.prompt)) {
       const target = new URL(classActivities[mode.mode].path, location.origin);
       target.searchParams.set('launch', s.round);
       if (location.pathname !== target.pathname || location.search !== target.search) {
@@ -316,7 +369,8 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
         return;
       }
     }
-    const waiting = mode.mode !== 'rhythm' && !warmup && (role === 'projector' || mode.mode === 'lobby');
+    const waiting =
+      !mode.prompt && mode.mode !== 'rhythm' && !warmup && (role === 'projector' || mode.mode === 'lobby');
     if (waiting && !['/class', '/class/', '/join', '/join/'].includes(location.pathname)) {
       location.replace('/class/?room=' + code + (role === 'projector' ? '&display' : ''));
       return;

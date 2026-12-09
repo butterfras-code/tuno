@@ -4,9 +4,24 @@ import type { ToolActivity } from '../../practice/sharing.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
 import type { RhythmActivity } from '../../apps/rhythm-walk/sharing.ts';
 import type { YardSettings } from '../../apps/tunotes/yard-sharing.ts';
+import type { nextClassPrompt } from '../../apps/tunotes/class-prompt.ts';
+export interface ChallengeResult {
+  range: string;
+  attempts: number;
+  correct: number;
+  score: number;
+  qualified: boolean;
+  end: string;
+  activeMs: number;
+}
 export interface View {
   classMode?: {
     mode: 'lobby' | ClassActivity;
+    collective?: boolean;
+    activeMs: number;
+    revealed?: boolean;
+    prompt?: Omit<ReturnType<typeof nextClassPrompt>, 'answer'> & { answer?: string };
+    independentRhythm?: RhythmActivity;
     notes?: NotesActivity;
     arcade?: unknown;
     tools?: ToolActivity;
@@ -31,7 +46,8 @@ export interface View {
   projector?: string;
   preview?: { id: string; name: string; answer: CountingAnswer };
   projected?: { kind: 'rhythm' | 'expected' | 'answer'; answer?: CountingAnswer };
-  roster?: { name: string; submitted: number }[];
+  response?: string | ChallengeResult;
+  roster?: { name: string; submitted: number; response?: string | ChallengeResult }[];
 }
 
 export type RoundView = View & { exercise: RhythmActivity };
@@ -114,6 +130,7 @@ export function remember(code: string, role: Role) {
 
 class Connection {
   state?: View;
+  receivedAt = 0;
   connected = false;
   private socket?: WebSocket;
   private listeners = new Set<(event: Event) => void>();
@@ -147,7 +164,7 @@ class Connection {
     sessionStorage.removeItem(membership);
     const key = namespace(this.code);
     if (this.role === 'student') localStorage.removeItem('uno234.seat.' + key + this.role);
-    for (const suffix of [this.role, 'draft', 'settings']) sessionStorage.removeItem(key + suffix);
+    for (const suffix of [this.role, 'draft', 'settings', 'attempt']) sessionStorage.removeItem(key + suffix);
     this.emit({ kind: 'ended' });
   }
   private reconnect() {
@@ -183,6 +200,7 @@ class Connection {
         }
         this.connected = true;
         this.retry = 500;
+        this.receivedAt = Date.now();
         this.state = data;
         if (data.classMode) remember(this.code, this.role);
         this.emit({ kind: 'state', state: data });

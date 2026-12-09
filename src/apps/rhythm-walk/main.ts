@@ -40,7 +40,9 @@ import { classroomEntry, openClassroom, preparing, pendingKey } from './classroo
 
 async function startRhythm() {
 if (openClassroom()) return;
-const linked = await readActivityLink(location.href,rhythmAdapter);
+const room = activeRoom();
+const sent = room?.state?.classMode?.independentRhythm;
+const linked = sent ? {kind:'loaded' as const,value:sent} : await readActivityLink(location.href,rhythmAdapter);
 if (linked.kind === 'error') { document.querySelector('#app')!.append(sharedActivityNotice(linked,rhythmAdapter)); return; }
 let saved: string | null = null;
 try { saved = localStorage.getItem(preferenceKey); } catch { /* Memory fallback. */ }

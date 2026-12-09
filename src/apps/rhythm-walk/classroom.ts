@@ -1,3 +1,4 @@
+import { setClassActivity } from '../../shared/classroom/suite.ts';
 import { button, el, field, row } from '../../shared/ui/components.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
 import { canonical } from '../../shared/sharing/activity-link.ts';
@@ -164,6 +165,7 @@ export function openClassroom() {
     const previous = state;
     serverOffset = s.now - Date.now();
     state = s;
+    if (!previous && role === 'teacher') setClassActivity('rhythm', () => state!.exercise);
     tick();
     phase.textContent = s.open ? 'Round open' : 'Round closed';
     identity.textContent = role === 'student' ? s.name! : 'Room ' + code;

@@ -128,7 +128,7 @@ try {
   await playing(b).getByRole('heading', { name: /Flute/ }).waitFor();
   await teacher.goto(base + '/notes/');
   const toolbar = teacher.getByRole('navigation', { name: 'Class controls' });
-  const send = button(toolbar, 'Send to Class');
+  const send = button(toolbar, 'Send to class');
   await layout(teacher, '.suite-toolbar', 'send-activity');
   await button(teacher, 'Multi Player').click();
   assert.equal(await send.count(), 0);
@@ -274,7 +274,7 @@ try {
   let lastRound = (await state(teacher)).round;
   for (const policy of ['personal', 'assigned', 'personal']) {
     await teacher.getByLabel('Class note range').selectOption(policy);
-    await button(teacher, 'Send to Class').click();
+    await button(teacher, 'Send to class').click();
     await wait(teacher, (id) => roomView.round !== id, lastRound);
     const current = await state(teacher);
     lastRound = current.round;
@@ -345,7 +345,7 @@ try {
   await button(teacher, 'Eyes up').click();
   await teacher.getByRole('link', { name: 'tUno', exact: true }).first().click();
   await teacher.getByRole('link', { name: /Uno234.*Counting Practice/ }).click();
-  await button(teacher, 'Start Class Round').click();
+  await button(teacher, 'Start round with class').click();
   await teacher.getByText('0 of 3 submitted', { exact: true }).waitFor();
   for (const [i, p] of [a, b].entries()) {
     await p.locator('.count-slot').first().click();
@@ -387,10 +387,10 @@ try {
     assert.equal(d.message(), 'Close this round and send Yard Guard?');
     return d.dismiss();
   });
-  await button(teacher, 'Send to Class').click();
+  await button(teacher, 'Send to class').click();
   assert.equal((await state(a)).open, true);
   teacher.once('dialog', (d) => d.accept());
-  await button(teacher, 'Send to Class').click();
+  await button(teacher, 'Send to class').click();
   await button(late, 'Start game').click();
   assert.equal(await late.evaluate(() => localStorage.getItem('tunotes:class-personal-range')), null);
   await reject(teacher, {
