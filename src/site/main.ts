@@ -67,8 +67,11 @@ if (arcade) {
     launcherCard('Play Time', 'Arcade', '/arcade/', artwork({ default: playArtwork, fireside: playFiresideArtwork, wonderland: playWonderlandArtwork })),
   );
 }
-main.append(brand);
-if (!arcade && !activeRoom()) main.append(classEntry());
+if (!arcade && !activeRoom()) {
+  const header = el('div', 'launcher-heading-row');
+  header.append(brand, classEntry());
+  main.append(header);
+} else main.append(brand);
 main.append(cards);
 subscribeTheme(theme => {
   for (const item of cardImages) item.image.src = pickAsset(item.variants, theme);
