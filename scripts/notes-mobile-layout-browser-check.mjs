@@ -61,9 +61,11 @@ for(const [width,height] of [[320,667],[360,800],[390,844],[600,800],[768,1024],
   await b(page,'Back to range options').click();await b(rangeDialog(page),'Band instruments').click();
   for(const ensemble of ['Band','Orchestra']) {
    await b(rangeDialog(page),ensemble).click();
-   const names=await rangeDialog(page).locator('.range-picker-instruments button').allTextContents();
+   const names=await rangeDialog(page).locator('.range-picker-instruments:visible button').allTextContents();
    for(const [index,name] of names.entries()) {await b(rangeDialog(page),name).click();await check(`${ensemble}-${index}`);await b(rangeDialog(page),'Back to instruments').click();}
   }
+  await b(page,'Back to range options').click();await b(rangeDialog(page),'Vocal').click();
+  for(const voice of ['Soprano','Alto','Tenor','Bass']) {await b(rangeDialog(page),voice).click();await check('voice-'+voice);await b(rangeDialog(page),'Back to voices').click();}
   await b(page,'Close range selection').click();
  }
  await page.close();console.log(width,'audited');

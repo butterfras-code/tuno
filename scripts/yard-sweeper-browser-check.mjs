@@ -111,8 +111,17 @@ try {
   await key.click();
   await page.setViewportSize({ width: 768, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.evaluate(() => { document.body.style.zoom = '2'; });
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'zoomed page overflow');
+  await page.evaluate(async () => {
+    document.body.style.zoom = '2';
+    await document.fonts.ready;
+    // Let Firefox paint the resized viewport and apply its container queries.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await page.waitForFunction(() => innerWidth === 768 && document.documentElement.scrollWidth <= innerWidth + 1,
+    undefined, { timeout: 3000 }).catch(async error => {
+    const dimensions = await page.evaluate(() => ({ viewport: innerWidth, content: document.documentElement.scrollWidth }));
+    throw new Error('Zoomed page overflow: ' + JSON.stringify(dimensions), { cause: error });
+  });
   await page.evaluate(() => { document.body.style.zoom = ''; });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.getByRole('gridcell').count(), 256);

@@ -1,5 +1,9 @@
 /* Suite-wide themes. Add new themes as html[data-theme='<id>'] blocks and register in registry.ts. */
 
+.theme-toggle {
+  user-select: none;
+}
+
 html[data-theme='fireside'] {
   --color-canvas: #f5efe6;
   --color-surface: #fffdf8;
@@ -27,19 +31,85 @@ html[data-theme='fireside'] {
   --color-uno-window-hills-night: #dbe5ec;
 }
 
+/* Secret Easter-egg theme: Festive Wonderland (unlocked via double-click / double-tap / Shift+Enter on theme toggle). */
+html[data-theme='wonderland'] {
+  --color-canvas: #eefaf2;
+  --color-surface: #fffef7;
+  --color-accent: #c8102e;
+  --color-on-accent: #fffef7;
+  --color-tint: #ffe4e8;
+  --color-ink: #133120;
+  --color-muted: #245c3d;
+  --color-teal: #0b7a3e;
+  --color-on-teal: #fffef7;
+  --color-destructive: #b00b26;
+  --color-destructive-tint: #ffdbe0;
+  --color-destructive-line: #e05268;
+  --color-line: #d4a428;
+  --color-lavender: #d93850;
+  --color-cream: #ffe680;
+  --color-center: #16a34a;
+  --color-keycap-ink: #7a0c1e;
+  --color-keycap-bg: #fff8dc;
+  --color-keycap-bg-hover: #ffe58f;
+  --color-keycap-line: #d4a428;
+  --color-keycap-line-hover: #c8102e;
+  --color-keycap-shadow: #c48f18;
+  --color-uno-window-sky: #0b224a;
+  --color-uno-window-hills: #f2faff;
+  --color-uno-window-sky-night: #061330;
+  --color-uno-window-hills-night: #d8eeff;
+}
+
+html[data-theme='wonderland'] body {
+  background-color: #0b4d2a;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(255, 225, 110, 0.24), transparent 46%),
+    radial-gradient(circle at 82% 88%, rgba(220, 20, 50, 0.28), transparent 48%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(196, 18, 48, 0.56) 0 38px,
+      transparent 38px 76px,
+      rgba(255, 215, 64, 0.36) 76px 80px,
+      transparent 80px 88px,
+      rgba(255, 255, 255, 0.14) 88px 90px,
+      transparent 90px 124px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(196, 18, 48, 0.56) 0 38px,
+      transparent 38px 76px,
+      rgba(255, 215, 64, 0.36) 76px 80px,
+      transparent 80px 88px,
+      rgba(255, 255, 255, 0.14) 88px 90px,
+      transparent 90px 124px
+    ),
+    linear-gradient(155deg, #0b4d2a 0%, #07381d 55%, #0e5932 100%);
+}
+
 /* Articulated Uno costume layers toggle purely via data-theme with zero DOM teardown. */
 html[data-theme='fireside'] .uno-costume--fireside { display: inline; }
 html[data-theme='fireside'] .uno-default-collar { opacity: 0; }
+html[data-theme='wonderland'] .uno-costume--wonderland { display: inline; }
+html[data-theme='wonderland'] .uno-default-collar { opacity: 0; }
 
-/* Keep reindeer antlers clear of the metronome header buttons (including under prefers-reduced-motion). */
+/* Keep reindeer antlers & Santa hat clear of the metronome header buttons (including under prefers-reduced-motion). */
 html[data-theme='fireside'] .pulse-friend .uno > svg {
   top: 14%;
   height: 86%;
+}
+html[data-theme='wonderland'] .pulse-friend .uno > svg {
+  top: 15%;
+  height: 85%;
 }
 @media (max-width: 650px) {
   html[data-theme='fireside'] .pulse-friend .uno > svg {
     top: 16%;
     height: 84%;
+  }
+  html[data-theme='wonderland'] .pulse-friend .uno > svg {
+    top: 17%;
+    height: 83%;
   }
 }
 
@@ -64,16 +134,442 @@ html[data-theme='fireside'] .theme-garland--fireside {
   display: block;
   height: 28px;
 }
+html[data-theme='wonderland'] .theme-garland--wonderland {
+  display: block;
+  position: absolute;
+  z-index: 40;
+  height: 40px;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.35));
+}
 .theme-garland svg {
   display: block;
   width: 100%;
   height: 100%;
 }
-body:has(#home.is-playing) .theme-garland {
-  display: none;
-}
 @media (max-width: 700px) {
   html[data-theme='fireside'] .theme-garland--fireside {
     height: 20px;
+  }
+  html[data-theme='wonderland'] .theme-garland--wonderland {
+    height: 36px;
+  }
+}
+
+html[data-theme='wonderland'] .app,
+html[data-theme='wonderland'] .notes-home:not(:has(> .sweeper, .double-whole)):not(.yard-guard-playing),
+html[data-theme='wonderland'] main.rhythm-app {
+  padding-top: 42px;
+}
+@media (max-width: 700px) {
+  html[data-theme='wonderland'] .app,
+  html[data-theme='wonderland'] .notes-home:not(:has(> .sweeper, .double-whole)):not(.yard-guard-playing),
+  html[data-theme='wonderland'] main.rhythm-app {
+    padding-top: 38px;
+  }
+}
+
+/* Wonderland multi-layer snowfall & candy-cane viewport frame */
+.theme-snowfall,
+.theme-frame {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+}
+html[data-theme='wonderland'] .theme-snowfall--wonderland {
+  display: block;
+  z-index: 0;
+}
+html[data-theme='wonderland'] body > :not(.theme-snowfall):not(.theme-frame):not(.theme-garland):not(.theme-toast--wonderland):not(.eyes-up, .suite-toolbar, .class-toast, .class-confirm, .projector-join, .projector-toggle) {
+  position: relative;
+  z-index: 1;
+}
+html[data-theme='wonderland'] .theme-frame--wonderland {
+  display: block;
+  z-index: 36;
+}
+.theme-snow-drift {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.theme-snow-drift--far { animation: wl-drift-far 11s ease-in-out infinite alternate; }
+.theme-snow-drift--mid { animation: wl-drift-mid 8.3s ease-in-out infinite alternate; }
+.theme-snow-drift--near { animation: wl-drift-near 6.1s ease-in-out infinite alternate; }
+.theme-snow-layer {
+  position: absolute;
+  left: -40px;
+  right: -40px;
+  bottom: 0;
+  background-repeat: repeat;
+  will-change: transform;
+}
+.theme-snow-layer--far {
+  top: -240px;
+  opacity: 0.52;
+  background-size: 240px 240px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Ccircle cx='28' cy='34' r='2.2' fill='%23ffffff'/%3E%3Ccircle cx='112' cy='62' r='1.8' fill='%23fff6cc'/%3E%3Ccircle cx='196' cy='24' r='2.4' fill='%23ffffff'/%3E%3Ccircle cx='68' cy='128' r='2' fill='%23d8f3ff'/%3E%3Ccircle cx='158' cy='144' r='2.5' fill='%23ffffff'/%3E%3Ccircle cx='218' cy='186' r='1.9' fill='%23ffffff'/%3E%3Ccircle cx='44' cy='208' r='2.3' fill='%23fff6cc'/%3E%3Ccircle cx='134' cy='216' r='2' fill='%23ffffff'/%3E%3C/svg%3E");
+  animation: wl-snow-far 15s linear infinite;
+}
+.theme-snow-layer--mid {
+  top: -200px;
+  opacity: 0.72;
+  background-size: 200px 200px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cg stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M48 34v12M42 40h12M43.8 35.8l8.4 8.4M43.8 44.2l8.4-8.4'/%3E%3Cpath d='M154 114v12M148 120h12M149.8 115.8l8.4 8.4M149.8 124.2l8.4-8.4'/%3E%3C/g%3E%3Ccircle cx='118' cy='46' r='3' fill='%23ffffff'/%3E%3Ccircle cx='28' cy='142' r='3.2' fill='%23e8f8ff'/%3E%3Ccircle cx='96' cy='176' r='2.8' fill='%23ffffff'/%3E%3Ccircle cx='178' cy='172' r='2.6' fill='%23fff6cc'/%3E%3C/svg%3E");
+  animation: wl-snow-mid 10.5s linear infinite;
+}
+.theme-snow-layer--near {
+  top: -260px;
+  opacity: 0.85;
+  background-size: 260px 260px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cg stroke='%23ffffff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M78 46v16M70 54h16M72.4 48.4l11.2 11.2M72.4 59.6l11.2-11.2'/%3E%3Cpath d='M202 158v16M194 166h16M196.4 160.4l11.2 11.2M196.4 171.6l11.2-11.2'/%3E%3C/g%3E%3Ccircle cx='192' cy='62' r='4.2' fill='%23ffffff'/%3E%3Ccircle cx='42' cy='188' r='4' fill='%23fff9d6'/%3E%3Ccircle cx='134' cy='228' r='3.6' fill='%23ffffff'/%3E%3C/svg%3E");
+  animation: wl-snow-near 7.2s linear infinite;
+}
+
+.theme-frame-border {
+  position: absolute;
+  inset: 0;
+  border: 4px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, #d4132f 0 12px, #ffffff 12px 24px, #0d8544 24px 36px, #ffd23f 36px 40px) 8;
+  box-shadow: inset 0 0 0 2px rgba(255, 210, 63, 0.72), inset 0 0 26px rgba(255, 210, 63, 0.24);
+}
+@media (max-width: 700px) {
+  .theme-frame-border { border-width: 3px; }
+}
+.theme-corner {
+  display: none;
+  position: absolute;
+  bottom: 0;
+  width: 116px;
+  height: 134px;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
+}
+.theme-corner svg { display: block; width: 100%; height: 100%; }
+.theme-corner--left { left: 4px; }
+.theme-corner--right { right: 4px; }
+@media (min-width: 1360px) and (min-height: 700px) {
+  .theme-corner { display: block; }
+  body:has(main.rhythm-app) .theme-corner { display: none; }
+}
+
+/* Unlock toast banner */
+.theme-toast--wonderland {
+  position: fixed;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: calc(100vw - 24px);
+  padding: 10px 20px;
+  border: 3px solid #ffd23f;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b00b26, #c8102e 50%, #0b7a3e);
+  color: #fffef7;
+  font: 800 16px/1.2 var(--font-heading);
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px #7a0c1e, 0 10px 28px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  animation: wl-toast 2.7s ease both;
+}
+
+/* Hide overlays during active game play so gameplay remains uncluttered and fast. */
+html[data-theme] body:has(> .class-student-bar, > .suite-toolbar) > .theme-garland,
+body:has(#home.is-playing) .theme-garland,
+body:has(#home.is-playing) .theme-snowfall,
+body:has(#home.is-playing) .theme-frame,
+body:has(#home.yard-guard-playing) .theme-snowfall,
+body:has(#home.yard-guard-playing) .theme-frame,
+body:has(.sweeper) .theme-snowfall,
+body:has(.sweeper) .theme-frame,
+body:has(.double-whole) .theme-snowfall,
+body:has(.double-whole) .theme-frame {
+  display: none;
+}
+
+/* Gaudy candy-cane & gold card surfaces across the suite */
+html[data-theme='wonderland'] :is(
+  .launcher-card,
+  .practice-surface,
+  .tool-card,
+  .activity-surface,
+  .activities article,
+  .profile-card,
+  .yard-setup,
+  .yard-play,
+  .yard-result,
+  .sweeper-tools,
+  .sweeper-play,
+  .sweeper-key,
+  .settings-group,
+  .card,
+  .information-dialog,
+  .settings-dialog,
+  .suite-join,
+  .preset-dialog,
+  .custom-exercise-dialog,
+  .volume-popup,
+  .selector-popup
+) {
+  border: 4px solid transparent;
+  background:
+    linear-gradient(180deg, #fffef8 0%, #f6fcf7 100%) padding-box,
+    repeating-linear-gradient(-45deg, #d4132f 0 9px, #ffffff 9px 18px, #0d8544 18px 27px, #ffd23f 27px 31px) border-box;
+  box-shadow:
+    0 0 0 1.5px #d4a428,
+    0 10px 26px rgba(5, 28, 14, 0.32),
+    inset 0 0 18px rgba(255, 224, 112, 0.16);
+}
+
+html[data-theme='wonderland'] a.launcher-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 2.5px #ffd23f,
+    0 14px 32px rgba(5, 28, 14, 0.42),
+    inset 0 0 24px rgba(255, 224, 112, 0.26);
+}
+
+@media (max-width: 650px) {
+  html[data-theme='wonderland'] .tool-strip {
+    border: 4px solid transparent;
+    background:
+      linear-gradient(180deg, #fffef8 0%, #f6fcf7 100%) padding-box,
+      repeating-linear-gradient(-45deg, #d4132f 0 9px, #ffffff 9px 18px, #0d8544 18px 27px, #ffd23f 27px 31px) border-box;
+    box-shadow: 0 0 0 1.5px #d4a428, 0 8px 22px rgba(5, 28, 14, 0.3);
+  }
+  html[data-theme='wonderland'] .tool-strip .tool-card,
+  html[data-theme='wonderland'] .tool-strip .tool-card:first-child,
+  html[data-theme='wonderland'] .tool-strip .tool-card:not(:last-child) {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* Frosted snow-gold surfaces for direct-on-body sections in tuNotes & Class Mode */
+html[data-theme='wonderland'] :is(
+  .welcome,
+  .notes-home > .practice-view,
+  .double-whole,
+  .session-results,
+  .local-data,
+  .class-lobby,
+  .class-range
+) {
+  border: 2px solid #d4a428;
+  border-radius: var(--radius-card);
+  background: rgba(255, 254, 247, 0.96);
+  box-shadow: 0 0 0 2px #c8102e, 0 10px 24px rgba(5, 28, 14, 0.28);
+}
+
+html[data-theme='wonderland'] .welcome,
+html[data-theme='wonderland'] .notes-home > .practice-view,
+html[data-theme='wonderland'] .double-whole,
+html[data-theme='wonderland'] .session-results,
+html[data-theme='wonderland'] .local-data {
+  padding: 16px;
+}
+
+@media (max-width: 700px) {
+  html[data-theme='wonderland'] .welcome,
+  html[data-theme='wonderland'] .notes-home > .practice-view,
+  html[data-theme='wonderland'] .double-whole,
+  html[data-theme='wonderland'] .session-results,
+  html[data-theme='wonderland'] .local-data {
+    padding: 10px;
+  }
+}
+
+/* Header banner (kept <= 80px desktop height for suite layout contracts) */
+html[data-theme='wonderland'] .app-header.suite-header {
+  padding: 4px 12px;
+  border: 2px solid #f2c138;
+  border-radius: 18px;
+  background: rgba(255, 254, 247, 0.97);
+  box-shadow: 0 0 0 2px #c8102e, 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+@media (max-width: 700px) {
+  html[data-theme='wonderland'] .app-header.suite-header {
+    padding: 4px 8px;
+  }
+}
+
+/* Launcher marquee & back pill */
+html[data-theme='wonderland'] .launcher-brand {
+  max-width: 680px;
+  margin-inline: auto;
+  padding: 18px 24px;
+  border: 4px solid transparent;
+  border-radius: var(--radius-surface);
+  background:
+    linear-gradient(135deg, rgba(176, 11, 38, 0.96), rgba(132, 9, 30, 0.98) 55%, rgba(11, 102, 52, 0.96)) padding-box,
+    repeating-linear-gradient(-45deg, #ffd23f 0 10px, #fffef7 10px 20px, #d4132f 20px 30px, #0d8544 30px 40px) border-box;
+  box-shadow: 0 0 0 2px #ffd23f, 0 12px 30px rgba(0, 0, 0, 0.36);
+}
+html[data-theme='wonderland'] .launcher-brand h1 {
+  color: #fffef7;
+  text-shadow: 0 2px 0 #7a0c1e, 0 0 18px rgba(255, 225, 90, 0.68);
+}
+html[data-theme='wonderland'] .launcher-brand h1::before {
+  content: '🎄 ';
+  font-size: 0.72em;
+  vertical-align: middle;
+}
+html[data-theme='wonderland'] .launcher-brand h1::after {
+  content: ' ❄️';
+  font-size: 0.72em;
+  vertical-align: middle;
+}
+html[data-theme='wonderland'] .launcher-brand p {
+  color: #ffe896;
+  font-weight: 700;
+}
+html[data-theme='wonderland'] .arcade-back {
+  padding: 6px 14px;
+  margin-bottom: 12px;
+  border: 2px solid #ffd23f;
+  border-radius: 999px;
+  background: rgba(255, 254, 247, 0.96);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 0 0 2px #c8102e;
+}
+html[data-theme='wonderland'] .suite-entry button {
+  font-weight: 700;
+  box-shadow: 0 0 0 2px #ffd23f, 0 4px 12px rgba(5, 28, 14, 0.3);
+}
+
+/* Suite footer banner & secret toggle flair */
+html[data-theme='wonderland'] footer.suite-footer {
+  padding: 12px 14px max(10px, env(safe-area-inset-bottom));
+  border: 2px solid #d4a428;
+  border-radius: 18px;
+  background: rgba(255, 254, 247, 0.97);
+  box-shadow: 0 0 0 2px #c8102e, 0 6px 18px rgba(0, 0, 0, 0.24);
+}
+@media (max-width: 700px) {
+  html[data-theme='wonderland'] footer.suite-footer {
+    padding: 10px;
+  }
+  html[data-theme='wonderland'] .suite-footer .information-navigation {
+    margin-inline: 0;
+  }
+}
+
+html[data-theme='wonderland'] .theme-toggle {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c8102e 0%, #0b7a3e 100%) !important;
+  color: #fffef7 !important;
+  border: 2px solid #ffd23f !important;
+  text-decoration: none !important;
+  padding-inline: 12px !important;
+  box-shadow: 0 0 12px rgba(255, 210, 63, 0.65) !important;
+}
+
+/* Holiday glossy accents on primary actions, nav tabs, piano, and tuner */
+html[data-theme='wonderland'] .control--primary,
+html[data-theme='wonderland'] .app-header.suite-header a[aria-current='page'],
+html[data-theme='wonderland'] .rhythm-app .rhythm-nav a[aria-current='page'] {
+  background: linear-gradient(135deg, #d61532 0%, #a50c23 100%);
+  border-color: #ffd23f;
+  color: #fffef7;
+  box-shadow: 0 2px 8px rgba(176, 11, 38, 0.28);
+}
+html[data-theme='wonderland'] .launcher-arrow {
+  background: linear-gradient(135deg, #c8102e 0%, #0b7a3e 100%);
+  color: #fffef7;
+  border: 1.5px solid #ffd23f;
+}
+html[data-theme='wonderland'] .piano {
+  background: repeating-linear-gradient(90deg, #b00b26 0 14px, #0b7a3e 14px 28px);
+  box-shadow: 0 0 0 2px #d4a428;
+}
+html[data-theme='wonderland'] .lane-gradient {
+  box-shadow: 0 0 0 2px #d4a428;
+}
+html[data-theme='wonderland'] .lane-center {
+  box-shadow: 0 0 12px rgba(11, 122, 62, 0.35);
+}
+html[data-theme='wonderland'] .hold-caption {
+  color: #0b7a3e;
+  font-weight: 800;
+}
+
+/* Animations */
+@keyframes wl-bulb-twinkle {
+  0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px currentColor); }
+  50% { opacity: 0.48; filter: none; }
+}
+@keyframes wl-sway {
+  0% { transform: rotate(-5deg); }
+  100% { transform: rotate(5deg); }
+}
+@keyframes wl-nose-glow {
+  0% { opacity: 0.25; }
+  100% { opacity: 0.58; }
+}
+@keyframes wl-snow-far {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 240px, 0); }
+}
+@keyframes wl-snow-mid {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 200px, 0); }
+}
+@keyframes wl-snow-near {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 260px, 0); }
+}
+@keyframes wl-drift-far {
+  from { transform: translate3d(-14px, 0, 0); }
+  to { transform: translate3d(14px, 0, 0); }
+}
+@keyframes wl-drift-mid {
+  from { transform: translate3d(18px, 0, 0); }
+  to { transform: translate3d(-18px, 0, 0); }
+}
+@keyframes wl-drift-near {
+  from { transform: translate3d(-24px, 0, 0); }
+  to { transform: translate3d(24px, 0, 0); }
+}
+@keyframes wl-toast {
+  0% { opacity: 0; transform: translate(-50%, -14px) scale(0.92); }
+  14%, 82% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(0.98); }
+}
+
+html[data-theme='wonderland'] .wl-bulb-a {
+  animation: wl-bulb-twinkle 1.4s ease-in-out infinite;
+}
+html[data-theme='wonderland'] .wl-bulb-b {
+  animation: wl-bulb-twinkle 1.4s ease-in-out 0.7s infinite;
+}
+html[data-theme='wonderland'] .wl-sway {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: wl-sway 2.6s ease-in-out infinite alternate;
+}
+html[data-theme='wonderland'] .wl-sway--alt {
+  animation-delay: 1.3s;
+}
+html[data-theme='wonderland'] .wl-nose-glow {
+  animation: wl-nose-glow 1.1s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='wonderland'] .theme-snow-drift,
+  html[data-theme='wonderland'] .theme-snow-layer,
+  html[data-theme='wonderland'] .wl-bulb-a,
+  html[data-theme='wonderland'] .wl-bulb-b,
+  html[data-theme='wonderland'] .wl-sway,
+  html[data-theme='wonderland'] .wl-nose-glow,
+  .theme-toast--wonderland {
+    animation: none !important;
+    transition: none !important;
+  }
+  html[data-theme='wonderland'] a.launcher-card:hover {
+    transform: none;
   }
 }

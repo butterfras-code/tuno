@@ -1,3 +1,5 @@
+import { canonical } from '../canonical.ts';
+export { canonical } from '../canonical.ts';
 /** Version one is self-contained canonical JSON, optionally deflate-compressed. */
 export const activityLimits = Object.freeze({ encoded: 16000, decodedBytes: 65536, depth: 16, collection: 1024 });
 export interface ActivityAdapter<T> {
@@ -37,11 +39,6 @@ function bounded(value: unknown, depth = 0): void {
     }
   }
 }
-export function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0).map(([k,v]) => [k,canonical(v)]));
-  return value;
-}
 async function transform(bytes: Uint8Array, decompress: boolean): Promise<Uint8Array> {
   if (decompress && typeof DecompressionStream === 'undefined') throw new Error('Update your browser to open compressed activity links.');
   if (!decompress && typeof CompressionStream === 'undefined') return bytes;
@@ -73,7 +70,7 @@ export async function activityUrl<T>(base: string, adapter: ActivityAdapter<T>, 
   const compressed = await transform(bytes,false);
   const payload = compressed.length + 16 < bytes.length ? `1z.${encode64(compressed)}` : `1j.${encode64(bytes)}`;
   if (payload.length > activityLimits.encoded) throw new Error('This activity is too large to share. Reduce its size and try again.');
-  const url = new URL(adapter.path(value),base); url.search = ''; url.hash = ''; url.searchParams.set('activity',payload);
+  const url = new URL(adapter.path(value),base); url.hash = ''; url.searchParams.set('activity',payload);
   return url.href;
 }
 export async function readActivityLink<T>(href: string, adapter: ActivityAdapter<T>): Promise<ActivityLink<T>> {
@@ -92,7 +89,10 @@ export async function readActivityLink<T>(href: string, adapter: ActivityAdapter
     const envelope = record(raw,['transport','app','version','activity']);
     if (envelope.transport !== 1 || envelope.app !== adapter.app || envelope.version !== adapter.version) throw new Error('This activity link uses an unsupported app or version.');
     const value = adapter.validate(envelope.activity);
-    if (url.pathname !== adapter.path(value)) throw new Error('This activity link does not match this page.');
+    const route = new URL(adapter.path(value),url);
+    if (url.pathname !== route.pathname || [...route.searchParams].some(([key,expected]) =>
+      url.searchParams.getAll(key).length !== 1 || url.searchParams.get(key) !== expected))
+      throw new Error('This activity link does not match this page.');
     return {kind:'loaded',value};
   } catch (error) { return {kind:'error',message:`Shared activity could not be loaded. ${error instanceof Error ? error.message : 'Invalid link.'}`}; }
 }

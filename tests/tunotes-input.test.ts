@@ -27,18 +27,18 @@ test('black-key spellings sit halfway between naturals and align vertically', ()
 });
 test('unavailable spellings are excluded from prompts rather than respelled', () => {
   for (const name of keyNames.filter(k=>k!=='Cb')) {
-    const preset=normalizePreset({...defaultPreset,key:keySignature(name),range:['C4','B5'],accidentals:'both'});
+    const preset=normalizePreset({...defaultPreset,keyless:false,key:keySignature(name),range:['C4','B5'],accidentals:'both'});
     assert.ok(preset.pool.every(supportedAnswer));
   }
-  assert.throws(()=>normalizePreset({...defaultPreset,key:keySignature('C#'),range:['B4','B4']}),/empty/);
-  assert.throws(()=>normalizePreset({...defaultPreset,key:keySignature('Cb')}),/unavailable/);
+  assert.throws(()=>normalizePreset({...defaultPreset,keyless:false,key:keySignature('C#'),range:['B4','B4']}),/empty/);
+  assert.throws(()=>normalizePreset({...defaultPreset,keyless:false,key:keySignature('Cb')}),/unavailable/);
 });
 
  test('earlier saved rare-spelling configurations remain importable without making them playable', async () => {
   const {emptySnapshot,validateSnapshot}=await import('../src/apps/tunotes/persistence/store.ts');
   const data=emptySnapshot();
   const {pool,version,...base}=defaultPreset;
-  const source={...base,id:'legacy-custom',name:'Earlier C-flat',key:keySignature('Cb'),ledgerBelow:0,ledgerAbove:0,accidentals:'key-only' as const};
+  const source={...base,keyless:false,id:'legacy-custom',name:'Earlier C-flat',key:keySignature('Cb'),ledgerBelow:0,ledgerAbove:0,accidentals:'key-only' as const};
   data.customPresets.push(source);
   assert.equal(validateSnapshot(data).customPresets[0]!.key!.fifths,-7);
   assert.throws(()=>normalizePreset(source),/unavailable/);
@@ -47,7 +47,7 @@ test('unavailable spellings are excluded from prompts rather than respelled', ()
 test('bare-letter guidance distinguishes required accidentals from ordinary naturals', async () => {
   const { missingAccidentalHint } = await import('../src/apps/tunotes/domain/keyboard-guidance.ts');
   const { parsePitch } = await import('../src/apps/tunotes/domain/notation.ts');
-  const flatKey = { ...defaultPreset, key: keySignature('F') };
+  const flatKey = { ...defaultPreset, keyless:false, key: keySignature('F') };
   assert.equal(missingAccidentalHint('B', parsePitch('Bb4'), flatKey), 'Use ↓ + B for B♭');
   assert.equal(missingAccidentalHint('F', parsePitch('F#4'), defaultPreset), 'Use ↑ + F for F♯');
   assert.equal(missingAccidentalHint('B', parsePitch('B4'), flatKey, true), 'Use → + B for B♮');

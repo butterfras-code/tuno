@@ -1,8 +1,18 @@
-import { readActivityLink } from '../../shared/sharing/activity-link.ts';
+import { startWithClass, setClassActivity } from '../../shared/classroom/suite.ts';
+import { activeRoom } from '../../shared/classroom/connection.ts';
+import { arcadeAdapters, type GameNotes } from './arcade-sharing.ts';
+import { isNotesArcadeActivity, classActivities, type ClassActivity } from '../../shared/classroom/activities.ts';
+import { captureYardRange, yardAdapter } from './yard-sharing.ts';
+import { classNoteReference } from './ui/class-note-reference.ts';
+import { classHotDog } from './ui/class-hot-dog.ts';
+import { classRound } from './ui/class-round.ts';
+import { mountClassWarmup } from './ui/class-warmup.ts';
+import { chooseClassRange, personalRange } from './ui/class-range.ts';
+import { readActivityLink, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { shareControl, sharedActivityNotice } from '../../shared/sharing/share-control.ts';
-import { notesAdapter } from './sharing.ts';
+import { notesAdapter, resolveSharedPreset } from './sharing.ts';
 import type { ActivityLink } from '../../shared/sharing/activity-link.ts';
-import type { NotesActivity } from './sharing.ts';
+import type { NotesActivity, RangeSelection } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
 import { createAppHeader } from '../../shared/ui/app-header.ts';
 import { createAreaNavigation } from '../../shared/ui/area-navigation.ts';
@@ -56,25 +66,142 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     return () => { stopWatching(); dispose(); home.remove(); };
   };
   const arcade = new URLSearchParams(location.search).get('game');
-  if (arcade === 'memory' || arcade === 'hot-dog' || arcade === 'yard-guard' || arcade === 'mutt-merge' || arcade === 'yard-sweeper') {
-    const games = {
-      'mutt-merge': { name: 'Mutt Merge', create: doubleWholeView },
-      memory: { name: 'Uno Says', create: memoryView },
-      'hot-dog': { name: 'Hot Dog', create: hotDogView },
-      'yard-sweeper': { name: 'Yard Sweeper', create: yardSweeperView },
-      'yard-guard': { name: 'Yard Guard', create: yardGuardView },
-    } as const;
-    const entry = games[arcade];
-    document.title = entry.name + ' · Play Time';
-    const header = createAppHeader(entry.name, arcade === 'yard-sweeper' ? 'Watch your step!' : '', { label: '← Play Time', href: '/arcade/' });
-    const game = entry.create(session.store);
+  const room = activeRoom();
+  const mode = room && room.role !== 'teacher' ? room.state?.classMode : undefined;
+  if (room?.role === 'projector' && room.state?.classMode?.prompt) {
+    root.append(home);
+    return cleanup(classRound(home,room));
+  }
+  if (mode?.mode === 'lobby' && new URLSearchParams(location.search).has('warmup')) {
+    root.append(home);
+    return cleanup(mountClassWarmup(home, session.store, () => !!room?.state?.classMode?.paused));
+  }
+  async function studentRange(name: string) {
+    let range = personalRange(session!.store);
+    if (!range) {
+      root.append(home);
+      range = await new Promise<RangeSelection>(resolve => home.append(chooseClassRange(session!.store,'Open '+name,resolve,!!mode?.collective)));
+    }
+    return range;
+  }
+  async function launchRange(assigned: RangeSelection, name: string) {
+    if (room?.role === 'projector' || mode?.rangePolicy !== 'personal') return assigned;
+    const range = await studentRange(name);
+    return {...range,adaptive:assigned.adaptive,showKeySignature:assigned.showKeySignature};
+  }
+  if (mode?.relay && room) {
+    document.title = 'Class Hot Dog';
+    let range = mode.relay.range;
+    if (room.role === 'student' && !range && mode.relay.phase === 'ready') {
+      if (mode.rangePolicy === 'assigned') range = arcadeAdapters['hot-dog'].validate(mode.arcade).seats[0];
+      else {
+        const personal = await Promise.race([
+          studentRange('Hot Dog'),
+          new Promise<undefined>(resolve => {
+            const stop = room.subscribe(event => {
+              if (event.kind === 'state' && event.state.classMode?.relay?.phase !== 'ready') {
+                queueMicrotask(stop);
+                resolve(undefined);
+              }
+            });
+          }),
+        ]);
+        if (personal) range = { source: personal.source, notes: personal.pool, input: 'names' };
+      }
+    }
+    root.append(home);
+    return cleanup(classHotDog(home, room, range));
+  }
+  if ((mode?.mode === 'practice' || mode?.mode === 'challenge') && mode.notes) {
+    const name = mode.mode === 'practice' ? 'tuNotes Practice' : 'tuNotes Challenge';
+    const range = await launchRange(mode.notes.ranges[0]!,name);
+    if (mode.collective && room) {
+      root.append(home);
+      return cleanup(classRound(home,room,range));
+    }
+    const practice = practiceView(session.store,true);
+    practice.setActivity(mode.mode);
+    practice.loadActivity({...mode.notes, ...(room?.role === 'projector' ? {intro: false} : {}), ranges:[range]});
+    document.title = name;
+    const workspace = el('div','notes-workspace'), section = el('section');
+    const source = el('div','notes-workspace-header',(room?.role === 'projector' || mode.rangePolicy === 'assigned' ? 'Teacher’s range' : 'Your range') + ' · ' + range.source.name + ' · ' + range.source.range.join('–'));
+    source.append(classNoteReference(() => practice.currentRange() ?? range));
+    section.append(practice.node);
+    workspace.append(source,section);
+    home.replaceChildren(createAppHeader(name,''),workspace,footer);
+    root.append(home);
+    const stopFitting = playSurface(home,practice.options);
+    window.addEventListener('class-pause',practice.pauseClass);
+    window.addEventListener('class-resume',practice.resumeClass);
+    if (room?.role === 'projector') await practice.startWarmup();
+    if (room?.state?.classMode?.paused) practice.pauseClass();
+    return cleanup(()=>{
+      stopFitting();
+      window.removeEventListener('class-pause',practice.pauseClass);
+      window.removeEventListener('class-resume',practice.resumeClass);
+      practice.dispose();
+    });
+  }
+  if (isNotesArcadeActivity(arcade)) {
+    const {name,path} = classActivities[arcade];
+    document.title = name + ' · Play Time';
+    const header = createAppHeader(name, arcade === 'yard-sweeper' ? 'Watch your step!' : '', { label: '← Play Time', href: '/arcade/' });
+    const store = session.store;
+    type GameView = Pick<ReturnType<typeof memoryView>,'node' | 'beforeLeave' | 'dispose'>;
+    async function open<T>(id: ClassActivity, adapter: ActivityAdapter<T>,
+      create: (settings?: T) => GameView & {capture: () => T},
+      personalize?: (settings: T, range: RangeSelection) => T) {
+      const shared = await readActivityLink(location.href,adapter);
+      if (shared.kind !== 'none') header.append(sharedActivityNotice(shared,adapter,path));
+      if (shared.kind === 'error') return;
+      let settings = shared.kind === 'loaded' ? shared.value : undefined;
+      if (mode?.mode === id) {
+        settings = adapter.validate(id === 'yard-guard' ? mode.yard : mode.arcade);
+        if (room?.role !== 'projector' && mode.rangePolicy === 'personal' && personalize)
+          settings = personalize(settings,await studentRange(name));
+      }
+      if (settings) store.beginSharedSession();
+      const game = create(settings);
+      setClassActivity(id,game.capture);
+      header.append(shareControl(adapter,game.capture));
+      return game;
+    }
+    function personalNotes(notes: GameNotes, range: RangeSelection): GameNotes {
+      return {...notes,source:range.source,notes:range.pool};
+    }
+    let game: GameView | undefined;
+    switch (arcade) {
+      case 'memory':
+        game = await open(arcade,arcadeAdapters.memory,s => memoryView(store,s),
+          (s,r) => ({...s,range:personalNotes(s.range,r)}));
+        break;
+      case 'hot-dog':
+        game = await open(arcade,arcadeAdapters[arcade],s => hotDogView(store,s),
+          (s,r) => ({...s,seats:s.seats.map(seat => ({...personalNotes(seat,r),instrument:r.source.instrument ?? ''}))}));
+        break;
+      case 'yard-guard':
+        game = await open(arcade,yardAdapter,s => yardGuardView(store,s),
+          (s,r) => ({...s, range: s.expansionModel
+            ? captureYardRange(resolveSharedPreset(r.source,true),s.input,s.range.adaptive,s.range.showKeySignature)
+            : {...r,adaptive:s.range.adaptive,showKeySignature:s.range.showKeySignature}}));
+        break;
+      case 'mutt-merge':
+        game = await open(arcade,arcadeAdapters[arcade],doubleWholeView);
+        break;
+      case 'yard-sweeper':
+        game = await open(arcade,arcadeAdapters[arcade],yardSweeperView);
+        break;
+    }
+    if (!game) { home.replaceChildren(header,footer); root.append(home); return cleanup(()=>{}); }
+    const activeGame = game;
     const back = header.querySelector('a')!;
+    back.setAttribute('aria-label','← Play Time');
     back.addEventListener('click', event => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      game.beforeLeave(() => location.assign(back.href));
+      activeGame.beforeLeave(() => location.assign(back.href));
     });
-    home.append(header, game.node, footer);
+    home.replaceChildren(header, game.node, footer);
     root.append(home);
     return cleanup(game.dispose);
   }
@@ -94,6 +221,10 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   let current = 0;
   let selection = 0;
   let activityIndex = 0;
+  function updateClassAction() {
+    setClassActivity(current === 0 ? 'practice' : current === 1 ? 'challenge' : null, practice.captureActivity);
+  }
+  updateClassAction();
   const links = ['Practice','Challenge','Multi Player','Options'].map((label,index) => {
     const control = el('button','control',label); control.type = 'button';
     views[index]!.id = `notes-${label.toLowerCase()}`;
@@ -111,6 +242,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
       views.forEach((view,i) => { view.hidden = i !== index; links[i]!.setAttribute('aria-pressed',String(i === index)); });
       if (index === 2) multiplayer!.enter();
       current = index;
+      updateClassAction();
       if (index !== 3) activityIndex = index;
     };
     control.addEventListener('click', () => {
@@ -149,4 +281,8 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     practice.dispose(); multiplayer?.dispose(); saving.dispose();
   });
 }
-void readActivityLink(location.href,notesAdapter).then(link => mountNotes(document.querySelector<HTMLElement>('#app')!,link));
+startWithClass(async ()=>{
+  const game = new URLSearchParams(location.search).get('game') ?? '';
+  const arcade = isNotesArcadeActivity(game);
+  await mountNotes(document.querySelector<HTMLElement>('#app')!,arcade ? {kind:'none'} : await readActivityLink(location.href,notesAdapter));
+});

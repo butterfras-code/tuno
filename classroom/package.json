@@ -1,0 +1,7 @@
+{
+  "name": "tuno-classroom",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "wrangler dev --assets ../dist/hosted" },
+  "devDependencies": { "wrangler": "4.171.1" }
+}

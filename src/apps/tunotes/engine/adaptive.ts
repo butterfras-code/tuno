@@ -1,6 +1,6 @@
 import { diatonic, pitchAt, pitchLabel, spelling } from '../domain/notation.ts';
 import type { WrittenPitch } from '../domain/notation.ts';
-import { normalizePreset, presets } from '../domain/presets.ts';
+import { normalizePreset, matchingCatalogPreset } from '../domain/presets.ts';
 import type { Preset } from '../domain/presets.ts';
 import type { Observation } from './practice.ts';
 
@@ -14,26 +14,30 @@ export function observe(notes: NoteHistory, observation: Observation): NoteHisto
   const label = pitchLabel(observation.pitch);
   return { ...notes, [label]: [...(notes[label] ?? []), observation].slice(-10) };
 }
-/** Only catalog envelopes are approved; instrument limits follow the Phase 3 range decision.
- * Custom (including edited catalog copies) has no implicit expansion permission. */
-const plans = new WeakMap<Preset, readonly (readonly WrittenPitch[])[]>();
-export function expansionPlan(preset: Preset): readonly (readonly WrittenPitch[])[] {
-  const cached = plans.get(preset); if (cached) return cached;
-  const catalog = presets.find(p => p === preset || p.id === preset.id && JSON.stringify(p) === JSON.stringify(preset));
-  if (!catalog) return [];
-  const envelope = normalizePreset({ ...preset, range: preset.instrument ? preset.expansion! : [pitchLabel(pitchAt(-8,preset.clef)), pitchLabel(pitchAt(16,preset.clef))] });
-  const low = Math.min(...preset.pool.map(diatonic)), high = Math.max(...preset.pool.map(diatonic));
+export function outwardSteps(pool: readonly WrittenPitch[], candidates: readonly WrittenPitch[], direction: 'upper' | 'lower' | 'both' = 'both') {
+  const low = Math.min(...pool.map(diatonic)), high = Math.max(...pool.map(diatonic));
   const groups = new Map<number, WrittenPitch[]>();
-  for (const p of envelope.pool) { const pos = diatonic(p); if (pos < low || pos > high) groups.set(pos,[...(groups.get(pos) ?? []),p]); }
+  for (const p of candidates) { const pos = diatonic(p); if (pos < low || pos > high) groups.set(pos,[...(groups.get(pos) ?? []),p]); }
   const lower = [...groups.keys()].filter(p => p < low).sort((a,b) => b-a);
   const upper = [...groups.keys()].filter(p => p > high).sort((a,b) => a-b);
-  // Above/below ledger catalog levels preserve their one-sided direction.
-  const direction = preset.id.endsWith('-above') ? 'upper' : preset.id.endsWith('-below') ? 'lower' : 'both';
   const plan: WrittenPitch[][] = [];
   while (lower.length || upper.length) {
     if (direction !== 'upper' && lower.length) plan.push(groups.get(lower.shift()!)!); else lower.length = 0;
     if (direction !== 'lower' && upper.length) plan.push(groups.get(upper.shift()!)!); else upper.length = 0;
   }
+  return plan;
+}
+/** Only catalog envelopes are approved; instrument limits follow the Phase 3 range decision.
+ * Custom (including edited catalog copies) has no implicit expansion permission. */
+const plans = new WeakMap<Preset, readonly (readonly WrittenPitch[])[]>();
+export function expansionPlan(preset: Preset): readonly (readonly WrittenPitch[])[] {
+  const cached = plans.get(preset); if (cached) return cached;
+  const catalog = matchingCatalogPreset(preset);
+  if (!catalog || preset.instrument && !preset.expansion) return [];
+  const envelope = normalizePreset({ ...preset, range: preset.instrument ? preset.expansion! : [pitchLabel(pitchAt(-8,preset.clef)), pitchLabel(pitchAt(16,preset.clef))] });
+  // Above/below ledger catalog levels preserve their one-sided direction.
+  const direction = preset.id.endsWith('-above') ? 'upper' : preset.id.endsWith('-below') ? 'lower' : 'both';
+  const plan = outwardSteps(preset.pool, envelope.pool, direction);
   const result = Object.freeze(plan.map(group => Object.freeze(group)));
   plans.set(preset,result); return result;
 }

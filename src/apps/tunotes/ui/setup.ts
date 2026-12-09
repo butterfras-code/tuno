@@ -1,5 +1,5 @@
 import { el } from '../../../shared/ui/components.ts';
-import { clefForPitch, modifiersFor, generatedPresetName, defaultPreset, normalizePreset, presets } from '../domain/presets.ts';
+import { clefForPitch, modifiersFor, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset, PresetSource } from '../domain/presets.ts';
 import { pitchLabel, spelling, chromatic, diatonic } from '../domain/notation.ts';
 import { titleCase, presetPicker } from './preset-picker.ts';
@@ -161,7 +161,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (focus) (returnFocus?.isConnected && returnFocus.getClientRects().length ? returnFocus : picker).focus();
   }
   function selectPreset(id: string) {
-    currentSource = store.data.customPresets.find(p => p.id === id) ?? presets.find(p => p.id === id) ?? defaultPreset;
+    currentSource = findPresetSource(id, store.data.customPresets, 'custom') ?? defaultPreset;
     try { current = normalize(currentSource); selectionError = ''; }
     catch (error) { current = undefined; selectionError = (error as Error).message; }
     closeEditor(false);
@@ -266,7 +266,7 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
     if (p) {
       const index = store.data.profiles.indexOf(p);
       heading.textContent = `Profile ${index+1} settings`; name.value = p.name;
-      profilePreset.set(p.defaultPresetId,store.data.customPresets.find(v => v.id === p.defaultPresetId)?.name ?? presets.find(v => v.id === p.defaultPresetId)!.name);
+      profilePreset.set(p.defaultPresetId,findPresetSource(p.defaultPresetId, store.data.customPresets, 'custom')!.name);
       previous.disabled = index === 0; next.disabled = index === store.data.profiles.length-1;
     }
     history.textContent = p ? `${p.results.length} recent sessions · ${p.results.reduce((sum,r) => sum+r.correct,0)} correct notes in retained history. Last session: ${p.results.at(-1)?.correct ?? 0} correct / ${p.results.at(-1)?.attempts ?? 0} attempts.` : 'Guest: progress stays in this session only.';

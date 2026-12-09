@@ -21,8 +21,12 @@ function staffAriaLabel(pitch: WrittenPitch, clef: Clef, key: KeySignature, keyl
 }
 function clefGlyph(clef: Clef, transform?: string) {
   const glyph = svgNode('g', { 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...(transform ? { transform } : {}) });
-  if (clef === 'treble' || clef === 'bass') {
-    glyph.append(svgNode('path', { d: clef === 'treble' ? treble : bass, transform: clef === 'treble' ? 'translate(0 10)' : 'translate(0 0)' }));
+  if (clef !== 'alto' && clef !== 'tenor') {
+    glyph.append(svgNode('path', { d: clef !== 'bass' ? treble : bass, transform: clef !== 'bass' ? 'translate(0 10)' : 'translate(0 0)' }));
+    if (clef === 'treble-8') {
+      const octave = svgNode('text',{x:64,y:186,fill:'currentColor',stroke:'none','font-size':24});
+      octave.textContent = '8'; glyph.append(octave);
+    }
     if (clef === 'bass') for (const y of [70, 90]) glyph.append(svgNode('circle', { cx: 88, cy: y, r: 3, fill: 'currentColor', stroke: 'none' }));
   } else {
     const center = staffY(clef === 'alto' ? 4 : 6);
@@ -188,7 +192,7 @@ export function renderRangeStaff(low: WrittenPitch, high: WrittenPitch, clef: Cl
   const svg = renderStaff(low,clef,key,keyless,showKeySignature);
   const offset = showKeySignature && !keyless ? Math.abs(key.fifths)*19 : 0;
   svg.classList.replace('staff','range-preset-staff');
-  svg.setAttribute('aria-label',`${clef} clef, ${keyless ? 'no key signature' : `${spelling(key.tonic)} major${showKeySignature ? '' : ', accidentals on notes'}`}, ${pitchLabel(low)} to ${pitchLabel(high)}`);
+  svg.setAttribute('aria-label',`${clef} clef, ${keyless ? 'no key signature' : `${spelling(key.tonic)} major${showKeySignature ? '' : ', accidentals on notes'}`}, ${clef === 'treble-8' ? 'sounding ' : ''}${pitchLabel(low)} to ${pitchLabel(high)}`);
   const ys = [staffGeometry(low,clef).noteY,staffGeometry(high,clef).noteY];
   const top = Math.min(0,...ys.map(y => y-30)), bottom = Math.max(190,...ys.map(y => y+30));
   svg.setAttribute('viewBox',`0 ${top} ${360+offset} ${bottom-top+45}`);

@@ -1,3 +1,6 @@
+import { inputInstruments as instruments, decodeInput, instrumentAvailability, type InputMode } from '../domain/input.ts';
+import { movableReady, syllableFor, type DoSystem } from '../domain/solfege.ts';
+import { letters } from '../domain/notation.ts';
 import { microphoneInput, type MicSnapshot } from './microphone-input.ts';
 import type { MicrophoneHoldOptions } from '../engine/microphone.ts';
 import { fingerHeld, isOpenFingering } from '../../../shared/input/fingering-code.ts';
@@ -22,7 +25,7 @@ import { answerControls } from './answers.ts';
 import { answerFeedback } from './answer-feedback.ts';
 
 export const keyboardGuidanceKey = 'tunotes:keyboard-accidental-guidance';
-export type InputMode = 'names' | 'instrument' | 'mic';
+export type { InputMode } from '../domain/input.ts';
 export type InstrumentChoiceState = Readonly<{
   value: string;
   label: string;
@@ -41,6 +44,7 @@ export type InputState = Readonly<{
 
 /** Shared entry surface and feedback lifecycle for every note-reading mode. */
 export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => void, options: {
+  movableDoAllowed?: (preset: Preset) => boolean;
   concurrentPointers?: boolean;
   submitOnPress?: boolean;
   fingeringTiming?: FingeringTiming;
@@ -60,8 +64,17 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const allowMic = options.allowMic !== false;
   const inputListeners = new Set<() => void>();
   const notifyInput = () => { for (const listener of inputListeners) listener(); };
-  const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch);
-  const answers = answerControls(accept, options);
+  const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch, options.shared);
+  let system: DoSystem = 'movable';
+  let currentPreset: Preset | undefined;
+  const allowsMovable = options.movableDoAllowed ?? movableReady;
+  const canMove = () => !!currentPreset && allowsMovable(currentPreset);
+  const effectiveSystem = () => canMove() ? system : 'fixed';
+  const doLetter = () => method === 'solfege' ? effectiveSystem() === 'fixed' ? 'C' : currentPreset?.key.tonic.letter : undefined;
+  const answers = answerControls((value,token) => {
+    const tonic = doLetter();
+    accept(tonic ? {kind:'solfege',syllable:syllableFor(value.letter,tonic),doLetter:tonic} : value,token);
+  }, {...options,doLetter});
   const feedback = answerFeedback();
   const status = el('p', 'feedback'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const statusText = el('span');
@@ -73,18 +86,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   let method = 'names';
   let inputPaused = false;
   let supported = false;
-  const instruments = [
-    ...['violin','viola','cello','double-bass'].map(instrument => ({value: instrument, label: instrument === 'double-bass' ? 'Double bass' : instrument[0]!.toUpperCase() + instrument.slice(1), instrument, valves: 3 as const})),
-    { value: 'piano', label: 'Piano', instrument: undefined, valves: 3 as const },
-    { value: 'trumpet-bb', label: 'B♭ Trumpet', instrument: 'trumpet-bb', valves: 3 as const },
-    { value: 'horn-f', label: 'Horn in F (Dbl)', instrument: 'horn-f', valves: 3 as const },
-    { value: 'euphonium-3', label: 'Euphonium – 3V', instrument: 'euphonium', valves: 3 as const },
-    { value: 'euphonium-4', label: 'Euphonium – 4V', instrument: 'euphonium', valves: 4 as const },
-    { value: 'tuba-3', label: 'B♭ Tuba – 3V', instrument: 'tuba', valves: 3 as const },
-    { value: 'tuba-4', label: 'B♭ Tuba – 4V', instrument: 'tuba', valves: 4 as const },
-  ];
   const pianoInstrument = instruments.find(item => item.value === 'piano')!;
-  let selectedInstrument = pianoInstrument;
+  let selectedInstrument: typeof instruments[number] = pianoInstrument;
   let presetInstrument: string | undefined;
   let initialized = false;
   let instrumentChosen = false;
@@ -93,7 +96,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const instrumentStorageKey = 'tunotes:input-instrument';
   const saveInputPreference = () => {
     if (!options.fingering || options.shared) return;
-    const savedMode: InputMode = method === 'names' || (allowMic && method === 'mic') ? method : 'instrument';
+    const savedMode: InputMode = method === 'names' || method === 'solfege' || (allowMic && method === 'mic') ? method : 'instrument';
     try {
       localStorage.setItem(methodStorageKey, savedMode);
       if (instrumentChosen) localStorage.setItem(instrumentStorageKey, selectedInstrument.value);
@@ -102,6 +105,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   if (options.fingering && !options.shared) {
     try {
       const savedMode = localStorage.getItem(methodStorageKey);
+      if (localStorage.getItem('tunotes:do-system') === 'fixed') system = 'fixed';
+      if (savedMode === 'solfege') method = savedMode;
       const savedInst = instruments.find(item => item.value === localStorage.getItem(instrumentStorageKey));
       if (savedInst) { selectedInstrument = savedInst; instrumentChosen = true; }
       if (savedMode === 'mic' && allowMic) method = 'mic';
@@ -114,6 +119,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const methodSelector = el('div', 'interaction-selector');
   methodSelector.setAttribute('role', 'group'); methodSelector.setAttribute('aria-label', 'Answer method');
   const methodButtons = new Map<string, HTMLButtonElement>();
+  let selectorDisabled = false;
   const selectMode = (next: InputMode) => {
     if (next === 'mic' && !allowMic) next = 'names';
     if (next === 'instrument') {
@@ -131,7 +137,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     if (method === next) return;
     reset(); feedback.clear(); dismiss.hidden = true; method = next;
     saveInputPreference();
-    options.onMethodChange?.(); refreshMethod();
+    options.onMethodChange?.();
+    if (lastUpdate) update(...lastUpdate); else refreshMethod();
   };
   const selectInstrumentByValue = (value: string, focusAfter = false) => {
     const item = instruments.find(entry => entry.value === value);
@@ -153,7 +160,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       else fingers.node.querySelector('button')?.focus();
     }
   };
-  for (const [value, title] of [['names', 'Note Names'], ['instrument', 'Instrument'], ['mic', 'Mic']] as const) {
+  for (const [value, title] of [['names', 'Note Names'], ['solfege','Solfège'], ['instrument', 'Instrument'], ['mic', 'Mic']] as const) {
     const button = el('button', 'control', title); button.type = 'button';
     if (value === 'mic' && !allowMic) button.hidden = true;
     button.addEventListener('click', () => {
@@ -174,6 +181,19 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       selectMode(value);
     });
     methodButtons.set(value, button); methodSelector.append(button);
+  }
+  function setSystem(value: DoSystem) {
+    system = value; resetGestures();
+    try { if (!options.shared) localStorage.setItem('tunotes:do-system',value); } catch { /* Session-only choice. */ }
+    options.onMethodChange?.();
+    if (lastUpdate) update(...lastUpdate); else refreshMethod();
+  }
+  const systems = el('div','segments solfege-systems');
+  systems.setAttribute('role','group'); systems.setAttribute('aria-label','Solfège system');
+  for (const value of ['fixed','movable'] as const) {
+    const button = el('button','control',value === 'fixed' ? 'Fixed Do' : 'Movable Do');
+    button.type = 'button'; button.dataset.system = value;
+    button.onclick = () => setSystem(value); systems.append(button);
   }
   const interactionBody = el('div', 'interaction-body');
   const policy = new FingeringPolicy((code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token), options.fingeringTiming);
@@ -368,6 +388,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const instrumentReasons = new Map<string, string>();
   let anyInstrumentDisabled = false;
   const syncPreset = (preset: Preset) => {
+    currentPreset = preset;
     if (!initialized || presetInstrument !== preset.instrument) {
       const hadInstrument = presetInstrument !== undefined;
       initialized = true; presetInstrument = preset.instrument;
@@ -379,8 +400,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     anyInstrumentDisabled = false;
     for (const item of instruments) {
       const choice = instrumentChoices.get(item.value)!;
-      const chart = fingeringFor(item.instrument, item.valves);
-      choice.disabled = Boolean(item.instrument && (!chart || !preset.pool.every(p => chart.pitches[chromatic(p)])));
+      const { chart, disabled } = instrumentAvailability(item, preset);
+      choice.disabled = disabled;
       if (choice.disabled) anyInstrumentDisabled = true;
       const reason = choice.disabled ? (chart?.control === 'finger' ? 'string presets only' : 'outside note range') : '';
       instrumentReasons.set(item.value, reason);
@@ -389,11 +410,11 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     instrumentHint.hidden = !anyInstrumentDisabled;
     if (instrumentChoices.get(selectedInstrument.value)!.disabled) selectedInstrument = pianoInstrument;
     for (const item of instruments) instrumentChoices.get(item.value)!.setAttribute('aria-pressed', String(item === selectedInstrument));
-    if (method !== 'names' && method !== 'mic') method = selectedInstrument.instrument ? 'fingering' : 'keyboard';
+    if (method !== 'names' && method !== 'solfege' && method !== 'mic') method = selectedInstrument.instrument ? 'fingering' : 'keyboard';
     refreshMethod();
   };
   const getInputState = (): InputState => ({
-    mode: method === 'names' || method === 'mic' ? method : 'instrument',
+    mode: method === 'names' || method === 'solfege' || method === 'mic' ? method : 'instrument',
     instrumentChosen,
     selectedInstrument: { value: selectedInstrument.value, label: selectedInstrument.label },
     instruments: instruments.map(item => ({
@@ -410,9 +431,15 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     if (!allowMic && method === 'mic') method = 'names';
     const active = supported && method === 'fingering';
     answers.node.hidden = active || method === 'keyboard' || method === 'mic'; fingeringPanel.hidden = !active;
+    systems.hidden = method !== 'solfege';
+    const ready = canMove();
+    systems.querySelectorAll('button').forEach(button => {
+      button.setAttribute('aria-pressed',String(button.dataset.system === effectiveSystem()));
+      button.disabled = selectorDisabled || button.dataset.system === 'movable' && !ready;
+    });
     microphone.enable(method === 'mic');
     keyboard.node.hidden = method !== 'keyboard'; keyboard.enable(method === 'keyboard');
-    for (const [value, button] of methodButtons) button.setAttribute('aria-pressed', String(value === (method === 'names' || method === 'mic' ? method : 'instrument')));
+    for (const [value, button] of methodButtons) button.setAttribute('aria-pressed', String(value === (method === 'names' || method === 'solfege' || method === 'mic' ? method : 'instrument')));
     instrumentButton.textContent = instrumentChosen ? selectedInstrument.label : 'Instrument';
     instrumentButton.setAttribute('aria-label', instrumentChosen ? `Choose instrument: ${selectedInstrument.label}` : 'Choose instrument');
     if (!active && resizing) editSize(false);
@@ -422,15 +449,16 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   };
   if (options.fingering) {
     interactionBody.append(answers.node, fingeringPanel, keyboard.node, microphone.node);
-    interaction.append(methodSelector, interactionBody, instrumentPicker); node.append(interaction);
+    interaction.append(methodSelector, systems, interactionBody, instrumentPicker); node.append(interaction);
   } else node.append(answers.node);
 
   function update(...args: Parameters<typeof answers.update>) {
     lastUpdate = args;
     const [preset, token, locked, overlap] = args;
     syncPreset(preset);
-    const config = options.fingering ? fingeringFor(selectedInstrument.instrument, selectedInstrument.valves) : undefined;
-    supported = Boolean(config && preset.pool.every(p => config.pitches[chromatic(p)]));
+    const availability = options.fingering && instrumentAvailability(selectedInstrument, preset);
+    const config = availability ? availability.chart : undefined;
+    supported = Boolean(availability && config && !availability.disabled);
     if (configuration !== config) {
       editSize(false); resizer.dispose(); configuration = config;
       const previous = fingers.node;
@@ -467,7 +495,19 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     ...answers, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
     showFingeringTip(begin: () => void) { return supported && method === 'fingering' && tip.show(begin); },
     closeFingeringTip: tip.close,
+    get isSolfege() { return method === 'solfege'; },
     getInputState,
+    solfege: {
+      get preferredSystem() { return system; },
+      get system() { return effectiveSystem(); },
+      get movableAvailable() { return canMove(); },
+      get context() {
+        const key = currentPreset && !currentPreset.keyless ? spelling(currentPreset.key.tonic) + ' major' : 'No key signature';
+        return key + ' · ' + (effectiveSystem() === 'fixed' ? 'Fixed Do' : 'Movable Do');
+      },
+      setSystem,
+    },
+    answerLabel(pitch: WrittenPitch) { const tonic = doLetter(); return tonic ? syllableFor(pitch.letter,tonic) : spelling(pitch); },
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
     finishAdjustingInput,
@@ -481,6 +521,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     },
     setMicTransposition(offset: string) { microphone.setTransposition(offset); },
     setSelectorDisabled(disabled: boolean) {
+      selectorDisabled = disabled;
       if (disabled && instrumentPicker.matches(':popover-open')) instrumentPicker.hidePopover();
       for (const button of methodButtons.values()) button.disabled = disabled;
     },
@@ -494,8 +535,29 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     },
     dispose() { tip.close(); reset(); microphone.dispose(); resizer.dispose(); orientation.removeEventListener('change', orientationChanged); inputListeners.clear(); },
     get isMusicalKeyboard() { return method === 'keyboard'; },
+    applyInput(input: string) {
+      const choice = decodeInput(input);
+      if (choice.mode === 'instrument') {
+        const option = instrumentChoices.get(choice.instrument);
+        selectInstrumentByValue(option && !option.disabled ? choice.instrument : 'piano');
+      } else {
+        selectMode(choice.mode);
+        if (choice.mode === 'solfege') setSystem(choice.system);
+      }
+    },
     get inputFingering() { return supported && method === 'fingering' ? configuration : undefined; },
     get isFingering() { return supported && method === 'fingering'; },
+    syllableIndex(index: number) {
+      const tonic = doLetter();
+      if (tonic && index >= 0 && index < 7) answers.letter(letters[(letters.indexOf(tonic)+index)%7]!);
+    },
+    syllableKey(event: KeyboardEvent, fresh: boolean) {
+      const tonic = doLetter();
+      if (!tonic || !/^[1-7]$/.test(event.key)) return false;
+      event.preventDefault();
+      if (fresh) answers.letter(letters[(letters.indexOf(tonic)+Number(event.key)-1)%7]!);
+      return true;
+    },
     heldKeydown(event: KeyboardEvent) {
       if (!supported || method !== 'fingering' || instrumentPicker.matches(':popover-open')) return false;
       if (resizing) {
@@ -533,7 +595,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       return true;
     },
     keyboard(letter: Letter, accidental: Accidental, explicit: boolean, session: Practice, shortcut?: (hint: string) => string) {
-      if (instrumentPicker.matches(':popover-open') || method === 'mic' || method === 'keyboard' || supported && method === 'fingering') return;
+      if (method === 'solfege' || instrumentPicker.matches(':popover-open') || method === 'mic' || method === 'keyboard' || supported && method === 'fingering') return;
       const hint = !explicit && options.guidance() && session.state === 'running' && !session.earlyNext
         ? missingAccidentalHint(letter, session.pitch, session.preset, options.showKeySignature()) : undefined;
       if (hint) {
@@ -543,7 +605,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     },
     respond(session: Practice, reward: { treat: boolean; text: string }, previousAnnouncement?: string) {
       if (session.last!.correct) feedback.celebrate(reward, session.announcement !== previousAnnouncement ? session.announcement : '');
-      else feedback.show(session.continueAfter === 'correct' ? 'Try again' : `That note is ${spelling(session.pitch)}.`, false);
+      else feedback.show(session.continueAfter === 'correct' ? 'Try again' : `That note is ${doLetter() ? syllableFor(session.pitch.letter,doLetter()!) : spelling(session.pitch)}.`, false);
       // Toasts keep their own lifetime while zero-delay prompts advance immediately.
       if (!session.selfPaced) session.advance(session.token);
     },

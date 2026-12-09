@@ -1,0 +1,224 @@
+import { el } from '../../../shared/ui/components.ts';
+import { activeRoom, namespace, type ChallengeResult } from '../../../shared/classroom/connection.ts';
+import { classDoLetter } from '../class-prompt.ts';
+import { syllableFor } from '../domain/solfege.ts';
+import type { NoteAnswer } from '../domain/fingering.ts';
+import { Challenge, describeRules } from '../engine/challenge.ts';
+import { clefForPitch } from '../domain/presets.ts';
+import { letters, spelling, type Letter } from '../domain/notation.ts';
+import { resolveSharedPreset, type RangeSelection } from '../sharing.ts';
+import { answerControls } from './answers.ts';
+import { classNoteReference } from './class-note-reference.ts';
+import { renderStaff } from './staff.ts';
+
+type Room = NonNullable<ReturnType<typeof activeRoom>>;
+interface Attempt {
+  start: number;
+  seed: number;
+  range: RangeSelection;
+  answers: { at: number; answer: NoteAnswer }[];
+  result?: ChallengeResult;
+}
+
+export function classRound(home: HTMLElement, room: Room, selection?: RangeSelection) {
+  const initial = room.state!;
+  const round = initial.round;
+  const key = namespace(room.code) + 'attempt';
+  const mode = initial.classMode!;
+  const timed = mode.mode === 'challenge';
+  // The room clock advances only outside Eyes up, including across a page reload.
+  const elapsed = () => {
+    const state = room.state!;
+    return (
+      state.classMode!.activeMs + (state.classMode!.paused ? 0 : Math.max(0, Date.now() - room.receivedAt))
+    );
+  };
+  const saved = timed && JSON.parse(sessionStorage.getItem(key) ?? 'null');
+  const attempt: Attempt | undefined =
+    timed && selection
+      ? saved?.round === round
+        ? saved.attempt
+        : {
+            start: elapsed(),
+            seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
+            range: selection,
+            answers: [],
+          }
+      : undefined;
+  const persist = () => sessionStorage.setItem(key, JSON.stringify({ round, attempt }));
+  const range = attempt?.range ?? selection;
+  const preset = range && resolveSharedPreset(range.source);
+  const heading = el('h1', '', timed ? 'tuNotes Challenge' : 'tuNotes Practice');
+  const source = range
+    ? (mode.rangePolicy === 'assigned' ? 'Teacher’s range' : 'Your range') +
+      ' · ' +
+      range.source.name +
+      ' · ' +
+      range.source.range.join('–')
+    : '';
+  const caption = el('p', '', source);
+  const staff = el('div', 'class-staff'),
+    status = el('p'),
+    clock = el('strong');
+  const panel = el('section', 'card class-note-round');
+  panel.dataset.role = room.role;
+  panel.append(heading, caption);
+  if (timed) panel.append(el('p', '', describeRules(mode.notes!.rules)));
+  panel.append(clock, staff, status);
+  home.replaceChildren(panel);
+  let challenge: Challenge | undefined;
+  let simulatedTime = 0;
+  if (attempt && preset) {
+    // Replay local inputs with the same shuffle and timestamps to restore the exact prompt and score.
+    let seed = attempt.seed;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    challenge = new Challenge(preset, mode.notes!.rules, () => simulatedTime, random, {
+      adaptive: range!.adaptive,
+    });
+    challenge.startPlaying();
+    for (const input of attempt.answers) {
+      simulatedTime = input.at;
+      challenge.advance(challenge.token);
+      challenge.answer(challenge.token, input.answer);
+    }
+    persist();
+  }
+  const tonic = preset && classDoLetter(mode.notes?.solfege, preset);
+  const controls = answerControls(
+    (value, token) => {
+      const answer = tonic
+        ? { kind: 'solfege' as const, syllable: syllableFor(value.letter, tonic), doLetter: tonic }
+        : value;
+      if (!room.connected || room.state?.round !== round || room.state.classMode?.paused) return;
+      if (challenge && attempt) {
+        simulatedTime = elapsed() - attempt.start;
+        if (challenge.answer(token, answer)) {
+          attempt.answers.push({ at: simulatedTime, answer });
+          persist();
+        }
+        render();
+      } else
+        room.send('noteAnswer', {
+          round,
+          prompt: token.prompt,
+          answer: tonic ? syllableFor(value.letter, tonic) : spelling(value),
+        });
+    },
+    { doLetter: () => tonic },
+  );
+  if (preset) {
+    panel.append(controls.node);
+    panel.append(classNoteReference(() => range!));
+  }
+  const badge = el('strong', 'class-answer');
+  badge.setAttribute('role', 'status');
+  let drawn = -1,
+    lastSend = -Infinity;
+  function render() {
+    const state = room.state!;
+    if (state.round !== round || !room.connected) return;
+    const current = state.classMode!;
+    if (challenge && attempt && range) {
+      simulatedTime = Math.max(0, elapsed() - attempt.start);
+      challenge.tick();
+      challenge.advance(challenge.token);
+      if (challenge.end || attempt.result || state.response) {
+        if (!attempt.result && !state.response) {
+          attempt.result = {
+            range: range.source.name + ' · ' + range.source.range.join('–'),
+            correct: challenge.correct,
+            attempts: challenge.attempts,
+            score: challenge.score,
+            qualified: challenge.qualified,
+            end: challenge.end!,
+            activeMs: challenge.activeMs,
+          };
+          persist();
+        }
+        if (!state.response && !current.paused && performance.now() - lastSend > 2000) {
+          room.send('challengeResult', { round, result: attempt.result });
+          lastSend = performance.now();
+        }
+        if (state.response) sessionStorage.removeItem(key);
+        const result =
+          state.response && typeof state.response === 'object' ? state.response : attempt.result!;
+        status.textContent =
+          result.correct +
+          ' of ' +
+          result.attempts +
+          ' correct · ' +
+          (state.response ? 'Received by teacher' : 'Sending result…');
+        controls.node.hidden = staff.hidden = clock.hidden = true;
+        return;
+      }
+      status.textContent = challenge.last
+        ? (challenge.last.correct ? 'Correct' : 'Missed') +
+          ' · ' +
+          challenge.correct +
+          ' of ' +
+          challenge.attempts +
+          ' correct'
+        : '';
+      clock.textContent = Math.ceil(challenge.remainingMs / 1000) + 's remaining';
+      if (drawn !== challenge.prompt) {
+        staff.replaceChildren(
+          renderStaff(
+            challenge.pitch,
+            clefForPitch(challenge.preset, challenge.pitch),
+            challenge.preset.key,
+            challenge.preset.keyless,
+            range.showKeySignature,
+          ),
+        );
+        drawn = challenge.prompt;
+      }
+      controls.update(
+        challenge.activePreset,
+        challenge.token,
+        current.paused || challenge.state !== 'running',
+      );
+    } else if (current.prompt) {
+      const p = current.prompt;
+      if (drawn !== p.id) staff.replaceChildren(renderStaff(p.pitch, p.clef, p.key, p.keyless, p.signature), badge);
+      drawn = p.id;
+      badge.hidden = !current.revealed;
+      badge.textContent = current.revealed ? 'Answer · ' + p.answer : '';
+      status.textContent = state.response
+          ? 'Answered · ' + state.response
+          : '';
+      if (preset) controls.update(preset, { session: 1, prompt: p.id }, !!state.response || current.paused);
+    }
+  }
+  const held = new Set<string>();
+  function keydown(event: KeyboardEvent) {
+    if (!preset || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]'))
+      return;
+    if (event.key.startsWith('Arrow')) held.add(event.key);
+    const letter = event.key.toUpperCase() as Letter;
+    if (tonic && !event.repeat && /^[1-7]$/.test(event.key)) {
+      event.preventDefault();
+      controls.letter(letters[(letters.indexOf(tonic) + Number(event.key) - 1) % 7]!);
+    } else if (!tonic && !event.repeat && /^[A-G]$/.test(letter)) {
+      event.preventDefault();
+      controls.letter(letter, held.has('ArrowUp') ? 1 : held.has('ArrowDown') ? -1 : 0);
+    }
+  }
+  const clearModifiers = () => held.clear();
+  window.addEventListener('blur', clearModifiers);
+  window.addEventListener('class-pause', clearModifiers);
+  const keyup = (event: KeyboardEvent) => held.delete(event.key);
+  window.addEventListener('keydown', keydown);
+  window.addEventListener('keyup', keyup);
+  const off = room.subscribe((event) => {
+    if (event.kind === 'state') render();
+  });
+  const timer = timed ? setInterval(render, 150) : undefined;
+  return () => {
+    off();
+    clearInterval(timer);
+    window.removeEventListener('blur', clearModifiers);
+    window.removeEventListener('class-pause', clearModifiers);
+    window.removeEventListener('keydown', keydown);
+    window.removeEventListener('keyup', keyup);
+  };
+}

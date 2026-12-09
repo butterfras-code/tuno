@@ -1,13 +1,15 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, openSync, closeSync, existsSync, readFileSync, writeFileSync, renameSync, realpathSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export const GLOBAL_RUNNERS = 6;
 export const TASK_RUNNERS = 3;
+// Leave CPU and memory for browser subprocesses and the desktop.
+export const RELEASE_RUNNERS = Math.max(1, Math.min(8, Math.floor(availableParallelism() / 2), Math.floor(totalmem() / (3 * 1024 ** 3))));
 const commandRunner = fileURLToPath(new URL('./verification-command.mjs', import.meta.url));
 const defaultPool = join(tmpdir(), `tuno-verification-v1-${process.getuid?.() ?? 'user'}`);
 const contention = 200;
@@ -51,7 +53,8 @@ function launch(command, args, { cwd, env, output, signal, timeoutMs = 900_000 }
 // flock releases locks even after a killed process. Never unlink lock files:
 // replacing their inode would create a second independent pool.
 export class VerificationPool {
-  constructor({ directory = defaultPool, cwd = process.cwd(), signal, timeoutMs = 900_000 } = {}) {
+  constructor({ directory = defaultPool, cwd = process.cwd(), signal, timeoutMs = 900_000, slots = GLOBAL_RUNNERS } = {}) {
+    this.slots = slots;
     this.directory = directory; this.cwd = cwd; this.signal = signal; this.timeoutMs = timeoutMs;
     mkdirSync(directory, { recursive: true, mode: 0o700 });
   }
@@ -60,10 +63,10 @@ export class VerificationPool {
     const fd = openSync(log, 'a');
     let outcome;
     try {
-      let offset = Math.floor(Math.random() * GLOBAL_RUNNERS);
+      let offset = Math.floor(Math.random() * this.slots);
       do {
         if (this.signal?.aborted) return { result: 'cancelled', elapsedMs: 0, waitMs: Date.now() - queuedAt, log };
-        const slot = offset++ % GLOBAL_RUNNERS;
+        const slot = offset++ % this.slots;
         outcome = await launch(process.execPath, [commandRunner, this.directory, job.exclusive ? 'exclusive' : String(slot), String(this.timeoutMs), marker, job.command, ...job.args], {
           cwd: this.cwd, env: { ...process.env, ...job.env }, output: fd, signal: this.signal,
           // Execution timeout starts inside the wrapper, after acquiring leases.
@@ -83,7 +86,7 @@ export class VerificationPool {
 }
 
 export async function runJobs(jobs, { directory, pool = new VerificationPool(), workers = TASK_RUNNERS, onUpdate = () => {}, progress = console.log } = {}) {
-  if (!Number.isInteger(workers) || workers < 1 || workers > TASK_RUNNERS) throw Error(`Workers must be 1–${TASK_RUNNERS}`);
+  if (!Number.isInteger(workers) || workers < 1 || workers > pool.slots) throw Error(`Workers must be 1–${pool.slots}`);
   mkdirSync(directory, { recursive: true });
   const results = jobs.map(job => ({ check: job.check, ...(job.engine ? { engine: job.engine, file: job.file } : {}), exclusive: Boolean(job.exclusive), result: 'pending' }));
   onUpdate(results);

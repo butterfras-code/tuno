@@ -17,6 +17,11 @@ html[data-theme='fireside'] .arcade-artwork[data-game='memory'] {
   --memory-colors: #cd8884 0 25%, #8ea9bd 25% 50%, #e3be72 50% 75%, #90b39d 75%;
 }
 
+html[data-theme='wonderland'] .arcade-artwork[data-game='memory'] {
+  --memory-colors: #d4132f 0 25%, #2ba8ff 25% 50%, #ffd23f 50% 75%, #16a34a 75%;
+  box-shadow: 0 0 0 3px #ffd23f;
+}
+
 .arcade-artwork[data-game='hot-dog'] {
   --watch-face: #efd295;
   background: radial-gradient(circle closest-side at 50% 55%, var(--watch-face) 94%, transparent 95%);
@@ -26,6 +31,10 @@ html[data-theme='fireside'] .arcade-artwork[data-game='hot-dog'] {
   --watch-face: #edbc78;
 }
 
+html[data-theme='wonderland'] .arcade-artwork[data-game='hot-dog'] {
+  --watch-face: #ffe680;
+}
+
 .arcade-artwork[data-game='yard-sweeper'] {
   align-self: center;
   padding: 14%;
@@ -33,6 +42,12 @@ html[data-theme='fireside'] .arcade-artwork[data-game='hot-dog'] {
   background-color: #c4d9b9;
   background-image: conic-gradient(#a7c6a1 25%, transparent 0 50%, #a7c6a1 0 75%, transparent 0);
   background-size: 50% 50%;
+}
+
+html[data-theme='wonderland'] .arcade-artwork[data-game='yard-sweeper'] {
+  background-color: #ffe6ea;
+  background-image: conic-gradient(#bce8cd 25%, transparent 0 50%, #bce8cd 0 75%, transparent 0);
+  box-shadow: 0 0 0 3px #ffd23f;
 }
 
 .arcade-artwork[data-game='rhythm-craft'] {

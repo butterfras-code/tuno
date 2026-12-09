@@ -32,7 +32,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement) {
       viewport = stage?.closest<HTMLElement>('.notes-workspace > section') ?? undefined;
       home.classList.toggle('is-playing',Boolean(stage));
       const fullscreen = home.querySelector<HTMLButtonElement>('.notes-fullscreen')!;
-      fullscreen.hidden = !stage || stage.classList.contains('multiplayer-round') || !document.fullscreenEnabled;
+      if (fullscreen) fullscreen.hidden = !stage || stage.classList.contains('multiplayer-round') || !document.fullscreenEnabled;
       stage?.classList.add('play-stage'); viewport?.classList.add('play-viewport');
       // Starting after scrolling setup must not leave the play surface offscreen.
       if (stage) window.scrollTo(0,0);

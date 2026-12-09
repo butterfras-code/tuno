@@ -1,3 +1,5 @@
+import { activeRoom } from '../../shared/classroom/connection.ts';
+import { startWithClass, setClassActivity } from '../../shared/classroom/suite.ts';
 import { captureCountingPreferences } from '../../music/counting/preferences.ts';
 import type { CountingPreferences } from '../../music/counting/preferences.ts';
 import { countingPreferencesUrl } from '../../music/counting/link.ts';
@@ -25,7 +27,7 @@ import { createHelpPage } from './help.ts';
 import type { AttemptRecord } from './capture.ts';
 import { timingTimelines, renderTimingTimeline } from './timeline.ts';
 import { evaluateAttempt } from './evaluation.ts';
-import { createPlanEditor } from '../count-writing/plan-editor.ts';
+import { initialCountPosition, createPlanEditor } from '../count-writing/plan-editor.ts';
 import { evaluateAnswer as evaluateCountingAnswer, initializeAnswer } from '../../music/counting/answer.ts';
 import { createPreferenceSession } from './counting-session.ts';
 import { createSettingsPage } from './shared/settings.ts';
@@ -36,7 +38,10 @@ import { teachingPresetLabel } from './shared/teaching-presets.ts';
 import { createWritingWorkspace } from './writing-workspace.ts';
 import { keepCountingDockClear } from './counting-dock.ts';
 
+import { classroomEntry, openClassroom, preparing, pendingKey } from './classroom.ts';
+
 async function startRhythm() {
+if (openClassroom()) return;
 if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
   document.title = 'Rhythm Craft · Play Time';
   const app = document.querySelector<HTMLElement>('#app')!;
@@ -52,12 +57,17 @@ if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
   app.append(main);
   return;
 }
-const linked = await readActivityLink(location.href,rhythmAdapter);
+const room = activeRoom();
+const sent = room?.role === 'teacher' && preparing === room.code
+  ? room.state?.exercise
+  : room && room.role !== 'teacher' ? room.state?.classMode?.independentRhythm : undefined;
+const linked = sent ? {kind:'loaded' as const,value:sent} : await readActivityLink(location.href,rhythmAdapter);
 if (linked.kind === 'error') { document.querySelector('#app')!.append(sharedActivityNotice(linked,rhythmAdapter)); return; }
 let saved: string | null = null;
 try { saved = localStorage.getItem(preferenceKey); } catch { /* Memory fallback. */ }
 const preferenceSession = createPreferenceSession(saved, location.search, linked.kind === 'loaded' ? linked.value.preferences : undefined);
 const preferences = preferenceSession.preferences;
+if (preparing) Object.assign(preferences, JSON.parse(sessionStorage.getItem(pendingKey(preparing)) ?? '{}'));
 if (linked.kind === 'loaded') preferences.preset = 'generated';
 let migratedCounting = false;
 try { migratedCounting = Boolean(saved && !JSON.parse(saved)?.counting); } catch { /* malformed preferences use defaults */ }
@@ -68,7 +78,7 @@ let fixtureId = preferences.preset;
 const activity = new Activity(preferences, linked.kind === 'loaded' ? linked.value.score : fixtureId === 'generated' ? generateExercise(generationIssue(generation) ? defaultGeneration() : generation) : practiceFixtures.find(f => f.id === fixtureId)!.score);
 function persist() {
   Object.assign(preferences, { generation, preset: fixtureId });
-  try { if (linked.kind !== 'loaded') localStorage.setItem(preferenceKey, preferenceSession.serialize()); } catch { /* Memory fallback. */ }
+  try { if (!preparing && linked.kind !== 'loaded') localStorage.setItem(preferenceKey, preferenceSession.serialize()); } catch { /* Memory fallback. */ }
 }
 let editors: ReturnType<typeof createPlanEditor>[] = [];
 let tieNotation: ReturnType<typeof renderPassageTies> | null = null;
@@ -164,8 +174,7 @@ const performance = createPerformance({
   completed: () => showFeedback(),
 });
 function focusCounts() {
-  const counts = activity.countingPlan.counts;
-  const first = counts.find(count => !activity.countingAnswer.counts[count.id]) ?? counts[0];
+  const first = initialCountPosition(activity.countingPlan, activity.countingAnswer);
   if (first) editors[first.measure]?.focusPosition(first.id);
 }
 function focusProblem(id: CountId) {
@@ -256,6 +265,17 @@ if (testing.enabled) {
   customDialog.append(fixtures);
 }
 practiceView.append(exerciseSummary);
+const roomEntry = classroomEntry(() => {
+  const exercise = captureRhythm(activity);
+  if (preparing) {
+    const issue = generationIssue(generation);
+    if (issue) throw Error(issue);
+    exercise.preferences.generation = generation;
+    exercise.preferences.counting = settings.countingSelection();
+  }
+  return exercise;
+});
+if (!preparing && !activeRoom()?.state?.classMode) practiceView.append(roomEntry);
 const nav = el('nav', 'rhythm-nav'); nav.setAttribute('aria-label', 'Rhythm pages');
 const practiceLink = el('a', 'control', 'Practice'); practiceLink.href = '#practice';
 const settingsLink = el('a', 'control', 'Settings'); settingsLink.href = '#settings';
@@ -273,6 +293,7 @@ const shareSlot = el('div', 'rhythm-share-slot'); shareSlot.append(sharing);
 const activityToolbar = el('div','activity-toolbar'); activityToolbar.append(nav,shareSlot);
 activitySurface.append(activityToolbar, sharedActivityNotice(linked,rhythmAdapter), pageTitle, practiceView, settings.page, help.page);
 const footer = createAppFooter({ app: { id: 'rhythm', name: 'Uno234' }, status: offlineStatus });
+if (preparing) activitySurface.prepend(roomEntry);
 main.append(header, activitySurface, footer, customDialog); app.append(main);
 function chooseFixture(id: string) {
   if (!testing.enabled || !practiceFixtures.some(f => f.id === id)) return;
@@ -345,6 +366,7 @@ function showPage(focus = true) {
   const isSettings = location.hash === '#settings';
   const isHelp = location.hash === '#help';
   main.dataset.view = isHelp ? 'help' : isSettings ? 'settings' : 'practice';
+  setClassActivity(isSettings || isHelp ? null : 'rhythm', () => captureRhythm(activity));
   practiceView.hidden = isSettings || isHelp; settings.page.hidden = !isSettings; help.page.hidden = !isHelp;
   for (const link of [practiceLink, settingsLink, helpLink]) link.removeAttribute('aria-current');
   (isHelp ? helpLink : isSettings ? settingsLink : practiceLink).setAttribute('aria-current', 'page');
@@ -441,4 +463,4 @@ function decoratePerformance(record: AttemptRecord | null) {
 loadExercise(activity.exercise.score, false, false);
 showPage(false);
 }
-void startRhythm();
+startWithClass(startRhythm);

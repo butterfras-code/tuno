@@ -1,3 +1,9 @@
+import { resolveSharedPreset } from '../sharing.ts';
+import { choice } from '../../../shared/sharing/activity-link.ts';
+import { encodeInput, nonMicInputs } from '../domain/input.ts';
+import { captureYardRange, type YardSettings } from '../yard-sharing.ts';
+import { movableReady } from '../domain/solfege.ts';
+import { expansionPlan } from '../engine/adaptive.ts';
 import { endRun } from './end-run.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
@@ -5,7 +11,7 @@ import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { noteFrequency, writtenToConcert } from '../../../music/pitch.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { chromatic, pitchLabel } from '../domain/notation.ts';
-import { playablePreset, defaultPreset, instruments, normalizePreset, presets, type Preset, type PresetSource } from '../domain/presets.ts';
+import { playablePreset, defaultPreset, instruments, findPresetSource, normalizePreset, presets, type Preset, type PresetSource } from '../domain/presets.ts';
 import { memoryTiming } from '../engine/memory.ts';
 import {
   YARD_CONFIG,
@@ -139,15 +145,16 @@ function saveBest(mode: YardTimerMode, game: YardGuard) {
   return next;
 }
 
-export function yardGuardView(store: NotesStore) {
+export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   const node = el('section', 'yard-guard-view');
   const saved = loadSettings();
-  let timerMode: YardTimerMode = saved.timerMode;
-  let adaptive = saved.adaptive;
-  let muted = saved.muted;
+  let timerMode: YardTimerMode = assigned?.timerMode ?? saved.timerMode;
+  let adaptive = assigned?.range.adaptive ?? saved.adaptive;
+  let muted = assigned?.muted ?? saved.muted;
   let audio: AudioContext | undefined;
 
   const persistSetup = (preset?: Preset) => {
+    if (assigned) return;
     const source = preset
       ? (() => {
           const { pool: _pool, version: _version, ...rest } = preset;
@@ -171,7 +178,10 @@ export function yardGuardView(store: NotesStore) {
   picker.rangeContext('Yard Guard');
   picker.rangeTrigger.textContent = 'Choose notes';
 
-  if (saved.customSource) {
+  if (assigned) {
+    store.data.configuration.showKeySignature = assigned.range.showKeySignature;
+    picker.loadRange(resolveSharedPreset(assigned.range.source,!!assigned.expansionModel || assigned.input!=='names'));
+  } else if (saved.customSource) {
     try {
       picker.loadRange(normalizePreset(saved.customSource, { legacySpellings: true }));
     } catch {
@@ -199,10 +209,11 @@ export function yardGuardView(store: NotesStore) {
       scoreAnswer(answer);
     },
     {
+      shared: !!assigned,
       fingering: true,
       disableFingeringWhenLocked: true,
       allowMic: false,
-      shared: true,
+      movableDoAllowed: preset => movableReady(preset,adaptive ? expansionPlan(currentRunPreset) : []),
       submitOnPress: true,
       currentPitch: () => game?.currentPitch,
       fingeringTiming: {
@@ -223,6 +234,14 @@ export function yardGuardView(store: NotesStore) {
   startButton.classList.add('control--primary');
   const split = startInputControl(startButton, entry);
   const setupTools = el('div', 'activity-setup-toolbar');
+  const capture = (): YardSettings => {
+    const preset = picker.selected();
+    if (!preset) throw new Error('Choose a note range first.');
+    const state = entry.getInputState();
+    const input = choice(encodeInput(state.mode,state.selectedInstrument.value,entry.solfege.preferredSystem),nonMicInputs);
+    return {timerMode, muted, input, expansionModel: 'yard-v1',
+      range: captureYardRange(preset, input, adaptive, !!store.data.configuration.showKeySignature)};
+  };
   setupTools.append(picker.rangeTrigger, split.node);
 
   const setupOptions = el('div', 'yard-setup-options mode-pill-selector');
@@ -276,7 +295,11 @@ export function yardGuardView(store: NotesStore) {
     const mult = poolMultiplier(preset.pool.length);
     multiplierPreview.textContent = `${preset.pool.length} notes · ${mult}× Treats (${Math.round(YARD_CONFIG.baseReward * mult)} per note)`;
   }
-  entry.onInputChange(() => { if (!game) updateRewardPreview(); });
+  entry.onInputChange(() => {
+    if (!game) updateRewardPreview();
+    else entry.hint(entry.isSolfege ? entry.solfege.context : 'Answer the highlighted note in order.',
+      entry.isSolfege ? 'Press 1–7 for Do through Ti.' : 'Press 1–6 for upgrades & abilities.');
+  });
 
   picker.onAdaptiveChoice(enabled => {
     adaptive = enabled;
@@ -305,7 +328,7 @@ export function yardGuardView(store: NotesStore) {
       store.update(data => {
         data.configuration.showKeySignature = showSignature;
       });
-      const source = store.data.customPresets.find(p => p.id === id) ?? presets.find(p => p.id === id);
+      const source = findPresetSource(id, store.data.customPresets, 'custom');
       if (source) applyMidGameRange(normalizePreset(source, { legacySpellings: true }));
     },
     {
@@ -462,7 +485,9 @@ export function yardGuardView(store: NotesStore) {
   queueObserver.observe(queuePanel);
 
   // --- Result screen ---
-  const result = el('section', 'yard-result memory-result');
+  const result = el('dialog', 'arcade-dialog yard-result memory-result');
+  result.setAttribute('aria-label', 'Yard results');
+  result.addEventListener('cancel', event => { event.preventDefault(); showSetup(); });
   const resultTitle = el('h2', '', 'Yard Secured!');
   resultTitle.tabIndex = -1;
   const resultDog = animatedUno();
@@ -547,6 +572,7 @@ export function yardGuardView(store: NotesStore) {
   }
 
   function showSetup() {
+    result.close();
     exit.dismiss(); entry.closeFingeringTip();
     session++;
     stopLoop();
@@ -659,9 +685,8 @@ export function yardGuardView(store: NotesStore) {
     entry.finishAdjustingInput();
     entry.reset();
     entry.node.inert = true;
-    setHomePlaying(false);
-    play.hidden = true;
     result.hidden = false;
+    result.showModal();
 
     const won = game.phase === 'victory';
     resultTitle.textContent = won ? 'Yard Secured!' : 'The Squirrels Took the Yard!';
@@ -816,6 +841,7 @@ export function yardGuardView(store: NotesStore) {
     lastQueueSignature = '';
     pausedByRange = false;
 
+    result.close();
     setup.hidden = true;
     result.hidden = true;
     play.hidden = false;
@@ -882,11 +908,24 @@ export function yardGuardView(store: NotesStore) {
     { signal: events.signal },
   );
 
+  let classPausedRun = false;
+  window.addEventListener('class-pause',()=>{
+    classPausedRun = game?.phase === 'playing';
+    if (classPausedRun) pauseRun();
+    stopLoop();
+    void audio?.suspend().catch(()=>{});
+  },{signal:events.signal});
+  window.addEventListener('class-resume',()=>{
+    if (classPausedRun) { resumeRun(); void audio?.resume().catch(()=>{}); }
+    if (game && !play.hidden && !frame) frame=requestAnimationFrame(tick);
+    classPausedRun=false;
+  },{signal:events.signal});
   syncSetupControls();
+  if (assigned) entry.applyInput(assigned.input);
   showSetup();
 
   return {
-    node,
+    node, capture,
     beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); },
     dispose() {
       exit.dismiss();

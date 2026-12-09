@@ -1,0 +1,522 @@
+import { newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from './hot-dog.js';
+import { classActivities } from '../src/shared/classroom/activities.ts';
+// One named object per room. SQLite mutations are synchronous and serialized.
+import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
+import { nextClassPrompt } from '../src/apps/tunotes/class-prompt.ts';
+import { syllables } from '../src/apps/tunotes/domain/solfege.ts';
+import { notesAdapter } from '../src/apps/tunotes/sharing.ts';
+import { toolAdapter } from '../src/practice/sharing.ts';
+import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
+import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
+import { evaluateAnswer } from '../src/music/counting/answer.ts';
+import { buildCountingPlan } from '../src/music/counting/plan.ts';
+import { record } from '../src/shared/sharing/activity-link.ts';
+import { measurePalette } from '../src/apps/count-writing/palette.ts';
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const limit = 32768;
+const lifetime = 8 * 3600_000;
+const names = [
+  'Acoustic Akita', 'Alto Akita', 'Amplifido', 'Aretha Barklin',
+  'B.B. Bark', 'Banjo Boxer', 'Barkarolle', 'Barkitone', 'Barkpeggio', 'Barkthoven',
+  'Barkturne', 'Bass-et Hound', 'Bebop Beagle', 'Bela Barktok', 'Blues Hound',
+  'Bongo Beagle', 'Boogie Basset', 'Boombox Boxer', 'Bossa Pawva', 'Brahms Beagle',
+  'Calypso Collie', 'Canine Cadence', 'Cello Collie', 'Chopin Corgi', 'Coda Corgi',
+  'Conga Corgi', 'Copland Collie', 'Cornet Corgi', 'Count Basset', 'Crescendog',
+  'Decibark', 'Disco Doodle', 'Djembe Doodle', 'Duke Barkington', 'Dvor-bark',
+  'Ella Fetchgerald', 'Elvis Pawsley', 'Encore Hound',
+  'Fiddle Foxhound', 'Frenchie Horn', 'Funky Fido', 'Fur Elise', 'Furmata',
+  'Glissandog', 'Glockenspaniel', 'Grace Hound', 'Groove Hound',
+  'Handel Hound', 'Harp Husky', 'Haydn Hound', 'Hi-Fi Hound', 'Hip-Hop Hound', 'Howl Note',
+  'J.S. Bark', 'Jazz Hound',
+  'Kazoo Kelpie', 'Keytar Corgi',
+  'Labrachord', 'Legato Lab', 'Liszt Lab', 'Lo-Fi Lab', 'Louis Barkstrong',
+  'Mahler Malamute', 'Major Paws', 'Mambo Mastiff', 'Marimba Malamute',
+  'Nina Sim-bone',
+  'Octave Hound',
+  'Paw-varotti', 'Pawcussion', 'Paws & Rests', 'Pawstinato', 'Pawverture',
+  'Perfect Fetch', 'Piccolo Pug', 'Pizzicato Pug', 'Polka Poodle', 'Poochini',
+  'Pug Rock', 'Puganini', 'Pup Rock',
+  'Quarter Paws',
+  'Ragtime Rover', 'Ravel Retriever', 'Reggae Rover', 'Reverb Rover', 'Rhythm Rover',
+  'Riff Retriever', 'Ruff Rhythm', 'Ruff Riff', 'Ruffsody', 'Rumba Retriever',
+  'Salsa Samoyed', 'Samba Shiba', 'Saxobone', 'Setter-nade', 'Sforzandog', 'Sharp Pup',
+  'Sitar Shiba', 'Ska Spaniel', 'Snare Spaniel', 'Sonata Setter', 'Soprano Spaniel',
+  'Sousahound', 'Staccato Pug', 'Stevie Woofer', 'Subwoofer', 'Swing Setter',
+  'Symphound', 'Syncopaw',
+  'Tango Terrier', 'Tchaikwoofsky', 'Tempo Tail', 'Tenor Terrier', 'Treble Tail',
+  'Trill Terrier', 'Trom-bone', 'Tuba Terrier',
+  'Ukulele Lab', 'Unplugged Pug', 'Upbeat Pup',
+  'Vibrato Vizsla', 'Vinyl Vizsla', 'Viola Vizsla', 'Vivaldi Vizsla',
+  'Wagtime', 'Waltz Whippet', 'Wolf Tone', 'Wolfgang Pup', 'Woofstock',
+  'Xylobone',
+  'Yo-Yo Paw',
+];
+const json = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
+function requireValue(condition) {
+  if (!condition) throw new Error('Invalid request.');
+}
+export default {
+  fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/class-api/revision' && env.CLASSROOM_REVISION)
+      return json(env.CLASSROOM_REVISION);
+    const match = /^\/class-api\/([A-Z2-9]{6})\/(create|join|projector|resume|live)$/.exec(url.pathname);
+    if (!match) return new Response(null, { status: 404 });
+    if (request.headers.get('Origin') !== url.origin) return json('Forbidden', 403);
+    return env.ROOMS.get(env.ROOMS.idFromName(match[1])).fetch(request);
+  },
+};
+function newRound(exercise, mode = 'rhythm') {
+  return {
+    mode, relay: null, collective: false, prompt: null, revealed: false, startedAt: Date.now(), pausedAt: null, pauseTotal: 0, paused: false, remainingMs: null, settings: null, yard: null, rangePolicy: null,
+    exercise: mode === 'rhythm' ? rhythmAdapter.validate(exercise) : null,
+    round: crypto.randomUUID(),
+    open: mode === 'rhythm',
+    deadline: null,
+    preview: null,
+    projected: { kind: 'rhythm' },
+    projectedName: null,
+    drawn: [],
+  };
+}
+function validateAnswer(plan, answer) {
+  record(answer, ['counts', 'units']);
+  record(
+    answer.counts,
+    plan.counts.map((c) => c.id),
+  );
+  record(
+    answer.units,
+    plan.units.map((u) => u.id),
+  );
+  const palettes = plan.source.measures.map((m) => measurePalette(m, plan));
+  for (const c of plan.counts)
+    requireValue(answer.counts[c.id] === '' || palettes[c.measure].includes(answer.counts[c.id]));
+  for (const u of plan.units) {
+    const flags = record(answer.units[u.id], ['restMarked', 'durationIndicated']);
+    for (const [key, allowed] of [
+      ['restMarked', u.restApplicable],
+      ['durationIndicated', u.durationApplicable],
+    ]) {
+      requireValue(flags[key] === false || (allowed && flags[key] === true));
+    }
+  }
+}
+export class Room {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.sql = ctx.storage.sql;
+  }
+  query(sql, ...params) {
+    return this.sql.exec(sql, ...params).toArray();
+  }
+  load() {
+    if (!this.query("SELECT name FROM sqlite_master WHERE type='table' AND name='room'").length) return null;
+    const row = this.query('SELECT data FROM room')[0];
+    return row && JSON.parse(row.data);
+  }
+  save(state) {
+    this.query('INSERT OR REPLACE INTO room VALUES (1, ?)', JSON.stringify(state));
+  }
+  identity(state, token) {
+    if (token === state.teacher) return { role: 'teacher' };
+    if (token === state.projector) return { role: 'projector' };
+    const seat = this.query('SELECT name FROM seats WHERE token=?', token)[0];
+    return seat && { role: 'student', name: seat.name };
+  }
+  registerStudent(token) {
+    const used = new Set(this.query('SELECT name FROM seats').map(row => row.name));
+    if (used.size >= 64) return;
+    const available = names.filter(name => !used.has(name));
+    const name = available[Math.floor(Math.random() * available.length)];
+    this.query('INSERT INTO seats (name,token) VALUES (?,?)', name, token);
+    return { role: 'student', name };
+  }
+  countingPlan(s) {
+    if (this.planRound !== s.round) {
+      this.plan = buildCountingPlan(s.exercise.score, s.exercise.preferences.counting);
+      this.planRound = s.round;
+      this.grades = new Map();
+    }
+    return this.plan;
+  }
+  roster(s) {
+    const online = new Set(this.ctx.getWebSockets()
+      .filter(ws => ws.readyState === WebSocket.OPEN)
+      .map(ws => ws.deserializeAttachment().name));
+    return this.query('SELECT name, answer, revision FROM seats ORDER BY name').map(({ name, answer, revision }) => {
+      const seat = { name, connected: online.has(name), submitted: answer === null ? 0 : 1 };
+      if (answer && s.collective) seat.response = JSON.parse(answer);
+      if (answer && s.exercise) {
+        const plan = this.countingPlan(s);
+        let grade = this.grades.get(name);
+        if (grade?.revision !== revision) {
+          const feedback = evaluateAnswer(plan, JSON.parse(answer));
+          grade = { revision, correct: Object.values(feedback).every(d => d.verdict !== 'incorrect') };
+          this.grades.set(name, grade);
+        }
+        seat.correct = grade.correct;
+      }
+      return seat;
+    });
+  }
+  view(s, actor) {
+    const common = {
+      role: actor.role,
+      now: Date.now(),
+      exercise: s.exercise,
+      round: s.round,
+      open: s.open,
+      deadline: s.deadline,
+    };
+    let prompt;
+    if (s.prompt) {
+      const { answer, ...notation } = s.prompt;
+      prompt = actor.role === 'teacher' || s.revealed ? s.prompt : notation;
+    }
+    if (s.suite) common.classMode = {
+      supportsRelay: true, ...(s.relay ? { relay: relayView(s.relay, actor) } : {}),
+      collective: s.collective, prompt, revealed: s.revealed,
+      activeMs: s.startedAt ? (s.pausedAt ?? common.now) - s.startedAt - s.pauseTotal : 0,
+      showJoin: !!s.showJoin, mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
+      ...(s.mode === 'yard-guard' ? { yard: s.yard, rangePolicy: s.rangePolicy } : {}),
+      ...(s.settings && (actor.role !== 'projector' || !s.collective || s.mode === 'challenge') ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
+    };
+    if (actor.role === 'projector') return { ...common, projected: s.projected };
+    if (actor.role === 'teacher')
+      return {
+        ...common,
+        timerSeconds: s.timerSeconds ?? 0,
+        displaying: s.projected.kind,
+        projectedName: s.projectedName,
+        preview: s.preview,
+        projector: s.projector,
+        roster: this.roster(s),
+      };
+    const seat = this.query('SELECT answer, revision FROM seats WHERE name=?', actor.name)[0];
+    return { ...common, name: actor.name, ...(s.collective ? (seat.answer ? {response: JSON.parse(seat.answer)} : {}) : {accepted: JSON.parse(seat.answer)}), revision: seat.revision };
+  }
+  broadcast(state, include) {
+    for (const ws of this.ctx.getWebSockets()) {
+      const actor = ws.deserializeAttachment();
+      if (include(actor))
+        try {
+          ws.send(JSON.stringify(this.view(state, actor)));
+        } catch {
+          ws.close();
+        }
+    }
+  }
+  async fetch(req) {
+    const action = new URL(req.url).pathname.split('/').pop();
+    const live = action === 'live';
+    const token = live
+      ? (req.headers.get('Sec-WebSocket-Protocol') || '').split(',')[1]?.trim()
+      : req.headers.get('Authorization')?.replace(/^Bearer /, '');
+    if (!uuid.test(token)) return json('Invalid credential', 403);
+    try {
+      let exercise;
+      if (action === 'create') {
+        if (
+          req.method !== 'POST' ||
+          !req.headers.has('Content-Length') ||
+          Number(req.headers.get('Content-Length')) > limit
+        )
+          return json('Invalid request', 413);
+        exercise = await req.json();
+      }
+      let state = this.load();
+      if (action === 'create' && !state) {
+        if (exercise?.mode === 'lobby') {
+          record(exercise, ['mode', 'warmup']);
+          requireValue(typeof exercise.warmup === 'boolean');
+        }
+        state = {
+          ...(exercise?.mode === 'lobby' ? newRound(null, 'lobby') : newRound(exercise)),
+          suite: true, warmup: exercise?.warmup !== false,
+          teacher: token,
+          projector: crypto.randomUUID(),
+          expires: Date.now() + lifetime,
+        };
+        await this.ctx.blockConcurrencyWhile(async () => {
+          this.query('CREATE TABLE room (id INTEGER PRIMARY KEY,data TEXT)');
+          this.query(
+            'CREATE TABLE seats (name TEXT PRIMARY KEY,token TEXT UNIQUE,answer TEXT, revision INTEGER DEFAULT 0)',
+          );
+          this.save(state);
+          await this.ctx.storage.setAlarm(state.expires);
+        });
+      }
+      if (!state || Date.now() >= state.expires) return json('Room ended or expired', 410);
+      if (action === 'create') return state.teacher === token ? json(true) : json('Code in use', 409);
+      if (action === 'projector' && req.method === 'POST') return json(state.projector);
+      let actor = this.identity(state, token);
+      if (action === 'resume') return actor ? json(true) : json('Forbidden', 403);
+      if (action === 'join' && req.method === 'POST') {
+        // Older clients reserve a seat here. New clients register on the socket upgrade.
+        if (!actor) {
+          if (this.query('SELECT count(*) AS n FROM seats')[0].n >= 64) return json('Room is full', 409);
+          if (!new URL(req.url).searchParams.has('connect')) this.registerStudent(token);
+        }
+        return json(true);
+      }
+      if (!live || req.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return json('Forbidden', 403);
+      if (this.ctx.getWebSockets().length >= 150) return json('Connection limit reached', 429);
+      if (!actor && new URL(req.url).searchParams.has('student')) actor = this.registerStudent(token);
+      if (!actor) return json('Forbidden', 403);
+      const [client, server] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(server);
+      server.serializeAttachment(actor);
+      server.send(JSON.stringify(this.view(state, actor)));
+      if (actor.role === 'student') this.broadcast(state, a => a.role === 'teacher');
+      return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'room' } });
+    } catch {
+      return json('Invalid room request', 400);
+    }
+  }
+  async webSocketMessage(ws, message) {
+    try {
+      requireValue(
+        typeof message === 'string' &&
+          message.length <= limit &&
+          new TextEncoder().encode(message).length <= limit,
+      );
+      const cmd = JSON.parse(message),
+        s = this.load(),
+        a = ws.deserializeAttachment();
+      requireValue(s && Date.now() < s.expires && cmd.round === s.round);
+      if (cmd.action?.startsWith('relay')) {
+        relayCommand(s, a, cmd, this.onlineStudents());
+        this.save(s);
+        await this.schedule(s);
+        this.broadcast(s, () => true);
+        return;
+      }
+      if (a.role === 'student' && ['noteAnswer','challengeResult'].includes(cmd.action)) {
+        requireValue(s.collective && !s.paused);
+        let response = cmd.answer;
+        if (cmd.action === 'noteAnswer') {
+          requireValue(s.mode === 'practice' && cmd.prompt === s.prompt.id && typeof response === 'string' && (s.settings.solfege ? syllables.includes(response) : /^[A-G][♯♭]?$/.test(response)));
+        } else {
+          requireValue(s.mode === 'challenge');
+          response = record(cmd.result,['range','attempts','correct','score','qualified','end','activeMs']);
+          requireValue(typeof response.range === 'string' && response.range.length <= 240 &&
+            Number.isSafeInteger(response.attempts) && Number.isSafeInteger(response.correct) &&
+            response.correct >= 0 && response.correct <= response.attempts && Number.isFinite(response.score) &&
+            Number.isFinite(response.activeMs) && typeof response.qualified === 'boolean' && ['completed','timeout'].includes(response.end));
+        }
+        this.query('UPDATE seats SET answer=? WHERE name=? AND answer IS NULL', JSON.stringify(response), a.name);
+        this.broadcast(s, other => other.role === 'teacher' || other.name === a.name);
+        return;
+      }
+      if (a.role === 'student' && cmd.action === 'submit') {
+        requireValue(!s.paused && s.open && Number.isSafeInteger(cmd.revision));
+        validateAnswer(this.countingPlan(s), cmd.answer);
+        const updated = this.query(
+          'UPDATE seats SET answer=?,revision=revision+1 WHERE name=? AND revision=? RETURNING revision',
+          JSON.stringify(cmd.answer),
+          a.name,
+          cmd.revision,
+        );
+        requireValue(updated.length);
+        this.broadcast(s, (other) => other.role === 'teacher' || other.name === a.name);
+        return;
+      }
+      requireValue(a.role === 'teacher');
+      let audience = (actor) => actor.role === 'teacher';
+      if ((s.mode ?? 'rhythm') !== 'rhythm') requireValue(['pause','resume','warmup','launch','end','endRound','joinInfo','nextNote','revealNote'].includes(cmd.action));
+      switch (cmd.action) {
+        case 'nextNote':
+        case 'revealNote':
+          requireValue(s.collective && !s.paused && s.mode === 'practice' && cmd.prompt === s.prompt.id);
+          s.revealed = cmd.action === 'revealNote';
+          if (!s.revealed) {
+            s.prompt = nextClassPrompt(s.settings.ranges[0], s.settings.solfege, s.prompt);
+            this.ctx.storage.transactionSync(() => {
+              this.query('UPDATE seats SET answer=NULL');
+              this.save(s);
+            });
+          }
+          audience = () => true;
+          break;
+        case 'pause':
+        case 'resume': {
+          requireValue(s.suite);
+          const pause = cmd.action === 'pause';
+          if (s.paused !== pause) {
+            if (pause) {
+              s.pausedAt = Date.now();
+              s.remainingMs = s.deadline === null ? null : Math.max(0, s.deadline - Date.now());
+              s.deadline = null;
+            } else {
+              s.pauseTotal += Date.now() - s.pausedAt;
+              s.pausedAt = null;
+              s.deadline = s.remainingMs === null ? null : Date.now() + s.remainingMs;
+              s.remainingMs = null;
+            }
+            s.paused = pause;
+            if (!pause) resumeRelay(s.relay, Date.now());
+          }
+          audience = () => true;
+          break;
+        }
+        case 'joinInfo':
+          requireValue(typeof cmd.visible === 'boolean');
+          s.showJoin = cmd.visible;
+          audience = actor => actor.role !== 'student';
+          break;
+        case 'warmup':
+          requireValue(s.suite && typeof cmd.enabled === 'boolean');
+          s.warmup = cmd.enabled;
+          audience = () => true;
+          break;
+        case 'random':
+        case 'preview': {
+          let name = cmd.name;
+          if (cmd.action === 'random') {
+            const all = this.query('SELECT name FROM seats WHERE answer IS NOT NULL').map((row) => row.name);
+            let pool = all.filter((n) => !s.drawn.includes(n));
+            if (!pool.length) {
+              pool = all;
+              s.drawn = [];
+            }
+            requireValue(pool.length);
+            name = pool[Math.floor(Math.random() * pool.length)];
+            s.drawn.push(name);
+          }
+          const row = this.query('SELECT answer FROM seats WHERE name=?', name)[0];
+          requireValue(row?.answer);
+          s.preview = { id: crypto.randomUUID(), name, answer: JSON.parse(row.answer) };
+          break;
+        }
+        case 'show':
+        case 'rhythm':
+        case 'expected':
+          if (cmd.action === 'expected') requireValue(!s.open);
+          if (cmd.action === 'show') requireValue(s.preview && s.preview.id === cmd.preview);
+          s.projectedName = cmd.action === 'show' ? s.preview.name : null;
+          s.projected =
+            cmd.action === 'show' ? { kind: 'answer', answer: s.preview.answer } : { kind: cmd.action };
+          audience = (actor) => actor.role !== 'student';
+          break;
+        case 'setTimer':
+          requireValue(!s.paused && s.open && [0,30,60,120].includes(cmd.seconds));
+          s.timerSeconds = cmd.seconds;
+          s.deadline = cmd.seconds ? Date.now() + cmd.seconds * 1000 : null;
+          audience = () => true;
+          break;
+        case 'time':
+          requireValue(!s.paused && s.open && Number.isInteger(cmd.seconds) && cmd.seconds >= 1 && cmd.seconds <= 3600);
+          s.deadline = Math.max(Date.now(), s.deadline || 0) + cmd.seconds * 1000;
+          audience = () => true;
+          break;
+        case 'close':
+          s.open = false;
+          audience = () => true;
+          break;
+        case 'endRound':
+        case 'launch':
+        case 'next':
+          if (cmd.action === 'endRound') {
+            requireValue(s.collective || s.mode === 'rhythm');
+            Object.assign(s, newRound(null, 'lobby'));
+          } else if (cmd.action === 'launch') {
+            requireValue(s.suite && (!s.open || cmd.closeCurrent === true));
+            requireValue(Object.hasOwn(classActivities, cmd.activity));
+            const activity = classActivities[cmd.activity];
+            if (activity.personalRanges) requireValue(['personal','assigned'].includes(cmd.rangePolicy));
+            switch (activity.kind) {
+              case 'independentRhythm':
+                Object.assign(s, newRound(null, cmd.activity), {settings: rhythmAdapter.validate(cmd.settings)});
+                break;
+              case 'live':
+                Object.assign(s, newRound(cmd.exercise));
+                break;
+              case 'yard':
+                Object.assign(s, newRound(null, cmd.activity), { yard: yardAdapter.validate(cmd.settings), rangePolicy: cmd.rangePolicy });
+                break;
+              case 'arcade': {
+                const settings = arcadeAdapters[cmd.activity].validate(cmd.settings);
+                Object.assign(s, newRound(null, cmd.activity), { settings, rangePolicy: activity.personalRanges ? cmd.rangePolicy : null });
+                if (cmd.activity === 'hot-dog' && cmd.collective === true) {
+                  s.collective = true;
+                  s.relay = newRelay();
+                }
+                break;
+              }
+              case 'notes': {
+                const settings = notesAdapter.validate(cmd.settings);
+                requireValue(settings.mode === cmd.activity);
+                Object.assign(s, newRound(null, cmd.activity), { settings, rangePolicy: cmd.rangePolicy });
+                if (cmd.collective === true) {
+                  s.collective = true;
+                  if (s.mode === 'practice') {
+                    s.rangePolicy = 'assigned';
+                    s.prompt = nextClassPrompt(s.settings.ranges[0], s.settings.solfege, s.prompt);
+                  }
+                }
+                break;
+              }
+              case 'tools': {
+                const settings = toolAdapter.validate(cmd.settings);
+                requireValue(settings.focus === cmd.activity);
+                Object.assign(s, newRound(null, cmd.activity), { settings });
+                break;
+              }
+            }
+          } else {
+            requireValue(!s.open || cmd.closeCurrent === true);
+            Object.assign(s, newRound(cmd.exercise));
+          }
+          if (s.open && s.timerSeconds) s.deadline = Date.now() + s.timerSeconds * 1000;
+          this.ctx.storage.transactionSync(() => {
+            this.query('UPDATE seats SET answer=NULL,revision=0');
+            this.save(s);
+          });
+          await this.schedule(s);
+          this.broadcast(s, () => true);
+          return;
+        case 'end':
+          await this.erase();
+          return;
+        default:
+          throw new Error();
+      }
+      this.save(s);
+      if (s.relay) await this.schedule(s);
+      this.broadcast(s, audience);
+    } catch {
+      ws.send(JSON.stringify({ error: 'Request was not accepted. Check the current round and try again.' }));
+    }
+  }
+  async erase() {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      for (const ws of this.ctx.getWebSockets()) ws.close(4001, 'Room ended');
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+    });
+  }
+  onlineStudents() {
+    return new Set(this.ctx.getWebSockets().filter(ws => ws.readyState === WebSocket.OPEN)
+      .map(ws => ws.deserializeAttachment().name));
+  }
+  schedule(s) {
+    return this.ctx.storage.setAlarm(Math.min(s.expires, (!s.paused && s.relay?.wake) || s.expires));
+  }
+  async alarm() {
+    const s = this.load();
+    if (!s || Date.now() >= s.expires) return this.erase();
+    relayTimeout(s, this.onlineStudents(), Date.now());
+    this.save(s);
+    await this.schedule(s);
+    this.broadcast(s, () => true);
+  }
+  webSocketClose(ws) {
+    ws.close(1000);
+    if (ws.deserializeAttachment()?.role === 'student') {
+      const state = this.load();
+      if (state) this.broadcast(state, a => a.role === 'teacher');
+    }
+  }
+}

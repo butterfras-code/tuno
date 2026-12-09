@@ -5,10 +5,11 @@ import { createTunerFeedback, TUNER_FEEDBACK } from '../../practice/feedback.ts'
 import micAsset from '../../assets/mic.svg';
 import boneAsset from '../../assets/pitch-bone.svg';
 import firesideBoneAsset from '../../assets/pitch-bone-fireside.svg';
+import wonderlandBoneAsset from '../../assets/pitch-bone-wonderland.svg';
 import { pickAsset } from '../../shared/theme/assets.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
 
-const pitchBones = { default: boneAsset, fireside: firesideBoneAsset } as const;
+const pitchBones = { default: boneAsset, fireside: firesideBoneAsset, wonderland: wonderlandBoneAsset } as const;
 import { displayedHz, LIMITS, pitchReading, rawPitchReading, TRANSPOSITIONS, TUNER_ACCURACIES } from '../../practice/state.ts';
 import type { PracticeStore, Settings } from '../../practice/state.ts';
 import { button, el, micStatusText, field, numberInput, pitchText, responsiveLabel, row, view, selectorPopover, volumePopover } from '../components.ts';

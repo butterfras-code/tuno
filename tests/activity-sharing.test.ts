@@ -184,3 +184,82 @@ test('automatic custom selections stay temporary while explicit custom saves per
   store.update(data => {data.customPresets.push({...source,id:'custom-explicit',name:'Saved explicitly'});});
   assert.equal(JSON.parse(saved).customPresets[0].id,'custom-explicit');
 });
+
+test('Yard Guard preserves the playable pool for both note names and instrument input', async () => {
+  const { yardAdapter } = await import('../src/apps/tunotes/yard-sharing.ts');
+  const raw = { ...defaultPreset, id:'custom-yard', name:'Custom', range:['C4','G5'] as const, exactRange:true, accidentals:'both' as const };
+  const names = captureRange(normalizePreset(raw),false,true);
+  const instrumental = captureRange(normalizePreset(raw,{legacySpellings:true}),false,true,true);
+  assert(instrumental.pool.length > names.pool.length);
+  for (const [input,range] of [['names',names],['piano',instrumental]] as const) {
+    const value = {input,range,muted:true,timerMode:'endless' as const};
+    const url = await activityUrl(base,yardAdapter,value);
+    assert.deepEqual(await readActivityLink(url,yardAdapter),{kind:'loaded',value});
+    assert.throws(()=>yardAdapter.validate({...value,range:{...range,pool:[]}}));
+  }
+});
+
+test('Play Time links identify their game and validate relay seats and selected pitches',async () => {
+  const { relayAdapter, gameNotes } = await import('../src/apps/tunotes/arcade-sharing.ts');
+  const range = gameNotes({...defaultPreset,pool:defaultPreset.pool.slice(0,2)},'names');
+  const seats = [{...range,instrument:''},{...range,input:'piano' as const,instrument:''}];
+  const value = {players:2,seats,speed:'Custom' as const,showKeySignature:false,
+    pace:{start:90,increase:5,rounds:3,maximum:140}};
+  const url = new URL(await activityUrl(base,relayAdapter,value));
+  assert.equal(url.searchParams.get('game'),'hot-dog');
+  assert.deepEqual(await readActivityLink(url.href,relayAdapter),{kind:'loaded',value});
+  url.searchParams.set('game','memory');
+  assert.equal((await readActivityLink(url.href,relayAdapter)).kind,'error');
+  for (const invalid of [
+    {...value,players:3}, {...value,pace:{...value.pace,maximum:80}},
+    {...value,seats:[{...seats[0],notes:['C0']}]},
+    {...value,seats:[{...seats[0],name:'Private'}]},
+  ]) assert.throws(() => relayAdapter.validate(invalid));
+});
+
+test('Yard Guard links verify the expansion used in play and accept legacy custom ranges', async () => {
+  const { captureYardRange, yardAdapter } = await import('../src/apps/tunotes/yard-sharing.ts');
+  const { yardExpansionPlan } = await import('../src/apps/tunotes/engine/yard-expansion.ts');
+  const { trumpetFingering } = await import('../src/apps/tunotes/domain/fingering.ts');
+  const { pitchLabel } = await import('../src/apps/tunotes/domain/notation.ts');
+  const custom = normalizePreset({
+    ...defaultPreset, id:'custom-yard', name:'Custom', range:['C4','G4'], exactRange:true, content:'lines-and-spaces',
+  });
+  const legacy = { input:'names', timerMode:'2m', muted:false, range:captureRange(custom,true,false) } as const;
+  assert.deepEqual(legacy.range.expansionPools, []);
+  assert.deepEqual(await readActivityLink(await activityUrl(base,yardAdapter,legacy),yardAdapter), {kind:'loaded',value:legacy});
+  for (const input of ['names','trumpet-bb'] as const) {
+    const range = captureYardRange(custom,input,true,false);
+    const plan = yardExpansionPlan(custom,input === 'trumpet-bb' ? trumpetFingering : undefined,input === 'names');
+    assert.ok(plan.length > 0);
+    assert.deepEqual(range.expansionPools,plan.map(group => group.map(pitchLabel)));
+    const value = {...legacy, expansionModel:'yard-v1' as const, input, range};
+    assert.deepEqual(await readActivityLink(await activityUrl(base,yardAdapter,value),yardAdapter),{kind:'loaded',value});
+    assert.throws(() => yardAdapter.validate({...value,range:{...range,expansionPools:[]}}));
+    assert.deepEqual(captureYardRange(custom,input,false,false).expansionPools,[]);
+  }
+});
+
+test('every arcade answer method survives link capture, decode and re-encoding', async () => {
+  const { encodeInput, decodeInput, arcadeInputs } = await import('../src/apps/tunotes/domain/input.ts');
+  const { gameNotes, memoryAdapter } = await import('../src/apps/tunotes/arcade-sharing.ts');
+  for (const id of arcadeInputs) {
+    const value = {range:gameNotes(defaultPreset,id), showKeySignature:false, micOffset:'0'};
+    const loaded = await readActivityLink(await activityUrl(base,memoryAdapter,value),memoryAdapter);
+    assert.equal(loaded.kind,'loaded');
+    const decoded = decodeInput(loaded.value.range.input);
+    assert.equal(encodeInput(decoded.mode,decoded.instrument ?? 'piano',decoded.system ?? 'fixed'),id);
+  }
+});
+
+test('reloading a catalog ledger range in the picker keeps its one-sided expansion', async () => {
+  const { captureYardRange } = await import('../src/apps/tunotes/yard-sharing.ts');
+  const { resolveSharedPreset } = await import('../src/apps/tunotes/sharing.ts');
+  const { yardExpansionPlan } = await import('../src/apps/tunotes/engine/yard-expansion.ts');
+  const { pitchLabel } = await import('../src/apps/tunotes/domain/notation.ts');
+  const ledger = presets.find(p => p.id === 'treble-ledger-1-above')!;
+  const saved = captureYardRange(ledger,'piano',true,false);
+  const { pool, version, ...source } = resolveSharedPreset(saved.source,true);
+  const reloaded = normalizePreset(source,{legacySpellings:true});
+  assert.deepEqual(yardExpansionPlan(reloaded,undefined,false).map(group => group.map(pitchLabel)),saved.expansionPools);
+});
