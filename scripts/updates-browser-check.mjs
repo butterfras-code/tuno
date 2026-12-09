@@ -173,11 +173,14 @@ try {
   restore();
   const evicted = await browser.newContext();
   const recovery = await evicted.newPage(); await ready(recovery);
-  await recovery.evaluate(async () => {
+  // Disconnect before eviction so a background readiness check cannot repair the entry.
+  host.setAvailable(false);
+  await evicted.setOffline(true);
+  const removed = await recovery.evaluate(async () => {
     const cache = (await caches.keys()).find(key => key.startsWith('tuno:'));
-    await (await caches.open(cache)).delete(new URL('app.css', location.href).href);
+    return (await caches.open(cache)).delete(new URL('app.css', location.href).href);
   });
-  await evicted.setOffline(true); host.setAvailable(false);
+  assert.ok(removed, 'The offline test evicts the cached tuner stylesheet');
   await recovery.evaluate(() => dispatchEvent(new Event('offline')));
   await recovery.getByText('Offline preparation incomplete · Reopen online to retry', { exact: true }).waitFor();
   host.setAvailable(true); await evicted.setOffline(false);
