@@ -147,7 +147,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     document.title = name + ' · Play Time';
     const header = createAppHeader(name, arcade === 'yard-sweeper' ? 'Watch your step!' : '', { label: '← Play Time', href: '/arcade/' });
     const store = session.store;
-    type GameView = Pick<ReturnType<typeof memoryView>,'node' | 'beforeLeave' | 'dispose'>;
+    type GameView = Pick<ReturnType<typeof memoryView>,'node' | 'beforeLeave' | 'dispose'> & { endDemo?: () => void };
     async function open<T>(id: ClassActivity, adapter: ActivityAdapter<T>,
       create: (settings?: T) => GameView & {capture: () => T},
       personalize?: (settings: T, range: RangeSelection) => T) {
@@ -162,7 +162,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
       }
       if (settings) store.beginSharedSession();
       const game = create(settings);
-      setClassActivity(id,game.capture);
+      setClassActivity(id,game.capture, { host: game.node, endDemo: game.endDemo, demo: () => game.node.querySelector<HTMLButtonElement>('.start-split-main')?.click() });
       header.append(shareControl(adapter,game.capture));
       return game;
     }
@@ -222,7 +222,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   let selection = 0;
   let activityIndex = 0;
   function updateClassAction() {
-    setClassActivity(current === 0 ? 'practice' : current === 1 ? 'challenge' : null, practice.captureActivity);
+    setClassActivity(current === 0 ? 'practice' : current === 1 ? 'challenge' : null, practice.captureActivity, { host: workspace, demo: practice.startDemo, endDemo: practice.endDemo });
   }
   updateClassAction();
   const links = ['Practice','Challenge','Multi Player','Options'].map((label,index) => {

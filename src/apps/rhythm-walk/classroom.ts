@@ -82,8 +82,7 @@ export function classroomEntry(capture: () => RhythmActivity) {
   box.append(row(start, open), status, dialog);
   return box;
 }
-export function openClassroom() {
-  const code = params.get('room');
+export function openClassroom(target = document.querySelector<HTMLElement>('#app')!, code = params.get('room'), embedded = false) {
   if (code === null) return false;
   const main = el('main', 'rhythm-app class-room'),
     panel = el('section', 'card activity-surface');
@@ -101,7 +100,8 @@ export function openClassroom() {
   home.href = location.pathname;
   panel.append(identity, row(phase, clock), instructions, scoreArea, controls, roster, notice);
   main.append(title, panel, home);
-  document.querySelector('#app')!.replaceChildren(main);
+  target.replaceChildren(main);
+  if (embedded || params.has('embedded')) main.classList.add('class-room-embedded');
   if (!/^[A-Z2-9]{6}$/.test(code)) {
     notice.textContent = 'Invalid room code.';
     return true;
@@ -194,7 +194,7 @@ export function openClassroom() {
     const previous = state;
     serverOffset = s.now - Date.now();
     state = s;
-    if (!previous && role === 'teacher') setClassActivity('rhythm', () => state!.exercise);
+    if (!previous && role === 'teacher' && !embedded && !s.classMode) setClassActivity('rhythm', () => state!.exercise);
     tick();
     phase.textContent = s.open ? 'Round open' : 'Round closed';
     identity.textContent = role === 'student' ? s.name! : 'Room ' + code;
@@ -222,7 +222,7 @@ export function openClassroom() {
       const answer =
         role === 'student'
           ? (draft()?.answer ?? s.accepted)
-          : s.projected?.kind === 'expected'
+          : role === 'projector' && s.projected?.kind === 'expected'
             ? 'expected'
             : view?.answer;
       score = classroomScore(
@@ -249,7 +249,7 @@ export function openClassroom() {
           send,
           configure: () => {
             if (!sessionStorage.getItem(pendingKey(code!))) sessionStorage.setItem(pendingKey(code!),JSON.stringify(state!.exercise.preferences));
-            const target = new URL(location.pathname, location.href);
+            const target = new URL('/rhythm/', location.href);
             target.searchParams.set('prepare', code!);
             if (params.has('embedded')) target.searchParams.set('embedded', '');
             target.hash = 'settings';
@@ -310,7 +310,7 @@ export function openClassroom() {
     identity.textContent = 'Room ' + code;
     notice.textContent = 'Room ended or expired.';
   }
-  connection.subscribe((event) => {
+  const unsubscribe = connection.subscribe((event) => {
     if (event.kind === 'ended') { finish(); return; }
     sending = false;
     if (event.kind === 'state') {
@@ -325,5 +325,5 @@ export function openClassroom() {
       notice.textContent = event.message;
     }
   });
-  return true;
+  return () => { unsubscribe(); clearInterval(timer); stagedScore?.destroy(); score?.destroy(); main.remove(); };
 }

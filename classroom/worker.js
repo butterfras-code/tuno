@@ -1,3 +1,4 @@
+import { validateProjectorDemo } from '../src/shared/classroom/projector-demo.ts';
 import { newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from './hot-dog.js';
 import { classActivities } from '../src/shared/classroom/activities.ts';
 // One named object per room. SQLite mutations are synchronous and serialized.
@@ -70,7 +71,7 @@ export default {
 };
 function newRound(exercise, mode = 'rhythm') {
   return {
-    mode, relay: null, collective: false, prompt: null, revealed: false, startedAt: Date.now(), pausedAt: null, pauseTotal: 0, paused: false, remainingMs: null, settings: null, yard: null, rangePolicy: null,
+    mode, projectorDemo: null, relay: null, collective: false, prompt: null, revealed: false, startedAt: Date.now(), pausedAt: null, pauseTotal: 0, paused: false, remainingMs: null, settings: null, yard: null, rangePolicy: null,
     exercise: mode === 'rhythm' ? rhythmAdapter.validate(exercise) : null,
     round: crypto.randomUUID(),
     open: mode === 'rhythm',
@@ -184,6 +185,7 @@ export class Room {
       ...(s.mode === 'yard-guard' ? { yard: s.yard, rangePolicy: s.rangePolicy } : {}),
       ...(s.settings && (actor.role !== 'projector' || !s.collective || s.mode === 'challenge' || s.mode === 'rhythm-craft') ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
     };
+    if (actor.role !== 'student' && common.classMode) common.classMode.projectorDemo = s.projectorDemo ?? null;
     if (actor.role === 'projector') return { ...common, projected: s.projected };
     if (actor.role === 'teacher')
       return {
@@ -356,8 +358,17 @@ export class Room {
       }
       requireValue(a.role === 'teacher');
       let audience = (actor) => actor.role === 'teacher';
-      if ((s.mode ?? 'rhythm') !== 'rhythm') requireValue(['pause','resume','warmup','launch','end','endRound','joinInfo','nextNote','revealNote'].includes(cmd.action));
+      if ((s.mode ?? 'rhythm') !== 'rhythm') requireValue(['pause','resume','warmup','launch','end','endRound','joinInfo','nextNote','revealNote','projectorDemo','clearProjectorDemo'].includes(cmd.action));
       switch (cmd.action) {
+        case 'projectorDemo':
+          requireValue(s.suite);
+          s.projectorDemo = { ...validateProjectorDemo(cmd.activity, cmd.settings), id: crypto.randomUUID() };
+          audience = actor => actor.role !== 'student';
+          break;
+        case 'clearProjectorDemo':
+          s.projectorDemo = null;
+          audience = actor => actor.role !== 'student';
+          break;
         case 'nextNote':
         case 'revealNote':
           requireValue(s.collective && !s.paused && s.mode === 'practice' && cmd.prompt === s.prompt.id);

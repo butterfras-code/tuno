@@ -316,5 +316,5 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   window.addEventListener('pagehide',leave,{signal:events.signal});
   document.addEventListener('visibilitychange',() => { if (document.hidden) leave(); },{signal:events.signal});
   showSetup();
-  return {node, capture:setup.capture, beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); setup.dispose(); entry.dispose(); dog.dispose(); }};
+  return {node, capture:setup.capture, endDemo: () => showSetup(), beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); setup.dispose(); entry.dispose(); dog.dispose(); }};
 }

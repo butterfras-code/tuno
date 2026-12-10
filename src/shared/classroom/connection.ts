@@ -40,6 +40,7 @@ export interface RelayView {
 export interface View {
   classMode?: {
     mode: 'lobby' | ClassActivity;
+    projectorDemo?: import('./projector-demo.ts').ProjectorDemo | null;
     collective?: boolean;
     supportsRelay?: boolean;
     relay?: RelayView;
@@ -259,6 +260,7 @@ class Connection {
 }
 let singleton: Connection | undefined;
 export function activeRoom() {
+  if (new URLSearchParams(location.search).has('class-demo')) return;
   if (singleton) return singleton.ended ? undefined : singleton;
   const params = new URLSearchParams(location.search);
   const direct = params.get('room');

@@ -516,6 +516,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   }
   return { node, options, store, dispose, pauseClass, resumeClass, currentRange,
     activityControls: controls,
+    startDemo: start,
+    endDemo: showSetup,
     startWarmup: () => { answers.setMethod('names'); return start(); },
     captureActivity: (): NotesActivity => {
       const range = currentRange();

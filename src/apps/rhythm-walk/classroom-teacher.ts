@@ -1,3 +1,4 @@
+import { teacherRosterFilters, responseStatus } from '../../shared/classroom/teacher-roster.ts';
 import { button, el, row } from '../../shared/ui/components.ts';
 import { confirmClassAction } from '../../shared/classroom/dialog.ts';
 import { participating } from '../../shared/classroom/connection.ts';
@@ -58,14 +59,15 @@ export function teacherScreen(
   const controls = el('div', 'teacher-controls');
   const roster = el('div', 'teacher-roster');
   roster.id = 'class-roster';
-  roster.hidden = true;
+  roster.hidden = false;
   const progress = button('', () => {
     roster.hidden = !roster.hidden;
+    filters.node.hidden = roster.hidden;
     progress.setAttribute('aria-expanded', String(!roster.hidden));
   });
   progress.classList.add('teacher-disclosure');
   progress.setAttribute('aria-controls', roster.id);
-  progress.setAttribute('aria-expanded', 'false');
+  progress.setAttribute('aria-expanded', 'true');
   const random = button('Pick random', () => actions.send('random'));
   const choices = el('div', 'teacher-menu-body');
   const timer = disclosure('Timer', choices);
@@ -106,32 +108,28 @@ export function teacherScreen(
     rhythm = button('Return to rhythm', () => actions.send('rhythm'));
   const expected = button('Reveal expected counts', () => actions.send('expected'));
   const discussion = row(projected, rhythm, expected);
-  controls.append(toolbar, roster, preview, discussion);
+  const filters = teacherRosterFilters(() => update(current));
+  preview.classList.add('teacher-projector-preview');
+  discussion.classList.add('teacher-projector-status');
+  controls.append(preview, discussion, toolbar, filters.node, roster);
   const seats = new Map<string, HTMLButtonElement>();
   let current: View;
-  let autoOpened = false;
-  room.summary.addEventListener('click', () => {
-    autoOpened = false;
-  });
 
   function update(state: View) {
     const members = state.roster!,
       count = members.filter((m) => m.submitted).length;
-    if (!current && !members.length) {
-      room.details.open = true;
-      autoOpened = true;
-    }
-    if (autoOpened && members.length) {
-      room.details.open = false;
-      autoOpened = false;
-    }
+    // Join information is available on demand; it never covers the teaching controls.
     current = state;
+    filters.update(state);
+    filters.node.hidden = roster.hidden;
+    prepare.hidden = !!state.classMode;
     progress.textContent = count + ' of ' + members.filter(participating).length + ' submitted';
     progress.hidden = !members.length;
     random.hidden = !count;
     waiting.hidden = !!members.length;
     primary.hidden = !members.length && state.open;
-    primary.textContent = state.open ? 'Close submissions' : 'Next rhythm';
+    primary.textContent = state.open ? 'Close submissions' : 'Launch next rhythm';
+    primary.disabled = !!state.classMode?.paused;
     const timed = !!state.deadline || state.classMode?.remainingMs != null;
     timer.details.hidden = !state.open || !members.length;
     for (const [seconds, option] of durations) {
@@ -162,6 +160,8 @@ export function teacherScreen(
       item.textContent = member.name + ' · ' + (member.connected === false ?
         (member.submitted ? status + ' · ' : '') + 'Disconnected' : status);
       item.disabled = !member.submitted;
+      item.hidden = !filters.matches(member);
+      item.className = 'control teacher-seat teacher-seat--' + responseStatus(member, state);
     }
   }
   return { header, controls, update };
