@@ -453,3 +453,31 @@ body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'
   .teacher-area-navigation img { display: none; }
   .teacher-browse-hint { flex-basis: 100%; margin: 0; font-size: .75rem; }
 }
+
+/* Reserve space for the full three-row answer keyboard on short classrooms. */
+.class-relay[data-role=student] { margin-block: .25rem; padding: .5rem; }
+.class-relay[data-role=student] .class-relay-heading h1 { margin: 0; font-size: 1.5rem; }
+.class-relay[data-role=student] h2 { margin: .2rem 0; font-size: 1.8rem; line-height: 1.2; }
+.class-relay[data-role=student] p { margin-block: .25rem; }
+.class-relay[data-role=student] .class-relay-beats { font-size: 2rem; line-height: 1.15; }
+.class-relay[data-role=student] .class-relay-pulses { margin-block: .2rem; }
+.class-relay[data-role=student] .staff { height: clamp(6rem, 18dvh, 12rem); }
+@media (max-height: 700px) and (min-width: 650px) {
+  .class-relay[data-role=student]:has(.class-staff:not([hidden])) { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: .25rem .75rem; align-items: center; }
+  .class-relay[data-role=student] :is(.class-relay-heading,h2,p) { grid-column: 1 / -1; }
+  .class-relay[data-role=student] .class-relay-beats { grid-column: 1; }
+  .class-relay[data-role=student] .class-relay-pulses { grid-column: 2; }
+  .class-relay[data-role=student] .class-staff { grid-column: 1; }
+  .class-relay[data-role=student] .answer-input { grid-column: 2; }
+}
+@media (max-height: 480px) and (min-width: 650px) {
+  .class-relay[data-role=student] .answers { grid-template-rows: repeat(3,48px); padding-block: 0; gap: 2px 0; }
+  .class-relay[data-role=student] .answer-natural { min-height: 48px; }
+  .class-relay[data-role=student] .answer-scroll { padding-block: 0; }
+  .class-relay[data-role=student] .answer-key-hints { grid-template-rows: repeat(3,48px); padding-block: 0; gap: 2px; }
+  .class-relay[data-role=student] .answer-preview { margin: 0; }
+}
+@media (max-height: 480px) and (min-width: 650px) {
+  .class-relay[data-role=student] .class-relay-heading { grid-column: 1; }
+  .class-relay[data-role=student] > h2[role=status] { grid-column: 2; grid-row: 1; }
+}

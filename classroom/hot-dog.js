@@ -87,8 +87,7 @@ export function relayCommand(s, actor, cmd, online, now = Date.now()) {
       cue(r, now);
     } else if (cmd.action === 'relaySeen') {
       check(r.phase === 'playing' && !r.confirmed);
-      if (now >= r.opens && ++r.lateCues >= 2) finish(s, 'Unavailable', now, online);
-      else if (now >= r.opens) cue(r, now);
+      if (now >= r.opens) cue(r, now);
       else r.confirmed = true;
     } else {
       check(cmd.action === 'relayAnswer' && r.phase === 'playing' && r.confirmed);
@@ -105,7 +104,8 @@ export function relayCommand(s, actor, cmd, online, now = Date.now()) {
 export function relayTimeout(s, online, now) {
   const r = s.relay;
   if (!s.paused && r?.wake && r.wake <= now)
-    finish(s, r.confirmed && online.has(r.active) ? 'Time ran out' : 'Unavailable', now, online);
+    if (!r.confirmed && online.has(r.active)) cue(r, now);
+    else finish(s, r.confirmed && online.has(r.active) ? 'Time ran out' : 'Unavailable', now, online);
 }
 
 export function resumeRelay(r, now) {
@@ -117,5 +117,5 @@ export function relayView(r, actor) {
     active: r.active, next: r.queue[0] ?? r.remaining.find(name => name !== r.active),
     bpm: r.bpm, opens: r.opens, confirmed: r.confirmed ?? false,
     ...(actor.role === 'student' ? { range: r.ranges[actor.name], feedback: r.feedback[actor.name] } : {}),
-    ...(actor.name && actor.name === r.active && r.phase === 'playing' ? { note: r.note } : {}) };
+    ...(actor.name && actor.name === r.active && ['cue','playing'].includes(r.phase) ? { note: r.note } : {}) };
 }

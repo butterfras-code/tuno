@@ -102,7 +102,11 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   choices.append(button('Continue',() => continueTurn(false),true),
     button('Skip handoffs this game',() => continueTurn(true)));
   handoff.append(passTo,el('p','','Hand over the device. The next player presses Continue when ready.'),choices);
-  play.append(board,handoff,exit.button,exit.dialog);
+  const back = el('a', 'control', '← Play Time');
+  back.href = '/arcade/';
+  back.addEventListener('click', event => { event.preventDefault(); exit.ask(() => location.assign(back.href)); });
+  const playActions = el('div', 'relay-actions'); playActions.append(back, exit.button);
+  play.append(board,handoff,playActions,exit.dialog);
 
   function continueTurn(skipFuture: boolean) {
     if (!game || held || game.phase !== 'handoff') return;

@@ -76,7 +76,7 @@ export interface View {
   preview?: { id: string; name: string; answer: CountingAnswer };
   projected?: { kind: 'rhythm' | 'expected' | 'answer'; answer?: CountingAnswer };
   response?: string | ChallengeResult | RhythmCraftResult;
-  roster?: { name: string; connected?: boolean; readiness?: StudentStatus; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
+  roster?: { name: string; connected?: boolean; readiness?: StudentStatus; progress?: ChallengeResult; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
 }
 export type StudentStatus = 'loading' | 'choosing-range' | 'ready' | 'working';
 

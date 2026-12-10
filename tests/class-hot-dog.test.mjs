@@ -53,7 +53,7 @@ test('a late cue restarts and pauses invalidate answers without changing the not
 test('a missing device is skipped and a confirmed timeout produces private feedback and a winner', () => {
   const {s, send} = setup();
   const r = s.relay;
-  relayTimeout(s, online, 7000);
+  relayTimeout(s, new Set(['B','C']), 7000);
   assert.equal(relayView(r, seat('A')).feedback, 'Unavailable');
   send(seat('B'), 'relayCue', {}, 7000);
   send(seat('B'), 'relaySeen', {}, 7100);
@@ -85,7 +85,7 @@ test('the room alarm advances the relay and preserves the room until its own exp
   const scheduled = [];
   let erased = false;
   const room = Object.assign(Object.create(Room.prototype), {
-    load: () => s, save() {}, broadcast() {}, onlineStudents: () => online,
+    load: () => s, save() {}, broadcast() {}, onlineStudents: () => new Set(['B','C']),
     erase() { erased = true; }, ctx: {storage: {setAlarm(time) { scheduled.push(time); }}},
   });
   s.expires = Date.now() + 3600000;
@@ -114,4 +114,20 @@ test('a hidden active device gets a new cue and an offline finalist cannot win',
   relayTimeout(s, new Set(), s.relay.wake);
   assert.deepEqual(s.relay.remaining, []);
   assert.equal(s.relay.phase, 'over');
+});
+
+
+test('connected students cannot time out before confirming a rendered prompt', () => {
+  const {s, send} = setup();
+  const note = s.relay.note, turn = s.relay.turn;
+  assert.deepEqual(relayView(s.relay, seat('A')).note, note);
+  send(seat('A'), 'relayCue');
+  assert.throws(() => send(seat('A'), 'relayAnswer', {elapsed: 100, answer: spelling(note.pitch)}, 800));
+  relayTimeout(s, online, s.relay.wake);
+  assert.equal(s.relay.active, 'A');
+  assert.equal(s.relay.feedback.A, undefined);
+  assert.deepEqual(s.relay.remaining, ['A','B','C']);
+  assert.ok(s.relay.turn > turn);
+  assert.equal(s.relay.note, note);
+  assert.equal(s.relay.phase, 'cue');
 });
