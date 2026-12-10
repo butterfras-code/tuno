@@ -335,6 +335,8 @@ try {
 
   const aStructureAfter = Number(await studentA.locator('[data-material="structure"] .rc-material-count').textContent());
   assert.ok(aStructureAfter > initialMaterials.structure, 'Student A earned Structure materials');
+  assert.equal(await studentA.locator('.rc-goal-sprite').getAttribute('data-level'), '0');
+  assert.equal(await studentA.locator('.rc-goal-sprite-name').textContent(), 'Basic Doghouse');
   assert.equal(await studentA.locator('.rc-goal-title').textContent(), 'Painted Doghouse');
   assert.equal(
     await studentA.locator('.rc-goal-bar .rc-req-meter[data-material="structure"] .rc-req-count').textContent(),
@@ -344,6 +346,8 @@ try {
   await btn(studentA, 'Build Painted Doghouse').click();
   await studentA.locator('#rc-upgrade-dialog[data-phase="revealed"]').waitFor({ timeout: 5000 });
   assert.equal(await studentA.evaluate(() => window.audioStarted), audioBeforeUpgrade, 'Upgrade animation plays silently');
+  assert.equal(await studentA.locator('.rc-goal-sprite').getAttribute('data-level'), '1');
+  assert.equal(await studentA.locator('.rc-goal-sprite-name').textContent(), 'Painted Doghouse');
   await btn(studentA, 'Keep building').click();
   await studentA.locator('#rc-upgrade-dialog').waitFor({ state: 'hidden' });
   await studentA.locator('.rc-goal-built-note').filter({ hasText: 'Painted Doghouse built — Level 1 of 5!' }).waitFor();

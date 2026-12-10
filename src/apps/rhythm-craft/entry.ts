@@ -405,35 +405,30 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
         top.append(el('span', 'rc-path-level', `Max Lv ${MAX_ITEM_LEVEL}`));
       }
 
-      const compare = el('div', 'rc-build-compare');
       const currStage = el('div', 'rc-build-stage-box');
+      currStage.dataset.level = String(level);
       currStage.append(
         el('span', 'rc-build-stage-label', `Lv ${level}`),
         renderItemArtwork(path.id, level),
         el('strong', 'rc-build-item-name', current.name),
       );
-      compare.append(currStage);
+      card.append(top, currStage);
 
       if (next) {
-        const arrow = el('span', 'rc-build-arrow', '→');
-        arrow.setAttribute('aria-hidden', 'true');
-        const nextStage = el('div', 'rc-build-stage-box is-next');
-        nextStage.append(
-          el('span', 'rc-build-stage-label', `Lv ${next.level}`),
-          renderItemArtwork(path.id, next.level),
-          el('strong', 'rc-build-item-name', next.name),
+        const nextGoal = el('div', 'rc-build-next-goal');
+        nextGoal.append(
+          el('span', 'rc-build-next-label', `Next · Lv ${next.level}`),
+          el('strong', 'rc-build-next-name', next.name),
         );
-        compare.append(arrow, nextStage);
+        card.append(nextGoal);
       } else {
         const completeBox = el('div', 'rc-build-max-box');
         completeBox.append(
           el('strong', '', 'Complete'),
           el('span', '', `All ${MAX_ITEM_LEVEL} built`),
         );
-        compare.append(completeBox);
+        card.append(completeBox);
       }
-
-      card.append(top, compare);
 
       if (next && inProgress) {
         const progressTrack = el('div', 'rc-path-progress');

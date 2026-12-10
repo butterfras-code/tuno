@@ -50,7 +50,9 @@ export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
   const headRow = el('div', 'rc-goal-head');
   const pathBadge = el('span', 'rc-path-category');
   const levelBadge = el('span', 'rc-path-level');
-  headRow.append(pathBadge, levelBadge);
+  const nextBadge = el('span', 'rc-goal-next-tag');
+  nextBadge.hidden = true;
+  headRow.append(pathBadge, levelBadge, nextBadge);
 
   const titleEl = el('strong', 'rc-goal-title');
   const reqsEl = el('div', 'rc-goal-reqs');
@@ -98,13 +100,19 @@ export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
     node.dataset.ready = String(affordable);
     node.dataset.justBuilt = String(builtThis);
 
-    const spriteLevel = builtThis ? level : (next ? next.level : level);
-    spriteWrap.replaceChildren(renderItemArtwork(pathId, spriteLevel));
+    // Always keep the sprite showing the current built item until the upgrade reveal fires
+    spriteWrap.dataset.level = String(level);
+    spriteWrap.replaceChildren(
+      renderItemArtwork(pathId, level),
+      el('span', 'rc-goal-sprite-name', current.name),
+    );
 
     pathBadge.textContent = path.label;
     levelBadge.textContent = `Level ${level}/${MAX_ITEM_LEVEL}`;
 
     if (next) {
+      nextBadge.textContent = `Next · Lv ${next.level}`;
+      nextBadge.hidden = false;
       titleEl.textContent = next.name;
       const reqNodes: HTMLElement[] = [];
       for (const meta of materialCatalog) {
@@ -154,6 +162,8 @@ export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
       buildBtn.hidden = !affordable;
       buildBtn.disabled = !affordable;
     } else {
+      nextBadge.textContent = '';
+      nextBadge.hidden = true;
       titleEl.textContent = `${current.name} · Max level`;
       reqsEl.replaceChildren();
       reqsEl.hidden = true;
@@ -211,6 +221,7 @@ export interface UpgradeRevealState {
 
 export interface UpgradeModalCallbacks {
   readonly onSwitchBuild: () => void;
+  readonly onReveal?: () => void;
   readonly onClose?: () => void;
 }
 
@@ -306,6 +317,8 @@ export function createUpgradeModal(callbacks: UpgradeModalCallbacks) {
     } else {
       nextNote.textContent = `${path.label} workshop complete!`;
     }
+
+    callbacks.onReveal?.();
 
     if (dialog.open) {
       keepBtn.focus();

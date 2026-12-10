@@ -1191,30 +1191,18 @@ body.rc-dragging {
   font-variant-numeric: tabular-nums;
 }
 
-.rc-build-compare {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: stretch;
-  gap: 5px;
-}
-
 .rc-build-stage-box {
   display: grid;
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto auto;
   justify-items: center;
-  align-content: start;
+  align-content: center;
   gap: 3px;
-  padding: 5px 4px;
+  padding: 6px 8px;
   border: 1.5px solid color-mix(in srgb, var(--color-line) 80%, transparent);
   border-radius: 10px;
   background: var(--color-surface);
   text-align: center;
   min-width: 0;
-}
-
-.rc-build-stage-box.is-next {
-  border-color: color-mix(in srgb, var(--color-teal) 55%, var(--color-line));
-  background: color-mix(in srgb, var(--color-tint) 36%, var(--color-surface));
 }
 
 .rc-build-stage-box .rc-pixel-art {
@@ -1230,15 +1218,36 @@ body.rc-dragging {
 }
 
 .rc-build-item-name {
-  font: 800 12px/1.15 var(--font-heading);
+  font: 800 12.5px/1.15 var(--font-heading);
   color: var(--color-ink);
   overflow-wrap: anywhere;
 }
 
-.rc-build-arrow {
-  align-self: center;
-  font: 900 16px/1 var(--font-heading);
+.rc-build-next-goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 6px;
+  padding: 5px 8px;
+  border: 1.5px dashed color-mix(in srgb, var(--color-teal) 55%, var(--color-line));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--color-tint) 28%, var(--color-surface));
+  min-width: 0;
+}
+
+.rc-build-next-label {
+  font: 800 10px/1.1 var(--font-heading);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--color-teal);
+  white-space: nowrap;
+}
+
+.rc-build-next-name {
+  font: 800 12.5px/1.2 var(--font-heading);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
 }
 
 .rc-build-max-box {
@@ -1512,8 +1521,9 @@ body.rc-dragging {
 .rc-goal-sprite {
   flex: none;
   display: grid;
-  place-items: center;
-  padding: 4px;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px 6px;
   border: 1.5px solid var(--color-line);
   border-radius: 10px;
   background: var(--color-canvas);
@@ -1522,6 +1532,26 @@ body.rc-dragging {
 .rc-goal-sprite .rc-pixel-art {
   width: 96px;
   height: 72px;
+}
+
+.rc-goal-sprite-name {
+  font: 800 10px/1.1 var(--font-heading);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-muted);
+  text-align: center;
+  max-width: 100px;
+  overflow-wrap: anywhere;
+}
+
+.rc-goal-next-tag {
+  padding: 2px 7px;
+  border: 1px dashed color-mix(in srgb, var(--color-teal) 60%, var(--color-line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-tint) 32%, var(--color-canvas));
+  color: var(--color-teal);
+  font: 800 10.5px/1.2 var(--font-heading);
+  font-variant-numeric: tabular-nums;
 }
 
 .rc-goal-summary {
@@ -1975,15 +2005,6 @@ body.rc-dragging {
 }
 
 @media (max-width: 420px) {
-  .rc-build-compare {
-    gap: 4px;
-  }
-
-  .rc-build-stage-box .rc-pixel-art {
-    width: 96px;
-    height: 72px;
-  }
-
   .rc-crew-stage .rc-pixel-art {
     width: 192px;
     height: 108px;

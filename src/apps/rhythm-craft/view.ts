@@ -79,6 +79,7 @@ import {
   progressKey,
   upgradePath,
   type CraftPathId,
+  type CraftProgress,
 } from './crafting.ts';
 import {
   createBuildGoalBar,
@@ -240,6 +241,26 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   let lastRenderedStep: EntryStep | null = null;
   let walkthroughOpen = false;
   let justBuilt: WorkshopUpgradeNotice | undefined;
+  let pendingReveal: {
+    pathId: CraftPathId;
+    builtLevel: number;
+    previousProgress: CraftProgress;
+  } | null = null;
+
+  function visibleProgress(): CraftProgress {
+    return pendingReveal ? pendingReveal.previousProgress : progress;
+  }
+
+  function commitPendingReveal() {
+    if (!pendingReveal) return;
+    const { pathId, builtLevel } = pendingReveal;
+    pendingReveal = null;
+    justBuilt = { pathId, level: builtLevel };
+    lastAward = null;
+    const builtItem = getItemLevel(pathId, builtLevel);
+    setStatus(`Built ${builtItem.name}! (Level ${builtItem.level} of 5)`, 'success');
+    renderAll();
+  }
 
   function getEffectiveConfig() {
     if (hideRewards || synchronizedRound) {
@@ -342,6 +363,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   // --- Active Build Goal Bar (near Blueprint) ---
   const goalBar = createBuildGoalBar({
     onBuild: async (pathId, expectedLevel) => {
+      const previousProgress = progress;
       let built = false;
       progress = await progressStore.update(previous => {
         const next = upgradePath(previous, pathId, expectedLevel);
@@ -350,11 +372,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       });
       if (built) {
         const builtLevel = progress.levels[pathId];
-        justBuilt = { pathId, level: builtLevel };
+        pendingReveal = { pathId, builtLevel, previousProgress };
+        justBuilt = undefined;
         lastAward = null;
-        const builtItem = getItemLevel(pathId, builtLevel);
-        setStatus(`Built ${builtItem.name}! (Level ${builtItem.level} of 5)`, 'success');
-        renderAll();
         upgradeModal.open({ pathId, builtLevel });
         return;
       }
@@ -612,7 +632,10 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   });
 
   const upgradeModal = createUpgradeModal({
+    onReveal: commitPendingReveal,
+    onClose: commitPendingReveal,
     onSwitchBuild: () => {
+      commitPendingReveal();
       player.stop();
       step = 'setup';
       renderAll();
@@ -795,7 +818,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         progress = updated;
         renderMaterials();
         goalBar.update({
-          progress,
+          progress: visibleProgress(),
           pathId: activeGoalPath,
           config,
           synchronizedRound,
@@ -891,9 +914,10 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   }
 
   function renderMaterials() {
+    const shown = visibleProgress();
     for (const meta of materialCatalog) {
       const entry = materialValueEls.get(meta.id)!;
-      entry.count.textContent = String(progress.materials[meta.id]);
+      entry.count.textContent = String(shown.materials[meta.id]);
       const gained = lastAward ? lastAward[meta.id] : 0;
       entry.delta.hidden = !gained;
       if (gained) entry.delta.textContent = `+${gained}`;
@@ -1324,7 +1348,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     renderMaterials();
     if (!hideRewards) {
       goalBar.update({
-        progress,
+        progress: visibleProgress(),
         pathId: activeGoalPath,
         config,
         synchronizedRound,

@@ -160,7 +160,7 @@ try {
   assert.ok(await welcomeArt.isVisible());
   assert.equal(await welcomeArt.getAttribute('src'), cardArtSrc, 'Configurator reuses Arcade card pixel art');
 
-  // Verify 4-path build gallery shows Level 0 items side by side with next upgrades
+  // Verify 4-path build gallery shows current item pixel art alongside aspirational next upgrade name & cost
   const expectedBuilds = [
     { path: 'house', label: 'House', current: 'Basic Doghouse', next: 'Painted Doghouse' },
     { path: 'toy', label: 'Toy', current: 'Stick', next: 'Chew Bone' },
@@ -172,7 +172,10 @@ try {
     assert.ok(await buildCard.isVisible());
     assert.equal(await buildCard.locator('.rc-path-category').textContent(), spec.label);
     assert.equal(await buildCard.locator('.rc-path-level').textContent(), 'Lv 0 → 1');
-    assert.deepEqual(await buildCard.locator('.rc-build-item-name').allTextContents(), [spec.current, spec.next]);
+    assert.equal(await buildCard.locator('.rc-build-stage-box').getAttribute('data-level'), '0');
+    assert.equal(await buildCard.locator('.rc-build-item-name').textContent(), spec.current);
+    assert.equal(await buildCard.locator('.rc-build-next-label').textContent(), 'Next · Lv 1');
+    assert.equal(await buildCard.locator('.rc-build-next-name').textContent(), spec.next);
     assert.match(await buildCard.locator('.rc-build-cost').textContent(), /Structure 0\/4/);
 
     const artStats = await buildCard.locator('svg.rc-pixel-art').evaluateAll(svgs =>
@@ -186,13 +189,11 @@ try {
         };
       }),
     );
-    assert.equal(artStats.length, 2);
-    for (const s of artStats) {
-      assert.equal(s.viewBox, '0 0 48 36');
-      assert.equal(s.rendering, 'crispEdges');
-      assert.equal(s.width, 96);
-      assert.equal(s.height, 72);
-    }
+    assert.equal(artStats.length, 1, 'Only current item artwork is shown before upgrade reveal');
+    assert.equal(artStats[0].viewBox, '0 0 48 36');
+    assert.equal(artStats[0].rendering, 'crispEdges');
+    assert.equal(artStats[0].width, 96);
+    assert.equal(artStats[0].height, 72);
   }
 
   // On Chromebook (1366x768) gallery fits 4-across with no gallery overflow and Start building is above the fold
@@ -361,6 +362,8 @@ try {
   assert.ok(goalBox.x >= hudBox.x + hudBox.width - 1, `Construction panel sits right of Foreman HUD (${goalBox.x} >= ${hudBox.x + hudBox.width})`);
   assert.ok(Math.abs(goalBox.y - hudBox.y) < 40, `HUD and Construction panel align in top band (${hudBox.y} vs ${goalBox.y})`);
 
+  assert.equal(await goalBar.locator('.rc-goal-sprite').getAttribute('data-level'), '0');
+  assert.equal(await goalBar.locator('.rc-goal-sprite-name').textContent(), 'Stick');
   assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Chew Bone');
   assert.equal(await page.locator('.rc-hud .rc-material-pill').count(), 4);
   assert.equal(await goalBar.locator('.rc-req-meter').count(), 1, 'Chew Bone needs only Structure');
@@ -458,6 +461,10 @@ try {
   await upgradeDialog.waitFor();
   assert.equal(await upgradeDialog.getAttribute('data-phase'), 'building');
   assert.equal(await upgradeDialog.locator('.rc-crew-stage svg').getAttribute('viewBox'), '0 0 64 36');
+  // Background HUD & Construction Panel must still show Stick Lv 0 until Phase 2 reveal fires
+  assert.equal(await goalBar.locator('.rc-goal-sprite').getAttribute('data-level'), '0');
+  assert.equal(await goalBar.locator('.rc-goal-sprite-name').textContent(), 'Stick');
+  assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Chew Bone');
   await page.screenshot({ path: `${out}/upgrade-building-chromebook.png` });
 
   // Wait for silent automatic transition from building crew to item reveal
@@ -470,6 +477,9 @@ try {
   });
   assert.deepEqual(revealArtStats, { viewBox: '0 0 48 36', width: 192, height: 144 });
   assert.match(await upgradeDialog.locator('.rc-upgrade-next').textContent(), /Tennis Ball/);
+  assert.equal(await goalBar.locator('.rc-goal-sprite').getAttribute('data-level'), '1');
+  assert.equal(await goalBar.locator('.rc-goal-sprite-name').textContent(), 'Chew Bone');
+  assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Tennis Ball');
   await page.screenshot({ path: `${out}/upgrade-reveal-chromebook.png` });
 
   await upgradeDialog.getByRole('button', { name: 'Keep building', exact: true }).click();
@@ -556,7 +566,9 @@ try {
   const toyReturnCard = page.locator('.rc-build-card[data-path="toy"]');
   assert.equal(await toyReturnCard.getAttribute('data-selected'), 'true');
   assert.equal(await toyReturnCard.locator('.rc-build-progress-pill').textContent(), 'In progress · Lv 1 → 2');
-  assert.deepEqual(await toyReturnCard.locator('.rc-build-item-name').allTextContents(), ['Chew Bone', 'Tennis Ball']);
+  assert.equal(await toyReturnCard.locator('.rc-build-stage-box').getAttribute('data-level'), '1');
+  assert.equal(await toyReturnCard.locator('.rc-build-item-name').textContent(), 'Chew Bone');
+  assert.equal(await toyReturnCard.locator('.rc-build-next-name').textContent(), 'Tennis Ball');
   assert.equal(await toyReturnCard.locator('.rc-path-progress').isVisible(), true);
   assert.equal(await page.locator('.rc-level-preview-card .rc-level-name').textContent(), 'Uno1');
   await page.screenshot({ path: `${out}/returning-chromebook.png` });
@@ -754,8 +766,11 @@ try {
   await legacyPage.reload();
   const houseCard = legacyPage.locator('.rc-build-card[data-path="house"]');
   assert.equal(await houseCard.locator('.rc-build-ready-pill').textContent(), 'Ready to build!');
-  assert.deepEqual(await houseCard.locator('.rc-build-stage-label').allTextContents(), ['Lv 2', 'Lv 3']);
-  assert.deepEqual(await houseCard.locator('.rc-build-item-name').allTextContents(), ['Deluxe Doghouse', 'Dog Cottage']);
+  assert.equal(await houseCard.locator('.rc-build-stage-box').getAttribute('data-level'), '2');
+  assert.equal(await houseCard.locator('.rc-build-stage-label').textContent(), 'Lv 2');
+  assert.equal(await houseCard.locator('.rc-build-item-name').textContent(), 'Deluxe Doghouse');
+  assert.equal(await houseCard.locator('.rc-build-next-label').textContent(), 'Next · Lv 3');
+  assert.equal(await houseCard.locator('.rc-build-next-name').textContent(), 'Dog Cottage');
   await houseCard.click();
   await legacyPage.getByRole('button', { name: 'Start building', exact: true }).click();
   // Verify reduced-motion jumps straight to revealed phase and Switch build returns to configurator
