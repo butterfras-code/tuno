@@ -353,9 +353,19 @@ try {
   assert.ok(toolOrder.includes('How to play') && toolOrder.includes('Blueprint Key'));
   assert.ok(toolOrder.indexOf('How to play') < toolOrder.indexOf('Blueprint Key'));
 
-  // 4. Verify Chew Bone active goal bar + unboosted Uno1 rules + listening + key + interactions
+  // 4. Verify side-by-side HUD + Chew Bone goal bar + required-only graphical meters + unboosted Uno1 rules
   const goalBar = page.locator('.rc-goal-bar');
-  assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Chew Bone · 0/4 Structure');
+  const hudBox = await page.locator('.rc-hud').boundingBox();
+  const goalBox = await goalBar.boundingBox();
+  assert.ok(hudBox && goalBox, 'Both HUD and Construction Panel have layout boxes');
+  assert.ok(goalBox.x >= hudBox.x + hudBox.width - 1, `Construction panel sits right of Foreman HUD (${goalBox.x} >= ${hudBox.x + hudBox.width})`);
+  assert.ok(Math.abs(goalBox.y - hudBox.y) < 40, `HUD and Construction panel align in top band (${hudBox.y} vs ${goalBox.y})`);
+
+  assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Chew Bone');
+  assert.equal(await page.locator('.rc-hud .rc-material-pill').count(), 4);
+  assert.equal(await goalBar.locator('.rc-req-meter').count(), 1, 'Chew Bone needs only Structure');
+  assert.equal(await goalBar.locator('.rc-req-meter').first().getAttribute('data-material'), 'structure');
+  assert.equal(await goalBar.locator('.rc-req-meter[data-material="structure"] .rc-req-count').textContent(), '0/4');
   assert.equal(await goalBar.locator('.rc-goal-boost').isVisible(), false, 'Level 0->1 needs Structure only (no boost)');
   assert.equal(await page.locator('.rc-piece[data-piece-key="mod:dot"]').count(), 0);
   assert.equal(await page.locator('.rc-piece[data-piece-key="mod:tie"]').count(), 0);
@@ -431,7 +441,11 @@ try {
 
   const noteCount = uno1Blocks.filter(b => b.kind === 'note').length;
   assert.match(await goalBar.locator('.rc-goal-earned').textContent(), new RegExp(`Earned: \\+${noteCount} Structure`));
-  assert.equal(await goalBar.locator('.rc-goal-title').textContent(), `Chew Bone · ${noteCount}/4 Structure`);
+  const reqStructure = goalBar.locator('.rc-req-meter[data-material="structure"]');
+  assert.equal(await reqStructure.locator('.rc-req-count').textContent(), `${noteCount}/4`);
+  assert.equal(await reqStructure.locator('.rc-req-delta').textContent(), `+${noteCount}`);
+  assert.equal(await reqStructure.getAttribute('data-met'), 'true');
+  assert.equal(await reqStructure.locator('.rc-req-check').textContent(), '✓');
 
   await page.locator('.rc-submit-btn').click();
   assert.equal(await page.locator('[data-material="structure"] .rc-material-count').textContent(), String(noteCount));
@@ -439,15 +453,41 @@ try {
   const buildChewBone = page.getByRole('button', { name: 'Build Chew Bone', exact: true });
   await buildChewBone.waitFor();
   await buildChewBone.click();
+
+  const upgradeDialog = page.locator('#rc-upgrade-dialog');
+  await upgradeDialog.waitFor();
+  assert.equal(await upgradeDialog.getAttribute('data-phase'), 'building');
+  assert.equal(await upgradeDialog.locator('.rc-crew-stage svg').getAttribute('viewBox'), '0 0 64 36');
+  await page.screenshot({ path: `${out}/upgrade-building-chromebook.png` });
+
+  // Wait for silent automatic transition from building crew to item reveal
+  await page.locator('#rc-upgrade-dialog[data-phase="revealed"]').waitFor({ timeout: 5000 });
+  assert.equal(await upgradeDialog.locator('.rc-upgrade-title').textContent(), 'Chew Bone!');
+  assert.equal(await upgradeDialog.locator('.rc-crew-celebrate svg').getAttribute('viewBox'), '0 0 64 16');
+  const revealArtStats = await upgradeDialog.locator('.rc-upgrade-art svg').evaluate(svg => {
+    const r = svg.getBoundingClientRect();
+    return { viewBox: svg.getAttribute('viewBox'), width: Math.round(r.width), height: Math.round(r.height) };
+  });
+  assert.deepEqual(revealArtStats, { viewBox: '0 0 48 36', width: 192, height: 144 });
+  assert.match(await upgradeDialog.locator('.rc-upgrade-next').textContent(), /Tennis Ball/);
+  await page.screenshot({ path: `${out}/upgrade-reveal-chromebook.png` });
+
+  await upgradeDialog.getByRole('button', { name: 'Keep building', exact: true }).click();
+  await upgradeDialog.waitFor({ state: 'hidden' });
+
   await goalBar.locator('.rc-goal-built-note').filter({ hasText: 'Chew Bone built — Level 1 of 5!' }).waitFor();
   assert.equal(await goalBar.getAttribute('data-just-built'), 'true');
   assert.equal(await page.locator('[data-material="structure"] .rc-material-count').textContent(), String(noteCount - 4));
-  assert.match(await goalBar.locator('.rc-goal-title').textContent(), /^Tennis Ball · /);
+  assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Tennis Ball');
+  assert.deepEqual(
+    await goalBar.locator('.rc-req-meter').evaluateAll(els => els.map(e => e.getAttribute('data-material'))),
+    ['structure', 'detail'],
+  );
   await page.screenshot({ path: `${out}/upgrade-built-chromebook.png` });
 
   await page.getByRole('button', { name: 'Next puzzle', exact: true }).click();
   assert.match(await page.locator('.rc-stage-meta').textContent(), /Uno1$/);
-  assert.match(await goalBar.locator('.rc-goal-title').textContent(), /^Tennis Ball · /);
+  assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Tennis Ball');
   assert.equal(await page.locator('.rc-placed').count(), 0);
 
   // 5. Exceeding preset for upgrade materials (Toy Lv 2 -> Squirrel Plushie on Uno1)
@@ -525,14 +565,14 @@ try {
   await page.getByRole('button', { name: 'Start building', exact: true }).click();
   await page.locator('.rc-workspace-shell').waitFor();
   assert.equal(await page.locator('.rc-walkthrough-panel').isVisible(), false);
-  assert.match(await goalBar.locator('.rc-goal-title').textContent(), /^Tennis Ball · /);
+  assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Tennis Ball');
 
   // Change build from workspace -> configurator -> switch to House -> Start building
   await page.getByRole('button', { name: 'Change build', exact: true }).click();
   await page.locator('.rc-configurator').waitFor();
   await page.locator('.rc-build-card[data-path="house"]').click();
   await page.getByRole('button', { name: 'Start building', exact: true }).click();
-  assert.match(await goalBar.locator('.rc-goal-title').textContent(), /^Painted Doghouse/);
+  assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Painted Doghouse');
 
   // 7. Change level directly from workspace via reused Uno234 dialog -> Custom test -> Uno3 full solve
   await page.getByRole('button', { name: 'Change level', exact: true }).click();
@@ -684,6 +724,11 @@ try {
     for (const [idx, name] of spec.names.entries()) {
       const nextLevel = idx + 1;
       await yard.getByRole('button', { name: `Build ${name}`, exact: true }).click();
+      await yard.locator('#rc-upgrade-dialog').waitFor();
+      await yard.getByRole('button', { name: 'Reveal now', exact: true }).click();
+      await yard.locator('#rc-upgrade-dialog[data-phase="revealed"]').waitFor();
+      await yard.getByRole('button', { name: 'Keep building', exact: true }).click();
+      await yard.locator('#rc-upgrade-dialog').waitFor({ state: 'hidden' });
       await yard.locator('.rc-goal-built-note').filter({ hasText: `${name} built — Level ${nextLevel} of 5!` }).waitFor();
     }
     assert.equal(await yard.locator('.rc-build-upgrade-btn').isVisible(), false);
@@ -713,8 +758,12 @@ try {
   assert.deepEqual(await houseCard.locator('.rc-build-item-name').allTextContents(), ['Deluxe Doghouse', 'Dog Cottage']);
   await houseCard.click();
   await legacyPage.getByRole('button', { name: 'Start building', exact: true }).click();
+  // Verify reduced-motion jumps straight to revealed phase and Switch build returns to configurator
+  await legacyPage.emulateMedia({ reducedMotion: 'reduce' });
   await legacyPage.getByRole('button', { name: 'Build Dog Cottage', exact: true }).click();
-  await legacyPage.locator('.rc-goal-built-note').filter({ hasText: 'Dog Cottage built — Level 3 of 5!' }).waitFor();
+  await legacyPage.locator('#rc-upgrade-dialog[data-phase="revealed"]').waitFor();
+  await legacyPage.getByRole('button', { name: 'Switch build', exact: true }).click();
+  await legacyPage.locator('.rc-configurator').waitFor();
   await legacyCtx.close();
 
   // Offline reload preserves state cleanly

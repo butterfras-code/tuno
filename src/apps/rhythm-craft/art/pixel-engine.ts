@@ -51,11 +51,13 @@ export type PixelGrid = readonly string[];
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export class PixelCanvas {
-  readonly width = ART_WIDTH;
-  readonly height = ART_HEIGHT;
+  readonly width: number;
+  readonly height: number;
   private readonly rows: string[][];
 
-  constructor() {
+  constructor(width = ART_WIDTH, height = ART_HEIGHT) {
+    this.width = width;
+    this.height = height;
     this.rows = Array.from({ length: this.height }, () => Array(this.width).fill('.'));
   }
 
@@ -189,8 +191,12 @@ export class PixelCanvas {
   }
 }
 
-export function buildGrid(draw: (c: PixelCanvas) => void): PixelGrid {
-  const canvas = new PixelCanvas();
+export function buildGrid(
+  draw: (c: PixelCanvas) => void,
+  width = ART_WIDTH,
+  height = ART_HEIGHT,
+): PixelGrid {
+  const canvas = new PixelCanvas(width, height);
   draw(canvas);
   return canvas.toGrid();
 }
@@ -220,19 +226,23 @@ export function collectRuns(grid: PixelGrid): Array<{ x: number; y: number; widt
 }
 
 export function gridToSvgMarkup(grid: PixelGrid): string {
+  const width = grid[0]?.length ?? ART_WIDTH;
+  const height = grid.length || ART_HEIGHT;
   const runs = collectRuns(grid);
   const rects = runs
     .map(r => `<rect x="${r.x}" y="${r.y}" width="${r.width}" height="1" fill="${r.fill}"/>`)
     .join('');
-  return `<svg xmlns="${SVG_NS}" class="rc-pixel-art" viewBox="0 0 ${ART_WIDTH} ${ART_HEIGHT}" width="${ART_WIDTH}" height="${ART_HEIGHT}" shape-rendering="crispEdges" aria-hidden="true" focusable="false">${rects}</svg>`;
+  return `<svg xmlns="${SVG_NS}" class="rc-pixel-art" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" shape-rendering="crispEdges" aria-hidden="true" focusable="false">${rects}</svg>`;
 }
 
 export function createPixelSvg(grid: PixelGrid): SVGSVGElement {
+  const width = grid[0]?.length ?? ART_WIDTH;
+  const height = grid.length || ART_HEIGHT;
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'rc-pixel-art');
-  svg.setAttribute('viewBox', `0 0 ${ART_WIDTH} ${ART_HEIGHT}`);
-  svg.setAttribute('width', String(ART_WIDTH));
-  svg.setAttribute('height', String(ART_HEIGHT));
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
   svg.setAttribute('shape-rendering', 'crispEdges');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');

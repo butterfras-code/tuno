@@ -80,7 +80,11 @@ import {
   upgradePath,
   type CraftPathId,
 } from './crafting.ts';
-import { createBuildGoalBar, type WorkshopUpgradeNotice } from './workshop.ts';
+import {
+  createBuildGoalBar,
+  createUpgradeModal,
+  type WorkshopUpgradeNotice,
+} from './workshop.ts';
 import { pieceMetadata, renderPieceIcon } from './symbols.ts';
 import { validatePuzzle, type ValidationResult } from './validator.ts';
 import {
@@ -345,10 +349,14 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         return next;
       });
       if (built) {
-        justBuilt = { pathId, level: progress.levels[pathId] };
+        const builtLevel = progress.levels[pathId];
+        justBuilt = { pathId, level: builtLevel };
         lastAward = null;
-        const builtItem = getItemLevel(pathId, progress.levels[pathId]);
+        const builtItem = getItemLevel(pathId, builtLevel);
         setStatus(`Built ${builtItem.name}! (Level ${builtItem.level} of 5)`, 'success');
+        renderAll();
+        upgradeModal.open({ pathId, builtLevel });
+        return;
       }
       renderAll();
     },
@@ -603,8 +611,20 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     },
   });
 
+  const upgradeModal = createUpgradeModal({
+    onSwitchBuild: () => {
+      player.stop();
+      step = 'setup';
+      renderAll();
+      entryConfigurator.node.querySelector<HTMLButtonElement>(`.rc-build-card[data-path="${activeGoalPath}"]`)?.focus();
+    },
+  });
+
+  const topBand = el('div', 'rc-top-band');
+  topBand.append(hud, goalBar.node);
+
   const workspaceMain = el('div', 'rc-workspace-main');
-  workspaceMain.append(hud, goalBar.node, stage, dock);
+  workspaceMain.append(topBand, stage, dock);
 
   const workspaceShell = el('div', 'rc-workspace-shell');
   workspaceShell.append(workspaceMain, walkthroughPanel.node);
@@ -617,7 +637,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     walkthroughPanel.node.hidden = true;
   }
 
-  node.append(entryConfigurator.node, workspaceShell, keyDialog, presetDialog.dialog);
+  node.append(entryConfigurator.node, workspaceShell, keyDialog, presetDialog.dialog, upgradeModal.dialog);
 
   function saveRoundDraft() {
     if (!synchronizedRound || classRole !== 'student' || !craftStorageKey) return;
@@ -1472,6 +1492,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
 
   function onClassPause() {
     player.stop();
+    upgradeModal.close();
   }
 
   function onClassLiveChange(event: Event) {
@@ -1538,6 +1559,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       unsubscribeRoom?.();
       player.stop();
       entryConfigurator.dispose();
+      upgradeModal.dispose();
       if (prevScrollRestoration !== null) {
         history.scrollRestoration = prevScrollRestoration;
       }

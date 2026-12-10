@@ -15,7 +15,18 @@ import {
   zeroPathLevels,
   type CraftProgress,
 } from '../src/apps/rhythm-craft/crafting.ts';
-import { getItemPixelGrid, itemArtworkGrids } from '../src/apps/rhythm-craft/art/index.ts';
+import {
+  crewBuildFrames,
+  crewCelebrateGrid,
+  getItemPixelGrid,
+  itemArtworkGrids,
+} from '../src/apps/rhythm-craft/art/index.ts';
+import {
+  CREW_BUILD_HEIGHT,
+  CREW_BUILD_WIDTH,
+  CREW_CELEBRATE_HEIGHT,
+  CREW_CELEBRATE_WIDTH,
+} from '../src/apps/rhythm-craft/art/crew.ts';
 import {
   ART_HEIGHT,
   ART_WIDTH,
@@ -702,6 +713,48 @@ test('all 24 item pixel-art grids are valid 48x36 crisp-rect SVGs, visually dist
       assert.equal(forbiddenFood0Keys.has(ch), false, `Food L0 plastic bowls must not use decorative key "${ch}"`);
     }
   }
+});
+
+test('crew pixel-art frames (4x 64x36 build scenes + 64x16 celebration strip) are valid distinct crisp SVGs', () => {
+  assert.equal(crewBuildFrames.length, 4);
+  const frameSigs = new Set<string>();
+  for (const [idx, grid] of crewBuildFrames.entries()) {
+    assert.equal(grid.length, CREW_BUILD_HEIGHT, `crew frame ${idx} height`);
+    let hasOrangeVest = false;
+    let hasYellowHat = false;
+    let hasSteelHammer = false;
+    for (const row of grid) {
+      assert.equal(row.length, CREW_BUILD_WIDTH, `crew frame ${idx} width`);
+      for (const ch of row) {
+        assert.ok(ch === '.' || Object.hasOwn(PALETTE, ch), `Invalid palette key "${ch}" in crew frame ${idx}`);
+        if (ch === 'o') hasOrangeVest = true;
+        if (ch === 'y') hasYellowHat = true;
+        if (ch === 'S') hasSteelHammer = true;
+      }
+    }
+    assert.ok(hasOrangeVest, `crew frame ${idx} uses orange safety vest color`);
+    assert.ok(hasYellowHat, `crew frame ${idx} uses yellow hard hat color`);
+    assert.ok(hasSteelHammer, `crew frame ${idx} includes hammer steel color`);
+    const sig = grid.join('\n');
+    assert.equal(frameSigs.has(sig), false, `crew frame ${idx} must be distinct`);
+    frameSigs.add(sig);
+
+    const svg = gridToSvgMarkup(grid);
+    assert.ok(svg.includes(`viewBox="0 0 ${CREW_BUILD_WIDTH} ${CREW_BUILD_HEIGHT}"`));
+    assert.ok(svg.includes('shape-rendering="crispEdges"'));
+    assert.ok(svg.includes('<rect '));
+  }
+
+  assert.equal(crewCelebrateGrid.length, CREW_CELEBRATE_HEIGHT);
+  for (const row of crewCelebrateGrid) {
+    assert.equal(row.length, CREW_CELEBRATE_WIDTH);
+    for (const ch of row) {
+      assert.ok(ch === '.' || Object.hasOwn(PALETTE, ch), `Invalid palette key "${ch}" in crew celebrate strip`);
+    }
+  }
+  const celebrateSvg = gridToSvgMarkup(crewCelebrateGrid);
+  assert.ok(celebrateSvg.includes(`viewBox="0 0 ${CREW_CELEBRATE_WIDTH} ${CREW_CELEBRATE_HEIGHT}"`));
+  assert.ok(celebrateSvg.includes('shape-rendering="crispEdges"'));
 });
 
 test('preset recipes accurately govern generated vocabulary, meters, elements, and material supply', () => {

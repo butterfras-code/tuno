@@ -46,6 +46,40 @@ main.rhythm-craft-shell:has(.rc-workspace-shell[data-walkthrough='open']) {
   min-width: 0;
 }
 
+/* --- Top Gameplay Band: Foreman Uno HUD + Side-by-Side Construction Goal --- */
+.rc-top-band {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+@media (min-width: 860px) {
+  .rc-top-band {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    align-items: stretch;
+  }
+
+  .rc-top-band:has(> .rc-goal-bar[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rc-top-band:not(:has(> .rc-goal-bar[hidden])) .rc-hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
+    gap: 8px;
+  }
+
+  .rc-top-band:not(:has(> .rc-goal-bar[hidden])) .rc-foreman {
+    flex: 0 0 auto;
+  }
+
+  .rc-top-band:not(:has(> .rc-goal-bar[hidden])) .rc-materials {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* --- Foreman HUD + Material Counters --- */
 .rc-hud {
   display: flex;
@@ -1466,7 +1500,7 @@ body.rc-dragging {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 6px 12px;
+  padding: 8px 12px;
 }
 
 .rc-goal-bar[data-ready='true'],
@@ -1492,8 +1526,8 @@ body.rc-dragging {
 
 .rc-goal-summary {
   display: grid;
-  gap: 4px;
-  flex: 1 1 220px;
+  gap: 5px;
+  flex: 1 1 210px;
   min-width: 0;
 }
 
@@ -1505,9 +1539,95 @@ body.rc-dragging {
 }
 
 .rc-goal-title {
-  font: 800 15px/1.25 var(--font-heading);
+  font: 800 15.5px/1.2 var(--font-heading);
   color: var(--color-ink);
   overflow-wrap: anywhere;
+}
+
+.rc-goal-reqs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rc-req-meter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 124px;
+  max-width: 220px;
+  min-width: 112px;
+  padding: 4px 8px;
+  border: 1.5px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-canvas);
+}
+
+.rc-req-meter[data-met='true'] {
+  border-color: var(--color-teal);
+  background: color-mix(in srgb, var(--color-teal) 10%, var(--color-canvas));
+}
+
+.rc-req-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.rc-req-icon .rc-material-icon {
+  grid-row: auto;
+}
+
+.rc-req-body {
+  display: grid;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rc-req-top {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font: 700 11.5px/1.1 var(--font-heading);
+}
+
+.rc-req-name {
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.rc-req-count {
+  margin-left: auto;
+  font-weight: 800;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-req-delta {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--color-teal);
+  color: var(--color-on-teal);
+  font: 800 10px/1.15 var(--font-heading);
+}
+
+.rc-req-check {
+  color: var(--color-teal);
+  font-weight: 900;
+}
+
+.rc-req-bar {
+  height: 5px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.rc-req-bar-fill {
+  height: 100%;
+  background: var(--rc-req-accent, var(--color-teal));
 }
 
 .rc-path-progress {
@@ -1551,6 +1671,14 @@ body.rc-dragging {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+@media (min-width: 860px) {
+  .rc-goal-actions {
+    flex-direction: column;
+    align-items: stretch;
+    flex: none;
+  }
 }
 
 .rc-goal-actions .control {
@@ -1627,10 +1755,9 @@ body.rc-dragging {
     display: contents;
   }
 
-  .rc-workspace-shell[data-walkthrough='open'] .rc-hud { order: 1; }
-  .rc-workspace-shell[data-walkthrough='open'] .rc-goal-bar { order: 2; }
+  .rc-workspace-shell[data-walkthrough='open'] .rc-top-band { order: 1; }
   .rc-workspace-shell[data-walkthrough='open'] .rc-walkthrough-panel {
-    order: 3;
+    order: 2;
     padding: 8px 10px;
     gap: 6px;
   }
@@ -1641,8 +1768,8 @@ body.rc-dragging {
   .rc-workspace-shell[data-walkthrough='open'] .rc-walkthrough-actions .control {
     min-height: 44px;
   }
-  .rc-workspace-shell[data-walkthrough='open'] .rc-stage { order: 4; }
-  .rc-workspace-shell[data-walkthrough='open'] .rc-dock { order: 5; }
+  .rc-workspace-shell[data-walkthrough='open'] .rc-stage { order: 3; }
+  .rc-workspace-shell[data-walkthrough='open'] .rc-dock { order: 4; }
 }
 
 @media (max-width: 720px) {
@@ -1715,6 +1842,138 @@ body.rc-dragging {
   }
 }
 
+/* --- Silent Upgrade Construction & Reveal Modal --- */
+.rc-app .rc-upgrade-dialog {
+  margin: auto;
+  width: min(500px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  padding: 18px 20px;
+  text-align: center;
+}
+
+.rc-app .rc-upgrade-dialog::backdrop {
+  background: var(--color-backdrop);
+}
+
+.rc-upgrade-eyebrow {
+  margin: 0 0 2px;
+  font: 800 12px/1.2 var(--font-heading);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-teal);
+}
+
+.rc-upgrade-title {
+  margin: 0 0 12px;
+  font: 800 clamp(22px, 3vw, 28px)/1.12 var(--font-heading);
+  color: var(--color-ink);
+}
+
+.rc-upgrade-building,
+.rc-upgrade-revealed {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.rc-upgrade-building[hidden],
+.rc-upgrade-revealed[hidden] {
+  display: none;
+}
+
+.rc-crew-stage {
+  display: grid;
+  place-items: center;
+  padding: 10px 14px;
+  border: 2px solid var(--color-line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #faf4e8 0%, #f1e6d2 78%, #d6ccbe 78%, #d6ccbe 100%);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--color-line) 22%, transparent);
+}
+
+.rc-crew-stage .rc-pixel-art {
+  width: 256px;
+  height: 144px;
+}
+
+.rc-upgrade-caption {
+  margin: 0;
+  font: 700 14px/1.35 var(--font-body);
+  color: var(--color-muted);
+}
+
+.rc-upgrade-skip-btn {
+  min-height: 44px;
+}
+
+.rc-upgrade-showcase {
+  display: grid;
+  place-items: center;
+  padding: 10px 14px;
+  border: 2px solid var(--color-teal);
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--color-gold, #F2C14E) 22%, transparent), transparent 68%),
+    var(--color-feedback-positive-bg);
+}
+
+.rc-upgrade-art .rc-pixel-art {
+  width: 192px;
+  height: 144px;
+  animation: rc-upgrade-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rc-upgrade-copy {
+  margin: 0;
+  max-width: 38ch;
+  font: 700 15px/1.4 var(--font-body);
+  color: var(--color-ink);
+}
+
+.rc-crew-celebrate {
+  display: grid;
+  place-items: center;
+}
+
+.rc-crew-celebrate .rc-pixel-art {
+  width: 192px;
+  height: 48px;
+}
+
+.rc-upgrade-next {
+  margin: 0;
+  padding: 5px 10px;
+  border: 1.5px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-canvas);
+  font: 700 12.5px/1.25 var(--font-heading);
+  color: var(--color-muted);
+}
+
+.rc-upgrade-actions {
+  width: 100%;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.rc-upgrade-actions .control {
+  flex: 1 1 160px;
+  min-height: 46px;
+}
+
+@keyframes rc-upgrade-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (max-width: 420px) {
   .rc-build-compare {
     gap: 4px;
@@ -1723,6 +1982,16 @@ body.rc-dragging {
   .rc-build-stage-box .rc-pixel-art {
     width: 96px;
     height: 72px;
+  }
+
+  .rc-crew-stage .rc-pixel-art {
+    width: 192px;
+    height: 108px;
+  }
+
+  .rc-upgrade-art .rc-pixel-art {
+    width: 144px;
+    height: 108px;
   }
 }
 
@@ -1745,7 +2014,8 @@ body.rc-dragging {
     transition: none;
   }
 
-  .rc-play.is-walkthrough-highlight {
+  .rc-play.is-walkthrough-highlight,
+  .rc-upgrade-art .rc-pixel-art {
     animation: none;
   }
 }
