@@ -9,7 +9,7 @@ import { classroomScore } from './classroom-score.ts';
 
 import { teacherScreen } from './classroom-teacher.ts';
 
-import { activeRoom, createRoom, namespace, isRhythmRound, type RoundView } from '../../shared/classroom/connection.ts';
+import { activeRoom, createRoom, namespace, isRhythmRound, reportStudentStatus, type RoundView } from '../../shared/classroom/connection.ts';
 export type { View } from '../../shared/classroom/connection.ts';
 const params = new URLSearchParams(location.search);
 export const preparing = params.get('prepare');
@@ -109,6 +109,13 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
   const connection = activeRoom()!;
   const role = connection.role, key=namespace(code);
   main.dataset.role = role;
+  const studentActions = el('div', 'class-student-actions');
+  if (role === 'student') {
+    studentActions.append(controls, notice);
+    panel.append(studentActions);
+    identity.classList.add('class-student-identity');
+    identity.title = 'Tell your teacher this class name if you need help.';
+  }
   if (role !== 'student') panel.insertBefore(notice, scoreArea);
   let state: RoundView | undefined, connected = false;
   let score: ReturnType<typeof classroomScore> | undefined,
@@ -184,11 +191,11 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
   }
   async function launchNext() {
     const round = state!.round;
-    if (state!.open && !await confirmClassAction('Launch next round?', 'Current submissions will close.', 'Launch next round')) return;
+    if (state!.open && !await confirmClassAction('Start next round?', 'Current submissions will close. Everyone receives the new rhythm.', 'Start next round')) return;
     send('next', { round, exercise: staged ?? generateNext(), closeCurrent: true });
   }
   prepared.hidden = true;
-  prepared.append(el('h2', '', 'Next rhythm · Private preview'), preparedScore, button('Launch next round', launchNext, true));
+  prepared.append(el('h2', '', 'Next rhythm · Private preview'), preparedScore, button('Start with class', launchNext, true));
   let teacher: ReturnType<typeof teacherScreen> | undefined;
   function render(s: RoundView) {
     const previous = state;
@@ -231,6 +238,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
         role === 'student' && s.open,
         role === 'projector' && !answer,
         (value) => {
+          reportStudentStatus('working', s.round);
           sessionStorage.setItem(draftKey, JSON.stringify({ round: s.round, answer: value }));
           receipt();
         },
@@ -258,7 +266,10 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
           next: launchNext,
           generate: () => previewNext(generateNext()),
         });
-        if (s.classMode) teacher.header.querySelector('.teacher-header-tools')?.remove();
+        if (s.classMode) {
+          teacher.header.querySelector('.teacher-header-tools')?.remove();
+          teacher.header.classList.add('teacher-suite-heading');
+        }
         title.replaceWith(teacher.header);
         panel.replaceChildren(scoreArea,controls,notice);
         controls.append(teacher.controls, prepared);

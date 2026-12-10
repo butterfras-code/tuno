@@ -1,3 +1,4 @@
+import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import type { RelaySettings } from '../arcade-sharing.ts';
 import { endRun } from './end-run.ts';
 import { createMicrophoneCapture } from '../../../shared/audio/microphone.ts';
@@ -18,6 +19,7 @@ import { renderStaff } from './staff.ts';
 import './hot-dog.css';
 
 export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
+  const classRound = activeRoom()?.state?.round;
   const node = el('section','relay memory-view');
   const events = new AbortController();
   let game: HotDog | undefined, audio: AudioContext | undefined;
@@ -285,6 +287,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
       popup.hidden = true; stage.prepend(dog.node); message.textContent = 'Get ready!'; notice.textContent = '';
       title.textContent = players[0]!.name; entry.node.inert = false; staff.replaceChildren();
       const begin = () => {
+        if (assigned) reportStudentStatus('working', classRound);
         entry.node.inert = true;
         clockOrigin = performance.now() - now();
         game = new HotDog(players,rules,now()+100); game.turnHandoffs = true;

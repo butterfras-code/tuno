@@ -46,7 +46,8 @@ async function seat(range) {
   return p;
 }
 const state = (p) => p.evaluate(() => window.view);
-const frames = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem('frames') ?? '[]'));
+// Readiness is a separate presence message, never an answer or score.
+const frames = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem('frames') ?? '[]').filter(frame => frame.action !== 'studentStatus'));
 async function fit(p, selector) {
   const box = await p.locator(selector).first().boundingBox();
   assert(box && box.y >= 0 && box.y + box.height <= 768, selector + ' ' + JSON.stringify(box));
@@ -87,10 +88,10 @@ try {
   await Promise.all([projector.goto(new URL(display, base).href), ...[a, b, c].map((p) => p.goto(join))]);
   await teacher.goto(base + '/notes/');
   const send = async () => { await btn(teacher, 'Independent practice').click(); await btn(teacher, 'Send to class').click(); await btn(teacher, 'Send activity').click(); };
-  const start = async () => { await btn(teacher, 'Live together').click(); await btn(teacher, 'Start live round').click(); await btn(teacher, 'Start round').click(); };
+  const start = async () => { await btn(teacher, 'Live together').click(); await btn(teacher, 'Start with class').click(); await btn(teacher, 'Start round').click(); };
   await send();
   for (const [i, p] of [a, b].entries()) {
-    await btn(p, 'Start Practice').click();
+    await btn(p, 'Begin').click();
     const preview = p.locator('.preview-start');
     if ((await state(p)).classMode.notes.intro) await preview.click();
     await p.locator('.practice-view[data-screen=playing]').waitFor();
@@ -146,11 +147,11 @@ try {
   );
   await a.waitForFunction(() => window.rejected);
   for (const p of [a, b, c, projector]) await p.waitForFunction(() => view.classMode.prompt.id === 2);
-  await btn(teacher, 'Prepare next').click();
+  await btn(teacher, 'Change exercise').click();
   await btn(teacher, 'Challenge').click();
   await send();
   await b.getByLabel('Duration (seconds)').fill('20');
-  await btn(b, 'Start Challenge').click();
+  await btn(b, 'Begin').click();
   await b.locator('.practice-view[data-screen=playing]').waitFor();
   await teacher.getByLabel('Duration (seconds)').fill('60');
   await start();
@@ -216,7 +217,7 @@ try {
   await projector.waitForFunction(() => view.projected?.kind === 'answer');
   const exercise = (await state(a)).exercise;
   assert.equal(exercise.preferences.counting.vocabulary, 'syllables');
-  await btn(teacher, 'Prepare next').click();
+  await btn(teacher, 'Change exercise').click();
   await send();
   for (const p of [a, b, c]) {
     await p.waitForURL('**/rhythm/?launch=*');
@@ -249,7 +250,7 @@ try {
   await a.locator('.notes-workspace-header').filter({ hasText: 'Teacher’s range · Bass — Lines' }).waitFor();
   await start();
   await a.locator('.class-note-round').filter({ hasText: 'Teacher’s range · Bass — Lines' }).waitFor();
-  await btn(teacher, 'Prepare next').click();
+  await btn(teacher, 'Change exercise').click();
   await teacher.getByLabel('Note range on student devices').selectOption('personal');
   await send();
   for (const [index, p] of [a, b].entries())

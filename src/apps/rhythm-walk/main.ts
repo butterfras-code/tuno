@@ -380,6 +380,7 @@ function updateEditors() {
   settings.sync(preferences.counting);
 }
 function showPage(focus = true) {
+  next.textContent = room?.role === 'teacher' ? 'Generate preview' : 'Next Exercise';
   editors.forEach(editor => editor.suspend());
   performance.cancel('Page changed');
   const isSettings = location.hash === '#settings';

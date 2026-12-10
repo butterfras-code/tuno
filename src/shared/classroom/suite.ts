@@ -1,4 +1,5 @@
 import { responseStatus, teacherRosterFilters } from './teacher-roster.ts';
+import { createAreaNavigation } from '../ui/area-navigation.ts';
 import { projectorDemoUrl } from './projector-demo.ts';
 import type { RelaySettings } from '../../apps/tunotes/arcade-sharing.ts';
 import '../../apps/rhythm-craft/blueprint.css';
@@ -12,7 +13,7 @@ import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
 import QRCode from 'qrcode';
 import squirrelArt from '../../assets/eyes-up-squirrel.svg';
-import { activeRoom, createRoom, remember, namespace, participating, type RhythmCraftResult, type View } from './connection.ts';
+import { activeRoom, createRoom, remember, namespace, participating, reportStudentStatus, type RhythmCraftResult, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
 import { confirmClassAction, joinActions } from './dialog.ts';
 import { relayClick } from './relay-click.ts';
@@ -110,7 +111,9 @@ function takeover(role: 'student' | 'projector') {
 let launchSlot: HTMLElement | undefined;
 let endTeacherDemo: (() => void) | undefined;
 let stageTeacherNext: (() => void) | undefined;
-let pendingLaunch: { round: string; activity: ClassActivity; status: HTMLElement } | undefined;
+let stopLaunchSummary: (() => void) | undefined;
+let refreshLaunchSummary: (() => void) | undefined;
+let pendingLaunch: { round: string; activity: ClassActivity; status: HTMLElement; control: HTMLButtonElement } | undefined;
 let roomRangePolicy: { code: string; value: 'personal' | 'assigned' } | undefined;
 function savedRangePolicy(code: string): 'personal' | 'assigned' {
   try {
@@ -134,16 +137,20 @@ export interface TeacherActivityOptions {
   demo?: () => void;
   endDemo?: () => void;
   prepare?: () => void;
+  commit?: () => void | Promise<void>;
 }
 export function setClassActivity(id: ClassActivity | null, capture?: (collective?: boolean) => unknown, options: TeacherActivityOptions = {}) {
   const room = activeRoom();
   if (!launchSlot || room?.role !== 'teacher') return;
   const slot = launchSlot;
+  stopLaunchSummary?.(); stopLaunchSummary = undefined;
+  refreshLaunchSummary = undefined;
   endTeacherDemo = options.endDemo;
   stageTeacherNext = options.prepare;
   slot.replaceChildren();
   slot.hidden = false;
   document.body.dataset.teacherDelivery = 'live';
+  document.body.dataset.teacherActivity = id ?? '';
   const mount = () => {
     if (options.host) options.host.prepend(slot);
     else {
@@ -173,8 +180,11 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
   const rangeField = field('Note range on student devices', range);
   const description = el('p', 'teacher-launch-description');
   const status = el('p', 'teacher-launch-status');
+  const selectionSummary = el('p', 'teacher-launch-summary');
   status.setAttribute('role', 'status');
+  let launching = false;
   const action = button('', async () => {
+    if (action.disabled) return;
     if (delivery === 'demo') { options.demo?.(); return; }
     const collective = delivery === 'live';
     try {
@@ -192,13 +202,18 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
       } else if (id === 'rhythm-craft') detail = describeRhythmCraft(value as RhythmCraftActivity);
       if (room.state?.classMode?.mode !== 'lobby') detail += ' This replaces the current student activity.';
       if (!await confirmClassAction(collective ? 'Start live round?' : 'Send independent activity?', detail, collective ? 'Start round' : 'Send activity')) return;
+      launching = true;
+      action.disabled = true;
+      await options.commit?.();
       if (!room.send('launch', { activity: target, round, collective, closeCurrent: !!room.state?.open,
         ...(live && collective ? { exercise: value } : { settings: value }),
         ...(activity.personalRanges ? { rangePolicy: collective && id === 'practice' ? 'assigned' : range.value } : {}),
       })) throw new Error('Disconnected. Activity was not sent.');
-      pendingLaunch = { round: room.state!.round, activity: target, status };
+      action.disabled = true;
+      pendingLaunch = { round: round!, activity: target, status, control: action };
       status.textContent = 'Sending…';
     } catch (error) { status.textContent = (error as Error).message; }
+    finally { launching = false; action.disabled = !!pendingLaunch || !room.connected; }
   }, true);
   const projectDemo = button('Show demo on projector', () => {
     try {
@@ -207,6 +222,34 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
     } catch (error) { status.textContent = (error as Error).message; }
   });
   const buttons: { mode: Delivery; control: HTMLButtonElement }[] = [];
+  function describeSelection() {
+    try {
+      const value = capture!();
+      if (activity.kind === 'notes') {
+        const notes = value as NotesActivity, selected = notes.ranges[0]!;
+        selectionSummary.textContent = delivery !== 'demo' && !(delivery === 'live' && id === 'practice') && range.value === 'personal'
+          ? 'Each student chooses their own range.'
+          : 'Range · ' + selected.source.name + ' · ' + selected.source.range.join('–');
+      } else selectionSummary.textContent = '';
+      action.disabled = launching || !!pendingLaunch || !room?.connected;
+    } catch (error) {
+      selectionSummary.textContent = (error as Error).message;
+      action.disabled = true;
+    }
+    selectionSummary.hidden = !selectionSummary.textContent;
+  }
+  const summaryHost = options.host ?? document;
+  const refreshSummary = () => queueMicrotask(() => { if (stopLaunchSummary === cleanupSummary) describeSelection(); });
+  const cleanupSummary = () => {
+    summaryHost.removeEventListener('click', refreshSummary);
+    summaryHost.removeEventListener('change', refreshSummary);
+    summaryHost.removeEventListener('input', refreshSummary);
+  };
+  summaryHost.addEventListener('click', refreshSummary);
+  summaryHost.addEventListener('change', refreshSummary);
+  summaryHost.addEventListener('input', refreshSummary);
+  stopLaunchSummary = cleanupSummary;
+  refreshLaunchSummary = describeSelection;
   function update() {
     document.body.dataset.teacherDelivery = delivery;
     const workspaceState = document.querySelector('.teacher-workspace-state');
@@ -216,23 +259,24 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
     description.textContent = delivery === 'demo'
       ? 'Only your screen changes. The projector changes only when you choose Show demo on projector; it opens an independent copy of these settings.'
       : delivery === 'live' ? id === 'practice'
-        ? 'One shared note using your selected range. Student answers come to you.'
+        ? 'Everyone reads the same note from your selected range. Choose Next note to advance.'
         : id === 'challenge' ? 'Collect each student’s final score. Students use the selected challenge rules.'
         : id === 'rhythm-craft' ? 'One shared puzzle. Collect student completion and accuracy scores.'
         : id === 'hot-dog' ? 'One whole-class relay. Connected, ready students take turns; local player names and inputs do not apply.'
         : 'One exercise for the class. Collect student counts and review responses privately.'
       : activity.kind === 'tools' ? 'Open this tool on student devices with your settings.'
-        : 'Students work independently. Responses and scores stay on their devices.';
-    action.textContent = delivery === 'demo' ? 'Start demo on my screen' : delivery === 'live' ? id === 'hot-dog' ? 'Open class relay' : 'Start live round' : 'Send to class';
+        : 'Students start when ready. Responses and scores stay on their devices.';
+    action.textContent = delivery === 'demo' ? 'Start demo on my screen' : delivery === 'live' ? id === 'hot-dog' ? 'Open class relay' : 'Start with class' : 'Send to class';
     action.hidden = delivery === 'demo' && !options.demo;
     projectDemo.hidden = delivery !== 'demo';
+    describeSelection();
   }
   for (const [mode, label] of [...(both ? [['live', id === 'hot-dog' ? 'Whole-class relay' : 'Live together']] : []), ['independent', 'Independent practice'], ['demo', 'Demo on my screen']] as [Delivery, string][]) {
     const control = button(label, () => { if (delivery === 'demo' && mode !== 'demo') options.endDemo?.(); delivery = mode; update(); });
     buttons.push({ mode, control }); choices.append(control);
   }
   const actions = el('div', 'teacher-launch-actions'); actions.append(action, projectDemo);
-  slot.append(heading, choices, description, rangeField, actions, status);
+  slot.append(heading, choices, description, rangeField, selectionSummary, actions, status);
   update();
 }
 
@@ -283,13 +327,20 @@ function teacherToolbar(
   projector.rel = 'noopener';
   const home = link('tUno', '/');
   const live = button('Live class', () => choose(true));
-  const prepare = button('Prepare next', () => {
+  const prepare = button('Change exercise', () => {
     if (onLive && room.state?.exercise) {
       if (!sessionStorage.getItem(namespace(code) + 'settings'))
         sessionStorage.setItem(namespace(code) + 'settings', JSON.stringify(room.state.exercise.preferences));
       location.assign('/rhythm/?prepare=' + code);
     } else choose(false);
   });
+  prepare.title = 'Prepare privately. Students keep their current activity until you start with class.';
+  const areaNavigation = createAreaNavigation();
+  areaNavigation.classList.add('teacher-area-navigation');
+  const arcade = link('Play Time', '/arcade/'); arcade.classList.add('area-link');
+  areaNavigation.append(arcade);
+  const browseHint = el('span', 'teacher-browse-hint', 'Browse privately · your class keeps working');
+  areaNavigation.append(browseHint);
   const endRound = button('End round', async () => {
     if (await confirmClassAction('Return class to the waiting room?', 'This ends the round. Your room stays connected for the next activity.', 'End round')) room.send('endRound');
   });
@@ -378,7 +429,19 @@ function teacherToolbar(
   let click: ReturnType<typeof relayClick> | undefined;
   let promptKey = '';
   let init = false;
+  let wasConnected = true;
+  function connectionChanged(connected: boolean) {
+    pause.disabled = endRound.disabled = !connected;
+    results.inert = !connected;
+    app.inert = showingLive && onLive && !connected;
+    if (!connected) {
+      joined.textContent = 'Reconnecting…';
+      launchSlot?.querySelector<HTMLButtonElement>('.teacher-launch-actions .control--primary')?.setAttribute('disabled', '');
+    } else if (!wasConnected) refreshLaunchSummary?.();
+    wasConnected = connected;
+  }
   function update(s: View) {
+    connectionChanged(true);
     const mode = s.classMode!;
     if (!mode.relay && click) { click.dispose(); click = undefined; }
     if (mode.mode !== 'rhythm-craft' || !mode.collective) {
@@ -392,11 +455,13 @@ function teacherToolbar(
         const savedView = sessionStorage.getItem(viewKey);
         if (!onLive && navigation?.type === 'reload' && savedView) showingLive = savedView === 'live';
       } catch { /* A fresh navigation starts in preparation without hijacking it. */ }
-      document.body.prepend(toolbar, results);
+      document.body.prepend(toolbar, areaNavigation, results);
       menu.open = false;
       init = true;
     } else if (joined.textContent === '0 joined' && s.roster?.length) menu.open = false;
-    joined.textContent = s.roster!.filter(seat => seat.connected !== false).length + ' online';
+    const connected = s.roster!.filter(seat => seat.connected !== false).length;
+    const offline = s.roster!.length - connected;
+    joined.textContent = connected + ' connected' + (offline ? ' · ' + offline + ' offline' : '');
     currentActivity.textContent = 'Students · ' + (mode.paused ? 'Eyes up' : mode.mode === 'lobby' ? 'Waiting room' : classActivities[mode.mode].name + (mode.collective || mode.mode === 'rhythm' ? ' · Live' : ' · Independent'));
     projectorState.textContent = 'Projector · ' + (mode.paused ? 'Eyes up' : mode.projectorDemo ? classActivities[mode.projectorDemo.activity].name + ' demo' : mode.mode === 'lobby' ? 'Join information' : mode.mode === 'rhythm' ? s.displaying === 'answer' ? 'Anonymous student response' : s.displaying === 'expected' ? 'Expected counts' : 'Rhythm' : mode.revealed ? 'Note answer' : classActivities[mode.mode].name);
     stopDemo.hidden = !mode.projectorDemo;
@@ -415,8 +480,13 @@ function teacherToolbar(
     liveHeading.hidden = onLive || !!mode.collective;
     notation.hidden = answered.hidden = summaryDetail.hidden = !mode.collective;
     list.hidden = mode.mode === 'rhythm';
-    if (!mode.collective && mode.mode !== 'rhythm') list.replaceChildren(...s.roster!.map(seat =>
-      el('li', '', seat.name + (seat.connected === false ? ' · Disconnected' : ''))));
+    if (!mode.collective && mode.mode !== 'rhythm') {
+      list.replaceChildren(...s.roster!.map(seat => el('li', 'teacher-seat teacher-seat--' + responseStatus(seat, s), seat.name + ' · ' +
+        (seat.connected === false ? 'Disconnected' : mode.mode === 'lobby' ? 'Connected'
+          : seat.readiness === 'loading' ? 'Loading activity'
+          : seat.readiness === 'choosing-range' ? 'Choosing range'
+          : seat.readiness === 'working' ? 'Working' : seat.readiness === 'ready' ? 'Ready' : 'Connected'))));
+    }
     joinInfo.textContent = mode.showJoin ? 'Hide join info' : 'Show join info';
     pause.textContent = 'Eyes up';
     projector.href = '/class/?room=' + code + '&display#' + s.projector;
@@ -449,6 +519,7 @@ function teacherToolbar(
         relay.phase === 'ready' ? relay.ready.includes(seat.name) ? 'Ready' : 'Getting ready' :
         relay.remaining.includes(seat.name) ? 'Still in' : 'Watching'))));
     } else if (mode.collective && mode.mode === 'rhythm-craft' && mode.rhythmCraft?.puzzle) {
+      summaryDetail.hidden = true;
       const roster = s.roster!;
       const craft = mode.rhythmCraft;
       const key = s.round + '/craft';
@@ -496,6 +567,7 @@ function teacherToolbar(
         (submittedCount ? ' · ' + solvedCount + ' solved' : '');
       list.replaceChildren();
       for (const seat of roster) {
+        if (!filters.matches(seat)) continue;
         const r = seat.response as RhythmCraftResult | undefined;
         let detail = 'Still working';
         if (r && typeof r === 'object') {
@@ -508,7 +580,7 @@ function teacherToolbar(
         list.append(
           el(
             'li',
-            '',
+            'teacher-seat teacher-seat--' + responseStatus(seat, s),
             seat.name +
               ' · ' +
               (seat.connected === false ? (seat.submitted ? detail + ' · ' : '') + 'Disconnected' : detail),
@@ -555,9 +627,10 @@ function teacherToolbar(
             ? r + (r === p.answer ? ' · Correct' : ' · Incorrect')
             : r && typeof r === 'object' && 'range' in r
               ? r.range + ' · ' + r.correct + '/' + r.attempts + ' correct'
-              : p
-                ? 'Still working'
-                : 'Awaiting result';
+              : seat.readiness === 'loading' ? 'Loading activity'
+                : seat.readiness === 'choosing-range' ? 'Choosing range'
+                : seat.readiness === 'ready' ? 'Ready'
+                : p ? 'Working' : 'Awaiting result';
         const rules = mode.notes?.rules;
         const goal = rules?.goal === 'target' && typeof r === 'object' && 'range' in r ? ' · Goal ' + r.correct + '/' + rules.target : '';
         const item = el('li', 'teacher-seat teacher-seat--' + responseStatus(seat, s), seat.name + ' · ' + (seat.connected === false ?
@@ -566,7 +639,7 @@ function teacherToolbar(
       }
     }
   }
-  return { toolbar, update, dispose() { disposeRhythm?.(); click?.dispose(); craftPlayer.stop(); document.removeEventListener('visibilitychange', stopCraftWhenHidden); window.removeEventListener('pagehide', craftPlayer.stop); document.body.classList.remove('teacher-mode'); delete document.body.dataset.teacherDelivery; launchSlot?.remove(); } };
+  return { toolbar, update, connectionChanged, dispose() { disposeRhythm?.(); click?.dispose(); craftPlayer.stop(); document.removeEventListener('visibilitychange', stopCraftWhenHidden); window.removeEventListener('pagehide', craftPlayer.stop); stopLaunchSummary?.(); stopLaunchSummary = refreshLaunchSummary = undefined; app.inert = false; areaNavigation.remove(); document.body.classList.remove('teacher-mode'); delete document.body.dataset.teacherDelivery; delete document.body.dataset.teacherActivity; launchSlot?.remove(); } };
 }
 
 const endedNoticeKey = 'tuno.class.ended-notice';
@@ -614,7 +687,8 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
   const mountOnce = () => {
     if (!mounted) {
       mounted = true;
-      void mount();
+      const round = room.state?.round;
+      void Promise.resolve(mount()).then(() => reportStudentStatus('ready', round));
     }
   };
   room.subscribe((event) => {
@@ -647,8 +721,9 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       return;
     }
     if (event.kind === 'notice') {
-      if (pendingLaunch) pendingLaunch.status.textContent = '';
+      if (pendingLaunch) { pendingLaunch.status.textContent = ''; pendingLaunch.control.disabled = !room.connected; }
       pendingLaunch = undefined;
+      teacher?.connectionChanged(room.connected);
       notice.hidden = false;
       notice.textContent = event.message;
       return;
@@ -669,6 +744,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       teacher ??= teacherToolbar(room, join, onLive);
       teacher.update(s);
       if (pendingLaunch && s.round !== pendingLaunch.round) {
+        pendingLaunch.control.disabled = false;
         const accepted = mode.mode === pendingLaunch.activity;
         pendingLaunch.status.textContent = accepted
           ? mode.collective || mode.mode === 'rhythm'

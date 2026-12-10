@@ -1,6 +1,6 @@
 # tUno Class Mode
 
-Select **Start class** on the tUno home page or at `/class`. Students can scan the room QR, follow the join link, or enter the code at `/join`. The room menu contains the QR, copy action and remembered lobby warm-up preference. The director can browse the suite while students practice notes for their instruments. **Practice notes while you wait** starts note-name practice with the student’s saved range. If a range is missing, the tuNotes picker opens at the known instrument’s presets or asks for an instrument. Choosing a range starts practice immediately.
+Select **Start class** on the tUno home page or at `/class`. Students can scan the room QR, follow the join link, or enter the code at `/join`. The room menu contains the QR, copy action and remembered lobby warm-up preference. The teacher can browse the suite while students practice notes for their instruments. The activity navigation stays above the panel in live and preparation views. Browsing is private: students keep their current activity until the teacher chooses **Start with class** or **Send to class**. **Practice notes while you wait** starts note-name practice with the student’s saved range. If a range is missing, the tuNotes picker opens at the known instrument’s presets or asks for an instrument. Choosing a range starts practice immediately.
 
 With a class open, configure an activity on the teacher’s device. Its teaching panel offers **Live together**, **Independent practice**, and **Demo on my screen** where supported. The room strip identifies what students are doing, what the projector shows, and what the teacher is preparing. Unsupported views explain that they run locally while the room stays connected.
 
@@ -8,7 +8,7 @@ With a class open, configure an activity on the teacher’s device. Its teaching
 
 **Demo on my screen** preserves local activity controls and changes no student screens. **Show demo on projector** sends a validated snapshot of the configured activity to the connected projector. This is an independent copy, not a mirror of the teacher’s subsequent taps or audio. Students keep their current round and accepted answers. Use **Return projector to class** in the room menu to restore the current activity. A new class launch also clears the demo. Demo payloads are sent only to the teacher and projector; students cannot control them. Sharing links and QR codes remains available under **Share link outside class**.
 
-**Eyes up** pauses student screens, the projector, and round countdowns. A teacher banner remains visible until **Resume class**. **Live class** opens response controls and filters; **Prepare next** keeps the current activity mounted while preparing another. The roster distinguishes correct, needs-review, working, received-score, and offline states. **End round** confirms the return to the waiting room. **End room** is separated at the bottom of the room menu and confirms disconnection; students may finish independent activities in place.
+**Eyes up** pauses student screens, the projector, and round countdowns. A teacher banner remains visible until **Resume class**. **Live class** opens response controls and filters; **Change exercise** keeps the current activity mounted while preparing another. The roster distinguishes loading, choosing a range, ready, working, received responses, and offline states. Connected means the device has a socket; it does not mean the student has finished setup. Readiness is scoped to the current round, resumes after reconnect, and is visible only to the teacher. Empty roster filters stay hidden. **End round** confirms the return to the waiting room. **End room** is separated at the bottom of the room menu and confirms disconnection; students may finish independent activities in place.
 
 On a separate display, open `/join`, enter the room code and choose **Projector**. **Open projector** still works from the teacher screen. A projector can display an assigned tool or its own demonstration, the current shared note, or the selected anonymous rhythm response. **Join info** brings the code and QR back on the board. The room menu on the teacher device also controls join information.
 
@@ -16,7 +16,9 @@ Open Uno234, choose the exercise to display, and select **Start a class room** b
 
 A student can submit any combination of blanks and allowed count symbols, including incorrect counts. The teacher can preview by nickname or draw randomly from submissions. **Show on projector** copies that private preview, including its rest and duration marks. **Return to rhythm** clears the display and **Reveal expected counts** shows the counting plan. Both actions leave submissions alone.
 
-A new room starts untimed. Later Uno234 rounds reuse the duration selected in that room, including Off. Open **Timer · Off** to choose a duration. **+30 sec** extends a running or expired countdown. At zero, students can still submit until **Close submissions**. Use **Prepare next** to change the vocabulary or preset (**Configure next round** in older standalone rooms). **Preview next rhythm** generates a private exercise while submissions remain open. **Launch next round** sends that exercise to everyone. After closure, **Launch next rhythm** also advances the class. The teacher roster grades each accepted answer using the same count, rest and duration rules as solo practice.
+Teacher Uno234 controls are grouped into **Responses**, **Projector**, and **Next exercise**. **Generate preview** changes only the private preview; **Start with class** sends that preview. Live note practice uses **Next note** to advance and omits solo pacing choices. Assigned independent note practice opens a compact summary with **Begin**.
+
+A new room starts untimed. Later Uno234 rounds reuse the duration selected in that room, including Off. Open **Timer · Off** to choose a duration. **+30 sec** extends a running or expired countdown. At zero, students can still submit until **Close submissions**. Use **Change exercise** to change the vocabulary or preset (**Configure next round** in older standalone rooms). **Generate preview** generates a private exercise while submissions remain open. **Start with class** sends that exercise to everyone. After closure, **Start next round** also advances the class. The teacher roster grades each accepted answer using the same count, rest and duration rules as solo practice.
 
 Class Mode uses the existing Worker route, SQLite binding, and room expiry. The Durable Object stores the current launch and pause state alongside the Uno234 data. Its round UUID identifies each launch, including repeated sends of the same game. Each participating page resumes one role-specific WebSocket. Independent practice runs locally. Pausing stores the remaining countdown duration and resuming creates a new deadline.
 
@@ -43,7 +45,9 @@ node classroom/class-actions-test.mjs
 node classroom/refinement-test.mjs
 node classroom/rhythm-craft-browser-test.mjs
 node classroom/teacher-ux-browser-test.mjs
+node classroom/teacher-clarity-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-ux-browser-test.mjs
+node classroom/teacher-clarity-browser-test.mjs
 ```
 
 The suite rehearsal checks independent browser profiles, the three range launches, Eyes up, reconnects, and live projection. Its screenshots are written to `screenshots/class-mode/`.

@@ -144,11 +144,16 @@ export class Room {
     return this.plan;
   }
   roster(s) {
-    const online = new Set(this.ctx.getWebSockets()
-      .filter(ws => ws.readyState === WebSocket.OPEN)
-      .map(ws => ws.deserializeAttachment().name));
+    const online = new Map();
+    const stages = ['loading', 'choosing-range', 'ready', 'working'];
+    for (const ws of this.ctx.getWebSockets().filter(ws => ws.readyState === WebSocket.OPEN)) {
+      const actor = ws.deserializeAttachment();
+      if (actor.role !== 'student') continue;
+      const status = actor.readiness?.round === s.round ? actor.readiness.status : 'loading';
+      if (!online.has(actor.name) || stages.indexOf(status) > stages.indexOf(online.get(actor.name))) online.set(actor.name, status);
+    }
     return this.query('SELECT name, answer, revision FROM seats ORDER BY name').map(({ name, answer, revision }) => {
-      const seat = { name, connected: online.has(name), submitted: answer === null ? 0 : 1 };
+      const seat = { name, connected: online.has(name), readiness: online.get(name), submitted: answer === null ? 0 : 1 };
       if (answer && s.collective) seat.response = JSON.parse(answer);
       if (answer && s.exercise) {
         const plan = this.countingPlan(s);
@@ -178,7 +183,7 @@ export class Room {
       prompt = actor.role === 'teacher' || s.revealed ? s.prompt : notation;
     }
     if (s.suite) common.classMode = {
-      supportsRelay: true, ...(s.relay ? { relay: relayView(s.relay, actor) } : {}),
+      supportsRelay: true, supportsStudentStatus: true, ...(s.relay ? { relay: relayView(s.relay, actor) } : {}),
       collective: s.collective, prompt, revealed: s.revealed,
       activeMs: s.startedAt ? (s.pausedAt ?? common.now) - s.startedAt - s.pauseTotal : 0,
       showJoin: !!s.showJoin, mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
@@ -289,6 +294,17 @@ export class Room {
         s = this.load(),
         a = ws.deserializeAttachment();
       requireValue(s && Date.now() < s.expires && cmd.round === s.round);
+      if (a.role === 'student' && cmd.action === 'studentStatus') {
+        requireValue(['loading', 'choosing-range', 'ready', 'working'].includes(cmd.status));
+        // Readiness belongs to this socket and round, and survives DO hibernation.
+        // It cannot change a range, exercise, response, or another student's status.
+        if (a.readiness?.round !== s.round || a.readiness.status !== cmd.status) {
+          a.readiness = { round: s.round, status: cmd.status };
+          ws.serializeAttachment(a);
+          this.broadcast(s, other => other.role === 'teacher');
+        }
+        return;
+      }
       if (cmd.action?.startsWith('relay')) {
         relayCommand(s, a, cmd, this.onlineStudents());
         this.save(s);

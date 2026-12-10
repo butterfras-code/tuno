@@ -412,7 +412,8 @@ body.teacher-mode:not([data-teacher-delivery='demo']) .start-split-toggle { bord
   body.teacher-mode #home:not(.is-playing) .notes-workspace:has(.teacher-launch-actions) > .notes-workspace-header { grid-column: 1 / -1; grid-row: 1; }
   body.teacher-mode #home:not(.is-playing) .notes-workspace:has(.teacher-launch-actions) > section:not([hidden]) { grid-column: 1; grid-row: 2; }
   body.teacher-mode #home:not(.is-playing) .notes-workspace:has(.teacher-launch-actions) > .class-launch { grid-column: 2; grid-row: 2; width: auto; margin: 1.25rem 1.25rem 1.25rem 0; align-self: start; }
-  body.teacher-mode #home .notes-workspace .teacher-delivery { display: grid; grid-template-columns: 1fr; }
+  body.teacher-mode #home .notes-workspace .teacher-delivery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.teacher-mode #home .notes-workspace .teacher-delivery .control { min-width: 0; padding: .45rem; font-size: .85rem; }
 }
 body.teacher-mode #home.is-playing > .notes-workspace { grid-template-rows: auto auto minmax(0, 1fr); }
 body.teacher-mode #home.is-playing .class-launch { padding: .35rem .65rem; margin: 0; border: 0; }
@@ -427,3 +428,28 @@ body.teacher-mode #home.is-playing .class-launch .teacher-launch-actions > .cont
 body.teacher-mode [hidden] { display: none !important; }
 body.teacher-mode .class-round-results .control { min-height: 44px; padding: .5rem .8rem; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-tint); color: var(--color-ink); font: inherit; cursor: pointer; }
 body.teacher-mode .class-round-results .control--primary { background: var(--color-accent); color: var(--color-surface); }
+
+/* Keep the familiar area navigation available in every teacher workspace. */
+.teacher-area-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; max-width: 70rem; margin: .75rem auto; padding-inline: 1rem; }
+.teacher-area-navigation .area-link { min-height: 48px; font-size: 1rem; padding: .25rem .7rem; gap: .4rem; border-radius: var(--radius-control); }
+.teacher-area-navigation img { width: 32px; height: 32px; flex-basis: 32px; }
+.teacher-area-navigation [aria-current='page'] { border-color: var(--color-accent); background: var(--color-tint); }
+.teacher-browse-hint { margin-left: auto; color: var(--color-muted); font-size: .8rem; }
+.teacher-launch-summary { margin: 0; font-size: .9rem; font-weight: 600; }
+body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'] .practice-mode-section { display: none; }
+.teacher-seat--getting-ready { border-inline-start: 4px solid var(--color-muted) !important; }
+.teacher-seat--ready { border-inline-start: 4px solid var(--color-teal) !important; }
+.class-student-instruction { padding: .75rem 1rem; background: var(--color-tint); border-radius: var(--radius-control); margin-block: 0 1rem; }
+.practice-view:not([data-screen='setup']) > .class-student-instruction { display: none; }
+.class-assigned-setup .preset-preview-scene, .class-assigned-setup .practice-mode-section { display: none; }
+.class-assigned-setup .preset-summary { margin-block: .75rem; }
+@media (min-width: 900px) and (max-height: 700px) {
+  body.teacher-mode #home { padding-top: .5rem; }
+  body.teacher-mode #home > .suite-header { margin-block: .25rem .5rem; }
+}
+@media (max-width: 650px) {
+  .teacher-area-navigation { margin-block: .5rem; gap: .35rem; padding-inline: .5rem; }
+  .teacher-area-navigation .area-link { flex: 1; flex-direction: row; min-height: 48px; font-size: .8rem; padding: .3rem; }
+  .teacher-area-navigation img { display: none; }
+  .teacher-browse-hint { flex-basis: 100%; margin: 0; font-size: .75rem; }
+}

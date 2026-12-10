@@ -132,7 +132,7 @@ try {
     await layouts(display,'winner');
     await btn(teacher, 'Rematch').click();
     await btn(a, 'I’m ready').waitFor();
-    await btn(teacher, 'Prepare next').click();
+    await btn(teacher, 'Change exercise').click();
     await launch('personal');
     for (const [p, instrument] of [[a,'clarinet'],[b,'trumpet']])
       assert.match(await p.locator('.class-relay p').first().innerText(), new RegExp(instrument,'i'));

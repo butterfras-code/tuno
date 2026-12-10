@@ -139,6 +139,7 @@ try {
   await button(teacher, 'Options').click();
   assert.equal(await teacher.locator('.teacher-capability').count(), 1);
   await button(teacher, 'Practice').click();
+  await button(teacher, 'Independent practice').click();
   await button(teacher, 'Correct Only').click();
   assert.equal((await state(a)).classMode.mode, 'lobby');
   await button(teacher, 'Choose Notes').click();
@@ -160,10 +161,10 @@ try {
   assert.equal(sentPractice.ranges[0].showKeySignature, true);
   assert.equal(await a.locator('.practice-view .preset-name:visible').textContent(), 'Violin — Big 5: D');
   assert((await a.locator('.practice-view .endpoint-staff .key-accidental').count()) > 0);
-  assert.equal(await button(a, 'Correct Only').getAttribute('aria-pressed'), 'true');
+  assert.equal(await a.locator('.practice-mode-section button[aria-label="Correct Only"]:not(.challenge-correct-only)').getAttribute('aria-pressed'), 'true');
   await projector.getByRole('heading', {name:'tuNotes Practice',exact:true}).waitFor();
   assert.equal((await state(projector)).roster, undefined);
-  await button(a, 'Start Practice').click();
+  await button(a, 'Begin').click();
   if (sentPractice.intro) await a.locator('.preview-start').click();
   await playing(a).getByRole('heading', { name: sentPractice.ranges[0].source.name, exact: true }).waitFor();
   await button(teacher, 'Eyes up').click();
@@ -175,7 +176,7 @@ try {
   await send.click();
   await teacher.getByText('Sent to class (your range).', { exact: true }).waitFor();
   await b.getByRole('heading', { name: 'tuNotes Challenge', exact: true }).waitFor();
-  await button(b, 'Start Challenge').waitFor();
+  await button(b, 'Begin').waitFor();
   const personalName = await b.evaluate(
     () => JSON.parse(localStorage.getItem('tunotes:class-personal-range')).source.name,
   );
@@ -188,7 +189,7 @@ try {
   await teacher.getByText('Sent to class (student ranges).', { exact: true }).waitFor();
   await b.waitForURL((url) => url.pathname === '/notes/' && url.searchParams.get('launch') !== assignedChallengeRound);
   await b.getByRole('heading', { name: 'tuNotes Challenge', exact: true }).waitFor();
-  await button(b, 'Start Challenge').waitFor();
+  await button(b, 'Begin').waitFor();
   assert.equal(await b.locator('.practice-view .preset-name:visible').textContent(), personalName);
   await teacher.goto(base + '/tune/');
   for (const [tool, label] of [
@@ -412,7 +413,7 @@ try {
   assert(Math.abs(resumed.deadline - resumed.now - remaining) < 200);
   assert.equal(resumed.name, names[0]);
   await button(teacher, 'Close submissions').click();
-  await button(teacher, 'Launch next rhythm').click();
+  await button(teacher, 'Start next round').click();
   await teacher.getByText('0 of 3 submitted', { exact: true }).waitFor();
   // Sending a replacement from another suite page needs explicit closure while work is open.
   await teacher.goto(base + '/notes/?game=yard-guard');

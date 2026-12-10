@@ -1,5 +1,5 @@
 import { startWithClass, setClassActivity } from '../../shared/classroom/suite.ts';
-import { activeRoom } from '../../shared/classroom/connection.ts';
+import { activeRoom, reportStudentStatus } from '../../shared/classroom/connection.ts';
 import { arcadeAdapters, type GameNotes } from './arcade-sharing.ts';
 import { isNotesArcadeActivity, classActivities, type ClassActivity } from '../../shared/classroom/activities.ts';
 import { captureYardRange, yardAdapter } from './yard-sharing.ts';
@@ -37,6 +37,7 @@ import type { NotesSession } from './persistence/session.ts';
 import { savingNotice } from './ui/saving-notice.ts';
 
 export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesActivity> = {kind:'none'}) {
+  const mountingRoom = activeRoom(), mountingRound = mountingRoom?.state?.round;
   if (linked.kind === 'error') { root.append(sharedActivityNotice(linked,notesAdapter)); return () => {}; }
   let session: NotesSession | undefined;
   const suspend = () => { void session?.store.flush(); };
@@ -46,7 +47,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   let locks: LockManager | undefined;
   try { storage = window.localStorage; locks = navigator.locks; } catch { /* Safe memory-only fallback. */ }
   session = await connectNotesStore(storage, locks);
-  if (!root.isConnected) {
+  if (!root.isConnected || mountingRoom?.role !== 'teacher' && mountingRoom && (mountingRoom.ended || mountingRoom.state?.round !== mountingRound)) {
     session.close(); window.removeEventListener('pagehide', suspend); document.removeEventListener('freeze', suspend);
     return () => {};
   }
@@ -65,6 +66,15 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     const stopWatching = onUnmount(home, dispose);
     return () => { stopWatching(); dispose(); home.remove(); };
   };
+  let cancelledMount = false;
+  const cancelled = () => {
+    if (cancelledMount) return true;
+    if (!mountingRoom || mountingRoom.role === 'teacher' || !mountingRoom.ended && mountingRoom.state?.round === mountingRound) return false;
+    cancelledMount = true;
+    home.remove(); session.close();
+    window.removeEventListener('pagehide', suspend); document.removeEventListener('freeze', suspend);
+    return true;
+  };
   const arcade = new URLSearchParams(location.search).get('game');
   const room = activeRoom();
   const mode = room && room.role !== 'teacher' ? room.state?.classMode : undefined;
@@ -79,6 +89,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   async function studentRange(name: string) {
     let range = personalRange(session!.store);
     if (!range) {
+      reportStudentStatus('choosing-range', mountingRound);
       root.append(home);
       range = await new Promise<RangeSelection>(resolve => home.append(chooseClassRange(session!.store,'Open '+name,resolve,!!mode?.collective)));
     }
@@ -109,12 +120,14 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
         if (personal) range = { source: personal.source, notes: personal.pool, input: 'names' };
       }
     }
+    if (cancelled()) return () => {};
     root.append(home);
     return cleanup(classHotDog(home, room, range));
   }
   if ((mode?.mode === 'practice' || mode?.mode === 'challenge') && mode.notes) {
     const name = mode.mode === 'practice' ? 'tuNotes Practice' : 'tuNotes Challenge';
     const range = await launchRange(mode.notes.ranges[0]!,name);
+    if (cancelled()) return () => {};
     if (mode.collective && room) {
       root.append(home);
       return cleanup(classRound(home,room,range));
@@ -122,6 +135,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     const practice = practiceView(session.store,true);
     practice.setActivity(mode.mode);
     practice.loadActivity({...mode.notes, ...(room?.role === 'projector' ? {intro: false} : {}), ranges:[range]});
+    if (room?.role === 'student') practice.classAssignment(mode.rangePolicy === 'assigned');
     document.title = name;
     const workspace = el('div','notes-workspace'), section = el('section');
     const source = el('div','notes-workspace-header',(room?.role === 'projector' || mode.rangePolicy === 'assigned' ? 'Teacher’s range' : 'Your range') + ' · ' + range.source.name + ' · ' + range.source.range.join('–'));
@@ -161,6 +175,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
           settings = personalize(settings,await studentRange(name));
       }
       if (settings) store.beginSharedSession();
+      if (cancelled()) return;
       const game = create(settings);
       setClassActivity(id,game.capture, { host: game.node, endDemo: game.endDemo, demo: () => game.node.querySelector<HTMLButtonElement>('.start-split-main')?.click() });
       header.append(shareControl(adapter,game.capture));
@@ -192,6 +207,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
         game = await open(arcade,arcadeAdapters[arcade],yardSweeperView);
         break;
     }
+    if (cancelled()) { game?.dispose(); return () => {}; }
     if (!game) { home.replaceChildren(header,footer); root.append(home); return cleanup(()=>{}); }
     const activeGame = game;
     const back = header.querySelector('a')!;
@@ -222,7 +238,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   let selection = 0;
   let activityIndex = 0;
   function updateClassAction() {
-    setClassActivity(current === 0 ? 'practice' : current === 1 ? 'challenge' : null, practice.captureActivity, { host: workspace, demo: practice.startDemo, endDemo: practice.endDemo });
+    setClassActivity(current === 0 ? 'practice' : current === 1 ? 'challenge' : null, practice.captureActivity, { host: workspace, demo: practice.startDemo, endDemo: practice.endDemo, commit: practice.rememberClassSetup });
   }
   updateClassAction();
   const links = ['Practice','Challenge','Multi Player','Options'].map((label,index) => {

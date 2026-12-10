@@ -60,10 +60,10 @@ try {
  await teacher.waitForFunction(() => roomView.classMode.warmup === false);
  assert.notEqual(await teacher.locator('.practice-view').getAttribute('data-screen'),'setup','Room updates interrupted the local demo');
  await layout(teacher,'local-demo');
- await button(teacher,'Prepare next').click();
+ await button(teacher,'Change exercise').click();
  await teacher.locator('.practice-view[data-screen=setup]').waitFor();
  await teacher.goto(base+'/notes/');
- await button(teacher,'Start live round').click();await layout(teacher,'launch-confirmation');await confirm(teacher);
+ await button(teacher,'Start with class').click();await layout(teacher,'launch-confirmation');await confirm(teacher);
  await a.locator('.class-note-round').waitFor();await b.locator('.class-note-round').waitFor();
  const live=(await state(teacher)).round;
  await a.evaluate(()=>roomSocket.send(JSON.stringify({action:'noteAnswer',round:roomView.round,prompt:roomView.classMode.prompt.id,answer:'C'})));
@@ -83,7 +83,7 @@ try {
  await layout(teacher,'live-notes');
  await button(teacher,'Offline · 3').click();assert.equal(await teacher.locator('.class-round-results li:visible').count(),3);
  await button(teacher,'All · 24').click();
- await button(teacher,'Prepare next').click();
+ await button(teacher,'Change exercise').click();
  await button(teacher,'Demo on my screen').click();
  await button(teacher,'Show demo on projector').click();
  await projector.locator('.class-demo-display').waitFor();
@@ -100,10 +100,10 @@ try {
  await teacher.locator('.suite-menu summary').click();await button(teacher,'Return projector to class').click();
  await projector.waitForFunction(()=>!document.querySelector('.class-demo-display'));
  await teacher.goto(base+'/rhythm/');
- await button(teacher,'Start live round').click();await confirm(teacher);
+ await button(teacher,'Start with class').click();await confirm(teacher);
  await teacher.waitForURL('**/rhythm/?room=*&host');await teacher.locator('.teacher-toolbar').waitFor();
  await layout(teacher,'live-rhythm');
- await button(teacher,'Prepare next').click();
+ await button(teacher,'Change exercise').click();
  assert.equal(await teacher.locator('.shared-activity-notice:visible').count(),0);
  assert.equal(await button(teacher,'Use settings for next round').count(),0);
  await button(teacher,'Live class').click();await teacher.locator('.class-room-embedded').waitFor();
@@ -114,7 +114,7 @@ try {
  await teacher.getByLabel('Board size').selectOption('Medium');
  await button(teacher,'Live class').click();await teacher.locator('.class-room-embedded .teacher-toolbar').waitFor();
  await layout(teacher,'native-from-notes');
- await button(teacher,'Prepare next').click();assert.equal(await teacher.getByLabel('Board size').inputValue(),'Medium');
+ await button(teacher,'Change exercise').click();assert.equal(await teacher.getByLabel('Board size').inputValue(),'Medium');
  await teacher.goto(base+'/notes/?game=hot-dog');
  await button(teacher,'Whole-class relay').waitFor();
  assert.equal(await teacher.locator('.relay-quick').isVisible(),false);
@@ -123,7 +123,7 @@ try {
  await teacher.waitForFunction(()=>!!roomView.classMode.relay);
  await teacher.goto(base+'/rhythm/');await teacher.locator('.class-launch').waitFor();
  assert(await teacher.locator('#app').isVisible(),'Live relay hijacked preparation');
- await teacher.goto(base+'/rhythm/?game=rhythm-craft');await teacher.getByText(/This view is for your device/).waitFor();
+ await teacher.goto(base+'/rhythm/?game=rhythm-craft');await teacher.locator('.class-launch').waitFor();assert.equal(await button(teacher,'Live together').getAttribute('aria-pressed'),'true');
  await layout(teacher,'unsupported');
  await teacher.goto(base+'/tempo/');await teacher.locator('.class-launch').waitFor();await layout(teacher,'tools');
  assert.deepEqual(errors,[]);

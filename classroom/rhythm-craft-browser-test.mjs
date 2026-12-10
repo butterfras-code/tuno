@@ -234,7 +234,7 @@ try {
     studentA.goto(joinUrl),
     studentB.goto(joinUrl),
   ]);
-  await teacher.getByText('2 joined', { exact: true }).waitFor();
+  await teacher.getByText('2 connected', { exact: true }).waitFor();
 
   // Teacher navigates to Rhythm Craft and configures Uno3 via preset picker + listening controls
   await teacher.goto(base + '/rhythm/?game=rhythm-craft');
@@ -254,9 +254,9 @@ try {
   await teacher.getByLabel('Tempo (BPM)').dispatchEvent('change');
 
   // Scenario 1: Start Round with Class -> teacher & projector open workspace; students start at Build choice
-  assert.equal(await btn(teacher, 'Send to class').locator('.class-action-hint').textContent(), 'Solo practice');
-  assert.equal(await btn(teacher, 'Start round with class').locator('.class-action-hint').textContent(), 'Shared puzzle · scores');
-  await btn(teacher, 'Start round with class').click();
+  assert.equal(await btn(teacher, 'Live together').getAttribute('aria-pressed'), 'true');
+  assert.match(await teacher.locator('.teacher-launch-description').innerText(), /shared puzzle/);
+  await btn(teacher, 'Start with class').click();
   await btn(teacher, 'Start round').click();
 
   await teacher.locator('.class-craft-blueprint .rc-blueprint-svg').waitFor();
@@ -417,13 +417,14 @@ try {
 
   // Teacher ends round -> everyone returns to lobby cleanly
   await btn(teacher, 'End round').click();
+  await teacher.locator('dialog.class-confirm[open] .control--primary').click();
   for (const p of [studentA, studentB, lateC]) {
     await p.waitForURL(url => url.pathname === '/class/');
   }
   await projector.waitForURL(url => url.pathname === '/class/');
 
   // Scenario 3: Send to class -> shared config, independent puzzles, solo localStorage preserved
-  await btn(teacher, 'Prepare next').click();
+  await btn(teacher, 'Change exercise').click();
   await btn(teacher, 'Change level').click();
   const presetDialog2 = teacher.locator('#rc-preset-dialog');
   await presetDialog2.waitFor();
@@ -434,7 +435,9 @@ try {
   await teacher.getByLabel('Tempo (BPM)').fill('112');
   await teacher.getByLabel('Tempo (BPM)').dispatchEvent('change');
 
+  await btn(teacher, 'Independent practice').click();
   await btn(teacher, 'Send to class').click();
+  await btn(teacher, 'Send activity').click();
   for (const p of [studentA, studentB]) {
     await p.waitForURL(url => url.searchParams.get('game') === 'rhythm-craft' && url.searchParams.has('launch'));
     await enterClassroomBuild(p, 'food', false);
@@ -478,9 +481,9 @@ try {
   await btn(teacher, 'Start class').click();
   const join2 = await teacher.locator('.suite-menu-body a').getAttribute('href');
   await studentB.goto(join2);
-  await teacher.getByText('1 joined', { exact: true }).waitFor();
+  await teacher.getByText('1 connected', { exact: true }).waitFor();
   await teacher.goto(base + '/rhythm/?game=rhythm-craft');
-  await btn(teacher, 'Start round with class').click();
+  await btn(teacher, 'Start with class').click();
   await btn(teacher, 'Start round').click();
 
   await studentB.waitForURL(url => url.searchParams.get('game') === 'rhythm-craft' && url.searchParams.has('launch'));

@@ -176,7 +176,7 @@ try {
   const acceptedBeforeSettings = (await view(a)).accepted;
   const personalKey = 'tuno.rhythm-walk.preferences.v1';
   const personalBefore = await host.evaluate(key=>localStorage.getItem(key),personalKey);
-  await btn(host,'Prepare next').click();
+  await btn(host,'Change exercise').click();
   await host.getByRole('link', {name:'Settings', exact:true}).click();
   await host.locator('[data-counting-style=te]').check();
   await btn(host, 'Live class').click();
@@ -226,7 +226,7 @@ try {
   await wait(projector, () => roomView.projected.kind === 'rhythm');
   await host.reload();
   await wait(host, () => window.roomView?.roster.length === 4);
-  await btn(host, 'Launch next rhythm').click();
+  await btn(host, 'Start next round').click();
   for (const p of [host, ...students, projector])
     await wait(p, (id) => roomView.round !== id && roomView.open, first.round);
   assert.equal((await view(projector)).projected.kind, 'rhythm');
@@ -267,7 +267,7 @@ try {
   await btn(host, 'Close submissions').click();
   await btn(host,'Reveal expected counts').click();
   await projector.locator('.count-slot').filter({hasText:/^te$/}).first().waitFor();
-  await btn(host,'Launch next rhythm').click();
+  await btn(host,'Start next round').click();
   await wait(a,id => roomView.round !== id && roomView.open,second.round);
   assert.equal((await view(a)).deadline,null);
   await host.locator('summary').filter({hasText:'Room '+code}).click();
