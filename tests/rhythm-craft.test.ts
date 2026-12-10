@@ -74,10 +74,17 @@ import {
   adjacentTiePairs,
   attachArticulation,
   attachDot,
+  attachDotResolving,
   attachDynamic,
   attachTie,
+  moveArticulation,
+  moveDot,
+  moveDynamic,
   moveEvent,
+  moveOrSwapEvent,
+  moveTie,
   placeEvent,
+  placeOrReplaceEvent,
   removeDot,
   removeEvent,
   removeTie,
@@ -949,4 +956,375 @@ test('craftConfigToGeneration and craftConfigFromGeneration round-trip presets a
   assert.equal(customCfg.generation?.ingredients.includes('triplet-eighth'), false);
   assert.equal(customCfg.generation?.ingredients.includes('dotted-quarter-rest'), false);
   assert.deepEqual(sanitizeSoloCraftConfig(customCfg), customCfg);
+});
+
+function buildEditingPuzzle(): CraftPuzzle {
+  const customScore = score([
+    {
+      meter: [4, 4],
+      notes: [
+        note('quarter', { dots: 1 }),
+        note('eighth'),
+        note('quarter'),
+        note('quarter'),
+      ],
+    },
+    {
+      meter: [4, 4],
+      notes: [
+        note('half'),
+        note('quarter', { kind: 'rest' }),
+        note('quarter'),
+      ],
+    },
+  ]);
+  return {
+    id: 'test-editing',
+    config: defaultCraftConfig(),
+    score: customScore,
+    meter: '4/4',
+    expressions: {},
+    pieces: [
+      { key: 'note:whole', category: 'note', count: 1 },
+      { key: 'note:half', category: 'note', count: 2 },
+      { key: 'note:quarter', category: 'note', count: 5 },
+      { key: 'note:eighth', category: 'note', count: 2 },
+      { key: 'note:16th', category: 'note', count: 2 },
+      { key: 'rest:quarter', category: 'rest', count: 2 },
+      { key: 'mod:dot', category: 'modifier', count: 1 },
+      { key: 'mod:tie', category: 'modifier', count: 1 },
+      { key: 'dyn:p', category: 'expression', count: 1 },
+      { key: 'dyn:mf', category: 'expression', count: 1 },
+      { key: 'dyn:f', category: 'expression', count: 1 },
+      { key: 'art:accent', category: 'expression', count: 1 },
+      { key: 'art:staccato', category: 'expression', count: 1 },
+    ],
+    reward: { structure: 12, detail: 2, connectors: 2, decor: 5 },
+    snapStep: fraction(1, 16),
+  };
+}
+
+function assertInventoryConserved(puzzle: CraftPuzzle, ws: WorkspaceState) {
+  const rem = remainingPieceCounts(puzzle, ws);
+  for (const [k, count] of Object.entries(rem)) {
+    assert.ok(count >= 0, `Remaining count for ${k} must never go negative (got ${count})`);
+  }
+  let cleared = ws;
+  for (const ev of ws.events) {
+    cleared = must(removeEvent(cleared, ev.id));
+  }
+  const restored = remainingPieceCounts(puzzle, cleared);
+  for (const spec of puzzle.pieces) {
+    assert.equal(restored[spec.key], spec.count, `Restored count for ${spec.key}`);
+  }
+}
+
+test('placeOrReplaceEvent handles no-ops, compatible treatment retention, tie survival, and multi-overlap cleanup', () => {
+  const puzzle = buildEditingPuzzle();
+  let ws = createEmptyWorkspace();
+
+  // Empty placement
+  const p0 = placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(0));
+  assert.equal(p0.ok, true);
+  assert.equal(p0.ok && p0.changed, true);
+  assert.equal(p0.ok && p0.mode, 'place');
+  ws = must(p0);
+  const q1Id = ws.events[0]!.id;
+
+  // Same-type placement at same spot is a no-op
+  const noop = placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(0));
+  assert.equal(noop.ok, true);
+  assert.equal(noop.ok && noop.changed, false);
+
+  // Place quarter at 1/4 tied to q1, and quarter at 1/2 with mf + staccato
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(1, 4)));
+  const q2Id = ws.events[1]!.id;
+  ws = must(attachTie(ws, puzzle, q1Id, q2Id));
+  ws = must(attachDynamic(ws, puzzle, q2Id, 'mf'));
+  ws = must(attachArticulation(ws, puzzle, q2Id, 'staccato'));
+
+  // Replace q2 (quarter) with eighth: staccato is <= quarter so BOTH dynamic and staccato stay, AND incoming tie q1->q2 survives!
+  const q2ToEighth = placeOrReplaceEvent(ws, puzzle, 'note', 'eighth', 0, fraction(1, 4));
+  assert.equal(q2ToEighth.ok, true);
+  assert.equal(q2ToEighth.ok && q2ToEighth.changed, true);
+  assert.equal(q2ToEighth.ok && q2ToEighth.mode, 'replace');
+  ws = must(q2ToEighth);
+  const updatedQ2 = ws.events.find(e => e.id === q2Id)!;
+  assert.equal(updatedQ2.type, 'eighth');
+  assert.equal(updatedQ2.dynamic, 'mf');
+  assert.equal(updatedQ2.articulation, 'staccato');
+  assert.equal(ws.ties.length, 1, 'Incoming tie survives when start remains contiguous');
+
+  // Replace updatedQ2 (eighth) with half: keeps mf, strips incompatible staccato, keeps incoming tie q1->updatedQ2
+  const eighthToHalf = placeOrReplaceEvent(ws, puzzle, 'note', 'half', 0, fraction(1, 4));
+  assert.equal(eighthToHalf.ok, true);
+  assert.equal(eighthToHalf.ok && eighthToHalf.detail?.removedMarks[0]?.mark, 'articulation');
+  assert.ok(eighthToHalf.ok && eighthToHalf.detail?.returnedLabels.includes('staccato'));
+  ws = must(eighthToHalf);
+  const halfUpdated = ws.events.find(e => e.id === q2Id)!;
+  assert.equal(halfUpdated.type, 'half');
+  assert.equal(halfUpdated.dynamic, 'mf');
+  assert.equal(halfUpdated.articulation, undefined);
+  assert.equal(ws.ties.length, 1);
+
+  // Replace note with rest returns dynamic & tie cleanly
+  const noteToRest = placeOrReplaceEvent(ws, puzzle, 'rest', 'quarter', 0, fraction(1, 4));
+  assert.equal(noteToRest.ok, true);
+  assert.equal(noteToRest.ok && noteToRest.mode, 'replace');
+  assert.ok(noteToRest.ok && noteToRest.detail?.returnedLabels.includes('mf'));
+  assert.ok(noteToRest.ok && noteToRest.detail?.returnedLabels.includes('tie'));
+  ws = must(noteToRest);
+  assert.equal(ws.ties.length, 0);
+
+  // Replace note having dot & accent with half strips dot & keeps accent
+  ws = must(attachDotResolving(ws, puzzle, q1Id));
+  ws = must(attachArticulation(ws, puzzle, q1Id, 'accent'));
+  const dottedToHalf = placeOrReplaceEvent(ws, puzzle, 'note', 'half', 0, fraction(0));
+  assert.equal(dottedToHalf.ok, true);
+  assert.deepEqual(dottedToHalf.ok && dottedToHalf.detail?.removedEventIds.length, 2);
+  assert.ok(dottedToHalf.ok && dottedToHalf.detail?.returnedLabels.includes('dot'));
+  assert.ok(dottedToHalf.ok && dottedToHalf.detail?.returnedLabels.includes('Quarter Note'));
+  assert.ok(dottedToHalf.ok && dottedToHalf.detail?.returnedLabels.includes('Quarter Rest'));
+  ws = must(dottedToHalf);
+  const q1AsHalf = ws.events.find(e => e.id === q1Id)!;
+  assert.equal(q1AsHalf.type, 'half');
+  assert.equal(q1AsHalf.dots, 0);
+  assert.equal(q1AsHalf.articulation, 'accent');
+
+  // Overlapping two notes with a wider note reports both in removedEventIds & returnedLabels
+  let wideWs = createEmptyWorkspace();
+  wideWs = must(placeOrReplaceEvent(wideWs, puzzle, 'note', 'quarter', 1, fraction(0)));
+  wideWs = must(placeOrReplaceEvent(wideWs, puzzle, 'note', 'quarter', 1, fraction(1, 4)));
+  const idA = wideWs.events[0]!.id;
+  const idB = wideWs.events[1]!.id;
+  const wideRes = placeOrReplaceEvent(wideWs, puzzle, 'note', 'half', 1, fraction(0));
+  assert.equal(wideRes.ok, true);
+  assert.deepEqual(wideRes.ok && wideRes.detail?.removedEventIds, [idA, idB]);
+  assert.deepEqual(wideRes.ok && wideRes.detail?.returnedLabels, ['Quarter Note', 'Quarter Note']);
+  wideWs = must(wideRes);
+  assert.equal(wideWs.events.length, 1);
+
+  assertInventoryConserved(puzzle, ws);
+  assertInventoryConserved(puzzle, wideWs);
+});
+
+test('moveOrSwapEvent supports self-nudging, same-duration swaps, adjacent flips, and conflict cleanup', () => {
+  const puzzle = buildEditingPuzzle();
+  let ws = createEmptyWorkspace();
+
+  // Self-overlap nudge: Half note at 0 -> Beat 2 (1/4)
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'half', 0, fraction(0)));
+  const hId = ws.events[0]!.id;
+  const sameSpot = moveOrSwapEvent(ws, puzzle, hId, 0, fraction(0));
+  assert.equal(sameSpot.ok, true);
+  assert.equal(sameSpot.ok && sameSpot.changed, false);
+
+  ws = must(moveOrSwapEvent(ws, puzzle, hId, 0, fraction(1, 4)));
+  assert.deepEqual(ws.events.find(e => e.id === hId)!.start, fraction(1, 4));
+  ws = must(moveOrSwapEvent(ws, puzzle, hId, 0, fraction(0)));
+
+  // Adjacent flip: [Half at 0][Quarter at 1/2][Quarter at 3/4] -> flip Half & first Quarter leaving Beat 4 untouched
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(1, 2)));
+  const q1Id = ws.events[1]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(3, 4)));
+  const q2Id = ws.events[2]!.id;
+
+  const flipHover = moveOrSwapEvent(ws, puzzle, hId, 0, fraction(1, 2), q1Id);
+  assert.equal(flipHover.ok, true);
+  assert.equal(flipHover.ok && flipHover.mode, 'swap');
+  ws = must(flipHover);
+  assert.deepEqual(ws.events.find(e => e.id === q1Id)!.start, fraction(0));
+  assert.deepEqual(ws.events.find(e => e.id === hId)!.start, fraction(1, 4));
+  assert.deepEqual(ws.events.find(e => e.id === q2Id)!.start, fraction(3, 4));
+
+  // Nudge flip back: move Half from 1/4 to 0 -> flips [Q][H][Q] -> [H][Q][Q]
+  const flipNudge = moveOrSwapEvent(ws, puzzle, hId, 0, fraction(0));
+  assert.equal(flipNudge.ok, true);
+  assert.equal(flipNudge.ok && flipNudge.mode, 'swap');
+  ws = must(flipNudge);
+  assert.deepEqual(ws.events.find(e => e.id === hId)!.start, fraction(0));
+  assert.deepEqual(ws.events.find(e => e.id === q1Id)!.start, fraction(1, 2));
+  assert.deepEqual(ws.events.find(e => e.id === q2Id)!.start, fraction(3, 4));
+
+  // Same-duration swap across measures even when palette remaining for rest:quarter / note:quarter is low/0
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'rest', 'quarter', 1, fraction(0)));
+  const rId = ws.events.find(e => e.kind === 'rest')!.id;
+  const crossSwap = moveOrSwapEvent(ws, puzzle, q1Id, 1, fraction(0), rId);
+  assert.equal(crossSwap.ok, true);
+  assert.equal(crossSwap.ok && crossSwap.mode, 'swap');
+  ws = must(crossSwap);
+  assert.equal(ws.events.find(e => e.id === q1Id)!.measure, 1);
+  assert.deepEqual(ws.events.find(e => e.id === q1Id)!.start, fraction(0));
+  assert.equal(ws.events.find(e => e.id === rId)!.measure, 0);
+  assert.deepEqual(ws.events.find(e => e.id === rId)!.start, fraction(1, 2));
+
+  // Non-swappable collision removes collided piece(s) and reports them
+  const collideRes = moveOrSwapEvent(ws, puzzle, hId, 0, fraction(1, 2));
+  assert.equal(collideRes.ok, true);
+  assert.equal(collideRes.ok && collideRes.mode, 'replace');
+  assert.deepEqual(collideRes.ok && collideRes.detail?.removedEventIds, [rId, q2Id]);
+  ws = must(collideRes);
+  assert.equal(ws.events.filter(e => e.measure === 0).length, 1);
+
+  assertInventoryConserved(puzzle, ws);
+});
+
+test('attachDotResolving and moveDot handle full-bar compaction, sparse bars, staccato conflicts, and cross-bar moves', () => {
+  const puzzle = buildEditingPuzzle();
+
+  // Full bar: [Q.][Q][E][Q] with palette mod:dot === 0 -> moveDot Q1 -> Q2 compacts cleanly to [Q][Q.][E][Q]
+  let ws = createEmptyWorkspace();
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(0)));
+  const q1 = ws.events[0]!.id;
+  ws = must(attachDotResolving(ws, puzzle, q1));
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(3, 8)));
+  const q2 = ws.events[1]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'eighth', 0, fraction(5, 8)));
+  const e3 = ws.events[2]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(3, 4)));
+  const q4 = ws.events[3]!.id;
+
+  assert.equal(remainingPieceCounts(puzzle, ws)['mod:dot'], 0);
+  const moveRight = moveDot(ws, puzzle, q1, q2);
+  assert.equal(moveRight.ok, true);
+  assert.equal(moveRight.ok && moveRight.mode, 'move');
+  ws = must(moveRight);
+  assert.equal(ws.events.find(e => e.id === q1)!.dots, 0);
+  assert.equal(ws.events.find(e => e.id === q2)!.dots, 1);
+  assert.deepEqual(ws.events.find(e => e.id === q2)!.start, fraction(1, 4));
+  assert.deepEqual(ws.events.find(e => e.id === e3)!.start, fraction(5, 8));
+  assert.deepEqual(ws.events.find(e => e.id === q4)!.start, fraction(3, 4));
+
+  // Right-to-left: [Q][Q.][E][Q] -> [Q.][Q][E][Q]
+  const moveLeft = moveDot(ws, puzzle, q2, q1);
+  assert.equal(moveLeft.ok, true);
+  ws = must(moveLeft);
+  assert.equal(ws.events.find(e => e.id === q1)!.dots, 1);
+  assert.equal(ws.events.find(e => e.id === q2)!.dots, 0);
+  assert.deepEqual(ws.events.find(e => e.id === q2)!.start, fraction(3, 8));
+
+  // Sparse bar: [Q. at 0][gap][Q at 1/2] keeps Q2 anchored at 1/2
+  let sparseWs = createEmptyWorkspace();
+  sparseWs = must(placeOrReplaceEvent(sparseWs, puzzle, 'note', 'quarter', 0, fraction(0)));
+  const sq1 = sparseWs.events[0]!.id;
+  sparseWs = must(attachDotResolving(sparseWs, puzzle, sq1));
+  sparseWs = must(placeOrReplaceEvent(sparseWs, puzzle, 'note', 'quarter', 0, fraction(1, 2)));
+  const sq2 = sparseWs.events[1]!.id;
+  sparseWs = must(moveDot(sparseWs, puzzle, sq1, sq2));
+  assert.equal(sparseWs.events.find(e => e.id === sq2)!.dots, 1);
+  assert.deepEqual(sparseWs.events.find(e => e.id === sq2)!.start, fraction(1, 2));
+
+  // attachDotResolving strips staccato on quarter note & bumps direct neighbor on barline overflow leaving later note anchored
+  let conflictWs = createEmptyWorkspace();
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', 'half', 0, fraction(0)));
+  const ch = conflictWs.events[0]!.id;
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', 'quarter', 0, fraction(1, 2)));
+  const cq = conflictWs.events[1]!.id;
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', 'quarter', 0, fraction(3, 4)));
+  const cqLast = conflictWs.events[2]!.id;
+  const overflowDot = attachDotResolving(conflictWs, puzzle, ch);
+  assert.equal(overflowDot.ok, true);
+  assert.equal(overflowDot.ok && overflowDot.mode, 'replace');
+  assert.deepEqual(overflowDot.ok && overflowDot.detail?.removedEventIds, [cq]);
+  conflictWs = must(overflowDot);
+  assert.equal(conflictWs.events.find(e => e.id === cq), undefined);
+  assert.deepEqual(conflictWs.events.find(e => e.id === cqLast)!.start, fraction(3, 4));
+
+  // Cross-measure moveDot onto staccato quarter strips staccato cleanly
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', 'quarter', 1, fraction(0)));
+  const m2q = conflictWs.events.find(e => e.measure === 1)!.id;
+  conflictWs = must(attachArticulation(conflictWs, puzzle, m2q, 'staccato'));
+  const crossDot = moveDot(conflictWs, puzzle, ch, m2q);
+  assert.equal(crossDot.ok, true);
+  assert.equal(crossDot.ok && crossDot.mode, 'replace');
+  assert.deepEqual(crossDot.ok && crossDot.detail?.removedMarks, [{ eventId: m2q, mark: 'articulation' }]);
+  conflictWs = must(crossDot);
+  assert.equal(conflictWs.events.find(e => e.id === m2q)!.dots, 1);
+  assert.equal(conflictWs.events.find(e => e.id === m2q)!.articulation, undefined);
+
+  // Invalid targets for moveDot
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', 'whole', 0, fraction(0)));
+  const wholeId = conflictWs.events.find(e => e.type === 'whole')!.id;
+  assert.equal(moveDot(conflictWs, puzzle, m2q, wholeId).ok, false);
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'rest', 'quarter', 1, fraction(1, 2)));
+  const restId = conflictWs.events.find(e => e.kind === 'rest')!.id;
+  assert.equal(moveDot(conflictWs, puzzle, m2q, restId).ok, false);
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', '16th', 1, fraction(3, 4)));
+  const s16Id = conflictWs.events.find(e => e.type === '16th')!.id;
+  assert.equal(moveDot(conflictWs, puzzle, m2q, s16Id).ok, false);
+
+  assertInventoryConserved(puzzle, ws);
+  assertInventoryConserved(puzzle, sparseWs);
+  assertInventoryConserved(puzzle, conflictWs);
+});
+
+test('moveTie, moveDynamic, and moveArticulation support moving, swapping, incompatibility cleanup, and inventory conservation', () => {
+  const puzzle = buildEditingPuzzle();
+  let ws = createEmptyWorkspace();
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'half', 0, fraction(0)));
+  const h1 = ws.events[0]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(1, 2)));
+  const q1 = ws.events[1]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(3, 4)));
+  const q2 = ws.events[2]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 1, fraction(0)));
+  const m2q = ws.events[3]!.id;
+
+  // Tie move at remaining['mod:tie'] === 0
+  ws = must(attachTie(ws, puzzle, h1, q1));
+  const tieId = ws.ties[0]!.id;
+  assert.equal(remainingPieceCounts(puzzle, ws)['mod:tie'], 0);
+  const tieSame = moveTie(ws, puzzle, tieId, h1, q1);
+  assert.equal(tieSame.ok, true);
+  assert.equal(tieSame.ok && tieSame.changed, false);
+  assert.equal(moveTie(ws, puzzle, tieId, h1, m2q).ok, false);
+  const tieMoved = moveTie(ws, puzzle, tieId, q1, q2);
+  assert.equal(tieMoved.ok, true);
+  assert.equal(tieMoved.ok && tieMoved.mode, 'move');
+  ws = must(tieMoved);
+  assert.deepEqual(ws.ties[0], { id: tieId, fromId: q1, toId: q2 });
+
+  // Dynamic move and swap
+  ws = must(attachDynamic(ws, puzzle, h1, 'p'));
+  const dynMoved = moveDynamic(ws, puzzle, h1, q1);
+  assert.equal(dynMoved.ok, true);
+  assert.equal(dynMoved.ok && dynMoved.mode, 'move');
+  ws = must(dynMoved);
+  assert.equal(ws.events.find(e => e.id === h1)!.dynamic, undefined);
+  assert.equal(ws.events.find(e => e.id === q1)!.dynamic, 'p');
+
+  ws = must(attachDynamic(ws, puzzle, m2q, 'f'));
+  const dynSwap = moveDynamic(ws, puzzle, q1, m2q);
+  assert.equal(dynSwap.ok, true);
+  assert.equal(dynSwap.ok && dynSwap.mode, 'swap');
+  ws = must(dynSwap);
+  assert.equal(ws.events.find(e => e.id === q1)!.dynamic, 'f');
+  assert.equal(ws.events.find(e => e.id === m2q)!.dynamic, 'p');
+
+  // Articulation move, compatible swap, incompatible swap -> replace, and staccato rejection on half
+  ws = must(attachArticulation(ws, puzzle, q1, 'accent'));
+  ws = must(attachArticulation(ws, puzzle, q2, 'staccato'));
+  const artSwap = moveArticulation(ws, puzzle, q1, q2);
+  assert.equal(artSwap.ok, true);
+  assert.equal(artSwap.ok && artSwap.mode, 'swap');
+  ws = must(artSwap);
+  assert.equal(ws.events.find(e => e.id === q1)!.articulation, 'staccato');
+  assert.equal(ws.events.find(e => e.id === q2)!.articulation, 'accent');
+
+  // Cannot move staccato onto half note
+  assert.equal(moveArticulation(ws, puzzle, q1, h1).ok, false);
+
+  // Move accent from q2 onto empty h1, then move accent from h1 onto staccato q1 -> incompatible swap becomes replace (staccato returned)
+  ws = must(moveArticulation(ws, puzzle, q2, h1));
+  const artReplace = moveArticulation(ws, puzzle, h1, q1);
+  assert.equal(artReplace.ok, true);
+  assert.equal(artReplace.ok && artReplace.mode, 'replace');
+  assert.deepEqual(artReplace.ok && artReplace.detail?.removedMarks, [{ eventId: q1, mark: 'articulation' }]);
+  assert.deepEqual(artReplace.ok && artReplace.detail?.returnedLabels, ['staccato']);
+  ws = must(artReplace);
+  assert.equal(ws.events.find(e => e.id === h1)!.articulation, undefined);
+  assert.equal(ws.events.find(e => e.id === q1)!.articulation, 'accent');
+  assert.equal(remainingPieceCounts(puzzle, ws)['art:staccato'], 1);
+
+  assertInventoryConserved(puzzle, ws);
 });

@@ -473,10 +473,51 @@ main.rhythm-craft-shell:has(.rc-workspace-shell[data-walkthrough='open']) {
   outline-offset: 2px;
 }
 
-.rc-placed.is-drop-hover .rc-placed-body {
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 24%, transparent);
+.rc-placed.is-drop-hover .rc-placed-body,
+.rc-placed.is-drop-swap .rc-placed-body {
+  border-color: var(--color-teal);
+  background: color-mix(in srgb, var(--color-teal) 14%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-teal) 24%, transparent);
+}
+
+.rc-placed.is-conflict-remove .rc-placed-body {
+  border: 2px dashed var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+
+.rc-placed.is-drop-invalid .rc-placed-body {
+  border: 2px dashed var(--color-feedback-revise);
+  background: color-mix(in srgb, var(--color-feedback-revise) 14%, transparent);
+}
+
+.rc-placed.is-drag-source,
+.rc-mark-hit.is-drag-source {
+  opacity: 0.35;
+}
+
+.rc-drop-footprint {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  border-radius: 8px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.rc-drop-footprint.is-valid,
+.rc-drop-footprint.is-swap {
+  border: 2px solid var(--color-teal);
+  background: color-mix(in srgb, var(--color-teal) 18%, transparent);
+}
+
+.rc-drop-footprint.is-replace {
+  border: 2px solid var(--color-teal);
+  background: color-mix(in srgb, var(--color-teal) 16%, transparent);
+}
+
+.rc-drop-footprint.is-invalid {
+  border: 2px dashed var(--color-feedback-revise);
+  background: color-mix(in srgb, var(--color-feedback-revise) 16%, transparent);
 }
 
 .rc-board:not([data-drag-piece='mod:tie']) .rc-workspace-track[data-selected-piece='mod:dot'] .rc-placed[data-kind='note'] .rc-placed-body,
@@ -492,21 +533,33 @@ main.rhythm-craft-shell:has(.rc-workspace-shell[data-walkthrough='open']) {
   position: absolute;
   transform: translate(-50%, -50%);
   z-index: 6;
-  min-width: 16px;
-  min-height: 16px;
+  min-width: 22px;
+  min-height: 22px;
   padding: 0;
   margin: 0;
   border: 1.5px solid transparent;
   border-radius: 6px;
   background: transparent;
-  cursor: pointer;
-  touch-action: manipulation;
+  cursor: grab;
+  touch-action: none;
+}
+
+@media (any-pointer: coarse) {
+  .rc-mark-hit {
+    min-width: 26px;
+    min-height: 26px;
+  }
 }
 
 .rc-mark-hit:hover,
 .rc-mark-hit:focus-visible {
-  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
-  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-teal) 16%, transparent);
+  border-color: var(--color-teal);
+}
+
+.rc-mark-hit.is-conflict-remove {
+  border: 1.5px dashed var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
 .rc-mark-hit:focus-visible {
@@ -514,7 +567,8 @@ main.rhythm-craft-shell:has(.rc-workspace-shell[data-walkthrough='open']) {
   outline-offset: 2px;
 }
 
-.rc-workspace-track[data-selected-piece]:not([data-selected-piece='']) .rc-mark-hit,
+.rc-workspace-track[data-selected-piece]:not([data-selected-piece='']) .rc-mark-hit:not(.rc-chip-tie),
+.rc-workspace-track[data-selected-piece]:not([data-selected-piece='']):not([data-selected-piece='mod:tie']) .rc-chip-tie,
 .rc-board[data-drag-piece] .rc-mark-hit {
   pointer-events: none;
 }
@@ -528,6 +582,27 @@ main.rhythm-craft-shell:has(.rc-workspace-shell[data-walkthrough='open']) {
   border: 0;
   background: transparent;
   cursor: pointer;
+}
+
+.rc-tie-zone::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: clamp(22px, 52%, 44px);
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border: 1.5px dashed color-mix(in srgb, var(--color-teal) 75%, var(--color-line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-teal) 10%, transparent);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.rc-tie-zone:hover::after,
+.rc-tie-zone:focus-visible::after,
+.rc-tie-zone.is-drop-hover::after {
+  border: 2px solid var(--color-teal);
+  background: color-mix(in srgb, var(--color-teal) 24%, transparent);
 }
 
 .rc-board:not([data-drag-piece]) .rc-workspace-track[data-selected-piece='mod:tie'] .rc-tie-zone,
@@ -734,6 +809,7 @@ main.rhythm-craft-shell:has(.rc-workspace-shell[data-walkthrough='open']) {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+  max-width: 100%;
 }
 
 .rc-actions .control {
@@ -763,6 +839,22 @@ main.rhythm-craft-shell:has(.rc-workspace-shell[data-walkthrough='open']) {
   box-shadow: 0 8px 20px var(--color-shadow-strong);
   font: 800 13px/1 var(--font-heading);
   pointer-events: none;
+}
+
+.rc-drag-ghost.is-drag-remove {
+  border-style: dashed;
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+}
+
+.rc-drag-remove-tag {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: 800 10.5px/1.1 var(--font-heading);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
 .rc-drag-ghost svg {
@@ -2029,6 +2121,7 @@ body.rc-dragging {
 
 @media (prefers-reduced-motion: reduce) {
   .rc-tie-zone,
+  .rc-tie-zone::after,
   .rc-app .rc-piece,
   .rc-level-preview-card,
   .rc-build-card {

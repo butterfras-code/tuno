@@ -656,6 +656,244 @@ try {
   assert.ok((await page.locator('[data-mismatch="true"]').count()) >= 2);
   await page.screenshot({ path: `${out}/chromebook-mismatch.png` });
 
+  // Undo & Redo buttons + keyboard shortcuts + Reset undoability
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  assert.equal(await page.locator('.rc-notation-svg .rc-staff-dot').count(), dotsBefore);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  assert.equal(await page.locator('.rc-notation-svg .rc-staff-tie').count(), tiesBefore);
+  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await page.getByText(/Blueprint matched!/).waitFor();
+
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.locator('.rc-notation-svg .rc-staff-tie').count(), tiesBefore - 1);
+  await page.keyboard.press('Control+Shift+Z');
+  assert.equal(await page.locator('.rc-notation-svg .rc-staff-tie').count(), tiesBefore);
+
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  assert.equal(await page.locator('.rc-placed').count(), 0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  assert.equal(await page.locator('.rc-placed').count(), uno3Blocks.length);
+  assert.equal(await page.locator('.rc-notation-svg .rc-staff-tie').count(), tiesBefore);
+
+  // Interactive editing checks: click-replace keeping dynamic, drag-nudge, drag-swap, draggable dot/tie/dynamic, drag-off return
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+
+  async function readEditingInventory() {
+    return page.evaluate(() => {
+      const meta = document.querySelector('.rc-stage-meta')?.textContent ?? '';
+      const meter = meta.split('·')[0].trim();
+      const pieces = Object.fromEntries(
+        [...document.querySelectorAll('.rc-piece')].map(btn => [
+          btn.getAttribute('data-piece-key'),
+          Number((btn.querySelector('.rc-piece-count')?.textContent ?? '').replace(/\D+/g, '')),
+        ]),
+      );
+      return { meter, pieces };
+    });
+  }
+
+  let inv = await readEditingInventory();
+  const isSuitableEditingPuzzle = info => {
+    if (info.meter === '2/4') return false;
+    const nonWholeKeys = ['note:eighth', 'note:quarter', 'note:half'].filter(k => (info.pieces[k] ?? 0) > 0);
+    const shortCount = (info.pieces['note:eighth'] ?? 0) + (info.pieces['note:quarter'] ?? 0);
+    const dotCount = info.pieces['mod:dot'] ?? 0;
+    const tieCount = info.pieces['mod:tie'] ?? 0;
+    const dynCount = Object.entries(info.pieces).filter(([k, c]) => k.startsWith('dyn:') && c > 0).length;
+    return nonWholeKeys.length >= 2 && shortCount >= 3 && dotCount >= 1 && dotCount <= 2 && tieCount === 1 && dynCount >= 1;
+  };
+  for (let roll = 0; roll < 30 && !isSuitableEditingPuzzle(inv); roll++) {
+    await page.getByRole('button', { name: 'Next puzzle', exact: true }).click();
+    inv = await readEditingInventory();
+  }
+  assert.ok(isSuitableEditingPuzzle(inv), `Found suitable Uno3 puzzle for interactive editing checks (got ${JSON.stringify(inv)})`);
+
+  async function dragBetween(from, to) {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await page.mouse.up();
+  }
+
+  async function placeViaPaletteAtSlot(key, measure, slotIndex = 0) {
+    const btn = page.locator(`.rc-piece[data-piece-key="${key}"]`);
+    if ((await btn.getAttribute('aria-pressed')) !== 'true') await btn.click();
+    await page.locator(`.rc-ws-measure[data-measure="${measure}"] .rc-slot:not(.is-covered)`).nth(slotIndex).click();
+  }
+
+  const nonWholeAvailable = ['note:eighth', 'note:quarter', 'note:half'].filter(k => (inv.pieces[k] ?? 0) > 0);
+  const noteA = nonWholeAvailable[0];
+  const noteB = nonWholeAvailable[1];
+  const dynKey = Object.entries(inv.pieces).find(([k, c]) => k.startsWith('dyn:') && c > 0)[0];
+
+  // A. Click-replace preserves compatible dynamic & is undoable
+  await placeViaPaletteAtSlot(noteA, 0, 0);
+  await page.locator(`.rc-piece[data-piece-key="${dynKey}"]`).click();
+  await page.locator('.rc-placed .rc-placed-body').first().click();
+  assert.equal(await page.locator('.rc-notation-svg .rc-staff-dyn').count(), 1);
+
+  await page.locator(`.rc-piece[data-piece-key="${noteB}"]`).click();
+  await page.locator('.rc-placed .rc-placed-body').first().click();
+  assert.equal(await page.locator('.rc-placed').count(), 1, 'Clicking placed note with another note selected replaces instead of removing');
+  assert.equal(await page.locator('.rc-notation-svg .rc-staff-dyn').count(), 1, 'Compatible dynamic stays attached on replacement');
+  const expectedTypeB = noteB.split(':')[1];
+  assert.match(await page.locator('.rc-placed .rc-placed-body').first().getAttribute('aria-label'), new RegExp(expectedTypeB));
+
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  const expectedTypeA = noteA.split(':')[1];
+  assert.match(await page.locator('.rc-placed .rc-placed-body').first().getAttribute('aria-label'), new RegExp(expectedTypeA));
+  assert.equal(await page.locator('.rc-notation-svg .rc-staff-dyn').count(), 1);
+
+  // B. Self-covered drag nudge (half or quarter note at Beat 1 -> Beat 2)
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  const nudgeKey = (inv.pieces['note:half'] ?? 0) > 0 ? 'note:half' : noteA;
+  await placeViaPaletteAtSlot(nudgeKey, 0, 0);
+  if ((await page.locator('.rc-cancel-select').isVisible())) await page.locator('.rc-cancel-select').click();
+  await page.locator('.rc-workspace-track').scrollIntoViewIfNeeded();
+  const m0Box = await page.locator('.rc-ws-measure[data-measure="0"]').boundingBox();
+  const nudgeCardBox = await page.locator('.rc-placed').first().boundingBox();
+  const beatStepPx = m0Box.width * (inv.meter === '3/4' ? 1 / 3 : 0.25);
+  await dragBetween(
+    { x: nudgeCardBox.x + nudgeCardBox.width / 2, y: nudgeCardBox.y + nudgeCardBox.height / 2 },
+    { x: nudgeCardBox.x + nudgeCardBox.width / 2 + beatStepPx, y: nudgeCardBox.y + nudgeCardBox.height / 2 },
+  );
+  const nudgedLeft = await page.locator('.rc-placed').first().evaluate(el => parseFloat(el.style.left));
+  assert.ok(nudgedLeft > 15, `Dragged note should nudge right past self-covered slots (left=${nudgedLeft}%)`);
+
+  // C. Drag-swap two placed notes in Measure 1
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  const swapPool = ['note:eighth', 'note:quarter', 'note:half'].flatMap(k =>
+    Array.from({ length: inv.pieces[k] ?? 0 }, () => k),
+  );
+  const swapA = swapPool[0];
+  const swapB = swapPool[1];
+  await placeViaPaletteAtSlot(swapA, 1, 0);
+  await placeViaPaletteAtSlot(swapB, 1, 0);
+  if ((await page.locator('.rc-cancel-select').isVisible())) await page.locator('.rc-cancel-select').click();
+  await page.locator('.rc-workspace-track').scrollIntoViewIfNeeded();
+  const placedM1 = page.locator('.rc-ws-measure[data-measure="1"] .rc-placed');
+  const firstSwapId = await placedM1.nth(0).getAttribute('data-placed-event-id');
+  const secondSwapId = await placedM1.nth(1).getAttribute('data-placed-event-id');
+  const boxA = await placedM1.nth(0).boundingBox();
+  const boxB = await placedM1.nth(1).boundingBox();
+  await dragBetween(
+    { x: boxA.x + boxA.width / 2, y: boxA.y + boxA.height / 2 },
+    { x: boxB.x + boxB.width / 2, y: boxB.y + boxB.height / 2 },
+  );
+  const swappedSecondLeft = await page.locator(`.rc-placed[data-placed-event-id="${secondSwapId}"]`).evaluate(el => el.style.left);
+  const swappedFirstLeft = await page.locator(`.rc-placed[data-placed-event-id="${firstSwapId}"]`).evaluate(el => parseFloat(el.style.left));
+  assert.equal(swappedSecondLeft, '0%', 'Second piece moved into first slot on swap');
+  assert.ok(swappedFirstLeft > 0, 'First piece moved rightward on swap');
+
+  // D. Draggable dot (even when mod:dot count reaches 0), draggable tie (at 0 remaining), draggable dynamic & drag-off return
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  const shortNotes = ['note:eighth', 'note:quarter'].flatMap(k =>
+    Array.from({ length: inv.pieces[k] ?? 0 }, () => k),
+  ).slice(0, 3);
+
+  // Place 3 contiguous short notes inside Measure 0 (guaranteed <= 3/4)
+  for (const nk of shortNotes) {
+    await placeViaPaletteAtSlot(nk, 0, 0);
+  }
+  if ((await page.locator('.rc-cancel-select').isVisible())) await page.locator('.rc-cancel-select').click();
+
+  const orderedIds = await page.evaluate(() =>
+    [...document.querySelectorAll('.rc-placed')]
+      .map(el => ({
+        id: el.getAttribute('data-placed-event-id'),
+        m: Number(el.closest('.rc-ws-measure').getAttribute('data-measure')),
+        left: parseFloat(el.style.left),
+      }))
+      .sort((a, b) => (a.m !== b.m ? a.m - b.m : a.left - b.left))
+      .map(item => item.id),
+  );
+  assert.equal(orderedIds.length, 3);
+
+  // Attach tie to n0->n1 (mod:tie becomes 0), leaving n1->n2 untied, then drag tie n0->n1 onto n1->n2
+  await page.locator('.rc-piece[data-piece-key="mod:tie"]').click();
+  await page.locator(`.rc-tie-zone[data-drop-tie="${orderedIds[0]}:${orderedIds[1]}"]`).click();
+  if ((await page.locator('.rc-cancel-select').isVisible())) await page.locator('.rc-cancel-select').click();
+  assert.equal(await page.locator('.rc-piece[data-piece-key="mod:tie"]').isDisabled(), true, 'Tie palette exhausted at 0');
+
+  await page.locator('.rc-workspace-track').scrollIntoViewIfNeeded();
+  const tieChip = page.locator(`.rc-chip-tie[data-from-id="${orderedIds[0]}"][data-to-id="${orderedIds[1]}"]`);
+  const tieBox = await tieChip.boundingBox();
+  const n1Box = await page.locator(`.rc-placed[data-placed-event-id="${orderedIds[1]}"]`).boundingBox();
+  const n2Box = await page.locator(`.rc-placed[data-placed-event-id="${orderedIds[2]}"]`).boundingBox();
+  await dragBetween(
+    { x: tieBox.x + tieBox.width / 2, y: tieBox.y + tieBox.height / 2 },
+    { x: (n1Box.x + n1Box.width / 2 + n2Box.x + n2Box.width / 2) / 2, y: n1Box.y + n1Box.height * 0.5 },
+  );
+  assert.equal(
+    await page.locator(`.rc-chip-tie[data-from-id="${orderedIds[1]}"][data-to-id="${orderedIds[2]}"]`).count(),
+    1,
+    'Tie moved to n1->n2 while palette mod:tie was 0',
+  );
+
+  // Now reset and place shortNotes[0] at M0 (0), shortNotes[1] at M1 (0), plus shortNotes[2] at M0 if 2 dots exist
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await placeViaPaletteAtSlot(shortNotes[0], 0, 0);
+  await placeViaPaletteAtSlot(shortNotes[1], 1, 0);
+  if ((inv.pieces['mod:dot'] ?? 0) === 2) {
+    await placeViaPaletteAtSlot(shortNotes[2], 0, 0);
+  }
+  const dotIds = await page.evaluate(() =>
+    [...document.querySelectorAll('.rc-placed')]
+      .map(el => ({
+        id: el.getAttribute('data-placed-event-id'),
+        m: Number(el.closest('.rc-ws-measure').getAttribute('data-measure')),
+        left: parseFloat(el.style.left),
+      }))
+      .sort((a, b) => (a.m !== b.m ? a.m - b.m : a.left - b.left))
+      .map(item => item.id),
+  );
+  const dotSourceId = dotIds[0];
+  const dotTargetId = dotIds.at(-1); // Measure 1 slot 0 (undotted!)
+
+  await page.locator('.rc-piece[data-piece-key="mod:dot"]').click();
+  await page.locator(`.rc-placed[data-placed-event-id="${dotSourceId}"] .rc-placed-body`).click();
+  if ((inv.pieces['mod:dot'] ?? 0) === 2) {
+    await page.locator(`.rc-placed[data-placed-event-id="${dotIds[1]}"] .rc-placed-body`).click();
+  }
+  if ((await page.locator('.rc-cancel-select').isVisible())) await page.locator('.rc-cancel-select').click();
+  assert.equal(await page.locator('.rc-piece[data-piece-key="mod:dot"]').isDisabled(), true, 'Dot palette exhausted at 0');
+
+  await page.locator('.rc-workspace-track').scrollIntoViewIfNeeded();
+  const dotChipBox = await page.locator(`.rc-placed[data-placed-event-id="${dotSourceId}"] .rc-chip-dot`).boundingBox();
+  const dotTargetBox = await page.locator(`.rc-placed[data-placed-event-id="${dotTargetId}"]`).boundingBox();
+  await dragBetween(
+    { x: dotChipBox.x + dotChipBox.width / 2, y: dotChipBox.y + dotChipBox.height / 2 },
+    { x: dotTargetBox.x + dotTargetBox.width / 2, y: dotTargetBox.y + dotTargetBox.height / 2 },
+  );
+  assert.equal(await page.locator(`.rc-placed[data-placed-event-id="${dotSourceId}"] .rc-chip-dot`).count(), 0);
+  assert.equal(await page.locator(`.rc-placed[data-placed-event-id="${dotTargetId}"] .rc-chip-dot`).count(), 1, 'Dot moved while palette mod:dot was 0');
+
+  // Attach dynamic to dotSourceId, drag it to dotTargetId, then drag it outside workspace to return it, then Undo
+  await page.locator(`.rc-piece[data-piece-key="${dynKey}"]`).click();
+  await page.locator(`.rc-placed[data-placed-event-id="${dotSourceId}"] .rc-placed-body`).click();
+  if ((await page.locator('.rc-cancel-select').isVisible())) await page.locator('.rc-cancel-select').click();
+  const dynBox = await page.locator(`.rc-placed[data-placed-event-id="${dotSourceId}"] .rc-chip-dyn`).boundingBox();
+  const dynTargetBox = await page.locator(`.rc-placed[data-placed-event-id="${dotTargetId}"]`).boundingBox();
+  await dragBetween(
+    { x: dynBox.x + dynBox.width / 2, y: dynBox.y + dynBox.height / 2 },
+    { x: dynTargetBox.x + dynTargetBox.width / 2, y: dynTargetBox.y + dynTargetBox.height / 2 },
+  );
+  assert.equal(await page.locator(`.rc-placed[data-placed-event-id="${dotSourceId}"] .rc-chip-dyn`).count(), 0);
+  assert.equal(await page.locator(`.rc-placed[data-placed-event-id="${dotTargetId}"] .rc-chip-dyn`).count(), 1);
+
+  const trackBox = await page.locator('.rc-workspace-track').boundingBox();
+  const movedDynBox = await page.locator(`.rc-placed[data-placed-event-id="${dotTargetId}"] .rc-chip-dyn`).boundingBox();
+  await dragBetween(
+    { x: movedDynBox.x + movedDynBox.width / 2, y: movedDynBox.y + movedDynBox.height / 2 },
+    { x: trackBox.x + 24, y: trackBox.y + trackBox.height + 36 },
+  );
+  assert.equal(await page.locator(`.rc-placed[data-placed-event-id="${dotTargetId}"] .rc-chip-dyn`).count(), 0, 'Dragging dynamic outside workspace returned it to palette');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  assert.equal(await page.locator(`.rc-placed[data-placed-event-id="${dotTargetId}"] .rc-chip-dyn`).count(), 1, 'Undo restored drag-removed dynamic');
+
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await page.locator('.rc-board-scroll').scrollIntoViewIfNeeded();
+
   const blueprintCheck = await page.evaluate(() => {
     const bp = document.querySelector('.rc-blueprint-svg');
     const forbidden = [
@@ -686,7 +924,7 @@ try {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     assert.ok(overflow, `${profile.id}: workspace must not have horizontal overflow`);
     const footer = page.locator('.rc-workspace-section .rc-workspace-footer');
-    assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Next puzzle', 'Reset', 'Submit']);
+    assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Next puzzle', 'Undo', 'Reset', 'Submit']);
     if (primaryViewports.some(p => p.id === profile.id)) {
       await page.screenshot({ path: `${out}/${profile.id}.png` });
     }

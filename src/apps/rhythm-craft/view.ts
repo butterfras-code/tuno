@@ -91,11 +91,15 @@ import { validatePuzzle, type ValidationResult } from './validator.ts';
 import {
   adjacentTiePairs,
   attachArticulation,
-  attachDot,
+  attachDotResolving,
   attachDynamic,
   attachTie,
-  moveEvent,
-  placeEvent,
+  moveArticulation,
+  moveDot,
+  moveDynamic,
+  moveOrSwapEvent,
+  moveTie,
+  placeOrReplaceEvent,
   removeArticulation,
   removeDot,
   removeDynamic,
@@ -106,14 +110,33 @@ import {
 
 type EntryStep = 'setup' | 'workspace';
 
+type DragSource =
+  | { readonly kind: 'palette'; readonly key: PieceKey }
+  | { readonly kind: 'placed-event'; readonly key: PieceKey; readonly eventId: string; readonly grabOffsetPx: number }
+  | { readonly kind: 'placed-dot'; readonly key: 'mod:dot'; readonly eventId: string }
+  | { readonly kind: 'placed-tie'; readonly key: 'mod:tie'; readonly tieId: string; readonly fromId: string; readonly toId: string }
+  | { readonly kind: 'placed-dynamic'; readonly key: PieceKey; readonly eventId: string; readonly dynamic: DynamicMark }
+  | { readonly kind: 'placed-articulation'; readonly key: PieceKey; readonly eventId: string; readonly articulation: ArticulationMark };
+
 interface DragSession {
-  readonly source: 'palette' | 'placed';
-  readonly key: PieceKey;
-  readonly eventId?: string;
+  readonly source: DragSource;
   readonly startX: number;
   readonly startY: number;
   active: boolean;
   ghost: HTMLElement | null;
+}
+
+interface ResolvedDrop {
+  readonly result: WorkspaceMutationResult;
+  readonly measure?: number;
+  readonly start?: Fraction;
+  readonly targetEventId?: string;
+  readonly targetTieZone?: HTMLElement;
+  readonly invalidFootprint?: {
+    readonly measure: number;
+    readonly start: Fraction;
+    readonly duration: Fraction;
+  };
 }
 
 export interface RhythmCraftClassroomOptions {
@@ -276,6 +299,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   let puzzleConfigDigest = JSON.stringify(puzzle.config);
 
   let workspace: WorkspaceState = restoredDraft ? restoredDraft.workspace : createEmptyWorkspace();
+  const MAX_HISTORY = 50;
+  let undoStack: WorkspaceState[] = [];
+  let redoStack: WorkspaceState[] = [];
   let validation: ValidationResult | null =
     restoredDraft && restoredDraft.submittedDigest === workspaceDigest(workspace)
       ? validatePuzzle(puzzle, workspace, 'exact')
@@ -464,7 +490,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   const workspaceLabelRow = el('div', 'rc-band-header');
   workspaceLabelRow.append(
     el('span', 'rc-band-title', 'Your Notation'), responsePlay,
-    el('span', 'rc-band-hint', 'Drag or select pieces below, then click slots or placed notes'),
+    el('span', 'rc-band-hint', 'Drag pieces or marks to place, move, or swap; click to remove'),
   );
   const workspaceTrack = el('div', 'rc-workspace-track');
   workspaceSection.append(workspaceLabelRow, workspaceTrack);
@@ -508,9 +534,13 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   const actionsBar = el('div', 'rc-actions');
   const submitBtn = button('Submit', handleSubmit, true);
   submitBtn.classList.add('rc-submit-btn');
+  const undoBtn = button('Undo', handleUndo);
+  undoBtn.classList.add('rc-undo-btn');
+  undoBtn.title = 'Undo (Ctrl+Z)';
+  undoBtn.setAttribute('aria-label', 'Undo');
   const resetBtn = button('Reset', handleReset);
   const newPuzzleBtn = button('Next puzzle', handleNewPuzzle);
-  actionsBar.append(newPuzzleBtn, resetBtn, submitBtn);
+  actionsBar.append(newPuzzleBtn, undoBtn, resetBtn, submitBtn);
   const workspaceFooter = el('div', 'rc-workspace-footer');
   const remainingStatus = el('p', 'rc-selection-banner');
   remainingStatus.setAttribute('role', 'status');
@@ -758,12 +788,54 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     hud.dataset.tone = tone;
   }
 
+  function clearHistory() {
+    undoStack = [];
+    redoStack = [];
+  }
+
+  function pushHistory(previous: WorkspaceState) {
+    undoStack = [...undoStack.slice(-(MAX_HISTORY - 1)), previous];
+    redoStack = [];
+  }
+
+  function applyHistorySnapshot(next: WorkspaceState, statusText: string) {
+    player.stop();
+    workspace = next;
+    validation = null;
+    lastAward = null;
+    justBuilt = undefined;
+    if (selectedPiece) {
+      const rem = remainingPieceCounts(puzzle, workspace)[selectedPiece] ?? 0;
+      if (rem <= 0) selectedPiece = null;
+    }
+    saveRoundDraft();
+    setStatus(statusText);
+    renderAll();
+  }
+
+  function handleUndo() {
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1]!;
+    undoStack = undoStack.slice(0, -1);
+    redoStack = [...redoStack.slice(-(MAX_HISTORY - 1)), workspace];
+    applyHistorySnapshot(previous, 'Undid last change.');
+  }
+
+  function handleRedo() {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1]!;
+    redoStack = redoStack.slice(0, -1);
+    undoStack = [...undoStack.slice(-(MAX_HISTORY - 1)), workspace];
+    applyHistorySnapshot(next, 'Redid change.');
+  }
+
   function regeneratePuzzle() {
     player.stop();
     const effective = getEffectiveConfig().config;
     puzzle = generateCraftPuzzle(effective);
     puzzleConfigDigest = JSON.stringify(puzzle.config);
     workspace = createEmptyWorkspace();
+    clearHistory();
     validation = null;
     selectedPiece = null;
     credited = zeroMaterials();
@@ -780,6 +852,8 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
 
   function handleReset() {
     player.stop();
+    if (workspace.events.length === 0 && workspace.ties.length === 0) return;
+    pushHistory(workspace);
     workspace = createEmptyWorkspace();
     validation = null;
     selectedPiece = null;
@@ -856,14 +930,21 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       setStatus(result.reason, 'error');
       return false;
     }
+    if (result.changed === false) {
+      return false;
+    }
     player.stop();
+    pushHistory(workspace);
     workspace = result.state;
     validation = null;
     lastAward = null;
     justBuilt = undefined;
     saveRoundDraft();
-    if (successNote) setStatus(successNote);
-    else setStatus(`Placed! ${totalRemainingPieces(puzzle, workspace)} pieces remaining.`);
+    const message =
+      result.summary ??
+      successNote ??
+      `Placed! ${totalRemainingPieces(puzzle, workspace)} pieces remaining.`;
+    setStatus(message);
 
     if (selectedPiece) {
       const rem = remainingPieceCounts(puzzle, workspace)[selectedPiece] ?? 0;
@@ -876,11 +957,11 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   function applyPieceToSlot(key: PieceKey, measure: number, start: Fraction) {
     if (!key.startsWith('note:') && !key.startsWith('rest:')) return false;
     const [kind, type] = key.split(':') as ['note' | 'rest', WrittenType];
-    return applyMutation(placeEvent(workspace, puzzle, kind, type, measure, start));
+    return applyMutation(placeOrReplaceEvent(workspace, puzzle, kind, type, measure, start));
   }
 
   function applyPieceToEvent(key: PieceKey, eventId: string) {
-    if (key === 'mod:dot') return applyMutation(attachDot(workspace, puzzle, eventId));
+    if (key === 'mod:dot') return applyMutation(attachDotResolving(workspace, puzzle, eventId));
     if (key.startsWith('art:')) {
       return applyMutation(
         attachArticulation(workspace, puzzle, eventId, key.slice(4) as ArticulationMark),
@@ -1059,12 +1140,34 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         bodyBtn.addEventListener('click', () => {
           if (suppressDragClick) return;
           if (selectedPiece) {
-            if (
-              selectedPiece === 'mod:dot' ||
-              selectedPiece.startsWith('art:') ||
-              selectedPiece.startsWith('dyn:')
-            ) {
-              applyPieceToEvent(selectedPiece, ev.id);
+            if (selectedPiece.startsWith('note:') || selectedPiece.startsWith('rest:')) {
+              applyPieceToSlot(selectedPiece, ev.measure, ev.start);
+              return;
+            }
+            if (selectedPiece === 'mod:dot') {
+              if (ev.dots === 1) {
+                applyMutation(removeDot(workspace, puzzle, ev.id), 'Dot returned to palette.');
+              } else {
+                applyPieceToEvent(selectedPiece, ev.id);
+              }
+              return;
+            }
+            if (selectedPiece.startsWith('art:')) {
+              const art = selectedPiece.slice(4) as ArticulationMark;
+              if (ev.articulation === art) {
+                applyMutation(removeArticulation(workspace, ev.id), 'Articulation returned to palette.');
+              } else {
+                applyPieceToEvent(selectedPiece, ev.id);
+              }
+              return;
+            }
+            if (selectedPiece.startsWith('dyn:')) {
+              const dyn = selectedPiece.slice(4) as DynamicMark;
+              if (ev.dynamic === dyn) {
+                applyMutation(removeDynamic(workspace, ev.id), 'Dynamic returned to palette.');
+              } else {
+                applyPieceToEvent(selectedPiece, ev.id);
+              }
               return;
             }
             if (selectedPiece === 'mod:tie') {
@@ -1091,6 +1194,8 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
           rect: MarkRect,
           label: string,
           titleText: string,
+          markKind: 'dot' | 'articulation' | 'dynamic',
+          markValue: string | undefined,
           onRemove: () => void,
         ) => {
           const hit = el('button', `rc-mark-hit ${className}`);
@@ -1099,6 +1204,10 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
           hit.style.top = `${(rect.y / STAFF_HEIGHT) * 100}%`;
           hit.style.width = `${(rect.w / rawW) * 100}%`;
           hit.style.height = `${(rect.h / STAFF_HEIGHT) * 100}%`;
+          hit.dataset.placedMarkDrag = markKind;
+          hit.dataset.eventId = ev.id;
+          hit.dataset.markKind = markKind;
+          if (markValue) hit.dataset.markValue = markValue;
           hit.setAttribute('aria-label', label);
           hit.title = titleText;
           hit.addEventListener('click', e => {
@@ -1110,9 +1219,17 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         };
 
         if (marks.dot) {
-          appendMarkHit('rc-chip-dot', marks.dot, `Remove dot from ${posLabel}`, 'Remove dot', () => {
-            applyMutation(removeDot(workspace, puzzle, ev.id), 'Dot returned to palette.');
-          });
+          appendMarkHit(
+            'rc-chip-dot',
+            marks.dot,
+            `Remove dot from ${posLabel}`,
+            'Drag to move dot, click to remove',
+            'dot',
+            undefined,
+            () => {
+              applyMutation(removeDot(workspace, puzzle, ev.id), 'Dot returned to palette.');
+            },
+          );
         }
 
         if (marks.articulation && ev.articulation) {
@@ -1121,7 +1238,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
             'rc-chip-art',
             marks.articulation,
             `Remove ${artKind} from ${posLabel}`,
-            `Remove ${artKind}`,
+            `Drag to move ${artKind}, click to remove`,
+            'articulation',
+            artKind,
             () => {
               applyMutation(removeArticulation(workspace, ev.id), 'Articulation returned to palette.');
             },
@@ -1134,7 +1253,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
             'rc-chip-dyn',
             marks.dynamic,
             `Remove dynamic ${dynMark} from ${posLabel}`,
-            `Remove dynamic ${dynMark}`,
+            `Drag to move ${dynMark}, click to remove`,
+            'dynamic',
+            dynMark,
             () => {
               applyMutation(removeDynamic(workspace, ev.id), 'Dynamic returned to palette.');
             },
@@ -1148,9 +1269,8 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     }
 
     const pairs = adjacentTiePairs(workspace, puzzle);
-    const available = pairs.filter(pair => !pair.alreadyTied);
-    const incoming = new Set(available.map(pair => pair.to.id));
-    const outgoing = new Set(available.map(pair => pair.from.id));
+    const hasPrevPair = new Set(pairs.map(pair => pair.to.id));
+    const hasNextPair = new Set(pairs.map(pair => pair.from.id));
     for (const pair of pairs) {
       if (pair.alreadyTied && pair.existingTieId) {
         const tg = tieGeometry(puzzle, pair.from, pair.to);
@@ -1160,11 +1280,15 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         tieBtn.style.top = `${(tg.bellyY / STAFF_HEIGHT) * 100}%`;
         tieBtn.style.width = pct(tg.hitW);
         tieBtn.style.height = `${(tg.hitH / STAFF_HEIGHT) * 100}%`;
+        tieBtn.dataset.placedMarkDrag = 'tie';
+        tieBtn.dataset.tieId = pair.existingTieId;
+        tieBtn.dataset.fromId = pair.from.id;
+        tieBtn.dataset.toId = pair.to.id;
         tieBtn.setAttribute(
           'aria-label',
           `Remove tie from ${formatBeatPosition(pair.from.measure, pair.from.start, puzzle.meter)}`,
         );
-        tieBtn.title = 'Remove tie';
+        tieBtn.title = 'Drag to move tie, click to remove';
         const tieId = pair.existingTieId;
         tieBtn.addEventListener('click', () => {
           if (suppressDragClick) return;
@@ -1174,8 +1298,8 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       } else {
         const from = eventSpanX(puzzle, pair.from);
         const to = eventSpanX(puzzle, pair.to);
-        const left = incoming.has(pair.from.id) ? noteheadX(puzzle, pair.from) : from.rawX;
-        const right = outgoing.has(pair.to.id) ? noteheadX(puzzle, pair.to) : to.rawX + to.rawW;
+        const left = hasPrevPair.has(pair.from.id) ? noteheadX(puzzle, pair.from) : from.rawX;
+        const right = hasNextPair.has(pair.to.id) ? noteheadX(puzzle, pair.to) : to.rawX + to.rawW;
         const tieZone = el('button', 'rc-tie-zone');
         tieZone.type = 'button';
         tieZone.dataset.dropTie = `${pair.from.id}:${pair.to.id}`;
@@ -1183,10 +1307,18 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         tieZone.dataset.toId = pair.to.id;
         tieZone.style.left = pct(left);
         tieZone.style.width = pct(right - left);
-        tieZone.addEventListener('pointerenter', () => showDropHover(tieZone));
-        tieZone.addEventListener('pointerleave', clearDropHover);
-        tieZone.addEventListener('focus', () => showDropHover(tieZone));
-        tieZone.addEventListener('blur', clearDropHover);
+        tieZone.addEventListener('pointerenter', () => {
+          if (!drag?.active) showDropHover(tieZone);
+        });
+        tieZone.addEventListener('pointerleave', () => {
+          if (!drag?.active) clearDropHover();
+        });
+        tieZone.addEventListener('focus', () => {
+          if (!drag?.active) showDropHover(tieZone);
+        });
+        tieZone.addEventListener('blur', () => {
+          if (!drag?.active) clearDropHover();
+        });
         tieZone.setAttribute(
           'aria-label',
           `Tie ${formatBeatPosition(pair.from.measure, pair.from.start, puzzle.meter)} to ${formatBeatPosition(pair.to.measure, pair.to.start, puzzle.meter)}`,
@@ -1285,8 +1417,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       btn.addEventListener('pointerdown', e => {
         if (e.button !== 0 || btn.disabled) return;
         startDragSession({
-          source: 'palette',
-          key: spec.key,
+          source: { kind: 'palette', key: spec.key },
           startX: e.clientX,
           startY: e.clientY,
           active: false,
@@ -1299,6 +1430,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     }
 
     submitBtn.textContent = validation?.ok ? 'Solved ✓' : 'Submit';
+    undoBtn.disabled = undoStack.length === 0;
     resetBtn.disabled = workspace.events.length === 0 && workspace.ties.length === 0;
   }
 
@@ -1365,7 +1497,18 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
 
   // --- Pointer Drag & Drop Support ---
   function clearDropHover() {
-    board.querySelectorAll('.is-drop-hover').forEach(el => el.classList.remove('is-drop-hover'));
+    board.querySelectorAll('.rc-drop-footprint').forEach(node => node.remove());
+    board
+      .querySelectorAll('.is-drop-hover, .is-drop-swap, .is-drop-invalid, .is-conflict-remove, .is-drag-source')
+      .forEach(node =>
+        node.classList.remove(
+          'is-drop-hover',
+          'is-drop-swap',
+          'is-drop-invalid',
+          'is-conflict-remove',
+          'is-drag-source',
+        ),
+      );
   }
 
   function showDropHover(target: HTMLElement | null) {
@@ -1375,32 +1518,253 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       for (const id of [target.dataset.fromId, target.dataset.toId]) {
         workspaceTrack.querySelector(`[data-placed-event-id="${id}"]`)?.classList.add('is-drop-hover');
       }
+      target.classList.add('is-drop-hover');
     } else {
       target.classList.add('is-drop-hover');
     }
   }
 
-  function findDropTarget(x: number, y: number, key: PieceKey): HTMLElement | null {
-    const stack = document.elementsFromPoint(x, y);
-    if (key.startsWith('note:') || key.startsWith('rest:')) {
-      for (const elUnder of stack) {
-        const slot = elUnder.closest<HTMLElement>('[data-drop-slot]');
-        if (slot && !slot.classList.contains('is-covered')) return slot;
+  function isOverWorkspaceTrack(x: number, y: number): boolean {
+    return document
+      .elementsFromPoint(x, y)
+      .some(elUnder => elUnder.closest('.rc-workspace-track'));
+  }
+
+  function resolveDropAt(x: number, y: number, source: DragSource): ResolvedDrop | null {
+    if (source.key.startsWith('note:') || source.key.startsWith('rest:')) {
+      if (source.kind !== 'palette' && source.kind !== 'placed-event') return null;
+      const trackRect = workspaceTrack.getBoundingClientRect();
+      if (y < trackRect.top - 10 || y > trackRect.bottom + 10) return null;
+      const measureBoxes = [...workspaceTrack.querySelectorAll<HTMLElement>('.rc-ws-measure')];
+      let m = -1;
+      let mRect: DOMRect | null = null;
+      for (const box of measureBoxes) {
+        const rect = box.getBoundingClientRect();
+        if (x >= rect.left - 4 && x <= rect.right + 4) {
+          m = Number(box.dataset.measure);
+          mRect = rect;
+          break;
+        }
       }
-      return null;
+      if (m < 0 || !mRect || mRect.width <= 0) return null;
+      const positions = snapPositionsForMeasure(puzzle.meter, puzzle.snapStep);
+      if (positions.length === 0) return null;
+      const [kind, type] = source.key.split(':') as ['note' | 'rest', WrittenType];
+      const idx =
+        source.kind === 'palette'
+          ? Math.max(0, Math.min(positions.length - 1, Math.floor(((x - mRect.left) / mRect.width) * positions.length)))
+          : Math.max(
+              0,
+              Math.min(
+                positions.length - 1,
+                Math.round(((x - source.grabOffsetPx - mRect.left) / mRect.width) * positions.length),
+              ),
+            );
+      const start = positions[idx]!;
+      let hoveredEventId: string | undefined;
+      if (source.kind === 'placed-event') {
+        for (const elUnder of document.elementsFromPoint(x, y)) {
+          const card = elUnder.closest<HTMLElement>('[data-placed-event-id]');
+          const id = card?.dataset.placedEventId;
+          if (id && id !== source.eventId) {
+            hoveredEventId = id;
+            break;
+          }
+        }
+      }
+      const result =
+        source.kind === 'palette'
+          ? placeOrReplaceEvent(workspace, puzzle, kind, type, m, start)
+          : moveOrSwapEvent(workspace, puzzle, source.eventId, m, start, hoveredEventId);
+      if (!result.ok) {
+        const movingEvent =
+          source.kind === 'placed-event'
+            ? workspace.events.find(e => e.id === source.eventId)
+            : undefined;
+        const duration = movingEvent ? placedEventDuration(movingEvent) : placedEventDuration({ type, dots: 0 });
+        return { result, measure: m, start, invalidFootprint: { measure: m, start, duration } };
+      }
+      return { result, measure: m, start };
     }
-    if (key === 'mod:tie') {
-      for (const elUnder of stack) {
+
+    if (source.key === 'mod:tie') {
+      for (const elUnder of document.elementsFromPoint(x, y)) {
         const tieZone = elUnder.closest<HTMLElement>('[data-drop-tie]');
-        if (tieZone) return tieZone;
+        if (tieZone) {
+          const fromId = tieZone.dataset.fromId!;
+          const toId = tieZone.dataset.toId!;
+          const result =
+            source.kind === 'palette'
+              ? attachTie(workspace, puzzle, fromId, toId)
+              : moveTie(
+                  workspace,
+                  puzzle,
+                  (source as Extract<DragSource, { kind: 'placed-tie' }>).tieId,
+                  fromId,
+                  toId,
+                );
+          return { result, targetTieZone: tieZone };
+        }
       }
       return null;
     }
-    for (const elUnder of stack) {
+
+    for (const elUnder of document.elementsFromPoint(x, y)) {
       const evEl = elUnder.closest<HTMLElement>('[data-drop-event]');
-      if (evEl && evEl.dataset.kind === 'note') return evEl;
+      if (!evEl) continue;
+      const targetEventId = evEl.dataset.dropEvent!;
+      let result: WorkspaceMutationResult;
+      if (source.kind === 'palette') {
+        if (source.key === 'mod:dot') {
+          result = attachDotResolving(workspace, puzzle, targetEventId);
+        } else if (source.key.startsWith('dyn:')) {
+          result = attachDynamic(workspace, puzzle, targetEventId, source.key.slice(4) as DynamicMark);
+        } else if (source.key.startsWith('art:')) {
+          result = attachArticulation(workspace, puzzle, targetEventId, source.key.slice(4) as ArticulationMark);
+        } else {
+          return null;
+        }
+      } else if (source.kind === 'placed-dot') {
+        result = moveDot(workspace, puzzle, source.eventId, targetEventId);
+      } else if (source.kind === 'placed-dynamic') {
+        result = moveDynamic(workspace, puzzle, source.eventId, targetEventId);
+      } else if (source.kind === 'placed-articulation') {
+        result = moveArticulation(workspace, puzzle, source.eventId, targetEventId);
+      } else {
+        return null;
+      }
+      return { result, targetEventId };
     }
     return null;
+  }
+
+  function markDragSource(source: DragSource) {
+    if (source.kind === 'placed-event') {
+      workspaceTrack
+        .querySelector(`[data-placed-event-id="${source.eventId}"]`)
+        ?.classList.add('is-drag-source');
+    } else if (source.kind === 'placed-dot') {
+      workspaceTrack
+        .querySelector(`[data-placed-event-id="${source.eventId}"] [data-mark-kind="dot"]`)
+        ?.classList.add('is-drag-source');
+    } else if (source.kind === 'placed-dynamic') {
+      workspaceTrack
+        .querySelector(`[data-placed-event-id="${source.eventId}"] [data-mark-kind="dynamic"]`)
+        ?.classList.add('is-drag-source');
+    } else if (source.kind === 'placed-articulation') {
+      workspaceTrack
+        .querySelector(`[data-placed-event-id="${source.eventId}"] [data-mark-kind="articulation"]`)
+        ?.classList.add('is-drag-source');
+    } else if (source.kind === 'placed-tie') {
+      workspaceTrack
+        .querySelector(`[data-tie-id="${source.tieId}"]`)
+        ?.classList.add('is-drag-source');
+    }
+  }
+
+  function appendFootprintPreview(
+    measure: number,
+    start: Fraction,
+    duration: Fraction,
+    kindClass: string,
+  ) {
+    const mBox = workspaceTrack.querySelector<HTMLElement>(`.rc-ws-measure[data-measure="${measure}"]`);
+    const bar = puzzle.score.measures[measure];
+    if (!mBox || !bar) return;
+    const barLen = fraction(bar.meter[0], bar.meter[1]);
+    const rawLeft = toNumber(divide(start, barLen)) * 100;
+    const rawWidth = toNumber(divide(duration, barLen)) * 100;
+    const leftPct = Math.max(0, Math.min(94, rawLeft));
+    const widthPct = Math.max(4, Math.min(rawWidth, 100 - leftPct));
+    const fp = el('div', `rc-drop-footprint ${kindClass}`);
+    fp.setAttribute('aria-hidden', 'true');
+    fp.style.left = `${leftPct}%`;
+    fp.style.width = `${widthPct}%`;
+    mBox.append(fp);
+  }
+
+  function renderDragPreview(x: number, y: number, session: DragSession) {
+    clearDropHover();
+    markDragSource(session.source);
+
+    const overWorkspace = isOverWorkspaceTrack(x, y);
+    if (session.ghost && session.source.kind !== 'palette') {
+      const showReturn = !overWorkspace;
+      session.ghost.classList.toggle('is-drag-remove', showReturn);
+      let tag = session.ghost.querySelector<HTMLElement>('.rc-drag-remove-tag');
+      if (showReturn && !tag) {
+        tag = el('span', 'rc-drag-remove-tag', 'Return');
+        session.ghost.append(tag);
+      } else if (!showReturn && tag) {
+        tag.remove();
+      }
+    }
+
+    const resolved = resolveDropAt(x, y, session.source);
+    if (!resolved) return;
+
+    const { result } = resolved;
+    if (resolved.targetTieZone) {
+      if (result.ok && result.changed !== false) {
+        for (const id of [resolved.targetTieZone.dataset.fromId, resolved.targetTieZone.dataset.toId]) {
+          workspaceTrack.querySelector(`[data-placed-event-id="${id}"]`)?.classList.add('is-drop-hover');
+        }
+        resolved.targetTieZone.classList.add('is-drop-hover');
+      }
+      return;
+    }
+
+    if (resolved.targetEventId) {
+      const card = workspaceTrack.querySelector<HTMLElement>(
+        `[data-placed-event-id="${resolved.targetEventId}"]`,
+      );
+      if (!result.ok) {
+        card?.classList.add('is-drop-invalid');
+        return;
+      }
+      if (result.changed === false) return;
+      if (result.mode === 'swap' && result.detail?.swappedEventIds) {
+        for (const id of result.detail.swappedEventIds) {
+          workspaceTrack.querySelector(`[data-placed-event-id="${id}"]`)?.classList.add('is-drop-swap');
+        }
+      } else {
+        card?.classList.add('is-drop-hover');
+      }
+      for (const id of result.detail?.removedEventIds ?? []) {
+        workspaceTrack.querySelector(`[data-placed-event-id="${id}"]`)?.classList.add('is-conflict-remove');
+      }
+      for (const rm of result.detail?.removedMarks ?? []) {
+        workspaceTrack
+          .querySelector(`[data-placed-event-id="${rm.eventId}"] [data-mark-kind="${rm.mark}"]`)
+          ?.classList.add('is-conflict-remove');
+      }
+      return;
+    }
+
+    if (!result.ok) {
+      if (resolved.invalidFootprint) {
+        const fp = resolved.invalidFootprint;
+        appendFootprintPreview(fp.measure, fp.start, fp.duration, 'is-invalid');
+      }
+      return;
+    }
+
+    if (result.changed === false) return;
+
+    const fp = result.detail?.footprint;
+    if (fp) {
+      const modeClass =
+        result.mode === 'swap' ? 'is-swap' : result.mode === 'replace' ? 'is-replace' : 'is-valid';
+      appendFootprintPreview(fp.measure, fp.start, fp.duration, modeClass);
+    }
+    if (result.mode === 'swap' && result.detail?.swappedEventIds) {
+      for (const id of result.detail.swappedEventIds) {
+        workspaceTrack.querySelector(`[data-placed-event-id="${id}"]`)?.classList.add('is-drop-swap');
+      }
+    }
+    for (const id of result.detail?.removedEventIds ?? []) {
+      workspaceTrack.querySelector(`[data-placed-event-id="${id}"]`)?.classList.add('is-conflict-remove');
+    }
   }
 
   function endDragSession() {
@@ -1419,26 +1783,30 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
       drag.active = true;
       const ghost = el('div', 'rc-drag-ghost');
-      ghost.append(renderPieceIcon(drag.key), el('span', '', pieceMetadata(drag.key).shortLabel));
+      ghost.append(
+        renderPieceIcon(drag.source.key),
+        el('span', '', pieceMetadata(drag.source.key).shortLabel),
+      );
       document.body.append(ghost);
       drag.ghost = ghost;
       document.body.classList.add('rc-dragging');
-      board.dataset.dragCategory = pieceMetadata(drag.key).category;
-      board.dataset.dragPiece = drag.key;
+      board.dataset.dragCategory = pieceMetadata(drag.source.key).category;
+      board.dataset.dragPiece = drag.source.key;
     }
 
     if (drag.ghost) {
       drag.ghost.style.left = `${e.clientX}px`;
       drag.ghost.style.top = `${e.clientY}px`;
     }
-    showDropHover(findDropTarget(e.clientX, e.clientY, drag.key));
+    renderDragPreview(e.clientX, e.clientY, drag);
   }
 
   function onWindowPointerUp(e: PointerEvent) {
     if (!drag) return;
     const current = drag;
     const wasActive = current.active;
-    const target = wasActive ? findDropTarget(e.clientX, e.clientY, current.key) : null;
+    const resolved = wasActive ? resolveDropAt(e.clientX, e.clientY, current.source) : null;
+    const overWorkspace = wasActive ? isOverWorkspaceTrack(e.clientX, e.clientY) : true;
     endDragSession();
     if (!wasActive) return;
 
@@ -1446,34 +1814,29 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     setTimeout(() => {
       suppressDragClick = false;
     }, 0);
-    if (current.source === 'palette') {
-      if (!target) return;
-      if (target.dataset.dropSlot) {
-        const m = Number(target.dataset.measure);
-        const start = fraction(Number(target.dataset.startNum), Number(target.dataset.startDen));
-        applyPieceToSlot(current.key, m, start);
-      } else if (target.dataset.dropTie) {
-        const fromId = target.dataset.fromId!;
-        const toId = target.dataset.toId!;
-        applyMutation(attachTie(workspace, puzzle, fromId, toId), 'Notes tied!');
-      } else if (target.dataset.dropEvent) {
-        applyPieceToEvent(current.key, target.dataset.dropEvent);
+
+    if (resolved) {
+      if (!resolved.result.ok) {
+        setStatus(resolved.result.reason, 'error');
+        return;
       }
+      const tieAttachNote =
+        resolved.targetTieZone && current.source.kind === 'palette' ? 'Notes tied!' : undefined;
+      applyMutation(resolved.result, tieAttachNote);
       return;
     }
 
-    if (current.source === 'placed' && current.eventId) {
-      if (target?.dataset.dropSlot) {
-        const m = Number(target.dataset.measure);
-        const start = fraction(Number(target.dataset.startNum), Number(target.dataset.startDen));
-        applyMutation(moveEvent(workspace, puzzle, current.eventId, m, start), 'Piece moved.');
-      } else {
-        const overWorkspace = document
-          .elementsFromPoint(e.clientX, e.clientY)
-          .some(elUnder => elUnder.closest('.rc-workspace-track'));
-        if (!overWorkspace) {
-          applyMutation(removeEvent(workspace, current.eventId), 'Piece returned to palette.');
-        }
+    if (current.source.kind !== 'palette' && !overWorkspace) {
+      if (current.source.kind === 'placed-event') {
+        applyMutation(removeEvent(workspace, current.source.eventId), 'Piece returned to palette.');
+      } else if (current.source.kind === 'placed-dot') {
+        applyMutation(removeDot(workspace, puzzle, current.source.eventId), 'Dot returned to palette.');
+      } else if (current.source.kind === 'placed-tie') {
+        applyMutation(removeTie(workspace, current.source.tieId), 'Tie returned to palette.');
+      } else if (current.source.kind === 'placed-dynamic') {
+        applyMutation(removeDynamic(workspace, current.source.eventId), 'Dynamic returned to palette.');
+      } else if (current.source.kind === 'placed-articulation') {
+        applyMutation(removeArticulation(workspace, current.source.eventId), 'Articulation returned to palette.');
       }
     }
   }
@@ -1484,15 +1847,90 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   }
 
   workspaceTrack.addEventListener('pointerdown', e => {
-    const target = (e.target as Element | null)?.closest<HTMLElement>('[data-placed-drag]');
-    if (!target || e.button !== 0) return;
+    if (e.button !== 0) return;
+    const elTarget = e.target as Element | null;
+    const markTarget = elTarget?.closest<HTMLElement>('[data-placed-mark-drag]');
+    if (markTarget) {
+      const kind = markTarget.dataset.placedMarkDrag;
+      if (kind === 'dot') {
+        const eventId = markTarget.dataset.eventId;
+        if (!eventId) return;
+        startDragSession({
+          source: { kind: 'placed-dot', key: 'mod:dot', eventId },
+          startX: e.clientX,
+          startY: e.clientY,
+          active: false,
+          ghost: null,
+        });
+        return;
+      }
+      if (kind === 'tie') {
+        const tieId = markTarget.dataset.tieId;
+        const fromId = markTarget.dataset.fromId;
+        const toId = markTarget.dataset.toId;
+        if (!tieId || !fromId || !toId) return;
+        startDragSession({
+          source: { kind: 'placed-tie', key: 'mod:tie', tieId, fromId, toId },
+          startX: e.clientX,
+          startY: e.clientY,
+          active: false,
+          ghost: null,
+        });
+        return;
+      }
+      if (kind === 'dynamic') {
+        const eventId = markTarget.dataset.eventId;
+        const dynamic = markTarget.dataset.markValue as DynamicMark | undefined;
+        if (!eventId || !dynamic) return;
+        startDragSession({
+          source: {
+            kind: 'placed-dynamic',
+            key: `dyn:${dynamic}` as PieceKey,
+            eventId,
+            dynamic,
+          },
+          startX: e.clientX,
+          startY: e.clientY,
+          active: false,
+          ghost: null,
+        });
+        return;
+      }
+      if (kind === 'articulation') {
+        const eventId = markTarget.dataset.eventId;
+        const articulation = markTarget.dataset.markValue as ArticulationMark | undefined;
+        if (!eventId || !articulation) return;
+        startDragSession({
+          source: {
+            kind: 'placed-articulation',
+            key: `art:${articulation}` as PieceKey,
+            eventId,
+            articulation,
+          },
+          startX: e.clientX,
+          startY: e.clientY,
+          active: false,
+          ghost: null,
+        });
+        return;
+      }
+    }
+
+    const target = elTarget?.closest<HTMLElement>('[data-placed-drag]');
+    if (!target) return;
     const eventId = target.dataset.placedDrag!;
     const placed = workspace.events.find(ev => ev.id === eventId);
     if (!placed) return;
+    const card = target.closest<HTMLElement>('[data-placed-event-id]') ?? target;
+    const rect = card.getBoundingClientRect();
+    const grabOffsetPx = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
     startDragSession({
-      source: 'placed',
-      key: `${placed.kind}:${placed.type}` as PieceKey,
-      eventId,
+      source: {
+        kind: 'placed-event',
+        key: `${placed.kind}:${placed.type}` as PieceKey,
+        eventId,
+        grabOffsetPx,
+      },
       startX: e.clientX,
       startY: e.clientY,
       active: false,
@@ -1510,6 +1948,37 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         const demo = computeDemoTarget();
         renderWorkspaceArea(demo);
         renderPaletteArea(demo);
+      }
+      return;
+    }
+
+    if (
+      step !== 'workspace' ||
+      (synchronizedRound && classRole === 'projector') ||
+      keyDialog.open ||
+      presetDialog.dialog.open ||
+      upgradeModal.dialog.open
+    ) {
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const lower = e.key.toLowerCase();
+      if (lower === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if ((lower === 'z' && e.shiftKey) || (lower === 'y' && !e.shiftKey)) {
+        e.preventDefault();
+        handleRedo();
       }
     }
   }
