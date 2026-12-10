@@ -234,7 +234,7 @@ try {
   });
   assert.equal(phoneGalleryCheck.docOverflow, false);
   assert.equal(phoneGalleryCheck.galleryScrolls, true, 'Phone switches build gallery to horizontal scrolling');
-  assert.equal(await page.locator('.rc-gallery-arrow').first().isVisible(), true);
+  await page.locator('.rc-gallery-arrow').first().waitFor({ state: 'visible' });
   await page.screenshot({ path: `${out}/configurator-phone.png` });
   await page.setViewportSize(primaryViewports[1].viewport);
 

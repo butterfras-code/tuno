@@ -254,6 +254,8 @@ try {
   await teacher.getByLabel('Tempo (BPM)').dispatchEvent('change');
 
   // Scenario 1: Start Round with Class -> teacher & projector open workspace; students start at Build choice
+  assert.equal(await btn(teacher, 'Send to class').locator('.class-action-hint').textContent(), 'Solo practice');
+  assert.equal(await btn(teacher, 'Start round with class').locator('.class-action-hint').textContent(), 'Shared puzzle · scores');
   await btn(teacher, 'Start round with class').click();
   await btn(teacher, 'Start round').click();
 
