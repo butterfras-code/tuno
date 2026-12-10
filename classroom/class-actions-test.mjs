@@ -214,6 +214,8 @@ try {
   await teacher.locator('[data-save-counting]').click();
   await teacher.getByRole('link', { name: 'Practice', exact: true }).click();
   await start();
+  await a.locator('.count-slot').last().focus();
+  await a.keyboard.press('c');
   await btn(a, 'Submit').click();
   await btn(teacher, initial.name + ' · × Incorrect').click();
   await btn(teacher, 'Show on projector').click();

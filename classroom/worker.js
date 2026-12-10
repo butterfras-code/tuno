@@ -97,11 +97,8 @@ function validateAnswer(plan, answer) {
     requireValue(answer.counts[c.id] === '' || palettes[c.measure].includes(answer.counts[c.id]));
   for (const u of plan.units) {
     const flags = record(answer.units[u.id], ['restMarked', 'durationIndicated']);
-    for (const [key, allowed] of [
-      ['restMarked', u.restApplicable],
-      ['durationIndicated', u.durationApplicable],
-    ]) {
-      requireValue(flags[key] === false || (allowed && flags[key] === true));
+    for (const key of ['restMarked', 'durationIndicated']) {
+      requireValue(typeof flags[key] === 'boolean');
     }
   }
 }

@@ -116,12 +116,12 @@ test('rest units stay separate; any count toggles the entire unit independently 
   const adjacent = plan([bar([note('quarter', { kind: 'rest' }), note('quarter', { kind: 'rest' }), h])]);
   assert.deepEqual(adjacent.units.slice(0, 2).map(u => u.counts.length), [1, 1]);
 });
-test('omission removes all rest answer targets and suppresses rest controls on notes', () => {
+test('omission removes rest targets and suppresses assessment without erasing student markings', () => {
   const p = plan([bar([note('half', { kind: 'rest' }), h])], { includeRests: false });
   assert.equal(p.units.length, 1); assert.equal(labels(p), '3 4');
   assert.equal(p.symbols[0]!.unitId, null); assert.equal(p.symbols[0]!.counts.length, 0);
   const a = toggleUnit(p, initializeAnswer(p), p.counts[0]!.id, 'restMarked');
-  assert.equal(a.units[p.units[0]!.id]!.restMarked, false);
+  assert.equal(a.units[p.units[0]!.id]!.restMarked, true);
   assert.equal(evaluateAnswer(p, a).rests.verdict, 'not-applicable');
   const silent = plan([bar([note('whole', { kind: 'rest' })])], { includeRests: false });
   assert.deepEqual(initializeAnswer(silent), { counts: {}, units: {} });
@@ -138,14 +138,14 @@ for (const showDurationLine of [false, true]) for (const internalAppearance of [
     assert.equal(result.tokens.verdict, 'correct'); assert.equal(result.rests.verdict, 'correct');
     assert.equal(result.duration.verdict, applies ? 'incorrect' : 'not-applicable');
     a = toggleUnit(p, a, p.counts[1]!.id, 'durationIndicated');
-    assert.equal(a.units[p.units[0]!.id]!.durationIndicated, applies);
+    assert.equal(a.units[p.units[0]!.id]!.durationIndicated, true);
     assert.equal(evaluateAnswer(p, a).duration.verdict, applies ? 'correct' : 'not-applicable');
     a = toggleUnit(p, a, p.units[1]!.counts[0]!.id, 'durationIndicated');
-    assert.equal(a.units[p.units[1]!.id]!.durationIndicated, false);
+    assert.equal(a.units[p.units[1]!.id]!.durationIndicated, true);
     result = evaluateAnswer(p, a);
-    assert.equal(result.duration.items[1]!.verdict, 'not-applicable');
+    assert.equal(result.duration.items[1]!.verdict, applies ? 'incorrect' : 'not-applicable');
     const polluted = { ...a, units: { ...a.units, [p.units[1]!.id]: { restMarked: false, durationIndicated: true } } };
-    assert.equal(normalizeAnswer(p, polluted).units[p.units[1]!.id]!.durationIndicated, false);
+    assert.equal(normalizeAnswer(p, polluted).units[p.units[1]!.id]!.durationIndicated, true);
   });
 }
 test('vocabularies, atomic triplets, alias input, and independent wrong token feedback', () => {

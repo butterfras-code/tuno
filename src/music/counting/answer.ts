@@ -17,7 +17,7 @@ export interface FeedbackItem {
 }
 export interface EvaluationDimension { readonly verdict: Verdict; readonly items: readonly FeedbackItem[] }
 export interface CountingEvaluation { readonly tokens: EvaluationDimension; readonly rests: EvaluationDimension; readonly duration: EvaluationDimension }
-/** Discard foreign keys and normalize suppressed controls; missing evidence remains blank/false. */
+/** Discard foreign keys and retain student markings independently of requirements; missing evidence remains blank/false. */
 export function normalizeAnswer(plan: CountingPlan, answer: CountingAnswer): CountingAnswer {
   return immutable({
     counts: Object.fromEntries(plan.counts.map(c => {
@@ -25,7 +25,7 @@ export function normalizeAnswer(plan: CountingPlan, answer: CountingAnswer): Cou
       if (token !== '' && !(alphabet as readonly string[]).includes(token)) throw new Error('Invalid atomic count token.');
       return [c.id, token];
     })),
-    units: Object.fromEntries(plan.units.map(u => [u.id, { restMarked: u.restApplicable && answer.units[u.id]?.restMarked === true, durationIndicated: u.durationApplicable && answer.units[u.id]?.durationIndicated === true }])),
+    units: Object.fromEntries(plan.units.map(u => [u.id, { restMarked: answer.units[u.id]?.restMarked === true, durationIndicated: answer.units[u.id]?.durationIndicated === true }])),
   });
 }
 export const initializeAnswer = (plan: CountingPlan): CountingAnswer => normalizeAnswer(plan, { counts: {}, units: {} });
@@ -51,8 +51,13 @@ export function evaluateAnswer(plan: CountingPlan, input: CountingAnswer): Count
   const answer = normalizeAnswer(plan, input);
   const tokens = dimension(plan.counts.map(c => ({ id: c.id, verdict: answer.counts[c.id] === c.expectedToken ? 'correct' : 'incorrect', countIds: [c.id], symbolIds: [c.symbolId], labels: [c.label] })));
   const unitDimension = (control: keyof UnitAnswer) => dimension(plan.units.map(u => {
-    const applicable = control === 'restMarked' ? u.restApplicable : u.durationApplicable;
-    const expected = control === 'restMarked' ? u.expectedRest : true;
+    const marked = answer.units[u.id]![control];
+    const assessed = control === 'restMarked' ? plan.preferences.includeRests
+      : plan.preferences.showDurationLine || plan.preferences.internalAppearance !== 'unchanged';
+    // An unnecessary Connect is an error, not evidence to silently erase.
+    // Leaving a short unit unmarked retains its existing unscored status.
+    const applicable = assessed && (control === 'restMarked' || u.durationApplicable || marked);
+    const expected = control === 'restMarked' ? u.expectedRest : u.durationApplicable;
     return { id: u.id, verdict: !applicable ? 'not-applicable' : answer.units[u.id]![control] === expected ? 'correct' : 'incorrect', countIds: u.counts.map(c => c.id), symbolIds: u.symbolIds, labels: u.counts.map(c => c.label) };
   }));
   return immutable({ tokens, rests: unitDimension('restMarked'), duration: unitDimension('durationIndicated') });

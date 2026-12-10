@@ -121,7 +121,7 @@ async function countingPlanScenarios(w = window) {
   assert(counts().slice(0,2).every(c => c.classList.contains('rest-slashed')), 'Rest slashes inherit across whole unit');
   assert(!q('.inferred-duration') && counts()[1].classList.contains('sustained'), 'Hidden line retains internal duration feedback');
   setting('internalAppearance','unchanged'); await fixture('half-rest'); activate(0);
-  assert(!unit('durationIndicated'), 'Hidden unchanged presentation suppresses duration control');
+  assert(unit('durationIndicated') && !unit('durationIndicated').disabled, 'Hidden unchanged presentation retains Connect entry');
   click('Check'); assert(!q('.count-slot[data-duration]'), 'Suppressed duration is excluded from assessment');
   defaults(); await fixture('two-rests'); activate(0); key('r'); activate(1); key('r');
   assert(all('.inferred-rest').length === 2, 'Adjacent written rests stay separate');
@@ -150,7 +150,7 @@ async function countingPlanScenarios(w = window) {
   assert(!unit('restMarked') && !unit('durationIndicated'), 'Empty exercise has no stale unit controls');
   click('Check'); assert(q('.counting-confirmation').textContent.includes('All applicable'), 'Zero-input Check excludes inapplicable dimensions');
   click('Counts'); click('Check Again'); click('Counts'); click('Erase All'); assert(counts().length === 0, 'Zero-input Retry and Clear are safe');
-  await fixture('half'); activate(0); assert(!unit('restMarked'), 'Rest omission suppresses rest control on sounded units too');
+  await fixture('half'); activate(0); assert(unit('restMarked') && !unit('restMarked').disabled, 'Rest omission retains Rest entry on sounded units');
   defaults(); await fixture('six-dotted-half');
   assert(counts().length === 2 && q('g[data-value="half"][data-dots="1"]'), 'Dotted-half engraving and two count inputs');
   setting('dotted',true); await fixture('six-dotted-half'); assert(counts().length === 2, 'Dotted rule adds nothing to compound dotted half');

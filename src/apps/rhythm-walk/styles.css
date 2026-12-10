@@ -978,5 +978,4 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
   .class-room[data-role='student'] .count-palette { margin-block: .25rem; }
 }
 
-.rhythm-app .plan-unit-controls button.control:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 .rhythm-app .plan-unit-controls button.control[aria-pressed='true']:not(:disabled) { background: var(--color-teal); color: var(--color-surface); outline: 2px solid var(--color-teal); }

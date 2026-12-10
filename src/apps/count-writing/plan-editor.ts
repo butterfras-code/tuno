@@ -110,10 +110,9 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     const row = el('div', 'plan-token-palette');
     tokens.forEach(token => { const b = button(displayCount(token, prefs.offbeat), () => commit(token)); b.setAttribute('aria-label', `Enter ${displayCount(token, prefs.offbeat)}`); row.append(b); });
     const controls = el('div', 'plan-unit-controls');
-    for (const [control, name, shortcut, applicable] of [['restMarked', 'Rest', 'r', unit.restApplicable], ['durationIndicated', 'Connect', 'c', unit.durationApplicable]] as const) {
+    for (const [control, name, shortcut] of [['restMarked', 'Rest', 'r'], ['durationIndicated', 'Connect', 'c']] as const) {
       const b = button(`${name} (${shortcut.toUpperCase()})`, () => { toggle(control); buttons.get(selected!)?.focus({ preventScroll: true }); });
-      b.disabled = !applicable;
-      b.title = applicable ? `${name} for the selected unit` : `${name} is unavailable for this unit with the current counting settings`;
+      b.title = `${name} for the selected unit`;
       b.dataset.unitControl = control; b.setAttribute('aria-pressed', String(state[control])); b.setAttribute('aria-keyshortcuts', shortcut); b.setAttribute('aria-label', `${name} for entire unit at ${positionLabel(unit.counts[0]!)}`); controls.append(b);
     }
     const restoreFocus = options.palette.contains(options.palette.ownerDocument.activeElement);
