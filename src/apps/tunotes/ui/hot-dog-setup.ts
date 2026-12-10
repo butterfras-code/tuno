@@ -170,7 +170,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   });
   editNames.setAttribute('aria-label','Edit player names');
   editNames.setAttribute('aria-haspopup','dialog');
-  const players = el('div','relay-quick'); players.append(field('Players',count),editNames);
+  const players = el('div','relay-quick teacher-local-settings'); players.append(field('Players',count),editNames);
 
   const pace = el('section','relay-pace mode-pill-selector');
   const paceTitle = el('h2','','Relay settings'); paceTitle.id = 'relay-settings-title';
@@ -206,7 +206,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   const tempoForecast = el('p','muted relay-pace-forecast');
   tempoForecast.setAttribute('role','status');
   pace.append(paceTitle,presets,tempoSummary,custom,tempoForecast);
-  const how = el('details','relay-help');
+  const how = el('details','relay-help teacher-local-settings');
   how.append(el('summary','','How to play'),el('p','arcade-instructions',
     'You have four beats to read your note. Hand the device to the player named on the pass screen so they can start their turn. A round ends once everyone still in has had a turn. A wrong note or a timeout knocks you out. The last player left wins!'));
 
@@ -215,6 +215,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     const choice = button('',() => openEditor(seat ? selectedSeat : 0));
     choice.append(el('span','','Choose Notes'),el('small','relay-note-action-scope',label));
     choice.setAttribute('aria-haspopup','dialog');
+    if (seat) choice.classList.add('teacher-local-settings');
     choose.append(choice);
   }
   const go = button('Start Relay',() => {

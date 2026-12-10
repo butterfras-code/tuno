@@ -1,3 +1,4 @@
+import { activeRoom } from '../classroom/connection.ts';
 import QRCode from 'qrcode';
 import { el } from '../ui/components.ts';
 import { activityUrl, ordinaryUrl } from './activity-link.ts';
@@ -78,7 +79,12 @@ export function shareControl<T>(adapter: ActivityAdapter<T>, capture: () => T, n
       summary.textContent = error instanceof Error ? error.message : 'This activity cannot be shared.'; hint.hidden = true;
     }
   });
-  node.append(button,dialog); return node;
+  if (activeRoom()?.role === 'teacher') {
+    const more = el('details', 'teacher-share');
+    more.append(el('summary', '', 'Share link outside class'), button);
+    node.append(more, dialog);
+  } else node.append(button,dialog);
+  return node;
 }
 export function sharedActivityNotice<T>(link: ActivityLink<T>, adapter: ActivityAdapter<T>, leaveUrl = ordinaryUrl(location.href)): HTMLElement {
   const node = el('section',`shared-activity-notice${link.kind === 'error' ? ' shared-activity-error' : ''}`); node.setAttribute('aria-label','Shared activity');

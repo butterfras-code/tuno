@@ -65,9 +65,9 @@ try {
   await Promise.all([display.goto(new URL(projection,base).href), ...[a,b,c].map(p => p.goto(join))]);
   await teacher.goto(base + '/notes/?game=hot-dog');
   const launch = async policy => {
-    await teacher.getByLabel('Class note range').selectOption(policy);
-    await btn(teacher, 'Start round with class').click();
-    await btn(teacher, 'Open relay').click();
+    await teacher.getByLabel('Note range on student devices').selectOption(policy);
+    await btn(teacher, 'Open class relay').click();
+    await btn(teacher, 'Start round').click();
     await teacher.waitForFunction(policy => window.view.classMode.rangePolicy === policy && window.view.classMode.relay, policy);
     const round = await teacher.evaluate(() => window.view.round);
     for (const p of [a,b,c]) {
@@ -125,14 +125,14 @@ try {
     await Promise.all([layouts(b,'active'),layouts(c,'on-deck'),layouts(display,'projector'),layouts(teacher,'teacher-playing')]);
     await c.locator('.class-staff .staff:visible').waitFor();
     await b.getByText(/Time ran out · Expected/).waitFor();
-    await btn(teacher, 'Skip this player').click();
+    await teacher.getByRole('button', {name:/^Skip /}).click();
     await display.getByText(name + ' wins!').waitFor();
     await display.reload();
     await display.getByText(name + ' wins!').waitFor();
     await layouts(display,'winner');
     await btn(teacher, 'Rematch').click();
     await btn(a, 'I’m ready').waitFor();
-    await btn(teacher, 'Prepare next').click();
+    await btn(teacher, 'Change exercise').click();
     await launch('personal');
     for (const [p, instrument] of [[a,'clarinet'],[b,'trumpet']])
       assert.match(await p.locator('.class-relay p').first().innerText(), new RegExp(instrument,'i'));

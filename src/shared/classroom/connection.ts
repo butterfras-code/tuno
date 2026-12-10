@@ -40,8 +40,10 @@ export interface RelayView {
 export interface View {
   classMode?: {
     mode: 'lobby' | ClassActivity;
+    projectorDemo?: import('./projector-demo.ts').ProjectorDemo | null;
     collective?: boolean;
     supportsRelay?: boolean;
+    supportsStudentStatus?: boolean;
     relay?: RelayView;
     activeMs: number;
     revealed?: boolean;
@@ -74,7 +76,19 @@ export interface View {
   preview?: { id: string; name: string; answer: CountingAnswer };
   projected?: { kind: 'rhythm' | 'expected' | 'answer'; answer?: CountingAnswer };
   response?: string | ChallengeResult | RhythmCraftResult;
-  roster?: { name: string; connected?: boolean; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
+  roster?: { name: string; connected?: boolean; readiness?: StudentStatus; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
+}
+export type StudentStatus = 'loading' | 'choosing-range' | 'ready' | 'working';
+
+// A delayed setup must never mark a replacement round ready.
+export function reportStudentStatus(status: StudentStatus, round?: string) {
+  const room = activeRoom();
+  if (room?.role !== 'student' || !room.state?.classMode?.supportsStudentStatus) return;
+  if (round !== undefined && room.state.round !== round) return;
+  if (status === 'ready' && room.readiness?.round === room.state.round && room.readiness.status === 'working') return;
+  if (room.readiness?.round === room.state.round && room.readiness.status === status) return;
+  room.readiness = { round: round ?? room.state.round, status };
+  room.send('studentStatus', { status, round: round ?? room.state.round });
 }
 
 export function participating(seat: NonNullable<View['roster']>[number]) {
@@ -161,6 +175,7 @@ export function remember(code: string, role: Role) {
 }
 
 class Connection {
+  readiness?: { round: string; status: StudentStatus };
   state?: View;
   receivedAt = 0;
   receivedAtMonotonic = 0;
@@ -228,6 +243,7 @@ class Connection {
       if (this.role === 'student') url.searchParams.set('student', '1');
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const socket = (this.socket = new WebSocket(url, ['room', token]));
+      let firstState = true;
       socket.onmessage = (e) => {
         const data = JSON.parse(e.data);
         if (data.error) {
@@ -245,6 +261,11 @@ class Connection {
         this.receivedAt = Date.now();
         this.receivedAtMonotonic = performance.now();
         this.state = data;
+        if (this.role === 'student' && data.classMode?.supportsStudentStatus) {
+          if (this.readiness?.round !== data.round) this.readiness = undefined;
+          else if (firstState) this.send('studentStatus', this.readiness);
+        }
+        firstState = false;
         if (data.classMode) remember(this.code, this.role);
         this.emit({ kind: 'state', state: data });
       };
@@ -259,6 +280,7 @@ class Connection {
 }
 let singleton: Connection | undefined;
 export function activeRoom() {
+  if (new URLSearchParams(location.search).has('class-demo')) return;
   if (singleton) return singleton.ended ? undefined : singleton;
   const params = new URLSearchParams(location.search);
   const direct = params.get('room');

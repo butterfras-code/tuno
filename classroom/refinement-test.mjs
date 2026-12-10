@@ -1,3 +1,4 @@
+import { classroomButton } from './teacher-test-actions.mjs';
 // Exercise the room through teacher, student and projector entry points on a local beta build.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -12,7 +13,8 @@ const output = new URL('../screenshots/class-refinements/', import.meta.url);
 await mkdir(output, {recursive: true});
 const browser = await chromium.launch();
 const errors = [];
-const button = (page, name) => page.getByRole('button', {name, exact:true});
+let teacherPage;
+const button = (page, name) => page === teacherPage ? classroomButton(page, name) : page.getByRole('button', {name, exact:true});
 const shot = (page, name) => page.screenshot({path: new URL(name + '.png', output).pathname});
 const state = page => page.evaluate(() => window.roomView);
 async function page(instrument, touch = false) {
@@ -59,26 +61,28 @@ async function fillCounts(p, exercise) {
 }
 try {
   const [teacher, projector, a, b] = await Promise.all([page(), page(), page('clarinet'), page('flute',true)]);
+  teacherPage = teacher;
   await teacher.goto(base);
   await button(teacher,'Start class').click();
   const join = await teacher.locator('.suite-menu-body a').getAttribute('href');
   const code = new URL(join).searchParams.get('room');
   await joinManually(projector,code,'projector');
-  await teacher.getByText('0 joined',{exact:true}).waitFor();
+  await teacher.getByText('0 connected',{exact:true}).waitFor();
   // A join preflight without a WebSocket must never make a participant.
   assert.equal(await teacher.evaluate(async code => (await fetch('/class-api/'+code+'/join?connect=1', {
     method:'POST', headers:{Authorization:'Bearer '+crypto.randomUUID()}
   })).status, code), 200);
   await a.goto(join);
   await joinManually(b,code,'student');
-  await teacher.getByText('2 joined',{exact:true}).waitFor();
+  await teacher.getByText('2 connected',{exact:true}).waitFor();
   const originalNames = (await state(teacher)).roster.map(s => s.name);
   assert.equal(new Set(originalNames).size,2);
   const other = await page();
   await other.goto(base);
   await button(other,'Start class').click();
-  await other.getByText('0 joined',{exact:true}).waitFor();
+  await other.getByText('0 connected',{exact:true}).waitFor();
   assert.deepEqual((await state(other)).roster,[]);
+  await other.locator('.suite-menu summary').click();
   await button(other,'End room').click();
   await button(other.getByRole('dialog'),'End room').click();
   await other.close();
@@ -111,7 +115,7 @@ try {
   await shot(projector,'projector-metronome');
   await teacher.goto(base+'/notes/');
   await button(teacher,'Send to class').click();
-  await button(b,'Start Practice').waitFor();
+  await button(b,'Begin').waitFor();
   await button(teacher,'Start round with class').click();
   await button(teacher,'Start round').click();
   await teacher.getByText('0 of 2 answered',{exact:true}).waitFor();
@@ -131,8 +135,9 @@ try {
   await teacher.getByText('0 of 2 answered',{exact:true}).waitFor();
   assert.deepEqual((await state(teacher)).roster.map(s => s.name),originalNames);
   await button(teacher,'End round').click();
+  await teacher.locator('dialog.class-confirm[open] .control--primary').click();
   await a.getByRole('link',{name:'Practice notes while you wait'}).waitFor();
-  await button(teacher,'Prepare next').click();
+  await button(teacher,'Change exercise').click();
   await button(teacher,'Challenge').click();
   await teacher.getByLabel('Duration (seconds)').fill('15');
   await button(teacher,'Start round with class').click();
@@ -149,7 +154,6 @@ try {
   await fillCounts(a,exercise);
   await button(a,'Submit').click();
   await button(b,'Submit').tap();
-  await button(teacher,'2 of 2 submitted').click();
   await button(teacher,(await state(a)).name+' · ✓ Correct').waitFor();
   const bName = (await state(b)).name;
   await button(teacher,bName+' · × Incorrect').click();
@@ -162,21 +166,21 @@ try {
   await button(b,'Submit').tap();
   await button(teacher,bName+' · ✓ Correct').waitFor();
   const before = (await state(a)).round;
-  await button(teacher,'Preview next rhythm').click();
+  await button(teacher,'Generate preview').click();
   await teacher.locator('.class-prepared .notation').first().waitFor();
   assert.equal((await state(a)).round,before);
   assert((await state(b)).open);
   await teacher.locator('.class-prepared').scrollIntoViewIfNeeded();
   await shot(teacher,'next-rhythm');
-  await button(teacher,'Launch next round').click();
-  await button(teacher.getByRole('dialog'),'Launch next round').click();
+  await button(teacher,'Start with class').click();
+  await button(teacher.getByRole('dialog'),'Start next round').click();
   await a.waitForFunction(round => roomView.round !== round, before);
   await button(teacher,'0 of 2 submitted').waitFor();
   await teacher.goto(base+'/notes/?game=yard-sweeper');
   await teacher.getByLabel('Board size').selectOption('Medium');
   await button(teacher,'Live class').click();
-  await teacher.frameLocator('.class-live-frame').getByRole('button',{name:'0 of 2 submitted'}).waitFor();
-  await button(teacher,'Prepare next').click();
+  await teacher.locator('.class-room-embedded').getByRole('button',{name:'0 of 2 submitted'}).waitFor();
+  await button(teacher,'Change exercise').click();
   assert.equal(await teacher.getByLabel('Board size').inputValue(),'Medium');
   await button(teacher,'Send to class').click();
   await button(teacher,'Send activity').click();

@@ -1,3 +1,4 @@
+import { classroomButton } from './teacher-test-actions.mjs';
 // Run with the local Worker serving the built Pages site.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -32,7 +33,8 @@ async function page() {
   });
   return p;
 }
-const button = (p, name) => p.getByRole('button', { name, exact: true });
+const button = (p, name) => p === teacherPage ? classroomButton(p, name) : p.getByRole('button', { name, exact: true });
+let teacherPage;
 const state = (p) => p.evaluate(() => window.roomView);
 const wait = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 9000 });
 async function shot(p, name) {
@@ -62,12 +64,13 @@ async function reject(p, cmd) {
 }
 try {
   const [teacher, projector, a, b] = await Promise.all(Array.from({ length: 4 }, page));
+  teacherPage = teacher;
   await teacher.goto(base);
   await button(teacher, 'Start class').click();
   await teacher.locator('.suite-toolbar').waitFor();
   const join = await teacher.locator('.suite-menu-body a').getAttribute('href');
   const display = await teacher.getByRole('link', { name: /Open projector/ }).getAttribute('href');
-  await teacher.locator('.class-qr').evaluate((img) => img.decode());
+  await teacher.locator('.class-qr:visible').evaluate((img) => img.decode());
   await layout(teacher, '.suite-toolbar', 'teacher-toolbar');
   await projector.goto(new URL(display, base).href);
   await projector.getByRole('heading', { name: 'Join class' }).waitFor();
@@ -128,18 +131,15 @@ try {
   await playing(b).getByRole('heading', { name: /Flute/ }).waitFor();
   await teacher.goto(base + '/notes/');
   const toolbar = teacher.getByRole('navigation', { name: 'Class controls' });
-  const send = button(toolbar, 'Send to class');
-  const startRound = button(toolbar, 'Start round with class');
-  assert.equal(await send.locator('.class-action-hint').textContent(), 'Solo practice');
-  assert.equal(await startRound.locator('.class-action-hint').textContent(), 'Live notes · your range');
-  assert.equal(await send.getAttribute('aria-describedby'), 'class-send-hint');
-  assert.equal(await startRound.getAttribute('aria-describedby'), 'class-round-hint');
+  const send = button(teacher, 'Send to class');
+  const startRound = button(teacher, 'Start round with class');
   await layout(teacher, '.suite-toolbar', 'send-activity');
   await button(teacher, 'Multi Player').click();
-  assert.equal(await send.count(), 0);
+  assert.equal(await teacher.locator('.teacher-capability').count(), 1);
   await button(teacher, 'Options').click();
-  assert.equal(await send.count(), 0);
+  assert.equal(await teacher.locator('.teacher-capability').count(), 1);
   await button(teacher, 'Practice').click();
+  await button(teacher, 'Independent practice').click();
   await button(teacher, 'Correct Only').click();
   assert.equal((await state(a)).classMode.mode, 'lobby');
   await button(teacher, 'Choose Notes').click();
@@ -149,9 +149,10 @@ try {
   await button(practiceChooser, 'Key Signature').click();
   await practiceChooser.locator('[data-preset-id="violin-starter"]').click();
   await button(practiceChooser, 'Keep this range').click();
-  await teacher.getByLabel('Class note range').selectOption('assigned');
+  await teacher.getByRole('button', {name:'Independent practice', exact:true}).click();
+  await teacher.getByLabel('Note range on student devices').selectOption('assigned');
   await send.click();
-  await toolbar.getByText('Sent to class (your range).', { exact: true }).waitFor();
+  await teacher.getByText('Sent to class (your range).', { exact: true }).waitFor();
   await a.getByRole('heading', { name: 'tuNotes Practice', exact: true }).waitFor();
   const sentPractice = (await state(a)).classMode.notes;
   assert.equal(sentPractice.mode, 'practice');
@@ -160,10 +161,10 @@ try {
   assert.equal(sentPractice.ranges[0].showKeySignature, true);
   assert.equal(await a.locator('.practice-view .preset-name:visible').textContent(), 'Violin — Big 5: D');
   assert((await a.locator('.practice-view .endpoint-staff .key-accidental').count()) > 0);
-  assert.equal(await button(a, 'Correct Only').getAttribute('aria-pressed'), 'true');
+  assert.equal(await a.locator('.practice-mode-section button[aria-label="Correct Only"]:not(.challenge-correct-only)').getAttribute('aria-pressed'), 'true');
   await projector.getByRole('heading', {name:'tuNotes Practice',exact:true}).waitFor();
   assert.equal((await state(projector)).roster, undefined);
-  await button(a, 'Start Practice').click();
+  await button(a, 'Begin').click();
   if (sentPractice.intro) await a.locator('.preview-start').click();
   await playing(a).getByRole('heading', { name: sentPractice.ranges[0].source.name, exact: true }).waitFor();
   await button(teacher, 'Eyes up').click();
@@ -171,24 +172,24 @@ try {
   await button(teacher, 'Resume class').click();
   await a.locator('.eyes-up').waitFor({ state: 'hidden' });
   await button(teacher, 'Challenge').click();
-  assert.equal(await teacher.getByLabel('Class note range').inputValue(), 'assigned');
-  assert.equal(await startRound.locator('.class-action-hint').textContent(), 'Collect final scores');
+  assert.equal(await teacher.getByLabel('Note range on student devices').inputValue(), 'assigned');
   await send.click();
-  await toolbar.getByText('Sent to class (your range).', { exact: true }).waitFor();
+  await teacher.getByText('Sent to class (your range).', { exact: true }).waitFor();
   await b.getByRole('heading', { name: 'tuNotes Challenge', exact: true }).waitFor();
-  await button(b, 'Start Challenge').waitFor();
+  await button(b, 'Begin').waitFor();
   const personalName = await b.evaluate(
     () => JSON.parse(localStorage.getItem('tunotes:class-personal-range')).source.name,
   );
   assert.notEqual(personalName, 'Violin — Big 5: D');
   assert.equal(await b.locator('.practice-view .preset-name:visible').textContent(), 'Violin — Big 5: D');
   const assignedChallengeRound = (await state(teacher)).round;
-  await teacher.getByLabel('Class note range').selectOption('personal');
+  await teacher.getByRole('button', {name:'Independent practice', exact:true}).click();
+  await teacher.getByLabel('Note range on student devices').selectOption('personal');
   await send.click();
-  await toolbar.getByText('Sent to class (student ranges).', { exact: true }).waitFor();
+  await teacher.getByText('Sent to class (student ranges).', { exact: true }).waitFor();
   await b.waitForURL((url) => url.pathname === '/notes/' && url.searchParams.get('launch') !== assignedChallengeRound);
   await b.getByRole('heading', { name: 'tuNotes Challenge', exact: true }).waitFor();
-  await button(b, 'Start Challenge').waitFor();
+  await button(b, 'Begin').waitFor();
   assert.equal(await b.locator('.practice-view .preset-name:visible').textContent(), personalName);
   await teacher.goto(base + '/tune/');
   for (const [tool, label] of [
@@ -200,7 +201,7 @@ try {
       .getByRole('navigation', { name: 'tUno tools' })
       .getByRole('link', { name: label, exact: true })
       .click();
-    assert.equal(await toolbar.getByLabel('Class note range').count(), 0);
+    assert.equal(await teacher.getByLabel('Note range on student devices').isVisible(), false);
     if (tool === 'metronome') {
       await teacher.getByLabel('Tempo (BPM)', { exact: true }).fill('123');
       await teacher.getByLabel('Tempo (BPM)', { exact: true }).press('Enter');
@@ -221,9 +222,10 @@ try {
     ['mutt-merge','Mutt Merge',false], ['yard-sweeper','Yard Sweeper',false],
   ]) {
     await teacher.goto(base + '/notes/?game=' + id);
+    await teacher.getByRole('button', {name:'Independent practice', exact:true}).click();
     await send.waitFor();
-    assert.equal(await toolbar.getByLabel('Class note range').isVisible(),ranged);
-    if (ranged) await toolbar.getByLabel('Class note range').selectOption('assigned');
+    assert.equal(await teacher.getByLabel('Note range on student devices').isVisible(),ranged);
+    if (ranged) await teacher.getByLabel('Note range on student devices').selectOption('assigned');
     if (id === 'mutt-merge') await button(teacher,'4×4').click();
     if (id === 'hot-dog') await teacher.getByLabel('Players',{exact:true}).selectOption('3');
     if (id === 'yard-sweeper') await teacher.getByLabel('Difficulty').selectOption('Hard');
@@ -239,7 +241,8 @@ try {
     }
     if (ranged) {
       const before = (await state(teacher)).round;
-      await toolbar.getByLabel('Class note range').selectOption('personal');
+      await teacher.getByRole('button', {name:'Independent practice', exact:true}).click();
+      await teacher.getByLabel('Note range on student devices').selectOption('personal');
       await send.click();
       await a.waitForURL(url => url.searchParams.get('game') === id && url.searchParams.get('launch') !== before);
       const selector = id === 'memory' ? '#memory-preset-name' : '.relay-selection';
@@ -287,6 +290,7 @@ try {
   await button(inputDialog,'Movable Do').click();
   await button(inputDialog,'Close input options').click();
   const share = button(teacher, 'Share activity');
+  await teacher.locator('.teacher-share summary').click();
   await share.click();
   await wait(teacher, () => document.querySelector('.activity-share-url')?.value);
   const url = await teacher.getByRole('textbox', { name: 'Activity link', includeHidden: true }).inputValue();
@@ -304,7 +308,8 @@ try {
   assert.notEqual(...own);
   let lastRound = (await state(teacher)).round;
   for (const policy of ['personal', 'assigned', 'personal']) {
-    await teacher.getByLabel('Class note range').selectOption(policy);
+    await teacher.getByRole('button', {name:'Independent practice', exact:true}).click();
+    await teacher.getByLabel('Note range on student devices').selectOption(policy);
     await button(teacher, 'Send to class').click();
     await wait(teacher, (id) => roomView.round !== id, lastRound);
     const current = await state(teacher);
@@ -384,7 +389,6 @@ try {
     await button(p, 'Submit').click();
     await p.getByText('Submission received.', { exact: true }).waitFor();
   }
-  await button(teacher, '2 of 3 submitted').click();
   await button(teacher, names[0] + ' · × Incorrect').click();
   await button(teacher, 'Show on projector').click();
   await wait(projector, () => roomView.projected.kind === 'answer');
@@ -409,12 +413,14 @@ try {
   assert(Math.abs(resumed.deadline - resumed.now - remaining) < 200);
   assert.equal(resumed.name, names[0]);
   await button(teacher, 'Close submissions').click();
-  await button(teacher, 'Next rhythm').click();
+  await button(teacher, 'Start next round').click();
   await teacher.getByText('0 of 3 submitted', { exact: true }).waitFor();
   // Sending a replacement from another suite page needs explicit closure while work is open.
   await teacher.goto(base + '/notes/?game=yard-guard');
-  await teacher.getByLabel('Class note range').selectOption('assigned');
-  await button(teacher, 'Send to class').click();
+  await teacher.getByRole('button', {name:'Independent practice', exact:true}).click();
+  await teacher.getByLabel('Note range on student devices').selectOption('assigned');
+  await teacher.getByRole('button', {name:'Independent practice', exact:true}).click();
+  await teacher.getByRole('button', {name:'Send to class', exact:true}).click();
   await button(teacher, 'Cancel').click();
   assert.equal((await state(a)).open, true);
   await button(teacher, 'Send to class').click();
@@ -440,6 +446,7 @@ try {
   await button(teacher, 'Start class').click();
   await teacher.locator('.suite-toolbar').waitFor();
   assert.equal((await state(teacher)).classMode.warmup, false);
+  await teacher.locator('.suite-menu summary').click();
   await button(teacher, 'End room').click();
   await teacher.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End room'}).click();
   await teacher.getByText('Room ended or expired.', { exact: true }).waitFor();

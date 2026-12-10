@@ -1,3 +1,4 @@
+import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { button, el, field, select } from '../../../shared/ui/components.ts';
 import { YardSweeper, yards, type Difficulty, type Size } from '../engine/yard-sweeper.ts';
@@ -18,6 +19,7 @@ function preferences() {
 }
 
 export function yardSweeperView(assigned?: ReturnType<typeof preferences>) {
+  const classRound = activeRoom()?.state?.round;
   const prefs = assigned ? {...assigned} : preferences();
   function save() {
     if (assigned) return;
@@ -159,6 +161,7 @@ export function yardSweeperView(assigned?: ReturnType<typeof preferences>) {
     else {
       if (started === undefined && !game.marks.has(i)) {
         started = performance.now();
+        if (assigned) reportStudentStatus('working', classRound);
         timer = window.setInterval(tick, 250);
       }
       game.reveal(i);
