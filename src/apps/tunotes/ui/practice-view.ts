@@ -1,4 +1,5 @@
 import { autoControls } from './auto-controls.ts';
+import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { defaultAuto, quarterBeats } from '../engine/auto-every.ts';
 import { scheduleClick } from '../../../shared/audio/click.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
@@ -35,6 +36,7 @@ function button(text: string, action: () => void) {
   const node = el('button', 'control', text); node.type = 'button'; node.addEventListener('click', action); return node;
 }
 export function practiceView(store: NotesStore, shared = false, namesOnly = false) {
+  const classRound = shared ? activeRoom()?.state?.round : undefined;
   let activity: 'practice' | 'challenge' = 'practice';
   const rulesUI = challengeSetup('Challenge Mode',true);
   const node = el('section', 'practice-view');
@@ -393,6 +395,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       treatProgress.hidden = Boolean(rules); treatProgress.textContent = `${progress.remaining} to a treat`;
       heading.textContent = `${rules ? `${store.profile()?.name ?? 'Player 1'} · ` : ''}${session.preset.name}`; dog.pose('rest'); dog.look(false); dog.tail(0, false);
       node.dataset.screen = 'playing';
+      if (shared) reportStudentStatus('working', classRound);
       setup.hidden = true; result.hidden = true; play.hidden = false; render(); if (rules) scene.focus(); else heading.focus();
       showFingeringTip();
     };
@@ -515,7 +518,18 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       store.data.configuration.showKeySignature ?? false);
   }
   return { node, options, store, dispose, pauseClass, resumeClass, currentRange,
+    rememberClassSetup: async () => {
+      if (!presetsUI.saveConfiguration(pace === 'click')) throw new Error('Apply a valid note range before starting.');
+      await store.flush();
+    },
+    classAssignment: (assigned: boolean) => {
+      node.classList.toggle('class-assigned-setup', assigned);
+      startControl.setLabel('Begin');
+      node.prepend(el('p', 'class-student-instruction', 'Your activity is ready. Choose Begin when you are ready to practice.'));
+    },
     activityControls: controls,
+    startDemo: start,
+    endDemo: showSetup,
     startWarmup: () => { answers.setMethod('names'); return start(); },
     captureActivity: (): NotesActivity => {
       const range = currentRange();
@@ -534,10 +548,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const range = value.ranges[0]!;
       const source = {...range.source,id: range.source.id === 'custom-shared' ? 'custom-shared-solo' : range.source.id};
       if (source.id.startsWith('custom-shared')) store.transientPreset(source.id);
-      presetsUI.loadRange(resolveSharedPreset(source));
       store.data.configuration.showKeySignature = range.showKeySignature;
       guestAdaptive = range.adaptive; linkedIntro = value.intro; pace = value.pace; auto = value.auto ?? auto;
-      rulesUI.load(value.rules); refreshPreferences(); refreshPacing(); refreshSettingsSummary(); syncSetupInput();
+      rulesUI.load(value.rules);
+      presetsUI.loadRange(resolveSharedPreset(source));
+      refreshPreferences(); refreshPacing(); refreshSettingsSummary(); syncSetupInput();
     }, enter: () => { presetsUI.refreshNotation(); dataUI.refresh(); refreshPreferences(); refreshSettingsSummary(); syncSetupInput(); }, setActivity: (next: 'practice' | 'challenge') => {
     if (next === activity) return;
     startControl.close();

@@ -1,5 +1,5 @@
 import { el } from '../../../shared/ui/components.ts';
-import { activeRoom, namespace, type ChallengeResult } from '../../../shared/classroom/connection.ts';
+import { activeRoom, namespace, reportStudentStatus, type ChallengeResult } from '../../../shared/classroom/connection.ts';
 import { classDoLetter } from '../class-prompt.ts';
 import { syllableFor } from '../domain/solfege.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
@@ -69,6 +69,7 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
   let challenge: Challenge | undefined;
   let simulatedTime = 0;
   if (attempt && preset) {
+    reportStudentStatus('working', round);
     // Replay local inputs with the same shuffle and timestamps to restore the exact prompt and score.
     let seed = attempt.seed;
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;

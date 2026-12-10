@@ -1,114 +1,391 @@
-import uno from '../../assets/uno-happy.svg';
 import { button, el } from '../../shared/ui/components.ts';
-import { canBuild, houseRecipes, type HouseProgress } from './doghouse.ts';
-import type { CraftElementsConfig } from './model.ts';
+import {
+  renderCrewBuildFrame,
+  renderCrewCelebrateStrip,
+  renderItemArtwork,
+} from './art/index.ts';
+import {
+  craftConfigLabel,
+  effectiveConfigForBuildGoal,
+  formatBuildGoalBoostNotice,
+  unsuppliedMissingMaterials,
+} from './config.ts';
+import {
+  canUpgradePath,
+  getCraftPath,
+  getItemLevel,
+  getNextItemLevel,
+  MAX_ITEM_LEVEL,
+  type CraftPathId,
+  type CraftProgress,
+} from './crafting.ts';
+import type { CraftConfig, MaterialCounts } from './model.ts';
 import { materialCatalog, renderMaterialIcon } from './rewards.ts';
 
-// The house grows in place. Each layer is one addition to the same footprint.
-function houseScene(tier: number, preview = false) {
-  const scene = el('div', 'rc-house-scene');
-  scene.setAttribute('aria-hidden', 'true');
-  const floor = tier >= 2 ? -4 : 0;
-  scene.innerHTML = `<svg viewBox="0 0 160 86" aria-hidden="true">
-    <path d="M4 74 Q76 68 156 74 Q109 82 4 76Z" fill="#b7c3a2"/>
-    ${tier === 0 ? `<g stroke="#8c603f" fill="#dfae76">
-      <path d="M49 64l50-3 6 4-52 4z M55 70l52-4 7 4-56 4z"/>
-      <path d="M51 61l45-3 5 3-47 4z"/></g>` : ''}
-    ${tier >= 5 ? `<path d="M97 42l13-13 29 10v31H97z" fill="#cc935d"/>
-      <path d="M92 43l17-18 34 11-2 6-31-10-13 15z" fill="#286a62"/>
-      <rect x="118" y="46" width="13" height="12" rx="1" fill="#f4d481"/>` : ''}
-    ${tier >= 1 ? `<g transform="translate(0 ${floor})">
-      <path d="M36 44l27-23 29 20v31H36z" fill="#e5b67b" stroke="#815d43" stroke-width="2"/>
-      <path d="M92 41l22-4v31l-22 4z" fill="#c9915b" stroke="#815d43" stroke-width="2"/>
-      <path d="M38 51h51m-52 9h52m-52 8h52" stroke="#c99665"/>
-      <path d="M51 72V56a11 11 0 0122 0v16z" fill="#57473b"/>
-      <path d="M31 43l31-27 33 22-4 6-29-20-27 24z" fill="${tier >= 4 ? '#34776a' : '#915442'}"/>
-      <path d="M62 16l23-3 34 21-24 4z" fill="${tier >= 4 ? '#599782' : '#ba7553'}"/>
-      ${tier >= 2 ? '<circle cx="100" cy="49" r="6" fill="#7b563e"/><circle cx="100" cy="49" r="4" fill="#fee39c"/>' : ''}
-      ${tier >= 4 ? '<path d="M91 43l3 1v11l-3 1zm16-1l4-1v12l-4 1z" fill="#276658"/><rect x="52" y="32" width="21" height="9" rx="2" fill="#fff1cb"/><text x="62.5" y="39" text-anchor="middle" font-size="7" font-weight="bold" fill="#674838">UNO</text>' : ''}
-    </g>` : ''}
-    ${tier >= 2 ? '<path d="M33 68h63l19-4v5l-20 5H33z" fill="#927051"/>' : ''}
-    ${tier >= 3 ? `<g transform="translate(${tier === 5 ? -6 : 0} 0)">
-      <path d="M19 70h57v4H19z M24 48h3v22h-3z M70 48h3v22h-3z" fill="#875e42"/>
-      <path d="M19 48l9-8h49l-6 8z" fill="#528475"/>
-      <path d="M19 48h54v3H19z" fill="#32685d"/>
-      <path d="M23 50h6v4h-6zm45 0h6v4h-6z" fill="#e7b94f"/></g>` : ''}
-    ${tier >= 5 ? '<path d="M82 12V1" stroke="#795a43" stroke-width="2"/><path d="M83 1l15 3-15 5z" fill="#ad4d4e"/><path d="M11 73h70v4H11z" fill="#bd9467"/>' : ''}
-  </svg>`;
-  if (!preview) {
-    const dog = el('img', 'rc-house-uno');
-    dog.alt = '';
-    dog.src = uno;
-    scene.append(dog);
-    scene.dataset.porch = String(tier >= 3);
-  }
-  return scene;
+export interface WorkshopUpgradeNotice {
+  readonly pathId: CraftPathId;
+  readonly level: number;
 }
 
-export function createWorkshop(onBuild: (tier: number) => void) {
-  const node = el('section', 'card rc-workshop');
-  const heading = el('h2', 'rc-stage-title', 'Doghouse Workshop');
-  node.setAttribute('aria-label', heading.textContent!);
-  const yard = el('div', 'rc-house-yard');
-  const caption = el('p', 'rc-house-caption');
-  const current = el('div', 'rc-house-current');
-  current.append(yard, caption);
-  const details = el('div', 'rc-house-recipe');
-  const nextArt = el('div', 'rc-house-preview');
-  const nextTitle = el('h3');
-  const description = el('p');
-  const recipeHeader = el('div', 'rc-house-recipe-header');
-  const copy = el('div');
-  copy.append(nextTitle, description);
-  recipeHeader.append(nextArt, copy);
-  const prices = el('div', 'rc-house-prices');
-  const hints = el('p', 'rc-house-hints');
-  let shownTier = -1;
-  const build = button('', () => onBuild(shownTier), true);
-  const announcement = el('p', 'rc-house-announcement');
-  announcement.setAttribute('role', 'status');
-  details.append(recipeHeader, prices, hints, build, announcement);
-  node.append(heading, current, details);
+export interface BuildGoalBarState {
+  readonly progress: CraftProgress;
+  readonly pathId: CraftPathId;
+  readonly config: CraftConfig;
+  readonly synchronizedRound?: boolean;
+  readonly lastAward: MaterialCounts | null;
+  readonly justBuilt?: WorkshopUpgradeNotice;
+}
 
-  function update(progress: HouseProgress, elements: CraftElementsConfig, justBuilt = false) {
-    const { tier, materials } = progress;
-    const recipe = houseRecipes[tier];
-    if (tier !== shownTier) {
-      yard.replaceChildren(houseScene(tier));
-      caption.textContent = tier ? `${houseRecipes[tier - 1]!.name} · Tier ${tier} of 5` : 'Uno’s building site';
-      nextArt.replaceChildren(...(recipe ? [houseScene(tier + 1, true)] : []));
-      nextArt.hidden = !recipe;
-      nextTitle.textContent = recipe ? `Next build · ${recipe.name}` : 'Uno’s clubhouse is complete!';
-      description.textContent = recipe?.addition ?? 'You built all five upgrades.';
-      if (recipe) build.textContent = recipe.action;
-      announcement.textContent = justBuilt ? `${houseRecipes[tier - 1]!.name} built!` : '';
-      if (justBuilt && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        yard.querySelector('.rc-house-uno')?.animate([
-          { transform: 'translateX(45%)' }, { transform: 'translate(20%, -8%)' }, { transform: 'none' },
-        ], { duration: 460, easing: 'ease-out' });
+export interface BuildGoalBarCallbacks {
+  readonly onBuild: (pathId: CraftPathId, expectedLevel: number) => void;
+  readonly onChangeBuild: () => void;
+}
+
+export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
+  const node = el('section', 'card rc-goal-bar');
+  node.setAttribute('aria-label', 'Active build goal');
+
+  const spriteWrap = el('div', 'rc-goal-sprite');
+  const summary = el('div', 'rc-goal-summary');
+  const headRow = el('div', 'rc-goal-head');
+  const pathBadge = el('span', 'rc-path-category');
+  const levelBadge = el('span', 'rc-path-level');
+  const nextBadge = el('span', 'rc-goal-next-tag');
+  nextBadge.hidden = true;
+  headRow.append(pathBadge, levelBadge, nextBadge);
+
+  const titleEl = el('strong', 'rc-goal-title');
+  const reqsEl = el('div', 'rc-goal-reqs');
+  reqsEl.setAttribute('aria-label', 'Required materials');
+
+  const earnedEl = el('p', 'rc-goal-earned');
+  earnedEl.setAttribute('role', 'status');
+  earnedEl.hidden = true;
+
+  const builtAnnouncement = el('p', 'rc-goal-built-note');
+  builtAnnouncement.setAttribute('role', 'status');
+  builtAnnouncement.hidden = true;
+
+  const noteEl = el('p', 'rc-goal-boost');
+  noteEl.hidden = true;
+
+  summary.append(headRow, titleEl, reqsEl, earnedEl, builtAnnouncement, noteEl);
+
+  const actions = el('div', 'rc-goal-actions');
+  let activePathId: CraftPathId = 'house';
+  let activeLevel = 0;
+
+  const buildBtn = button('Build', () => callbacks.onBuild(activePathId, activeLevel), true);
+  buildBtn.classList.add('rc-build-upgrade-btn');
+  buildBtn.hidden = true;
+
+  const changeBtn = button('Change build', callbacks.onChangeBuild);
+  changeBtn.classList.add('rc-change-build-btn');
+
+  actions.append(buildBtn, changeBtn);
+  node.append(spriteWrap, summary, actions);
+
+  function update(state: BuildGoalBarState) {
+    const { progress, pathId, config, lastAward, justBuilt } = state;
+    const path = getCraftPath(pathId);
+    const level = progress.levels[pathId];
+    const current = getItemLevel(pathId, level);
+    const next = getNextItemLevel(pathId, level);
+    const affordable = Boolean(next && canUpgradePath(progress, pathId));
+    const builtThis = Boolean(justBuilt && justBuilt.pathId === pathId && justBuilt.level === level);
+
+    activePathId = pathId;
+    activeLevel = level;
+    node.dataset.path = pathId;
+    node.dataset.ready = String(affordable);
+    node.dataset.justBuilt = String(builtThis);
+
+    // Always keep the sprite showing the current built item until the upgrade reveal fires
+    spriteWrap.dataset.level = String(level);
+    spriteWrap.replaceChildren(
+      renderItemArtwork(pathId, level),
+      el('span', 'rc-goal-sprite-name', current.name),
+    );
+
+    pathBadge.textContent = path.label;
+    levelBadge.textContent = `Level ${level}/${MAX_ITEM_LEVEL}`;
+
+    if (next) {
+      nextBadge.textContent = `Next · Lv ${next.level}`;
+      nextBadge.hidden = false;
+      titleEl.textContent = next.name;
+      const reqNodes: HTMLElement[] = [];
+      for (const meta of materialCatalog) {
+        const need = next.cost[meta.id];
+        if (need <= 0) continue;
+        const owned = progress.materials[meta.id];
+        const met = owned >= need;
+        const gained = lastAward ? lastAward[meta.id] : 0;
+
+        const meter = el('div', 'rc-req-meter');
+        meter.dataset.material = meta.id;
+        meter.dataset.met = String(met);
+        meter.style.setProperty('--rc-req-accent', meta.accent);
+
+        const iconBox = el('span', 'rc-req-icon');
+        iconBox.append(renderMaterialIcon(meta.id));
+
+        const body = el('div', 'rc-req-body');
+        const labelRow = el('div', 'rc-req-top');
+        const nameEl = el('span', 'rc-req-name', meta.label);
+        const valueEl = el('span', 'rc-req-count', `${owned}/${need}`);
+        labelRow.append(nameEl, valueEl);
+
+        if (gained > 0) {
+          labelRow.append(el('span', 'rc-req-delta', `+${gained}`));
+        }
+        if (met) {
+          const check = el('span', 'rc-req-check', '✓');
+          check.setAttribute('aria-label', 'Requirement met');
+          labelRow.append(check);
+        }
+
+        const barTrack = el('div', 'rc-req-bar');
+        barTrack.setAttribute('aria-hidden', 'true');
+        const barFill = el('div', 'rc-req-bar-fill');
+        barFill.style.width = `${Math.min(100, Math.round((owned / need) * 100))}%`;
+        barTrack.append(barFill);
+
+        body.append(labelRow, barTrack);
+        meter.append(iconBox, body);
+        reqNodes.push(meter);
       }
-      shownTier = tier;
+      reqsEl.replaceChildren(...reqNodes);
+      reqsEl.hidden = reqNodes.length === 0;
+
+      buildBtn.textContent = `Build ${next.name}`;
+      buildBtn.hidden = !affordable;
+      buildBtn.disabled = !affordable;
+    } else {
+      nextBadge.textContent = '';
+      nextBadge.hidden = true;
+      titleEl.textContent = `${current.name} · Max level`;
+      reqsEl.replaceChildren();
+      reqsEl.hidden = true;
+      buildBtn.hidden = true;
     }
-    build.hidden = !recipe;
-    build.disabled = !canBuild(progress);
-    prices.replaceChildren();
-    const tips: string[] = [];
-    for (const { id, label, sourceLabel } of materialCatalog) {
-      const cost = recipe?.cost[id] ?? 0;
-      if (!cost) continue;
-      const item = el('span', 'rc-house-price');
-      const ready = materials[id] >= cost;
-      item.dataset.ready = String(ready);
-      item.title = `${materials[id]} ${label} available, ${cost} needed. Earn from ${sourceLabel.toLowerCase()}.`;
-      item.append(renderMaterialIcon(id), `${label} ${materials[id]}/${cost}`);
-      prices.append(item);
-      if (ready) continue;
-      if (id === 'detail' && !elements.rests) tips.push('Turn on Rests to earn Detail.');
-      if (id === 'connectors' && !elements.ties && !elements.dots) tips.push('Turn on Ties or Dots to earn Connectors.');
-      if (id === 'decor' && !elements.dynamics && !elements.articulations) tips.push('Turn on Dynamics or Articulations to earn Decor.');
+
+    const gains = lastAward
+      ? materialCatalog
+          .filter(({ id }) => lastAward[id] > 0)
+          .map(({ id, label }) => `+${lastAward[id]} ${label}`)
+      : [];
+    if (gains.length > 0) {
+      earnedEl.textContent = `Earned: ${gains.join(', ')}`;
+      earnedEl.hidden = false;
+    } else {
+      earnedEl.textContent = '';
+      earnedEl.hidden = true;
     }
-    hints.textContent = tips.join(' ');
-    hints.hidden = tips.length === 0;
+
+    if (builtThis) {
+      builtAnnouncement.textContent = `${current.name} built — Level ${level} of ${MAX_ITEM_LEVEL}!`;
+      builtAnnouncement.hidden = false;
+    } else {
+      builtAnnouncement.textContent = '';
+      builtAnnouncement.hidden = true;
+    }
+
+    if (!next) {
+      noteEl.textContent = '';
+      noteEl.hidden = true;
+    } else if (state.synchronizedRound) {
+      const unsupplied = unsuppliedMissingMaterials(progress, pathId, config);
+      const needNames = unsupplied.map(id => materialCatalog.find(m => m.id === id)!.label).join(' & ');
+      noteEl.textContent = unsupplied.length
+        ? `This teacher round (${craftConfigLabel(config)}) omits ${needNames} needed for ${next.name}.`
+        : '';
+      noteEl.dataset.kind = 'round-info';
+      noteEl.hidden = unsupplied.length === 0;
+    } else {
+      const adaptation = effectiveConfigForBuildGoal(config, progress, pathId);
+      const boostText = formatBuildGoalBoostNotice(next.name, adaptation);
+      noteEl.textContent = boostText;
+      noteEl.dataset.kind = 'boost';
+      noteEl.hidden = !boostText;
+    }
   }
+
   return { node, update };
+}
+
+export interface UpgradeRevealState {
+  readonly pathId: CraftPathId;
+  readonly builtLevel: number;
+}
+
+export interface UpgradeModalCallbacks {
+  readonly onSwitchBuild: () => void;
+  readonly onReveal?: () => void;
+  readonly onClose?: () => void;
+}
+
+const BUILD_ANIMATION_MS = 1250;
+const BUILD_FRAME_MS = 180;
+
+export function createUpgradeModal(callbacks: UpgradeModalCallbacks) {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'rc-upgrade-dialog';
+  dialog.className = 'card rc-dialog rc-upgrade-dialog';
+  dialog.setAttribute('aria-labelledby', 'rc-upgrade-title');
+
+  const eyebrow = el('p', 'rc-upgrade-eyebrow');
+  const title = el('h2', 'rc-upgrade-title');
+  title.id = 'rc-upgrade-title';
+
+  // Phase 1: Uno + Yard Guard dogs hammering in a dust cloud (silent)
+  const buildingPanel = el('div', 'rc-upgrade-building');
+  const crewStage = el('div', 'rc-crew-stage');
+  crewStage.setAttribute('aria-hidden', 'true');
+  const buildCaption = el(
+    'p',
+    'rc-upgrade-caption',
+    'Foreman Uno, Daisy, Trooper & Percy are hard at work…',
+  );
+  const skipBtn = button('Reveal now', () => revealNow());
+  skipBtn.classList.add('rc-upgrade-skip-btn');
+  buildingPanel.append(crewStage, buildCaption, skipBtn);
+
+  // Phase 2: Newly built item reveal at crisp 4x scale
+  const revealedPanel = el('div', 'rc-upgrade-revealed');
+  revealedPanel.hidden = true;
+  const showcase = el('div', 'rc-upgrade-showcase');
+  const artFrame = el('div', 'rc-upgrade-art');
+  showcase.append(artFrame);
+  const flavorCopy = el('p', 'rc-upgrade-copy');
+  const crewCelebrate = el('div', 'rc-crew-celebrate');
+  crewCelebrate.setAttribute('aria-hidden', 'true');
+  crewCelebrate.append(renderCrewCelebrateStrip());
+  const nextNote = el('p', 'rc-upgrade-next');
+
+  const actions = el('div', 'rc-dialog-actions rc-upgrade-actions');
+  const keepBtn = button('Keep building', () => close(), true);
+  keepBtn.classList.add('rc-upgrade-keep-btn');
+  const switchBtn = button('Switch build', () => {
+    close();
+    callbacks.onSwitchBuild();
+  });
+  switchBtn.classList.add('rc-upgrade-switch-btn');
+  actions.append(keepBtn, switchBtn);
+
+  revealedPanel.append(showcase, flavorCopy, crewCelebrate, nextNote, actions);
+  dialog.append(eyebrow, title, buildingPanel, revealedPanel);
+
+  let frameTimer: number | null = null;
+  let revealTimer: number | null = null;
+  let frameIndex = 0;
+  let currentPathId: CraftPathId = 'house';
+  let currentLevel = 1;
+
+  function clearTimers() {
+    if (frameTimer !== null) {
+      window.clearInterval(frameTimer);
+      frameTimer = null;
+    }
+    if (revealTimer !== null) {
+      window.clearTimeout(revealTimer);
+      revealTimer = null;
+    }
+  }
+
+  function revealNow() {
+    clearTimers();
+    const path = getCraftPath(currentPathId);
+    const builtItem = getItemLevel(currentPathId, currentLevel);
+    const nextItem = getNextItemLevel(currentPathId, currentLevel);
+
+    dialog.dataset.phase = 'revealed';
+    eyebrow.textContent = `${path.label} · Level ${currentLevel} of ${MAX_ITEM_LEVEL}`;
+    title.textContent = `${builtItem.name}!`;
+    buildingPanel.hidden = true;
+    revealedPanel.hidden = false;
+
+    artFrame.replaceChildren(renderItemArtwork(currentPathId, currentLevel));
+    flavorCopy.textContent = builtItem.description;
+
+    if (nextItem) {
+      const needText = materialCatalog
+        .filter(({ id }) => nextItem.cost[id] > 0)
+        .map(({ id, label }) => `${nextItem.cost[id]} ${label}`)
+        .join(' · ');
+      nextNote.textContent = `Up next: ${nextItem.name} (${needText})`;
+    } else {
+      nextNote.textContent = `${path.label} workshop complete!`;
+    }
+
+    callbacks.onReveal?.();
+
+    if (dialog.open) {
+      keepBtn.focus();
+    }
+  }
+
+  function open(state: UpgradeRevealState) {
+    clearTimers();
+    currentPathId = state.pathId;
+    currentLevel = state.builtLevel;
+
+    const path = getCraftPath(currentPathId);
+    const builtItem = getItemLevel(currentPathId, currentLevel);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    dialog.dataset.path = currentPathId;
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+
+    if (reducedMotion) {
+      revealNow();
+      return;
+    }
+
+    frameIndex = 0;
+    dialog.dataset.phase = 'building';
+    eyebrow.textContent = `${path.label} upgrade`;
+    title.textContent = `Building ${builtItem.name}…`;
+    buildingPanel.hidden = false;
+    revealedPanel.hidden = true;
+    crewStage.replaceChildren(renderCrewBuildFrame(frameIndex));
+
+    frameTimer = window.setInterval(() => {
+      frameIndex = (frameIndex + 1) % 4;
+      crewStage.replaceChildren(renderCrewBuildFrame(frameIndex));
+    }, BUILD_FRAME_MS);
+
+    revealTimer = window.setTimeout(() => {
+      revealNow();
+    }, BUILD_ANIMATION_MS);
+  }
+
+  function close() {
+    clearTimers();
+    if (dialog.open) {
+      dialog.close();
+    }
+    callbacks.onClose?.();
+  }
+
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) {
+      close();
+    }
+  });
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    close();
+  });
+
+  function dispose() {
+    clearTimers();
+    if (dialog.open) {
+      dialog.close();
+    }
+  }
+
+  return { dialog, open, revealNow, close, dispose };
 }

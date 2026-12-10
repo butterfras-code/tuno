@@ -1,11 +1,58 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildHouse, houseRecipes } from '../src/apps/rhythm-craft/doghouse.ts';
+import {
+  canUpgradePath,
+  craftPathIds,
+  craftPaths,
+  getItemLevel,
+  getNextItemLevel,
+  MAX_ITEM_LEVEL,
+  missingMaterialsForUpgrade,
+  parseSavedProgress,
+  serializeProgress,
+  upgradePath,
+  upgradeReadiness,
+  zeroPathLevels,
+  type CraftProgress,
+} from '../src/apps/rhythm-craft/crafting.ts';
+import {
+  crewBuildFrames,
+  crewCelebrateGrid,
+  getItemPixelGrid,
+  itemArtworkGrids,
+} from '../src/apps/rhythm-craft/art/index.ts';
+import {
+  CREW_BUILD_HEIGHT,
+  CREW_BUILD_WIDTH,
+  CREW_CELEBRATE_HEIGHT,
+  CREW_CELEBRATE_WIDTH,
+} from '../src/apps/rhythm-craft/art/crew.ts';
+import {
+  ART_HEIGHT,
+  ART_WIDTH,
+  gridToSvgMarkup,
+  PALETTE,
+} from '../src/apps/rhythm-craft/art/pixel-engine.ts';
 import { materialCatalog, zeroMaterials } from '../src/apps/rhythm-craft/rewards.ts';
 import { compare, fraction } from '../src/music/fraction.ts';
 import { note, score } from '../src/music/measure.ts';
 import { deriveScore } from '../src/music/score.ts';
-import { compatibleMeters, craftPresets, defaultCraftConfig } from '../src/apps/rhythm-craft/config.ts';
+import {
+  compatibleMeters,
+  configSuppliedMaterials,
+  craftConfigForPreset,
+  craftConfigFromGeneration,
+  craftConfigToGeneration,
+  craftPresets,
+  defaultCraftConfig,
+  effectiveConfigForBuildGoal,
+  formatBuildGoalBoostNotice,
+  formatPresetRestrictionNotice,
+  hasReturningSoloSession,
+  parseCraftEntryState,
+  sanitizeSoloCraftConfig,
+  unsuppliedMissingMaterials,
+} from '../src/apps/rhythm-craft/config.ts';
 import { generateCraftPuzzle } from '../src/apps/rhythm-craft/generator.ts';
 import {
   createEmptyWorkspace,
@@ -27,10 +74,17 @@ import {
   adjacentTiePairs,
   attachArticulation,
   attachDot,
+  attachDotResolving,
   attachDynamic,
   attachTie,
+  moveArticulation,
+  moveDot,
+  moveDynamic,
   moveEvent,
+  moveOrSwapEvent,
+  moveTie,
   placeEvent,
+  placeOrReplaceEvent,
   removeDot,
   removeEvent,
   removeTie,
@@ -146,7 +200,7 @@ test('all presets, compatible meters, and all 32 element combinations generate v
 });
 
 test('a generated cross-bar chain uses and scores one tie piece per adjacent pair', () => {
-  const puzzle = generateCraftPuzzle(defaultCraftConfig(), seededRandom(18));
+  const puzzle = generateCraftPuzzle({ ...craftConfigForPreset('uno-3'), meter: '4/4' }, seededRandom(18));
   const chain = deriveScore(puzzle.score).attacks.find(a => a.sources.length === 3);
   assert.ok(chain);
   assert.notEqual(chain.sources[0]!.measure, chain.sources[2]!.measure);
@@ -487,17 +541,790 @@ test('staff geometry places noteheads at onset, separates markings vertically, a
   assert.ok(withinTie.pathD.startsWith('M '));
 });
 
-test('each house upgrade spends only its own recipe and requires the current tier', () => {
-  for (const [tier, recipe] of houseRecipes.entries()) {
-    const ready = { tier, materials: recipe.cost };
-    assert.deepEqual(buildHouse(ready, tier), { tier: tier + 1, materials: zeroMaterials() });
-    assert.equal(buildHouse(ready, tier + 1), ready);
-    for (const { id } of materialCatalog) {
-      if (!recipe.cost[id]) continue;
-      const short = { tier, materials: { ...recipe.cost, [id]: recipe.cost[id] - 1 } };
-      assert.equal(buildHouse(short, tier), short);
+test('all four crafting paths define Level 0–5 with free Level 0 and independent upgrades', () => {
+  assert.deepEqual(craftPaths.map(p => p.id), [...craftPathIds]);
+  const expectedNames = {
+    house: ['Basic Doghouse', 'Painted Doghouse', 'Deluxe Doghouse', 'Dog Cottage', 'Luxury Dog Villa', 'Uno Manor'],
+    toy: ['Stick', 'Chew Bone', 'Tennis Ball', 'Squirrel Plushie', 'Treat Puzzle Toy', 'Automatic Ball Launcher'],
+    food: ['Plastic Bowls', 'Matching Bowls', 'Raised Feeder', 'Automatic Feeder', 'Deluxe Feeding Station', 'Doggy Diner'],
+    bed: ['Blanket', 'Cushion', 'Bolstered Dog Bed', 'Orthopedic Bed', 'Luxury Four-Poster Bed', 'Royal Throne'],
+  } as const;
+
+  for (const path of craftPaths) {
+    assert.equal(path.levels.length, MAX_ITEM_LEVEL + 1);
+    assert.deepEqual(path.levels.map(l => l.name), [...expectedNames[path.id]]);
+    assert.deepEqual(path.levels[0]!.cost, zeroMaterials());
+
+    for (let level = 0; level < MAX_ITEM_LEVEL; level++) {
+      const next = getNextItemLevel(path.id, level);
+      assert.ok(next);
+      assert.equal(next.level, level + 1);
+
+      const otherLevels = { ...zeroPathLevels(), [path.id]: level, bed: path.id === 'bed' ? level : 3 };
+      const ready = { levels: otherLevels, materials: next.cost };
+      assert.equal(canUpgradePath(ready, path.id), true);
+
+      const upgraded = upgradePath(ready, path.id, level);
+      assert.deepEqual(upgraded.materials, zeroMaterials());
+      assert.equal(upgraded.levels[path.id], level + 1);
+      for (const otherId of craftPathIds) {
+        if (otherId !== path.id) {
+          assert.equal(upgraded.levels[otherId], otherLevels[otherId], 'Upgrading one path leaves others unchanged');
+        }
+      }
+
+      // Guard against stale expectedLevel
+      assert.equal(upgradePath(ready, path.id, level + 1), ready);
+
+      // Guard against material shortage
+      for (const { id: matId } of materialCatalog) {
+        if (!next.cost[matId]) continue;
+        const short: CraftProgress = {
+          levels: otherLevels,
+          materials: { ...next.cost, [matId]: next.cost[matId] - 1 },
+        };
+        assert.equal(canUpgradePath(short, path.id), false);
+        assert.equal(upgradePath(short, path.id, level), short);
+      }
+    }
+
+    const maxed = { levels: { ...zeroPathLevels(), [path.id]: MAX_ITEM_LEVEL }, materials: { structure: 99, detail: 99, connectors: 99, decor: 99 } };
+    assert.equal(getNextItemLevel(path.id, MAX_ITEM_LEVEL), null);
+    assert.equal(canUpgradePath(maxed, path.id), false);
+    assert.equal(upgradePath(maxed, path.id, MAX_ITEM_LEVEL), maxed);
+  }
+});
+
+test('upgradeReadiness and missingMaterialsForUpgrade track partial and complete affordability', () => {
+  const progress = {
+    levels: { house: 1, toy: 0, food: 5, bed: 2 },
+    materials: { structure: 5, detail: 0, connectors: 0, decor: 0 },
+  };
+  // House Level 1 -> 2 costs structure 7, detail 1
+  const houseReady = upgradeReadiness(progress, 'house');
+  assert.equal(houseReady.have, 5);
+  assert.equal(houseReady.total, 8);
+  assert.equal(houseReady.ready, false);
+  assert.equal(houseReady.maxed, false);
+  assert.deepEqual(missingMaterialsForUpgrade(progress, 'house'), {
+    structure: 2,
+    detail: 1,
+    connectors: 0,
+    decor: 0,
+  });
+
+  // Toy Level 0 -> 1 costs structure 4
+  const toyReady = upgradeReadiness(progress, 'toy');
+  assert.equal(toyReady.have, 4);
+  assert.equal(toyReady.total, 4);
+  assert.equal(toyReady.ready, true);
+  assert.equal(toyReady.maxed, false);
+  assert.deepEqual(missingMaterialsForUpgrade(progress, 'toy'), zeroMaterials());
+
+  // Food Level 5 is maxed
+  const foodReady = upgradeReadiness(progress, 'food');
+  assert.equal(foodReady.maxed, true);
+  assert.equal(foodReady.ready, false);
+  assert.equal(foodReady.ratio, 1);
+});
+
+test('parseSavedProgress migrates legacy house tier & wallet safely and round-trips multi-path progress', () => {
+  // Fresh empty or malformed storage starts all four paths at Level 0 with zero materials
+  for (const blank of [undefined, null, {}, [], 'bad', 42]) {
+    assert.deepEqual(parseSavedProgress(blank), {
+      levels: zeroPathLevels(),
+      materials: zeroMaterials(),
+    });
+  }
+
+  // Legacy house-only save with tier & materials migrates cleanly
+  const legacyWithTier = parseSavedProgress({
+    structure: 18,
+    detail: 2,
+    connectors: 4,
+    decor: 1,
+    tier: 2,
+  });
+  assert.deepEqual(legacyWithTier, {
+    levels: { house: 2, toy: 0, food: 0, bed: 0 },
+    materials: { structure: 18, detail: 2, connectors: 4, decor: 1 },
+  });
+
+  // Legacy wallet-only save without tier starts all items at Level 0 while preserving materials
+  const legacyWallet = parseSavedProgress({
+    structure: 12,
+    detail: 3,
+    connectors: 1,
+    decor: 0,
+  });
+  assert.deepEqual(legacyWallet, {
+    levels: { house: 0, toy: 0, food: 0, bed: 0 },
+    materials: { structure: 12, detail: 3, connectors: 1, decor: 0 },
+  });
+
+  // Multi-path serialization round-trip preserves materials, levels, and legacy tier mirror
+  const multi = {
+    levels: { house: 4, toy: 3, food: 5, bed: 1 },
+    materials: { structure: 10, detail: 4, connectors: 2, decor: 7 },
+  };
+  const serialized = JSON.parse(serializeProgress(multi));
+  assert.equal(serialized.tier, 4);
+  assert.deepEqual(parseSavedProgress(serialized), multi);
+
+  // Out-of-range / non-integer values are sanitized cleanly
+  const sanitized = parseSavedProgress({
+    structure: -5,
+    detail: 2.5,
+    connectors: 3,
+    decor: 1,
+    tier: 99,
+    levels: { house: -1, toy: 2.2, food: 4, bed: 'max' },
+  });
+  assert.deepEqual(sanitized, {
+    levels: { house: 0, toy: 0, food: 4, bed: 0 },
+    materials: { structure: 0, detail: 0, connectors: 3, decor: 1 },
+  });
+});
+
+test('all 24 item pixel-art grids are valid 48x36 crisp-rect SVGs, visually distinct, and obey item rules', () => {
+  const seen = new Set<string>();
+  for (const pathId of craftPathIds) {
+    assert.equal(itemArtworkGrids[pathId].length, MAX_ITEM_LEVEL + 1);
+    for (let level = 0; level <= MAX_ITEM_LEVEL; level++) {
+      const grid = getItemPixelGrid(pathId, level);
+      assert.equal(grid.length, ART_HEIGHT, `${pathId} level ${level} height`);
+      for (const row of grid) {
+        assert.equal(row.length, ART_WIDTH, `${pathId} level ${level} width`);
+        for (const ch of row) {
+          assert.ok(ch === '.' || Object.hasOwn(PALETTE, ch), `Invalid palette key "${ch}" in ${pathId} L${level}`);
+        }
+      }
+      const signature = grid.join('\n');
+      assert.equal(seen.has(signature), false, `${pathId} level ${level} must be visually distinct`);
+      seen.add(signature);
+
+      const svgMarkup = gridToSvgMarkup(grid);
+      assert.ok(svgMarkup.includes(`viewBox="0 0 ${ART_WIDTH} ${ART_HEIGHT}"`));
+      assert.ok(svgMarkup.includes('shape-rendering="crispEdges"'));
+      assert.ok(svgMarkup.includes('<rect '));
+      assert.equal(svgMarkup.includes('<path'), false);
+      assert.equal(svgMarkup.includes('<circle'), false);
     }
   }
-  const complete = { tier: houseRecipes.length, materials: zeroMaterials() };
-  assert.equal(buildHouse(complete, complete.tier), complete);
+
+  // Food Level 0 (Plastic Bowls) must strictly have no colored trim, paw prints, or decorative hues
+  assert.equal(getItemLevel('food', 0).name, 'Plastic Bowls');
+  const forbiddenFood0Keys = new Set(['e', 'a', 'E', 'p', 'P', 'v', 'r', 'R', 'o', 'y', 'Y', 'h', 'T', 't', 'g', 'G', 'l', 'q', 'Q', 'f']);
+  for (const row of getItemPixelGrid('food', 0)) {
+    for (const ch of row) {
+      assert.equal(forbiddenFood0Keys.has(ch), false, `Food L0 plastic bowls must not use decorative key "${ch}"`);
+    }
+  }
+});
+
+test('crew pixel-art frames (4x 64x36 build scenes + 64x16 celebration strip) are valid distinct crisp SVGs', () => {
+  assert.equal(crewBuildFrames.length, 4);
+  const frameSigs = new Set<string>();
+  for (const [idx, grid] of crewBuildFrames.entries()) {
+    assert.equal(grid.length, CREW_BUILD_HEIGHT, `crew frame ${idx} height`);
+    let hasOrangeVest = false;
+    let hasYellowHat = false;
+    let hasSteelHammer = false;
+    for (const row of grid) {
+      assert.equal(row.length, CREW_BUILD_WIDTH, `crew frame ${idx} width`);
+      for (const ch of row) {
+        assert.ok(ch === '.' || Object.hasOwn(PALETTE, ch), `Invalid palette key "${ch}" in crew frame ${idx}`);
+        if (ch === 'o') hasOrangeVest = true;
+        if (ch === 'y') hasYellowHat = true;
+        if (ch === 'S') hasSteelHammer = true;
+      }
+    }
+    assert.ok(hasOrangeVest, `crew frame ${idx} uses orange safety vest color`);
+    assert.ok(hasYellowHat, `crew frame ${idx} uses yellow hard hat color`);
+    assert.ok(hasSteelHammer, `crew frame ${idx} includes hammer steel color`);
+    const sig = grid.join('\n');
+    assert.equal(frameSigs.has(sig), false, `crew frame ${idx} must be distinct`);
+    frameSigs.add(sig);
+
+    const svg = gridToSvgMarkup(grid);
+    assert.ok(svg.includes(`viewBox="0 0 ${CREW_BUILD_WIDTH} ${CREW_BUILD_HEIGHT}"`));
+    assert.ok(svg.includes('shape-rendering="crispEdges"'));
+    assert.ok(svg.includes('<rect '));
+  }
+
+  assert.equal(crewCelebrateGrid.length, CREW_CELEBRATE_HEIGHT);
+  for (const row of crewCelebrateGrid) {
+    assert.equal(row.length, CREW_CELEBRATE_WIDTH);
+    for (const ch of row) {
+      assert.ok(ch === '.' || Object.hasOwn(PALETTE, ch), `Invalid palette key "${ch}" in crew celebrate strip`);
+    }
+  }
+  const celebrateSvg = gridToSvgMarkup(crewCelebrateGrid);
+  assert.ok(celebrateSvg.includes(`viewBox="0 0 ${CREW_CELEBRATE_WIDTH} ${CREW_CELEBRATE_HEIGHT}"`));
+  assert.ok(celebrateSvg.includes('shape-rendering="crispEdges"'));
+});
+
+test('preset recipes accurately govern generated vocabulary, meters, elements, and material supply', () => {
+  const rand = seededRandom(9001);
+  for (const preset of craftPresets) {
+    const cfg = craftConfigForPreset(preset.id);
+    assert.equal(cfg.meter, 'auto');
+    const seenMeters = new Set<string>();
+
+    for (let i = 0; i < 12; i++) {
+      const puzzle = generateCraftPuzzle(cfg, rand);
+      seenMeters.add(puzzle.meter);
+      assert.ok(compatibleMeters(preset.id).includes(puzzle.meter));
+      const derived = deriveScore(puzzle.score);
+
+      for (const sym of derived.symbols) {
+        assert.equal(sym.source.timeModification, undefined, `${preset.id} omits tuplets`);
+        if (!preset.elements.dots) assert.equal(sym.source.dots, 0, `${preset.id} omits dots`);
+        if (!preset.elements.ties) assert.equal(sym.source.tieNext, false, `${preset.id} omits ties`);
+        const expr = puzzle.expressions[sym.source.id];
+        if (!preset.elements.dynamics) assert.equal(expr?.dynamic, undefined, `${preset.id} omits dynamics`);
+        if (!preset.elements.articulations) {
+          assert.equal(expr?.articulation, undefined, `${preset.id} omits articulations`);
+        }
+        if (preset.id === 'uno-1') {
+          assert.ok(['quarter', 'half'].includes(sym.source.type));
+          if (sym.source.kind === 'rest') assert.equal(sym.source.type, 'quarter');
+        }
+      }
+    }
+
+    const supplied = configSuppliedMaterials(cfg);
+    assert.equal(supplied.structure, true);
+    assert.equal(supplied.detail, true);
+    if (preset.id === 'uno-1') {
+      assert.deepEqual(supplied, { structure: true, detail: true, connectors: false, decor: false });
+    } else if (preset.id === 'uno-2') {
+      assert.deepEqual(supplied, { structure: true, detail: true, connectors: false, decor: true });
+    } else {
+      assert.deepEqual(supplied, { structure: true, detail: true, connectors: true, decor: true });
+    }
+  }
+});
+
+test('unsuppliedMissingMaterials accounts for preset supply and already-owned wallet materials', () => {
+  const fresh: CraftProgress = { levels: zeroPathLevels(), materials: zeroMaterials() };
+  const uno1 = craftConfigForPreset('uno-1');
+  const uno2 = craftConfigForPreset('uno-2');
+  const uno3 = craftConfigForPreset('uno-3');
+
+  // Fresh save (Level 0 -> Level 1 only needs Structure) has zero warnings on any preset
+  for (const pathId of craftPathIds) {
+    assert.deepEqual(unsuppliedMissingMaterials(fresh, pathId, uno1), []);
+  }
+
+  // Toy Level 2 -> 3 costs { structure: 9, detail: 1, connectors: 2, decor: 2 }
+  const toyLevel2: CraftProgress = {
+    levels: { house: 0, toy: 2, food: 0, bed: 0 },
+    materials: zeroMaterials(),
+  };
+  assert.deepEqual(unsuppliedMissingMaterials(toyLevel2, 'toy', uno1), ['connectors', 'decor']);
+  assert.match(
+    formatPresetRestrictionNotice('uno-1', ['connectors', 'decor']),
+    /Needs Connectors & Decor — Uno1 doesn’t include/,
+  );
+  assert.deepEqual(unsuppliedMissingMaterials(toyLevel2, 'toy', uno2), ['connectors']);
+  assert.deepEqual(unsuppliedMissingMaterials(toyLevel2, 'toy', uno3), []);
+
+  // When student already owns required Connectors and Decor, warning clears even on Uno1
+  const alreadyOwned: CraftProgress = {
+    levels: { house: 0, toy: 2, food: 0, bed: 0 },
+    materials: { structure: 3, detail: 0, connectors: 2, decor: 2 },
+  };
+  assert.deepEqual(unsuppliedMissingMaterials(alreadyOwned, 'toy', uno1), []);
+});
+
+test('entry state persistence and solo preset config sanitization behave safely across legacy and fresh data', () => {
+  assert.deepEqual(parseCraftEntryState(null), { walkthroughDismissed: false });
+  assert.equal(hasReturningSoloSession({ presetId: 'uno-1', walkthroughDismissed: false }), false);
+  assert.equal(hasReturningSoloSession({ buildGoal: 'toy', walkthroughDismissed: true }), false);
+  assert.equal(
+    hasReturningSoloSession({ presetId: 'uno-2', buildGoal: 'food', walkthroughDismissed: true }),
+    true,
+  );
+
+  // Invalid fields sanitize cleanly
+  assert.deepEqual(
+    parseCraftEntryState({ presetId: 'invalid', buildGoal: 'rocket', walkthroughDismissed: 'yes' }),
+    { walkthroughDismissed: false },
+  );
+
+  // Legacy solo config with disabled element toggles still resolves to the full Uno3 recipe
+  const migrated = sanitizeSoloCraftConfig({
+    presetId: 'uno-3',
+    meter: '4/4',
+    elements: { notes: true, rests: false, dots: false, ties: false, dynamics: false, articulations: false },
+  });
+  assert.deepEqual(migrated, craftConfigForPreset('uno-3'));
+});
+
+test('effectiveConfigForBuildGoal exceeds preset only when active upgrade still needs unsupplied materials', () => {
+  const rand = seededRandom(5511);
+  const uno1 = craftConfigForPreset('uno-1');
+  const fresh: CraftProgress = { levels: zeroPathLevels(), materials: zeroMaterials() };
+
+  // Level 0 -> 1 needs Structure only: no boost on Uno1
+  for (const pathId of craftPathIds) {
+    const res = effectiveConfigForBuildGoal(uno1, fresh, pathId);
+    assert.deepEqual(res.addedMaterials, []);
+    assert.deepEqual(res.config, uno1);
+  }
+
+  // Toy Level 2 -> 3 (Squirrel Plushie) needs Connectors & Decor not in Uno1
+  const toyLevel2: CraftProgress = {
+    levels: { house: 0, toy: 2, food: 0, bed: 0 },
+    materials: zeroMaterials(),
+  };
+  const boosted = effectiveConfigForBuildGoal(uno1, toyLevel2, 'toy');
+  assert.deepEqual(boosted.addedMaterials, ['connectors', 'decor']);
+  assert.equal(boosted.config.elements.dots, true);
+  assert.equal(boosted.config.elements.ties, true);
+  assert.equal(boosted.config.elements.dynamics, true);
+  assert.equal(boosted.config.elements.articulations, true);
+  assert.match(
+    formatBuildGoalBoostNotice('Squirrel Plushie', boosted),
+    /^For Squirrel Plushie, puzzles also add dots & ties and dynamics & articulations so you can earn Connectors & Decor/,
+  );
+
+  // Boosted puzzles reliably produce the needed Connectors and Decor rewards
+  const boostedPuzzles = Array.from({ length: 6 }, () => generateCraftPuzzle(boosted.config, rand));
+  assert.ok(boostedPuzzles.some(p => p.reward.connectors > 0), 'Boosted Uno1 supplies Connectors');
+  assert.ok(boostedPuzzles.every(p => p.reward.decor > 0), 'Boosted Uno1 supplies Decor');
+
+  // If student already owns enough Connectors & Decor, Uno1 stays unboosted
+  const alreadyOwned: CraftProgress = {
+    levels: { house: 0, toy: 2, food: 0, bed: 0 },
+    materials: { structure: 0, detail: 0, connectors: 2, decor: 2 },
+  };
+  assert.deepEqual(effectiveConfigForBuildGoal(uno1, alreadyOwned, 'toy').addedMaterials, []);
+
+  // Sparse custom quarter-note-only config boosts Rests, Dots/Ties, and Expressions when needed
+  const sparseCustom = craftConfigFromGeneration(
+    {
+      meters: ['4/4'],
+      measures: 2,
+      ingredients: ['quarter'],
+      allowUnintuitiveNotation: false,
+      ties: false,
+      syncopation: false,
+      teachingPreset: { id: 'uno-1', version: 2, customized: true },
+    },
+    { dynamics: false, articulations: false },
+  );
+  const sparseBoosted = effectiveConfigForBuildGoal(sparseCustom, toyLevel2, 'toy');
+  assert.deepEqual(sparseBoosted.addedMaterials, ['detail', 'connectors', 'decor']);
+  const sparsePuzzles = Array.from({ length: 6 }, () => generateCraftPuzzle(sparseBoosted.config, rand));
+  assert.ok(sparsePuzzles.some(p => p.reward.detail > 0), 'Boosted sparse custom supplies Detail');
+  assert.ok(sparsePuzzles.some(p => p.reward.connectors > 0), 'Boosted sparse custom supplies Connectors');
+  assert.ok(sparsePuzzles.every(p => p.reward.decor > 0), 'Boosted sparse custom supplies Decor');
+});
+
+test('craftConfigToGeneration and craftConfigFromGeneration round-trip presets and strip unsupported custom pieces', () => {
+  const uno1Gen = craftConfigToGeneration(craftConfigForPreset('uno-1'));
+  assert.deepEqual(
+    craftConfigFromGeneration(uno1Gen, { dynamics: false, articulations: false }),
+    craftConfigForPreset('uno-1'),
+  );
+
+  // Pure Uno5 strips triplet-eighth & dotted-quarter-rest while keeping clean preset identity
+  const uno5Gen = craftConfigToGeneration(craftConfigForPreset('uno-5'));
+  assert.equal(uno5Gen.ingredients.includes('triplet-eighth'), false);
+  assert.equal(uno5Gen.ingredients.includes('dotted-quarter-rest'), false);
+  assert.deepEqual(
+    craftConfigFromGeneration(uno5Gen, { dynamics: true, articulations: true }),
+    craftConfigForPreset('uno-5'),
+  );
+
+  // Customized rhythm with unsupported items sanitizes cleanly and survives solo reload
+  const customCfg = craftConfigFromGeneration(
+    {
+      meters: ['3/4', '4/4'],
+      measures: 4,
+      ingredients: ['quarter', 'eighth', 'triplet-eighth', 'dotted-quarter-rest'],
+      allowUnintuitiveNotation: false,
+      ties: true,
+      syncopation: false,
+      teachingPreset: { id: 'uno-2', version: 2, customized: true },
+    },
+    { dynamics: true, articulations: true },
+  );
+  assert.equal(customCfg.generation?.measures, 2);
+  assert.equal(customCfg.generation?.ingredients.includes('triplet-eighth'), false);
+  assert.equal(customCfg.generation?.ingredients.includes('dotted-quarter-rest'), false);
+  assert.deepEqual(sanitizeSoloCraftConfig(customCfg), customCfg);
+});
+
+function buildEditingPuzzle(): CraftPuzzle {
+  const customScore = score([
+    {
+      meter: [4, 4],
+      notes: [
+        note('quarter', { dots: 1 }),
+        note('eighth'),
+        note('quarter'),
+        note('quarter'),
+      ],
+    },
+    {
+      meter: [4, 4],
+      notes: [
+        note('half'),
+        note('quarter', { kind: 'rest' }),
+        note('quarter'),
+      ],
+    },
+  ]);
+  return {
+    id: 'test-editing',
+    config: defaultCraftConfig(),
+    score: customScore,
+    meter: '4/4',
+    expressions: {},
+    pieces: [
+      { key: 'note:whole', category: 'note', count: 1 },
+      { key: 'note:half', category: 'note', count: 2 },
+      { key: 'note:quarter', category: 'note', count: 5 },
+      { key: 'note:eighth', category: 'note', count: 2 },
+      { key: 'note:16th', category: 'note', count: 2 },
+      { key: 'rest:quarter', category: 'rest', count: 2 },
+      { key: 'mod:dot', category: 'modifier', count: 1 },
+      { key: 'mod:tie', category: 'modifier', count: 1 },
+      { key: 'dyn:p', category: 'expression', count: 1 },
+      { key: 'dyn:mf', category: 'expression', count: 1 },
+      { key: 'dyn:f', category: 'expression', count: 1 },
+      { key: 'art:accent', category: 'expression', count: 1 },
+      { key: 'art:staccato', category: 'expression', count: 1 },
+    ],
+    reward: { structure: 12, detail: 2, connectors: 2, decor: 5 },
+    snapStep: fraction(1, 16),
+  };
+}
+
+function assertInventoryConserved(puzzle: CraftPuzzle, ws: WorkspaceState) {
+  const rem = remainingPieceCounts(puzzle, ws);
+  for (const [k, count] of Object.entries(rem)) {
+    assert.ok(count >= 0, `Remaining count for ${k} must never go negative (got ${count})`);
+  }
+  let cleared = ws;
+  for (const ev of ws.events) {
+    cleared = must(removeEvent(cleared, ev.id));
+  }
+  const restored = remainingPieceCounts(puzzle, cleared);
+  for (const spec of puzzle.pieces) {
+    assert.equal(restored[spec.key], spec.count, `Restored count for ${spec.key}`);
+  }
+}
+
+test('placeOrReplaceEvent handles no-ops, compatible treatment retention, tie survival, and multi-overlap cleanup', () => {
+  const puzzle = buildEditingPuzzle();
+  let ws = createEmptyWorkspace();
+
+  // Empty placement
+  const p0 = placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(0));
+  assert.equal(p0.ok, true);
+  assert.equal(p0.ok && p0.changed, true);
+  assert.equal(p0.ok && p0.mode, 'place');
+  ws = must(p0);
+  const q1Id = ws.events[0]!.id;
+
+  // Same-type placement at same spot is a no-op
+  const noop = placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(0));
+  assert.equal(noop.ok, true);
+  assert.equal(noop.ok && noop.changed, false);
+
+  // Place quarter at 1/4 tied to q1, and quarter at 1/2 with mf + staccato
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(1, 4)));
+  const q2Id = ws.events[1]!.id;
+  ws = must(attachTie(ws, puzzle, q1Id, q2Id));
+  ws = must(attachDynamic(ws, puzzle, q2Id, 'mf'));
+  ws = must(attachArticulation(ws, puzzle, q2Id, 'staccato'));
+
+  // Replace q2 (quarter) with eighth: staccato is <= quarter so BOTH dynamic and staccato stay, AND incoming tie q1->q2 survives!
+  const q2ToEighth = placeOrReplaceEvent(ws, puzzle, 'note', 'eighth', 0, fraction(1, 4));
+  assert.equal(q2ToEighth.ok, true);
+  assert.equal(q2ToEighth.ok && q2ToEighth.changed, true);
+  assert.equal(q2ToEighth.ok && q2ToEighth.mode, 'replace');
+  ws = must(q2ToEighth);
+  const updatedQ2 = ws.events.find(e => e.id === q2Id)!;
+  assert.equal(updatedQ2.type, 'eighth');
+  assert.equal(updatedQ2.dynamic, 'mf');
+  assert.equal(updatedQ2.articulation, 'staccato');
+  assert.equal(ws.ties.length, 1, 'Incoming tie survives when start remains contiguous');
+
+  // Replace updatedQ2 (eighth) with half: keeps mf, strips incompatible staccato, keeps incoming tie q1->updatedQ2
+  const eighthToHalf = placeOrReplaceEvent(ws, puzzle, 'note', 'half', 0, fraction(1, 4));
+  assert.equal(eighthToHalf.ok, true);
+  assert.equal(eighthToHalf.ok && eighthToHalf.detail?.removedMarks[0]?.mark, 'articulation');
+  assert.ok(eighthToHalf.ok && eighthToHalf.detail?.returnedLabels.includes('staccato'));
+  ws = must(eighthToHalf);
+  const halfUpdated = ws.events.find(e => e.id === q2Id)!;
+  assert.equal(halfUpdated.type, 'half');
+  assert.equal(halfUpdated.dynamic, 'mf');
+  assert.equal(halfUpdated.articulation, undefined);
+  assert.equal(ws.ties.length, 1);
+
+  // Replace note with rest returns dynamic & tie cleanly
+  const noteToRest = placeOrReplaceEvent(ws, puzzle, 'rest', 'quarter', 0, fraction(1, 4));
+  assert.equal(noteToRest.ok, true);
+  assert.equal(noteToRest.ok && noteToRest.mode, 'replace');
+  assert.ok(noteToRest.ok && noteToRest.detail?.returnedLabels.includes('mf'));
+  assert.ok(noteToRest.ok && noteToRest.detail?.returnedLabels.includes('tie'));
+  ws = must(noteToRest);
+  assert.equal(ws.ties.length, 0);
+
+  // Replace note having dot & accent with half strips dot & keeps accent
+  ws = must(attachDotResolving(ws, puzzle, q1Id));
+  ws = must(attachArticulation(ws, puzzle, q1Id, 'accent'));
+  const dottedToHalf = placeOrReplaceEvent(ws, puzzle, 'note', 'half', 0, fraction(0));
+  assert.equal(dottedToHalf.ok, true);
+  assert.deepEqual(dottedToHalf.ok && dottedToHalf.detail?.removedEventIds.length, 2);
+  assert.ok(dottedToHalf.ok && dottedToHalf.detail?.returnedLabels.includes('dot'));
+  assert.ok(dottedToHalf.ok && dottedToHalf.detail?.returnedLabels.includes('Quarter Note'));
+  assert.ok(dottedToHalf.ok && dottedToHalf.detail?.returnedLabels.includes('Quarter Rest'));
+  ws = must(dottedToHalf);
+  const q1AsHalf = ws.events.find(e => e.id === q1Id)!;
+  assert.equal(q1AsHalf.type, 'half');
+  assert.equal(q1AsHalf.dots, 0);
+  assert.equal(q1AsHalf.articulation, 'accent');
+
+  // Overlapping two notes with a wider note reports both in removedEventIds & returnedLabels
+  let wideWs = createEmptyWorkspace();
+  wideWs = must(placeOrReplaceEvent(wideWs, puzzle, 'note', 'quarter', 1, fraction(0)));
+  wideWs = must(placeOrReplaceEvent(wideWs, puzzle, 'note', 'quarter', 1, fraction(1, 4)));
+  const idA = wideWs.events[0]!.id;
+  const idB = wideWs.events[1]!.id;
+  const wideRes = placeOrReplaceEvent(wideWs, puzzle, 'note', 'half', 1, fraction(0));
+  assert.equal(wideRes.ok, true);
+  assert.deepEqual(wideRes.ok && wideRes.detail?.removedEventIds, [idA, idB]);
+  assert.deepEqual(wideRes.ok && wideRes.detail?.returnedLabels, ['Quarter Note', 'Quarter Note']);
+  wideWs = must(wideRes);
+  assert.equal(wideWs.events.length, 1);
+
+  assertInventoryConserved(puzzle, ws);
+  assertInventoryConserved(puzzle, wideWs);
+});
+
+test('moveOrSwapEvent supports self-nudging, same-duration swaps, adjacent flips, and conflict cleanup', () => {
+  const puzzle = buildEditingPuzzle();
+  let ws = createEmptyWorkspace();
+
+  // Self-overlap nudge: Half note at 0 -> Beat 2 (1/4)
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'half', 0, fraction(0)));
+  const hId = ws.events[0]!.id;
+  const sameSpot = moveOrSwapEvent(ws, puzzle, hId, 0, fraction(0));
+  assert.equal(sameSpot.ok, true);
+  assert.equal(sameSpot.ok && sameSpot.changed, false);
+
+  ws = must(moveOrSwapEvent(ws, puzzle, hId, 0, fraction(1, 4)));
+  assert.deepEqual(ws.events.find(e => e.id === hId)!.start, fraction(1, 4));
+  ws = must(moveOrSwapEvent(ws, puzzle, hId, 0, fraction(0)));
+
+  // Adjacent flip: [Half at 0][Quarter at 1/2][Quarter at 3/4] -> flip Half & first Quarter leaving Beat 4 untouched
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(1, 2)));
+  const q1Id = ws.events[1]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(3, 4)));
+  const q2Id = ws.events[2]!.id;
+
+  const flipHover = moveOrSwapEvent(ws, puzzle, hId, 0, fraction(1, 2), q1Id);
+  assert.equal(flipHover.ok, true);
+  assert.equal(flipHover.ok && flipHover.mode, 'swap');
+  ws = must(flipHover);
+  assert.deepEqual(ws.events.find(e => e.id === q1Id)!.start, fraction(0));
+  assert.deepEqual(ws.events.find(e => e.id === hId)!.start, fraction(1, 4));
+  assert.deepEqual(ws.events.find(e => e.id === q2Id)!.start, fraction(3, 4));
+
+  // Nudge flip back: move Half from 1/4 to 0 -> flips [Q][H][Q] -> [H][Q][Q]
+  const flipNudge = moveOrSwapEvent(ws, puzzle, hId, 0, fraction(0));
+  assert.equal(flipNudge.ok, true);
+  assert.equal(flipNudge.ok && flipNudge.mode, 'swap');
+  ws = must(flipNudge);
+  assert.deepEqual(ws.events.find(e => e.id === hId)!.start, fraction(0));
+  assert.deepEqual(ws.events.find(e => e.id === q1Id)!.start, fraction(1, 2));
+  assert.deepEqual(ws.events.find(e => e.id === q2Id)!.start, fraction(3, 4));
+
+  // Same-duration swap across measures even when palette remaining for rest:quarter / note:quarter is low/0
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'rest', 'quarter', 1, fraction(0)));
+  const rId = ws.events.find(e => e.kind === 'rest')!.id;
+  const crossSwap = moveOrSwapEvent(ws, puzzle, q1Id, 1, fraction(0), rId);
+  assert.equal(crossSwap.ok, true);
+  assert.equal(crossSwap.ok && crossSwap.mode, 'swap');
+  ws = must(crossSwap);
+  assert.equal(ws.events.find(e => e.id === q1Id)!.measure, 1);
+  assert.deepEqual(ws.events.find(e => e.id === q1Id)!.start, fraction(0));
+  assert.equal(ws.events.find(e => e.id === rId)!.measure, 0);
+  assert.deepEqual(ws.events.find(e => e.id === rId)!.start, fraction(1, 2));
+
+  // Non-swappable collision removes collided piece(s) and reports them
+  const collideRes = moveOrSwapEvent(ws, puzzle, hId, 0, fraction(1, 2));
+  assert.equal(collideRes.ok, true);
+  assert.equal(collideRes.ok && collideRes.mode, 'replace');
+  assert.deepEqual(collideRes.ok && collideRes.detail?.removedEventIds, [rId, q2Id]);
+  ws = must(collideRes);
+  assert.equal(ws.events.filter(e => e.measure === 0).length, 1);
+
+  assertInventoryConserved(puzzle, ws);
+});
+
+test('attachDotResolving and moveDot handle full-bar compaction, sparse bars, staccato conflicts, and cross-bar moves', () => {
+  const puzzle = buildEditingPuzzle();
+
+  // Full bar: [Q.][Q][E][Q] with palette mod:dot === 0 -> moveDot Q1 -> Q2 compacts cleanly to [Q][Q.][E][Q]
+  let ws = createEmptyWorkspace();
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(0)));
+  const q1 = ws.events[0]!.id;
+  ws = must(attachDotResolving(ws, puzzle, q1));
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(3, 8)));
+  const q2 = ws.events[1]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'eighth', 0, fraction(5, 8)));
+  const e3 = ws.events[2]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(3, 4)));
+  const q4 = ws.events[3]!.id;
+
+  assert.equal(remainingPieceCounts(puzzle, ws)['mod:dot'], 0);
+  const moveRight = moveDot(ws, puzzle, q1, q2);
+  assert.equal(moveRight.ok, true);
+  assert.equal(moveRight.ok && moveRight.mode, 'move');
+  ws = must(moveRight);
+  assert.equal(ws.events.find(e => e.id === q1)!.dots, 0);
+  assert.equal(ws.events.find(e => e.id === q2)!.dots, 1);
+  assert.deepEqual(ws.events.find(e => e.id === q2)!.start, fraction(1, 4));
+  assert.deepEqual(ws.events.find(e => e.id === e3)!.start, fraction(5, 8));
+  assert.deepEqual(ws.events.find(e => e.id === q4)!.start, fraction(3, 4));
+
+  // Right-to-left: [Q][Q.][E][Q] -> [Q.][Q][E][Q]
+  const moveLeft = moveDot(ws, puzzle, q2, q1);
+  assert.equal(moveLeft.ok, true);
+  ws = must(moveLeft);
+  assert.equal(ws.events.find(e => e.id === q1)!.dots, 1);
+  assert.equal(ws.events.find(e => e.id === q2)!.dots, 0);
+  assert.deepEqual(ws.events.find(e => e.id === q2)!.start, fraction(3, 8));
+
+  // Sparse bar: [Q. at 0][gap][Q at 1/2] keeps Q2 anchored at 1/2
+  let sparseWs = createEmptyWorkspace();
+  sparseWs = must(placeOrReplaceEvent(sparseWs, puzzle, 'note', 'quarter', 0, fraction(0)));
+  const sq1 = sparseWs.events[0]!.id;
+  sparseWs = must(attachDotResolving(sparseWs, puzzle, sq1));
+  sparseWs = must(placeOrReplaceEvent(sparseWs, puzzle, 'note', 'quarter', 0, fraction(1, 2)));
+  const sq2 = sparseWs.events[1]!.id;
+  sparseWs = must(moveDot(sparseWs, puzzle, sq1, sq2));
+  assert.equal(sparseWs.events.find(e => e.id === sq2)!.dots, 1);
+  assert.deepEqual(sparseWs.events.find(e => e.id === sq2)!.start, fraction(1, 2));
+
+  // attachDotResolving strips staccato on quarter note & bumps direct neighbor on barline overflow leaving later note anchored
+  let conflictWs = createEmptyWorkspace();
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', 'half', 0, fraction(0)));
+  const ch = conflictWs.events[0]!.id;
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', 'quarter', 0, fraction(1, 2)));
+  const cq = conflictWs.events[1]!.id;
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', 'quarter', 0, fraction(3, 4)));
+  const cqLast = conflictWs.events[2]!.id;
+  const overflowDot = attachDotResolving(conflictWs, puzzle, ch);
+  assert.equal(overflowDot.ok, true);
+  assert.equal(overflowDot.ok && overflowDot.mode, 'replace');
+  assert.deepEqual(overflowDot.ok && overflowDot.detail?.removedEventIds, [cq]);
+  conflictWs = must(overflowDot);
+  assert.equal(conflictWs.events.find(e => e.id === cq), undefined);
+  assert.deepEqual(conflictWs.events.find(e => e.id === cqLast)!.start, fraction(3, 4));
+
+  // Cross-measure moveDot onto staccato quarter strips staccato cleanly
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', 'quarter', 1, fraction(0)));
+  const m2q = conflictWs.events.find(e => e.measure === 1)!.id;
+  conflictWs = must(attachArticulation(conflictWs, puzzle, m2q, 'staccato'));
+  const crossDot = moveDot(conflictWs, puzzle, ch, m2q);
+  assert.equal(crossDot.ok, true);
+  assert.equal(crossDot.ok && crossDot.mode, 'replace');
+  assert.deepEqual(crossDot.ok && crossDot.detail?.removedMarks, [{ eventId: m2q, mark: 'articulation' }]);
+  conflictWs = must(crossDot);
+  assert.equal(conflictWs.events.find(e => e.id === m2q)!.dots, 1);
+  assert.equal(conflictWs.events.find(e => e.id === m2q)!.articulation, undefined);
+
+  // Invalid targets for moveDot
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', 'whole', 0, fraction(0)));
+  const wholeId = conflictWs.events.find(e => e.type === 'whole')!.id;
+  assert.equal(moveDot(conflictWs, puzzle, m2q, wholeId).ok, false);
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'rest', 'quarter', 1, fraction(1, 2)));
+  const restId = conflictWs.events.find(e => e.kind === 'rest')!.id;
+  assert.equal(moveDot(conflictWs, puzzle, m2q, restId).ok, false);
+  conflictWs = must(placeOrReplaceEvent(conflictWs, puzzle, 'note', '16th', 1, fraction(3, 4)));
+  const s16Id = conflictWs.events.find(e => e.type === '16th')!.id;
+  assert.equal(moveDot(conflictWs, puzzle, m2q, s16Id).ok, false);
+
+  assertInventoryConserved(puzzle, ws);
+  assertInventoryConserved(puzzle, sparseWs);
+  assertInventoryConserved(puzzle, conflictWs);
+});
+
+test('moveTie, moveDynamic, and moveArticulation support moving, swapping, incompatibility cleanup, and inventory conservation', () => {
+  const puzzle = buildEditingPuzzle();
+  let ws = createEmptyWorkspace();
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'half', 0, fraction(0)));
+  const h1 = ws.events[0]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(1, 2)));
+  const q1 = ws.events[1]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 0, fraction(3, 4)));
+  const q2 = ws.events[2]!.id;
+  ws = must(placeOrReplaceEvent(ws, puzzle, 'note', 'quarter', 1, fraction(0)));
+  const m2q = ws.events[3]!.id;
+
+  // Tie move at remaining['mod:tie'] === 0
+  ws = must(attachTie(ws, puzzle, h1, q1));
+  const tieId = ws.ties[0]!.id;
+  assert.equal(remainingPieceCounts(puzzle, ws)['mod:tie'], 0);
+  const tieSame = moveTie(ws, puzzle, tieId, h1, q1);
+  assert.equal(tieSame.ok, true);
+  assert.equal(tieSame.ok && tieSame.changed, false);
+  assert.equal(moveTie(ws, puzzle, tieId, h1, m2q).ok, false);
+  const tieMoved = moveTie(ws, puzzle, tieId, q1, q2);
+  assert.equal(tieMoved.ok, true);
+  assert.equal(tieMoved.ok && tieMoved.mode, 'move');
+  ws = must(tieMoved);
+  assert.deepEqual(ws.ties[0], { id: tieId, fromId: q1, toId: q2 });
+
+  // Dynamic move and swap
+  ws = must(attachDynamic(ws, puzzle, h1, 'p'));
+  const dynMoved = moveDynamic(ws, puzzle, h1, q1);
+  assert.equal(dynMoved.ok, true);
+  assert.equal(dynMoved.ok && dynMoved.mode, 'move');
+  ws = must(dynMoved);
+  assert.equal(ws.events.find(e => e.id === h1)!.dynamic, undefined);
+  assert.equal(ws.events.find(e => e.id === q1)!.dynamic, 'p');
+
+  ws = must(attachDynamic(ws, puzzle, m2q, 'f'));
+  const dynSwap = moveDynamic(ws, puzzle, q1, m2q);
+  assert.equal(dynSwap.ok, true);
+  assert.equal(dynSwap.ok && dynSwap.mode, 'swap');
+  ws = must(dynSwap);
+  assert.equal(ws.events.find(e => e.id === q1)!.dynamic, 'f');
+  assert.equal(ws.events.find(e => e.id === m2q)!.dynamic, 'p');
+
+  // Articulation move, compatible swap, incompatible swap -> replace, and staccato rejection on half
+  ws = must(attachArticulation(ws, puzzle, q1, 'accent'));
+  ws = must(attachArticulation(ws, puzzle, q2, 'staccato'));
+  const artSwap = moveArticulation(ws, puzzle, q1, q2);
+  assert.equal(artSwap.ok, true);
+  assert.equal(artSwap.ok && artSwap.mode, 'swap');
+  ws = must(artSwap);
+  assert.equal(ws.events.find(e => e.id === q1)!.articulation, 'staccato');
+  assert.equal(ws.events.find(e => e.id === q2)!.articulation, 'accent');
+
+  // Cannot move staccato onto half note
+  assert.equal(moveArticulation(ws, puzzle, q1, h1).ok, false);
+
+  // Move accent from q2 onto empty h1, then move accent from h1 onto staccato q1 -> incompatible swap becomes replace (staccato returned)
+  ws = must(moveArticulation(ws, puzzle, q2, h1));
+  const artReplace = moveArticulation(ws, puzzle, h1, q1);
+  assert.equal(artReplace.ok, true);
+  assert.equal(artReplace.ok && artReplace.mode, 'replace');
+  assert.deepEqual(artReplace.ok && artReplace.detail?.removedMarks, [{ eventId: q1, mark: 'articulation' }]);
+  assert.deepEqual(artReplace.ok && artReplace.detail?.returnedLabels, ['staccato']);
+  ws = must(artReplace);
+  assert.equal(ws.events.find(e => e.id === h1)!.articulation, undefined);
+  assert.equal(ws.events.find(e => e.id === q1)!.articulation, 'accent');
+  assert.equal(remainingPieceCounts(puzzle, ws)['art:staccato'], 1);
+
+  assertInventoryConserved(puzzle, ws);
 });

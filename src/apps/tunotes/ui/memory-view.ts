@@ -1,3 +1,4 @@
+import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { encodeInput } from '../domain/input.ts';
 import { gameNotes, type MemorySettings } from '../arcade-sharing.ts';
 import { resolveSharedPreset } from '../sharing.ts';
@@ -29,6 +30,7 @@ import { memoryPool } from './memory-pool.ts';
 import './memory.css';
 
 export function memoryView(store: NotesStore, assigned?: MemorySettings) {
+  const classRound = activeRoom()?.state?.round;
   const node = el('section', 'memory-view');
   const setup = el('section', 'memory-setup practice-layout');
   if (assigned) store.data.configuration.showKeySignature = assigned.showKeySignature;
@@ -288,6 +290,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
       notice.textContent = ''; setup.hidden = result.hidden = true; play.hidden = false; setup.inert = false;
       game = nextGame;
       const begin = () => {
+        if (assigned) reportStudentStatus('working', classRound);
         nextGame.start(performance.now());
         render(); heading.focus(); frame = requestAnimationFrame(tick);
       };
