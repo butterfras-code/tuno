@@ -103,6 +103,98 @@ function takeover(role: 'student' | 'projector') {
 // Each app registers its current activity after mounting. The teacher toolbar owns the controls.
 let launchSlot: HTMLElement | undefined;
 let pendingLaunch: { round: string; activity: ClassActivity; status: HTMLElement } | undefined;
+let roomRangePolicy: { code: string; value: 'personal' | 'assigned' } | undefined;
+function savedRangePolicy(code: string): 'personal' | 'assigned' {
+  try {
+    const saved = sessionStorage.getItem(namespace(code) + 'rangePolicy');
+    if (saved) return saved === 'assigned' ? 'assigned' : 'personal';
+  } catch {
+    /* Fall back to this session's in-memory range policy. */
+  }
+  return roomRangePolicy?.code === code ? roomRangePolicy.value : 'personal';
+}
+function saveRangePolicy(code: string, value: 'personal' | 'assigned') {
+  roomRangePolicy = { code, value };
+  try {
+    sessionStorage.setItem(namespace(code) + 'rangePolicy', value);
+  } catch {
+    /* Keep the range policy in memory for this session. */
+  }
+}
+function launchButton(
+  label: string,
+  hint: string,
+  tooltip: string,
+  onClick: () => void,
+  primary: boolean,
+  hintId: string,
+) {
+  const btn = button('', onClick, primary);
+  btn.classList.add('class-launch-action');
+  btn.setAttribute('aria-label', label);
+  btn.title = tooltip;
+  btn.append(el('span', 'class-action-label', label));
+  if (hint) {
+    const sub = el('span', 'class-action-hint', hint);
+    sub.id = hintId;
+    btn.setAttribute('aria-describedby', hintId);
+    btn.append(sub);
+  }
+  return btn;
+}
+function launchActionCopy(id: ClassActivity, live: boolean, both: boolean) {
+  if (!both) {
+    return {
+      send: { hint: '', tooltip: 'Open this activity with your current settings on student devices.' },
+    };
+  }
+  if (live) {
+    return {
+      send: {
+        hint: 'Solo practice',
+        tooltip: 'Share these rhythm settings for independent practice without collecting answers.',
+      },
+      round: {
+        hint: 'Collect submissions',
+        tooltip: 'Send this rhythm as a live round and collect student counts to review.',
+      },
+    };
+  }
+  if (id === 'practice') {
+    return {
+      send: {
+        hint: 'Solo practice',
+        tooltip: 'Students practice at their own pace. No answers are sent back to you.',
+      },
+      round: {
+        hint: 'Live notes · your range',
+        tooltip: 'Show one note at a time to the whole class using your selected range, and see each student’s answer.',
+      },
+    };
+  }
+  if (id === 'challenge') {
+    return {
+      send: {
+        hint: 'Solo practice',
+        tooltip: 'Students run this challenge on their own. Scores stay on their devices.',
+      },
+      round: {
+        hint: 'Collect final scores',
+        tooltip: 'Start a timed class challenge and collect each student’s final score.',
+      },
+    };
+  }
+  return {
+    send: {
+      hint: 'Play on each device',
+      tooltip: 'Open Hot Dog on each student’s device to play locally.',
+    },
+    round: {
+      hint: 'Whole-class relay',
+      tooltip: 'Run one shared Hot Dog relay across all ready student devices.',
+    },
+  };
+}
 export function setClassActivity(id: ClassActivity | null, capture?: () => unknown) {
   const room = activeRoom();
   if (!launchSlot || room?.role !== 'teacher') return;
@@ -111,10 +203,14 @@ export function setClassActivity(id: ClassActivity | null, capture?: () => unkno
   if (!id || !capture) return;
   const activity = classActivities[id],
     live = activity.kind === 'live';
-  const range = select([
-    { value: 'personal', label: 'Keep student ranges' },
-    { value: 'assigned', label: 'Use my range' },
-  ]);
+  const range = select(
+    [
+      { value: 'personal', label: 'Keep student ranges' },
+      { value: 'assigned', label: 'Use my range' },
+    ],
+    (value) => saveRangePolicy(room.code, value === 'assigned' ? 'assigned' : 'personal'),
+  );
+  range.value = savedRangePolicy(room.code);
   range.setAttribute('aria-label', 'Class note range');
   if (activity.personalRanges) launchSlot.append(range);
   const status = el('span');
@@ -133,8 +229,8 @@ export function setClassActivity(id: ClassActivity | null, capture?: () => unkno
         const notes = value as NotesActivity;
         const detail =
           id === 'practice'
-            ? notes.ranges[0]!.source.name + ' · ' + notes.ranges[0]!.source.range.join('–')
-            : [describeRules(notes.rules), range.value === 'personal' ? 'Student ranges' : notes.ranges[0]!.source.name].join(' · ');
+            ? 'Your range · ' + notes.ranges[0]!.source.name + ' · ' + notes.ranges[0]!.source.range.join('–')
+            : [describeRules(notes.rules), range.value === 'personal' ? 'Each student’s range' : 'Your range · ' + notes.ranges[0]!.source.name].join(' · ');
         if (!await confirmClassAction('Start round with class?', detail, 'Start round')) return;
       } else if (room.state?.open && !await confirmClassAction('Replace the current round?',
         'Submissions will close and students will open ' + activity.name + '.', collective ? 'Start round' : 'Send activity')) return;
@@ -155,14 +251,25 @@ export function setClassActivity(id: ClassActivity | null, capture?: () => unkno
     }
   };
   const both = live || activity.kind === 'notes' || id === 'hot-dog' && room.state?.classMode?.supportsRelay;
-  launchSlot.append(button('Send to class', () => launch(false)));
-  if (both) launchSlot.append(button('Start round with class', () => launch(true), true));
+  const copy = launchActionCopy(id, live, !!both);
+  launchSlot.append(launchButton('Send to class', copy.send.hint, copy.send.tooltip, () => launch(false), false, 'class-send-hint'));
+  if (both && copy.round) {
+    launchSlot.append(launchButton('Start round with class', copy.round.hint, copy.round.tooltip, () => launch(true), true, 'class-round-hint'));
+  }
   const help = el('details', 'class-action-help');
   const summary = el('summary', '', 'ⓘ');
   summary.setAttribute('aria-label', 'About class actions');
-  help.append(summary, el('div', 'suite-menu-body', 'Send to class shares these settings for independent practice.' +
-    (id === 'hot-dog' && both ? ' Start round with class runs one relay. Use my range shares the first player’s selected notes.' : both ? ' Start round with class collects responses.' : '') +
-    (id === 'practice' ? ' A shared note round always uses your selected range.' : '')));
+  const helpBody = el('div', 'suite-menu-body');
+  const labeledHelp = (heading: string, detail: string) => {
+    const p = el('p');
+    p.append(el('strong', '', heading + ': '), detail);
+    return p;
+  };
+  helpBody.append(labeledHelp('Send to class', copy.send.tooltip));
+  if (both && copy.round) helpBody.append(labeledHelp('Start round with class', copy.round.tooltip));
+  if (id === 'hot-dog' && both) helpBody.append(el('p', '', 'Use my range shares the first player’s selected notes.'));
+  else if (id === 'practice') helpBody.append(el('p', '', 'A shared note round always uses your selected range.'));
+  help.append(summary, helpBody);
   launchSlot.append(help, status);
 }
 
@@ -454,7 +561,11 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
         pendingLaunch.status.textContent = accepted
           ? mode.collective || mode.mode === 'rhythm'
             ? 'Round started.'
-            : 'Sent to class.'
+            : mode.rangePolicy === 'assigned'
+              ? 'Sent to class (your range).'
+              : mode.rangePolicy === 'personal'
+                ? 'Sent to class (student ranges).'
+                : 'Sent to class.'
           : '';
         pendingLaunch = undefined;
         if (accepted && mode.mode === 'rhythm' && !onLive) {
