@@ -30,8 +30,12 @@ import {
   compatibleMeters,
   configSuppliedMaterials,
   craftConfigForPreset,
+  craftConfigFromGeneration,
+  craftConfigToGeneration,
   craftPresets,
   defaultCraftConfig,
+  effectiveConfigForBuildGoal,
+  formatBuildGoalBoostNotice,
   formatPresetRestrictionNotice,
   hasReturningSoloSession,
   parseCraftEntryState,
@@ -796,4 +800,100 @@ test('entry state persistence and solo preset config sanitization behave safely 
     elements: { notes: true, rests: false, dots: false, ties: false, dynamics: false, articulations: false },
   });
   assert.deepEqual(migrated, craftConfigForPreset('uno-3'));
+});
+
+test('effectiveConfigForBuildGoal exceeds preset only when active upgrade still needs unsupplied materials', () => {
+  const rand = seededRandom(5511);
+  const uno1 = craftConfigForPreset('uno-1');
+  const fresh: CraftProgress = { levels: zeroPathLevels(), materials: zeroMaterials() };
+
+  // Level 0 -> 1 needs Structure only: no boost on Uno1
+  for (const pathId of craftPathIds) {
+    const res = effectiveConfigForBuildGoal(uno1, fresh, pathId);
+    assert.deepEqual(res.addedMaterials, []);
+    assert.deepEqual(res.config, uno1);
+  }
+
+  // Toy Level 2 -> 3 (Squirrel Plushie) needs Connectors & Decor not in Uno1
+  const toyLevel2: CraftProgress = {
+    levels: { house: 0, toy: 2, food: 0, bed: 0 },
+    materials: zeroMaterials(),
+  };
+  const boosted = effectiveConfigForBuildGoal(uno1, toyLevel2, 'toy');
+  assert.deepEqual(boosted.addedMaterials, ['connectors', 'decor']);
+  assert.equal(boosted.config.elements.dots, true);
+  assert.equal(boosted.config.elements.ties, true);
+  assert.equal(boosted.config.elements.dynamics, true);
+  assert.equal(boosted.config.elements.articulations, true);
+  assert.match(
+    formatBuildGoalBoostNotice('Squirrel Plushie', boosted),
+    /^For Squirrel Plushie, puzzles also add dots & ties and dynamics & articulations so you can earn Connectors & Decor/,
+  );
+
+  // Boosted puzzles reliably produce the needed Connectors and Decor rewards
+  const boostedPuzzles = Array.from({ length: 6 }, () => generateCraftPuzzle(boosted.config, rand));
+  assert.ok(boostedPuzzles.some(p => p.reward.connectors > 0), 'Boosted Uno1 supplies Connectors');
+  assert.ok(boostedPuzzles.every(p => p.reward.decor > 0), 'Boosted Uno1 supplies Decor');
+
+  // If student already owns enough Connectors & Decor, Uno1 stays unboosted
+  const alreadyOwned: CraftProgress = {
+    levels: { house: 0, toy: 2, food: 0, bed: 0 },
+    materials: { structure: 0, detail: 0, connectors: 2, decor: 2 },
+  };
+  assert.deepEqual(effectiveConfigForBuildGoal(uno1, alreadyOwned, 'toy').addedMaterials, []);
+
+  // Sparse custom quarter-note-only config boosts Rests, Dots/Ties, and Expressions when needed
+  const sparseCustom = craftConfigFromGeneration(
+    {
+      meters: ['4/4'],
+      measures: 2,
+      ingredients: ['quarter'],
+      allowUnintuitiveNotation: false,
+      ties: false,
+      syncopation: false,
+      teachingPreset: { id: 'uno-1', version: 2, customized: true },
+    },
+    { dynamics: false, articulations: false },
+  );
+  const sparseBoosted = effectiveConfigForBuildGoal(sparseCustom, toyLevel2, 'toy');
+  assert.deepEqual(sparseBoosted.addedMaterials, ['detail', 'connectors', 'decor']);
+  const sparsePuzzles = Array.from({ length: 6 }, () => generateCraftPuzzle(sparseBoosted.config, rand));
+  assert.ok(sparsePuzzles.some(p => p.reward.detail > 0), 'Boosted sparse custom supplies Detail');
+  assert.ok(sparsePuzzles.some(p => p.reward.connectors > 0), 'Boosted sparse custom supplies Connectors');
+  assert.ok(sparsePuzzles.every(p => p.reward.decor > 0), 'Boosted sparse custom supplies Decor');
+});
+
+test('craftConfigToGeneration and craftConfigFromGeneration round-trip presets and strip unsupported custom pieces', () => {
+  const uno1Gen = craftConfigToGeneration(craftConfigForPreset('uno-1'));
+  assert.deepEqual(
+    craftConfigFromGeneration(uno1Gen, { dynamics: false, articulations: false }),
+    craftConfigForPreset('uno-1'),
+  );
+
+  // Pure Uno5 strips triplet-eighth & dotted-quarter-rest while keeping clean preset identity
+  const uno5Gen = craftConfigToGeneration(craftConfigForPreset('uno-5'));
+  assert.equal(uno5Gen.ingredients.includes('triplet-eighth'), false);
+  assert.equal(uno5Gen.ingredients.includes('dotted-quarter-rest'), false);
+  assert.deepEqual(
+    craftConfigFromGeneration(uno5Gen, { dynamics: true, articulations: true }),
+    craftConfigForPreset('uno-5'),
+  );
+
+  // Customized rhythm with unsupported items sanitizes cleanly and survives solo reload
+  const customCfg = craftConfigFromGeneration(
+    {
+      meters: ['3/4', '4/4'],
+      measures: 4,
+      ingredients: ['quarter', 'eighth', 'triplet-eighth', 'dotted-quarter-rest'],
+      allowUnintuitiveNotation: false,
+      ties: true,
+      syncopation: false,
+      teachingPreset: { id: 'uno-2', version: 2, customized: true },
+    },
+    { dynamics: true, articulations: true },
+  );
+  assert.equal(customCfg.generation?.measures, 2);
+  assert.equal(customCfg.generation?.ingredients.includes('triplet-eighth'), false);
+  assert.equal(customCfg.generation?.ingredients.includes('dotted-quarter-rest'), false);
+  assert.deepEqual(sanitizeSoloCraftConfig(customCfg), customCfg);
 });

@@ -110,16 +110,22 @@ async function readBlueprintBlocks(page) {
   });
 }
 
-async function enterClassroomBuild(page, pathId, dismissTutorial = true) {
-  await page.locator('.rc-build-picker').waitFor();
-  assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'build');
-  assert.equal(await page.getByRole('button', { name: '← Change rhythm level' }).count(), 0);
+async function enterClassroomBuild(page, pathId, showTutorial = false) {
+  await page.locator('.rc-configurator').waitFor();
+  assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'setup');
   assert.ok(await page.locator('.rc-assigned-pill').isVisible());
+  assert.equal(await page.locator('.rc-level-preview-card.is-locked').count(), 1);
+  assert.equal(await page.locator('.rc-level-change-cue').count(), 0);
   await page.locator(`.rc-build-card[data-path="${pathId}"]`).click();
-  await page.locator('.rc-workspace-shell').waitFor();
-  if (dismissTutorial && (await page.locator('.rc-walkthrough-panel').isVisible())) {
+  if (showTutorial) {
+    await btn(page, 'Tutorial').click();
+    await page.locator('.rc-walkthrough-panel').waitFor();
     await btn(page, 'Start puzzle').click();
     await page.locator('.rc-walkthrough-panel').waitFor({ state: 'hidden' });
+  } else {
+    await btn(page, 'Start building').click();
+    await page.locator('.rc-workspace-shell').waitFor();
+    assert.equal(await page.locator('.rc-walkthrough-panel').isVisible(), false);
   }
 }
 
@@ -237,8 +243,12 @@ try {
   assert.equal(await teacher.locator('.rc-goal-bar').isVisible(), false);
 
   await btn(teacher, 'Change level').click();
-  await teacher.locator('.rc-level-card[data-preset="uno-3"]').click();
-  await teacher.locator('.rc-blueprint-svg').waitFor();
+  const presetDialog1 = teacher.locator('#rc-preset-dialog');
+  await presetDialog1.waitFor();
+  await presetDialog1.locator('[data-preset-id="uno-3"] .rhythm-preset-select').click();
+  await btn(teacher, 'Use preset').click();
+  await presetDialog1.waitFor({ state: 'hidden' });
+  await teacher.locator('.rc-stage .rc-blueprint-svg').waitFor();
   await teacher.getByLabel('Playback tone').selectOption('sweet');
   await teacher.getByLabel('Tempo (BPM)').fill('96');
   await teacher.getByLabel('Tempo (BPM)').dispatchEvent('change');
@@ -264,7 +274,7 @@ try {
 
   // Teacher-assigned entry: students open on Step 2 (Build choice) with Uno3 assigned
   await enterClassroomBuild(studentA, 'house', true);
-  await enterClassroomBuild(studentB, 'toy', true);
+  await enterClassroomBuild(studentB, 'toy', false);
 
   // Verify exact identical puzzle on teacher, projector, studentA, and studentB
   const teacherPuzzle = (await state(teacher)).classMode.rhythmCraft.puzzle;
@@ -400,7 +410,11 @@ try {
   // Scenario 3: Send to class -> shared config, independent puzzles, solo localStorage preserved
   await btn(teacher, 'Prepare next').click();
   await btn(teacher, 'Change level').click();
-  await teacher.locator('.rc-level-card[data-preset="uno-2"]').click();
+  const presetDialog2 = teacher.locator('#rc-preset-dialog');
+  await presetDialog2.waitFor();
+  await presetDialog2.locator('[data-preset-id="uno-2"] .rhythm-preset-select').click();
+  await btn(teacher, 'Use preset').click();
+  await presetDialog2.waitFor({ state: 'hidden' });
   await teacher.locator('.rc-stage .rc-blueprint-svg').waitFor();
   await teacher.getByLabel('Tempo (BPM)').fill('112');
   await teacher.getByLabel('Tempo (BPM)').dispatchEvent('change');

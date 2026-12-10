@@ -26,16 +26,22 @@ import {
 } from './staff.ts';
 import {
   craftConfigForPreset,
-  getCraftPreset,
+  craftConfigLabel,
+  effectiveConfigForBuildGoal,
   loadCraftConfig,
   loadCraftEntryState,
   markWalkthroughDismissed,
   sanitizeCraftConfig,
+  sanitizeSoloCraftConfig,
   saveCraftConfig,
   saveCraftEntryState,
   type CraftEntryState,
 } from './config.ts';
-import { createBuildPicker, createLevelPicker, createWalkthroughPanel } from './entry.ts';
+import {
+  createCraftPresetDialog,
+  createEntryConfigurator,
+  createWalkthroughPanel,
+} from './entry.ts';
 import { generateCraftPuzzle } from './generator.ts';
 import {
   createEmptyWorkspace,
@@ -47,7 +53,6 @@ import {
   totalRemainingPieces,
   type ArticulationMark,
   type CraftConfig,
-  type CraftPresetId,
   type CraftPuzzle,
   type DynamicMark,
   type MaterialCounts,
@@ -94,7 +99,7 @@ import {
   type WorkspaceMutationResult,
 } from './workspace-state.ts';
 
-type EntryStep = 'level' | 'build' | 'workspace';
+type EntryStep = 'setup' | 'workspace';
 
 interface DragSession {
   readonly source: 'palette' | 'placed';
@@ -200,11 +205,11 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   const savedConfig = loadCraftConfig();
   let config: CraftConfig = initialCraft && classRole !== 'teacher'
     ? sanitizeCraftConfig(initialCraft.config)
-    : craftConfigForPreset(
-        classRole === 'teacher'
-          ? savedConfig.presetId
-          : (entryState.presetId ?? savedConfig.presetId),
-      );
+    : classRole === 'teacher'
+      ? savedConfig
+      : !savedConfig.generation && !savedConfig.scope && entryState.presetId && entryState.presetId !== savedConfig.presetId
+        ? craftConfigForPreset(entryState.presetId)
+        : sanitizeSoloCraftConfig(savedConfig);
 
   const progressStore = createProgressStore();
   let progress = progressStore.read();
@@ -225,17 +230,25 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       : classRole === 'student' && initialCraft
         ? restoredDraft?.buildGoal
           ? 'workspace'
-          : 'build'
-        : 'level';
+          : 'setup'
+        : 'setup';
   let hasEnteredWorkspace = step === 'workspace';
   let lastRenderedStep: EntryStep | null = null;
   let walkthroughOpen = false;
   let justBuilt: WorkshopUpgradeNotice | undefined;
 
+  function getEffectiveConfig() {
+    if (hideRewards || synchronizedRound) {
+      return { config, addedMaterials: [] as const, addedFeatures: [] as const };
+    }
+    return effectiveConfigForBuildGoal(config, progress, activeGoalPath);
+  }
+
   let puzzle: CraftPuzzle =
     synchronizedRound && initialCraft?.puzzle
       ? hydrateCraftPuzzle('rc-round-' + roundId, config, initialCraft.puzzle)
-      : generateCraftPuzzle(config);
+      : generateCraftPuzzle(getEffectiveConfig().config);
+  let puzzleConfigDigest = JSON.stringify(puzzle.config);
 
   let workspace: WorkspaceState = restoredDraft ? restoredDraft.workspace : createEmptyWorkspace();
   let validation: ValidationResult | null =
@@ -341,9 +354,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     },
     onChangeBuild: () => {
       player.stop();
-      step = 'build';
+      step = 'setup';
       renderAll();
-      buildPicker.node.querySelector<HTMLButtonElement>(`.rc-build-card[data-path="${activeGoalPath}"]`)?.focus();
+      entryConfigurator.node.querySelector<HTMLButtonElement>(`.rc-build-card[data-path="${activeGoalPath}"]`)?.focus();
     },
   });
 
@@ -368,9 +381,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   const changeLevelBtn = button('Change level', () => {
     if (isClassroomPresetLocked()) return;
     player.stop();
-    step = 'level';
-    renderAll();
-    levelPicker.node.querySelector<HTMLButtonElement>(`.rc-level-card[data-preset="${config.presetId}"]`)?.focus();
+    presetDialog.open(config);
   });
   changeLevelBtn.classList.add('rc-change-level-btn');
 
@@ -498,7 +509,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     if (node.isConnected) keyTrigger.focus();
   });
 
-  // --- Entry Flow Screens & Walkthrough Panel ---
+  // --- Single-Screen Configurator, Preset Dialog & Walkthrough Panel ---
   const dismissWalkthrough = () => {
     walkthroughOpen = false;
     entryState = markWalkthroughDismissed();
@@ -511,99 +522,79 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     onSkip: dismissWalkthrough,
   });
 
-  const levelPicker = createLevelPicker({
-    onSelectPreset: (presetId: CraftPresetId) => {
+  function commitSetupAndEnter(withTutorial: boolean) {
+    player.stop();
+    if (!room) {
+      entryState = {
+        ...entryState,
+        presetId: config.presetId,
+        buildGoal: activeGoalPath,
+        walkthroughDismissed: entryState.walkthroughDismissed || !withTutorial,
+      };
+      saveCraftEntryState(entryState);
+      saveCraftConfig(config);
+    }
+    saveRoundDraft();
+    const effective = getEffectiveConfig().config;
+    if (!synchronizedRound && JSON.stringify(effective) !== puzzleConfigDigest) {
+      regeneratePuzzle();
+    }
+    hasEnteredWorkspace = true;
+    step = 'workspace';
+    walkthroughOpen = !hideRewards && withTutorial;
+    renderAll();
+    if (walkthroughOpen) walkthroughPanel.startBtn.focus();
+    else blueprintPlay.focus();
+  }
+
+  const presetDialog = createCraftPresetDialog({
+    onApply: nextConfig => {
       player.stop();
-      const nextConfig = craftConfigForPreset(presetId);
-      const changed = config.presetId !== nextConfig.presetId;
       config = nextConfig;
       if (persistConfig) {
         saveCraftConfig(config);
         if (!room) {
-          entryState = { ...entryState, presetId };
+          entryState = { ...entryState, presetId: config.presetId };
           saveCraftEntryState(entryState);
         }
       }
-      if (changed && !synchronizedRound) {
-        regeneratePuzzle();
+      if (step === 'workspace' && !synchronizedRound) {
+        const effective = getEffectiveConfig().config;
+        if (JSON.stringify(effective) !== puzzleConfigDigest) {
+          regeneratePuzzle();
+        }
       }
-      if (classRole === 'teacher') {
-        hasEnteredWorkspace = true;
-        step = 'workspace';
-        renderAll();
-        return;
-      }
-      step = 'build';
       renderAll();
-      buildPicker.node.querySelector<HTMLButtonElement>(`.rc-build-card[data-path="${activeGoalPath}"]`)?.focus();
-    },
-    onContinueBuilding: () => {
-      if (!entryState.presetId || !entryState.buildGoal) return;
-      player.stop();
-      const nextConfig = craftConfigForPreset(entryState.presetId);
-      const changed = config.presetId !== nextConfig.presetId;
-      config = nextConfig;
-      activeGoalPath = entryState.buildGoal;
-      justBuilt = undefined;
-      if (changed && !synchronizedRound) {
-        regeneratePuzzle();
-      }
-      hasEnteredWorkspace = true;
-      step = 'workspace';
-      walkthroughOpen = !hideRewards && !entryState.walkthroughDismissed;
-      renderAll();
-      if (walkthroughOpen) walkthroughPanel.startBtn.focus();
-      else blueprintPlay.focus();
-    },
-    onChangeBuildFromReturn: () => {
-      if (!entryState.presetId || !entryState.buildGoal) return;
-      player.stop();
-      const nextConfig = craftConfigForPreset(entryState.presetId);
-      if (config.presetId !== nextConfig.presetId && !synchronizedRound) {
-        config = nextConfig;
-        regeneratePuzzle();
+      if (step === 'setup') {
+        entryConfigurator.node.querySelector<HTMLElement>('.rc-level-preview-card')?.focus();
       } else {
-        config = nextConfig;
+        blueprintPlay.focus();
       }
-      activeGoalPath = entryState.buildGoal;
-      step = 'build';
-      renderAll();
-      buildPicker.node.querySelector<HTMLButtonElement>(`.rc-build-card[data-path="${activeGoalPath}"]`)?.focus();
-    },
-    onBackToPuzzle: () => {
-      step = 'workspace';
-      renderAll();
-      blueprintPlay.focus();
     },
   });
 
-  const buildPicker = createBuildPicker({
-    onSelectBuild: (pathId: CraftPathId) => {
+  const entryConfigurator = createEntryConfigurator({
+    onSelectBuild: pathId => {
+      if (activeGoalPath === pathId) return;
       activeGoalPath = pathId;
       justBuilt = undefined;
       if (!room) {
-        entryState = {
-          ...entryState,
-          presetId: config.presetId,
-          buildGoal: pathId,
-        };
+        entryState = { ...entryState, presetId: config.presetId, buildGoal: pathId };
         saveCraftEntryState(entryState);
-        saveCraftConfig(config);
       }
-      saveRoundDraft();
-      hasEnteredWorkspace = true;
-      step = 'workspace';
-      walkthroughOpen = !hideRewards && !entryState.walkthroughDismissed;
       renderAll();
-      if (walkthroughOpen) walkthroughPanel.startBtn.focus();
-      else blueprintPlay.focus();
+      entryConfigurator.node.querySelector<HTMLButtonElement>(`.rc-build-card[data-path="${pathId}"]`)?.focus();
     },
-    onBackToLevel: () => {
+    onOpenLevelChooser: () => {
       if (isClassroomPresetLocked()) return;
       player.stop();
-      step = 'level';
-      renderAll();
-      levelPicker.node.querySelector<HTMLButtonElement>(`.rc-level-card[data-preset="${config.presetId}"]`)?.focus();
+      presetDialog.open(config);
+    },
+    onStartBuilding: () => {
+      commitSetupAndEnter(false);
+    },
+    onStartTutorial: () => {
+      commitSetupAndEnter(true);
     },
     onBackToPuzzle: () => {
       step = 'workspace';
@@ -626,7 +617,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     walkthroughPanel.node.hidden = true;
   }
 
-  node.append(levelPicker.node, buildPicker.node, workspaceShell, keyDialog);
+  node.append(entryConfigurator.node, workspaceShell, keyDialog, presetDialog.dialog);
 
   function saveRoundDraft() {
     if (!synchronizedRound || classRole !== 'student' || !craftStorageKey) return;
@@ -726,7 +717,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
 
   function regeneratePuzzle() {
     player.stop();
-    puzzle = generateCraftPuzzle(config);
+    const effective = getEffectiveConfig().config;
+    puzzle = generateCraftPuzzle(effective);
+    puzzleConfigDigest = JSON.stringify(puzzle.config);
     workspace = createEmptyWorkspace();
     validation = null;
     selectedPiece = null;
@@ -785,6 +778,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
           progress,
           pathId: activeGoalPath,
           config,
+          synchronizedRound,
           lastAward,
           justBuilt,
         });
@@ -887,7 +881,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   }
 
   function renderBlueprintArea() {
-    const presetName = getCraftPreset(config.presetId).name;
+    const presetName = craftConfigLabel(config);
     stageMeta.textContent = `${puzzle.meter} · 2 measures · ${presetName}`;
     for (const { id, count } of rewardValues) count.textContent = String(puzzle.reward[id]);
     blueprintHost.replaceChildren(renderBlueprint(puzzle, validation));
@@ -1285,31 +1279,21 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     const stepChanged = lastRenderedStep !== step;
     lastRenderedStep = step;
     node.dataset.step = step;
-    levelPicker.node.hidden = step !== 'level';
-    buildPicker.node.hidden = step !== 'build';
+    entryConfigurator.node.hidden = step !== 'setup';
     workspaceShell.hidden = step !== 'workspace';
     if (stepChanged) {
       window.scrollTo?.({ top: 0, behavior: 'auto' });
       requestAnimationFrame(() => window.scrollTo?.({ top: 0, behavior: 'auto' }));
     }
 
-    if (step === 'level') {
-      levelPicker.update({
+    if (step === 'setup') {
+      entryConfigurator.update({
         progress,
         entry: entryState,
-        currentPresetId: config.presetId,
-        canReturnToPuzzle: hasEnteredWorkspace,
-        isTeacher: classRole === 'teacher',
-      });
-      return;
-    }
-
-    if (step === 'build') {
-      buildPicker.update({
-        progress,
         config,
         activeGoalPath,
         assignedByTeacher: isClassroomPresetLocked(),
+        synchronizedRound,
         canReturnToPuzzle: hasEnteredWorkspace,
       });
       return;
@@ -1323,6 +1307,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
         progress,
         pathId: activeGoalPath,
         config,
+        synchronizedRound,
         lastAward,
         justBuilt,
       });
@@ -1552,6 +1537,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     dispose() {
       unsubscribeRoom?.();
       player.stop();
+      entryConfigurator.dispose();
       if (prevScrollRestoration !== null) {
         history.scrollRestoration = prevScrollRestoration;
       }
@@ -1568,6 +1554,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       window.removeEventListener('class-pause', onClassPause);
       window.removeEventListener('class-live-change', onClassLiveChange);
       if (keyDialog.open) keyDialog.close();
+      if (presetDialog.dialog.open) presetDialog.dialog.close();
     },
   };
 }

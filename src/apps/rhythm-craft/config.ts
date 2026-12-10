@@ -1,13 +1,14 @@
-import type {
-  GenerationSettings,
-  IngredientId,
-  SixteenthPatternId,
-} from '../rhythm-walk/shared/generation.ts';
+import { type InstrumentScope } from '../rhythm-walk/shared/figures.ts';
 import {
+  figureIngredients,
   generationIssue,
+  selectedMeters,
   selectedSixteenthPatterns,
+  type GenerationSettings,
+  type IngredientId,
+  type SixteenthPatternId,
 } from '../rhythm-walk/shared/generation.ts';
-import type { CountMeter } from '../rhythm-walk/shared/meter.ts';
+import { meters as allMeters, type CountMeter } from '../rhythm-walk/shared/meter.ts';
 import {
   teachingPresets,
   unoPresets,
@@ -27,6 +28,11 @@ import type {
   PieceKey,
 } from './model.ts';
 import { materialCatalog, type MaterialId } from './rewards.ts';
+
+export const CRAFT_EXCLUDED_INGREDIENTS: readonly IngredientId[] = [
+  'triplet-eighth',
+  'dotted-quarter-rest',
+];
 
 export interface CraftPresetOption {
   readonly id: CraftPresetId;
@@ -57,6 +63,8 @@ const dotIngredients = new Set<IngredientId>([
   'dotted-eighth',
   'dotted-quarter-rest',
 ]);
+
+const excludedSet = new Set<IngredientId>(CRAFT_EXCLUDED_INGREDIENTS);
 
 interface PresetMetadata {
   readonly group: 'uno' | 'uil';
@@ -107,6 +115,15 @@ const presetDetails: Record<CraftPresetId, PresetMetadata> = {
     previewPieces: ['note:16th', 'rest:eighth', 'mod:dot', 'mod:tie'],
     expressions: { dynamics: true, articulations: true },
   },
+  'uno-5': {
+    group: 'uno',
+    name: 'Uno5',
+    label: 'Uno5 — Full Vocabulary',
+    summary: '2/4, 3/4, 4/4, 6/8 · full note, rest, tie & expression set',
+    shortDescription: 'Adds sixteenth rests, whole rests & unusual rest placement.',
+    previewPieces: ['note:16th', 'rest:16th', 'rest:whole', 'mod:tie'],
+    expressions: { dynamics: true, articulations: true },
+  },
   'uil-1': {
     group: 'uil',
     name: 'UIL I',
@@ -146,7 +163,7 @@ const presetDetails: Record<CraftPresetId, PresetMetadata> = {
 };
 
 const allSourcePresets: readonly TeachingPresetDefinition[] = [
-  ...unoPresets.filter(p => ['uno-1', 'uno-2', 'uno-3', 'uno-4'].includes(p.id)),
+  ...unoPresets.filter(p => ['uno-1', 'uno-2', 'uno-3', 'uno-4', 'uno-5'].includes(p.id)),
   ...teachingPresets.filter(p => ['uil-1', 'uil-2', 'uil-3', 'uil-4'].includes(p.id)),
 ];
 
@@ -154,10 +171,11 @@ export const craftPresets: readonly CraftPresetOption[] = allSourcePresets.map(d
   const id = definition.id as CraftPresetId;
   const info = presetDetails[id];
   const recommended = definition.recommended;
+  const ingredients = recommended.ingredients.filter(ing => !excludedSet.has(ing));
   const elements: CraftElementsConfig = {
     notes: true,
-    rests: recommended.ingredients.some(ing => restIngredients.has(ing)),
-    dots: recommended.ingredients.some(ing => dotIngredients.has(ing) && !restIngredients.has(ing)),
+    rests: ingredients.some(ing => restIngredients.has(ing)),
+    dots: ingredients.some(ing => dotIngredients.has(ing) && !restIngredients.has(ing)),
     ties: Boolean(recommended.ties),
     dynamics: info.expressions.dynamics,
     articulations: info.expressions.articulations,
@@ -186,12 +204,14 @@ export function compatibleMeters(presetId: CraftPresetId): readonly CountMeter[]
   return getCraftPreset(presetId).definition.recommended.meters ?? ['4/4'];
 }
 
-export function craftConfigForPreset(presetId: CraftPresetId): CraftConfig {
+export function craftConfigForPreset(presetId: CraftPresetId, scope?: InstrumentScope): CraftConfig {
   const preset = getCraftPreset(presetId);
+  const useScope = preset.group === 'uil' && scope === 'percussion' ? 'percussion' : undefined;
   return {
     presetId: preset.id,
     meter: 'auto',
     elements: { ...preset.elements },
+    ...(useScope ? { scope: useScope } : {}),
   };
 }
 
@@ -199,17 +219,148 @@ export function defaultCraftConfig(): CraftConfig {
   return craftConfigForPreset('uno-1');
 }
 
-/** Adapt Uno234 / UIL preset definitions to Rhythm Craft's puzzle generator configuration. */
+function cleanGeneration(gen: GenerationSettings): GenerationSettings {
+  const meters = (gen.meters ?? (gen.meter ? [gen.meter] : ['4/4'])).filter(m => allMeters.includes(m));
+  const ingredients = gen.ingredients.filter(id => !excludedSet.has(id));
+  const next: GenerationSettings = {
+    ...(gen.figureProfile ? { figureProfile: { ...gen.figureProfile } } : {}),
+    ...(gen.teachingPreset ? { teachingPreset: { ...gen.teachingPreset } } : {}),
+    ...(gen.restrictions ? { restrictions: { ...gen.restrictions } } : {}),
+    meters: meters.length ? [...new Set(meters)] : ['4/4'],
+    measures: 2,
+    ingredients: ingredients.length ? ingredients : ['quarter'],
+    allowUnintuitiveNotation: Boolean(gen.allowUnintuitiveNotation),
+    ties: Boolean(gen.ties),
+    syncopation: Boolean(gen.syncopation),
+  };
+  if (gen.sixteenthPatterns || next.figureProfile) {
+    next.sixteenthPatterns = selectedSixteenthPatterns({ ...next, ...(gen.sixteenthPatterns ? { sixteenthPatterns: gen.sixteenthPatterns } : {}) });
+  }
+  return next;
+}
+
+/** Convert a CraftConfig into Uno234's GenerationSettings for editing in the shared preset/custom chooser. */
+export function craftConfigToGeneration(config: CraftConfig): GenerationSettings {
+  const preset = getCraftPreset(config.presetId);
+  const scope: InstrumentScope = preset.group === 'uil' && config.scope === 'percussion' ? 'percussion' : 'general';
+  if (config.generation) {
+    const cleaned = cleanGeneration(config.generation);
+    return {
+      ...cleaned,
+      teachingPreset: cleaned.teachingPreset ?? {
+        id: preset.id,
+        version: preset.definition.version,
+        customized: true,
+        ...(preset.group === 'uil' ? { scope } : {}),
+      },
+    };
+  }
+  const base = structuredClone(preset.definition.recommended);
+  if (base.figureProfile && scope === 'percussion') {
+    base.figureProfile.scope = 'percussion';
+    base.ingredients = figureIngredients(base.figureProfile);
+  }
+  const cleaned = cleanGeneration(base);
+  return {
+    ...cleaned,
+    sixteenthPatterns: selectedSixteenthPatterns(cleaned),
+    teachingPreset: {
+      id: preset.id,
+      version: preset.definition.version,
+      customized: false,
+      ...(preset.group === 'uil' ? { scope } : {}),
+    },
+  };
+}
+
+/** Build a CraftConfig from Uno234 preset-chooser output and Rhythm Craft expression toggles. */
+export function craftConfigFromGeneration(
+  generation: GenerationSettings,
+  expressions?: { readonly dynamics?: boolean; readonly articulations?: boolean },
+): CraftConfig {
+  const cleaned = cleanGeneration(generation);
+  const presetId = (craftPresets.find(p => p.id === cleaned.teachingPreset?.id)?.id ?? 'uno-1') as CraftPresetId;
+  const preset = getCraftPreset(presetId);
+  const scope: InstrumentScope | undefined =
+    preset.group === 'uil' && cleaned.teachingPreset?.scope === 'percussion' ? 'percussion' : undefined;
+  const defaults = craftConfigForPreset(presetId, scope);
+  const dynamics = expressions?.dynamics ?? defaults.elements.dynamics;
+  const articulations = expressions?.articulations ?? defaults.elements.articulations;
+
+  const isPurePreset =
+    cleaned.teachingPreset?.id === presetId &&
+    !cleaned.teachingPreset.customized &&
+    dynamics === defaults.elements.dynamics &&
+    articulations === defaults.elements.articulations;
+  if (isPurePreset) return defaults;
+
+  const { restrictions: _restrictions, figureProfile: _profile, ...customBase } = cleaned;
+  const customGeneration: GenerationSettings = {
+    ...customBase,
+    measures: 2,
+    teachingPreset: {
+      id: presetId,
+      version: preset.definition.version,
+      customized: true,
+      ...(preset.group === 'uil' ? { scope: scope ?? 'general' } : {}),
+    },
+  };
+
+  return {
+    presetId,
+    meter: 'auto',
+    elements: {
+      notes: true,
+      rests: customGeneration.ingredients.some(id => restIngredients.has(id)),
+      dots:
+        customGeneration.ingredients.some(id => dotIngredients.has(id) && !restIngredients.has(id)) ||
+        selectedSixteenthPatterns(customGeneration).includes('dotted-8-16'),
+      ties: Boolean(customGeneration.ties),
+      dynamics,
+      articulations,
+    },
+    ...(scope ? { scope } : {}),
+    generation: customGeneration,
+  };
+}
+
+export function craftConfigLabel(config: CraftConfig): string {
+  const preset = getCraftPreset(config.presetId);
+  if (config.generation?.teachingPreset?.customized) {
+    return `${preset.name} · customized`;
+  }
+  if (preset.group === 'uil') {
+    return `${preset.name} (${config.scope === 'percussion' ? 'Percussion' : 'General'})`;
+  }
+  return preset.name;
+}
+
+export function craftConfigMetersLabel(config: CraftConfig): string {
+  if (config.generation) {
+    return selectedMeters(adaptGenerationSettings(config)).join(', ');
+  }
+  if (config.meter !== 'auto') return config.meter;
+  return getCraftPreset(config.presetId).metersLabel;
+}
+
+/** Adapt Uno / UIL / Custom configurations to Rhythm Craft's puzzle generator settings. */
 export function adaptGenerationSettings(config: CraftConfig): GenerationSettings {
   const preset = getCraftPreset(config.presetId);
-  const base = structuredClone(preset.definition.recommended);
-  const allowedMeters = compatibleMeters(config.presetId);
+  const base = config.generation
+    ? structuredClone(config.generation)
+    : structuredClone(preset.definition.recommended);
+  if (!config.generation && base.figureProfile && config.scope === 'percussion') {
+    base.figureProfile.scope = 'percussion';
+    base.ingredients = figureIngredients(base.figureProfile);
+  }
+
+  const allowedMeters = config.generation ? selectedMeters(base) : compatibleMeters(config.presetId);
   const meters: CountMeter[] =
     config.meter !== 'auto' && allowedMeters.includes(config.meter)
       ? [config.meter]
       : [...allowedMeters];
 
-  let ingredients: IngredientId[] = base.ingredients.filter(id => id !== 'triplet-eighth');
+  let ingredients: IngredientId[] = base.ingredients.filter(id => !excludedSet.has(id));
   let figureProfile = base.figureProfile ? { ...base.figureProfile } : undefined;
   let patterns: SixteenthPatternId[] | undefined = base.sixteenthPatterns
     ? [...base.sixteenthPatterns]
@@ -220,6 +371,10 @@ export function adaptGenerationSettings(config: CraftConfig): GenerationSettings
   if (!config.elements.rests) {
     ingredients = ingredients.filter(id => !restIngredients.has(id));
     figureProfile = undefined;
+  } else if (!ingredients.some(id => restIngredients.has(id))) {
+    const fallbackRest: IngredientId = meters.every(m => m === '6/8') ? 'eighth-rest' : 'quarter-rest';
+    ingredients = [...ingredients, fallbackRest];
+    figureProfile = undefined;
   }
 
   if (!config.elements.dots) {
@@ -229,19 +384,19 @@ export function adaptGenerationSettings(config: CraftConfig): GenerationSettings
   } else {
     const hasDottedNote = ingredients.some(id => dotIngredients.has(id) && !restIngredients.has(id));
     if (!hasDottedNote) {
-      // Lower presets like Uno1/Uno2 do not include dots natively; unlock compatible
-      // dotted note values when an explicit classroom config turns Dots on.
       const added: IngredientId[] = [];
       if (ingredients.includes('half') && meters.some(m => m === '3/4' || m === '4/4')) {
         added.push('dotted-half');
       }
-      if (ingredients.includes('eighth')) {
+      if (ingredients.includes('eighth') || meters.some(m => m === '6/8')) {
         added.push('dotted-quarter');
       }
-      if (added.length) {
-        ingredients = [...new Set([...ingredients, ...added])];
-        figureProfile = undefined;
+      if (added.length === 0) {
+        if (!ingredients.includes('eighth')) added.push('eighth');
+        added.push('dotted-quarter');
       }
+      ingredients = [...new Set([...ingredients, ...added])];
+      figureProfile = undefined;
     }
   }
 
@@ -251,7 +406,7 @@ export function adaptGenerationSettings(config: CraftConfig): GenerationSettings
     meters,
     measures: 2,
     ingredients,
-    allowUnintuitiveNotation: false,
+    allowUnintuitiveNotation: Boolean(base.allowUnintuitiveNotation),
     ties: false,
     syncopation: Boolean(base.syncopation),
     ...(figureProfile ? { figureProfile } : {}),
@@ -259,11 +414,11 @@ export function adaptGenerationSettings(config: CraftConfig): GenerationSettings
   };
 
   if (generationIssue(adapted) !== null) {
-    // Fallback ensures every valid preset + element setting generates cleanly.
     delete adapted.figureProfile;
-    if (!adapted.ingredients.includes('quarter')) {
-      adapted.ingredients = [...adapted.ingredients, 'quarter'];
-    }
+    const needed: IngredientId[] = [...adapted.ingredients];
+    if (meters.some(m => m !== '6/8') && !needed.includes('quarter')) needed.push('quarter');
+    if (meters.includes('6/8') && !needed.includes('eighth')) needed.push('eighth');
+    adapted.ingredients = needed;
   }
   return adapted;
 }
@@ -307,12 +462,97 @@ export function formatPresetRestrictionNotice(
     ? `${reasons.slice(0, -1).join(', ')} or ${reasons.at(-1)}`
     : (reasons[0] ?? 'required elements');
   const suggestion = unsupplied.includes('connectors')
-    ? 'Try Uno3, Uno4, or UIL.'
-    : 'Try Uno2–Uno4 or UIL.';
+    ? 'Try Uno3–Uno5 or UIL.'
+    : 'Try Uno2–Uno5 or UIL.';
   return `Needs ${needNames} — ${presetName} doesn’t include ${reasonText}. ${suggestion}`;
 }
 
+export interface BuildGoalAdaptation {
+  readonly config: CraftConfig;
+  readonly addedMaterials: readonly MaterialId[];
+  readonly addedFeatures: readonly string[];
+}
+
+/**
+ * Automatically enable rests, dots/ties, or dynamics/articulations when the active
+ * upgrade still needs materials not supplied by the chosen rhythm configuration.
+ */
+export function effectiveConfigForBuildGoal(
+  baseConfig: CraftConfig,
+  progress: CraftProgress,
+  pathId: CraftPathId,
+): BuildGoalAdaptation {
+  const missing = missingMaterialsForUpgrade(progress, pathId);
+  const supplied = configSuppliedMaterials(baseConfig);
+  const addedMaterials: MaterialId[] = [];
+  const addedFeatures: string[] = [];
+  let elements = { ...baseConfig.elements };
+
+  if (missing.detail > 0 && !supplied.detail) {
+    elements = { ...elements, rests: true };
+    addedMaterials.push('detail');
+    addedFeatures.push('rests');
+  }
+  if (missing.connectors > 0 && !supplied.connectors) {
+    elements = { ...elements, dots: true, ties: true };
+    addedMaterials.push('connectors');
+    addedFeatures.push('dots & ties');
+  }
+  if (missing.decor > 0 && !supplied.decor) {
+    elements = { ...elements, dynamics: true, articulations: true };
+    addedMaterials.push('decor');
+    addedFeatures.push('dynamics & articulations');
+  }
+
+  if (addedMaterials.length === 0) {
+    return { config: baseConfig, addedMaterials, addedFeatures };
+  }
+  return {
+    config: { ...baseConfig, elements },
+    addedMaterials,
+    addedFeatures,
+  };
+}
+
+export function formatBuildGoalBoostNotice(
+  upgradeName: string,
+  adaptation: BuildGoalAdaptation,
+): string {
+  if (adaptation.addedMaterials.length === 0) return '';
+  const mats = adaptation.addedMaterials
+    .map(id => materialCatalog.find(m => m.id === id)!.label)
+    .join(' & ');
+  const feats = adaptation.addedFeatures.join(' and ');
+  return `For ${upgradeName}, puzzles also add ${feats} so you can earn ${mats} (tap ? on any piece for help).`;
+}
+
 const configStorageKey = 'tuno:rhythm-craft:config';
+
+function sanitizeOptionalGeneration(
+  raw: unknown,
+  fallbackPresetId: CraftPresetId,
+  scope?: InstrumentScope,
+): GenerationSettings | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Partial<GenerationSettings>;
+  if (!Array.isArray(obj.ingredients) || !Array.isArray(obj.meters)) return undefined;
+  const cleaned = cleanGeneration({
+    meters: obj.meters.filter((m): m is CountMeter => typeof m === 'string' && allMeters.includes(m as CountMeter)),
+    measures: 2,
+    ingredients: obj.ingredients.filter((id): id is IngredientId => typeof id === 'string'),
+    allowUnintuitiveNotation: Boolean(obj.allowUnintuitiveNotation),
+    ties: Boolean(obj.ties),
+    syncopation: Boolean(obj.syncopation),
+    ...(Array.isArray(obj.sixteenthPatterns) ? { sixteenthPatterns: obj.sixteenthPatterns } : {}),
+    teachingPreset: {
+      id: fallbackPresetId,
+      version: getCraftPreset(fallbackPresetId).definition.version,
+      customized: true,
+      ...(getCraftPreset(fallbackPresetId).group === 'uil' ? { scope: scope ?? 'general' } : {}),
+    },
+  });
+  return generationIssue(cleaned) === null ? cleaned : undefined;
+}
 
 export function sanitizeCraftConfig(raw: unknown): CraftConfig {
   const defaults = defaultCraftConfig();
@@ -321,8 +561,12 @@ export function sanitizeCraftConfig(raw: unknown): CraftConfig {
   const presetId: CraftPresetId = craftPresets.some(p => p.id === candidate.presetId)
     ? candidate.presetId!
     : defaults.presetId;
-  const presetDefaults = craftConfigForPreset(presetId);
-  const allowed = compatibleMeters(presetId);
+  const preset = getCraftPreset(presetId);
+  const scope: InstrumentScope | undefined =
+    preset.group === 'uil' && candidate.scope === 'percussion' ? 'percussion' : undefined;
+  const presetDefaults = craftConfigForPreset(presetId, scope);
+  const generation = sanitizeOptionalGeneration(candidate.generation, presetId, scope);
+  const allowed = generation ? selectedMeters(generation) : compatibleMeters(presetId);
   const meter: CraftMeterChoice =
     candidate.meter === 'auto' || (candidate.meter && allowed.includes(candidate.meter))
       ? candidate.meter
@@ -339,17 +583,26 @@ export function sanitizeCraftConfig(raw: unknown): CraftConfig {
       dynamics: typeof el?.dynamics === 'boolean' ? el.dynamics : presetDefaults.elements.dynamics,
       articulations: typeof el?.articulations === 'boolean' ? el.articulations : presetDefaults.elements.articulations,
     },
+    ...(scope ? { scope } : {}),
+    ...(generation ? { generation } : {}),
   };
 }
 
-/** Solo entry derives the full recipe directly from the saved preset ID. */
+/** Solo entry derives clean preset recipes when not customized, and preserves valid custom configs. */
 export function sanitizeSoloCraftConfig(raw: unknown): CraftConfig {
   if (!raw || typeof raw !== 'object') return defaultCraftConfig();
   const candidate = raw as Partial<CraftConfig>;
   const presetId: CraftPresetId = craftPresets.some(p => p.id === candidate.presetId)
     ? candidate.presetId!
     : 'uno-1';
-  return craftConfigForPreset(presetId);
+  const preset = getCraftPreset(presetId);
+  const scope: InstrumentScope | undefined =
+    preset.group === 'uil' && candidate.scope === 'percussion' ? 'percussion' : undefined;
+  const generation = sanitizeOptionalGeneration(candidate.generation, presetId, scope);
+  if (generation) {
+    return sanitizeCraftConfig({ ...candidate, presetId, scope, generation });
+  }
+  return craftConfigForPreset(presetId, scope);
 }
 
 export function loadCraftConfig(): CraftConfig {

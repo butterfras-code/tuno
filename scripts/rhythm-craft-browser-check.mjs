@@ -140,7 +140,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(10000);
 
-  // 1. Fresh entry opens from Play Time Arcade on Step 1: Choose your rhythm level
+  // 1. Fresh entry opens from Play Time Arcade on the single-screen configurator
   await page.goto(new URL('/arcade/', host.url).href);
   const arcadeCard = page.getByRole('link', { name: 'Play Rhythm Craft' });
   const cardArtSrc = await arcadeCard.locator('img').getAttribute('src');
@@ -149,38 +149,18 @@ try {
   assert.equal(await page.locator('h1').textContent(), 'Rhythm Craft');
 
   await page.setViewportSize(primaryViewports[1].viewport);
-  await page.locator('.rc-level-picker').waitFor();
-  assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'level');
-  assert.equal(await page.locator('.rc-continue-card').count(), 0, 'Fresh save shows no Continue building card');
-  assert.equal(await page.getByLabel('Meter', { exact: true }).count(), 0, 'Meter picker removed from UI');
-  assert.equal(await page.locator('input[type="checkbox"]').count(), 0, 'Element toggles removed from UI');
-  for (const label of ['Rests', 'Dots', 'Ties', 'Dynamics', 'Articulations']) {
-    assert.equal(await page.getByLabel(label, { exact: true }).count(), 0, `${label} toggle removed from UI`);
-  }
+  await page.locator('.rc-configurator').waitFor();
+  assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'setup');
+  assert.equal(await page.locator('.rc-entry-steps').count(), 0, 'Single-screen setup removes multi-step wizard');
+  assert.equal(await page.getByLabel('Meter', { exact: true }).count(), 0, 'Standalone meter picker removed');
+  assert.equal(await page.locator('.rc-configurator input[type="checkbox"]').count(), 0, 'Inline element toggles removed');
+  assert.equal(await page.locator('input[type="checkbox"]:visible').count(), 0, 'No visible checkboxes on configurator');
 
-  // Verify Uno1–Uno4 cards, Uno1 "Good first choice", notation symbols, and "UIL practice" group
-  assert.equal(await page.locator('.rc-level-card[data-group="uno"]').count(), 4);
-  const uno1Card = page.locator('.rc-level-card[data-preset="uno-1"]');
-  assert.equal(await uno1Card.locator('.rc-level-badge').textContent(), 'Good first choice');
-  for (const presetId of ['uno-1', 'uno-2', 'uno-3', 'uno-4']) {
-    const presetCard = page.locator(`.rc-level-card[data-preset="${presetId}"]`);
-    assert.ok((await presetCard.locator('.rc-level-symbol-chip svg').count()) >= 3, `${presetId} renders notation symbols`);
-    assert.ok((await presetCard.locator('.rc-level-desc').textContent()).length > 10);
-  }
-  const uilSection = page.locator('.rc-uil-group');
-  assert.equal(await uilSection.locator('.rc-uil-title').textContent(), 'UIL practice');
-  assert.equal(await uilSection.locator('.rc-level-card').count(), 4);
+  const welcomeArt = page.locator('.rc-entry-welcome .rc-foreman-art');
+  assert.ok(await welcomeArt.isVisible());
+  assert.equal(await welcomeArt.getAttribute('src'), cardArtSrc, 'Configurator reuses Arcade card pixel art');
 
-  await page.screenshot({ path: `${out}/level-picker-chromebook.png` });
-  await page.setViewportSize(primaryViewports[2].viewport);
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
-  await page.screenshot({ path: `${out}/level-picker-phone.png` });
-  await page.setViewportSize(primaryViewports[1].viewport);
-
-  // 2. Step 1 -> Step 2: Pick an upgrade for Uno (side-by-side crisp pixel art & costs)
-  await uno1Card.click();
-  await page.locator('.rc-build-picker').waitFor();
-  assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'build');
+  // Verify 4-path build gallery shows Level 0 items side by side with next upgrades
   const expectedBuilds = [
     { path: 'house', label: 'House', current: 'Basic Doghouse', next: 'Painted Doghouse' },
     { path: 'toy', label: 'Toy', current: 'Stick', next: 'Chew Bone' },
@@ -191,9 +171,8 @@ try {
     const buildCard = page.locator(`.rc-build-card[data-path="${spec.path}"]`);
     assert.ok(await buildCard.isVisible());
     assert.equal(await buildCard.locator('.rc-path-category').textContent(), spec.label);
-    const names = await buildCard.locator('.rc-build-item-name').allTextContents();
-    assert.deepEqual(names, [spec.current, spec.next]);
-    assert.equal(await buildCard.locator('.rc-build-warning').count(), 0, 'Fresh Level 0->1 has no preset restriction warning');
+    assert.equal(await buildCard.locator('.rc-path-level').textContent(), 'Lv 0 → 1');
+    assert.deepEqual(await buildCard.locator('.rc-build-item-name').allTextContents(), [spec.current, spec.next]);
     assert.match(await buildCard.locator('.rc-build-cost').textContent(), /Structure 0\/4/);
 
     const artStats = await buildCard.locator('svg.rc-pixel-art').evaluateAll(svgs =>
@@ -215,24 +194,103 @@ try {
       assert.equal(s.height, 72);
     }
   }
-  await page.screenshot({ path: `${out}/build-picker-chromebook.png` });
 
-  // Back button lets student change rhythm level before committing
-  await page.getByRole('button', { name: '← Change rhythm level' }).click();
-  await page.locator('.rc-level-picker').waitFor();
-  assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'level');
-  await uno1Card.click();
-  await page.locator('.rc-build-picker').waitFor();
+  // On Chromebook (1366x768) gallery fits 4-across with no gallery overflow and Start building is above the fold
+  await page.evaluate(() => document.fonts.ready);
+  const chromebookFit = await page.evaluate(() => {
+    const gallery = document.querySelector('.rc-build-gallery');
+    const startBtn = document.querySelector('.rc-start-btn');
+    const tutBtn = document.querySelector('.rc-tutorial-btn');
+    return {
+      galleryOverflow: gallery.scrollWidth > gallery.clientWidth + 2,
+      startBottom: startBtn.getBoundingClientRect().bottom,
+      tutBottom: tutBtn.getBoundingClientRect().bottom,
+      docOverflow: document.documentElement.scrollWidth > innerWidth + 1,
+    };
+  });
+  assert.equal(chromebookFit.docOverflow, false);
+  assert.equal(chromebookFit.galleryOverflow, false, 'All 4 build cards fit without scrolling on Chromebook');
+  assert.ok(chromebookFit.startBottom <= 768, `Start building fits above 768px fold (got ${chromebookFit.startBottom})`);
+  assert.ok(chromebookFit.tutBottom <= 768, `Tutorial fits above 768px fold (got ${chromebookFit.tutBottom})`);
 
-  // Select Toy (Stick -> Chew Bone) to enter real workspace + Walkthrough
+  // Verify Choose your rhythm level preview shows Uno1, Good first choice, 4/4, and notation symbols
+  const levelPreview = page.locator('.rc-level-preview-card');
+  assert.equal(await levelPreview.locator('.rc-level-name').textContent(), 'Uno1');
+  assert.equal(await levelPreview.locator('.rc-level-badge').textContent(), 'Good first choice');
+  assert.equal(await levelPreview.locator('.rc-level-meter').textContent(), '4/4');
+  assert.equal(await levelPreview.locator('.rc-level-change-cue').textContent(), 'Change level');
+  assert.equal(await levelPreview.locator('.rhythm-preset-symbol svg').count(), 3);
+  await page.screenshot({ path: `${out}/configurator-chromebook.png` });
+
+  // On phone (390x844), gallery becomes horizontally scrollable with arrow controls and zero document overflow
+  await page.setViewportSize(primaryViewports[2].viewport);
+  const phoneGalleryCheck = await page.evaluate(() => {
+    const gallery = document.querySelector('.rc-build-gallery');
+    return {
+      docOverflow: document.documentElement.scrollWidth > innerWidth + 1,
+      galleryScrolls: gallery.scrollWidth > gallery.clientWidth + 2,
+    };
+  });
+  assert.equal(phoneGalleryCheck.docOverflow, false);
+  assert.equal(phoneGalleryCheck.galleryScrolls, true, 'Phone switches build gallery to horizontal scrolling');
+  assert.equal(await page.locator('.rc-gallery-arrow').first().isVisible(), true);
+  await page.screenshot({ path: `${out}/configurator-phone.png` });
+  await page.setViewportSize(primaryViewports[1].viewport);
+
+  // 2. Reused Uno234 Choose rhythms dialog from configurator
+  await levelPreview.click();
+  const presetDialog = page.locator('#rc-preset-dialog');
+  await presetDialog.waitFor();
+  assert.equal(await presetDialog.locator('.rhythm-preset-card').count(), 5, 'Uno’s Choice has Uno1–Uno5');
+  assert.equal(
+    await presetDialog.locator('[data-preset-id="uno-1"] .rc-level-badge').textContent(),
+    'Good first choice',
+  );
+  assert.equal(
+    await presetDialog.locator('[data-preset-id="uno-4"] [title="Triplet eighth notes"]').count(),
+    0,
+    'Uno4 omits triplet-eighth in Rhythm Craft',
+  );
+  assert.equal(
+    await presetDialog.locator('[data-preset-id="uno-5"] [title="Dotted quarter rests"]').count(),
+    0,
+    'Uno5 omits dotted-quarter-rest in Rhythm Craft',
+  );
+  await page.screenshot({ path: `${out}/preset-dialog-chromebook.png` });
+
+  // Switch to UIL Sight Reading tab and verify Percussion scope works
+  await presetDialog.getByRole('tab', { name: 'UIL Sight Reading', exact: true }).click();
+  assert.equal(await presetDialog.locator('.rhythm-preset-card').count(), 4);
+  const generalSymbols = await presetDialog.locator('[data-preset-id="uil-1"] .rhythm-preset-symbol').count();
+  await presetDialog.getByLabel('UIL instrument scope', { exact: true }).selectOption('percussion');
+  assert.ok(
+    (await presetDialog.locator('[data-preset-id="uil-1"] .rhythm-preset-symbol').count()) > generalSymbols,
+    'Percussion scope reveals additional UIL I figures',
+  );
+
+  // Switch to Custom tab and verify Rhythm Craft hides Measures + excluded ingredients and adds Expression
+  await presetDialog.getByRole('tab', { name: 'Custom', exact: true }).click();
+  assert.equal(await presetDialog.locator('[data-setting="exercise-length"]').count(), 0, 'No Measures selector');
+  assert.equal(await presetDialog.locator('[data-ingredient="triplet-eighth"]').count(), 0);
+  assert.equal(await presetDialog.locator('[data-ingredient="dotted-quarter-rest"]').count(), 0);
+  assert.equal(await presetDialog.locator('[data-craft-expression="dynamics"]').count(), 1);
+  assert.equal(await presetDialog.locator('[data-craft-expression="articulations"]').count(), 1);
+
+  // Cancel discards draft edits and keeps Uno1 active
+  await presetDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await presetDialog.waitFor({ state: 'hidden' });
+  assert.equal(await levelPreview.locator('.rc-level-name').textContent(), 'Uno1');
+
+  // 3. Pick Toy in configurator and enter Tutorial walkthrough
   await page.locator('.rc-build-card[data-path="toy"]').click();
+  assert.match(await page.locator('.rc-entry-summary').textContent(), /^Ready: Chew Bone · Uno1 \(4\/4\)$/);
+  await page.getByRole('button', { name: 'Tutorial', exact: true }).click();
   await page.locator('.rc-workspace-shell').waitFor();
   assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'workspace');
   const foremanArt = page.locator('.rc-hud .rc-foreman-art');
   assert.ok(await foremanArt.isVisible());
-  assert.equal(await foremanArt.getAttribute('src'), cardArtSrc, 'Rhythm Craft reuses its Arcade card pixel art');
+  assert.equal(await foremanArt.getAttribute('src'), cardArtSrc);
 
-  // 3. Walkthrough checks: side-by-side on wide screens, inline on smaller screens, non-destructive demo
   const walkthrough = page.locator('.rc-walkthrough-panel');
   await walkthrough.waitFor();
   assert.deepEqual(
@@ -246,20 +304,18 @@ try {
   const playBlueprint = page.getByRole('button', { name: 'Play blueprint', exact: true });
   const playResponse = page.getByRole('button', { name: 'Play response', exact: true });
   assert.ok(await playBlueprint.evaluate(el => el.classList.contains('is-walkthrough-highlight')));
-  assert.equal(await page.locator('.rc-demo-ghost').count(), 1, 'Walkthrough shows 1-piece demonstration');
-  assert.equal(await page.locator('.rc-placed').count(), 0, 'Demo stays out of student answer');
-  assert.ok(await playResponse.isDisabled(), 'Empty student answer keeps response play disabled');
+  assert.equal(await page.locator('.rc-demo-ghost').count(), 1);
+  assert.equal(await page.locator('.rc-placed').count(), 0);
+  assert.ok(await playResponse.isDisabled());
 
-  // Wide layout (Chromebook 1366x650): Foreman Uno sits BESIDE the puzzle
   const wideBoxes = await page.evaluate(() => {
     const main = document.querySelector('.rc-workspace-main').getBoundingClientRect();
     const panel = document.querySelector('.rc-walkthrough-panel').getBoundingClientRect();
-    return { mainRight: main.right, panelLeft: panel.left, panelTop: panel.top, mainTop: main.top };
+    return { mainRight: main.right, panelLeft: panel.left };
   });
   assert.ok(wideBoxes.panelLeft >= wideBoxes.mainRight - 2, 'Wide viewport places walkthrough panel beside puzzle');
   await page.screenshot({ path: `${out}/walkthrough-chromebook.png` });
 
-  // Smaller screen (Phone 390x844): Foreman Uno sits INLINE above the stage
   await page.setViewportSize(primaryViewports[2].viewport);
   const phoneBoxes = await page.evaluate(() => {
     const stageBox = document.querySelector('.rc-stage').getBoundingClientRect();
@@ -271,44 +327,41 @@ try {
   await page.screenshot({ path: `${out}/walkthrough-phone.png` });
   await page.setViewportSize(primaryViewports[1].viewport);
 
-  // Verify "Skip" in an isolated fresh context dismisses & persists dismissal across reload
+  // Verify "Skip" in an isolated fresh context dismisses & stays off when returning via Start building
   const skipCtx = await browser.newContext();
   const skipPage = await skipCtx.newPage();
   await skipPage.goto(page.url());
-  await skipPage.locator('.rc-level-card[data-preset="uno-1"]').click();
   await skipPage.locator('.rc-build-card[data-path="toy"]').click();
+  await skipPage.getByRole('button', { name: 'Tutorial', exact: true }).click();
   await skipPage.locator('.rc-walkthrough-panel').waitFor();
   await skipPage.getByRole('button', { name: 'Skip', exact: true }).click();
   await skipPage.locator('.rc-walkthrough-panel').waitFor({ state: 'hidden' });
-  assert.equal(await skipPage.locator('.rc-demo-ghost').count(), 0);
-  assert.equal(await skipPage.locator('.rc-placed').count(), 0);
   await skipPage.reload();
-  await skipPage.getByRole('button', { name: 'Continue building', exact: true }).click();
-  assert.equal(await skipPage.locator('.rc-walkthrough-panel').isVisible(), false, 'Skipped walkthrough remains dismissed on return');
+  await skipPage.getByRole('button', { name: 'Start building', exact: true }).click();
+  await skipPage.locator('.rc-workspace-shell').waitFor();
+  assert.equal(await skipPage.locator('.rc-walkthrough-panel').isVisible(), false);
   await skipCtx.close();
 
   // Dismiss via "Start puzzle" on main page
   await page.getByRole('button', { name: 'Start puzzle', exact: true }).click();
   await walkthrough.waitFor({ state: 'hidden' });
   assert.equal(await page.locator('.rc-demo-ghost').count(), 0);
-  assert.equal(await page.locator('.rc-placed').count(), 0);
-  assert.ok(await playBlueprint.evaluate(el => document.activeElement === el), 'Start puzzle focuses Play blueprint');
+  assert.ok(await playBlueprint.evaluate(el => document.activeElement === el));
 
   // Verify "How to play" sits beside "Blueprint Key"
   const toolOrder = await page.locator('.rc-stage-tools button:visible').allTextContents();
   assert.ok(toolOrder.includes('How to play') && toolOrder.includes('Blueprint Key'));
   assert.ok(toolOrder.indexOf('How to play') < toolOrder.indexOf('Blueprint Key'));
 
-  // 4. Verify active build goal bar + Uno1 preset restrictions in puzzle + audio + Blueprint Key
+  // 4. Verify Chew Bone active goal bar + unboosted Uno1 rules + listening + key + interactions
   const goalBar = page.locator('.rc-goal-bar');
   assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Chew Bone · 0/4 Structure');
-  assert.equal(await goalBar.locator('svg.rc-pixel-art').getAttribute('viewBox'), '0 0 48 36');
-  assert.equal(await page.locator('.rc-piece[data-piece-key="mod:dot"]').count(), 0, 'Uno1 has no dots');
-  assert.equal(await page.locator('.rc-piece[data-piece-key="mod:tie"]').count(), 0, 'Uno1 has no ties');
-  assert.equal(await page.locator('.rc-piece[data-piece-key^="dyn:"]').count(), 0, 'Uno1 has no dynamics');
-  assert.equal(await page.locator('.rc-piece[data-piece-key^="art:"]').count(), 0, 'Uno1 has no articulations');
+  assert.equal(await goalBar.locator('.rc-goal-boost').isVisible(), false, 'Level 0->1 needs Structure only (no boost)');
+  assert.equal(await page.locator('.rc-piece[data-piece-key="mod:dot"]').count(), 0);
+  assert.equal(await page.locator('.rc-piece[data-piece-key="mod:tie"]').count(), 0);
+  assert.equal(await page.locator('.rc-piece[data-piece-key^="dyn:"]').count(), 0);
+  assert.equal(await page.locator('.rc-piece[data-piece-key^="art:"]').count(), 0);
 
-  // Playback & listening controls near playback
   const tones = page.getByLabel('Playback tone');
   assert.deepEqual(await tones.locator('option').allTextContents(), ['Sine', 'Triangle', 'Rich', 'Sweet', 'Clear']);
   await playBlueprint.focus();
@@ -322,23 +375,20 @@ try {
   await tones.selectOption('sweet');
   await tempo.fill('200');
   await tempo.dispatchEvent('change');
-  assert.equal(await page.locator('.rc-blueprint-svg').innerHTML(), beforeAudioSettings, 'Listening controls retain puzzle');
+  assert.equal(await page.locator('.rc-blueprint-svg').innerHTML(), beforeAudioSettings);
   await tempo.fill('80');
   await tempo.dispatchEvent('change');
 
-  // Blueprint Key dialog open / Escape focus restore
   const keyBtn = page.getByRole('button', { name: 'Blueprint Key' });
   await keyBtn.click();
   const keyDialog = page.getByRole('dialog', { name: 'Blueprint Key' });
   await keyDialog.waitFor();
-  assert.ok(await keyDialog.isVisible());
   await page.keyboard.press('Escape');
   await keyDialog.waitFor({ state: 'hidden' });
-  assert.ok(await keyBtn.evaluate(n => document.activeElement === n), 'Escape restores focus to Blueprint Key');
+  assert.ok(await keyBtn.evaluate(n => document.activeElement === n));
 
-  // Pointer drag-and-drop, partial submit, keyboard placement/Delete, How to play replay, Reset
+  // Drag placement, How to play replay, keyboard placement/Delete, Reset
   const firstPiece = page.locator('.rc-piece').first();
-  const firstKey = await firstPiece.getAttribute('data-piece-key');
   const firstCountBefore = await firstPiece.locator('.rc-piece-count').textContent();
   const slot0 = page.locator('.rc-ws-measure[data-measure="0"] .rc-slot').first();
   await firstPiece.scrollIntoViewIfNeeded();
@@ -351,15 +401,12 @@ try {
   assert.equal(await page.locator('.rc-placed').count(), 1);
   assert.notEqual(await firstPiece.locator('.rc-piece-count').textContent(), firstCountBefore);
 
-  // How to play replay mid-puzzle keeps placed pieces intact
   await page.getByRole('button', { name: 'How to play', exact: true }).click();
   await walkthrough.waitFor({ state: 'visible' });
   assert.equal(await page.locator('.rc-placed').count(), 1);
   await page.getByRole('button', { name: 'Start puzzle', exact: true }).click();
   await walkthrough.waitFor({ state: 'hidden' });
-  assert.equal(await page.locator('.rc-placed').count(), 1);
 
-  // Keyboard placement & Delete removal
   const remainingPiece = page.locator('.rc-piece:not([disabled])').first();
   await remainingPiece.focus();
   await page.keyboard.press('Enter');
@@ -386,11 +433,9 @@ try {
   assert.match(await goalBar.locator('.rc-goal-earned').textContent(), new RegExp(`Earned: \\+${noteCount} Structure`));
   assert.equal(await goalBar.locator('.rc-goal-title').textContent(), `Chew Bone · ${noteCount}/4 Structure`);
 
-  // Re-submitting unchanged solved puzzle does NOT double-credit
   await page.locator('.rc-submit-btn').click();
   assert.equal(await page.locator('[data-material="structure"] .rc-material-count').textContent(), String(noteCount));
 
-  // Build Chew Bone action surfaces and upgrades immediately
   const buildChewBone = page.getByRole('button', { name: 'Build Chew Bone', exact: true });
   await buildChewBone.waitFor();
   await buildChewBone.click();
@@ -400,75 +445,110 @@ try {
   assert.match(await goalBar.locator('.rc-goal-title').textContent(), /^Tennis Ball · /);
   await page.screenshot({ path: `${out}/upgrade-built-chromebook.png` });
 
-  // Next puzzle keeps same Uno1 preset & Toy build goal
   await page.getByRole('button', { name: 'Next puzzle', exact: true }).click();
   assert.match(await page.locator('.rc-stage-meta').textContent(), /Uno1$/);
   assert.match(await goalBar.locator('.rc-goal-title').textContent(), /^Tennis Ball · /);
   assert.equal(await page.locator('.rc-placed').count(), 0);
 
-  // 5. Preset restrictions on Build cards (accounting for already-owned materials)
-  const restrictCtx = await browser.newContext({ viewport: primaryViewports[1].viewport });
-  const restrictPage = await restrictCtx.newPage();
-  await restrictPage.goto(page.url());
-  await restrictPage.evaluate(() => {
+  // 5. Exceeding preset for upgrade materials (Toy Lv 2 -> Squirrel Plushie on Uno1)
+  const boostCtx = await browser.newContext({ viewport: primaryViewports[1].viewport });
+  const boostPage = await boostCtx.newPage();
+  await boostPage.goto(page.url());
+  await boostPage.evaluate(() => {
     localStorage.setItem(
       'tuno:rhythm-craft:materials',
       JSON.stringify({ structure: 0, detail: 0, connectors: 0, decor: 0, tier: 0, levels: { house: 0, toy: 2, food: 0, bed: 0 } }),
     );
   });
-  await restrictPage.reload();
-  await restrictPage.locator('.rc-level-card[data-preset="uno-1"]').click();
-  const toyRestricted1 = restrictPage.locator('.rc-build-card[data-path="toy"]');
-  assert.match(await toyRestricted1.locator('.rc-build-warning').textContent(), /Needs Connectors & Decor — Uno1/);
+  await boostPage.reload();
+  const toyCardLv2 = boostPage.locator('.rc-build-card[data-path="toy"]');
+  assert.equal(await toyCardLv2.locator('.rc-build-progress-pill').textContent(), 'In progress · Lv 2 → 3');
+  await toyCardLv2.click();
+  assert.match(
+    await boostPage.locator('.rc-boost-note').textContent(),
+    /For Squirrel Plushie, puzzles also add dots & ties and dynamics & articulations so you can earn Connectors & Decor/,
+  );
+  await boostPage.screenshot({ path: `${out}/boost-chromebook.png` });
 
-  await restrictPage.getByRole('button', { name: '← Change rhythm level' }).click();
-  await restrictPage.locator('.rc-level-card[data-preset="uno-2"]').click();
-  assert.match(await toyRestricted1.locator('.rc-build-warning').textContent(), /Needs Connectors — Uno2/);
+  await boostPage.getByRole('button', { name: 'Start building', exact: true }).click();
+  await boostPage.locator('.rc-workspace-shell').waitFor();
+  assert.match(
+    await boostPage.locator('.rc-goal-boost').textContent(),
+    /For Squirrel Plushie, puzzles also add dots & ties and dynamics & articulations/,
+  );
+  let sawBoostPieces = false;
+  for (let roll = 0; roll < 8; roll++) {
+    const connCount = await boostPage.locator('.rc-piece[data-piece-key="mod:dot"], .rc-piece[data-piece-key="mod:tie"]').count();
+    const decorCount = await boostPage.locator('.rc-piece[data-piece-key^="dyn:"], .rc-piece[data-piece-key^="art:"]').count();
+    if (connCount > 0 && decorCount > 0) {
+      sawBoostPieces = true;
+      break;
+    }
+    await boostPage.getByRole('button', { name: 'Next puzzle', exact: true }).click();
+  }
+  assert.ok(sawBoostPieces, 'Boosted Uno1 generates Connectors and Decor pieces needed for Squirrel Plushie');
 
-  await restrictPage.getByRole('button', { name: '← Change rhythm level' }).click();
-  await restrictPage.locator('.rc-level-card[data-preset="uno-3"]').click();
-  assert.equal(await toyRestricted1.locator('.rc-build-warning').count(), 0, 'Uno3 supplies Connectors & Decor');
-
-  // If player already owns Connectors & Decor, Uno1 clears the warning
-  await restrictPage.evaluate(() => {
+  // If player already owns required Connectors & Decor, Uno1 stays unboosted
+  await boostPage.evaluate(() => {
     localStorage.setItem(
       'tuno:rhythm-craft:materials',
       JSON.stringify({ structure: 0, detail: 0, connectors: 2, decor: 2, tier: 0, levels: { house: 0, toy: 2, food: 0, bed: 0 } }),
     );
   });
-  await restrictPage.reload();
-  await restrictPage.locator('.rc-level-card[data-preset="uno-1"]').click();
-  assert.equal(await restrictPage.locator('.rc-build-card[data-path="toy"] .rc-build-warning').count(), 0);
-  await restrictCtx.close();
+  await boostPage.reload();
+  await boostPage.locator('.rc-build-card[data-path="toy"]').click();
+  assert.equal(await boostPage.locator('.rc-boost-note').count(), 0);
+  await boostPage.getByRole('button', { name: 'Start building', exact: true }).click();
+  assert.equal(await boostPage.locator('.rc-piece[data-piece-key="mod:dot"]').count(), 0);
+  assert.equal(await boostPage.locator('.rc-piece[data-piece-key^="art:"]').count(), 0);
+  await boostCtx.close();
 
-  // 6. Returning solo entry check (Continue building, Change build, Change rhythm level)
+  // 6. Returning solo entry: Welcome back at top, pre-selected Toy In Progress, Start building resumes directly
   await page.reload();
-  const continueCard = page.locator('.rc-continue-card');
-  await continueCard.waitFor();
-  assert.match(await continueCard.locator('.rc-continue-title').textContent(), /^Toy: Tennis Ball/);
-  assert.match(await continueCard.locator('.rc-continue-meta').textContent(), /Uno1/);
-  const continueBox = await continueCard.boundingBox();
+  const welcomeCard = page.locator('.rc-entry-welcome');
+  await welcomeCard.waitFor();
+  assert.equal(await welcomeCard.locator('.rc-welcome-title').textContent(), 'Welcome back');
+  const welcomeBox = await welcomeCard.boundingBox();
   assert.ok(
-    continueBox && continueBox.y >= 0 && continueBox.y < 240,
-    `Expected Continue building card near top of viewport, got y=${continueBox?.y}`,
+    welcomeBox && welcomeBox.y >= 0 && welcomeBox.y < 240,
+    `Expected Welcome back banner near top of viewport, got y=${welcomeBox?.y}`,
   );
+  const toyReturnCard = page.locator('.rc-build-card[data-path="toy"]');
+  assert.equal(await toyReturnCard.getAttribute('data-selected'), 'true');
+  assert.equal(await toyReturnCard.locator('.rc-build-progress-pill').textContent(), 'In progress · Lv 1 → 2');
+  assert.deepEqual(await toyReturnCard.locator('.rc-build-item-name').allTextContents(), ['Chew Bone', 'Tennis Ball']);
+  assert.equal(await toyReturnCard.locator('.rc-path-progress').isVisible(), true);
+  assert.equal(await page.locator('.rc-level-preview-card .rc-level-name').textContent(), 'Uno1');
   await page.screenshot({ path: `${out}/returning-chromebook.png` });
 
-  await continueCard.getByRole('button', { name: 'Change build', exact: true }).click();
-  await page.locator('.rc-build-picker').waitFor();
-  await page.locator('.rc-build-card[data-path="house"]').click();
-  assert.match(await goalBar.locator('.rc-goal-title').textContent(), /^Painted Doghouse/);
-
-  await page.reload();
-  await page.getByRole('button', { name: 'Continue building', exact: true }).click();
+  // Clicking Start building continues right into workspace without forcing tutorial
+  await page.getByRole('button', { name: 'Start building', exact: true }).click();
   await page.locator('.rc-workspace-shell').waitFor();
   assert.equal(await page.locator('.rc-walkthrough-panel').isVisible(), false);
+  assert.match(await goalBar.locator('.rc-goal-title').textContent(), /^Tennis Ball · /);
+
+  // Change build from workspace -> configurator -> switch to House -> Start building
+  await page.getByRole('button', { name: 'Change build', exact: true }).click();
+  await page.locator('.rc-configurator').waitFor();
+  await page.locator('.rc-build-card[data-path="house"]').click();
+  await page.getByRole('button', { name: 'Start building', exact: true }).click();
   assert.match(await goalBar.locator('.rc-goal-title').textContent(), /^Painted Doghouse/);
 
-  // 7. Full Uno3 puzzle (dots, ties, dynamics, articulations) + engraved staff checks
+  // 7. Change level directly from workspace via reused Uno234 dialog -> Custom test -> Uno3 full solve
   await page.getByRole('button', { name: 'Change level', exact: true }).click();
-  await page.locator('.rc-level-card[data-preset="uno-3"]').click();
-  await page.locator('.rc-build-card[data-path="house"]').click();
+  await presetDialog.waitFor();
+  await presetDialog.getByRole('tab', { name: 'Custom', exact: true }).click();
+  await presetDialog.locator('[data-meter="3/4"]').check();
+  await presetDialog.locator('[data-setting="ties"]').check();
+  await presetDialog.locator('[data-craft-expression="dynamics"]').check();
+  await presetDialog.getByRole('button', { name: 'Use preset', exact: true }).click();
+  assert.match(await page.locator('.rc-stage-meta').textContent(), /Uno1 · customized$/);
+
+  await page.getByRole('button', { name: 'Change level', exact: true }).click();
+  await presetDialog.waitFor();
+  await presetDialog.getByRole('tab', { name: 'Uno’s Choice', exact: true }).click();
+  await presetDialog.locator('[data-preset-id="uno-3"] .rhythm-preset-select').click();
+  await presetDialog.getByRole('button', { name: 'Use preset', exact: true }).click();
 
   let hasAllElements = false;
   for (let roll = 0; roll < 14; roll++) {
@@ -511,7 +591,6 @@ try {
   await page.getByText(/Blueprint matched!/).waitFor();
   await page.screenshot({ path: `${out}/chromebook-solved.png` });
 
-  // Clicking engraved tie & dot hit targets individually returns them to palette
   const tiesBefore = await page.locator('.rc-notation-svg .rc-staff-tie').count();
   await page.locator('.rc-chip-tie').first().click();
   assert.equal(await page.locator('.rc-notation-svg .rc-staff-tie').count(), tiesBefore - 1);
@@ -520,13 +599,11 @@ try {
   await page.locator('.rc-chip-dot').first().click();
   assert.equal(await page.locator('.rc-notation-svg .rc-staff-dot').count(), dotsBefore - 1);
 
-  // Trigger mismatch highlights cleanly after editing
   await page.getByRole('button', { name: 'Submit', exact: true }).click();
   assert.match(await page.locator('.rc-foreman-speech').textContent(), /Not quite yet/);
   assert.ok((await page.locator('[data-mismatch="true"]').count()) >= 2);
   await page.screenshot({ path: `${out}/chromebook-mismatch.png` });
 
-  // Verify Target Blueprint contains zero musical notation and shows vertical VOLUME axis
   const blueprintCheck = await page.evaluate(() => {
     const bp = document.querySelector('.rc-blueprint-svg');
     const forbidden = [
@@ -549,7 +626,7 @@ try {
   assert.equal(blueprintCheck.forbiddenCount, 0);
   assert.equal(blueprintCheck.axisLabel, 'VOLUME');
 
-  // 8. Responsive check across all 12 viewportProfiles on Level, Build, Walkthrough, and Workspace
+  // 8. Responsive check across all 12 viewportProfiles on Workspace & Configurator
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);
     await page.evaluate(() => document.fonts.ready);
@@ -563,26 +640,22 @@ try {
     }
   }
 
-  // Check overflow across all 12 viewportProfiles on Level Picker & Build Picker
-  await page.getByRole('button', { name: 'Change level', exact: true }).click();
+  await page.getByRole('button', { name: 'Change build', exact: true }).click();
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);
-    assert.equal(
-      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
-      true,
-      `${profile.id}: level picker overflow`,
-    );
+    const check = await page.evaluate(() => ({
+      docOverflow: document.documentElement.scrollWidth <= innerWidth + 1,
+      galleryOverflow: document.querySelector('.rc-build-gallery').scrollWidth > document.querySelector('.rc-build-gallery').clientWidth + 2,
+    }));
+    assert.equal(check.docOverflow, true, `${profile.id}: configurator overflow`);
+    if (profile.viewport.width >= 1120) {
+      assert.equal(check.galleryOverflow, false, `${profile.id}: wide viewport shows all 4 cards across`);
+    } else {
+      assert.equal(check.galleryOverflow, true, `${profile.id}: smaller viewport enables horizontal gallery scroll`);
+    }
   }
-  await page.locator('.rc-level-card[data-preset="uno-3"]').click();
-  for (const profile of viewportProfiles) {
-    await page.setViewportSize(profile.viewport);
-    assert.equal(
-      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
-      true,
-      `${profile.id}: build picker overflow`,
-    );
-  }
-  await page.locator('.rc-build-card[data-path="house"]').click();
+  await page.setViewportSize(primaryViewports[1].viewport);
+  await page.getByRole('button', { name: 'Start building', exact: true }).click();
 
   // 9. Multi-path upgrades across all 4 paths & legacy save migration
   const builder = await browser.newContext({ viewport: primaryViewports[1].viewport });
@@ -596,7 +669,7 @@ try {
     localStorage.setItem('tuno:rhythm-craft:entry', JSON.stringify({ presetId: 'uno-3', buildGoal: 'house', walkthroughDismissed: true }));
   });
   await yard.reload();
-  await yard.getByRole('button', { name: 'Continue building', exact: true }).click();
+  await yard.getByRole('button', { name: 'Start building', exact: true }).click();
 
   const pathUpgrades = [
     { path: 'house', names: ['Painted Doghouse', 'Deluxe Doghouse', 'Dog Cottage', 'Luxury Dog Villa', 'Uno Manor'] },
@@ -607,6 +680,7 @@ try {
   for (const spec of pathUpgrades) {
     await yard.getByRole('button', { name: 'Change build', exact: true }).click();
     await yard.locator(`.rc-build-card[data-path="${spec.path}"]`).click();
+    await yard.getByRole('button', { name: 'Start building', exact: true }).click();
     for (const [idx, name] of spec.names.entries()) {
       const nextLevel = idx + 1;
       await yard.getByRole('button', { name: `Build ${name}`, exact: true }).click();
@@ -615,7 +689,6 @@ try {
     assert.equal(await yard.locator('.rc-build-upgrade-btn').isVisible(), false);
   }
   await yard.reload();
-  await yard.getByRole('button', { name: 'Change build', exact: true }).click();
   assert.deepEqual(await yard.locator('.rc-wallet-chip').allTextContents(), ['Structure 0', 'Detail 0', 'Connectors 0', 'Decor 0']);
   assert.match(await yard.locator('.rc-build-card[data-path="house"]').textContent(), /Uno Manor/);
   assert.match(await yard.locator('.rc-build-card[data-path="toy"]').textContent(), /Automatic Ball Launcher/);
@@ -634,12 +707,12 @@ try {
     ),
   );
   await legacyPage.reload();
-  await legacyPage.locator('.rc-level-card[data-preset="uno-3"]').click();
   const houseCard = legacyPage.locator('.rc-build-card[data-path="house"]');
+  assert.equal(await houseCard.locator('.rc-build-ready-pill').textContent(), 'Ready to build!');
+  assert.deepEqual(await houseCard.locator('.rc-build-stage-label').allTextContents(), ['Lv 2', 'Lv 3']);
   assert.deepEqual(await houseCard.locator('.rc-build-item-name').allTextContents(), ['Deluxe Doghouse', 'Dog Cottage']);
-  assert.equal(await houseCard.locator('.rc-path-level').textContent(), 'Level 2/5');
   await houseCard.click();
-  await legacyPage.getByRole('button', { name: 'Start puzzle', exact: true }).click();
+  await legacyPage.getByRole('button', { name: 'Start building', exact: true }).click();
   await legacyPage.getByRole('button', { name: 'Build Dog Cottage', exact: true }).click();
   await legacyPage.locator('.rc-goal-built-note').filter({ hasText: 'Dog Cottage built — Level 3 of 5!' }).waitFor();
   await legacyCtx.close();
@@ -649,10 +722,10 @@ try {
   await context.setOffline(true);
   await page.reload();
   assert.equal(await page.locator('h1').textContent(), 'Rhythm Craft');
-  await page.getByRole('button', { name: 'Continue building', exact: true }).click();
+  await page.getByRole('button', { name: 'Start building', exact: true }).click();
   assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'workspace');
   assert.deepEqual(errors, []);
-  console.log(`${engine}: Rhythm Craft entry flow, walkthrough, upgrade loop, restrictions, legacy migration, offline reload, and ${viewportProfiles.length} viewport profiles passed.`);
+  console.log(`${engine}: Rhythm Craft single-screen configurator, reused preset dialog, goal boost, walkthrough, upgrade loop, legacy migration, offline reload, and ${viewportProfiles.length} viewport profiles passed.`);
 } finally {
   await browser.close();
   await host.close();

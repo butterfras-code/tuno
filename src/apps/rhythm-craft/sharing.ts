@@ -3,8 +3,26 @@ import { createScore, deriveScore } from '../../music/score.ts';
 import type { RhythmScore } from '../../music/score.ts';
 import { TONE_SOUNDS, type ToneSound } from '../../music/tone-sounds.ts';
 import { bool, choice, list, number, record, text, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
-import type { CountMeter } from '../rhythm-walk/shared/meter.ts';
-import { compatibleMeters, craftPresets, getCraftPreset } from './config.ts';
+import type { InstrumentScope } from '../rhythm-walk/shared/figures.ts';
+import {
+  generationIssue,
+  ingredients,
+  selectedMeters,
+  sixteenthPatterns,
+  type GenerationSettings,
+  type IngredientId,
+  type SixteenthPatternId,
+} from '../rhythm-walk/shared/generation.ts';
+import { meters as allMeters, type CountMeter } from '../rhythm-walk/shared/meter.ts';
+import {
+  adaptGenerationSettings,
+  compatibleMeters,
+  CRAFT_EXCLUDED_INGREDIENTS,
+  craftConfigLabel,
+  craftConfigMetersLabel,
+  craftPresets,
+  getCraftPreset,
+} from './config.ts';
 import {
   articulationMarks,
   dynamicLevels,
@@ -35,6 +53,10 @@ export interface RhythmCraftActivity {
 
 const soundValues = TONE_SOUNDS.map(s => s.value);
 const presetIds = craftPresets.map(p => p.id);
+const excludedIngredients = new Set<IngredientId>(CRAFT_EXCLUDED_INGREDIENTS);
+const validIngredients = ingredients.map(i => i.id).filter(id => !excludedIngredients.has(id));
+const validSixteenthPatterns = sixteenthPatterns.map(p => p.id);
+const scopes: readonly InstrumentScope[] = ['general', 'percussion'];
 
 export function totalMaterialCount(counts: MaterialCounts): number {
   return counts.structure + counts.detail + counts.connectors + counts.decor;
@@ -102,23 +124,97 @@ export function hydrateCraftPuzzle(
 }
 
 export function describeRhythmCraft(activity: RhythmCraftActivity): string {
-  const preset = getCraftPreset(activity.config.presetId);
+  const label = craftConfigLabel(activity.config);
   const meterText = activity.puzzle
     ? activity.puzzle.score.measures[0]!.meter.join('/')
-    : activity.config.meter === 'auto'
-      ? preset.metersLabel
-      : activity.config.meter;
-  return `${preset.name} · ${meterText} · ${activity.bpm} BPM`;
+    : craftConfigMetersLabel(activity.config);
+  return `${label} · ${meterText} · ${activity.bpm} BPM`;
+}
+
+function validateGeneration(raw: unknown): GenerationSettings {
+  const gen = record(raw, [
+    'meters',
+    'measures',
+    'ingredients',
+    'allowUnintuitiveNotation',
+    'ties',
+    'syncopation',
+    'sixteenthPatterns',
+    'figureProfile',
+    'teachingPreset',
+    'restrictions',
+  ]);
+  const measures = number(gen.measures, 2, 2, true);
+  const meterRaw = list(gen.meters, allMeters.length);
+  if (meterRaw.length === 0) throw new Error('Select at least one time signature.');
+  const meters = [...new Set(meterRaw.map(m => choice(m, allMeters)))];
+  const ingRaw = list(gen.ingredients, ingredients.length);
+  const ingList = [...new Set(ingRaw.map(i => choice(i, validIngredients)))];
+  const allowUnintuitiveNotation = bool(gen.allowUnintuitiveNotation);
+  const ties = gen.ties === undefined ? false : bool(gen.ties);
+  const syncopation = gen.syncopation === undefined ? false : bool(gen.syncopation);
+
+  let patterns: SixteenthPatternId[] | undefined;
+  if (gen.sixteenthPatterns !== undefined) {
+    patterns = [...new Set(list(gen.sixteenthPatterns, validSixteenthPatterns.length).map(p => choice(p, validSixteenthPatterns)))];
+  }
+
+  let figureProfile: GenerationSettings['figureProfile'];
+  if (gen.figureProfile !== undefined) {
+    const fp = record(gen.figureProfile, ['version', 'level', 'scope']);
+    const version = number(fp.version, 1, 1, true);
+    const level = number(fp.level, 1, 4, true);
+    const scope = choice(fp.scope, scopes);
+    figureProfile = { version: version as 1, level, scope };
+  }
+
+  let teachingPreset: GenerationSettings['teachingPreset'];
+  if (gen.teachingPreset !== undefined) {
+    const tp = record(gen.teachingPreset, ['id', 'version', 'customized', 'scope']);
+    const id = text(tp.id, 40);
+    const version = number(tp.version, 1, 10, true);
+    const customized = bool(tp.customized);
+    const scope = tp.scope === undefined ? undefined : choice(tp.scope, scopes);
+    teachingPreset = { id, version, customized, ...(scope ? { scope } : {}) };
+  }
+
+  let restrictions: GenerationSettings['restrictions'];
+  if (gen.restrictions !== undefined) {
+    const res = record(gen.restrictions, ['pairedEighths', 'noQuarterRestBeatOne']);
+    restrictions = {
+      pairedEighths: bool(res.pairedEighths),
+      noQuarterRestBeatOne: bool(res.noQuarterRestBeatOne),
+    };
+  }
+
+  return {
+    meters,
+    measures,
+    ingredients: ingList,
+    allowUnintuitiveNotation,
+    ties,
+    syncopation,
+    ...(patterns ? { sixteenthPatterns: patterns } : {}),
+    ...(figureProfile ? { figureProfile } : {}),
+    ...(teachingPreset ? { teachingPreset } : {}),
+    ...(restrictions ? { restrictions } : {}),
+  };
 }
 
 function validateConfig(raw: unknown): CraftConfig {
-  const cfg = record(raw, ['presetId', 'meter', 'elements']);
+  const cfg = record(raw, ['presetId', 'meter', 'elements', 'scope', 'generation']);
   const presetId = choice(cfg.presetId, presetIds) as CraftPresetId;
-  const allowed = compatibleMeters(presetId);
+  const preset = getCraftPreset(presetId);
+  const scope = cfg.scope === undefined ? undefined : choice(cfg.scope, scopes);
+  if (scope === 'percussion' && preset.group !== 'uil') {
+    throw new Error('Percussion scope is only supported for UIL presets.');
+  }
+  const generation = cfg.generation === undefined ? undefined : validateGeneration(cfg.generation);
+  const allowed = generation ? selectedMeters(generation) : compatibleMeters(presetId);
   const meter = choice(cfg.meter, ['auto', ...allowed]) as CraftMeterChoice;
   const el = record(cfg.elements, ['notes', 'rests', 'dots', 'ties', 'dynamics', 'articulations']);
   if (el.notes !== true) throw new Error('Notes element must stay enabled.');
-  return {
+  const result: CraftConfig = {
     presetId,
     meter,
     elements: {
@@ -129,7 +225,12 @@ function validateConfig(raw: unknown): CraftConfig {
       dynamics: bool(el.dynamics),
       articulations: bool(el.articulations),
     },
+    ...(scope === 'percussion' ? { scope } : {}),
+    ...(generation ? { generation } : {}),
   };
+  const issue = generationIssue(adaptGenerationSettings(result));
+  if (issue) throw new Error(issue);
+  return result;
 }
 
 function validateSharedPuzzle(raw: unknown, config: CraftConfig): SharedCraftPuzzle {
@@ -137,7 +238,9 @@ function validateSharedPuzzle(raw: unknown, config: CraftConfig): SharedCraftPuz
   const scoreInput = record(puzzleRaw.score, ['measures']);
   const measures = list(scoreInput.measures, 2);
   if (measures.length !== 2) throw new Error('Rhythm Craft puzzles require two measures.');
-  const allowedMeters = compatibleMeters(config.presetId);
+  const allowedMeters = config.generation
+    ? selectedMeters(adaptGenerationSettings(config))
+    : compatibleMeters(config.presetId);
   let expectedMeter: string | undefined;
 
   for (const measure of measures) {

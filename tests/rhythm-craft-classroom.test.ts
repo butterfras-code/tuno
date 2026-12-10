@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { craftConfigForPreset } from '../src/apps/rhythm-craft/config.ts';
+import { craftConfigForPreset, craftConfigFromGeneration, craftConfigToGeneration } from '../src/apps/rhythm-craft/config.ts';
 import { generateCraftPuzzle } from '../src/apps/rhythm-craft/generator.ts';
 import { createEmptyWorkspace } from '../src/apps/rhythm-craft/model.ts';
 import {
@@ -212,6 +212,43 @@ test('rhythmCraftAdapter validates config-only and canonical puzzle payloads and
         ...withPuzzle.puzzle!,
         expressions: { ...withPuzzle.puzzle!.expressions, unknownId: { dynamic: 'f' } },
       },
+    }),
+  );
+
+  // Uno5, UIL percussion scope, and custom generation configs round-trip cleanly
+  const uno5Cfg = craftConfigForPreset('uno-5');
+  const uno5Puzzle = generateCraftPuzzle(uno5Cfg, rand);
+  const uno5Wire = captureRhythmCraft(uno5Cfg, 92, 'clear', uno5Puzzle);
+  assert.match(rhythmCraftAdapter.describe(uno5Wire), /^Uno5 · (?:2\/4|3\/4|4\/4|6\/8) · 92 BPM$/);
+
+  const uilPercCfg = craftConfigForPreset('uil-1', 'percussion');
+  const uilPercPuzzle = generateCraftPuzzle(uilPercCfg, rand);
+  const uilPercWire = captureRhythmCraft(uilPercCfg, 80, 'triangle', uilPercPuzzle);
+  assert.equal(rhythmCraftAdapter.describe(uilPercWire), 'UIL I (Percussion) · 4/4 · 80 BPM');
+  assert.throws(() => rhythmCraftAdapter.validate({ ...uno5Wire, config: { ...uno5Cfg, scope: 'percussion' } }));
+
+  const customGen = {
+    ...craftConfigToGeneration(craftConfigForPreset('uno-2')),
+    meters: ['3/4' as const],
+    ties: true,
+    teachingPreset: { id: 'uno-2', version: 2, customized: true },
+  };
+  const customCfg = craftConfigFromGeneration(customGen, { dynamics: true, articulations: true });
+  const customPuzzle = generateCraftPuzzle(customCfg, rand);
+  const customWire = captureRhythmCraft(customCfg, 88, 'triangle', customPuzzle);
+  assert.equal(customWire.config.presetId, 'uno-2');
+  assert.equal(customWire.config.generation?.teachingPreset?.customized, true);
+  assert.equal(rhythmCraftAdapter.describe(customWire), 'Uno2 · customized · 3/4 · 88 BPM');
+  assert.throws(() =>
+    rhythmCraftAdapter.validate({
+      ...customWire,
+      config: { ...customCfg, generation: { ...customCfg.generation!, measures: 4 } },
+    }),
+  );
+  assert.throws(() =>
+    rhythmCraftAdapter.validate({
+      ...customWire,
+      config: { ...customCfg, generation: { ...customCfg.generation!, ingredients: ['quarter', 'triplet-eighth'] } },
     }),
   );
 });

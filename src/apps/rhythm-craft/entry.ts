@@ -1,10 +1,26 @@
 import { createArcadeArtwork } from '../../shared/ui/arcade-artwork.ts';
-import { button, el } from '../../shared/ui/components.ts';
+import { button, el, segmentedOption } from '../../shared/ui/components.ts';
+import { profileFigures, rhythmFigures, type InstrumentScope } from '../rhythm-walk/shared/figures.ts';
+import {
+  generationIssue,
+  ingredients,
+  selectedMeters,
+  type GenerationSettings,
+} from '../rhythm-walk/shared/generation.ts';
+import { createRhythmGenerationControls } from '../rhythm-walk/shared/generation-controls.ts';
+import { renderRhythmPattern, renderRhythmSymbol } from '../rhythm-walk/shared/notation.ts';
+import { rhythmPresetPicker } from '../rhythm-walk/shared/preset-picker.ts';
+import { customizeTeachingPreset } from '../rhythm-walk/shared/teaching-presets.ts';
 import { renderItemArtwork } from './art/index.ts';
 import {
-  configSuppliedMaterials,
-  craftPresets,
-  formatPresetRestrictionNotice,
+  CRAFT_EXCLUDED_INGREDIENTS,
+  craftConfigForPreset,
+  craftConfigFromGeneration,
+  craftConfigLabel,
+  craftConfigMetersLabel,
+  craftConfigToGeneration,
+  effectiveConfigForBuildGoal,
+  formatBuildGoalBoostNotice,
   getCraftPreset,
   hasReturningSoloSession,
   unsuppliedMissingMaterials,
@@ -16,329 +32,420 @@ import {
   getItemLevel,
   getNextItemLevel,
   MAX_ITEM_LEVEL,
+  upgradeReadiness,
   type CraftPathId,
   type CraftProgress,
 } from './crafting.ts';
 import type { CraftConfig, CraftPresetId } from './model.ts';
 import { materialCatalog, renderMaterialIcon } from './rewards.ts';
-import { pieceMetadata, renderPieceIcon } from './symbols.ts';
 
-function formatUpgradeGoalSummary(progress: CraftProgress, pathId: CraftPathId): string {
-  const level = progress.levels[pathId];
-  const current = getItemLevel(pathId, level);
-  const next = getNextItemLevel(pathId, level);
-  if (!next) return `${current.name} · Max level`;
-  const parts = materialCatalog
-    .filter(({ id }) => next.cost[id] > 0)
-    .map(({ id, label }) => `${progress.materials[id]}/${next.cost[id]} ${label}`);
-  return `${next.name} · ${parts.join(' · ')}`;
+const excludedPreviewSet = new Set(CRAFT_EXCLUDED_INGREDIENTS);
+
+export interface CraftPresetDialogOptions {
+  readonly onApply: (config: CraftConfig) => void;
 }
 
-function renderEntrySteps(
-  active: 'level' | 'build',
-  options?: { readonly assignedPresetName?: string },
-): HTMLElement {
-  const nav = el('nav', 'rc-entry-steps');
-  nav.setAttribute('aria-label', 'Setup steps');
-  const step1 = el(
-    'span',
-    'rc-step-pill',
-    options?.assignedPresetName ? `1. ${options.assignedPresetName} (Assigned)` : '1. Rhythm level',
+/** Reuse Uno234's preset & custom rhythm configurator dialog for Rhythm Craft. */
+export function createCraftPresetDialog(options: CraftPresetDialogOptions) {
+  const dialog = el('dialog', 'custom-exercise-dialog rc-preset-dialog');
+  dialog.id = 'rc-preset-dialog';
+  dialog.setAttribute('aria-labelledby', 'rc-preset-dialog-title');
+
+  const header = el('div', 'custom-exercise-header');
+  const title = el('h2', '', 'Choose rhythms');
+  title.id = 'rc-preset-dialog-title';
+  const closeX = button('×', () => {
+    cancelAndClose();
+  });
+  closeX.setAttribute('aria-label', 'Cancel rhythm selection');
+  header.append(title, closeX);
+
+  let draftGen: GenerationSettings = craftConfigToGeneration(craftConfigForPreset('uno-1'));
+  let draftDyn = false;
+  let draftArt = false;
+  let confirmed = false;
+
+  const exprField = el('fieldset', 'segmented-field rc-expression-field');
+  exprField.append(el('legend', '', 'Expression'));
+  const exprSegments = el('div', 'segmented-options');
+  const dynOpt = segmentedOption({
+    label: 'Dynamics (p–f)',
+    content: el('span', '', 'Dynamics'),
+    type: 'checkbox',
+    value: 'dynamics',
+    checked: draftDyn,
+    changed: input => {
+      draftDyn = input.checked;
+      draftGen = customizeTeachingPreset(draftGen);
+      picker.refresh();
+      renderDetails();
+      updateConfirmState();
+    },
+  });
+  dynOpt.input.dataset.craftExpression = 'dynamics';
+  const artOpt = segmentedOption({
+    label: 'Articulations (accent, staccato)',
+    content: el('span', '', 'Articulations'),
+    type: 'checkbox',
+    value: 'articulations',
+    checked: draftArt,
+    changed: input => {
+      draftArt = input.checked;
+      draftGen = customizeTeachingPreset(draftGen);
+      picker.refresh();
+      renderDetails();
+      updateConfirmState();
+    },
+  });
+  artOpt.input.dataset.craftExpression = 'articulations';
+  exprSegments.append(dynOpt.label, artOpt.label);
+  exprField.append(exprSegments);
+
+  const controls = createRhythmGenerationControls({
+    initial: draftGen,
+    includeMeasures: false,
+    excludeIngredients: CRAFT_EXCLUDED_INGREDIENTS,
+    extraFieldset: exprField,
+    onChange: (next, customize) => {
+      draftGen = customize ? customizeTeachingPreset(next) : next;
+      picker.refresh();
+      renderDetails();
+      updateConfirmState();
+    },
+  });
+
+  const details = el('details', 'rc-preset-details');
+  details.dataset.levelDetails = '';
+  details.append(el('summary', '', 'Recipe summary'));
+  const detailsBody = el('div', 'setting-hint');
+  details.append(detailsBody);
+
+  function renderDetails() {
+    const cfg = craftConfigFromGeneration(draftGen, { dynamics: draftDyn, articulations: draftArt });
+    const meters = selectedMeters(draftGen).join(', ');
+    const extras = [
+      draftGen.ties && 'Ties',
+      draftGen.syncopation && 'Syncopation',
+      draftDyn && 'Dynamics',
+      draftArt && 'Articulations',
+    ].filter(Boolean);
+    detailsBody.replaceChildren(
+      el('p', '', `Selected: ${craftConfigLabel(cfg)} · 2 measures · Meters: ${meters}.`),
+      el('p', '', `Expression & modifiers: ${extras.length ? extras.join(', ') : 'none'}.`),
+      el(
+        'p',
+        '',
+        'If an active Uno build needs Detail, Connectors, or Decor that a preset omits, puzzles automatically add the needed elements.',
+      ),
+    );
+  }
+
+  const cancelBtn = button('Cancel', () => {
+    cancelAndClose();
+  });
+  const confirmBtn = button(
+    'Use preset',
+    () => {
+      if (generationIssue(draftGen) !== null) return;
+      confirmed = true;
+      const applied = craftConfigFromGeneration(draftGen, {
+        dynamics: draftDyn,
+        articulations: draftArt,
+      });
+      dialog.close();
+      options.onApply(applied);
+    },
+    true,
   );
-  step1.dataset.state = active === 'level' ? 'current' : 'done';
-  const arrow1 = el('span', 'rc-step-sep', '→');
-  arrow1.setAttribute('aria-hidden', 'true');
-  const step2 = el('span', 'rc-step-pill', '2. Build');
-  step2.dataset.state = active === 'build' ? 'current' : 'upcoming';
-  const arrow2 = el('span', 'rc-step-sep', '→');
-  arrow2.setAttribute('aria-hidden', 'true');
-  const step3 = el('span', 'rc-step-pill', '3. First puzzle');
-  step3.dataset.state = 'upcoming';
-  nav.append(step1, arrow1, step2, arrow2, step3);
-  return nav;
+
+  function updateConfirmState() {
+    confirmBtn.disabled = generationIssue(draftGen) !== null;
+  }
+
+  const picker = rhythmPresetPicker({
+    editor: controls.node,
+    details,
+    current: () => draftGen,
+    excludeIngredients: CRAFT_EXCLUDED_INGREDIENTS,
+    recommendedId: 'uno-1',
+    presetExtras: presetId => {
+      const p = getCraftPreset(presetId as CraftPresetId);
+      return [
+        p.elements.dynamics && 'Dynamics',
+        p.elements.articulations && 'Articulations',
+      ].filter((v): v is string => Boolean(v));
+    },
+    choose: (id, scope: InstrumentScope) => {
+      const nextCfg = craftConfigForPreset(id as CraftPresetId, scope);
+      draftDyn = nextCfg.elements.dynamics;
+      draftArt = nextCfg.elements.articulations;
+      dynOpt.input.checked = draftDyn;
+      artOpt.input.checked = draftArt;
+      draftGen = craftConfigToGeneration(nextCfg);
+      controls.sync(draftGen);
+      renderDetails();
+      updateConfirmState();
+    },
+    customize: () => {
+      draftGen = customizeTeachingPreset(draftGen);
+      controls.sync(draftGen);
+      renderDetails();
+      updateConfirmState();
+    },
+  });
+
+  const footer = el('div', 'rhythm-preset-footer');
+  footer.append(cancelBtn, confirmBtn);
+
+  dialog.append(header, picker.node, footer);
+
+  let opener: HTMLElement | null = null;
+  function cancelAndClose() {
+    confirmed = false;
+    dialog.close();
+  }
+  dialog.addEventListener('cancel', () => {
+    confirmed = false;
+  });
+  dialog.addEventListener('close', () => {
+    if (!confirmed && opener && opener.isConnected) {
+      opener.focus();
+    }
+    opener = null;
+  });
+
+  return {
+    dialog,
+    open(config: CraftConfig) {
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      confirmed = false;
+      draftDyn = config.elements.dynamics;
+      draftArt = config.elements.articulations;
+      dynOpt.input.checked = draftDyn;
+      artOpt.input.checked = draftArt;
+      draftGen = craftConfigToGeneration(config);
+      controls.sync(draftGen);
+      picker.open();
+      renderDetails();
+      updateConfirmState();
+      dialog.showModal();
+    },
+  };
 }
 
-export interface LevelPickerState {
+function renderLevelPreviewSymbols(config: CraftConfig): HTMLElement {
+  const gen = craftConfigToGeneration(config);
+  const row = el('div', 'rhythm-preset-symbols rc-level-preview-symbols');
+  row.setAttribute('aria-hidden', 'true');
+  const previews = gen.figureProfile
+    ? profileFigures(gen.figureProfile).map(id => ({ label: id, events: rhythmFigures[id].events }))
+    : ingredients
+        .filter(i => gen.ingredients.includes(i.id) && !excludedPreviewSet.has(i.id))
+        .map(i => ({ label: i.label, events: [i.event] }));
+  for (const preview of previews.slice(0, 12)) {
+    const symbol = el('span', 'rhythm-preset-symbol');
+    symbol.title = preview.label;
+    symbol.append(
+      preview.events.length === 1
+        ? renderRhythmSymbol(preview.events[0]!)
+        : renderRhythmPattern(preview.events),
+    );
+    row.append(symbol);
+  }
+  return row;
+}
+
+export interface EntryConfiguratorState {
   readonly progress: CraftProgress;
   readonly entry: CraftEntryState;
-  readonly currentPresetId: CraftPresetId;
-  readonly canReturnToPuzzle: boolean;
-  readonly isTeacher: boolean;
-}
-
-export interface LevelPickerCallbacks {
-  readonly onSelectPreset: (presetId: CraftPresetId) => void;
-  readonly onContinueBuilding: () => void;
-  readonly onChangeBuildFromReturn: () => void;
-  readonly onBackToPuzzle: () => void;
-}
-
-export function createLevelPicker(callbacks: LevelPickerCallbacks) {
-  const node = el('section', 'rc-entry-screen rc-level-picker');
-  node.setAttribute('aria-label', 'Choose your rhythm level');
-
-  function renderPresetCard(presetId: CraftPresetId, selectedId: CraftPresetId): HTMLButtonElement {
-    const preset = getCraftPreset(presetId);
-    const supplied = configSuppliedMaterials({
-      presetId: preset.id,
-      meter: 'auto',
-      elements: preset.elements,
-    });
-    const suppliedMeta = materialCatalog.filter(m => supplied[m.id]);
-
-    const card = el('button', 'rc-level-card');
-    card.type = 'button';
-    card.dataset.preset = preset.id;
-    card.dataset.group = preset.group;
-    card.dataset.selected = String(preset.id === selectedId);
-    if (preset.recommendedFirst) card.dataset.recommended = 'true';
-
-    const ariaParts = [
-      preset.name,
-      ...(preset.recommendedFirst ? ['Good first choice'] : []),
-      preset.metersLabel,
-      preset.shortDescription,
-      `Earns ${suppliedMeta.map(m => m.label).join(', ')}`,
-    ];
-    card.setAttribute('aria-label', ariaParts.join('. '));
-
-    const head = el('div', 'rc-level-card-head');
-    const titleGroup = el('div', 'rc-level-title-group');
-    titleGroup.append(el('strong', 'rc-level-name', preset.name));
-    if (preset.recommendedFirst) {
-      titleGroup.append(el('span', 'rc-level-badge', 'Good first choice'));
-    }
-    const meterBadge = el('span', 'rc-level-meter', preset.metersLabel);
-    head.append(titleGroup, meterBadge);
-
-    const symbolsRow = el('div', 'rc-level-symbols');
-    symbolsRow.setAttribute('aria-hidden', 'true');
-    for (const key of preset.previewPieces) {
-      const chip = el('span', 'rc-level-symbol-chip');
-      chip.title = pieceMetadata(key).label;
-      chip.append(renderPieceIcon(key));
-      symbolsRow.append(chip);
-    }
-
-    const desc = el('p', 'rc-level-desc', preset.shortDescription);
-
-    const materialsRow = el('div', 'rc-level-materials');
-    for (const meta of suppliedMeta) {
-      const pill = el('span', 'rc-level-material-pill');
-      pill.append(renderMaterialIcon(meta.id), meta.label);
-      materialsRow.append(pill);
-    }
-
-    card.append(head, symbolsRow, desc, materialsRow);
-    card.addEventListener('click', () => callbacks.onSelectPreset(preset.id));
-    return card;
-  }
-
-  function update(state: LevelPickerState) {
-    const children: HTMLElement[] = [];
-
-    if (!state.isTeacher && !state.canReturnToPuzzle) {
-      children.push(renderEntrySteps('level'));
-    }
-
-    if (!state.isTeacher && !state.canReturnToPuzzle && hasReturningSoloSession(state.entry)) {
-      const savedPreset = getCraftPreset(state.entry.presetId);
-      const goalPath = state.entry.buildGoal;
-      const pathDef = craftPaths.find(p => p.id === goalPath)!;
-      const currentLevel = state.progress.levels[goalPath];
-      const next = getNextItemLevel(goalPath, currentLevel);
-      const spriteLevel = next ? next.level : currentLevel;
-      const readyToBuild = Boolean(next && canUpgradePath(state.progress, goalPath));
-
-      const continueCard = el('section', 'card rc-continue-card');
-      continueCard.setAttribute('aria-label', 'Continue building');
-
-      const artWrap = el('div', 'rc-continue-art');
-      artWrap.append(renderItemArtwork(goalPath, spriteLevel));
-
-      const info = el('div', 'rc-continue-info');
-      const kicker = el('span', 'rc-continue-kicker', 'Welcome back');
-      const title = el('h2', 'rc-continue-title', `${pathDef.label}: ${formatUpgradeGoalSummary(state.progress, goalPath)}`);
-      const meta = el(
-        'p',
-        'rc-continue-meta',
-        `Rhythm level: ${savedPreset.name} (${savedPreset.metersLabel})${readyToBuild ? ' · Upgrade ready to build!' : ''}`,
-      );
-      info.append(kicker, title, meta);
-
-      const actions = el('div', 'rc-continue-actions');
-      const continueBtn = button('Continue building', callbacks.onContinueBuilding, true);
-      continueBtn.classList.add('rc-continue-btn');
-      const changeBuildBtn = button('Change build', callbacks.onChangeBuildFromReturn);
-      const changeLevelBtn = button('Change rhythm level', () => {
-        const target =
-          node.querySelector<HTMLButtonElement>(`.rc-level-card[data-preset="${savedPreset.id}"]`) ??
-          node.querySelector<HTMLButtonElement>('.rc-level-card');
-        target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        target?.focus();
-      });
-      actions.append(continueBtn, changeBuildBtn, changeLevelBtn);
-
-      continueCard.append(artWrap, info, actions);
-      children.push(continueCard);
-    }
-
-    const panel = el('section', 'card rc-entry-card');
-    const header = el('div', 'rc-entry-header');
-    const titleWrap = el('div', 'rc-entry-title-wrap');
-    titleWrap.append(
-      el('h2', 'rc-entry-title', 'Choose your rhythm level'),
-      el('p', 'rc-entry-subtitle', 'Each level sets the notes, rests, meters, and musical markings in your puzzles.'),
-    );
-    header.append(titleWrap);
-    if (state.canReturnToPuzzle) {
-      const backBtn = button('← Back to puzzle', callbacks.onBackToPuzzle);
-      backBtn.classList.add('rc-entry-back-btn');
-      header.append(backBtn);
-    }
-
-    const unoGrid = el('div', 'rc-level-grid');
-    for (const preset of craftPresets.filter(p => p.group === 'uno')) {
-      unoGrid.append(renderPresetCard(preset.id, state.currentPresetId));
-    }
-
-    const uilGroup = el('section', 'rc-uil-group');
-    uilGroup.setAttribute('aria-label', 'UIL practice');
-    const uilHead = el('div', 'rc-uil-head');
-    uilHead.append(
-      el('h3', 'rc-uil-title', 'UIL practice'),
-      el('p', 'rc-uil-subtitle', 'Texas UIL sight-reading rhythm figures (no ties).'),
-    );
-    const uilGrid = el('div', 'rc-uil-grid');
-    for (const preset of craftPresets.filter(p => p.group === 'uil')) {
-      uilGrid.append(renderPresetCard(preset.id, state.currentPresetId));
-    }
-    uilGroup.append(uilHead, uilGrid);
-
-    panel.append(header, unoGrid, uilGroup);
-    children.push(panel);
-    node.replaceChildren(...children);
-  }
-
-  return { node, update };
-}
-
-export interface BuildPickerState {
-  readonly progress: CraftProgress;
   readonly config: CraftConfig;
   readonly activeGoalPath: CraftPathId;
   readonly assignedByTeacher: boolean;
+  readonly synchronizedRound: boolean;
   readonly canReturnToPuzzle: boolean;
 }
 
-export interface BuildPickerCallbacks {
+export interface EntryConfiguratorCallbacks {
   readonly onSelectBuild: (pathId: CraftPathId) => void;
-  readonly onBackToLevel: () => void;
+  readonly onOpenLevelChooser: () => void;
+  readonly onStartBuilding: () => void;
+  readonly onStartTutorial: () => void;
   readonly onBackToPuzzle: () => void;
 }
 
-export function createBuildPicker(callbacks: BuildPickerCallbacks) {
-  const node = el('section', 'rc-entry-screen rc-build-picker');
-  node.setAttribute('aria-label', 'Pick an upgrade for Uno');
+export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
+  const node = el('section', 'rc-entry-screen rc-configurator');
+  node.setAttribute('aria-label', 'Configure Rhythm Craft session');
 
-  function update(state: BuildPickerState) {
-    const preset = getCraftPreset(state.config.presetId);
-    const children: HTMLElement[] = [
-      renderEntrySteps(
-        'build',
-        state.assignedByTeacher ? { assignedPresetName: preset.name } : undefined,
-      ),
-    ];
+  let galleryEl: HTMLElement | null = null;
+  let prevNavBtn: HTMLButtonElement | null = null;
+  let nextNavBtn: HTMLButtonElement | null = null;
 
-    const panel = el('section', 'card rc-entry-card');
-    const header = el('div', 'rc-entry-header');
-    const navRow = el('div', 'rc-entry-nav');
+  function syncGalleryNav() {
+    if (!galleryEl || !prevNavBtn || !nextNavBtn) return;
+    const overflow = galleryEl.scrollWidth - galleryEl.clientWidth > 2;
+    prevNavBtn.hidden = !overflow;
+    nextNavBtn.hidden = !overflow;
+    if (!overflow) return;
+    prevNavBtn.disabled = galleryEl.scrollLeft <= 2;
+    nextNavBtn.disabled = galleryEl.scrollLeft + galleryEl.clientWidth >= galleryEl.scrollWidth - 2;
+  }
+
+  window.addEventListener('resize', syncGalleryNav);
+
+  function update(state: EntryConfiguratorState) {
+    const returning = hasReturningSoloSession(state.entry) && !state.assignedByTeacher;
+    const anyProgress =
+      returning ||
+      Object.values(state.progress.levels).some(lvl => lvl > 0) ||
+      materialCatalog.some(m => state.progress.materials[m.id] > 0);
+    const activeNext = getNextItemLevel(state.activeGoalPath, state.progress.levels[state.activeGoalPath]);
+    const activeCurrent = getItemLevel(state.activeGoalPath, state.progress.levels[state.activeGoalPath]);
+    const activeGoalLabel = activeNext ? activeNext.name : `${activeCurrent.name} (Max)`;
+
+    // --- 1. Compact Welcome & Wallet Banner ---
+    const welcome = el('section', 'card rc-entry-welcome');
+    const foremanBox = el('div', 'rc-welcome-foreman');
+    const art = createArcadeArtwork('rhythm-craft');
+    art.classList.add('rc-foreman-art');
+    const welcomeCopy = el('div', 'rc-welcome-copy');
     if (state.assignedByTeacher) {
-      navRow.append(el('span', 'rc-assigned-pill', `Assigned level: ${preset.name} (${preset.metersLabel})`));
+      welcomeCopy.append(
+        el('span', 'rc-continue-kicker', 'Classroom session'),
+        el('h2', 'rc-welcome-title', 'Welcome back'),
+        el('p', 'rc-welcome-sub', 'Your teacher set the rhythm level. Pick what to build for Uno, then start.'),
+      );
+    } else if (anyProgress) {
+      welcomeCopy.append(
+        el('span', 'rc-continue-kicker', 'Foreman Uno'),
+        el('h2', 'rc-welcome-title', 'Welcome back'),
+        el('p', 'rc-welcome-sub', 'Your saved build and rhythm level are ready below — adjust either or press Start building.'),
+      );
     } else {
-      const changeLevelBtn = button('← Change rhythm level', callbacks.onBackToLevel);
-      changeLevelBtn.classList.add('rc-entry-back-btn');
-      navRow.append(changeLevelBtn);
+      welcomeCopy.append(
+        el('span', 'rc-continue-kicker', 'Foreman Uno'),
+        el('h2', 'rc-welcome-title', 'Build for Uno'),
+        el('p', 'rc-welcome-sub', 'Pick a build below, choose your rhythm level, then start building.'),
+      );
     }
-    if (state.canReturnToPuzzle) {
-      const backToPuzzleBtn = button('← Back to puzzle', callbacks.onBackToPuzzle);
-      backToPuzzleBtn.classList.add('rc-entry-back-btn');
-      navRow.append(backToPuzzleBtn);
-    }
+    foremanBox.append(art, welcomeCopy);
 
-    const titleWrap = el('div', 'rc-entry-title-wrap');
-    titleWrap.append(
-      el('h2', 'rc-entry-title', 'Pick an upgrade for Uno'),
-      el('p', 'rc-entry-subtitle', `Level: ${preset.name} (${preset.metersLabel}) · Choose what you want to build next.`),
-    );
-
-    const walletStrip = el('div', 'rc-build-wallet');
-    walletStrip.setAttribute('aria-label', 'Your materials');
+    const welcomeRight = el('div', 'rc-welcome-side');
+    const wallet = el('div', 'rc-build-wallet');
+    wallet.setAttribute('aria-label', 'Your materials');
     for (const meta of materialCatalog) {
       const chip = el('span', 'rc-wallet-chip');
       chip.append(renderMaterialIcon(meta.id), `${meta.label} ${state.progress.materials[meta.id]}`);
-      walletStrip.append(chip);
+      wallet.append(chip);
     }
+    welcomeRight.append(wallet);
+    if (state.canReturnToPuzzle) {
+      const backBtn = button('← Back to puzzle', callbacks.onBackToPuzzle);
+      backBtn.classList.add('rc-entry-back-btn');
+      welcomeRight.append(backBtn);
+    }
+    welcome.append(foremanBox, welcomeRight);
 
-    header.append(navRow, titleWrap, walletStrip);
+    // --- 2. Adaptive Horizontal Build Gallery ---
+    const gallerySection = el('section', 'card rc-gallery-section');
+    gallerySection.setAttribute('aria-label', 'Pick a build for Uno');
 
-    const grid = el('div', 'rc-build-grid');
+    const galleryHead = el('div', 'rc-section-head');
+    galleryHead.append(el('h3', 'rc-section-title', 'Pick a build for Uno'));
+    const navGroup = el('div', 'rc-gallery-nav');
+    const prevBtn = button('‹', () => {
+      gallery.scrollBy({ left: -Math.max(240, gallery.clientWidth * 0.72), behavior: 'smooth' });
+    });
+    prevBtn.classList.add('rc-gallery-arrow');
+    prevBtn.setAttribute('aria-label', 'Scroll builds left');
+    const nextBtn = button('›', () => {
+      gallery.scrollBy({ left: Math.max(240, gallery.clientWidth * 0.72), behavior: 'smooth' });
+    });
+    nextBtn.classList.add('rc-gallery-arrow');
+    nextBtn.setAttribute('aria-label', 'Scroll builds right');
+    navGroup.append(prevBtn, nextBtn);
+    galleryHead.append(navGroup);
+
+    const gallery = el('div', 'rc-build-gallery');
+    gallery.setAttribute('role', 'group');
+    gallery.setAttribute('aria-label', 'Build options');
+    galleryEl = gallery;
+    prevNavBtn = prevBtn;
+    nextNavBtn = nextBtn;
+    gallery.addEventListener('scroll', syncGalleryNav, { passive: true });
+
     for (const path of craftPaths) {
       const level = state.progress.levels[path.id];
       const current = getItemLevel(path.id, level);
       const next = getNextItemLevel(path.id, level);
+      const readiness = upgradeReadiness(state.progress, path.id);
       const readyToBuild = Boolean(next && canUpgradePath(state.progress, path.id));
-      const unsupplied = unsuppliedMissingMaterials(state.progress, path.id, state.config);
-      const warningText = formatPresetRestrictionNotice(state.config.presetId, unsupplied);
+      const inProgress = Boolean(next && (level > 0 || readiness.have > 0));
+      const selected = path.id === state.activeGoalPath;
 
       const card = el('button', 'rc-build-card');
       card.type = 'button';
       card.dataset.path = path.id;
       card.dataset.level = String(level);
-      card.dataset.selected = String(path.id === state.activeGoalPath);
+      card.dataset.selected = String(selected);
+      card.dataset.inProgress = String(inProgress);
       card.dataset.ready = String(readyToBuild);
       card.dataset.maxed = String(!next);
-      card.dataset.restricted = String(unsupplied.length > 0);
+      card.setAttribute('aria-pressed', String(selected));
 
       const top = el('div', 'rc-build-card-head');
       top.append(el('span', 'rc-path-category', path.label));
-      const badges = el('div', 'rc-build-badges');
       if (readyToBuild) {
-        badges.append(el('span', 'rc-build-ready-pill', 'Ready to build!'));
+        top.append(el('span', 'rc-build-ready-pill', 'Ready to build!'));
+      } else if (inProgress && next) {
+        top.append(el('span', 'rc-build-progress-pill', `In progress · Lv ${level} → ${next.level}`));
+      } else if (next) {
+        top.append(el('span', 'rc-path-level', `Lv ${level} → ${next.level}`));
+      } else {
+        top.append(el('span', 'rc-path-level', `Max Lv ${MAX_ITEM_LEVEL}`));
       }
-      badges.append(el('span', 'rc-path-level', `Level ${level}/${MAX_ITEM_LEVEL}`));
-      top.append(badges);
 
       const compare = el('div', 'rc-build-compare');
-      const currFigure = el('div', 'rc-build-stage-box');
-      currFigure.append(
-        el('span', 'rc-build-stage-label', 'Current'),
+      const currStage = el('div', 'rc-build-stage-box');
+      currStage.append(
+        el('span', 'rc-build-stage-label', `Lv ${level}`),
         renderItemArtwork(path.id, level),
         el('strong', 'rc-build-item-name', current.name),
       );
-      compare.append(currFigure);
+      compare.append(currStage);
 
       if (next) {
         const arrow = el('span', 'rc-build-arrow', '→');
         arrow.setAttribute('aria-hidden', 'true');
-        const nextFigure = el('div', 'rc-build-stage-box is-next');
-        nextFigure.append(
-          el('span', 'rc-build-stage-label', 'Next upgrade'),
+        const nextStage = el('div', 'rc-build-stage-box is-next');
+        nextStage.append(
+          el('span', 'rc-build-stage-label', `Lv ${next.level}`),
           renderItemArtwork(path.id, next.level),
           el('strong', 'rc-build-item-name', next.name),
         );
-        compare.append(arrow, nextFigure);
+        compare.append(arrow, nextStage);
       } else {
         const completeBox = el('div', 'rc-build-max-box');
         completeBox.append(
-          el('strong', '', 'Max level complete'),
-          el('span', '', `All ${MAX_ITEM_LEVEL} upgrades built!`),
+          el('strong', '', 'Complete'),
+          el('span', '', `All ${MAX_ITEM_LEVEL} built`),
         );
         compare.append(completeBox);
       }
 
-      const costRow = el('div', 'rc-build-cost');
+      card.append(top, compare);
+
+      if (next && inProgress) {
+        const progressTrack = el('div', 'rc-path-progress');
+        progressTrack.setAttribute('aria-hidden', 'true');
+        const fill = el('div', 'rc-path-progress-fill');
+        fill.style.width = `${Math.round(readiness.ratio * 100)}%`;
+        progressTrack.append(fill);
+        card.append(progressTrack);
+      }
+
       if (next) {
+        const costRow = el('div', 'rc-build-cost');
         for (const meta of materialCatalog) {
           const cost = next.cost[meta.id];
           if (!cost) continue;
@@ -348,36 +455,137 @@ export function createBuildPicker(callbacks: BuildPickerCallbacks) {
           chip.append(renderMaterialIcon(meta.id), `${meta.label} ${owned}/${cost}`);
           costRow.append(chip);
         }
+        card.append(costRow);
       }
 
-      const costSummaryText = next
+      const costText = next
         ? materialCatalog
             .filter(m => next.cost[m.id] > 0)
-            .map(m => `${m.label} ${state.progress.materials[m.id]}/${next.cost[m.id]}`)
+            .map(m => `${m.label} ${state.progress.materials[m.id]} of ${next.cost[m.id]}`)
             .join(', ')
         : 'Max level complete';
       card.setAttribute(
         'aria-label',
-        `${path.label}: ${current.name}${next ? ` to ${next.name}. Cost: ${costSummaryText}` : '. Max level complete'}${warningText ? `. ${warningText}` : ''}`,
+        `${path.label}: ${current.name}${next ? ` (Level ${level}) to ${next.name} (Level ${next.level}). Need ${costText}` : '. Max level complete'}`,
       );
 
-      card.append(top, compare, costRow);
-
-      if (warningText) {
-        const warn = el('p', 'rc-build-warning', warningText);
-        card.append(warn);
-      }
-
       card.addEventListener('click', () => callbacks.onSelectBuild(path.id));
-      grid.append(card);
+      gallery.append(card);
     }
 
-    panel.append(header, grid);
-    children.push(panel);
-    node.replaceChildren(...children);
+    gallerySection.append(galleryHead, gallery);
+
+    // --- 3. Rhythm Level Preview + Action Trigger (Reusing Uno234 Picker) ---
+    const levelSection = el('section', 'card rc-level-section');
+    levelSection.setAttribute('aria-label', 'Choose your rhythm level');
+    const levelHead = el('div', 'rc-section-head');
+    levelHead.append(
+      el('h3', 'rc-section-title', state.assignedByTeacher ? 'Assigned rhythm level' : 'Choose your rhythm level'),
+    );
+
+    const levelLabel = craftConfigLabel(state.config);
+    const metersLabel = craftConfigMetersLabel(state.config);
+    const showRecommendedBadge = state.config.presetId === 'uno-1' && !state.config.generation;
+
+    const previewEl = state.assignedByTeacher
+      ? el('div', 'rc-level-preview-card is-locked')
+      : el('button', 'rc-level-preview-card');
+    if (previewEl instanceof HTMLButtonElement) {
+      previewEl.type = 'button';
+      previewEl.setAttribute(
+        'aria-label',
+        `Choose your rhythm level: ${levelLabel}, ${metersLabel}. Click to change rhythm level.`,
+      );
+      previewEl.addEventListener('click', callbacks.onOpenLevelChooser);
+    }
+
+    const previewTop = el('div', 'rc-level-preview-top');
+    const titleGroup = el('div', 'rc-level-title-group');
+    titleGroup.append(el('strong', 'rc-level-name', levelLabel));
+    if (showRecommendedBadge) {
+      titleGroup.append(el('span', 'rc-level-badge', 'Good first choice'));
+    }
+    titleGroup.append(el('span', 'rc-level-meter', metersLabel));
+    const rightCue = state.assignedByTeacher
+      ? el('span', 'rc-assigned-pill', 'Assigned by teacher')
+      : el('span', 'rc-level-change-cue', 'Change level');
+    previewTop.append(titleGroup, rightCue);
+
+    const symbolsPreview = renderLevelPreviewSymbols(state.config);
+    const gen = craftConfigToGeneration(state.config);
+    const featurePills = [
+      gen.ties && 'Ties',
+      gen.syncopation && 'Syncopation',
+      gen.allowUnintuitiveNotation && 'Unusual notation',
+      state.config.elements.dynamics && 'Dynamics (p–f)',
+      state.config.elements.articulations && 'Articulations',
+    ].filter((v): v is string => Boolean(v));
+
+    previewEl.append(previewTop, symbolsPreview);
+    if (featurePills.length > 0) {
+      const featuresRow = el('div', 'rc-level-features');
+      for (const label of featurePills) {
+        featuresRow.append(el('span', 'rc-feature-pill', label));
+      }
+      previewEl.append(featuresRow);
+    }
+
+    levelSection.append(levelHead, previewEl);
+
+    if (!state.synchronizedRound && activeNext) {
+      const adaptation = effectiveConfigForBuildGoal(state.config, state.progress, state.activeGoalPath);
+      const boostText = formatBuildGoalBoostNotice(activeNext.name, adaptation);
+      if (boostText) {
+        const boostNote = el('p', 'rc-boost-note', boostText);
+        boostNote.setAttribute('role', 'status');
+        levelSection.append(boostNote);
+      }
+    } else if (state.synchronizedRound && activeNext) {
+      const unsupplied = unsuppliedMissingMaterials(state.progress, state.activeGoalPath, state.config);
+      if (unsupplied.length > 0) {
+        const needNames = unsupplied.map(id => materialCatalog.find(m => m.id === id)!.label).join(' & ');
+        levelSection.append(
+          el(
+            'p',
+            'rc-boost-note is-round-info',
+            `This teacher round uses ${levelLabel} without ${needNames} needed for ${activeNext.name}.`,
+          ),
+        );
+      }
+    }
+
+    // --- 4. Bottom Action Bar: Tutorial or Start Building ---
+    const actionBar = el('section', 'card rc-entry-actions');
+    const summary = el('p', 'rc-entry-summary', `Ready: ${activeGoalLabel} · ${levelLabel} (${metersLabel})`);
+    const ctaGroup = el('div', 'rc-entry-cta-group');
+    const tutorialBtn = button('Tutorial', callbacks.onStartTutorial);
+    tutorialBtn.classList.add('rc-tutorial-btn');
+    if (!anyProgress && !state.entry.walkthroughDismissed) {
+      tutorialBtn.dataset.recommended = 'true';
+    }
+    const startBtn = button('Start building', callbacks.onStartBuilding, true);
+    startBtn.classList.add('rc-start-btn');
+    ctaGroup.append(tutorialBtn, startBtn);
+    actionBar.append(summary, ctaGroup);
+
+    node.replaceChildren(welcome, gallerySection, levelSection, actionBar);
+
+    requestAnimationFrame(() => {
+      syncGalleryNav();
+      const selectedCard = gallery.querySelector<HTMLElement>(`.rc-build-card[data-path="${state.activeGoalPath}"]`);
+      if (selectedCard && gallery.scrollWidth > gallery.clientWidth + 2) {
+        selectedCard.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    });
   }
 
-  return { node, update };
+  return {
+    node,
+    update,
+    dispose() {
+      window.removeEventListener('resize', syncGalleryNav);
+    },
+  };
 }
 
 export interface WalkthroughCallbacks {

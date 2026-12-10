@@ -185,9 +185,11 @@ try {
   const craftCard = games.getByRole('link', { name: 'Play Rhythm Craft' });
   const craftArtwork = await craftCard.locator('img').getAttribute('src');
   await craftCard.click();
-  await page.getByRole('heading', { name: 'Choose your rhythm level', exact: true }).waitFor();
-  await page.locator('.rc-level-card[data-preset="uno-1"]').click();
-  await page.locator('.rc-build-card[data-path="house"]').click();
+  await page.getByRole('button', { name: 'Start building', exact: true }).waitFor();
+  const craftWelcomeArt = page.locator('.rc-entry-welcome .arcade-artwork');
+  assert.ok(await craftWelcomeArt.isVisible(), 'Rhythm Craft shows Uno on configurator');
+  assert.equal(await craftWelcomeArt.getAttribute('src'), craftArtwork, 'Rhythm Craft reuses its card image');
+  await page.getByRole('button', { name: 'Start building', exact: true }).click();
   await page.getByRole('button', { name: 'Next puzzle', exact: true }).waitFor();
   const craftForemanArt = page.locator('.rc-hud .arcade-artwork');
   assert.ok(await craftForemanArt.isVisible(), 'Rhythm Craft shows Uno on workspace');

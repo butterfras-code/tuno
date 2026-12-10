@@ -1,7 +1,9 @@
 import { button, el } from '../../shared/ui/components.ts';
 import { renderItemArtwork } from './art/index.ts';
 import {
-  formatPresetRestrictionNotice,
+  craftConfigLabel,
+  effectiveConfigForBuildGoal,
+  formatBuildGoalBoostNotice,
   unsuppliedMissingMaterials,
 } from './config.ts';
 import {
@@ -26,6 +28,7 @@ export interface BuildGoalBarState {
   readonly progress: CraftProgress;
   readonly pathId: CraftPathId;
   readonly config: CraftConfig;
+  readonly synchronizedRound?: boolean;
   readonly lastAward: MaterialCounts | null;
   readonly justBuilt?: WorkshopUpgradeNotice;
 }
@@ -60,10 +63,10 @@ export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
   builtAnnouncement.setAttribute('role', 'status');
   builtAnnouncement.hidden = true;
 
-  const warningEl = el('p', 'rc-goal-warning');
-  warningEl.hidden = true;
+  const noteEl = el('p', 'rc-goal-boost');
+  noteEl.hidden = true;
 
-  summary.append(headRow, titleEl, progressTrack, earnedEl, builtAnnouncement, warningEl);
+  summary.append(headRow, titleEl, progressTrack, earnedEl, builtAnnouncement, noteEl);
 
   const actions = el('div', 'rc-goal-actions');
   let activePathId: CraftPathId = 'house';
@@ -148,10 +151,24 @@ export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
       builtAnnouncement.hidden = true;
     }
 
-    const unsupplied = unsuppliedMissingMaterials(progress, pathId, config);
-    const warnText = formatPresetRestrictionNotice(config.presetId, unsupplied);
-    warningEl.textContent = warnText;
-    warningEl.hidden = !warnText;
+    if (!next) {
+      noteEl.textContent = '';
+      noteEl.hidden = true;
+    } else if (state.synchronizedRound) {
+      const unsupplied = unsuppliedMissingMaterials(progress, pathId, config);
+      const needNames = unsupplied.map(id => materialCatalog.find(m => m.id === id)!.label).join(' & ');
+      noteEl.textContent = unsupplied.length
+        ? `This teacher round (${craftConfigLabel(config)}) omits ${needNames} needed for ${next.name}.`
+        : '';
+      noteEl.dataset.kind = 'round-info';
+      noteEl.hidden = unsupplied.length === 0;
+    } else {
+      const adaptation = effectiveConfigForBuildGoal(config, progress, pathId);
+      const boostText = formatBuildGoalBoostNotice(next.name, adaptation);
+      noteEl.textContent = boostText;
+      noteEl.dataset.kind = 'boost';
+      noteEl.hidden = !boostText;
+    }
   }
 
   return { node, update };
