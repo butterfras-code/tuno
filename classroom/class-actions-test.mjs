@@ -220,6 +220,8 @@ try {
   const exercise = (await state(a)).exercise;
   assert.equal(exercise.preferences.counting.vocabulary, 'syllables');
   await btn(teacher, 'Prepare next').click();
+  assert.equal(await send.locator('.class-action-hint').textContent(), 'Solo practice');
+  assert.equal(await start.locator('.class-action-hint').textContent(), 'Collect submissions');
   await send.click();
   await btn(teacher, 'Send activity').click();
   for (const p of [a, b, c]) {
@@ -238,9 +240,26 @@ try {
   for (const p of [a, b, c])
     assert.equal(await p.locator('[data-counting-style]:checked').inputValue(), convention);
   await teacher.goto(base + '/notes/');
+  assert.equal(await send.locator('.class-action-hint').textContent(), 'Solo practice');
+  assert.equal(await start.locator('.class-action-hint').textContent(), 'Live notes · your range');
+  await reviewProfiles(teacher, 'toolbar-hints');
+  await btn(teacher, 'Choose Notes').click();
+  const notesChooser = teacher.locator('dialog.range-picker-dialog[open]');
+  await btn(notesChooser, 'Clef').click();
+  await btn(notesChooser, 'Bass').click();
+  await notesChooser.locator('[data-preset-id="bass-lines"]').click();
+  await btn(notesChooser, 'Keep this range').click();
   await teacher.getByLabel('Class note range').selectOption('assigned');
+  await btn(teacher, 'Challenge').click();
+  assert.equal(await teacher.getByLabel('Class note range').inputValue(), 'assigned');
+  assert.equal(await send.locator('.class-action-hint').textContent(), 'Solo practice');
+  assert.equal(await start.locator('.class-action-hint').textContent(), 'Collect final scores');
   await send.click();
-  await a.locator('.notes-workspace-header').filter({ hasText: 'Teacher’s range' }).waitFor();
+  await a.locator('.notes-workspace-header').filter({ hasText: 'Teacher’s range · Bass — Lines' }).waitFor();
+  await start.click();
+  await btn(teacher, 'Start round').click();
+  await a.locator('.class-note-round').filter({ hasText: 'Teacher’s range · Bass — Lines' }).waitFor();
+  await btn(teacher, 'Prepare next').click();
   await teacher.getByLabel('Class note range').selectOption('personal');
   await send.click();
   for (const [index, p] of [a, b].entries())

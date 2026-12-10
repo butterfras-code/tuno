@@ -199,7 +199,7 @@ class Connection {
     sessionStorage.removeItem(membership);
     const key = namespace(this.code);
     if (this.role === 'student') localStorage.removeItem('uno234.seat.' + key + this.role);
-    for (const suffix of [this.role, 'draft', 'settings', 'attempt', 'craft']) sessionStorage.removeItem(key + suffix);
+    for (const suffix of [this.role, 'draft', 'settings', 'attempt', 'craft', 'rangePolicy']) sessionStorage.removeItem(key + suffix);
     if (this.state?.classMode) this.state.classMode.paused = false;
     this.emit({ kind: 'ended' });
   }

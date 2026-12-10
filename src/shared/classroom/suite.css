@@ -218,6 +218,29 @@ body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - 3rem); }
 .class-round-results[hidden], body:has(.suite-toolbar) > :is(#app, main)[hidden] { display: none; }
 .class-action-help summary { list-style: none; }
 .class-action-help .suite-menu-body { width: min(22rem, 90vw); }
+.class-action-help .suite-menu-body p { margin: 0; }
+.suite-toolbar .class-launch-action {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  line-height: 1.15;
+  padding: 0.35rem 0.75rem;
+  max-width: 100%;
+  text-align: center;
+}
+.class-action-label { font-weight: 600; }
+.class-action-hint {
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--color-muted);
+}
+.suite-toolbar .control--primary .class-action-hint {
+  color: inherit;
+  opacity: 0.9;
+}
 .suite-menu-body { inset-inline: 0 auto; }
 .class-action-help .suite-menu-body { inset-inline: auto 0; }
 .class-round-results { color: var(--color-ink); }
