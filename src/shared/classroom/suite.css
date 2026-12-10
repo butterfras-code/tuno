@@ -318,3 +318,11 @@ body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - 3rem); }
 
 .class-join-actions { display: grid; justify-items: end; gap: .5rem; }
 .class-join-actions > button.control { border: 0; background: transparent; color: var(--color-accent); text-decoration: underline; min-height: 48px; }
+.class-craft-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .35rem; }
+.class-craft-header h2 { margin: 0; font-size: clamp(1.05rem, 2.2vw, 1.35rem); }
+.class-craft-play { min-height: 44px; padding: .45rem .85rem; }
+.class-craft-blueprint { max-width: 100%; overflow-x: auto; margin-block: .5rem; border-radius: .65rem; }
+.class-craft-blueprint .rc-blueprint-svg { min-width: 560px; width: 100%; height: auto; }
+@media (pointer: coarse) {
+  .class-craft-play { min-height: 48px; }
+}

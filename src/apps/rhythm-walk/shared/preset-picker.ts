@@ -1,6 +1,6 @@
 import { button, el, select, field } from '../../../shared/ui/components.ts';
 import { renderRhythmSymbol, renderRhythmPattern } from './notation.ts';
-import { ingredients } from './generation.ts';
+import { ingredients, type IngredientId } from './generation.ts';
 import type { GenerationSettings } from './generation.ts';
 import { generationLevels, resolveTeachingPreset } from './teaching-presets.ts';
 import { profileFigures, rhythmFigures } from './figures.ts';
@@ -13,6 +13,9 @@ export function rhythmPresetPicker(options: {
   current: () => GenerationSettings;
   choose: (id: string, scope: InstrumentScope) => void;
   customize: () => void;
+  excludeIngredients?: readonly IngredientId[];
+  recommendedId?: string;
+  presetExtras?: (presetId: string) => readonly string[];
 }) {
   const node = el('div', 'rhythm-preset-picker');
   const tabs = el('div', 'rhythm-preset-tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Rhythm preset category');
@@ -57,17 +60,28 @@ export function rhythmPresetPicker(options: {
       const choose = button('', () => { options.choose(preset.id, scope.value as InstrumentScope); render(); list.querySelector<HTMLButtonElement>(`[data-preset-id="${preset.id}"] .rhythm-preset-select`)?.focus(); });
       choose.classList.add('rhythm-preset-select'); choose.disabled = !resolution.supported;
       choose.setAttribute('aria-pressed', String(selected)); choose.setAttribute('aria-label', preset.label);
-      const heading = el('span', 'rhythm-preset-heading'); heading.append(el('strong', '', preset.label), el('span', 'rhythm-preset-check', selected ? '✓' : ''));
+      const heading = el('span', 'rhythm-preset-heading');
+      heading.append(el('strong', '', preset.label));
+      if (options.recommendedId === preset.id) {
+        heading.append(el('span', 'rc-level-badge', 'Good first choice'));
+      }
+      heading.append(el('span', 'rhythm-preset-check', selected ? '✓' : ''));
       const symbols = el('span', 'rhythm-preset-symbols');
       const settings = resolution.supported ? resolution.settings : preset.recommended;
-      const previews = settings.figureProfile ? profileFigures(settings.figureProfile).map(id => ({ label: id, events: rhythmFigures[id].events })) : ingredients.filter(i => settings.ingredients.includes(i.id)).map(i => ({ label: i.label, events: [i.event] }));
+      const excluded = new Set(options.excludeIngredients ?? []);
+      const previews = settings.figureProfile
+        ? profileFigures(settings.figureProfile).map(id => ({ label: id, events: rhythmFigures[id].events }))
+        : ingredients
+            .filter(i => settings.ingredients.includes(i.id) && !excluded.has(i.id))
+            .map(i => ({ label: i.label, events: [i.event] }));
       for (const preview of previews) {
         const symbol = el('span', 'rhythm-preset-symbol'); symbol.title = preview.label;
         symbol.append(preview.events.length === 1 ? renderRhythmSymbol(preview.events[0]!) : renderRhythmPattern(preview.events)); symbols.append(symbol);
       }
       const labels = previews.map(p => p.label).join(', ');
       symbols.setAttribute('aria-label', `Allowed ${preset.source ? 'figures' : 'symbols'}: ${labels}`);
-      const extras = [settings.ties && 'Ties', settings.syncopation && 'Syncopation', settings.allowUnintuitiveNotation && 'Unusual notation'].filter(Boolean);
+      const customExtras = options.presetExtras?.(preset.id) ?? [];
+      const extras = [settings.ties && 'Ties', settings.syncopation && 'Syncopation', settings.allowUnintuitiveNotation && 'Unusual notation', ...customExtras].filter(Boolean);
       const footer = el('span', 'rhythm-preset-meta', [...(settings.meters ?? []), ...extras].join(' · '));
       choose.setAttribute('aria-description', `${labels}. ${footer.textContent}`);
       choose.append(heading, symbols, footer);

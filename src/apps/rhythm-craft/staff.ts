@@ -97,15 +97,15 @@ export function markGeometry(
 
   return {
     ...(ev.dots === 1
-      ? { dot: { x: nx + 14.5, y: STAFF_Y - 4.5, w: 16, h: 18 } }
+      ? { dot: { x: nx + 14.5, y: STAFF_Y - 4.5, w: 22, h: 24 } }
       : {}),
     ...(ev.articulation === 'staccato'
-      ? { articulation: { x: nx, y: isTied ? 66 : 60, w: 18, h: 16 } }
+      ? { articulation: { x: nx, y: isTied ? 66 : 60, w: 22, h: 18 } }
       : ev.articulation === 'accent'
-        ? { articulation: { x: nx, y: isTied ? 68.5 : 63, w: 22, h: 16 } }
+        ? { articulation: { x: nx, y: isTied ? 68.5 : 63, w: 26, h: 18 } }
         : {}),
     ...(ev.dynamic
-      ? { dynamic: { x: nx, y: DYN_Y, w: 28, h: 20 } }
+      ? { dynamic: { x: nx, y: DYN_Y, w: 32, h: 22 } }
       : {}),
   };
 }
@@ -138,8 +138,8 @@ export function tieGeometry(
     depth,
     midX: (x1 + x2) / 2,
     bellyY: y + depth - 1,
-    hitW: Math.max(24, Math.min(84, length * 0.55)),
-    hitH: 16,
+    hitW: Math.max(28, Math.min(88, length * 0.6)),
+    hitH: 20,
     pathD,
   };
 }

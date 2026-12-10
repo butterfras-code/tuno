@@ -171,7 +171,7 @@ try {
   const games = page.getByRole('navigation', {name:'Arcade games'});
   assert.deepEqual(await games.getByRole('heading').allTextContents(), ['Uno Says', 'Hot Dog', 'Yard Guard', 'Mutt Merge', 'Yard Sweeper', 'Rhythm Craft']);
   assert.equal(await games.getByRole('link').count(), 6);
-  for (const [name, start] of [['Uno Says', 'Start game'], ['Hot Dog', 'Start relay'], ['Yard Guard', 'Start game'], ['Yard Sweeper', 'New game'], ['Rhythm Craft', 'New Puzzle']]) {
+  for (const [name, start] of [['Uno Says', 'Start game'], ['Hot Dog', 'Start relay'], ['Yard Guard', 'Start game'], ['Yard Sweeper', 'New game']]) {
     const card = games.getByRole('link', {name:`Play ${name}`});
     const cardArtwork = await card.locator('img').getAttribute('src');
     await card.click();
@@ -182,6 +182,20 @@ try {
     await artwork.evaluate(image => image.decode());
     await page.goBack();
   }
+  const craftCard = games.getByRole('link', { name: 'Play Rhythm Craft' });
+  const craftArtwork = await craftCard.locator('img').getAttribute('src');
+  await craftCard.click();
+  await page.getByRole('button', { name: 'Start building', exact: true }).waitFor();
+  const craftWelcomeArt = page.locator('.rc-entry-welcome .arcade-artwork');
+  assert.ok(await craftWelcomeArt.isVisible(), 'Rhythm Craft shows Uno on configurator');
+  assert.equal(await craftWelcomeArt.getAttribute('src'), craftArtwork, 'Rhythm Craft reuses its card image');
+  await page.getByRole('button', { name: 'Start building', exact: true }).click();
+  await page.getByRole('button', { name: 'Next puzzle', exact: true }).waitFor();
+  const craftForemanArt = page.locator('.rc-hud .arcade-artwork');
+  assert.ok(await craftForemanArt.isVisible(), 'Rhythm Craft shows Uno on workspace');
+  assert.equal(await craftForemanArt.getAttribute('src'), craftArtwork, 'Rhythm Craft reuses its card image');
+  await craftForemanArt.evaluate(image => image.decode());
+  await page.goBack();
   await games.getByRole('link', { name: 'Play Mutt Merge' }).click();
   await page.getByRole('heading', { name: 'Mutt Merge', exact: true }).waitFor();
   await page.getByRole('button', { name: 'New Game', exact: true }).waitFor();
