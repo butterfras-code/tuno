@@ -459,7 +459,7 @@ body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'
 .class-relay-cue { min-height: 3.25rem; }
 .class-relay[data-role=student] .class-relay-beats { font-size: 2rem; line-height: 1.15; }
 .class-relay[data-role=student] .class-relay-pulses { margin-block: .2rem; }
-.class-relay[data-role=student] .activity-prompt { height: clamp(8rem, calc(var(--activity-available, 600px) * .22), 12rem); min-height: 8rem; display: grid; align-items: center; }
+.class-relay[data-role=student] .activity-prompt { height: calc(3.25rem + clamp(8rem, calc(var(--activity-available, 600px) * .22), 12rem)); min-height: 11.25rem; display: grid; grid-template-rows: 3.25rem minmax(0, 1fr); align-items: center; }
 .class-relay[data-role=student] .staff { height: clamp(8rem, calc(var(--activity-available, 600px) * .22), 12rem); }
 .class-relay-placeholder { color: var(--color-muted); }
 .class-relay[data-role=student] .activity-response { min-height: 12rem; padding: .25rem; }
@@ -473,8 +473,19 @@ body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'
 .class-relay[data-role=student] .activity-context > p { grid-column: 1; }
 .class-relay[data-role=student] .class-relay-heading { grid-column: 1 / -1; }
 .class-relay[data-role=student] .class-relay-action { grid-column: 2; grid-row: 2; align-self: center; }
-.class-relay[data-role=student] .class-relay-cue { grid-column: 2; grid-row: 3; min-width: 7rem; }
+.class-relay[data-role=student] .activity-prompt > .class-relay-cue { grid-row: 1; }
+.class-relay[data-role=student] .activity-prompt > :is(.class-staff,.class-relay-placeholder) { grid-row: 2; }
 .class-relay[data-role=student] .activity-context > p { padding-inline-end: .5rem; }
+
+@media (min-width: 64rem) {
+  #home:has(.class-relay[data-role=student]) { max-width: 76rem; }
+  .class-relay[data-role=student] { width: 100%; max-width: 72rem; }
+  .class-relay[data-role=student] .activity-context { display: flex; flex-direction: column; gap: .5rem; }
+  .class-relay[data-role=student] .activity-context > :is(h2,p) { width: 100%; }
+  .class-relay[data-role=student] .class-relay-heading { flex-wrap: wrap; }
+  .class-relay[data-role=student] .class-relay-cue { min-height: 3.25rem; }
+  .class-relay[data-role=student] .activity-task { width: min(100%, 44rem); margin-inline: auto; }
+}
 
 .doghouse { display: grid; gap: .35rem; text-align: center; }
 .doghouse h2, .doghouse p { margin: .2rem 0; }

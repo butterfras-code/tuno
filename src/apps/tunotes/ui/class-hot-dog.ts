@@ -45,13 +45,13 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     }
   }, {submitOnPress: true});
   home.replaceChildren(panel);
-  const frame = activityFrame(panel);
+  const frame = activityFrame(panel, {contextRail: !display});
   status.tabIndex = -1;
   const cue = el('div', 'class-relay-cue'); cue.append(beat, pulses);
   const action = el('div', 'class-relay-action'); action.append(ready);
-  frame.context.append(heading, status, detail, action, cue);
+  frame.context.append(heading, status, detail, action);
   const placeholder = el('p', 'class-relay-placeholder', 'Your note appears here on your turn.');
-  frame.prompt.append(staff, placeholder);
+  frame.prompt.append(cue, staff, placeholder);
   frame.response.append(controls.node);
   const fitWarning = frame.notice;
   frame.feedback.append(roster, practiceHost);

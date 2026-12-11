@@ -2,8 +2,9 @@ import { el } from './components.ts';
 import './activity-frame.css';
 
 /** Layout only: callers own state, timing and the contents of each region. */
-export function activityFrame(node: HTMLElement) {
+export function activityFrame(node: HTMLElement, options: { contextRail?: boolean } = {}) {
   node.classList.add('activity-frame');
+  node.classList.toggle('activity-frame--rail', !!options.contextRail);
   const context = el('div', 'activity-context');
   const task = el('div', 'activity-task');
   const prompt = el('div', 'activity-prompt');
@@ -20,7 +21,9 @@ export function activityFrame(node: HTMLElement) {
   });
   const notice = el('p', 'activity-overflow-warning');
   notice.setAttribute('role', 'status');
-  node.append(context, notice, task, feedback, secondary);
+  const work = el('div', 'activity-work');
+  work.append(notice, task);
+  node.append(context, work, secondary, feedback);
   let frame = 0, disposed = false;
   const measure = () => {
     frame = 0;
@@ -28,7 +31,14 @@ export function activityFrame(node: HTMLElement) {
     const top = node.getBoundingClientRect().top + scrollY;
     const available = Math.max(0, (visualViewport?.height ?? innerHeight) - top - 8);
     node.style.setProperty('--activity-available', `${available}px`);
-    const required = context.getBoundingClientRect().bottom - node.getBoundingClientRect().top + task.offsetHeight;
+    const origin = node.getBoundingClientRect().top;
+    // Prefer prompt above input. Only use lateral space when the intrinsic stack
+    // cannot fit. The warning's own height must not change this fit decision.
+    const taskTop = task.getBoundingClientRect().top - origin - (notice.offsetHeight ? notice.getBoundingClientRect().height + parseFloat(getComputedStyle(notice).marginTop) + parseFloat(getComputedStyle(notice).marginBottom) : 0);
+    const gap = parseFloat(getComputedStyle(task).rowGap) || 0;
+    const stacked = prompt.offsetHeight + response.offsetHeight + gap;
+    node.dataset.taskLayout = taskTop + stacked <= available + 1 ? 'stacked' : 'lateral';
+    const required = taskTop + task.offsetHeight;
     node.dataset.fit = required > available + 1 ? 'overflow' : 'fit';
   };
   const refresh = () => { if (!disposed && !frame) frame = requestAnimationFrame(measure); };

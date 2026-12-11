@@ -31,8 +31,13 @@ The after 1366 capture retains visible keyboard focus on an answer target.
 `shared/ui/activity-frame` supplies intrinsic context/task/prompt/response/feedback
 regions, native details disclosure, available-height measurement below the actual
 shell, a fit result and an overflow notice. It observes region/container changes,
-font readiness and viewport resizing, and cleans up its observers. Container width
-chooses a bounded side-by-side or stacked composition. Content minimums and the
+font readiness and viewport resizing, and cleans up its observers. The prompt/input
+composition prefers a vertical stack. It uses a bounded
+side-by-side fallback only when the measured stack exceeds the height budget and
+the task region itself has enough width. On wide student screens an optional
+context rail places status, readiness and Help to the left, using spare width
+without separating the note and keyboard horizontally. The beat cue stays above
+the note, on the same centerline as the keyboard. Content minimums and the
 measured height budget determine notation height. No transforms or nested vertical
 scroll areas are introduced. Help uses normal page flow, Enter/Space and Escape;
 room identity and existing room controls remain available through the class shell.
@@ -41,8 +46,11 @@ The Hot Dog adapter owns placeholders, turn and beat text, input availability,
 focus recovery, range, Doghouse and all timing. Its controls stay mounted through
 layout changes. Prompt and placeholder reserve the same height. Answer controls
 are inert and invisible off-turn, and locked answers stay out of the tab order.
-The adapter consolidates the former student short-height relay rules. Projector
-and Doghouse retain their distinct content requirements.
+The adapter consolidates the former student short-height relay rules. Both
+Chromebook sizes assert that the response is below the prompt and shares its
+centerline. [Previous side-by-side iteration](previous-side-by-side.png) records
+the review change that motivated the context rail. [Ready-state capture](ready-1366x650.png)
+shows the reserved regions. Projector and Doghouse retain their distinct content requirements.
 
 ## Timed play decision
 

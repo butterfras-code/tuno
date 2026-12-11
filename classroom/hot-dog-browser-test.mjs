@@ -57,6 +57,10 @@ async function layouts(p, state) {
       const regions = await geometry(p);
       assert(regions.prompt.y >= 0);
       assert(regions.response.y >= 0);
+      if (['chromebook','chromebook-short','classroom'].includes(profile.id)) {
+        assert(regions.response.y >= regions.prompt.y + regions.prompt.height, profile.id+' input should sit below prompt');
+        assert(Math.abs((regions.prompt.x + regions.prompt.width/2) - (regions.response.x + regions.response.width/2)) < 1, 'Prompt and input should share a centerline');
+      }
       await p.evaluate(() => {
         if (!window.retainedControls) window.retainedControls = document.querySelector('.answer-input');
         if (window.retainedControls !== document.querySelector('.answer-input')) throw Error('Resize remounted controls');
