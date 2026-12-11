@@ -114,7 +114,7 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
   const badge = el('strong', 'class-answer');
   badge.setAttribute('role', 'status');
   let drawn = -1,
-    lastSend = -Infinity;
+    lastSend = -Infinity, lastProgress = -Infinity;
   function render() {
     const state = room.state!;
     if (state.round !== round || !room.connected) return;
@@ -151,6 +151,14 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
           (state.response ? 'Received by teacher' : 'Sending result…');
         controls.node.hidden = staff.hidden = clock.hidden = true;
         return;
+      }
+      if (!current.paused && performance.now() - lastProgress >= 1000) {
+        room.send('challengeProgress', { round, result: {
+          range: range.source.name + ' · ' + range.source.range.join('–'),
+          correct: challenge.correct, attempts: challenge.attempts, score: challenge.score,
+          qualified: false, end: 'working', activeMs: challenge.activeMs,
+        } });
+        lastProgress = performance.now();
       }
       status.textContent = challenge.last
         ? (challenge.last.correct ? 'Correct' : 'Missed') +

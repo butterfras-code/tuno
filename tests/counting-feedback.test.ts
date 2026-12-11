@@ -54,3 +54,25 @@ test('counting tiers use exact point ratios, including fractional boundaries and
   const omitted = buildCountingPlan(score([{meter:[4,4],notes:[note('whole',{kind:'rest'})]}]), {...defaultCountingPreferences,includeRests:false});
   assert.deepEqual(countingScore(evaluateAnswer(omitted,initializeAnswer(omitted))),{correct:0,total:0,percent:null,bones:null});
 });
+
+
+test('short-note Connect and Rest mistakes survive editing and are corrected only on Check', () => {
+  const p = buildCountingPlan(score([{meter:[4,4], notes:[note('quarter'),note('quarter'),note('quarter'),note('quarter')]}]), defaultCountingPreferences);
+  let answer = initializeAnswer(p);
+  for (const c of p.counts) answer = enterToken(p, answer, c.id, c.expectedToken);
+  const baseline = evaluateAnswer(p, answer), c = p.counts[0]!, u = c.unitId;
+  assert.equal(baseline.duration.verdict, 'not-applicable');
+  answer = toggleUnit(p, answer, c.id, 'durationIndicated');
+  answer = toggleUnit(p, answer, c.id, 'restMarked');
+  answer = enterToken(p, answer, p.counts[1]!.id, p.counts[1]!.expectedToken);
+  assert.deepEqual(JSON.parse(JSON.stringify(answer)).units[u], {restMarked:true, durationIndicated:true});
+  const result = evaluateAnswer(p, answer), summary = countingScore(result);
+  assert.equal(result.duration.items[0]!.verdict, 'incorrect');
+  assert.equal(result.rests.items[0]!.verdict, 'incorrect');
+  assert.equal(summary.correct, countingScore(baseline).correct - 1);
+  assert.equal(summary.total, countingScore(baseline).total + 1);
+  assert.equal(countingProblems(p, result, answer, answer).find(x=>x.dimension==='duration')?.state, 'incorrect');
+  const correction = toggleUnit(p, answer, c.id, 'durationIndicated');
+  assert.equal(countingProblems(p, result, answer, correction).find(x=>x.dimension==='duration')?.state, 'edited');
+  assert.equal(evaluateAnswer(p, correction).duration.verdict, 'not-applicable');
+});

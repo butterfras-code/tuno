@@ -260,7 +260,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
       ? 'Only your screen changes. The projector changes only when you choose Show demo on projector; it opens an independent copy of these settings.'
       : delivery === 'live' ? id === 'practice'
         ? 'Everyone reads the same note from your selected range. Choose Next note to advance.'
-        : id === 'challenge' ? 'Collect each student’s final score. Students use the selected challenge rules.'
+        : id === 'challenge' ? 'Follow live correct and incorrect responses, then review final results.'
         : id === 'rhythm-craft' ? 'One shared puzzle. Collect student completion and accuracy scores.'
         : id === 'hot-dog' ? 'One whole-class relay. Connected, ready students take turns; local player names and inputs do not apply.'
         : 'One exercise for the class. Collect student counts and review responses privately.'
@@ -514,10 +514,12 @@ function teacherToolbar(
         skip.disabled = mode.paused;
         notation.append(el('h3', '', relay.active + ' has Uno'), skip, el('p', 'teacher-on-deck', 'On deck · ' + relay.next));
       }
+      if (relay.championship) notation.append(el('p', '', 'Final three · Championship phase · Doghouse reentry is closed'));
+      if (relay.placements?.length) notation.append(el('p', '', relay.placements.slice(0,3).map((name,i) => (i+1) + '. ' + name).join(' · ')));
       if (relay.phase !== 'over') notation.append(click.control);
       list.replaceChildren(...s.roster!.map(seat => el('li', '', seat.name + ' · ' + (!seat.connected ? 'Disconnected' :
         relay.phase === 'ready' ? relay.ready.includes(seat.name) ? 'Ready' : 'Getting ready' :
-        relay.remaining.includes(seat.name) ? 'Still in' : 'Watching'))));
+        relay.remaining.includes(seat.name) ? 'Active' : relay.pending?.includes(seat.name) ? 'Awaiting reentry' : relay.practicing?.[seat.name] !== undefined ? relay.championship ? 'Practicing · reentry closed' : 'Doghouse practice' : 'Watching'))));
     } else if (mode.collective && mode.mode === 'rhythm-craft' && mode.rhythmCraft?.puzzle) {
       summaryDetail.hidden = true;
       const roster = s.roster!;
@@ -621,12 +623,14 @@ function teacherToolbar(
       list.replaceChildren();
       for (const seat of roster) {
         if (!filters.matches(seat)) continue;
-        const r = seat.response;
+        const r = seat.response ?? seat.progress;
         const detail =
           typeof r === 'string' && p
             ? r + (r === p.answer ? ' · Correct' : ' · Incorrect')
             : r && typeof r === 'object' && 'range' in r
-              ? r.range + ' · ' + r.correct + '/' + r.attempts + ' correct'
+              ? r.range + ' · ' + r.correct + ' correct · ' + (r.attempts - r.correct) + ' incorrect' +
+                (mode.notes?.rules.goal === 'target' ? ' · ' + (r.activeMs / 1000).toFixed(1) + 's elapsed' : '') +
+                (seat.submitted ? ' · ' + (r.end === 'timeout' ? 'Time expired' : 'Complete') : ' · Working')
               : seat.readiness === 'loading' ? 'Loading activity'
                 : seat.readiness === 'choosing-range' ? 'Choosing range'
                 : seat.readiness === 'ready' ? 'Ready'
@@ -634,7 +638,7 @@ function teacherToolbar(
         const rules = mode.notes?.rules;
         const goal = rules?.goal === 'target' && typeof r === 'object' && 'range' in r ? ' · Goal ' + r.correct + '/' + rules.target : '';
         const item = el('li', 'teacher-seat teacher-seat--' + responseStatus(seat, s), seat.name + ' · ' + (seat.connected === false ?
-          (seat.submitted ? detail + ' · ' : '') + 'Disconnected' : detail) + goal);
+          (seat.submitted || seat.progress ? detail + ' · ' : '') + 'Disconnected' : detail) + goal);
         list.append(item);
       }
     }

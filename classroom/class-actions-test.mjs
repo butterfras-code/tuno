@@ -47,7 +47,7 @@ async function seat(range) {
 }
 const state = (p) => p.evaluate(() => window.view);
 // Readiness is a separate presence message, never an answer or score.
-const frames = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem('frames') ?? '[]').filter(frame => frame.action !== 'studentStatus'));
+const frames = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem('frames') ?? '[]').filter(frame => !['studentStatus','challengeProgress'].includes(frame.action)));
 async function fit(p, selector) {
   const box = await p.locator(selector).first().boundingBox();
   assert(box && box.y >= 0 && box.y + box.height <= 768, selector + ' ' + JSON.stringify(box));
@@ -161,6 +161,9 @@ try {
   await fit(a, '.answers');
   await fit(a, shared);
   await shot(a, 'challenge-play');
+  await teacher.waitForFunction(() => view.roster.some(s => s.progress?.attempts === 1));
+  assert.match(await teacher.locator('.teacher-seat').filter({hasText:initial.name}).innerText(), /1 (correct|incorrect)/);
+  await shot(teacher, 'challenge-timed-live');
   const current = (await state(a)).round;
   const afterAnswer = await a.locator(shared).innerHTML();
   await a.reload();
@@ -211,6 +214,8 @@ try {
   await teacher.locator('[data-save-counting]').click();
   await teacher.getByRole('link', { name: 'Practice', exact: true }).click();
   await start();
+  await a.locator('.count-slot').last().focus();
+  await a.keyboard.press('c');
   await btn(a, 'Submit').click();
   await btn(teacher, initial.name + ' · × Incorrect').click();
   await btn(teacher, 'Show on projector').click();
@@ -255,6 +260,30 @@ try {
   await send();
   for (const [index, p] of [a, b].entries())
     await p.locator('.notes-workspace-header').filter({ hasText: ranges[index].source.name }).waitFor();
+  await btn(teacher, 'Change exercise').click();
+  await btn(teacher, 'Goal').click();
+  await teacher.getByLabel('Correct notes', {exact:true}).fill('2');
+  await start();
+  await a.locator('.class-staff .notehead').waitFor();
+  const correctAnswer = async () => {
+    const transform = await a.locator('.class-staff .notehead').getAttribute('transform');
+    const y = Number(transform.match(/translate\(\S+ (\S+)\)/)[1]);
+    // Personal clarinet range uses treble clef and natural notes.
+    const letter = 'CDEFGAB'[(30 + Math.round((140-y)/10)) % 7];
+    await a.keyboard.press(letter);
+  };
+  await correctAnswer();
+  await teacher.waitForFunction(() => view.roster.some(s => s.progress?.correct === 1));
+  const row = teacher.locator('.teacher-seat').filter({hasText:initial.name});
+  assert.match(await row.innerText(), /1 correct · 0 incorrect.*s elapsed.*Goal 1\/2/);
+  await shot(teacher, 'challenge-target-live');
+  await correctAnswer();
+  await a.getByText(/Received by teacher/).waitFor();
+  assert.match(await row.innerText(), /2 correct · 0 incorrect.*s elapsed · Complete.*Goal 2\/2/);
+  const final = (await state(teacher)).roster.find(s=>s.name===initial.name).response;
+  await a.waitForTimeout(1200);
+  assert.deepEqual((await state(teacher)).roster.find(s=>s.name===initial.name).response, final);
+  await shot(teacher, 'challenge-target-final');
   assert.deepEqual(errors, []);
   console.log('Class actions rehearsal passed.');
 } finally {

@@ -26,7 +26,7 @@ export function countingProblems(plan: CountingPlan, result: CountingEvaluation 
     if (item.verdict === 'correct' && !edited) return [];
     const unit = plan.units.find(u => u.id === item.id);
     const missing = dimension === 'tokens' ? !checked.counts[item.id as CountId]
-      : dimension === 'duration' || unit?.expectedRest;
+      : dimension === 'duration' ? unit?.durationApplicable : unit?.expectedRest;
     const state = edited ? 'edited' : missing ? 'missing' : 'incorrect';
     const name = dimension === 'tokens' ? 'Count' : dimension === 'rests' ? 'Rest' : 'Connect';
     const message = edited ? `${name}: edited, awaiting check.` : dimension === 'tokens'

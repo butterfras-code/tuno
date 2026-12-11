@@ -97,11 +97,8 @@ function validateAnswer(plan, answer) {
     requireValue(answer.counts[c.id] === '' || palettes[c.measure].includes(answer.counts[c.id]));
   for (const u of plan.units) {
     const flags = record(answer.units[u.id], ['restMarked', 'durationIndicated']);
-    for (const [key, allowed] of [
-      ['restMarked', u.restApplicable],
-      ['durationIndicated', u.durationApplicable],
-    ]) {
-      requireValue(flags[key] === false || (allowed && flags[key] === true));
+    for (const key of ['restMarked', 'durationIndicated']) {
+      requireValue(typeof flags[key] === 'boolean');
     }
   }
 }
@@ -154,6 +151,7 @@ export class Room {
     }
     return this.query('SELECT name, answer, revision FROM seats ORDER BY name').map(({ name, answer, revision }) => {
       const seat = { name, connected: online.has(name), readiness: online.get(name), submitted: answer === null ? 0 : 1 };
+      if (s.challengeProgress?.round === s.round) seat.progress = s.challengeProgress.students[name];
       if (answer && s.collective) seat.response = JSON.parse(answer);
       if (answer && s.exercise) {
         const plan = this.countingPlan(s);
@@ -312,7 +310,7 @@ export class Room {
         this.broadcast(s, () => true);
         return;
       }
-      if (a.role === 'student' && ['noteAnswer','challengeResult'].includes(cmd.action)) {
+      if (a.role === 'student' && ['noteAnswer','challengeResult','challengeProgress'].includes(cmd.action)) {
         requireValue(s.collective && !s.paused);
         let response = cmd.answer;
         if (cmd.action === 'noteAnswer') {
@@ -323,7 +321,26 @@ export class Room {
           requireValue(typeof response.range === 'string' && response.range.length <= 240 &&
             Number.isSafeInteger(response.attempts) && Number.isSafeInteger(response.correct) &&
             response.correct >= 0 && response.correct <= response.attempts && Number.isFinite(response.score) &&
-            Number.isFinite(response.activeMs) && typeof response.qualified === 'boolean' && ['completed','timeout'].includes(response.end));
+            Number.isFinite(response.activeMs) && response.activeMs >= 0 && response.activeMs <= lifetime && typeof response.qualified === 'boolean' &&
+            (cmd.action === 'challengeProgress' ? response.end === 'working' : ['completed','timeout'].includes(response.end)));
+        }
+        if (cmd.action !== 'noteAnswer') {
+          const accepted = this.query('SELECT answer FROM seats WHERE name=?', a.name)[0];
+          if (accepted?.answer) {
+            // Retry the acknowledgement if the original final-result broadcast was lost.
+            if (cmd.action === 'challengeResult') this.broadcast(s, other => other.role === 'teacher' || other.name === a.name);
+            return; // Final snapshots are immutable, including after reconnect.
+          }
+          if (s.challengeProgress?.round !== s.round) s.challengeProgress = {round: s.round, students: {}};
+          const previous = s.challengeProgress.students[a.name];
+          if (previous && (response.attempts < previous.attempts || response.correct < previous.correct ||
+            response.attempts - response.correct < previous.attempts - previous.correct || response.activeMs < previous.activeMs)) return;
+          if (cmd.action === 'challengeProgress') {
+            s.challengeProgress.students[a.name] = response;
+            this.save(s);
+            this.broadcast(s, other => other.role === 'teacher');
+            return;
+          }
         }
         this.query('UPDATE seats SET answer=? WHERE name=? AND answer IS NULL', JSON.stringify(response), a.name);
         this.broadcast(s, other => other.role === 'teacher' || other.name === a.name);
