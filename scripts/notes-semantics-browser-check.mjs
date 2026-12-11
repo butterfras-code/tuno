@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { viewportProfiles } from './viewport-profiles.mjs';
+import { viewportProfiles, primaryViewports } from './viewport-profiles.mjs';
 const engine = process.env.TUNO_BROWSER ?? 'chromium';
 const browser = await ({chromium, firefox})[engine].launch();
 const host = await hostBuild();
@@ -31,6 +31,17 @@ try {
   await page.waitForFunction(name=>[...document.querySelectorAll('.focus-navigation button')].some(b=>b.textContent===name&&b.getAttribute('aria-pressed')==='true'),name);
   const relation=await b.evaluate(b=>({id:b.getAttribute('aria-controls'),valid:b.getAttribute('aria-controls').split(/\s+/).every(id=>!!document.getElementById(id))}));
   assert.equal(relation.valid,true);
+  if(name==='Multi Player') {
+   await mkdir('dist/validation/notes-semantics',{recursive:true});
+   for(const profile of primaryViewports) {
+    await page.setViewportSize(profile.viewport);
+    const layout=await page.locator('#notes-multi-player .multiplayer-setup').evaluate(n=>getComputedStyle(n).display);
+    assert.equal(layout,'grid','The renamed panel retains its existing setup layout');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Multiplayer fits '+profile.id);
+    await page.screenshot({path:`dist/validation/notes-semantics/${engine}-multiplayer-${profile.id}.png`,fullPage:true});
+   }
+   await page.setViewportSize({width:1280,height:720});
+  }
  }
  const choose=page.getByRole('button',{name:'Choose Notes',exact:true});
  assert.equal(await choose.getAttribute('aria-selected'),null);

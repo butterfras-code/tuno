@@ -515,7 +515,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   #notes-practice .answer { grid-column: var(--answer-compact-column) !important; }
 }
 
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .adjust-range { min-height: 44px; padding: 8px 12px; font-size: 14px; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .adjust-range { min-height: 44px; padding: 8px 12px; font-size: 14px; }
 
 /* Activity setup groups the chosen notes and Uno in one compact preview. */
 :is(#notes-practice,#notes-challenge):has(.practice-view[data-screen='setup']):not(:has(.preset-setup.is-editing)) {
@@ -523,35 +523,35 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 }
 .practice-view[data-screen='setup']:has(.activity-setup) { display: block; min-height: 0; }
 .practice-view[data-screen='setup']:has(.activity-setup) > .practice-companion { display: none; }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup { max-width: none; }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup > h2 { min-height: 0; padding-right: 0; }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-picker--separate {
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup { max-width: none; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup > h2 { min-height: 0; padding-right: 0; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-picker--separate {
   display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; max-width: none;
 }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-picker--separate > .setting-label { display: none; }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-selection-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-selection-actions > .control { width: auto; max-width: none; white-space: nowrap; }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-name { font: 700 18px/1.4 var(--font-heading); overflow-wrap: anywhere; }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-picker--separate > .control { width: auto; max-width: none; white-space: nowrap; }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-preview-scene {
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-picker--separate > .setting-label { display: none; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-selection-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-selection-actions > .control { width: auto; max-width: none; white-space: nowrap; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-name { font: 700 18px/1.4 var(--font-heading); overflow-wrap: anywhere; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-picker--separate > .control { width: auto; max-width: none; white-space: nowrap; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-preview-scene {
   display: grid; grid-template-columns: minmax(0,1fr) 200px; align-items: end; gap: 24px; max-width: none; margin-top: 20px;
 }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-preview-scene .preset-preview { max-width: none; margin-top: 0; gap: 24px; }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-preview-scene .endpoint-staff { max-height: 130px; }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-preview-scene output { font-size: 22px; }
-:is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-preview-companion .uno { display: block; width: 200px; height: 180px; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-preview-scene .preset-preview { max-width: none; margin-top: 0; gap: 24px; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-preview-scene .endpoint-staff { max-height: 130px; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-preview-scene output { font-size: 22px; }
+:is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-preview-companion .uno { display: block; width: 200px; height: 180px; }
 @media (max-width: 1000px) {
-  :is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-preview-scene { grid-template-columns: minmax(0,1fr) 160px; gap: 16px; }
-  :is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-preview-companion .uno { width: 160px; height: 160px; }
+  :is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-preview-scene { grid-template-columns: minmax(0,1fr) 160px; gap: 16px; }
+  :is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-preview-companion .uno { width: 160px; height: 160px; }
 }
 @media (max-width: 600px) {
-  :is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-picker--separate { grid-template-columns: minmax(0,1fr); gap: 8px; }
-  :is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-picker--separate > .control { justify-self: start; }
-  :is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-preview-scene { display: block; position: relative; margin-top: 16px; }
-  :is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-preview-scene .preset-preview { gap: 16px; }
-  :is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-preview-companion { position: absolute; top: 100%; right: 0; }
-  :is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-preview-companion .uno { width: 96px; height: 96px; }
-  :is(#notes-practice,#notes-challenge,#notes-multi\ player) .activity-setup .preset-overview > [id$='preset-summary'] { max-width: calc(100% - 108px); min-height: 96px; }
+  :is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-picker--separate { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  :is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-picker--separate > .control { justify-self: start; }
+  :is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-preview-scene { display: block; position: relative; margin-top: 16px; }
+  :is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-preview-scene .preset-preview { gap: 16px; }
+  :is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-preview-companion { position: absolute; top: 100%; right: 0; }
+  :is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-preview-companion .uno { width: 96px; height: 96px; }
+  :is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .preset-overview > [id$='preset-summary'] { max-width: calc(100% - 108px); min-height: 96px; }
 }
 
 /* Custom range editing occupies the activity surface, with a separate action bar. */
@@ -642,7 +642,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 }
 
 /* Challenge and Multiplayer use the same bounded activity surface as Practice. */
-#notes-challenge, #notes-multi\ player { height: clamp(520px, calc(100dvh - 180px), 680px); padding: 28px; overflow: auto; scrollbar-gutter: stable; border-radius: 28px; background: var(--color-surface); }
+#notes-challenge, #notes-multi-player { height: clamp(520px, calc(100dvh - 180px), 680px); padding: 28px; overflow: auto; scrollbar-gutter: stable; border-radius: 28px; background: var(--color-surface); }
 #notes-challenge .practice-view { min-height: 100%; margin: 0; align-items: start; grid-template-columns: minmax(0,1fr) 170px; gap: 24px; }
 #notes-challenge .practice-view.challenge-active { grid-template-columns: minmax(0,1fr); }
 #notes-challenge .practice-companion { align-self: center; }
@@ -662,8 +662,8 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .challenge-advanced .muted { font-size: 13px; }
 .challenge-advanced-fields .setting { margin-top: 0; }
 
-#notes-multi\ player .multiplayer-view { margin: 0; min-height: 100%; }
-#notes-multi\ player .multiplayer-setup { display: grid; grid-template-columns: 260px minmax(0,1fr); align-items: start; gap: 12px 20px; max-width: none; }
+#notes-multi-player .multiplayer-view { margin: 0; min-height: 100%; }
+#notes-multi-player .multiplayer-setup { display: grid; grid-template-columns: 260px minmax(0,1fr); align-items: start; gap: 12px 20px; max-width: none; }
 .multiplayer-roster-section { min-width: 0; min-height: 0; overflow-y: auto; }
 .multiplayer-round-setup h3 { margin: 0 0 10px; font-size: 18px; }
 .multiplayer-roster { display: grid; align-content: start; padding-right: 4px; }
@@ -674,34 +674,34 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .multiplayer-round-setup .challenge-settings { margin-top: 16px; }
 .multiplayer-round-setup .challenge-settings legend { font-size: 16px; }
 .multiplayer-round-setup .muted { font-size: 14px; }
-#notes-multi\ player .multiplayer-round, #notes-multi\ player .multiplayer-result { min-height: 100%; }
-#notes-multi\ player .multiplayer-result h2 { margin-top: 0; }
-#notes-multi\ player .multiplayer-board { max-height: 350px; overflow-y: auto; }
-#notes-multi\ player .multiplayer-round-header h2 { margin: 0; }
-#notes-multi\ player .multiplayer-round:not(.multiplayer-round--head-to-head) .multiplayer-panel { min-height: 490px; }
-#notes-multi\ player .multiplayer-round--head-to-head { min-height: 0; }
+#notes-multi-player .multiplayer-round, #notes-multi-player .multiplayer-result { min-height: 100%; }
+#notes-multi-player .multiplayer-result h2 { margin-top: 0; }
+#notes-multi-player .multiplayer-board { max-height: 350px; overflow-y: auto; }
+#notes-multi-player .multiplayer-round-header h2 { margin: 0; }
+#notes-multi-player .multiplayer-round:not(.multiplayer-round--head-to-head) .multiplayer-panel { min-height: 490px; }
+#notes-multi-player .multiplayer-round--head-to-head { min-height: 0; }
 .multiplayer-setup:has(.preset-setup.is-editing) { display: block !important; }
 .multiplayer-setup:has(.preset-setup.is-editing) .multiplayer-editor { padding: 0; overflow: visible; border: 0; background: transparent; }
-#notes-multi\ player .multiplayer-setup:has(.preset-setup.is-editing) .custom-editor { height: calc(clamp(520px, calc(100dvh - 180px), 680px) - 56px); max-height: none; }
+#notes-multi-player .multiplayer-setup:has(.preset-setup.is-editing) .custom-editor { height: calc(clamp(520px, calc(100dvh - 180px), 680px) - 56px); max-height: none; }
 #notes-challenge .practice-view:has(.preset-setup.is-editing) { display: block; min-height: 0; }
 #notes-challenge .practice-setup:has(.preset-setup.is-editing) { display: block; }
-#notes-challenge:has(.preset-setup.is-editing), #notes-multi\ player:has(.preset-setup.is-editing) { overflow: hidden; }
+#notes-challenge:has(.preset-setup.is-editing), #notes-multi-player:has(.preset-setup.is-editing) { overflow: hidden; }
 #notes-challenge .custom-editor { height: calc(clamp(520px, calc(100dvh - 180px), 680px) - 56px); max-height: none; }
 @media (max-width: 760px) {
-  #notes-challenge, #notes-multi\ player { height: auto; min-height: calc(100svh - 230px); padding: 16px 12px; overflow: visible; scrollbar-gutter: auto; border-radius: 20px; }
+  #notes-challenge, #notes-multi-player { height: auto; min-height: calc(100svh - 230px); padding: 16px 12px; overflow: visible; scrollbar-gutter: auto; border-radius: 20px; }
   #notes-challenge .practice-view { position: relative; display: block; min-height: 0; }
   #notes-challenge .practice-companion { position: absolute; top: 0; right: 0; width: 72px; }
   #notes-challenge .practice-companion .uno { width: 72px; height: 72px; }
   #notes-challenge .practice-stage h2 { padding-right: 76px; min-height: 56px; font-size: 21px; }
   #notes-challenge .challenge-scene { min-height: 400px; }
-  #notes-multi\ player .multiplayer-setup { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; height: auto; gap: 16px; }
+  #notes-multi-player .multiplayer-setup { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; height: auto; gap: 16px; }
   .multiplayer-roster-section { overflow: visible; }
   .multiplayer-roster { display: flex; flex-wrap: nowrap; max-height: none; overflow-x: auto; overflow-y: hidden; }
   .multiplayer-slot { width: auto; flex: none; }
   .multiplayer-player-tab { max-width: 150px; }
 
-  #notes-challenge .custom-editor, #notes-multi\ player .multiplayer-setup:has(.preset-setup.is-editing) .custom-editor { height: max(470px, calc(100dvh - 264px)); }
-  #notes-challenge:has(.preset-setup.is-editing), #notes-multi\ player:has(.preset-setup.is-editing) { min-height: 0; }
+  #notes-challenge .custom-editor, #notes-multi-player .multiplayer-setup:has(.preset-setup.is-editing) .custom-editor { height: max(470px, calc(100dvh - 264px)); }
+  #notes-challenge:has(.preset-setup.is-editing), #notes-multi-player:has(.preset-setup.is-editing) { min-height: 0; }
 }
 
 /* Setup layout is shared; activity-specific geometry applies only during play. */
@@ -718,17 +718,17 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   :is(#notes-practice,#notes-challenge):has(.practice-view[data-screen='setup']):not(:has(.preset-setup.is-editing)) { padding: 16px 12px; }
 }
 
-#notes-multi\ player:has(.multiplayer-setup:not([hidden])):not(:has(.preset-setup.is-editing)) { height: auto; min-height: 0; overflow: visible; scrollbar-gutter: auto; }
+#notes-multi-player:has(.multiplayer-setup:not([hidden])):not(:has(.preset-setup.is-editing)) { height: auto; min-height: 0; overflow: visible; scrollbar-gutter: auto; }
 .multiplayer-setup > .activity-setup { min-width: 0; width: 100%; }
-#notes-multi\ player .activity-setup .preset-preview-scene { grid-template-columns: minmax(0,1fr) 160px; gap: 16px; }
-#notes-multi\ player .activity-setup .preset-preview-companion .uno { width: 160px; height: 160px; }
+#notes-multi-player .activity-setup .preset-preview-scene { grid-template-columns: minmax(0,1fr) 160px; gap: 16px; }
+#notes-multi-player .activity-setup .preset-preview-companion .uno { width: 160px; height: 160px; }
 .multiplayer-setup .feedback:empty { display: none; }
 .multiplayer-setup .multiplayer-round-setup { min-width: 0; border: 0; padding: 0; }
 @media (max-width: 1000px) {
-  #notes-multi\ player .activity-setup .preset-preview-scene { display: block; position: relative; }
-  #notes-multi\ player .activity-setup .preset-preview-companion { position: absolute; top: 100%; right: 0; }
-  #notes-multi\ player .activity-setup .preset-preview-companion .uno { width: 96px; height: 96px; }
-  #notes-multi\ player .activity-setup .preset-overview > [id$='preset-summary'] { max-width: calc(100% - 108px); min-height: 96px; }
+  #notes-multi-player .activity-setup .preset-preview-scene { display: block; position: relative; }
+  #notes-multi-player .activity-setup .preset-preview-companion { position: absolute; top: 100%; right: 0; }
+  #notes-multi-player .activity-setup .preset-preview-companion .uno { width: 96px; height: 96px; }
+  #notes-multi-player .activity-setup .preset-overview > [id$='preset-summary'] { max-width: calc(100% - 108px); min-height: 96px; }
 }
 
 .multiplayer-roster :is(.multiplayer-edit,.multiplayer-delete) { flex: none; width: 44px; padding: 0; justify-content: center; }
@@ -1163,7 +1163,7 @@ html[data-theme='wonderland'] .result-uno[data-pose='rest'] { background-image: 
 .multiplayer-result-row p { font-size: 14px; }
 .multiplayer-result-value { font-size: 26px; }
 .multiplayer-result-winner { border: 2px solid var(--color-accent); padding: 15px; }
-#notes-multi\ player .multiplayer-board { max-height: none; overflow: visible; }
+#notes-multi-player .multiplayer-board { max-height: none; overflow: visible; }
 
 /* Every mode shares the same score, reward, metrics and next-action hierarchy. */
 .challenge-scene[data-phase='finished'] { min-height: 0; margin: 0; border: 0; overflow: visible; }
@@ -1270,7 +1270,7 @@ html[data-theme='wonderland'] .result-uno[data-pose='rest'] { background-image: 
 
 /* The compact thirds arrangement is for phones; desktop shares the other modes' full-width setup. */
 @media (min-width: 761px) {
-  #notes-multi\ player .multiplayer-setup { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  #notes-multi-player .multiplayer-setup { grid-template-columns: minmax(0,1fr); gap: 16px; }
   .multiplayer-roster-section { display: flex; align-items: center; gap: 16px; overflow: visible; }
   .multiplayer-roster-section .multiplayer-roster { flex: 1; max-width: 360px; }
   .multiplayer-setup .practice-layout .activity-setup-toolbar { grid-template-columns: minmax(0,180px) minmax(0,220px) minmax(0,1fr) minmax(0,180px); }
