@@ -87,7 +87,10 @@ try {
   const pass = async () => {
     const r=await state();
     const active = (await Promise.all(students.map(async p=>[p,await p.evaluate(()=>window.view.name)]))).find(([,name])=>name===r.active)[0];
-    await active.waitForFunction(()=>window.view.classMode.relay.note && Date.now() >= window.view.classMode.relay.opens);
+    await active.waitForFunction(()=> {
+      const r = window.view.classMode.relay;
+      return r.phase === 'playing' && r.confirmed && r.note && Date.now() >= r.opens;
+    });
     await active.evaluate(()=> {
       const s=window.view,r=s.classMode.relay,n=r.note.pitch;
       window.socket.send(JSON.stringify({action:'relayAnswer',round:s.round,turn:r.turn,elapsed:Date.now()-r.opens,answer:n.letter+(n.accidental===1?'♯':n.accidental===-1?'♭':'')}));
