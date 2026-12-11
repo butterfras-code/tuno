@@ -10,7 +10,7 @@ Tuner, Tone and Tempo share the tUno PWA (manifest identity `/`, start URL `/tun
 
 An initial online visit is required. Each tool reports **Offline ready** only when its controlling worker confirms the expected app identity, content version and complete essential cache. Installation alone is not an offline-readiness guarantee. Cache removal or device policy can require another online visit. Core practice, fonts and artwork need no remote runtime assets.
 
-Workers atomically cache resources against generated SHA-256 integrity values. Cache names include application ID, registration scope and version. Each worker deletes only its own obsolete caches. Updates wait for all existing controlled tabs to close; there is no forced reload or `skipWaiting`. Missing or failed cache preparation remains explicit. Development builds disable offline preparation.
+Workers atomically cache resources against generated SHA-256 integrity values. Cache names include application ID, registration scope and version. Each worker deletes only its own obsolete caches. Updates activate in the background using `skipWaiting` and `clients.claim` without forcing active pages to reload. Online requests use network-first serving with a verified cached fallback; see [hosting](hosting.md#offline-updates). Missing or failed cache preparation remains explicit. Development builds disable offline preparation.
 
 The suite worker caches the launcher, Tone/Tempo aliases and rhythm resources so the launcher remains useful offline. Directory workers retain their own caches and verification. The old root worker remains as a retirement path for older installations. Legacy rhythm URLs still load the canonical assets. See [hosting](hosting.md) for migration details.
 
@@ -71,6 +71,16 @@ Regression checks: `tests/tunotes-storage.test.ts` and `scripts/notes-storage-br
 `ui/preset-picker.ts` owns the modal Clef/Instrument → selection → level flow. `ui/range-editor.ts` maps SVG coordinates and keyboard steps to explicit written endpoints; `ui/custom-configurator.ts` coordinates linked endpoint clefs, explicit available clefs, independent modifiers and derived ledger descriptions. These controls use the existing staff renderer and theme tokens.
 
 New Custom definitions use `editorVersion: 2`. Normalization unions enabled modifier spellings, intersects inclusive chromatic endpoints and written positions, assigns each pitch to its most readable enabled clef, then applies Lines/Spaces. `clefForPitch` is shared by normalization, summaries and practice rendering. Disabling Key removes its signature but retains the saved key choice. This editor originally introduced backup schema 2 under `tunotes:data:v1`. Current backups use schema 7 and transactional storage as described above; supported older backups migrate on a copy, preserving legacy range policies. New comparison fingerprints append versioned clef/modifier identity. Older custom definitions retain their semantics until opened in the graphical editor, which converts their effective clipped extent to endpoints.
+
+## Arcade and Class Mode
+
+The launcher and `/arcade/` are built by `scripts/suite-build.mjs` from `src/site/`. The six game routes in `src/shared/classroom/activities.ts` select views in the existing tuNotes and Uno234 bundles; games have no separate installation or Worker. See the [game map](../README.md#games-and-class-mode) for URLs and browser checks.
+
+Class Mode adds a networked teacher/student/projector session across the suite. `src/shared/classroom/suite.ts` coordinates activity launches and role views, while `connection.ts` owns browser credentials, seat recovery and WebSockets. App-specific class views remain with tuNotes and Uno234. The activity registry separates Arcade availability from class support; Rhythm Craft currently appears only in the Arcade registry.
+
+Pages serves the UI; `classroom/worker.js` handles `/class-api/*` using the SQLite-backed `ROOMS` Durable Object binding. Rooms retain launch/round state, role credentials, roster, responses, pause state and relay deadlines until ended or expired. Solo activity execution remains local; live coordination requires connectivity and is not an offline feature. See the [classroom guide](../classroom/README.md) for retention, limits and protocol details.
+
+For local integration, build the site and run Wrangler from `classroom/` to serve both assets and the emulated backend on port 8787. The ordinary port-5173 dev server serves only client files. Separate browser contexts model separate student identities. Classroom rehearsals are additional to the root static-app verification matrix; the [local guide](../classroom/README.md#run-locally) is the canonical setup and test recipe.
 
 ## Activity sharing
 

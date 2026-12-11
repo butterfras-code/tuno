@@ -16,18 +16,34 @@ Class Mode uses the existing Worker route, SQLite binding, and room expiry. The 
 
 ## Run locally
 
-Use the repository’s pinned Node 24 version. From the repository root:
+Use Node 24.22.1 or a newer patched Node 24 release, as pinned by the root `.nvmrc`. Run these commands from the repository root. Stop any `npm run dev` process first: the dev server and production build both own `dist/`.
 
 ```sh
+node --version
 npm ci
 npm run build
 npm ci --prefix classroom
 npm --prefix classroom run dev
 ```
 
-Open `http://localhost:8787/rhythm/`. Wrangler serves the built Pages files and emulates the Worker and SQLite Durable Objects on the same origin. Rebuild after changing client code. Use independent browser profiles to represent different students. Tabs in one profile share a student seat. Refresh the original host tab to recover controls. A projector link carries a read-only credential in its fragment. Give students the join link.
+Open <http://localhost:8787/> and select **Start class**, or open <http://localhost:8787/class/> directly. Students and projectors enter at <http://localhost:8787/join/>. For the rhythm-specific room flow, start at <http://localhost:8787/rhythm/>. Play Time is at <http://localhost:8787/arcade/>.
 
-With Wrangler running, execute the integration check from the root:
+Wrangler serves `dist/hosted/` and emulates `classroom/worker.js`, its WebSockets and SQLite-backed `ROOMS` Durable Objects on one origin. The separate `classroom/package-lock.json` pins Wrangler; root `npm ci` alone does not install it. Local emulation needs no Cloudflare login, API token, remote database or deployment. `npm run dev` on port 5173 serves only client files and cannot create or join working rooms.
+
+Keep every participant on the same hostname and port. In particular, do not mix `localhost:8787` with `127.0.0.1:8787` or the client-only port 5173: API calls are relative to the page origin, and browser credentials/storage belong to that origin.
+
+### Teacher, students and projector
+
+1. Create a room in the teacher browser and keep that tab open. Refresh the original tab to recover teacher controls.
+2. Join with the code or student join link in a separate browser profile or Playwright `browser.newContext()` for each student. Tabs in one profile/context share local storage and reuse a student seat; opening more tabs does not emulate more students.
+3. In another context, open `/join/`, enter the code and choose **Projector**, or use **Open projector** on the teacher device. A projector link carries a read-only credential in its fragment; give students the student join link.
+4. Configure an activity privately, then send or start it with the class. Exercise **Eyes up**, resume, reconnect and end-round behavior when changing classroom flows. For a Class Hot Dog relay, join at least two students and confirm readiness before starting.
+
+Wrangler watches Worker changes. Client changes require another `npm run build`, then a refresh of the Wrangler-served pages. A rebuild replaces `dist/`, including validation artifacts; preserve screenshots/reports first if needed. Do not leave `npm run dev` rebuilding the same directory alongside this workflow.
+
+### Classroom integration checks
+
+Keep Wrangler running in one terminal. In another, from the root:
 
 ```sh
 npx playwright install chromium
@@ -35,11 +51,37 @@ node classroom/browser-test.mjs
 node classroom/suite-browser-test.mjs
 node classroom/class-actions-test.mjs
 node classroom/refinement-test.mjs
+node classroom/hot-dog-browser-test.mjs
 ```
 
-The suite rehearsal checks independent browser profiles, the three range launches, Eyes up, reconnects, and live projection. Its screenshots are written to `screenshots/class-mode/`.
+Run the relevant rehearsals for the changed flow. These scripts use Chromium and an already-running classroom server; they are separate from root `npm run check`, `npm run test:browser` and `npm run verify`. Root browser checks cover solo games and static suite behavior, not the live Worker integration.
 
-Set `CLASSROOM_URL` to test another local port. The check exercises two rounds, role permissions, closed and stale submissions, draft recovery, display snapshots, the timer, responsive layouts and cached solo practice. Screenshots go under `dist/validation/classroom/`.
+| Rehearsal | Coverage | Screenshots |
+| --- | --- | --- |
+| `browser-test.mjs` | Uno234 rounds, permissions, stale/closed submissions, timer, projection, responsive layouts and offline solo practice | `dist/validation/classroom/` |
+| `suite-browser-test.mjs` | Suite launches, student ranges, Yard Guard, pause/resume, reconnects and live projection | `screenshots/class-mode/` |
+| `class-actions-test.mjs` | Practice/Challenge and rhythm rounds, independent sends, teacher/student ranges and responsive states | `screenshots/class-actions/` |
+| `refinement-test.mjs` | Two-student flow, projector join, presence, private preparation, resubmission and finishing after class | `screenshots/class-refinements/` |
+| `hot-dog-browser-test.mjs` | Live Hot Dog relay, turn handoffs, projector, audio controls, pause and rematch | `dist/validation/class-hot-dog/` |
+
+For another local port, start Wrangler with `npm --prefix classroom run dev -- --port 8788`, then prefix each rehearsal command with `CLASSROOM_URL=http://localhost:8788`. Keep participant pages on that origin too. The revision-checked `submission-smoke.mjs` command below is for deployed builds; the local dev command does not set `CLASSROOM_REVISION`.
+
+### Troubleshooting local emulation
+
+- **Room creation or join fails on port 5173:** use the Wrangler origin on 8787. The static dev server has no `/class-api/*` service.
+- **Wrangler is missing or assets are missing:** run `npm ci --prefix classroom` and `npm run build` from the root, then start Wrangler again.
+- **Client edits are absent:** rebuild and refresh; Wrangler serves the built output, not TypeScript source. Reopening online fetches current assets; keep all test participants on the same origin.
+- **Two students appear as one:** use separate profiles or browser contexts, not additional tabs in the same profile.
+- **Need a fresh room:** end the room and create a new one. Wrangler persists emulated state under `classroom/.wrangler/state/` by default; restarting the process alone is not a reset. To reset all local rooms, stop Wrangler and remove only that generated local state directory, then restart.
+
+## Implementation map
+
+- `src/shared/classroom/activities.ts`: Arcade routes and supported class activity registry. Rhythm Craft is an Arcade game but is not a class activity.
+- `src/shared/classroom/suite.ts`: suite-level teacher/student/projector UI, private preparation and activity launches.
+- `src/shared/classroom/connection.ts`: credentials, browser seat recovery, relative API requests, role-specific WebSockets and reconnection.
+- `src/apps/tunotes/ui/class-*.ts`: note rounds, range selection, waiting practice and Class Hot Dog UI.
+- `src/apps/rhythm-walk/classroom*.ts`: rhythm classroom entry, teacher controls and score presentation.
+- `classroom/worker.js`: room protocol, role authorization, durable storage, alarms and live relay. `classroom/wrangler.jsonc`: local bindings, migrations and deployed environments.
 
 ## Cloudflare setup for the maintainer
 
