@@ -6,7 +6,7 @@ import { viewportProfiles, primaryViewports } from '../scripts/viewport-profiles
 import { captureRange } from '../src/apps/tunotes/sharing.ts';
 import { presets } from '../src/apps/tunotes/domain/presets.ts';
 
-const base = process.env.CLASSROOM_URL ?? 'http://localhost:8791';
+const base = process.env.CLASSROOM_URL ?? 'http://localhost:8787';
 const output = 'dist/validation/doghouse';
 const browser = await chromium.launch();
 const errors = [];
@@ -56,6 +56,13 @@ try {
   for(let i=0;i<9;i++) { const p=await page(); students.push(p); await p.goto(join); }
   await teacher.goto(base+'/notes/?game=hot-dog');
   assert(await teacher.getByLabel('Doghouse – Practice your way back into the game!').isChecked());
+  // Give unattended competitors enough time while real browser clicks exercise local practice.
+  // Competitive pacing itself is covered by the dedicated relay rehearsal.
+  await teacher.getByRole('radio',{name:'Custom',exact:true}).check();
+  await teacher.getByRole('spinbutton',{name:'Starting BPM',exact:true}).fill('20');
+  await teacher.getByRole('spinbutton',{name:'BPM increase',exact:true}).fill('0');
+  await teacher.getByRole('spinbutton',{name:'After rounds',exact:true}).fill('1');
+  await teacher.getByRole('spinbutton',{name:'Max BPM',exact:true}).fill('20');
   await teacher.getByLabel('Note range on student devices').selectOption('assigned');
   await btn(teacher,'Open class relay').click(); await btn(teacher,'Start round').click();
   for(const p of students) await btn(p,'I’m ready').click();
