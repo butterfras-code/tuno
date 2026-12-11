@@ -8,6 +8,7 @@ import { selectedPitches } from '../domain/presets.ts';
 import type { GameNotes } from '../arcade-sharing.ts';
 import { answerControls } from './answers.ts';
 import { doghousePractice } from './doghouse.ts';
+import { activityFrame, visibleInViewport } from '../../../shared/ui/activity-frame.ts';
 import { renderStaff } from './staff.ts';
 
 export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<typeof activeRoom>>, selection?: GameNotes) {
@@ -39,22 +40,37 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     const elapsed = now() - r.opens;
     if (elapsed >= 0 && elapsed < 240000 / r.bpm && room.send('relayAnswer', {round, turn: r.turn, elapsed, answer: spelling(answer)})) {
       sent = r.turn;
+      controls.hint('Answer sent. Wait for your next turn.');
       tick();
     }
   }, {submitOnPress: true});
-  panel.append(heading, status, detail, ready, beat, pulses, staff, controls.node, roster, practiceHost);
-  if (sound) panel.append(sound.control);
   home.replaceChildren(panel);
+  const frame = activityFrame(panel);
+  status.tabIndex = -1;
+  const cue = el('div', 'class-relay-cue'); cue.append(beat, pulses);
+  const action = el('div', 'class-relay-action'); action.append(ready);
+  frame.context.append(heading, status, detail, action, cue);
+  const placeholder = el('p', 'class-relay-placeholder', 'Your note appears here on your turn.');
+  frame.prompt.append(staff, placeholder);
+  frame.response.append(controls.node);
+  const fitWarning = frame.notice;
+  frame.feedback.append(roster, practiceHost);
+  frame.secondary.append(el('p', '', 'Name the note within four beats. Tap an answer or use A–G; hold ↑ for sharp or ↓ for flat. Room information is in the class menu above.'));
+  const rangeDetail = el('p'); frame.secondary.append(rangeDetail);
+  if (sound) panel.append(sound.control);
+  const held = new Set<string>();
   let controlsTurn = -1;
   let preset: ReturnType<typeof resolveSharedPreset> | undefined;
   let rangeKey = '';
   let timer: number | undefined;
   function promptVisible() {
     const glyph = staff.querySelector<SVGElement>('.notehead');
-    const box = glyph?.getBoundingClientRect();
-    return !staff.hidden && !!glyph && !!box && box.width > 0 && box.height > 0 &&
-      box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth &&
-      getComputedStyle(glyph).visibility !== 'hidden';
+    const answers = controls.buttons.filter(b => !b.disabled);
+    // Narrow keyboards omit duplicate spellings; every available answer still
+    // needs at least one visible target, including when a whole row is hidden.
+    const visible = new Set(answers.filter(visibleInViewport).map(b => b.getAttribute('aria-label')));
+    return !staff.hidden && !!glyph && visibleInViewport(glyph) && answers.length > 0 &&
+      answers.every(b => visible.has(b.getAttribute('aria-label')));
   }
   function tick() {
     clearTimeout(timer);
@@ -74,7 +90,8 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
       }
       practice?.update(r, s.name, !mode?.paused && room.connected && !document.hidden);
     } else if (practice) { practice.dispose(); practice = undefined; practiceKey = ''; }
-    heading.hidden = status.hidden = detail.hidden = !!eliminated;
+    frame.context.hidden = !!eliminated;
+    frame.task.hidden = !!eliminated || display;
     const own = !!s.name && r.active === s.name;
     const live = !mode!.paused && room.connected && !document.hidden;
     const ack = r.turn + '/' + r.phase;
@@ -87,8 +104,11 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
       const nextBeat = elapsed < 0 ? r.opens : r.opens + (5 - left) * 60000 / r.bpm;
       timer = window.setTimeout(tick, Math.max(1, Math.ceil(nextBeat - now())));
     }
-    const enabled = own && playing && drawn === r.turn && promptVisible() && r.confirmed && sent !== r.turn;
+    const enabled = own && playing && drawn === r.turn && r.confirmed && sent !== r.turn;
+    if (!enabled) held.clear();
+    if (!enabled && controls.node.contains(document.activeElement)) status.focus({preventScroll: true});
     if (enabled !== unlocked || controlsTurn !== r.turn) {
+      if (controlsTurn !== r.turn) controls.hint();
       controlsTurn = r.turn;
       unlocked = enabled;
       if (preset) controls.update(preset, {session: 1, prompt: r.turn}, !enabled);
@@ -98,7 +118,17 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     if (beat.textContent !== label) beat.textContent = label;
     pulses.hidden = beat.hidden;
     dots.forEach((dot, i) => dot.classList.toggle('lit', i < left));
-    staff.hidden = controls.node.hidden = !own || !r.note || !['cue','playing'].includes(r.phase) || mode!.paused;
+    fitWarning.textContent = r.confirmed && r.phase === 'playing'
+      ? 'Small view: scroll to reach the note and answers. The turn clock keeps running.'
+      : 'Small view: scroll for all content. Your turn waits until the note and answers are visible together; zoom out or use a larger window to play.';
+    fitWarning.hidden = display || !!eliminated;
+    const showTask = own && !!r.note && ['cue','playing'].includes(r.phase) && !mode!.paused;
+    staff.hidden = !showTask;
+    controls.node.style.visibility = showTask ? '' : 'hidden';
+    controls.node.inert = !showTask;
+    placeholder.hidden = showTask;
+    cue.style.visibility = beat.hidden ? 'hidden' : '';
+    frame.refresh();
     if (!staff.hidden && r.note && drawn !== r.turn) {
       const n = r.note;
       staff.replaceChildren(renderStaff(n.pitch, n.clef, n.key, n.keyless, n.signature));
@@ -144,7 +174,10 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
       rangeKey = JSON.stringify(mine);
       const source = resolveSharedPreset(mine.source, true);
       preset = {...source, pool: selectedPitches(source, mine.notes)};
+      controls.update(preset, {session: 1, prompt: r.turn}, true);
+      rangeDetail.textContent = mine.source.name;
     }
+    panel.dataset.phase = r.phase;
     ready.hidden = display || r.phase !== 'ready' || !!r.range;
     status.textContent = r.phase === 'ready' ? r.range ? 'You’re ready' : 'Getting ready' :
       r.phase === 'over' ? (r.remaining.length ? r.remaining[0] + ' wins!' : 'Round finished') : s.name === r.active ? 'You have Uno!' : s.name === r.next ? 'You’re next' : r.active + ' has Uno';
@@ -156,9 +189,9 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     if (display) roster.replaceChildren(...(r.phase === 'ready' ? r.ready : r.remaining).map(name => el('li', '', name)));
     tick();
   });
-  const held = new Set<string>();
   const events = new AbortController(), options = {signal: events.signal};
   window.addEventListener('keydown', e => {
+    if (e.target instanceof Element && e.target.closest('summary, details, input, select, textarea')) return;
     if (!unlocked || e.repeat || e.metaKey || e.altKey || e.ctrlKey) return;
     if (e.key.startsWith('Arrow')) { e.preventDefault(); held.add(e.key); }
     if (/^[a-g]$/i.test(e.key)) { e.preventDefault(); controls.letter(e.key.toUpperCase() as Letter, held.has('ArrowUp') ? 1 : held.has('ArrowDown') ? -1 : 0); }
@@ -169,7 +202,9 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
       room.send('relayAway', {round, turn: r.turn});
     tick();
   }, options);
+  window.addEventListener('resize', () => { held.clear(); tick(); }, options);
+  window.addEventListener('scroll', tick, {...options, passive: true});
   window.addEventListener('keyup', e => held.delete(e.key), options);
   window.addEventListener('blur', () => held.clear(), options);
-  return () => { clearTimeout(timer); cancelAnimationFrame(paintFrame); off(); practice?.dispose(); events.abort(); sound?.dispose(); };
+  return () => { frame.dispose(); clearTimeout(timer); cancelAnimationFrame(paintFrame); off(); practice?.dispose(); events.abort(); sound?.dispose(); };
 }

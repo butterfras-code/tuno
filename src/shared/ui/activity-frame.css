@@ -1,0 +1,16 @@
+/* Intrinsic regions own their minimums. Never clip or scale the response loop. */
+.activity-frame { container-type: inline-size; }
+.activity-context, .activity-task, .activity-feedback { min-inline-size: 0; }
+.activity-task { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; align-items: center; }
+.activity-prompt, .activity-response { min-inline-size: 0; }
+.activity-response { align-content: center; }
+.activity-secondary { text-align: start; overflow-wrap: anywhere; }
+.activity-secondary > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; text-decoration: underline; }
+.activity-secondary > summary::before { content: '▸'; margin-inline-end: .5em; }
+.activity-secondary[open] > summary::before { content: '▾'; }
+@container (min-width: 42rem) {
+  .activity-task { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: .75rem; }
+}
+
+.activity-overflow-warning { display: none; }
+.activity-frame[data-fit='overflow'] .activity-overflow-warning:not([hidden]) { display: block; padding: .5rem; border: 2px solid currentColor; }

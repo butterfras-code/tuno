@@ -309,12 +309,6 @@ body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - 3rem); }
 .class-relay[data-role=projector] .class-relay-beats { font-size: clamp(3rem, 13vmin, 9rem); }
 .class-relay-roster li { padding: .3em .7em; border-radius: var(--radius-control); background: var(--color-surface); }
 .class-relay-heading h1 { min-width: 0; max-width: 100%; font-size: clamp(1.5rem, 4vw, 2.75rem); overflow-wrap: anywhere; }
-@media (max-height: 700px) {
-  .class-relay[data-role=student] .class-relay-heading h1 { margin: 0; font-size: 1.5rem; }
-  .class-relay[data-role=student] h2 { margin: .2rem 0; font-size: 1.8rem; line-height: 1.2; }
-  .class-relay[data-role=student] p { margin-block: .25rem; }
-  .class-relay[data-role=student] .class-relay-beats { font-size: 2.5rem; line-height: 1.15; }
-}
 
 .class-join-actions { display: grid; justify-items: end; gap: .5rem; }
 .class-join-actions > button.control { border: 0; background: transparent; color: var(--color-accent); text-decoration: underline; min-height: 48px; }
@@ -454,33 +448,33 @@ body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'
   .teacher-browse-hint { flex-basis: 100%; margin: 0; font-size: .75rem; }
 }
 
-/* Reserve space for the full three-row answer keyboard on short classrooms. */
+/* Class relay adapter: stable bands, intrinsic shared task composition. */
 .class-relay[data-role=student] { margin-block: .25rem; padding: .5rem; }
 .class-relay[data-role=student] .class-relay-heading h1 { margin: 0; font-size: 1.5rem; }
 .class-relay[data-role=student] h2 { margin: .2rem 0; font-size: 1.8rem; line-height: 1.2; }
 .class-relay[data-role=student] p { margin-block: .25rem; }
+.class-relay[data-role=student] .activity-context > h2 { min-height: 2.4em; display: grid; align-content: center; overflow-wrap: anywhere; }
+.class-relay[data-role=student] .activity-context > p { min-height: 2.5em; line-height: 1.25; overflow-wrap: anywhere; }
+.class-relay-action { min-height: 48px; }
+.class-relay-cue { min-height: 3.25rem; }
 .class-relay[data-role=student] .class-relay-beats { font-size: 2rem; line-height: 1.15; }
 .class-relay[data-role=student] .class-relay-pulses { margin-block: .2rem; }
-.class-relay[data-role=student] .staff { height: clamp(6rem, 18dvh, 12rem); }
-@media (max-height: 700px) and (min-width: 650px) {
-  .class-relay[data-role=student]:has(.class-staff:not([hidden])) { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: .25rem .75rem; align-items: center; }
-  .class-relay[data-role=student] :is(.class-relay-heading,h2,p) { grid-column: 1 / -1; }
-  .class-relay[data-role=student] .class-relay-beats { grid-column: 1; }
-  .class-relay[data-role=student] .class-relay-pulses { grid-column: 2; }
-  .class-relay[data-role=student] .class-staff { grid-column: 1; }
-  .class-relay[data-role=student] .answer-input { grid-column: 2; }
-}
-@media (max-height: 480px) and (min-width: 650px) {
-  .class-relay[data-role=student] .answers { grid-template-rows: repeat(3,48px); padding-block: 0; gap: 2px 0; }
-  .class-relay[data-role=student] .answer-natural { min-height: 48px; }
-  .class-relay[data-role=student] .answer-scroll { padding-block: 0; }
-  .class-relay[data-role=student] .answer-key-hints { grid-template-rows: repeat(3,48px); padding-block: 0; gap: 2px; }
-  .class-relay[data-role=student] .answer-preview { margin: 0; }
-}
-@media (max-height: 480px) and (min-width: 650px) {
-  .class-relay[data-role=student] .class-relay-heading { grid-column: 1; }
-  .class-relay[data-role=student] > h2[role=status] { grid-column: 2; grid-row: 1; }
-}
+.class-relay[data-role=student] .activity-prompt { height: clamp(8rem, calc(var(--activity-available, 600px) * .22), 12rem); min-height: 8rem; display: grid; align-items: center; }
+.class-relay[data-role=student] .staff { height: clamp(8rem, calc(var(--activity-available, 600px) * .22), 12rem); }
+.class-relay-placeholder { color: var(--color-muted); }
+.class-relay[data-role=student] .activity-response { min-height: 12rem; padding: .25rem; }
+.class-relay[data-role=student] .answers { grid-template-rows: repeat(3,48px); padding-block: 0; gap: 2px 0; }
+.class-relay[data-role=student] .answer-natural { min-height: 48px; }
+.class-relay[data-role=student] .answer-scroll { padding-block: 0; }
+.class-relay[data-role=student] .answer-key-hints { grid-template-rows: repeat(3,48px); padding-block: 0; gap: 2px; }
+.class-relay[data-role=student] .answer-preview { margin: 0; }
+.class-relay[data-role=student] .activity-context { display: grid; grid-template-columns: minmax(0,1fr) 8rem; }
+.class-relay[data-role=student] .class-relay-heading, .class-relay[data-role=student] .activity-context > h2,
+.class-relay[data-role=student] .activity-context > p { grid-column: 1; }
+.class-relay[data-role=student] .class-relay-heading { grid-column: 1 / -1; }
+.class-relay[data-role=student] .class-relay-action { grid-column: 2; grid-row: 2; align-self: center; }
+.class-relay[data-role=student] .class-relay-cue { grid-column: 2; grid-row: 3; min-width: 7rem; }
+.class-relay[data-role=student] .activity-context > p { padding-inline-end: .5rem; }
 
 .doghouse { display: grid; gap: .35rem; text-align: center; }
 .doghouse h2, .doghouse p { margin: .2rem 0; }
