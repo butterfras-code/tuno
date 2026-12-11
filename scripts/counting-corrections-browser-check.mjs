@@ -24,6 +24,17 @@ try {
     assert.equal(await slots.first().evaluate(el=>el===document.activeElement),true,'returning to Practice selects the first count');
     assert.equal(await totals.textContent(),'Not yet checked');
     assert.equal(await page.locator('.treat-ratings > li').count(),1);
+    await slots.last().focus();
+    assert.equal(await page.locator('[data-unit-control=durationIndicated]').isVisible(), true);
+    assert.equal(await page.locator('[data-unit-control=durationIndicated]').isEnabled(), true);
+    await page.locator('[data-unit-control=durationIndicated]').tap();
+    assert.equal(await page.locator('[data-unit-control=durationIndicated]').getAttribute('aria-pressed'), 'true');
+    await page.keyboard.press('c');
+    assert.equal(await page.locator('[data-unit-control=durationIndicated]').getAttribute('aria-pressed'), 'false');
+    await slots.first().focus();
+    await page.locator('[data-unit-control=restMarked]').tap();
+    assert.equal(await page.locator('[data-unit-control=restMarked]').getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-unit-control=restMarked]').tap();
     await slots.nth(0).focus(); await page.keyboard.press('1');
     await shot('incomplete');
     await slots.nth(1).focus(); await page.keyboard.press('4');
@@ -50,6 +61,9 @@ try {
     assert.notEqual(focused.focusColor,focused.errorColor);
     const explanation = await page.locator('.count-correction-context').textContent();
     for (const aspect of ['count','rest','connect']) assert(explanation.toLowerCase().includes(aspect));
+    assert.equal(await page.locator('[data-unit-control]').count(), 2);
+    assert.equal(await page.locator('[data-unit-control=restMarked]').isVisible(), true);
+    assert.equal(await page.locator('[data-unit-control=durationIndicated]').isVisible(), true);
     await shot('incorrect');
     await slots.nth(1).focus(); await page.keyboard.press('2');
     assert.equal(await slots.nth(1).getAttribute('data-tokens'),'edited');
@@ -123,6 +137,19 @@ try {
         assert(cross.some(a=>cross.some(b=>a.id===b.id&&a.measure!==b.measure)),'Tied duration markers span bars');
       }
     }
+    await page.locator('[data-preset]').evaluate(el=>{el.value='half-rest';el.dispatchEvent(new Event('change',{bubbles:true}));});
+    await slots.last().focus();
+    await page.locator('[data-unit-control=durationIndicated]').tap();
+    await page.keyboard.press('r');
+    await page.getByRole('button',{name:'Check',exact:true}).click();
+    await page.getByRole('button',{name:'Counts',exact:true}).click();
+    assert.equal(await slots.last().getAttribute('data-duration'),'incorrect');
+    assert.equal(await slots.last().getAttribute('data-rests'),'incorrect');
+    await shot('short-note-markings');
+    await slots.last().focus(); await page.keyboard.press('c'); await page.keyboard.press('r');
+    assert.equal(await slots.last().getAttribute('data-duration'),'edited');
+    await page.getByRole('button',{name:'Check Again',exact:true}).click();
+    assert.equal(await slots.last().getAttribute('data-duration'),null);
     assert.deepEqual(errors,[]); report.widths.push(width);await context.close();
   }
   report.passed=true;

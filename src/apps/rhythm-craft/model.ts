@@ -4,6 +4,8 @@ import { deriveScore } from '../../music/score.ts';
 import type { RhythmScore } from '../../music/score.ts';
 import { writtenDuration } from '../../music/written.ts';
 import type { WrittenType } from '../../music/written.ts';
+import type { InstrumentScope } from '../rhythm-walk/shared/figures.ts';
+import type { GenerationSettings } from '../rhythm-walk/shared/generation.ts';
 import type { CountMeter } from '../rhythm-walk/shared/meter.ts';
 import { meterPolicy } from '../rhythm-walk/shared/meter.ts';
 
@@ -20,6 +22,7 @@ export type CraftPresetId =
   | 'uno-2'
   | 'uno-3'
   | 'uno-4'
+  | 'uno-5'
   | 'uil-1'
   | 'uil-2'
   | 'uil-3'
@@ -40,6 +43,8 @@ export interface CraftConfig {
   readonly presetId: CraftPresetId;
   readonly meter: CraftMeterChoice;
   readonly elements: CraftElementsConfig;
+  readonly scope?: InstrumentScope;
+  readonly generation?: GenerationSettings;
 }
 
 export type PieceCategory = 'note' | 'rest' | 'modifier' | 'expression';

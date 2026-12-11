@@ -1,4 +1,5 @@
-import { activeRoom } from '../../shared/classroom/connection.ts';
+import { initTheme } from '../../shared/theme/state.ts';
+import { activeRoom, namespace } from '../../shared/classroom/connection.ts';
 import { startWithClass, setClassActivity } from '../../shared/classroom/suite.ts';
 import { captureCountingPreferences } from '../../music/counting/preferences.ts';
 import type { CountingPreferences } from '../../music/counting/preferences.ts';
@@ -18,6 +19,7 @@ import '../../shared/ui/fonts.css';
 import '../count-writing/styles.css';
 import './styles.css';
 import './workspace.css';
+import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
 import { button, el, field, select } from '../../shared/ui/components.ts';
 import { createRhythmCraftView } from '../rhythm-craft/view.ts';
@@ -41,17 +43,34 @@ import { keepCountingDockClear } from './counting-dock.ts';
 import { classroomEntry, openClassroom, preparing, pendingKey } from './classroom.ts';
 
 async function startRhythm() {
+initTheme();
 if (openClassroom()) return;
 if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
+  const room = activeRoom();
   document.title = 'Rhythm Craft · Play Time';
   const app = document.querySelector<HTMLElement>('#app')!;
   const main = el('main', 'rhythm-app rhythm-craft-shell');
   main.id = 'rhythm-craft';
+  if (room) main.dataset.classRole = room.role;
   const header = createAppHeader('Rhythm Craft', 'Uno’s rhythm construction site', { label: '← Play Time', href: '/arcade/' });
+  const backLink = header.querySelector<HTMLAnchorElement>('a');
+  if (room && room.role !== 'teacher' && backLink) backLink.hidden = true;
   const offlineStatus = el('p', 'small');
   offlineStatus.id = 'offline-status';
   prepareOffline(offlineStatus, { id: 'rhythm', name: 'Uno234' }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
-  const game = createRhythmCraftView();
+  const game = createRhythmCraftView(
+    room
+      ? {
+          room,
+          mode: room.state?.classMode,
+          onRoomEnded: () => {
+            delete main.dataset.classRole;
+            if (backLink) backLink.hidden = false;
+          },
+        }
+      : undefined,
+  );
+  if (room?.role === 'teacher') setClassActivity('rhythm-craft', game.capture, { host: main });
   const footer = createAppFooter({ app: { id: 'rhythm', name: 'Uno234' }, status: offlineStatus });
   main.append(header, game.node, footer);
   app.append(main);
@@ -291,9 +310,9 @@ const settingsSharing = shareControl({
 { kind: 'settings', url: value => countingPreferencesUrl(location.href, value) });
 const shareSlot = el('div', 'rhythm-share-slot'); shareSlot.append(sharing);
 const activityToolbar = el('div','activity-toolbar'); activityToolbar.append(nav,shareSlot);
-activitySurface.append(activityToolbar, sharedActivityNotice(linked,rhythmAdapter), pageTitle, practiceView, settings.page, help.page);
+activitySurface.append(activityToolbar, sharedActivityNotice(sent && room?.role === 'teacher' ? {kind:'none'} : linked,rhythmAdapter), pageTitle, practiceView, settings.page, help.page);
 const footer = createAppFooter({ app: { id: 'rhythm', name: 'Uno234' }, status: offlineStatus });
-if (preparing) activitySurface.prepend(roomEntry);
+if (preparing && room?.role !== 'teacher') activitySurface.prepend(roomEntry);
 main.append(header, activitySurface, footer, customDialog); app.append(main);
 function chooseFixture(id: string) {
   if (!testing.enabled || !practiceFixtures.some(f => f.id === id)) return;
@@ -361,12 +380,25 @@ function updateEditors() {
   settings.sync(preferences.counting);
 }
 function showPage(focus = true) {
+  next.textContent = room?.role === 'teacher' ? 'Generate preview' : 'Next Exercise';
   editors.forEach(editor => editor.suspend());
   performance.cancel('Page changed');
   const isSettings = location.hash === '#settings';
   const isHelp = location.hash === '#help';
   main.dataset.view = isHelp ? 'help' : isSettings ? 'settings' : 'practice';
-  setClassActivity(isSettings || isHelp ? null : 'rhythm', () => captureRhythm(activity));
+  setClassActivity(isSettings || isHelp ? null : 'rhythm', () => captureRhythm(activity), { host: activitySurface, prepare: () => {
+    if (!room || preparing !== room.code || room.state?.classMode?.mode !== 'rhythm') return;
+    const exercise = captureRhythm(activity);
+    exercise.preferences.generation = generation;
+    exercise.preferences.counting = settings.countingSelection();
+    if (JSON.stringify(exercise.preferences) === JSON.stringify(room.state.exercise?.preferences)) return;
+    const issue = generationIssue(generation);
+    if (issue) throw new Error(issue);
+    sessionStorage.setItem(pendingKey(room.code), JSON.stringify(exercise.preferences));
+    sessionStorage.setItem(namespace(room.code) + 'preview', JSON.stringify({ round: room.state.round, exercise: {
+      score: generateExercise(generation), preferences: exercise.preferences,
+    } }));
+  } });
   practiceView.hidden = isSettings || isHelp; settings.page.hidden = !isSettings; help.page.hidden = !isHelp;
   for (const link of [practiceLink, settingsLink, helpLink]) link.removeAttribute('aria-current');
   (isHelp ? helpLink : isSettings ? settingsLink : practiceLink).setAttribute('aria-current', 'page');

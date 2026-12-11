@@ -1,3 +1,4 @@
+import { clefForPitch } from '../domain/presets.ts';
 import type { WrittenNote } from '../../../music/score.ts';
 import { ledgerPositions, positionDescription, staffPosition, keyAccidental, keyPositions, spelling, pitchLabel } from '../domain/notation.ts';
 import type { Clef, KeySignature, WrittenPitch } from '../domain/notation.ts';
@@ -228,5 +229,37 @@ export function renderPreviewStaff(pitch: WrittenPitch, clef: Clef, key: KeySign
   label.textContent = spelling(pitch);
   const progress = svgNode('text',{x:width/2,y:bottom+34,'text-anchor':'middle',class:'preview-note-status'});
   note.append(label,progress); svg.append(note);
+  return svg;
+}
+
+/** Persistent reference chart, in its own right-hand lane away from the target note. */
+export function renderDoghouseStaff(pitch: WrittenPitch, clef: Clef, preset: import('../domain/presets.ts').Preset, signature: boolean) {
+  const svg = renderStaff(pitch, clef, preset.key, preset.keyless, signature);
+  const offset = signature && !preset.keyless ? Math.abs(preset.key.fifths) * 19 : 0;
+  const rows = new Map<number, Set<string>>();
+  for (const p of preset.pool) {
+    if (clefForPitch(preset, p) !== clef) continue;
+    const position = staffPosition(p, clef);
+    if (!rows.has(position)) rows.set(position, new Set());
+    rows.get(position)!.add(spelling(p));
+  }
+  const positions = [...rows.keys()];
+  const top = Math.min(0, ...positions.map(p => staffY(p) - 20));
+  const bottom = Math.max(200, ...positions.map(p => staffY(p) + 20));
+  const width = 550 + offset;
+  svg.setAttribute('viewBox', `0 ${top} ${width} ${bottom-top}`);
+  svg.setAttribute('aria-label', `${clef} clef, practice note ${pitchLabel(pitch)}. Reference: ${[...rows.values()].map(names => [...names].join(' or ')).join(', ')}`);
+  svg.classList.add('doghouse-chart');
+  svg.querySelectorAll(':scope > line:not(.ledger)').forEach(line => line.setAttribute('x2', String(width-20)));
+  const referenceLines = svgNode('g', {'aria-hidden':'true'});
+  const labels = svgNode('g', {});
+  for (const [position, names] of rows) {
+    const x = 335 + offset + (Math.abs(position % 2) * 100), y = staffY(position);
+    for (const ledger of ledgerPositions(position)) referenceLines.append(svgNode('line', {x1:x-8, x2:x+78,y1:staffY(ledger),y2:staffY(ledger),stroke:'currentColor','stroke-width':1}));
+    const label = svgNode('text', {x,y,dy:'.32em',class:'doghouse-pitch-label',fill:'currentColor','font-size':20,'font-weight':700});
+    label.textContent = [...names].join('/');
+    labels.append(label);
+  }
+  svg.append(referenceLines, labels);
   return svg;
 }

@@ -169,3 +169,44 @@
 .relay-handoff h2 { margin: 0; font-size: clamp(1.75rem, 4vw, 3rem); overflow-wrap: anywhere; max-width: 100%; }
 .relay-handoff p { margin: 0; }
 .relay-handoff .control-row { justify-content: center; }
+
+/* Active relay dedicates the available content viewport to music and input. */
+body:has(.relay-play:not([hidden])) .app-header,
+body:has(.relay-play:not([hidden])) .suite-footer { display: none; }
+#home:has(.relay-play:not([hidden])) { padding-block: 0; }
+.relay:has(.relay-play:not([hidden])) { margin-block: 0; }
+.relay .relay-play { padding: .5rem; }
+.relay-play .relay-players { padding-top: .2rem; }
+.relay-play .relay-players h2 { font-size: clamp(1.5rem, 3vw, 2.5rem); }
+.relay-play .relay-staff .staff { height: clamp(6rem, 22dvh, 13rem); }
+.relay-play .answer-preview { margin: 0; }
+.relay-play .answer-scroll { padding-block: 0; }
+.relay-play .note-entry { margin-block: 0; }
+@media (max-height: 700px) {
+  .relay-play .relay-bar .tempo-badge { max-height: 48px; }
+  .relay-play .relay-feedback { margin-block: .2rem; }
+  .relay-play .answers { grid-template-rows: repeat(3,48px); gap: 2px 0; }
+  .relay-play .answer-natural { min-height: 48px; }
+  .relay-play .answer-key-hints { grid-template-rows: repeat(3,48px); padding-block: 4px; gap: 2px; }
+}
+@media (max-height: 480px) and (min-width: 650px) {
+  .relay-play .arcade-fingering-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: .5rem; align-items: center; }
+  .relay-play .relay-staff .staff { height: 7rem; }
+  .relay-play .relay-stage { grid-template-columns: 2.5rem minmax(0,1fr) 3rem; }
+}
+@media (max-width: 600px), (max-height: 480px) {
+  .relay-play .answer-rows { display: block; }
+  .relay-play .answer-key-hints, .relay-play .answer[data-repeat='true'] { display: none; }
+  .relay-play .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
+  .relay-play .answer { min-width: 0; grid-column: var(--answer-compact-column) !important; }
+  .relay-play .input-workspace { margin-block: 0; }
+}
+@media (max-height: 600px) {
+  .relay-play .relay-staff .staff { height: 6rem; }
+}
+@media (max-height: 480px) and (min-width: 650px) {
+  .relay-play .arcade-fingering-stimulus { display: block; }
+}
+@media (max-width: 600px), (max-height: 480px) {
+  #home .relay-play .answer-input .answer:is(.answer-sharp,.answer-flat) { min-width: 0; max-width: 100%; padding-inline: 2px; }
+}

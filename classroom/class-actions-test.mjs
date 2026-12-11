@@ -46,7 +46,8 @@ async function seat(range) {
   return p;
 }
 const state = (p) => p.evaluate(() => window.view);
-const frames = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem('frames') ?? '[]'));
+// Readiness is a separate presence message, never an answer or score.
+const frames = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem('frames') ?? '[]').filter(frame => !['studentStatus','challengeProgress'].includes(frame.action)));
 async function fit(p, selector) {
   const box = await p.locator(selector).first().boundingBox();
   assert(box && box.y >= 0 && box.y + box.height <= 768, selector + ' ' + JSON.stringify(box));
@@ -86,11 +87,11 @@ try {
   const display = await teacher.getByRole('link', { name: /Open projector/ }).getAttribute('href');
   await Promise.all([projector.goto(new URL(display, base).href), ...[a, b, c].map((p) => p.goto(join))]);
   await teacher.goto(base + '/notes/');
-  const send = btn(teacher, 'Send to class'),
-    start = btn(teacher, 'Start round with class');
-  await send.click();
+  const send = async () => { await btn(teacher, 'Independent practice').click(); await btn(teacher, 'Send to class').click(); await btn(teacher, 'Send activity').click(); };
+  const start = async () => { await btn(teacher, 'Live together').click(); await btn(teacher, 'Start with class').click(); await btn(teacher, 'Start round').click(); };
+  await send();
   for (const [i, p] of [a, b].entries()) {
-    await btn(p, 'Start Practice').click();
+    await btn(p, 'Begin').click();
     const preview = p.locator('.preview-start');
     if ((await state(p)).classMode.notes.intro) await preview.click();
     await p.locator('.practice-view[data-screen=playing]').waitFor();
@@ -100,8 +101,7 @@ try {
   const ownStaff = await b.locator('.practice-view .staff:visible').first().innerHTML();
   await a.locator('.answer:enabled:visible').first().tap();
   assert.equal(await b.locator('.practice-view .staff:visible').first().innerHTML(), ownStaff);
-  await start.click();
-  await btn(teacher, 'Start round').click();
+  await start();
   const shared = '.class-staff .staff';
   for (const p of [a, b, c, projector]) await p.locator(shared).waitFor();
   const note = await teacher.locator('.class-round-results .staff').innerHTML();
@@ -147,21 +147,23 @@ try {
   );
   await a.waitForFunction(() => window.rejected);
   for (const p of [a, b, c, projector]) await p.waitForFunction(() => view.classMode.prompt.id === 2);
-  await btn(teacher, 'Prepare next').click();
+  await btn(teacher, 'Change exercise').click();
   await btn(teacher, 'Challenge').click();
-  await send.click();
+  await send();
   await b.getByLabel('Duration (seconds)').fill('20');
-  await btn(b, 'Start Challenge').click();
+  await btn(b, 'Begin').click();
   await b.locator('.practice-view[data-screen=playing]').waitFor();
   await teacher.getByLabel('Duration (seconds)').fill('60');
-  await start.click();
-  await btn(teacher, 'Start round').click();
+  await start();
   await c.getByRole('heading', { name: 'Choose an instrument' }).waitFor();
   await a.locator(shared).waitFor();
   await a.locator('.answer:enabled:visible').first().tap();
   await fit(a, '.answers');
   await fit(a, shared);
   await shot(a, 'challenge-play');
+  await teacher.waitForFunction(() => view.roster.some(s => s.progress?.attempts === 1));
+  assert.match(await teacher.locator('.teacher-seat').filter({hasText:initial.name}).innerText(), /1 (correct|incorrect)/);
+  await shot(teacher, 'challenge-timed-live');
   const current = (await state(a)).round;
   const afterAnswer = await a.locator(shared).innerHTML();
   await a.reload();
@@ -211,17 +213,17 @@ try {
   await teacher.locator('label:has([data-counting-style="te"])').click();
   await teacher.locator('[data-save-counting]').click();
   await teacher.getByRole('link', { name: 'Practice', exact: true }).click();
-  await start.click();
+  await start();
+  await a.locator('.count-slot').last().focus();
+  await a.keyboard.press('c');
   await btn(a, 'Submit').click();
-  await btn(teacher, '1 of 3 submitted').click();
   await btn(teacher, initial.name + ' · × Incorrect').click();
   await btn(teacher, 'Show on projector').click();
   await projector.waitForFunction(() => view.projected?.kind === 'answer');
   const exercise = (await state(a)).exercise;
   assert.equal(exercise.preferences.counting.vocabulary, 'syllables');
-  await btn(teacher, 'Prepare next').click();
-  await send.click();
-  await btn(teacher, 'Send activity').click();
+  await btn(teacher, 'Change exercise').click();
+  await send();
   for (const p of [a, b, c]) {
     await p.waitForURL('**/rhythm/?launch=*');
     await p.locator('#practice-view').waitFor();
@@ -238,13 +240,50 @@ try {
   for (const p of [a, b, c])
     assert.equal(await p.locator('[data-counting-style]:checked').inputValue(), convention);
   await teacher.goto(base + '/notes/');
-  await teacher.getByLabel('Class note range').selectOption('assigned');
-  await send.click();
-  await a.locator('.notes-workspace-header').filter({ hasText: 'Teacher’s range' }).waitFor();
-  await teacher.getByLabel('Class note range').selectOption('personal');
-  await send.click();
+  await reviewProfiles(teacher, 'toolbar-hints');
+  await btn(teacher, 'Choose Notes').click();
+  const notesChooser = teacher.locator('dialog.range-picker-dialog[open]');
+  await btn(notesChooser, 'Clef').click();
+  await btn(notesChooser, 'Bass').click();
+  await notesChooser.locator('[data-preset-id="bass-lines"]').click();
+  await btn(notesChooser, 'Keep this range').click();
+  await btn(teacher, 'Independent practice').click();
+  await teacher.getByLabel('Note range on student devices').selectOption('assigned');
+  await btn(teacher, 'Challenge').click();
+  assert.equal(await teacher.getByLabel('Note range on student devices').inputValue(), 'assigned');
+  await send();
+  await a.locator('.notes-workspace-header').filter({ hasText: 'Teacher’s range · Bass — Lines' }).waitFor();
+  await start();
+  await a.locator('.class-note-round').filter({ hasText: 'Teacher’s range · Bass — Lines' }).waitFor();
+  await btn(teacher, 'Change exercise').click();
+  await teacher.getByLabel('Note range on student devices').selectOption('personal');
+  await send();
   for (const [index, p] of [a, b].entries())
     await p.locator('.notes-workspace-header').filter({ hasText: ranges[index].source.name }).waitFor();
+  await btn(teacher, 'Change exercise').click();
+  await btn(teacher, 'Goal').click();
+  await teacher.getByLabel('Correct notes', {exact:true}).fill('2');
+  await start();
+  await a.locator('.class-staff .notehead').waitFor();
+  const correctAnswer = async () => {
+    const transform = await a.locator('.class-staff .notehead').getAttribute('transform');
+    const y = Number(transform.match(/translate\(\S+ (\S+)\)/)[1]);
+    // Personal clarinet range uses treble clef and natural notes.
+    const letter = 'CDEFGAB'[(30 + Math.round((140-y)/10)) % 7];
+    await a.keyboard.press(letter);
+  };
+  await correctAnswer();
+  await teacher.waitForFunction(() => view.roster.some(s => s.progress?.correct === 1));
+  const row = teacher.locator('.teacher-seat').filter({hasText:initial.name});
+  assert.match(await row.innerText(), /1 correct · 0 incorrect.*s elapsed.*Goal 1\/2/);
+  await shot(teacher, 'challenge-target-live');
+  await correctAnswer();
+  await a.getByText(/Received by teacher/).waitFor();
+  assert.match(await row.innerText(), /2 correct · 0 incorrect.*s elapsed · Complete.*Goal 2\/2/);
+  const final = (await state(teacher)).roster.find(s=>s.name===initial.name).response;
+  await a.waitForTimeout(1200);
+  assert.deepEqual((await state(teacher)).roster.find(s=>s.name===initial.name).response, final);
+  await shot(teacher, 'challenge-target-final');
   assert.deepEqual(errors, []);
   console.log('Class actions rehearsal passed.');
 } finally {

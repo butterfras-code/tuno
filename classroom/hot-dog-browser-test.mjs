@@ -9,6 +9,7 @@ import { presets } from '../src/apps/tunotes/domain/presets.ts';
 const base = process.env.CLASSROOM_URL ?? 'http://localhost:8787';
 const smoke = process.argv.includes('--smoke');
 const output = 'dist/validation/class-hot-dog';
+await mkdir(output, {recursive:true});
 const browser = await chromium.launch();
 const errors = [];
 const btn = (page, name) => page.getByRole('button', {name, exact:true});
@@ -32,18 +33,20 @@ async function page(instrument) {
 }
 async function layouts(p, state) {
   await mkdir(output, {recursive:true});
-  for (const profile of viewportProfiles) {
+  for (const profile of [...viewportProfiles, ...[[1366,768],[1024,600]].map(([width,height])=>({id:`classroom-${width}x${height}`,viewport:{width,height}}))]) {
     await p.setViewportSize(profile.viewport);
     await p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1
       ? [...document.querySelectorAll('*')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).map(el => el.tagName + '#' + el.id + '.' + el.className + ' ' + el.getBoundingClientRect().right).slice(0,10)
       : []);
     assert.deepEqual(overflow, [], state + '/' + profile.id + ' overflow ' + overflow.join(', '));
-    if (state === 'active' && profile.id.startsWith('chromebook')) {
+    if (state === 'active') {
       const bottom = await p.locator('.answers').evaluate(el => el.getBoundingClientRect().bottom);
-      assert(bottom <= profile.viewport.height, profile.id + ' answer controls extend below the viewport');
+      assert(bottom <= profile.viewport.height, profile.id + ' answer controls extend below the viewport: '+bottom);
+      const height = await p.evaluate(()=>document.documentElement.scrollHeight);
+      assert(height <= profile.viewport.height + 1, profile.id+' vertical gameplay scroll: '+height);
     }
-    if (primaryViewports.includes(profile))
+    if (primaryViewports.includes(profile) || state === 'active')
       await p.screenshot({path: output + '/' + state + '-' + profile.id + '.png'});
   }
 }
@@ -65,9 +68,9 @@ try {
   await Promise.all([display.goto(new URL(projection,base).href), ...[a,b,c].map(p => p.goto(join))]);
   await teacher.goto(base + '/notes/?game=hot-dog');
   const launch = async policy => {
-    await teacher.getByLabel('Class note range').selectOption(policy);
-    await btn(teacher, 'Start round with class').click();
-    await btn(teacher, 'Open relay').click();
+    await teacher.getByLabel('Note range on student devices').selectOption(policy);
+    await btn(teacher, 'Open class relay').click();
+    await btn(teacher, 'Start round').click();
     await teacher.waitForFunction(policy => window.view.classMode.rangePolicy === policy && window.view.classMode.relay, policy);
     const round = await teacher.evaluate(() => window.view.round);
     for (const p of [a,b,c]) {
@@ -89,7 +92,25 @@ try {
     assert.equal(await a.getByRole('button', {name:/projector click|enable sound/i}).count(), 0);
     await Promise.all([layouts(a,'ready'),layouts(teacher,'teacher-ready')]);
   }
+  // A render failure must hold the cue without spending a player's four beats.
+  const hiddenPrompt = await a.addStyleTag({content:'.class-staff .notehead {display:none}'});
   await btn(teacher, 'Start relay').click();
+  await a.waitForFunction(()=>view.classMode.relay.phase==='cue');
+  const initialTurn = await a.evaluate(()=>view.classMode.relay.turn);
+  await a.waitForFunction(turn=>view.classMode.relay.turn > turn, initialTurn, {timeout:9000});
+  assert.equal(await a.evaluate(()=>view.classMode.relay.remaining.length),3);
+  assert.equal(await a.locator('.answer[aria-disabled=false]').count(),0);
+  await hiddenPrompt.evaluate(e=>e.remove());
+  // Force a late readiness packet once; the server must re-cue the same note.
+  await a.evaluate(()=>{
+    const send=WebSocket.prototype.send;
+    WebSocket.prototype.send=function(data) {
+      if (JSON.parse(data).action === 'relaySeen' && !window.delayedSeen) {
+        window.delayedSeen=true; setTimeout(()=>send.call(this,data),900); return;
+      }
+      return send.call(this,data);
+    };
+  });
   await a.locator('.class-staff .staff').waitFor();
   const name = await a.evaluate(() => window.view.name);
   await display.getByText(name+' has Uno', {exact:true}).waitFor();
@@ -110,6 +131,7 @@ try {
     return n.letter + (n.accidental === 1 ? '♯' : n.accidental === -1 ? '♭' : '');
   });
   const modifier = correct.endsWith('♯') ? 'ArrowUp' : correct.endsWith('♭') ? 'ArrowDown' : null;
+  await a.locator('.answer[aria-disabled=false]').first().waitFor();
   if (modifier) await a.keyboard.down(modifier);
   await a.keyboard.press(correct[0]);
   if (modifier) await a.keyboard.up(modifier);
@@ -117,6 +139,20 @@ try {
   const secondName = await b.evaluate(() => window.view.name);
   await display.getByText(secondName + ' has Uno', {exact:true}).waitFor();
   assert.equal(await display.evaluate(() => window.view.classMode.relay.note), undefined);
+  if (smoke) {
+    for (let i=0;i<9;i++) {
+      const p=[b,c,a][i%3];
+      await p.locator('.class-staff .notehead:visible').waitFor();
+      await p.locator('.answer[aria-disabled=false]').first().waitFor();
+      const note=await p.evaluate(()=>view.classMode.relay.note.pitch);
+      const key=note.accidental===1?'ArrowUp':note.accidental===-1?'ArrowDown':null;
+      await p.screenshot({path:output+'/turn-'+i+'.png'});
+      if(key) await p.keyboard.down(key);
+      await p.keyboard.press(note.letter);
+      if(key) await p.keyboard.up(key);
+    }
+    assert.equal(await teacher.evaluate(()=>view.classMode.relay.remaining.length),3);
+  }
   if (!smoke) {
     await btn(teacher, 'Eyes up').click();
     await b.getByRole('dialog', {name:'Eyes up!'}).waitFor();
@@ -124,15 +160,16 @@ try {
     await b.locator('.class-staff .staff:visible').waitFor();
     await Promise.all([layouts(b,'active'),layouts(c,'on-deck'),layouts(display,'projector'),layouts(teacher,'teacher-playing')]);
     await c.locator('.class-staff .staff:visible').waitFor();
-    await b.getByText(/Time ran out · Expected/).waitFor();
-    await btn(teacher, 'Skip this player').click();
+    await b.getByRole('heading', {name:'You’re in the Doghouse!'}).waitFor();
+    await b.locator('.doghouse-chart').waitFor();
+    await teacher.getByRole('button', {name:/^Skip /}).click();
     await display.getByText(name + ' wins!').waitFor();
     await display.reload();
     await display.getByText(name + ' wins!').waitFor();
     await layouts(display,'winner');
     await btn(teacher, 'Rematch').click();
     await btn(a, 'I’m ready').waitFor();
-    await btn(teacher, 'Prepare next').click();
+    await btn(teacher, 'Change exercise').click();
     await launch('personal');
     for (const [p, instrument] of [[a,'clarinet'],[b,'trumpet']])
       assert.match(await p.locator('.class-relay p').first().innerText(), new RegExp(instrument,'i'));

@@ -127,6 +127,7 @@ export class Activity {
     });
     // Presentation changes keep confirmed grading when the assessment contract is identical.
     const requirements = (p: CountingPlan) => JSON.stringify({
+      durationAssessment: p.preferences.showDurationLine || p.preferences.internalAppearance !== 'unchanged',
       counts: p.counts.map(c => [c.id, c.expectedToken]),
       units: p.units.map(u => [u.id, u.restApplicable, u.durationApplicable, u.expectedRest]),
     });

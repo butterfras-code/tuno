@@ -1,8 +1,14 @@
 # tUno Class Mode
 
-Select **Start class** on the tUno home page or at `/class`. Students can scan the room QR, follow the join link, or enter the code at `/join`. The room menu contains the QR, copy action and remembered lobby warm-up preference. The director can browse the suite while students practice notes for their instruments. **Practice notes while you wait** starts note-name practice with the student’s saved range. If a range is missing, the tuNotes picker opens at the known instrument’s presets or asks for an instrument. Choosing a range starts practice immediately.
+Select **Start class** on the tUno home page or at `/class`. Students can scan the room QR, follow the join link, or enter the code at `/join`. The room menu contains the QR, copy action and remembered lobby warm-up preference. The teacher can browse the suite while students practice notes for their instruments. The activity navigation stays above the panel in live and preparation views. Browsing is private: students keep their current activity until the teacher chooses **Start with class** or **Send to class**. **Practice notes while you wait** starts note-name practice with the student’s saved range. If a range is missing, the tuNotes picker opens at the known instrument’s presets or asks for an instrument. Choosing a range starts practice immediately.
 
-With a class open, configure an activity on the teacher’s device. The class toolbar offers **Send to class** for tuNotes Practice, tuNotes Challenge, Uno234, the five tuNotes arcade games, Tuner, Reference tone, and Metronome. For note-reading activities, choose **Keep student ranges** or **Use my range**. Each of those games also has **Share activity** in its header for links and QR codes. Hot Dog starts a pass-and-play relay on each device with the shared player count, tempo, inputs, and ranges. Each device supplies its own player names. **Start round with class** uses the teacher’s range in Practice. Students answer one shared written note, and only the teacher sees individual responses and advances or reveals the note. In Challenge, students play independently and send one range and score summary at the end. Each student’s clock starts after range selection. In Uno234, the same action launches the displayed rhythm. **Send to class** opens independent work with the sent settings in all three activities. Browsing and changing settings are private until the teacher sends. Each send starts a fresh launch. **Eyes up** pauses the students and any round countdown. Resume in place or launch the next activity directly. Use **Live class** for participation and **Prepare next** to work privately. **End round** returns students to the waiting room. **End room** disconnects everyone. Students can finish independent activities in place.
+With a class open, configure an activity on the teacher’s device. Its teaching panel offers **Live together**, **Independent practice**, and **Demo on my screen** where supported. The room strip identifies what students are doing, what the projector shows, and what the teacher is preparing. Unsupported views explain that they run locally while the room stays connected.
+
+**Live together** collects answers or scores. In Practice, everyone sees one note from the teacher’s selected range; the range policy selector is hidden because that range always applies. Challenge collects one final score per student using the selected challenge rules. Uno234 collects written counts. Rhythm Craft sends the displayed puzzle, blueprint and pieces, and collects completion and accuracy scores; independent practice shares its puzzle settings. Hot Dog uses **Whole-class relay**. **Independent practice** opens the selected activity on student devices without collecting responses. Its **Send to class** action creates a fresh launch. Note activities can retain student ranges or use the range selected by the teacher. Independent Hot Dog preserves local pass-and-play configuration; those player controls are hidden for the whole-class relay.
+
+**Demo on my screen** preserves local activity controls and changes no student screens. **Show demo on projector** sends a validated snapshot of the configured activity to the connected projector. This is an independent copy, not a mirror of the teacher’s subsequent taps or audio. Students keep their current round and accepted answers. Use **Return projector to class** in the room menu to restore the current activity. A new class launch also clears the demo. Demo payloads are sent only to the teacher and projector; students cannot control them. Sharing links and QR codes remains available under **Share link outside class**.
+
+**Eyes up** pauses student screens, the projector, and round countdowns. A teacher banner remains visible until **Resume class**. **Live class** opens response controls and filters; **Change exercise** keeps the current activity mounted while preparing another. The roster distinguishes loading, choosing a range, ready, working, received responses, and offline states. Connected means the device has a socket; it does not mean the student has finished setup. Readiness is scoped to the current round, resumes after reconnect, and is visible only to the teacher. Empty roster filters stay hidden. **End round** confirms the return to the waiting room. **End room** is separated at the bottom of the room menu and confirms disconnection; students may finish independent activities in place.
 
 On a separate display, open `/join`, enter the room code and choose **Projector**. **Open projector** still works from the teacher screen. A projector can display an assigned tool or its own demonstration, the current shared note, or the selected anonymous rhythm response. **Join info** brings the code and QR back on the board. The room menu on the teacher device also controls join information.
 
@@ -10,7 +16,9 @@ Open Uno234, choose the exercise to display, and select **Start a class room** b
 
 A student can submit any combination of blanks and allowed count symbols, including incorrect counts. The teacher can preview by nickname or draw randomly from submissions. **Show on projector** copies that private preview, including its rest and duration marks. **Return to rhythm** clears the display and **Reveal expected counts** shows the counting plan. Both actions leave submissions alone.
 
-A new room starts untimed. Later Uno234 rounds reuse the duration selected in that room, including Off. Open **Timer · Off** to choose a duration. **+30 sec** extends a running or expired countdown. At zero, students can still submit until **Close submissions**. Use **Configure next round** to change the vocabulary or preset. **Preview next rhythm** generates a private exercise while submissions remain open. **Launch next round** sends that exercise to everyone. After closure, **Next rhythm** also advances the class. The teacher roster grades each accepted answer using the same count, rest and duration rules as solo practice.
+Teacher Uno234 controls are grouped into **Responses**, **Projector**, and **Next exercise**. **Generate preview** changes only the private preview; **Start with class** sends that preview. Live note practice uses **Next note** to advance and omits solo pacing choices. Assigned independent note practice opens a compact summary with **Begin**.
+
+A new room starts untimed. Later Uno234 rounds reuse the duration selected in that room, including Off. Open **Timer · Off** to choose a duration. **+30 sec** extends a running or expired countdown. At zero, students can still submit until **Close submissions**. Use **Change exercise** to change the vocabulary or preset (**Configure next round** in older standalone rooms). **Generate preview** generates a private exercise while submissions remain open. **Start with class** sends that exercise to everyone. After closure, **Start next round** also advances the class. The teacher roster grades each accepted answer using the same count, rest and duration rules as solo practice.
 
 Class Mode uses the existing Worker route, SQLite binding, and room expiry. The Durable Object stores the current launch and pause state alongside the Uno234 data. Its round UUID identifies each launch, including repeated sends of the same game. Each participating page resumes one role-specific WebSocket. Independent practice runs locally. Pausing stores the remaining countdown duration and resuming creates a new deadline.
 
@@ -39,7 +47,7 @@ Keep every participant on the same hostname and port. In particular, do not mix 
 3. In another context, open `/join/`, enter the code and choose **Projector**, or use **Open projector** on the teacher device. A projector link carries a read-only credential in its fragment; give students the student join link.
 4. Configure an activity privately, then send or start it with the class. Exercise **Eyes up**, resume, reconnect and end-round behavior when changing classroom flows. For a Class Hot Dog relay, join at least two students and confirm readiness before starting.
 
-Wrangler watches Worker changes. Client changes require another `npm run build`, then a refresh of the Wrangler-served pages. A rebuild replaces `dist/`, including validation artifacts; preserve screenshots/reports first if needed. Do not leave `npm run dev` rebuilding the same directory alongside this workflow.
+Wrangler watches Worker changes. For client changes, stop Wrangler, run `npm run build`, restart `npm --prefix classroom run dev` so its asset manifest matches the new build, then refresh all participant pages. A rebuild replaces `dist/`, including validation artifacts; preserve screenshots/reports first if needed. Do not leave `npm run dev` rebuilding the same directory alongside this workflow.
 
 ### Classroom integration checks
 
@@ -52,9 +60,21 @@ node classroom/suite-browser-test.mjs
 node classroom/class-actions-test.mjs
 node classroom/refinement-test.mjs
 node classroom/hot-dog-browser-test.mjs
+node classroom/rhythm-craft-browser-test.mjs
+node classroom/teacher-ux-browser-test.mjs
+node classroom/teacher-clarity-browser-test.mjs
+node classroom/doghouse-browser-test.mjs
 ```
 
-Run the relevant rehearsals for the changed flow. These scripts use Chromium and an already-running classroom server; they are separate from root `npm run check`, `npm run test:browser` and `npm run verify`. Root browser checks cover solo games and static suite behavior, not the live Worker integration.
+The teacher UX and clarity checks also support Firefox:
+
+```sh
+npx playwright install firefox
+TUNO_BROWSER=firefox node classroom/teacher-ux-browser-test.mjs
+TUNO_BROWSER=firefox node classroom/teacher-clarity-browser-test.mjs
+```
+
+Run the relevant rehearsals for the changed flow. These scripts default to Chromium and use an already-running classroom server; they are separate from root `npm run check`, `npm run test:browser` and `npm run verify`. Root browser checks cover solo games and static suite behavior, not the live Worker integration.
 
 | Rehearsal | Coverage | Screenshots |
 | --- | --- | --- |
@@ -63,6 +83,12 @@ Run the relevant rehearsals for the changed flow. These scripts use Chromium and
 | `class-actions-test.mjs` | Practice/Challenge and rhythm rounds, independent sends, teacher/student ranges and responsive states | `screenshots/class-actions/` |
 | `refinement-test.mjs` | Two-student flow, projector join, presence, private preparation, resubmission and finishing after class | `screenshots/class-refinements/` |
 | `hot-dog-browser-test.mjs` | Live Hot Dog relay, turn handoffs, projector, audio controls, pause and rematch | `dist/validation/class-hot-dog/` |
+| `rhythm-craft-browser-test.mjs` | Live and independent Rhythm Craft launches, assigned entry, scores and viewport profiles | `dist/validation/rhythm-craft-classroom/` |
+| `teacher-ux-browser-test.mjs` | Teaching intent, local/projector demos, permissions, pause, 24 seats and layouts | `screenshots/teacher-ux-<engine>/` |
+| `teacher-clarity-browser-test.mjs` | Navigation, delayed range loading, launch readiness, reconnect and private preview | `screenshots/teacher-clarity-<engine>/` (or `TUNO_EVIDENCE_DIR`) |
+| `doghouse-browser-test.mjs` | Eliminated students' local practice, reentry queue, reconnect and championship closure | `dist/validation/doghouse/` |
+
+For isolated Doghouse layout and staff checks, run `node classroom/doghouse-layout-browser-test.mjs` (also supports `TUNO_BROWSER=firefox`) and `node classroom/doghouse-staff-browser-test.mjs`. They use the built notes CSS without a running Worker. Artifacts go to `dist/validation/doghouse-layout-<engine>/` and `dist/validation/doghouse/`. See [the Doghouse guide](../docs/doghouse.md) for the relay practice and reentry contract.
 
 For another local port, start Wrangler with `npm --prefix classroom run dev -- --port 8788`, then prefix each rehearsal command with `CLASSROOM_URL=http://localhost:8788`. Keep participant pages on that origin too. The revision-checked `submission-smoke.mjs` command below is for deployed builds; the local dev command does not set `CLASSROOM_REVISION`.
 
@@ -70,17 +96,20 @@ For another local port, start Wrangler with `npm --prefix classroom run dev -- -
 
 - **Room creation or join fails on port 5173:** use the Wrangler origin on 8787. The static dev server has no `/class-api/*` service.
 - **Wrangler is missing or assets are missing:** run `npm ci --prefix classroom` and `npm run build` from the root, then start Wrangler again.
-- **Client edits are absent:** rebuild and refresh; Wrangler serves the built output, not TypeScript source. Reopening online fetches current assets; keep all test participants on the same origin.
+- **Client edits are absent:** stop Wrangler, rebuild, restart Wrangler and refresh; Wrangler serves the built output, not TypeScript source. Reopening online fetches current assets; keep all test participants on the same origin.
 - **Two students appear as one:** use separate profiles or browser contexts, not additional tabs in the same profile.
 - **Need a fresh room:** end the room and create a new one. Wrangler persists emulated state under `classroom/.wrangler/state/` by default; restarting the process alone is not a reset. To reset all local rooms, stop Wrangler and remove only that generated local state directory, then restart.
 
 ## Implementation map
 
-- `src/shared/classroom/activities.ts`: Arcade routes and supported class activity registry. Rhythm Craft is an Arcade game but is not a class activity.
+- `src/shared/classroom/activities.ts`: Arcade routes and supported class activity registry. All six Arcade games have class activity entries; supported teaching modes are defined by the suite UI.
 - `src/shared/classroom/suite.ts`: suite-level teacher/student/projector UI, private preparation and activity launches.
 - `src/shared/classroom/connection.ts`: credentials, browser seat recovery, relative API requests, role-specific WebSockets and reconnection.
 - `src/apps/tunotes/ui/class-*.ts`: note rounds, range selection, waiting practice and Class Hot Dog UI.
 - `src/apps/rhythm-walk/classroom*.ts`: rhythm classroom entry, teacher controls and score presentation.
+- `src/apps/rhythm-craft/entry.ts` and `sharing.ts`: Rhythm Craft entry/configuration and validated share/class payloads.
+- `src/shared/classroom/projector-demo.ts` and `teacher-roster.ts`: projector demo validation and teacher-only response/readiness summaries.
+- `src/apps/tunotes/ui/doghouse.ts` and `engine/doghouse.ts`: local eliminated-player practice; `classroom/hot-dog.js` owns competitive relay and reentry state.
 - `classroom/worker.js`: room protocol, role authorization, durable storage, alarms and live relay. `classroom/wrangler.jsonc`: local bindings, migrations and deployed environments.
 
 ## Cloudflare setup for the maintainer
@@ -116,8 +145,12 @@ Separate Wrangler checks recovered the roster, accepted answer and projected sna
 
 ### Class Hot Dog
 
-On the teacher’s Hot Dog setup, choose the pace and either **Keep student ranges** or **Use my range**. The shared range uses the first player’s selected notes. Select **Start round with class**, then **Open relay**. Students confirm readiness on their own devices. **Start relay** enrolls the connected, ready students in readiness order and requires at least two. Late arrivals watch until the next round.
+On the teacher’s Hot Dog setup, choose **Whole-class relay**, the pace, and either **Keep each student’s range** or **Use the range selected here**. The shared range uses the first player’s selected notes. Select **Open class relay**, then **Start round**. Students confirm readiness on their own devices. **Start relay** enrolls the connected, ready students in readiness order and requires at least two. Late arrivals watch until the next round.
 
 The active student has four visible beats to name a written note using touch or the keyboard. Hold Up for a sharp or Down for a flat. The on-deck student sees the same four beats while the active student answers. An early pass ends that count-in, and the new player gets a full answer window. The projector shows the active player, the next player and the surviving roster. For sound from the teacher’s device, select **Live class** and **Play click on this device**. The teacher and projector have separate mute controls. The projector click is on by default. If the browser requires a gesture, select **Tap to enable sound**. **Mute projector click** keeps it quiet for that room in the same tab. A wrong answer or timeout ends that player’s run. A device that misses its cue is marked unavailable. The teacher can skip a player, pause with **Eyes up**, end the round, or start a rematch.
 
 The room persists the turn and its deadline. Students acknowledge the cue before timeouts count. A late cue is issued again, and a turn ID prevents delayed answers from scoring twice. The same Durable Object alarm services the next turn deadline and the eight-hour room expiration. Run the rehearsal against local Wrangler with `node classroom/hot-dog-browser-test.mjs`. The deployment workflow also exercises a muted handoff and projector update with `--smoke`.
+
+### Teacher Mode review
+
+The teacher UX check uses separate teacher, student and projector sessions plus 22 additional socket seats (24 students total, including three disconnected). It checks local demo continuity, projector snapshot authorization and privacy, pause/resume, native Uno234 controls across application routes, retained preparation settings, and unsupported activities across all 12 viewport profiles. Screenshots and the JSON report go to `screenshots/teacher-ux-<engine>/`. The four primary profiles are captured for every reviewed state. Fold8 sizes remain provisional; physical devices and classroom viewing distance require separate observation.

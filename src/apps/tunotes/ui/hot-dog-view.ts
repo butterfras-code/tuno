@@ -1,3 +1,4 @@
+import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import type { RelaySettings } from '../arcade-sharing.ts';
 import { endRun } from './end-run.ts';
 import { createMicrophoneCapture } from '../../../shared/audio/microphone.ts';
@@ -18,6 +19,7 @@ import { renderStaff } from './staff.ts';
 import './hot-dog.css';
 
 export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
+  const classRound = activeRoom()?.state?.round;
   const node = el('section','relay memory-view');
   const events = new AbortController();
   let game: HotDog | undefined, audio: AudioContext | undefined;
@@ -100,7 +102,11 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   choices.append(button('Continue',() => continueTurn(false),true),
     button('Skip handoffs this game',() => continueTurn(true)));
   handoff.append(passTo,el('p','','Hand over the device. The next player presses Continue when ready.'),choices);
-  play.append(board,handoff,exit.button,exit.dialog);
+  const back = el('a', 'control', '← Play Time');
+  back.href = '/arcade/';
+  back.addEventListener('click', event => { event.preventDefault(); exit.ask(() => location.assign(back.href)); });
+  const playActions = el('div', 'relay-actions'); playActions.append(back, exit.button);
+  play.append(board,handoff,playActions,exit.dialog);
 
   function continueTurn(skipFuture: boolean) {
     if (!game || held || game.phase !== 'handoff') return;
@@ -285,6 +291,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
       popup.hidden = true; stage.prepend(dog.node); message.textContent = 'Get ready!'; notice.textContent = '';
       title.textContent = players[0]!.name; entry.node.inert = false; staff.replaceChildren();
       const begin = () => {
+        if (assigned) reportStudentStatus('working', classRound);
         entry.node.inert = true;
         clockOrigin = performance.now() - now();
         game = new HotDog(players,rules,now()+100); game.turnHandoffs = true;
@@ -316,5 +323,5 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   window.addEventListener('pagehide',leave,{signal:events.signal});
   document.addEventListener('visibilitychange',() => { if (document.hidden) leave(); },{signal:events.signal});
   showSetup();
-  return {node, capture:setup.capture, beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); setup.dispose(); entry.dispose(); dog.dispose(); }};
+  return {node, capture:setup.capture, endDemo: () => showSetup(), beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); setup.dispose(); entry.dispose(); dog.dispose(); }};
 }

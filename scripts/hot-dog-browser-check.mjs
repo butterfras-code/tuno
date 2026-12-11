@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { viewportProfiles } from './viewport-profiles.mjs';
+import { viewportProfiles as standardProfiles } from './viewport-profiles.mjs';
+const viewportProfiles = [...standardProfiles, ...[[1366,768],[1024,600]].map(([width,height])=>({id:`classroom-${width}x${height}`,viewport:{width,height}}))];
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({chromium,firefox})[engine].launch();
@@ -97,6 +98,9 @@ try {
     await go.click();
     await play.locator('.notehead').waitFor();
     assert.match(await play.locator('.relay-stats').textContent(),/Round 1 · 60 BPM/);
+    const fit = await play.evaluate(el => ({bottom:el.getBoundingClientRect().bottom, height:document.documentElement.scrollHeight, viewport:innerHeight,
+      scroll:[...el.querySelectorAll('.answer-scroll')].some(e=>e.scrollWidth > e.clientWidth + 1)}));
+    assert.ok(fit.bottom <= fit.viewport + 1 && fit.height <= fit.viewport + 1 && !fit.scroll, profile.id+' zero-scroll '+JSON.stringify(fit));
     await capture(profile,'play');
     // Default treble range contains natural notes only.
     await (await wrongNatural(play)).click();
@@ -230,7 +234,7 @@ try {
   await page.getByRole('heading',{name:'Jordan wins!'}).waitFor(); // Carrying the same note cannot pass again.
   assert.match(await page.locator('.relay-result li').textContent(),/Riley · Time ran out/);
   assert.ok(await page.evaluate(() => window.capture.getTracks().every(t => t.readyState === 'ended')));
-  await page.getByText('Offline ready',{exact:true}).waitFor();
+  await page.getByText('Offline ready',{exact:true}).waitFor({state:'attached'});
   await page.context().setOffline(true);
   await page.reload();
   assert.ok(await speed('Custom').isChecked());

@@ -19,7 +19,7 @@ const areaArt: Record<'tuno' | 'tunotes' | 'rhythm', ThemedAssetVariants> = {
   rhythm: { default: rhythmArtwork, fireside: rhythmFiresideArtwork, wonderland: rhythmWonderlandArtwork },
 };
 
-export function createAreaNavigation(current: 'tuno' | 'tunotes' | 'rhythm') {
+export function createAreaNavigation(current?: 'tuno' | 'tunotes' | 'rhythm') {
   const navigation = el('nav', 'area-navigation');
   navigation.setAttribute('aria-label', 'Other practice areas');
   const images: { image: HTMLImageElement; variants: ThemedAssetVariants }[] = [];
@@ -31,6 +31,7 @@ export function createAreaNavigation(current: 'tuno' | 'tunotes' | 'rhythm') {
     if (area.id === current) continue;
     const link = el('a', 'area-link');
     link.href = area.href;
+    if (!current && location.pathname === area.href) link.setAttribute('aria-current', 'page');
     const graphic = el('img');
     const variants = areaArt[area.id];
     Object.assign(graphic, { src: pickAsset(variants), alt: '', width: 48, height: 48 });

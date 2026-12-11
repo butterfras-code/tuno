@@ -64,12 +64,12 @@ test('removing/restoring subdivision or rests removes foreign evidence and resto
   for (const c of original.counts) assert.equal(activity.countingAnswer.counts[c.id], retained.has(c.id) ? c.expectedToken : '');
 });
 
-test('suppressing duration assessment invalidates grading and clears suppressed evidence', () => {
+test('suppressing duration assessment invalidates grading and retains student evidence', () => {
   const activity = example(), c = activity.countingPlan.counts[0]!;
   activity.countingAnswer = toggleUnit(activity.countingPlan, activity.countingAnswer, c.id, 'durationIndicated');
   checked(activity);
   activity.saveCounting({ ...activity.preferences.counting, showDurationLine: false, internalAppearance: 'unchanged' });
-  assert.equal(activity.countingAnswer.units[c.unitId]!.durationIndicated, false);
+  assert.equal(activity.countingAnswer.units[c.unitId]!.durationIndicated, true);
   assert.equal(activity.countingResult, null);
 });
 

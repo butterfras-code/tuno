@@ -1,3 +1,4 @@
+import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { resolveSharedPreset } from '../sharing.ts';
 import { choice } from '../../../shared/sharing/activity-link.ts';
 import { encodeInput, nonMicInputs } from '../domain/input.ts';
@@ -146,6 +147,7 @@ function saveBest(mode: YardTimerMode, game: YardGuard) {
 }
 
 export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
+  const classRound = activeRoom()?.state?.round;
   const node = el('section', 'yard-guard-view');
   const saved = loadSettings();
   let timerMode: YardTimerMode = assigned?.timerMode ?? saved.timerMode;
@@ -836,6 +838,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       chart: entry.inputFingering,
     });
     scene.resetVisuals();
+    if (assigned) reportStudentStatus('working', classRound);
     clearUpgradePulses();
     wrongFlashUntil = 0;
     lastQueueSignature = '';

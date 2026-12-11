@@ -53,7 +53,7 @@ test('a late cue restarts and pauses invalidate answers without changing the not
 test('a missing device is skipped and a confirmed timeout produces private feedback and a winner', () => {
   const {s, send} = setup();
   const r = s.relay;
-  relayTimeout(s, online, 7000);
+  relayTimeout(s, new Set(['B','C']), 7000);
   assert.equal(relayView(r, seat('A')).feedback, 'Unavailable');
   send(seat('B'), 'relayCue', {}, 7000);
   send(seat('B'), 'relaySeen', {}, 7100);
@@ -85,7 +85,7 @@ test('the room alarm advances the relay and preserves the room until its own exp
   const scheduled = [];
   let erased = false;
   const room = Object.assign(Object.create(Room.prototype), {
-    load: () => s, save() {}, broadcast() {}, onlineStudents: () => online,
+    load: () => s, save() {}, broadcast() {}, onlineStudents: () => new Set(['B','C']),
     erase() { erased = true; }, ctx: {storage: {setAlarm(time) { scheduled.push(time); }}},
   });
   s.expires = Date.now() + 3600000;
@@ -114,4 +114,86 @@ test('a hidden active device gets a new cue and an offline finalist cannot win',
   relayTimeout(s, new Set(), s.relay.wake);
   assert.deepEqual(s.relay.remaining, []);
   assert.equal(s.relay.phase, 'over');
+});
+
+
+test('connected students cannot time out before confirming a rendered prompt', () => {
+  const {s, send} = setup();
+  const note = s.relay.note, turn = s.relay.turn;
+  assert.deepEqual(relayView(s.relay, seat('A')).note, note);
+  send(seat('A'), 'relayCue');
+  assert.throws(() => send(seat('A'), 'relayAnswer', {elapsed: 100, answer: spelling(note.pitch)}, 800));
+  relayTimeout(s, online, s.relay.wake);
+  assert.equal(s.relay.active, 'A');
+  assert.equal(s.relay.feedback.A, undefined);
+  assert.deepEqual(s.relay.remaining, ['A','B','C']);
+  assert.ok(s.relay.turn > turn);
+  assert.equal(s.relay.note, note);
+  assert.equal(s.relay.phase, 'cue');
+});
+
+function classroom(count=9, doghouse=true) {
+  const connected = new Set(Array.from({length:count},(_,i) => 'Student '+i));
+  const range = gameNotes(defaultPreset,'names');
+  const s = {relay:newRelay(),settings:{doghouse,speed:'Gentle',pace:{start:60,rounds:1,increase:5},seats:[range]},rangePolicy:'assigned'};
+  const send = (actor,action,extra={}) => relayCommand(s,actor,{action,turn:s.relay.turn,...extra},connected,1000);
+  for (const name of connected) send(seat(name),'relayReady');
+  send(teacher,'relayStart');
+  const pass = () => {
+    const name = s.relay.active;
+    send(seat(name),'relayCue'); send(seat(name),'relaySeen');
+    relayCommand(s,seat(name),{action:'relayAnswer',turn:s.relay.turn,elapsed:0,answer:spelling(s.relay.note.pitch)},connected,s.relay.opens);
+  };
+  return {s,send,pass,connected};
+}
+test('nine seats: duplicate requests, round-boundary admission, repeated elimination and stale tokens', () => {
+  const {s,send,pass} = classroom(); const r=s.relay, name=r.active;
+  send(teacher,'relaySkip'); const elimination=r.practicing[name];
+  assert.equal(r.remaining.length,8);
+  send(seat(name),'relayReenter',{elimination}); send(seat(name),'relayReenter',{elimination});
+  assert.deepEqual(r.pending,[name]); assert.equal(r.remaining.includes(name),false);
+  for(let i=0;i<8;i++) pass();
+  assert.equal(r.remaining.length,9); assert.equal(new Set(r.remaining).size,9);
+  assert.equal(r.cycle,2); assert.equal(r.bpm,65);
+  while(r.active !== name) pass();
+  send(teacher,'relaySkip'); assert.notEqual(r.practicing[name],elimination);
+  assert.throws(() => send(seat(name),'relayReenter',{elimination}));
+  send(seat(name),'relayReenter',{elimination:r.practicing[name]});
+});
+test('final-three transition cancels pending requests permanently, preserves practice and ranks finalists', () => {
+  const {s,send}=classroom(5); const r=s.relay;
+  send(teacher,'relaySkip'); const first=Object.keys(r.practicing)[0];
+  send(seat(first),'relayReenter',{elimination:r.practicing[first]});
+  send(teacher,'relaySkip');
+  assert.equal(r.championship,true); assert.deepEqual(r.pending,[]);
+  assert.throws(() => send(seat(first),'relayReenter',{elimination:r.practicing[first]}));
+  const third=r.active; send(teacher,'relaySkip'); const second=r.active; send(teacher,'relaySkip');
+  const view=relayView(r,teacher);
+  assert.equal(view.phase,'over'); assert.deepEqual(view.placements.slice(1,3),[second,third]);
+  assert.equal(Object.keys(view.practicing).length,4);
+});
+test('disabled Doghouse and games starting in the championship reject reentry', () => {
+  for(const [count,enabled] of [[9,false],[3,true]]) {
+    const {s,send}=classroom(count,enabled), name=s.relay.active;
+    send(teacher,'relaySkip');
+    assert.throws(() => send(seat(name),'relayReenter',{elimination:s.relay.practicing[name]}));
+    assert.equal(Object.keys(s.relay.practicing).length,enabled?1:0);
+  }
+});
+test('queued offline seats wait for a later boundary and persisted state retains the queue', () => {
+  const {s,send,pass,connected}=classroom(); const r=s.relay,name=r.active;
+  send(teacher,'relaySkip'); send(seat(name),'relayReenter',{elimination:r.practicing[name]});
+  connected.delete(name);
+  for(let i=0;i<8;i++) pass();
+  assert.deepEqual(r.pending,[name]); assert.equal(r.remaining.length,8);
+  assert.deepEqual(relayView(JSON.parse(JSON.stringify(r)),seat(name)).pending,[name]);
+  connected.add(name);
+  for(let i=0;i<8;i++) pass();
+  assert.equal(r.remaining.length,9); assert.deepEqual(r.pending,[]);
+});
+
+test('unregistered seats cannot fabricate a Doghouse request without an elimination token', () => {
+  const {send}=classroom();
+  assert.throws(() => send(seat('Visitor'),'relayReenter'));
+  assert.throws(() => send(teacher,'relayReenter',{elimination:1}));
 });

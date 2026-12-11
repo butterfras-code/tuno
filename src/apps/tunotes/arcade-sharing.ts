@@ -42,6 +42,7 @@ export const memoryAdapter: ActivityAdapter<MemorySettings> = {
 };
 
 export interface RelaySettings {
+  doghouse?: boolean;
   players: number;
   seats: (GameNotes & { instrument: string })[];
   showKeySignature: boolean;
@@ -51,7 +52,7 @@ export interface RelaySettings {
 export const relayAdapter: ActivityAdapter<RelaySettings> = {
   app:'hot-dog', version:1, path: () => arcadeActivities['hot-dog'].path,
   validate(value) {
-    const raw = record(value,['players','seats','showKeySignature','speed','pace']);
+    const raw = record(value,['players','seats','showKeySignature','speed','pace','doghouse']);
     const players = number(raw.players,2,MAX_PLAYERS);
     const seats = list(raw.seats,MAX_PLAYERS).map(value => {
       const {instrument,...notes} = record(value,['instrument','source','notes','input']);
@@ -59,7 +60,7 @@ export const relayAdapter: ActivityAdapter<RelaySettings> = {
     });
     if (seats.length !== 1 && seats.length !== players) throw new Error('Choose notes for every player.');
     const speed = choice(raw.speed,[...Object.keys(speedPresets) as (keyof typeof speedPresets)[],'Custom'] as const);
-    const settings = {players,seats,speed,showKeySignature:bool(raw.showKeySignature)};
+    const settings = {...(raw.doghouse === undefined ? {} : {doghouse:bool(raw.doghouse)}),players,seats,speed,showKeySignature:bool(raw.showKeySignature)};
     if (speed !== 'Custom') {
       if (raw.pace !== undefined) throw new Error('Choose Custom to set the relay tempo.');
       return settings;

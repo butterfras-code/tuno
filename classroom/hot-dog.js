@@ -8,7 +8,7 @@ const allowance = 350;
 const check = value => { if (!value) throw Error('Invalid relay command'); };
 
 export function newRelay() {
-  return { phase: 'ready', ranges: {}, remaining: [], queue: [], feedback: {}, turn: 0, cycle: 1, bpm: 60 };
+  return { doghouse: false, championship: false, practicing: {}, pending: [], placements: [], phase: 'ready', ranges: {}, remaining: [], queue: [], feedback: {}, turn: 0, cycle: 1, bpm: 60 };
 }
 
 function cue(r, now) {
@@ -19,13 +19,20 @@ function cue(r, now) {
   r.wake = now + 6000;
 }
 
-function next(s, now) {
+function next(s, now, online) {
   const r = s.relay;
   if (r.remaining.length < 2) {
     Object.assign(r, { phase: 'over', active: null, wake: null, opens: null });
     return;
   }
   if (!r.queue.length) {
+    if (r.doghouse && !r.championship) {
+      const admitted = r.pending.filter(name => online.has(name));
+      r.remaining.push(...admitted.filter(name => !r.remaining.includes(name)));
+      for (const name of admitted) { delete r.practicing[name]; delete r.feedback[name];
+        r.placements = r.placements.filter(placed => placed !== name); }
+      r.pending = r.pending.filter(name => !admitted.includes(name));
+    }
     r.queue = [...r.remaining];
     if ((r.cycle++ % r.rules.rounds) === 0)
       r.bpm = Math.min(r.rules.maximum ?? 1000, r.bpm + r.rules.increase);
@@ -44,6 +51,9 @@ function finish(s, reason, now, online) {
   const r = s.relay;
   if (reason) {
     r.remaining = r.remaining.filter(name => name !== r.active);
+    r.placements = [r.active, ...(r.placements ?? []).filter(name => name !== r.active)];
+    if (r.doghouse) r.practicing[r.active] = r.turn;
+    if (r.remaining.length <= 3) { r.championship = true; r.pending = []; }
     r.feedback[r.active] = reason === 'Unavailable' ? reason : 'You’re out · ' + reason + ' · Expected ' + spelling(r.note.pitch);
   }
   const finalist = r.remaining[0];
@@ -51,7 +61,7 @@ function finish(s, reason, now, online) {
     r.feedback[finalist] = 'Unavailable';
     r.remaining = [];
   }
-  next(s, now);
+  next(s, now, online);
 }
 
 export function relayCommand(s, actor, cmd, online, now = Date.now()) {
@@ -60,14 +70,20 @@ export function relayCommand(s, actor, cmd, online, now = Date.now()) {
   if (cmd.action === 'relayReady') {
     check(actor.role === 'student' && r.phase === 'ready');
     r.ranges[actor.name] = s.rangePolicy === 'personal' ? validateGameNotes(cmd.range) : s.settings.seats[0];
+  } else if (cmd.action === 'relayReenter') {
+    check(actor.role === 'student' && r.doghouse && !r.championship && ['cue','playing'].includes(r.phase) &&
+      Number.isSafeInteger(cmd.elimination) && r.practicing[actor.name] === cmd.elimination && !r.remaining.includes(actor.name));
+    if (!r.pending.includes(actor.name)) r.pending.push(actor.name);
   } else if (cmd.action === 'relayStart') {
     check(actor.role === 'teacher' && r.phase === 'ready');
     r.remaining = Object.keys(r.ranges).filter(name => online.has(name));
     check(r.remaining.length >= 2);
+    r.doghouse = s.settings.doghouse !== false;
+    r.championship = r.remaining.length <= 3;
     r.queue = [...r.remaining];
     r.rules = s.settings.pace ?? relayPresetRules(s.settings.speed, r.remaining.length);
     r.bpm = r.rules.start;
-    next(s, now);
+    next(s, now, online);
   } else {
     check(cmd.turn === r.turn && ['cue','playing'].includes(r.phase));
     if (cmd.action === 'relaySkip') {
@@ -87,8 +103,7 @@ export function relayCommand(s, actor, cmd, online, now = Date.now()) {
       cue(r, now);
     } else if (cmd.action === 'relaySeen') {
       check(r.phase === 'playing' && !r.confirmed);
-      if (now >= r.opens && ++r.lateCues >= 2) finish(s, 'Unavailable', now, online);
-      else if (now >= r.opens) cue(r, now);
+      if (now >= r.opens) cue(r, now);
       else r.confirmed = true;
     } else {
       check(cmd.action === 'relayAnswer' && r.phase === 'playing' && r.confirmed);
@@ -105,7 +120,8 @@ export function relayCommand(s, actor, cmd, online, now = Date.now()) {
 export function relayTimeout(s, online, now) {
   const r = s.relay;
   if (!s.paused && r?.wake && r.wake <= now)
-    finish(s, r.confirmed && online.has(r.active) ? 'Time ran out' : 'Unavailable', now, online);
+    if (!r.confirmed && online.has(r.active)) cue(r, now);
+    else finish(s, r.confirmed && online.has(r.active) ? 'Time ran out' : 'Unavailable', now, online);
 }
 
 export function resumeRelay(r, now) {
@@ -113,9 +129,10 @@ export function resumeRelay(r, now) {
 }
 
 export function relayView(r, actor) {
-  return { phase: r.phase, remaining: r.remaining, ready: Object.keys(r.ranges), turn: r.turn,
+  return { doghouse: !!r.doghouse, championship: r.championship ?? r.remaining.length <= 3, practicing: r.practicing ?? {}, pending: r.pending ?? [],
+    placements: r.phase === 'over' ? [...r.remaining, ...(r.placements ?? [])] : [], cycle: r.cycle, phase: r.phase, remaining: r.remaining, ready: Object.keys(r.ranges), turn: r.turn,
     active: r.active, next: r.queue[0] ?? r.remaining.find(name => name !== r.active),
     bpm: r.bpm, opens: r.opens, confirmed: r.confirmed ?? false,
     ...(actor.role === 'student' ? { range: r.ranges[actor.name], feedback: r.feedback[actor.name] } : {}),
-    ...(actor.name && actor.name === r.active && r.phase === 'playing' ? { note: r.note } : {}) };
+    ...(actor.name && actor.name === r.active && ['cue','playing'].includes(r.phase) ? { note: r.note } : {}) };
 }

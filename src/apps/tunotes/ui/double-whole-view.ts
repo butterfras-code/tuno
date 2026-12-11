@@ -1,3 +1,4 @@
+import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { button, el } from '../../../shared/ui/components.ts';
 import { restTray } from './double-whole-rests.ts';
 import { deployRest, restRanks, type RestRank, boardStatus, directions, move, noteNames, openingBoard, type BoardLayout, type Direction } from '../engine/double-whole.ts';
@@ -8,6 +9,7 @@ import './double-whole.css';
 const arrows = { left: '←', up: '↑', down: '↓', right: '→' } as const;
 
 export function doubleWholeView(assigned?: {layout: BoardLayout}) {
+  const classRound = activeRoom()?.state?.round;
   const layouts = [
     { value: 4, name: '4×4' },
     { value: 3, name: '3×3' },
@@ -155,6 +157,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     const old = slots.map(slot => slot.firstElementChild);
     cells = next.cells;
     moves++;
+    if (assigned) reportStudentStatus('working', classRound);
     render();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (const slot of slots) {

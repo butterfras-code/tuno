@@ -23,6 +23,10 @@ const defaultPace = relayPresetRules('Classic', 2);
 
 export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntry>, start: () => void, assigned?: RelaySettings) {
   const node = el('section', 'relay-setup memory-setup practice-layout');
+  const doghouse = el('input'); doghouse.type = 'checkbox'; doghouse.checked = assigned?.doghouse !== false;
+  const doghouseField = field('Doghouse – Practice your way back into the game!', doghouse);
+  doghouseField.hidden = activeRoom()?.role !== 'teacher';
+  doghouse.addEventListener('change', () => save());
   let mode: NoteAssignment = 'Quick Play';
   let selectedSeat = 1;
   let speed: SpeedPreset | 'Custom' = activeRoom()?.role === 'teacher' ? 'Steady' : 'Classic';
@@ -70,6 +74,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   } else try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
     if (saved) {
+      doghouse.checked = saved.doghouse !== false;
       mode = saved.mode === 'Custom Play' ? 'Custom Play' : 'Quick Play';
       if ([...count.options].some(option => option.value === saved.count)) count.value = saved.count;
       speed = speedOptions.find(option => option === saved.speed) ?? speed;
@@ -170,7 +175,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   });
   editNames.setAttribute('aria-label','Edit player names');
   editNames.setAttribute('aria-haspopup','dialog');
-  const players = el('div','relay-quick'); players.append(field('Players',count),editNames);
+  const players = el('div','relay-quick teacher-local-settings'); players.append(field('Players',count),editNames);
 
   const pace = el('section','relay-pace mode-pill-selector');
   const paceTitle = el('h2','','Relay settings'); paceTitle.id = 'relay-settings-title';
@@ -205,8 +210,8 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   });
   const tempoForecast = el('p','muted relay-pace-forecast');
   tempoForecast.setAttribute('role','status');
-  pace.append(paceTitle,presets,tempoSummary,custom,tempoForecast);
-  const how = el('details','relay-help');
+  pace.append(paceTitle,presets,tempoSummary,custom,tempoForecast,doghouseField);
+  const how = el('details','relay-help teacher-local-settings');
   how.append(el('summary','','How to play'),el('p','arcade-instructions',
     'You have four beats to read your note. Hand the device to the player named on the pass screen so they can start their turn. A round ends once everyone still in has had a turn. A wrong note or a timeout knocks you out. The last player left wins!'));
 
@@ -215,6 +220,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     const choice = button('',() => openEditor(seat ? selectedSeat : 0));
     choice.append(el('span','','Choose Notes'),el('small','relay-note-action-scope',label));
     choice.setAttribute('aria-haspopup','dialog');
+    if (seat) choice.classList.add('teacher-local-settings');
     choose.append(choice);
   }
   const go = button('Start Relay',() => {
@@ -254,7 +260,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   function save() {
     if (assigned) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({mode, count:count.value, speed,
+      localStorage.setItem(storageKey, JSON.stringify({doghouse:doghouse.checked,mode, count:count.value, speed,
         fields:Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.value])),
         slots:slots.map(({name,input,preset,instrument}) => ({name,input,preset,instrument}))}));
     } catch { /* The configuration remains in memory. */ }
@@ -458,7 +464,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
       ...gameNotes(selectedRange(seat),seat.input), instrument:seat.instrument,
     }));
     const {beats, ...pace} = relayRules();
-    return {players,seats,speed,showKeySignature:!!store.data.configuration.showKeySignature,
+    return {doghouse:doghouse.checked,players,seats,speed,showKeySignature:!!store.data.configuration.showKeySignature,
       ...(speed === 'Custom' ? {pace} : {})};
   }
   picker.onChange(syncDraft); refresh();

@@ -9,7 +9,7 @@ import { classroomScore } from './classroom-score.ts';
 
 import { teacherScreen } from './classroom-teacher.ts';
 
-import { activeRoom, createRoom, namespace, isRhythmRound, type RoundView } from '../../shared/classroom/connection.ts';
+import { activeRoom, createRoom, namespace, isRhythmRound, reportStudentStatus, type RoundView } from '../../shared/classroom/connection.ts';
 export type { View } from '../../shared/classroom/connection.ts';
 const params = new URLSearchParams(location.search);
 export const preparing = params.get('prepare');
@@ -82,8 +82,7 @@ export function classroomEntry(capture: () => RhythmActivity) {
   box.append(row(start, open), status, dialog);
   return box;
 }
-export function openClassroom() {
-  const code = params.get('room');
+export function openClassroom(target = document.querySelector<HTMLElement>('#app')!, code = params.get('room'), embedded = false) {
   if (code === null) return false;
   const main = el('main', 'rhythm-app class-room'),
     panel = el('section', 'card activity-surface');
@@ -101,7 +100,8 @@ export function openClassroom() {
   home.href = location.pathname;
   panel.append(identity, row(phase, clock), instructions, scoreArea, controls, roster, notice);
   main.append(title, panel, home);
-  document.querySelector('#app')!.replaceChildren(main);
+  target.replaceChildren(main);
+  if (embedded || params.has('embedded')) main.classList.add('class-room-embedded');
   if (!/^[A-Z2-9]{6}$/.test(code)) {
     notice.textContent = 'Invalid room code.';
     return true;
@@ -109,6 +109,13 @@ export function openClassroom() {
   const connection = activeRoom()!;
   const role = connection.role, key=namespace(code);
   main.dataset.role = role;
+  const studentActions = el('div', 'class-student-actions');
+  if (role === 'student') {
+    studentActions.append(controls, notice);
+    panel.append(studentActions);
+    identity.classList.add('class-student-identity');
+    identity.title = 'Tell your teacher this class name if you need help.';
+  }
   if (role !== 'student') panel.insertBefore(notice, scoreArea);
   let state: RoundView | undefined, connected = false;
   let score: ReturnType<typeof classroomScore> | undefined,
@@ -184,17 +191,17 @@ export function openClassroom() {
   }
   async function launchNext() {
     const round = state!.round;
-    if (state!.open && !await confirmClassAction('Launch next round?', 'Current submissions will close.', 'Launch next round')) return;
+    if (state!.open && !await confirmClassAction('Start next round?', 'Current submissions will close. Everyone receives the new rhythm.', 'Start next round')) return;
     send('next', { round, exercise: staged ?? generateNext(), closeCurrent: true });
   }
   prepared.hidden = true;
-  prepared.append(el('h2', '', 'Next rhythm · Private preview'), preparedScore, button('Launch next round', launchNext, true));
+  prepared.append(el('h2', '', 'Next rhythm · Private preview'), preparedScore, button('Start with class', launchNext, true));
   let teacher: ReturnType<typeof teacherScreen> | undefined;
   function render(s: RoundView) {
     const previous = state;
     serverOffset = s.now - Date.now();
     state = s;
-    if (!previous && role === 'teacher') setClassActivity('rhythm', () => state!.exercise);
+    if (!previous && role === 'teacher' && !embedded && !s.classMode) setClassActivity('rhythm', () => state!.exercise);
     tick();
     phase.textContent = s.open ? 'Round open' : 'Round closed';
     identity.textContent = role === 'student' ? s.name! : 'Room ' + code;
@@ -222,7 +229,7 @@ export function openClassroom() {
       const answer =
         role === 'student'
           ? (draft()?.answer ?? s.accepted)
-          : s.projected?.kind === 'expected'
+          : role === 'projector' && s.projected?.kind === 'expected'
             ? 'expected'
             : view?.answer;
       score = classroomScore(
@@ -231,6 +238,7 @@ export function openClassroom() {
         role === 'student' && s.open,
         role === 'projector' && !answer,
         (value) => {
+          reportStudentStatus('working', s.round);
           sessionStorage.setItem(draftKey, JSON.stringify({ round: s.round, answer: value }));
           receipt();
         },
@@ -249,7 +257,7 @@ export function openClassroom() {
           send,
           configure: () => {
             if (!sessionStorage.getItem(pendingKey(code!))) sessionStorage.setItem(pendingKey(code!),JSON.stringify(state!.exercise.preferences));
-            const target = new URL(location.pathname, location.href);
+            const target = new URL('/rhythm/', location.href);
             target.searchParams.set('prepare', code!);
             if (params.has('embedded')) target.searchParams.set('embedded', '');
             target.hash = 'settings';
@@ -258,7 +266,10 @@ export function openClassroom() {
           next: launchNext,
           generate: () => previewNext(generateNext()),
         });
-        if (s.classMode) teacher.header.querySelector('.teacher-header-tools')?.remove();
+        if (s.classMode) {
+          teacher.header.querySelector('.teacher-header-tools')?.remove();
+          teacher.header.classList.add('teacher-suite-heading');
+        }
         title.replaceWith(teacher.header);
         panel.replaceChildren(scoreArea,controls,notice);
         controls.append(teacher.controls, prepared);
@@ -310,7 +321,7 @@ export function openClassroom() {
     identity.textContent = 'Room ' + code;
     notice.textContent = 'Room ended or expired.';
   }
-  connection.subscribe((event) => {
+  const unsubscribe = connection.subscribe((event) => {
     if (event.kind === 'ended') { finish(); return; }
     sending = false;
     if (event.kind === 'state') {
@@ -325,5 +336,5 @@ export function openClassroom() {
       notice.textContent = event.message;
     }
   });
-  return true;
+  return () => { unsubscribe(); clearInterval(timer); stagedScore?.destroy(); score?.destroy(); main.remove(); };
 }

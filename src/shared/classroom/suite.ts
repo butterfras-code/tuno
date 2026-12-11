@@ -1,4 +1,11 @@
+import { responseStatus, teacherRosterFilters } from './teacher-roster.ts';
+import { createAreaNavigation } from '../ui/area-navigation.ts';
+import { projectorDemoUrl } from './projector-demo.ts';
 import type { RelaySettings } from '../../apps/tunotes/arcade-sharing.ts';
+import '../../apps/rhythm-craft/blueprint.css';
+import { renderBlueprint } from '../../apps/rhythm-craft/blueprint.ts';
+import { craftPlaybackPlan, createCraftPlayer } from '../../apps/rhythm-craft/playback.ts';
+import { describeRhythmCraft, hydrateCraftPuzzle, type RhythmCraftActivity } from '../../apps/rhythm-craft/sharing.ts';
 import { classActivities, type ClassActivity } from './activities.ts';
 import { initTheme } from '../theme/state.ts';
 import { describeRules } from '../../apps/tunotes/engine/challenge.ts';
@@ -6,7 +13,7 @@ import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
 import QRCode from 'qrcode';
 import squirrelArt from '../../assets/eyes-up-squirrel.svg';
-import { activeRoom, createRoom, remember, namespace, participating, type View } from './connection.ts';
+import { activeRoom, createRoom, remember, namespace, participating, reportStudentStatus, type RhythmCraftResult, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
 import { confirmClassAction, joinActions } from './dialog.ts';
 import { relayClick } from './relay-click.ts';
@@ -102,77 +109,185 @@ function takeover(role: 'student' | 'projector') {
 
 // Each app registers its current activity after mounting. The teacher toolbar owns the controls.
 let launchSlot: HTMLElement | undefined;
-let pendingLaunch: { round: string; activity: ClassActivity; status: HTMLElement } | undefined;
-export function setClassActivity(id: ClassActivity | null, capture?: () => unknown) {
+let endTeacherDemo: (() => void) | undefined;
+let stageTeacherNext: (() => void) | undefined;
+let stopLaunchSummary: (() => void) | undefined;
+let refreshLaunchSummary: (() => void) | undefined;
+let pendingLaunch: { round: string; activity: ClassActivity; status: HTMLElement; control: HTMLButtonElement } | undefined;
+let roomRangePolicy: { code: string; value: 'personal' | 'assigned' } | undefined;
+function savedRangePolicy(code: string): 'personal' | 'assigned' {
+  try {
+    const saved = sessionStorage.getItem(namespace(code) + 'rangePolicy');
+    if (saved) return saved === 'assigned' ? 'assigned' : 'personal';
+  } catch {
+    /* Fall back to this session's in-memory range policy. */
+  }
+  return roomRangePolicy?.code === code ? roomRangePolicy.value : 'personal';
+}
+function saveRangePolicy(code: string, value: 'personal' | 'assigned') {
+  roomRangePolicy = { code, value };
+  try {
+    sessionStorage.setItem(namespace(code) + 'rangePolicy', value);
+  } catch {
+    /* Keep the range policy in memory for this session. */
+  }
+}
+export interface TeacherActivityOptions {
+  host?: HTMLElement;
+  demo?: () => void;
+  endDemo?: () => void;
+  prepare?: () => void;
+  commit?: () => void | Promise<void>;
+}
+export function setClassActivity(id: ClassActivity | null, capture?: (collective?: boolean) => unknown, options: TeacherActivityOptions = {}) {
   const room = activeRoom();
   if (!launchSlot || room?.role !== 'teacher') return;
-  launchSlot.replaceChildren();
-  launchSlot.hidden = !id;
-  if (!id || !capture) return;
-  const activity = classActivities[id],
-    live = activity.kind === 'live';
-  const range = select([
-    { value: 'personal', label: 'Keep student ranges' },
-    { value: 'assigned', label: 'Use my range' },
-  ]);
-  range.setAttribute('aria-label', 'Class note range');
-  if (activity.personalRanges) launchSlot.append(range);
-  const status = el('span');
-  status.setAttribute('role', 'status');
-  const launch = async (collective: boolean) => {
-    try {
-      const value = capture();
-      const target = live && !collective ? 'rhythm-practice' : id;
-      const round = room.state?.round;
-      if (collective && id === 'hot-dog') {
-        const settings = value as RelaySettings;
-        const rangeName = range.value === 'personal' ? 'Each student’s range' : 'Shared range · ' + settings.seats[0]!.source.name;
-        if (!await confirmClassAction('Start class Hot Dog?', rangeName + ' · ' + settings.speed +
-          ' pace. Students answer with note names. Ready devices fill the roster.', 'Open relay')) return;
-      } else if (collective && activity.kind === 'notes') {
-        const notes = value as NotesActivity;
-        const detail =
-          id === 'practice'
-            ? notes.ranges[0]!.source.name + ' · ' + notes.ranges[0]!.source.range.join('–')
-            : [describeRules(notes.rules), range.value === 'personal' ? 'Student ranges' : notes.ranges[0]!.source.name].join(' · ');
-        if (!await confirmClassAction('Start round with class?', detail, 'Start round')) return;
-      } else if (room.state?.open && !await confirmClassAction('Replace the current round?',
-        'Submissions will close and students will open ' + activity.name + '.', collective ? 'Start round' : 'Send activity')) return;
-      const sent = room.send('launch', {
-        activity: target, round,
-        collective,
-        closeCurrent: !!room.state?.open,
-        ...(live && collective ? { exercise: value } : { settings: value }),
-        ...(activity.personalRanges
-          ? { rangePolicy: collective && id === 'practice' ? 'assigned' : range.value }
-          : {}),
-      });
-      if (!sent) throw new Error('Disconnected. Activity was not sent.');
-      pendingLaunch = { round: room.state!.round, activity: target, status };
-      status.textContent = 'Sending…';
-    } catch (error) {
-      status.textContent = (error as Error).message;
+  const slot = launchSlot;
+  stopLaunchSummary?.(); stopLaunchSummary = undefined;
+  refreshLaunchSummary = undefined;
+  endTeacherDemo = options.endDemo;
+  stageTeacherNext = options.prepare;
+  slot.replaceChildren();
+  slot.hidden = false;
+  document.body.dataset.teacherDelivery = 'live';
+  document.body.dataset.teacherActivity = id ?? '';
+  const mount = () => {
+    if (options.host) options.host.prepend(slot);
+    else {
+      const header = document.querySelector('.suite-header');
+      if (header) header.after(slot);
+      else document.querySelector('#app, main')?.prepend(slot);
     }
   };
-  const both = live || activity.kind === 'notes' || id === 'hot-dog' && room.state?.classMode?.supportsRelay;
-  launchSlot.append(button('Send to class', () => launch(false)));
-  if (both) launchSlot.append(button('Start round with class', () => launch(true), true));
-  const help = el('details', 'class-action-help');
-  const summary = el('summary', '', 'ⓘ');
-  summary.setAttribute('aria-label', 'About class actions');
-  help.append(summary, el('div', 'suite-menu-body', 'Send to class shares these settings for independent practice.' +
-    (id === 'hot-dog' && both ? ' Start round with class runs one relay. Use my range shares the first player’s selected notes.' : both ? ' Start round with class collects responses.' : '') +
-    (id === 'practice' ? ' A shared note round always uses your selected range.' : '')));
-  launchSlot.append(help, status);
+  mount();
+  queueMicrotask(mount);
+  if (!id || !capture) {
+    slot.append(el('p', 'teacher-capability', 'This view is for your device. Your class stays connected and continues its current activity.'));
+    return;
+  }
+  const activity = classActivities[id], live = activity.kind === 'live';
+  const both = live || activity.kind === 'notes' || id === 'rhythm-craft' || id === 'hot-dog' && room.state?.classMode?.supportsRelay;
+  type Delivery = 'live' | 'independent' | 'demo';
+  let delivery: Delivery = both ? 'live' : 'independent';
+  const heading = el('h2', '', 'Teach ' + activity.name);
+  const choices = el('div', 'teacher-delivery');
+  choices.setAttribute('aria-label', 'How students participate');
+  const range = select([
+    { value: 'personal', label: 'Keep each student’s range' },
+    { value: 'assigned', label: 'Use the range selected here' },
+  ], value => saveRangePolicy(room.code, value === 'assigned' ? 'assigned' : 'personal'));
+  range.value = savedRangePolicy(room.code);
+  const rangeField = field('Note range on student devices', range);
+  const description = el('p', 'teacher-launch-description');
+  const status = el('p', 'teacher-launch-status');
+  const selectionSummary = el('p', 'teacher-launch-summary');
+  status.setAttribute('role', 'status');
+  let launching = false;
+  const action = button('', async () => {
+    if (action.disabled) return;
+    if (delivery === 'demo') { options.demo?.(); return; }
+    const collective = delivery === 'live';
+    try {
+      const value = capture(collective);
+      const target = live && !collective ? 'rhythm-practice' : id;
+      const round = room.state?.round;
+      let detail = description.textContent ?? '';
+      if (collective && id === 'hot-dog') {
+        const settings = value as RelaySettings;
+        detail = (range.value === 'personal' ? 'Each student’s range' : 'Shared range · ' + settings.seats[0]!.source.name) + ' · ' + settings.speed + ' pace. Ready devices fill the roster.';
+      } else if (activity.kind === 'notes') {
+        const notes = value as NotesActivity;
+        detail = (id === 'challenge' ? describeRules(notes.rules) + ' · ' : '') +
+          (collective && id === 'practice' || range.value === 'assigned' ? 'Your range · ' + notes.ranges[0]!.source.name + ' · ' + notes.ranges[0]!.source.range.join('–') : 'Each student’s range');
+      } else if (id === 'rhythm-craft') detail = describeRhythmCraft(value as RhythmCraftActivity);
+      if (room.state?.classMode?.mode !== 'lobby') detail += ' This replaces the current student activity.';
+      if (!await confirmClassAction(collective ? 'Start live round?' : 'Send independent activity?', detail, collective ? 'Start round' : 'Send activity')) return;
+      launching = true;
+      action.disabled = true;
+      await options.commit?.();
+      if (!room.send('launch', { activity: target, round, collective, closeCurrent: !!room.state?.open,
+        ...(live && collective ? { exercise: value } : { settings: value }),
+        ...(activity.personalRanges ? { rangePolicy: collective && id === 'practice' ? 'assigned' : range.value } : {}),
+      })) throw new Error('Disconnected. Activity was not sent.');
+      action.disabled = true;
+      pendingLaunch = { round: round!, activity: target, status, control: action };
+      status.textContent = 'Sending…';
+    } catch (error) { status.textContent = (error as Error).message; }
+    finally { launching = false; action.disabled = !!pendingLaunch || !room.connected; }
+  }, true);
+  const projectDemo = button('Show demo on projector', () => {
+    try {
+      if (!room.send('projectorDemo', { activity: id, settings: capture() })) throw new Error('Disconnected. Demo was not sent.');
+      status.textContent = 'Sending a demo snapshot to the projector. Students keep their activity.';
+    } catch (error) { status.textContent = (error as Error).message; }
+  });
+  const buttons: { mode: Delivery; control: HTMLButtonElement }[] = [];
+  function describeSelection() {
+    try {
+      const value = capture!();
+      if (activity.kind === 'notes') {
+        const notes = value as NotesActivity, selected = notes.ranges[0]!;
+        selectionSummary.textContent = delivery !== 'demo' && !(delivery === 'live' && id === 'practice') && range.value === 'personal'
+          ? 'Each student chooses their own range.'
+          : 'Range · ' + selected.source.name + ' · ' + selected.source.range.join('–');
+      } else selectionSummary.textContent = '';
+      action.disabled = launching || !!pendingLaunch || !room?.connected;
+    } catch (error) {
+      selectionSummary.textContent = (error as Error).message;
+      action.disabled = true;
+    }
+    selectionSummary.hidden = !selectionSummary.textContent;
+  }
+  const summaryHost = options.host ?? document;
+  const refreshSummary = () => queueMicrotask(() => { if (stopLaunchSummary === cleanupSummary) describeSelection(); });
+  const cleanupSummary = () => {
+    summaryHost.removeEventListener('click', refreshSummary);
+    summaryHost.removeEventListener('change', refreshSummary);
+    summaryHost.removeEventListener('input', refreshSummary);
+  };
+  summaryHost.addEventListener('click', refreshSummary);
+  summaryHost.addEventListener('change', refreshSummary);
+  summaryHost.addEventListener('input', refreshSummary);
+  stopLaunchSummary = cleanupSummary;
+  refreshLaunchSummary = describeSelection;
+  function update() {
+    document.body.dataset.teacherDelivery = delivery;
+    const workspaceState = document.querySelector('.teacher-workspace-state');
+    if (workspaceState) workspaceState.textContent = document.querySelector('.suite-toolbar.show-live') ? 'Your screen · Live controls' : delivery === 'demo' ? 'Your screen · Demonstration' : 'Your screen · Preparation';
+    for (const choice of buttons) choice.control.setAttribute('aria-pressed', String(choice.mode === delivery));
+    rangeField.hidden = !activity.personalRanges || delivery === 'demo' || delivery === 'live' && id === 'practice';
+    description.textContent = delivery === 'demo'
+      ? 'Only your screen changes. The projector changes only when you choose Show demo on projector; it opens an independent copy of these settings.'
+      : delivery === 'live' ? id === 'practice'
+        ? 'Everyone reads the same note from your selected range. Choose Next note to advance.'
+        : id === 'challenge' ? 'Follow live correct and incorrect responses, then review final results.'
+        : id === 'rhythm-craft' ? 'One shared puzzle. Collect student completion and accuracy scores.'
+        : id === 'hot-dog' ? 'One whole-class relay. Connected, ready students take turns; local player names and inputs do not apply.'
+        : 'One exercise for the class. Collect student counts and review responses privately.'
+      : activity.kind === 'tools' ? 'Open this tool on student devices with your settings.'
+        : 'Students start when ready. Responses and scores stay on their devices.';
+    action.textContent = delivery === 'demo' ? 'Start demo on my screen' : delivery === 'live' ? id === 'hot-dog' ? 'Open class relay' : 'Start with class' : 'Send to class';
+    action.hidden = delivery === 'demo' && !options.demo;
+    projectDemo.hidden = delivery !== 'demo';
+    describeSelection();
+  }
+  for (const [mode, label] of [...(both ? [['live', id === 'hot-dog' ? 'Whole-class relay' : 'Live together']] : []), ['independent', 'Independent practice'], ['demo', 'Demo on my screen']] as [Delivery, string][]) {
+    const control = button(label, () => { if (delivery === 'demo' && mode !== 'demo') options.endDemo?.(); delivery = mode; update(); });
+    buttons.push({ mode, control }); choices.append(control);
+  }
+  const actions = el('div', 'teacher-launch-actions'); actions.append(action, projectDemo);
+  slot.append(heading, choices, description, rangeField, selectionSummary, actions, status);
+  update();
 }
 
 function teacherToolbar(
   room: NonNullable<ReturnType<typeof activeRoom>>,
   join: string,
-  liveUrl: string,
   onLive: boolean,
 ) {
   const code = room.code;
+  document.body.classList.add('teacher-mode');
+  initTheme();
   const toolbar = el('nav', 'suite-toolbar');
   toolbar.setAttribute('aria-label', 'Class controls');
   const menu = el('details', 'suite-menu'),
@@ -205,38 +320,89 @@ function teacherToolbar(
     }),
   );
   menu.append(summary, menuBody);
-  const joined = el('span'),
-    pause = button('Eyes up', () => room.send(room.state?.classMode?.paused ? 'resume' : 'pause'), true);
+  const joined = el('span', 'teacher-joined'),
+    pause = button('Eyes up', () => room.send(room.state?.classMode?.paused ? 'resume' : 'pause'));
   const projector = link('Open projector ↗', '');
   projector.target = '_blank';
   projector.rel = 'noopener';
   const home = link('tUno', '/');
   const live = button('Live class', () => choose(true));
-  const prepare = button('Prepare next', () => {
+  const prepare = button('Change exercise', () => {
     if (onLive && room.state?.exercise) {
       if (!sessionStorage.getItem(namespace(code) + 'settings'))
         sessionStorage.setItem(namespace(code) + 'settings', JSON.stringify(room.state.exercise.preferences));
       location.assign('/rhythm/?prepare=' + code);
     } else choose(false);
   });
-  const endRound = button('End round', () => room.send('endRound'));
+  prepare.title = 'Prepare privately. Students keep their current activity until you start with class.';
+  const areaNavigation = createAreaNavigation();
+  areaNavigation.classList.add('teacher-area-navigation');
+  const arcade = link('Play Time', '/arcade/'); arcade.classList.add('area-link');
+  areaNavigation.append(arcade);
+  const browseHint = el('span', 'teacher-browse-hint', 'Browse privately · your class keeps working');
+  areaNavigation.append(browseHint);
+  const endRound = button('End round', async () => {
+    if (await confirmClassAction('Return class to the waiting room?', 'This ends the round. Your room stays connected for the next activity.', 'End round')) room.send('endRound');
+  });
   endRound.title = 'Return students to the waiting room';
   const joinInfo = button('Show join info', () => room.send('joinInfo', {visible: !room.state?.classMode?.showJoin}));
   menuBody.append(joinInfo);
   launchSlot = el('div', 'class-launch');
   launchSlot.hidden = true;
-  toolbar.append(home, menu, joined, live, prepare, pause, projector, launchSlot);
+  const context = el('div', 'teacher-context');
+  const currentActivity = el('span'), projectorState = el('span'), workspaceState = el('span', 'teacher-workspace-state');
+  context.append(currentActivity, projectorState, workspaceState);
+  const pausedBanner = el('aside', 'teacher-paused');
+  pausedBanner.setAttribute('role', 'status');
+  pausedBanner.append(el('strong', '', 'Class paused · Eyes up is on'), button('Resume class', () => room.send('resume')));
+  const workspaceNav = el('div', 'teacher-workspace-nav');
+  workspaceNav.append(live, prepare);
+  toolbar.append(home, menu, joined, pause, projector, workspaceNav, context, pausedBanner);
+  const stopDemo = button('Return projector to class', () => room.send('clearProjectorDemo'));
+  menuBody.append(stopDemo);
+  const danger = el('div', 'teacher-danger');
+  const endRoom = [...menuBody.querySelectorAll('button')].find(control => control.textContent === 'End room')!;
+  danger.append(endRoom); menuBody.append(danger);
+  const filters = teacherRosterFilters(() => update(room.state!));
   const results = el('section', 'class-round-results');
   const liveHeading = el('h2');
-  const notation = el('div'), answered = el('h3'), list = el('ul');
+  const notation = el('div'), answered = el('h3'), summaryDetail = el('p', 'teacher-summary-detail'), list = el('ul');
   const rhythmHost = el('div');
-  results.append(liveHeading, notation, answered, list, rhythmHost);
+  const lobbyInfo = el('section', 'teacher-lobby');
+  lobbyInfo.append(el('h1', '', 'Your class is gathering'), el('p', '', 'Join at ' + location.host + ' · ' + code), qr(join), button('Choose an activity', () => choose(false), true));
+  results.append(liveHeading, lobbyInfo, notation, answered, summaryDetail, filters.node, list, rhythmHost);
   if (onLive) toolbar.insertBefore(endRound, projector);
-  else liveHeading.after(endRound);
+  else notation.after(endRound);
   const app = document.querySelector<HTMLElement>('#app, main')!;
+  const viewKey = namespace(code) + 'workspace:' + location.pathname + ':' + (params.get('game') ?? '') + ':' + (params.get('prepare') ?? '');
   let showingLive = onLive;
-  function choose(show: boolean) {
+  let craftPlaying = false;
+  let craftPlayBtn: HTMLButtonElement | undefined;
+  const craftPlayer = createCraftPlayer(() => {
+    craftPlaying = false;
+    if (craftPlayBtn) {
+      craftPlayBtn.textContent = 'Play blueprint';
+      craftPlayBtn.setAttribute('aria-pressed', 'false');
+    }
+  });
+  const stopCraftWhenHidden = () => { if (document.hidden) craftPlayer.stop(); };
+  document.addEventListener('visibilitychange', stopCraftWhenHidden);
+  window.addEventListener('pagehide', craftPlayer.stop);
+  let disposeRhythm: (() => void) | undefined;
+  let mountingRhythm = false;
+  let rhythmStyle: HTMLLinkElement | undefined;
+  function choose(show: boolean, userAction = true) {
+    if (show && userAction && !showingLive) {
+      try { stageTeacherNext?.(); }
+      catch (error) { workspaceState.textContent = (error as Error).message; return; }
+    }
+    if (document.body.dataset.teacherDelivery === 'demo' && (userAction && !show || show && !showingLive)) endTeacherDemo?.();
+    const changed = showingLive !== show;
     showingLive = show;
+    if (!show) craftPlayer.stop();
+    if (changed) window.dispatchEvent(new CustomEvent('class-live-change', { detail: { live: show } }));
+    if (userAction) { try { sessionStorage.setItem(viewKey, show ? 'live' : 'prepare'); } catch { /* Keep the current view in memory. */ } }
+    workspaceState.textContent = show ? 'Your screen · Live controls' : document.body.dataset.teacherDelivery === 'demo' ? 'Your screen · Demonstration' : 'Your screen · Preparation';
     live.setAttribute('aria-pressed', String(show));
     prepare.setAttribute('aria-pressed', String(!show));
     results.hidden = !show || onLive;
@@ -244,12 +410,18 @@ function teacherToolbar(
     endRound.hidden = !show || !(mode?.collective || mode?.mode === 'rhythm');
     app.hidden = show && !onLive;
     toolbar.classList.toggle('show-live', show);
-    if (show && !pendingLaunch && !onLive && room.state?.classMode?.mode === 'rhythm' && !rhythmHost.firstChild) {
-      // Keep the current preparation mounted while Uno234 displays its own private live controls.
-      const frame = el('iframe', 'class-live-frame');
-      frame.title = 'Live Uno234 round';
-      frame.src = liveUrl + '&embedded';
-      rhythmHost.append(frame);
+    if (rhythmStyle) rhythmStyle.disabled = !show;
+    if (show && !pendingLaunch && !onLive && room.state?.classMode?.mode === 'rhythm' && !rhythmHost.firstChild && !mountingRhythm) {
+      mountingRhythm = true;
+      const style = location.pathname !== '/rhythm/' ? el('link') : undefined;
+      rhythmStyle = style;
+      if (style) { style.disabled = !showingLive; style.rel = 'stylesheet'; style.href = '/rhythm/app.css'; document.head.append(style); }
+      void import('../../apps/rhythm-walk/classroom.ts').then(({ openClassroom }) => {
+        mountingRhythm = false;
+        if (room.state?.classMode?.mode !== 'rhythm') { style?.remove(); return; }
+        const cleanup = openClassroom(rhythmHost, code, true);
+        if (typeof cleanup === 'function') disposeRhythm = () => { cleanup(); style?.remove(); rhythmStyle = undefined; };
+      });
     }
   }
   const badge = el('strong', 'class-answer');
@@ -257,37 +429,76 @@ function teacherToolbar(
   let click: ReturnType<typeof relayClick> | undefined;
   let promptKey = '';
   let init = false;
+  let wasConnected = true;
+  function connectionChanged(connected: boolean) {
+    pause.disabled = endRound.disabled = !connected;
+    results.inert = !connected;
+    app.inert = showingLive && onLive && !connected;
+    if (!connected) {
+      joined.textContent = 'Reconnecting…';
+      launchSlot?.querySelector<HTMLButtonElement>('.teacher-launch-actions .control--primary')?.setAttribute('disabled', '');
+    } else if (!wasConnected) refreshLaunchSummary?.();
+    wasConnected = connected;
+  }
   function update(s: View) {
+    connectionChanged(true);
     const mode = s.classMode!;
     if (!mode.relay && click) { click.dispose(); click = undefined; }
+    if (mode.mode !== 'rhythm-craft' || !mode.collective) {
+      craftPlayer.stop();
+      craftPlayBtn = undefined;
+    }
     if (!init) {
-      if (mode.relay) showingLive = true;
-      document.body.prepend(toolbar, results);
-      menu.open = !s.roster?.length;
+      showingLive = onLive || location.pathname === '/' && mode.mode === 'lobby';
+      try {
+        const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+        const savedView = sessionStorage.getItem(viewKey);
+        if (!onLive && navigation?.type === 'reload' && savedView) showingLive = savedView === 'live';
+      } catch { /* A fresh navigation starts in preparation without hijacking it. */ }
+      document.body.prepend(toolbar, areaNavigation, results);
+      menu.open = false;
       init = true;
     } else if (joined.textContent === '0 joined' && s.roster?.length) menu.open = false;
-    joined.textContent = s.roster!.filter(seat => seat.connected !== false).length + ' joined';
+    const connected = s.roster!.filter(seat => seat.connected !== false).length;
+    const offline = s.roster!.length - connected;
+    joined.textContent = connected + ' connected' + (offline ? ' · ' + offline + ' offline' : '');
+    currentActivity.textContent = 'Students · ' + (mode.paused ? 'Eyes up' : mode.mode === 'lobby' ? 'Waiting room' : classActivities[mode.mode].name + (mode.collective || mode.mode === 'rhythm' ? ' · Live' : ' · Independent'));
+    projectorState.textContent = 'Projector · ' + (mode.paused ? 'Eyes up' : mode.projectorDemo ? classActivities[mode.projectorDemo.activity].name + ' demo' : mode.mode === 'lobby' ? 'Join information' : mode.mode === 'rhythm' ? s.displaying === 'answer' ? 'Anonymous student response' : s.displaying === 'expected' ? 'Expected counts' : 'Rhythm' : mode.revealed ? 'Note answer' : classActivities[mode.mode].name);
+    stopDemo.hidden = !mode.projectorDemo;
+    pausedBanner.hidden = !mode.paused;
+    pause.setAttribute('aria-pressed', String(mode.paused));
+    lobbyInfo.hidden = mode.mode !== 'lobby';
+    filters.node.hidden = !mode.collective || !!mode.relay;
+    if (!filters.node.hidden) filters.update(s);
     const coordinated = !!mode.collective || mode.mode === 'rhythm';
     if (pendingLaunch && pendingLaunch.round !== s.round && coordinated) showingLive = true;
-    if (mode.mode !== 'rhythm' && rhythmHost.firstChild) rhythmHost.replaceChildren();
-    choose(showingLive);
+    if (mode.mode !== 'rhythm' && rhythmHost.firstChild) { disposeRhythm?.(); disposeRhythm = undefined; rhythmHost.replaceChildren(); }
+    choose(showingLive, false);
     liveHeading.textContent = mode.mode === 'lobby' ? 'Waiting room' : classActivities[mode.mode].name;
     if (mode.mode === 'metronome' && mode.tools) liveHeading.append(' · ' + mode.tools.tempo + ' BPM');
+    if (mode.mode === 'rhythm-craft' && mode.rhythmCraft) liveHeading.append(' · ' + describeRhythmCraft(mode.rhythmCraft));
     liveHeading.hidden = onLive || !!mode.collective;
-    notation.hidden = answered.hidden = !mode.collective;
+    notation.hidden = answered.hidden = summaryDetail.hidden = !mode.collective;
     list.hidden = mode.mode === 'rhythm';
-    if (!mode.collective && mode.mode !== 'rhythm') list.replaceChildren(...s.roster!.map(seat =>
-      el('li', '', seat.name + (seat.connected === false ? ' · Disconnected' : ''))));
+    if (!mode.collective && mode.mode !== 'rhythm') {
+      list.replaceChildren(...s.roster!.map(seat => el('li', 'teacher-seat teacher-seat--' + responseStatus(seat, s), seat.name + ' · ' +
+        (seat.connected === false ? 'Disconnected' : mode.mode === 'lobby' ? 'Connected'
+          : seat.readiness === 'loading' ? 'Loading activity'
+          : seat.readiness === 'choosing-range' ? 'Choosing range'
+          : seat.readiness === 'working' ? 'Working' : seat.readiness === 'ready' ? 'Ready' : 'Connected'))));
+    }
     joinInfo.textContent = mode.showJoin ? 'Hide join info' : 'Show join info';
-    pause.textContent = mode.paused ? 'Resume class' : 'Eyes up';
+    pause.textContent = 'Eyes up';
     projector.href = '/class/?room=' + code + '&display#' + s.projector;
     enabled.checked = mode.warmup;
 
     if (mode.relay) {
+      summaryDetail.hidden = true;
       click ??= relayClick(room);
       const relay = mode.relay;
       const ready = s.roster!.filter(seat => seat.connected && relay.ready.includes(seat.name));
       notation.replaceChildren(el('h2', '', 'Class Hot Dog'));
+      filters.node.hidden = true;
       if (relay.phase === 'ready') {
         const start = button('Start relay', () => room.send('relayStart', {round: s.round}), true);
         start.disabled = mode.paused || ready.length < 2;
@@ -299,14 +510,85 @@ function teacherToolbar(
           round: s.round, settings: mode.arcade, rangePolicy: mode.rangePolicy})));
       } else {
         answered.textContent = relay.active + ' has Uno · ' + relay.remaining.length + ' still in';
-        const skip = button('Skip this player', () => room.send('relaySkip', {round: s.round, turn: relay.turn}));
+        const skip = button('Skip ' + relay.active, () => room.send('relaySkip', {round: s.round, turn: relay.turn}));
         skip.disabled = mode.paused;
-        notation.append(el('p', '', 'On deck · ' + relay.next), skip);
+        notation.append(el('h3', '', relay.active + ' has Uno'), skip, el('p', 'teacher-on-deck', 'On deck · ' + relay.next));
       }
+      if (relay.championship) notation.append(el('p', '', 'Final three · Championship phase · Doghouse reentry is closed'));
+      if (relay.placements?.length) notation.append(el('p', '', relay.placements.slice(0,3).map((name,i) => (i+1) + '. ' + name).join(' · ')));
       if (relay.phase !== 'over') notation.append(click.control);
       list.replaceChildren(...s.roster!.map(seat => el('li', '', seat.name + ' · ' + (!seat.connected ? 'Disconnected' :
         relay.phase === 'ready' ? relay.ready.includes(seat.name) ? 'Ready' : 'Getting ready' :
-        relay.remaining.includes(seat.name) ? 'Still in' : 'Watching'))));
+        relay.remaining.includes(seat.name) ? 'Active' : relay.pending?.includes(seat.name) ? 'Awaiting reentry' : relay.practicing?.[seat.name] !== undefined ? relay.championship ? 'Practicing · reentry closed' : 'Doghouse practice' : 'Watching'))));
+    } else if (mode.collective && mode.mode === 'rhythm-craft' && mode.rhythmCraft?.puzzle) {
+      summaryDetail.hidden = true;
+      const roster = s.roster!;
+      const craft = mode.rhythmCraft;
+      const key = s.round + '/craft';
+      if (key !== promptKey) {
+        craftPlayer.stop();
+        promptKey = key;
+        const sharedPuzzle = hydrateCraftPuzzle(s.round, craft.config, craft.puzzle!);
+        const header = el('div', 'class-craft-header');
+        const playBtn = button('Play blueprint', () => {
+          if (craftPlaying) {
+            craftPlayer.stop();
+            return;
+          }
+          const pending = craftPlayer.play(
+            craftPlaybackPlan(sharedPuzzle),
+            sharedPuzzle.meter,
+            craft.bpm,
+            craft.sound,
+          );
+          craftPlaying = true;
+          playBtn.textContent = 'Stop blueprint';
+          playBtn.setAttribute('aria-pressed', 'true');
+          void pending.catch(() => {
+            craftPlayer.stop();
+          });
+        });
+        playBtn.classList.add('class-craft-play');
+        playBtn.setAttribute('aria-pressed', 'false');
+        craftPlayBtn = playBtn;
+        header.append(el('h2', '', 'Rhythm Craft · ' + describeRhythmCraft(craft)), playBtn);
+        const blueprintWrap = el('div', 'class-craft-blueprint');
+        blueprintWrap.append(renderBlueprint(sharedPuzzle));
+        notation.replaceChildren(header, blueprintWrap);
+      }
+      const submittedCount = roster.filter(seat => seat.submitted).length;
+      const solvedCount = roster.filter(seat => {
+        const r = seat.response;
+        return r && typeof r === 'object' && 'solved' in r && r.solved;
+      }).length;
+      answered.textContent =
+        submittedCount +
+        ' of ' +
+        roster.filter(participating).length +
+        ' submitted' +
+        (submittedCount ? ' · ' + solvedCount + ' solved' : '');
+      list.replaceChildren();
+      for (const seat of roster) {
+        if (!filters.matches(seat)) continue;
+        const r = seat.response as RhythmCraftResult | undefined;
+        let detail = 'Still working';
+        if (r && typeof r === 'object') {
+          const pct = r.total > 0 ? Math.round((r.correct / r.total) * 100) : 0;
+          const sec = Math.max(0, Math.round(r.activeMs / 1000));
+          const time = sec >= 60 ? `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s` : `${sec}s`;
+          const tries = r.attempts > 1 ? ` · Try ${r.attempts}` : '';
+          detail = `${r.solved ? '✓ Solved' : 'Submitted'} · ${pct}% (${r.correct}/${r.total}) · ${time}${tries}`;
+        }
+        list.append(
+          el(
+            'li',
+            'teacher-seat teacher-seat--' + responseStatus(seat, s),
+            seat.name +
+              ' · ' +
+              (seat.connected === false ? (seat.submitted ? detail + ' · ' : '') + 'Disconnected' : detail),
+          ),
+        );
+      }
     } else if (mode.collective) {
       const p = mode.prompt;
       const roster = s.roster!;
@@ -333,25 +615,35 @@ function teacherToolbar(
         ' of ' +
         roster.filter(participating).length +
         (p ? ' answered' : ' results received');
+      if (p) {
+        const correct = roster.filter(seat => seat.submitted && seat.response === p.answer).length;
+        const submitted = roster.filter(seat => seat.submitted).length;
+        summaryDetail.textContent = correct + ' correct · ' + (submitted - correct) + ' need review';
+      } else if (mode.notes) summaryDetail.textContent = describeRules(mode.notes.rules);
       list.replaceChildren();
       for (const seat of roster) {
-        const r = seat.response;
+        if (!filters.matches(seat)) continue;
+        const r = seat.response ?? seat.progress;
         const detail =
           typeof r === 'string' && p
             ? r + (r === p.answer ? ' · Correct' : ' · Incorrect')
-            : r && typeof r === 'object'
-              ? r.range + ' · ' + r.correct + '/' + r.attempts + ' correct'
-              : p
-                ? 'Still working'
-                : 'Awaiting result';
+            : r && typeof r === 'object' && 'range' in r
+              ? r.range + ' · ' + r.correct + ' correct · ' + (r.attempts - r.correct) + ' incorrect' +
+                (mode.notes?.rules.goal === 'target' ? ' · ' + (r.activeMs / 1000).toFixed(1) + 's elapsed' : '') +
+                (seat.submitted ? ' · ' + (r.end === 'timeout' ? 'Time expired' : 'Complete') : ' · Working')
+              : seat.readiness === 'loading' ? 'Loading activity'
+                : seat.readiness === 'choosing-range' ? 'Choosing range'
+                : seat.readiness === 'ready' ? 'Ready'
+                : p ? 'Working' : 'Awaiting result';
         const rules = mode.notes?.rules;
-        const goal = rules?.goal === 'target' && typeof r === 'object' ? ' · Goal ' + r.correct + '/' + rules.target : '';
-        list.append(el('li', '', seat.name + ' · ' + (seat.connected === false ?
-          (seat.submitted ? detail + ' · ' : '') + 'Disconnected' : detail) + goal));
+        const goal = rules?.goal === 'target' && typeof r === 'object' && 'range' in r ? ' · Goal ' + r.correct + '/' + rules.target : '';
+        const item = el('li', 'teacher-seat teacher-seat--' + responseStatus(seat, s), seat.name + ' · ' + (seat.connected === false ?
+          (seat.submitted || seat.progress ? detail + ' · ' : '') + 'Disconnected' : detail) + goal);
+        list.append(item);
       }
     }
   }
-  return { toolbar, update, dispose() { click?.dispose(); } };
+  return { toolbar, update, connectionChanged, dispose() { disposeRhythm?.(); click?.dispose(); craftPlayer.stop(); document.removeEventListener('visibilitychange', stopCraftWhenHidden); window.removeEventListener('pagehide', craftPlayer.stop); stopLaunchSummary?.(); stopLaunchSummary = refreshLaunchSummary = undefined; app.inert = false; areaNavigation.remove(); document.body.classList.remove('teacher-mode'); delete document.body.dataset.teacherDelivery; delete document.body.dataset.teacherActivity; launchSlot?.remove(); } };
 }
 
 const endedNoticeKey = 'tuno.class.ended-notice';
@@ -365,6 +657,7 @@ function classEndedToast(message: string) {
 export function startWithClass(mount: () => void | Promise<unknown>) {
   const room = activeRoom();
   if (!room) {
+    if (params.has('class-demo')) document.documentElement.dataset.classDemo = 'true';
     let endedNotice: string | null = null;
     try {
       endedNotice = sessionStorage.getItem(endedNoticeKey);
@@ -381,6 +674,8 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
   const onLive = location.pathname === '/rhythm/' && params.get('room') === code;
   const join = new URL('/join/?room=' + code, location.href).href;
   let teacher: ReturnType<typeof teacherToolbar> | undefined;
+  let demoFrame: HTMLIFrameElement | undefined, demoId = '';
+  function clearDemo() { demoId = ''; demoFrame?.remove(); demoFrame = undefined; }
   let studentBar: HTMLElement | undefined;
   let projectorJoin: HTMLElement | undefined;
   let projectorControl: HTMLButtonElement | undefined;
@@ -396,12 +691,14 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
   const mountOnce = () => {
     if (!mounted) {
       mounted = true;
-      void mount();
+      const round = room.state?.round;
+      void Promise.resolve(mount()).then(() => reportStudentStatus('ready', round));
     }
   };
   room.subscribe((event) => {
     if (event.kind === 'ended') {
       overlay?.close();
+      clearDemo();
       teacher?.dispose();
       teacher?.toolbar.remove();
       document.querySelector('.class-round-results')?.remove();
@@ -410,14 +707,14 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       projectorControl?.remove();
       panel?.remove();
       const last = room.state?.classMode;
-      const independent = role === 'student' && mounted && !onLive && !last?.collective;
+      const independent = role === 'student' && mounted && !onLive && (!last?.collective || last.mode === 'rhythm-craft');
       if (independent) {
         if (paused) window.dispatchEvent(new Event('class-resume'));
         notice.remove();
         classEndedToast('Class has ended. You can finish your current activity.');
       } else if (role === 'student' && last) {
         sessionStorage.setItem(endedNoticeKey, 'Class has ended. Choose an activity to continue.');
-        location.replace(last.mode === 'rhythm' ? '/rhythm/' : last.collective ? '/notes/' : '/');
+        location.replace(last.mode === 'rhythm' ? '/rhythm/' : last.mode === 'rhythm-craft' ? '/rhythm/?game=rhythm-craft' : last.collective ? '/notes/' : '/');
       } else if (!onLive || !mounted) {
         const root = document.querySelector<HTMLElement>('#app, main');
         if (root) root.hidden = false;
@@ -428,8 +725,9 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       return;
     }
     if (event.kind === 'notice') {
-      if (pendingLaunch) pendingLaunch.status.textContent = '';
+      if (pendingLaunch) { pendingLaunch.status.textContent = ''; pendingLaunch.control.disabled = !room.connected; }
       pendingLaunch = undefined;
+      teacher?.connectionChanged(room.connected);
       notice.hidden = false;
       notice.textContent = event.message;
       return;
@@ -447,14 +745,19 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
         if (mode.mode === 'rhythm') mountOnce();
         return;
       }
-      teacher ??= teacherToolbar(room, join, liveUrl, onLive);
+      teacher ??= teacherToolbar(room, join, onLive);
       teacher.update(s);
       if (pendingLaunch && s.round !== pendingLaunch.round) {
+        pendingLaunch.control.disabled = false;
         const accepted = mode.mode === pendingLaunch.activity;
         pendingLaunch.status.textContent = accepted
           ? mode.collective || mode.mode === 'rhythm'
             ? 'Round started.'
-            : 'Sent to class.'
+            : mode.rangePolicy === 'assigned'
+              ? 'Sent to class (your range).'
+              : mode.rangePolicy === 'personal'
+                ? 'Sent to class (student ranges).'
+                : 'Sent to class.'
           : '';
         pendingLaunch = undefined;
         if (accepted && mode.mode === 'rhythm' && !onLive) {
@@ -495,6 +798,22 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       }
       return;
     }
+    if (role === 'projector' && mode.projectorDemo) {
+      if (paused) { overlay?.close(); paused = false; }
+      const demo = mode.projectorDemo;
+      if (demoId !== demo.id) {
+        clearDemo(); demoId = demo.id;
+        demoFrame = el('iframe', 'class-demo-display');
+        demoFrame.title = 'Teacher demonstration · ' + classActivities[demo.activity].name;
+        document.body.append(demoFrame);
+        const frame = demoFrame;
+        void projectorDemoUrl(demo).then(url => { if (demoId === demo.id) frame.src = url; }).catch(() => {
+          if (demoId === demo.id) { clearDemo(); notice.hidden = false; notice.textContent = 'Demo could not be opened. Return to the class activity.'; }
+        });
+      }
+      return;
+    }
+    clearDemo();
     const notes = location.pathname === '/notes/';
     const warmup =
       role === 'student' && mode.mode === 'lobby' && mode.warmup && notes && params.has('warmup');
