@@ -22,6 +22,14 @@ See [hosting setup](docs/hosting.md) for deployment settings and preview behavio
 
 Use the Node.js 24 version pinned in `.nvmrc` (minimum 24.22.1) and install dependencies with `npm ci`. Run checks appropriate to the change; documentation-only edits need link/content review and `git diff --check`, not an application rebuild. For application changes, use `npm run check` and the relevant browser checks. Follow [release instructions](docs/releasing.md) for full candidate verification with `npm run verify`. Physical-device checks are optional unless the user requests them for that release. Record any untested hardware as untested and proceed without device sign-off. This release policy takes precedence over physical acceptance requirements in linked checklists.
 
+## Suite, games and Class Mode
+
+The home page `/` links practice tools and **Play Time**, the Arcade at `/arcade/`. Games are registered in `src/shared/classroom/activities.ts`: five run inside tuNotes and Rhythm Craft runs inside Uno234. That file also defines the supported class activities, including all six games; consult the suite UI for each activity’s live, independent and demo support. See the [README route and game map](README.md#games-and-class-mode).
+
+Before working on Class Mode, read [the classroom guide](classroom/README.md), especially **Run locally** and its test map. `npm run dev` on port 5173 serves client files only; it does not emulate `/class-api/*`, WebSockets or Durable Objects. For a working local class, from the root use `npm ci`, `npm run build`, `npm ci --prefix classroom`, then `npm --prefix classroom run dev`. Open `http://localhost:8787/` and keep teacher, students and projector on that same origin. Local emulation needs no Cloudflare login or deployment. Stop the ordinary dev server before building; after client edits, stop Wrangler, rebuild, restart Wrangler to refresh its asset manifest, then refresh participant pages.
+
+Use separate browser profiles or Playwright browser contexts for each student; tabs in one context reuse the same seat. Keep the original teacher tab for credential recovery. For classroom changes, run the relevant `classroom/*test.mjs` rehearsals against Wrangler in addition to application checks. Those rehearsals are separate from `npm run check`, `test:browser` and `verify`; see the classroom guide for commands, coverage and artifact locations.
+
 ## Responsive UI
 
 Follow [the responsive design standard](docs/responsive-design.md) for UI changes. Validate affected screens at all four primary profiles from `scripts/viewport-profiles.mjs`, plus applicable secondary/stress profiles, and run the relevant activity checks. Review viewport screenshots; preserve existing regression sizes. Treat the Galaxy Z Fold8 sizes as provisional until physically measured.

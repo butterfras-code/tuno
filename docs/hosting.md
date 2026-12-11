@@ -1,6 +1,6 @@
 # Hosting and deployment
 
-tUno uses Cloudflare Pages with the custom domain **tuno.cc**, registered at Cloudflare. Cloudflare manages the domain's DNS and HTTPS. Pages serves the static files generated in `dist/hosted/`. Solo activities run in the browser. The optional [Uno234 classroom service](../classroom/README.md) uses a separate Worker route and SQLite-backed Durable Objects.
+tUno uses Cloudflare Pages with the custom domain **tuno.cc**, registered at Cloudflare. Cloudflare manages the domain's DNS and HTTPS. Pages serves the static files generated in `dist/hosted/`. Solo activities run in the browser. The optional suite-wide [Class Mode service](../classroom/README.md) uses a separate Worker route and SQLite-backed Durable Objects.
 
 ## Pages project settings
 
@@ -29,7 +29,7 @@ Manage the domain under the Pages project's **Custom domains** settings. Since t
 
 Every push to `main`, including a merged pull request, triggers the production build. A successful deployment updates `https://tuno.cc`; a failed build leaves the previous successful deployment live. Documentation-only pushes can also trigger a build.
 
-Use `dev` for staging and review before promoting to `main`. Fetch first and merge `origin/main` into `dev` when needed, preserving commits unique to `dev`. Push `dev` when ready for a staging deployment; open a PR from `dev` into `main` for production review. Merging or pushing to `main` publishes the site and requires explicit authorization.
+Use `dev` for staging and review before promoting to `main`. Fetch first and merge `origin/main` into `dev` when needed, preserving commits unique to `dev`. Push `dev` only when requested for staging. A release PR from `dev` into `main` may be used for review, but production promotion must fast-forward `main` to the validated `dev` commit after explicit publication authorization; do not use a PR merge commit, squash or rebase merge. See [AGENTS.md](../AGENTS.md) for the branching and publication rules.
 
 Cloudflare Pages can build non-production branches and provide preview URLs when preview deployments are enabled. Use the deployment URL reported by Cloudflare to review changes before merging; a preview does not update `tuno.cc`.
 
@@ -57,6 +57,9 @@ Deploy the complete hosted output together, including each app’s manifest, ico
 | `https://tuno.cc/tempo/` | tUno metronome |
 | `https://tuno.cc/notes/` | tuNotes |
 | `https://tuno.cc/rhythm/` | Uno234 |
+| `https://tuno.cc/arcade/` | Play Time: six Arcade games |
+| `https://tuno.cc/class/` | Start Class Mode (teacher) |
+| `https://tuno.cc/join/` | Join as student or projector |
 
 All destinations have real directory index files. No SPA rewrite or additional Cloudflare setting is required. `src/site/_redirects` canonicalizes slashless app paths; the root no longer redirects. A top-level `404.html` keeps missing resources from returning an app shell. `_headers` requests revalidation for app resources and worker endpoints.
 
@@ -64,11 +67,13 @@ Tune, Tone and Tempo share one bundle and use History API navigation without rec
 
 Both `/prototypes/rhythm-walk/` and `/prototypes/count-writing/` remain compatible entry pages using the canonical `/rhythm/` assets. Their query strings and hashes, including counting preferences and Settings links, remain intact. Uno234 is included in the existing tUno PWA: the suite worker precaches its HTML, JavaScript and CSS even before the first rhythm visit. Uno234 also has an independent installation with its own `/rhythm/` manifest identity, worker and offline-readiness status. Standalone HTML releases are retired across all apps.
 
-`npm run dev` now serves all three apps and the launcher on port 5173. The notes/counts/walk development aliases serve the same complete site. Offline preparation stays disabled in development.
+`npm run dev` serves all three apps, the launcher, Arcade and classroom entry pages on port 5173. The notes/counts/walk development aliases serve the same complete site. Offline preparation stays disabled in development. This server has no classroom API: use [local Wrangler emulation](../classroom/README.md#run-locally) on port 8787 for working rooms, WebSockets and Durable Objects.
+
+Class Mode uses a separately deployed Worker on `/class-api/*`: `tuno-classroom-beta` at `beta.tuno.cc` for `dev`, and `tuno-classroom` at `tuno.cc` for `main`. Pages branch previews alone do not provision a matching classroom backend. See the [classroom deployment guide](../classroom/README.md#cloudflare-setup-for-the-maintainer) for revision matching and smoke checks.
 
 ## PWA migration and isolation
 
-The existing `/tune/sw.js` and `/notes/sw.js` registrations retain their directory scopes, integrity checks, cache namespaces and deferred updates. tUno keeps manifest identity `/` and start URL `/tune/`; its manifest scope expands to `/` so `/tone/` and `/tempo/` stay within the installed application. tuNotes keeps its independent manifest identity and scope. The root `/manifest.webmanifest` remains a compatibility copy of tUno's manifest.
+The existing `/tune/sw.js` and `/notes/sw.js` registrations retain their directory scopes, integrity checks, cache namespaces and background updates. tUno keeps manifest identity `/` and start URL `/tune/`; its manifest scope expands to `/` so `/tone/` and `/tempo/` stay within the installed application. tuNotes keeps its independent manifest identity and scope. The root `/manifest.webmanifest` remains a compatibility copy of tUno's manifest.
 
 A separate root registration at `/suite-sw.js` caches the launcher, the Tone/Tempo entry pages, Uno234 and the enumerated tUno resources they require. Its build identifier includes the rhythm assets so rhythm changes invalidate the suite cache. It does not intercept tuNotes, prototype routes or unknown files. A root scope is necessary because the new entry paths are siblings. More-specific existing app workers still take precedence. Each app header prepares this cache so Tools can return to the launcher offline after preparation; tuNotes still requires its own online preparation. Tone/Tempo direct loads verify the suite worker's build before reporting Offline ready. No practice state or preferences are shared by this worker.
 
@@ -80,6 +85,6 @@ Migration requires connectivity. An old cached root page may appear on the first
 
 ## Staging acceptance before promotion
 
-Enable preview deployments for `dev` and test its exact HTTPS deployment URL. Confirm `/` displays the launcher, all six routes survive direct loading and refresh, and missing assets return 404. Check MIME types and revalidation headers for all app manifests/workers. Confirm fresh installations start at their respective app paths, then close/reopen them offline and exercise the core controls on real hardware.
+Enable preview deployments for `dev` and test its exact HTTPS deployment URL. Confirm `/` displays the launcher, all listed page routes survive direct loading and refresh, and missing assets return 404. Check MIME types and revalidation headers for all app manifests/workers. Confirm fresh installations start at their respective app paths, then close/reopen them offline and exercise the core controls on real hardware.
 
 Also test an installation from the previous root deployment **on the same staging origin**, without clearing site data: keep two old app windows open through deployment, confirm practice continues and retirement waits, close all controlled windows, reopen online, and wait for offline readiness at `/tune/`. Check that the legacy `/sw.js` registration is retired or replaced by `/suite-sw.js` while `/tune/` and `/notes/` retain separate registrations, preferences remain, and the existing OS icon launches correctly online and offline after its metadata refreshes. A clean preview origin cannot establish legacy migration. Automated browser tests simulate the old root worker/cache lifecycle; they do not prove OS installation behavior, Cloudflare account-level rules, or physical-device acceptance.
