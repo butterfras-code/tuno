@@ -41,7 +41,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   let selectedInstrument: { id: string; name: string } | undefined;
   let pendingPreset: string | undefined;
   let showSignature = false;
-  const dialog = el('dialog','range-picker-dialog');
+  const dialog = el('dialog','range-picker-dialog'); dialog.id = `${idPrefix}range-picker-dialog`;
   const heading = el('h3','','Select range'); heading.id = `${idPrefix}range-picker-title`; heading.tabIndex = -1;
   dialog.setAttribute('aria-labelledby',heading.id);
   const trigger = control('Select range',() => {
@@ -56,7 +56,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     requestAnimationFrame(() => { if (dialog.open) { position(); heading.focus(); } });
     window.addEventListener('resize',position);
   });
-  trigger.setAttribute('aria-haspopup','dialog');
+  trigger.setAttribute('aria-haspopup','dialog'); trigger.setAttribute('aria-controls',dialog.id);
   const stepHeading = el('h4','range-picker-step'); stepHeading.hidden = true;
   const header = el('div','picker-header');
   const back = control('←',() => show(screen === 'Adaptive' ? 'Presets' : screen === 'Presets' ? myPresets ? 'home' : selectedInstrument?.id.startsWith('vocal-') ? 'Vocal' : selectedInstrument ? 'Instrument' : 'Clef' : screen === 'Vocal' && instrumentOnly ? 'Instrument' : 'home')); back.setAttribute('aria-label','Back to range options'); back.hidden = true;

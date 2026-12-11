@@ -60,6 +60,7 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
   const staff = el('div', 'class-staff'),
     status = el('p'),
     clock = el('strong');
+  if (!timed) status.setAttribute('role', 'status');
   const panel = el('section', 'card class-note-round');
   panel.dataset.role = room.role;
   panel.append(heading, caption);
@@ -191,10 +192,14 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
       if (drawn !== p.id) staff.replaceChildren(renderStaff(p.pitch, p.clef, p.key, p.keyless, p.signature), badge);
       drawn = p.id;
       badge.hidden = !current.revealed;
-      badge.textContent = current.revealed ? 'Answer · ' + p.answer : '';
-      status.textContent = state.response
-          ? 'Answered · ' + state.response
-          : '';
+      const revealed = current.revealed ? 'Answer · ' + p.answer : '';
+      if (badge.textContent !== revealed) badge.textContent = revealed;
+      // Only the server snapshot acknowledges receipt; local taps are not acceptance.
+      const receipt = state.response ? 'Answer received · ' + state.response : '';
+      if (status.textContent !== receipt) status.textContent = receipt;
+      const hint = state.response ? 'Wait for the teacher’s next note.'
+        : current.paused ? 'Wait for the teacher to resume.' : 'Tap a note to answer.';
+      if (controls.node.querySelector('.answer-preview')?.textContent !== hint) controls.hint(hint);
       if (preset) controls.update(preset, { session: 1, prompt: p.id }, !!state.response || current.paused);
     }
   }
