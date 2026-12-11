@@ -24,7 +24,7 @@ test('the active seat alone answers once with a bounded last-beat delivery allow
   send(seat('A'), 'relayCue');
   send(seat('A'), 'relaySeen');
   const answer = spelling(r.note.pitch);
-  assert.equal(relayView(r, {role: 'projector'}).note, undefined);
+  assert.deepEqual(relayView(r, {role: 'projector'}).note, r.note);
   assert.equal(relayView(r, seat('B')).note, undefined);
   const data = {elapsed: 3999, answer, turn: r.turn};
   assert.throws(() => send(seat('B'), 'relayAnswer', data, 4800));
@@ -196,4 +196,30 @@ test('unregistered seats cannot fabricate a Doghouse request without an eliminat
   const {send}=classroom();
   assert.throws(() => send(seat('Visitor'),'relayReenter'));
   assert.throws(() => send(teacher,'relayReenter',{elimination:1}));
+});
+
+test('projector sees exact prompt and bounded public progression, without private practice state', () => {
+  const {s,send,pass}=classroom(); const r=s.relay;
+  let view=relayView(r,{role:'projector'});
+  assert.deepEqual(view.note,r.note);
+  assert.deepEqual(view.upcoming,r.queue.slice(0,4));
+  assert.equal(view.cycle,1); assert.equal(view.tempoIn,1);
+  assert.equal(view.range,undefined); assert.equal(view.feedback,undefined);
+  assert.equal(view.note.answer,undefined);
+  const eliminated=r.active; send(teacher,'relaySkip');
+  send(seat(eliminated),'relayReenter',{elimination:r.practicing[eliminated]});
+  view=relayView(r,{role:'projector'});
+  assert.equal(view.doghouseCount,1); assert.deepEqual(view.practicing,{}); assert.deepEqual(view.pending,[]);
+  for(let i=0;i<8;i++) pass();
+  view=relayView(r,{role:'projector'});
+  assert.equal(view.doghouseCount,0); assert.equal(view.cycle,2); assert.equal(view.bpm,65);
+  send(teacher,'relaySkip');
+  while(r.phase!=='over') send(teacher,'relaySkip');
+  assert.equal(relayView(r,{role:'projector'}).note,undefined);
+});
+test('projection never grants projector permission to acknowledge or answer',()=>{
+  const {s,send}=classroom(); const before=JSON.stringify(s.relay);
+  for(const action of ['relayCue','relaySeen','relayAnswer','relayAway','relayReenter'])
+    assert.throws(()=>send({role:'projector'},action,{elapsed:0,answer:'C'}));
+  assert.equal(JSON.stringify(s.relay),before);
 });

@@ -243,7 +243,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   updateClassAction();
   const links = ['Practice','Challenge','Multi Player','Options'].map((label,index) => {
     const control = el('button','control',label); control.type = 'button';
-    views[index]!.id = `notes-${label.toLowerCase()}`;
+    views[index]!.id = `notes-${label.toLowerCase().replaceAll(' ','-')}`;
     control.setAttribute('aria-controls',views[index]!.id); control.setAttribute('aria-pressed',String(index === 0));
     const activate = () => {
       if (control.getAttribute('aria-pressed') === 'true') return;

@@ -1,0 +1,64 @@
+#home:has(.relay-scoreboard) { max-width: none; padding: .5rem 1rem; }
+.relay-scoreboard { box-sizing: border-box; height: calc(100dvh - 1rem); display: grid; grid-template-rows: auto auto 2.75rem .75rem minmax(8rem,1fr) auto auto 3.5rem; gap: .5rem; color: var(--color-ink); }
+.relay-scoreboard [hidden] { display: none; }
+.relay-board-heading { display: flex; align-items: center; gap: 1rem; }
+.relay-scoreboard .relay-board-heading .arcade-artwork { width: 3.5rem; height: 3.5rem; flex: none; margin: 0; }
+.relay-board-heading h1 { font-size: clamp(1.5rem, 2.5vw, 3rem); }
+.relay-board-phase { margin-inline-start: auto; font-size: clamp(1.2rem, 2.2vw, 2.5rem); text-align: end; }
+.relay-board-player { margin: 0; text-align: center; font-size: clamp(2rem, 4.8vw, 5rem); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.relay-board-cue { text-align: center; font-size: 2.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.relay-board-meter { overflow: hidden; border: 2px solid currentColor; border-radius: 1rem; }
+.relay-board-meter > div { height: 100%; background: var(--color-accent); transform-origin: left; }
+.relay-board-stage { min-height: 0; display: grid; place-items: stretch; }
+.relay-board-staff { min-height: 0; height: 100%; }
+.relay-board-staff .staff { max-height: none; display: block; width: 100%; height: 100%; color: var(--color-ink); background: var(--color-surface); border-radius: var(--radius-card); }
+.relay-board-next { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1rem; list-style: none; padding: 0; margin: 0; }
+.relay-board-next li { min-width: 0; border-inline-start: 3px solid var(--color-accent); padding-inline-start: .65rem; }
+.relay-board-next span { display: block; font-size: clamp(.9rem,1.5vw,1.5rem); }
+.relay-board-next strong { display: block; font-size: clamp(1.15rem,2.3vw,2.5rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.relay-board-stats { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: .25rem 1.5rem; font-size: clamp(1rem,1.8vw,2rem); }
+.relay-board-stats strong { font-size: 1.25em; }
+.relay-board-footer { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.relay-board-announcement { flex: 1; margin: 0; font-family: var(--font-heading); font-size: clamp(1rem,2vw,2rem); line-height: 1.15; }
+.relay-board-footer .control { flex: none; font-size: 1rem; margin-inline-end: 5rem; }
+.relay-board-waiting { text-align: center; align-content: center; font-size: clamp(1.3rem,2.5vw,2.5rem); }
+.relay-scoreboard .relay-board-waiting .arcade-artwork { width: min(18dvh,9rem); height: min(18dvh,9rem); margin: auto; }
+.relay-board-ready-names { font-size: .8em; }
+.relay-scoreboard[data-championship=true] .relay-board-phase { color: var(--color-accent); }
+.relay-board-podium { display: flex; align-items: end; justify-content: center; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.relay-board-podium li { display: grid; align-content: start; gap: 1rem; width: 28%; padding: 1rem; border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-surface); border-top: .6rem solid var(--color-accent); min-height: 50%; text-align: center; overflow-wrap: anywhere; font-size: clamp(1.3rem,3vw,3rem); }
+.relay-board-podium strong { font-size: 1.5em; }
+.relay-board-podium [data-place='1'] { order: 2; min-height: 85%; }
+.relay-board-podium [data-place='2'] { order: 1; min-height: 65%; }
+.relay-board-podium [data-place='3'] { order: 3; }
+.relay-board-celebrate .relay-board-announcement { animation: relay-board-cheer .4s ease-out; }
+@keyframes relay-board-cheer { from { transform: translateY(.3rem); opacity: .3; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .relay-board-celebrate .relay-board-announcement { animation: none; } }
+@media (max-height: 650px) {
+  .relay-scoreboard { grid-template-rows: auto auto 2rem .5rem minmax(6rem,1fr) auto auto 3rem; gap: .25rem; }
+  .relay-board-cue { font-size: 1.8rem; }
+  .relay-scoreboard .relay-board-heading .arcade-artwork { width: 2rem; height: 2rem; }
+  .relay-board-player { font-size: clamp(1.6rem,3.5vw,3rem); }
+  .relay-board-stats { font-size: 1rem; }
+  .relay-board-next strong { font-size: 1.2rem; }
+}
+@media (max-width: 650px) {
+  .relay-board-heading { gap: .4rem; }
+  .relay-board-heading h1 { font-size: 1.1rem; }
+  .relay-board-phase { font-size: 1rem; }
+  .relay-board-next { gap: .3rem; }
+  .relay-board-next li { padding-inline-start: .2rem; }
+  .relay-board-next strong { font-size: 1rem; }
+  .relay-board-next span { font-size: .75rem; }
+  .relay-board-stats { gap: .2rem .75rem; font-size: .8rem; }
+  .relay-board-footer .control { font-size: .75rem; padding: .3rem; }
+}
+/* Hidden ready/results regions must not shift the other scoreboard bands. */
+.relay-board-heading { grid-row: 1; }
+.relay-board-player { grid-row: 2; }
+.relay-board-cue { grid-row: 3; }
+.relay-board-meter { grid-row: 4; }
+.relay-board-stage { grid-row: 5; }
+.relay-board-next { grid-row: 6; }
+.relay-board-stats { grid-row: 7; }
+.relay-board-footer { grid-row: 8; }

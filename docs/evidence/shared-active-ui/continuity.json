@@ -1,0 +1,36 @@
+{
+  "ready": {
+    "prompt": {
+      "x": 471,
+      "y": 57.59375,
+      "width": 704,
+      "height": 182.328125
+    },
+    "response": {
+      "x": 471,
+      "y": 247.921875,
+      "width": 704,
+      "height": 192
+    },
+    "scroll": 0,
+    "round": "293f18ae-44db-4c30-ab74-2cc667de4064",
+    "turn": 0
+  },
+  "active": {
+    "prompt": {
+      "x": 471,
+      "y": 57.59375,
+      "width": 704,
+      "height": 182.328125
+    },
+    "response": {
+      "x": 471,
+      "y": 247.921875,
+      "width": 704,
+      "height": 192
+    },
+    "scroll": 0,
+    "round": "293f18ae-44db-4c30-ab74-2cc667de4064",
+    "turn": 3
+  }
+}

@@ -1,6 +1,6 @@
 // Use --smoke for the short deployment check. Full layout evidence stays local.
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from '../scripts/test-browsers.mjs';
 import { viewportProfiles, primaryViewports } from '../scripts/viewport-profiles.mjs';
 import { captureRange } from '../src/apps/tunotes/sharing.ts';
@@ -8,7 +8,7 @@ import { presets } from '../src/apps/tunotes/domain/presets.ts';
 
 const base = process.env.CLASSROOM_URL ?? 'http://localhost:8787';
 const smoke = process.argv.includes('--smoke');
-const output = 'dist/validation/class-hot-dog';
+const output = process.env.HOT_DOG_EVIDENCE ?? 'dist/validation/class-hot-dog';
 await mkdir(output, {recursive:true});
 const browser = await chromium.launch();
 const errors = [];
@@ -21,7 +21,7 @@ async function page(instrument) {
     if (range) localStorage.setItem('tunotes:class-personal-range', JSON.stringify(range));
     window.WebSocket = class extends WebSocket {
       constructor(...args) {
-        super(...args);
+        super(...args); window.roomSocket = this;
         this.addEventListener('message', event => {
           const data = JSON.parse(event.data);
           if (data.role) window.view = data;
@@ -30,6 +30,13 @@ async function page(instrument) {
     };
   }, instrument && captureRange(presets.find(p => p.id.includes(instrument)), false, false));
   return p;
+}
+async function geometry(p) {
+  await p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+  return p.evaluate(() => {
+    const rect = selector => { const b = document.querySelector(selector).getBoundingClientRect(); return {x:b.x, y:b.y, width:b.width, height:b.height}; };
+    return {prompt:rect('.activity-prompt'), response:rect('.activity-response'), scroll:scrollY, round:view.round, turn:view.classMode.relay.turn};
+  });
 }
 async function layouts(p, state) {
   await mkdir(output, {recursive:true});
@@ -42,9 +49,22 @@ async function layouts(p, state) {
     assert.deepEqual(overflow, [], state + '/' + profile.id + ' overflow ' + overflow.join(', '));
     if (state === 'active') {
       const bottom = await p.locator('.answers').evaluate(el => el.getBoundingClientRect().bottom);
-      assert(bottom <= profile.viewport.height, profile.id + ' answer controls extend below the viewport: '+bottom);
+      if (profile.viewport.height >= 600) assert(bottom <= profile.viewport.height, profile.id + ' answer controls extend below the viewport: '+bottom);
       const height = await p.evaluate(()=>document.documentElement.scrollHeight);
-      assert(height <= profile.viewport.height + 1, profile.id+' vertical gameplay scroll: '+height);
+      // Extreme sizes may use one ordinary document scroll path, never clipping.
+      if (['chromebook','chromebook-short','classroom','phone','fold8-cover'].includes(profile.id))
+        assert(bottom <= profile.viewport.height, profile.id+' required answers below viewport');
+      const regions = await geometry(p);
+      assert(regions.prompt.y >= 0);
+      assert(regions.response.y >= 0);
+      if (['chromebook','chromebook-short','classroom'].includes(profile.id)) {
+        assert(regions.response.y >= regions.prompt.y + regions.prompt.height, profile.id+' input should sit below prompt');
+        assert(Math.abs((regions.prompt.x + regions.prompt.width/2) - (regions.response.x + regions.response.width/2)) < 1, 'Prompt and input should share a centerline');
+      }
+      await p.evaluate(() => {
+        if (!window.retainedControls) window.retainedControls = document.querySelector('.answer-input');
+        if (window.retainedControls !== document.querySelector('.answer-input')) throw Error('Resize remounted controls');
+      });
     }
     if (primaryViewports.includes(profile) || state === 'active')
       await p.screenshot({path: output + '/' + state + '-' + profile.id + '.png'});
@@ -91,9 +111,22 @@ try {
     await mute.waitFor();
     assert.equal(await a.getByRole('button', {name:/projector click|enable sound/i}).count(), 0);
     await Promise.all([layouts(a,'ready'),layouts(teacher,'teacher-ready')]);
+    await a.setViewportSize({width:1366,height:650});
+    await b.setViewportSize({width:1366,height:650});
+    await a.evaluate(() => { window.readyControls = document.querySelector('.answer-input'); });
+    globalThis.readyGeometry = await geometry(a);
+    const readyRound = readyGeometry.round;
+    await a.evaluate(() => roomSocket.close());
+    await a.waitForFunction(round => view.round === round && roomSocket.readyState === WebSocket.OPEN, readyRound);
+    assert.equal((await geometry(a)).round, readyRound);
+    const disclosure = a.locator('.activity-secondary');
+    await disclosure.locator('summary').focus(); await a.keyboard.press('Enter');
+    assert(await disclosure.evaluate(e => e.open));
+    await a.keyboard.press('Escape');
+    assert(await disclosure.evaluate(e => !e.open && document.activeElement === e.firstElementChild));
   }
   // A render failure must hold the cue without spending a player's four beats.
-  const hiddenPrompt = await a.addStyleTag({content:'.class-staff .notehead {display:none}'});
+  const hiddenPrompt = await a.addStyleTag({content:'.class-relay .answer {display:none}'});
   await btn(teacher, 'Start relay').click();
   await a.waitForFunction(()=>view.classMode.relay.phase==='cue');
   const initialTurn = await a.evaluate(()=>view.classMode.relay.turn);
@@ -126,6 +159,25 @@ try {
   assert(await b.locator('.class-relay-beats').isVisible());
   assert(await b.locator('.answer-input').isHidden());
   assert(await c.locator('.class-relay-beats').isHidden());
+  await a.locator('.answer[aria-disabled=false]').first().waitFor();
+  if (!smoke) {
+    await a.locator('.answer[aria-disabled=false]').first().focus();
+    const activeGeometry = await geometry(a);
+    assert.deepEqual(activeGeometry.prompt, readyGeometry.prompt, 'Prompt moved between ready and active');
+    assert.deepEqual(activeGeometry.response, readyGeometry.response, 'Response moved between ready and active');
+    assert.equal(activeGeometry.scroll, readyGeometry.scroll);
+    await writeFile(output+'/continuity.json', JSON.stringify({ready:readyGeometry, active:activeGeometry}, null, 2));
+    assert(await a.evaluate(() => readyControls === document.querySelector('.answer-input')));
+    await a.screenshot({path:output+'/active-stable-chromebook.png'});
+    const identity = await schedule(a);
+    await a.setViewportSize({width:844,height:260});
+    await a.locator('.activity-overflow-warning:visible').waitFor();
+    assert.deepEqual(await schedule(a), identity, 'Resize changed server schedule');
+    assert(await a.locator('.answer[aria-disabled=false]').count() > 0);
+    await a.screenshot({path:output+'/confirmed-overflow.png'});
+    await a.setViewportSize({width:1366,height:650});
+    assert(await a.locator('.answer').evaluateAll(bs => bs.includes(document.activeElement)));
+  }
   const correct = await a.evaluate(() => {
     const n = window.view.classMode.relay.note.pitch;
     return n.letter + (n.accidental === 1 ? '♯' : n.accidental === -1 ? '♭' : '');
@@ -136,9 +188,17 @@ try {
   await a.keyboard.press(correct[0]);
   if (modifier) await a.keyboard.up(modifier);
   await b.locator('.class-staff .staff').waitFor();
+  if (!smoke) {
+    const waitingGeometry = await geometry(a);
+    assert.deepEqual(waitingGeometry.prompt, readyGeometry.prompt, 'Prompt moved after handoff');
+    assert.deepEqual(waitingGeometry.response, readyGeometry.response, 'Response moved after handoff');
+    assert.equal(waitingGeometry.scroll, 0);
+    assert(await a.locator('.activity-context h2').evaluate(e => document.activeElement === e));
+    assert.equal(await a.locator('.answer[tabindex="0"]').count(), 0);
+  }
   const secondName = await b.evaluate(() => window.view.name);
   await display.getByText(secondName + ' has Uno', {exact:true}).waitFor();
-  assert.equal(await display.evaluate(() => window.view.classMode.relay.note), undefined);
+  assert.deepEqual(await display.evaluate(() => window.view.classMode.relay.note), await b.evaluate(() => window.view.classMode.relay.note));
   if (smoke) {
     for (let i=0;i<9;i++) {
       const p=[b,c,a][i%3];
@@ -173,6 +233,16 @@ try {
     await launch('personal');
     for (const [p, instrument] of [[a,'clarinet'],[b,'trumpet']])
       assert.match(await p.locator('.class-relay p').first().innerText(), new RegExp(instrument,'i'));
+    // Text/content stress fixture; this is text enlargement, not browser zoom.
+    await a.setViewportSize({width:1366,height:650});
+    await a.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+      document.querySelector('.activity-context h2').textContent = 'Alexandria with a very long classroom nickname has Uno';
+    });
+    await geometry(a);
+    assert(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await a.screenshot({path:output+'/enlarged-text-long-name-ready.png'});
+    await a.evaluate(() => document.documentElement.style.fontSize = '');
     await display.close();
     const playClick = btn(teacher, 'Play click on this device');
     await playClick.click();
