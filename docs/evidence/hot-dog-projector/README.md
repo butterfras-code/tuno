@@ -6,6 +6,27 @@ its projector role to `class-hot-dog-projector`; student input and readiness use
 the established path. No other activity's projector renderer or shared routing
 changed.
 
+## Preview deployment
+
+[Open the isolated preview](https://tuno-hotdog-projector-preview.wind-freezer.workers.dev/).
+It serves the client assets and the existing classroom Worker/Durable Object code
+on one preview origin. It does not update Pages, beta, production, dev or main.
+
+- Validated application revision: `c8677f7`.
+- Temporary Cloudflare account/deployment expires **December 11, 2026 at
+  13:12 UTC / 7:12 a.m. America/Chicago** unless retained through Cloudflare.
+- The complete nine-client rehearsal also passed against this deployed origin,
+  including real Doghouse practice, reentry, tempo, projector reload and podium.
+  [Hosted test evidence](preview-report.json) records zero projector actions.
+- Screenshots below were refreshed from the hosted rehearsal. Generated student
+  names and notes differ between test runs.
+
+To review, open the preview, choose Start class, then open the room menu's
+**Open projector** link in a second window or display. On the teacher screen,
+open Hot Dog, choose Whole-class relay, start a round and join students through
+the room link. The projector follows the same room automatically. Reviewing it
+requires a live room; there is no separate mock projector route.
+
 ## Presentation
 
 - [Active play](active.png): the exact student notation is dominant, with the

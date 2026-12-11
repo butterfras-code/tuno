@@ -1,0 +1,271 @@
+{
+  "turns": [
+    {
+      "turn": 1,
+      "player": "Harp Husky",
+      "bpm": 120,
+      "opens": 1796991166949
+    },
+    {
+      "turn": 1,
+      "player": "Harp Husky",
+      "bpm": 120,
+      "opens": 1796991166949
+    },
+    {
+      "turn": 2,
+      "player": "Chopin Corgi",
+      "bpm": 120,
+      "opens": 1796991167949
+    },
+    {
+      "turn": 3,
+      "player": "Polka Poodle",
+      "bpm": 120,
+      "opens": 1796991169449
+    },
+    {
+      "turn": 4,
+      "player": "Wagtime",
+      "bpm": 120,
+      "opens": 1796991170949
+    },
+    {
+      "turn": 5,
+      "player": "Barkarolle",
+      "bpm": 120,
+      "opens": 1796991171949
+    },
+    {
+      "turn": 6,
+      "player": "Canine Cadence",
+      "bpm": 120,
+      "opens": 1796991173449
+    },
+    {
+      "turn": 7,
+      "player": "Ruff Rhythm",
+      "bpm": 120,
+      "opens": 1796991174949
+    },
+    {
+      "turn": 8,
+      "player": "Louis Barkstrong",
+      "bpm": 120,
+      "opens": 1796991175949
+    },
+    {
+      "turn": 9,
+      "player": "Copland Collie",
+      "bpm": 120,
+      "opens": 1796991176949
+    },
+    {
+      "turn": 11,
+      "player": "Harp Husky",
+      "bpm": 130,
+      "opens": 1796991178449
+    },
+    {
+      "turn": 20,
+      "player": "Chopin Corgi",
+      "bpm": 140,
+      "opens": 1796991191578.077
+    },
+    {
+      "turn": 1,
+      "player": "Harp Husky",
+      "bpm": 120,
+      "opens": 1796991196241
+    }
+  ],
+  "layouts": [
+    {
+      "state": "waiting",
+      "profile": "classroom",
+      "width": 1920,
+      "height": 1080,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "state": "waiting",
+      "profile": "chromebook",
+      "width": 1366,
+      "height": 650,
+      "w": 1366,
+      "h": 650
+    },
+    {
+      "state": "waiting",
+      "profile": "projector-4x3",
+      "width": 1024,
+      "height": 768,
+      "w": 1024,
+      "h": 768
+    },
+    {
+      "state": "waiting",
+      "profile": "projector-short",
+      "width": 1280,
+      "height": 600,
+      "w": 1280,
+      "h": 600
+    },
+    {
+      "state": "active",
+      "profile": "classroom",
+      "width": 1920,
+      "height": 1080,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "state": "active",
+      "profile": "chromebook",
+      "width": 1366,
+      "height": 650,
+      "w": 1366,
+      "h": 650
+    },
+    {
+      "state": "active",
+      "profile": "phone",
+      "width": 390,
+      "height": 844,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "state": "active",
+      "profile": "fold8-cover",
+      "width": 400,
+      "height": 650,
+      "w": 400,
+      "h": 650
+    },
+    {
+      "state": "active",
+      "profile": "classroom-small",
+      "width": 1280,
+      "height": 720,
+      "w": 1280,
+      "h": 720
+    },
+    {
+      "state": "active",
+      "profile": "chromebook-short",
+      "width": 1280,
+      "height": 600,
+      "w": 1280,
+      "h": 600
+    },
+    {
+      "state": "active",
+      "profile": "phone-small",
+      "width": 360,
+      "height": 640,
+      "w": 360,
+      "h": 640
+    },
+    {
+      "state": "active",
+      "profile": "fold8-cover-short",
+      "width": 400,
+      "height": 550,
+      "w": 400,
+      "h": 550
+    },
+    {
+      "state": "active",
+      "profile": "narrow",
+      "width": 320,
+      "height": 568,
+      "w": 320,
+      "h": 568
+    },
+    {
+      "state": "active",
+      "profile": "phone-landscape",
+      "width": 844,
+      "height": 390,
+      "w": 844,
+      "h": 390
+    },
+    {
+      "state": "active",
+      "profile": "tablet",
+      "width": 768,
+      "height": 1024,
+      "w": 768,
+      "h": 1024
+    },
+    {
+      "state": "active",
+      "profile": "fold8-inner",
+      "width": 768,
+      "height": 800,
+      "w": 768,
+      "h": 800
+    },
+    {
+      "state": "active",
+      "profile": "projector-1024x768",
+      "width": 1024,
+      "height": 768,
+      "w": 1024,
+      "h": 768
+    },
+    {
+      "state": "active",
+      "profile": "projector-1280x960",
+      "width": 1280,
+      "height": 960,
+      "w": 1280,
+      "h": 960
+    },
+    {
+      "state": "active",
+      "profile": "projector-1600x1200",
+      "width": 1600,
+      "height": 1200,
+      "w": 1600,
+      "h": 1200
+    },
+    {
+      "state": "podium",
+      "profile": "classroom",
+      "width": 1920,
+      "height": 1080,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "state": "podium",
+      "profile": "chromebook",
+      "width": 1366,
+      "height": 650,
+      "w": 1366,
+      "h": 650
+    },
+    {
+      "state": "podium",
+      "profile": "projector-4x3",
+      "width": 1024,
+      "height": 768,
+      "w": 1024,
+      "h": 768
+    },
+    {
+      "state": "podium",
+      "profile": "projector-short",
+      "width": 1280,
+      "height": 600,
+      "w": 1280,
+      "h": 600
+    }
+  ],
+  "projectorActions": [],
+  "messagesBeforeReload": 69,
+  "messagesAfterReload": 14
+}
