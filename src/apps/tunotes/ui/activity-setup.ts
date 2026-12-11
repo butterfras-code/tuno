@@ -11,10 +11,13 @@ export function activitySetup(notes: HTMLElement, settings: HTMLElement, prefix 
   const summary = el('p','muted practice-setup-summary');
   const buttons = [notesTrigger ?? el('button','control','Choose Notes'),el('button','control','Practice settings')];
   buttons[0]!.textContent = 'Choose Notes';
+  const notesControls = buttons[0]!.getAttribute('aria-controls');
   function select(tab: 'notes' | 'settings') {
     const index = tab === 'notes' ? 0 : 1;
     [notes,settings].forEach((panel,i) => {
-      panel.hidden = i !== index; buttons[i]!.setAttribute('aria-selected',String(i === index));
+      panel.hidden = i !== index;
+      if (buttons[i]!.getAttribute('role') === 'tab') buttons[i]!.setAttribute('aria-selected',String(i === index));
+      else buttons[i]!.removeAttribute('aria-selected');
       buttons[i]!.tabIndex = i === index ? 0 : -1;
     });
   }
@@ -38,7 +41,13 @@ export function activitySetup(notes: HTMLElement, settings: HTMLElement, prefix 
     tabs.setAttribute('role',enabled ? 'group' : 'tablist');
     buttons[0]!.setAttribute('role',enabled ? 'button' : 'tab');
     notes.setAttribute('role',enabled ? 'region' : 'tabpanel');
-    if (enabled) select('notes');
+    if (enabled) {
+      if (notesControls) buttons[0]!.setAttribute('aria-controls',notesControls);
+      select('notes');
+    } else {
+      buttons[0]!.setAttribute('aria-controls',notes.id);
+      buttons[0]!.setAttribute('aria-selected',String(!notes.hidden));
+    }
   }, summary: (text: string) => { summary.textContent = text; },
     notesLabel: (text: string) => { buttons[0]!.textContent = text; },
     settingsLabel: (text: string) => { buttons[1]!.textContent = text; },
