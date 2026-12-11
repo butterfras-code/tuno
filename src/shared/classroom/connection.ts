@@ -24,6 +24,10 @@ export interface RhythmCraftResult {
   activeMs: number;
 }
 export interface RelayView {
+  /** Presentation metadata supplied only to the existing projector role. */
+  upcoming?: string[];
+  tempoIn?: number | null;
+  doghouseCount?: number;
   doghouse: boolean;
   championship: boolean;
   practicing: Record<string, number>;

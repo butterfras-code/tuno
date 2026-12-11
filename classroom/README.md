@@ -41,6 +41,7 @@ With Wrangler running, execute the integration check from the root:
 npx playwright install chromium
 node classroom/browser-test.mjs
 node classroom/suite-browser-test.mjs
+node classroom/hot-dog-projector-browser-test.mjs
 node classroom/class-actions-test.mjs
 node classroom/refinement-test.mjs
 node classroom/rhythm-craft-browser-test.mjs
@@ -96,3 +97,17 @@ The room persists the turn and its deadline. Students acknowledge the cue before
 ### Teacher Mode review
 
 The teacher UX check uses separate teacher, student and projector sessions plus 22 additional socket seats (24 students total, including three disconnected). It checks local demo continuity, projector snapshot authorization and privacy, pause/resume, native Uno234 controls across application routes, retained preparation settings, and unsupported activities across all 12 viewport profiles. Screenshots and the JSON report go to `screenshots/teacher-ux-<engine>/`. The four primary profiles are captured for every reviewed state. Fold8 sizes remain provisional; physical devices and classroom viewing distance require separate observation.
+
+### Hot Dog projector scoreboard
+
+Whole-class Hot Dog uses the existing projector role and room link. It now shows
+exactly the active student's musical prompt, plus the active and next players,
+a synchronized four-beat visual countdown, tempo/round progression and competitor
+counts. Doghouse-enabled games show only aggregate practice counts and reentry
+availability. Final-three and reentry celebrations stay outside the note area;
+final results use the relay's existing first/second/third placements.
+
+The projector remains passive. It does not acknowledge prompts, submit answers,
+pause a turn or send practice responses. See the [implementation and validation
+evidence](../docs/evidence/hot-dog-projector/README.md), including the nine-client
+rehearsal and 4:3 projector screenshots.

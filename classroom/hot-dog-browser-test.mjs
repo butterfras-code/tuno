@@ -198,7 +198,7 @@ try {
   }
   const secondName = await b.evaluate(() => window.view.name);
   await display.getByText(secondName + ' has Uno', {exact:true}).waitFor();
-  assert.equal(await display.evaluate(() => window.view.classMode.relay.note), undefined);
+  assert.deepEqual(await display.evaluate(() => window.view.classMode.relay.note), await b.evaluate(() => window.view.classMode.relay.note));
   if (smoke) {
     for (let i=0;i<9;i++) {
       const p=[b,c,a][i%3];

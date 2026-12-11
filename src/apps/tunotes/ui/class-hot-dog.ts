@@ -9,11 +9,13 @@ import type { GameNotes } from '../arcade-sharing.ts';
 import { answerControls } from './answers.ts';
 import { doghousePractice } from './doghouse.ts';
 import { activityFrame, visibleInViewport } from '../../../shared/ui/activity-frame.ts';
+import { classHotDogProjector } from './class-hot-dog-projector.ts';
 import { renderStaff } from './staff.ts';
 
 export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<typeof activeRoom>>, selection?: GameNotes) {
   const round = room.state!.round;
   const display = room.role === 'projector';
+  if (display) return classHotDogProjector(home, room);
   const panel = el('section', 'card class-note-round class-relay');
   const title = el('h1', '', 'Class Hot Dog'), status = el('h2'), detail = el('p');
   const beat = el('strong', 'class-relay-beats'), staff = el('div', 'class-staff');

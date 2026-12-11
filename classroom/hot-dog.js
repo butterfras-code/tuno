@@ -129,10 +129,16 @@ export function resumeRelay(r, now) {
 }
 
 export function relayView(r, actor) {
-  return { doghouse: !!r.doghouse, championship: r.championship ?? r.remaining.length <= 3, practicing: r.practicing ?? {}, pending: r.pending ?? [],
+  const projector = actor.role === 'projector';
+  const upcoming = [...new Set([...(r.queue ?? []), ...r.remaining])].filter(name => name !== r.active).slice(0, 4);
+  const tempoIn = r.rules && r.rules.increase > 0 && r.bpm < (r.rules.maximum ?? 1000)
+    ? r.rules.rounds - ((r.cycle - 1) % r.rules.rounds) : null;
+  return { ...(projector ? { upcoming, tempoIn,
+      doghouseCount: Object.keys(r.practicing ?? {}).filter(name => !r.remaining.includes(name)).length } : {}),
+    doghouse: !!r.doghouse, championship: r.championship ?? r.remaining.length <= 3, practicing: projector ? {} : r.practicing ?? {}, pending: projector ? [] : r.pending ?? [],
     placements: r.phase === 'over' ? [...r.remaining, ...(r.placements ?? [])] : [], cycle: r.cycle, phase: r.phase, remaining: r.remaining, ready: Object.keys(r.ranges), turn: r.turn,
     active: r.active, next: r.queue[0] ?? r.remaining.find(name => name !== r.active),
     bpm: r.bpm, opens: r.opens, confirmed: r.confirmed ?? false,
     ...(actor.role === 'student' ? { range: r.ranges[actor.name], feedback: r.feedback[actor.name] } : {}),
-    ...(actor.name && actor.name === r.active && ['cue','playing'].includes(r.phase) ? { note: r.note } : {}) };
+    ...((projector || actor.name && actor.name === r.active) && ['cue','playing'].includes(r.phase) ? { note: r.note } : {}) };
 }
