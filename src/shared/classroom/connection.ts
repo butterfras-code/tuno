@@ -24,6 +24,12 @@ export interface RhythmCraftResult {
   activeMs: number;
 }
 export interface RelayView {
+  doghouse: boolean;
+  championship: boolean;
+  practicing: Record<string, number>;
+  pending: string[];
+  placements: string[];
+  cycle: number;
   phase: 'ready' | 'cue' | 'playing' | 'over';
   ready: string[];
   remaining: string[];

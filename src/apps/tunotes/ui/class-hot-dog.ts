@@ -7,6 +7,7 @@ import { resolveSharedPreset } from '../sharing.ts';
 import { selectedPitches } from '../domain/presets.ts';
 import type { GameNotes } from '../arcade-sharing.ts';
 import { answerControls } from './answers.ts';
+import { doghousePractice } from './doghouse.ts';
 import { renderStaff } from './staff.ts';
 
 export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<typeof activeRoom>>, selection?: GameNotes) {
@@ -26,6 +27,8 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
   const roster = el('ul', 'class-relay-roster');
   const ready = button('I’m ready', () => room.send('relayReady', {round, range: selection}), true);
   const sound = display ? relayClick(room) : undefined;
+  let practice: ReturnType<typeof doghousePractice> | undefined, practiceKey = '', requested = false;
+  const practiceHost = el('div');
   let sent = -1, acknowledged = '', drawn = -1, anchor = performance.now();
   let displayNow = 0, unlocked = false;
   let timedTurn = -1, cueSentAt = 0, paintFrame = 0;
@@ -39,7 +42,7 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
       tick();
     }
   }, {submitOnPress: true});
-  panel.append(heading, status, detail, ready, beat, pulses, staff, controls.node, roster);
+  panel.append(heading, status, detail, ready, beat, pulses, staff, controls.node, roster, practiceHost);
   if (sound) panel.append(sound.control);
   home.replaceChildren(panel);
   let controlsTurn = -1;
@@ -57,6 +60,21 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     clearTimeout(timer);
     const s = room.state!, mode = s.classMode, r = mode?.relay;
     if (!r || s.round !== round) return;
+    const eliminated = s.name && r.doghouse && r.practicing?.[s.name] !== undefined && !r.remaining.includes(s.name);
+    practiceHost.hidden = !eliminated;
+    if (eliminated && preset && s.name) {
+      const key = round + '/' + s.name + '/' + r.practicing[s.name];
+      if (practiceKey !== key) {
+        practice?.dispose(); practiceKey = key; requested = false;
+        const elimination = r.practicing[s.name];
+        practice = doghousePractice(preset, (r.range ?? selection)!.input, !!(mode?.arcade as {showKeySignature?: boolean})?.showKeySignature, 'tuno:doghouse:' + key, () => {
+          if (!requested && room.connected && !room.state?.classMode?.paused) requested = room.send('relayReenter', {round, elimination});
+        });
+        practiceHost.replaceChildren(practice.node);
+      }
+      practice?.update(r, s.name, !mode?.paused && room.connected && !document.hidden);
+    } else if (practice) { practice.dispose(); practice = undefined; practiceKey = ''; }
+    heading.hidden = status.hidden = detail.hidden = !!eliminated;
     const own = !!s.name && r.active === s.name;
     const live = !mode!.paused && room.connected && !document.hidden;
     const ack = r.turn + '/' + r.phase;
@@ -106,7 +124,7 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
   }
   const off = room.subscribe(e => {
     if (e.kind !== 'state') {
-      if (!room.connected) acknowledged = '';
+      if (!room.connected) { acknowledged = ''; requested = false; }
       tick();
       return;
     }
@@ -133,7 +151,7 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     detail.textContent = r.phase === 'ready' ? display ? r.ready.length + ' ready' :
       (mine?.source.name ?? '') + ' · Four beats to name the note' :
       [r.feedback ?? (s.name && !r.remaining.includes(s.name) ? 'Watching this round' : ''), r.phase !== 'over' && (s.name === r.next ? r.active + ' has Uno' : 'On deck · ' + r.next),
-        r.remaining.length + ' still in'].filter(Boolean).join(' · ');
+        r.championship ? 'Final three' : r.remaining.length + ' still in'].filter(Boolean).join(' · ');
     roster.hidden = !display;
     if (display) roster.replaceChildren(...(r.phase === 'ready' ? r.ready : r.remaining).map(name => el('li', '', name)));
     tick();
@@ -153,5 +171,5 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
   }, options);
   window.addEventListener('keyup', e => held.delete(e.key), options);
   window.addEventListener('blur', () => held.clear(), options);
-  return () => { clearTimeout(timer); cancelAnimationFrame(paintFrame); off(); events.abort(); sound?.dispose(); };
+  return () => { clearTimeout(timer); cancelAnimationFrame(paintFrame); off(); practice?.dispose(); events.abort(); sound?.dispose(); };
 }

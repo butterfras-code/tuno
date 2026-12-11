@@ -514,10 +514,12 @@ function teacherToolbar(
         skip.disabled = mode.paused;
         notation.append(el('h3', '', relay.active + ' has Uno'), skip, el('p', 'teacher-on-deck', 'On deck · ' + relay.next));
       }
+      if (relay.championship) notation.append(el('p', '', 'Final three · Championship phase · Doghouse reentry is closed'));
+      if (relay.placements?.length) notation.append(el('p', '', relay.placements.slice(0,3).map((name,i) => (i+1) + '. ' + name).join(' · ')));
       if (relay.phase !== 'over') notation.append(click.control);
       list.replaceChildren(...s.roster!.map(seat => el('li', '', seat.name + ' · ' + (!seat.connected ? 'Disconnected' :
         relay.phase === 'ready' ? relay.ready.includes(seat.name) ? 'Ready' : 'Getting ready' :
-        relay.remaining.includes(seat.name) ? 'Still in' : 'Watching'))));
+        relay.remaining.includes(seat.name) ? 'Active' : relay.pending?.includes(seat.name) ? 'Awaiting reentry' : relay.practicing?.[seat.name] !== undefined ? relay.championship ? 'Practicing · reentry closed' : 'Doghouse practice' : 'Watching'))));
     } else if (mode.collective && mode.mode === 'rhythm-craft' && mode.rhythmCraft?.puzzle) {
       summaryDetail.hidden = true;
       const roster = s.roster!;

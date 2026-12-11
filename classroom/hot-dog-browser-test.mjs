@@ -160,7 +160,8 @@ try {
     await b.locator('.class-staff .staff:visible').waitFor();
     await Promise.all([layouts(b,'active'),layouts(c,'on-deck'),layouts(display,'projector'),layouts(teacher,'teacher-playing')]);
     await c.locator('.class-staff .staff:visible').waitFor();
-    await b.getByText(/Time ran out · Expected/).waitFor();
+    await b.getByRole('heading', {name:'You’re in the Doghouse!'}).waitFor();
+    await b.locator('.doghouse-chart').waitFor();
     await teacher.getByRole('button', {name:/^Skip /}).click();
     await display.getByText(name + ' wins!').waitFor();
     await display.reload();
