@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from '../classroom/hot-dog.js';
+import { leaveRelay, newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from '../classroom/hot-dog.js';
 import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { spelling } from '../src/apps/tunotes/domain/notation.ts';
@@ -222,4 +222,32 @@ test('projection never grants projector permission to acknowledge or answer',()=
   for(const action of ['relayCue','relaySeen','relayAnswer','relayAway','relayReenter'])
     assert.throws(()=>send({role:'projector'},action,{elapsed:0,answer:'C'}));
   assert.equal(JSON.stringify(s.relay),before);
+});
+
+test('leaving advances the active turn without a placement and releases waiting seats', () => {
+  const {s, send} = setup();
+  send(seat('A'), 'relayCue');
+  leaveRelay(s, 'A', online, 100);
+  assert.equal(s.relay.active, 'B');
+  assert.equal(s.relay.phase, 'cue');
+  assert.deepEqual(s.relay.placements, []);
+  assert(!s.relay.ranges.A);
+  leaveRelay(s, 'C', online);
+  assert.equal(s.relay.phase, 'over');
+  assert.deepEqual(relayView(s.relay, teacher).placements, ['B']);
+});
+
+test('departures clear Doghouse requests and lock the final three before re-entry', () => {
+  const {s} = setup();
+  const r = s.relay;
+  Object.assign(r, {remaining:['A','B','C','D'], queue:[], championship:false, doghouse:true,
+    practicing:{E:1,F:2}, placements:['E','F'], pending:['E','F']});
+  const connected = new Set(['B','C','D','E']);
+  leaveRelay(s, 'F', connected);
+  assert.deepEqual(r.pending, ['E']);
+  assert.deepEqual(r.practicing, {E:1});
+  leaveRelay(s, 'A', connected);
+  assert(r.championship);
+  assert.deepEqual(r.pending, []);
+  assert.deepEqual(r.remaining, ['B','C','D']);
 });

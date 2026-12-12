@@ -1,3 +1,5 @@
+import { mountLandscape } from '../site/landscape.ts';
+import './practice-art.css';
 import { shareControl } from '../shared/sharing/share-control.ts';
 import { captureTools, toolAdapter } from '../practice/sharing.ts';
 import { createAppHeader } from '../shared/ui/app-header.ts';
@@ -37,6 +39,7 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   const settings = createSettings(store);
   const header = createAppHeader('tUno', 'Practice with a friend.');
   header.append(createAreaNavigation('tuno'));
+  mountLandscape(header);
   const navigation = el('nav', 'focus-navigation');
   navigation.setAttribute('aria-label', 'tUno tools');
   const links = TOOLS.map((tool) => {

@@ -64,6 +64,19 @@ function finish(s, reason, now, online) {
   next(s, now, online);
 }
 
+// A voluntary departure releases the seat, unlike a temporary disconnect.
+export function leaveRelay(s, name, online, now = Date.now()) {
+  const r = s.relay;
+  if (!r || r.phase === 'over') return;
+  for (const map of [r.ranges, r.practicing, r.feedback]) delete map[name];
+  for (const list of ['queue', 'pending', 'placements']) r[list] = r[list].filter(n => n !== name);
+  if (!r.remaining.includes(name)) return;
+  r.remaining = r.remaining.filter(n => n !== name);
+  if (r.remaining.length <= 3) { r.championship = true; r.pending = []; }
+  // Lock the final three before a round boundary can admit queued players.
+  if (r.active === name || r.remaining.length < 2) finish(s, '', now, online);
+}
+
 export function relayCommand(s, actor, cmd, online, now = Date.now()) {
   const r = s.relay;
   check(r && !s.paused);

@@ -96,6 +96,27 @@
   text-align: center;
   min-height: 65vh;
 }
+.lobby-practice {
+  display: grid;
+  justify-items: center;
+  gap: .6rem;
+  width: min(100%, 30rem);
+}
+.lobby-practice p { margin: 0; overflow-wrap: anywhere; }
+.class-lobby .lobby-practice .control--primary {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 1rem;
+  font-size: clamp(1.25rem, 4vw, 1.65rem);
+  font-weight: 750;
+  text-decoration: none;
+}
+.class-lobby .lobby-practice a:not(.control--primary) {
+  background: transparent;
+  color: var(--color-accent);
+  border: 0;
+  text-decoration: underline;
+}
 .class-lobby .class-qr {
   width: min(34vh, 60vw);
 }
@@ -185,6 +206,21 @@ html[data-theme='wonderland'] .eyes-up-portrait {
   }
 }
 
+.class-student-bar, .class-student-identity {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .6rem;
+}
+button.class-leave {
+  flex: none;
+  min-height: 2.25rem;
+  padding: .25rem .55rem;
+  font-size: .875rem;
+  color: var(--color-accent);
+  background: var(--color-surface);
+  border: 1px solid currentColor;
+}
 .class-student-bar {
   text-align: center;
   background: var(--color-surface);
@@ -484,30 +520,32 @@ body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'
   .class-relay[data-role=student] .activity-task { width: min(100%, 44rem); margin-inline: auto; }
 }
 
-.doghouse { display: grid; gap: .35rem; text-align: center; }
-.doghouse h2, .doghouse p { margin: .2rem 0; }
+.relay-practice { display: grid; gap: .35rem; text-align: center; }
+.relay-practice h2, .relay-practice p { margin: .2rem 0; }
 .doghouse-progress { font-size: 1.35rem; }
-.doghouse progress { width: min(24rem, 100%); margin: auto; accent-color: var(--color-primary); }
-.class-relay[data-role=student] .doghouse-chart { width: min(100%, 48rem); height: clamp(10rem, 33dvh, 17rem); }
+.relay-practice progress { width: min(24rem, 100%); margin: auto; accent-color: var(--color-primary); }
+.class-relay[data-role=student] .doghouse-chart { margin-inline: auto; width: min(100%, 48rem); height: clamp(10rem, 33dvh, 17rem); }
 .doghouse-pitch-label { paint-order: stroke; stroke: var(--color-surface); stroke-width: 5px; stroke-linejoin: round; }
 @media (max-height: 700px) {
   .class-relay[data-role=student] .doghouse-chart { height: 25dvh; min-height: 8rem; }
-  .doghouse .answer-preview { display: none; }
+  .relay-practice .answer-preview { display: none; }
 }
-.class-relay .doghouse .answer-rows { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 8px; }
+.class-relay .relay-practice .answer-rows { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 8px; }
 @media (max-height: 700px), (max-width: 40rem) {
-  .class-relay .doghouse .answer-rows { display: block; }
-  .class-relay .doghouse .answer-key-hints { display: none; }
+  .class-relay .relay-practice .answer-rows { display: block; }
+  .class-relay .relay-practice .answer-key-hints { display: none; }
 }
-.class-relay .doghouse .interaction-selector, .class-relay .doghouse .solfege-systems { display: none; }
-.doghouse .note-entry { margin: 0; min-width: 0; }
-.doghouse .note-entry > .feedback { margin: 0; }
-.doghouse .answer-preview { margin-block: .25rem; }
+.class-relay .relay-practice .interaction-selector, .class-relay .relay-practice .solfege-systems { display: none; }
+.relay-practice .note-entry { margin: 0; min-width: 0; }
+.relay-practice .note-entry > .feedback { margin: 0; }
+.relay-practice .answer-preview { margin-block: .25rem; }
 .doghouse-heading { display: flex; justify-content: center; align-items: center; gap: .5rem; }
 .class-relay .doghouse-heading .arcade-artwork { width: 2.5rem; flex: none; margin: 0; }
 @media (max-height: 700px) {
-  .class-relay .doghouse { gap: .2rem; }
-  .class-relay .doghouse h2 { font-size: 1.5rem; margin: .1rem 0; }
-  .class-relay .doghouse p { font-size: 1rem; margin: .15rem 0; }
+  .class-relay .relay-practice { gap: .2rem; }
+  .class-relay .relay-practice h2 { font-size: 1.5rem; margin: .1rem 0; }
+  .class-relay .relay-practice p { font-size: 1rem; margin: .15rem 0; }
   .class-relay[data-role=student] .doghouse-chart { height: 23dvh; }
 }
+
+.waiting-practice > [role=status]:last-of-type { min-height: 1.4em; }

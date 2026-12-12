@@ -1,6 +1,6 @@
 # tUno Class Mode
 
-Select **Start class** on the tUno home page or at `/class`. Students can scan the room QR, follow the join link, or enter the code at `/join`. The room menu contains the QR, copy action and remembered lobby warm-up preference. The teacher can browse the suite while students practice notes for their instruments. The activity navigation stays above the panel in live and preparation views. Browsing is private: students keep their current activity until the teacher chooses **Start with class** or **Send to class**. **Practice notes while you wait** starts note-name practice with the student’s saved range. If a range is missing, the tuNotes picker opens at the known instrument’s presets or asks for an instrument. Choosing a range starts practice immediately.
+Select **Start class** on the tUno home page or at `/class`. Students can scan the room QR, follow the join link, or enter the code at `/join`. The room menu contains the QR, copy action and remembered lobby warm-up preference. The teacher can browse the suite while students practice notes for their instruments. The activity navigation stays above the panel in live and preparation views. Browsing is private: students keep their current activity until the teacher chooses **Start with class** or **Send to class**. When lobby practice is enabled, **Practice notes while you wait** is the main action. The saved range appears below it. **Change instrument or range** opens the picker directly. If a range is missing, the tuNotes picker opens at the known instrument’s presets or asks for an instrument. Choosing a range starts practice immediately.
 
 With a class open, configure an activity on the teacher’s device. Its teaching panel offers **Live together**, **Independent practice**, and **Demo on my screen** where supported. The room strip identifies what students are doing, what the projector shows, and what the teacher is preparing. Unsupported views explain that they run locally while the room stays connected.
 
@@ -13,6 +13,10 @@ With a class open, configure an activity on the teacher’s device. Its teaching
 On a separate display, open `/join`, enter the room code and choose **Projector**. **Open projector** still works from the teacher screen. A projector can display an assigned tool or its own demonstration, the current shared note, or the selected anonymous rhythm response. **Join info** brings the code and QR back on the board. The room menu on the teacher device also controls join information.
 
 Open Uno234, choose the exercise to display, and select **Start a class room** below the exercise. Share the join link or have students select **Join room** in Uno234 and enter the six-character code. Use **Open projector** on the classroom display. Keep the host tab on the teacher’s screen.
+
+Students can choose **Leave Class** in the lobby or beside their class name and confirm to return to the launcher. This releases their seat across connected tabs, clears their current submission and draft, and removes them from a running relay. An active turn passes immediately. Rejoining with the room code creates a fresh seat. A dropped connection still keeps the seat for recovery.
+
+When every count box is filled, entering the last count moves focus to **Submit**. Press Left Arrow or select a box to revise. Submission still requires an explicit action.
 
 A student can submit any combination of blanks and allowed count symbols, including incorrect counts. The teacher can preview by nickname or draw randomly from submissions. **Show on projector** copies that private preview, including its rest and duration marks. **Return to rhythm** clears the display and **Reveal expected counts** shows the counting plan. Both actions leave submissions alone.
 
@@ -60,11 +64,13 @@ node classroom/suite-browser-test.mjs
 node classroom/hot-dog-projector-browser-test.mjs
 node classroom/class-actions-test.mjs
 node classroom/refinement-test.mjs
+node classroom/leave-browser-test.mjs
 node classroom/hot-dog-browser-test.mjs
 node classroom/rhythm-craft-browser-test.mjs
 node classroom/teacher-ux-browser-test.mjs
 node classroom/teacher-clarity-browser-test.mjs
 node classroom/doghouse-browser-test.mjs
+node classroom/waiting-practice-browser-test.mjs
 ```
 
 The teacher UX and clarity checks also support Firefox:
@@ -88,6 +94,8 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `rhythm-craft-browser-test.mjs` | Live and independent Rhythm Craft launches, assigned entry, scores and viewport profiles | `dist/validation/rhythm-craft-classroom/` |
 | `teacher-ux-browser-test.mjs` | Teaching intent, local/projector demos, permissions, pause, 24 seats and layouts | `screenshots/teacher-ux-<engine>/` |
 | `teacher-clarity-browser-test.mjs` | Navigation, delayed range loading, launch readiness, reconnect and private preview | `screenshots/teacher-clarity-<engine>/` (or `TUNO_EVIDENCE_DIR`) |
+| `leave-browser-test.mjs` | Student exit, shared tabs, fresh rejoin, relay handoff and Uno234 Submit focus in Holiday Max | `dist/validation/class-leave/` |
+| `waiting-practice-browser-test.mjs` | Lobby range selection, private relay practice, network isolation, on-deck handoff and final three | `dist/validation/waiting-practice/` |
 | `doghouse-browser-test.mjs` | Eliminated students' local practice, reentry queue, reconnect and championship closure | `dist/validation/doghouse/` |
 
 For isolated Doghouse layout and staff checks, run `node classroom/doghouse-layout-browser-test.mjs` (also supports `TUNO_BROWSER=firefox`) and `node classroom/doghouse-staff-browser-test.mjs`. They use the built notes CSS without a running Worker. Artifacts go to `dist/validation/doghouse-layout-<engine>/` and `dist/validation/doghouse/`. See [the Doghouse guide](../docs/doghouse.md) for the relay practice and reentry contract.

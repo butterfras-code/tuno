@@ -34,7 +34,7 @@ export function createAudioController(store: PracticeStore) {
   let visualFrame = 0;
   let visualQueue: VisualPulse[] = [];
   let visualBeat: VisualPulse | undefined;
-  const pulseListeners = new Set<(angle: number, playing: boolean, beatIndex: number | null, accent: number) => void>();
+  const pulseListeners = new Set<(angle: number, playing: boolean, beatIndex: number | null, accent: number, fraction: number) => void>();
   const tapListeners = new Set<() => void>();
   const tap = createTapTempo();
   const pitchDisplay = new PitchDisplay();
@@ -172,7 +172,7 @@ export function createAudioController(store: PracticeStore) {
     visualFrame = 0;
     visualQueue = [];
     visualBeat = undefined;
-    pulseListeners.forEach(listener => listener(0, false, null, 0));
+    pulseListeners.forEach(listener => listener(0, false, null, 0, 0));
     update({ metronomePlaying: false, currentBeat: null, currentPart: 0 });
   }
   function renderBeat() {
@@ -195,7 +195,7 @@ export function createAudioController(store: PracticeStore) {
       const accentDuration = Math.min(0.24, visualBeat.duration * 0.7);
       const progress = Math.min(1, elapsed / accentDuration);
       const accent = visualBeat.accented ? (progress < 0.2 ? progress / 0.2 : (1 - progress) / 0.8) : 0;
-      pulseListeners.forEach(listener => listener(angle, true, visualBeat!.index, accent));
+      pulseListeners.forEach(listener => listener(angle, true, visualBeat!.index, accent, fraction));
     }
     if (current && (store.get().currentBeat !== current.beat || store.get().currentPart !== current.part)) update({ currentBeat: current.beat, currentPart: current.part });
     if (!positionPending) { positionPending = true; metronome.port.postMessage({ type: 'position' }); }
@@ -237,7 +237,7 @@ export function createAudioController(store: PracticeStore) {
       };
       update({ metronomePlaying: true });
       // Move from rest immediately, including before the first scheduled click.
-      pulseListeners.forEach(listener => listener(TAIL_LOWERED_ANGLE, true, 0, 0));
+      pulseListeners.forEach(listener => listener(TAIL_LOWERED_ANGLE, true, 0, 0, 0));
       renderBeat();
     } catch (error) {
       if (generation !== metronomeGeneration) return;
@@ -286,7 +286,7 @@ export function createAudioController(store: PracticeStore) {
     } else if (metronome && !visualFrame) renderBeat();
   }, startMic, stopMic, playTone, stopTone, stopAll, startMetronome, stopMetronome,
     toggleMetronome: () => metronome || metronomePending ? stopMetronome() : void startMetronome(),
-    onPulseFrame(listener: (angle: number, playing: boolean, beatIndex: number | null, accent: number) => void) {
+    onPulseFrame(listener: (angle: number, playing: boolean, beatIndex: number | null, accent: number, fraction: number) => void) {
       pulseListeners.add(listener);
       return () => pulseListeners.delete(listener);
     },

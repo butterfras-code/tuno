@@ -13,7 +13,6 @@ function crown(c: CanvasRenderingContext2D,x: number,y: number,r: number,color: 
   c.ellipse(x,y,r*.85,r*.44,0,0,Math.PI*2);
   c.fill();
 }
-
 export function yard(c: CanvasRenderingContext2D,width: number,height: number,uno: HTMLImageElement,trooper: HTMLImageElement){
   const unit=height/200,w=width/unit;
   const compact=width<=700;
@@ -74,10 +73,10 @@ export function yard(c: CanvasRenderingContext2D,width: number,height: number,un
   for(let i=0;i<w;i+=64)crown(c,i,-10+rand()*19,68,i%3?'#214938':'#315a39');
   for(let i=0;i<w/2;i++)fleck(rand()*w,rand()*53,rand()*7+1,rand()*3,i%3?'#8bb95566':'#d2d96888');
   // Light falls between the oaks onto Uno. Both studies share the yard geometry.
-  const dogs=compact?60:w*.205;
-  const size=compact ? .61 : 1;
+  const dogs=w*(compact ? .154 : w<940 ? .225 : .187);
+  const size=Math.min(1,w*(compact ? .00154 : .00105));
   {
-    const px=dogs+44*size, sx=px-(compact?39:102), sy=compact?41:29;
+    const px=dogs, sx=px-83*size, sy=compact?43:34;
     rect(0,0,w,200,'#ffdc5b30');
     const glow=c.createRadialGradient(sx,sy,4,sx,sy,compact?79:174);
     glow.addColorStop(0,'#fffde1');glow.addColorStop(.21,'#ffea80cc');
@@ -107,17 +106,49 @@ export function yard(c: CanvasRenderingContext2D,width: number,height: number,un
   const shade=c.createLinearGradient(0,0,w,0);
   for(const [at,alpha] of [[0,.05],[.2,.12],[.41,.95],[.59,.96],[.81,.32],[1,.09]] as const)shade.addColorStop(at,'rgba(255,245,198,'+alpha+')');
   rect(0,0,w,200,shade);
-  if(uno?.naturalWidth&&trooper?.naturalWidth){
-    c.save();c.translate(dogs,188);
-    c.scale(size,size);
-    c.scale(-1,1);
-    {
-      c.save();c.shadowColor='#fff6a1';c.shadowBlur=8;
-      c.drawImage(uno,-95,-94,103,103);c.restore();
+  const turf=c.createLinearGradient(0,166,0,200);
+  turf.addColorStop(0,"#acba5f00");turf.addColorStop(1,"#acba5f");
+  rect(0,166,w,34,turf);
+  {
+    // Separate tiers of leaves catch the light at the edge of the canopy.
+    const leaf=new Path2D('M0 0Q10 -14 32 -2Q14 10 0 0');
+    for(const side of [0,1]){
+      c.save();c.translate(side?w:0,0);c.scale(side?-1:1,1);
+      const reach=Math.min(w*.33,364);
+      for(let layer=0;layer<3;layer++){
+        for(let j=0;j<reach/9;j++){
+          const x=rand()*reach, y=(1-x/reach)*(52-layer*13)+rand()*20-18;
+          if(!side&&Math.abs(x-dogs+83*size)<38)continue;
+          c.save();c.translate(x,y);c.rotate(.35+rand()*1.95);
+          const k=.45+rand()*.83;c.scale(k,k);
+          c.shadowColor='#15261485';c.shadowOffsetY=4;c.shadowBlur=4;
+          c.fillStyle=['#a5b448','#55763a','#203f30'][layer]!;c.fill(leaf);
+          c.shadowColor='transparent';
+          shape('M0 0Q14 -3 32 -2Q13 9 0 0',['#cbcd53','#76923c','#345d39'][layer]!);
+          c.restore();
+        }
+      }
+      c.restore();
     }
-    if(!compact)c.drawImage(trooper,5,-98,107,107);
-    else c.drawImage(trooper,8,-75,82,82);
-    c.restore();
+    if(uno?.naturalWidth){
+      c.save();c.translate(dogs,192);c.scale(size,size);
+      // Trooper stays a little farther back. Leave Uno room on narrow screens.
+      if(!compact&&trooper?.naturalWidth){
+        const span=Math.min(145,dogs/size-96);
+        c.drawImage(trooper,-88-span,-12-span*151/312,span,span*151/312);
+      }
+      c.shadowColor='#fff6a1';c.shadowBlur=6;
+      c.drawImage(uno,-88,-119,178,119);c.restore();
+    }
+    for(let i=0;i<w/6;i++){
+      const x=rand()*w,y=193+rand()*11;
+      if(Math.abs(x-w*.5)<w*.16)continue;
+      c.save();c.translate(x,y);
+      const k=rand()*.56+.18;c.scale(k,k);
+      shape('M0 0Q-1 -13 -9 -19Q-2 -16 1 -7L6 -23L4 -6Q11 -13 14 -12L6 0Z',['#294c31','#7f9537','#bfc453'][i%3]!);
+      if(i%6===0)fleck(6,-22,4,3,'#ffea8b');
+      c.restore();
+    }
   }
   c.restore();
 }

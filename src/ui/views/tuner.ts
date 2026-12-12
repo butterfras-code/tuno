@@ -97,7 +97,6 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   };
   const animation = createTunerFeedback();
   let frame = 0;
-  let lastReward = 0;
   let wasLive = false;
   let calibrationKey = '';
   function animate(now: number) {
@@ -122,7 +121,6 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     syncHoldPrompt(live);
     marker.hidden = !reading;
     if (reading) marker.style.top = `${50 - reading.cents}%`;
-    if (result.reward !== lastReward) { lastReward = result.reward; dog.catch(marker); }
     if (!document.hidden && live) frame = requestAnimationFrame(animate);
   }
   const wake = () => { if (!frame && !document.hidden) frame = requestAnimationFrame(animate); };

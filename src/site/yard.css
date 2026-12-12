@@ -140,3 +140,51 @@ html[data-theme=wonderland] .launcher-card:nth-child(even) .launcher-arrow{backg
  html[data-theme=wonderland] .launcher-brand h1{font-size:clamp(27px,8vw,44px)}
  html[data-theme=wonderland] .launcher-brand p{font-size:13px}
 }
+
+/* The four tool scenes own their full rectangular frame. */
+.launcher-cards .story{
+  --edge:color-mix(in srgb,var(--hue) 54%,var(--stroke));
+  --action:var(--hue);
+  overflow:hidden;padding:0 0 18px;border:2px solid var(--edge);
+  border-radius:var(--radius-card);box-shadow:0 5px var(--edge),0 12px 22px #2b1e1220;
+  background:linear-gradient(to bottom,color-mix(in srgb,var(--wash) 23%,var(--color-surface)),var(--color-surface));
+}
+.launcher-cards .story:nth-child(1){--hue:#196554}
+.launcher-cards .story:nth-child(2){--hue:#a93e27}
+.launcher-cards .story:nth-child(3){--hue:#604691}
+.launcher-cards .story:nth-child(4){--hue:#8d460f}
+html[data-theme=under] .launcher-cards .story{
+  --edge:color-mix(in srgb,var(--wash) 40%,#162c27);--action:var(--wash);
+  background:linear-gradient(180deg,#273f34,#162823);
+}
+html[data-theme=wonderland] .launcher-cards .story{outline:none}
+html[data-theme=wonderland] .story .art{border-bottom:2px dashed #ac754d}
+.launcher-cards .story .art{width:100%;aspect-ratio:320/204;margin:0 0 13px;overflow:hidden;border-bottom:2px solid var(--edge)}
+.launcher-cards .story .art img{height:100%;width:100%;object-fit:cover;margin:0}
+.launcher-cards .story .art::before,.launcher-cards .story .art::after{content:none}
+.launcher-cards .story h2{font-size:clamp(28px,2.7vw,36px);color:var(--action)}
+.launcher-cards .story p{padding:0 12px;font-size:16px;line-height:1.3;margin:4px 0 16px}
+.launcher-cards .story .launcher-arrow{
+  color:white;background:var(--action);box-shadow:0 3px color-mix(in srgb,var(--hue) 55%,#170e10);
+  font-size:25px;line-height:1;width:74px;height:36px;border-radius:30px
+}
+html[data-theme=under] .launcher-cards .story .launcher-arrow{color:#172e26}
+.launcher-cards .story:active{transform:translateY(3px);box-shadow:0 2px var(--edge)}
+@media(max-width:980px) and (min-width:701px){
+ .launcher-cards .story .art{height:auto}
+
+}
+@media(max-width:700px){
+ .launcher-cards .story{grid-template-columns:32% minmax(0,1fr) 32px;padding:0 10px 0 0;gap:0 10px;box-shadow:0 3px var(--edge)}
+ .launcher-cards .story .art{height:100%;min-height:clamp(96px,28vw,142px);margin:0;aspect-ratio:auto;border:0;border-right:1px solid var(--edge)}
+
+ .launcher-cards .story h2{font-size:clamp(20px,5.5vw,26px);padding-top:8px}
+ .launcher-cards .story p{padding:0 0 8px;font-size:clamp(13px,3.4vw,16px);margin:0;line-height:1.18}
+ .launcher-cards .story .launcher-arrow{width:32px;height:32px;font-size:20px}
+ .launcher-cards .story{grid-template-rows:1fr 1.3fr}
+ .launcher-cards .story h2{align-self:end}
+ .launcher-cards .story p{align-self:start;margin-top:3px}
+}
+@media(min-width:510px) and (max-width:700px){
+ .launcher-cards .story{grid-template-columns:148px minmax(0,1fr) 32px}
+}

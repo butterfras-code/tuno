@@ -56,3 +56,4 @@ dialog.appearance-picker::backdrop{background:#081b18aa}
 .appearance-picker label input{width:20px;height:20px;accent-color:var(--color-accent)}
 .appearance-picker p{font:14px/1.4 var(--font-body);color:var(--color-muted);margin:3px 0}
 html[data-theme=under] .area-link img{background:#e5efe9;border-radius:10px}
+html[data-theme=wonderland] .hold-caption{color:var(--color-teal)}

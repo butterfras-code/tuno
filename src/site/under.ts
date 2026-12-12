@@ -19,11 +19,11 @@ export function underShed(c: CanvasRenderingContext2D,width: number,height: numb
     return g;
   }
   // Bright slices of yard beyond the low sill.
-  fill(gradient(46,148,'#fff8ba','#cce886','#72a355'),0,0,w,220);
-  for(let i=0;i<w/3;i++)oval(random()>.5?'#66934988':'#ebff9e99',random()*w,55+random()*42,random()*17+2,random()*7);
+  fill(gradient(46,148,'#9bdef3','#fffec2','#b8d859'),0,0,w,220);
+  for(let i=0;i<w/3;i++)oval(random()>.5?'#75a4439e':'#efffa5d9',random()*w,72+random()*29,random()*17+2,random()*7);
   for(let x=-6;x<w;x+=21){
-    const y=66+random()*13;
-    fill(['#b49363','#c5a674','#a9885e'][Math.floor(random()*3)]!,x,y,20,126-y);
+    const y=89+random()*11;
+    fill(['#d7af72','#edca85','#cba069'][Math.floor(random()*3)]!,x,y,20,126-y);
     fill('#ffda91',x,y,2,125-y);
     fill('#75573977',x+17,y,3,125-y);
     oval('#745332',x+10,108,1.2,1);
@@ -32,7 +32,7 @@ export function underShed(c: CanvasRenderingContext2D,width: number,height: numb
   fill('#ebca86',0,113,w,1.6);
   for(let i=0;i<w/3;i++)oval(random()>.46?'#fff493':'#699340',random()*w,125+random()*14,random()*12+2,random()*2);
   // The ground changes from warm dry earth to deep, cool umber in the shade.
-  fill(gradient(135,214,'#bea872','#796950','#473e36','#242926'),0,135,w,90);
+  fill(gradient(135,214,'#efcb7a','#a28b62','#796b55','#6e6554'),0,135,w,90);
   for(let i=0;i<w;i++){
     const y=134+random()*85;
     oval(i%3?'#251c183d':'#ffdb983b',random()*w,y,random()*(y-127)*.1+1,.5+random()*1.1,-.08);
@@ -44,8 +44,15 @@ export function underShed(c: CanvasRenderingContext2D,width: number,height: numb
     c.restore();
   }
   for(let x=0;x<w;x+=6+random()*29)grass(x,137+random()*4,.16+random()*.48);
+  // Daylight spills across the dirt at the mouth of the shed.
+  for(const x of [w*.13,w*.76]){
+    c.save();c.translate(x,137);c.scale(1,.23);
+    const spill=c.createRadialGradient(0,0,0,0,0,145);
+    spill.addColorStop(0,'#fffcb4be');spill.addColorStop(1,'#fff5ad00');
+    fill(spill,-145,-145,290,290);c.restore();
+  }
   // Oak trunk and winding surface roots receding to the fence.
-  c.save();c.translate(w*.28,0);
+  c.save();c.translate(w*(small ? .34 : .29),0);
   shape('#514b35','M-36 18H33Q17 100 38 124L91 144L43 137Q4 147 83 163L119 186L69 171Q-20 158 -5 137L-54 148L-103 151L-46 137Q-10 126 -36 18Z');
   line('#87744c',5,'M-9 52Q-2 125 -24 132L-62 144M14 80Q0 132 27 130L56 138M20 138Q9 151 74 166L102 177');
   line('#332e25',3,'M-14 68Q0 126 -31 135M8 126Q-16 150 61 165');
@@ -64,10 +71,10 @@ export function underShed(c: CanvasRenderingContext2D,width: number,height: numb
     line('#aeb4a0',2,'M0 -102V0L48 -12');
     c.restore();
   }
-  pier(w*.11,1,small ? .67 : 1);
-  pier(w*.93,-1,small ? .7 : 1.07);
+  pier(w*.065,1,1);
+  pier(w*.93,-1,1.07);
   // Near plywood, knots, seams, joists and a thin lit edge.
-  fill(gradient(0,56,'#231c19','#624934','#907049'),0,0,w,55);
+  fill(gradient(0,56,'#463328','#856242','#c79d5d'),0,0,w,55);
   for(let i=0;i<w/3;i++){
     const x=random()*w,y=random()*49;
     line(i%3?'#22181166':'#ffd17b42',.6+random(), 'M'+x+' '+y+'q30 '+(random()*8-4)+' 68 1t58 -1');
@@ -85,21 +92,30 @@ export function underShed(c: CanvasRenderingContext2D,width: number,height: numb
   fill('#c6975e',0,60,w,2);
   // Darken the central bay behind the lettering, retaining daylight at both sides.
   const shade=c.createLinearGradient(0,0,w,0);
-  for(const [p,a] of [[0,.58],[.15,.07],[.31,.14],[.43,.94],[.57,.96],[.72,.32],[.84,.15],[1,.63]] as const)shade.addColorStop(p,'rgba(15,24,22,'+a+')');
+  for(const [p,a] of [[0,.14],[.18,0],[.34,0],[.46,.84],[.54,.84],[.66,0],[.84,0],[1,.16]] as const)shade.addColorStop(p,'rgba(28,51,45,'+a+')');
   fill(shade,0,0,w,220);
+  const bounce=gradient(163,220,'#6e655400','#6e6554');
+  fill(bounce,0,163,w,57);
   grass(w*.32,165,.83);grass(w*.885,163,.95);grass(w*.9,166,.6);
   for(let i=0;i<w/37;i++){
     const x=random()*w,y=166+random()*49,r=2+random()*7;
+    if(Math.abs(x-w*.5)<w*.13)continue;
     oval('#181c19',x+1,y+2,r+1,r*.4);
     oval('#777060',x,y,r,r*.45,-.22);
   }
+  // Exposed root, with a thin strip of reflected light on the top edge.
+  c.save();c.translate(w*.31,175);
+  shape('#2d231f','M-58 -29Q16 8 53 1Q12 20 -11 8Q-24 21 -17 40Q-45 23 -29 1Z');
+  shape('#604632','M-55 -27Q9 6 44 3Q26 10 -18 4Q-31 9 -20 33Q-33 26 -27 1Z');
+  line('#99704c',3,'M-53 -27Q-19 4 40 4M-26 5Q-29 16 -22 28');
+  c.restore();
   if(uno?.naturalWidth){
-    const k=small?Math.min(.92,w*.00131):Math.min(1.51,w*.00112);
-    const x=small?w*.112:w*.183;
-    c.save();c.translate(x,202);c.scale(k,k);
-    oval('#161b19ad',0,-3,102,12);
-    c.shadowColor='#fff4b3';c.shadowBlur=4;c.shadowOffsetY=-2;
-    c.drawImage(uno,-109,-177,218,218);
+    const k=Math.min(1,w*(small ? .00173 : .00145));
+    const x=w*(small ? .154 : .182);
+    c.save();c.translate(x,211);c.scale(k,k);
+    oval('#121815bf',0,-7,100,12);
+    c.shadowColor='#ffe4a1';c.shadowBlur=3;c.shadowOffsetY=-2;
+    c.drawImage(uno,-86,-147,174,147);
     c.restore();
   }
   grass(w*.04,215,1.27);grass(w*.055,212,.74);

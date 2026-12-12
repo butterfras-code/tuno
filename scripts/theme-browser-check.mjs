@@ -79,10 +79,16 @@ try {
           const r=n.getBoundingClientRect();
           return r.x>=-1 && r.right<=innerWidth+1 && r.height>=44;
         })),tag+' footer targets');
-        if(route==='/'||route==='/arcade/'){
-          await p.waitForFunction(()=>document.querySelector('canvas.yard')?.height>0);
-        }else{
-          assert(await p.locator('.suite-header').evaluate(n=>n.getBoundingClientRect().height<=80),tag+' header');
+        const practice=['/tune/','/tone/','/tempo/'].includes(route);
+        if(practice||route==='/'||route==='/arcade/'){
+          const scene=p.locator('body > canvas.landscape');
+          assert(await scene.evaluate(n=>n.width>0 && n.height>0 &&
+            n.clientWidth===document.documentElement.clientWidth && n.clientHeight>=innerHeight-1 &&
+            getComputedStyle(n).pointerEvents==='none'),tag+' page scenery');
+        }
+        if(route!=='/'&&route!=='/arcade/'){
+          const maxHeight=practice ? (profile.viewport.height<=800 ? 86 : 110) : 80;
+          assert(await p.locator('.suite-header').evaluate((n,limit)=>n.getBoundingClientRect().height<=limit,maxHeight),tag+' header');
           await p.locator('footer').getByRole('button',{name:'About',exact:true}).click();
           assert(await p.getByRole('dialog').evaluate(el=>{
             const r=el.getBoundingClientRect();

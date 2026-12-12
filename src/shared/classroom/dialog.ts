@@ -1,5 +1,15 @@
 import { button, el, row } from '../ui/components.ts';
 
+export function leaveClassButton(send: () => boolean) {
+  const leave = button('Leave Class', async () => {
+    if (await confirmClassAction('Leave class?', 'This removes your spot and your current response from class. You can rejoin with the room code.', 'Leave Class')) {
+      if (!send()) leave.textContent = 'Offline · Retry Leave Class';
+    }
+  });
+  leave.classList.add('class-leave');
+  return leave;
+}
+
 export function joinActions(form: HTMLFormElement, dialog: HTMLDialogElement, label: string, join: (projector: boolean) => void) {
   const student = button(label, undefined, true);
   const projector = button('Join as projector');

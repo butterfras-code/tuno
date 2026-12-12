@@ -39,8 +39,10 @@ try {
     await student.getByRole('button',{name:'Submit',exact:true}).click();
     await student.getByText('Submission received.',{exact:true}).waitFor();
     const progress = teacher.getByRole('button',{name:'1 of 1 submitted',exact:true});
-    await progress.click();
-    await teacher.getByRole('button',{name:/ · (× Incorrect|✓ Correct)$/}).click();
+    await progress.waitFor();
+    const answer = teacher.getByRole('button',{name:/ · (× Incorrect|✓ Correct)$/});
+    if (!await answer.isVisible()) await progress.click();
+    await answer.click();
     await teacher.getByText(/^Private preview · /).waitFor();
     assert.equal(await teacher.locator('.count-slot').first().textContent(),'1');
     assert.equal(await teacher.evaluate(() => window.smokeDocument), marker, 'Teacher document was reloaded.');

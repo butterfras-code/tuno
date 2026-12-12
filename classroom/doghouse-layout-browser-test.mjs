@@ -32,11 +32,13 @@ try {
     const geometry = await page.evaluate(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect().toJSON();
       const hints = document.querySelector('.doghouse .answer-key-hints');
-      return {hintsVisible:getComputedStyle(hints).display !== 'none', hints:box('.doghouse .answer-key-hints'),
+      const labelRight = Math.max(...[...document.querySelectorAll('.doghouse-pitch-label')].map(n => n.getBoundingClientRect().right));
+      return {gap:box('.doghouse-chart .notehead').left - labelRight, hintsVisible:getComputedStyle(hints).display !== 'none', hints:box('.doghouse .answer-key-hints'),
         answers:box('.doghouse .answers'), overflow:document.documentElement.scrollWidth > innerWidth+1,
         keycaps:[...hints.children].map(el=>el.getBoundingClientRect().toJSON()),
         rows:['sharp','natural','flat'].map(kind=>box('.doghouse .answer-'+kind))};
     });
+    assert(Number.isFinite(geometry.gap) && geometry.gap > 12, profile.id+' labels to the left with space before target');
     assert.equal(geometry.overflow,false,profile.id+' horizontal overflow');
     if (geometry.hintsVisible) {
       assert(geometry.hints.right <= geometry.answers.left,profile.id+' indicators occupy their own column');

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 312 151" width="312" height="151" stroke-linecap="round" stroke-linejoin="round">
+<title>Trooper taking a nap on the grass</title>
+<defs>
+ <linearGradient id="tan" x2=".12" y2="1"><stop stop-color="#efbb74"/><stop offset=".5" stop-color="#c9884e"/><stop offset="1" stop-color="#99562e"/></linearGradient>
+ <linearGradient id="ear" x2=".3" y2="1"><stop stop-color="#a85f35"/><stop offset="1" stop-color="#522f24"/></linearGradient>
+</defs>
+<ellipse cx="142" cy="125" rx="131" ry="15" fill="#402815" opacity=".3"/>
+<g fill="url(#tan)" stroke="#391e1d" stroke-width="4">
+ <path d="M233 94Q284 121 301 82C300 125 250 127 216 113Z"/>
+ <path d="M73 77Q94 17 174 44C212 54 253 52 260 94Q266 127 233 127H113Z"/>
+ <path d="M235 89Q247 112 230 122Q220 130 184 131Q169 140 159 133Q152 137 147 132Q137 123 155 117L188 112Q178 85 200 73"/>
+ <path d="M113 85Q143 94 112 123Q89 136 32 129Q6 132 9 122Q12 110 27 111L21 105Q17 91 42 94Z"/>
+</g>
+<path fill="#ffdc99" d="M112 48Q136 27 207 55Q157 46 123 58M195 86Q205 66 232 80Q211 75 195 86"/>
+<path fill="#804531" d="M130 66Q126 107 186 107L174 115L121 122Q143 101 130 66M219 100Q214 114 186 117L160 121Q178 131 209 117Z"/>
+<path fill="#fff0d4" d="M12 124Q14 110 36 114L55 128Q15 132 12 124M144 127Q147 118 168 118L178 130Q148 137 144 127"/>
+<path fill="#2a5866" stroke="#392126" stroke-width="3" d="M88 46Q105 32 107 48L121 99L106 109Z"/>
+<path fill="url(#tan)" stroke="#351f1b" stroke-width="4" d="M35 72C31 45 59 26 84 34Q116 41 109 84Q105 112 64 120L33 113Z"/>
+<path fill="url(#ear)" stroke="#351f1b" stroke-width="4" d="M77 44Q88 12 116 23Q109 31 118 47Q124 63 93 78Q77 69 77 44Z"/>
+<path d="M85 39Q94 21 110 25Q90 34 94 65Z" fill="#d89a59"/>
+<path d="M34 79Q47 91 69 92C84 100 68 117 53 119Q23 118 21 104Z" fill="#482e28" stroke="#301d1c" stroke-width="3"/>
+<path d="M22 92Q37 82 45 97Q41 112 25 109Q17 102 22 92M43 69Q50 82 70 68Q57 87 43 69" fill="#21171a"/>
+<path d="M49 57Q60 47 70 59Q60 56 49 62M26 93L38 94L27 97" fill="#f6cd93"/>
+<path d="M20 128Q18 121 26 119M32 129Q30 123 38 121M157 132Q154 126 162 123M34 108Q44 116 61 106" stroke="#351e1b" stroke-width="2.6" fill="none"/>
+</svg>

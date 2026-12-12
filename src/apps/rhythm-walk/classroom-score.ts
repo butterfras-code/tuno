@@ -13,6 +13,7 @@ export function classroomScore(
   editable: boolean,
   rhythmOnly: boolean,
   change: (value: CountingAnswer) => void,
+  submit?: HTMLButtonElement,
 ) {
   const plan = buildCountingPlan(exercise.score, exercise.preferences.counting);
   let answer =
@@ -61,6 +62,12 @@ export function classroomScore(
       navigate: (id, delta) => {
         const next = plan.counts[plan.counts.findIndex((c) => c.id === id) + delta];
         if (next) editors[next.measure]?.focusPosition(next.id);
+        else if (delta > 0 && submit && !submit.disabled && plan.counts.every(c => answer.counts[c.id])) {
+          editors[index]?.suspend();
+          palette.onkeydown = null;
+          palette.replaceChildren(el('p', 'setting-hint', 'Ready to submit. Select a count to edit it.'));
+          submit.focus();
+        }
       },
     });
     editors.push(editor);
@@ -90,6 +97,10 @@ export function classroomScore(
     focusInitial: (restoredId?: string) => {
       const target = plan.counts.find(count => count.id === restoredId) ?? initialCountPosition(plan, answer);
       if (editable && target) editors[target.measure]?.focusPosition(target.id);
+    },
+    focusLast: () => {
+      const last = plan.counts.at(-1);
+      if (last) editors[last.measure]?.focusPosition(last.id);
     },
     answer: () => answer,
     setAnswer: (value: CountingAnswer) => { answer = value; editors.forEach(editor => editor.refresh()); },
