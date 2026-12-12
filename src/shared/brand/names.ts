@@ -16,3 +16,8 @@ export const communityNames: typeof officialNames = {
   sunny: 'Light', under: 'Dark', wonderland: 'Winter',
 };
 export const names = community ? communityNames : officialNames;
+
+// Simulation keys and saved state keep the original member IDs.
+export const companionNames = community
+  ? { Uno: names.character, Daisy: 'Dot', Trooper: 'Dash', Percy: 'Pulse' }
+  : { Uno: names.character, Daisy: 'Daisy', Trooper: 'Trooper', Percy: 'Percy' };

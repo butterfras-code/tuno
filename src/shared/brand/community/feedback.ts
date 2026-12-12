@@ -9,9 +9,8 @@ export function animatedUno(_prefix = '') {
   node.className = 'uno uno-animated pitch-dog';
   node.setAttribute('aria-hidden', 'true');
   node.innerHTML = `<svg viewBox="389 317 520 520">
-    <g class="tail"><circle cx="649" cy="577" r="234" fill="#133951"/></g>
     <g class="face">
-      <circle cx="649" cy="577" r="214" fill="#5ccbc1"/>
+      <circle cx="649" cy="577" r="214" fill="#5ccbc1" stroke="#133951" stroke-width="20"/>
       <path stroke="#133951" stroke-width="32" stroke-linecap="round" d="M560 490v22m178-22v22"/>
       <path class="grin" stroke="#133951" stroke-width="30" fill="none" d="M553 632q96 98 192 0"/>
       <g class="treat"><g><path fill="#ffc45c" stroke="#133951" stroke-width="12" d="M649 540l32 60 68 10-50 48 12 69-62-32-62 32 12-69-50-48 68-10z"/></g></g>
@@ -20,7 +19,6 @@ export function animatedUno(_prefix = '') {
   node.querySelector('img')!.src = resting;
   const svg = node.querySelector('svg')!;
   const head = svg.querySelector<SVGGElement>('.face')!;
-  const tail = svg.querySelector<SVGGElement>('.tail')!;
   const face = head.querySelector('circle')!;
   const reward = head.querySelector<SVGGElement>('.treat')!;
   function pose(value: UnoPose, _instant = false) {
@@ -29,5 +27,5 @@ export function animatedUno(_prefix = '') {
     reward.style.display = value === 'catch' ? 'inline' : 'none';
   }
   pose('sleep');
-  return { node, head, tail, svg, pose, dispose() {} };
+  return { node, head, tail: null as SVGGElement | null, svg, pose, dispose() {} };
 }
