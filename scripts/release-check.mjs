@@ -1,3 +1,4 @@
+import { browserBanner } from './browser-notices.mjs';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { verifyAppChecksums } from './release-checksums.mjs';
@@ -37,6 +38,11 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
     assert.equal(png.readUInt32BE(20), size);
   }
   console.log(`Release ${release.version} / ${release.build}: checksums, icons, manifest and shared versions passed; source ${release.revision}${release.dirty ? ' (working changes)' : ''}.`);
+}
+
+for (const path of ['launcher.js', ...Object.values(manifestRelease.apps).map(app => app.hostedDirectory + '/app.js')]) {
+  const bundle = await readFile(new URL('hosted/' + path, dist), 'utf8');
+  assert.ok(bundle.includes(browserBanner.js), `Missing QR dependency notices in ${path}`);
 }
 
 const metadata = JSON.parse(await readFile(new URL('build-meta.json', dist), 'utf8'));
