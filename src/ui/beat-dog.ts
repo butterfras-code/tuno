@@ -1,0 +1,90 @@
+import front from '../assets/character/uno-welcome.svg' with {type:'text'};
+
+// A head-on view leaves clear space for the tail on both sides of the dog.
+export function beatDog(){
+ const dog=new DOMParser().parseFromString(front,'image/svg+xml').documentElement;
+ dog.id='beat-dog';
+ dog.setAttribute('aria-hidden','true');
+ dog.setAttribute('viewBox','-310 -45 1200 1200');
+ dog.querySelector('#haunches')!.insertAdjacentHTML('beforebegin',`
+ <g id="beat-tail">
+ <path fill="url(#coat)" stroke="#170f12" stroke-width="9" d="M287 619C440 677 545 645 632 608C659 596 664 616 644 635Q505 765 287 717C230 707 229 615 287 619Z"/>
+ <path fill="#64535a" d="M441 653Q542 653 629 614Q553 663 441 653Z"/>
+ <path fill="#f7dcbb" d="M592 638Q603 630 620 627L613 649L595 659Z"/>
+ </g>
+ <path fill="#281f23" stroke="#140f11" stroke-width="9" d="M262 732Q395 532 471 638C535 728 464 802 419 822Q447 892 404 891Q334 891 347 831Z"/>`);
+ const head=dog.querySelector('#head')!;
+ const pivot=document.createElementNS("http://www.w3.org/2000/svg",'g');
+ pivot.id='beat-nod';
+ head.replaceWith(pivot);pivot.append(head);
+ const node=document.createElement('div');
+ node.className='uno uno-animated pulse-dog';
+ node.setAttribute('aria-hidden','true');
+ node.append(dog);
+ const tail=dog.querySelector<SVGGElement>('#beat-tail')!;
+ pivot.classList.add('uno-head');
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ // Leave the collar and neck fixed. Turn the muzzle farther than the
+ // forehead, with a smaller offset for the eyes and brows.
+ const eyes=dog.querySelector<SVGGElement>('#eyes')!;
+ const gaze=eyes.querySelectorAll<SVGCircleElement>('circle');
+ const pats:Animation[]=[];
+ function stopPat(){
+   for(const animation of pats.splice(0)) animation.cancel();
+ }
+ function dip(){
+   stopPat();
+   if(reduced.matches)return;
+   const pat=(part:SVGElement,frames:Keyframe[],duration:number)=>{
+     pats.push(part.animate(frames,{duration,easing:'ease-in-out'}));
+   };
+   pat(pivot,[
+     {transform:'none'},
+     {transform:'translateY(35px) scale(1.045,.94)',offset:.42},
+     {transform:'translateY(29px) scale(1.036,.96)',offset:.59},
+     {transform:'none'}
+   ],320);
+   // A quick glance away precedes the dip. The eyelids soften as the hand lands.
+   pat(eyes,[{scale:'1 1'},{scale:'1 .44',offset:.42},{scale:'1 1'}],264);
+   for(const dot of gaze)pat(dot,[{translate:'0 0'},{translate:'7px 6px',offset:.32},{translate:'0 0'}],290);
+ }
+ function reset(){
+   stopPat();
+   node.classList.remove('uno-looking');
+   tail.style.transform='';
+ }
+
+ const ears=dog.querySelector<SVGGElement>('#ears')!;
+ const brows=dog.querySelector<SVGGElement>('#brows')!;
+ const mirror=document.createElementNS('http://www.w3.org/2000/svg','g');
+ mirror.classList.add('uno-tail-side');
+ tail.classList.add('uno-tail');
+ tail.replaceWith(mirror);mirror.append(tail);
+ reduced.addEventListener('change',reset);
+ return {
+   node,nod:dip,
+   look(active:boolean,angle=0){
+     stopPat();
+     node.classList.toggle('uno-looking',active&&!reduced.matches);
+     // Tempo drags only change the vertical gaze, never the neck position.
+     if(active)node.style.setProperty('--gaze-y',(-angle*.32)+'px');
+   },
+   accent(amount:number){
+     const strength=reduced.matches?0:amount;
+     brows.style.transform=strength?'translateY('+(-12-8*strength)+'px)':'';
+     ears.style.rotate=strength?4*strength+'deg':'';
+   },
+   tail(angle:number,playing:boolean,index:number|null,mode:'bounce'|'sides'|'edges',fraction:number){
+     node.classList.toggle('uno-playing',playing);
+     node.classList.toggle('uno-tail-motion',mode!=='edges');
+     // The audio worklet provides beat identity and timing. Fold the curve
+     // behind the chest when its visible side changes.
+     const swing=Math.cos(Math.PI*((index??0)%2+fraction));
+     const sides=mode==='sides'&&playing;
+     mirror.style.transform=sides&&swing>0?'scaleX(-1)':'';
+     const degrees=!playing||mode==='edges'?0:sides?-76+72*Math.abs(swing):-36+60*angle/25;
+     tail.style.transform='rotate('+degrees+'deg)';
+   },
+   dispose(){reset();reduced.removeEventListener('change',reset)}
+ };
+}

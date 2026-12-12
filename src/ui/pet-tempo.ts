@@ -1,11 +1,11 @@
 import { onUnmount } from '../shared/ui/unmount.ts';
-import { TAIL_RAISED_ANGLE, type AudioController } from '../audio/controller.ts';
+import { type AudioController } from '../audio/controller.ts';
 import type { PracticeStore } from '../practice/state.ts';
 import { button, el } from './components.ts';
-import { animatedUno } from './uno.ts';
+import { beatDog } from './beat-dog.ts';
 
 export function petTempo(store: PracticeStore, audio: AudioController) {
-  const dog = animatedUno();
+  const dog = beatDog();
   const node = el('div', 'pet-tempo');
   const head = button('Tap Uno’s head to set tempo');
   head.className = 'pet-head';
@@ -86,11 +86,9 @@ export function petTempo(store: PracticeStore, audio: AudioController) {
   document.addEventListener('visibilitychange', visibilityChanged);
   const unsubscribe = store.subscribe(state => { if (state.focus !== 'metronome' || !state.showUno) cancel(); });
   const untap = audio.onTap(() => { if (!looking && store.get().showUno && store.get().focus === 'metronome') dog.nod(); });
-  const unpulse = audio.onPulseFrame((angle, playing, index, accent) => {
+  const unpulse = audio.onPulseFrame((angle, playing, index, accent, fraction) => {
     dog.accent(motion === 'edges' ? 0 : accent);
-    const sideToSide = motion === 'sides';
-    const mirrored = sideToSide && index !== null && index % 2 === 0;
-    dog.tail(motion === 'edges' ? 0 : sideToSide && playing ? TAIL_RAISED_ANGLE : angle, playing, mirrored, motion !== 'edges');
+    dog.tail(angle,playing,index,motion,fraction);
     const side = index === null ? '' : index % 2 === 0 ? 'left' : 'right';
     if (node.dataset.beat !== side) node.dataset.beat = side;
   });

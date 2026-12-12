@@ -13,9 +13,6 @@
   background: conic-gradient(var(--memory-colors));
 }
 
-html[data-theme='fireside'] .arcade-artwork[data-game='memory'] {
-  --memory-colors: #cd8884 0 25%, #8ea9bd 25% 50%, #e3be72 50% 75%, #90b39d 75%;
-}
 
 html[data-theme='wonderland'] .arcade-artwork[data-game='memory'] {
   --memory-colors: #d4132f 0 25%, #2ba8ff 25% 50%, #ffd23f 50% 75%, #16a34a 75%;
@@ -27,9 +24,6 @@ html[data-theme='wonderland'] .arcade-artwork[data-game='memory'] {
   background: radial-gradient(circle closest-side at 50% 55%, var(--watch-face) 94%, transparent 95%);
 }
 
-html[data-theme='fireside'] .arcade-artwork[data-game='hot-dog'] {
-  --watch-face: #edbc78;
-}
 
 html[data-theme='wonderland'] .arcade-artwork[data-game='hot-dog'] {
   --watch-face: #ffe680;

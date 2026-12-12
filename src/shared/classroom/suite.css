@@ -156,9 +156,6 @@
   inset: 0;
   background: var(--squirrel-costume, none) center / contain no-repeat;
 }
-html[data-theme='fireside'] .eyes-up-portrait {
-  --squirrel-costume: url('../../assets/eyes-up-fireside.svg');
-}
 html[data-theme='wonderland'] .eyes-up-portrait {
   --squirrel-costume: url('../../assets/eyes-up-wonderland.svg');
 }

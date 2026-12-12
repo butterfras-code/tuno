@@ -11,7 +11,7 @@
   stroke-width: 2;
 }
 
-html[data-theme='fireside'] .rc-bp-paper {
+html[data-theme='wonderland'] .rc-bp-paper {
   fill: color-mix(in srgb, var(--color-cream) 36%, var(--color-surface));
   stroke: var(--color-line);
 }

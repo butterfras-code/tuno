@@ -1,9 +1,10 @@
+import { mountLandscape } from '../site/landscape.ts';
+import './practice-art.css';
 import { shareControl } from '../shared/sharing/share-control.ts';
 import { captureTools, toolAdapter } from '../practice/sharing.ts';
 import { createAppHeader } from '../shared/ui/app-header.ts';
 import { toolPaths } from '../shared/ui/tuno-routes.ts';
 import tapHeadAsset from '../assets/uno-tap-head.svg';
-import tapHeadFiresideAsset from '../assets/uno-tap-head-fireside.svg';
 import tapHeadWonderlandAsset from '../assets/uno-tap-head-wonderland.svg';
 import micAsset from '../assets/mic.svg';
 import playAsset from '../assets/play.svg';
@@ -12,7 +13,7 @@ import { pickAsset } from '../shared/theme/assets.ts';
 import { subscribeTheme } from '../shared/theme/state.ts';
 import { onUnmount } from '../shared/ui/unmount.ts';
 
-const tapHeads = { default: tapHeadAsset, fireside: tapHeadFiresideAsset, wonderland: tapHeadWonderlandAsset } as const;
+const tapHeads = { default: tapHeadAsset, wonderland: tapHeadWonderlandAsset } as const;
 import { createAreaNavigation } from '../shared/ui/area-navigation.ts';
 import { prepareOffline } from '../distribution/offline.ts';
 import { createAudioController } from '../audio/controller.ts';
@@ -38,6 +39,7 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   const settings = createSettings(store);
   const header = createAppHeader('tUno', 'Practice with a friend.');
   header.append(createAreaNavigation('tuno'));
+  mountLandscape(header);
   const navigation = el('nav', 'focus-navigation');
   navigation.setAttribute('aria-label', 'tUno tools');
   const links = TOOLS.map((tool) => {

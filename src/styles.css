@@ -749,3 +749,24 @@ img { display: block; max-width: 100%; }
   .practice-surface .practice-navigation { gap: 4px; }
   .practice-navigation .focus-navigation a.control { font-size: 12px; padding: 4px 2px; }
 }
+
+/* Uno's motion is driven by pitch feedback and the audio clock. */
+.pitch-dog>img,.pitch-dog .grin,.pitch-dog[data-pose=sleep]>svg{display:none}
+.pitch-dog[data-pose=happy] .grin{display:inline}
+.pitch-dog[data-pose=sleep]>img{display:block;width:100%;height:100%;object-fit:contain}
+#expectant-tail{transform-origin:829px 870px;translate:-21px 0}
+.pitch-dog:is([data-pose=wag],[data-pose=happy],[data-pose=beg]) #expectant-tail{transform:rotate(-24deg)}
+@media(prefers-reduced-motion:no-preference){
+ .pitch-dog:is([data-pose=wag],[data-pose=happy],[data-pose=beg]) #expectant-tail{animation:tail-wag .22s ease-in-out 7 alternate}
+}
+@keyframes tail-wag{from{transform:rotate(4deg)}to{transform:rotate(-44deg)}}
+#beat-nod{transform-box:fill-box;transform-origin:50% 77%}
+#beat-dog #eyes{transform-box:fill-box;transform-origin:center}
+#beat-dog :is(#eyes,#eyes circle,#muzzle,#smile){transition:translate 140ms ease-out}
+.uno-looking #beat-nod{transform:translate(-22px,9px) rotate(5deg)}
+.uno-looking #beat-dog :is(#eyes,#brows){translate:-23px 1px}
+.uno-looking #beat-dog #eyes circle{translate:-10px var(--gaze-y)}
+.uno-looking #beat-dog :is(#muzzle,#smile){translate:-51px 0}
+#beat-tail,.pulse-dog .uno-tail-side{transform-origin:290px 668px}
+.pulse-dog #ears{transform-origin:0 -155px}
+html[data-theme] .pulse-friend .pulse-dog > svg{top:0;height:100%}

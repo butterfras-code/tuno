@@ -10,6 +10,8 @@ The app provides a responsive tuner, reference-note keyboard, and metronome with
 
 ## Project documents and info
 
+- [Yard themes and Uno](docs/design/yard-and-uno.md) covers local preview links, current artwork, animation behavior and where to resume the redesign.
+
 - [Rhythm Walk: current direction](docs/rhythm/README.md) and [shared activity contract](docs/rhythm/unified-activity.md): one exercise with Write Counts, Tap Rhythms and Both modes.
 - [Class Mode and local Wrangler emulation](classroom/README.md): teacher/student/projector workflows, local setup, integration rehearsals and Worker deployment.
 - [tuNotes specification](docs/tuNotes_spec.md) and [staged build plan](docs/tuNotes_build-plan.md): note-reading design and implementation history. Current entry points include Practice, Challenge, local multiplayer and the games below.

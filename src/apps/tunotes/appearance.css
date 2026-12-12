@@ -1,0 +1,55 @@
+/* Treat pitch samples as a dedicated reading surface. */
+.notes-home .wordmark{color:var(--color-ink);font-weight:1000;letter-spacing:-.045em}
+
+.notes-home .area-link img{background:#e5efe9;border-radius:10px}
+.notes-home:not(.is-playing) .notes-workspace,.range-picker-dialog {
+  box-shadow:var(--lift);border:var(--rim);border-radius:var(--radius-surface)
+}
+.notes-home .notes-workspace-header .focus-navigation,
+.notes-home .practice-mode-section.mode-pill-selector .practice-mode-choices{
+  background:var(--panel);box-shadow:inset 0 0 0 1px var(--color-line)
+}
+.notes-home .notes-workspace-header .focus-navigation .control[aria-pressed=true],
+.notes-home .practice-mode-section.mode-pill-selector .practice-mode-choices .control[aria-pressed=true]{
+  color:var(--color-on-accent);background:var(--color-accent);font-weight:900;
+  box-shadow:0 2px 5px var(--color-shadow)
+}
+.notes-home .activity-setup-toolbar>button.control{
+  color:var(--color-accent);border:2px solid var(--color-accent);font-weight:850
+}
+.notes-home .start-split,.range-picker-dialog .visual-range-actions .control--primary {
+  box-shadow:0 3px 0 color-mix(in srgb,var(--color-accent),black 35%)
+}
+.notes-home .start-split .control--primary,.range-picker-dialog .control--primary{
+  background:var(--color-accent);color:var(--color-on-accent);font-weight:900
+}
+.notes-home .preset-overview .preset-name:before{
+  content:'';display:inline-block;background:var(--touch);height:.8em;width:.35em;
+  border-radius:4px;vertical-align:baseline;margin-right:8px
+}
+.preset-overview .preset-preview .range-endpoint{
+  background:var(--sheet);border-radius:var(--radius-control);
+  box-shadow:inset 0 0 0 1px var(--color-line);padding:8px 12px
+}
+.preset-overview .preset-preview output{color:var(--color-accent);font-weight:850}
+.preset-preview-companion .uno{background:radial-gradient(ellipse at center,var(--color-tint),transparent 72%)}
+
+.range-picker-dialog::backdrop{background:var(--color-backdrop)}
+.range-picker-dialog .picker-header h3{font-weight:900;letter-spacing:-.02em}
+.range-picker-dialog .picker-header h3:focus{outline:none;text-decoration:underline;text-decoration-color:var(--touch);text-underline-offset:5px}
+.range-picker-dialog .visual-range-content .range-content-button.control[aria-pressed=true]{
+  background:var(--color-tint);color:var(--color-ink);border-color:var(--color-accent);
+  box-shadow:inset 0 0 0 1px var(--color-accent)
+}
+.range-picker-dialog .range-content-button.control:hover{border-color:var(--color-accent)}
+.range-picker-dialog .visual-range-content .range-content-mark{font-weight:950}
+.range-picker-dialog .visual-range-endpoint{background:var(--sheet)}
+@media(max-width:700px){
+  .preset-overview .preset-preview .range-endpoint{padding:6px}
+  .notes-home .range-picker-dialog{border-radius:0;border:0}
+}
+@media(min-width:981px) and (max-height:690px){
+  .notes-home .suite-header{margin-block:0;padding-block:3px}
+  .notes-home .preset-overview .preset-preview .range-endpoint{padding-block:4px}
+  .notes-home .preset-overview .preset-preview-scene .preset-preview .endpoint-staff{max-height:108px}
+}

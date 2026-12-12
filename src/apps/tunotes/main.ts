@@ -20,6 +20,7 @@ import './styles.css';
 import './workspace.css';
 import './mode-selectors.css';
 import './multiplayer-toolbar.css';
+import './appearance.css';
 import { el } from '../../shared/ui/components.ts';
 import { hotDogView } from './ui/hot-dog-view.ts';
 import { memoryView } from './ui/memory-view.ts';

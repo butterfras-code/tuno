@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 657 600 294" width="600" height="294" role="img" aria-labelledby="sleeping-title">
+<title id="sleeping-title">Uno fast asleep beside his tennis ball</title>
+<defs>
+<linearGradient id="sleeping-coat" x2=".15" y2="1"><stop offset="0" stop-color="#50434a"/><stop offset="0.5" stop-color="#342b2f"/><stop offset="1" stop-color="#221b1e"/></linearGradient>
+<linearGradient id="sleeping-fold" x2=".15" y2="1"><stop offset="0" stop-color="#3c3135"/><stop offset="1" stop-color="#20191b"/></linearGradient>
+<linearGradient id="sleeping-red" x2=".15" y2="1"><stop offset="0" stop-color="#ff7043"/><stop offset="0.5" stop-color="#d53720"/><stop offset="1" stop-color="#8c2217"/></linearGradient>
+<linearGradient id="sleeping-snout" x2=".15" y2="1"><stop offset="0" stop-color="#65514b"/><stop offset="1" stop-color="#231919"/></linearGradient>
+<linearGradient id="sleeping-grey" x2=".15" y2="1"><stop offset="0" stop-color="#917466"/><stop offset="0.5" stop-color="#d3b69a"/><stop offset="1" stop-color="#9b7f70"/></linearGradient>
+<linearGradient id="sleeping-felt" x2=".15" y2="1"><stop offset="0" stop-color="#ffe577"/><stop offset="1" stop-color="#ab851c"/></linearGradient>
+<radialGradient id="sleeping-shade"><stop stop-color="#462718" stop-opacity=".34"/><stop offset="1" stop-color="#462718" stop-opacity="0"/></radialGradient>
+</defs>
+<g stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="286" cy="845" rx="274" ry="36" fill="url(#sleeping-shade)"/>
+<ellipse cx="123" cy="884" rx="113" ry="19" fill="url(#sleeping-shade)"/>
+<ellipse cx="210" cy="915" rx="78" ry="24" fill="url(#sleeping-shade)"/>
+<ellipse cx="520" cy="887" rx="81" ry="17" fill="url(#sleeping-shade)"/>
+<g id="sleeping-tail">
+<path fill="url(#sleeping-fold)" stroke="#170f12" stroke-width="3" d="M508 761C534 829 576 818 590 837Q589 822 567 813Q541 801 544 766Z"/>
+<path fill="#605157" d="M536 798Q549 817 579 824Q560 813 536 798"/>
+</g>
+<g id="sleeping-far-legs">
+<path fill="url(#sleeping-coat)" stroke="#170f12" stroke-width="3" d="M341 804C404 837 477 817 466 848Q443 887 471 888Q491 895 493 873Q503 866 493 854L510 806Z"/>
+<path fill="#56413c" d="M381 806Q413 803 475 831Q472 854 465 863L482 829Z"/>
+<path fill="none" stroke="#170f12" stroke-width="2" d="M491 875Q473 871 489 851M478 887Q463 878 475 866M464 880Q466 888 472 888"/>
+<path fill="url(#sleeping-fold)" stroke="#170f12" stroke-width="3" d="M116 799Q119 861 196 851L265 853L251 793Z"/>
+<path fill="#fae5c7" d="M171 820L182 846L232 851L212 835Z"/>
+</g>
+<g id="sleeping-body">
+<path fill="url(#sleeping-coat)" stroke="#170f12" stroke-width="3" d="M138 738Q166 693 209 700C262 679 280 707 324 690C450 645 546 707 544 775Q545 843 457 816C391 781 370 873 250 837L146 802Z"/>
+<path fill="#605157" d="M159 723Q203 681 294 716L281 704Q292 707 320 698Q422 663 501 712Q431 656 319 692C263 707 261 678 159 723"/>
+<path fill="#605157" d="M181 725Q222 699 263 728L253 717Q285 729 296 738L279 704Q211 691 181 725"/>
+<path fill="#20191c" d="M187 801Q196 758 216 747Q184 820 260 826L290 844Q238 849 187 801M423 699Q426 717 365 780Q422 738 432 717Z"/>
+<path fill="#55403a" d="M261 780Q294 847 358 780Q412 729 434 718Q406 767 438 803Q392 786 359 823Q280 878 261 780"/>
+<path fill="#705246" d="M281 816Q320 862 366 808L350 815Q391 771 407 742Q350 772 310 807L315 779Q306 803 292 814L287 791Z"/>
+<path fill="#806657" d="M352 831Q386 814 419 793Q397 789 416 747Z"/>
+</g>
+<g id="sleeping-hind-leg">
+<path fill="url(#sleeping-coat)" d="M434 719C375 825 491 800 522 829Q534 833 536 873Q543 900 559 892Q574 895 571 876Q579 871 566 857Q557 850 554 826L507 771Q554 712 461 700Z"/>
+<path fill="none" stroke="#170f12" stroke-width="3" d="M434 719C375 825 491 800 522 829Q534 833 536 873Q543 900 559 892Q574 895 571 876Q579 871 566 857Q557 850 554 826L506 780"/>
+<path fill="#644b40" d="M449 773Q499 763 541 820L501 802Q459 793 449 773M435 720Q412 784 443 797Q394 774 435 720"/>
+<path fill="#605157" d="M452 739Q501 692 525 772Q525 694 472 710Z"/>
+<path fill="none" stroke="#170f12" stroke-width="2" d="M554 893Q540 880 549 870M569 888Q553 878 558 865M571 877L564 868"/>
+</g>
+<g id="sleeping-foreleg">
+<path fill="url(#sleeping-coat)" d="M253 746Q260 800 286 824C325 868 222 860 198 911Q190 931 173 931Q148 937 151 920Q153 900 188 890Q252 851 234 835Q176 818 218 741Z"/>
+<path fill="none" stroke="#170f12" stroke-width="3" d="M258 754Q262 797 286 824C327 863 214 867 198 911Q190 931 173 931Q148 937 151 920Q153 900 188 890Q213 872 238 841M194 795Q199 827 231 836"/>
+<path fill="#605157" d="M153 923Q166 899 191 897Q273 827 282 848Q265 802 227 855Q203 886 184 894Q157 900 153 923"/>
+<path fill="#806657" d="M220 744Q194 785 229 808Q216 792 220 744"/>
+<path fill="none" stroke="#170f12" stroke-width="2" d="M158 931Q154 919 166 910M174 931Q169 921 180 909"/>
+</g>
+<g id="sleeping-head">
+<path fill="url(#sleeping-fold)" stroke="#170f12" stroke-width="3" d="M76 772Q33 761 34 797Q11 816 26 836L50 853L75 819Z"/>
+<path fill="none" stroke="#605157" stroke-width="4" d="M32 822Q29 796 54 792"/>
+<path fill="url(#sleeping-coat)" stroke="#170f12" stroke-width="3" d="M159 723Q134 713 119 730Q106 741 77 744Q48 748 48 789Q30 844 77 863Q84 910 133 887Q154 872 148 834Q187 795 159 723Z"/>
+<path fill="#605157" d="M53 800Q58 751 112 761Q76 750 60 771Q76 740 129 744Q65 731 53 800"/>
+<path fill="#57443f" d="M59 825Q71 859 85 874Q90 897 122 893L144 881Q159 843 118 798Q135 830 105 832L123 851Q87 835 59 825"/>
+<path fill="url(#sleeping-grey)" d="M83 862Q86 897 123 890Q153 881 140 848L136 855Q123 838 122 851L129 870L101 882Z"/>
+<path fill="#170f12" d="M86 823Q104 811 111 801Q103 824 86 823M55 846Q69 842 75 848Q65 847 55 850"/>
+<path fill="#806657" d="M84 811Q82 789 106 791Q90 797 84 811M51 838Q57 823 74 838Q61 832 51 838"/>
+<path fill="url(#sleeping-fold)" stroke="#170f12" stroke-width="2.5" d="M86 761Q126 722 150 760C161 774 157 795 152 804Q143 807 132 787Q114 759 86 761"/>
+<path fill="#605157" d="M96 756Q144 735 148 782Q135 758 96 756"/>
+<path fill="none" stroke="#170f12" stroke-width="2" d="M91 878Q106 903 134 882L121 879M134 856h.2M138 861h.2M128 854h.2"/>
+<g id="sleeping-nose" transform="translate(112 874) rotate(-35) scale(0.73)">
+<path fill="url(#sleeping-snout)" stroke="#170f12" stroke-width="2" d="M-20-2Q-20-15-5-13L10-13Q24-13 21 2Q19 12 1 16Q-20 14-20-2"/>
+<path fill="#91807b" d="M-17-2Q-16-13 4-10Q16-11 16-6Q-3-9-17-2"/>
+<path fill="#170f12" d="M-19 0Q-17 6-13 6C-14-4-3 0-7 6Q-13 13-19 0M20-1Q18 4 14 4Q12-4 7 1Q5 11 16 7Q20 4 20-1M-1 8L2 16H0Z"/>
+</g>
+</g>
+<g id="sleeping-collar">
+<path fill="url(#sleeping-red)" stroke="#170f12" stroke-width="2" d="M144 723C175 757 171 799 156 833L172 828C191 782 178 724 159 721Q149 719 144 723"/>
+<path fill="#ff9063" d="M156 728Q178 739 179 781Q165 733 156 728"/>
+<path fill="#4e352c" stroke="#170f12" stroke-width="2" d="M164 803L179 807L175 819L159 814Z"/>
+<path fill="none" stroke="#ecb66a" stroke-width="2" d="M169 819L168 843"/>
+</g>
+<g id="sleeping-tennis-ball">
+<ellipse cx="176" cy="863" rx="24" ry="24" fill="#170f12"/>
+<ellipse cx="176" cy="863" rx="21.5" ry="21.5" fill="url(#sleeping-felt)"/>
+<path fill="none" stroke="#fff6be" stroke-width="2" d="M171 843C155 870 187 842 194 874M155 861Q180 858 178 883"/>
+<path fill="#fff295" d="M156 858Q165 838 185 846Q166 845 156 858"/>
+</g>
+</g>
+</svg>
