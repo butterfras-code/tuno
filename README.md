@@ -29,7 +29,7 @@ Read these in order. Keep commitments in the charter, distribution decisions in 
 
 Copyright © 2026 Justin Butterfras. tUno’s code, documentation, and original artwork are licensed under the [GNU General Public License, version 3 only](LICENSE.txt) (`GPL-3.0-only`), without warranty. You may redistribute and modify them under those terms. Bundled fonts retain SIL Open Font License 1.1; design-reference photographs and third-party reference screenshots retain their existing rights and are not covered by this grant. See [dependency provenance](docs/dependencies.md) for scope and third-party notices. The apps include the complete GPLv3 text and a source-code link in About.
 
-See the [asset inventory and proposed contribution process](ASSET-LICENSES.md), [draft identity guidance](TRADEMARKS.md) and [branding architecture](docs/architecture/branding.md). These proposals leave the current license grant unchanged.
+**Share the technology. Preserve the identity.** The official build uses tUno artwork. For independent hosting, use `npm ci` and `npm run build:community` on the pinned Node version. Serve `dist/hosted/` at the origin root, including its source ZIP. See [both builds and local Class Mode](docs/architecture/branding.md#build-and-check), the [asset terms and proposed transition](ASSET-LICENSES.md) and [draft brand guidance](TRADEMARKS.md). No separately restricted assets are included in either edition.
 
 ## Development
 

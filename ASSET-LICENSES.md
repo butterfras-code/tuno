@@ -1,18 +1,31 @@
 # Asset licenses and proposed contribution policy
 
-**Current grant unchanged.** The [README](README.md) and [charter](docs/charter.md) cover project code, documentation and original artwork under [GPL-3.0-only](LICENSE.txt). Copyright © 2026 Justin Butterfras. Retain contributor and upstream notices. This index records the project's stated terms. It does not establish title to every input or introduce exceptions.
+The [README](README.md) and [charter](docs/charter.md) cover project code, documentation and original artwork under [GPL-3.0-only](LICENSE.txt). Copyright © 2026 Justin Butterfras. Retain contributor and upstream notices. This index records the project's stated terms. It does not establish title to every input or introduce exceptions.
 
 | Material | Current treatment |
 | --- | --- |
-| Original illustrations, characters, installation icons, scene drawings, decorative CSS, motion and embedded artwork | Keep the existing GPL grant, including for modified or relocated copies. Apply the same project terms to the neutral install fixtures. See the [inventory](docs/licensing/asset-inventory.md) for uncertain origins. |
+| Original illustrations, characters, installation icons, scene drawings, decorative CSS, motion and embedded artwork | Keep the existing GPL grant, including for modified or relocated copies. Apply the same project terms to the community artwork and install icons. See the [inventory](docs/licensing/asset-inventory.md) for uncertain origins. |
 | Nunito and Nunito Sans | SIL OFL 1.1. Ship both [Nunito](src/assets/fonts/nunito-OFL.txt) and [Nunito Sans](src/assets/fonts/nunito-sans-OFL.txt) notices with the fonts. |
 | Design-reference photos and third-party reference screenshots | Excluded from the project grant. Existing rights remain with their holders. Check permission before reuse or redistribution. |
 | External code, tools and other inputs | Follow [dependency provenance](docs/dependencies.md) and the upstream terms. Preserve notices in source and distribution. |
 | Product names and symbols as indicators of origin | See the [draft identity guidance](TRADEMARKS.md). It adds no copyright conditions. |
 
-## Proposed process for future artwork
+## Transition record
 
-Draft for Justin's review. No reserved pack or new license is in effect.
+Revision `64a679b` introduced separate build inputs after design baseline `22b8dd4`. This is the technical transition point. **No artwork has changed license.** Every current entry in the [role register](src/shared/brand/artwork.json) carries the existing project grant. The list of approved reserved files is empty. The [inventory](docs/licensing/asset-inventory.md#transition-review) identifies mixed and unresolved families.
+
+All earlier grants remain available under their terms, including to people who received browser JavaScript, embedded images, downloaded icons or PWA caches. The absence of known forks has no bearing on those permissions. No notice in a later release changes earlier copies. Do not remove historical credits or relabel an entire tree.
+
+## Proposed terms for Justin's final approval
+
+**Inactive proposal.** For future independently licensable official work, the intended default is all rights reserved to the extent the identified holder controls protectable expression, with the following permissions. This proposal grants or restricts nothing today.
+
+- The holder would permit the official service to distribute the specified versions, including via hosting providers, and allow users to display, install, cache and reopen them as part of the app. Teachers and students could use them in classes, screenshots, demonstrations, presentations, tutorials and reviews, including accessible adaptations for those uses.
+- For uses outside those permissions, such as repackaging standalone character art as another product's mascot, obtain permission where required. Preserve all independent rights, prior grants, applicable exceptions and fair use. No conditions attach to exercising GPL rights. Use [identity guidance](TRADEMARKS.md) for source identifiers.
+- A future declaration must name the holder, exact asset and version or hash, scope of original contributions, effective release, permitted distribution, credit, license text, evidence reference and neutral counterpart. Identify earlier GPL components separately. Keep any unverified material on its current terms.
+- Before activating a declaration, obtain rights-holder authorization, legal review of the actual distribution and Justin's final approval. In the same reviewed change, narrow the general grant only for specifically approved future material, update About and the release notices, separate any incompatible work and verify the public source and neutral build. The current build rejects a changed role-register license.
+
+## Contributor procedure
 
 1. For original public contributions, identify what you made and what you adapted. Include editable sources and regeneration instructions. Flag uncertain inputs before posting them. No rights assignment is assumed.
 2. For each new family record the path or semantic role, contributor and rights holder, date and revision, upstream sources and licenses, derivation, human edits and AI tools, evidence of permission, intended distribution, attribution and reviewer. Keep private evidence out of public commits. Use the [inventory](docs/licensing/asset-inventory.md) for related assets.

@@ -1,6 +1,21 @@
 # Asset and ownership inventory
 
-Snapshot of `origin/dev` at `96637b6` and [design PR #122](https://github.com/butterfras-code/tuno/pull/122) at `a580aec`. Paths below are relative to the repository root. The [asset index](../../ASSET-LICENSES.md) describes current terms and the proposed review process. Findings are grouped by what a maintainer can change together.
+Historical baseline of `origin/dev` at `96637b6` and [design PR #122](https://github.com/butterfras-code/tuno/pull/122) at `a580aec`. Paths below are relative to the repository root. The [asset index](../../ASSET-LICENSES.md) describes current terms and the proposed review process. Findings are grouped by what a maintainer can change together.
+
+## Transition review
+
+Design baseline `22b8dd4` includes PR #124 via `819e55a`. Revision `64a679b` adds the [role register](../../src/shared/brand/artwork.json). It identifies replaceable inputs, all currently GPL-3.0-only. **No family has evidence sufficient to clear a separately restricted distribution.** Existing grants, third-party terms and unresolved inputs stay as documented below. Source identifiers are assessed separately under the [draft policy](../../TRADEMARKS.md).
+
+| Official family and editable source | Current handling and action before separate terms |
+| --- | --- |
+| App names, six game labels, wordmark text and [install identity](../../src/shared/brand/install.ts) | Charter and Git establish project use. Review clearance, relevant territories and possible conflicting identifiers. Existing PNGs derive from the GPL Uno vector. Keep them GPL and retain the SVG source. |
+| [Seven character drawings](../../src/assets/character/), companions, head, sleeping poses, costumes and squirrel | Check sketches, reference permissions, human authors and prior exports. Icons, class pause art and pose variants inherit unresolved derivation questions. Community uses Pip, a pause symbol and abstract player markers. |
+| [Tuner poses](../../src/shared/ui/expectant-uno.ts), [beat dog](../../src/ui/beat-dog.ts), [drummer](../../src/shared/ui/drummer.ts), note catches and gestures | `3a61ed0` extends the drummer and `22b8dd4` moves shared rendering. Keep path morphs, authored sequences and runtime code under current terms. Evaluate any independent animation data separately. Preserve audio phase and gesture handling in public code. |
+| [Launcher cards](../../src/site/scenes.ts), [landscape](../../src/site/landscape.ts), [badges](../../src/shared/ui/arcade-badges.ts), seasonal illustration and decorative tokens | Community replaces illustrated cards, landscapes and badges. CSS, controls, palettes and layout remain shared GPL material. Separate any future commissioned masters before importing. |
+| [Rhythm Craft grids](../../src/apps/rhythm-craft/art/), [Yard Guard actors](../../src/apps/tunotes/ui/yard-guard-actors.ts), other game illustrations | Community provides geometric grids and actors. Tree, shed and other integrated scene drawings remain GPL in both editions. Review those mixed files, in-game effects and remaining decorative CSS before considering restrictions. |
+| Promotional masters, screenshots, tutorials and design studies | No distinct marketing pack cleared. Verify every included layer and publication permission before reuse. Exclude private evidence and third-party references from packs. |
+
+Justin requested a neutral edition and continued visual development. Codex implemented the neutral vectors, geometric sprites and build adapters at `b00ef33` and `64a679b`, reusing the four-bar install study from `0c3d1ba`. Codex added firefly and snow layers to the existing illustrated cards at `c1f0ddc`, retaining the supplied foreground poses and pivots. These edits used code generation with no new imported images. No independent human authorship of the generated details is asserted. The project grant applies to the extent rights exist. Reviewers should record any subsequent human redrawing, arrangement or selection separately.
 
 ## Evidence and limits
 
