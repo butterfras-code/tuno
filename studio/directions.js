@@ -1,19 +1,23 @@
+import {yard,crown} from './yard.js';
+import trooperPose from '../src/assets/yard-pack/trooper-rest.svg';
 import restPose from '../src/assets/uno-rest.svg';
 import {createShed} from '../src/apps/tunotes/ui/yard-guard-shed.ts';
 
 export const directions = [
   {id:'paper',label:'Paper & Ink'},
-  {id:'shed',label:'Under the Shed'}
+  {id:'shade',label:'Under the Shed'},
+  {id:'shed',label:'Nightfall (original)'}
 ];
 
 // Draw at display resolution. Keep the original Yard Guard silhouette and joinery.
-function landscape(canvas, night, uno) {
+function landscape(canvas, night, uno, trooper) {
   const ctx=canvas.getContext('2d');
   const {clientWidth:w,clientHeight:h}=canvas;
   if(!w||!h)return;
   const scale=Math.min(2,devicePixelRatio);
   canvas.width=w*scale;canvas.height=h*scale;
   ctx.scale(scale,scale);
+  if(trooper)return yard(ctx,w,h,uno,trooper);
   function path(d,color,stroke=0){
     const p=new Path2D(d);
     if(stroke){ctx.strokeStyle=color;ctx.lineWidth=stroke;ctx.stroke(p)}
@@ -53,7 +57,9 @@ function landscape(canvas, night, uno) {
       ctx.restore();
       if(!i)for(const [px,size] of [[.02,1.2],[.086,.9],[.4,.75],[.47,.51]]){
         ctx.save();ctx.translate(px*length,px<.1?-48:-33);ctx.scale(size,size);
-        path('M0 -76L-15 -41H-9L-21 -19H-13L-26 3H26L13 -19H21L9 -41H15Z',night?'#193e4c':'#58988a');ctx.restore();
+        const leaf=night?'#193e4c':'#58988a';
+        path('M-5 4L-3 -27L-23 -51L-4 -38L8 -65L4 -36L26 -48L4 -24L6 4Z',leaf);
+        crown(ctx,0,-57,39,leaf);ctx.restore();
       }
     }
     ctx.restore();
@@ -98,8 +104,10 @@ export function decorate(doc,id){
     const sky=doc.createElement('canvas');
     sky.className='yard';sky.setAttribute('aria-hidden','true');
     header.prepend(sky);
-    const uno=night?new Image():null;
-    const paint=()=>landscape(sky,night,uno);
+    const uno=night||id==='shade'?new Image():null;
+    const trooper=id==='shade'?new Image():null;
+    const paint=()=>landscape(sky,night,uno,trooper);
+    if(trooper){trooper.onload=paint;trooper.src=trooperPose}
     if(uno){
       uno.onload=paint;
       uno.src=restPose;

@@ -184,3 +184,30 @@ main>.launcher-brand p{align-self:start}
 }
 [data-direction=paper] .launcher-card .art img{filter:drop-shadow(1px 2px 0 #fffcf0)}
 [data-direction=paper] .preset-overview .preset-preview .range-endpoint{background:linear-gradient(100deg,#fff8e8,transparent 40%),var(--sheet)}
+
+/* Afternoon shade, with reflected greens and warm light from the lawn. */
+:root[data-direction=shade]{
+  color-scheme:dark;
+  --color-canvas:#132824;--color-surface:#213a34;--color-accent:#d1e99c;
+  --color-ink:#fff9e9;--color-muted:#c9d9cf;--color-line:#536e62;
+  --color-teal:#a9d8d5;--color-tint:#385547;--color-on-accent:#172e22;
+  --color-on-teal:#15252a;--stroke:#516e60;--cta:#f9cd80;--touch:#eabe79;
+  --color-shadow:#00181070;--color-backdrop:#061a17ba;
+  --sheet:#2c473e;--panel:#132a26;--grid:transparent;
+  --rim:1px solid var(--stroke);--lift:0 5px 0 #0d1f1c,0 12px 20px #07191542
+}
+[data-direction=shade] body{min-height:100dvh;background:radial-gradient(ellipse at 14% 0,#426047,transparent 56%),var(--color-canvas)}
+[data-direction=shade] :is(.launcher-heading-row,main>.launcher-brand){background:#17382d}
+[data-direction=shade] .launcher-brand{text-shadow:0 2px 6px #142e21}
+[data-direction=shade] .launcher-brand p{color:#ffedb7}
+[data-direction=shade] .launcher-card{background:linear-gradient(140deg,#ffffff09,transparent 70%),var(--color-surface)}
+[data-direction=shade] .launcher-card .art:before{background:color-mix(in srgb,var(--wash) 76%,#9cae84)}
+[data-direction=shade] .launcher-card .art:after{color:var(--wash);text-shadow:none}
+[data-direction=shade] .launcher-arrow{color:#20342f}
+[data-direction=shade] .launcher-card:hover{border-color:var(--wash)}
+@media(max-width:700px){
+ [data-direction=shade] .launcher-heading-row .launcher-brand,[data-direction=shade] main>.launcher-brand :is(h1,p){background:#17382dec;border-radius:12px;padding:5px}
+}
+@media(max-width:360px){
+ [data-direction=shade] main>.launcher-brand h1{font-size:26px}
+}
