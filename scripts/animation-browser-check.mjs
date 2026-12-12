@@ -38,8 +38,18 @@ try {
     const head = pet.locator('.pet-head');
     const body = pet.locator('.pet-body');
     const tempo = page.getByLabel('Tempo (BPM)', { exact: true });
+    const resting = await pet.locator('#beat-nod').boundingBox();
     await head.press('Enter');
     assert.equal(await page.evaluate(() => window.nods), 1, 'keyboard head taps nod');
+    const dip = await pet.locator('#beat-nod').evaluate(node => {
+      const nod = node.getAnimations()[0];
+      nod.pause();
+      nod.currentTime = nod.effect.getTiming().duration * .4;
+      const { y, width, height } = node.getBoundingClientRect();
+      return { y, width, height };
+    });
+    assert.ok(dip.y > resting.y && dip.width > resting.width, 'Uno leans down and toward the hand');
+    assert.ok(Math.abs(dip.width / resting.width - dip.height / resting.height) < .001, 'the dip preserves head proportions');
     const headBox = await head.boundingBox();
     await page.mouse.move(headBox.x + headBox.width / 2, headBox.y + headBox.height / 2);
     await page.mouse.down();

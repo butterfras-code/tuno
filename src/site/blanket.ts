@@ -128,9 +128,9 @@ export function blanket(c: CanvasRenderingContext2D,width:number,height:number,u
     // stitches. The far hem falls out of sight behind the sleeping pose.
     const hem=new Path2D('M-55 -98 Q-9 -71 -4 -35 Q8 -26 34 -26 Q59 -28 84 -17 Q109 -13 129 -20');
     const quilt=new Path2D(hem);
-    quilt.bezierCurveTo(110,-47,118,-77,89,-101);
+    quilt.bezierCurveTo(110,-47,121,-77,89,-101);
     quilt.bezierCurveTo(66,-122,36,-122,9,-115);
-    quilt.bezierCurveTo(-17,-107,-36,-119,-55,-98);
+    quilt.bezierCurveTo(-17,-109,-35,-122,-55,-98);
     quilt.closePath();
     c.save();c.clip(quilt);
     c.save();c.rotate(-.13);knit(-72,-130,150,18);c.restore();

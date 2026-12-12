@@ -27,6 +27,7 @@ export function beatDog(){
  // Leave the collar and neck fixed. Turn the muzzle farther than the
  // forehead, with a smaller offset for the eyes and brows.
  const eyes=dog.querySelector<SVGGElement>('#eyes')!;
+ const snout=head.querySelectorAll<SVGGElement>('#muzzle,#smile');
  const gaze=eyes.querySelectorAll<SVGCircleElement>('circle');
  const pats:Animation[]=[];
  function stopPat(){
@@ -38,15 +39,20 @@ export function beatDog(){
    const pat=(part:SVGElement,frames:Keyframe[],duration:number)=>{
      pats.push(part.animate(frames,{duration,easing:'ease-in-out'}));
    };
+   // Move toward the hand in perspective without flattening the skull.
+   // The muzzle travels a little farther as the head tips down.
    pat(pivot,[
      {transform:'none'},
-     {transform:'translateY(35px) scale(1.045,.94)',offset:.42},
-     {transform:'translateY(29px) scale(1.036,.96)',offset:.59},
+     {transform:'translateY(38px) scale(1.055)',offset:.34},
+     {transform:'translateY(35px) scale(1.052)',offset:.49},
      {transform:'none'}
-   ],320);
+   ],280);
+   for(const part of snout)pat(part,[
+     {translate:'0 0'},{translate:'0 9px',offset:.43},{translate:'0 0'}
+   ],280);
    // A quick glance away precedes the dip. The eyelids soften as the hand lands.
-   pat(eyes,[{scale:'1 1'},{scale:'1 .44',offset:.42},{scale:'1 1'}],264);
-   for(const dot of gaze)pat(dot,[{translate:'0 0'},{translate:'7px 6px',offset:.32},{translate:'0 0'}],290);
+   pat(eyes,[{scale:'1 1'},{scale:'1 .76',offset:.42},{scale:'1 1'}],240);
+   for(const dot of gaze)pat(dot,[{translate:'0 0'},{translate:'7px 6px',offset:.32},{translate:'0 0'}],260);
  }
  function reset(){
    stopPat();
