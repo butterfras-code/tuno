@@ -1,57 +1,20 @@
-export interface ThemeDefinition {
-  readonly id: ThemeId;
-  readonly label: string;
-  readonly shortLabel: string;
-  readonly themeColor: string;
-  readonly secret?: boolean;
-}
-
-/**
- * Declarative suite theme registry (pure metadata — safe for Node tests without asset loaders).
- * Adding a new theme later only requires adding a ThemeDefinition here,
- * a matching html[data-theme='<id>'] block in themes.css, and optional asset overrides in assets.ts.
- */
+/** Keep the holiday storage id so existing choices and seasonal artwork still work. */
 export const THEMES = [
-  {
-    id: 'default',
-    label: 'Default',
-    shortLabel: 'Off',
-    themeColor: '#f4efe7',
-  },
-  {
-    id: 'fireside',
-    label: 'Fireside Holiday',
-    shortLabel: 'On',
-    themeColor: '#f5efe6',
-  },
-  {
-    id: 'wonderland',
-    label: 'Festive Wonderland',
-    shortLabel: 'MAX!',
-    themeColor: '#0e4f2e',
-    secret: true,
-  },
+  { id: 'sunny', label: 'Sunny Yard', themeColor: '#fff6dd' },
+  { id: 'under', label: 'Under the Shed', themeColor: '#0e1615' },
+  { id: 'wonderland', label: 'Uno’s Christmas Blanket', themeColor: '#f8f0df' },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]['id'];
-
-/** Active default when a user has not chosen a preference yet. Flip to 'default' off-season. */
-export const INITIAL_THEME_ID: ThemeId = 'fireside';
-
-export const SECRET_THEME_ID: ThemeId = 'wonderland';
-
-export const PUBLIC_THEMES: readonly ThemeDefinition[] = THEMES.filter(
-  theme => !('secret' in theme && theme.secret),
-);
-
 export function isThemeId(value: unknown): value is ThemeId {
-  return typeof value === 'string' && THEMES.some(theme => theme.id === value);
+  return THEMES.some(theme => theme.id === value);
+}
+export function getThemeDefinition(id: ThemeId) {
+  return THEMES.find(theme => theme.id === id)!;
 }
 
-export function getThemeDefinition(id: ThemeId): ThemeDefinition {
-  return THEMES.find(theme => theme.id === id) ?? THEMES[0];
-}
-
-export function isSecretTheme(id: ThemeId): boolean {
-  return Boolean(getThemeDefinition(id).secret);
+/** Local dates, including all of Christmas Day. */
+export function automaticTheme(date: Date, dark: boolean): ThemeId {
+  if (date.getMonth() === 11 && date.getDate() <= 25) return 'wonderland';
+  return dark ? 'under' : 'sunny';
 }

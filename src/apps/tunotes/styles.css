@@ -1097,7 +1097,6 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 /* Session rewards and compact, responsive player scorecards. */
 .result-reward { text-align: center; }
 .result-uno[data-pose='rest'] { background: url('../../assets/uno-window.svg') center / contain no-repeat; }
-html[data-theme='fireside'] .result-uno[data-pose='rest'] { background-image: url('../../assets/uno-window-fireside.svg'); }
 html[data-theme='wonderland'] .result-uno[data-pose='rest'] { background-image: url('../../assets/uno-window-wonderland.svg'); }
 .result-uno { display: block; width: min(100%,280px); aspect-ratio: 1; object-fit: contain; margin: 0 auto; }
 .result-treats { margin: 0 0 16px; font-weight: 700; color: var(--color-accent); }

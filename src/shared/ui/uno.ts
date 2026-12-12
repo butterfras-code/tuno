@@ -6,7 +6,6 @@ import windowAsset from '../../assets/uno-window.svg';
 import restAsset from '../../assets/uno-rest.svg';
 import leftAsset from '../../assets/uno-head-left.svg';
 import boneAsset from '../../assets/pitch-bone.svg';
-import firesideBoneAsset from '../../assets/pitch-bone-fireside.svg';
 import wonderlandBoneAsset from '../../assets/pitch-bone-wonderland.svg';
 import { el } from './components.ts';
 import type { UnoPose } from './uno-pose.ts';
@@ -14,7 +13,7 @@ import { attachBegCostume, attachUnoCostumes } from '../theme/uno-costume.ts';
 import { pickAsset } from '../theme/assets.ts';
 import { subscribeTheme } from '../theme/state.ts';
 
-const rewardBones = { default: boneAsset, fireside: firesideBoneAsset, wonderland: wonderlandBoneAsset } as const;
+const rewardBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as const;
 
 export function animatedUno() {
   const node = el('div', 'uno uno-animated');

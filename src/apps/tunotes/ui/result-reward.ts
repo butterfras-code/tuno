@@ -1,21 +1,18 @@
 import { el } from '../../../shared/ui/components.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import treatAsset from '../../../assets/uno-treat.svg';
-import treatFiresideAsset from '../../../assets/uno-treat-fireside.svg';
 import treatWonderlandAsset from '../../../assets/uno-treat-wonderland.svg';
 import restAsset from '../../../assets/uno-rest.svg';
-import restFiresideAsset from '../../../assets/uno-rest-fireside.svg';
 import restWonderlandAsset from '../../../assets/uno-rest-wonderland.svg';
 import happyAsset from '../../../assets/uno-happy.svg';
-import happyFiresideAsset from '../../../assets/uno-happy-fireside.svg';
 import happyWonderlandAsset from '../../../assets/uno-happy-wonderland.svg';
 import { pickAsset, type ThemedAssetVariants } from '../../../shared/theme/assets.ts';
 import { subscribeTheme, type ThemeId } from '../../../shared/theme/state.ts';
 
 const rewardArt: Record<'treat' | 'rest' | 'happy', ThemedAssetVariants> = {
-  treat: { default: treatAsset, fireside: treatFiresideAsset, wonderland: treatWonderlandAsset },
-  rest: { default: restAsset, fireside: restFiresideAsset, wonderland: restWonderlandAsset },
-  happy: { default: happyAsset, fireside: happyFiresideAsset, wonderland: happyWonderlandAsset },
+  treat: { default: treatAsset, wonderland: treatWonderlandAsset },
+  rest: { default: restAsset, wonderland: restWonderlandAsset },
+  happy: { default: happyAsset, wonderland: happyWonderlandAsset },
 };
 
 /** Static results artwork stays independent of the live reward animation. */

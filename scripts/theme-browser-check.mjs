@@ -3,183 +3,105 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
+import { openCustom } from './notes-setup-helpers.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
-assert.ok(['chromium', 'firefox'].includes(engine), `Unsupported browser: ${engine}`);
-
-const output = `dist/validation/theme-wonderland-${engine}`;
-await mkdir(output, { recursive: true });
-
+const output = 'dist/validation/themes-' + engine;
+await mkdir(output,{recursive:true});
 const host = await hostBuild();
 const origin = new URL(host.url).origin;
-const browser = await ({ chromium, firefox })[engine].launch();
-
+const browser = await ({chromium, firefox})[engine].launch();
+const errors = [];
+const theme = page => page.evaluate(() => document.documentElement.dataset.theme);
+const ids = ['sunny','under','wonderland'];
 try {
-  // 1. Desktop interaction lifecycle: initial Fireside, single-click On/Off, double-click Easter egg,
-  // persistence, single-click exit, double-click step-back, keyboard Shift+Enter/Shift+Space, and query override.
-  const desktop = await browser.newContext({ viewport: primaryViewports[1].viewport });
-  const page = await desktop.newPage();
-  page.setDefaultTimeout(10000);
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-
-  await page.goto(origin + '/');
+  const context = await browser.newContext({ colorScheme:'dark' });
+  const page = await context.newPage();
+  page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(8000);
+  await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
+  await page.goto(origin);
+  assert.equal(await theme(page),'wonderland');
   const toggle = page.locator('.theme-toggle');
-  await toggle.waitFor();
-
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'fireside');
-  assert.equal(await toggle.textContent(), 'Holiday theme: On');
-
-  // Single-click cycles between Fireside and Default only.
-  await toggle.click();
-  await page.waitForFunction(() => !document.documentElement.dataset.theme);
-  assert.equal(await toggle.textContent(), 'Holiday theme: Off');
-
-  await toggle.click();
-  await page.waitForFunction(() => document.documentElement.dataset.theme === 'fireside');
-  assert.equal(await toggle.textContent(), 'Holiday theme: On');
-
-  // Double-click unlocks Festive Wonderland Easter egg.
-  await toggle.dblclick();
-  await page.waitForFunction(() => document.documentElement.dataset.theme === 'wonderland');
-  assert.equal(await toggle.textContent(), 'Holiday theme: MAX!');
-  await page.locator('.theme-toast--wonderland').waitFor({ state: 'visible' });
-  assert.match(await page.locator('.theme-toast--wonderland').textContent(), /Festive Wonderland/);
-  assert.equal(await page.locator('.theme-garland--wonderland').isVisible(), true);
-  assert.equal(await page.locator('.theme-snowfall--wonderland').isVisible(), true);
-  assert.equal(await page.locator('.theme-frame--wonderland').isVisible(), true);
-  assert.equal(await page.evaluate(() => localStorage.getItem('tuno.theme.v1')), 'wonderland');
-
-  // Reload persists Wonderland.
+  await toggle.press('Enter');
+  const choices = page.locator('.appearance-picker [data-choice]');
+  assert.deepEqual(await choices.allTextContents(),['Sunny Yard','Under the Shed','Uno’s Christmas Blanket']);
+  assert.equal(new Set(await choices.evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n,'::before').backgroundImage))).size,3);
+  await choices.nth(1).press('Enter');
+  assert.equal(await theme(page),'under');
   await page.reload();
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'wonderland');
-  assert.equal(await toggle.textContent(), 'Holiday theme: MAX!');
-
-  // Single-click exits Wonderland directly to Default.
+  assert.equal(await theme(page),'under');
+  await page.goto(origin+'/arcade/?theme=sunny');
+  assert.equal(await theme(page),'sunny');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('tuno.theme.v1')),'under');
+  await page.goto(origin);
   await toggle.click();
-  await page.waitForFunction(() => !document.documentElement.dataset.theme);
-  assert.equal(await toggle.textContent(), 'Holiday theme: Off');
+  await page.locator('.appearance-picker input').check();
+  assert.equal(await theme(page),'wonderland');
+  await page.keyboard.press('Escape');
+  await page.clock.setFixedTime(new Date('2027-01-06T12:00:00Z'));
+  await page.reload();
+  assert.equal(await theme(page),'under');
+  await page.emulateMedia({colorScheme:'light'});
+  await page.waitForFunction(()=>document.documentElement.dataset.theme==='sunny');
+  const peer=await context.newPage();
+  await peer.goto(origin+'/notes/');
+  await toggle.click();
+  await choices.nth(1).click();
+  await peer.waitForFunction(()=>document.documentElement.dataset.theme==='under');
+  await context.close();
 
-  // Double-click from Default unlocks Wonderland; double-click in Wonderland returns to Fireside.
-  await toggle.dblclick();
-  await page.waitForFunction(() => document.documentElement.dataset.theme === 'wonderland');
-  await toggle.dblclick();
-  await page.waitForFunction(() => document.documentElement.dataset.theme === 'fireside');
-  assert.equal(await toggle.textContent(), 'Holiday theme: On');
-
-  // Keyboard Shift+Enter activates Wonderland, Shift+Space returns to Fireside.
-  await toggle.focus();
-  await page.keyboard.press('Shift+Enter');
-  await page.waitForFunction(() => document.documentElement.dataset.theme === 'wonderland');
-  await page.keyboard.press('Shift+Space');
-  await page.waitForFunction(() => document.documentElement.dataset.theme === 'fireside');
-
-  // ?theme=wonderland query override applies visually without overwriting saved preference.
-  await page.evaluate(() => localStorage.setItem('tuno.theme.v1', 'default'));
-  await page.goto(origin + '/tune/?theme=wonderland');
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'wonderland');
-  assert.equal(await page.evaluate(() => localStorage.getItem('tuno.theme.v1')), 'default');
-  await page.locator('.uno-costume--wonderland').first().waitFor({ state: 'visible' });
-
-  assert.deepEqual(errors, [], 'Desktop theme interaction had page errors');
-  await desktop.close();
-
-  // 2. Mobile touch double-tap unlocks Wonderland.
-  const phoneProfile = primaryViewports.find(p => p.id === 'phone');
-  const touchCtx = await browser.newContext({ viewport: phoneProfile.viewport, hasTouch: true });
-  const touchPage = await touchCtx.newPage();
-  const touchErrors = [];
-  touchPage.on('pageerror', error => touchErrors.push(error.message));
-
-  await touchPage.goto(origin + '/');
-  const touchToggle = touchPage.locator('.theme-toggle');
-  await touchToggle.tap();
-  await touchPage.waitForTimeout(80);
-  await touchToggle.tap();
-  await touchPage.waitForFunction(() => document.documentElement.dataset.theme === 'wonderland');
-  assert.equal(await touchToggle.textContent(), 'Holiday theme: MAX!');
-  assert.deepEqual(touchErrors, [], 'Touch double-tap had page errors');
-  await touchCtx.close();
-
-  // 3. Responsive containment, footer targets, header height, dialogs, and visual screenshots in Wonderland.
-  const checkProfiles = [
-    ...primaryViewports,
-    viewportProfiles.find(p => p.id === 'narrow'),
-    viewportProfiles.find(p => p.id === 'phone-landscape'),
-  ];
-  const routes = ['/', '/arcade/', '/tune/', '/tone/', '/tempo/', '/notes/', '/rhythm/'];
-
-  for (const profile of checkProfiles) {
-    const context = await browser.newContext({ viewport: profile.viewport, hasTouch: profile.hasTouch });
-    try {
-      const p = await context.newPage();
-      p.setDefaultTimeout(10000);
-      const routeErrors = [];
-      p.on('pageerror', error => routeErrors.push(error.message));
-      await p.addInitScript(() => localStorage.setItem('tuno.theme.v1', 'wonderland'));
-
-      for (const route of routes) {
-        await p.goto(new URL(route, host.url).href);
-        await p.locator('h1').waitFor();
-        await p.evaluate(() => document.fonts.ready);
-        assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'wonderland');
-        assert.equal(await p.locator('.theme-toggle').textContent(), 'Holiday theme: MAX!');
-
-        const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
-        assert.equal(overflow, false, `${profile.id} ${route}: horizontal overflow in Wonderland`);
-
-        if (['/tune/', '/tone/', '/tempo/', '/notes/', '/rhythm/'].includes(route)) {
-          const headerHeight = await p.locator('.suite-header').evaluate(node => node.getBoundingClientRect().height);
-          assert.ok(headerHeight <= 80, `${profile.id} ${route}: .suite-header height ${headerHeight} exceeds 80px`);
-        }
-
-        const footerLinksOk = await p.locator('footer.suite-footer .information-navigation button:visible, footer.suite-footer .information-navigation a:visible').evaluateAll(
-          (nodes, width) => nodes.every(node => {
-            const r = node.getBoundingClientRect();
-            return r.x >= -1 && r.right <= width + 1 && r.height >= 44;
-          }),
-          profile.viewport.width,
-        );
-        assert.equal(footerLinksOk, true, `${profile.id} ${route}: footer target clipped or smaller than 44px`);
-
-        if (primaryViewports.some(v => v.id === profile.id)) {
-          const name = route === '/' ? 'launcher' : route.replaceAll('/', '');
-          await p.screenshot({ path: `${output}/${profile.id}-${name}.png` });
-        }
-
-        if (route !== '/' && route !== '/arcade/') {
-          await p.locator('footer').getByRole('button', { name: 'About', exact: true }).click();
-          const dialog = p.getByRole('dialog');
-          await dialog.waitFor();
-          const bounds = await dialog.boundingBox();
-          assert.ok(
-            bounds && bounds.x >= -1 && bounds.y >= -1 && bounds.x + bounds.width <= profile.viewport.width + 1 && bounds.y + bounds.height <= profile.viewport.height + 1,
-            `${profile.id} ${route}: About dialog outside viewport`,
-          );
-          assert.equal(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1), true, `${profile.id} ${route}: About dialog overflow`);
+  const profiles=[...primaryViewports,...viewportProfiles.filter(v=>['narrow','phone-landscape'].includes(v.id))];
+  for(const profile of profiles){
+    const ctx=await browser.newContext({viewport:profile.viewport,hasTouch:profile.hasTouch,reducedMotion:'reduce'});
+    const p=await ctx.newPage();
+    p.on('pageerror',e=>errors.push(e.message));
+    p.setDefaultTimeout(7000);
+    await p.goto(origin);
+    const trigger=p.locator('.theme-toggle');
+    if(profile.hasTouch)await trigger.tap();else await trigger.click();
+    const picker=p.locator('.appearance-picker');
+    const box=await picker.boundingBox();
+    assert(box && box.y>=0 && box.y+box.height<=profile.viewport.height+1);
+    assert(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await picker.locator('[data-choice=sunny]').click();
+    for(const id of ids){
+      await p.evaluate(value=>localStorage.setItem('tuno.theme.v1',value),id);
+      for(const route of ['/','/arcade/','/tune/','/tone/','/tempo/','/notes/','/rhythm/']){
+        const name=route==='/'?'home':route.replaceAll('/','');
+        const tag=profile.id+'-'+id+'-'+name;
+        await p.goto(origin+route);
+        await p.locator('h1').first().waitFor();
+        await p.evaluate(()=>document.fonts.ready);
+        assert.equal(await theme(p),id,tag);
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),tag+' overflow');
+        assert(await p.locator('.suite-footer .information-navigation :is(button,a):visible').evaluateAll(nodes=>nodes.length>0 && nodes.every(n=>{
+          const r=n.getBoundingClientRect();
+          return r.x>=-1 && r.right<=innerWidth+1 && r.height>=44;
+        })),tag+' footer targets');
+        if(route==='/'||route==='/arcade/'){
+          await p.waitForFunction(()=>document.querySelector('canvas.yard')?.height>0);
+        }else{
+          assert(await p.locator('.suite-header').evaluate(n=>n.getBoundingClientRect().height<=80),tag+' header');
+          await p.locator('footer').getByRole('button',{name:'About',exact:true}).click();
+          assert(await p.getByRole('dialog').evaluate(el=>{
+            const r=el.getBoundingClientRect();
+            return r.x>=-1&&r.right<=innerWidth+1&&r.y>=-1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;
+          }),tag+' About dialog');
           await p.keyboard.press('Escape');
+          await p.evaluate(()=>window.scrollTo(0,0));
+        }
+        if(profile.id==='chromebook'||profile.id==='phone')await p.screenshot({path:output+'/'+tag+'.png'});
+        if(route==='/notes/'){
+          await openCustom(p);
+          assert(await p.locator('.range-picker-dialog[open]').evaluate(el=>el.scrollWidth<=el.clientWidth+1),tag+' custom range');
         }
       }
-      assert.deepEqual(routeErrors, [], `${profile.id}: page errors in Wonderland`);
-    } finally {
-      await context.close();
     }
+    await ctx.close();
+    console.log(engine,profile.id,'passed');
   }
-
-  // 4. Reduced motion check in Wonderland.
-  const reducedCtx = await browser.newContext({ viewport: primaryViewports[0].viewport, reducedMotion: 'reduce' });
-  const reducedPage = await reducedCtx.newPage();
-  const reducedErrors = [];
-  reducedPage.on('pageerror', error => reducedErrors.push(error.message));
-  await reducedPage.addInitScript(() => localStorage.setItem('tuno.theme.v1', 'wonderland'));
-  await reducedPage.goto(origin + '/');
-  assert.equal(await reducedPage.locator('.theme-snow-layer--mid').evaluate(node => getComputedStyle(node).animationName), 'none');
-  await reducedPage.goto(origin + '/tune/');
-  assert.equal(await reducedPage.locator('.uno-costume--wonderland').first().isVisible(), true);
-  assert.deepEqual(reducedErrors, [], 'Reduced motion Wonderland had page errors');
-  await reducedCtx.close();
-
-  console.log(`${engine}: Festive Wonderland Easter egg, touch/keyboard triggers, persistence, responsive containment, and reduced motion passed.`);
+  assert.deepEqual(errors,[]);
 } finally {
   await browser.close();
   await host.close();
