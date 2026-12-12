@@ -1,0 +1,58 @@
+# Asset and ownership inventory
+
+Snapshot of `origin/dev` at `96637b6` and [design PR #122](https://github.com/butterfras-code/tuno/pull/122) at `a580aec`. Paths below are relative to the repository root. The [asset index](../../ASSET-LICENSES.md) describes current terms and the proposed review process. Findings are grouped by what a maintainer can change together.
+
+## Evidence and limits
+
+- [README](../../README.md), [charter](../charter.md), [dependency history](../dependencies.md), package metadata, [About](../../src/shared/ui/information.ts) and license commit `7a06a2c` support GPL-3.0-only for original project work. Preserve Justin Butterfras's notice and the tUno contributors notice in `src/apps/rhythm-walk/main.ts`.
+- `git shortlog -sn 96637b6` shows 167 commits under Justin Butterfras and 96 under Justin. Both labels occur in the design delta. Names and Git authorship cannot establish identity, assignments, authorship of imported work or exclusive control. No general contributor assignment was located. Ask contributors and the maintainer for records before considering different terms.
+- `git ls-files 'src/assets/*.svg'` counts 87 vectors on dev, plus two installation PNGs, two TTFs and two font notices in that tree. Beyond files, `rg -l '<svg|createElementNS' src -g '*.ts'` finds 29 modules and `rg -l 'keyframes|gradient\(' src -g '*.css'` finds nine stylesheets. These searches include functional drawings and miss procedural art. Inspect canvas, path data, pixel arrays, pseudo-elements, CSS URLs and data URLs too.
+- `rg -l 'tUno|tuNotes|Uno234' src -g '*.ts'` finds 40 modules on dev. Check the HTML, build scripts, games, worker, docs and tests separately. Repeat against the integrated tree with `git diff --name-status 96637b6...HEAD` and inspect esbuild inputs and resulting bundles. Counts describe the baseline, not release gates.
+
+## 1. Open-source functionality
+
+| Area | Keep reusable and GPL-covered |
+| --- | --- |
+| Music, input and practice | `src/music`, shared audio, instrument ranges, fingering and teaching presets, pitch evidence, worklet timing, rhythm generation/counting/assessment and `src/apps/tunotes/ui/staff.ts`. Keep original notation paths available and check source citations such as UIL criteria in `rhythm-walk/shared/teaching-presets.ts`. No claim over musical facts or teaching methods. |
+| Games and Class Mode | Keep rules, progression, scores, layouts, keyboard and pointer controls, accessibility, shared activity IDs, projector snapshots, QR joins, `classroom/worker.js` and room protocols usable without any particular illustration. Retain build tooling, tests and technical documentation. |
+| Visual infrastructure | Keep responsive geometry, animation scheduling, reduced motion, hit targets, contrast, staff drawing, pixel primitives and media lifecycle in public code. Retain general-purpose mic/play/stop and instrument symbols where provenance permits. |
+
+## 2. Existing artwork under the project grant
+
+Treat original expression here as GPL-covered under the current grant. Separate questions about source identification from copyright in the drawings.
+
+| Family | Provenance, coupling and next action |
+| --- | --- |
+| Uno and companions | `src/assets/uno-*.svg`, `yard-pack/`, `tempo-dogs/`, eyes-up squirrel variants, pitch and volume bones and tempo hint. Figma nodes and subsequent revisions are partly documented in [dependencies](../dependencies.md). Trace remaining variants to creators. Preserve pose geometry, IDs and gesture affordances in adapters. |
+| Launcher and games | 21 `src/assets/launcher/` illustrations including seasonal variants. Inventory alongside `src/site/main.ts`, `shared/ui/arcade-artwork.ts` under src and game views. Map by activity ID and role. Keep existing variants available with their original terms. |
+| Install and product identity | `src/assets/icons/app-icon.svg` wraps the approved Uno vector. Both PNGs are derived exports. Keep source and rasterization recipe together. Distinguish the charter's tuning-fork U concept from actual shipped artwork. Replace names, launch art and icons together when ready. |
+| Project documentation | Review screenshots under `docs/{evidence,figma-review,screenshots,validation}`, design notes, README and specifications for depicted third-party layers, photos and personal information before promotional reuse. Preserve release evidence and original credit. |
+
+## 3. Prospective candidates only
+
+Consider separately managing genuinely new wordmark drawings, character models, independent illustrations, authored motion sequences, game badges, decorative environments and marketing masters. Review tUno, Uno, tool and game names as potential source identifiers independently. No existing file has been selected for restriction. Record sources, authors and permissions before importing new work. If a candidate incorporates GPL expression, keep that grant intact and review the combined work before promising other terms.
+
+## 4. Independent rights and dependencies
+
+| Input | Evidence and follow-up |
+| --- | --- |
+| Nunito and Nunito Sans | Local TTFs, two OFL notices and About disclosures. Check both notices with each distribution and retain upstream names and credits. |
+| Photographs and references | Two collages under `docs/design/uno-reference/` and the [ToneSavvy screenshot](../rhythm/reference/README.md) are outside the project grant. Confirm photographer, reference, publication and adaptation rights. Keep them out of packs and distribution bundles. |
+| Browser dependencies | esbuild output inputs in `dist/build-meta.json` and a separate launcher metafile show qrcode and dijkstrajs. Baseline minification lost source credits. [Build notices](../../scripts/browser-notices.mjs) include Arase, Day and Baldwin and MIT terms. Check credits and package paths on upgrades. @xmldom/xmldom is used by MusicXML tests outside these bundles. |
+| Tooling | Review both lockfiles when distributing tools. Root dev dependencies also include jsQR, fake-indexeddb and QR typings. Classroom uses Wrangler for development and deployment. Check each upstream license before redistributing toolchains. See [provenance](../dependencies.md) for pitch-tracker revision and explicit reuse permission. No upstream license was found there. Preserve that evidence and confirm scope for additional imports. |
+
+## 5. Mixed material and unresolved provenance
+
+| Review surface | Split to investigate |
+| --- | --- |
+| Character rendering | `src/shared/ui/uno.ts` assembles specific SVGs. Separate the functional response to pitch, beat and gesture from poses, tail paths, costumes and expressive timing. Keep feedback equally legible with abstract cues. |
+| Arcade | `src/apps/tunotes/ui/yard-guard-{actors,trees,scene,dog}.ts`, Yard Guard keyframes, Hot Dog views and projector CSS mix drawing, positioning, hit feedback and round state. In `src/apps/rhythm-craft/art/` inspect pixel-engine, crew, motifs, house, bed, food and toy separately. Keep puzzle semantics, sprite bounds and timing independent of pixel designs. |
+| Classroom | `src/shared/classroom/activities.ts` couples names to stable IDs for Uno Says, Hot Dog, Mutt Merge, Yard Sweeper, Yard Guard and Rhythm Craft. `suite.ts` and `suite.css` couple the pause overlay and squirrel costumes. Audit projector, lobby, teacher, student and demo labels together. Keep pause, scoring and sharing operational without art. |
+| Design PR #122 | Seven additions in `src/assets/character/`, inline Arcade badges, canvas yard/ground/shed/blanket, launcher scenes, theme registry, tuner morphs and beat dog are under active development. The branch retains the public grant. Check parent drawings, reference photos, path reuse and editable sources with designers. Keep published permissions intact. See [handoff](../architecture/branding.md#design-handoff). |
+| AI and imported art | No reliable per-asset AI or human authorship record was found. Do not infer process from appearance or Git history. Ask for tool terms, inputs, human-authored sketches, selection, arrangement and revisions. For US review, [Copyright Office guidance](https://www.copyright.gov/newsnet/2025/1060.html) distinguishes human expression from prompting alone. Eligibility and rights in inputs need individual review. |
+
+## Decisions before separation
+
+1. Justin and contributors should confirm chain of title, third-party permissions, publication history and which identifiers actually indicate source. Review possible conflicting names and jurisdictions with counsel.
+2. Counsel should assess derivation, independent distribution versus a combined work, source obligations for embedded or generated artwork, and any proposed terms for delivery, caching and redistribution.
+3. Engineering should verify editable sources and build instructions, independent hosting, notice coverage and equal functionality using the [migration plan](../architecture/branding.md). Record review outcomes per family before changing terms.
