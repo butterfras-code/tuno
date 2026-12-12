@@ -1,3 +1,4 @@
+import { browserBanner } from './browser-notices.mjs';
 import * as esbuild from 'esbuild';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -21,6 +22,7 @@ async function writeLauncher(dev) {
 export async function buildSuite(dev) {
   const options = { entryPoints: ['src/site/main.ts'], bundle: true, outfile: new URL('launcher.js', out).pathname,
     loader: { '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' }, format: 'iife', target: 'es2022', minify: !dev,
+    banner: browserBanner,
     define: { HOSTED_OFFLINE_ENABLED: String(!dev) },
     plugins: [{ name: 'launcher-html', setup(build) {
       build.onLoad({ filter: /site[/\\]main\.ts$/ }, async args => ({
