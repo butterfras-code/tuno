@@ -14,7 +14,7 @@ export function crown(c,x,y,r,color) {
   c.fill();
 }
 
-export function yard(c,width,height,uno,trooper){
+export function yard(c,width,height,uno,trooper,sunny){
   const unit=height/200,w=width/unit;
   const compact=width<=700;
   let seed=41;
@@ -73,16 +73,50 @@ export function yard(c,width,height,uno,trooper){
   if(w>880)oak(w*.291,133,.89);
   for(let i=0;i<w;i+=64)crown(c,i,-10+rand()*19,68,i%3?'#214938':'#315a39');
   for(let i=0;i<w/2;i++)fleck(rand()*w,rand()*53,rand()*7+1,rand()*3,i%3?'#8bb95566':'#d2d96888');
-  // Keep text on the shaded part of the scene.
+  // Light falls between the oaks onto Uno. Both studies share the yard geometry.
+  const dogs=compact?60:w*.205;
+  const size=compact ? .61 : 1;
+  if(sunny){
+    const px=dogs+44*size, sx=px-(compact?39:102), sy=compact?41:29;
+    rect(0,0,w,200,'#ffdc5b30');
+    const glow=c.createRadialGradient(sx,sy,4,sx,sy,compact?79:174);
+    glow.addColorStop(0,'#fffde1');glow.addColorStop(.21,'#ffea80cc');
+    glow.addColorStop(.6,'#ffdf5355');glow.addColorStop(1,'#ffe36c00');
+    rect(0,0,w,200,glow);
+    c.save();c.translate(sx,sy);
+    for(let i=0;i<16;i++){
+      c.rotate(Math.PI/8);
+      const reach=i%2?29:42;
+      shape('M-2 0L0 '+reach+'L2 0Z','#fffcc9');
+    }
+    c.restore();
+    fleck(sx,sy,compact?12:19,compact?12:19,'#fffef1');
+    const beam=c.createLinearGradient(0,sy,0,184);
+    beam.addColorStop(0,'#fffdd080');beam.addColorStop(1,'#fff4962e');
+    for(const [a,b] of [[-195,-172],[-150,-93],[-80,-71],[-60,36],[43,54],[80,148],[169,180]]){
+      shape('M'+sx+' '+sy+'L'+(px+a*size)+' 200H'+(px+b*size)+'Z',beam);
+    }
+    c.save();c.translate(px,177);c.scale(size,size);
+    const pool=c.createRadialGradient(0,0,6,0,0,105);
+    pool.addColorStop(0,'#fff395');pool.addColorStop(.65,'#e8e577');pool.addColorStop(1,'#efed8200');
+    c.save();c.scale(1,.26);rect(-110,-110,220,220,pool);c.restore();
+    for(let i=0;i<75;i++)fleck(rand()*170-85,rand()*25-11,rand()*10+1,1.4,i%3?'#fff799aa':'#b0bc4f88');
+    c.restore();
+  }
+  // Fade behind the title so lettering stays legible at every width.
   const shade=c.createLinearGradient(0,0,w,0);
-  for(const [at,alpha] of [[0,.05],[.2,.12],[.41,.95],[.59,.96],[.81,.32],[1,.09]])shade.addColorStop(at,'rgba(14,42,36,'+alpha+')');
+  for(const [at,alpha] of [[0,.05],[.2,.12],[.41,.95],[.59,.96],[.81,.32],[1,.09]])shade.addColorStop(at,(sunny?'rgba(255,245,198,':'rgba(14,42,36,')+alpha+')');
   rect(0,0,w,200,shade);
   if(uno?.naturalWidth&&trooper?.naturalWidth){
-    c.save();c.translate(compact?60:w*.205,188);
-    if(compact)c.scale(.61,.61);
+    c.save();c.translate(dogs,188);
+    c.scale(size,size);
     c.scale(-1,1);
-    c.drawImage(uno,-65,-69,76,76);
-    c.drawImage(trooper,8,-75,82,82);
+    if(sunny){
+      c.save();c.shadowColor='#fff6a1';c.shadowBlur=8;
+      c.drawImage(uno,-95,-94,103,103);c.restore();
+    }else c.drawImage(uno,-65,-69,76,76);
+    if(sunny&&!compact)c.drawImage(trooper,5,-98,107,107);
+    else c.drawImage(trooper,8,-75,82,82);
     c.restore();
   }
   c.restore();

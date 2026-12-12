@@ -188,7 +188,7 @@ main>.launcher-brand p{align-self:start}
 /* Afternoon shade, with reflected greens and warm light from the lawn. */
 :root[data-direction=shade]{
   color-scheme:dark;
-  --color-canvas:#132824;--color-surface:#213a34;--color-accent:#d1e99c;
+  --color-canvas:#0e1615;--color-surface:#0e1615;--color-accent:#d1e99c;
   --color-ink:#fff9e9;--color-muted:#c9d9cf;--color-line:#536e62;
   --color-teal:#a9d8d5;--color-tint:#385547;--color-on-accent:#172e22;
   --color-on-teal:#15252a;--stroke:#516e60;--cta:#f9cd80;--touch:#eabe79;
@@ -210,4 +210,26 @@ main>.launcher-brand p{align-self:start}
 }
 @media(max-width:360px){
  [data-direction=shade] main>.launcher-brand h1{font-size:26px}
+}
+
+/* Sunny Yard shares the afternoon landscape with Under the Shed. */
+:root[data-direction=sunny]{
+  --color-canvas:#fff6dd;--color-surface:#fffef7;--color-accent:#356139;
+  --color-ink:#243d30;--color-muted:#58604c;--color-line:#ded4ad;
+  --color-teal:#326454;--color-tint:#edf2ce;--stroke:#bfaa70;--cta:#ffce55;--touch:#c06918;
+  --sheet:#fffdf5;--panel:#f6efd7;--grid:transparent;--sky:#ffefaa;
+  --rim:1px solid var(--stroke);--lift:0 4px 0 #dfcb8f,0 11px 22px #71471216
+}
+[data-direction=sunny] body{min-height:100dvh;background:radial-gradient(ellipse at 18% 0,#ffe799,transparent 62%),var(--color-canvas)}
+[data-direction=sunny] .launcher-brand h1{text-shadow:2px 3px #ffcd58}
+[data-direction=sunny] .launcher-brand p{color:#435728}
+[data-direction=sunny] .launcher-card .art:before{background:linear-gradient(145deg,#ffec9e,var(--wash) 63%);border-radius:50%}
+[data-direction=sunny] .launcher-card .art:after{color:#d58a05;text-shadow:8px 15px #ffdb6e}
+[data-direction=sunny] .launcher-arrow{color:#273d29}
+[data-direction=sunny] .launcher-card:hover{border-color:#9b7722}
+@media(max-width:700px){
+ [data-direction=sunny] .launcher-heading-row .launcher-brand,[data-direction=sunny] main>.launcher-brand :is(h1,p){background:#fff5c8ed;border-radius:12px;padding:5px}
+}
+@media(max-width:360px){
+ [data-direction=sunny] main>.launcher-brand h1{font-size:26px}
 }

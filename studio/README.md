@@ -34,12 +34,13 @@ are provisional.
 
 ## Theme studies
 
-Open `/studio/?theme=shade&base=paper` to compare Under the Shed and Paper & Ink.
+Open `/studio/?theme=sunny&base=shade` to compare Sunny Yard and Under the Shed.
+Both use the same yard geometry. Paper & Ink remains available as `paper`.
 The optional screen parameter accepts home, arcade, notes or range. The
 device parameter uses the existing viewport IDs. The hash from Copy view link
 takes precedence over query settings.
 
-Both studies use the original app theme and add styles to the preview frame.
+All studies use the original app theme and add styles to the preview frame.
 The original night version remains available as `shed` for saved links. The
 workbench imports the Yard Guard shed renderer and the resting Uno and Trooper art
 at build time. Landscape drawing runs on resize and image load, without an

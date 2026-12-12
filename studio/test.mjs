@@ -67,10 +67,13 @@ try {
   await page.selectOption('#screen','range');
   await live.locator('.range-picker-dialog[open][data-screen=Custom]').waitFor();
   // Both previews load the real app with its default assets and independent studio styles.
-  await page.goto(new URL('/studio/?theme=shade&base=paper',server.url).href);
+  await page.goto(new URL('/studio/?theme=shade&base=sunny',server.url).href);
   await live.locator('html[data-direction=shade] .art').first().waitFor();
-  await ref.locator('html[data-direction=paper] .art').first().waitFor();
+  await ref.locator('html[data-direction=sunny] .art').first().waitFor();
   await page.waitForFunction(()=>document.querySelector('[aria-label="Accent hex"]')?.value==='#d1e99c');
+  for(const name of ["canvas","surface"]){
+    assert.equal(await live.locator("html").evaluate((el,n)=>getComputedStyle(el).getPropertyValue("--color-"+n).trim(),name),"#0e1615");
+  }
   for(const [screen,selector] of Object.entries({
     home:'.launcher-heading-row + .launcher-cards .art',
     arcade:'[data-page=arcade] .art',
@@ -98,7 +101,7 @@ try {
   await page.fill('[aria-label="Accent hex"]','#456789');
   await page.keyboard.press('Tab');
   assert.equal(await accent(live),'#456789');
-  assert.equal(await accent(ref),'#146860');
+  assert.equal(await accent(ref),'#356139');
   await page.click('#reset');
   assert.equal(await accent(live),'#d1e99c');
   assert.deepEqual(errors,[]);
