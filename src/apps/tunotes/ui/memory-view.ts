@@ -24,7 +24,7 @@ import {
 import type { NotesStore } from '../persistence/store.ts';
 import { noteEntry } from './note-entry.ts';
 import { startInputControl } from './start-input-control.ts';
-import { button, presetSetup } from './setup.ts';
+import { button, soloSetup } from './setup.ts';
 import { renderStaff, renderStaffQueue } from './staff.ts';
 import { memoryPool } from './memory-pool.ts';
 import './memory.css';
@@ -34,7 +34,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   const node = el('section', 'memory-view');
   const setup = el('section', 'memory-setup practice-layout');
   if (assigned) store.data.configuration.showKeySignature = assigned.showKeySignature;
-  const picker = presetSetup(store, 'memory-', undefined, false, true);
+  const picker = soloSetup(store, !assigned && !activeRoom(), 'memory');
   picker.setupPresentation(true);
   picker.companion.append(createArcadeArtwork('memory'));
   picker.rangeContext('Uno Says');

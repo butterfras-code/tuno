@@ -1,3 +1,4 @@
+import { rememberRange } from '../persistence/class-range.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { resolveSharedPreset } from '../sharing.ts';
 import { choice } from '../../../shared/sharing/activity-link.ts';
@@ -29,7 +30,7 @@ import { arcadeKeys } from './arcade-keys.ts';
 import { noteEntry } from './note-entry.ts';
 import { segments } from './range-editor.ts';
 import { rangePicker } from './range-picker.ts';
-import { button, presetSetup } from './setup.ts';
+import { button, soloSetup } from './setup.ts';
 import { renderStaffQueue } from './staff.ts';
 import { startInputControl } from './start-input-control.ts';
 import { yardGuardScene } from './yard-guard-scene.ts';
@@ -174,7 +175,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
 
   // --- Setup screen ---
   const setup = el('section', 'yard-setup practice-layout');
-  const picker = presetSetup(store, 'yard-guard-', undefined, true, true);
+  const picker = soloSetup(store, !assigned && !activeRoom(), 'yard-guard');
   picker.setupPresentation(true);
   picker.companion.append(createArcadeArtwork('yard-guard'));
   picker.rangeContext('Yard Guard');
@@ -183,13 +184,13 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   if (assigned) {
     store.data.configuration.showKeySignature = assigned.range.showKeySignature;
     picker.loadRange(resolveSharedPreset(assigned.range.source,!!assigned.expansionModel || assigned.input!=='names'));
-  } else if (saved.customSource) {
+  } else if (!picker.savedRange && saved.customSource) {
     try {
       picker.loadRange(normalizePreset(saved.customSource, { legacySpellings: true }));
     } catch {
       /* Keep store default if saved custom range is invalid. */
     }
-  } else if (saved.presetId) {
+  } else if (!picker.savedRange && saved.presetId) {
     picker.selectPreset(saved.presetId);
   }
 
@@ -605,6 +606,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     if (!playable) { setNotice('Choose a range with notes available for this input.', 'warn'); return; }
     currentRunPreset = nextPreset;
     persistSetup(nextPreset);
+    if (!assigned && !activeRoom()) rememberRange(nextPreset, !!store.data.configuration.showKeySignature);
     const locked = game.phase === 'paused';
     if (wasFingering && !compatible) {
       entry.setMethod('names');

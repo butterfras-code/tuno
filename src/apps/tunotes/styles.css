@@ -1818,3 +1818,7 @@ html[data-theme='wonderland'] .result-uno[data-pose='rest'] { background-image: 
   .class-note-round .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px 2px; }
   .class-note-round .answer { min-width: 0; padding-inline: 0; grid-column: var(--answer-compact-column) !important; }
 }
+
+.range-shortcuts:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; max-height: 24dvh; overflow: auto; }
+.range-shortcuts .control { min-height: 44px; white-space: normal; }
+.range-shortcuts .forget-notes { margin-inline-start: auto; background: transparent; border-color: transparent; text-decoration: underline; }

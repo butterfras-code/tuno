@@ -31,6 +31,7 @@ export const browserChecks = [
   { file: 'notes-feedback-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-semantics-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-range-picker-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'note-preferences-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-solfege-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-saved-presets-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-configurator-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

@@ -22,7 +22,7 @@ import { el } from '../../../shared/ui/components.ts';
 import { animatedUno } from '../../../shared/ui/uno.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import type { NotesStore } from '../persistence/store.ts';
-import { presetSetup, localData } from './setup.ts';
+import { soloSetup, localData } from './setup.ts';
 import { clefForPitch } from '../domain/presets.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import type { Letter } from '../domain/notation.ts';
@@ -47,10 +47,15 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const stage = el('div', 'practice-stage');
   let storage: Storage | undefined; try { storage = window.localStorage; } catch { /* usable without storage */ }
   if (shared) store.beginSharedSession();
-  const presetsUI = presetSetup(store); const picker = presetsUI.rangeTrigger;
+  const personal = !shared && !activeRoom();
+  const presetsUI = soloSetup(store, personal);
+  const picker = presetsUI.rangeTrigger;
   presetsUI.setupPresentation(true);
   presetsUI.rangeContext('Practice');
   const selected = presetsUI.selected;
+  // Only the original, explicitly chosen range gets a shortcut past the beginner preview.
+  const { returning } = presetsUI;
+  const continuing = () => !!returning && selected() === returning;
   const options = el('section', 'notes-options'); options.hidden = true;
   options.append(el('h2', '', 'Options'));
   const savedPace = () => store.data.configuration.continueAfter === 'auto' ? 'auto' : store.data.configuration.continueAfter === 'correct' ? 'correct' : 'instant';
@@ -119,7 +124,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   presetsUI.onAdaptiveChoice(setAdaptation);
   const refreshPreferences = () => {
     const p = store.profile(); useAdaptation = p && !shared ? p.adaptive ?? false : guestAdaptive;
-    showIntro = linkedIntro ?? (selected() ? beginnerPreview(selected()!) : false);
+    showIntro = linkedIntro ?? (!continuing() && selected() ? beginnerPreview(selected()!) : false);
   };
   const settings = el('section','practice-settings');
   const setupUI = activitySetup(presetsUI.node,settings,'activity',presetsUI.rangeTrigger);
@@ -407,12 +412,21 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     } else begin({ shown: false, skipped: false, completed: false });
     if (classHold) pauseClass();
   };
-  const startButton = button('Start Practice', start);
+  const practiceLabel = () => continuing() ? 'Continue' : 'Start Practice';
+  const startButton = button(practiceLabel(), start);
+  if (continuing()) setupUI.notesLabel('Change notes');
   startButton.classList.add('control--primary');
   const startControl = startInputControl(startButton, answers);
   startControl.setDisabled(!selected());
   syncSetupInput();
-  presetsUI.onChange(() => { startControl.setDisabled(!selected()); refreshPreferences(); refreshSettingsSummary(); syncSetupInput(); });
+  presetsUI.onChange(() => {
+    if (personal) {
+      setupUI.notesLabel(continuing() ? 'Change notes' : 'Choose Notes');
+      if (activity === 'practice') startControl.setLabel(practiceLabel());
+    }
+    startControl.setDisabled(!selected());
+    refreshPreferences(); refreshSettingsSummary(); syncSetupInput();
+  });
   setupUI.action(startControl.node);
   const soundButton = button('', () => {
     auto = {...auto,sound:!auto.sound}; saveAuto(); refreshPacing();
@@ -560,7 +574,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     activity = next; node.dataset.activity = next; presetsUI.rangeContext(next === 'challenge' ? 'Challenge' : 'Practice'); showSetup();
     node.setAttribute('aria-label', next === 'challenge' ? 'Note reading Challenge' : 'Note reading Practice');
     rulesUI.node.hidden = next !== 'challenge'; practiceMode.hidden = next === 'challenge';
-    startControl.setLabel(next === 'challenge' ? 'Start Challenge' : 'Start Practice');
+    startControl.setLabel(next === 'challenge' ? 'Start Challenge' : practiceLabel());
     refreshSettingsSummary();
   }, leave: () => {
     startControl.close(); resetInput(); store.flush();
