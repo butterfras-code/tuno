@@ -19,8 +19,11 @@ import '../../shared/ui/fonts.css';
 import '../count-writing/styles.css';
 import './styles.css';
 import './workspace.css';
+import { mountLandscape } from '../../site/landscape.ts';
+import { createDrummer } from '../../shared/ui/drummer.ts';
 import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
+import './appearance.css';
 import { button, el, field, select } from '../../shared/ui/components.ts';
 import { createRhythmCraftView } from '../rhythm-craft/view.ts';
 import { Activity, presets as practiceFixtures, preferenceKey, fixtureAccess } from './activity.ts';
@@ -74,6 +77,7 @@ if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
   const footer = createAppFooter({ app: { id: 'rhythm', name: 'Uno234' }, status: offlineStatus });
   main.append(header, game.node, footer);
   app.append(main);
+  if (!room) mountLandscape(header);
   return;
 }
 const room = activeRoom();
@@ -106,6 +110,8 @@ const app = document.querySelector<HTMLElement>('#app')!;
 const main = el('main', 'rhythm-app'); main.id = 'editor';
 const header = createAppHeader('Uno234', 'Practice rhythm with a friend.');
 header.append(createAreaNavigation('rhythm'));
+const brand = header.querySelector<HTMLElement>('.brand')!;
+const drummer = createDrummer();
 const offlineStatus = el('p', 'small'); offlineStatus.id = 'offline-status';
 prepareOffline(offlineStatus, { id: 'rhythm', name: 'Uno234' }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
 const pageTitle = el('h2', 'view-title', 'Practice'); pageTitle.id = 'page-title'; pageTitle.tabIndex = -1;
@@ -314,6 +320,7 @@ activitySurface.append(activityToolbar, sharedActivityNotice(sent && room?.role 
 const footer = createAppFooter({ app: { id: 'rhythm', name: 'Uno234' }, status: offlineStatus });
 if (preparing && room?.role !== 'teacher') activitySurface.prepend(roomEntry);
 main.append(header, activitySurface, footer, customDialog); app.append(main);
+if (!room) mountLandscape(header);
 function chooseFixture(id: string) {
   if (!testing.enabled || !practiceFixtures.some(f => f.id === id)) return;
   fixtureId = id; picker.value = id;
@@ -446,6 +453,10 @@ function updateResponseView() {
   writeResponse.hidden = !writing || performing;
   const showPerformance = responsePanel === 'perform' && !feedbackOpen;
   performance.section.hidden = !showPerformance;
+  if (!room) {
+    const stage = showPerformance && !practiceView.hidden ? performance.pad : brand;
+    if (drummer.parentElement !== stage) stage.prepend(drummer);
+  }
   countPalette.hidden = !writing;
   feedbackSnapshot.hidden = !feedbackOpen;
   erase.disabled = !editors.some(editor => editor.card.classList.contains('active-count-measure')) || !activity.countingPlan.counts.length;

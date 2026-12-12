@@ -325,7 +325,7 @@ export function createPerformance(options: { completed?: () => void; follow: (cl
   }
   refreshExercise();
   return {
-    section: main,
+    section: main, pad,
     tempoField,
     metronomeField: metronomeLabel,
     playField,

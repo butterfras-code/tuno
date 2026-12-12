@@ -445,6 +445,8 @@ try {
   const noteCount = uno1Blocks.filter(b => b.kind === 'note').length;
   assert.match(await goalBar.locator('.rc-goal-earned').textContent(), new RegExp(`Earned: \\+${noteCount} Structure`));
   const reqStructure = goalBar.locator('.rc-req-meter[data-material="structure"]');
+  // The success message precedes the async progress write and meter refresh.
+  await reqStructure.locator('.rc-req-check').waitFor({ timeout: 5000 });
   assert.equal(await reqStructure.locator('.rc-req-count').textContent(), `${noteCount}/4`);
   assert.equal(await reqStructure.locator('.rc-req-delta').textContent(), `+${noteCount}`);
   assert.equal(await reqStructure.getAttribute('data-met'), 'true');

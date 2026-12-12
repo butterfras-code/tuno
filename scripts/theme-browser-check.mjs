@@ -94,12 +94,10 @@ try {
           return r.x>=-1 && r.right<=innerWidth+1 && r.height>=44;
         })),tag+' footer targets');
         const practice=['/tune/','/tone/','/tempo/'].includes(route);
-        if(practice||route==='/notes/'||route==='/'||route==='/arcade/'){
-          const scene=p.locator('body > canvas.landscape');
-          assert(await scene.evaluate(n=>n.width>0 && n.height>0 &&
-            n.clientWidth===document.documentElement.clientWidth && n.clientHeight>=innerHeight-1 &&
-            getComputedStyle(n).pointerEvents==='none'),tag+' page scenery');
-        }
+        const scene=p.locator('body > canvas.landscape');
+        assert(await scene.evaluate(n=>n.width>0 && n.height>0 &&
+          n.clientWidth===document.body.clientWidth && n.clientHeight>=innerHeight-1 &&
+          getComputedStyle(n).pointerEvents==='none'),tag+' page scenery');
         if(route!=='/'&&route!=='/arcade/'){
           const maxHeight=practice ? (profile.viewport.height<=800 ? 86 : 110) : 80;
           assert(await p.locator('.suite-header').evaluate((n,limit)=>n.getBoundingClientRect().height<=limit,maxHeight),tag+' header');
@@ -112,6 +110,18 @@ try {
           await p.evaluate(()=>window.scrollTo(0,0));
         }
         if(profile.id==='chromebook'||profile.id==='phone')await p.screenshot({path:output+'/'+tag+'.png'});
+        if(route==='/rhythm/'){
+          const drummer=p.locator('.rhythm-drummer');
+          assert(await drummer.evaluate(n=>!!n.closest('.brand') && n.getAttribute('aria-hidden')==='true'),tag+' header Uno');
+          await p.getByRole('button',{name:'Perform',exact:true}).click();
+          assert(await drummer.evaluate(n=>{
+            const action=n.closest('.pad')?.querySelector('.pad-action');
+            return action && n.getBoundingClientRect().right<=action.getBoundingClientRect().left &&
+              getComputedStyle(n).pointerEvents==='none';
+          }),tag+' pad Uno clear of instructions');
+          await p.getByRole('button',{name:'Counts',exact:true}).click();
+          assert(await drummer.evaluate(n=>!!n.closest('.brand')),tag+' Uno returns to header');
+        }
         if(route==='/notes/'){
           await openCustom(p);
           assert(await p.locator('.range-picker-dialog[open]').evaluate(el=>el.scrollWidth<=el.clientWidth+1),tag+' custom range');

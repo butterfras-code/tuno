@@ -2,11 +2,7 @@
 // is independent, including when the image is rendered offline in an <img>.
 import welcome from '../assets/character/uno-welcome.svg' with {type:'text'};
 import expectant from '../assets/character/uno-expectant.svg' with {type:'text'};
-function dog(source:string,x:number,y:number,width:number,height:number){
-  return source.replace(/ (width|height)="[^"]+"/g,'').replace('<svg ',`<svg x="${x}" y="${y}" width="${width}" height="${height}" `);
-}
-const repeat=(length:number,fn:(i:number)=>string)=>Array.from({length},(_,i)=>fn(i)).join('');
-const ink='#342528';
+import { dog, repeat, ink, drummer, drumming } from '../shared/ui/drummer.ts';
 const dial=`<g transform="translate(105 116) rotate(-6)" stroke="${ink}" stroke-width="3">
  <rect x="-72" y="-54" width="144" height="111" rx="21" fill="#21423e"/>
  <rect x="-72" y="-62" width="137" height="112" rx="20" fill="#3f937e"/>
@@ -36,38 +32,6 @@ const music=`<g transform="translate(106 99) rotate(-9)" stroke="${ink}" stroke-
  <g fill="#242126"><ellipse cx="15" cy="1" rx="6" ry="4"/><ellipse cx="37" cy="-8" rx="6" ry="4"/></g>
  <rect x="-68" y="34" width="136" height="10" rx="4" fill="#d57343"/>
 </g>`;
-const snare=`<g transform="translate(160 156) rotate(-3)" stroke="${ink}" stroke-width="3">
- <path d="M-61-25V29C-54 53 56 53 61 29V-25Z" fill="#a32b27"/>
- <path d="M-45-12V30Q-11 45 32 34V-8Z" stroke="none" fill="#e84e37"/>
- <path d="M-61 21C-47 44 53 43 61 21V30C48 54-46 55-61 30Z" fill="#ffbc51"/>
- ${repeat(5,i=>`<path d="M${i*26-52} ${-13+Math.sin(i*Math.PI/4)*10}v38" stroke-width="7"/><path d="M${i*26-52} ${-13+Math.sin(i*Math.PI/4)*10}v38" stroke="#ffe7a0"/>`)}
- <path d="M-61-26C-56 1 54 1 61-26V-15C56 11-56 11-61-15Z" fill="#ffb341"/>
- <ellipse cy="-25" rx="61" ry="20" fill="#f7dbb1"/>
- <ellipse cy="-26" rx="54" ry="15" fill="#fff7dc" stroke="#b98460" stroke-width="2"/>
-</g>`;
-const paw=(x:number,y:number,angle:number)=>`<g transform="translate(${x} ${y}) rotate(${angle})" stroke="#170f15" stroke-width="2.5">
- <path fill="url(#coat)" d="M-16-6Q-17-18-1-17Q16-17 17-3C22 9 14 14 9 13Q3 19-5 15Q-15 16-17 7Z"/>
- <path fill="#53464a" stroke="none" d="M-14 2Q-17-16 1-15L10-11Q-7-12-14 2"/>
- <path fill="none" d="M-5 14Q-9 7-6 3M8 13Q4 9 6 2"/>
-</g>`;
-const arms=`<g stroke="#170f15" stroke-width="3">
- <path fill="url(#coat)" d="M129 94Q106 85 83 120Q80 146 117 140L137 123M192 94Q216 84 238 120Q244 146 203 140L184 120"/>
- <path fill="#53464a" stroke="none" d="M93 110Q110 91 123 95L108 104L113 103L91 118M201 95Q218 91 231 114L213 103Z"/>
-</g>`;
-const beat=(x:number,y:number,angle:number)=>`<g transform="translate(${x} ${y}) rotate(${angle})" stroke="${ink}" stroke-width="2">
- <path fill="#ffcb75" d="M-22-4L60-2V2L-22 5Q-26 0-22-4"/>
- <ellipse cx="63" rx="6" ry="5" fill="#ffdf96"/>
-</g>`;
-// The row of toes follows the shaft as the wrist turns.
-const grip=(x:number,y:number,angle:number)=>beat(x,y,angle)+paw(x,y,angle);
-const drummer=`${arms}${snare}
- ${grip(91,97,-120)}
- ${grip(228,106,154)}
- <g fill="none" stroke="#fff9c3" stroke-width="4">
- <path d="M157 124L153 117M183 125L189 119M171 119L172 111M52 82Q40 63 44 50M42 88Q33 79 33 70"/>
- </g>
- <path fill="#46345e" d="M243 29L271 22V52a8 6-20 1 1-4-4V33L247 38V59a8 6-20 1 1-4-4Z"/>
-`;
 // Place the controller between the lower jaw and muzzle in head coordinates.
 const pad=`<g transform="translate(14 269) scale(4.25)" stroke="#211924" stroke-width="3">
  <path fill="#193154" d="M-83-9Q-77-42-44-32L37-32Q72-44 81-12L91 22C97 52 69 61 53 39L37 21H-37L-57 44Q-72 58-86 44Q-95 35-90 15Z"/>
@@ -78,8 +42,6 @@ const pad=`<g transform="translate(14 269) scale(4.25)" stroke="#211924" stroke-
  <path d="M46-15l2-1M34-3l2-1" stroke="#fff9cb"/>
  <path d="M-9-3h4M5-3h4" stroke-width="5"/>
  </g>`;
-const drumming=welcome.replace('id="forelegs"','id="forelegs" display="none"')
- .replace('id="haunches"','id="haunches" display="none"').replace('rotate(-10)','rotate(11)');
 const offering=welcome.replace('rotate(-10)','rotate(-9)').replace('<g id="muzzle"',pad+'<g id="muzzle"');
 const glints=`
  <path d="M251 78l12-11M255 87l17-3M76 108l-9-11M70 117l-13-4" stroke="#fff7bb" stroke-width="5"/>

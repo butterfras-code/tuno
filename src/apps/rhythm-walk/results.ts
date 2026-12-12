@@ -119,7 +119,7 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   }
   if (counting?.mode === 'write') return;
   if (!state.completed) {
-    details.append(el('p', '', interrupted ? 'This attempt was interrupted. Play again when you’re ready to earn treats for Uno.' : 'Play the rhythm to earn bone treats for Uno!'));
+    host.insertBefore(el('p', 'treat-prompt', interrupted ? 'This attempt was interrupted. Try again in Perform.' : 'Play the rhythm in Perform to earn treats for Uno.'), details);
     return;
   }
   const { record, assessment } = state.completed;
