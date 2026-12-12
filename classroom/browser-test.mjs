@@ -125,7 +125,7 @@ try {
     await btn(p, 'Submit').click();
     await p.getByText('Submission received.', { exact: true }).waitFor();
   }
-  const seat = host.getByRole('button',{name:names[0]+' · … Working'});
+  const seat = host.getByRole('button',{name:names[0]+' · Ready'});
   const originalSeat = await seat.elementHandle();
   const notation = await host.locator('.measure .notation').first().elementHandle();
   const notationBox = await notation.boundingBox();
@@ -151,7 +151,7 @@ try {
   const reviewedBox = await notation.boundingBox();
   reviewedBox.y += await host.evaluate(() => scrollY);
   assert.deepEqual(reviewedBox,notationBox, 'Preview retains the notation position within the document');
-  await host.getByText('On projector · '+names[0],{exact:true}).waitFor();
+  await host.getByText('Showing · '+names[0],{exact:true}).waitFor();
   await enter(a, '1');
   await a.locator('.count-slot').nth(3).click();
   await a.reload();
@@ -218,7 +218,7 @@ try {
   assert(await btn(late, 'Submit').isDisabled());
   const sameSeat = await a.context().newPage();
   await sameSeat.goto(join);
-  await sameSeat.getByText(names[0], { exact: true }).waitFor();
+  await sameSeat.locator('.class-student-identity').filter({ hasText: names[0] }).waitFor();
   await sameSeat.close();
   await btn(host, 'Reveal expected counts').click();
   await wait(projector, () => roomView.projected.kind === 'expected');

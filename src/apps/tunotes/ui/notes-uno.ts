@@ -26,6 +26,11 @@ export function animatedUno() {
   reduced.addEventListener('change', cancel);
   return {
     node, gesture,
+    mouth() {
+      // The preview hides the SVG bone, so measure its visible parent instead.
+      const matrix = gesture.getScreenCTM();
+      return matrix && new DOMPoint(649,585).matrixTransform(matrix);
+    },
     pose(value: UnoPose) {
       if (value !== 'catch') flight?.cancel();
       dog.pose(value, value === 'catch' || value === 'rest');

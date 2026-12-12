@@ -39,4 +39,30 @@ export function countingProblems(plan: CountingPlan, result: CountingEvaluation 
 export interface CountingFeedbackContext {
   plan: CountingPlan; answer: CountingAnswer; checked: CountingAnswer | null; result: CountingEvaluation | null;
   mode: 'write' | 'tap' | 'both'; navigate: (id: CountId) => void;
+  check: () => void;
+  next: () => void;
+  nextIssue: string | null;
+  retryPerformance: () => void;
+}
+
+/** Points and edits differ. One Rest or Connect affects a whole unit. */
+export function correctionGuide(context: CountingFeedbackContext) {
+  const { plan, result, checked, answer } = context;
+  const score = result && countingScore(result);
+  const problems = countingProblems(plan, result, checked, answer);
+  const pending = problems.some(p => p.state === 'edited');
+  const unresolved = problems.filter(p => p.state !== 'edited');
+  const first = plan.counts.find(count => unresolved.some(p => p.item.countIds.includes(count.id)));
+  const issue = first && unresolved.find(p => p.item.countIds.includes(first.id));
+  const individual = unresolved.every(p => p.dimension === 'tokens');
+  const n = unresolved.length;
+  const location = first?.label.split(', offset')[0]?.toLowerCase();
+  const headline = !score ? 'Ready to check your counts?' : !score.total ? 'No counts to check.'
+    : !n ? pending ? 'Check your changes.' : 'You got them all!'
+    : pending ? 'Keep going!' : n === 1 ? 'One more!'
+    : !individual ? 'Let’s check your counts.' : n <= 3 ? 'Just ' + n + ' to go!' : 'Let’s fix ' + n + ' counts.';
+  const hint = !first ? '' : issue?.dimension === 'rests' ? 'Check the rest in ' + location + '.'
+    : issue?.dimension === 'duration' ? 'Check connections in ' + location + '.'
+    : 'Start with ' + location + '.';
+  return { score, problems, first, pending, headline, hint, last: n === 1 && !pending };
 }

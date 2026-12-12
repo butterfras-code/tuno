@@ -26,6 +26,10 @@ async function check(page,label) {
     const stage = document.querySelector('.play-stage');
     const targets = [...document.querySelector('.play-viewport').querySelectorAll('.answer, .staff-panel, button')].filter(visible);
     const failures = [];
+    for (const cue of stage.querySelectorAll('.multiplayer-round--turns .multiplayer-intro:not([hidden])')) {
+      const dog = cue.nextElementSibling.getBoundingClientRect();
+      if (cue.getBoundingClientRect().bottom > dog.top || dog.bottom > innerHeight + 1) failures.push('Turn instructions overlap Uno or Uno is clipped');
+    }
     for (const target of targets) {
       const r = target.getBoundingClientRect();
       if (r.width < 1 || r.height < 1 || r.left < -1 || r.top < -1 || r.right > innerWidth+1 || r.bottom > innerHeight+1) failures.push(`${target.className}: outside viewport`);
@@ -79,6 +83,26 @@ try {
         await page.clock.runFor(100);
       }
       assert.ok((await check(page,`${label} playing`)).answers>0,`${label}: answers displayed`);
+      const conflicts = await page.evaluate(() => {
+        const seen = new Set();
+        const errors = [];
+        for (const svg of document.querySelectorAll('.notes-dog > svg')) {
+          const ids = new Set();
+          for (const {id} of svg.querySelectorAll('[id]')) {
+            if (seen.has(id)) errors.push('duplicate ' + id);
+            seen.add(id);
+            ids.add(id);
+          }
+          for (const part of svg.querySelectorAll('[fill],[stroke]')) {
+            for (const attr of ['fill','stroke']) {
+              const ref = part.getAttribute(attr)?.match(/^url\(#(.+)\)$/)?.[1];
+              if (ref && !ids.has(ref)) errors.push('missing ' + ref);
+            }
+          }
+        }
+        return errors;
+      });
+      assert.deepEqual(conflicts, [], label + ': local character paint servers');
       if(width===1920 || width===390) await page.screenshot({path:`dist/validation/viewport-${engine}-${width}-${mode.replaceAll(' ','-')}.png`});
       // Pointer targeting must still work through any fitting transform/rotation.
       const lanes=page.locator('.multiplayer-panel');

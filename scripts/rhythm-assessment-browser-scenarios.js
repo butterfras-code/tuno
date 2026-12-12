@@ -68,6 +68,14 @@ window.__assessmentCheck = (async () => {
       assert(!bag.querySelector('.bone-slots'), 'silence never fabricates bone ratings');
       assert(bag.textContent.includes(scenario === 'rest-silence' ? 'You left the rests silent.' : 'We didn’t hear the written notes clearly.'), 'truthful silence/no-input feedback');
       assert(button('Try again') && button('Next exercise'), 'completed actions available');
+      if (typeof window.__assessmentSnapshot === 'function') await window.__assessmentSnapshot();
+      selectPanel('Feedback');
+      const retry = bag.querySelector('.performance-guide button');
+      assert(retry?.textContent==='Try again','feedback offers retry');
+      retry.click();
+      await wait(()=>!surface.hidden && document.activeElement===pad);
+      assert(bag.hidden && id()===exercise && written()===answer,'retry starts same rhythm with writing preserved');
+      button('Stop').click();
       return { scenario, width: innerWidth, passed: ['no fabricated rewards, truthful feedback, result actions'] };
     }
     await wait(()=>context.currentTime>=start+.01);
@@ -103,7 +111,7 @@ window.__assessmentCheck = (async () => {
     const bag = document.querySelector('.feedback-snapshot'), bagText = bag.textContent;
     assert(bag.querySelectorAll('.bone-slots').length >= 1, 'Treat Bag has rated categories');
     assert([...bag.querySelectorAll('.bone-slots')].every(slots => slots.children.length === 5 && slots.getAttribute('aria-hidden') === 'true'), 'five decorative slots per rating');
-    assert(bag.querySelector('.sr-only').textContent.includes('out of 5 bones'), 'accessible text rating');
+    assert(bag.querySelector('.treat-ratings .sr-only').textContent.includes('out of 5 bones'), 'accessible text rating');
     assert(document.querySelectorAll('.result-summary').length === 1 && !panel.querySelector('.result-summary'), 'Treat Bag owns the only feedback summary');
     assert(Boolean(bag.querySelector('[data-metric="hold"] .bone-slots')) === (holdStyle && record.assessment.hold !== null), 'captured style controls hold reward; Tap keeps an unscored dimension');
     assert(bag.querySelectorAll('.treat-ratings > li:not(.counting-rating)').length === 4, 'all four reward dimensions remain visible');
@@ -131,7 +139,14 @@ window.__assessmentCheck = (async () => {
     assert(panel.querySelectorAll('button')[1].disabled,'invalid configuration disables results Next');
     meters.find(n=>n.dataset.meter==='4/4').checked=true;meters.find(n=>n.dataset.meter==='4/4').dispatchEvent(new Event('change'));
     assert(!panel.querySelectorAll('button')[1].disabled && document.querySelector('.feedback-snapshot').textContent.includes('Rhythm:'),'valid configuration restores Next without clearing score');
-    const retryStart=await begin(true);assert(!surface.hidden && !document.querySelector('.performance-results') && id()===exercise && written()===answer,'Try again restores pad and retains exact exercise/answer');
+    if (scenario==='accepted') {
+      selectPanel('Feedback');
+      const retry = bag.querySelector('.performance-guide button');
+      assert(retry?.textContent==='Try again','completed performance offers direct retry');
+      retry.click();
+      await wait(()=>!surface.hidden && document.activeElement===pad && document.querySelector('.tap-response .status').textContent.startsWith('Count-in'));
+    } else await begin(true);
+    assert(!surface.hidden && !document.querySelector('.performance-results') && id()===exercise && written()===answer,'Try again restores pad and retains exact exercise/answer');
     assert(bag.textContent.includes('Previous completed attempt'), 'retry labels previous feedback');
     button('Stop').click(); assert(bag.textContent.includes('Previous completed attempt') && bag.querySelector('.bone-slots'), 'interruption retains earned feedback'); const retryRecord=await download();assert(retryRecord.bpm===160 && retryRecord.playStyle!==record.playStyle && retryRecord.status==='interrupted','retry snapshots current preferences');
     document.querySelector('.performance-results button:last-of-type').click();

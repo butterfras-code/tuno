@@ -458,23 +458,23 @@ body:has(#home.yard-guard-playing) .theme-garland {
 }
 
 .queue-active-halo {
-  fill: var(--color-teal);
+  fill: var(--music-cursor);
   fill-opacity: 0.14;
   stroke: none;
 }
 
 .queue-active-halo[data-wrong='true'] {
-  fill: var(--color-destructive);
+  fill: var(--music-incorrect);
   fill-opacity: 0.22;
   stroke: none;
 }
 
 .queue-note--active {
-  color: var(--color-ink);
+  color: var(--music-ink);
 }
 
 .queue-note--upcoming {
-  color: var(--color-muted);
+  color: var(--music-ink);
 }
 
 .yard-notice {

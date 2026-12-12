@@ -42,6 +42,7 @@ try {
         }
       };
       const backgrounds = [background(svg()), background(panel)];
+      const expected = getComputedStyle(svg()).getPropertyValue('--music-paper').trim();
       const outcomes = [];
       for (const correct of [true,false,true]) {
         const expected = letter();
@@ -54,7 +55,7 @@ try {
         const s = getComputedStyle(panel.querySelector(selector));
         return Object.fromEntries(['fontFamily','fontSize','color','backgroundColor','borderRadius','minHeight','gridTemplateRows','gap'].map(k => [k,s[k]]));
       };
-      return { outcomes, backgrounds, styles: ['.answer-natural','.answer-sharp','.answer-flat','.answers','.answer-feedback','.answer-preview','.feedback'].map(css), summary: panel.querySelector('.counts, .muted').textContent };
+      return { outcomes, expected, backgrounds, styles: ['.answer-natural','.answer-sharp','.answer-flat','.answers','.answer-feedback','.answer-preview','.feedback'].map(css), summary: panel.querySelector('.counts, .muted').textContent };
     });
     for (const [index,outcome] of result.outcomes.entries()) {
       assert.equal(outcome.unlocked,true,`${mode}: entry stays usable immediately`);
@@ -64,7 +65,7 @@ try {
     }
     assert.match(result.summary,/2 correct.*3 attempts/);
     styles.push(result.styles);
-    assert.equal(result.backgrounds[0],result.backgrounds[1],`${mode}: notation and entry use the same surface color`);
+    assert.equal(result.backgrounds[0], 'rgb(' + result.expected.slice(1).match(/../g).map(n => parseInt(n,16)).join(', ') + ')',mode);
     backgrounds.push(result.backgrounds);
     const focused = scope.locator('.answer-natural').first();
     await focused.focus();

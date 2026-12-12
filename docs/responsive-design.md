@@ -7,6 +7,20 @@ viewport pixels (available browser content), not hardware resolution or promises
 of device emulation. These are test targets, not required CSS breakpoints; use
 fluid layout and content-driven breakpoints between them.
 
+## Recompose around the task
+
+When the aspect ratio or available space changes, rearrange the activity first. Prioritize in this order.
+
+1. Musical prompt and immediate feedback
+2. Primary response controls
+3. Essential activity controls
+4. Secondary configuration and navigation
+5. Decorative artwork and supplemental information
+
+In landscape, put Uno234 notation beside the response palette or arrange UnoMet tempo, character and transport horizontally. Keep large notation and reachable inputs together in compact portrait. Let Pass and Play expand the character and staff only when the player panel has room. Keep answer targets stable across prompts. Prefer progressive disclosure before shrinking notation, text or targets. Minimize scrolling during practice. Allow scrolling for reports, settings, long selections and references.
+
+After building, run `node scripts/practice-visibility-browser-check.mjs` and `node scripts/notes-viewport-browser-check.mjs`. Inspect actual control bounds before and after correction and distinguish setup, active response and results. Include the 844 × 390 landscape check.
+
 ## Target profiles
 
 - Classroom: 1920 × 1080; secondary 1280 × 720. Prioritize large notation and
@@ -55,6 +69,15 @@ Use `TUNO_BROWSER=firefox npm run test:responsive` for Firefox. Both engines run
 this check as part of `npm run verify`; `npm run test:browser` includes it too.
 To check an existing candidate without rebuilding, run
 `node scripts/viewport-browser-check.mjs` (optionally with `TUNO_BROWSER=firefox`).
+
+For active practice, run [practice visibility](../scripts/practice-visibility-browser-check.mjs)
+with `node scripts/practice-visibility-browser-check.mjs` on the built candidate.
+It records viewport bounds and screenshots in `dist/validation/practice-<engine>/`
+for default Counts, Perform, count-in, checked counts, tuner, tone and both metronome views.
+Check the score and response together, including the split landscape layout.
+[Notes viewport](../scripts/notes-viewport-browser-check.mjs) checks fitted solo and
+multiplayer stages, feedback, clipping and local SVG references. Setup, expanded
+details, longer custom palettes and results may need scrolling.
 
 The smoke check imports the shared profiles, visits the launcher and all five
 public tool routes, checks page overflow and common information-dialog containment,

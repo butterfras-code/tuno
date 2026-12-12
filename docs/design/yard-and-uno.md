@@ -31,7 +31,7 @@ The query selects the initial scene for that page without saving it. Use **Appea
 | Tuner | [Feedback](../../src/practice/feedback.ts) owns evidence, timing and rearming. [Uno](../../src/shared/ui/expectant-uno.ts) builds the expectant pose. [Sit pretty](../../src/shared/ui/sit-pretty.ts) and [motion](../../src/shared/ui/expectant-motion.ts) use matching SVG path commands. Preserve path order and element IDs when editing. Start an interrupted transition from the current lift. |
 | Metronome | [Audio controller](../../src/audio/controller.ts) supplies beat index, phase and accent from scheduled audio. [Pet tempo](../../src/ui/pet-tempo.ts) owns gestures. [Beat dog](../../src/ui/beat-dog.ts) owns the articulated welcome SVG. Preserve separate head, eyes, muzzle, ears and tail groups. |
 | tuNotes | [Appearance](../../src/apps/tunotes/appearance.css) frames practice, range selection, results and the five game routes. [Notes Uno](../../src/apps/tunotes/ui/notes-uno.ts) reuses the tuner drawing with separate SVG IDs per lane. Keep nods on the inner gesture group so they do not change the head pivot. The 450 ms reward starts at the score. The preview flies its own toy instead. [Yard Guard](../../src/apps/tunotes/ui/yard-guard-dog.ts) uses the transformed muzzle for barks. |
-| Uno234 | [Appearance](../../src/apps/rhythm-walk/appearance.css) frames the score, rhythm picker, response panels and Rhythm Craft. The [snare illustration](../../src/shared/ui/drummer.ts) moves from the heading to the performance pad. Use the existing pressed state for the sticks so the drawing follows player input without a separate clock. Keep count-in cues clear and respect reduced motion. |
+| Uno234 | [Appearance](../../src/apps/rhythm-walk/appearance.css) frames the score, rhythm picker, response panels and Rhythm Craft. The [snare illustration](../../src/shared/ui/drummer.ts) moves from the heading to the performance pad. Alternate right and left on accepted playing attacks. Verify the active tip on the head at 50 ms and keep the launcher pose static. See the [drawing anchors](../licensing/asset-inventory.md#design-revision-notes). Keep count-in cues clear and respect reduced motion. |
 
 ## Environmental review
 
@@ -42,6 +42,16 @@ Use the header height as the scale for the entire painting. Pass the full canvas
 - **Christmas Blanket** — The oak, fence and distant lights belong outside the window. Both directions of the tartan follow the same folds. Check the weave at actual size, especially on tall screens.
 
 Compare 1366 × 650, 1920 × 1080 and 390 × 844. In the browser inspector, temporarily hide the main element with `visibility: hidden` to review the landscape without changing its measurements. The launcher and Arcade keep their existing dogs. Check a playing metronome through an appearance switch with no dog in the background.
+
+## Musical paper and encouragement
+
+**Uno never looks disappointed in the student.** Keep him attentive and ready to help throughout corrections. Celebrate success without competing with reading. Retain the approved poses and review any new expression separately.
+
+Use [music tokens](../../src/shared/theme/music.css) for conventional staff notation, including previews, game prompts, dialog examples and projected copies. Keep dark ink, quieter staff lines and a distinct light paper edge in every theme. Under the Shed uses warm shaded paper inside the green controls. The reusable staff carries `data-music` even when its class changes. Scope palette overrides to the score or working track. Preserve the instructional blueprint in Rhythm Craft. Use shapes and labels alongside ink changes for focus, pending work and playback.
+
+[Try a half rest](http://127.0.0.1:5173/prototypes/rhythm-walk/?fixture=half-rest&theme=under) with 1 and 4 in the first two boxes. Check, follow Fix next count, mark Rest and Connect on the first group, enter 2, 3 and 4 in the next positions, then Check Again. Fix last count takes you to the final &. The [review script](../../scripts/feedback-review.mjs) runs this sequence and uses synthetic audio clocks for slow, silent and combined examples. Run `node scripts/feedback-review.mjs` after a build for captures under `dist/validation/feedback-review/`. These fixtures do not measure hardware latency.
+
+Run `node scripts/music-paper-browser-check.mjs` for the theme comparisons and `node scripts/drummer-browser-check.mjs` for enlarged ready, downstroke, contact and rebound frames. The official drummer owns its optional strike and cancellation methods. Keep alternate static branding usable without animation hooks. When integrating the parallel branding work, keep the official drawing assertions in the official build and verify that input still works with a static replacement.
 
 ## Review before extending
 

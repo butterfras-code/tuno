@@ -83,7 +83,7 @@
 .practice-beats[data-counting-in='true'] [aria-current='true'] { background: var(--color-teal); color: var(--color-surface); }
 
 .staff-panel:has(> svg.upcoming-note) { grid-template-columns: 1fr 1fr; }
-.staff-panel .upcoming-note { color: var(--color-muted); opacity: .58; }
+.staff-panel .upcoming-note { color: var(--music-ink); opacity: .7; }
 .staff-panel .staff-barline { stroke: currentColor; stroke-width: 1.5; opacity: .35; }
 .staff-panel.staff-counting-in .notehead,
 .staff-panel.staff-counting-in .note-stem,

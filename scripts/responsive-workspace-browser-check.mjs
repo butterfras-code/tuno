@@ -141,7 +141,9 @@ try {
         assert.ok(await page.evaluate(() => {
           const q = s => document.querySelector(s), dock = q('.shared-interaction').getBoundingClientRect(), mode = q('.passage').getBoundingClientRect(), area = q('.practice-workspace').getBoundingClientRect();
           const noArtificialGap = q('.practice-workspace').classList.contains('dock-roomy') || dock.top - mode.bottom < 20;
-          return noArtificialGap && dock.top >= mode.bottom - 1 && dock.bottom <= area.bottom + 1 && document.documentElement.scrollWidth <= innerWidth;
+          const beside = dock.left >= mode.right && dock.left - mode.right < 20 && Math.abs(dock.top - mode.top) <= 1;
+          const below = noArtificialGap && dock.top >= mode.bottom - 1;
+          return (below || beside) && dock.right <= area.right + 1 && dock.bottom <= area.bottom + 1 && document.documentElement.scrollWidth <= innerWidth;
         }), `${width}x${height}: dock stays inside workspace and never overlays preceding content`);
       }
     }

@@ -1,4 +1,4 @@
-import { countingScore, countingProblems, type CountingFeedbackContext } from './counting-feedback.ts';
+import { countingScore, correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
 import { el, button } from '../../shared/ui/components.ts';
 import type { Assessment } from './assessment.ts';
 import type { AttemptRecord } from './capture.ts';
@@ -31,6 +31,8 @@ export function musicalFeedback(record: AttemptRecord, a: Assessment) {
   else if (poorHolds.length>=2 || poorHolds.some(m=>m.holdCredit!<.4)) suggestion=poorHolds.some(m=>m.duration?.elapsed === null) ? 'Release when the note ends.' : poorHolds.some(m=>m.duration && m.duration.elapsed!>m.duration.maximum) ? 'Release when the note ends.' : 'Try holding the longer notes a little more.';
   else if (a.steadiness !== null && a.steadiness>rewardPolicy.steadiness[1]) suggestion='Keep the same pace through the whole exercise.';
   else if ((a.missing ?? 0)+(a.extra ?? 0)>0 || a.rhythm<85) suggestion='Try tapping once when each note starts.';
+  else if (a.tempo && Math.abs(a.tempo.differencePercent)>rewardPolicy.tempo[0])
+    suggestion = a.tempo.differencePercent < 0 ? 'Try a little faster to match the beat.' : 'Slow down to match the beat.';
   const summary = a.rhythm>=rewardPolicy.rhythm[0] ? a.tempo && Math.abs(a.tempo.differencePercent)>rewardPolicy.tempo[0] ? 'You kept the rhythm at a different pace.' : 'You kept the rhythm!' : 'You played some of the written rhythm.';
   return {summary,suggestion};
 }
@@ -64,29 +66,55 @@ const rewardDimensions = [
 export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrupted = false, counting?: CountingFeedbackContext) {
   host.dataset.scored = String(counting && counting.mode !== 'tap' ? Boolean(counting.result) : Boolean(state.completed));
   const wasOpen = host.querySelector<HTMLDetailsElement>('.treat-details')?.open ?? false;
-  const heading = el('h2', '', 'Feedback'); heading.id = 'feedback-snapshot-title';
+  const heading = el('h2', 'sr-only', 'Feedback'); heading.id = 'feedback-snapshot-title';
   const list = el('ul', 'treat-ratings');
   const details = el('details', 'treat-details'); details.open = wasOpen;
-  details.append(el('summary', '', 'Details'));
+  details.append(el('summary', '', 'See details'));
   host.replaceChildren(heading, list, details);
   if (counting && counting.mode !== 'tap') {
-    const score = counting.result ? countingScore(counting.result) : null;
-    const problems = countingProblems(counting.plan, counting.result, counting.checked, counting.answer);
-    const edited = problems.some(p => p.state === 'edited');
-    const item = el('li', 'counting-rating'); item.dataset.metric = 'counting';
+    const { score, problems, first, pending, headline, hint, last } = correctionGuide(counting);
+    const item = el('li', 'counting-rating');
+    item.dataset.metric = 'counting';
     item.dataset.bones = score?.bones == null ? '' : String(score.bones);
-    item.append(el('strong', '', 'Counting'));
-    const totals = score ? `${score.correct}/${score.total} · ${score.percent === null ? 'Not applicable' : `${Math.round(score.percent)}%`}` : 'Not yet checked';
-    item.append(el('span', 'counting-totals', totals));
-    const compact = el('span', 'bone-count'); compact.append(el('span', '', score?.bones == null ? '—' : `${score.bones}/5`), boneIcon(score?.bones != null));
-    const bones = el('span', score?.bones == null ? 'counting-unrated' : 'bone-slots counting-bones');
-    bones.setAttribute('aria-hidden', 'true');
-    if (score?.bones != null) item.append(el('span', 'sr-only', `${score.bones} out of 5 bones`));
-    if (score?.bones != null) for (let i = 0; i < 5; i++) bones.append(boneIcon(i < score.bones));
-    bones.setAttribute('aria-label', score?.bones == null ? 'Not rated' : `${score.bones} out of 5 bones`);
-    item.append(compact, bones); list.append(item);
-    const status = el('p', 'counting-confirmation', !score ? 'Check your counts when ready.' : edited ? 'Last checked score · Edits awaiting Check Again.' : score.correct === score.total ? 'All applicable answers are correct. Well done!' : 'Choose Counts or a feedback link to make corrections, then Check Again.');
+    const message = el('div', 'feedback-guide');
+    message.append(el('strong','feedback-headline',headline));
+    if (hint) message.append(el('span','feedback-location',hint));
+    const action = first ? button(last ? 'Fix last count' : 'Fix next count', () => counting.navigate(first.id), true)
+      : !score || pending ? button(score ? 'Check Again' : 'Check counts', counting.check, true)
+      : button('Next exercise', counting.next, true);
+    action.classList.add('feedback-action');
+    if (score && !pending && !first && counting.nextIssue) {
+      action.disabled = true;
+      message.append(el('span','feedback-location',counting.nextIssue));
+    }
+    const totals = el('span', 'counting-totals');
+    if (score && score.percent !== null) {
+      const label = el('span','',score.correct + ' of ' + score.total + ' correct');
+      totals.append(label, el('strong','', ' ' + Math.round(score.percent) + '%'));
+      const progress = el('progress','score-progress');
+      progress.max = score.total;
+      progress.value = score.correct;
+      progress.setAttribute('aria-label','Counting points');
+      totals.append(progress);
+    } else totals.textContent = score ? 'Not applicable' : 'Not yet checked';
+    item.append(message, action, totals);
+    if (score?.bones != null) {
+      const reward = el('span','counting-reward');
+      const bones = el('span','bone-slots counting-bones');
+      bones.setAttribute('aria-hidden','true');
+      for (let i = 0; i < 5; i++) bones.append(boneIcon(i < score.bones));
+      reward.append(bones, el('span','', score.bones + (score.bones === 1 ? ' treat earned' : ' treats earned')));
+      item.append(reward);
+    }
+    list.append(item);
+    const status = el('p', 'counting-confirmation', pending ? 'Last score shown. Edits awaiting Check Again.' : '');
+    status.hidden = !pending;
     host.insertBefore(status, details);
+    details.append(el('p','','Each count, rest marking and connection is checked separately.'));
+    if (state.completed) {
+      const rhythm = state.completed.assessment.rhythm;
+      details.append(el('p','other-result', 'Last performance · Rhythm ' + (rhythm === null ? 'unavailable' : Math.round(rhythm) + '%')));
+    }
     for (const problem of problems) {
       const id = problem.item.countIds[0];
       if (!id) continue;
@@ -118,6 +146,10 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     item.append(label, compact, rating); list.append(item);
   }
   if (counting?.mode === 'write') return;
+  if (counting?.result && counting.mode === 'tap') {
+    const previous = countingScore(counting.result);
+    if (previous.total) details.append(el('p','other-result', 'Last checked counts · ' + previous.correct + ' of ' + previous.total + ' correct'));
+  }
   if (!state.completed) {
     host.insertBefore(el('p', 'treat-prompt', interrupted ? 'This attempt was interrupted. Try again in Perform.' : 'Play the rhythm in Perform to earn treats for Uno.'), details);
     return;
@@ -126,8 +158,32 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   host.dataset.exerciseId = record.exercise.id;
   details.append(el('p', 'treat-attempt', `${state.previous ? 'Previous completed attempt' : 'Completed attempt'} · ${(record.playStyle ?? 'hold') === 'hold' ? 'Tap + Hold' : 'Tap'}`));
   const feedback = musicalFeedback(record, assessment);
-  details.append(el('p', 'result-summary', feedback.summary));
-  if (feedback.suggestion) details.append(el('p', 'result-suggestion', feedback.suggestion));
+  const guide = el('div','performance-guide');
+  const headline = el('strong', 'feedback-headline ' + (feedback.suggestion ? 'result-suggestion' : 'result-summary'), feedback.suggestion ?? feedback.summary);
+  guide.append(headline);
+  if (feedback.suggestion) details.append(el('p','result-summary',feedback.summary));
+  if (assessment.rhythm !== null && (assessment.matchedNotes || !assessment.expectedAttacks)) {
+    const grade = el('span','rhythm-grade','Rhythm ' + Math.round(assessment.rhythm) + '%');
+    const progress = el('progress','score-progress');
+    progress.max = 100;
+    progress.value = assessment.rhythm;
+    progress.setAttribute('aria-label','Rhythm accuracy');
+    grade.append(progress);
+    guide.append(grade);
+  } else if (assessment.expectedAttacks) {
+    guide.append(el('span','feedback-location',assessment.capturedAttacks ? 'Not enough clear matches.' : 'No taps recorded.'));
+  }
+  if (assessment.tempo && Math.abs(assessment.tempo.differencePercent)>rewardPolicy.tempo[0]) {
+    headline.append(el('span','tempo-comparison', Math.round(assessment.tempo.bpm) + ' BPM · Goal ' + assessment.targetBpm + ' BPM'));
+  }
+  list.hidden = !state.completed.rewards.categories.some(c => c.bones !== null);
+  if (state.previous) guide.prepend(el('span','feedback-location','Previous completed attempt'));
+  if (counting) {
+    const retry = button('Try again', counting.retryPerformance, true);
+    retry.classList.add('feedback-action');
+    guide.append(retry);
+  }
+  host.insertBefore(guide,list);
   // Same assessment snapshot as the performance review, never re-score for layout.
   const metrics = el('ul', 'treat-assessment');
   metrics.append(el('li', '', `Rhythm: ${assessment.rhythm === null ? 'Unavailable' : `${Math.round(assessment.rhythm)}%`} · ${assessment.basis === 'performed' ? 'performed tempo' : assessment.basis === 'target' ? 'target tempo' : 'not enough evidence'}`));

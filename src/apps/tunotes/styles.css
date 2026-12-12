@@ -58,8 +58,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 @keyframes answer-added { from { box-shadow: 0 0 0 5px var(--color-teal); } to { box-shadow: 0 0 0 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .answer-added { animation: none; } }
 .feedback { min-height: 3em; }
-.answer-feedback { opacity: 0; pointer-events: none; fill: var(--color-teal); stroke: none; font: 700 28px/1.2 var(--font-heading); }
-.answer-feedback[data-correct='false'] { fill: var(--color-ink); }
+.answer-feedback { opacity: 0; pointer-events: none; fill: var(--music-correct); stroke: none; font: 700 28px/1.2 var(--font-heading); }
+.answer-feedback[data-correct='false'] { fill: var(--music-incorrect); }
 .answer-feedback-announcement { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pace-option { display: flex; gap: 10px; align-items: center; min-height: 48px; }
 .pace-option input { width: 24px; height: 24px; }
@@ -203,7 +203,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 }
 
 .preview-scene { display: grid; grid-template-columns: minmax(0, 1fr) clamp(80px, 18vw, 180px); gap: 12px; align-items: center; }
-.preview-staff-viewport { min-width: 0; width: 100%; overflow: hidden; background: var(--color-surface); border-radius: var(--radius-card); }
+.preview-staff-viewport { min-width: 0; width: 100%; overflow: hidden; background: var(--music-paper); border-radius: var(--radius-card); }
 .preview-staff-stage { position: relative; width: 100%; }
 .preview-staff { display: block; width: 100%; height: clamp(220px, 30vw, 360px); }
 .preview-note-label { visibility: hidden; fill: currentColor; font: 30px var(--font-body); font-weight: 700; }
@@ -373,7 +373,6 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .multiplayer-panel .uno { position: absolute; right: 18px; top: 112px; width: 100px; height: 110px; }
 .multiplayer-panel:is([data-phase='ready'],[data-phase='countdown'],[data-phase='paused']) .uno { top: 200px; left: 50%; right: auto; transform: translateX(-50%); width: 140px; height: 155px; }
 .multiplayer-intro { min-height: 280px; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 40px; }
-.multiplayer-intro .staff { width: 100%; height: 180px; margin-bottom: -160px; opacity: .16; pointer-events: none; }
 .multiplayer-cue { font: 700 46px/1.2 var(--font-heading); }
 .multiplayer-panel .feedback { min-height: 2em; }
 .multiplayer-panel[data-phase='finished'] .multiplayer-intro { min-height: 280px; padding-top: 40px; }
@@ -804,10 +803,17 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 #home .play-stage .multiplayer-panel > .muted { margin: 0; font-size: 14px; line-height: 1.3; }
 #home .play-stage .multiplayer-note { flex: 1; min-height: 100px; height: auto; }
 #home .play-stage .multiplayer-note .staff { height: 100%; max-height: none; }
-#home .play-stage .multiplayer-panel .uno { top: 86px; right: 14px; width: 90px; height: 100px; }
-#home .play-stage .multiplayer-intro { flex: 1; min-height: 0; padding-top: 30px; justify-content: center; }
-#home .play-stage .multiplayer-intro .staff { height: 180px; margin-bottom: -160px; }
-#home .play-stage .multiplayer-panel:is([data-phase='ready'],[data-phase='countdown'],[data-phase='paused'],[data-phase='finished']) .uno { top: 55%; left: 50%; right: auto; transform: translateX(-50%); width: 120px; height: 130px; }
+/* Share the status row so a short staff never runs behind Uno. */
+#home .play-stage .multiplayer-panel[data-phase='playing'] > :is(h3,.multiplayer-status,.muted) { padding-inline-end: 80px; }
+#home .play-stage .multiplayer-panel .uno { top: 8px; right: 12px; width: 78px; height: 78px; }
+/* Reserve separate rows for instructions and the companion before play. */
+#home .play-stage .multiplayer-panel .multiplayer-intro {
+  flex: none; min-height: 0; padding: 0; margin-block-start: auto;
+}
+#home .play-stage .multiplayer-panel .multiplayer-intro:not([hidden]) + .uno {
+  position: relative; inset: auto; transform: none; align-self: center;
+  margin: 8px auto auto; width: 140px; height: 150px; max-height: 44%;
+}
 #home .play-stage .multiplayer-panel .keyboard-help { display: block; margin: 0; font-size: 12px; }
 /* Keep opposite seating, with each rotated lane still using the same flex layout. */
 #home .play-stage.multiplayer-round--head-to-head { z-index: 20; }
@@ -965,7 +971,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .key-picker-choices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .key-picker-choice.control { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 112px; padding: 8px; justify-content: center; color: var(--color-ink); background: var(--color-canvas); font-size: 18px; }
 .key-signature-staff { display: block; width: 100%; height: 72px; }
-.key-picker-choice[aria-pressed='true'] .key-signature-staff { color: inherit; }
+
 @media (max-width: 600px) {
   .key-picker-choices { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .key-signature-section .range-content-button { gap: 4px; font-size: 16px; }
@@ -1810,4 +1816,27 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   .class-note-round .answer-key-hints, .class-note-round .answer[data-repeat='true'] { display: none; }
   .class-note-round .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px 2px; }
   .class-note-round .answer { min-width: 0; padding-inline: 0; grid-column: var(--answer-compact-column) !important; }
+}
+
+/* Reserve answer rows first. Only one player reads this stage at a time. */
+#home .multiplayer-round--turns .multiplayer-seat { container-type:size }
+@container (min-height: 545px) and (min-width: 320px) {
+  #home .multiplayer-round--turns .multiplayer-panel[data-phase=playing] {
+    --turn-dog:clamp(94px,21cqh,148px);
+  }
+  #home .multiplayer-round--turns .multiplayer-panel[data-phase=playing] > :is(h3,.multiplayer-status,.muted) {
+    padding-inline-end:var(--turn-dog);
+  }
+  #home .multiplayer-round--turns .multiplayer-panel[data-phase=playing] .uno {
+    top:6px; width:var(--turn-dog); height:var(--turn-dog)
+  }
+  #home .multiplayer-round--turns .multiplayer-panel[data-phase=playing] h3 {
+    font-size:clamp(22px,5cqh,32px); font-weight:900; color:var(--color-accent)
+  }
+  #home .multiplayer-round--turns .multiplayer-status {
+    font-size:clamp(16px,3.5cqh,22px); font-weight:800; font-variant-numeric:tabular-nums
+  }
+  #home .multiplayer-round--turns .multiplayer-panel[data-phase=playing] > .muted:not(.keyboard-help) {
+    font-size:16px; margin-bottom:clamp(8px,calc(var(--turn-dog) - 84px),48px)
+  }
 }

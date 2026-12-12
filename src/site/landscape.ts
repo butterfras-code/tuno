@@ -20,6 +20,7 @@ export function mountLandscape(header: HTMLElement) {
   const landing = header.matches('.launcher-heading-row,.launcher-brand');
   const uno = new Image();
   const trooper = new Image();
+  let lastPaint = '';
   const paint = () => {
     const w = sky.clientWidth, total = sky.clientHeight;
     const edge = Math.ceil(header.getBoundingClientRect().bottom - sky.getBoundingClientRect().top);
@@ -28,20 +29,23 @@ export function mountLandscape(header: HTMLElement) {
     // the header controls at their usual height on a short screen.
     const h = landing ? edge : Math.max(edge, Math.min(300, w * .19));
     const scale = Math.min(devicePixelRatio, 2, Math.sqrt(3200000/(w*total)));
+    const theme = getTheme();
+    const key = [theme,w,total,h,scale,uno.naturalWidth,trooper.naturalWidth].join('/');
+    if (key === lastPaint) return;
+    lastPaint = key;
     sky.width = Math.ceil(w * scale);
     sky.height = Math.ceil(total * scale);
     ctx.scale(scale,scale);
-    const theme=getTheme();
     switch (theme) {
       case 'sunny': yard(ctx,w,h,uno,trooper,total); break;
       case 'under': underShed(ctx,w,h,uno,total); break;
       case 'wonderland': blanket(ctx,w,h,uno,total); break;
     }
   };
-  uno.onload = trooper.onload = paint;
+  uno.onload = trooper.onload = () => { lastPaint = ''; paint(); };
   const refresh = () => {
     const theme = getTheme();
-    if (landing) uno.src = {sunny,under,wonderland}[theme];
+    if (landing) { lastPaint = ''; uno.src = {sunny,under,wonderland}[theme]; }
     if (landing && theme === 'sunny' && !trooper.src) trooper.src = trooperPose;
     paint();
   };
@@ -50,5 +54,5 @@ export function mountLandscape(header: HTMLElement) {
   observer.observe(header);
   refresh();
   const unsubscribe = subscribeTheme(refresh);
-  onUnmount(header, () => { observer.disconnect(); unsubscribe(); sky.remove(); });
+  onUnmount(header, () => { uno.onload = trooper.onload = null; observer.disconnect(); unsubscribe(); sky.remove(); });
 }

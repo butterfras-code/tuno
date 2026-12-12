@@ -430,6 +430,7 @@ export function multiplayerView(store: NotesStore) {
     rulesValue = nextRules; completed = new Map(); sessionTreats.clear(); heatIndex = 0;
     players.forEach((p,i) => { p.name = names[i]!; });
     heats = schedule(players.map(p => ({...p,preset:structuredClone(p.preset)})), selectedFormat);
+    round.classList.toggle('multiplayer-round--turns',selectedFormat === 'turns');
     round.classList.toggle('multiplayer-round--head-to-head',selectedFormat === 'head-to-head');
     updateFullscreen();
     setup.hidden = true; result.hidden = true; round.hidden = false;
@@ -449,9 +450,7 @@ export function multiplayerView(store: NotesStore) {
     const note = el('div','multiplayer-note'); note.append(staff);
     const cue = el('strong','multiplayer-cue');
     const intro = el('div','multiplayer-intro');
-    const blankStaff = renderStaff(session.pitch,clefForPitch(session.preset,session.pitch),session.preset.key,session.preset.keyless,store.data.configuration.showKeySignature);
-    blankStaff.querySelectorAll('.notehead,.note-accidental,.ledger').forEach(n=>n.remove()); blankStaff.removeAttribute('aria-label'); blankStaff.setAttribute('aria-hidden','true');
-    intro.append(blankStaff,cue,el('p','muted',player.preset.name));
+    intro.append(cue,el('p','muted',player.preset.name));
     const dog = animatedUno(); dog.pose('wag');
     const lane = { player, session, progress, node: panel, heading, status, stats, announcement, staff, feedback: undefined as unknown as ReturnType<typeof noteEntry>['feedback'], note, intro, cue, dog, answers: undefined as unknown as ReturnType<typeof noteEntry>, keyHelp: el('p','muted keyboard-help'), recorded: false, prompt: '', phase: '', inputSince: 0, tenSeconds: false };
     const movable = supportsMovable(player.preset);
@@ -562,7 +561,7 @@ export function multiplayerView(store: NotesStore) {
       if (phase === 'playing') {
         if (!lane.tenSeconds && s.remainingMs <= 10000) { lane.tenSeconds = true; lane.announcement.textContent = '10 seconds left.'; }
         const identity = `${s.session}:${s.prompt}:${store.data.configuration.showKeySignature ?? false}`;
-        if (lane.prompt !== identity) { lane.prompt = identity; lane.inputSince = performance.now(); lane.staff.replaceChildren(renderStaff(s.pitch,clefForPitch(s.preset,s.pitch),s.preset.key,s.preset.keyless,store.data.configuration.showKeySignature)); }
+        if (lane.prompt !== identity) { lane.prompt = identity; lane.inputSince = performance.now(); lane.staff.replaceChildren(renderStaff(s.pitch,clefForPitch(s.preset,s.pitch),s.preset.key,s.preset.keyless,store.data.configuration.showKeySignature,undefined,undefined,selectedFormat === 'turns' ? 'turn' : 'normal')); }
       }
       if (phase === 'playing') { lane.feedback.mount(lane.staff.querySelector('svg')!); }
       lane.answers.update(s.activePreset,s.token,phase !== 'playing' || s.state !== 'running');

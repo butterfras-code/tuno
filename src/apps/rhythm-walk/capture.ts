@@ -59,12 +59,14 @@ export class Capture {
     if (!this.result && time >= this.plan.captureEnd) this.end('completed', this.plan.captureEnd);
     return this.result;
   }
-  input(action: 'down' | 'up', source: string, time: number, timestampMs: number, repeat = false): void {
+  input(action: 'down' | 'up', source: string, time: number, timestampMs: number, repeat = false): InputEvent {
     this.advance(time);
     const region = time < -this.plan.countIn || this.result ? 'outside' : time < 0 ? 'count-in' : time < this.plan.duration ? 'exercise' : 'tail';
     const reason = region === 'outside' ? 'outside capture' : repeat ? 'keyboard repeat' : action === 'down' && this.owner !== null ? 'already held' : action === 'up' && this.owner !== source ? 'not owner' : undefined;
-    this.events.push({ action, source, time, timestampMs, region, accepted: !reason, ...(reason ? { reason } : {}) });
+    const event = { action, source, time, timestampMs, region, accepted: !reason, ...(reason ? { reason } : {}) } satisfies InputEvent;
+    this.events.push(event);
     if (!reason) this.owner = action === 'down' ? source : null;
+    return event;
   }
   interrupt(reason: string, time: number): AttemptRecord {
     // A completed capture remains completed even if focus is lost during review.

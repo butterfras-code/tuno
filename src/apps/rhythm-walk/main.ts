@@ -111,7 +111,8 @@ const main = el('main', 'rhythm-app'); main.id = 'editor';
 const header = createAppHeader('Uno234', 'Practice rhythm with a friend.');
 header.append(createAreaNavigation('rhythm'));
 const brand = header.querySelector<HTMLElement>('.brand')!;
-const drummer = createDrummer();
+// A static replacement can provide just the element. Motion stays with the illustration.
+const drummer: (HTMLElement & { strike?: () => void; cancel?: () => void }) | null = room ? null : createDrummer();
 const offlineStatus = el('p', 'small'); offlineStatus.id = 'offline-status';
 prepareOffline(offlineStatus, { id: 'rhythm', name: 'Uno234' }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
 const pageTitle = el('h2', 'view-title', 'Practice'); pageTitle.id = 'page-title'; pageTitle.tabIndex = -1;
@@ -178,9 +179,16 @@ const paletteEmpty = el('p', 'palette-empty', 'Select a count box above to enter
 const performanceSetup = el('div', 'performance-setup');
 
 const performance = createPerformance({
+  strike: drummer?.strike,
   follow: (clock, duration) => clock ? workspace.startFollowing(clock, duration) : workspace.stopFollowing(),
   treatBag: feedbackSnapshot,
-  countingFeedback: () => ({ plan: activity.countingPlan, answer: activity.countingAnswer, checked: activity.checkedCountingAnswer, result: activity.countingResult, mode: preferences.mode, navigate: focusProblem }), exercise: () => activity.exercise, preferences, changed: persist,
+  countingFeedback: () => ({ plan: activity.countingPlan, answer: activity.countingAnswer, checked: activity.checkedCountingAnswer, result: activity.countingResult, mode: preferences.mode,
+    navigate: focusProblem, check: evaluateAnswer, next: () => newExercise(), nextIssue: generationIssue(generation),
+    retryPerformance: () => {
+      selectResponsePanel('perform');
+      void performance.start();
+    },
+  }), exercise: () => activity.exercise, preferences, changed: persist,
   busy: active => {
     performing = active; picker.disabled = next.disabled = active;
     settings.setLocked(active);
@@ -190,7 +198,10 @@ const performance = createPerformance({
     updateResponseView();
     if (active) {
       // Settle the entire score/pad into view once, before count-in. Horizontal playback following stays inside the score.
-      passage.scrollIntoView({ block: 'start', behavior: 'instant' });
+      const bounds = playArea.getBoundingClientRect();
+      if (bounds.top < 0 || bounds.bottom > innerHeight) {
+        playArea.scrollIntoView({ block: bounds.height > innerHeight ? 'start' : 'nearest', behavior: 'instant' });
+      }
     }
   },
   decorate: decoratePerformance,
@@ -453,9 +464,9 @@ function updateResponseView() {
   writeResponse.hidden = !writing || performing;
   const showPerformance = responsePanel === 'perform' && !feedbackOpen;
   performance.section.hidden = !showPerformance;
-  if (!room) {
+  if (drummer) {
     const stage = showPerformance && !practiceView.hidden ? performance.pad : brand;
-    if (drummer.parentElement !== stage) stage.prepend(drummer);
+    if (drummer.parentElement !== stage) { drummer.cancel?.(); stage.prepend(drummer); }
   }
   countPalette.hidden = !writing;
   feedbackSnapshot.hidden = !feedbackOpen;

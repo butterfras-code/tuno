@@ -357,9 +357,12 @@ async function run(page,url,label) {
   await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-phone-recovery.png`,fullPage:true});
   await button(page,'Switch to Pass and Play').click();await page.locator('.multiplayer-round h2').filter({hasText:/Turn 1 of 3/}).waitFor();assert.match(await page.locator('.multiplayer-round h2').textContent(),/Turn 1 of 3/);
   await page.setViewportSize({width:360,height:800});
+  await page.clock.runFor(150);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  const ready = await button(page,'Ready').boundingBox();
+  assert.ok(ready && ready.x >= 0 && ready.x + ready.width <= 361 && ready.y + ready.height <= 800);
   await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-phone-turn.png`,fullPage:true});
-  await page.setViewportSize({width:768,height:900});await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-tablet-turn.png`,fullPage:true});
+  await page.setViewportSize({width:768,height:900});await page.clock.runFor(150);await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-tablet-turn.png`,fullPage:true});
   await page.setViewportSize({width:1280,height:900});
   await button(page,'End round').click();assert.equal(await page.locator('.multiplayer-result-row').count(),3);
   await open(page,url);

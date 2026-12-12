@@ -15,7 +15,7 @@ const snare=`<g transform="translate(160 156) rotate(-3)" stroke="${ink}" stroke
  ${repeat(5,i=>`<path d="M${i*26-52} ${-13+Math.sin(i*Math.PI/4)*10}v38" stroke-width="7"/><path d="M${i*26-52} ${-13+Math.sin(i*Math.PI/4)*10}v38" stroke="#ffe7a0"/>`)}
  <path d="M-61-26C-56 1 54 1 61-26V-15C56 11-56 11-61-15Z" fill="#ffb341"/>
  <ellipse cy="-25" rx="61" ry="20" fill="#f7dbb1"/>
- <ellipse cy="-26" rx="54" ry="15" fill="#fff7dc" stroke="#b98460" stroke-width="2"/>
+ <ellipse class="drumhead" cy="-26" rx="54" ry="15" fill="#fff7dc" stroke="#b98460" stroke-width="2"/>
 </g>`;
 const paw=(x:number,y:number,angle:number)=>`<g transform="translate(${x} ${y}) rotate(${angle})" stroke="#170f15" stroke-width="2.5">
  <path fill="url(#coat)" d="M-16-6Q-17-18-1-17Q16-17 17-3C22 9 14 14 9 13Q3 19-5 15Q-15 16-17 7Z"/>
@@ -27,27 +27,64 @@ const arms=`<g stroke="#170f15" stroke-width="3">
  <path fill="#53464a" stroke="none" d="M93 110Q110 91 123 95L108 104L113 103L91 118M201 95Q218 91 231 114L213 103Z"/>
 </g>`;
 const beat=(x:number,y:number,angle:number)=>`<g transform="translate(${x} ${y}) rotate(${angle})" stroke="${ink}" stroke-width="2">
- <path fill="#ffcb75" d="M-22-4L60-2V2L-22 5Q-26 0-22-4"/>
- <ellipse cx="63" rx="6" ry="5" fill="#ffdf96"/>
+ <g class="shaft"><path fill="#ffcb75" d="M-22-4L60-2V2L-22 5Q-26 0-22-4"/>
+ <ellipse cx="63" rx="6" ry="5" fill="#ffdf96"/></g>
 </g>`;
 // The row of toes follows the shaft as the wrist turns.
 const grip=(x:number,y:number,angle:number)=>beat(x,y,angle)+paw(x,y,angle);
-export const drummer=`${arms}${snare}
- <g class="stick-up">${grip(91,97,-120)}</g>
- <g class="stick-down">${grip(228,106,154)}</g>
+const drawingAt = (left:number, right:number, live=false)=>`${arms}${snare}
+ <g class="stick-up">${grip(91,97,left)}</g>
+ <g class="stick-down">${grip(228,106,right)}</g>
  <g class="drum-strike" fill="none" stroke="#fff9c3" stroke-width="4">
- <path d="M157 124L153 117M183 125L189 119M171 119L172 111M52 82Q40 63 44 50M42 88Q33 79 33 70"/>
+ <path d="M157 124L153 117M183 125L189 119M171 119L172 111${live ? "" : "M52 82Q40 63 44 50M42 88Q33 79 33 70"}"/>
  </g>
  <path fill="#46345e" d="M243 29L271 22V52a8 6-20 1 1-4-4V33L247 38V59a8 6-20 1 1-4-4Z"/>
 `;
+
+// Preserve the launcher's single illustrated beat. On the pad both wrists
+// start raised so the tips can strike opposite sides of the drumhead.
+export const drummer = drawingAt(-120,154);
 
 /** Decorative only. Pad input and count-in remain owned by the performance view. */
 export function createDrummer() {
   const holder = document.createElement('span');
   holder.className = 'rhythm-drummer';
   holder.setAttribute('aria-hidden','true');
-  const drawing = dog(drumming,50,2,220,220) + drummer;
-  holder.innerHTML = '<svg viewBox="29 -4 256 218" stroke-linejoin="round" stroke-linecap="round">' +
-    drawing.replaceAll('id="','id="drum-').replaceAll('url(#','url(#drum-').replace('aria-labelledby="welcome-title"', 'aria-labelledby="drum-welcome-title"') + '</svg>';
-  return holder;
+  const drawing = dog(drumming,50,2,220,220) + drawingAt(-92,266,true);
+  holder.innerHTML = '<svg viewBox="0 0 256 218" stroke-linejoin="round" stroke-linecap="round"><g transform="translate(-29 4)">' +
+    drawing.replaceAll('id="','id="drum-').replaceAll('url(#','url(#drum-').replace('aria-labelledby="welcome-title"', 'aria-labelledby="drum-welcome-title"') + '</g></svg>';
+  // Uno faces us. His right paw is on the viewer's left.
+  const impact = holder.querySelector('.drum-strike')!;
+  const hands = [
+    { wrist: holder.querySelector('.stick-up')!, angle:121, x:-19 },
+    { wrist: holder.querySelector('.stick-down')!, angle:-106, x:4 },
+  ];
+  let index = 0;
+  function cancel() {
+    holder.getAnimations({subtree:true}).forEach(animation => animation.cancel());
+    index = 0;
+  }
+  function strike() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !holder.isConnected) return;
+    const { wrist, angle, x } = hands[index]!;
+    index = 1 - index;
+    // Only replace this hand's previous rebound. Never queue delayed strokes.
+    wrist.getAnimations({subtree:true}).forEach(animation => animation.cancel());
+    impact.getAnimations().forEach(animation => animation.cancel());
+    impact.setAttribute('transform', 'translate(' + x + ' 0)');
+    const duration = 185;
+    wrist.querySelector('.shaft')!.animate([
+      {transform:'none'}, {transform:'scaleX(.52)',offset:.14},
+      {transform:'none',offset:.27}, {transform:'scaleX(.52)',offset:.43},
+      {transform:'none'},
+    ],duration);
+    wrist.animate([
+      {transform:'none'},
+      {transform:`rotate(${angle}deg)`, offset:.27, easing:'ease-out'},
+      {transform:`rotate(${angle*.35}deg)`, offset:.62, easing:'ease-in-out'},
+      {transform:'none'},
+    ],duration);
+    impact.animate([{opacity:0},{opacity:1,offset:.27},{opacity:0,offset:.7},{opacity:0}],duration);
+  }
+  return Object.assign(holder, {strike, cancel});
 }
