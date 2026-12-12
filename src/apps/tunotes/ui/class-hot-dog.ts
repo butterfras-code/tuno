@@ -7,7 +7,7 @@ import { resolveSharedPreset } from '../sharing.ts';
 import { selectedPitches } from '../domain/presets.ts';
 import type { GameNotes } from '../arcade-sharing.ts';
 import { answerControls } from './answers.ts';
-import { doghousePractice } from './doghouse.ts';
+import { doghousePractice, relayPractice, personalPracticeInput } from './doghouse.ts';
 import { activityFrame, visibleInViewport } from '../../../shared/ui/activity-frame.ts';
 import { classHotDogProjector } from './class-hot-dog-projector.ts';
 import { renderStaff } from './staff.ts';
@@ -30,7 +30,7 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
   const roster = el('ul', 'class-relay-roster');
   const ready = button('I’m ready', () => room.send('relayReady', {round, range: selection}), true);
   const sound = display ? relayClick(room) : undefined;
-  let practice: ReturnType<typeof doghousePractice> | undefined, practiceKey = '', requested = false;
+  let practice: ReturnType<typeof relayPractice> | undefined, practiceKey = '', requested = false;
   const practiceHost = el('div');
   let sent = -1, acknowledged = '', drawn = -1, anchor = performance.now();
   let displayNow = 0, unlocked = false;
@@ -78,29 +78,45 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     clearTimeout(timer);
     const s = room.state!, mode = s.classMode, r = mode?.relay;
     if (!r || s.round !== round) return;
+    const own = !!s.name && r.active === s.name;
+    const onDeck = !!s.name && s.name === r.next;
+    const live = !mode!.paused && room.connected && !document.hidden;
     const eliminated = s.name && r.doghouse && r.practicing?.[s.name] !== undefined && !r.remaining.includes(s.name);
-    practiceHost.hidden = !eliminated;
-    if (eliminated && preset && s.name) {
-      const key = round + '/' + s.name + '/' + r.practicing[s.name];
+    const waiting = !!(s.name && r.active && !own && !onDeck && !r.championship &&
+      r.remaining.includes(s.name) && (r.phase === 'cue' || r.phase === 'playing'));
+    const range = r.range ?? selection;
+    if ((waiting || eliminated) && preset && range && s.name) {
+      const elimination = r.practicing[s.name];
+      const key = waiting ? 'waiting' : round + '/' + s.name + '/' + elimination;
       if (practiceKey !== key) {
-        practice?.dispose(); practiceKey = key; requested = false;
-        const elimination = r.practicing[s.name];
-        practice = doghousePractice(preset, (r.range ?? selection)!.input, !!(mode?.arcade as {showKeySignature?: boolean})?.showKeySignature, 'tuno:doghouse:' + key, () => {
-          if (!requested && room.connected && !room.state?.classMode?.paused) requested = room.send('relayReenter', {round, elimination});
-        });
+        practice?.dispose();
+        practiceKey = key;
+        requested = false;
+        const signature = !!(mode?.arcade as {showKeySignature?: boolean})?.showKeySignature;
+        practice = waiting
+          ? relayPractice(preset, mode?.rangePolicy === 'personal' ? personalPracticeInput(preset) : range.input, signature)
+          : doghousePractice(preset, range.input, signature, 'tuno:doghouse:' + key, () => {
+              if (!requested && room.connected && !room.state?.classMode?.paused)
+                requested = room.send('relayReenter', {round, elimination});
+            });
         practiceHost.replaceChildren(practice.node);
       }
-      practice?.update(r, s.name, !mode?.paused && room.connected && !document.hidden);
-    } else if (practice) { practice.dispose(); practice = undefined; practiceKey = ''; }
-    frame.context.hidden = !!eliminated;
-    frame.task.hidden = !!eliminated || display;
-    const own = !!s.name && r.active === s.name;
-    const live = !mode!.paused && room.connected && !document.hidden;
+      practice?.update(r, s.name, live);
+    } else if (practice) {
+      // Drop practice listeners and pending input before competitive controls unlock.
+      practice.dispose();
+      practice = undefined;
+      practiceHost.replaceChildren();
+      practiceKey = '';
+    }
+    practiceHost.hidden = !practice;
+    frame.secondary.hidden = waiting;
+    frame.context.hidden = !!practice;
+    frame.task.hidden = !!practice || display;
     const ack = r.turn + '/' + r.phase;
     const elapsed = now() - (r.opens ?? Infinity);
     const left = Math.max(0, 4 - Math.floor(elapsed * r.bpm / 60000));
     const playing = live && r.phase === 'playing' && elapsed >= 0 && left > 0;
-    const onDeck = !!s.name && s.name === r.next;
     // Wake only when the visible count changes. Room events handle early handoffs.
     if (live && r.phase === 'playing' && r.opens && (own || onDeck || display) && left > 0) {
       const nextBeat = elapsed < 0 ? r.opens : r.opens + (5 - left) * 60000 / r.bpm;
@@ -123,7 +139,7 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     fitWarning.textContent = r.confirmed && r.phase === 'playing'
       ? 'Small view: scroll to reach the note and answers. The turn clock keeps running.'
       : 'Small view: scroll for all content. Your turn waits until the note and answers are visible together; zoom out or use a larger window to play.';
-    fitWarning.hidden = display || !!eliminated;
+    fitWarning.hidden = display || !!practice;
     const showTask = own && !!r.note && ['cue','playing'].includes(r.phase) && !mode!.paused;
     staff.hidden = !showTask;
     controls.node.style.visibility = showTask ? '' : 'hidden';
