@@ -191,3 +191,6 @@ html[data-theme=under] .launcher-cards .story .launcher-arrow{color:#172e26}
 @media(min-width:510px) and (max-width:700px){
  .launcher-cards .story{grid-template-columns:148px minmax(0,1fr) 32px}
 }
+
+/* Keep the full illustration visible even on narrow launcher cards. */
+main:has(.community-heading) .story .art img { object-fit: contain; padding: 8px; box-sizing: border-box }

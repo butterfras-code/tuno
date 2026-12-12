@@ -2,6 +2,9 @@
   "name": "tuno-classroom",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "wrangler dev --assets ../dist/hosted" },
+  "scripts": {
+    "dev": "wrangler dev --assets ../dist/hosted",
+    "dev:community": "wrangler dev --config wrangler.community.jsonc"
+  },
   "devDependencies": { "wrangler": "4.171.1" }
 }
