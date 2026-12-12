@@ -874,7 +874,7 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 .rhythm-settings .counting-save .setting-hint { flex: 0 1 auto; font-size: 12px; }
 .rhythm-settings .counting-save .setting-hint:empty { display: none; }
 @media (max-width: 760px) {
-  main.rhythm-app[data-view='settings'] { padding-top: 8px; }
+  main.rhythm-app[data-view='settings'] { padding-block: 8px; }
   .rhythm-app[data-view='settings'] .app-header { margin-bottom: 8px; }
   .rhythm-app[data-view='settings'] .activity-surface { padding: 8px; }
   .rhythm-app[data-view='settings'] .activity-toolbar { margin-bottom: 4px; }

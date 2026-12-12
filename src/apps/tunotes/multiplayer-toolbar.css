@@ -2,7 +2,7 @@
 .multiplayer-setup .practice-layout .activity-setup-toolbar .multiplayer-roster-section { display: block; grid-column: 1 / -1; grid-row: 1; min-width: 0; overflow: visible; }
 .multiplayer-setup .practice-layout .activity-setup-toolbar #multiplayer-notes-tab { grid-row: 2; }
 .multiplayer-setup .practice-layout .activity-setup-toolbar .multiplayer-copy-all { grid-row: 3; }
-.multiplayer-setup .practice-layout .activity-setup-toolbar .multiplayer-start { grid-row: 2 / 4; }
+.multiplayer-setup .practice-layout .activity-setup-toolbar .multiplayer-start { grid-row: 2 / 4; white-space: normal; }
 .multiplayer-setup .activity-setup-toolbar .multiplayer-roster { width: 100%; max-width: none; }
 .multiplayer-setup .activity-setup-toolbar .multiplayer-roster .control { width: auto; min-height: 44px; padding: 0 6px; }
 .multiplayer-setup .activity-setup-toolbar .multiplayer-roster .multiplayer-player-tab { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: 8px; }

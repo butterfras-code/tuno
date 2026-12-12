@@ -37,11 +37,15 @@ try {
     assert.equal(await page.locator('.passage-scroll').evaluate(el => el.scrollLeft), 0, 'Count-in resets to beginning');
     await page.evaluate(() => {
       window.followSamples = [];
-      window.followTimer = setInterval(() => {
+      // Sample the rendered score and its transport clock in the same frame.
+      // A wall timer can fire twice around a single delayed paint.
+      const sample = () => {
         const scroll = document.querySelector('.passage-scroll');
         const pad = document.querySelector('.pad').getBoundingClientRect();
-        window.followSamples.push({ t: performance.now(), x: scroll.scrollLeft, page: scrollY, pad: pad.top, overview: parseFloat(document.querySelector('.rhythm-overview-window').style.left), expected: 100 * scroll.scrollLeft / scroll.scrollWidth });
-      }, 50);
+        window.followSamples.push({ t: window.followAudio.currentTime * 1000, x: scroll.scrollLeft, page: scrollY, pad: pad.top, overview: parseFloat(document.querySelector('.rhythm-overview-window').style.left), expected: 100 * scroll.scrollLeft / scroll.scrollWidth });
+        window.followTimer = requestAnimationFrame(sample);
+      };
+      window.followTimer = requestAnimationFrame(sample);
     });
     if (fixture === 'dense-sixteenths') {
       const pad = await page.getByRole('button', { name: 'Performance pad', exact: true }).boundingBox();
@@ -51,7 +55,7 @@ try {
       }
     }
     await page.waitForFunction(() => !document.querySelector('.tap-response').classList.contains('active'), null, { timeout: 15000 });
-    const samples = await page.evaluate(() => { clearInterval(window.followTimer); return window.followSamples; });
+    const samples = await page.evaluate(() => { cancelAnimationFrame(window.followTimer); return window.followSamples; });
     assert.ok(samples.length > 20);
     if (fixture === 'dense-sixteenths') {
       // Four equal 4/4 bars at 180 BPM: barline whitespace must not produce

@@ -4,14 +4,15 @@ body:has(.sweeper) .theme-garland { display: none; }
 .sweeper {
   --min-cell: 28px;
   --board-max-h: clamp(220px, calc(100svh - 216px), 620px);
-  display: grid; grid-template-columns: minmax(210px, 260px) minmax(0, 1fr);
+  /* Wrap intrinsically when page zoom and container queries disagree. */
+  display: flex; flex-wrap: wrap;
   gap: clamp(12px, 2.5vw, 32px); align-items: start;
 }
 .sweeper[data-size="Large"] { --min-cell: 36px; }
 .sweeper-tools, .sweeper-play, .sweeper-key {
   padding: 16px; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-card);
 }
-.sweeper-tools { padding: 14px; }
+.sweeper-tools { flex: 1 1 260px; min-width: 0; padding: 14px; }
 .sweeper-heading { display: flex; align-items: center; gap: 12px; }
 .sweeper-heading .arcade-artwork { width: 52px; padding: 8px; margin: 0; }
 .sweeper h2 { margin: 0; font: 750 22px/1.18 var(--font-heading); }
@@ -19,7 +20,7 @@ body:has(.sweeper) .theme-garland { display: none; }
 .sweeper-settings .field { display: grid; gap: 2px; }
 .sweeper .field-label { font-size: 14px; }
 .sweeper .control { min-height: 48px; padding: 6px 12px; font-size: 16px; font-weight: 700; }
-.sweeper-play { min-width: 0; container-type: inline-size; padding: 12px 16px; }
+.sweeper-play { flex: 1000 1 390px; min-width: 0; container-type: inline-size; padding: 12px 16px; }
 .sweeper-stats, .sweeper-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .sweeper-stats { color: var(--color-teal); font: 750 18px var(--font-heading); font-variant-numeric: tabular-nums; }
 .sweeper-toolbar { position: relative; margin: 6px 0 8px; }
@@ -115,6 +116,7 @@ html[data-theme=wonderland] .sweeper-cell[data-state=covered]::before { backgrou
   .sweeper-settings select.control { width: 100%; min-width: 0; }
   .sweeper-settings .control { min-width: 0; line-height: 1.15; }
   .sweeper-play { width: 100%; padding: 8px; }
+  .sweeper-tools, .sweeper-play { flex: none; }
   .sweeper-toolbar { margin: 6px 0 8px; }
   .sweeper .field-label { font-size: 12px; }
   .sweeper .control { font-size: 14px; padding-inline: 8px; }
