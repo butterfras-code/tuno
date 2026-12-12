@@ -28,7 +28,7 @@ try {
   const startBtn = page.getByRole('button', { name: 'Start game' });
   await startBtn.waitFor();
 
-  assert.equal(await page.locator('.yard-result .uno-rest .uno-window-sky').count(), 1);
+  assert(await page.locator('.yard-result .notes-dog > img').evaluate(img => img.complete && img.naturalWidth > 0));
 
   // Verify Mic is hidden in input configuration popover.
   await page.getByRole('button', { name: /Input method:/ }).click();

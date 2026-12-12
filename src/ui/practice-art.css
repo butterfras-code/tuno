@@ -40,11 +40,6 @@ html:not([data-theme=sunny]) #app .suite-header .tagline{color:#ffdc93}
 #app .lane-tick{background:var(--color-muted)}
 #app .lane-tick span{font-weight:800}
 #app .pitch-marker{filter:drop-shadow(0 2px 1px #37221355)}
-#app .piano{background:#322e2c;border-radius:14px}
-#app .piano-key:not([aria-pressed=true]){font-weight:850}
-#app .piano-key--white:not([aria-pressed=true]){background:linear-gradient(#e5d9bd,#fffdf3 24%);color:#443d35;box-shadow:inset 0 -5px #d7c9ab}
-#app .piano-key--black:not([aria-pressed=true]){background:linear-gradient(#171d1d,#334642);color:#fffbee;box-shadow:inset 0 -6px #121918,0 3px 4px #231b1244}
-#app .piano-key[aria-pressed=true]{color:#253128;background:var(--cta);box-shadow:inset 0 -3px #ca8e31}
 #app .tool-strip{margin-top:18px}
 @media(min-width:701px){
  #app .practice-navigation a.control{flex-direction:row;gap:9px;font-size:17px}

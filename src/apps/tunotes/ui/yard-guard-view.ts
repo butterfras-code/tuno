@@ -7,7 +7,7 @@ import { movableReady } from '../domain/solfege.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import { endRun } from './end-run.ts';
 import { el } from '../../../shared/ui/components.ts';
-import { animatedUno } from '../../../shared/ui/uno.ts';
+import { animatedUno } from './notes-uno.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { noteFrequency, writtenToConcert } from '../../../music/pitch.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';

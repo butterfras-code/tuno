@@ -4,7 +4,7 @@ import { endRun } from './end-run.ts';
 import { createMicrophoneCapture } from '../../../shared/audio/microphone.ts';
 import { scheduleClick } from '../../../shared/audio/click.ts';
 import { button, el } from '../../../shared/ui/components.ts';
-import { animatedUno } from '../../../shared/ui/uno.ts';
+import { animatedUno } from './notes-uno.ts';
 import { tempoBadge } from '../../../shared/ui/tempo-badge.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { clefForPitch, instruments } from '../domain/presets.ts';

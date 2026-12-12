@@ -32,12 +32,12 @@ if (arcade) {
   brand.append(back);
   brand.append(el('h1', '', 'Play Time'), el('p', '', 'Uno’s musical arcade'));
   const cardsByGame = {
-    'memory': { description: 'Read, Remember, and Repeat the sequence to earn treats!', art: 'memory' },
-    'hot-dog': { description: '2–8 players · Take turns reading notes before the beat runs out.', art: 'hot-dog' },
-    'yard-guard': { description: 'Read notes to power up Uno’s bark and guard the yard!', art: 'yard-guard' },
+    'memory': { description: 'Read, remember, and repeat the notes in order!', art: 'memory' },
+    'hot-dog': { description: '2–8 players · Read your note in four beats!', art: 'hot-dog' },
+    'yard-guard': { description: 'Read notes to power up Uno’s bark and protect the yard!', art: 'yard-guard' },
     'mutt-merge': { description: 'Slide matching notes together to make a double whole.', art: 'double-whole' },
-    'yard-sweeper': { description: 'Watch your step! Read musical rhythms to find hidden surprises and help Uno clear the yard.', art: 'yard-sweeper' },
-    'rhythm-craft': { description: 'Read Uno’s rhythm blueprint and build the matching notation.', art: 'rhythm-craft' },
+    'yard-sweeper': { description: 'Read rhythms to find hidden surprises and clear the yard.', art: 'yard-sweeper' },
+    'rhythm-craft': { description: 'Read Uno’s blueprint and build the matching rhythm.', art: 'rhythm-craft' },
   } as const satisfies Record<ArcadeActivity, { description: string; art: Parameters<typeof createArcadeArtwork>[0] }>;
   for (const id of Object.keys(cardsByGame) as ArcadeActivity[]) {
     const { name, path } = arcadeActivities[id];

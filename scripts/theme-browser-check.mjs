@@ -34,6 +34,20 @@ try {
   await page.goto(origin+'/arcade/?theme=sunny');
   assert.equal(await theme(page),'sunny');
   assert.equal(await page.evaluate(()=>localStorage.getItem('tuno.theme.v1')),'under');
+  const badges = page.locator('.launcher-card .arcade-artwork');
+  const badgeSources = () => badges.evaluateAll(images => Promise.all(images.map(async image => {
+    await image.decode();
+    return image.currentSrc;
+  })));
+  const sunnyBadges = await badgeSources();
+  assert.equal(new Set(sunnyBadges).size, 6, 'Each game has a distinct badge');
+  await toggle.click();
+  await choices.nth(2).click();
+  const holidayBadges = await badgeSources();
+  assert.equal(holidayBadges.length, 6);
+  assert.ok(holidayBadges.every((src, i) => src !== sunnyBadges[i]), 'All badges switch to seasonal art');
+  await toggle.click();
+  await choices.nth(1).click();
   await page.goto(origin);
   await toggle.click();
   await page.locator('.appearance-picker input').check();
@@ -80,7 +94,7 @@ try {
           return r.x>=-1 && r.right<=innerWidth+1 && r.height>=44;
         })),tag+' footer targets');
         const practice=['/tune/','/tone/','/tempo/'].includes(route);
-        if(practice||route==='/'||route==='/arcade/'){
+        if(practice||route==='/notes/'||route==='/'||route==='/arcade/'){
           const scene=p.locator('body > canvas.landscape');
           assert(await scene.evaluate(n=>n.width>0 && n.height>0 &&
             n.clientWidth===document.documentElement.clientWidth && n.clientHeight>=innerHeight-1 &&

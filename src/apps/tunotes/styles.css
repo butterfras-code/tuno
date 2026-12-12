@@ -69,8 +69,6 @@ select.control { max-width: 100%; }
   .practice-view { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .practice-view .uno { width: 120px; height: 120px; justify-self: center; }
 }
-.practice-view .uno[data-pose='rest'].uno-looking .uno-rest { transform: rotate(-3deg); }
-@media (prefers-reduced-motion: reduce) { .practice-view .uno .uno-rest { transform: none !important; } }
 .setting { display: flex; flex-direction: column; gap: 4px; margin: 12px 0; min-width: 0; }
 fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var(--radius-card); margin: 16px 0; }
 .preset-preview { max-width: 360px; }
@@ -243,7 +241,6 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 @media (prefers-reduced-motion: reduce) { .preview-toy { display: none; } }
 .practice-view.previewing { grid-template-columns: minmax(0, 1fr); }
 /* The introduction catches its own toy, not the practice reward bone. */
-.note-preview .uno-reward { display: none; }
 
 /* Match tUno's brand, navigation and primary controls. */
 .app-header, .brand { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
@@ -1096,8 +1093,6 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 
 /* Session rewards and compact, responsive player scorecards. */
 .result-reward { text-align: center; }
-.result-uno[data-pose='rest'] { background: url('../../assets/uno-window.svg') center / contain no-repeat; }
-html[data-theme='wonderland'] .result-uno[data-pose='rest'] { background-image: url('../../assets/uno-window-wonderland.svg'); }
 .result-uno { display: block; width: min(100%,280px); aspect-ratio: 1; object-fit: contain; margin: 0 auto; }
 .result-treats { margin: 0 0 16px; font-weight: 700; color: var(--color-accent); }
 .practice-result-overview { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; gap: 24px; max-width: 760px; margin: 8px 0 20px; }
@@ -1751,7 +1746,6 @@ html[data-theme='wonderland'] .result-uno[data-pose='rest'] { background-image: 
 }
 
 .notes-home .arcade-artwork {
-  --arcade-artwork-padding: min(7%, 1rem);
   width: 100%;
   height: auto;
   margin-inline: auto;

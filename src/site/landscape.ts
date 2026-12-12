@@ -1,5 +1,4 @@
 import './landscape.css';
-import { ground } from './ground.ts';
 import sunny from '../assets/character/uno-basking.svg';
 import under from '../assets/character/uno-resting.svg';
 import wonderland from '../assets/character/uno-sleeping.svg';
@@ -33,10 +32,9 @@ export function mountLandscape(header: HTMLElement) {
     sky.height = Math.ceil(total * scale);
     ctx.scale(scale,scale);
     const theme=getTheme();
-    if(theme!=='wonderland') ground(ctx,w,h,total,theme==='under');
     switch (theme) {
-      case 'sunny': yard(ctx,w,h,uno,trooper); break;
-      case 'under': underShed(ctx,w,h,uno); break;
+      case 'sunny': yard(ctx,w,h,uno,trooper,total); break;
+      case 'under': underShed(ctx,w,h,uno,total); break;
       case 'wonderland': blanket(ctx,w,h,uno,total); break;
     }
   };

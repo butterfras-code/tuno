@@ -16,7 +16,7 @@ The query selects the initial scene for that page without saving it. Use **Appea
 
 ## What makes it feel like Uno
 
-- Uno is a black pit–Lab mix. Preserve the broad brow, folded ears, expressive amber eyes, tapered grey muzzle, small white chest blaze, red collar and small pale spot near the tail tip. Check the [reference photos](uno-reference/) and the [six reusable SVGs](../../src/assets/character/). Keep the same dog across tasks. Let him participate, with paws around the controller or playing the drum.
+- Uno is a black pit–Lab mix. Preserve the broad brow, folded ears, expressive amber eyes, tapered grey muzzle, small white chest blaze, red collar and small pale spot near the tail tip. Check the [reference photos](uno-reference/) and the [six reusable SVGs](../../src/assets/character/). Keep the same dog across tasks. Let him participate. On the launcher he offers the controller in his mouth and turns his paws with the drumsticks.
 - Use warm, layered shapes with directional shadows, restrained texture and clear silhouettes. Keep the fur dimensional without posterizing a photo. Avoid glossy fantasy lighting, conspicuous brushwork or exaggerated mascot eyes. Favor broadleaf oak canopies, dappled light and depth. The blue building is the house. The shed is pale.
 - Sunny Yard puts Uno in a warm pool of light with Trooper farther back. Under the Shed looks outward from cool dirt past concrete blocks, joists, roots and sparse grass into a bright daytime yard. Preserve the sunlit opening even with dark controls. Christmas Blanket wraps Uno in plaid by a window. Keep text and notation on quiet surfaces.
 - Carry the setting around the whole practice surface. The launcher has the scene dogs. Inside practice, leave the background dogs out so the interactive Uno owns the student’s attention. Keep controls reachable on a short Chromebook.
@@ -26,10 +26,21 @@ The query selects the initial scene for that page without saving it. Use **Appea
 | Concern | Source and boundaries |
 | --- | --- |
 | Full-page scenes | [Landscape](../../src/site/landscape.ts) mounts a decorative canvas on the body, observes header and page sizing, and cleans up with the header. [Yard](../../src/site/yard.ts), [shed](../../src/site/under.ts), [ground](../../src/site/ground.ts) and [blanket](../../src/site/blanket.ts) use repeatable geometry. Keep scenery independent of the audio loop. Preserve the pixel budget and pointer transparency. |
-| Launcher and Arcade | [Launcher](../../src/site/main.ts) uses [four illustrated cards](../../src/site/scenes.ts) and [launcher CSS](../../src/site/yard.css). Arcade shares the landscape and retains its game-specific art. |
+| Launcher and Arcade | [Launcher](../../src/site/main.ts) uses [four illustrated cards](../../src/site/scenes.ts) and [launcher CSS](../../src/site/yard.css). Arcade shares the landscape. Its [badge drawings](../../src/shared/ui/arcade-badges.ts) reuse Uno’s welcome and expectant poses inside [shared game artwork](../../src/shared/ui/arcade-artwork.ts). Keep changes to expression local to the badge so the practice animations keep their original poses. |
 | Practice shell | [App](../../src/ui/app.ts), [practice CSS](../../src/ui/practice-art.css) and [motion styles](../../src/styles.css). Tuner, keyboard and metronome share one mounted store. Changing appearance must leave audio running. |
 | Tuner | [Feedback](../../src/practice/feedback.ts) owns evidence, timing and rearming. [Uno](../../src/ui/uno.ts) builds the expectant pose. [Sit pretty](../../src/ui/sit-pretty.ts) and [motion](../../src/ui/tuner-motion.ts) use matching SVG path commands. Preserve path order and element IDs when editing. Start an interrupted transition from the current lift. |
-| Metronome | [Audio controller](../../src/audio/controller.ts) supplies beat index, phase and accent from scheduled audio. [Pet tempo](../../src/ui/pet-tempo.ts) owns gestures. [Beat dog](../../src/ui/beat-dog.ts) owns the articulated welcome SVG. Preserve separate head, eyes, muzzle, ears and tail groups. Other games still use the [shared Uno](../../src/shared/ui/uno.ts). |
+| Metronome | [Audio controller](../../src/audio/controller.ts) supplies beat index, phase and accent from scheduled audio. [Pet tempo](../../src/ui/pet-tempo.ts) owns gestures. [Beat dog](../../src/ui/beat-dog.ts) owns the articulated welcome SVG. Preserve separate head, eyes, muzzle, ears and tail groups. |
+| tuNotes | [Appearance](../../src/apps/tunotes/appearance.css) frames practice, range selection, results and the five game routes. [Notes Uno](../../src/apps/tunotes/ui/notes-uno.ts) reuses the tuner drawing with separate SVG IDs per lane. Keep nods on the inner gesture group so they do not change the head pivot. The 450 ms reward starts at the score. The preview flies its own toy instead. [Yard Guard](../../src/apps/tunotes/ui/yard-guard-dog.ts) uses the transformed muzzle for barks. |
+
+## Environmental review
+
+Use the header height as the scale for the entire painting. Pass the full canvas height to each scene and convert it to that same coordinate system. The [drawing helpers](../../src/site/environment.ts) use seeded geometry. Avoid starting another texture at the bottom of the header. Keep the existing pixel budget and repaint on size or appearance changes only.
+
+- **Under the Shed** — Follow the beam ends down the cropped concrete piers to their contact shadows. The center pier shelters the title on wider screens. On a phone the opening stays clear behind the compact wordmark. Daylight travels from the yard across the dirt.
+- **Sunny Yard** — The meadow starts at the fence. Look for a continuous change in grass scale through the former header boundary, with clusters of light and shade, bare ground and small flowers. Keep the pale shed on the left and blue house on the right.
+- **Christmas Blanket** — The oak, fence and distant lights belong outside the window. Both directions of the tartan follow the same folds. Check the weave at actual size, especially on tall screens.
+
+Compare 1366 × 650, 1920 × 1080 and 390 × 844. In the browser inspector, temporarily hide the main element with `visibility: hidden` to review the landscape without changing its measurements. The launcher and Arcade keep their existing dogs. Check a playing metronome through an appearance switch with no dog in the background.
 
 ## Review before extending
 
@@ -46,8 +57,12 @@ node scripts/viewport-browser-check.mjs
 
 Inspect screenshots in `dist/validation/`. The animation test injects synthetic microphone input and checks hosted and cached pages. Record device testing separately. Follow the [release process](../releasing.md) before production.
 
+For tuNotes, compare [Sunny Yard](http://127.0.0.1:5173/notes/?theme=sunny), [Under the Shed](http://127.0.0.1:5173/notes/?theme=under) and [Christmas Blanket](http://127.0.0.1:5173/notes/?theme=wonderland). Check Choose Notes, the preview catch, a Challenge streak and both multiplayer lanes. Run the [range picker](../../scripts/notes-range-picker-browser-check.mjs), [adaptive preview](../../scripts/notes-adaptive-browser-check.mjs), [viewport](../../scripts/notes-viewport-browser-check.mjs) and [results](../../scripts/notes-results-browser-check.mjs) checks with Node.
+
 ## Continue from here
 
-The first integrated pass covers the launcher and tUno. Shared colors and some artwork also reach the rest of the suite. Suggested next review is the Arcade badges, tuNotes entry and range picker, then Uno234 and in-game feedback. Inventory each interaction before replacing an illustration. Keep shared game behavior and class flows intact. Check everyday use with a real instrument and touch input when available.
+The integrated pass covers the launcher, tUno and tuNotes. The Arcade badge performances, double outlines and short game descriptions are approved. Keep the title and description centered together beside each badge on phones and wide screens. Compare [Sunny Yard](http://127.0.0.1:5173/arcade/?theme=sunny), [Under the Shed](http://127.0.0.1:5173/arcade/?theme=under) and [Christmas Blanket](http://127.0.0.1:5173/arcade/?theme=wonderland). Check the double rims, gaze and silhouettes at actual phone and Chromebook sizes, then check the shared art in game setup, the Rhythm Craft workspace and the Hot Dog projector. Uno Says scores sequence length. Hot Dog allows four beats per turn.
+
+Review the continuous landscapes and card spacing before considering any further card decoration. Keep any proposed Arcade hero poses separate for review before replacing the current art. Preserve the landing poses. Later passes cover Uno234 and the remaining pack illustrations. Inventory each interaction before replacing an illustration. Keep shared game behavior and class flows intact. Check everyday use with a real instrument and touch input when available.
 
 Keep the design Workshop on `design/studio` separate from student builds. The feature branch contains the runtime art and code. Avoid importing Workshop routes, tooling or private review files. For a new thread, start with this document and the current branch diff against `origin/dev`. Review the running screens before proposing another art pass.

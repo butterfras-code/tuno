@@ -1,6 +1,6 @@
 import { previewPitches } from '../engine/preview.ts';
 import { el } from '../../../shared/ui/components.ts';
-import { animatedUno } from '../../../shared/ui/uno.ts';
+import { animatedUno } from './notes-uno.ts';
 import { spelling } from '../domain/notation.ts';
 import { clefForPitch } from '../domain/presets.ts';
 import type { Preset } from '../domain/presets.ts';
@@ -91,7 +91,7 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
     if (media.matches) { caught(); return; }
     const origin = toy.getBoundingClientRect();
     flight?.cancel();
-    dog.node.append(toy); toy.style.left = '52%'; toy.style.top = '42%'; toy.hidden = false;
+    dog.node.append(toy); toy.style.left = '34%'; toy.style.top = '20%'; toy.hidden = false;
     const target = toy.getBoundingClientRect(), scale = dog.node.getBoundingClientRect().width / dog.node.offsetWidth || 1;
     const dx = (origin.left-target.left)/scale, dy = (origin.top-target.top)/scale;
     dog.pose('catch');

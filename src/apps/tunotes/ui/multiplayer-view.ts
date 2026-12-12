@@ -10,7 +10,7 @@ import headToHeadIcon from '../../../assets/uno-head-to-head.svg';
 import sideBySideIcon from '../../../assets/uno-side-by-side.svg';
 import passAndPlayIcon from '../../../assets/uno-pass-and-play.svg';
 import { el } from '../../../shared/ui/components.ts';
-import { animatedUno } from '../../../shared/ui/uno.ts';
+import { animatedUno } from './notes-uno.ts';
 import { defaultPreset, fingerprint, clefForPitch, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset } from '../domain/presets.ts';
 import { Challenge, describeRules } from '../engine/challenge.ts';
@@ -557,7 +557,6 @@ export function multiplayerView(store: NotesStore) {
         lane.phase = phase; lane.inputSince = performance.now();
         lane.announcement.textContent = phase === 'playing' ? `${displayNames(players).get(lane.player.id)}: Go!` : phase === 'paused' ? 'Paused. Resume when ready.' : phase === 'finished' ? 'Finished.' : phase === 'ready' ? 'Ready when you are.' : '';
         lane.dog.pose(phase === 'playing' ? lane.progress.pose : phase === 'finished' ? 'happy' : phase === 'paused' ? 'rest' : 'wag');
-        lane.dog.tail(0,phase === 'ready' || phase === 'countdown');
         lane.answers.reset();
       }
       if (phase === 'playing') {

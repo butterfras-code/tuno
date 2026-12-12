@@ -58,16 +58,18 @@ const beat=(x:number,y:number,angle:number)=>`<g transform="translate(${x} ${y})
  <path fill="#ffcb75" d="M-22-4L60-2V2L-22 5Q-26 0-22-4"/>
  <ellipse cx="63" rx="6" ry="5" fill="#ffdf96"/>
 </g>`;
+// The row of toes follows the shaft as the wrist turns.
+const grip=(x:number,y:number,angle:number)=>beat(x,y,angle)+paw(x,y,angle);
 const drummer=`${arms}${snare}
- ${beat(91,97,-120)}${paw(94,99,-23)}
- ${beat(228,106,154)}${paw(227,106,25)}
+ ${grip(91,97,-120)}
+ ${grip(228,106,154)}
  <g fill="none" stroke="#fff9c3" stroke-width="4">
  <path d="M157 124L153 117M183 125L189 119M171 119L172 111M52 82Q40 63 44 50M42 88Q33 79 33 70"/>
  </g>
  <path fill="#46345e" d="M243 29L271 22V52a8 6-20 1 1-4-4V33L247 38V59a8 6-20 1 1-4-4Z"/>
 `;
-const pad=`${arms}
- <g transform="translate(161 148) rotate(-6)" stroke="#211924" stroke-width="3">
+// Place the controller between the lower jaw and muzzle in head coordinates.
+const pad=`<g transform="translate(14 269) scale(4.25)" stroke="#211924" stroke-width="3">
  <path fill="#193154" d="M-83-9Q-77-42-44-32L37-32Q72-44 81-12L91 22C97 52 69 61 53 39L37 21H-37L-57 44Q-72 58-86 44Q-95 35-90 15Z"/>
  <path fill="#357b9e" d="M-82-15Q-73-45-42-36Q0-30 41-36Q73-45 81-15L89 19Q91 44 71 42Q63 43 35 14H-36L-59 37Q-85 54-90 26Z"/>
  <path fill="#67bfca" stroke="none" d="M-83 6Q-78-38-52-35Q3-26 54-35Q70-34 77-17Q66-29 54-27L22-23L17-14H-18L-26-23Q-78-36-83 6"/>
@@ -75,16 +77,19 @@ const pad=`${arms}
  <circle cx="49" cy="-12" r="9" fill="#ff6354"/><circle cx="37" cy="0" r="9" fill="#ffd04b"/>
  <path d="M46-15l2-1M34-3l2-1" stroke="#fff9cb"/>
  <path d="M-9-3h4M5-3h4" stroke-width="5"/>
- </g>
- ${paw(94,147,22)}${paw(231,121,-18)}
- <path d="M247 99l14-10M251 108l17-2M64 115l-9-11M56 123l-12-5" stroke="#fff7bb" stroke-width="5"/>
+ </g>`;
+const drumming=welcome.replace('id="forelegs"','id="forelegs" display="none"')
+ .replace('id="haunches"','id="haunches" display="none"').replace('rotate(-10)','rotate(11)');
+const offering=welcome.replace('rotate(-10)','rotate(-9)').replace('<g id="muzzle"',pad+'<g id="muzzle"');
+const glints=`
+ <path d="M251 78l12-11M255 87l17-3M76 108l-9-11M70 117l-13-4" stroke="#fff7bb" stroke-width="5"/>
 `;
 type Scene=[string,string,string,[number,number,number,number],string,string,string,string,string];
 const studies:Scene[]=[
  ['tune','Uno listening beside a tuning dial',welcome,[126,21,173,170],dial,'#7ecfc5','#ffe9a8','#457b60','#254e47'],
  ['notes','Uno reading from a music stand',expectant,[159,30,134,160],music,'#fda671','#ffe5b2','#cd6c44','#853d32'],
- ['rhythm','Uno playing a snare drum',welcome,[50,2,220,220],drummer,'#aaa4e1','#ffdfcc','#8076ad','#493e74'],
- ['arcade','Uno holding a game controller',welcome,[50,2,220,220],pad,'#ffbd4e','#fff098','#cb7435','#793e33']
+ ['rhythm','Uno playing a snare drum',drumming,[50,2,220,220],drummer,'#aaa4e1','#ffdfcc','#8076ad','#493e74'],
+ ['arcade','Uno offering a game controller in his mouth',offering,[64,1,192,192],glints,'#ffbd4e','#fff098','#cb7435','#793e33']
 ];
 function scene([,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,compact=false){
  const sun=80+index*41;
@@ -105,7 +110,7 @@ function scene([,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,comp
  <path d="M0 169Q90 142 224 172L320 158V204H0Z" fill="${light}" opacity=".34"/>
  ${compact?`<path fill="${mid}" d="M0 204H320V262H0Z"/><path fill="${light}" opacity=".34" d="M0 204H320V240Q158 199 0 240Z"/><path fill="${near}" d="M0 198Q110 253 136 247Q260 229 320 197V262H0Z"/>`:''}
  <ellipse cx="160" cy="176" rx="135" ry="12" fill="${near}" opacity=".2"/>
- ${index<2?prop+dog(pose,...box):dog(pose.replace('id="forelegs"','id="forelegs" display="none"').replace('id="haunches"','id="haunches" display="none"').replace('rotate(-10)',index===2?'rotate(11)':'rotate(-13)'),...box)+prop}
+ ${index<2?prop+dog(pose,...box):dog(pose,...box)+prop}
  ${[false,true].map(mirror=>`<g transform="${mirror?'translate(320) scale(-1 1)':''}">
  <path d="M0 203V141Q20 149 20 172Q34 154 52 165L36 188Q67 178 79 204Z" fill="${mid}"/>
  <path d="M0 213V162Q18 171 21 194Q38 169 52 176L34 202Q69 187 94 205Z" fill="${near}"/>

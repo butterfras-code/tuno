@@ -20,6 +20,7 @@ import './styles.css';
 import './workspace.css';
 import './mode-selectors.css';
 import './multiplayer-toolbar.css';
+import { mountLandscape } from '../../site/landscape.ts';
 import './appearance.css';
 import { el } from '../../shared/ui/components.ts';
 import { hotDogView } from './ui/hot-dog-view.ts';
@@ -220,6 +221,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     });
     home.replaceChildren(header, game.node, footer);
     root.append(home);
+    mountLandscape(header);
     return cleanup(game.dispose);
   }
   const header = createAppHeader('tuNotes', 'Read Notes with a friend.');
@@ -292,6 +294,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     else { if (value.mode === 'challenge') links[1]!.click(); practice.loadActivity(value); }
   }
   root.append(home);
+  mountLandscape(header);
   const stopFitting = playSurface(home,practice.options);
   return cleanup(() => {
     stopFitting(); document.removeEventListener('fullscreenchange',updateFullscreen);

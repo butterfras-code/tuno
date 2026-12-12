@@ -39,8 +39,6 @@ main>.launcher-brand p{align-self:start}
 
 .art{position:relative;isolation:isolate;width:min(100%,clamp(132px,23vh,194px));aspect-ratio:1;display:grid;place-items:center;margin-bottom:14px}
 .launcher-card .art img,.launcher-card .art img.arcade-artwork{width:95%;height:95%;position:absolute;margin:0;object-fit:contain}
-.art:before{content:'';position:absolute;inset:1%;border-radius:55% 45% 56% 44% / 45% 54% 46% 55%;background:var(--wash);z-index:-1;transform:rotate(-13deg)}
-.art:after{content:'✦';font-size:26px;line-height:1;position:absolute;right:1%;top:0;color:var(--hue);text-shadow:9px 16px 0 var(--wash)}
 
 .launcher-card h2{font-weight:950;color:var(--color-ink);letter-spacing:-.035em}
 .launcher-card p{font-weight:600;margin:4px 0 18px;text-wrap:balance}
@@ -50,9 +48,22 @@ main>.launcher-brand p{align-self:start}
  a.launcher-card:hover{transform:translateY(-4px);border-color:var(--hue);box-shadow:var(--lift),0 8px 32px color-mix(in srgb,var(--hue) 30%,transparent)}
 }
 @media(prefers-reduced-motion:reduce){a.launcher-card{transition:none}a.launcher-card:hover{transform:none}}
+/* Keep the card's intrinsic dimensions. Place spare row space outside
+   the title and description, leaving their combined center on the badge. */
+@media(max-width:980px){
+ [data-page=arcade] .launcher-card h2{line-height:calc(1.3em - 6px);padding-top:6px}
+ [data-page=arcade] .launcher-card p{margin-top:0;padding-bottom:3px}
+}
+@media(min-width:701px) and (max-width:980px){
+ [data-page=arcade] .launcher-card p{margin-top:1px}
+}
+@media(max-width:700px), (min-width:981px){
+ [data-page=arcade] .launcher-card h2{align-self:end}
+ [data-page=arcade] .launcher-card p{align-self:start}
+}
 @media(min-width:981px){
  [data-page=arcade] .launcher-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
- [data-page=arcade] .launcher-card{display:grid;grid-template-columns:29% 1fr;gap:4px 14px;text-align:left;padding:16px;align-content:center}
+ [data-page=arcade] .launcher-card{display:grid;grid-template-columns:29% 1fr;gap:clamp(4px,calc(4vw - 42px),8px) 14px;text-align:left;padding:16px;align-content:center}
  [data-page=arcade] .art{grid-row:1/3;margin:0;width:100%;align-self:center}
  [data-page=arcade] h2{font-size:23px}
  [data-page=arcade] .launcher-card p{margin:0;font-size:15px;text-wrap:pretty}
@@ -72,7 +83,6 @@ main>.launcher-brand p{align-self:start}
  .launcher-cards{grid-template-columns:1fr}
  .launcher-card{grid-template-columns:22% minmax(0,1fr) 34px;gap:0 12px;padding:14px 12px}
  .art{grid-row:1/3;width:100%;margin:0}
- .art:after{font-size:13px}
  .launcher-card h2{font-size:23px}
  .launcher-card p{margin:3px 0 0;font-size:14px;text-wrap:pretty}
  .launcher-arrow{width:34px}
@@ -91,8 +101,6 @@ main>.launcher-brand p{align-self:start}
 
 html[data-theme=under] .launcher-brand p{color:#ffedb7}
 html[data-theme=under] .launcher-card{background:linear-gradient(140deg,#ffffff09,transparent 70%),var(--color-surface)}
-html[data-theme=under] .launcher-card .art:before{background:color-mix(in srgb,var(--wash) 76%,#9cae84)}
-html[data-theme=under] .launcher-card .art:after{color:var(--wash);text-shadow:none}
 html[data-theme=under] .launcher-arrow{color:#20342f}
 html[data-theme=under] .launcher-card:hover{border-color:var(--wash)}
 @media(max-width:700px){
@@ -106,8 +114,6 @@ html[data-theme=under] .launcher-card:hover{border-color:var(--wash)}
 
 html[data-theme=sunny] .launcher-brand h1{text-shadow:2px 3px #ffcd58}
 html[data-theme=sunny] .launcher-brand p{color:#435728}
-html[data-theme=sunny] .launcher-card .art:before{background:linear-gradient(145deg,#ffec9e,var(--wash) 63%);border-radius:50%}
-html[data-theme=sunny] .launcher-card .art:after{color:#d58a05;text-shadow:8px 15px #ffdb6e}
 html[data-theme=sunny] .launcher-arrow{color:#273d29}
 html[data-theme=sunny] .launcher-card:hover{border-color:#9b7722}
 @media(max-width:700px){
@@ -132,8 +138,6 @@ html[data-theme=wonderland] body:has(.launcher-cards){
 html[data-theme=wonderland] .launcher-brand h1{color:#fff6de;text-shadow:0 3px #88263b}
 html[data-theme=wonderland] .launcher-brand p{color:#ffdf99}
 html[data-theme=wonderland] .launcher-card{outline:1px dashed #bd9363;outline-offset:-6px}
-html[data-theme=wonderland] .art:before{background:#f7e8d1;border-radius:50%}
-html[data-theme=wonderland] .art:after{color:#bf8027;text-shadow:8px 15px #ecbf62}
 html[data-theme=wonderland] .launcher-arrow{color:#fffaf0;background:#21604c}
 html[data-theme=wonderland] .launcher-card:nth-child(even) .launcher-arrow{background:var(--color-accent)}
 @media(max-width:700px){
@@ -161,7 +165,6 @@ html[data-theme=wonderland] .launcher-cards .story{outline:none}
 html[data-theme=wonderland] .story .art{border-bottom:2px dashed #ac754d}
 .launcher-cards .story .art{width:100%;aspect-ratio:320/204;margin:0 0 13px;overflow:hidden;border-bottom:2px solid var(--edge)}
 .launcher-cards .story .art img{height:100%;width:100%;object-fit:cover;margin:0}
-.launcher-cards .story .art::before,.launcher-cards .story .art::after{content:none}
 .launcher-cards .story h2{font-size:clamp(28px,2.7vw,36px);color:var(--action)}
 .launcher-cards .story p{padding:0 12px;font-size:16px;line-height:1.3;margin:4px 0 16px}
 .launcher-cards .story .launcher-arrow{

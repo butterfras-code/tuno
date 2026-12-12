@@ -1,51 +1,82 @@
-// The first strip of turf or soil meets the horizon painting at its bottom
-// edge. Keep the seed stable as tools change height.
-export function ground(c:CanvasRenderingContext2D,w:number,y:number,h:number,shed:boolean){
-  const depth=h-y;
-  if(depth<=0)return;
-  let seed=971;
-  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-  const wash=c.createLinearGradient(0,y,0,h);
-  const palette=shed?['#6e6554','#514b40','#48463f','#625440']:['#acba5f','#93af5a','#66874a','#486b3e'];
-  palette.forEach((color,i)=>wash.addColorStop(i/3,color));
-  c.fillStyle=wash;c.fillRect(0,y,w,depth);
-  c.save();c.translate(0,y);
-  const oval=(x:number,v:number,a:number,b:number,color:string)=>{
-    c.fillStyle=color;c.beginPath();c.ellipse(x,v,a,b,-.13,0,Math.PI*2);c.fill();
-  };
-  // Broken pools of sunlight filtered through the oak canopy.
-  for(let i=0;i<w/54;i++){
-    const x=rand()*w,v=rand()*depth;
-    c.save();c.translate(x,v);c.rotate(-.28);c.scale(1,.34);
-    const size=70+rand()*230;
-    const pool=c.createRadialGradient(0,0,0,0,0,size);
-    pool.addColorStop(0,i%3?'#fffda957':'#19382666');pool.addColorStop(1,'#ffffb100');
-    if(shed)c.globalAlpha=.27;
-    c.fillStyle=pool;c.fillRect(-size,-size,size*2,size*2);
-    for(let j=0;j<26;j++){
-      oval((rand()-.5)*size*1.7,(rand()-.5)*size,5+rand()*32,3+rand()*12,i%3?'#fff5aa30':'#21432c1f');
+import { drawing } from './environment.ts';
+
+// One meadow from the fence line to the bottom of the page. Depth, blade
+// size and the width of the shadow penumbra are tied to the same horizon.
+export function meadow(c:CanvasRenderingContext2D,w:number,bottom:number){
+  const {random,fill,oval,shape,patch,line}=drawing(c,971);
+  const depth=(y:number)=>Math.min(1.95,.18+(y-128)/355);
+  const turf=c.createLinearGradient(0,128,0,Math.max(bottom,540));
+  turf.addColorStop(0,'#c7ce64');turf.addColorStop(.24,'#9db553');
+  turf.addColorStop(.66,'#699349');turf.addColorStop(1,'#507544');
+  fill(turf,0,128,w,bottom);
+  // Broken canopy shadow sweeps across the lawn, leaving broad clearings.
+  c.save();c.beginPath();c.rect(0,131,w,bottom);c.clip();
+  const bands=Math.min(14,Math.ceil((bottom-128)/168));
+  for(let row=0;row<bands;row++){
+    const y=165+row*(bottom-128)/bands;
+    const offset=random()*6;
+    for(let x=-65;x<w+150;x+=50+random()*92){
+      const v=y+Math.sin(offset+x/190)*68+random()*56;
+      const k=depth(v);
+      const light=Math.cos(x/200+offset)+Math.sin(x/127-row)+random()*.55>.35;
+      patch(light?'#efec7944':'#204e4147',x,v,102+k*65,37+26*k,-.14-random()*.22);
+      for(let j=0;j<6;j++){
+        const sx=x+random()*260-130,sy=v+random()*94-47;
+        patch(j%3===0?'#254e3b2e':light?'#fff29a59':'#b6d46159',
+          sx,sy,13+random()*48*k,4+random()*12*k,-.22);
+      }
     }
-    c.restore();
-  }
-  if(shed){
-    // A shallow root passes into the foreground beside the blocks.
-    for(const side of [0,1]){
-      c.save();c.translate(w*side,depth*(side?.26:.65));c.scale(side?-1:1,1);
-      const root=new Path2D('M-20 -62 Q43 -14 72 -16 T204 17 Q118 -5 82 -2 Q57 6 98 34 L138 62 Q99 48 64 21 Q41 4 -20 -12Z');
-      c.fillStyle='#332c27';c.fill(root);
-      c.strokeStyle='#8f7556';c.lineWidth=5;c.stroke(new Path2D('M-9 -47Q34 -11 78 -10T182 11 M0 -29Q39 -9 61 7T104 40'));
-      c.restore();
-    }
-  }
-  const blades=new Path2D('M0 0Q-4 -12 -15 -16Q-4 -14 1 -6L-1 -25L5 -7Q8 -16 19 -19Q10 -12 7 0Z');
-  for(let i=0;i<Math.min(5500,w*depth/220);i++){
-    const x=rand()*w,v=rand()*depth,k=.23+.9*v/depth;
-    oval(x,v,k*(rand()*9+1),k*(rand()*2+.5),i%2?'#ffeb9d33':'#1b261937');
-    if(i%(shed?88:7))continue;
-    c.save();c.translate(x,v);c.scale(k,k);c.rotate(rand()-.5);
-    c.fillStyle=i%3?'#344a29a8':'#718745';c.fill(blades);
-    c.scale(.6,.8);c.fillStyle=i%3?'#a7b64e':'#dcd974';c.fill(blades);
-    c.restore();
   }
   c.restore();
+  // Little bare patches and windblown leaves sit underneath the grass.
+  for(let i=0;i<Math.min(65,w*bottom/86500);i++){
+    const y=204+random()*(bottom-204), x=random()*w,k=depth(y);
+    c.save();c.translate(x,y);c.scale(.78*k,k*(.39+random()*.5));
+    if(i%4===0){
+      patch('#ab864c85',0,0,56,12,-.2);
+      for(let j=0;j<8;j++)oval('#edbd754d',random()*80-40,random()*9-6,3+random()*8,1,-.16);
+    }
+    c.rotate(random()*1.68-.84);
+    oval('#29372280',4,4,17,4);
+    shape(i%2?'#c67a33':'#d6a044','M-17 0Q-14 -7 -6 -4Q-3 -9 3 -5Q9 -8 19 -1Q14 4 7 3Q6 9 -2 5Q-11 8-17 0');
+    shape('#ffe29380','M-17 0Q-14 -7 -6 -4Q-3 -9 3 -5Q9 -8 19 -1L4 -2L-5 1Z');
+    line('#795329',1,'M-21 2Q-4 -2 13 0M-4 0L1 -4M3 0L8 3');c.restore();
+  }
+  // Surround small groups of tall blades with shorter outlying shoots.
+  function tuft(x:number,y:number,k:number,lit:boolean){
+    c.save();c.translate(x,y);c.scale(k,k);c.rotate(random()*.46-.23);
+    oval('#18351d62',7,1,14,2.7,.08);
+    const lean=random()*10-5;
+    for(let j=0;j<6;j++){
+      const dx=(j-2.5)*5+lean, h=(10+random()*17)*(1-Math.abs(dx)*.02);
+      const base=(j-3)*1.65;
+      shape((lit?['#606f27','#9ca635','#c9d547']:['#274f31','#437534','#82a644'])[j%3]!,
+        `M${base-2} 1Q${base} ${-h*.7} ${dx} ${-h}Q${base+2} ${-h*.5} ${base+1} 1`);
+      if(j===4)line(lit?'#fff299':'#c0d45f',.9,`M${base} 0Q${base} ${-h*.7} ${dx} ${-h}`);
+    }
+    c.restore();
+  }
+  const area=w*(bottom-128);
+  for(let i=0;i<Math.min(3400,area/460);i++){
+    const x=random()*w,y=131+random()*(bottom-131),k=depth(y);
+    oval(i%3?'#234e312d':'#ffe89555',x,y,k*(1+random()*6),k*.89,-.19);
+  }
+  for(let i=0;i<Math.min(290,area/14100);i++){
+    const x=random()*w,y=141+random()*(bottom-141),k=depth(y);
+    const lit=random()>.57;
+    for(let j=0;j<6;j++){
+      const dx=random()-.5;
+      tuft(x+dx*(45+110*k),y+random()*23*k,k*(.94-Math.abs(dx))*(.34+random()*.8),lit);
+    }
+    if(i%8===0 && y>214){
+      for(let j=0;j<2+i%3;j++){
+        c.save();c.translate(x+random()*48*k,y+random()*10*k);
+        c.scale(k*.78,k*.78);c.rotate(random()-.5);
+        line('#425627',1.6,'M0 0Q3 -9 0 -21');
+        c.translate(0,-21);
+        for(let n=0;n<5;n++){c.rotate(Math.PI*.4);oval(i%2?'#ffdc6e':'#fff6cb',0,-3,1.8,3)}
+        oval('#d68026',0,0,2,2);c.restore();
+      }
+    }
+  }
 }

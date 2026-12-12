@@ -15,3 +15,10 @@
 .piano { --white-key-count: 9; grid-template-columns: repeat(9, minmax(0, 1fr)); min-width: 576px; }
 .piano-key--extension { display: flex; }
 }
+
+/* The tone generator and written-pitch answers share the same key faces. */
+#app .piano{background:#322e2c;border-radius:14px}
+#app .piano-key:not([aria-pressed=true]){font-weight:850}
+#app .piano-key--white:not([aria-pressed=true]){background:linear-gradient(#e5d9bd,#fffdf3 24%);color:#443d35;box-shadow:inset 0 -5px #d7c9ab}
+#app .piano-key--black:not([aria-pressed=true]){background:linear-gradient(#171d1d,#334642);color:#fffbee;box-shadow:inset 0 -6px #121918,0 3px 4px #231b1244}
+#app .piano-key[aria-pressed=true]{color:#253128;background:var(--cta);box-shadow:inset 0 -3px #ca8e31}

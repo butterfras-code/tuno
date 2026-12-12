@@ -1,10 +1,16 @@
 import {sitPretty} from './sit-pretty.ts';
 import {tunerMotion} from './tuner-motion.ts';
 import sitting from '../assets/character/uno-expectant.svg' with {type:'text'};
-import sleeping from '../assets/character/uno-sleeping.svg';
+import sleeping from '../assets/character/uno-sleeping.svg' with {type:'text'};
+import bed from '../assets/character/bolster-bed.svg' with {type:'text'};
 import type {UnoPose} from '../shared/ui/uno-pose.ts';
 
-export function animatedUno(){
+// Keep the bare sleeping pose available for the Christmas window scene.
+export const sleepingInBed = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+ bed.replace('<g id="sleeper"/>', sleeping.replace('<svg ', '<svg x="6" y="657" '))
+);
+
+export function animatedUno(prefix = ''){
  const stage=document.createElement('div');
  stage.className='uno uno-animated pitch-dog';
  stage.setAttribute('aria-hidden','true');
@@ -34,19 +40,26 @@ export function animatedUno(){
  stage.append(svg);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const animate=tunerMotion(part,stage,reduced);
- const nap=new Image();nap.alt='';nap.src=sleeping;stage.append(nap);
+ // Several tuNotes lanes can coexist. Keep each drawing's paint servers local.
+ if(prefix){
+   for(const item of svg.querySelectorAll('[id]')) item.id=prefix+item.id;
+   for(const item of svg.querySelectorAll('[fill^="url(#"]'))
+     item.setAttribute('fill',item.getAttribute('fill')!.replace('url(#','url(#'+prefix));
+   svg.removeAttribute('aria-labelledby');
+ }
+ const nap=new Image();nap.alt='';nap.src=sleepingInBed;stage.append(nap);
 
  let current:UnoPose='sleep';
  stage.dataset.pose=current;
  const changed=()=>animate.play(current,true);
  reduced.addEventListener('change',changed);
  return {
-   node:stage,
-   pose(value:UnoPose){
+   node:stage, head, tail, svg,
+   pose(value:UnoPose, instant=false){
      if(value===current)return;
      current=value;
      stage.dataset.pose=value;
-     animate.play(value,value==='sleep');
+     animate.play(value,instant||value==='sleep');
    },
    dispose(){reduced.removeEventListener('change',changed);animate.dispose()}
  };

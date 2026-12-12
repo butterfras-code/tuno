@@ -254,6 +254,11 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     icon.querySelector('path')!.setAttribute('d','M24 22h30v34H24Z M40 22V8H10v34h14');
     copyChoice.append(icon,el('strong','','Copy from player')); choices.append(copyChoice);
   }
+  for (const tile of choices.children) {
+    const badge = el('span','range-badge');
+    badge.append(tile.firstElementChild!);
+    tile.prepend(badge);
+  }
   dialog.append(header,stepHeading,home,voices,clefPanel,instrumentPanel,customPanel,presetPanel,adaptivePanel,playerPanel); show('home',false);
   function position() {
     const scale = dialog.getBoundingClientRect().width / dialog.offsetWidth || 1;
