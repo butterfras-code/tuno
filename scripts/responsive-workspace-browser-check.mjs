@@ -53,8 +53,7 @@ try {
       const performScroll = q('.passage-scroll');
       check(q('.rhythm-overview').hidden === (performScroll.scrollWidth <= performScroll.clientWidth + 1), 'Performance overview appears when the score overflows');
       const ratings = all('.treat-ratings > li');
-      check(ratings.length === 4 && ratings.every(el => !visible(el)), 'Unscored dimensions stay compact until review');
-      check(ratings.every(el => el.dataset.bones === '' && el.textContent.includes('Not yet scored')), 'Unscored state never implies zero bones');
+      check(ratings.length === 0, 'Unscored skills have no rating cards');
       check(q('.feedback-snapshot').dataset.scored === 'false', 'Feedback is quiet before scoring');
       const optionControls = q('.performance-setup');
       check(optionControls.querySelectorAll('input[type=checkbox]').length === 2, 'Metronome and written-count toggles live directly inside Perform');

@@ -211,25 +211,31 @@ new-policy timelines have no fixed target-time shaded/dashed full-credit lift pr
 Guidance is: lift between separate notes, hold through ties, release for rests. Precise
 elapsed limits and target timing remain available on inspection/in Details.
 
-Results actions and Details replace the pad after completion. The shared Treat Bag
-owns the one short evidence-backed musical summary and at most one suggestion. Numerical percentages, precise BPM/target
-comparisons, milliseconds, displacement and technical explanations are in collapsed
-**Details** / **Timing evidence**. A high rhythm score with tempo drift says “You kept
-the rhythm at a different pace”; Details explains target bars versus received input.
+Only display a score or rating for a meaningfully assessed skill. A reliable zero
+remains a measured result and receives the existing lowest reward tier. No taps on
+a note exercise, an interrupted attempt, an unavailable estimate and an unassessed
+skill get no new rating or placeholder. Silence on an all-rest exercise has its
+own feedback. Keep the same omissions in the accessible rating list.
 
-Feedback selection is deterministic:
+Use the captured assessment and reward categories. Start with a supported strength
+and offer at most one next step. Pair **Rhythm accuracy** with its own progress bar.
+When the tempo misses the goal, separate **Your tempo** and **Goal** in BPM. A perfect
+rhythm at a different pace can be celebrated while suggesting a faster or slower
+retry. Count results stay independent. **See details** explains limitations and
+**Perform → Timing evidence** preserves precise event diagnostics.
 
-1. Interrupted, rest-only, unavailable, all-missed and sparse evidence use their own
-   truthful messages. Sparse/ambiguous evidence never earns broad rhythm praise.
-2. A clear performed-tempo pattern at least 90% can
-   say “You kept the rhythm!” (or name the different pace). Otherwise describe partial
-   written rhythm without mastery or invented recovery claims.
+1. Handle interrupted, rest-only, silent, unavailable and unmatched attempts first.
+   Sparse evidence can assess particular notes using target timing without
+   establishing a performed tempo.
+2. Recognize measured strengths using the existing top tiers. Highlight matching
+   the tempo when the beat was uneven. A slower attempt missing the ending can
+   suggest practicing at a slower setting.
 3. Prefer extra attacks during rests in either style. Only Tap + Hold also considers
    substantial sustained rest intrusion (credit below .5) or repeated intrusion.
    Tap retains overlap as evidence without giving hold-related criticism.
 4. Then suggest sustain/release work for two hold credits below .8, or one below .4.
 5. Then suggest consistent pace if steadiness is Uneven; then concrete attack guidance
-   for missing/extra attacks or rhythm below 85%.
+   for missing/extra attacks or rhythm below 85%. Otherwise address a tempo outside the top tier.
 
 A tiny release deviation does not trigger a hold suggestion. Hold suggestions identify
 short sustain, missing releases or prolonged holds, rather than “outside tolerance.”
@@ -370,15 +376,14 @@ short-note exclusions; it is not a percentage of written duration physically hel
 Tempo uses absolute difference, equally rewarding slower and faster playing. Categories
 are independent: steady playing can earn five Steady beat bones at another tempo.
 Feedback descriptions use the same 7%/12% tempo and steadiness presentation boundaries.
-Numerical metrics and technical evidence remain in collapsed Details.
+The rating grid shares space among measured skills only. Tap omits **Note lengths**.
+Tap + Hold includes it only with eligible sounds. Tempo and Steady beat have separate
+confidence gates. No composite grade is calculated. Counting has its own reward scale.
 
-Only completed attempts with assessable evidence earn rewards. Interrupted attempts,
-no-input note exercises, and unavailable/nonfinite metrics earn none. Existing tempo
-and steadiness confidence gates remain authoritative. Tap hides Holding notes. In
-Tap + Hold, excluded short-note holds say “No long notes to check” without bones;
-other unavailable metrics say “Not enough evidence”. Rest-only exercises retain
-silence feedback without attack, tempo or hold ratings. There is no overall grade,
-average, cumulative currency, economy, or Write Counts bone scoring.
+Run `node scripts/feedback-review.mjs` after building. Its synthetic input goes through
+normal capture and assessment, including a measured zero for note lengths and a
+no-input attempt. Review the one-, two-, three- and four-skill layouts at actual
+viewport sizes. Test fixtures and screenshots belong outside student builds.
 
 The exercise-local Treat Bag retains the completed record, its existing assessment,
 reward version and mapped ratings. Mode switching and pending settings do not change

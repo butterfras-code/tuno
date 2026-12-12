@@ -128,7 +128,7 @@ test('capture ends after a short allowance and grades unfinished slower attempts
   assert.equal(record.events.filter(e=>e.action==='down' && e.accepted).length,7);
   const a=assessAttempt(record);
   assert.equal(record.status,'completed');assert.equal(a.missing,1);assert.ok(a.rhythm!<100);
-  assert.deepEqual(musicalFeedback(record,a),{summary:'You fell behind the beat.',suggestion:'Try a slower tempo.'});
+  assert.deepEqual(musicalFeedback(record,a),{summary:'Your beat was steady!',suggestion:'Try a slower tempo.'});
 });
 
 test('capture keeps the full final hold or rest, independent of pace and passage length', () => {
@@ -264,9 +264,9 @@ test('v2 feedback follows confidence and substantial/repeated issues, ignoring t
   const short=currentAttempt(times,quarters,{style:'hold',releases:times.map(t=>t+.01)});
   assert.equal(musicalFeedback(short,assessAttempt(short)).suggestion,'Try holding the longer notes a little more.');
   const sparse=currentAttempt([0,.5]);assert.match(musicalFeedback(sparse,assessAttempt(sparse)).summary,/few notes/);
-  const absent=currentAttempt([]);assert.match(musicalFeedback(absent,assessAttempt(absent)).summary,/didn’t hear/);
+  const absent=currentAttempt([]);assert.match(musicalFeedback(absent,assessAttempt(absent)).summary,/No taps/);
   const interrupted={...good,status:'interrupted' as const};assert.match(musicalFeedback(interrupted,assessAttempt(interrupted)).summary,/interrupted/);
-  const uneven=currentAttempt([0,.6,1,1.6,2,2.6,3,3.6]);assert.equal(musicalFeedback(uneven,assessAttempt(uneven)).suggestion,'Keep the same pace through the whole exercise.');
+  const uneven=currentAttempt([0,.6,1,1.6,2,2.6,3,3.6]);assert.equal(musicalFeedback(uneven,assessAttempt(uneven)).suggestion,'Now keep the beat steady.');
 });
 test('count-in holds cannot earn silent rest praise in Hold; Tap stays attack-only',()=>{
   const music: readonly RhythmMeasure[]=[{meter:[4,4],notes:[note('whole', {kind: 'rest'})]}];

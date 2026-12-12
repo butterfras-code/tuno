@@ -26,7 +26,7 @@ window.__assessmentCheck = (async () => {
   const download=async()=>{button('Download timing evidence').click();return evidence;};
   const begin=async(retry=false)=>{selectPanel('Perform');scheduled=[];(retry?button('Try again'):pad).click();await wait(()=>scheduled.length && document.querySelector('.tap-response .status').textContent.startsWith('Count-in'));return scheduled[0]+document.querySelectorAll('.count-in-dot').length*60/Number(tempo.value);};
   let stampAnchor;
-  const holdStyle = ['pointer','compound','accepted','short','tied'].includes(scenario);
+  const holdStyle = ['pointer','compound','accepted','short','tied','zero-length','pair'].includes(scenario);
   const pointer=scenario==='pointer'||scenario==='compound'||scenario==='accepted';
   const stamp=(action,time,start)=>{
     const event=pointer?new PointerEvent(action==='down'?'pointerdown':'pointerup',{pointerId:71,pointerType:'touch',button:0,bubbles:true,cancelable:true}):new KeyboardEvent(action==='down'?'keydown':'keyup',{code:'Space',key:' ',bubbles:true,cancelable:true});
@@ -47,7 +47,7 @@ window.__assessmentCheck = (async () => {
     assert(!outsideMenu.defaultPrevented,'context menus elsewhere remain available');
     const outsideTouch=new Event('touchstart',{bubbles:true,cancelable:true});document.querySelector('.rhythm-nav').dispatchEvent(outsideTouch);
     assert(!outsideTouch.defaultPrevented,'touch gestures elsewhere remain available');
-    selectPanel('Counts');choose(preset,'half');choose(preset,scenario==='rest-silence'?'sixteenth-all-rests':scenario==='tap-rest'?'rest':scenario==='compound'?'six-eighths':scenario==='tied'?'tie-dotted':'quarters');choose(tempo,scenario==='accepted'||scenario==='tied'||scenario==='tap-rest'?'120':'180');style.querySelector(`[data-value="${holdStyle?'hold':'tap'}"]`).click();
+    selectPanel('Counts');choose(preset,'half');choose(preset,scenario==='rest-silence'?'sixteenth-all-rests':scenario==='tap-rest'?'rest':scenario==='compound'?'six-eighths':scenario==='tied'?'tie-dotted':'quarters');choose(tempo,['accepted','tied','tap-rest','zero-length','pair'].includes(scenario)?'120':'180');style.querySelector(`[data-value="${holdStyle?'hold':'tap'}"]`).click();
     button('Reset timing').click();
     document.querySelector('.calibration input[type=checkbox]').checked=false;
     const slot=document.querySelector('.count-slot');slot.focus();slot.dispatchEvent(new KeyboardEvent('keydown',{key:'1',bubbles:true}));
@@ -66,7 +66,7 @@ window.__assessmentCheck = (async () => {
       await wait(() => surface.hidden);
       const bag = document.querySelector('.feedback-snapshot');
       assert(!bag.querySelector('.bone-slots'), 'silence never fabricates bone ratings');
-      assert(bag.textContent.includes(scenario === 'rest-silence' ? 'You left the rests silent.' : 'We didn’t hear the written notes clearly.'), 'truthful silence/no-input feedback');
+      assert(bag.textContent.includes(scenario === 'rest-silence' ? 'You left the rests silent.' : 'No taps recorded.'), 'truthful silence/no-input feedback');
       assert(button('Try again') && button('Next exercise'), 'completed actions available');
       if (typeof window.__assessmentSnapshot === 'function') await window.__assessmentSnapshot();
       selectPanel('Feedback');
@@ -81,10 +81,10 @@ window.__assessmentCheck = (async () => {
     await wait(()=>context.currentTime>=start+.01);
     // Anchor synthetic DOM timestamps when Transport schedules its first click.
     // Resampling after count-in can drift from its captured anchor in headless audio.
-    const scale=scenario==='slower'?1.1:1, count=scenario==='tap-rest'?4:scenario==='tied'?3:scenario==='compound'?6:8, spacing=scenario==='compound'?1/9:scenario==='accepted'?1/2:1/3;
+    const scale=scenario==='slower'?1.1:scenario==='faster'?.9:1, count=['single','pair'].includes(scenario)?2:scenario==='tap-rest'?4:scenario==='tied'?3:scenario==='compound'?6:8, spacing=scenario==='compound'?1/9:['accepted','zero-length','pair'].includes(scenario)?1/2:1/3;
     if(scenario==='tap-rest') { for(const [down,up] of [[0,.95],[1,1.1],[1.25,1.35],[1.5,1.9]]) { stamp('down',down,start);stamp('up',up,start); } }
     else if(scenario==='tied') { for(const [down,up] of [[0,.5],[.75,.79],[1,1.8]]) { stamp('down',down,start);stamp('up',up,start); } }
-    else for(let i=0;i<count;i++) {const shift=scenario==='accepted'?.08:0;stamp('down',i*spacing*scale+shift,start);if(scenario==='accepted')stamp('up',i*spacing+shift+spacing*(i===count-1?.8:.7),start);else if(i<count-1||scenario==='short')stamp('up',pointer?(i+1)*spacing*scale-.005:i*spacing*scale+.01,start);}
+    else for(let i=0;i<count;i++) {const shift=scenario==='accepted'?.08:scenario==='uneven' && i%2?.065:0;stamp('down',i*spacing*scale+shift,start);if (['zero-length','pair','uneven','single'].includes(scenario)) stamp('up',i*spacing+shift+(scenario==='pair'?.4:.01),start);else if(scenario==='accepted')stamp('up',i*spacing+shift+spacing*(i===count-1?.8:.7),start);else if(i<count-1||scenario==='short')stamp('up',pointer?(i+1)*spacing*scale-.005:i*spacing*scale+.01,start);}
     // Except in the accepted-sustain case, complete with the last input down.
     // Its late release goes to the
     // hidden pad or focused noninteractive heading, never to a result button.
@@ -95,10 +95,21 @@ window.__assessmentCheck = (async () => {
     document.activeElement.dispatchEvent(new KeyboardEvent('keyup',{code:'Space',key:' ',bubbles:true}));
     assert(surface.hidden && panel.isConnected,'finishing release and synthesized click cannot retry');
     const feedbackText = document.querySelector('.feedback-snapshot').textContent;
-    assert(feedbackText.includes(scenario==='compound'||scenario==='tied'?'target tempo':'performed tempo') && Number(feedbackText.match(/Rhythm: (\d+)%/)[1])>=95,'top feedback retains pattern score and tempo basis');
+    if (['uneven','zero-length','single','pair'].includes(scenario)) {
+      const a = (await download()).assessment;
+      const bag = document.querySelector('.feedback-snapshot');
+      const metrics = [...bag.querySelectorAll('[data-metric]')].map(n=>n.dataset.metric).join();
+      if (scenario==='uneven') assert(a.tempo && Math.abs(a.tempo.differencePercent)<=7 && a.steadiness>12,'independent tempo and steadiness');
+      if (scenario==='zero-length') assert(a.hold===0 && bag.querySelector('[data-metric=hold]')?.dataset.bones==='1','measured zero retains lowest reward');
+      if (scenario==='single') assert(metrics==='rhythm','sparse Tap rates rhythm only');
+      if (scenario==='pair') assert(metrics==='rhythm,hold','sparse Hold rates two skills');
+      await window.__assessmentSnapshot?.();
+      return {scenario};
+    }
+    assert(feedbackText.includes(scenario==='compound'||scenario==='tied'?'target tempo':'performed tempo') && Number(feedbackText.match(/Rhythm accuracy: (\d+)%/)[1])>=95,'top feedback retains pattern score and tempo basis');
     assert(document.querySelector('.feedback-snapshot .result-summary') && !/BPM|%|ms/.test(document.querySelector('.feedback-snapshot .result-summary').textContent),'concise musical summary without technical metrics');
     assert(!panel.querySelector('details') && document.querySelector('.timing-evidence').closest('[hidden]'),'input area omits duplicate metrics and visible timing evidence');
-    assert(document.querySelector('.feedback-snapshot .treat-assessment').textContent.includes('Holding notes: Not assessed in Tap')===!holdStyle,'top hold metric follows attempt style');
+    assert(document.querySelector('.feedback-snapshot .treat-assessment').textContent.includes('Note lengths: Not assessed in Tap')===!holdStyle,'top hold metric follows attempt style');
     assert(document.querySelectorAll('.timing-timeline').length>0 && document.querySelectorAll('.notation').length>0,'score and target timelines remain');
     assert(id()===exercise && written()===answer,'Both retains independent writing');
     const record=await download();assert(record.assessmentPolicy.version===2 && record.holdPolicy.version===4 && record.assessment.matches.length===count,'download includes snapshot, estimates and counts');
@@ -114,8 +125,9 @@ window.__assessmentCheck = (async () => {
     assert(bag.querySelector('.treat-ratings .sr-only').textContent.includes('out of 5 bones'), 'accessible text rating');
     assert(document.querySelectorAll('.result-summary').length === 1 && !panel.querySelector('.result-summary'), 'Treat Bag owns the only feedback summary');
     assert(Boolean(bag.querySelector('[data-metric="hold"] .bone-slots')) === (holdStyle && record.assessment.hold !== null), 'captured style controls hold reward; Tap keeps an unscored dimension');
-    assert(bag.querySelectorAll('.treat-ratings > li:not(.counting-rating)').length === 4, 'all four reward dimensions remain visible');
-    if (!holdStyle) assert(bag.querySelector('[data-metric="hold"]').textContent.includes('Not assessed in Tap'), 'Tap explains its unscored hold dimension');
+    const rated = [...bag.querySelectorAll('.treat-ratings > li')];
+    const measured = ['rhythm', 'hold', 'tempo', 'steadiness'].filter(key => record.assessment[key] != null);
+    assert(rated.map(n=>n.dataset.metric).join()===measured.join() && rated.every(n=>n.dataset.bones), 'only measured skills receive ratings');
     if (typeof window.__assessmentSnapshot === 'function') await window.__assessmentSnapshot();
     if (scenario === 'short') assert(bag.textContent.includes('No long notes to check'), 'short sounds stay unrated');
     if (scenario === 'slower') assert(bag.textContent.includes('Steady beat: 5 out of 5 bones'), 'steady pace rewarded independently of tempo');
@@ -138,7 +150,7 @@ window.__assessmentCheck = (async () => {
     const meters=[...document.querySelectorAll('[data-meter]')];for(const meter of meters){meter.checked=false;meter.dispatchEvent(new Event('change'));}
     assert(panel.querySelectorAll('button')[1].disabled,'invalid configuration disables results Next');
     meters.find(n=>n.dataset.meter==='4/4').checked=true;meters.find(n=>n.dataset.meter==='4/4').dispatchEvent(new Event('change'));
-    assert(!panel.querySelectorAll('button')[1].disabled && document.querySelector('.feedback-snapshot').textContent.includes('Rhythm:'),'valid configuration restores Next without clearing score');
+    assert(!panel.querySelectorAll('button')[1].disabled && document.querySelector('.feedback-snapshot').textContent.includes('Rhythm accuracy:'),'valid configuration restores Next without clearing score');
     if (scenario==='accepted') {
       selectPanel('Feedback');
       const retry = bag.querySelector('.performance-guide button');

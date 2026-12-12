@@ -23,7 +23,7 @@ try {
       await page.getByRole('button',{name:'Continue to round',exact:true}).click();
     }
     if (mode !== 'Practice') {
-      await page.getByRole('button',{name:'Ready',exact:true}).click();
+      await page.getByRole('button',{name:mode==='Multi Player'?'I’m ready!':'Ready',exact:true}).click();
       await page.clock.runFor(3050);
     } else await page.clock.runFor(50);
     const scope = page.locator(mode === 'Multi Player' ? '.multiplayer-panel' : '.practice-play');

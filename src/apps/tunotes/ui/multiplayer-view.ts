@@ -476,8 +476,17 @@ export function multiplayerView(store: NotesStore) {
     resetInput();
     roundTitle.textContent = selectedFormat !== 'turns' ? `Heat ${heatIndex+1} of ${heats.length}` : `Turn ${heatIndex+1} of ${heats.length}`;
     roundSummary.textContent = describeRules(rulesValue!);
+    const turns = selectedFormat === 'turns';
+    ready.textContent = turns ? 'I’m ready!' : 'Ready';
+    if (turns) {
+      const lane = active[0]!;
+      lane.node.append(ready);
+      lane.intro.append(el('span','turn-rules',roundSummary.textContent));
+      if (heatIndex > 0) lane.heading.prepend(el('span','turn-pass','Pass to '));
+    } else roundActions.prepend(ready);
     ready.hidden = false; pause.hidden = true; fitWarning.hidden = true;
-    renderRound(); roundTitle.focus({preventScroll:true});
+    renderRound();
+    roundTitle.focus({preventScroll:true});
   }
   function record(lane: Lane) {
     if (lane.recorded || lane.session.state !== 'finished') return;
@@ -545,16 +554,19 @@ export function multiplayerView(store: NotesStore) {
       const s = lane.session;
       const phase = s.state === 'finished' ? 'finished' : s.state === 'paused' ? 'paused' : s.phase;
       lane.node.dataset.phase = phase;
-      lane.status.textContent = phase === 'ready' ? 'Ready' : phase === 'countdown' ? `Starting in ${s.countdown}` : phase === 'paused' ? 'Paused' : phase === 'finished' ? 'Finished' : `${(s.remainingMs/1000).toFixed(1)} s remaining`;
+      const handoff = selectedFormat === 'turns' && phase === 'ready';
+      lane.stats.hidden = lane.cue.hidden = handoff;
+      lane.status.hidden = handoff || (selectedFormat === 'turns' && phase === 'paused');
+      lane.status.textContent = handoff ? '' : phase === 'ready' ? 'Ready' : phase === 'countdown' ? `Starting in ${s.countdown}` : phase === 'paused' ? 'Paused' : phase === 'finished' ? 'Finished' : `${(s.remainingMs/1000).toFixed(1)} s remaining`;
       lane.stats.textContent = `${s.correct}${s.rules.goal === 'target' ? ` / ${s.rules.target}` : ''} correct · ${s.attempts} attempts`;
-      lane.cue.textContent = phase === 'ready' ? 'Ready?' : phase === 'countdown' ? String(s.countdown) : phase === 'paused' ? 'Paused' : 'Finished';
+      lane.cue.textContent = handoff ? '' : phase === 'ready' ? 'Ready?' : phase === 'countdown' ? String(s.countdown) : phase === 'paused' ? 'Paused' : 'Finished';
       lane.intro.hidden = phase === 'playing';
       lane.note.hidden = phase !== 'playing';
       lane.answers.status.hidden = phase !== 'playing'; lane.answers.node.hidden = phase !== 'playing'; lane.keyHelp.hidden = phase !== 'playing';
       if (phase !== 'playing') lane.feedback.clear();
       if (phase !== lane.phase) {
         lane.phase = phase; lane.inputSince = performance.now();
-        lane.announcement.textContent = phase === 'playing' ? `${displayNames(players).get(lane.player.id)}: Go!` : phase === 'paused' ? 'Paused. Resume when ready.' : phase === 'finished' ? 'Finished.' : phase === 'ready' ? 'Ready when you are.' : '';
+        lane.announcement.textContent = phase === 'playing' ? `${displayNames(players).get(lane.player.id)}: Go!` : phase === 'paused' ? 'Paused. Resume when ready.' : phase === 'finished' ? 'Finished.' : handoff ? lane.heading.textContent! : phase === 'ready' ? 'Ready when you are.' : '';
         lane.dog.pose(phase === 'playing' ? lane.progress.pose : phase === 'finished' ? 'happy' : phase === 'paused' ? 'rest' : 'wag');
         lane.answers.reset();
       }

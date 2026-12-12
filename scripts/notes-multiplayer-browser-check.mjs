@@ -37,11 +37,11 @@ async function start(page,format='turns') {
   await button(page,'Continue to round').click(); await page.locator('.multiplayer-round').waitFor(); await page.clock.runFor(50); assert.equal(await page.locator('.multiplayer-round').isVisible(),true);
 }
 async function startPlaying(page) {
-  await button(page,'Ready').click();
+  await page.getByRole('button',{name:/^(Ready|I’m ready!)$/}).click();
   await page.clock.fastForward(3000);
   await page.clock.runFor(50);
 }
-async function readyAndExpire(page) { await button(page,'Ready').click(); await page.clock.fastForward(18100); }
+async function readyAndExpire(page) { await page.getByRole('button',{name:/^(Ready|I’m ready!)$/}).click(); await page.clock.fastForward(18100); }
 async function run(page,url,label) {
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.clock.install();await page.setViewportSize({width:1280,height:900});
@@ -359,7 +359,7 @@ async function run(page,url,label) {
   await page.setViewportSize({width:360,height:800});
   await page.clock.runFor(150);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  const ready = await button(page,'Ready').boundingBox();
+  const ready = await page.getByRole('button',{name:/^(Ready|I’m ready!)$/}).boundingBox();
   assert.ok(ready && ready.x >= 0 && ready.x + ready.width <= 361 && ready.y + ready.height <= 800);
   await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-phone-turn.png`,fullPage:true});
   await page.setViewportSize({width:768,height:900});await page.clock.runFor(150);await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-tablet-turn.png`,fullPage:true});

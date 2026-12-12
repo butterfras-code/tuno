@@ -21,6 +21,12 @@ In landscape, put Uno234 notation beside the response palette or arrange UnoMet 
 
 After building, run `node scripts/practice-visibility-browser-check.mjs` and `node scripts/notes-viewport-browser-check.mjs`. Inspect actual control bounds before and after correction and distinguish setup, active response and results. Include the 844 × 390 landscape check.
 
+### Pass and Play
+
+Use the measured play area after navigation and browser chrome. In [the play surface](../src/apps/tunotes/ui/play-surface.ts), a single turn gets a split layout when the area is at least 540 CSS pixels wide, under 470 high and at least 1.5 times as wide as it is tall. The left two fifths hold the player, timer, progress, Uno and paper. The right three fifths reserve stable columns for names and accidentals or solfège. Preserve the portrait stack and the other multiplayer seating arrangements. During handoff and pause, use this same space for Uno and instructions.
+
+The [handoff review](../scripts/pass-and-play-review.mjs) rotates a live turn across the standard profiles plus 667 × 375 and 740 × 360. Inspect the 844 × 390 prompt, accidental placement, pause and resume, and the incoming player's name. Ensure that reflow never starts a turn.
+
 ## Target profiles
 
 - Classroom: 1920 × 1080; secondary 1280 × 720. Prioritize large notation and

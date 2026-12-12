@@ -292,7 +292,7 @@ g[data-counting-feedback=edited] { outline-color:var(--music-pending) }
   .feedback-snapshot .feedback-action { padding-inline:9px; font-size:14px }
   .feedback-snapshot .counting-totals { font-size:14px }
   .counting-reward .bone-slot { width:17px; height:13px }
-  .feedback-snapshot .treat-ratings:not(:has(.counting-rating)) { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px }
+  .feedback-snapshot .treat-ratings:not(:has(.counting-rating)) { gap:4px }
   .feedback-snapshot .treat-ratings li:not(.counting-rating) { justify-content:center; flex-direction:column; gap:2px; padding:4px }
 }
 @media (min-width:981px) {
@@ -311,7 +311,16 @@ g[data-counting-feedback=edited] { outline-color:var(--music-pending) }
   #editor[data-view=settings] .suite-header { grid-template-columns:auto 1fr auto }
 }
 #editor .feedback-snapshot .treat-ratings[hidden] { display:none }
-.feedback-snapshot .tempo-comparison { display:block; font-weight:600; color:var(--color-muted); font-size:13px }
+.performance-guide .result-suggestion:not(.feedback-headline) { font-size:15px; line-height:1.2 }
+.feedback-snapshot .tempo-comparison {
+  display:grid; grid-template-columns:auto auto; justify-content:start; gap:1px 14px;
+  font-size:14px; line-height:1.2; font-variant-numeric:tabular-nums;
+}
+.tempo-comparison strong { text-align:end }
+@media (max-width:980px) {
+  .performance-guide .rhythm-grade { grid-column:1/-1 }
+  .performance-guide .feedback-action { grid-row:1 }
+}
 .timing-evidence summary { cursor:pointer; padding-block:12px; min-height:44px }
 .correction-brief { display:none }
 @media (max-height:800px) {
@@ -324,3 +333,11 @@ g[data-counting-feedback=edited] { outline-color:var(--music-pending) }
     flex-basis:auto; line-height:1.2; font-size:13px; min-height:0
   }
 }
+
+#editor .feedback-snapshot .treat-ratings:not(:has(.counting-rating)) {
+  grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+}
+#editor .feedback-snapshot .treat-ratings:has(> [data-metric]:only-child:not(.counting-rating)) {
+  max-width:22rem;
+}
+.treat-ratings .treat-label { display:grid; align-items:center; flex:1; text-align:center; text-wrap:balance; line-height:1.12 }

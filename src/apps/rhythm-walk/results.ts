@@ -17,23 +17,33 @@ export function musicalFeedback(record: AttemptRecord, a: Assessment) {
   const holdStyle = (record.playStyle ?? 'hold') === 'hold';
   const restIssue = a.capturedAttacks>0 || (holdStyle && a.restIntrusions.length>0);
   if (!a.expectedAttacks) return {summary:restIssue ? 'There was input during this rest exercise.' : 'You left the rests silent.', suggestion:restIssue ? 'Leave silence in the rests.' : null};
+  if (!a.capturedAttacks) return {summary:'No taps recorded.', suggestion:'Try tapping once when each note starts.'};
   if (a.rhythm === null) return {summary:'We couldn’t clearly assess this attempt.',suggestion:'Try again with one tap for each note.'};
-  if (!a.matchedNotes) return {summary:'We didn’t hear the written notes clearly.',suggestion:'Try tapping once when each note starts.'};
-  if (a.basis === 'target') return {summary:'There are only a few notes to assess.',suggestion:(a.missing ?? 0)>0 ? 'Try tapping once for each note.' : null};
+  if (!a.matchedNotes) return {summary:'No taps matched the written notes.',suggestion:'Try tapping once when each note starts.'};
+  const rhythmStrong = a.rhythm >= rewardPolicy.rhythm[0];
+  const tempoStrong = a.tempo && Math.abs(a.tempo.differencePercent) <= rewardPolicy.tempo[0];
+  const steady = a.tempo && a.steadiness !== null && a.steadiness <= rewardPolicy.steadiness[0];
+  const uneven = a.tempo && a.steadiness !== null && a.steadiness > rewardPolicy.steadiness[1];
+  const success = tempoStrong && uneven ? 'You matched the tempo!'
+    : rhythmStrong ? a.basis === 'target' ? 'You matched the written notes!' : 'You kept the rhythm!'
+    : steady ? 'Your beat was steady!'
+    : tempoStrong ? 'You matched the tempo!'
+    : holdStyle && a.hold !== null && a.hold >= rewardPolicy.hold[0] ? 'You got the note lengths!'
+    : null;
   const lastMatched = Math.max(-1, ...a.matches.map(m => m.expected));
   if (a.tempo && a.tempo.differencePercent < -rewardPolicy.tempo[0] && lastMatched < a.expectedAttacks - 1 && (a.missing ?? 0) > 0)
-    return { summary: 'You fell behind the beat.', suggestion: 'Try a slower tempo.' };
-  const poorHolds = holdStyle ? a.matches.filter(m=>m.holdCredit !== null && m.holdCredit < .8) : [];
+    return { summary: success ?? 'You fell behind the beat.', suggestion: 'Try a slower tempo.' };
+  const poorHolds = holdStyle && a.hold !== null ? a.matches.filter(m=>m.holdCredit !== null && m.holdCredit < .8) : [];
   let suggestion: string | null = null;
   const restAttack = a.restIntrusions.some(r=>r.attack);
   const sustainedRestIssue = holdStyle && (a.restIntrusions.some(r=>r.credit<.5) || a.restIntrusions.length>=2);
   if (restAttack || sustainedRestIssue) suggestion='Leave a little more silence in the rests.';
   else if (poorHolds.length>=2 || poorHolds.some(m=>m.holdCredit!<.4)) suggestion=poorHolds.some(m=>m.duration?.elapsed === null) ? 'Release when the note ends.' : poorHolds.some(m=>m.duration && m.duration.elapsed!>m.duration.maximum) ? 'Release when the note ends.' : 'Try holding the longer notes a little more.';
-  else if (a.steadiness !== null && a.steadiness>rewardPolicy.steadiness[1]) suggestion='Keep the same pace through the whole exercise.';
+  else if (uneven) suggestion='Now keep the beat steady.';
   else if ((a.missing ?? 0)+(a.extra ?? 0)>0 || a.rhythm<85) suggestion='Try tapping once when each note starts.';
   else if (a.tempo && Math.abs(a.tempo.differencePercent)>rewardPolicy.tempo[0])
-    suggestion = a.tempo.differencePercent < 0 ? 'Try a little faster to match the beat.' : 'Slow down to match the beat.';
-  const summary = a.rhythm>=rewardPolicy.rhythm[0] ? a.tempo && Math.abs(a.tempo.differencePercent)>rewardPolicy.tempo[0] ? 'You kept the rhythm at a different pace.' : 'You kept the rhythm!' : 'You played some of the written rhythm.';
+    suggestion = a.tempo.differencePercent < 0 ? 'Now try it a little faster.' : 'Now try it a little slower.';
+  const summary = success ?? (a.basis === 'target' ? 'We checked a few notes.' : 'Let’s try that rhythm again.');
   return {summary,suggestion};
 }
 export function createResults(record: AttemptRecord, retry: () => void, next: () => void, nextIssue: string | null) {
@@ -56,12 +66,9 @@ function boneIcon(earned: boolean) {
   svg.innerHTML = '<path d="M8 6C7 1 1 1 1 5c0 2 1 3 3 5-2 2-3 3-3 5 0 4 6 4 7-1h16c1 5 7 5 7 1 0-2-1-3-3-5 2-2 3-3 3-5 0-4-6-4-7 1Z"/>';
   return svg;
 }
-const rewardDimensions = [
-  { metric: 'rhythm', label: 'Rhythm', short: 'Rhythm' },
-  { metric: 'hold', label: 'Holding notes', short: 'Hold' },
-  { metric: 'tempo', label: 'Tempo', short: 'Tempo' },
-  { metric: 'steadiness', label: 'Steady beat', short: 'Steady' },
-] as const;
+const rewardLabels = {
+  rhythm: 'Rhythm accuracy', hold: 'Note lengths', tempo: 'Tempo', steadiness: 'Steady beat',
+} as const;
 
 export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrupted = false, counting?: CountingFeedbackContext) {
   host.dataset.scored = String(counting && counting.mode !== 'tap' ? Boolean(counting.result) : Boolean(state.completed));
@@ -112,7 +119,7 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     host.insertBefore(status, details);
     details.append(el('p','','Each count, rest marking and connection is checked separately.'));
     if (state.completed) {
-      const rhythm = state.completed.assessment.rhythm;
+      const rhythm = state.completed.rewards.categories.some(c => c.metric === 'rhythm' && c.bones !== null) ? state.completed.assessment.rhythm : null;
       details.append(el('p','other-result', 'Last performance · Rhythm ' + (rhythm === null ? 'unavailable' : Math.round(rhythm) + '%')));
     }
     for (const problem of problems) {
@@ -128,23 +135,6 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
       diagnostic.append(el('pre', '', JSON.stringify(counting.result, null, 2))); details.append(diagnostic);
     }
   }
-  for (const dimension of counting?.mode === 'write' ? [] : rewardDimensions) {
-    const category = state.completed?.rewards.categories.find(c => c.metric === dimension.metric);
-    const bones = category?.bones ?? null;
-    const reason = !state.completed ? 'Not yet scored' : category?.reason ?? 'Not assessed in Tap';
-    const item = el('li'); item.dataset.metric = dimension.metric;
-    item.dataset.bones = bones === null ? '' : String(bones);
-    item.append(el('span', 'sr-only', `${dimension.label}: ${bones === null ? reason : `${bones} out of 5 bones`}`));
-    const label = el('span', 'treat-label'); label.setAttribute('aria-hidden', 'true');
-    label.append(el('span', 'treat-label-full', dimension.label), el('span', 'treat-label-short', dimension.short));
-    const compact = el('span', 'bone-count'); compact.setAttribute('aria-hidden', 'true');
-    compact.append(el('span', '', bones === null ? '—' : String(bones)), boneIcon(bones !== null));
-    const rating = el('span', bones === null ? 'treat-unrated' : 'bone-slots'); rating.setAttribute('aria-hidden', 'true');
-    if (bones === null) rating.textContent = reason;
-    else for (let i = 0; i < 5; i++) rating.append(boneIcon(i < bones));
-    item.title = `${dimension.label}: ${bones === null ? reason : `${bones} out of 5 bones`}`;
-    item.append(label, compact, rating); list.append(item);
-  }
   if (counting?.mode === 'write') return;
   if (counting?.result && counting.mode === 'tap') {
     const previous = countingScore(counting.result);
@@ -154,30 +144,59 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     host.insertBefore(el('p', 'treat-prompt', interrupted ? 'This attempt was interrupted. Try again in Perform.' : 'Play the rhythm in Perform to earn treats for Uno.'), details);
     return;
   }
-  const { record, assessment } = state.completed;
+  const { record, assessment, rewards } = state.completed;
+  // A measured zero earns the existing lowest tier. A null tier has no card or announcement.
+  for (const {metric, bones} of rewards.categories) {
+    if (bones === null) continue;
+    const label = rewardLabels[metric];
+    const item = el('li');
+    item.dataset.metric = metric;
+    item.dataset.bones = String(bones);
+    item.append(el('span', 'sr-only', `${label}: ${bones} out of 5 bones`));
+    // Rhythm accuracy is spelled out directly above the reward strip.
+    const name = el('span', 'treat-label', metric === 'rhythm' ? 'Rhythm' : label);
+    const compact = el('span', 'bone-count');
+    compact.append(String(bones), boneIcon(true));
+    const rating = el('span', 'bone-slots');
+    for (let i = 0; i < 5; i++) rating.append(boneIcon(i < bones));
+    for (const node of [name, compact, rating]) node.setAttribute('aria-hidden','true');
+    item.append(name, compact, rating);
+    list.append(item);
+  }
+  list.hidden = !list.childElementCount;
+  list.setAttribute('aria-label','Treats earned by skill');
   host.dataset.exerciseId = record.exercise.id;
   details.append(el('p', 'treat-attempt', `${state.previous ? 'Previous completed attempt' : 'Completed attempt'} · ${(record.playStyle ?? 'hold') === 'hold' ? 'Tap + Hold' : 'Tap'}`));
   const feedback = musicalFeedback(record, assessment);
   const guide = el('div','performance-guide');
-  const headline = el('strong', 'feedback-headline ' + (feedback.suggestion ? 'result-suggestion' : 'result-summary'), feedback.suggestion ?? feedback.summary);
-  guide.append(headline);
-  if (feedback.suggestion) details.append(el('p','result-summary',feedback.summary));
-  if (assessment.rhythm !== null && (assessment.matchedNotes || !assessment.expectedAttacks)) {
-    const grade = el('span','rhythm-grade','Rhythm ' + Math.round(assessment.rhythm) + '%');
+  const message = el('div','feedback-guide');
+  if (state.previous) message.append(el('span','feedback-location','Previous completed attempt'));
+  const summary = el('strong','feedback-headline result-summary',feedback.summary);
+  const step = feedback.suggestion && el('span','result-suggestion',feedback.suggestion);
+  if (step && !assessment.capturedAttacks && assessment.expectedAttacks) {
+    step.classList.add('feedback-headline');
+    summary.className = 'feedback-location result-summary';
+    message.append(step,summary);
+  } else {
+    message.append(summary);
+    if (step) message.append(step);
+  }
+  guide.append(message);
+  if (assessment.tempo && Math.abs(assessment.tempo.differencePercent) > rewardPolicy.tempo[0]) {
+    const comparison = el('div','tempo-comparison');
+    comparison.append(el('span','','Your tempo'), el('strong','', Math.round(assessment.tempo.bpm) + ' BPM'),
+      el('span','','Goal'), el('strong','', assessment.targetBpm + ' BPM'));
+    message.append(comparison);
+  }
+  if (assessment.rhythm !== null && rewards.categories.some(c => c.metric === 'rhythm' && c.bones !== null)) {
+    const grade = el('span','rhythm-grade','Rhythm accuracy ' + Math.round(assessment.rhythm) + '%');
     const progress = el('progress','score-progress');
     progress.max = 100;
     progress.value = assessment.rhythm;
     progress.setAttribute('aria-label','Rhythm accuracy');
     grade.append(progress);
     guide.append(grade);
-  } else if (assessment.expectedAttacks) {
-    guide.append(el('span','feedback-location',assessment.capturedAttacks ? 'Not enough clear matches.' : 'No taps recorded.'));
   }
-  if (assessment.tempo && Math.abs(assessment.tempo.differencePercent)>rewardPolicy.tempo[0]) {
-    headline.append(el('span','tempo-comparison', Math.round(assessment.tempo.bpm) + ' BPM · Goal ' + assessment.targetBpm + ' BPM'));
-  }
-  list.hidden = !state.completed.rewards.categories.some(c => c.bones !== null);
-  if (state.previous) guide.prepend(el('span','feedback-location','Previous completed attempt'));
   if (counting) {
     const retry = button('Try again', counting.retryPerformance, true);
     retry.classList.add('feedback-action');
@@ -186,8 +205,9 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   host.insertBefore(guide,list);
   // Same assessment snapshot as the performance review, never re-score for layout.
   const metrics = el('ul', 'treat-assessment');
-  metrics.append(el('li', '', `Rhythm: ${assessment.rhythm === null ? 'Unavailable' : `${Math.round(assessment.rhythm)}%`} · ${assessment.basis === 'performed' ? 'performed tempo' : assessment.basis === 'target' ? 'target tempo' : 'not enough evidence'}`));
-  metrics.append(el('li', '', (record.playStyle ?? 'hold') === 'tap' ? 'Holding notes: Not assessed in Tap' : assessment.hold === null ? `Holding notes: ${assessment.holdReason ?? 'Not enough evidence'}` : `Holding notes: ${Math.round(assessment.hold)}%`));
+  const lengthReason = rewards.categories.find(c => c.metric === 'hold')?.reason;
+  metrics.append(el('li', '', `Rhythm accuracy: ${assessment.rhythm === null || !assessment.capturedAttacks ? 'Unavailable' : `${Math.round(assessment.rhythm)}%`} · ${assessment.basis === 'performed' ? 'performed tempo' : assessment.basis === 'target' ? 'target tempo' : 'not enough evidence'}`));
+  metrics.append(el('li', '', (record.playStyle ?? 'hold') === 'tap' ? 'Note lengths: Not assessed in Tap' : assessment.hold === null ? `Note lengths: ${lengthReason ?? 'Not enough evidence'}` : `Note lengths: ${Math.round(assessment.hold)}%`));
   metrics.append(el('li', '', assessment.tempo ? `Tempo: ${Math.round(assessment.tempo.bpm)} BPM · target ${assessment.targetBpm} · ${tempoDescription(assessment.tempo.differencePercent, assessment)}` : 'Tempo: Not enough evidence'));
   metrics.append(el('li', '', assessment.steadiness === null || !assessment.tempo ? 'Steady beat: Not enough evidence' : `Steady beat: ${steadinessDescription(assessment.steadiness, assessment)} · ${Math.round(assessment.steadiness)}% typical variation`));
   details.append(metrics);
