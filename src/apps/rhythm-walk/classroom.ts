@@ -1,4 +1,4 @@
-import { confirmClassAction, joinActions } from '../../shared/classroom/dialog.ts';
+import { confirmClassAction, joinActions, leaveClassButton } from '../../shared/classroom/dialog.ts';
 import { setClassActivity } from '../../shared/classroom/suite.ts';
 import { button, el, field, row } from '../../shared/ui/components.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
@@ -172,6 +172,12 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
     },
     true,
   );
+  submit.addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      score?.focusLast();
+    }
+  });
   const prepared = el('section', 'class-prepared');
   const preparedScore = el('div');
   const previewKey = key + 'preview';
@@ -204,7 +210,8 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
     if (!previous && role === 'teacher' && !embedded && !s.classMode) setClassActivity('rhythm', () => state!.exercise);
     tick();
     phase.textContent = s.open ? 'Round open' : 'Round closed';
-    identity.textContent = role === 'student' ? s.name! : 'Room ' + code;
+    if (role !== 'student') identity.textContent = 'Room ' + code;
+    else if (!previous) identity.replaceChildren(s.name!, leaveClassButton(() => connection.send('leaveClass')));
     let lost = false;
     if (role === 'student' && draft() && draft()!.round !== s.round) {
       lost =
@@ -242,6 +249,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
           sessionStorage.setItem(draftKey, JSON.stringify({ round: s.round, answer: value }));
           receipt();
         },
+        submit,
       );
       scoreArea.replaceChildren(score.passage);
       if (role === 'student' && s.open && !s.classMode?.paused) {
@@ -291,10 +299,12 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
     }
     if (s.classMode && role === 'student') home.hidden = true;
     if (role === 'student') {
-      controls.replaceChildren();
+      if (!controls.contains(submit)) controls.replaceChildren(submit);
       submit.disabled = !s.open || sending;
-      controls.append(submit);
-      if (s.open) controls.append(button('Erase', () => score?.erase()));
+      if (previous?.open !== s.open) {
+        submit.nextElementSibling?.remove();
+        if (s.open) controls.append(button('Erase', () => score?.erase()));
+      }
       receipt();
       if (lost) notice.textContent = 'New round. Receipt of the previous draft could not be confirmed.';
       return;

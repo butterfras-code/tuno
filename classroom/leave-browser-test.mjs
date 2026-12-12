@@ -1,0 +1,103 @@
+// Run against local Wrangler. Use real tabs for the shared-seat case.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium } from '../scripts/test-browsers.mjs';
+import { primaryViewports } from '../scripts/viewport-profiles.mjs';
+
+const base = process.env.CLASSROOM_URL ?? 'http://localhost:8787';
+const output = 'dist/validation/class-leave';
+await mkdir(output, {recursive:true});
+const browser = await chromium.launch();
+const button = (page, name) => page.getByRole('button', {name, exact:true});
+async function client() {
+  const context = await browser.newContext({viewport:{width:1366,height:650}});
+  const p = await context.newPage();
+  p.context().setDefaultTimeout(10000);
+  await p.context().addInitScript(() => {
+    localStorage.setItem('tuno.theme.v1','wonderland');
+    window.WebSocket = class extends WebSocket {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('message', e => {
+          const data = JSON.parse(e.data);
+          if (data.role) window.view = data;
+        });
+      }
+    };
+  });
+  return p;
+}
+async function leave(page) {
+  await button(page,'Leave Class').click();
+  await button(page.getByRole('dialog',{name:'Leave class?'}),'Leave Class').click();
+  await page.waitForURL(base+'/');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tuno.class.seat')), null);
+}
+try {
+  const teacher = await client(), student = await client();
+  await teacher.goto(base+'/rhythm/');
+  await button(teacher,'Start a class room').click();
+  const join = await teacher.locator('.suite-menu-body a, .teacher-menu-body a').getAttribute('href');
+  await student.goto(join);
+  const slots = student.locator('.count-slot');
+  await slots.first().click();
+  const count = await slots.count();
+  for (let i=0; i<count; i++) await student.keyboard.press('1');
+  const submit = button(student,'Submit');
+  assert(await submit.evaluate(b => b === document.activeElement));
+  assert.equal(await student.locator('.count-slot[aria-pressed=true]').count(),0);
+  assert.equal(await teacher.evaluate(() => view.roster[0].submitted),0);
+  for (const profile of primaryViewports) {
+    await student.setViewportSize(profile.viewport);
+    await student.screenshot({path:output+'/'+profile.id+'.png'});
+    assert(await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),profile.id);
+  }
+  await student.keyboard.press('ArrowLeft');
+  assert(await slots.last().evaluate(b => b === document.activeElement));
+  await student.keyboard.press('1');
+  await submit.click();
+  await teacher.waitForFunction(() => view.roster[0]?.submitted === 1);
+  await button(student,'Leave Class').click();
+  await button(student,'Cancel').click();
+  assert.equal(await teacher.evaluate(() => view.roster.length),1);
+  const other = await student.context().newPage();
+  await other.goto(join);
+  await other.getByText('Submission received.',{exact:true}).waitFor();
+  await leave(student);
+  await other.waitForURL(base+'/');
+  await teacher.waitForFunction(() => view.roster.length === 0);
+  await student.goto(join);
+  await teacher.waitForFunction(() => view.roster.length === 1 && !view.roster[0].submitted);
+  await slots.first().click();
+  await student.keyboard.press('1');
+  await leave(student);
+  await teacher.waitForFunction(() => view.roster.length === 0);
+  const host = await client();
+  await host.goto(base);
+  await button(host,'Start class').click();
+  const lobby = await host.locator('.suite-menu-body a').getAttribute('href');
+  await student.goto(lobby);
+  await student.locator('.class-lobby').waitFor();
+  await leave(student);
+  await host.waitForFunction(() => !view.roster.length);
+  const players = [student, await client(), await client()];
+  await Promise.all(players.map(p => p.goto(lobby)));
+  await host.waitForFunction(() => view.roster.length === 3);
+  await host.goto(base+'/notes/?game=hot-dog');
+  await host.getByLabel('Note range on student devices').selectOption('assigned');
+  await button(host,'Open class relay').click();
+  await button(host,'Start round').click();
+  for (const p of players) await button(p,'I’m ready').click();
+  await host.getByText('3 ready · 3 joined').waitFor();
+  await student.setViewportSize({width:1366,height:650});
+  await button(host,'Start relay').click();
+  await student.waitForFunction(() => view.classMode.relay.active === view.name);
+  await student.screenshot({path:output+'/relay.png'});
+  await leave(student);
+  await host.waitForFunction(() => view.roster.length === 2 && view.classMode.relay.remaining.length === 2);
+  await players[1].waitForFunction(() => view.classMode.relay.active === view.name);
+  await leave(players[2]);
+  await host.waitForFunction(() => view.classMode.relay.phase === 'over' && view.roster.length === 1);
+  console.log('Live relay departure, handoff and finish passed.');
+  console.log('Submit focus, revision, cancellation, shared tabs, roster, rejoin, draft and lobby exit passed.');
+} finally { await browser.close(); }

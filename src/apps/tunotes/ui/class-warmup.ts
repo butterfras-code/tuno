@@ -58,7 +58,8 @@ export function mountClassWarmup(home: HTMLElement, store: NotesStore, classPaus
   home.append(panel, picker.trigger, picker.dialog);
   window.addEventListener('class-pause', pause);
   window.addEventListener('class-resume', resume);
-  resume();
+  if (new URLSearchParams(location.search).has('choose')) picker.open();
+  else resume();
   return () => {
     window.removeEventListener('class-pause', pause);
     window.removeEventListener('class-resume', resume);

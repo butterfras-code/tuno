@@ -35,24 +35,24 @@ html[data-theme='fireside'] {
 html[data-theme='wonderland'] {
   --color-canvas: #eefaf2;
   --color-surface: #fffef7;
-  --color-accent: #c8102e;
+  --color-accent: #ab102b;
   --color-on-accent: #fffef7;
   --color-tint: #ffe4e8;
   --color-ink: #133120;
   --color-muted: #245c3d;
-  --color-teal: #0b7a3e;
+  --color-teal: #095d33;
   --color-on-teal: #fffef7;
   --color-destructive: #b00b26;
   --color-destructive-tint: #ffdbe0;
   --color-destructive-line: #e05268;
-  --color-line: #d4a428;
+  --color-line: #92701c;
   --color-lavender: #d93850;
   --color-cream: #ffe680;
   --color-center: #16a34a;
   --color-keycap-ink: #7a0c1e;
   --color-keycap-bg: #fff8dc;
   --color-keycap-bg-hover: #ffe58f;
-  --color-keycap-line: #d4a428;
+  --color-keycap-line: #92701c;
   --color-keycap-line-hover: #c8102e;
   --color-keycap-shadow: #c48f18;
   --color-uno-window-sky: #0b224a;
@@ -85,6 +85,15 @@ html[data-theme='wonderland'] body {
       transparent 90px 124px
     ),
     linear-gradient(155deg, #0b4d2a 0%, #07381d 55%, #0e5932 100%);
+}
+
+/* Keep the bold plaid on the launchers. On working screens, text and
+   notation can also sit directly on the canvas between cards. */
+html[data-theme='wonderland'] body:not(:has(.launcher-brand)) {
+  background-color: var(--color-canvas);
+  background-image:
+    repeating-linear-gradient(90deg, #ac102a0a 0 38px, transparent 38px 76px, #99670012 76px 80px, transparent 80px 124px),
+    repeating-linear-gradient(0deg, #0961340d 0 38px, transparent 38px 76px, #99670012 76px 80px, transparent 80px 124px);
 }
 
 /* Articulated Uno costume layers toggle purely via data-theme with zero DOM teardown. */
@@ -276,6 +285,7 @@ html[data-theme='wonderland'] .theme-frame--wonderland {
 }
 
 /* Hide overlays during active game play so gameplay remains uncluttered and fast. */
+html[data-theme='wonderland'] body:has(.class-student-bar, .suite-toolbar, .class-room, .class-lobby, .class-relay, .projector-toggle, #home.is-playing, .yard-guard-playing, .sweeper, .double-whole, .writing-workspace:not([hidden])) :is(.theme-garland, .theme-frame, .theme-snowfall),
 html[data-theme] body:has(> .class-student-bar, > .suite-toolbar) > .theme-garland,
 body:has(#home.is-playing) .theme-garland,
 body:has(#home.is-playing) .theme-snowfall,
@@ -287,6 +297,10 @@ body:has(.sweeper) .theme-frame,
 body:has(.double-whole) .theme-snowfall,
 body:has(.double-whole) .theme-frame {
   display: none;
+}
+
+html[data-theme='wonderland'] body:has(> .class-student-bar, > .suite-toolbar, .class-room, #home.is-playing, .writing-workspace:not([hidden])) :is(.app, .notes-home, main.rhythm-app) {
+  padding-top: .5rem;
 }
 
 /* Gaudy candy-cane & gold card surfaces across the suite */
@@ -493,7 +507,7 @@ html[data-theme='wonderland'] .lane-center {
   box-shadow: 0 0 12px rgba(11, 122, 62, 0.35);
 }
 html[data-theme='wonderland'] .hold-caption {
-  color: #0b7a3e;
+  color: var(--color-teal);
   font-weight: 800;
 }
 
