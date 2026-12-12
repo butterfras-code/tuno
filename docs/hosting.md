@@ -17,6 +17,8 @@ The Git-connected Pages project uses these settings:
 | Build environment variable | `NODE_VERSION=24.22.1` (production and preview) |
 | Custom domain | `tuno.cc` |
 
+The default build selects the official edition when Cloudflare sets `CF_PAGES=1` and the deployment host is `tuno-864.pages.dev` or a subdomain. Local and unrelated builds default to community. If the project is renamed, set the Pages command to `npm run build:official` before the change or update the exact host check. Confirm “Building official edition” in the preview log and check the launcher, install icons and About source link before promoting. This selection is a convenience, not access control.
+
 Keep the production and preview `NODE_VERSION` settings aligned with `.nvmrc`, and confirm the resolved Node version in each deployment's build log. The settings above describe the required configuration; editing this document does not update the Cloudflare dashboard. Cloudflare supports explicit versions through [`NODE_VERSION` or `.nvmrc`](https://developers.cloudflare.com/pages/configuration/build-image/), and its v3 build system does not select Node from `package.json` engines.
 
 Node 24.22.1 includes the [October 21, 2026 security fixes](https://nodejs.org/en/blog/vulnerability/october-2026-security-releases). The package engine minimum excludes earlier Node 24 releases, but the Node executable itself must be upgraded; installing npm dependencies does not patch it. Future Node security updates should advance the pin, engine minimum, matching lockfile metadata, and Cloudflare settings together.

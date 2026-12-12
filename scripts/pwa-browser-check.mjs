@@ -1,3 +1,4 @@
+import { community } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -5,7 +6,6 @@ const host = await hostBuild();
 const origin = new URL(host.url).origin;
 const browserName = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[browserName].launch();
-const community = process.argv.includes('--community');
 const product = community ? 'Studio' : 'tUno';
 const routes = [
   ['/', product, '/', '/suite-sw.js'],

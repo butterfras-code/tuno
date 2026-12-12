@@ -1,12 +1,12 @@
 import { names as brandNames } from '../../shared/brand/names.ts';
-import portrait from '../../assets/character/uno-welcome.svg';
+import portrait from '../../official/assets/character/uno-welcome.svg';
 import { pianoKeyboard } from '../../shared/input/piano-keyboard.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import type { AudioController } from '../../audio/controller.ts';
 import { noteName } from '../../music/pitch.ts';
 import { TONE_SOUNDS, type ToneSound } from '../../music/tone-sounds.ts';
-import boneAsset from '../../assets/pitch-bone.svg';
-import wonderlandBoneAsset from '../../assets/pitch-bone-wonderland.svg';
+import boneAsset from '../../official/assets/pitch-bone.svg';
+import wonderlandBoneAsset from '../../official/assets/pitch-bone-wonderland.svg';
 import micAsset from '../../assets/mic.svg';
 import { pickAsset } from '../../shared/theme/assets.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';

@@ -1,12 +1,12 @@
 import { names as brandNames } from '../shared/brand/names.ts';
-import { mountLandscape } from '../site/landscape.ts';
+import { mountLandscape } from '../official/site/landscape.ts';
 import './practice-art.css';
 import { shareControl } from '../shared/sharing/share-control.ts';
 import { captureTools, toolAdapter } from '../practice/sharing.ts';
 import { createAppHeader } from '../shared/ui/app-header.ts';
 import { toolPaths } from '../shared/ui/tuno-routes.ts';
-import tapHeadAsset from '../assets/uno-tap-head.svg';
-import tapHeadWonderlandAsset from '../assets/uno-tap-head-wonderland.svg';
+import tapHeadAsset from '../official/assets/uno-tap-head.svg';
+import tapHeadWonderlandAsset from '../official/assets/uno-tap-head-wonderland.svg';
 import micAsset from '../assets/mic.svg';
 import playAsset from '../assets/play.svg';
 import stopAsset from '../assets/stop.svg';

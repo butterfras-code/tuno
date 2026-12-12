@@ -1,7 +1,7 @@
-import boneAsset from '../assets/volume-bone.svg';
-import wonderlandBoneAsset from '../assets/volume-bone-wonderland.svg';
-import unoAsset from '../assets/uno-happy.svg';
-import wonderlandUnoAsset from '../assets/uno-happy-wonderland.svg';
+import boneAsset from '../official/assets/volume-bone.svg';
+import wonderlandBoneAsset from '../official/assets/volume-bone-wonderland.svg';
+import unoAsset from '../official/assets/uno-happy.svg';
+import wonderlandUnoAsset from '../official/assets/uno-happy-wonderland.svg';
 import { noteName } from '../music/pitch.ts';
 import { pitchReading, displayedHz } from '../practice/state.ts';
 import type { PracticeState } from '../practice/state.ts';

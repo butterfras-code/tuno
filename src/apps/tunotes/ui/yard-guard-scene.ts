@@ -4,7 +4,7 @@ import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { yardDog } from './yard-guard-dog.ts';
 import { YARD_CONFIG, yardPack, type ThreatKind, type YardEvent, type YardFlyer, type YardGuard, type YardSquirrel } from '../engine/yard-guard.ts';
 
-import { createYardActors } from './yard-guard-actors.ts';
+import { createYardActors } from '../../../official/apps/tunotes/ui/yard-guard-actors.ts';
 import { createShed } from './yard-guard-shed.ts';
 import { createYardTrees } from './yard-guard-trees.ts';
 

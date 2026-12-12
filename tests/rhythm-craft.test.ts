@@ -26,7 +26,7 @@ import {
   CREW_BUILD_WIDTH,
   CREW_CELEBRATE_HEIGHT,
   CREW_CELEBRATE_WIDTH,
-} from '../src/apps/rhythm-craft/art/crew.ts';
+} from '../src/official/apps/rhythm-craft/art/crew.ts';
 import {
   ART_HEIGHT,
   ART_WIDTH,

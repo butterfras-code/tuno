@@ -130,7 +130,6 @@ body:has(>.landscape) .notes-home:has(>.notes-workspace):not(.is-playing) { padd
 .notes-dog[data-pose=rest]:not(.uno-looking)>img { display:block; width:100%; height:100%; object-fit:contain }
 .notes-dog[data-pose=happy] .grin { display:inline }
 .notes-dog .notes-gesture { transform-origin:729px 634px }
-.notes-dog .uno-tail { transform-origin:829px 870px; translate:-21px 0 }
 .notes-dog,.result-uno { filter:drop-shadow(0 3px 2px #472d2026) }
 html[data-theme=under] :is(.notes-dog,.result-uno) {
   background:radial-gradient(ellipse closest-side at 50% 54%,#d7c79a66,#b0d9bf38 64%,transparent)

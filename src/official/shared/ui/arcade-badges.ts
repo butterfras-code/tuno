@@ -1,6 +1,6 @@
 import expectant from '../../assets/character/uno-expectant.svg' with { type: 'text' };
 import welcome from '../../assets/character/uno-welcome.svg' with { type: 'text' };
-import type { ThemeId } from '../theme/registry.ts';
+import type { ThemeId } from '../../../shared/theme/registry.ts';
 
 // Each portrait uses the welcome SVG's own head pivot. All adjustments stay
 // inside the badge image so the animated metronome keeps its original rig.

@@ -1,3 +1,4 @@
+@import '../../official/shared/ui/drummer.css';
 /* Scenery stays outside the score and the construction grid. */
 body:has(>.landscape) .rhythm-app { --honey-edge:#b57b29 }
 #editor.standalone-practice { padding-top:10px }
@@ -94,19 +95,6 @@ body:has(>.landscape) .rhythm-app { --honey-edge:#b57b29 }
   background:var(--color-pad-active); box-shadow:inset 0 3px var(--color-shadow)
 }
 .pad .rhythm-drummer { position:absolute; width:min(22%,124px); left:18%; top:50%; translate:-50% -50% }
-.rhythm-drummer .stick-up { transform-origin:91px 97px }
-.rhythm-drummer .stick-down { transform-origin:228px 106px }
-.rhythm-drummer .drum-strike { opacity:0 }
-@media(prefers-reduced-motion:no-preference) {
-  .brand .rhythm-drummer :is(.stick-up,.stick-down) { transition:transform 95ms ease-out }
-  #editor:has(.plan-token-palette button:active) .brand .stick-up { transform:rotate(121deg) }
-  #editor:has(.plan-token-palette button:active) .brand .stick-down { transform:rotate(-106deg) }
-  #editor:has(.plan-token-palette button:active) .brand .drum-strike { opacity:1 }
-}
-@media(prefers-reduced-motion:reduce) {
-  .rhythm-drummer :is(.stick-up,.stick-down,.shaft) { transform:none!important }
-  .rhythm-drummer .drum-strike { opacity:0!important }
-}
 @media(max-width:540px) {
   .pad .rhythm-drummer { left:14% }
   .pad:has(.count-in-display:not([hidden])) .rhythm-drummer { display:none }

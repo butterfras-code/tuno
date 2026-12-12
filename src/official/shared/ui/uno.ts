@@ -1,5 +1,5 @@
-import { artwork, group } from './dog-artwork.ts';
-import { onUnmount } from './unmount.ts';
+import { artwork, group } from '../../../shared/ui/dog-artwork.ts';
+import { onUnmount } from '../../../shared/ui/unmount.ts';
 import happyAsset from '../../assets/uno-happy.svg';
 import begAsset from '../../assets/uno-beg.svg';
 import windowAsset from '../../assets/uno-window.svg';
@@ -7,11 +7,11 @@ import restAsset from '../../assets/uno-rest.svg';
 import leftAsset from '../../assets/uno-head-left.svg';
 import boneAsset from '../../assets/pitch-bone.svg';
 import wonderlandBoneAsset from '../../assets/pitch-bone-wonderland.svg';
-import { el } from './components.ts';
-import type { UnoPose } from './uno-pose.ts';
+import { el } from '../../../shared/ui/components.ts';
+import type { UnoPose } from '../../../shared/ui/uno-pose.ts';
 import { attachBegCostume, attachUnoCostumes } from '../theme/uno-costume.ts';
-import { pickAsset } from '../theme/assets.ts';
-import { subscribeTheme } from '../theme/state.ts';
+import { pickAsset } from '../../../shared/theme/assets.ts';
+import { subscribeTheme } from '../../../shared/theme/state.ts';
 
 const rewardBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as const;
 

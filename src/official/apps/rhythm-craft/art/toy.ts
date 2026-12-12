@@ -1,5 +1,5 @@
 import { MINI_TENNIS_BALL } from './motifs.ts';
-import { buildGrid, type PixelGrid } from './pixel-engine.ts';
+import { buildGrid, type PixelGrid } from '../../../../apps/rhythm-craft/art/pixel-engine.ts';
 
 // Level 0: Stick — simple chunky wooden stick with a few small branches and leaf bud.
 const toy0 = buildGrid(c => {

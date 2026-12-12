@@ -1,6 +1,6 @@
 // A 320 × 204 illustration stage. Nest the original paths so every download
 // is independent, including when the image is rendered offline in an <img>.
-import type { ThemeId } from '../shared/theme/registry.ts';
+import type { ThemeId } from '../../shared/theme/registry.ts';
 import welcome from '../assets/character/uno-welcome.svg' with {type:'text'};
 import expectant from '../assets/character/uno-expectant.svg' with {type:'text'};
 import { dog, repeat, ink, drummer, drumming } from '../shared/ui/drummer.ts';

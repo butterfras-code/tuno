@@ -28,12 +28,14 @@ Class Mode uses the existing Worker route, SQLite binding, and room expiry. The 
 
 ## Run locally
 
+For community builds and source ZIPs, pair `npm run build:community` with `npm --prefix classroom run dev:community`. The rehearsal below uses the official edition.
+
 Use Node 24.22.1 or a newer patched Node 24 release, as pinned by the root `.nvmrc`. Run these commands from the repository root. Stop any `npm run dev` process first: the dev server and production build both own `dist/`.
 
 ```sh
 node --version
 npm ci
-npm run build
+npm run build:official
 npm ci --prefix classroom
 npm --prefix classroom run dev
 ```
@@ -51,7 +53,7 @@ Keep every participant on the same hostname and port. In particular, do not mix 
 3. In another context, open `/join/`, enter the code and choose **Projector**, or use **Open projector** on the teacher device. A projector link carries a read-only credential in its fragment; give students the student join link.
 4. Configure an activity privately, then send or start it with the class. Exercise **Eyes up**, resume, reconnect and end-round behavior when changing classroom flows. For a Class Hot Dog relay, join at least two students and confirm readiness before starting.
 
-Wrangler watches Worker changes. For client changes, stop Wrangler, run `npm run build`, restart `npm --prefix classroom run dev` so its asset manifest matches the new build, then refresh all participant pages. A rebuild replaces `dist/`, including validation artifacts; preserve screenshots/reports first if needed. Do not leave `npm run dev` rebuilding the same directory alongside this workflow.
+Wrangler watches Worker changes. For client changes, stop Wrangler, run `npm run build:official`, restart `npm --prefix classroom run dev` so its asset manifest matches the new build, then refresh all participant pages. A rebuild replaces `dist/`, including validation artifacts; preserve screenshots/reports first if needed. Do not leave `npm run dev` rebuilding the same directory alongside this workflow.
 
 ### Classroom integration checks
 
@@ -105,7 +107,7 @@ For another local port, start Wrangler with `npm --prefix classroom run dev -- -
 ### Troubleshooting local emulation
 
 - **Room creation or join fails on port 5173:** use the Wrangler origin on 8787. The static dev server has no `/class-api/*` service.
-- **Wrangler is missing or assets are missing:** run `npm ci --prefix classroom` and `npm run build` from the root, then start Wrangler again.
+- **Wrangler is missing or assets are missing:** run `npm ci --prefix classroom` and `npm run build:official` from the root, then start Wrangler again.
 - **Client edits are absent:** stop Wrangler, rebuild, restart Wrangler and refresh; Wrangler serves the built output, not TypeScript source. Reopening online fetches current assets; keep all test participants on the same origin.
 - **Two students appear as one:** use separate profiles or browser contexts, not additional tabs in the same profile.
 - **Need a fresh room:** end the room and create a new one. Wrangler persists emulated state under `classroom/.wrangler/state/` by default; restarting the process alone is not a reset. To reset all local rooms, stop Wrangler and remove only that generated local state directory, then restart.

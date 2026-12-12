@@ -21,7 +21,7 @@ import './styles.css';
 import './workspace.css';
 import './mode-selectors.css';
 import './multiplayer-toolbar.css';
-import { mountLandscape } from '../../site/landscape.ts';
+import { mountLandscape } from '../../official/site/landscape.ts';
 import './appearance.css';
 import { el } from '../../shared/ui/components.ts';
 import { hotDogView } from './ui/hot-dog-view.ts';

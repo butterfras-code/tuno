@@ -4,7 +4,7 @@ Share the technology. Preserve the identity. The [asset index](../../ASSET-LICEN
 
 ## Repository decision
 
-Use **A, one public repository**, with explicit roles and licensing records. Both editions currently use GPL project artwork. No new private checkout, token, pipeline or deployment step is required. Revisit the decision if independently cleared material needs restricted authoring access.
+Use **one public repository**, with explicit roles and licensing records. Both editions currently use GPL project artwork. No new private checkout, token, pipeline or deployment step is required. Revisit the decision if independently cleared material needs restricted authoring access.
 
 | Arrangement | Daily work, deployment and source |
 | --- | --- |
@@ -18,21 +18,24 @@ Use Node from [the pin](../../.nvmrc) and run `npm ci`. Each build replaces `dis
 
 | Operation | Official | Community |
 | --- | --- | --- |
-| Build static output | `npm run build` | `npm run build:community` |
+| Local preview | `npm run dev:official` | `npm run dev` |
+| Build static output | `npm run build:official` | `npm run build` or `npm run build:community` |
 | Check current output | `npm run release:check` | `npm run release:check` |
 | Browser smoke test | `node scripts/brand-browser-check.mjs` | Same |
-| Install and offline | `node scripts/pwa-browser-check.mjs` | `node scripts/pwa-browser-check.mjs --community` |
+| Install and offline | `node scripts/pwa-browser-check.mjs` | Same |
 | Local classroom after `npm ci --prefix classroom` | `npm --prefix classroom run dev` | `npm --prefix classroom run dev:community` |
+
+Keep the official renderers, scenes and dedicated artwork in `src/official/`. Community bundles and source downloads exclude those implementations. The only files allowed under that path in a community archive are generated TypeScript declarations for the neutral alternatives. Keep unpublished studies and private source photos outside Git. See [Pages selection](../hosting.md#pages-project-settings) for the deployment exception.
 
 Serve all of `dist/hosted/` at the origin root. Use HTTPS or localhost. For a complete class, follow the [classroom guide](../../classroom/README.md#run-locally) on one origin. The [community Worker](../../classroom/wrangler.community.jsonc) serves the built files and same-origin class API with its own SQLite room binding and no official domain routes. Use a unique Worker name and independently managed deployment account if hosting it. Local practice and local emulation require no account. The existing Pages and Worker workflows remain official.
 
 In a full checkout, run `npm run check` first. It ends with an official build. Exercise each edition in turn using the table, `node scripts/viewport-browser-check.mjs` and `node classroom/teacher-ux-browser-test.mjs` against the corresponding Wrangler instance. Set `TUNO_BROWSER=firefox` to repeat supported checks. Run official theme and animation checks and follow the [release procedure](../releasing.md) for promotion. The complete official suite contains specific Uno artwork assertions.
 
-After building the community edition, run the gameplay checks from the root. Omit `--community` when testing the official output.
+Run the gameplay checks from the root after each build. The checks read the edition from `dist/release.json`.
 
 ```sh
 for game in notes-memory hot-dog double-whole yard-guard yard-sweeper rhythm-craft; do
-  node "scripts/$game-browser-check.mjs" --community || exit 1
+  node "scripts/$game-browser-check.mjs" || exit 1
 done
 ```
 
@@ -44,7 +47,7 @@ Extract the ZIP in an empty directory. Run `npm ci`, `npm run typecheck`, `npm r
 
 ## Design handoff
 
-1. Keep the [Yard design guide](../design/yard-and-uno.md) authoritative for official visuals. Keep editable SVGs in `src/assets/character/`, environmental drawings with their scenes, choreography with the relevant renderer and the design Workshop outside student builds. Preserve group IDs, pivots, layered poses and reduced-motion behavior.
+1. Keep the [Yard design guide](../design/yard-and-uno.md) authoritative for official visuals. Keep editable SVGs in `src/official/assets/character/`, environmental drawings with their scenes, choreography with the relevant renderer and the design Workshop outside student builds. Preserve group IDs, pivots, layered poses and reduced-motion behavior.
 2. Change product, activity, character and theme labels in [names](../../src/shared/brand/names.ts) and installation metadata in [install](../../src/shared/brand/install.ts). Leave URLs, app IDs, activity keys, classroom messages, game state, storage keys and theme IDs unchanged. For example, `memory` selects the same rules for Uno Says and Echo.
 3. For a settled new surface, add a semantic role in the [register](../../src/shared/brand/artwork.json). The first path is relative to `src/`, the second to [community](../../src/shared/brand/community/). Both modules must supply the exports and geometry their callers use. [Build selection](../../scripts/brand.mjs) redirects imports before loading. It also handles families of legacy SVGs. No runtime pack loader is involved. Test actual cues and interaction, including timers and keyboard controls, in both builds. Avoid a blanket filename rewrite or changing user content.
 4. Keep input, beat clocks, scoring, semantic feedback, hit testing, accessibility and state in common code. Preserve lane IDs, muzzle anchors and live audio during theme changes. The [shared tool adapter](../../src/shared/sharing/tools.ts) validates projector snapshots against [tool options](../../src/music/tool-options.ts). Keep tuNotes independent of tuner-private practice, UI and audio modules.

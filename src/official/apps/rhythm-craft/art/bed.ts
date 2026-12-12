@@ -1,5 +1,5 @@
 import { ROYAL_CROWN, SQUIRREL_PEEK_LEFT, SQUIRREL_PEEK_RIGHT } from './motifs.ts';
-import { buildGrid, type PixelGrid } from './pixel-engine.ts';
+import { buildGrid, type PixelGrid } from '../../../../apps/rhythm-craft/art/pixel-engine.ts';
 
 // Level 0: Blanket — clean, soft, neatly folded blanket for Uno.
 const bed0 = buildGrid(c => {

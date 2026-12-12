@@ -292,7 +292,7 @@ scripts/
 
 | Existing source | Reuse decision and boundary |
 | --- | --- |
-| `src/ui/uno.ts`, `src/assets/uno-*.svg` | Share renderer/assets; move pose type out of tuner feedback; add disposal for listeners/animations before repeated mounts |
+| `src/ui/uno.ts`, `src/official/assets/uno-*.svg` | Share renderer/assets; move pose type out of tuner feedback; add disposal for listeners/animations before repeated mounts |
 | `src/practice/feedback.ts` | Keep tuner feedback specific; new tuNotes progress policy consumes answer counts |
 | `src/music/pitch.ts` | Reuse numeric conversion/transposition; new explicit spelling domain owns notation |
 | `src/music/rhythm.ts`, `src/audio/click.ts` | Reuse pure timeline/click synthesis; extract scheduler at Flow stage with tuner regression coverage |

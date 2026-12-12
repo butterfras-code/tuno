@@ -1,4 +1,4 @@
-import type { ThreatKind } from '../engine/yard-guard.ts';
+import type { ThreatKind } from '../../../../apps/tunotes/engine/yard-guard.ts';
 
 type Brush = CanvasRenderingContext2D;
 

@@ -1,4 +1,4 @@
-import { buildGrid, type PixelGrid } from './pixel-engine.ts';
+import { buildGrid, type PixelGrid } from '../../../../apps/rhythm-craft/art/pixel-engine.ts';
 
 // Level 0: Basic Doghouse — sturdy wooden doghouse with sloped roof and arched entrance.
 const house0 = buildGrid(c => {

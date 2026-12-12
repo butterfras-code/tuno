@@ -12,7 +12,7 @@ import path from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dev = process.argv.includes('--dev');
-if (dev && community) throw new Error('Use npm run build:community and serve the generated files');
+console.log('Building ' + (community ? 'community' : 'official') + ' edition');
 const hostedRoot = path.join(root, 'dist/hosted');
 await rm(path.join(root, 'dist'), { recursive: true, force: true });
 await mkdir(hostedRoot, { recursive: true });
@@ -31,7 +31,7 @@ try {
 } catch { /* Source archives may not have Git metadata. */ }
 const sourceInputs = new Set();
 const repository = 'https://github.com/butterfras-code/tuno';
-const sourceUrl = community
+const sourceUrl = community && !dev
   ? (dirty ? '/source.zip' : `/source-${revision}.zip`)
   : (/^[a-f0-9]{40}$/.test(revision) ? `${repository}/tree/${revision}` : repository);
 const releases = {};
@@ -154,7 +154,7 @@ async function buildApp(app) {
 for (const app of apps) await buildApp(app);
 const launcher = await buildSuite(dev, sourceUrl);
 if (!dev) await writeFile(path.join(root, 'dist/build-meta.json'), JSON.stringify({ ...metadata.tuno, apps: metadata, launcher }, null, 2));
-if (community) {
+if (community && !dev) {
   const worker = await esbuild.build({ entryPoints: ['classroom/worker.js'], bundle: true,
     write: false, metafile: true, format: 'esm', platform: 'browser', define: brandDefines });
   for (const graph of [launcher, worker.metafile, ...Object.values(metadata)]) {

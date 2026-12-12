@@ -3,6 +3,19 @@ import artwork from '../src/shared/brand/artwork.json' with { type: 'json' };
 import { readFile, writeFile } from 'node:fs/promises';
 import { zipSync } from 'fflate';
 
+export function communityDeclarations() {
+  const archive = {};
+  // TypeScript does not run esbuild plugins. Mirror the same module redirects
+  // in the extracted project without including the official implementations.
+  for (const [original, neutral] of Object.values(artwork.roles)) {
+    if (!original.endsWith('.ts')) continue;
+    const specifier = posix.relative(posix.dirname(original), 'shared/brand/community/' + neutral);
+    archive['src/' + original.replace(/\.ts$/, '.d.ts')] =
+      new TextEncoder().encode(`export * from '${specifier}';\n`);
+  }
+  return archive;
+}
+
 // Package the actual compiler inputs, plus non-bundled build inputs. Do not
 // publish the worktree, local configuration, design references or credentials.
 export async function writeCommunitySource(hostedRoot, inputs, apps, sourceUrl) {
@@ -22,17 +35,10 @@ export async function writeCommunitySource(hostedRoot, inputs, apps, sourceUrl) 
     ...apps.map(app => app.template),
   ]);
   for (const file of inputs) {
+    if (file.startsWith('src/official/')) throw Error('Official input in community archive: ' + file);
     if (file.startsWith('src/') && !file.includes('..')) files.add(file);
   }
-  const archive = {};
-  // TypeScript does not run esbuild plugins. Mirror the same module redirects
-  // in the extracted project without including the official implementations.
-  for (const [original, neutral] of Object.values(artwork.roles)) {
-    if (!original.endsWith('.ts')) continue;
-    const specifier = posix.relative(posix.dirname(original), 'shared/brand/community/' + neutral);
-    archive['src/' + original.replace(/\.ts$/, '.d.ts')] =
-      new TextEncoder().encode(`export * from '${specifier}';\n`);
-  }
+  const archive = communityDeclarations();
   // Preserve package sources and notices for the bundled MIT libraries.
   for (const file of inputs) {
     if (/^node_modules\/(qrcode|dijkstrajs)\//.test(file) && !file.includes('..')) files.add(file);
