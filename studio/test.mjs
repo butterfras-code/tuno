@@ -46,6 +46,14 @@ try {
     await page.waitForTimeout(100);
     assert.equal(await live.locator('body').evaluate(el=>el.ownerDocument.defaultView.innerWidth),viewport.width);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),id);
+    const mobile=viewport.width<=800;
+    if(mobile)await page.click('#edit');
+    await page.waitForFunction(()=>document.querySelector('#export').getBoundingClientRect().bottom<=innerHeight);
+    assert(await page.evaluate(()=>['theme','reset','import','export','save','library'].every(id=>{
+      const rect=document.getElementById(id).getBoundingClientRect();
+      return rect.width>0 && rect.left>=0 && rect.right<=innerWidth && rect.top>=0 && rect.bottom<=innerHeight;
+    })),id+' studio controls');
+    if(mobile)await page.click('#edit');
     await page.screenshot({path:'dist/'+id+'.png'});
   }
   await page.setViewportSize({width:1366,height:650});

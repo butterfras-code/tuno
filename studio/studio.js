@@ -243,3 +243,9 @@ if(location.hash){
   split=requested.has('base');
   load();
 }
+
+$('edit').onclick=()=>{
+  const editing=document.querySelector('main').classList.toggle('editing');
+  $('edit').setAttribute('aria-expanded',String(editing));
+  $('edit').textContent=editing?'Done':'Edit theme';
+};
