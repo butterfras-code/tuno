@@ -67,8 +67,8 @@ try {
   await page.selectOption('#screen','range');
   await live.locator('.range-picker-dialog[open][data-screen=Custom]').waitFor();
   // Both previews load the real app with its default assets and independent studio styles.
-  await page.goto(new URL('/studio/?theme=shade&base=sunny',server.url).href);
-  await live.locator('html[data-direction=shade] .art').first().waitFor();
+  await page.goto(new URL('/studio/?theme=under&base=sunny',server.url).href);
+  await live.locator('html[data-direction=under] .art').first().waitFor();
   await ref.locator('html[data-direction=sunny] .art').first().waitFor();
   await page.waitForFunction(()=>document.querySelector('[aria-label="Accent hex"]')?.value==='#d1e99c');
   for(const name of ["canvas","surface"]){
@@ -104,6 +104,10 @@ try {
   assert.equal(await accent(ref),'#356139');
   await page.click('#reset');
   assert.equal(await accent(live),'#d1e99c');
+  await page.selectOption('#screen','home');
+  await live.locator('html[data-direction=under] .yard').waitFor();
+  await page.selectOption('#base','shade');
+  await ref.locator('html[data-direction=shade] .yard').waitFor();
   assert.deepEqual(errors,[]);
   console.log('Studio checks passed');
 } finally {

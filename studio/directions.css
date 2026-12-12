@@ -186,7 +186,7 @@ main>.launcher-brand p{align-self:start}
 [data-direction=paper] .preset-overview .preset-preview .range-endpoint{background:linear-gradient(100deg,#fff8e8,transparent 40%),var(--sheet)}
 
 /* Afternoon shade, with reflected greens and warm light from the lawn. */
-:root[data-direction=shade]{
+:root:is([data-direction=shade],[data-direction=under]){
   color-scheme:dark;
   --color-canvas:#0e1615;--color-surface:#0e1615;--color-accent:#d1e99c;
   --color-ink:#fff9e9;--color-muted:#c9d9cf;--color-line:#536e62;
@@ -196,20 +196,20 @@ main>.launcher-brand p{align-self:start}
   --sheet:#2c473e;--panel:#132a26;--grid:transparent;
   --rim:1px solid var(--stroke);--lift:0 5px 0 #0d1f1c,0 12px 20px #07191542
 }
-[data-direction=shade] body{min-height:100dvh;background:radial-gradient(ellipse at 14% 0,#426047,transparent 56%),var(--color-canvas)}
-[data-direction=shade] :is(.launcher-heading-row,main>.launcher-brand){background:#17382d}
-[data-direction=shade] .launcher-brand{text-shadow:0 2px 6px #142e21}
-[data-direction=shade] .launcher-brand p{color:#ffedb7}
-[data-direction=shade] .launcher-card{background:linear-gradient(140deg,#ffffff09,transparent 70%),var(--color-surface)}
-[data-direction=shade] .launcher-card .art:before{background:color-mix(in srgb,var(--wash) 76%,#9cae84)}
-[data-direction=shade] .launcher-card .art:after{color:var(--wash);text-shadow:none}
-[data-direction=shade] .launcher-arrow{color:#20342f}
-[data-direction=shade] .launcher-card:hover{border-color:var(--wash)}
+:is([data-direction=shade],[data-direction=under]) body{min-height:100dvh;background:radial-gradient(ellipse at 14% 0,#426047,transparent 56%),var(--color-canvas)}
+:is([data-direction=shade],[data-direction=under]) :is(.launcher-heading-row,main>.launcher-brand){background:#17382d}
+:is([data-direction=shade],[data-direction=under]) .launcher-brand{text-shadow:0 2px 6px #142e21}
+:is([data-direction=shade],[data-direction=under]) .launcher-brand p{color:#ffedb7}
+:is([data-direction=shade],[data-direction=under]) .launcher-card{background:linear-gradient(140deg,#ffffff09,transparent 70%),var(--color-surface)}
+:is([data-direction=shade],[data-direction=under]) .launcher-card .art:before{background:color-mix(in srgb,var(--wash) 76%,#9cae84)}
+:is([data-direction=shade],[data-direction=under]) .launcher-card .art:after{color:var(--wash);text-shadow:none}
+:is([data-direction=shade],[data-direction=under]) .launcher-arrow{color:#20342f}
+:is([data-direction=shade],[data-direction=under]) .launcher-card:hover{border-color:var(--wash)}
 @media(max-width:700px){
- [data-direction=shade] .launcher-heading-row .launcher-brand,[data-direction=shade] main>.launcher-brand :is(h1,p){background:#17382dec;border-radius:12px;padding:5px}
+ :is([data-direction=shade],[data-direction=under]) .launcher-heading-row .launcher-brand,:is([data-direction=shade],[data-direction=under]) main>.launcher-brand :is(h1,p){background:#17382dec;border-radius:12px;padding:5px}
 }
 @media(max-width:360px){
- [data-direction=shade] main>.launcher-brand h1{font-size:26px}
+ :is([data-direction=shade],[data-direction=under]) main>.launcher-brand h1{font-size:26px}
 }
 
 /* Sunny Yard shares the afternoon landscape with Under the Shed. */
@@ -232,4 +232,11 @@ main>.launcher-brand p{align-self:start}
 }
 @media(max-width:360px){
  [data-direction=sunny] main>.launcher-brand h1{font-size:26px}
+}
+
+[data-direction=under] :is(.launcher-heading-row,main>.launcher-brand){background:#242925}
+[data-direction=under] .launcher-brand{text-shadow:0 2px 5px #121c18}
+@media(max-width:700px){
+ [data-direction=under] .launcher-heading-row .launcher-brand,
+ [data-direction=under] main>.launcher-brand :is(h1,p){background:#14201cf2}
 }

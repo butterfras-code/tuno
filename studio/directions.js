@@ -1,23 +1,26 @@
+import {underShed} from './under.js';
+import restingSvg from '../src/assets/uno-rest.svg' with {type:'text'};
 import {yard,crown} from './yard.js';
 import trooperPose from '../src/assets/yard-pack/trooper-rest.svg';
-import restPose from '../src/assets/uno-rest.svg';
 import {createShed} from '../src/apps/tunotes/ui/yard-guard-shed.ts';
 
 export const directions = [
   {id:'paper',label:'Paper & Ink'},
   {id:'sunny',label:'Sunny Yard'},
-  {id:'shade',label:'Under the Shed'},
+  {id:'under',label:'Under the Shed'},
+  {id:'shade',label:'Shady Afternoon'},
   {id:'shed',label:'Nightfall (original)'}
 ];
 
 // Draw at display resolution. Keep the original Yard Guard silhouette and joinery.
-function landscape(canvas, night, uno, trooper, sunny) {
+function landscape(canvas, night, uno, trooper, sunny, under) {
   const ctx=canvas.getContext('2d');
   const {clientWidth:w,clientHeight:h}=canvas;
   if(!w||!h)return;
   const scale=Math.min(2,devicePixelRatio);
   canvas.width=w*scale;canvas.height=h*scale;
   ctx.scale(scale,scale);
+  if(under)return underShed(ctx,w,h,uno);
   if(trooper)return yard(ctx,w,h,uno,trooper,sunny);
   function path(d,color,stroke=0){
     const p=new Path2D(d);
@@ -106,13 +109,16 @@ export function decorate(doc,id){
     sky.className='yard';sky.setAttribute('aria-hidden','true');
     header.prepend(sky);
     const backyard=id==='shade'||id==='sunny';
-    const uno=night||backyard?new Image():null;
+    const under=id==='under';
+    const uno=night||backyard||under?new Image():null;
     const trooper=backyard?new Image():null;
-    const paint=()=>landscape(sky,night,uno,trooper,id==='sunny');
+    const paint=()=>landscape(sky,night,uno,trooper,id==='sunny',under);
     if(trooper){trooper.onload=paint;trooper.src=trooperPose}
     if(uno){
       uno.onload=paint;
-      uno.src=restPose;
+      // Remove the indoor mat only from the studio's close-up.
+      const onDirt=restingSvg.replace(/<path id="[^"]*part 0[45]"[^>]*>/g,'');
+      uno.src='data:image/svg+xml,'+encodeURIComponent(under?onDirt:restingSvg);
     }
     const observer=new ResizeObserver(paint);
     observer.observe(sky);

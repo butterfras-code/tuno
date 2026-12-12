@@ -34,8 +34,9 @@ are provisional.
 
 ## Theme studies
 
-Open `/studio/?theme=sunny&base=shade` to compare Sunny Yard and Under the Shed.
+Open `/studio/?theme=sunny&base=shade` to compare Sunny Yard and Shady Afternoon.
 Both use the same yard geometry. Paper & Ink remains available as `paper`.
+Open `/studio/?theme=under&base=shade` for the low, sheltered view alongside the previous yard.
 The optional screen parameter accepts home, arcade, notes or range. The
 device parameter uses the existing viewport IDs. The hash from Copy view link
 takes precedence over query settings.
