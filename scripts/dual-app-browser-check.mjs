@@ -173,7 +173,7 @@ try {
       await reopened.setViewportSize({ width, height: 900 });
       assert.equal(await reopened.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
-    assert.equal(await reopened.evaluate(() => window.unoListeners), 1);
+    assert.equal(await reopened.evaluate(() => window.unoListeners), 2, 'shared pose and tuNotes gesture listeners');
     await reopened.evaluate(() => document.querySelector('main').remove());
     await reopened.waitForFunction(() => window.unoListeners === 0);
     assert.equal(await tuner.evaluate(() => window.unoListeners), 3, 'two Uno instances and the metronome visualization preference');
