@@ -1,0 +1,38 @@
+// The practice store and shared activity links accept the same tool settings.
+export const TOOLS = [
+  { id: 'tuner', label: 'Tuner' },
+  { id: 'tone', label: 'Reference tone' },
+  { id: 'metronome', label: 'Metronome' },
+] as const;
+export type Focus = typeof TOOLS[number]['id'];
+export const TRANSPOSITIONS = [
+  { value: 0, label: 'Concert pitch' },
+  { value: 2, label: 'B-flat instrument' },
+  { value: 9, label: 'E-flat instrument' },
+  { value: 7, label: 'F instrument' },
+] as const;
+export const METERS = [
+  { value: 'free', label: 'Free pulse', beats: 0, unit: 'Quarter note' },
+  { value: '6/8', label: '6/8', beats: 2, unit: 'Dotted quarter' },
+  { value: '3/4', label: '3/4', beats: 3, unit: 'Quarter note' },
+  { value: '4/4', label: '4/4', beats: 4, unit: 'Quarter note' },
+  { value: '5/4', label: '5/4', beats: 5, unit: 'Quarter note' },
+  { value: '6/4', label: '6/4', beats: 6, unit: 'Quarter note' },
+  { value: '7/4', label: '7/4', beats: 7, unit: 'Quarter note' },
+] as const;
+export type Meter = typeof METERS[number]['value'];
+export const TUNER_ACCURACIES = [
+  { value: 'beginner', label: 'BEG', scale: 1.38 },
+  { value: 'intermediate', label: 'INT', scale: 1.2 },
+  { value: 'advanced', label: 'ADV', scale: 1.1 },
+] as const;
+export type TunerAccuracy = typeof TUNER_ACCURACIES[number]['value'];
+export const LIMITS = {
+  frequency: { min: 1, max: 24000 },
+  a4: { min: 400, max: 480 },
+  toneNote: { min: 24, max: 96 },
+  subdivision: { min: 1, max: 7 },
+  octave: { min: 1, max: 6 },
+  tempo: { min: 30, max: 240 },
+} as const;
+export const beatAccentCount = 7;

@@ -2,7 +2,7 @@ import { classActivities, type ClassActivity } from './activities.ts';
 import { notesAdapter } from '../../apps/tunotes/sharing.ts';
 import { arcadeAdapters } from '../../apps/tunotes/arcade-sharing.ts';
 import { yardAdapter } from '../../apps/tunotes/yard-sharing.ts';
-import { toolAdapter } from '../../practice/sharing.ts';
+import { toolAdapter } from '../sharing/tools.ts';
 import { rhythmAdapter } from '../../apps/rhythm-walk/sharing.ts';
 import { rhythmCraftAdapter } from '../../apps/rhythm-craft/sharing.ts';
 import { activityUrl, type ActivityAdapter } from '../sharing/activity-link.ts';

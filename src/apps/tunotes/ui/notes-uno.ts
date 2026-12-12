@@ -1,4 +1,4 @@
-import { animatedUno as poseDog, sleepingInBed } from '../../../ui/uno.ts';
+import { animatedUno as poseDog, sleepingInBed } from '../../../shared/ui/expectant-uno.ts';
 import { group } from '../../../shared/ui/dog-artwork.ts';
 import type { UnoPose } from '../../../shared/ui/uno-pose.ts';
 import resting from '../../../assets/character/uno-resting.svg';

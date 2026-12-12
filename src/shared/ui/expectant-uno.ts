@@ -1,9 +1,9 @@
 import {sitPretty} from './sit-pretty.ts';
-import {tunerMotion} from './tuner-motion.ts';
-import sitting from '../assets/character/uno-expectant.svg' with {type:'text'};
-import sleeping from '../assets/character/uno-sleeping.svg' with {type:'text'};
-import bed from '../assets/character/bolster-bed.svg' with {type:'text'};
-import type {UnoPose} from '../shared/ui/uno-pose.ts';
+import {expectantMotion} from './expectant-motion.ts';
+import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
+import sleeping from '../../assets/character/uno-sleeping.svg' with {type:'text'};
+import bed from '../../assets/character/bolster-bed.svg' with {type:'text'};
+import type {UnoPose} from './uno-pose.ts';
 
 // Keep the bare sleeping pose available for the Christmas window scene.
 export const sleepingInBed = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
@@ -39,7 +39,7 @@ export function animatedUno(prefix = ''){
  </g>`);
  stage.append(svg);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- const animate=tunerMotion(part,stage,reduced);
+ const animate=expectantMotion(part,stage,reduced);
  // Several tuNotes lanes can coexist. Keep each drawing's paint servers local.
  if(prefix){
    for(const item of svg.querySelectorAll('[id]')) item.id=prefix+item.id;

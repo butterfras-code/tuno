@@ -1,6 +1,6 @@
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import type { AudioController } from '../../audio/controller.ts';
-import { animatedUno } from '../uno.ts';
+import { animatedUno } from '../../shared/ui/expectant-uno.ts';
 import { createTunerFeedback, TUNER_FEEDBACK } from '../../practice/feedback.ts';
 import micAsset from '../../assets/mic.svg';
 import boneAsset from '../../assets/pitch-bone.svg';
