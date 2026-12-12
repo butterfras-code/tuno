@@ -1,9 +1,25 @@
+import { officialInstall, communityInstall } from '../src/shared/brand/install.ts';
+import { unzipSync } from 'fflate';
+import { replacement } from './brand.mjs';
 import { browserBanner } from './browser-notices.mjs';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { verifyAppChecksums } from './release-checksums.mjs';
 const dist = new URL('../dist/', import.meta.url);
 const manifestRelease = JSON.parse(await readFile(new URL('release.json', dist), 'utf8'));
+const community = manifestRelease.edition === 'community';
+const pack = community ? communityInstall : officialInstall;
+const archive = manifestRelease.dirty ? '/source.zip' : `/source-${manifestRelease.revision}.zip`;
+const source = community ? archive : `https://github.com/butterfras-code/tuno/tree/${manifestRelease.revision}`;
+if (community) {
+  const files = unzipSync(await readFile(new URL('hosted' + source, dist)));
+  for (const file of ['LICENSE.txt', 'scripts/build.mjs', 'src/shared/brand/community/install.svg', 'classroom/worker.js']) {
+    assert.ok(files[file], `Missing community source: ${file}`);
+  }
+  for (const file of Object.keys(files)) {
+    if (file.startsWith('src/')) assert.ok(!replacement(file.slice(4)), `Official artwork in community source: ${file}`);
+  }
+}
 assert.deepEqual(Object.keys(manifestRelease.apps).sort(), ['rhythm', 'tuno', 'tunotes']);
 assert.equal(manifestRelease.build, manifestRelease.apps.tuno.build);
 assert.deepEqual(manifestRelease.checksums, manifestRelease.apps.tuno.checksums);
@@ -20,9 +36,11 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
     const html = await readFile(new URL(format, dist), 'utf8');
     assert.ok(html.includes(`name="${id}-version" content="${release.build}"`));
     assert.ok(html.includes(`name="${id}-release" content="${release.version}"`));
-    assert.ok(html.includes(`name="${id}-source" content="https://github.com/butterfras-code/tuno/tree/${release.revision}"`));
+    assert.ok(html.includes(`name="${id}-source" content="${source}"`));
   }
   const manifest = JSON.parse(await readFile(new URL(`${hosted}manifest.webmanifest`, dist), 'utf8'));
+  assert.equal(manifest.name, pack.apps[id].title);
+  assert.equal(manifest.short_name, pack.apps[id].name);
   assert.equal(manifest.start_url, id === 'tuno' ? '/tune/' : './');
   assert.equal(manifest.scope, id === 'tuno' ? '/' : './');
   if (id === 'tuno') {
@@ -34,18 +52,29 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
     const icon = manifest.icons.find((icon) => icon.sizes === `${size}x${size}`);
     assert.ok(icon);
     const png = await readFile(new URL(id === 'tuno' ? `hosted${icon.src}` : `${hosted}${icon.src}`, dist));
+    assert.deepEqual(png, await readFile(pack.icons[size]));
     assert.equal(png.readUInt32BE(16), size);
     assert.equal(png.readUInt32BE(20), size);
   }
   console.log(`Release ${release.version} / ${release.build}: checksums, icons, manifest and shared versions passed; source ${release.revision}${release.dirty ? ' (working changes)' : ''}.`);
 }
 
+const landing = await readFile(new URL('hosted/index.html', dist), 'utf8');
+assert.ok(landing.includes(`name="tuno-source" content="${source}"`));
 for (const path of ['launcher.js', ...Object.values(manifestRelease.apps).map(app => app.hostedDirectory + '/app.js')]) {
   const bundle = await readFile(new URL('hosted/' + path, dist), 'utf8');
   assert.ok(bundle.includes(browserBanner.js), `Missing QR dependency notices in ${path}`);
 }
 
 const metadata = JSON.parse(await readFile(new URL('build-meta.json', dist), 'utf8'));
+const inputs = [metadata.launcher, ...Object.values(metadata.apps)].flatMap(app => Object.keys(app.inputs));
+if (community) {
+  for (const file of inputs) assert.ok(!file.startsWith('src/') || !replacement(file.slice(4)), `Unexpected official input: ${file}`);
+} else {
+  for (const file of ['src/site/yard.ts', 'src/shared/ui/expectant-uno.ts', 'src/ui/beat-dog.ts', 'src/shared/ui/drummer.ts']) {
+    assert.ok(inputs.includes(file), `Missing official artwork: ${file}`);
+  }
+}
 for (const input of Object.keys(metadata.apps.tunotes.inputs)) {
   assert.ok(!/^src\/(practice|audio|ui)\//.test(input), `tuNotes must not import tUno policy: ${input}`);
 }
