@@ -1,3 +1,4 @@
+import { recentRanges } from '../persistence/class-range.ts';
 import { ensembleIcons, instrumentIcon, voiceIcon } from './catalog-icons.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { control, titleCase } from './preset-picker.ts';
@@ -32,7 +33,7 @@ const instrumentIcons: Readonly<Record<string,string>> = {
 export type CopyPlayers = () => readonly { id: string; name: string; preset: PresetSource }[];
 
 /** Guided visual range and exercise chooser. */
-export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true) {
+export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true, preferences?: { recent: true; forget?: () => Promise<void> }) {
   let screen: 'home' | 'Clef' | 'Instrument' | 'Custom' | 'Presets' | 'Adaptive' | 'Players' | 'Vocal' = 'home';
   let instrumentOnly = false;
   let contextName: string | undefined;
@@ -195,9 +196,40 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   const vocalChoice = control('',() => show('Vocal'));
   vocalChoice.classList.add('range-picker-choice');
   vocalChoice.append(instrumentIcon(ensembleIcons.Vocal),el('strong','','Vocal'));
+  const shortcuts = el('div','range-shortcuts');
+  function showShortcuts() {
+    shortcuts.replaceChildren();
+    if (!preferences) return;
+    const ranges = recentRanges().filter(p => p.id !== custom.current().id);
+    if (screen === 'home' || (instrumentOnly && screen === 'Instrument')) {
+      for (const preset of ranges) {
+        const use = control('Use ' + preset.name, () => {
+          selectPreset(preset.id, false, preset.instrument?.startsWith('vocal-') || showSignature);
+          dialog.close();
+        });
+        shortcuts.append(use);
+      }
+    }
+    const forget = preferences.forget;
+    if (screen === 'home' && forget) {
+      const clear = control('Forget my note choices', () => {
+        const cancel = control('Cancel', () => { showShortcuts(); heading.focus(); });
+        const confirm = control('Forget choices', async () => {
+          confirm.disabled = true;
+          try { await forget(); location.reload(); }
+          catch { shortcuts.replaceChildren(el('p','','Could not clear this browser’s saved choices.')); }
+        });
+        shortcuts.replaceChildren(el('p','','Reset ranges and input on this device? Saved profiles, scores and custom presets stay.'), cancel, confirm);
+        cancel.focus();
+      });
+      clear.classList.add('forget-notes');
+      shortcuts.append(clear);
+    }
+  }
   const panels = { home, Vocal: voices, Clef: clefPanel, Instrument: instrumentPanel, Custom: customPanel, Presets: presetPanel, Adaptive: adaptivePanel, Players: playerPanel };
   function show(nextScreen: keyof typeof panels, focus = true) {
     screen = nextScreen;
+    showShortcuts();
     lobbyVocal.hidden = !instrumentOnly;
     dialog.dataset.screen = screen;
     for (const [name,panel] of Object.entries(panels)) panel.hidden = name !== screen;
@@ -254,7 +286,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     icon.querySelector('path')!.setAttribute('d','M24 22h30v34H24Z M40 22V8H10v34h14');
     copyChoice.append(icon,el('strong','','Copy from player')); choices.append(copyChoice);
   }
-  dialog.append(header,stepHeading,home,voices,clefPanel,instrumentPanel,customPanel,presetPanel,adaptivePanel,playerPanel); show('home',false);
+  dialog.append(header,stepHeading,shortcuts,home,voices,clefPanel,instrumentPanel,customPanel,presetPanel,adaptivePanel,playerPanel); show('home',false);
   function position() {
     const scale = dialog.getBoundingClientRect().width / dialog.offsetWidth || 1;
     if (window.matchMedia('(max-width: 600px)').matches) {

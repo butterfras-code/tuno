@@ -1,3 +1,4 @@
+import { clearNoteChoices, forgetNotes, lastChoice, personalRange, rememberRange, restoredPreset } from '../persistence/class-range.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { clefForPitch, modifiersFor, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset, PresetSource } from '../domain/presets.ts';
@@ -25,8 +26,12 @@ export function renderRangeEndpoints(preview: HTMLElement, preset: Preset, showS
 }
 export type RangeNotationPreference = { get: () => boolean; set: (value: boolean) => void };
 
+export function soloSetup(store: NotesStore, personal: boolean, game?: 'memory' | 'yard-guard') {
+  return presetSetup(store, game ? game + '-' : '', undefined, game !== 'memory', !!game, undefined, personal);
+}
+
 export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: CopyPlayers, allowAdaptive = true, allSpellings = false,
-  notation?: RangeNotationPreference) {
+  notation?: RangeNotationPreference, personal = false) {
   const normalize = (source: PresetSource) => normalizePreset(source, { legacySpellings: allSpellings });
   const node = el('div','preset-setup');
   const overview = el('div','preset-overview');
@@ -35,6 +40,10 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   let changed = () => {}, editing = false, draft: Preset | undefined, returnFocus: HTMLElement | undefined;
   let adaptiveChoice = (_enabled: boolean) => {};
   let rangeChoice = () => {};
+  function commitChoice() {
+    if (personal && current) rememberRange(current, showKeySignature());
+    rangeChoice();
+  }
   const showKeySignature = () => notation?.get() ?? store.data.configuration.showKeySignature ?? false;
   function applyNotation(value: boolean, save?: PresetSource) {
     notation?.set(value);
@@ -97,7 +106,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
         source = {...source,id:`custom-${crypto.randomUUID()}`};
         store.update(data => { data.customPresets.push(source); data.configuration.presetId = source.id; });
       }
-      currentSource = source; current = normalize(source); closeEditor(); rangeChoice();
+      currentSource = source; current = normalize(source); closeEditor(); commitChoice();
     } catch (error) { message.textContent = (error as Error).message; }
   }); apply.classList.add('control--primary');
   const cancel = button('Cancel',() => closeEditor());
@@ -107,17 +116,17 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   const adjustRange = button('Adjust range',() => { if (currentSource) openEditor(current ?? currentSource); }); adjustRange.classList.add('adjust-range');
   const rangePickerUI = rangePicker(idPrefix,(id,enabled,showKeySignature) => {
     applyNotation(showKeySignature);
-    selectPreset(id); adaptiveChoice(enabled); rangeChoice();
+    selectPreset(id); adaptiveChoice(enabled); commitChoice();
   },{
     current: () => currentSource ?? defaultPreset,
     saved: () => store.data.customPresets,
     apply: (source,showKeySignature,save) => {
       const normalized = normalize(source);
       applyNotation(showKeySignature,save ? source : undefined);
-      currentSource = source; current = normalized; selectionError = ''; closeEditor(false); rangeChoice();
+      currentSource = source; current = normalized; selectionError = ''; closeEditor(false); commitChoice();
     },
     showKeySignature,
-  },copyPlayers,allowAdaptive);
+  },copyPlayers,allowAdaptive, personal ? { recent: true, forget: () => forgetNotes(store) } : undefined);
   picker.after(rangePickerUI.trigger);
   overview.append(pickerUI.node,previewScene,summary,adjustRange); node.append(overview,frame,rangePickerUI.dialog);
 
@@ -176,8 +185,21 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     }
     return true;
   }
-  refresh();
-  return { node,picker,loadRange: (preset: Preset) => { const {pool,version,...source} = preset; currentSource = source; current = allSpellings ? normalize(source) : preset; selectionError = ''; closeEditor(false); renderOverview(); },rangeTrigger: rangePickerUI.trigger,rangeContext: rangePickerUI.forContext,refresh,refreshNotation: renderOverview,companion, setupPresentation: (enabled: boolean) => {
+  function loadRange(preset: Preset) {
+    const {pool,version,...source} = preset;
+    currentSource = source;
+    current = allSpellings ? normalize(source) : preset;
+    selectionError = '';
+    closeEditor(false);
+  }
+  const explicitRange = personal ? lastChoice() : undefined;
+  const savedRange = explicitRange ?? (personal ? personalRange(store) : undefined);
+  if (savedRange) {
+    store.data.configuration.showKeySignature = savedRange.showKeySignature;
+    loadRange(restoredPreset(store, savedRange));
+  } else refresh();
+  const returning = explicitRange ? current : undefined;
+  return { node,picker,savedRange,returning,loadRange,rangeTrigger: rangePickerUI.trigger,rangeContext: rangePickerUI.forContext,refresh,refreshNotation: renderOverview,companion, setupPresentation: (enabled: boolean) => {
     pickerUI.separateName(enabled); companion.hidden = !enabled;
     adjustRange.textContent = enabled ? 'Customize…' : 'Adjust range';
     if (enabled) {
@@ -288,10 +310,17 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
     store.update(data => { data.configuration.profileId = target.id; if (data.configuration.remember) data.configuration.presetId = target.defaultPresetId; }); refresh(); saved.textContent = '';
     const control = delta < 0 ? previous : next; if (control.disabled) profiles.input.focus(); else control.focus();
   }
+  function resetChoices() {
+    try { clearNoteChoices(); } catch { /* Storage blocked. */ }
+  }
   const erase = button('Delete all tuNotes data',async () => {
     if (!window.confirm(store.canDeleteSavedData ? 'Delete all tuNotes profiles, presets, settings and progress in this storage context? Other browsers, files and tUno data are unaffected.' : 'Delete only this tab’s in-memory tuNotes data? Saved data will stay unchanged.')) return;
     node.inert = true;
-    try { await store.clear(); refresh(); reload(); } catch { status.textContent = 'Data could not be deleted. Please try again.'; }
+    try {
+      await store.clear();
+      if (store.canDeleteSavedData) resetChoices();
+      refresh(); reload();
+    } catch { status.textContent = 'Data could not be deleted. Please try again.'; }
     finally { node.inert = false; }
   });
   const backupLink = el('a','control','Save backup JSON'); backupLink.hidden = true; backupLink.download = 'tunotes-backup.json'; let url = '';
@@ -305,7 +334,11 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
   const replace = button('Replace tuNotes data',async () => {
     if (!candidate) return;
     node.inert = true;
-    try { await store.replace(candidate); candidate = undefined; replace.hidden = true; preview.textContent = store.message; refresh(); reload(); }
+    try {
+      await store.replace(candidate);
+      if (store.durable) resetChoices();
+      candidate = undefined; replace.hidden = true; preview.textContent = store.message; refresh(); reload();
+    }
     catch (error) { preview.textContent = `Backup was not saved. ${(error as Error).message}`; }
     finally { node.inert = false; }
   }); replace.hidden = true;

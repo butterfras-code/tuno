@@ -15,7 +15,7 @@ export async function configureMultiplayerNotes(page) {
 }
 export async function openRange(page) {
   if (await rangeDialog(page).isVisible()) return;
-  await page.locator('.activity-setup-toolbar:visible').getByRole('button',{name:/^Choose Notes(?: — .+)?$/}).click();
+  await page.locator('.activity-setup-toolbar:visible').getByRole('button',{name:/^(?:Choose Notes|Change notes)(?: — .+)?$/}).click();
 }
 export async function choosePreset(page,id,adaptive=false) {
   await notesMode(page,'Practice');
