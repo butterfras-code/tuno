@@ -1,5 +1,6 @@
 // A 320 × 204 illustration stage. Nest the original paths so every download
 // is independent, including when the image is rendered offline in an <img>.
+import type { ThemeId } from '../shared/theme/registry.ts';
 import welcome from '../assets/character/uno-welcome.svg' with {type:'text'};
 import expectant from '../assets/character/uno-expectant.svg' with {type:'text'};
 import { dog, repeat, ink, drummer, drumming } from '../shared/ui/drummer.ts';
@@ -53,7 +54,25 @@ const studies:Scene[]=[
  ['rhythm','Uno playing a snare drum',drumming,[50,2,220,220],drummer,'#aaa4e1','#ffdfcc','#8076ad','#493e74'],
  ['arcade','Uno offering a game controller in his mouth',offering,[64,1,192,192],glints,'#ffbd4e','#fff098','#cb7435','#793e33']
 ];
-function scene([,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,compact=false){
+// Keep the foreground and pose geometry identical as the light changes.
+function skyDetails(theme: ThemeId, index: number) {
+  if (theme === 'sunny') return '';
+  if (theme === 'under') {
+    return `<g fill="#ffefa0">${repeat(12, i => {
+      const x = (i * 71 + 13 * index) % 320, y = 22 + (i * 37) % 93;
+      return `<circle cx="${x}" cy="${y}" r="7" opacity=".14"/><circle cx="${x}" cy="${y}" r="1.7"/>`;
+    })}</g>`;
+  }
+  return `<g fill="#fffaf0">${repeat(38, i =>
+    `<circle cx="${(i * 59 + 17 * index) % 320}" cy="${(i * i * 13 + 7 * i) % 129}" r="${i % 3 + .6}" opacity=".85"/>`
+  )}</g><path d="M0 138Q83 116 174 138T320 130" fill="none" stroke="#fffaf0" stroke-width="7"/>`;
+}
+function scene([,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,compact:boolean,theme:ThemeId){
+ if(theme==='under'){
+   sky='#1b3347';light='#91bdb2';mid='#315e61';near='#193942';
+ }else if(theme==='wonderland'){
+   sky='#8eb9d2';light='#fff0d2';mid='#79a6a0';near='#25554e';
+ }
  const sun=80+index*41;
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${compact?-58:0} 320 ${compact?320:204}" width="320" height="${compact?320:204}" stroke-linejoin="round" stroke-linecap="round" role="img">
  <title>${title}</title>
@@ -71,6 +90,7 @@ function scene([,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,comp
  <path d="M0 137Q83 115 174 137T320 129V204H0Z" fill="url(#floor)"/>
  <path d="M0 169Q90 142 224 172L320 158V204H0Z" fill="${light}" opacity=".34"/>
  ${compact?`<path fill="${mid}" d="M0 204H320V262H0Z"/><path fill="${light}" opacity=".34" d="M0 204H320V240Q158 199 0 240Z"/><path fill="${near}" d="M0 198Q110 253 136 247Q260 229 320 197V262H0Z"/>`:''}
+ ${skyDetails(theme,index)}
  <ellipse cx="160" cy="176" rx="135" ry="12" fill="${near}" opacity=".2"/>
  ${index<2?prop+dog(pose,...box):dog(pose,...box)+prop}
  ${[false,true].map(mirror=>`<g transform="${mirror?'translate(320) scale(-1 1)':''}">
@@ -85,5 +105,5 @@ function scene([,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,comp
  </svg>`;
 }
 export const illustrations=studies.map((study,index)=>({
- id:study[0],source:(compact:boolean)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(scene(study,index,compact))
+ id:study[0],source:(compact:boolean,theme:ThemeId)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(scene(study,index,compact,theme))
 }));
