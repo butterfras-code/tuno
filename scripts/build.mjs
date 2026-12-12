@@ -1,3 +1,5 @@
+import { officialInstall } from '../src/shared/brand/install.ts';
+import { installResources } from './install-resources.ts';
 import { browserBanner } from './browser-notices.mjs';
 import { buildSuite } from './suite-build.mjs';
 import { createHash } from 'node:crypto';
@@ -15,9 +17,9 @@ await mkdir(hostedRoot, { recursive: true });
 
 const packageInfo = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const apps = [
-  { id: 'tuno', name: 'tUno', title: 'tUno — Practice with a friend', description: 'Local-first tuner, reference tones, and metronome.', entry: 'src/main.ts', template: 'src/index.html', directory: 'tune', excluded: [] },
-  { id: 'tunotes', name: 'tuNotes', title: 'tuNotes — Read Notes with a friend', description: 'Note-reading companion · Technical preview.', entry: 'src/apps/tunotes/main.ts', template: 'src/apps/tunotes/index.html', directory: 'notes', excluded: [] },
-  { id: 'rhythm', name: 'Uno234', title: 'Uno234 — Practice rhythm with a friend', description: 'Rhythm and counting practice.', entry: 'src/apps/rhythm-walk/main.ts', template: 'src/apps/rhythm-walk/index.html', directory: 'rhythm', excluded: [] },
+  { id: 'tuno', description: 'Local-first tuner, reference tones, and metronome.', entry: 'src/main.ts', template: 'src/index.html', directory: 'tune', excluded: [] },
+  { id: 'tunotes', description: 'Note-reading companion · Technical preview.', entry: 'src/apps/tunotes/main.ts', template: 'src/apps/tunotes/index.html', directory: 'notes', excluded: [] },
+  { id: 'rhythm', description: 'Rhythm and counting practice.', entry: 'src/apps/rhythm-walk/main.ts', template: 'src/apps/rhythm-walk/index.html', directory: 'rhythm', excluded: [] },
 ];
 let revision = 'unknown';
 let dirty = true;
@@ -31,16 +33,7 @@ const metadata = {};
 async function buildApp(app) {
   const hosted = path.join(hostedRoot, app.directory);
   await mkdir(hosted, { recursive: true });
-  const manifest = JSON.stringify({
-    id: app.id === 'tuno' ? '/' : './', name: app.title, short_name: app.name,
-    start_url: app.id === 'tuno' ? '/tune/' : './', scope: app.id === 'tuno' ? '/' : './', display: 'standalone',
-    background_color: '#f4efe7', theme_color: '#f4efe7',
-    description: app.description,
-    icons: [192, 512].map((size) => ({ src: app.id === 'tuno' ? `/tune/icon-${size}.png` : `./icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any' })),
-  }, null, 2);
-  const icons = Object.fromEntries(await Promise.all([192, 512].map(async (size) => [
-    `icon-${size}.png`, await readFile(path.join(root, `src/assets/icons/icon-${size}.png`)),
-  ])));
+  const { manifest, icons } = await installResources(app.id, app.description, officialInstall);
   const options = {
     absWorkingDir: root,
     entryPoints: [app.entry],
