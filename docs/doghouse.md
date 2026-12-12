@@ -4,7 +4,7 @@ Doghouse is enabled by default for classroom Hot Dog Relay. The teacher sets it 
 
 ## Practice
 
-An eliminated student receives an independent, untimed activity using their selected preset, clef, pitches, accidentals and input method. The existing staff renderer and note-entry controls provide the notation and touch, mouse, keyboard, instrument and microphone surfaces. A separate reference lane labels selected pitches, staggered by staff position; alternate accidentals share a slash-separated label. Ledger positions are included. Mixed-clef pools show the pitches assigned to the displayed clef.
+An eliminated student receives an independent, untimed activity using their selected preset, clef, pitches, accidentals and input method. The existing staff renderer and note-entry controls provide the notation and touch, mouse, keyboard, instrument and microphone surfaces. A separate reference lane to the left of the target note labels selected pitches, staggered by staff position; alternate accidentals share a slash-separated label. Ledger positions are included. Mixed-clef pools show the pitches assigned to the displayed clef.
 
 Incorrect answers retain the question and progress. A missed pitch returns after three other completed questions. Ten correct questions earn reentry; practice continues while waiting and after the championship begins. The local completed-question count survives a tab reload through session storage. A reload starts a fresh question and review schedule. Each later elimination starts a new ten-question attempt.
 

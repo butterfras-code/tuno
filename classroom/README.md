@@ -14,6 +14,10 @@ On a separate display, open `/join`, enter the room code and choose **Projector*
 
 Open Uno234, choose the exercise to display, and select **Start a class room** below the exercise. Share the join link or have students select **Join room** in Uno234 and enter the six-character code. Use **Open projector** on the classroom display. Keep the host tab on the teacher’s screen.
 
+Students can choose **Leave Class** in the lobby or beside their class name and confirm to return to the launcher. This releases their seat across connected tabs, clears their current submission and draft, and removes them from a running relay. An active turn passes immediately. Rejoining with the room code creates a fresh seat. A dropped connection still keeps the seat for recovery.
+
+When every count box is filled, entering the last count moves focus to **Submit**. Press Left Arrow or select a box to revise. Submission still requires an explicit action.
+
 A student can submit any combination of blanks and allowed count symbols, including incorrect counts. The teacher can preview by nickname or draw randomly from submissions. **Show on projector** copies that private preview, including its rest and duration marks. **Return to rhythm** clears the display and **Reveal expected counts** shows the counting plan. Both actions leave submissions alone.
 
 Teacher Uno234 controls are grouped into **Responses**, **Projector**, and **Next exercise**. **Generate preview** changes only the private preview; **Start with class** sends that preview. Live note practice uses **Next note** to advance and omits solo pacing choices. Assigned independent note practice opens a compact summary with **Begin**.
@@ -60,6 +64,7 @@ node classroom/suite-browser-test.mjs
 node classroom/hot-dog-projector-browser-test.mjs
 node classroom/class-actions-test.mjs
 node classroom/refinement-test.mjs
+node classroom/leave-browser-test.mjs
 node classroom/hot-dog-browser-test.mjs
 node classroom/rhythm-craft-browser-test.mjs
 node classroom/teacher-ux-browser-test.mjs
@@ -88,6 +93,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `rhythm-craft-browser-test.mjs` | Live and independent Rhythm Craft launches, assigned entry, scores and viewport profiles | `dist/validation/rhythm-craft-classroom/` |
 | `teacher-ux-browser-test.mjs` | Teaching intent, local/projector demos, permissions, pause, 24 seats and layouts | `screenshots/teacher-ux-<engine>/` |
 | `teacher-clarity-browser-test.mjs` | Navigation, delayed range loading, launch readiness, reconnect and private preview | `screenshots/teacher-clarity-<engine>/` (or `TUNO_EVIDENCE_DIR`) |
+| `leave-browser-test.mjs` | Student exit, shared tabs, fresh rejoin, relay handoff and Uno234 Submit focus in Holiday Max | `dist/validation/class-leave/` |
 | `doghouse-browser-test.mjs` | Eliminated students' local practice, reentry queue, reconnect and championship closure | `dist/validation/doghouse/` |
 
 For isolated Doghouse layout and staff checks, run `node classroom/doghouse-layout-browser-test.mjs` (also supports `TUNO_BROWSER=firefox`) and `node classroom/doghouse-staff-browser-test.mjs`. They use the built notes CSS without a running Worker. Artifacts go to `dist/validation/doghouse-layout-<engine>/` and `dist/validation/doghouse/`. See [the Doghouse guide](../docs/doghouse.md) for the relay practice and reentry contract.

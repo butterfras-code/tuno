@@ -1,5 +1,5 @@
 import { validateProjectorDemo } from '../src/shared/classroom/projector-demo.ts';
-import { newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from './hot-dog.js';
+import { leaveRelay, newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from './hot-dog.js';
 import { classActivities } from '../src/shared/classroom/activities.ts';
 // One named object per room. SQLite mutations are synchronous and serialized.
 import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
@@ -206,7 +206,7 @@ export class Room {
   broadcast(state, include) {
     for (const ws of this.ctx.getWebSockets()) {
       const actor = ws.deserializeAttachment();
-      if (include(actor))
+      if (actor.role !== 'left' && include(actor))
         try {
           ws.send(JSON.stringify(this.view(state, actor)));
         } catch {
@@ -291,7 +291,32 @@ export class Room {
       const cmd = JSON.parse(message),
         s = this.load(),
         a = ws.deserializeAttachment();
-      requireValue(s && Date.now() < s.expires && cmd.round === s.round);
+      if (a.role === 'left') return;
+      requireValue(s && Date.now() < s.expires);
+      if (a.role === 'student' && cmd.action === 'leaveClass') {
+        const name = a.name;
+        leaveRelay(s, name, this.onlineStudents());
+        if (s.challengeProgress) delete s.challengeProgress.students[name];
+        if (s.preview?.name === name) s.preview = null;
+        if (s.projectedName === name) {
+          s.projectedName = null;
+          s.projected = { kind: 'rhythm' };
+        }
+        s.drawn = s.drawn.filter(n => n !== name);
+        this.query('DELETE FROM seats WHERE name=?', name);
+        this.save(s);
+        // Invalidate every open tab for this seat before broadcasting the new roster.
+        for (const peer of this.ctx.getWebSockets()) {
+          const actor = peer.deserializeAttachment();
+          if (actor.role !== 'student' || actor.name !== name) continue;
+          peer.serializeAttachment({ role: 'left' });
+          peer.close(4002, 'Left class');
+        }
+        this.broadcast(s, actor => !!s.relay || actor.role !== 'student');
+        if (s.relay) await this.schedule(s);
+        return;
+      }
+      requireValue(cmd.round === s.round);
       if (a.role === 'student' && cmd.action === 'studentStatus') {
         requireValue(['loading', 'choosing-range', 'ready', 'working'].includes(cmd.status));
         // Readiness belongs to this socket and round, and survives DO hibernation.

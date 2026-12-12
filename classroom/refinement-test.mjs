@@ -56,7 +56,9 @@ async function fillCounts(p, exercise) {
       if (u.durationApplicable) await p.keyboard.press('c');
     }
     for (const key of c.expectedToken) await p.keyboard.press(key);
-    assert.equal(await p.locator('.count-slot[aria-pressed=true]').count(), 1);
+    const last = c === plan.counts.at(-1);
+    assert.equal(await p.locator('.count-slot[aria-pressed=true]').count(), last ? 0 : 1);
+    if (last) assert(await button(p,'Submit').evaluate(b => b === document.activeElement));
   }
 }
 try {

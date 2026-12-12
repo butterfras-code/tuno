@@ -152,7 +152,7 @@ try {
   await screenshotLayouts('podium'); await display.screenshot({path:output+'/podium.png'});
   assert.equal(finalThree.length,3);
   await button(teacher,'Rematch').click();
-  await display.waitForFunction(()=>view.classMode.relay.phase==='ready');
+  await display.waitForFunction(()=>window.view?.classMode?.relay?.phase==='ready');
   await button(teacher,'Change exercise').click();
   await teacher.getByLabel('Doghouse – Practice your way back into the game!',{exact:true}).uncheck();
   await launch(); await button(teacher,'Start relay').click();

@@ -178,7 +178,7 @@ export async function createRoom(snapshot: unknown) {
 }
 
 type Role = View['role'];
-type Event = { kind: 'state'; state: View } | { kind: 'ended' } | { kind: 'notice'; message: string };
+type Event = { kind: 'state'; state: View } | { kind: 'ended'; left: boolean } | { kind: 'notice'; message: string };
 const membership = 'tuno.class.seat';
 export function remember(code: string, role: Role) {
   sessionStorage.setItem(membership, JSON.stringify({ code, role }));
@@ -217,16 +217,16 @@ class Connection {
     this.socket.send(JSON.stringify({ action, round: this.state.round, ...extra }));
     return true;
   }
-  private finish() {
+  private finish(left = false) {
     this.ended = true;
     this.stopped = true;
     this.connected = false;
     sessionStorage.removeItem(membership);
     const key = namespace(this.code);
     if (this.role === 'student') localStorage.removeItem('uno234.seat.' + key + this.role);
-    for (const suffix of [this.role, 'draft', 'settings', 'attempt', 'craft', 'rangePolicy']) sessionStorage.removeItem(key + suffix);
+    for (const suffix of [this.role, 'draft', 'settings', 'attempt', 'craft', 'rangePolicy', 'cursor']) sessionStorage.removeItem(key + suffix);
     if (this.state?.classMode) this.state.classMode.paused = false;
-    this.emit({ kind: 'ended' });
+    this.emit({ kind: 'ended', left });
   }
   private reconnect() {
     if (this.stopped) return;
@@ -279,7 +279,7 @@ class Connection {
         if (data.classMode) remember(this.code, this.role);
         this.emit({ kind: 'state', state: data });
       };
-      socket.onclose = (e) => (e.code === 4001 ? this.finish() : this.reconnect());
+      socket.onclose = (e) => (e.code === 4001 || e.code === 4002 ? this.finish(e.code === 4002) : this.reconnect());
     } catch (error) {
       if (error instanceof RoomError && error.status === 410) this.finish();
       else if (error instanceof RoomError && [403, 409].includes(error.status))

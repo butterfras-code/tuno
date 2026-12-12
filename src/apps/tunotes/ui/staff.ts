@@ -232,7 +232,7 @@ export function renderPreviewStaff(pitch: WrittenPitch, clef: Clef, key: KeySign
   return svg;
 }
 
-/** Persistent reference chart, in its own right-hand lane away from the target note. */
+/** Persistent reference chart, in its own left-hand lane away from the target note. */
 export function renderDoghouseStaff(pitch: WrittenPitch, clef: Clef, preset: import('../domain/presets.ts').Preset, signature: boolean) {
   const svg = renderStaff(pitch, clef, preset.key, preset.keyless, signature);
   const offset = signature && !preset.keyless ? Math.abs(preset.key.fifths) * 19 : 0;
@@ -246,6 +246,11 @@ export function renderDoghouseStaff(pitch: WrittenPitch, clef: Clef, preset: imp
   const positions = [...rows.keys()];
   const top = Math.min(0, ...positions.map(p => staffY(p) - 20));
   const bottom = Math.max(200, ...positions.map(p => staffY(p) + 20));
+  // Keep the clef and signature anchored. Move the whole pitch (including
+  // accidental and ledger lines) into the space beyond both label columns.
+  const target = svgNode('g', {transform:'translate(215 0)'});
+  svg.querySelectorAll('.notehead, .ledger, .note-accidental').forEach(node => target.append(node));
+  svg.append(target);
   const width = 550 + offset;
   svg.setAttribute('viewBox', `0 ${top} ${width} ${bottom-top}`);
   svg.setAttribute('aria-label', `${clef} clef, practice note ${pitchLabel(pitch)}. Reference: ${[...rows.values()].map(names => [...names].join(' or ')).join(', ')}`);
@@ -254,7 +259,7 @@ export function renderDoghouseStaff(pitch: WrittenPitch, clef: Clef, preset: imp
   const referenceLines = svgNode('g', {'aria-hidden':'true'});
   const labels = svgNode('g', {});
   for (const [position, names] of rows) {
-    const x = 335 + offset + (Math.abs(position % 2) * 100), y = staffY(position);
+    const x = 145 + offset + (Math.abs(position % 2) * 100), y = staffY(position);
     for (const ledger of ledgerPositions(position)) referenceLines.append(svgNode('line', {x1:x-8, x2:x+78,y1:staffY(ledger),y2:staffY(ledger),stroke:'currentColor','stroke-width':1}));
     const label = svgNode('text', {x,y,dy:'.32em',class:'doghouse-pitch-label',fill:'currentColor','font-size':20,'font-weight':700});
     label.textContent = [...names].join('/');

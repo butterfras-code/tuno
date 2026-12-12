@@ -15,7 +15,7 @@ import QRCode from 'qrcode';
 import squirrelArt from '../../assets/eyes-up-squirrel.svg';
 import { activeRoom, createRoom, remember, namespace, participating, reportStudentStatus, type RhythmCraftResult, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
-import { confirmClassAction, joinActions } from './dialog.ts';
+import { confirmClassAction, joinActions, leaveClassButton } from './dialog.ts';
 import { relayClick } from './relay-click.ts';
 import './suite.css';
 
@@ -706,6 +706,10 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       projectorJoin?.remove();
       projectorControl?.remove();
       panel?.remove();
+      if (event.left) {
+        location.replace('/');
+        return;
+      }
       const last = room.state?.classMode;
       const independent = role === 'student' && mounted && !onLive && (!last?.collective || last.mode === 'rhythm-craft');
       if (independent) {
@@ -844,6 +848,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       panel?.remove();
       if (role === 'student' && !onLive && !studentBar) {
         studentBar = el('header', 'class-student-bar', s.name + ' · Room ' + code);
+        studentBar.append(leaveClassButton(() => room.send('leaveClass')));
         document.body.prepend(studentBar);
       }
       mountOnce();
@@ -869,6 +874,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
         el('p', '', 'You’ve joined room ' + code + '. Waiting for an activity.'),
       );
       if (mode.warmup) panel.append(link('Practice notes while you wait', '/notes/?warmup=1'));
+      panel.append(leaveClassButton(() => room.send('leaveClass')));
     }
     root.replaceChildren(panel);
   });
