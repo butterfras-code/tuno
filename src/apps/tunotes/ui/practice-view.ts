@@ -19,7 +19,7 @@ import type { PreviewExposure } from './note-preview.ts';
 import { fingerprint } from '../domain/presets.ts';
 import type { Context } from '../persistence/store.ts';
 import { el } from '../../../shared/ui/components.ts';
-import { animatedUno } from '../../../shared/ui/uno.ts';
+import { animatedUno } from './notes-uno.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { presetSetup, localData } from './setup.ts';
@@ -203,7 +203,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     answers.paused(false); answers.lockForSetup(); answers.setSelectorDisabled(false); syncSetupInput();
     presetsUI.companion.prepend(dog.node); play.insertBefore(staff,feedback); scene.node.hidden = true; node.classList.remove('challenge-active'); treatProgress.hidden = true; treatUntil = 0;
     node.dataset.screen = 'setup';
-    setup.hidden = false; play.hidden = true; result.hidden = true; dog.pose('rest'); dog.look(false); dog.tail(0, false); if (!node.hidden) picker.focus();
+    setup.hidden = false; play.hidden = true; result.hidden = true; dog.pose('rest'); dog.look(false); if (!node.hidden) picker.focus();
   };
   const finish = () => {
     if (!session) return;
@@ -229,7 +229,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       answers.node.hidden = true; keyboardHelp.hidden = true; feedback.hidden = true; controls.hidden = true;
     }
     coaching.textContent = session.attempts ? recommendation(session.attempts,session.correct,session.learning.notes,session.misses) : 'Ready when you are. Try a note next time.';
-    if (performance.now() >= treatUntil) dog.pose(progress.treats ? 'happy' : 'rest'); dog.look(false); dog.tail(0, false);
+    if (performance.now() >= treatUntil) dog.pose(progress.treats ? 'happy' : 'rest'); dog.look(false);
     if (!(session instanceof Challenge)) resultHeading.focus();
   };
   const pause = button('Pause', () => {
@@ -274,7 +274,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         presentedState = state;
         if (!paused && !waiting) { inputSince = performance.now(); resetGestures(); }
         dog.pose(paused ? 'rest' : waiting ? 'wag' : progress.pose);
-        dog.look(false); dog.tail(0,!paused && waiting);
+        dog.look(false);
       }
     }
     pause.textContent = paused ? 'Resume' : 'Pause';
@@ -310,7 +310,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     showModifier();
     continueButton.hidden = !(session.selfPaced && session.state === 'feedback');
     answers.paused(paused);
-    if (paused) { dog.look(false); dog.tail(0, false); }
+    if (paused) { dog.look(false); }
   };
   const persistOutcome = () => {
     if (!session) return;
@@ -332,7 +332,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     const reward = progress.update(session.correct, session.streak, session.attempts);
     dog.look(reward.look, -8);
     if (reward.treat || performance.now() >= treatUntil) dog.pose(reward.treat ? 'catch' : reward.pose);
-    dog.tail(0, reward.pose === 'wag');
     if (reward.nod) dog.nod();
     treatProgress.textContent = `${progress.remaining} to a treat`;
     if (reward.treat) { dog.catch(session instanceof Challenge ? scene.treat : counts); treatUntil = performance.now() + 450; }
@@ -393,7 +392,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (rules) { scene.notation.append(staff); scene.dogSlot.prepend(dog.node); }
       else { play.insertBefore(staff,feedback); dogHome.prepend(dog.node); }
       treatProgress.hidden = Boolean(rules); treatProgress.textContent = `${progress.remaining} to a treat`;
-      heading.textContent = `${rules ? `${store.profile()?.name ?? 'Player 1'} · ` : ''}${session.preset.name}`; dog.pose('rest'); dog.look(false); dog.tail(0, false);
+      heading.textContent = `${rules ? `${store.profile()?.name ?? 'Player 1'} · ` : ''}${session.preset.name}`; dog.pose('rest'); dog.look(false);
       node.dataset.screen = 'playing';
       if (shared) reportStudentStatus('working', classRound);
       setup.hidden = true; result.hidden = true; play.hidden = false; render(); if (rules) scene.focus(); else heading.focus();

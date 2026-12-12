@@ -148,7 +148,7 @@ async function countingPlanScenarios(w = window) {
   defaults(); setting('includeRests',false); await fixture('all-rests');
   assert(counts().length === 0, 'All-rest exercise permits zero inputs');
   assert(!unit('restMarked') && !unit('durationIndicated'), 'Empty exercise has no stale unit controls');
-  click('Check'); assert(q('.counting-confirmation').textContent.includes('All applicable'), 'Zero-input Check excludes inapplicable dimensions');
+  click('Check'); assert(/You got them all|No counts to check/.test(q('.feedback-headline').textContent), 'Zero-input Check excludes inapplicable dimensions');
   click('Counts'); click('Check Again'); click('Counts'); click('Erase All'); assert(counts().length === 0, 'Zero-input Retry and Clear are safe');
   await fixture('half'); activate(0); assert(unit('restMarked') && !unit('restMarked').disabled, 'Rest omission retains Rest entry on sounded units');
   defaults(); await fixture('six-dotted-half');

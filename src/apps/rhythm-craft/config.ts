@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { type InstrumentScope } from '../rhythm-walk/shared/figures.ts';
 import {
   figureIngredients,
@@ -80,8 +81,8 @@ interface PresetMetadata {
 const presetDetails: Record<CraftPresetId, PresetMetadata> = {
   'uno-1': {
     group: 'uno',
-    name: 'Uno1',
-    label: 'Uno1 — Quarters & Halves',
+    name: `${brandNames.character}1`,
+    label: `${brandNames.character}1 — Quarters & Halves`,
     summary: '4/4 · quarter & half notes, quarter rests',
     shortDescription: 'Quarter & half notes and quarter rests in 4/4.',
     recommendedFirst: true,
@@ -90,8 +91,8 @@ const presetDetails: Record<CraftPresetId, PresetMetadata> = {
   },
   'uno-2': {
     group: 'uno',
-    name: 'Uno2',
-    label: 'Uno2 — + Whole & Eighths',
+    name: `${brandNames.character}2`,
+    label: `${brandNames.character}2 — + Whole & Eighths`,
     summary: '4/4 · whole, half, quarter, eighths & dynamics',
     shortDescription: 'Adds whole & eighth notes, half rests, and dynamics (p–f) in 4/4.',
     previewPieces: ['note:whole', 'note:eighth', 'rest:half', 'dyn:mf'],
@@ -99,8 +100,8 @@ const presetDetails: Record<CraftPresetId, PresetMetadata> = {
   },
   'uno-3': {
     group: 'uno',
-    name: 'Uno3',
-    label: 'Uno3 — + Dotted, Ties & 2/4, 3/4',
+    name: `${brandNames.character}3`,
+    label: `${brandNames.character}3 — + Dotted, Ties & 2/4, 3/4`,
     summary: '2/4, 3/4, 4/4 · adds dotted notes, ties & articulations',
     shortDescription: 'Adds 2/4 & 3/4, dotted half & dotted quarter notes, ties, and articulations.',
     previewPieces: ['mod:dot', 'mod:tie', 'art:accent', 'art:staccato'],
@@ -108,8 +109,8 @@ const presetDetails: Record<CraftPresetId, PresetMetadata> = {
   },
   'uno-4': {
     group: 'uno',
-    name: 'Uno4',
-    label: 'Uno4 — + Sixteenths & 6/8',
+    name: `${brandNames.character}4`,
+    label: `${brandNames.character}4 — + Sixteenths & 6/8`,
     summary: '2/4, 3/4, 4/4, 6/8 · adds sixteenths, eighth rests & syncopation',
     shortDescription: 'Adds 6/8, sixteenth notes, eighth rests, dotted eighths & syncopation.',
     previewPieces: ['note:16th', 'rest:eighth', 'mod:dot', 'mod:tie'],
@@ -117,8 +118,8 @@ const presetDetails: Record<CraftPresetId, PresetMetadata> = {
   },
   'uno-5': {
     group: 'uno',
-    name: 'Uno5',
-    label: 'Uno5 — Full Vocabulary',
+    name: `${brandNames.character}5`,
+    label: `${brandNames.character}5 — Full Vocabulary`,
     summary: '2/4, 3/4, 4/4, 6/8 · full note, rest, tie & expression set',
     shortDescription: 'Adds sixteenth rests, whole rests & unusual rest placement.',
     previewPieces: ['note:16th', 'rest:16th', 'rest:whole', 'mod:tie'],
@@ -462,8 +463,8 @@ export function formatPresetRestrictionNotice(
     ? `${reasons.slice(0, -1).join(', ')} or ${reasons.at(-1)}`
     : (reasons[0] ?? 'required elements');
   const suggestion = unsupplied.includes('connectors')
-    ? 'Try Uno3–Uno5 or UIL.'
-    : 'Try Uno2–Uno5 or UIL.';
+    ? `Try ${brandNames.character}3–${brandNames.character}5 or UIL.`
+    : `Try ${brandNames.character}2–${brandNames.character}5 or UIL.`;
   return `Needs ${needNames} — ${presetName} doesn’t include ${reasonText}. ${suggestion}`;
 }
 

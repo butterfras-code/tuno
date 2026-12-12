@@ -10,6 +10,8 @@ The app provides a responsive tuner, reference-note keyboard, and metronome with
 
 ## Project documents and info
 
+- [Yard themes and Uno](docs/design/yard-and-uno.md) covers local preview links, current artwork, animation behavior and where to resume the redesign.
+
 - [Rhythm Walk: current direction](docs/rhythm/README.md) and [shared activity contract](docs/rhythm/unified-activity.md): one exercise with Write Counts, Tap Rhythms and Both modes.
 - [Class Mode and local Wrangler emulation](classroom/README.md): teacher/student/projector workflows, local setup, integration rehearsals and Worker deployment.
 - [tuNotes specification](docs/tuNotes_spec.md) and [staged build plan](docs/tuNotes_build-plan.md): note-reading design and implementation history. Current entry points include Practice, Challenge, local multiplayer and the games below.
@@ -26,6 +28,8 @@ The app provides a responsive tuner, reference-note keyboard, and metronome with
 Read these in order. Keep commitments in the charter, distribution decisions in the architecture, and implementation milestones and validation results in the prototype plan. Add architecture decisions as implementation establishes them, rather than documenting an imagined finished system.
 
 Copyright © 2026 Justin Butterfras. tUno’s code, documentation, and original artwork are licensed under the [GNU General Public License, version 3 only](LICENSE.txt) (`GPL-3.0-only`), without warranty. You may redistribute and modify them under those terms. Bundled fonts retain SIL Open Font License 1.1; design-reference photographs and third-party reference screenshots retain their existing rights and are not covered by this grant. See [dependency provenance](docs/dependencies.md) for scope and third-party notices. The apps include the complete GPLv3 text and a source-code link in About.
+
+**Share the technology. Preserve the identity.** The official build uses tUno artwork. For independent hosting, use `npm ci` and `npm run build:community` on the pinned Node version. Serve `dist/hosted/` at the origin root, including its source ZIP. See [both builds and local Class Mode](docs/architecture/branding.md#build-and-check), the [asset terms and proposed transition](ASSET-LICENSES.md) and [draft brand guidance](TRADEMARKS.md). No separately restricted assets are included in either edition.
 
 ## Development
 

@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 /** Review inventory from the rhythm handoff. These are UI placeholders, not engine settings. */
 export type Availability = 'planned' | 'decision' | 'deferred';
 export interface Setting {
@@ -37,7 +38,7 @@ export const settingsGroups: readonly SettingsGroup[] = [
     description: 'Choose an activity, a session format and the source of its exercises.',
     settings: [
       choice('activity-mode', 'Activity', ['Write Counts', 'Tap Rhythms', 'Both'], 'Write Counts', 'Choose a response mode above the shared score.'),
-      choice('session-format', 'Uno234 session format', ['Short challenges', 'Rhythm Walk (continuous gameplay)', 'Progressive journey'], undefined, 'Rhythm Walk is reserved for an eventual continuous gameplay mode. All three formats are planned. No default format has been selected.'),
+      choice('session-format', `${brandNames.rhythm} session format`, ['Short challenges', 'Rhythm Walk (continuous gameplay)', 'Progressive journey'], undefined, 'Rhythm Walk is reserved for an eventual continuous gameplay mode. All three formats are planned. No default format has been selected.'),
       number('passage-length', 'Passage length (measures)', 'Short and longer passages will be configurable. Suggested lengths in the handoff were examples, not defaults.'),
       choice('exercise-source', 'Exercise source', ['Curated passages', 'External authored content'], undefined, 'The Level selector configures generated practice; built-in fixtures require explicit developer/testing access. A curated/imported-content workflow remains future work.'),
       choice('preset', 'Developmental starting preset', ['Beginning Band Midyear', 'Beginning Band End of Year', 'Non-Varsity', 'Varsity'], undefined, 'Developmental preset contents need review. Inspect UIL teaching presets in the available exercise settings above.'),
@@ -79,7 +80,7 @@ export const settingsGroups: readonly SettingsGroup[] = [
       { id: 'assistance-lock', label: 'Lock assistance to teacher settings', kind: 'check' },
       undecided('assistance-reduction', 'Reducing assistance', 'Define when support fades and how teachers can override it. Changes should be predictable between exercises.'),
       { id: 'skill-override', label: 'Adjust or roll back unlocked skills', kind: 'action', availability: 'decision' },
-      undecided('journey-rewards', 'Journey and rewards', 'Task grouping, length increases, Uno scenes, rewards and replay suggestions remain open.'),
+      undecided('journey-rewards', 'Journey and rewards', `Task grouping, length increases, ${brandNames.character} scenes, rewards and replay suggestions remain open.`),
     ],
   },
   {
@@ -117,7 +118,7 @@ export const settingsGroups: readonly SettingsGroup[] = [
       { id: 'guided-review', label: 'Optional guided review', kind: 'check', hint: 'Completed attempts already show attack, release and rest evidence on the score and in review. A preference to control this review remains planned.' },
       { id: 'focused-replay', label: 'Offer focused measure replay', kind: 'check', checked: true, hint: 'Retry same exercise already repeats the whole passage. Focused measure replay remains planned and would be optional.' },
       undecided('score-pagination', 'Score pagination and page turns', 'Responsive measure layout, horizontal scrolling and Wrap notation into systems already work. Pagination, page turns and permitted timing cues remain open.'),
-      undecided('uno-motion', 'Uno and motion', 'Character feedback and reduced-motion behavior need review. Decorative motion must not become an unlabelled timing cue.'),
+      undecided('uno-motion', `${brandNames.character} and motion`, 'Character feedback and reduced-motion behavior need review. Decorative motion must not become an unlabelled timing cue.'),
       undecided('accessible-notation', 'Accessible notation alternatives', 'Text/audio descriptions and keyboard shortcuts need review without revealing answers unintentionally.'),
     ],
   },

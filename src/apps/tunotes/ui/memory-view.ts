@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { encodeInput } from '../domain/input.ts';
 import { gameNotes, type MemorySettings } from '../arcade-sharing.ts';
@@ -7,7 +8,7 @@ import { createReferenceTone } from '../../../shared/audio/tone.ts';
 import { noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
-import { animatedUno } from '../../../shared/ui/uno.ts';
+import { animatedUno } from './notes-uno.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
 import { chromatic, pitchLabel, spelling, type WrittenPitch } from '../domain/notation.ts';
 import { selectedPitches, playablePreset, clefForPitch, instruments } from '../domain/presets.ts';
@@ -37,7 +38,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   const picker = presetSetup(store, 'memory-', undefined, false, true);
   picker.setupPresentation(true);
   picker.companion.append(createArcadeArtwork('memory'));
-  picker.rangeContext('Uno Says');
+  picker.rangeContext(brandNames.memory);
   picker.rangeTrigger.textContent = 'Choose notes';
   const tools = el('div', 'activity-setup-toolbar');
   const notice = el('p', 'muted'); notice.setAttribute('role', 'status');
@@ -120,7 +121,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   tools.append(picker.rangeTrigger, split.node);
   const pool = memoryPool(syncSetup,undefined,!assigned);
   const instructions = el('p', 'arcade-instructions',
-    'Watch Uno’s notes, then repeat them in order. Each time you get the sequence right, Uno adds another note.');
+    `Watch ${brandNames.character}’s notes, then repeat them in order. Each time you get the sequence right, ${brandNames.character} adds another note.`);
   setup.append(instructions, tools, picker.node, pool.node);
   function syncSetup() {
     const range = picker.selected();

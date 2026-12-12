@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { ensembleIcons, instrumentIcon, voiceIcon } from './catalog-icons.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { control, titleCase } from './preset-picker.ts';
@@ -102,9 +103,9 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   presetPanel.append(notation,presetChoices,emptyPresets);
   const adaptivePanel = el('div','range-picker-panel');
   const pendingName = el('p','range-picker-selected-preset');
-  const adaptiveDescription = el('p','muted','Uno adds notes when you’re ready and gives extra practice on notes you miss.');
+  const adaptiveDescription = el('p','muted',`${brandNames.character} adds notes when you’re ready and gives extra practice on notes you miss.`);
   const adaptiveChoices = el('div','range-picker-choices range-picker-adaptive');
-  for (const [enabled,label] of [[true,'Yes, let Uno help'],[false,'Keep this range']] as const) {
+  for (const [enabled,label] of [[true,`Yes, let ${brandNames.character} help`],[false,'Keep this range']] as const) {
     const choice = control(label,() => {
       if (!pendingPreset) return;
       selectPreset(pendingPreset,enabled,showSignature); dialog.close();
@@ -201,7 +202,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     lobbyVocal.hidden = !instrumentOnly;
     dialog.dataset.screen = screen;
     for (const [name,panel] of Object.entries(panels)) panel.hidden = name !== screen;
-    const stepTitle = {home:'Select range',Clef:'Choose a clef',Instrument:'Choose an instrument',Vocal:'Choose a voice',Custom:'Custom range',Presets:myPresets ? 'My Presets' : `${selectedInstrument?.name ?? titleCase(selectedClef)} presets`,Adaptive:'Let Uno add new notes?',Players:'Copy from player'}[screen];
+    const stepTitle = {home:'Select range',Clef:'Choose a clef',Instrument:'Choose an instrument',Vocal:'Choose a voice',Custom:'Custom range',Presets:myPresets ? 'My Presets' : `${selectedInstrument?.name ?? titleCase(selectedClef)} presets`,Adaptive:`Let ${brandNames.character} add new notes?`,Players:'Copy from player'}[screen];
     heading.textContent = contextName ? `Choose Notes for ${contextName}` : stepTitle;
     stepHeading.textContent = stepTitle; stepHeading.hidden = !contextName || screen === 'home';
     back.setAttribute('aria-label',screen === 'Adaptive' ? 'Back to presets' : screen === 'Presets' ? myPresets ? 'Back to range options' : selectedInstrument?.id.startsWith('vocal-') ? 'Back to voices' : selectedInstrument ? 'Back to instruments' : 'Back to clefs' : 'Back to range options');
@@ -253,6 +254,11 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     const icon = savedIcon.cloneNode(true) as SVGElement;
     icon.querySelector('path')!.setAttribute('d','M24 22h30v34H24Z M40 22V8H10v34h14');
     copyChoice.append(icon,el('strong','','Copy from player')); choices.append(copyChoice);
+  }
+  for (const tile of choices.children) {
+    const badge = el('span','range-badge');
+    badge.append(tile.firstElementChild!);
+    tile.prepend(badge);
   }
   dialog.append(header,stepHeading,home,voices,clefPanel,instrumentPanel,customPanel,presetPanel,adaptivePanel,playerPanel); show('home',false);
   function position() {

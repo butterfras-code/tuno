@@ -53,8 +53,7 @@ try {
       const performScroll = q('.passage-scroll');
       check(q('.rhythm-overview').hidden === (performScroll.scrollWidth <= performScroll.clientWidth + 1), 'Performance overview appears when the score overflows');
       const ratings = all('.treat-ratings > li');
-      check(ratings.length === 4 && ratings.every(el => !visible(el)), 'Unscored dimensions stay compact until review');
-      check(ratings.every(el => el.dataset.bones === '' && el.textContent.includes('Not yet scored')), 'Unscored state never implies zero bones');
+      check(ratings.length === 0, 'Unscored skills have no rating cards');
       check(q('.feedback-snapshot').dataset.scored === 'false', 'Feedback is quiet before scoring');
       const optionControls = q('.performance-setup');
       check(optionControls.querySelectorAll('input[type=checkbox]').length === 2, 'Metronome and written-count toggles live directly inside Perform');
@@ -141,7 +140,9 @@ try {
         assert.ok(await page.evaluate(() => {
           const q = s => document.querySelector(s), dock = q('.shared-interaction').getBoundingClientRect(), mode = q('.passage').getBoundingClientRect(), area = q('.practice-workspace').getBoundingClientRect();
           const noArtificialGap = q('.practice-workspace').classList.contains('dock-roomy') || dock.top - mode.bottom < 20;
-          return noArtificialGap && dock.top >= mode.bottom - 1 && dock.bottom <= area.bottom + 1 && document.documentElement.scrollWidth <= innerWidth;
+          const beside = dock.left >= mode.right && dock.left - mode.right < 20 && Math.abs(dock.top - mode.top) <= 1;
+          const below = noArtificialGap && dock.top >= mode.bottom - 1;
+          return (below || beside) && dock.right <= area.right + 1 && dock.bottom <= area.bottom + 1 && document.documentElement.scrollWidth <= innerWidth;
         }), `${width}x${height}: dock stays inside workspace and never overlays preceding content`);
       }
     }

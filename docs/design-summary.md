@@ -1,5 +1,7 @@
 # tUno design direction
 
+For the December 2026 themes and current launcher and practice artwork, use [Yard themes and Uno](design/yard-and-uno.md). The original palette and pose studies below are historical.
+
 Status (2026-11-07): approved design direction, with practice shell, audio, tuner rewards and metronome animation implemented. Physical-device/classroom acceptance remains open. This document preserves the original design decisions; [design handoff](design-handoff.md) and [architecture](architecture.md) describe implementation.
 Decision date: 2026-09-19.  
 Approved by: Justin Butterfras, project founder.

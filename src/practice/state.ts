@@ -2,40 +2,9 @@ import { DEFAULT_A4_HZ, identifyPitch, noteFrequency } from '../music/pitch.ts';
 import { CLICK_SOUNDS, type ClickSound } from '../music/click-sounds.ts';
 import { TONE_SOUNDS, type ToneSound } from '../music/tone-sounds.ts';
 
-export const TOOLS = [
-  { id: 'tuner', label: 'Tuner' },
-  { id: 'tone', label: 'Reference tone' },
-  { id: 'metronome', label: 'Metronome' },
-] as const;
-export type Focus = typeof TOOLS[number]['id'];
-export const TRANSPOSITIONS = [
-  { value: 0, label: 'Concert pitch' },
-  { value: 2, label: 'B-flat instrument' },
-  { value: 9, label: 'E-flat instrument' },
-  { value: 7, label: 'F instrument' },
-] as const;
-export const METERS = [
-  { value: 'free', label: 'Free pulse', beats: 0, unit: 'Quarter note' },
-  { value: '6/8', label: '6/8', beats: 2, unit: 'Dotted quarter' },
-  { value: '3/4', label: '3/4', beats: 3, unit: 'Quarter note' },
-  { value: '4/4', label: '4/4', beats: 4, unit: 'Quarter note' },
-  { value: '5/4', label: '5/4', beats: 5, unit: 'Quarter note' },
-  { value: '6/4', label: '6/4', beats: 6, unit: 'Quarter note' },
-  { value: '7/4', label: '7/4', beats: 7, unit: 'Quarter note' },
-] as const;
-export type Meter = typeof METERS[number]['value'];
-export const TUNER_ACCURACIES = [
-  { value: 'beginner', label: 'BEG', scale: 1.38 },
-  { value: 'intermediate', label: 'INT', scale: 1.2 },
-  { value: 'advanced', label: 'ADV', scale: 1.1 },
-] as const;
-export type TunerAccuracy = typeof TUNER_ACCURACIES[number]['value'];
-export const LIMITS = {
-  frequency: { min: 1, max: 24000 },
-  a4: { min: 400, max: 480 },
-  octave: { min: 1, max: 6 },
-  tempo: { min: 30, max: 240 },
-} as const;
+import { LIMITS, METERS, TRANSPOSITIONS, TUNER_ACCURACIES, beatAccentCount, type Focus, type Meter, type TunerAccuracy } from '../music/tool-options.ts';
+export { LIMITS, METERS, TOOLS, TRANSPOSITIONS, TUNER_ACCURACIES, type Focus, type Meter, type TunerAccuracy } from '../music/tool-options.ts';
+
 export type Settings = Readonly<{ a4: number; transposition: number; showUno: boolean }>;
 export type MicStatus = 'idle' | 'requesting' | 'listening' | 'no-signal' | 'unreliable' | 'error' | 'interrupted';
 export type AudioState = Readonly<{ micStatus: MicStatus; pitchUpdatedAt: number; liveHz: number | null; displayHz: number | null; rms: number; quality: number; tonePlaying: boolean; metronomePlaying: boolean; currentBeat: number | null; currentPart: number; audioError: string }>;
@@ -86,7 +55,7 @@ export function createPracticeStore() {
     micStatus: 'idle', pitchUpdatedAt: 0, liveHz: null, displayHz: null, rms: 0, quality: 0, tonePlaying: false, metronomePlaying: false, currentBeat: null, currentPart: 0, audioError: '',
     focus: 'tuner', tunerAccuracy: 'beginner', manualHz: null, a4: DEFAULT_A4_HZ, transposition: 0,
     showUno: true, toneNote: 58, octave: 3, sustain: true, toneVolume: 40, toneSound: 'rich',
-    tempo: 96, meter: 'free', numbered: false, subdivision: 1, accent: true, beatAccents: [true, false, false, false, false, false, false], clickVolume: 50, clickSound: 'click',
+    tempo: 96, meter: 'free', numbered: false, subdivision: 1, accent: true, beatAccents: Array.from({length: beatAccentCount}, (_, i) => i === 0), clickVolume: 50, clickSound: 'click',
   });
   const listeners = new Set<(state: PracticeState) => void>();
   return {
@@ -112,7 +81,7 @@ export function createPracticeStore() {
             || !TRANSPOSITIONS.some((item) => item.value === action.value.transposition)) return;
           patch = action.value; break;
         case 'tone-note':
-          if (!inRange(action.value, 24, 96, true)) return;
+          if (!inRange(action.value, LIMITS.toneNote.min, LIMITS.toneNote.max, true)) return;
           patch = { toneNote: action.value }; break;
         case 'octave':
           if (!inRange(action.value, LIMITS.octave.min, LIMITS.octave.max, true)) return;
@@ -131,7 +100,7 @@ export function createPracticeStore() {
           if (!METERS.some((meter) => meter.value === action.value)) return;
           patch = { meter: action.value, numbered: action.value !== 'free' }; break;
         case 'subdivision':
-          if (![1, 2, 3, 4, 5, 6, 7].includes(action.value)) return;
+          if (!inRange(action.value, LIMITS.subdivision.min, LIMITS.subdivision.max, true)) return;
           patch = { subdivision: action.value }; break;
         case 'accent': patch = { accent: action.value, beatAccents: [action.value, ...state.beatAccents.slice(1)] }; break;
         case 'beat-accent':

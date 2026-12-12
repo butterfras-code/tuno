@@ -1,7 +1,7 @@
 import type { GameNotes } from '../../apps/tunotes/arcade-sharing.ts';
 import type { ClassActivity } from './activities.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
-import type { ToolActivity } from '../../practice/sharing.ts';
+import type { ToolActivity } from '../sharing/tools.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
 import type { RhythmActivity } from '../../apps/rhythm-walk/sharing.ts';
 import type { RhythmCraftActivity } from '../../apps/rhythm-craft/sharing.ts';

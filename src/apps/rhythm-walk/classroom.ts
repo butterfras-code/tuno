@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { confirmClassAction, joinActions, leaveClassButton } from '../../shared/classroom/dialog.ts';
 import { setClassActivity } from '../../shared/classroom/suite.ts';
 import { button, el, field, row } from '../../shared/ui/components.ts';
@@ -86,7 +87,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
   if (code === null) return false;
   const main = el('main', 'rhythm-app class-room'),
     panel = el('section', 'card activity-surface');
-  const title = el('h1', '', 'Uno234'),
+  const title = el('h1', '', brandNames.rhythm),
     identity = el('h2'),
     clock = el('strong'),
     phase = el('span');

@@ -38,6 +38,13 @@ try {
     };
     const notesTab = page.getByRole('button',{name:'Choose Notes',exact:true});
     await notesTab.click();
+    const badges = page.locator('.range-picker-home .range-badge:visible');
+    assert.equal(await badges.count(),5);
+    assert(await badges.evaluateAll(nodes => nodes.every(badge => {
+      const rim = badge.getBoundingClientRect(), icon = badge.firstElementChild.getBoundingClientRect();
+      return Math.abs(icon.x + icon.width/2 - rim.x - rim.width/2) < 1 &&
+        Math.abs(icon.y + icon.height/2 - rim.y - rim.height/2) < 1;
+    })), 'range icons stay centered in their rims');
     await page.keyboard.press('Escape');
     assert.equal(await notesTab.evaluate(n=>document.activeElement===n),true,'closing returns focus to Notes');
     await open();

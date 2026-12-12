@@ -365,6 +365,7 @@ main.rhythm-craft-shell:has(.rc-workspace-shell[data-walkthrough='open']) {
 }
 
 .rc-staff-line {
+  stroke: var(--music-staff);
   stroke-width: 2;
 }
 

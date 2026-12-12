@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { movableReady, type DoSystem } from '../domain/solfege.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import { rosterIcon } from './roster-icon.ts';
@@ -10,7 +11,7 @@ import headToHeadIcon from '../../../assets/uno-head-to-head.svg';
 import sideBySideIcon from '../../../assets/uno-side-by-side.svg';
 import passAndPlayIcon from '../../../assets/uno-pass-and-play.svg';
 import { el } from '../../../shared/ui/components.ts';
-import { animatedUno } from '../../../shared/ui/uno.ts';
+import { animatedUno } from './notes-uno.ts';
 import { defaultPreset, fingerprint, clefForPitch, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset } from '../domain/presets.ts';
 import { Challenge, describeRules } from '../engine/challenge.ts';
@@ -221,14 +222,14 @@ export function multiplayerView(store: NotesStore) {
     setupFullscreen.hidden = fullscreen.hidden;
     fullscreen.textContent = document.fullscreenElement === document.documentElement ? 'Exit fullscreen' : 'Enter fullscreen';
     setupFullscreen.textContent = fullscreen.textContent;
-    fullscreenHelp.textContent = !fullscreenSupported() && !matchMedia('(display-mode: standalone)').matches ? 'For a view without browser bars, open tuNotes from your Home Screen.' : '';
+    fullscreenHelp.textContent = !fullscreenSupported() && !matchMedia('(display-mode: standalone)').matches ? `For a view without browser bars, open ${brandNames.tunotes} from your Home Screen.` : '';
   }
   async function toggleFullscreen() {
     if (document.fullscreenElement === document.documentElement) { await document.exitFullscreen(); return; }
     try {
       await document.documentElement.requestFullscreen();
       requestedFullscreen = true;
-    } catch { fullscreenHelp.textContent = 'Fullscreen is unavailable in this browser. You can open tuNotes from your Home Screen.'; }
+    } catch { fullscreenHelp.textContent = `Fullscreen is unavailable in this browser. You can open ${brandNames.tunotes} from your Home Screen.`; }
   }
   function leaveFullscreen() {
     if (document.fullscreenElement === document.documentElement) void document.exitFullscreen();
@@ -430,6 +431,7 @@ export function multiplayerView(store: NotesStore) {
     rulesValue = nextRules; completed = new Map(); sessionTreats.clear(); heatIndex = 0;
     players.forEach((p,i) => { p.name = names[i]!; });
     heats = schedule(players.map(p => ({...p,preset:structuredClone(p.preset)})), selectedFormat);
+    round.classList.toggle('multiplayer-round--turns',selectedFormat === 'turns');
     round.classList.toggle('multiplayer-round--head-to-head',selectedFormat === 'head-to-head');
     updateFullscreen();
     setup.hidden = true; result.hidden = true; round.hidden = false;
@@ -449,9 +451,7 @@ export function multiplayerView(store: NotesStore) {
     const note = el('div','multiplayer-note'); note.append(staff);
     const cue = el('strong','multiplayer-cue');
     const intro = el('div','multiplayer-intro');
-    const blankStaff = renderStaff(session.pitch,clefForPitch(session.preset,session.pitch),session.preset.key,session.preset.keyless,store.data.configuration.showKeySignature);
-    blankStaff.querySelectorAll('.notehead,.note-accidental,.ledger').forEach(n=>n.remove()); blankStaff.removeAttribute('aria-label'); blankStaff.setAttribute('aria-hidden','true');
-    intro.append(blankStaff,cue,el('p','muted',player.preset.name));
+    intro.append(cue,el('p','muted',player.preset.name));
     const dog = animatedUno(); dog.pose('wag');
     const lane = { player, session, progress, node: panel, heading, status, stats, announcement, staff, feedback: undefined as unknown as ReturnType<typeof noteEntry>['feedback'], note, intro, cue, dog, answers: undefined as unknown as ReturnType<typeof noteEntry>, keyHelp: el('p','muted keyboard-help'), recorded: false, prompt: '', phase: '', inputSince: 0, tenSeconds: false };
     const movable = supportsMovable(player.preset);
@@ -477,8 +477,17 @@ export function multiplayerView(store: NotesStore) {
     resetInput();
     roundTitle.textContent = selectedFormat !== 'turns' ? `Heat ${heatIndex+1} of ${heats.length}` : `Turn ${heatIndex+1} of ${heats.length}`;
     roundSummary.textContent = describeRules(rulesValue!);
+    const turns = selectedFormat === 'turns';
+    ready.textContent = turns ? 'I’m ready!' : 'Ready';
+    if (turns) {
+      const lane = active[0]!;
+      lane.node.append(ready);
+      lane.intro.append(el('span','turn-rules',roundSummary.textContent));
+      if (heatIndex > 0) lane.heading.prepend(el('span','turn-pass','Pass to '));
+    } else roundActions.prepend(ready);
     ready.hidden = false; pause.hidden = true; fitWarning.hidden = true;
-    renderRound(); roundTitle.focus({preventScroll:true});
+    renderRound();
+    roundTitle.focus({preventScroll:true});
   }
   function record(lane: Lane) {
     if (lane.recorded || lane.session.state !== 'finished') return;
@@ -546,24 +555,26 @@ export function multiplayerView(store: NotesStore) {
       const s = lane.session;
       const phase = s.state === 'finished' ? 'finished' : s.state === 'paused' ? 'paused' : s.phase;
       lane.node.dataset.phase = phase;
-      lane.status.textContent = phase === 'ready' ? 'Ready' : phase === 'countdown' ? `Starting in ${s.countdown}` : phase === 'paused' ? 'Paused' : phase === 'finished' ? 'Finished' : `${(s.remainingMs/1000).toFixed(1)} s remaining`;
+      const handoff = selectedFormat === 'turns' && phase === 'ready';
+      lane.stats.hidden = lane.cue.hidden = handoff;
+      lane.status.hidden = handoff || (selectedFormat === 'turns' && phase === 'paused');
+      lane.status.textContent = handoff ? '' : phase === 'ready' ? 'Ready' : phase === 'countdown' ? `Starting in ${s.countdown}` : phase === 'paused' ? 'Paused' : phase === 'finished' ? 'Finished' : `${(s.remainingMs/1000).toFixed(1)} s remaining`;
       lane.stats.textContent = `${s.correct}${s.rules.goal === 'target' ? ` / ${s.rules.target}` : ''} correct · ${s.attempts} attempts`;
-      lane.cue.textContent = phase === 'ready' ? 'Ready?' : phase === 'countdown' ? String(s.countdown) : phase === 'paused' ? 'Paused' : 'Finished';
+      lane.cue.textContent = handoff ? '' : phase === 'ready' ? 'Ready?' : phase === 'countdown' ? String(s.countdown) : phase === 'paused' ? 'Paused' : 'Finished';
       lane.intro.hidden = phase === 'playing';
       lane.note.hidden = phase !== 'playing';
       lane.answers.status.hidden = phase !== 'playing'; lane.answers.node.hidden = phase !== 'playing'; lane.keyHelp.hidden = phase !== 'playing';
       if (phase !== 'playing') lane.feedback.clear();
       if (phase !== lane.phase) {
         lane.phase = phase; lane.inputSince = performance.now();
-        lane.announcement.textContent = phase === 'playing' ? `${displayNames(players).get(lane.player.id)}: Go!` : phase === 'paused' ? 'Paused. Resume when ready.' : phase === 'finished' ? 'Finished.' : phase === 'ready' ? 'Ready when you are.' : '';
+        lane.announcement.textContent = phase === 'playing' ? `${displayNames(players).get(lane.player.id)}: Go!` : phase === 'paused' ? 'Paused. Resume when ready.' : phase === 'finished' ? 'Finished.' : handoff ? lane.heading.textContent! : phase === 'ready' ? 'Ready when you are.' : '';
         lane.dog.pose(phase === 'playing' ? lane.progress.pose : phase === 'finished' ? 'happy' : phase === 'paused' ? 'rest' : 'wag');
-        lane.dog.tail(0,phase === 'ready' || phase === 'countdown');
         lane.answers.reset();
       }
       if (phase === 'playing') {
         if (!lane.tenSeconds && s.remainingMs <= 10000) { lane.tenSeconds = true; lane.announcement.textContent = '10 seconds left.'; }
         const identity = `${s.session}:${s.prompt}:${store.data.configuration.showKeySignature ?? false}`;
-        if (lane.prompt !== identity) { lane.prompt = identity; lane.inputSince = performance.now(); lane.staff.replaceChildren(renderStaff(s.pitch,clefForPitch(s.preset,s.pitch),s.preset.key,s.preset.keyless,store.data.configuration.showKeySignature)); }
+        if (lane.prompt !== identity) { lane.prompt = identity; lane.inputSince = performance.now(); lane.staff.replaceChildren(renderStaff(s.pitch,clefForPitch(s.preset,s.pitch),s.preset.key,s.preset.keyless,store.data.configuration.showKeySignature,undefined,undefined,selectedFormat === 'turns' ? 'turn' : 'normal')); }
       }
       if (phase === 'playing') { lane.feedback.mount(lane.staff.querySelector('svg')!); }
       lane.answers.update(s.activePreset,s.token,phase !== 'playing' || s.state !== 'running');

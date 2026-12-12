@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { add, compare, divide, fraction, subtract } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
 import type { WrittenType } from '../../music/written.ts';
@@ -264,7 +265,7 @@ export function canAttachDot(
 ): { readonly ok: true } | { readonly ok: false; readonly reason: string } {
   const target = state.events.find(e => e.id === eventId);
   if (!target) return { ok: false, reason: 'Select a placed note first.' };
-  if (target.kind !== 'note') return { ok: false, reason: 'Dots attach to notes in Rhythm Craft.' };
+  if (target.kind !== 'note') return { ok: false, reason: `Dots attach to notes in ${brandNames.craft}.` };
   if (target.dots === 1) return { ok: false, reason: 'This note already has a dot.' };
   if (target.type === 'whole' || target.type === '16th') {
     return { ok: false, reason: 'Whole and 16th notes cannot take a dot here.' };
@@ -971,7 +972,7 @@ export function attachDotResolving(
 ): WorkspaceMutationResult {
   const target = state.events.find(e => e.id === eventId);
   if (!target) return { ok: false, reason: 'Select a placed note first.' };
-  if (target.kind !== 'note') return { ok: false, reason: 'Dots attach to notes in Rhythm Craft.' };
+  if (target.kind !== 'note') return { ok: false, reason: `Dots attach to notes in ${brandNames.craft}.` };
   if (target.dots === 1) return { ok: false, reason: 'This note already has a dot.' };
   if (!isDotAllowedOnType(target.type)) {
     return { ok: false, reason: 'Whole and 16th notes cannot take a dot here.' };
@@ -1069,7 +1070,7 @@ export function moveDot(
   const to = state.events.find(e => e.id === toEventId);
   if (!from || from.dots !== 1) return { ok: false, reason: 'No dot to move.' };
   if (!to) return { ok: false, reason: 'Drop dot onto a placed note.' };
-  if (to.kind !== 'note') return { ok: false, reason: 'Dots attach to notes in Rhythm Craft.' };
+  if (to.kind !== 'note') return { ok: false, reason: `Dots attach to notes in ${brandNames.craft}.` };
   if (!isDotAllowedOnType(to.type)) {
     return { ok: false, reason: 'Whole and 16th notes cannot take a dot here.' };
   }

@@ -1,0 +1,85 @@
+# Yard themes and Uno
+
+Use this handoff for the December 2026 visual refresh. It supersedes the early Figma motion and palette notes for the launcher and tUno. The repository contains the artwork and animation source needed to continue. No design subscription or previous chat is needed.
+
+## See it locally
+
+Use the Node version in [`.nvmrc`](../../.nvmrc), run `npm ci` and `npm run dev`, then open the following routes. The development server serves the client. For Class Mode follow the [local Wrangler guide](../../classroom/README.md).
+
+| Scene | Launcher | Tuner | Tone | Metronome |
+| --- | --- | --- | --- | --- |
+| Sunny Yard | [Home](http://127.0.0.1:5173/?theme=sunny) | [Tune](http://127.0.0.1:5173/tune/?theme=sunny) | [Tone](http://127.0.0.1:5173/tone/?theme=sunny) | [UnoMet](http://127.0.0.1:5173/tempo/?theme=sunny) |
+| Under the Shed | [Home](http://127.0.0.1:5173/?theme=under) | [Tune](http://127.0.0.1:5173/tune/?theme=under) | [Tone](http://127.0.0.1:5173/tone/?theme=under) | [UnoMet](http://127.0.0.1:5173/tempo/?theme=under) |
+| Uno’s Christmas Blanket | [Home](http://127.0.0.1:5173/?theme=wonderland) | [Tune](http://127.0.0.1:5173/tune/?theme=wonderland) | [Tone](http://127.0.0.1:5173/tone/?theme=wonderland) | [UnoMet](http://127.0.0.1:5173/tempo/?theme=wonderland) |
+
+The query selects the initial scene for that page without saving it. Use **Appearance** in the footer to keep a choice across routes and tabs. Remove the query when testing automatic selection. December 1–25 inclusive uses the blanket by local date. Otherwise light uses Sunny Yard and dark uses Under the Shed. The automatic option clears the manual choice. Keep the storage key `tuno.theme.v1` and the `wonderland` ID. Older `default` and `fireside` choices resolve to Sunny Yard and Christmas Blanket respectively. See [registry](../../src/shared/theme/registry.ts), [state](../../src/shared/theme/state.ts) and [theme CSS](../../src/shared/theme/themes.css).
+
+## What makes it feel like Uno
+
+- Uno is a black pit–Lab mix. Preserve the broad brow, folded ears, expressive amber eyes, tapered grey muzzle, small white chest blaze, red collar and small pale spot near the tail tip. Check the [reference photos](uno-reference/) and the [six reusable SVGs](../../src/assets/character/). Keep the same dog across tasks. Let him participate. On the launcher he offers the controller in his mouth and turns his paws with the drumsticks.
+- Use warm, layered shapes with directional shadows, restrained texture and clear silhouettes. Keep the fur dimensional without posterizing a photo. Avoid glossy fantasy lighting, conspicuous brushwork or exaggerated mascot eyes. Favor broadleaf oak canopies, dappled light and depth. The blue building is the house. The shed is pale.
+- Sunny Yard puts Uno in a warm pool of light with Trooper farther back. Under the Shed looks outward from cool dirt past concrete blocks, joists, roots and sparse grass into a bright daytime yard. Preserve the sunlit opening even with dark controls. Christmas Blanket wraps Uno in plaid by a window. Keep text and notation on quiet surfaces.
+- Carry the setting around the whole practice surface. The launcher has the scene dogs. Inside practice, leave the background dogs out so the interactive Uno owns the student’s attention. Keep controls reachable on a short Chromebook.
+
+## Where to edit
+
+| Concern | Source and boundaries |
+| --- | --- |
+| Full-page scenes | [Landscape](../../src/site/landscape.ts) mounts a decorative canvas on the body, observes header and page sizing, and cleans up with the header. [Yard](../../src/site/yard.ts), [shed](../../src/site/under.ts), [ground](../../src/site/ground.ts) and [blanket](../../src/site/blanket.ts) use repeatable geometry. Keep scenery independent of the audio loop. Preserve the pixel budget and pointer transparency. |
+| Launcher and Arcade | [Launcher](../../src/site/main.ts) uses [four illustrated cards](../../src/site/scenes.ts) and [launcher CSS](../../src/site/yard.css). Arcade shares the landscape. Its [badge drawings](../../src/shared/ui/arcade-badges.ts) reuse Uno’s welcome and expectant poses inside [shared game artwork](../../src/shared/ui/arcade-artwork.ts). Keep changes to expression local to the badge so the practice animations keep their original poses. |
+| Practice shell | [App](../../src/ui/app.ts), [practice CSS](../../src/ui/practice-art.css) and [motion styles](../../src/styles.css). Tuner, keyboard and metronome share one mounted store. Changing appearance must leave audio running. |
+| Tuner | [Feedback](../../src/practice/feedback.ts) owns evidence, timing and rearming. [Uno](../../src/shared/ui/expectant-uno.ts) builds the expectant pose. [Sit pretty](../../src/shared/ui/sit-pretty.ts) and [motion](../../src/shared/ui/expectant-motion.ts) use matching SVG path commands. Preserve path order and element IDs when editing. Start an interrupted transition from the current lift. |
+| Metronome | [Audio controller](../../src/audio/controller.ts) supplies beat index, phase and accent from scheduled audio. [Pet tempo](../../src/ui/pet-tempo.ts) owns gestures. [Beat dog](../../src/ui/beat-dog.ts) owns the articulated welcome SVG. Preserve separate head, eyes, muzzle, ears and tail groups. |
+| tuNotes | [Appearance](../../src/apps/tunotes/appearance.css) frames practice, range selection, results and the five game routes. [Notes Uno](../../src/apps/tunotes/ui/notes-uno.ts) reuses the tuner drawing with separate SVG IDs per lane. Keep nods on the inner gesture group so they do not change the head pivot. The 450 ms reward starts at the score. The preview flies its own toy instead. [Yard Guard](../../src/apps/tunotes/ui/yard-guard-dog.ts) uses the transformed muzzle for barks. |
+| Uno234 | [Appearance](../../src/apps/rhythm-walk/appearance.css) frames the score, rhythm picker, response panels and Rhythm Craft. The [snare illustration](../../src/shared/ui/drummer.ts) moves from the heading to the performance pad. Alternate right and left on accepted playing attacks. Verify the active tip on the head at 50 ms and keep the launcher pose static. See the [drawing anchors](../licensing/asset-inventory.md#design-revision-notes). Keep count-in cues clear and respect reduced motion. |
+
+## Environmental review
+
+Use the header height as the scale for the entire painting. Pass the full canvas height to each scene and convert it to that same coordinate system. The [drawing helpers](../../src/site/environment.ts) use seeded geometry. Avoid starting another texture at the bottom of the header. Keep the existing pixel budget and repaint on size or appearance changes only.
+
+- **Under the Shed** — Follow the beam ends down the cropped concrete piers to their contact shadows. The center pier shelters the title on wider screens. On a phone the opening stays clear behind the compact wordmark. Daylight travels from the yard across the dirt.
+- **Sunny Yard** — The meadow starts at the fence. Look for a continuous change in grass scale through the former header boundary, with clusters of light and shade, bare ground and small flowers. Keep the pale shed on the left and blue house on the right.
+- **Christmas Blanket** — The oak, fence and distant lights belong outside the window. Both directions of the tartan follow the same folds. Check the weave at actual size, especially on tall screens.
+
+Compare 1366 × 650, 1920 × 1080 and 390 × 844. In the browser inspector, temporarily hide the main element with `visibility: hidden` to review the landscape without changing its measurements. The launcher and Arcade keep their existing dogs. Check a playing metronome through an appearance switch with no dog in the background.
+
+## Musical paper and encouragement
+
+**Uno never looks disappointed in the student.** Keep him attentive and ready to help throughout corrections. Celebrate success without competing with reading. Retain the approved poses and review any new expression separately.
+
+**Show only what was meaningfully assessed.** A measured difficulty deserves the same clear reporting as a success. Omit unassessed skills and unreliable estimates from the summary and its accessible ratings. Leave explanations of missing evidence in details. Lead with a demonstrated strength when available, then offer one useful next step. Keep scores separate from character rewards. See [performance feedback](../rhythm/assessment.md#shared-outcomes-and-child-facing-feedback).
+
+Use [music tokens](../../src/shared/theme/music.css) for conventional staff notation, including previews, game prompts, dialog examples and projected copies. Keep dark ink, quieter staff lines and a distinct light paper edge in every theme. Under the Shed uses warm shaded paper inside the green controls. The reusable staff carries `data-music` even when its class changes. Scope palette overrides to the score or working track. Preserve the instructional blueprint in Rhythm Craft. Use shapes and labels alongside ink changes for focus, pending work and playback.
+
+[Try a half rest](http://127.0.0.1:5173/prototypes/rhythm-walk/?fixture=half-rest&theme=under) with 1 and 4 in the first two boxes. Check, follow Fix next count, mark Rest and Connect on the first group, enter 2, 3 and 4 in the next positions, then Check Again. Fix last count takes you to the final &. The [review script](../../scripts/feedback-review.mjs) runs this sequence and uses synthetic audio clocks for slower and faster playing, uneven beats, measured short holds, sparse input, silence and combined examples. Run `node scripts/feedback-review.mjs` after a build for captures under `dist/validation/feedback-review/`. These fixtures do not measure hardware latency.
+
+Run `node scripts/music-paper-browser-check.mjs` for the theme comparisons and `node scripts/drummer-browser-check.mjs` for enlarged ready, downstroke, contact and rebound frames. The official drummer owns its optional strike and cancellation methods. Keep alternate static branding usable without animation hooks. For the [community build](../architecture/branding.md), keep the official drawing assertions in the official build and verify that input still works with a static replacement.
+
+In [Pass and Play](http://127.0.0.1:5173/notes/?theme=under), choose Multi Player, add a player, configure the note ranges and start a Pass and Play round. Check that Uno welcomes the student beside their name, range and rules. After the first turn, the next player sees “Pass to” and their name. Only “I’m ready!” starts the countdown. The prompt stays hidden until play. Rotate during play to check that the keys remain usable. Run `node scripts/pass-and-play-review.mjs` after a build to reproduce both handoffs, note names and solfège in all three environments. Screenshots go to `dist/validation/pass-and-play-chromium/`. Use `TUNO_BROWSER=firefox` for the Firefox set.
+
+## Review before extending
+
+1. Play a sustained in-tune note. Uno wakes, wags, sits upright with both paws raised, opens his mouth to catch and settles happy. Check torso continuity, planted haunches and a single reward per sustained note. Silence while listening leaves him awake. Stopping the mic returns him to sleep.
+2. Drag the tempo number or adjacent strip in both directions. His muzzle turns toward the number, eyes follow and the neck stays over the collar. Tap the head for tempo. Look for a small forward dip, soft eyelids and an averted glance. Double-tap the body through vertical wag, side wag and green edges. The vertical tail lands down on each beat and rises halfway. Side wags alternate across beats even through odd meters. Check subdivisions, accents, stop/restart and reduced motion.
+3. Switch appearance during playback. Check the launcher, Arcade, all three tools, tuNotes and Uno234 for overflow, contrast and legible controls. Use the [viewport profiles](../../scripts/viewport-profiles.mjs). Stop the dev server before running these checks sequentially with Playwright Chromium installed.
+
+```sh
+npm run check
+node scripts/theme-browser-check.mjs
+node scripts/animation-browser-check.mjs
+node scripts/viewport-browser-check.mjs
+```
+
+Inspect screenshots in `dist/validation/`. The animation test injects synthetic microphone input and checks hosted and cached pages. Record device testing separately. Follow the [release process](../releasing.md) before production.
+
+For tuNotes, compare [Sunny Yard](http://127.0.0.1:5173/notes/?theme=sunny), [Under the Shed](http://127.0.0.1:5173/notes/?theme=under) and [Christmas Blanket](http://127.0.0.1:5173/notes/?theme=wonderland). Check Choose Notes, the preview catch, a Challenge streak and both multiplayer lanes. Run the [range picker](../../scripts/notes-range-picker-browser-check.mjs), [adaptive preview](../../scripts/notes-adaptive-browser-check.mjs), [viewport](../../scripts/notes-viewport-browser-check.mjs) and [results](../../scripts/notes-results-browser-check.mjs) checks with Node.
+
+For Uno234, compare [Sunny Yard](http://127.0.0.1:5173/rhythm/?theme=sunny), [Under the Shed](http://127.0.0.1:5173/rhythm/?theme=under) and [Christmas Blanket](http://127.0.0.1:5173/rhythm/?theme=wonderland). Check Counts, Perform and Feedback on one exercise, then try the rhythm picker and [Rhythm Craft](http://127.0.0.1:5173/rhythm/?game=rhythm-craft). Run the [workspace](../../scripts/responsive-workspace-browser-check.mjs), [preset picker](../../scripts/rhythm-preset-picker-browser-check.mjs), [performance](../../scripts/performance-follow-browser-check.mjs) and [Rhythm Craft](../../scripts/rhythm-craft-browser-check.mjs) checks with Node.
+
+## Continue from here
+
+The integrated pass covers the launcher, tUno, tuNotes and Uno234. The Arcade badge performances, double outlines and short game descriptions are approved. Keep the title and description centered together beside each badge on phones and wide screens. Compare [Sunny Yard](http://127.0.0.1:5173/arcade/?theme=sunny), [Under the Shed](http://127.0.0.1:5173/arcade/?theme=under) and [Christmas Blanket](http://127.0.0.1:5173/arcade/?theme=wonderland). Check the double rims, gaze and silhouettes at actual phone and Chromebook sizes, then check the shared art in game setup, the Rhythm Craft workspace and the Hot Dog projector. Uno Says scores sequence length. Hot Dog allows four beats per turn.
+
+Review the continuous landscapes and card spacing before considering any further card decoration. Keep any proposed Arcade hero poses separate for review before replacing the current art. Preserve the landing poses. Later passes cover the remaining pack illustrations. Inventory each interaction before replacing an illustration. Keep shared game behavior and class flows intact. Check everyday use with a real instrument and touch input when available.
+
+Keep the design Workshop on `design/studio` separate from student builds. The feature branch contains the runtime art and code. Avoid importing Workshop routes, tooling or private review files. For a new thread, start with this document and the current branch diff against `origin/dev`. Review the running screens before proposing another art pass.

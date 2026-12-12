@@ -24,7 +24,7 @@ window.runCustomizeBrowserScenarios = function (w = window) {
     for (const checked of [false, true]) {
       if (input.checked !== checked) input.click();
       const head = input.parentElement.querySelector('[data-hollow="true"]');
-      const headStyle = w.getComputedStyle(head), toggleStyle = w.getComputedStyle(input.parentElement);
+      const headStyle = w.getComputedStyle(head), toggleStyle = w.getComputedStyle(head.ownerSVGElement);
       assert(headStyle.fill === toggleStyle.backgroundColor && headStyle.fill !== headStyle.stroke, `${id} stays hollow when ${checked ? 'selected' : 'unselected'}`);
     }
   }

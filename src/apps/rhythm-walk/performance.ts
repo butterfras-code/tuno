@@ -16,7 +16,7 @@ import { planPassage } from './timing.ts';
 import type { Plan } from './timing.ts';
 import { Transport } from './transport.ts';
 
-export function createPerformance(options: { completed?: () => void; follow: (clock: (() => number) | null, duration: number) => void; treatBag: HTMLElement; countingFeedback?: () => CountingFeedbackContext; exercise: () => Exercise; preferences: Preferences; changed: () => void; busy: (active: boolean) => void; decorate: (record: AttemptRecord | null) => void; next: () => void; nextIssue: () => string | null }) {
+export function createPerformance(options: { strike?: () => void; completed?: () => void; follow: (clock: (() => number) | null, duration: number) => void; treatBag: HTMLElement; countingFeedback?: () => CountingFeedbackContext; exercise: () => Exercise; preferences: Preferences; changed: () => void; busy: (active: boolean) => void; decorate: (record: AttemptRecord | null) => void; next: () => void; nextIssue: () => string | null }) {
   const main = el('section', 'tap-response'); main.setAttribute('aria-label', 'Tap Rhythms');
   const treatBag = new TreatBagState();
   const renderFeedback = (interrupted = false) => renderTreatBag(options.treatBag, treatBag, interrupted, options.countingFeedback?.());
@@ -100,8 +100,8 @@ export function createPerformance(options: { completed?: () => void; follow: (cl
     const link = el('a'); link.href = url; link.download = `rhythm-walk-${result.exercise.id}.json`; link.click(); URL.revokeObjectURL(url);
   }); download.hidden = true;
   const actions = el('div', 'pad-tools'); actions.append(stop);
-  // Retain diagnostic evidence and score descriptions without a second visible review.
-  const review = el('section'); review.setAttribute('aria-label', 'Attempt review'); review.hidden = true;
+  // Keep the long event list collapsed under Perform, separate from the summary.
+  const review = el('section'); review.setAttribute('aria-label', 'Attempt review');
   const timing = createTimingPanel({
     audio: async () => { audio ??= new AudioContext(); await audio.resume(); return audio; },
     busy: active => { main.classList.toggle('calibrating', active); lock(active); if (active) pad.disabled = true; },
@@ -264,7 +264,7 @@ export function createPerformance(options: { completed?: () => void; follow: (cl
       return;
     }
     if (startingKey) return;
-    transport.input('down', 'keyboard', event.timeStamp, event.repeat);
+    if (transport.input('down', 'keyboard', event.timeStamp, event.repeat)) options.strike?.();
     pad.setAttribute('aria-pressed', String(transport.capture.heldBy !== null));
   };
   const onSpaceUp = (event: KeyboardEvent) => {
@@ -289,8 +289,11 @@ export function createPerformance(options: { completed?: () => void; follow: (cl
       if (!starting) { startingPointer = e.pointerId; pad.setPointerCapture(e.pointerId); void begin(); }
       return;
     }
-    transport.input('down', `pointer:${e.pointerId}`, e.timeStamp);
-    if (transport.capture.heldBy === `pointer:${e.pointerId}` && pointer === null) { pointer = e.pointerId; pad.setPointerCapture(e.pointerId); pad.setAttribute('aria-pressed', 'true'); }
+    const attack = transport.input('down', `pointer:${e.pointerId}`, e.timeStamp);
+    if (transport.capture.heldBy === `pointer:${e.pointerId}` && pointer === null) {
+      pointer = e.pointerId; pad.setPointerCapture(e.pointerId); pad.setAttribute('aria-pressed', 'true');
+      if (attack) options.strike?.();
+    }
   });
   pad.addEventListener('pointerup', e => {
     if (startingPointer === e.pointerId) { startingPointer = null; return; }
@@ -325,7 +328,7 @@ export function createPerformance(options: { completed?: () => void; follow: (cl
   }
   refreshExercise();
   return {
-    section: main,
+    section: main, pad,
     tempoField,
     metronomeField: metronomeLabel,
     playField,

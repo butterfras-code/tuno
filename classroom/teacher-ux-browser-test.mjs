@@ -99,6 +99,16 @@ try {
  await teacher.locator('.teacher-paused').getByRole('button',{name:'Resume class'}).click();
  await teacher.locator('.suite-menu summary').click();await button(teacher,'Return projector to class').click();
  await projector.waitForFunction(()=>!document.querySelector('.class-demo-display'));
+ // A projector on the notes route must be able to display a tool snapshot.
+ await teacher.goto(base+'/tempo/');
+ const tempo=teacher.getByLabel('Tempo (BPM)',{exact:true});
+ await tempo.fill('137');await tempo.press('Enter');
+ await button(teacher,'Demo on my screen').click();
+ await button(teacher,'Show demo on projector').click();
+ const projectedTempo=projector.frameLocator('.class-demo-display').getByLabel('Tempo (BPM)',{exact:true});
+ assert.equal(await projectedTempo.inputValue(),'137');
+ assert.equal((await state(a)).round,live);
+ assert.equal((await state(a)).classMode.projectorDemo,undefined);
  await teacher.goto(base+'/rhythm/');
  await button(teacher,'Start with class').click();await confirm(teacher);
  await teacher.waitForURL('**/rhythm/?room=*&host');await teacher.locator('.teacher-toolbar').waitFor();

@@ -2,6 +2,7 @@
 export function doubleWholeSymbol(rank: number, rest = false) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('data-music','symbol');
   svg.setAttribute('viewBox', '0 0 64 68');
   svg.setAttribute('aria-hidden', 'true');
   function path(d: string) {

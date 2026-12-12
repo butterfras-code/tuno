@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import type { AudioController } from '../../audio/controller.ts';
 import { CLICK_SOUNDS, type ClickSound } from '../../music/click-sounds.ts';
 import { LIMITS, METERS, meterInfo } from '../../practice/state.ts';
@@ -10,7 +11,7 @@ import dragHintAsset from '../../assets/tempo-drag-hint.svg';
 export function createMetronome(store: PracticeStore, audio: AudioController) {
   const node = view('metronome', 'Metronome');
   const meter = select(METERS.map(item => ({ ...item, label: `Meter: ${item.label}` })), (value) => store.dispatch({ type: 'meter', value: value as Meter }));
-  const mode = button('View: Uno', () => store.dispatch({ type: 'numbered', value: !store.get().numbered }));
+  const mode = button(`View: ${brandNames.character}`, () => store.dispatch({ type: 'numbered', value: !store.get().numbered }));
   const top = el('div', 'metronome-heading');
   const meterField = field('Meter', meter);
   meterField.classList.add('meter-field');
@@ -121,7 +122,7 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
     meter.value = state.meter;
     unit.textContent = 'BPM';
     tempo.classList.toggle('tempo-input--three', state.tempo >= 100);
-    mode.textContent = `View: ${state.numbered ? 'Numbered' : 'Uno'}`;
+    mode.textContent = `View: ${state.numbered ? 'Numbered' : brandNames.character}`;
     mode.setAttribute('aria-pressed', String(state.numbered));
     node.classList.toggle('metronome--numbered', state.numbered);
     beats.hidden = beatHint.hidden = !state.numbered;

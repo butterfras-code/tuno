@@ -45,16 +45,20 @@ export function renderStaff(
   showKeySignature = false,
   value?: Pick<WrittenNote, 'type' | 'dots'>,
   upcoming?: { pitch: WrittenPitch; clef: Clef; value?: Pick<WrittenNote, 'type' | 'dots'> },
+  layout: 'normal' | 'turn' = 'normal',
 ) {
   const signature = showKeySignature && !keyless;
   const sharedUpcoming = upcoming && upcoming.clef === clef ? upcoming : undefined;
   const geometry = staffGeometry(pitch, clef);
   const nextGeometry = sharedUpcoming ? staffGeometry(sharedUpcoming.pitch, sharedUpcoming.clef) : undefined;
   const offset = signature ? Math.abs(key.fifths) * 19 : 0;
-  const width = (sharedUpcoming ? 510 : 360) + offset;
-  const top = Math.min(0, geometry.noteY - 30, ...(nextGeometry ? [nextGeometry.noteY - 30] : []));
-  const bottom = Math.max(200, geometry.noteY + 30, ...(nextGeometry ? [nextGeometry.noteY + 30] : []));
-  const svg = svgNode('svg', { viewBox: `0 ${top} ${width} ${bottom - top}`, role: 'img', 'aria-label': staffAriaLabel(pitch, clef, key, keyless, showKeySignature, value), class: 'staff' });
+  // A single shared prompt needs less empty staff after the note. Keep the
+  // original clef and signature spacing and room for the accidental/ledger.
+  const turn = layout === 'turn' && !sharedUpcoming;
+  const width = (sharedUpcoming ? 510 : turn ? 272 : 360) + offset;
+  const top = Math.min(turn ? 14 : 0, geometry.noteY - 30, ...(nextGeometry ? [nextGeometry.noteY - 30] : []));
+  const bottom = Math.max(turn && clef !== 'treble-8' ? 186 : 200, geometry.noteY + 30, ...(nextGeometry ? [nextGeometry.noteY + 30] : []));
+  const svg = svgNode('svg', { viewBox: `0 ${top} ${width} ${bottom - top}`, role: 'img', 'aria-label': staffAriaLabel(pitch, clef, key, keyless, showKeySignature, value), 'data-music': 'staff', class: 'staff' });
   for (let p = 0; p <= 8; p += 2) svg.append(svgNode('line', { x1: 24, x2: width - 24, y1: staffY(p), y2: staffY(p), stroke: 'currentColor', 'stroke-width': 1.5 }));
   svg.append(clefGlyph(clef));
   const positions = keyPositions[clef][key.fifths > 0 ? 'sharp' : 'flat'];
@@ -64,7 +68,7 @@ export function renderStaff(
     for (const ledger of g.ledgers) target.append(svgNode('line', { class: 'ledger', x1: x - 23, x2: x + 23, y1: ledger.y, y2: ledger.y, stroke: 'currentColor', 'stroke-width': 2 }));
     appendNote(target, x, g.noteY, g.position, noteValue);
   };
-  const currentX = (sharedUpcoming ? 218 : 230) + offset;
+  const currentX = (sharedUpcoming ? 218 : turn ? 158 : 230) + offset;
   if (value) svg.dataset.value = value.dots ? 'dotted-' + value.type : value.type;
   drawPitch(svg, pitch, geometry, currentX, value);
   if (sharedUpcoming && nextGeometry) {
@@ -84,7 +88,7 @@ export function renderStaffQueue(
   showKeySignature = false,
   options: { wrongFlash?: boolean; responseClef?: Clef } = {},
 ) {
-  if (!entries.length && !options.responseClef) return svgNode('svg', { viewBox: '0 0 360 200', class: 'staff staff-queue', role: 'img', 'aria-label': 'Empty note queue' });
+  if (!entries.length && !options.responseClef) return svgNode('svg', { viewBox: '0 0 360 200', 'data-music': 'staff', class: 'staff staff-queue', role: 'img', 'aria-label': 'Empty note queue' });
   const signature = showKeySignature && !keyless;
   const sigCount = signature ? Math.abs(key.fifths) : 0;
   const offset = sigCount * 19;
@@ -129,7 +133,7 @@ export function renderStaffQueue(
   const bottom = Math.max(200, firstY + 38, ...placed.map(p => p.geometry.noteY + 30));
   const activeAria = first && staffAriaLabel(first.pitch, initialClef, key, keyless, showKeySignature);
   const queueAria = options.responseClef ? `Your notes: ${entries.map(e => pitchLabel(e.pitch)).join(', ') || 'none yet'}` : `Active note: ${activeAria}${entries.length > 1 ? `. ${entries.length - 1} upcoming in queue` : ''}`;
-  const svg = svgNode('svg', { viewBox: `0 ${top} ${width} ${bottom - top}`, role: 'img', 'aria-label': queueAria, class: 'staff staff-queue' });
+  const svg = svgNode('svg', { viewBox: `0 ${top} ${width} ${bottom - top}`, role: 'img', 'aria-label': queueAria, 'data-music': 'staff', class: 'staff staff-queue' });
   if (!options.responseClef) {
     const haloLeft = placed[0]!.x - (placed[0]!.hasAccidental ? 50 : 32);
     const haloWidth = placed[0]!.hasAccidental ? 82 : 64;
@@ -161,7 +165,7 @@ export function renderStaffQueue(
       class: options.responseClef ? 'queue-note' : index === 0 ? 'queue-note queue-note--active' : 'queue-note queue-note--upcoming',
       'data-index': index,
       'data-pitch': pitchLabel(item.entry.pitch),
-      ...(!options.responseClef && index > 0 ? { style: `opacity: ${Math.max(0.45, 0.85 - (index - 1) * 0.05).toFixed(2)}` } : {}),
+      ...(!options.responseClef && index > 0 ? { style: `opacity: ${Math.max(0.68, 0.85 - (index - 1) * 0.05).toFixed(2)}` } : {}),
     });
     if (item.hasAccidental) group.append(accidentalGlyph(item.entry.pitch.accidental, item.x - 38, item.geometry.noteY, 'note-accidental'));
     for (const ledger of item.geometry.ledgers) group.append(svgNode('line', { class: 'ledger', x1: item.x - 23, x2: item.x + 23, y1: ledger.y, y2: ledger.y, stroke: 'currentColor', 'stroke-width': 2 }));

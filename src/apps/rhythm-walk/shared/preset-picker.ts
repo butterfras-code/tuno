@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { button, el, select, field } from '../../../shared/ui/components.ts';
 import { renderRhythmSymbol, renderRhythmPattern } from './notation.ts';
 import { ingredients, type IngredientId } from './generation.ts';
@@ -30,7 +31,7 @@ export function rhythmPresetPicker(options: {
     render();
   });
   const scopeField = field('UIL instrument scope', scope);
-  const buttons = ["Uno’s Choice", 'UIL Sight Reading', 'Custom'].map((name, index) => {
+  const buttons = [`${brandNames.character}’s Choice`, 'UIL Sight Reading', 'Custom'].map((name, index) => {
     const tab = button(name, () => show(index)); tab.id = `rhythm-preset-tab-${index}`;
     tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', panel.id);
     tab.addEventListener('keydown', event => {

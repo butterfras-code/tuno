@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { bool, choice, list, number, record, text } from '../../shared/sharing/activity-link.ts';
 import type { ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { createScore } from '../../music/score.ts';
@@ -52,5 +53,5 @@ export const rhythmAdapter: ActivityAdapter<RhythmActivity> = {
     const preferences = Object.fromEntries(fields.map(k => [k,restored[k]])) as unknown as SharedRhythmPreferences;
     return {score,preferences};
   },
-  describe:value => `Uno234 · ${teachingPresetLabel(value.preferences.generation.teachingPreset)} · ${value.preferences.mode === 'tap' ? 'Perform' : 'Counts'} · ${value.score.measures.length} measures · ${value.preferences.bpm} BPM`,
+  describe:value => `${brandNames.rhythm} · ${teachingPresetLabel(value.preferences.generation.teachingPreset)} · ${value.preferences.mode === 'tap' ? 'Perform' : 'Counts'} · ${value.score.measures.length} measures · ${value.preferences.bpm} BPM`,
 };

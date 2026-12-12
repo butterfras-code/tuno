@@ -1,3 +1,4 @@
+import { names as brand } from './brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -16,7 +17,7 @@ try {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(new URL('/arcade/',host.url).href);
-  await page.getByRole('link',{name:'Play Hot Dog'}).click();
+  await page.getByRole('link',{name:'Play ' + brand.relay}).click();
   const go = page.getByRole('button',{name:'Start Relay'});
   const play = page.locator('.relay-play');
   const tempo = page.getByRole('region',{name:'Relay settings'});
@@ -325,10 +326,10 @@ try {
     assert.match(await touch.locator('.relay-result li').innerText(), /Entered [AB] · Expected/);
     await touch.getByRole('button', {name:'Play Again'}).tap();
     await touch.locator('.relay-play .notehead').waitFor();
-    await touch.getByRole('link', {name:'← Play Time'}).tap();
+    await touch.getByRole('link', {name:'← ' + brand.arcade}).tap();
     await touch.getByRole('button', {name:'Keep playing'}).tap();
     await touch.locator('.relay-play .notehead').waitFor();
-    await touch.getByRole('link', {name:'← Play Time'}).tap();
+    await touch.getByRole('link', {name:'← ' + brand.arcade}).tap();
     await touch.locator('dialog[open]').getByRole('button', {name:'End run'}).tap();
     await touch.waitForURL('**/arcade/');
     await touch.close();

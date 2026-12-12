@@ -1,6 +1,6 @@
 import { previewPitches } from '../engine/preview.ts';
 import { el } from '../../../shared/ui/components.ts';
-import { animatedUno } from '../../../shared/ui/uno.ts';
+import { animatedUno } from './notes-uno.ts';
 import { spelling } from '../domain/notation.ts';
 import { clefForPitch } from '../domain/presets.ts';
 import type { Preset } from '../domain/presets.ts';
@@ -91,10 +91,18 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
     if (media.matches) { caught(); return; }
     const origin = toy.getBoundingClientRect();
     flight?.cancel();
-    dog.node.append(toy); toy.style.left = '52%'; toy.style.top = '42%'; toy.hidden = false;
-    const target = toy.getBoundingClientRect(), scale = dog.node.getBoundingClientRect().width / dog.node.offsetWidth || 1;
-    const dx = (origin.left-target.left)/scale, dy = (origin.top-target.top)/scale;
     dog.pose('catch');
+    // Follow the same muzzle anchor as the reward, including fitted stages.
+    const mouth = dog.mouth();
+    if (!mouth) { caught(); return; }
+    dog.node.append(toy); toy.hidden = false;
+    const bounds = dog.node.getBoundingClientRect();
+    const scale = bounds.width / dog.node.offsetWidth || 1;
+    toy.style.transformOrigin = '11px 11px';
+    toy.style.left = `${(mouth.x-bounds.left)/scale-11}px`;
+    toy.style.top = `${(mouth.y-bounds.top)/scale-11}px`;
+    const target = toy.getBoundingClientRect();
+    const dx = (origin.left-target.left)/scale, dy = (origin.top-target.top)/scale;
     flight = toy.animate([{ transform: `translate(${dx}px,${dy}px) rotate(-30deg)` },{ transform: 'translate(0,0) rotate(20deg)' }],{ duration: 750, easing: 'ease-out', fill: 'forwards' });
     schedule(caught);
   };
@@ -109,7 +117,7 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
       if (disposed) return;
       if (index === total) { finish(); return; }
       flight?.cancel(); showNote(index);
-      stage.append(toy); toy.hidden = false;
+      stage.append(toy); toy.style.transformOrigin = ''; toy.hidden = false;
       const head = stage.querySelector('.notehead')!.getBoundingClientRect(), bounds = stage.getBoundingClientRect();
       const scale = bounds.width / stage.offsetWidth || 1;
       const x = (head.left+head.width/2-bounds.left)/scale-11;

@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { NotesStore, STORAGE_KEY, emptySnapshot, parseBackup } from './store.ts';
 import type { StorageAdapter } from './store.ts';
 import { openRepository } from './database.ts';
@@ -17,7 +18,7 @@ export async function connectNotesStore(storage?: StorageAdapter, locks?: Pick<L
       return raw === null ? emptySnapshot() : parseBackup(raw);
     });
     const repository = locks ? await locks.request(WRITER_LOCK, { mode: 'exclusive', signal: AbortSignal.timeout(1500) }, async lock => {
-      if (!lock) throw new Error('Close older tuNotes tabs once to finish updating.');
+      if (!lock) throw new Error(`Close older ${brandNames.tunotes} tabs once to finish updating.`);
       return open();
     }) : await open();
     store.useRepository(repository, await repository.read());

@@ -1,11 +1,16 @@
+import { brandDefines, brandPlugins, community, names as labels } from './brand.mjs';
+import { browserBanner } from './browser-notices.mjs';
 import * as esbuild from 'esbuild';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 const out = new URL('../dist/hosted/', import.meta.url);
 let launcherContext;
-async function writeLauncher(dev) {
+async function writeLauncher(dev, sourceUrl) {
   const template = await readFile(new URL('../src/site/index.html', import.meta.url), 'utf8');
-  const launcher = template.replace('<link rel="manifest" href="/manifest.webmanifest">', dev ? '' : '<link rel="manifest" href="/manifest.webmanifest">').replace('<!-- styles -->', '<link rel="stylesheet" href="/launcher.css">').replace('<!-- scripts -->', '<script defer src="/launcher.js"></script>');
+  const launcher = template
+    .replace('{{suite}}', community ? labels.suite : labels.tuno + ' — ' + labels.suite)
+    .replace('<head>', `<head><meta name="tuno-source" content="${sourceUrl}">`)
+    .replace('<link rel="manifest" href="/manifest.webmanifest">', dev ? '' : '<link rel="manifest" href="/manifest.webmanifest">').replace('<!-- styles -->', '<link rel="stylesheet" href="/launcher.css">').replace('<!-- scripts -->', '<script defer src="/launcher.js"></script>');
   await writeFile(new URL('index.html', out), launcher);
   for (const path of ['class/','join/']) {
     await mkdir(new URL(path,out), {recursive:true});
@@ -13,23 +18,26 @@ async function writeLauncher(dev) {
   }
   await mkdir(new URL('arcade/', out), { recursive: true });
   const arcade = launcher.replace('<main>', '<main data-page="arcade">')
-    .replace(/<title>.*?<\/title>/, '<title>Play Time — tUno Arcade</title>');
+    .replace(/<title>.*?<\/title>/, `<title>${labels.arcade} — ${labels.tuno} Arcade</title>`);
   await writeFile(new URL('arcade/index.html', out), arcade);
 }
 
 /** Static directory entries work on Pages, ordinary hosts, refresh and bookmarks. */
-export async function buildSuite(dev) {
+export async function buildSuite(dev, sourceUrl) {
   const options = { entryPoints: ['src/site/main.ts'], bundle: true, outfile: new URL('launcher.js', out).pathname,
     loader: { '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' }, format: 'iife', target: 'es2022', minify: !dev,
-    define: { HOSTED_OFFLINE_ENABLED: String(!dev) },
-    plugins: [{ name: 'launcher-html', setup(build) {
+    banner: browserBanner,
+    metafile: true,
+    define: { ...brandDefines, HOSTED_OFFLINE_ENABLED: String(!dev) },
+    plugins: [...brandPlugins, { name: 'launcher-html', setup(build) {
       build.onLoad({ filter: /site[/\\]main\.ts$/ }, async args => ({
         contents: await readFile(args.path, 'utf8'), loader: 'ts',
         watchFiles: [new URL('../src/site/index.html', import.meta.url).pathname],
       }));
-      build.onEnd(async result => { if (!result.errors.length) await writeLauncher(dev); });
+      build.onEnd(async result => { if (!result.errors.length) await writeLauncher(dev, sourceUrl); });
     } }],
   };
+  let graph;
   if (dev) {
     if (!launcherContext) {
       launcherContext = await esbuild.context(options);
@@ -38,7 +46,7 @@ export async function buildSuite(dev) {
       process.on('SIGTERM', () => void launcherContext.dispose());
     }
     await launcherContext.rebuild();
-  } else await esbuild.build(options);
+  } else graph = (await esbuild.build(options)).metafile;
   const launcher = await readFile(new URL('index.html', out), 'utf8');
   const arcade = await readFile(new URL('arcade/index.html', out), 'utf8');
   const tune = await readFile(new URL('tune/index.html', out), 'utf8');
@@ -66,4 +74,5 @@ export async function buildSuite(dev) {
     for (const key of await caches.keys()) if (key.startsWith(prefix)) await caches.delete(key);
   })()));`;
   await writeFile(new URL('suite-sw.js', out), worker + '\n' + retirement);
+  return graph;
 }

@@ -1,0 +1,40 @@
+/* Printed notation stays on light paper, including when controls use a dark palette. */
+:root {
+  --music-paper: #fffef7;
+  --music-ink: #20372d;
+  --music-staff: #526257;
+  --music-paper-edge: #c8b98d;
+  --music-paper-shadow: 0 2px 3px #33280e18;
+  --music-muted: #515649;
+  --music-cursor: #144e71;
+  --music-selection: #c5dfed;
+  --music-correct: #146045;
+  --music-incorrect: #963328;
+  --music-pending: #744600;
+  --music-playback: #14597b;
+}
+html[data-theme=under] {
+  --music-paper: #e7dfca;
+  --music-ink: #292822;
+  --music-staff: #625d51;
+  --music-paper-edge: #b5aa8c;
+  --music-paper-shadow: 0 2px 5px #00171268;
+}
+html[data-theme=wonderland] {
+  --music-paper: #fff9ec;
+  --music-ink: #302a26;
+  --music-staff: #655d54;
+  --music-paper-edge: #d5bb9a;
+}
+
+/* Staff variants change classes when reused in controls, queues and dialogs. */
+:root svg[data-music], :root svg:is(.rhythm-symbol-preview,.rhythm-pattern-preview,.time-signature-preview,.sweeper-note) {
+  color: var(--music-ink);
+  background: var(--music-paper);
+  border-radius: 6px;
+}
+:root svg[data-music=staff] {
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--music-paper-edge), var(--music-paper-shadow);
+}
+svg[data-music] > line:not([class]) { stroke: var(--music-staff); }

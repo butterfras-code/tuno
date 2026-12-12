@@ -1,3 +1,4 @@
+import { community } from '../brand/names.ts';
 import { activeRoom } from '../classroom/connection.ts';
 import QRCode from 'qrcode';
 import { el } from '../ui/components.ts';
@@ -60,7 +61,7 @@ export function shareControl<T>(adapter: ActivityAdapter<T>, capture: () => T, n
     details.open = false; qr.hidden = true; qr.removeAttribute('src'); download.hidden = true; download.removeAttribute('href');
     qrStatus.textContent = 'Creating QR code…'; body.hidden = true;
     try {
-      const value = adapter.validate(structuredClone(capture())); summary.textContent = adapter.describe(value); hint.textContent = [notice(),location.hostname !== 'tuno.cc' ? 'This link uses the current preview or local host. Create classroom links on tuno.cc.' : ''].filter(Boolean).join(' ');
+      const value = adapter.validate(structuredClone(capture())); summary.textContent = adapter.describe(value); hint.textContent = [notice(),!community && location.hostname !== 'tuno.cc' ? 'This link uses the current preview or local host. Create classroom links on tuno.cc.' : ''].filter(Boolean).join(' ');
       hint.hidden = !hint.textContent;
       dialog.showModal();
       const url = (options.url ? await options.url(value) : await activityUrl(location.href,adapter,value));

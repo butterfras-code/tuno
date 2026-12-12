@@ -1,0 +1,344 @@
+/* Scenery stays outside the score and the construction grid. */
+body:has(>.landscape) .rhythm-app { --honey-edge:#b57b29 }
+#editor.standalone-practice { padding-top:10px }
+.rhythm-app .suite-header :is(.suite-tools,.area-link) {
+  color:var(--color-ink); background:var(--color-surface); border:var(--rim);
+  box-shadow:0 3px var(--stroke); font-weight:850; min-height:44px; padding:6px 12px
+}
+.rhythm-app .area-link img { display:none }
+.rhythm-app .suite-header .area-link { font-size:15px }
+.rhythm-app .suite-header .brand { align-items:center; text-align:center; flex-wrap:nowrap }
+.rhythm-app .suite-header .wordmark { font:1000 40px/1 Nunito,var(--font-heading); letter-spacing:-.06em }
+.rhythm-app .suite-header .tagline { font-weight:800 }
+#editor .suite-header {
+  display:grid; grid-template-columns:1fr auto 1fr; min-height:76px; margin-bottom:10px
+}
+#editor .suite-header .suite-tools { justify-self:start }
+.rhythm-drummer { display:block; pointer-events:none; filter:drop-shadow(0 3px 2px #321e192b) }
+.rhythm-drummer > svg { display:block; width:100%; height:100% }
+.brand:has(.rhythm-drummer) { position:relative }
+.brand .rhythm-drummer { position:absolute; right:calc(100% + 10px); top:50%; translate:0 -50%; width:89px }
+@media(min-width:701px) {
+  body:has(>.landscape) .rhythm-app .wordmark { color:#fff7df; text-shadow:0 2px #763623 }
+  body:has(>.landscape) .rhythm-app .tagline { color:#ffdc93 }
+  html[data-theme=sunny] body:has(>.landscape) .rhythm-app .wordmark { color:#233d32; text-shadow:0 2px #ffce55 }
+  html[data-theme=sunny] body:has(>.landscape) .rhythm-app .tagline { color:#34492a }
+  .rhythm-craft-shell .suite-header .wordmark { font-size:32px }
+}
+@media(max-width:700px) {
+  #editor .suite-header { grid-template-columns:44px minmax(0,1fr) 78px; gap:6px; min-height:70px }
+  .rhythm-app .suite-header .brand { background:var(--color-surface); border-radius:14px; padding:6px; justify-self:center }
+  #editor .suite-header .brand { flex-direction:row; gap:4px }
+  .rhythm-app .suite-header .wordmark { font-size:clamp(22px,7vw,32px) }
+  .rhythm-app .suite-header .tagline { display:none }
+  .rhythm-app .suite-header .area-navigation { width:auto; justify-self:end; grid-template-columns:1fr; gap:5px }
+  .rhythm-app .suite-header .area-link { min-height:30px; padding:3px 8px; font-size:12px }
+  .brand .rhythm-drummer { position:static; translate:none; width:clamp(40px,14vw,62px) }
+  .rhythm-craft-shell .suite-header .brand { flex:auto; width:auto }
+}
+@media(max-height:500px) and (min-width:701px) {
+  #editor .suite-header { min-height:48px; margin-bottom:6px }
+  #editor .suite-header .tagline { display:none }
+  .brand .rhythm-drummer { width:54px }
+}
+
+#editor .activity-surface, #editor .custom-exercise-dialog, .rhythm-craft-shell .rc-app .card {
+  box-shadow:var(--lift); outline:var(--rim)
+}
+#editor .activity-surface {
+  background:linear-gradient(155deg,var(--color-surface) 55%,color-mix(in srgb,var(--panel) 48%,var(--color-surface)))
+}
+#editor .control { font-weight:800 }
+#editor :is(.rhythm-nav,.interaction-selector,.rhythm-preset-tabs,.pill-selector) {
+  background:var(--panel); box-shadow:inset 0 0 0 1px var(--color-line)
+}
+#editor .rhythm-nav a.control[aria-current=page],
+#editor .interaction-selector .control[aria-pressed=true],
+#editor .rhythm-preset-tabs .control[aria-selected=true],
+#editor .pill-option:has(input:checked) {
+  background:var(--color-accent); color:var(--color-on-accent); box-shadow:0 2px 3px var(--color-shadow)
+}
+#editor .level-configuration .rhythm-preset-trigger {
+  border:2px solid var(--color-accent); background:var(--sheet); box-shadow:0 2px var(--color-line)
+}
+#editor :is(.setup-actions,.write-actions,.rhythm-preset-footer,.counting-save) .control--primary,
+.rhythm-craft-shell .rc-app .rc-start-btn {
+  background:var(--cta); color:#253128; border-color:#ca8e31; font-weight:900;
+  box-shadow:0 3px var(--honey-edge,#b57b29)
+}
+#editor :is(.level-configuration,.write-actions,.rhythm-preset-footer) .control:active:not(:disabled),
+.rhythm-craft-shell .rc-start-btn:active { translate:0 2px }
+#editor .passage, #editor .counting-preview-scroll {
+  background:var(--music-paper); box-shadow:inset 0 0 0 1px var(--music-paper-edge),var(--music-paper-shadow);
+  border-radius:var(--radius-card)
+}
+#editor .interaction-body { background:var(--panel) }
+#editor .custom-exercise-dialog::backdrop { background:var(--color-backdrop) }
+#editor .rhythm-preset-card { background:var(--sheet); box-shadow:0 3px var(--panel) }
+#editor .rhythm-preset-card.is-selected { box-shadow:0 3px var(--color-accent) }
+#editor .rhythm-preset-heading, #editor .custom-exercise-header h2, #editor .rhythm-help h3,
+#editor .feedback-snapshot h2, .rhythm-craft-shell .rc-section-title {
+  font-family:Nunito,var(--font-heading); font-weight:1000; letter-spacing:-.025em
+}
+#editor .rhythm-preset-heading::before, #editor .rhythm-help h3::before {
+  content:''; display:inline-block; width:.32em; height:.8em; border-radius:3px; background:var(--touch)
+}
+#editor .rhythm-help h3::before { margin-right:.45em }
+#editor .feedback-snapshot { background:var(--sheet) }
+#editor .treat-ratings li { background:var(--panel); border-radius:var(--radius-control); padding:8px }
+#editor .bone-slot.earned { fill:var(--cta); stroke:#88511e }
+#editor .performance-surface > .pad {
+  position:relative; background:var(--sheet); box-shadow:0 4px var(--stroke),inset 0 -5px var(--panel)
+}
+#editor .performance-surface > .pad[aria-pressed=true] {
+  background:var(--color-pad-active); box-shadow:inset 0 3px var(--color-shadow)
+}
+.pad .rhythm-drummer { position:absolute; width:min(22%,124px); left:18%; top:50%; translate:-50% -50% }
+.rhythm-drummer .stick-up { transform-origin:91px 97px }
+.rhythm-drummer .stick-down { transform-origin:228px 106px }
+.rhythm-drummer .drum-strike { opacity:0 }
+@media(prefers-reduced-motion:no-preference) {
+  .brand .rhythm-drummer :is(.stick-up,.stick-down) { transition:transform 95ms ease-out }
+  #editor:has(.plan-token-palette button:active) .brand .stick-up { transform:rotate(121deg) }
+  #editor:has(.plan-token-palette button:active) .brand .stick-down { transform:rotate(-106deg) }
+  #editor:has(.plan-token-palette button:active) .brand .drum-strike { opacity:1 }
+}
+@media(prefers-reduced-motion:reduce) {
+  .rhythm-drummer :is(.stick-up,.stick-down,.shaft) { transform:none!important }
+  .rhythm-drummer .drum-strike { opacity:0!important }
+}
+@media(max-width:540px) {
+  .pad .rhythm-drummer { left:14% }
+  .pad:has(.count-in-display:not([hidden])) .rhythm-drummer { display:none }
+}
+@media(max-height:700px) and (min-width:761px) {
+  #editor[data-view=practice] .activity-surface { padding-block:12px }
+  #editor .activity-toolbar { margin-bottom:10px }
+}
+.rhythm-craft-shell .rc-app .rc-foreman-art { border:0; box-shadow:none; border-radius:50% }
+.rhythm-craft-shell .rc-build-card:not([data-selected=true],[data-ready=true],:hover), .rhythm-craft-shell .rc-level-preview-card:not(:hover) {
+  background:var(--sheet)
+}
+
+/* On wide screens keep the checking controls next to the counting keys. */
+@media(min-width:981px) {
+  #editor .editing-counts .interaction-body {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:16px
+  }
+  #editor .count-palette-host { display:flex; flex-wrap:wrap; align-items:end; gap:6px 16px }
+  #editor .count-palette-host > p { flex-basis:100%; margin:0 }
+  #editor :is(.plan-token-palette,.plan-unit-controls,.write-actions) { margin:0 }
+  #editor .write-actions { padding-bottom:4px }
+}
+@media(min-width:981px) and (max-height:620px) {
+  #editor .suite-header { min-height:56px }
+  #editor .suite-header .tagline { display:none }
+  .brand .rhythm-drummer { width:64px }
+  #editor .exercise-overview-row { margin-bottom:6px }
+  #editor .level-configuration { padding-bottom:6px }
+  #editor .shared-interaction { margin-top:0 }
+}
+html[data-theme=under] .rhythm-drummer {
+  background:radial-gradient(ellipse closest-side,#efdcafaa,#e3ddac66 65%,transparent)
+}
+
+/* The community edition has no landscape canvas. Both editions share practice geometry. */
+:where(body:has(#editor.standalone-practice)) {
+  /* Keep the score's horizontal scale and 44px count slots. Recover space from
+     the surrounding chrome and let longer palettes wrap in normal flow. */
+  @media (max-width:980px) and (max-height:800px) {
+    #editor.rhythm-app[data-view=practice] { padding-top:4px }
+    #editor[data-view=practice] .suite-header { min-height:48px; margin-bottom:4px }
+    #editor[data-view=practice] .activity-surface { padding:6px 8px }
+    #editor[data-view=practice] .activity-toolbar { margin-bottom:5px }
+    #editor .exercise-overview-row { margin-bottom:4px }
+    #editor .exercise-overview-row .level-configuration { padding-bottom:4px; border:0 }
+    #editor .level-configuration .control { padding-inline:4px }
+    #editor .rhythm-overview { height:40px; margin-bottom:2px }
+    #editor .practice-workspace > .shared-interaction { margin-top:2px; padding:0; gap:4px }
+    #editor .interaction-body { padding:5px }
+    #editor .performance-surface > .pad { height:96px; min-height:96px }
+    #editor .pad-tools .control { min-height:48px }
+    #editor .editing-counts .interaction-body {
+      display:flex; flex-wrap:wrap; align-items:center; gap:5px
+    }
+    #editor .editing-counts :is(.count-palette-host,.write-actions):not([hidden]) { display:contents }
+    #editor .editing-counts :is(.palette-context,.palette-empty,.count-correction-context,.plan-token-palette) { flex-basis:100%; margin:0 }
+    #editor .editing-counts .plan-unit-controls { margin:0 }
+    #editor .editing-counts .count-erase-actions { margin:0 0 0 auto; gap:2px }
+    #editor .write-actions .control { min-height:48px; padding-inline:8px }
+    #editor .plan-unit-controls .unit-shortcut { display:none }
+    #editor .passage .plan-answer { min-height:100px; padding-bottom:0 }
+    #editor .editing-counts .write-actions > .control { margin-inline:auto }
+    #editor .editing-counts .count-erase-actions .control { font-size:13px; padding-inline:3px }
+    #editor .rhythm-preset-trigger { font-size:14px }
+    #editor .palette-context { line-height:1.25 }
+    #editor .editing-counts .plan-token-palette { gap:5px }
+    #editor .editing-counts .plan-token-palette .control { flex:1 0 44px; max-width:68px }
+  }
+  @media (max-width:700px) and (max-height:700px) {
+    #editor[data-view=practice] .suite-header .brand { padding:2px 6px }
+    #editor[data-view=practice] .area-navigation { grid-template-columns:auto auto; gap:4px }
+    #editor[data-view=practice] .area-link { min-height:42px; padding-inline:4px }
+    #editor[data-view=practice] .suite-header { grid-template-columns:auto 1fr auto }
+  }
+  @media (max-width:700px) and (max-height:620px) {
+    /* Keep secondary page links accessible below short-screen practice. */
+    #editor[data-view=practice] .activity-surface { display:flex; flex-direction:column }
+    #editor[data-view=practice] .activity-toolbar { order:1; margin:8px 0 0 }
+    #editor .rhythm-overview { height:34px }
+    #editor .performance-surface > .pad { min-height:84px; height:84px }
+    #editor .plan-unit-controls button.control { padding-inline:4px }
+    #editor .editing-counts .write-actions > .control { padding-inline:5px }
+    #editor .editing-counts .interaction-body { column-gap:3px }
+  }
+  @media (min-width:651px) and (max-width:980px) and (max-height:500px) {
+    #editor[data-view=practice] .activity-surface {
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:12px
+    }
+    #editor[data-view=practice] .activity-surface > * { grid-column:1/-1 }
+    #editor[data-view=practice] .activity-surface .activity-toolbar { grid-column:1; grid-row:1; margin:0 0 4px; order:0 }
+    #editor[data-view=practice] #practice-view:not([hidden]) { display:contents }
+    #editor #practice-view > * { grid-column:1/-1 }
+    #editor #practice-view .exercise-overview-row { grid-row:1; grid-column:2; margin:0 }
+    #editor #practice-view .practice-workspace {
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(326px,44%); gap:12px; align-items:start
+    }
+    #editor .practice-workspace > .shared-interaction { position:static; margin:0 }
+    #editor .performance-setup { gap:4px; margin-bottom:6px }
+    #editor .performance-surface > .pad { height:80px; min-height:80px }
+    #editor .pad .rhythm-drummer { width:66px; left:14% }
+    #editor .palette-keyboard-hint { display:none }
+    #editor .activity-share .control { padding-inline:8px }
+  }
+  @media (min-width:651px) and (max-width:980px) and (max-height:380px) {
+    #editor .rhythm-overview { height:24px }
+    #editor .performance-surface > .pad { height:68px; min-height:68px }
+    #editor .pad-tools .control { min-height:44px }
+    #editor .performance-setup { margin-bottom:2px }
+    #editor .interaction-body { padding-block:2px }
+  }
+  @media (min-width:981px) and (max-height:700px) {
+    #editor .performance-surface > .pad { height:106px; min-height:106px }
+    #editor .pad .rhythm-drummer { width:112px }
+    #editor .pad-tools .control { min-height:44px }
+    #editor .performance-setup { margin-bottom:6px }
+  }
+  @media (max-height:620px) and (max-width:980px) {
+    #editor[data-view=practice] .activity-surface { padding-block:3px }
+    #editor .exercise-overview-row .level-configuration { padding-bottom:0 }
+    #editor .editing-counts .interaction-body { row-gap:3px }
+  }
+}
+
+/* Keep controls outside the manuscript on their normal theme. */
+.passage, .counting-preview-scroll, .rc-workspace-track {
+  --color-ink: var(--music-ink);
+  --color-muted: var(--music-muted);
+  --color-surface: var(--music-paper);
+  --color-canvas: var(--music-paper);
+  --color-line: var(--music-paper-edge);
+  --color-accent: var(--music-cursor);
+  --color-teal: var(--music-correct);
+  --color-tint: var(--music-selection);
+  --color-destructive: var(--music-incorrect);
+  --color-feedback-revise: var(--music-incorrect);
+  color: var(--music-ink);
+  background: var(--music-paper);
+}
+svg.notation, svg.counting-preview-notation, .passage-ties { color:var(--music-ink) }
+svg.notation:not(.passage svg) { background:var(--music-paper) }
+.passage .count-slot[data-correction]::before, g[data-counting-feedback] { outline-color:var(--music-incorrect); border-color:var(--music-incorrect) }
+.passage .count-slot[data-awaiting-check] { border-color:var(--music-pending) }
+g[data-counting-feedback=edited] { outline-color:var(--music-pending) }
+
+/* Advice and action share the first row. Treats stay separate from points. */
+#editor .feedback-snapshot { padding:10px 14px }
+.feedback-snapshot .treat-ratings { margin:6px 0 0 }
+.feedback-snapshot .treat-ratings:has(.counting-rating) { display:block; margin:0 }
+#editor .treat-ratings .counting-rating, .performance-guide {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 14px;
+  align-items:center; background:transparent; padding:0
+}
+.feedback-guide, .counting-reward, .rhythm-grade { display:grid; gap:3px; min-width:0 }
+.feedback-headline { font:900 19px/1.16 Nunito,var(--font-heading); text-wrap:balance }
+.feedback-location, .counting-reward { color:var(--color-muted); font-size:14px; line-height:1.25 }
+.counting-reward { font-size:13px; justify-items:center }
+.feedback-snapshot .feedback-action { min-height:48px; padding:6px 14px; font-size:15px }
+.feedback-snapshot .counting-totals {
+  display:grid; grid-template-columns:1fr auto; gap:4px; font-size:15px;
+  white-space:normal; max-width:580px; line-height:1.25
+}
+.score-progress {
+  grid-column:1/-1; width:100%; height:9px; border:0; border-radius:8px;
+  background:var(--color-line); accent-color:var(--color-teal); overflow:hidden; appearance:none
+}
+.score-progress::-webkit-progress-bar { background:var(--color-line) }
+.score-progress::-webkit-progress-value { background:var(--color-teal); border-radius:8px }
+.score-progress::-moz-progress-bar { background:var(--color-teal); border-radius:8px }
+.feedback-snapshot .counting-reward .counting-bones { display:flex; gap:3px }
+.counting-reward .bone-slot { stroke-dasharray:none; width:22px; height:15px }
+.performance-guide .feedback-action { grid-column:2; grid-row:1/3 }
+.performance-guide .rhythm-grade { max-width:520px; font-size:15px; font-weight:800 }
+.feedback-snapshot .treat-details > summary { display:list-item; font-size:14px }
+.feedback-snapshot .treat-details > summary:focus-visible { outline-offset:0 }
+.passage [data-feedback=missing], .passage [data-feedback=overlap] {
+  color:var(--music-incorrect); outline:1px dashed currentColor; outline-offset:3px
+}
+@media (max-width:980px), (max-height:700px) {
+  #editor .feedback-snapshot { padding:6px 9px 0 }
+  #editor .treat-ratings .counting-rating, .performance-guide { gap:6px 9px }
+  .feedback-headline { font-size:17px }
+  .feedback-location { font-size:13px; text-wrap:pretty }
+  .feedback-snapshot .feedback-action { padding-inline:9px; font-size:14px }
+  .feedback-snapshot .counting-totals { font-size:14px }
+  .counting-reward .bone-slot { width:17px; height:13px }
+  .feedback-snapshot .treat-ratings:not(:has(.counting-rating)) { gap:4px }
+  .feedback-snapshot .treat-ratings li:not(.counting-rating) { justify-content:center; flex-direction:column; gap:2px; padding:4px }
+}
+@media (min-width:981px) {
+  #editor .treat-ratings .counting-rating {
+    grid-template-columns:minmax(200px,1.3fr) minmax(155px,1fr) auto auto;
+    gap:clamp(12px,2vw,32px)
+  }
+  .counting-rating .feedback-action { grid-column:4; grid-row:1 }
+  .performance-guide { grid-template-columns:minmax(190px,1fr) minmax(140px,.75fr) auto }
+  .performance-guide .feedback-action { grid-column:3; grid-row:1 }
+}
+@media (max-width:700px) {
+  #editor[data-view=settings] .suite-header { min-height:48px; margin-bottom:4px }
+  #editor[data-view=settings] .area-navigation { grid-template-columns:auto auto; gap:4px }
+  #editor[data-view=settings] .area-link { min-height:44px; padding-inline:4px }
+  #editor[data-view=settings] .suite-header { grid-template-columns:auto 1fr auto }
+}
+#editor .feedback-snapshot .treat-ratings[hidden] { display:none }
+.performance-guide .result-suggestion:not(.feedback-headline) { font-size:15px; line-height:1.2 }
+.feedback-snapshot .tempo-comparison {
+  display:grid; grid-template-columns:auto auto; justify-content:start; gap:1px 14px;
+  font-size:14px; line-height:1.2; font-variant-numeric:tabular-nums;
+}
+.tempo-comparison strong { text-align:end }
+@media (max-width:980px) {
+  .performance-guide .rhythm-grade { grid-column:1/-1 }
+  .performance-guide .feedback-action { grid-row:1 }
+}
+.timing-evidence summary { cursor:pointer; padding-block:12px; min-height:44px }
+.correction-brief { display:none }
+@media (max-height:800px) {
+  #editor .editing-counts .count-correction-context .correction-full {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)
+  }
+  #editor .correction-brief { display:inline }
+  #editor .palette-context:has(+ .count-correction-context:not([hidden])) .palette-keyboard-hint { display:none }
+  #editor .editing-counts .count-palette-host:has(.count-correction-context:not([hidden])) > :is(.palette-context,.count-correction-context) {
+    flex-basis:auto; line-height:1.2; font-size:13px; min-height:0
+  }
+}
+
+#editor .feedback-snapshot .treat-ratings:not(:has(.counting-rating)) {
+  grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+}
+#editor .feedback-snapshot .treat-ratings:has(> [data-metric]:only-child:not(.counting-rating)) {
+  max-width:22rem;
+}
+.treat-ratings .treat-label { display:grid; align-items:center; flex:1; text-align:center; text-wrap:balance; line-height:1.12 }

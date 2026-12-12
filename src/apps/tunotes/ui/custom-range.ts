@@ -89,7 +89,7 @@ export function customRange(apply: (source: PresetSource, showSignature: boolean
     const button = control('',() => { if (index === 0) lines = !lines; else spaces = !spaces; refresh(); });
     button.classList.add('range-content-button'); button.setAttribute('aria-label',label);
     const ns = 'http://www.w3.org/2000/svg', icon = document.createElementNS(ns,'svg');
-    icon.setAttribute('viewBox','0 0 48 48'); icon.setAttribute('aria-hidden','true');
+    icon.setAttribute('data-music','symbol'); icon.setAttribute('viewBox','0 0 48 48'); icon.setAttribute('aria-hidden','true');
     for (const y of index === 0 ? [24] : [12,36]) {
       const line = document.createElementNS(ns,'line');
       for (const [name,value] of Object.entries({x1:'2',x2:'46',y1:String(y),y2:String(y),stroke:'currentColor','stroke-width':'1.5'})) line.setAttribute(name,value);

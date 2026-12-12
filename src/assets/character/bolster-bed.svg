@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-68 602 748 420" width="748" height="420" role="img" aria-labelledby="bed-title" stroke-linecap="round" stroke-linejoin="round">
+<title id="bed-title">Uno asleep with his tennis ball in a cushioned bed</title>
+<defs>
+  <radialGradient id="floor-shadow">
+    <stop stop-color="#24151b" stop-opacity=".65"/><stop offset=".76" stop-color="#24151b" stop-opacity=".35"/><stop offset="1" stop-color="#24151b" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="bolster" x2=".08" y2="1">
+    <stop stop-color="#99c5aa"/><stop offset=".25" stop-color="#68aa94"/><stop offset=".64" stop-color="#43847c"/><stop offset="1" stop-color="#26565a"/>
+  </linearGradient>
+  <linearGradient id="lining" x2="0" y2="1">
+    <stop stop-color="#407970"/><stop offset=".48" stop-color="#214747"/><stop offset="1" stop-color="#172e36"/>
+  </linearGradient>
+  <linearGradient id="pillow" x2=".1" y2="1">
+    <stop stop-color="#b3794f"/><stop offset=".58" stop-color="#f4c483"/><stop offset=".82" stop-color="#ffe2ac"/><stop offset="1" stop-color="#d69860"/>
+  </linearGradient>
+  <linearGradient id="front" x2=".14" y2="1">
+    <stop stop-color="#89bda6"/><stop offset=".43" stop-color="#559988"/><stop offset=".8" stop-color="#34716d"/><stop offset="1" stop-color="#24555a"/>
+  </linearGradient>
+</defs>
+<ellipse cx="306" cy="958" rx="372" ry="63" fill="url(#floor-shadow)"/>
+<!-- High back and rolled sides -->
+<path fill="url(#bolster)" stroke="#26222a" stroke-width="4" d="M-48 867C-70 792-27 721 53 691C128 655 236 624 326 635C419 626 532 650 595 699C653 736 682 805 651 892L603 937L6 926Z"/>
+<path fill="#c3dcc0" d="M-39 790Q-17 721 88 682Q213 632 314 641C235 643 175 662 99 690L113 679Q-3 724-39 790M352 641Q469 630 567 688Q472 648 352 641"/>
+<path fill="url(#lining)" stroke="#304949" stroke-width="3" d="M-10 848C-13 789 42 722 122 706C206 682 270 688 320 683C442 668 585 709 614 804Q636 857 595 906L30 913Z"/>
+<path fill="none" stroke="#ffda91" stroke-width="5" d="M-43 830Q-34 734 90 693C168 664 250 646 322 655C458 642 621 697 647 812"/>
+<path fill="none" stroke="#3a6866" stroke-width="3" d="M105 670Q149 681 152 725M326 635Q300 650 313 686M536 665Q500 688 509 735"/>
+<path fill="#32645f" d="M-46 804Q-32 787-19 785L-36 798Q-12 789 5 800L-29 835ZM609 786Q634 764 645 773Q630 772 624 785L649 780L620 821Z"/>
+<!-- Sunken cushion -->
+<path fill="url(#pillow)" stroke="#513c32" stroke-width="4" d="M-18 853Q10 777 180 776Q296 754 447 778Q615 777 634 867Q607 957 325 962Q7 961-18 853Z"/>
+<path fill="#c18b59" d="M8 827L80 872L23 856L62 882L11 869M600 830L560 865L605 850L583 866L621 857M330 891Q361 872 427 877Q370 882 353 894L389 892Q346 909 300 906Z"/>
+<path fill="#ffedc0" d="M208 923Q228 907 287 907L260 915Q301 910 341 920Q271 916 208 923M455 906Q524 902 575 881Q547 903 455 906"/>
+<!-- Lower front lip lets Uno drape a paw over the edge. -->
+<path fill="url(#front)" stroke="#26222a" stroke-width="4" d="M-49 824C-32 784 11 798 25 838Q50 902 145 912C210 921 232 940 319 936C403 941 437 914 506 913Q583 911 602 834C619 787 665 794 662 849Q654 934 575 957C480 982 408 987 313 986C232 987 123 984 41 950Q-53 923-49 824Z"/>
+<path fill="#99cbb1" d="M-44 823Q-24 784 8 820Q-16 803-31 824L-29 816ZM7 851Q44 911 137 914Q48 921 7 851M212 931Q309 953 399 932Q315 961 212 931M520 914Q587 904 604 845Q593 901 551 911L563 904ZM612 826Q634 779 656 827Q632 803 612 826"/>
+<path fill="#234c50" opacity=".65" d="M-43 866Q-10 955 184 967L160 958Q234 982 405 973L388 978Q578 964 629 913Q589 982 318 984Q101 984 22 939Q-27 917-43 866"/>
+<path fill="none" stroke="#ffdb91" stroke-width="5" d="M-48 825C-20 822-19 896 77 918C174 937 233 959 320 956C432 957 441 938 537 929Q618 919 641 833Q648 815 660 821"/>
+<path fill="none" stroke="#285655" stroke-width="3" d="M58 891Q38 901 41 949M132 912Q106 933 109 969M566 896Q583 913 575 957"/>
+<path fill="#316660" d="M40 925Q56 901 74 906L56 909L69 912ZM109 952Q118 938 142 942L123 944ZM576 922L554 913L570 916L564 905Z"/>
+<g transform="translate(320 959)">
+  <rect x="-24" y="-16" width="48" height="32" rx="7" fill="#bd663e" stroke="#4b3430" stroke-width="3"/>
+  <path fill="#ffe1a2" d="M-8-4C-13-13-21-5-16 0C-21 6-12 12-8 4H8C13 13 21 5 16 0C21-6 12-12 8-4Z"/>
+</g>
+<g id="sleeper"/>
+</svg>

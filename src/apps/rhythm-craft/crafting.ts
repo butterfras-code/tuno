@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import type { MaterialCounts } from './model.ts';
 import { materialCatalog, zeroMaterials } from './rewards.ts';
 
@@ -76,7 +77,7 @@ export const craftPaths: readonly CraftPathDefinition[] = [
       },
       {
         level: 5,
-        name: 'Uno Manor',
+        name: `${brandNames.character} Manor`,
         description: 'Extravagant dog mansion with columns, landscaping, and a bone-shaped swimming pool.',
         cost: cost(20, 3, 6, 8),
       },
@@ -161,7 +162,7 @@ export const craftPaths: readonly CraftPathDefinition[] = [
       {
         level: 5,
         name: 'Doggy Diner',
-        description: 'A miniature restaurant with a striped awning, menu, dining table, and a personal chef preparing Uno’s meals.',
+        description: `A miniature restaurant with a striped awning, menu, dining table, and a personal chef preparing ${brandNames.character}’s meals.`,
         cost: cost(20, 3, 6, 8),
       },
     ],
@@ -173,7 +174,7 @@ export const craftPaths: readonly CraftPathDefinition[] = [
       {
         level: 0,
         name: 'Blanket',
-        description: 'A clean, soft, folded blanket for Uno to rest on.',
+        description: `A clean, soft, folded blanket for ${brandNames.character} to rest on.`,
         cost: zeroMaterials(),
       },
       {

@@ -84,7 +84,15 @@ try {
     const pad = await page.getByRole('button', { name: 'Performance pad', exact: true }).boundingBox();
     // Use browser input directly; locator.click can itself scroll the target.
     await page.mouse.click(pad.x + pad.width / 2, pad.y + pad.height / 2);
-    await page.keyboard.press('Space');
+    await page.keyboard.down('Space');
+    if (fixture === 'half') {
+      const stick = page.locator('.pad .rhythm-drummer .stick-up');
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.pad .stick-up')).transform !== 'none', null, { timeout: 2000 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      assert.equal(await stick.evaluate(n => getComputedStyle(n).transform), 'none', 'Reduced motion keeps Uno still');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+    }
+    await page.keyboard.up('Space');
     await page.touchscreen.tap(pad.x + pad.width / 2, pad.y + pad.height / 2);
     await page.waitForTimeout(100);
     assert.deepEqual(await viewport(), frozen, 'Mouse, touch and keyboard input cannot move a frozen playback viewport');

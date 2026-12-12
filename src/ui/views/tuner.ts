@@ -1,15 +1,15 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import type { AudioController } from '../../audio/controller.ts';
-import { animatedUno } from '../uno.ts';
+import { animatedUno } from '../../shared/ui/expectant-uno.ts';
 import { createTunerFeedback, TUNER_FEEDBACK } from '../../practice/feedback.ts';
 import micAsset from '../../assets/mic.svg';
 import boneAsset from '../../assets/pitch-bone.svg';
-import firesideBoneAsset from '../../assets/pitch-bone-fireside.svg';
 import wonderlandBoneAsset from '../../assets/pitch-bone-wonderland.svg';
 import { pickAsset } from '../../shared/theme/assets.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
 
-const pitchBones = { default: boneAsset, fireside: firesideBoneAsset, wonderland: wonderlandBoneAsset } as const;
+const pitchBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as const;
 import { displayedHz, LIMITS, pitchReading, rawPitchReading, TRANSPOSITIONS, TUNER_ACCURACIES } from '../../practice/state.ts';
 import type { PracticeStore, Settings } from '../../practice/state.ts';
 import { button, el, micStatusText, field, numberInput, pitchText, responsiveLabel, row, view, selectorPopover, volumePopover } from '../components.ts';
@@ -27,7 +27,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   const calibration = volumePopover('A4 reference (Hz)', reference, { heading: 'Pitch reference', formatValue: value => `${value} Hz` });
   calibration.node.classList.remove('mobile-only');
   calibration.node.classList.add('tuner-reference');
-  const showUno = button('Show Uno', () => updateSettings({ showUno: !store.get().showUno }));
+  const showUno = button(`Show ${brandNames.character}`, () => updateSettings({ showUno: !store.get().showUno }));
   showUno.classList.add('control--toggle');
   const listen = button('Start listening', audio.toggleMic, true);
   listen.classList.add('tuner-mic');
@@ -67,11 +67,11 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   const friend = el('div', 'tuner-friend tuner-friend--sleeping');
   const encouragement = el('p', 'hold-feedback mobile-only teal', 'Ready when you are.');
   const holdCaption = el('div', 'hold-caption');
-  const wakeButton = button('Wake Uno!', audio.toggleMic);
+  const wakeButton = button(`Wake ${brandNames.character}!`, audio.toggleMic);
   wakeButton.classList.add('wake-uno-button');
   const wakeIcon = el('img', 'control-icon');
   Object.assign(wakeIcon, { src: micAsset, alt: '' });
-  const wakeLabel = el('span', '', 'Wake Uno!');
+  const wakeLabel = el('span', '', `Wake ${brandNames.character}!`);
   wakeButton.replaceChildren(wakeIcon, wakeLabel);
   const holdStatus = el('p', 'hold-status muted');
   holdStatus.setAttribute('role', 'status');
@@ -90,15 +90,14 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   const syncHoldPrompt = (live: boolean) => {
     friend.classList.toggle('tuner-friend--sleeping', !live);
     wakeButton.hidden = live;
-    const wakeText = live ? '' : 'Wake Uno!';
+    const wakeText = live ? '' : `Wake ${brandNames.character}!`;
     if (wakeLabel.textContent !== wakeText) wakeLabel.textContent = wakeText;
     holdStatus.hidden = !live;
-    const holdText = live ? 'Hold a note to give Uno a treat' : '';
+    const holdText = live ? `Hold a note to give ${brandNames.character} a treat` : '';
     if (holdStatus.textContent !== holdText) holdStatus.textContent = holdText;
   };
   const animation = createTunerFeedback();
   let frame = 0;
-  let lastReward = 0;
   let wasLive = false;
   let calibrationKey = '';
   function animate(now: number) {
@@ -123,7 +122,6 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     syncHoldPrompt(live);
     marker.hidden = !reading;
     if (reading) marker.style.top = `${50 - reading.cents}%`;
-    if (result.reward !== lastReward) { lastReward = result.reward; dog.catch(marker); }
     if (!document.hidden && live) frame = requestAnimationFrame(animate);
   }
   const wake = () => { if (!frame && !document.hidden) frame = requestAnimationFrame(animate); };
@@ -165,7 +163,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     micLabel.textContent = listening ? 'Stop listening' : 'Start listening';
     syncHoldPrompt(['listening', 'unreliable', 'no-signal'].includes(state.micStatus));
     hint.textContent = state.micStatus === 'idle' ? 'Start listening or explore a sample pitch.' : `${state.micStatus === 'no-signal' ? 'Play a note' : micStatusText(state.micStatus)} · Level ${state.rms.toFixed(3)} · Pitch quality ${state.quality.toFixed(2)}`;
-    caption.textContent = state.micStatus !== 'idle' ? 'Uno hears...' : state.manualHz === null ? 'TUNER' : 'SAMPLE PITCH';
+    caption.textContent = state.micStatus !== 'idle' ? `${brandNames.character} hears...` : state.manualHz === null ? 'TUNER' : 'SAMPLE PITCH';
     note.textContent = text.note;
     responsiveLabel(detail, text.detail, displayedHz(state) === null ? 'No pitch yet' : `${displayedHz(state)!.toFixed(1)} Hz`);
     const reading = pitchReading(state);
