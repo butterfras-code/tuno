@@ -1,3 +1,4 @@
+import { names as brand } from './brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -18,13 +19,13 @@ try {
         localStorage.setItem('tuno.theme.v1', theme);
       }, id === 'phone' || id === 'chromebook' ? 'default' : 'fireside');
       await page.goto(new URL('/arcade/', host.url).href);
-      const link = page.getByRole('link', { name: 'Play Mutt Merge' });
+      const link = page.getByRole('link', { name: 'Play ' + brand.merge });
       await link.scrollIntoViewIfNeeded();
       await page.screenshot({ path: out + '/' + id + '-menu.png' });
       await link.click();
       const counter = page.locator('.dw-counter');
       await counter.waitFor();
-      await page.getByRole('heading', { level: 1, name: 'Mutt Merge' }).waitFor();
+      await page.getByRole('heading', { level: 1, name: brand.merge }).waitFor();
       assert.equal(new URL(page.url()).search, '?game=mutt-merge');
       await page.getByRole('heading', { name: '3×3 board' }).waitFor();
       assert.equal(await page.locator('.dw-cell').count(), 9);

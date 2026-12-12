@@ -28,6 +28,14 @@ Serve all of `dist/hosted/` at the origin root. Use HTTPS or localhost. For a co
 
 In a full checkout, run `npm run check` first. It ends with an official build. Exercise each edition in turn using the table, `node scripts/viewport-browser-check.mjs` and `node classroom/teacher-ux-browser-test.mjs` against the corresponding Wrangler instance. Set `TUNO_BROWSER=firefox` to repeat supported checks. Run official theme and animation checks and follow the [release procedure](../releasing.md) for promotion. The complete official suite contains specific Uno artwork assertions.
 
+After building the community edition, run the gameplay checks from the root. Omit `--community` when testing the official output.
+
+```sh
+for game in notes-memory hot-dog double-whole yard-guard yard-sweeper rhythm-craft; do
+  node "scripts/$game-browser-check.mjs" --community || exit 1
+done
+```
+
 ### Source delivery
 
 Official About links use the public Git revision. Verify from a signed-out browser that the revision matches the clean build. A fork using the official build must update its repository URL and release check. Community About links use a local ZIP generated from the launcher, app, worklet and Worker input graphs plus build scripts, MIT package sources, font notices and editable icons. Clean Git builds use `/source-REVISION.zip`. Dirty or archive builds use `/source.zip`. Retain matching archives at accessible URLs for distributed versions, including across updates. For repeated non-Git releases use distinct immutable origins or paths. The archive is available online and does not increase the offline precache.

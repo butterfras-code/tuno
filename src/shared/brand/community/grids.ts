@@ -14,5 +14,11 @@ export const houseArtworks = levels('U');
 export const foodArtworks = levels('Y');
 export const toyArtworks = levels('R');
 export const bedArtworks = levels('G');
-export const crewBuildFrames = [1, 2, 3, 4].map(n => blocks('T', n));
-export const crewCelebrateGrid = blocks('T', 12);
+
+// Match the workshop stage and celebration strip used by the upgrade dialog.
+export const crewBuildFrames = [1, 2, 3, 4].map(count => buildGrid(c => {
+  for (let i = 0; i < count; i++) c.rect(5 + i * 14, 12, 12, 12, 'G');
+}, 64, 36));
+export const crewCelebrateGrid = buildGrid(c => {
+  for (let i = 0; i < 8; i++) c.rect(1 + i * 8, i % 2 ? 7 : 3, 6, 6, i % 2 ? 'Y' : 'U');
+}, 64, 16);
