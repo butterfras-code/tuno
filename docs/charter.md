@@ -16,7 +16,7 @@ Give students and teachers dependable music practice tools regardless of their a
 - Microphone processing stays on the device. Core practice does not depend on a remote service.
 - Offline operation is a product requirement. Maintain both a hosted, downloadable app and an offline-only portable HTML release; verify both on real devices.
 - Prioritize inexpensive school hardware, readable feedback, keyboard access, and reduced-motion support.
-- Aim for open-source, independently hostable releases with intentional dependencies and redistributable assets.
+- Share the technology. Preserve the identity. Keep music, games, classroom and accessibility features independently buildable under GPL-3.0-only. Keep product identity replaceable and maintain [both editions](architecture/branding.md) without requiring an official account.
 - Keep maintenance sustainable. Add features when they support a concrete musical workflow and can be tested.
 - Student records, if introduced, remain optional and local, with explicit backup and restore.
 
@@ -37,7 +37,7 @@ Teacher check-ins are an important follow-on workflow and an architectural consi
 
 ## Open decisions
 
-- Use GPLv3 for project code and original artwork, retain upstream licenses, and document asset attribution.
+- Review future official artwork under the [asset policy](../ASSET-LICENSES.md). Current original artwork remains GPL-3.0-only. Preserve upstream terms, credits and prior grants.
 - Establish the minimum supported device/browser versions and practical pitch range from testing.
 
 ## Success

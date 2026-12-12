@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { countingScore, correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
 import { el, button } from '../../shared/ui/components.ts';
 import type { Assessment } from './assessment.ts';
@@ -141,7 +142,7 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     if (previous.total) details.append(el('p','other-result', 'Last checked counts · ' + previous.correct + ' of ' + previous.total + ' correct'));
   }
   if (!state.completed) {
-    host.insertBefore(el('p', 'treat-prompt', interrupted ? 'This attempt was interrupted. Try again in Perform.' : 'Play the rhythm in Perform to earn treats for Uno.'), details);
+    host.insertBefore(el('p', 'treat-prompt', interrupted ? 'This attempt was interrupted. Try again in Perform.' : `Play the rhythm in Perform to earn treats for ${brandNames.character}.`), details);
     return;
   }
   const { record, assessment, rewards } = state.completed;

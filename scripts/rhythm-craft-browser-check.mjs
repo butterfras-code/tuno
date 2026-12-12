@@ -1,3 +1,4 @@
+import { names as brand } from './brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -142,11 +143,11 @@ try {
 
   // 1. Fresh entry opens from Play Time Arcade on the single-screen configurator
   await page.goto(new URL('/arcade/', host.url).href);
-  const arcadeCard = page.getByRole('link', { name: 'Play Rhythm Craft' });
+  const arcadeCard = page.getByRole('link', { name: 'Play ' + brand.craft });
   const cardArtSrc = await arcadeCard.locator('img').getAttribute('src');
   await arcadeCard.click();
   await page.waitForURL(url => url.pathname === '/rhythm/' && url.searchParams.get('game') === 'rhythm-craft');
-  assert.equal(await page.locator('h1').textContent(), 'Rhythm Craft');
+  assert.equal(await page.locator('h1').textContent(), brand.craft);
 
   await page.setViewportSize(primaryViewports[1].viewport);
   await page.locator('.rc-configurator').waitFor();
@@ -216,7 +217,7 @@ try {
 
   // Verify Choose your rhythm level preview shows Uno1, Good first choice, 4/4, and notation symbols
   const levelPreview = page.locator('.rc-level-preview-card');
-  assert.equal(await levelPreview.locator('.rc-level-name').textContent(), 'Uno1');
+  assert.equal(await levelPreview.locator('.rc-level-name').textContent(), brand.character + '1');
   assert.equal(await levelPreview.locator('.rc-level-badge').textContent(), 'Good first choice');
   assert.equal(await levelPreview.locator('.rc-level-meter').textContent(), '4/4');
   assert.equal(await levelPreview.locator('.rc-level-change-cue').textContent(), 'Change level');
@@ -280,11 +281,11 @@ try {
   // Cancel discards draft edits and keeps Uno1 active
   await presetDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await presetDialog.waitFor({ state: 'hidden' });
-  assert.equal(await levelPreview.locator('.rc-level-name').textContent(), 'Uno1');
+  assert.equal(await levelPreview.locator('.rc-level-name').textContent(), brand.character + '1');
 
   // 3. Pick Toy in configurator and enter Tutorial walkthrough
   await page.locator('.rc-build-card[data-path="toy"]').click();
-  assert.match(await page.locator('.rc-entry-summary').textContent(), /^Ready: Chew Bone · Uno1 \(4\/4\)$/);
+  assert.equal(await page.locator('.rc-entry-summary').textContent(), `Ready: Chew Bone · ${brand.character}1 (4/4)`);
   await page.getByRole('button', { name: 'Tutorial', exact: true }).click();
   await page.locator('.rc-workspace-shell').waitFor();
   assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'workspace');
@@ -498,7 +499,7 @@ try {
   await page.screenshot({ path: `${out}/upgrade-built-chromebook.png` });
 
   await page.getByRole('button', { name: 'Next puzzle', exact: true }).click();
-  assert.match(await page.locator('.rc-stage-meta').textContent(), /Uno1$/);
+  assert.ok((await page.locator('.rc-stage-meta').textContent()).endsWith(brand.character + '1'));
   assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Tennis Ball');
   assert.equal(await page.locator('.rc-placed').count(), 0);
 
@@ -572,7 +573,7 @@ try {
   assert.equal(await toyReturnCard.locator('.rc-build-item-name').textContent(), 'Chew Bone');
   assert.equal(await toyReturnCard.locator('.rc-build-next-name').textContent(), 'Tennis Ball');
   assert.equal(await toyReturnCard.locator('.rc-path-progress').isVisible(), true);
-  assert.equal(await page.locator('.rc-level-preview-card .rc-level-name').textContent(), 'Uno1');
+  assert.equal(await page.locator('.rc-level-preview-card .rc-level-name').textContent(), brand.character + '1');
   await page.screenshot({ path: `${out}/returning-chromebook.png` });
 
   // Clicking Start building continues right into workspace without forcing tutorial
@@ -596,11 +597,11 @@ try {
   await presetDialog.locator('[data-setting="ties"]').check();
   await presetDialog.locator('[data-craft-expression="dynamics"]').check();
   await presetDialog.getByRole('button', { name: 'Use preset', exact: true }).click();
-  assert.match(await page.locator('.rc-stage-meta').textContent(), /Uno1 · customized$/);
+  assert.ok((await page.locator('.rc-stage-meta').textContent()).endsWith(brand.character + '1 · customized'));
 
   await page.getByRole('button', { name: 'Change level', exact: true }).click();
   await presetDialog.waitFor();
-  await presetDialog.getByRole('tab', { name: 'Uno’s Choice', exact: true }).click();
+  await presetDialog.getByRole('tab', { name: brand.character + '’s Choice', exact: true }).click();
   await presetDialog.locator('[data-preset-id="uno-3"] .rhythm-preset-select').click();
   await presetDialog.getByRole('button', { name: 'Use preset', exact: true }).click();
 
@@ -964,7 +965,7 @@ try {
   await yard.getByRole('button', { name: 'Start building', exact: true }).click();
 
   const pathUpgrades = [
-    { path: 'house', names: ['Painted Doghouse', 'Deluxe Doghouse', 'Dog Cottage', 'Luxury Dog Villa', 'Uno Manor'] },
+    { path: 'house', names: ['Painted Doghouse', 'Deluxe Doghouse', 'Dog Cottage', 'Luxury Dog Villa', brand.character + ' Manor'] },
     { path: 'toy', names: ['Chew Bone', 'Tennis Ball', 'Squirrel Plushie', 'Treat Puzzle Toy', 'Automatic Ball Launcher'] },
     { path: 'food', names: ['Matching Bowls', 'Raised Feeder', 'Automatic Feeder', 'Deluxe Feeding Station', 'Doggy Diner'] },
     { path: 'bed', names: ['Cushion', 'Bolstered Dog Bed', 'Orthopedic Bed', 'Luxury Four-Poster Bed', 'Royal Throne'] },
@@ -987,7 +988,7 @@ try {
   }
   await yard.reload();
   assert.deepEqual(await yard.locator('.rc-wallet-chip').allTextContents(), ['Structure 0', 'Detail 0', 'Connectors 0', 'Decor 0']);
-  assert.match(await yard.locator('.rc-build-card[data-path="house"]').textContent(), /Uno Manor/);
+  assert.ok((await yard.locator('.rc-build-card[data-path="house"]').textContent()).includes(brand.character + ' Manor'));
   assert.match(await yard.locator('.rc-build-card[data-path="toy"]').textContent(), /Automatic Ball Launcher/);
   assert.match(await yard.locator('.rc-build-card[data-path="food"]').textContent(), /Doggy Diner/);
   assert.match(await yard.locator('.rc-build-card[data-path="bed"]').textContent(), /Royal Throne/);
@@ -1025,7 +1026,7 @@ try {
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await context.setOffline(true);
   await page.reload();
-  assert.equal(await page.locator('h1').textContent(), 'Rhythm Craft');
+  assert.equal(await page.locator('h1').textContent(), brand.craft);
   await page.getByRole('button', { name: 'Start building', exact: true }).click();
   assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'workspace');
   assert.deepEqual(errors, []);

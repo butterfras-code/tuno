@@ -1,3 +1,4 @@
+import { names as brandNames } from '../shared/brand/names.ts';
 import { createReferenceTone, setToneSound } from '../shared/audio/tone.ts';
 import { detectPitch } from './detector.ts';
 import { createTapTempo } from '../music/rhythm.ts';
@@ -278,7 +279,7 @@ export function createAudioController(store: PracticeStore) {
       // reference tones and timed notes keep their normal playback lifecycle.
       if (!store.get().sustain && heldToneNote !== undefined) stopTone();
       if (micActive) update({ micStatus: 'interrupted',
-        audioError: 'Microphone paused while tUno was hidden. Start listening to resume.' });
+        audioError: `Microphone paused while ${brandNames.tuno} was hidden. Start listening to resume.` });
       if (visualFrame) cancelAnimationFrame(visualFrame);
       visualFrame = 0;
       visualQueue = [];

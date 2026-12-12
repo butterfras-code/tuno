@@ -1,3 +1,4 @@
+import { names as brandNames } from '../shared/brand/names.ts';
 import tuningForkAsset from '../assets/icons/tuning-fork.svg';
 import keyboardAsset from '../assets/icons/keyboard.svg';
 import metronomeAsset from '../assets/icons/metronome.svg';
@@ -8,7 +9,7 @@ import './tool-label.css';
 const presentations = {
   tuner: { label: 'Tune', icon: tuningForkAsset },
   tone: { label: 'Tone', icon: keyboardAsset },
-  metronome: { label: 'UnoMet', icon: metronomeAsset },
+  metronome: { label: brandNames.metronome, icon: metronomeAsset },
 } satisfies Record<Focus, { label: string; icon: string }>;
 
 export function toolLabel(node: HTMLElement, tool: Focus, uppercase = false) {

@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { eligibleFigures } from './figures.ts';
 import type { InstrumentScope } from './figures.ts';
 import { generationCapabilities } from './capabilities.ts';
@@ -63,7 +64,7 @@ const unoConfigurations: Omit<GenerationSettings, 'measures'>[] = [
 export const unoPresets: readonly TeachingPresetDefinition[] = unoConfigurations.map((configuration, index) => {
   const recommended: GenerationSettings = { ...configuration, measures: 2 };
   return {
-    id: `uno-${index + 1}`, version: 2, label: `Uno${index + 1}`, source: null,
+    id: `uno-${index + 1}`, version: 2, label: `${brandNames.character}${index + 1}`, source: null,
     figures: [], officialMeters: [], meterChanges: 0, restrictions: [], unresolved: [], recommended,
     required: { ingredients: recommended.ingredients, patterns: [], meters: recommended.meters! },
   };

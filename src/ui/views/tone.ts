@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import portrait from '../../assets/character/uno-welcome.svg';
 import { pianoKeyboard } from '../../shared/input/piano-keyboard.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
@@ -42,7 +43,7 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   marker.hidden = true;
   const stopBoneTheme = subscribeTheme(theme => { marker.src = pickAsset(pitchBones, theme); });
   lane.append(marker);
-  mini.append(el('p', 'eyebrow', 'Uno hears...'), miniReadout, lane);
+  mini.append(el('p', 'eyebrow', `${brandNames.character} hears...`), miniReadout, lane);
   const friend = el('img','uno tone-friend mobile-only');
   friend.src=portrait;friend.alt='';
   top.append(mini, friend);

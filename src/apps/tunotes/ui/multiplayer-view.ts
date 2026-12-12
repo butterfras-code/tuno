@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { movableReady, type DoSystem } from '../domain/solfege.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import { rosterIcon } from './roster-icon.ts';
@@ -221,14 +222,14 @@ export function multiplayerView(store: NotesStore) {
     setupFullscreen.hidden = fullscreen.hidden;
     fullscreen.textContent = document.fullscreenElement === document.documentElement ? 'Exit fullscreen' : 'Enter fullscreen';
     setupFullscreen.textContent = fullscreen.textContent;
-    fullscreenHelp.textContent = !fullscreenSupported() && !matchMedia('(display-mode: standalone)').matches ? 'For a view without browser bars, open tuNotes from your Home Screen.' : '';
+    fullscreenHelp.textContent = !fullscreenSupported() && !matchMedia('(display-mode: standalone)').matches ? `For a view without browser bars, open ${brandNames.tunotes} from your Home Screen.` : '';
   }
   async function toggleFullscreen() {
     if (document.fullscreenElement === document.documentElement) { await document.exitFullscreen(); return; }
     try {
       await document.documentElement.requestFullscreen();
       requestedFullscreen = true;
-    } catch { fullscreenHelp.textContent = 'Fullscreen is unavailable in this browser. You can open tuNotes from your Home Screen.'; }
+    } catch { fullscreenHelp.textContent = `Fullscreen is unavailable in this browser. You can open ${brandNames.tunotes} from your Home Screen.`; }
   }
   function leaveFullscreen() {
     if (document.fullscreenElement === document.documentElement) void document.exitFullscreen();

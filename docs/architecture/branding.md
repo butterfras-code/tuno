@@ -1,42 +1,60 @@
 # Interchangeable product identity
 
-**Proposed direction.** Share the technology. Preserve the identity. The [current asset terms](../../ASSET-LICENSES.md) still apply. This design makes substitution testable and leaves legal independence for review.
+Share the technology. Preserve the identity. The [asset index](../../ASSET-LICENSES.md) governs the current grant and proposed changes. [Provenance and outstanding questions](../licensing/asset-inventory.md#transition-review) live in the inventory. A build choice has no licensing effect.
 
-## Implemented slice
+## Repository decision
 
-The build passes [officialInstall](../../src/shared/brand/install.ts) to [installResources](../../scripts/install-resources.ts). Names and local PNG sources belong to the pack. The builder owns stable installed-app IDs, scopes, start URLs, output filenames, descriptions and the existing colors. The root and tune manifests share an identity. The HTML touch icon keeps its existing relative location. App hashes include manifest and icon bytes. No brand setting, runtime request or additional browser code is needed.
+Use **A, one public repository**, with explicit roles and licensing records. Both editions currently use GPL project artwork. No new private checkout, token, pipeline or deployment step is required. Revisit the decision if independently cleared material needs restricted authoring access.
 
-After `npm ci` on the pinned Node 24, run `node --test tests/install-brand.test.ts`. The [test](../../tests/install-brand.test.ts) supplies a second identity to the same builder for all three apps, checks names, stable metadata, local PNG dimensions and replacement bytes. Its [neutral source](../../tests/fixtures/community/install.svg) uses four simple bars under the project grant. To recreate each committed PNG from the repository root, set SIZE to 192 or 512 and run the following command.
+| Arrangement | Daily work, deployment and source |
+| --- | --- |
+| A. Public tree with recorded asset terms | One revision for design, GitHub reviews, local and remote agents, Pages builds and source links. Simple to reproduce. Public files are accessible. Review every new input before committing because publication and ambiguous blanket grants are hard to undo. |
+| B. Public software and private pack | Can isolate unpublished masters and permissions. Requires version pinning, access for designers and agents, credentialed Pages builds and a public alternative for each role. Does not settle whether shipped works are independent. Never hide required Corresponding Source. |
+| C. Private development and public release export | Requires synchronized history or exports, license filtering, automated rebuilds, source retention and a release gate against missing files or accidental publication. Harder to review rapidly. A stale public mirror could leave browser recipients without matching source. |
+
+## Build and check
+
+Use Node from [the pin](../../.nvmrc) and run `npm ci`. Each build replaces `dist/`. Stop any dev server or Wrangler before rebuilding. Use distinct origins for side-by-side testing. Installed IDs and local progress deliberately remain stable on the same origin.
+
+| Operation | Official | Community |
+| --- | --- | --- |
+| Build static output | `npm run build` | `npm run build:community` |
+| Check current output | `npm run release:check` | `npm run release:check` |
+| Browser smoke test | `node scripts/brand-browser-check.mjs` | Same |
+| Install and offline | `node scripts/pwa-browser-check.mjs` | `node scripts/pwa-browser-check.mjs --community` |
+| Local classroom after `npm ci --prefix classroom` | `npm --prefix classroom run dev` | `npm --prefix classroom run dev:community` |
+
+Serve all of `dist/hosted/` at the origin root. Use HTTPS or localhost. For a complete class, follow the [classroom guide](../../classroom/README.md#run-locally) on one origin. The [community Worker](../../classroom/wrangler.community.jsonc) serves the built files and same-origin class API with its own SQLite room binding and no official domain routes. Use a unique Worker name and independently managed deployment account if hosting it. Local practice and local emulation require no account. The existing Pages and Worker workflows remain official.
+
+In a full checkout, run `npm run check` first. It ends with an official build. Exercise each edition in turn using the table, `node scripts/viewport-browser-check.mjs` and `node classroom/teacher-ux-browser-test.mjs` against the corresponding Wrangler instance. Set `TUNO_BROWSER=firefox` to repeat supported checks. Run official theme and animation checks and follow the [release procedure](../releasing.md) for promotion. The complete official suite contains specific Uno artwork assertions.
+
+After building the community edition, run the gameplay checks from the root. Omit `--community` when testing the official output.
 
 ```sh
-for SIZE in 192 512; do
-  rsvg-convert -w "$SIZE" -h "$SIZE" -o "tests/fixtures/community/icon-$SIZE.png" tests/fixtures/community/install.svg
+for game in notes-memory hot-dog double-whole yard-guard yard-sweeper rhythm-craft; do
+  node "scripts/$game-browser-check.mjs" --community || exit 1
 done
 ```
 
-The rasterizer is only needed to regenerate fixtures. The test creates no deployable community edition. `npm run build` always uses official resources. Templates, UI and services still contain product references.
+### Source delivery
 
-## How to extend it
+Official About links use the public Git revision. Verify from a signed-out browser that the revision matches the clean build. A fork using the official build must update its repository URL and release check. Community About links use a local ZIP generated from the launcher, app, worklet and Worker input graphs plus build scripts, MIT package sources, font notices and editable icons. Clean Git builds use `/source-REVISION.zip`. Dirty or archive builds use `/source.zip`. Retain matching archives at accessible URLs for distributed versions, including across updates. For repeated non-Git releases use distinct immutable origins or paths. The archive is available online and does not increase the offline precache.
 
-- Keep music, audio, assessment and game rules independent of identity. Application code owns interactions, accessible descriptions of outcomes, layouts, timing, reduced motion and state. Have the build select one local module for both templates and esbuild entry points. Only bundle the selected assets. Keep the official default and fail on missing required roles instead of silently mixing identities.
-- Grow the contract by tested surface. Key activity labels by the existing registry IDs. Add product text, logos, splash and promotional images, install metadata and decorative color tokens as needed. Keep plain text available for accessible names. Keep service addresses, source provenance and copyright notices separate from display strings.
-- Request roles such as `feedback.success`, `class.waiting` and `game[activity].background`. For each role agree on bounds, anchors, contrast, optional motion and a static fallback. Start with local images and data. Keep renderers, event handlers and clocks GPL-covered. Pass semantic events or beat phase to a renderer. Keep character-specific paths and choreography out of scoring. Review tightly coupled renderers and authored sequences together.
-- Keep packs in-tree under existing terms during migration. A separate versioned repository could help with independently cleared masters and access control later. It also adds source availability, reproducibility, CI credentials and version drift risks. Consider it only after a clean public checkout works alone and rights have been reviewed. Browser files will remain accessible. Avoid remote dependencies and DRM.
+Extract the ZIP in an empty directory. Run `npm ci`, `npm run typecheck`, `npm run build:community` and `npm run release:check`. The archive is a community build source distribution. Full test suites, official artwork and reference photographs are omitted. Type declarations in place of the official renderer modules point at their community equivalents. Check extracted builds before distributing. Update the [input list](../../scripts/community-source.mjs) when introducing non-bundled resources or dependencies.
 
 ## Design handoff
 
-Continue [PR #122](https://github.com/butterfras-code/tuno/pull/122) in place. Keep related poses and editable sources together in the existing character directory, with scene-specific drawings beside their renderers. Record source, derivation, authors, AI assistance, rights and transform instructions using the [proposed process](../../ASSET-LICENSES.md). Discuss uncertain or separately intended work before committing it. No asset moves or change of license are requested.
+1. Keep the [Yard design guide](../design/yard-and-uno.md) authoritative for official visuals. Keep editable SVGs in `src/assets/character/`, environmental drawings with their scenes, choreography with the relevant renderer and the design Workshop outside student builds. Preserve group IDs, pivots, layered poses and reduced-motion behavior.
+2. Change product, activity, character and theme labels in [names](../../src/shared/brand/names.ts) and installation metadata in [install](../../src/shared/brand/install.ts). Leave URLs, app IDs, activity keys, classroom messages, game state, storage keys and theme IDs unchanged. For example, `memory` selects the same rules for Uno Says and Echo.
+3. For a settled new surface, add a semantic role in the [register](../../src/shared/brand/artwork.json). The first path is relative to `src/`, the second to [community](../../src/shared/brand/community/). Both modules must supply the exports and geometry their callers use. [Build selection](../../scripts/brand.mjs) redirects imports before loading. It also handles families of legacy SVGs. No runtime pack loader is involved. Test actual cues and interaction, including timers and keyboard controls, in both builds. Avoid a blanket filename rewrite or changing user content.
+4. Keep input, beat clocks, scoring, semantic feedback, hit testing, accessibility and state in common code. Preserve lane IDs, muzzle anchors and live audio during theme changes. The [shared tool adapter](../../src/shared/sharing/tools.ts) validates projector snapshots against [tool options](../../src/music/tool-options.ts). Keep tuNotes independent of tuner-private practice, UI and audio modules.
+5. Add source, derivation, human decisions, AI assistance and permissions to the inventory. Discuss candidates for separate licensing before importing them. Obtain the approvals in the asset index before changing distribution terms. The release checks cover registered inputs and key official modules. They cannot identify unregistered artwork hidden in arbitrary code.
 
-The install contract is the only live contract. For the next illustration, document its role, dimensions, SVG group IDs, pivot points, neutral fallback and reduced-motion state. Introduce a typed role and two local implementations together once the design settles. Keep the Workshop outside the student build. Preserve tuner path order, beat phase, lane-specific IDs, muzzle anchors, theme IDs and `tuno.theme.v1`.
+For the neutral install icon, regenerate the two committed PNGs from the editable SVG when needed. Builds only copy the files.
 
-[PR #124](https://github.com/butterfras-code/tuno/pull/124) joined the design branch at `819e55a`. The four manifests and six installed icon files matched `6c496ac` byte for byte. Keep the neutral install fixtures out of student builds. The [design revision notes](../licensing/asset-inventory.md#design-revision-notes) illustrate how to document an existing pose without moving assets or introducing another contract.
-
-Keep tuNotes independent of tUno practice, audio and private UI modules. The projector and Worker use the [shared tool adapter](../../src/shared/sharing/tools.ts) to validate snapshots against [tool options](../../src/music/tool-options.ts). Only tUno captures and applies them through its practice store. The tuner and tuNotes share the [expectant pose renderer](../../src/shared/ui/expectant-uno.ts) while each owns its feedback rules. After a build, run `npm run release:check` to verify the bundle boundary.
-
-## Prioritized migration and acceptance
-
-1. **Review provenance first.** Resolve the [inventory questions](../licensing/asset-inventory.md#decisions-before-separation), audit preferred source files and keep a public GPL implementation for every capability. Obtain explicit approval for any change of terms.
-2. **Finish identity text.** Use one configuration for titles and noscript copy in app and site HTML, Arcade title in `scripts/suite-build.mjs`, navigation, installation instructions, activity labels, About and projector copy. Preserve `src/distribution/release.ts` install behavior. Keep URLs, query values, protocol IDs, storage keys, progress and cache scope stable. Test long labels before extending to art.
-3. **Replace art incrementally.** Start with a static illustration, then classroom overlays, game sprites and environments, then articulated motion. Add neutral counterparts with equivalent cues, affordances and accessible feedback. Compare screenshots at all primary and applicable stress profiles from the [responsive standard](../responsive-design.md). Test keyboard, touch, reduced motion, constrained Chromebook layouts, animation and audio performance.
-4. **Enable two builds after review.** Make the public build reproducible with local assets alone. Parameterize the source revision host in build, About fallback and release checks, the feedback mailbox, and the tuno.cc warning in `src/shared/sharing/share-control.ts`. Derive join and share links from the serving origin. Supply independent Worker names, routes and room storage in place of official `classroom/wrangler.jsonc` settings. Keep same-origin /class-api and WebSockets. Use [Wrangler rehearsals](../../classroom/README.md) without official credentials. Keep official Pages settings, `dist/hosted`, staging and production workflows unchanged.
-5. **Gate distribution.** Build both from clean sources on isolated origins. Inspect esbuild inputs, embedded SVG, CSS and output for unintended art, outbound hosts and missing notices. Distinguish attribution and internal IDs from user-facing names. Verify exact source availability and package, font and artwork records. Exercise every route and all six games, saved state, classroom live/independent/demo support, projector, no-login flows, install, updates and offline recovery. Retain directory workers, suite integrity hashes and cache exclusions. Run `npm run check`, relevant browser and classroom tests and the [release procedure](../releasing.md) before a release. Keep policy approval and publication separate.
+```sh
+cd src/shared/brand/community
+for SIZE in 192 512; do
+  rsvg-convert -w "$SIZE" -h "$SIZE" -o "icon-$SIZE.png" install.svg
+done
+```

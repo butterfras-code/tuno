@@ -1,3 +1,4 @@
+import { names as brandNames } from '../brand/names.ts';
 import { CLICK_SOUNDS } from '../../music/click-sounds.ts';
 import { TONE_SOUNDS } from '../../music/tone-sounds.ts';
 import { LIMITS, METERS, TOOLS, TRANSPOSITIONS, TUNER_ACCURACIES, beatAccentCount } from '../../music/tool-options.ts';
@@ -45,5 +46,5 @@ export const toolAdapter: ActivityAdapter<ToolActivity> = {
     if (Object.keys(raw).length !== toolKeys.length) throw new Error('Incomplete tool settings.');
     return Object.fromEntries(toolKeys.map(key => [key, fields[key](raw[key])])) as ToolActivity;
   },
-  describe: value => `${{tuner:'Tune',tone:'Tone',metronome:'UnoMet'}[value.focus]} · A4 ${value.a4} Hz · ${value.tempo} BPM · ${value.meter}`,
+  describe: value => `${{tuner:'Tune',tone:'Tone',metronome:brandNames.metronome}[value.focus]} · A4 ${value.a4} Hz · ${value.tempo} BPM · ${value.meter}`,
 };

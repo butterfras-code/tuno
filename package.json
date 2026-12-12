@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node scripts/build.mjs --dev",
     "build": "node scripts/build.mjs",
+    "build:community": "node scripts/build.mjs --community",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts tests/*.test.mjs",
     "check": "npm run typecheck && npm test && npm run build",

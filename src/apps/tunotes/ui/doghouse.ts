@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { el } from '../../../shared/ui/components.ts';
 import type { RelayView } from '../../../shared/classroom/connection.ts';
@@ -92,7 +93,7 @@ export function relayPractice(preset: Preset, input: string, signature: boolean,
     if (!reentry) {
       // Remaining players stay in turn order. A new lap wraps to the first seat.
       const ahead = (r.remaining.indexOf(name) - r.remaining.indexOf(r.active!) + r.remaining.length) % r.remaining.length;
-      const text = r.active + ' has Uno · ' + ahead + ' players ahead of you';
+      const text = r.active + ` has ${brandNames.character} · ` + ahead + ' players ahead of you';
       if (message.textContent !== text) message.textContent = text;
       return;
     }

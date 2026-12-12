@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { activeRoom } from '../../../shared/classroom/connection.ts';
 import { button, el } from '../../../shared/ui/components.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
@@ -17,7 +18,7 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
   const display = room.role === 'projector';
   if (display) return classHotDogProjector(home, room);
   const panel = el('section', 'card class-note-round class-relay');
-  const title = el('h1', '', 'Class Hot Dog'), status = el('h2'), detail = el('p');
+  const title = el('h1', '', `Class ${brandNames.relay}`), status = el('h2'), detail = el('p');
   const beat = el('strong', 'class-relay-beats'), staff = el('div', 'class-staff');
   panel.dataset.role = room.role;
   const heading = el('header', 'class-relay-heading');
@@ -198,10 +199,10 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     panel.dataset.phase = r.phase;
     ready.hidden = display || r.phase !== 'ready' || !!r.range;
     status.textContent = r.phase === 'ready' ? r.range ? 'You’re ready' : 'Getting ready' :
-      r.phase === 'over' ? (r.remaining.length ? r.remaining[0] + ' wins!' : 'Round finished') : s.name === r.active ? 'You have Uno!' : s.name === r.next ? 'You’re next' : r.active + ' has Uno';
+      r.phase === 'over' ? (r.remaining.length ? r.remaining[0] + ' wins!' : 'Round finished') : s.name === r.active ? `You have ${brandNames.character}!` : s.name === r.next ? 'You’re next' : r.active + ` has ${brandNames.character}`;
     detail.textContent = r.phase === 'ready' ? display ? r.ready.length + ' ready' :
       (mine?.source.name ?? '') + ' · Four beats to name the note' :
-      [r.feedback ?? (s.name && !r.remaining.includes(s.name) ? 'Watching this round' : ''), r.phase !== 'over' && (s.name === r.next ? r.active + ' has Uno' : 'On deck · ' + r.next),
+      [r.feedback ?? (s.name && !r.remaining.includes(s.name) ? 'Watching this round' : ''), r.phase !== 'over' && (s.name === r.next ? r.active + ` has ${brandNames.character}` : 'On deck · ' + r.next),
         r.championship ? 'Final three' : r.remaining.length + ' still in'].filter(Boolean).join(' · ');
     roster.hidden = !display;
     if (display) roster.replaceChildren(...(r.phase === 'ready' ? r.ready : r.remaining).map(name => el('li', '', name)));

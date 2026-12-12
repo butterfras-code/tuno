@@ -12,7 +12,7 @@ export function animatedUno() {
   const { node, head, tail } = dog;
   node.classList.add('notes-dog');
   node.querySelector('img')!.src = resting;
-  tail.classList.add('uno-tail');
+  tail?.classList.add('uno-tail');
   // A CSS pivot on the head itself would also move the tuner's SVG rotation.
   const gesture = group('notes-gesture');
   gesture.append(...head.children);

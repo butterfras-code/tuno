@@ -1,3 +1,4 @@
+import { names as brand } from './brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -23,7 +24,7 @@ try {
   page.on('pageerror', e => errors.push(e.message));
 
   await page.goto(new URL('/arcade/', host.url).href);
-  await page.getByRole('link', { name: 'Play Yard Guard' }).click();
+  await page.getByRole('link', { name: 'Play ' + brand.guard }).click();
 
   const startBtn = page.getByRole('button', { name: 'Start game' });
   await startBtn.waitFor();

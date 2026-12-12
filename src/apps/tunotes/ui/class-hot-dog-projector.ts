@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import type { activeRoom, RelayView } from '../../../shared/classroom/connection.ts';
 import { relayClick } from '../../../shared/classroom/relay-click.ts';
 import { el } from '../../../shared/ui/components.ts';
@@ -9,9 +10,9 @@ import './class-hot-dog-projector.css';
 export function classHotDogProjector(home: HTMLElement, room: NonNullable<ReturnType<typeof activeRoom>>) {
   const round = room.state!.round;
   const node = el('section', 'relay-scoreboard');
-  node.setAttribute('aria-label', 'Hot Dog Relay scoreboard');
+  node.setAttribute('aria-label', `${brandNames.relay} Relay scoreboard`);
   const header = el('header', 'relay-board-heading');
-  const title = el('h1', '', 'Hot Dog Relay'), phase = el('strong', 'relay-board-phase');
+  const title = el('h1', '', `${brandNames.relay} Relay`), phase = el('strong', 'relay-board-phase');
   header.append(createArcadeArtwork('hot-dog'), title, phase);
   const player = el('h2', 'relay-board-player');
   const cue = el('strong', 'relay-board-cue');
@@ -78,7 +79,7 @@ export function classHotDogProjector(home: HTMLElement, room: NonNullable<Return
     phase.textContent = r.phase === 'ready' ? 'Class relay' : r.phase === 'over' ? 'Final results' :
       r.championship ? `Championship · Round ${r.cycle}` : `Round ${r.cycle}`;
     player.textContent = r.phase === 'ready' ? `${r.ready.length} ready to play` : r.phase === 'over' ?
-      r.remaining[0] ? `${r.remaining[0]} wins!` : 'Round finished' : `${r.active ?? 'Next player'} has Uno`;
+      r.remaining[0] ? `${r.remaining[0]} wins!` : 'Round finished' : `${r.active ?? 'Next player'} has ${brandNames.character}`;
     player.title = player.textContent;
     const key = `${r.turn}/${r.phase === 'over' || r.phase === 'ready' ? r.phase : 'prompt'}`;
     if (key !== drawn) {
@@ -91,7 +92,7 @@ export function classHotDogProjector(home: HTMLElement, room: NonNullable<Return
     }
     waiting.hidden = r.phase !== 'ready';
     if (!waiting.hidden) {
-      waiting.replaceChildren(createArcadeArtwork('hot-dog'), el('p', '', 'Four beats. One note. Keep Uno moving!'));
+      waiting.replaceChildren(createArcadeArtwork('hot-dog'), el('p', '', `Four beats. One note. Keep ${brandNames.character} moving!`));
       const names = el('p', 'relay-board-ready-names', r.ready.slice(0, 9).join(' · ') + (r.ready.length > 9 ? ` · +${r.ready.length - 9} more` : ''));
       waiting.append(names);
     }

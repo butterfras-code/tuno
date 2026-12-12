@@ -1,3 +1,4 @@
+import { companionNames } from '../../../shared/brand/names.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { yardDog } from './yard-guard-dog.ts';
@@ -300,7 +301,7 @@ export function yardGuardScene() {
         }
       } else if (event.type === 'upgrade' && event.upgrade === 'ensemble' && event.slot !== undefined) {
         const recruit = game.dogs[event.slot]!;
-        pushEffect({ kind: 'pop', x: recruit.x, y: YARD_CONFIG.grassY - 90, text: recruit.member, color: palette.wave, ageMs: 0, durationMs: 850 });
+        pushEffect({ kind: 'pop', x: recruit.x, y: YARD_CONFIG.grassY - 90, text: companionNames[recruit.member], color: palette.wave, ageMs: 0, durationMs: 850 });
       } else if (event.type === 'upgrade' && event.upgrade === 'dog-food') {
         const lead = game.activeDogs[0];
         if (lead) {

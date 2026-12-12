@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { compare, fraction } from '../../music/fraction.ts';
 import { createScore, deriveScore } from '../../music/score.ts';
 import type { RhythmScore } from '../../music/score.ts';
@@ -237,7 +238,7 @@ function validateSharedPuzzle(raw: unknown, config: CraftConfig): SharedCraftPuz
   const puzzleRaw = record(raw, ['score', 'expressions']);
   const scoreInput = record(puzzleRaw.score, ['measures']);
   const measures = list(scoreInput.measures, 2);
-  if (measures.length !== 2) throw new Error('Rhythm Craft puzzles require two measures.');
+  if (measures.length !== 2) throw new Error(`${brandNames.craft} puzzles require two measures.`);
   const allowedMeters = config.generation
     ? selectedMeters(adaptGenerationSettings(config))
     : compatibleMeters(config.presetId);
@@ -261,14 +262,14 @@ function validateSharedPuzzle(raw: unknown, config: CraftConfig): SharedCraftPuz
       const n = record(note, ['id', 'kind', 'type', 'dots', 'timeModification', 'tieNext']);
       text(n.id, 80);
       const kind = choice(n.kind, ['note', 'rest']);
-      if (n.timeModification !== undefined) throw new Error('Tuplets are not supported in Rhythm Craft.');
+      if (n.timeModification !== undefined) throw new Error(`Tuplets are not supported in ${brandNames.craft}.`);
       if (n.dots !== 0 && n.dots !== 1) throw new Error('Invalid dot count.');
       const tieNext = bool(n.tieNext);
       if (!config.elements.rests && kind !== 'note') throw new Error('Puzzle contains rests while Rests are disabled.');
-      if (kind === 'rest' && n.dots !== 0) throw new Error('Rests cannot carry dots in Rhythm Craft.');
+      if (kind === 'rest' && n.dots !== 0) throw new Error(`Rests cannot carry dots in ${brandNames.craft}.`);
       if (!config.elements.dots && n.dots !== 0) throw new Error('Puzzle contains dots while Dots are disabled.');
       if (n.dots === 1 && (n.type === 'whole' || n.type === '16th')) {
-        throw new Error('Whole and 16th notes cannot take dots in Rhythm Craft.');
+        throw new Error(`Whole and 16th notes cannot take dots in ${brandNames.craft}.`);
       }
       if (!config.elements.ties && tieNext) throw new Error('Puzzle contains ties while Ties are disabled.');
     }

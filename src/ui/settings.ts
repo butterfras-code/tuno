@@ -1,3 +1,4 @@
+import { names as brandNames } from '../shared/brand/names.ts';
 import { LIMITS, TRANSPOSITIONS } from '../practice/state.ts';
 import type { PracticeStore } from '../practice/state.ts';
 import { button, el, field, numberInput, row, select } from './components.ts';
@@ -16,7 +17,7 @@ export function createSettings(store: PracticeStore) {
   transposition.id = 'transposition';
   const showUno = el('input');
   showUno.type = 'checkbox';
-  const display = field('Show Uno', showUno);
+  const display = field(`Show ${brandNames.character}`, showUno);
   display.classList.add('checkbox-field');
   const appearance = select([{ value: 'auto', label: 'Seasonal and device defaults' }, ...THEMES.map(theme => ({ value: theme.id, label: theme.label }))]);
   appearance.id = 'appearance-theme';

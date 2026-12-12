@@ -1,0 +1,19 @@
+{
+  "license": "GPL-3.0-only",
+  "roles": {
+    "theme.background": ["site/landscape.ts", "launcher.ts"],
+    "launcher.cards": ["site/scenes.ts", "launcher.ts"],
+    "game.badges": ["shared/ui/arcade-badges.ts", "launcher.ts"],
+    "feedback.character": ["shared/ui/expectant-uno.ts", "feedback.ts"],
+    "rhythm.drummer": ["shared/ui/drummer.ts", "pulse.ts"],
+    "metronome.character": ["ui/beat-dog.ts", "pulse.ts"],
+    "game.guard.actors": ["apps/tunotes/ui/yard-guard-actors.ts", "actors.ts"],
+    "game.craft.crew": ["apps/rhythm-craft/art/crew.ts", "grids.ts"],
+    "game.craft.bed": ["apps/rhythm-craft/art/bed.ts", "grids.ts"],
+    "game.craft.toy": ["apps/rhythm-craft/art/toy.ts", "grids.ts"],
+    "game.craft.house": ["apps/rhythm-craft/art/house.ts", "grids.ts"],
+    "game.craft.food": ["apps/rhythm-craft/art/food.ts", "grids.ts"],
+    "classroom.eyesUp": ["assets/eyes-up-squirrel.svg", "pause.svg"],
+    "classroom.eyesUp.winter": ["assets/eyes-up-wonderland.svg", "pause.svg"]
+  }
+}

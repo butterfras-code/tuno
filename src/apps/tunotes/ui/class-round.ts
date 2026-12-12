@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { activeRoom, namespace, reportStudentStatus, type ChallengeResult } from '../../../shared/classroom/connection.ts';
 import { classDoLetter } from '../class-prompt.ts';
@@ -48,7 +49,7 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
   const persist = () => sessionStorage.setItem(key, JSON.stringify({ round, attempt }));
   const range = attempt?.range ?? selection;
   const preset = range && resolveSharedPreset(range.source);
-  const heading = el('h1', '', timed ? 'tuNotes Challenge' : 'tuNotes Practice');
+  const heading = el('h1', '', timed ? `${brandNames.tunotes} Challenge` : `${brandNames.tunotes} Practice`);
   const source = range
     ? (mode.rangePolicy === 'assigned' ? 'Teacher’s range' : 'Your range') +
       ' · ' +

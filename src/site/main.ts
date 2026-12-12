@@ -1,3 +1,4 @@
+import { names as brandNames } from '../shared/brand/names.ts';
 import { mountLandscape } from './landscape.ts';
 import { arcadeActivities, type ArcadeActivity } from '../shared/classroom/activities.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
@@ -7,7 +8,7 @@ import { illustrations } from './scenes.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { el } from '../shared/ui/components.ts';
 import { prepareSuiteOffline } from '../distribution/suite-offline.ts';
-import { initTheme } from '../shared/theme/state.ts';
+import { initTheme, getTheme, subscribeTheme } from '../shared/theme/state.ts';
 
 
 import { startWithClass, classEntry } from '../shared/classroom/suite.ts';
@@ -30,14 +31,14 @@ function launcherCard(name: string, subtitle: string, href: string, image: HTMLI
 if (arcade) {
   const back = el('a', 'arcade-back', '← Practice tools'); back.href = '/';
   brand.append(back);
-  brand.append(el('h1', '', 'Play Time'), el('p', '', 'Uno’s musical arcade'));
+  brand.append(el('h1', '', brandNames.arcade), el('p', '', `${brandNames.character}’s musical arcade`));
   const cardsByGame = {
     'memory': { description: 'Read, remember, and repeat the notes in order!', art: 'memory' },
     'hot-dog': { description: '2–8 players · Read your note in four beats!', art: 'hot-dog' },
-    'yard-guard': { description: 'Read notes to power up Uno’s bark and protect the yard!', art: 'yard-guard' },
+    'yard-guard': { description: `Read notes to power up ${brandNames.character}’s bark and protect the yard!`, art: 'yard-guard' },
     'mutt-merge': { description: 'Slide matching notes together to make a double whole.', art: 'double-whole' },
     'yard-sweeper': { description: 'Read rhythms to find hidden surprises and clear the yard.', art: 'yard-sweeper' },
-    'rhythm-craft': { description: 'Read Uno’s blueprint and build the matching rhythm.', art: 'rhythm-craft' },
+    'rhythm-craft': { description: `Read ${brandNames.character}’s blueprint and build the matching rhythm.`, art: 'rhythm-craft' },
   } as const satisfies Record<ArcadeActivity, { description: string; art: Parameters<typeof createArcadeArtwork>[0] }>;
   for (const id of Object.keys(cardsByGame) as ArcadeActivity[]) {
     const { name, path } = arcadeActivities[id];
@@ -47,19 +48,20 @@ if (arcade) {
     cards.append(card);
   }
 } else {
-  brand.append(el('h1', '', 'tUno'), el('p', '', "Uno's Practice Tools"));
+  brand.append(el('h1', '', brandNames.tuno), el('p', '', brandNames.suite));
   const compact=matchMedia('(max-width:700px)');
   const labels=[
-    ['tUno', 'Tuner, Tone Generator & Metronome'],
-    ['tuNotes', 'Note Reading Practice'],
-    ['Uno234', 'Rhythm & Counting Practice'],
-    ['Play Time', 'Arcade'],
+    [brandNames.tuno, 'Tuner, Tone Generator & Metronome'],
+    [brandNames.tunotes, 'Note Reading Practice'],
+    [brandNames.rhythm, 'Rhythm & Counting Practice'],
+    [brandNames.arcade, 'Arcade'],
   ] as const;
   illustrations.forEach((scene,i)=>{
     const image=el('img'); image.alt='';
-    const update=()=>{image.src=scene.source(compact.matches)};
+    const update=()=>{image.src=scene.source(compact.matches, getTheme())};
     update();
     compact.addEventListener('change',update);
+    subscribeTheme(update);
     const [name,subtitle]=labels[i]!;
     cards.append(launcherCard(name,subtitle,'/'+scene.id+'/',image));
   });

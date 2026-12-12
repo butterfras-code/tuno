@@ -19,6 +19,7 @@ export const browserChecks = [
   { file: 'performance-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'release-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'pwa-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'brand-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'dual-app-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-stage2-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
