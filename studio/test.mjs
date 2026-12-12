@@ -58,6 +58,41 @@ try {
   await live.locator('.activity-setup-toolbar').first().waitFor();
   await page.selectOption('#screen','range');
   await live.locator('.range-picker-dialog[open][data-screen=Custom]').waitFor();
+  // Both previews load the real app with its default assets and independent studio styles.
+  await page.goto(new URL('/studio/?theme=shed&base=paper',server.url).href);
+  await live.locator('html[data-direction=shed] .art').first().waitFor();
+  await ref.locator('html[data-direction=paper] .art').first().waitFor();
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Accent hex"]')?.value==='#76efcf');
+  for(const [screen,selector] of Object.entries({
+    home:'.launcher-heading-row + .launcher-cards .art',
+    arcade:'[data-page=arcade] .art',
+    notes:'.notes-workspace-header',
+    range:'.range-picker-dialog[open][data-screen=Custom]'
+  })){
+    if(screen!=='home')await page.selectOption('#screen',screen);
+    for(const frame of [live,ref]){
+      await frame.locator(selector).first().waitFor();
+      await frame.locator('html[data-direction]').waitFor();
+    }
+    for(const {id,viewport} of viewportProfiles){
+      await page.selectOption('#device',id);
+      for(const frame of [live,ref]){
+        const metrics=await frame.locator('body').evaluate(el=>{
+          const doc=el.ownerDocument;
+          const box=doc.querySelector('dialog[open]')?.getBoundingClientRect();
+          return {width:el.scrollWidth, bottom:box?.bottom||0};
+        });
+        assert(metrics.width<=viewport.width+1, screen+' overflow at '+id);
+        assert(metrics.bottom<=viewport.height+1, screen+' dialog at '+id);
+      }
+    }
+  }
+  await page.fill('[aria-label="Accent hex"]','#456789');
+  await page.keyboard.press('Tab');
+  assert.equal(await accent(live),'#456789');
+  assert.equal(await accent(ref),'#146860');
+  await page.click('#reset');
+  assert.equal(await accent(live),'#76efcf');
   assert.deepEqual(errors,[]);
   console.log('Studio checks passed');
 } finally {

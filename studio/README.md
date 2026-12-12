@@ -30,4 +30,19 @@ deployment URL for historical comparisons. Unsaved edits disappear on refresh.
 Palette, radius and font settings override existing tokens. Desktop launcher
 cards use Surface and mobile cards use Card. Gap and shadow are preview-only
 launcher experiments that require CSS implementation if adopted. Fold sizes
-are provisional. New visual directions are deferred until design review.
+are provisional.
+
+## Theme studies
+
+Open `/studio/?theme=shed&base=paper` to compare Under the Shed and Paper & Ink.
+The optional screen parameter accepts home, arcade, notes or range. The
+device parameter uses the existing viewport IDs. The hash from Copy view link
+takes precedence over query settings.
+
+Both studies use the original app theme and add styles to the preview frame.
+The workbench imports the actual Yard Guard shed renderer and resting Uno art
+at build time. Landscape drawing runs on resize and image load, without an
+animation loop. The themes cover the four starting screens only. The launcher
+art wrapper and arcade back-link placement are isolated DOM experiments.
+For adoption, move these into shared renderers and register the approved
+tokens in the suite. Validate other routes and interaction states independently.

@@ -1,4 +1,6 @@
 import config from './config.js';
+import {directions,decorate} from './directions.js';
+config.themes.push(...directions);
 const $ = id => document.getElementById(id);
 const node = (tag, props={}) => Object.assign(document.createElement(tag), props);
 const routes = {home:'/',arcade:'/arcade/',notes:'/notes/',range:'/notes/'};
@@ -72,9 +74,10 @@ function apply(){
   const css=[];
   for(const [token,value] of Object.entries(changes())){
     if(token==='--studio-gap'){
-      css.push('.launcher-cards {gap:'+value+'px} @media(min-width:701px){.launcher-cards{grid-template-columns:repeat(auto-fit,calc((100% - '+value+'px)/2))}} @media(min-width:981px){.launcher-cards{grid-template-columns:repeat(auto-fit,calc((100% - '+3*value+'px)/4))}}');
+      if(doc.documentElement.dataset.direction)css.push('html:root{--studio-gap:'+value+'px}');
+      else css.push('.launcher-cards {gap:'+value+'px} @media(min-width:701px){.launcher-cards{grid-template-columns:repeat(auto-fit,calc((100% - '+value+'px)/2))}} @media(min-width:981px){.launcher-cards{grid-template-columns:repeat(auto-fit,calc((100% - '+3*value+'px)/4))}}');
     }else if(token==='--studio-depth'){
-      css.push('.launcher-card{box-shadow:0 8px 22px rgb(20 20 30 / '+value+'%)}');
+      css.push('html .launcher-cards .launcher-card{box-shadow:0 8px 22px rgb(20 20 30 / '+value+'%)}');
     }else{
       const v=token.startsWith('--font')?fonts[value]:typeof value==='number'?value+'px':value;
       css.push('html:root{'+token+':'+v+' !important}');
@@ -86,6 +89,7 @@ function apply(){
   $('reset').disabled=!n;
 }
 function editor(doc){
+  if(!doc?.documentElement || !doc.defaultView || doc.readyState==="loading")return;
   doc.getElementById(key)?.remove();
   const computed=doc.defaultView.getComputedStyle(doc.documentElement);
   const open=[...$('editor').children].filter(d=>d.open).map(d=>d.firstChild.textContent);
@@ -98,6 +102,8 @@ function editor(doc){
     for(const f of items){
       const [token,label,type,max,initial]=f;
       const original=type==='color'?computed.getPropertyValue(token).trim()
+        :token.startsWith('--radius')?parseInt(computed.getPropertyValue(token))
+        :token==='--studio-gap' && doc.documentElement.dataset.direction?parseInt(computed.getPropertyValue('--studio-gap'))
         :token==='--studio-gap' && doc.defaultView.innerWidth<=700?16:initial;
       const row=node('div',{className:'row'});
       const input=type==='font'?node('select'):node('input',{type:type==='color'?'color':'range'});
@@ -145,7 +151,7 @@ function showRange(doc){
 function show(i){
   const frame=frames[i],theme=$(i?'theme':'base').value;
   const route=routes[$('screen').value];
-  frame.onload=()=>{
+  frame.onload=async()=>{
     const doc=frame.contentDocument;
     if(!doc)return;
     const next=Object.keys(routes).find(k=>routes[k]===doc.location.pathname);
@@ -154,13 +160,15 @@ function show(i){
       load();
       return;
     }
+    if(next)await decorate(doc,theme);
+    if(doc!==frame.contentDocument)return;
     // Keep the two frames independent of the shared Holiday preference.
     const toggle=doc.querySelector('.theme-toggle');
     if(toggle){toggle.disabled=true;toggle.title='Use the studio theme selector'}
     if(i)editor(doc);
     if($('screen').value==='range' && doc.location.pathname===route)showRange(doc);
   };
-  frame.src=route+'?theme='+theme;
+  frame.src=route+'?theme='+(directions.some(d=>d.id===theme)?'default':theme);
 }
 function compare(){
   $('reference').hidden=!split;
@@ -229,4 +237,9 @@ dialog.onclose=()=>{
 if(location.hash){
   try{restore(JSON.parse(decodeURIComponent(location.hash.slice(1))))}
   catch{load();alert('Invalid view link. Opening defaults.')}
-}else load();
+ }else {
+  const requested=new URLSearchParams(location.search);
+  for(const k of choices) if([...$(k).options].some(o=>o.value===requested.get(k)))$(k).value=requested.get(k);
+  split=requested.has('base');
+  load();
+}
