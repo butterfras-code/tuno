@@ -19,8 +19,8 @@ export function createYardActors() {
       const width = kind === 'limb' ? (mega ? 110 : 80) : 25;
       token(c, kind === 'acorn' ? '#ffbe47' : '#ff8362', width * scale, (kind === 'pinecone' ? 36 : 24) * scale);
     },
-    squirrel(c: Brush, reach: number) { token(c, '#ffbe47', 45 + reach * 4, 36); },
-    bird(c: Brush, phase: number) { token(c, '#72c8ee', 55, 22 + Math.sin(phase) * 5); },
+    squirrel(c: Brush, reach: number, _braced: boolean) { token(c, '#ffbe47', 45 + reach * 4, 36); },
+    bird(c: Brush, phase: number, _opened: boolean) { token(c, '#72c8ee', 55, 22 + Math.sin(phase) * 5); },
     drone(c: Brush, _wave: number, loaded: boolean) { token(c, loaded ? '#ff8362' : '#b7ccdb', 66, 26); },
   };
 }

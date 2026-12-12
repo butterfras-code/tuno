@@ -4,7 +4,7 @@ import type { UnoPose } from '../../ui/uno-pose.ts';
 export const sleepingInBed = resting;
 
 // Keep the score-to-reward anchor in the same coordinate space as notes-uno.
-export function animatedUno() {
+export function animatedUno(_prefix = '') {
   const node = document.createElement('div');
   node.className = 'uno uno-animated pitch-dog';
   node.setAttribute('aria-hidden', 'true');
@@ -23,7 +23,7 @@ export function animatedUno() {
   const tail = svg.querySelector<SVGGElement>('.tail')!;
   const face = head.querySelector('circle')!;
   const reward = head.querySelector<SVGGElement>('.treat')!;
-  function pose(value: UnoPose) {
+  function pose(value: UnoPose, _instant = false) {
     node.dataset.pose = value;
     face.setAttribute('fill', value === 'beg' ? '#ffc45c' : value === 'rest' ? '#b7ccdb' : '#5ccbc1');
     reward.style.display = value === 'catch' ? 'inline' : 'none';

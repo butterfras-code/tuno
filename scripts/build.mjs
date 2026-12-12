@@ -26,8 +26,8 @@ const apps = [
 let revision = 'unknown';
 let dirty = true;
 try {
-  revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-  dirty = Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim());
+  revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  dirty = Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
 } catch { /* Source archives may not have Git metadata. */ }
 const sourceInputs = new Set();
 const repository = 'https://github.com/butterfras-code/tuno';
