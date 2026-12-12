@@ -23,7 +23,10 @@
     "dev:walk": "node scripts/build.mjs --dev --walk",
     "test:responsive": "npm run build && node scripts/viewport-browser-check.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
-    "screenshots:replace": "node scripts/capture-screenshots.mjs --replace"
+    "screenshots:replace": "node scripts/capture-screenshots.mjs --replace",
+    "postbuild": "node studio/build.mjs --pages",
+    "build:studio": "node scripts/build.mjs && node studio/build.mjs",
+    "test:studio": "npm run build:studio && node studio/test.mjs"
   },
   "devDependencies": {
     "@types/node": "24.13.6",

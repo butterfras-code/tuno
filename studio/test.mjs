@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { hostBuild } from '../scripts/test-host.mjs';
+import { viewportProfiles } from '../scripts/viewport-profiles.mjs';
+const server=await hostBuild();
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+try {
+  const page=await browser.newPage({permissions:['clipboard-read','clipboard-write']});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(6000);
+  await page.goto(new URL('/studio/',server.url).href);
+  const live=page.frameLocator('#working iframe');
+  const ref=page.frameLocator('#reference iframe');
+  const accent=frame=>frame.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--color-accent').trim());
+  await page.click('#compare');
+  await ref.locator('.launcher-card').first().waitFor();
+  await page.fill('[aria-label="Accent hex"]','#234567');
+  await page.keyboard.press('Tab');
+  assert.equal(await accent(live),'#234567');
+  assert.equal(await accent(ref),'#73556f');
+  await page.selectOption('#base','wonderland');
+  await ref.locator('html[data-theme=wonderland]').waitFor();
+  await page.click('#save');
+  await page.fill('#name','Test');
+  await page.click('.primary');
+  await page.click('#copy');
+  const url=await page.evaluate(()=>navigator.clipboard.readText());
+  const download=page.waitForEvent('download');
+  await page.click('#export');
+  const file=await (await download).path();
+  await page.click('[title="Reset Accent"]');
+  assert.equal(await accent(live),'#73556f');
+  await page.click('#library');
+  await page.click('#list button:first-child');
+  const restored=()=>page.waitForFunction(()=>document.querySelector('#working iframe').contentDocument?.getElementById('tuno-studio-v1')?.textContent.includes('#234567'));
+  await restored();
+  await page.click('#reset');
+  await page.setInputFiles('#file',file);
+  await restored();
+  await page.goto(url.replace('/studio/','/studio/?test'));
+  await restored();
+  for(const {id,viewport} of viewportProfiles){
+    await page.setViewportSize(viewport);
+    await page.selectOption('#device',id);
+    await page.waitForTimeout(100);
+    assert.equal(await live.locator('body').evaluate(el=>el.ownerDocument.defaultView.innerWidth),viewport.width);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),id);
+    await page.screenshot({path:'dist/'+id+'.png'});
+  }
+  await page.setViewportSize({width:1366,height:650});
+  await page.selectOption('#device','chromebook');
+  await page.selectOption('#theme','fireside');
+  await live.locator('html[data-theme=fireside]').waitFor();
+  await page.selectOption('#screen','arcade');
+  await live.getByText('Uno Says',{exact:true}).first().waitFor();
+  await page.selectOption('#screen','notes');
+  await live.locator('.activity-setup-toolbar').first().waitFor();
+  await page.selectOption('#screen','range');
+  await live.locator('.range-picker-dialog[open][data-screen=Custom]').waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('Studio checks passed');
+} finally {
+  await browser.close();
+  await server.close();
+}

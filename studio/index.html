@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>tUno Design Studio</title>
+<link rel="stylesheet" href="studio.css">
+<header>
+  <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#95efc4" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M2 10 16 3 30 10 16 17Z" fill="#95efc4"/><path d="m2 16 14 7 14-7M2 22l14 7 14-7"/></svg>
+  <strong>tUno <span>Design Studio</span></strong>
+  <code id="revision"></code>
+  <button id="library">Variations</button>
+  <button id="save">Save<span> variation</span></button>
+</header>
+<main>
+<section class="space">
+  <nav>
+    <select id="screen" aria-label="Screen">
+      <option value="home">Landing page</option><option value="arcade">Arcade</option>
+      <option value="notes">tuNotes</option><option value="range">Range configurator</option>
+    </select>
+    <select id="device" aria-label="Viewport"></select>
+    <button id="compare" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="M8 2v12"/></svg> Compare</button>
+    <button id="reload" aria-label="Reload previews" title="Reload previews">↻</button>
+  </nav>
+  <div id="canvas">
+    <article id="reference" hidden><div class="caption"><b>Reference</b><select id="base" aria-label="Reference theme"></select></div><div class="frame"><iframe title="Reference"></iframe></div></article>
+    <article id="working"><div class="caption"><b>Live preview</b><span id="size"></span></div><div class="frame"><iframe title="Live preview"></iframe></div></article>
+  </div>
+  <footer><span id="status" role="status">Ready</span><button id="copy">Copy view link</button></footer>
+</section>
+<aside>
+  <div class="row"><h1>Appearance</h1><button id="reset">Reset all</button></div>
+  <select id="theme" aria-label="Theme"></select>
+  <div id="editor"></div>
+  <div class="row files"><button id="import">Import JSON</button><button id="export">Export JSON</button><input hidden type="file" accept=".json" id="file"></div>
+</aside>
+</main>
+<dialog><form method="dialog"><div class="row"><h1 id="heading"></h1><button formnovalidate aria-label="Close">×</button></div>
+<div id="list"></div>
+<div id="saving"><label>Variation name<input id="name" maxlength="60" required></label><button class="primary" value="save">Save locally</button></div>
+</form></dialog>
+<script type="module" src="studio.js"></script>
+</html>

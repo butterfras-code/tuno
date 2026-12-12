@@ -1,0 +1,77 @@
+*{box-sizing:border-box}
+:root{font:14px system-ui,sans-serif;color:#202630;--line:#dfe2e6;--green:#087354}
+body,h1{margin:0}
+header,nav,footer,.row,.caption,button{display:flex;align-items:center;gap:10px}
+header{background:#1b222b;color:white;height:64px;padding:0 22px}
+strong{font-size:18px;letter-spacing:-.5px}
+strong span{color:#dce1e8;font-weight:500}
+code{font-size:12px;color:#adbac8;border-left:1px solid #495461;padding-left:14px}
+button,select,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:white;padding:0 10px;height:36px;min-width:0}
+button,select{cursor:pointer;font-size:13px;font-weight:550;justify-content:center}
+button:hover,select:hover{border-color:#83938f}
+:focus-visible{outline:3px solid #269d80;outline-offset:2px}
+#library{margin-left:auto;background:transparent;border-color:#515964}
+#save,.primary{background:#99edc6;color:#162f28;border:0;padding:0 15px;gap:4px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;height:calc(100dvh - 64px)}
+.space{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0}
+nav,footer{padding:12px 20px;flex-wrap:wrap}
+nav{border-bottom:1px solid var(--line)}
+#compare{margin-left:auto}
+#compare[aria-pressed=true]{background:#daf7e9;color:#13593f;border-color:#78c8a6}
+#reload{font-size:21px}
+#canvas{background:radial-gradient(#d3d8df .8px,transparent 1px) 0 0/16px 16px,#eef0f4;display:flex;align-items:center;justify-content:center;gap:18px;padding:24px;overflow:auto}
+article{min-width:0}
+.caption{height:40px;justify-content:space-between;font-size:12px;color:#515c69}
+.caption select{height:30px;max-width:60%}
+#size{font:12px monospace}
+#working b:before{content:'';display:inline-block;width:8px;height:8px;background:#0c976a;border-radius:50%;margin-right:7px}
+.frame{position:relative;overflow:hidden;background:#fff;border-radius:10px;box-shadow:0 6px 22px #16202b16,0 0 0 1px #0001}
+iframe{transform-origin:0 0;border:0;position:absolute;inset:0}
+footer,.row{justify-content:space-between}
+footer{border-top:1px solid var(--line);font-size:12px;color:#526170;padding-block:6px}
+#copy,#reset{color:var(--green);border:none;padding:0;height:30px}
+aside{border-left:1px solid var(--line);overflow:auto;padding:16px 18px}
+h1{font-size:17px;letter-spacing:-.4px}
+#theme{width:100%;margin:10px 0 18px}
+details{border-top:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font-weight:650;font-size:13px}
+details .row{margin-top:11px;font-size:13px;gap:6px}
+.row label{flex:1}
+input[type=color]{width:30px;height:30px;padding:2px;cursor:pointer}
+input::-webkit-color-swatch-wrapper{padding:0}
+input::-webkit-color-swatch{border-radius:5px;border:0}
+input[type=text],output{font:12px monospace;width:74px;height:30px;padding:6px;color:#44505b}
+input[type=range]{width:38%;height:24px;padding:0;accent-color:var(--green)}
+output{width:42px;text-align:right}
+.undo{width:24px;padding:0;border:none;color:var(--green);font-size:17px;height:28px}
+.undo:disabled{visibility:hidden}
+.files{border-top:1px solid var(--line);padding-top:18px}
+.files button{flex:1}
+dialog{border:0;border-radius:16px;width:min(420px,94vw);padding:22px;color:inherit}
+dialog::backdrop{background:#131c2877}
+#saving input{width:100%;margin:8px 0 16px}
+#saving,#list .row{margin-top:16px}
+#list button{overflow-wrap:anywhere;height:auto;padding:10px}
+@media(max-width:980px){nav{gap:6px;padding:10px}#compare{margin:0}#device{max-width:48%}#canvas{padding:12px;gap:10px}}
+@media(max-width:800px){
+ main{display:block;height:auto}.space{height:78dvh;min-height:520px}
+ header{padding:0 10px;gap:6px}strong{font-size:15px}code,#save span{display:none}
+ aside{border-top:1px solid var(--line)}
+ #device,#screen{width:48%}header button,#save{padding:0 8px}
+}
+article{container-type:inline-size}
+@container(max-width:260px){
+ .caption{font-size:11px;gap:3px}
+ #size{display:none}
+ .caption select{font-size:11px;padding:0 2px;max-width:54%}
+}
+@container(max-width:145px){
+ #reference b{display:none}
+ .caption select{max-width:100%;width:100%}
+}
+#reset:disabled{color:#767f87;cursor:default}
+#list:empty{padding-top:14px}
+@media(max-width:800px){
+ #canvas.split.wide{flex-direction:column}
+ .space:has(.split:not(.wide)){height:88dvh;min-height:600px}
+}
