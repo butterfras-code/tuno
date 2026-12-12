@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import type { AudioController } from '../../audio/controller.ts';
 import { animatedUno } from '../../shared/ui/expectant-uno.ts';
@@ -26,7 +27,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   const calibration = volumePopover('A4 reference (Hz)', reference, { heading: 'Pitch reference', formatValue: value => `${value} Hz` });
   calibration.node.classList.remove('mobile-only');
   calibration.node.classList.add('tuner-reference');
-  const showUno = button('Show Uno', () => updateSettings({ showUno: !store.get().showUno }));
+  const showUno = button(`Show ${brandNames.character}`, () => updateSettings({ showUno: !store.get().showUno }));
   showUno.classList.add('control--toggle');
   const listen = button('Start listening', audio.toggleMic, true);
   listen.classList.add('tuner-mic');
@@ -66,11 +67,11 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   const friend = el('div', 'tuner-friend tuner-friend--sleeping');
   const encouragement = el('p', 'hold-feedback mobile-only teal', 'Ready when you are.');
   const holdCaption = el('div', 'hold-caption');
-  const wakeButton = button('Wake Uno!', audio.toggleMic);
+  const wakeButton = button(`Wake ${brandNames.character}!`, audio.toggleMic);
   wakeButton.classList.add('wake-uno-button');
   const wakeIcon = el('img', 'control-icon');
   Object.assign(wakeIcon, { src: micAsset, alt: '' });
-  const wakeLabel = el('span', '', 'Wake Uno!');
+  const wakeLabel = el('span', '', `Wake ${brandNames.character}!`);
   wakeButton.replaceChildren(wakeIcon, wakeLabel);
   const holdStatus = el('p', 'hold-status muted');
   holdStatus.setAttribute('role', 'status');
@@ -89,10 +90,10 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   const syncHoldPrompt = (live: boolean) => {
     friend.classList.toggle('tuner-friend--sleeping', !live);
     wakeButton.hidden = live;
-    const wakeText = live ? '' : 'Wake Uno!';
+    const wakeText = live ? '' : `Wake ${brandNames.character}!`;
     if (wakeLabel.textContent !== wakeText) wakeLabel.textContent = wakeText;
     holdStatus.hidden = !live;
-    const holdText = live ? 'Hold a note to give Uno a treat' : '';
+    const holdText = live ? `Hold a note to give ${brandNames.character} a treat` : '';
     if (holdStatus.textContent !== holdText) holdStatus.textContent = holdText;
   };
   const animation = createTunerFeedback();
@@ -162,7 +163,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     micLabel.textContent = listening ? 'Stop listening' : 'Start listening';
     syncHoldPrompt(['listening', 'unreliable', 'no-signal'].includes(state.micStatus));
     hint.textContent = state.micStatus === 'idle' ? 'Start listening or explore a sample pitch.' : `${state.micStatus === 'no-signal' ? 'Play a note' : micStatusText(state.micStatus)} · Level ${state.rms.toFixed(3)} · Pitch quality ${state.quality.toFixed(2)}`;
-    caption.textContent = state.micStatus !== 'idle' ? 'Uno hears...' : state.manualHz === null ? 'TUNER' : 'SAMPLE PITCH';
+    caption.textContent = state.micStatus !== 'idle' ? `${brandNames.character} hears...` : state.manualHz === null ? 'TUNER' : 'SAMPLE PITCH';
     note.textContent = text.note;
     responsiveLabel(detail, text.detail, displayedHz(state) === null ? 'No pitch yet' : `${displayedHz(state)!.toFixed(1)} Hz`);
     const reading = pitchReading(state);

@@ -1,3 +1,4 @@
+import { names as brandNames } from '../brand/names.ts';
 import tuneArtwork from '../../assets/launcher/tune.svg';
 import tuneWonderlandArtwork from '../../assets/launcher/tune-wonderland.svg';
 import notesArtwork from '../../assets/launcher/notes.svg';
@@ -21,9 +22,9 @@ export function createAreaNavigation(current?: 'tuno' | 'tunotes' | 'rhythm') {
   navigation.setAttribute('aria-label', 'Other practice areas');
   const images: { image: HTMLImageElement; variants: ThemedAssetVariants }[] = [];
   for (const area of [
-    { id: 'tuno' as const, name: 'tUno', href: '/tune/' },
-    { id: 'tunotes' as const, name: 'tuNotes', href: '/notes/' },
-    { id: 'rhythm' as const, name: 'Uno234', href: '/rhythm/' },
+    { id: 'tuno' as const, name: brandNames.tuno, href: '/tune/' },
+    { id: 'tunotes' as const, name: brandNames.tunotes, href: '/notes/' },
+    { id: 'rhythm' as const, name: brandNames.rhythm, href: '/rhythm/' },
   ]) {
     if (area.id === current) continue;
     const link = el('a', 'area-link');

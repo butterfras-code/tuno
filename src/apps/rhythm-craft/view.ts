@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { activeRoom, namespace, type RhythmCraftResult, type View } from '../../shared/classroom/connection.ts';
 import { craftPlaybackPlan, createCraftPlayer, TONE_SOUNDS } from './playback.ts';
 import type { ToneSound } from '../../music/tone-sounds.ts';
@@ -351,7 +352,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   window.addEventListener('pagehide', player.stop);
 
   const node = el('section', 'rc-app');
-  node.setAttribute('aria-label', 'Rhythm Craft');
+  node.setAttribute('aria-label', brandNames.craft);
 
   // --- HUD: Pixel-art Uno Foreman + 4 Material Counters ---
   const hud = el('section', 'card rc-hud');
@@ -359,7 +360,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   const unoArt = createArcadeArtwork('rhythm-craft');
   unoArt.classList.add('rc-foreman-art');
   const foremanCopy = el('div', 'rc-foreman-copy');
-  const foremanName = el('span', 'rc-foreman-name', 'Foreman Uno');
+  const foremanName = el('span', 'rc-foreman-name', `Foreman ${brandNames.character}`);
   const foremanStatus = el('p', 'rc-foreman-speech');
   foremanStatus.setAttribute('role', 'status');
   const classReceipt = el('p', 'rc-class-receipt');

@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { button, el, field, select } from '../../../shared/ui/components.ts';
@@ -66,8 +67,8 @@ export function yardSweeperView(assigned?: ReturnType<typeof preferences>) {
   helpHeader.append(el('h2', '', 'How to play'), button('Close', () => helpDialog.close()));
   const helpBody = el('div', 'sweeper-dialog-body');
   helpBody.append(
-    el('p', '', 'Uno had lots of treats and had to use the yard… as dogs do! Luckily, he left musical hints so you can watch your step. Count the beats of each note to know how many “Puppy Piles” touch that square (even diagonally). Can you count the notes and clear the yard?'),
-    el('p', '', 'Right-click, press and hold, or switch to Mark to place Uno over a Puppy Pile. Tap or click a note again once all its nearby piles are marked to clear the rest of its neighbors. Open the Rhythm Key anytime to check a note’s beats.'),
+    el('p', '', `${brandNames.character} had lots of treats and had to use the yard… as dogs do! Luckily, he left musical hints so you can watch your step. Count the beats of each note to know how many “Puppy Piles” touch that square (even diagonally). Can you count the notes and clear the yard?`),
+    el('p', '', `Right-click, press and hold, or switch to Mark to place ${brandNames.character} over a Puppy Pile. Tap or click a note again once all its nearby piles are marked to clear the rest of its neighbors. Open the Rhythm Key anytime to check a note’s beats.`),
     el('p', '', 'Keyboard: use arrow keys to move, Space or Enter to reveal, and F to mark.'),
   );
   helpDialog.append(helpHeader, helpBody);
@@ -131,7 +132,7 @@ export function yardSweeperView(assigned?: ReturnType<typeof preferences>) {
     elapsed.textContent = 'Time ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   }
   function render() {
-    const messages = { ready: 'Help Uno clear the yard!', playing: 'Clearing the yard', won: 'All clear! The yard is safe.', lost: 'Uh-oh. Watch your step!' };
+    const messages = { ready: `Help ${brandNames.character} clear the yard!`, playing: 'Clearing the yard', won: 'All clear! The yard is safe.', lost: 'Uh-oh. Watch your step!' };
     if (status.textContent !== messages[game.phase]) status.textContent = messages[game.phase];
     restart.textContent = game.finished ? 'Try another yard' : 'New game';
     remaining.textContent = 'Puppy Piles left ' + (game.count - game.marks.size);

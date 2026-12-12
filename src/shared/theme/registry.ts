@@ -1,8 +1,9 @@
+import { names as brandNames } from '../brand/names.ts';
 /** Keep the holiday storage id so existing choices and seasonal artwork still work. */
 export const THEMES = [
-  { id: 'sunny', label: 'Sunny Yard', themeColor: '#fff6dd' },
-  { id: 'under', label: 'Under the Shed', themeColor: '#0e1615' },
-  { id: 'wonderland', label: 'Uno’s Christmas Blanket', themeColor: '#f8f0df' },
+  { id: 'sunny', label: brandNames.sunny, themeColor: '#fff6dd' },
+  { id: 'under', label: brandNames.under, themeColor: '#0e1615' },
+  { id: 'wonderland', label: brandNames.wonderland, themeColor: '#f8f0df' },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]['id'];

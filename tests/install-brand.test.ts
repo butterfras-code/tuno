@@ -1,19 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { installResources } from '../scripts/install-resources.ts';
-import { officialInstall, type InstallBrand } from '../src/shared/brand/install.ts';
-
-const community: InstallBrand = {
-  apps: {
-    tuno: { name: 'Practice', title: 'Music Practice' },
-    tunotes: { name: 'Notes', title: 'Note Reading' },
-    rhythm: { name: 'Rhythm', title: 'Rhythm Practice' },
-  },
-  icons: {
-    192: new URL('./fixtures/community/icon-192.png', import.meta.url),
-    512: new URL('./fixtures/community/icon-512.png', import.meta.url),
-  },
-};
+import { officialInstall, communityInstall as community } from '../src/shared/brand/install.ts';
 
 for (const [id, label] of [['tuno', 'tUno'], ['tunotes', 'tuNotes'], ['rhythm', 'Uno234']] as const) {
   test(`${id} install identity can change without moving the installed app`, async () => {

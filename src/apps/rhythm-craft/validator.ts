@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { add, compare, fraction } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
 import { deriveScore } from '../../music/score.ts';
@@ -224,7 +225,7 @@ export const exactValidator: PuzzleValidator = {
       unplacedCount,
       measureOk: [m0Ok, m1Ok],
       mismatches,
-      summary: ok ? 'Blueprint matched! Uno approves the build.' : describeMismatches(mismatches),
+      summary: ok ? `Blueprint matched! ${brandNames.character} approves the build.` : describeMismatches(mismatches),
     };
   },
 };

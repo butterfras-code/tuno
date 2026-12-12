@@ -1,3 +1,4 @@
+import { names as brandNames } from '../shared/brand/names.ts';
 import { mountLandscape } from '../site/landscape.ts';
 import './practice-art.css';
 import { shareControl } from '../shared/sharing/share-control.ts';
@@ -37,11 +38,11 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   window.addEventListener('class-pause', audio.stopAll);
   document.addEventListener('visibilitychange', () => audio.visibilityChanged(document.hidden));
   const settings = createSettings(store);
-  const header = createAppHeader('tUno', 'Practice with a friend.');
+  const header = createAppHeader(brandNames.tuno, 'Practice with a friend.');
   header.append(createAreaNavigation('tuno'));
   mountLandscape(header);
   const navigation = el('nav', 'focus-navigation');
-  navigation.setAttribute('aria-label', 'tUno tools');
+  navigation.setAttribute('aria-label', `${brandNames.tuno} tools`);
   const links = TOOLS.map((tool) => {
     const control = el('a', 'control');
     control.href = toolPaths[tool.id];

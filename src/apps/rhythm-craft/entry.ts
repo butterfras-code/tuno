@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { createArcadeArtwork } from '../../shared/ui/arcade-artwork.ts';
 import { button, el, segmentedOption } from '../../shared/ui/components.ts';
 import { profileFigures, rhythmFigures, type InstrumentScope } from '../rhythm-walk/shared/figures.ts';
@@ -135,7 +136,7 @@ export function createCraftPresetDialog(options: CraftPresetDialogOptions) {
       el(
         'p',
         '',
-        'If an active Uno build needs Detail, Connectors, or Decor that a preset omits, puzzles automatically add the needed elements.',
+        `If an active ${brandNames.character} build needs Detail, Connectors, or Decor that a preset omits, puzzles automatically add the needed elements.`,
       ),
     );
   }
@@ -275,7 +276,7 @@ export interface EntryConfiguratorCallbacks {
 
 export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
   const node = el('section', 'rc-entry-screen rc-configurator');
-  node.setAttribute('aria-label', 'Configure Rhythm Craft session');
+  node.setAttribute('aria-label', `Configure ${brandNames.craft} session`);
 
   let galleryEl: HTMLElement | null = null;
   let prevNavBtn: HTMLButtonElement | null = null;
@@ -313,18 +314,18 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
       welcomeCopy.append(
         el('span', 'rc-continue-kicker', 'Classroom session'),
         el('h2', 'rc-welcome-title', 'Welcome back'),
-        el('p', 'rc-welcome-sub', 'Your teacher set the rhythm level. Pick what to build for Uno, then start.'),
+        el('p', 'rc-welcome-sub', `Your teacher set the rhythm level. Pick what to build for ${brandNames.character}, then start.`),
       );
     } else if (anyProgress) {
       welcomeCopy.append(
-        el('span', 'rc-continue-kicker', 'Foreman Uno'),
+        el('span', 'rc-continue-kicker', `Foreman ${brandNames.character}`),
         el('h2', 'rc-welcome-title', 'Welcome back'),
         el('p', 'rc-welcome-sub', 'Your saved build and rhythm level are ready below — adjust either or press Start building.'),
       );
     } else {
       welcomeCopy.append(
-        el('span', 'rc-continue-kicker', 'Foreman Uno'),
-        el('h2', 'rc-welcome-title', 'Build for Uno'),
+        el('span', 'rc-continue-kicker', `Foreman ${brandNames.character}`),
+        el('h2', 'rc-welcome-title', `Build for ${brandNames.character}`),
         el('p', 'rc-welcome-sub', 'Pick a build below, choose your rhythm level, then start building.'),
       );
     }
@@ -348,10 +349,10 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
 
     // --- 2. Adaptive Horizontal Build Gallery ---
     const gallerySection = el('section', 'card rc-gallery-section');
-    gallerySection.setAttribute('aria-label', 'Pick a build for Uno');
+    gallerySection.setAttribute('aria-label', `Pick a build for ${brandNames.character}`);
 
     const galleryHead = el('div', 'rc-section-head');
-    galleryHead.append(el('h3', 'rc-section-title', 'Pick a build for Uno'));
+    galleryHead.append(el('h3', 'rc-section-title', `Pick a build for ${brandNames.character}`));
     const navGroup = el('div', 'rc-gallery-nav');
     const prevBtn = button('‹', () => {
       gallery.scrollBy({ left: -Math.max(240, gallery.clientWidth * 0.72), behavior: 'smooth' });
@@ -597,7 +598,7 @@ export function createWalkthroughPanel(callbacks: WalkthroughCallbacks) {
   art.classList.add('rc-foreman-art');
   const copy = el('div', 'rc-walkthrough-copy');
   copy.append(
-    el('span', 'rc-foreman-name', 'Foreman Uno'),
+    el('span', 'rc-foreman-name', `Foreman ${brandNames.character}`),
     el('h2', 'rc-walkthrough-title', 'How to play'),
   );
   header.append(art, copy);

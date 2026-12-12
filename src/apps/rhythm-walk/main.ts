@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { initTheme } from '../../shared/theme/state.ts';
 import { activeRoom, namespace } from '../../shared/classroom/connection.ts';
 import { startWithClass, setClassActivity } from '../../shared/classroom/suite.ts';
@@ -50,17 +51,17 @@ initTheme();
 if (openClassroom()) return;
 if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
   const room = activeRoom();
-  document.title = 'Rhythm Craft · Play Time';
+  document.title = `${brandNames.craft} · ${brandNames.arcade}`;
   const app = document.querySelector<HTMLElement>('#app')!;
   const main = el('main', 'rhythm-app rhythm-craft-shell');
   main.id = 'rhythm-craft';
   if (room) main.dataset.classRole = room.role;
-  const header = createAppHeader('Rhythm Craft', 'Uno’s rhythm construction site', { label: '← Play Time', href: '/arcade/' });
+  const header = createAppHeader(brandNames.craft, `${brandNames.character}’s rhythm construction site`, { label: `← ${brandNames.arcade}`, href: '/arcade/' });
   const backLink = header.querySelector<HTMLAnchorElement>('a');
   if (room && room.role !== 'teacher' && backLink) backLink.hidden = true;
   const offlineStatus = el('p', 'small');
   offlineStatus.id = 'offline-status';
-  prepareOffline(offlineStatus, { id: 'rhythm', name: 'Uno234' }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
+  prepareOffline(offlineStatus, { id: 'rhythm', name: brandNames.rhythm }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
   const game = createRhythmCraftView(
     room
       ? {
@@ -74,7 +75,7 @@ if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
       : undefined,
   );
   if (room?.role === 'teacher') setClassActivity('rhythm-craft', game.capture, { host: main });
-  const footer = createAppFooter({ app: { id: 'rhythm', name: 'Uno234' }, status: offlineStatus });
+  const footer = createAppFooter({ app: { id: 'rhythm', name: brandNames.rhythm }, status: offlineStatus });
   main.append(header, game.node, footer);
   app.append(main);
   if (!room) mountLandscape(header);
@@ -108,12 +109,12 @@ let tieNotation: ReturnType<typeof renderPassageTies> | null = null;
 let currentMeasures: readonly RhythmMeasure[] = [];
 const app = document.querySelector<HTMLElement>('#app')!;
 const main = el('main', 'rhythm-app'); main.id = 'editor';
-const header = createAppHeader('Uno234', 'Practice rhythm with a friend.');
+const header = createAppHeader(brandNames.rhythm, 'Practice rhythm with a friend.');
 header.append(createAreaNavigation('rhythm'));
 const brand = header.querySelector<HTMLElement>('.brand')!;
 const drummer = createDrummer();
 const offlineStatus = el('p', 'small'); offlineStatus.id = 'offline-status';
-prepareOffline(offlineStatus, { id: 'rhythm', name: 'Uno234' }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
+prepareOffline(offlineStatus, { id: 'rhythm', name: brandNames.rhythm }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
 const pageTitle = el('h2', 'view-title', 'Practice'); pageTitle.id = 'page-title'; pageTitle.tabIndex = -1;
 const practiceView = el('section'); practiceView.id = 'practice-view';
 practiceView.dataset.phase = 'setup';
@@ -139,7 +140,7 @@ const customHeader = el('div', 'custom-exercise-header'); customHeader.append(cu
 customDialog.append(customHeader);
 const feedbackSnapshot = el('section', 'feedback-snapshot'); feedbackSnapshot.setAttribute('aria-labelledby', 'feedback-snapshot-title');
 
-const activitySurface = el('section', 'card activity-surface'); activitySurface.setAttribute('aria-label', 'Uno234 activity');
+const activitySurface = el('section', 'card activity-surface'); activitySurface.setAttribute('aria-label', `${brandNames.rhythm} activity`);
 const passage = el('section', 'passage'); passage.setAttribute('aria-label', 'Exercise passage');
 const passageScroll = el('div', 'score-scroll passage-scroll');
 const passageStrip = el('div', 'passage-strip');
@@ -311,13 +312,13 @@ const sharing = shareControl(rhythmAdapter,() => captureRhythm(activity),() => '
 const settingsSharing = shareControl({
   app: 'rhythm', version: 1, path: () => '/rhythm/',
   validate: value => captureCountingPreferences(value as CountingPreferences),
-  describe: () => 'Uno234 counting settings',
+  describe: () => `${brandNames.rhythm} counting settings`,
 }, settings.countingSelection, () => 'Includes the choices shown in Settings, including unsaved changes. The current exercise is unchanged.',
 { kind: 'settings', url: value => countingPreferencesUrl(location.href, value) });
 const shareSlot = el('div', 'rhythm-share-slot'); shareSlot.append(sharing);
 const activityToolbar = el('div','activity-toolbar'); activityToolbar.append(nav,shareSlot);
 activitySurface.append(activityToolbar, sharedActivityNotice(sent && room?.role === 'teacher' ? {kind:'none'} : linked,rhythmAdapter), pageTitle, practiceView, settings.page, help.page);
-const footer = createAppFooter({ app: { id: 'rhythm', name: 'Uno234' }, status: offlineStatus });
+const footer = createAppFooter({ app: { id: 'rhythm', name: brandNames.rhythm }, status: offlineStatus });
 if (preparing && room?.role !== 'teacher') activitySurface.prepend(roomEntry);
 main.append(header, activitySurface, footer, customDialog); app.append(main);
 if (!room) mountLandscape(header);
@@ -413,7 +414,7 @@ function showPage(focus = true) {
   pageTitle.classList.add('sr-only');
   shareSlot.querySelector<HTMLDialogElement>('dialog[open]')?.close();
   shareSlot.replaceChildren(isSettings ? settingsSharing : sharing);
-  document.title = `${pageTitle.textContent} — Uno234`;
+  document.title = `${pageTitle.textContent} — ${brandNames.rhythm}`;
   updateEditors(); updateResponseView(); editors.forEach(editor => editor.resume()); tieNotation?.refresh();
   if (!practiceView.hidden && responsePanel === 'counts') {
     focusCounts();

@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { encodeInput } from '../domain/input.ts';
 import { gameNotes, type MemorySettings } from '../arcade-sharing.ts';
@@ -37,7 +38,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   const picker = presetSetup(store, 'memory-', undefined, false, true);
   picker.setupPresentation(true);
   picker.companion.append(createArcadeArtwork('memory'));
-  picker.rangeContext('Uno Says');
+  picker.rangeContext(brandNames.memory);
   picker.rangeTrigger.textContent = 'Choose notes';
   const tools = el('div', 'activity-setup-toolbar');
   const notice = el('p', 'muted'); notice.setAttribute('role', 'status');
@@ -120,7 +121,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   tools.append(picker.rangeTrigger, split.node);
   const pool = memoryPool(syncSetup,undefined,!assigned);
   const instructions = el('p', 'arcade-instructions',
-    'Watch Uno’s notes, then repeat them in order. Each time you get the sequence right, Uno adds another note.');
+    `Watch ${brandNames.character}’s notes, then repeat them in order. Each time you get the sequence right, ${brandNames.character} adds another note.`);
   setup.append(instructions, tools, picker.node, pool.node);
   function syncSetup() {
     const range = picker.selected();

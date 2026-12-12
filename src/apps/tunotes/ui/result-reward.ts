@@ -1,3 +1,4 @@
+import { community, names as brandNames } from '../../../shared/brand/names.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { resultPortrait } from './notes-uno.ts';
 
@@ -12,7 +13,7 @@ export function resultReward() {
     update(treats: number, pose: 'treat' | 'rest' | 'happy') {
       image.dataset.pose = pose;
       image.src = resultPortrait(pose);
-      image.alt = pose === 'treat' ? 'Uno sitting with a treat' : pose === 'rest' ? 'Uno sleeping' : 'Uno sitting happily';
+      image.alt = community ? (pose === 'treat' ? 'Star earned' : '') : pose === 'treat' ? `${brandNames.character} sitting with a treat` : pose === 'rest' ? `${brandNames.character} sleeping` : `${brandNames.character} sitting happily`;
       total.textContent = `${treats} ${treats === 1 ? 'treat' : 'treats'} earned this session`;
     },
   };
