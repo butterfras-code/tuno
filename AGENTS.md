@@ -30,6 +30,12 @@ Before working on Class Mode, read [the classroom guide](classroom/README.md), e
 
 Use separate browser profiles or Playwright browser contexts for each student; tabs in one context reuse the same seat. Keep the original teacher tab for credential recovery. For classroom changes, run the relevant `classroom/*test.mjs` rehearsals against Wrangler in addition to application checks. Those rehearsals are separate from `npm run check`, `test:browser` and `verify`; see the classroom guide for commands, coverage and artifact locations.
 
+## Artwork and product identity
+
+Read the [branding handoff](docs/architecture/branding.md#design-handoff) alongside the design guide. Keep the official illustrations expressive and specific to Uno. Only install names and icons currently have a replacement contract. Extend one surface at a time when needed. Keep editable local artwork and character choreography together. Let application code own musical behavior, accessible feedback, input, timing and reduced motion. Prefer semantic roles and events at that boundary. Preserve SVG IDs, anchors and regeneration instructions.
+
+For new or substantially revised art, update the [asset inventory](docs/licensing/asset-inventory.md) with sources, derivation, human decisions, AI assistance, third-party references and known permissions. Mark uncertainties explicitly. Flag work intended for separate licensing before committing or publishing it. Keep private evidence out of Git. The [current GPL grant](ASSET-LICENSES.md) remains unchanged. The proposed contribution process and [trademark guidance](TRADEMARKS.md) are drafts. Technical separation establishes no new rights.
+
 ## Responsive UI
 
 For appearance, launcher art or character motion changes, start with [Yard themes and Uno](docs/design/yard-and-uno.md). Keep the design Workshop separate from the student build.

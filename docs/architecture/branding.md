@@ -29,7 +29,9 @@ Continue [PR #122](https://github.com/butterfras-code/tuno/pull/122) in place. K
 
 The install contract is the only live contract. For the next illustration, document its role, dimensions, SVG group IDs, pivot points, neutral fallback and reduced-motion state. Introduce a typed role and two local implementations together once the design settles. Keep the Workshop outside the student build. Preserve tuner path order, beat phase, lane-specific IDs, muzzle anchors, theme IDs and `tuno.theme.v1`.
 
-At the reviewed heads only README overlaps, in separate sections. Coordinate future edits to `src/site/`, `src/shared/theme/`, shared Uno and Arcade UI, `src/ui/`, tuNotes views, classroom styles and design notes with the design owner. Recheck the integrated diff before moving assets. Build scripts and install tests are independent of those files.
+[PR #124](https://github.com/butterfras-code/tuno/pull/124) joined the design branch at `819e55a`. The four manifests and six installed icon files matched `6c496ac` byte for byte. Keep the neutral install fixtures out of student builds. The [design revision notes](../licensing/asset-inventory.md#design-revision-notes) illustrate how to document an existing pose without moving assets or introducing another contract.
+
+The tuNotes release check fails both before and after that merge. The build metadata traces the import from `src/shared/classroom/projector-demo.ts` through `src/practice/sharing.ts` to `src/practice/state.ts`. Preserve the guard and address that dependency separately before release.
 
 ## Prioritized migration and acceptance
 

@@ -51,6 +51,15 @@ Consider separately managing genuinely new wordmark drawings, character models, 
 | Design PR #122 | Seven additions in `src/assets/character/`, inline Arcade badges, canvas yard/ground/shed/blanket, launcher scenes, theme registry, tuner morphs and beat dog are under active development. The branch retains the public grant. Check parent drawings, reference photos, path reuse and editable sources with designers. Keep published permissions intact. See [handoff](../architecture/branding.md#design-handoff). |
 | AI and imported art | No reliable per-asset AI or human authorship record was found. Do not infer process from appearance or Git history. Ask for tool terms, inputs, human-authored sketches, selection, arrangement and revisions. For US review, [Copyright Office guidance](https://www.copyright.gov/newsnet/2025/1060.html) distinguishes human expression from prompting alone. Eligibility and rights in inputs need individual review. |
 
+## Design revision notes
+
+On 2026-12-12, Justin Butterfras directed two refinements to existing project artwork. Codex assisted by editing the drawing and animation code and checking rendered frames. Revision `6c496ac` follows `a580aec`. Both changes retain the existing project grant for official distribution. No third-party artwork was added in this revision. Earlier source authorship, permissions and AI use remain open where indicated above. These notes document the edits only.
+
+- **Sleeping scene, Christmas Blanket.** Justin specified that the far hem should disappear behind Uno. The editable canvas paths in [blanket.ts](../../src/site/blanket.ts) wrap the existing [sleeping pose](../../src/assets/character/uno-sleeping.svg). Keep the visible hem separate from the closed plaid silhouette. Both use the sleeping pose’s local coordinates. The scene is static.
+- **Metronome tap feedback.** Justin specified a slight dip toward the hand with the head shape preserved. [beat-dog.ts](../../src/ui/beat-dog.ts) wraps the [welcome pose](../../src/assets/character/uno-welcome.svg) group `#head` in `#beat-nod` with a 50% 77% pivot. Keep `#muzzle` and `#smile` together and the collar fixed. Reduced motion skips the dip. The tap still sets BPM and the tempo display provides feedback.
+
+Both render from editable sources at runtime. No raster exports are required. Run `npm run dev` and inspect `/arcade/?theme=wonderland` and `/tempo/`. The [animation check](../../scripts/animation-browser-check.mjs) verifies the head proportions after a build.
+
 ## Decisions before separation
 
 1. Justin and contributors should confirm chain of title, third-party permissions, publication history and which identifiers actually indicate source. Review possible conflicting names and jurisdictions with counsel.
