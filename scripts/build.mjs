@@ -1,3 +1,4 @@
+import { browserBanner } from './browser-notices.mjs';
 import { buildSuite } from './suite-build.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -54,6 +55,7 @@ async function buildApp(app) {
     target: 'es2022',
     outfile: path.join(hosted, 'app.js'),
     minify: !dev,
+    banner: browserBanner,
     legalComments: 'inline',
     metafile: true,
     plugins: [{

@@ -1,6 +1,6 @@
 # Dependency provenance
 
-The current application and equal-tempered pitch calculations were written in this repository. The detector and signal fixtures now adapt code from the user-owned pitch-tracker repository. Local Figma artwork and fonts are bundled as described below. The browser application has no runtime package dependencies.
+The current application and equal-tempered pitch calculations were written in this repository. The detector and signal fixtures now adapt code from the user-owned pitch-tracker repository. Local Figma artwork and fonts are bundled as described below. The launcher and three app bundles include qrcode 1.5.4 and dijkstrajs 1.0.3 (both MIT) for QR sharing and joining. The [browser notices](../scripts/browser-notices.mjs) retain package notices and earlier source credits in the JavaScript. The MusicXML module uses @xmldom/xmldom 0.9.12 (MIT), absent from the current app output. Recheck notices if that module ships.
 
 Development dependencies are pinned in `package.json`; exact transitive versions and registry integrity hashes are recorded in `package-lock.json`. The initial inventory below uses the installed package manifests.
 
@@ -16,7 +16,7 @@ Development dependencies are pinned in `package.json`; exact transitive versions
 
 Platform-specific tool binaries are development tooling as well. Browser binaries downloaded for Playwright are test infrastructure and are not shipped in either app artifact. Retain upstream licenses if redistributing tools or their binaries.
 
-The project code, documentation, and original artwork are licensed under GNU GPL version 3 only (`GPL-3.0-only`); see [the full license](../LICENSE.txt). Copyright © 2026 Justin Butterfras. `private: true` continues to prevent accidental npm publication. Bundled fonts retain their SIL Open Font License 1.1 terms; development dependencies retain the licenses listed above. Design-reference photographs retain their existing rights and are excluded from the project license grant. The browser bundle contains project source, generated bundler scaffolding, and the artwork/fonts below. No new npm dependencies were added for the design implementation.
+The project code, documentation, and original artwork are licensed under GNU GPL version 3 only (`GPL-3.0-only`); see [the full license](../LICENSE.txt). Copyright © 2026 Justin Butterfras. `private: true` continues to prevent accidental npm publication. Bundled fonts retain their SIL Open Font License 1.1 terms; development dependencies retain the licenses listed above. Design-reference photographs retain their existing rights and are excluded from the project license grant. The browser bundle also contains project source, generated bundler scaffolding, and the artwork/fonts below. No new npm dependencies were added for the design implementation.
 
 ## Bundled visual assets
 
