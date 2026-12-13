@@ -6,14 +6,14 @@ export const officialNames = {
   arcade: 'Play Time', character: 'Uno', suite: "Uno's Practice Tools",
   memory: 'Uno Says', relay: 'Hot Dog', merge: 'Mutt Merge', sweeper: 'Yard Sweeper',
   guard: 'Yard Guard', craft: 'Rhythm Craft',
-  sunny: 'Sunny Yard', under: 'Under the Shed', wonderland: 'Uno’s Christmas Blanket',
+  classic: 'tUno Classic', sunny: 'Sunny Yard', under: 'Under the Shed', wonderland: 'Uno’s Christmas Blanket',
 };
 export const communityNames: typeof officialNames = {
   tuno: 'Studio', tunotes: 'Notes', rhythm: 'Rhythm', metronome: 'Tempo',
   arcade: 'Games', character: 'Pip', suite: 'Music Practice',
   memory: 'Echo', relay: 'Pass the Beat', merge: 'Note Merge', sweeper: 'Rhythm Hunt',
   guard: 'Note Defense', craft: 'Beat Builder',
-  sunny: 'Light', under: 'Dark', wonderland: 'Winter',
+  classic: 'Classic', sunny: 'Light', under: 'Dark', wonderland: 'Winter',
 };
 export const names = community ? communityNames : officialNames;
 

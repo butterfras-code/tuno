@@ -1,3 +1,6 @@
+import drum from '../../assets/character/classic/drum.svg' with {type:'text'};
+import { classicDrawing } from './classic.ts';
+import { getTheme } from '../../../shared/theme/state.ts';
 import welcome from '../../assets/character/uno-welcome.svg' with {type:'text'};
 
 // The launcher and Uno234 share a 320 × 204 drawing stage.
@@ -53,6 +56,10 @@ export function createDrummer() {
   const drawing = dog(drumming,50,2,220,220) + drawingAt(-92,266,true);
   holder.innerHTML = '<svg viewBox="0 0 256 218" stroke-linejoin="round" stroke-linecap="round"><g transform="translate(-29 4)">' +
     drawing.replaceAll('id="','id="drum-').replaceAll('url(#','url(#drum-').replace('aria-labelledby="welcome-title"', 'aria-labelledby="drum-welcome-title"') + '</g></svg>';
+  const classic = classicDrawing(drum);
+  classic.root.classList.add('classic-drum');
+  classic.root.setAttribute('viewBox','0 25 320 272.5');
+  holder.append(classic.root);
   // Uno faces us. His right paw is on the viewer's left.
   const impact = holder.querySelector('.drum-strike')!;
   const hands = [
@@ -66,6 +73,23 @@ export function createDrummer() {
   }
   function strike() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || !holder.isConnected) return;
+    if (getTheme()==='classic') {
+      const hand = classic.part(index ? 'right-wrist' : 'left-wrist');
+      index = 1 - index;
+      hand.getAnimations({subtree:true}).forEach(animation => animation.cancel());
+      // Foreshorten the stick as it swings toward the viewer past the cheek.
+      hand.querySelector('.shaft')!.animate([
+        {scale:'1'}, {scale:'.58',offset:.11}, {scale:'1',offset:.27},
+        {scale:'.58',offset:.53}, {scale:'1',offset:.8}, {scale:'1'},
+      ],185);
+      hand.animate([
+        {transform:'rotate(-145deg)'},
+        {transform:'rotate(-2deg)', offset:.27, easing:'ease-out'},
+        {transform:'rotate(-151deg)', offset:.8},
+        {transform:'rotate(-145deg)'},
+      ],185);
+      return;
+    }
     const { wrist, angle, x } = hands[index]!;
     index = 1 - index;
     // Only replace this hand's previous rebound. Never queue delayed strokes.

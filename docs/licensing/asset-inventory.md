@@ -17,6 +17,12 @@ Design baseline `22b8dd4` includes PR #124 via `819e55a`. Revision `64a679b` add
 
 Justin requested a neutral edition and continued visual development. Codex implemented the neutral vectors, geometric sprites and build adapters at `b00ef33` and `64a679b`, reusing the four-bar install study from `0c3d1ba`. Codex added firefly and snow layers to the existing illustrated cards at `c1f0ddc`, retaining the supplied foreground poses and pivots. These edits used code generation with no new imported images. No independent human authorship of the generated details is asserted. The project grant applies to the extent rights exist. Reviewers should record any subsequent human redrawing, arrangement or selection separately.
 
+## Classic appearance
+
+The [eight editable Classic drawings](../../src/official/assets/character/classic/) implement the existing character, launcher, badge and motion roles. Justin chose the original Classic Plus silhouette, specified the athletic proportions, folded ears, expression and activity poses, and selected the cream, plum and gold interface. Codex generated the vector paths and choreography from that direction and the private Classic studies, using the project's welcome and expectant drawings at `eceb200` as likeness references. The seated skull, chest, collar, blaze and legs follow the original Classic Plus study. Eye, muzzle, paw and ear details adapt the Polished study. The tap head and sleeping portrait derive from the seated drawing. The game badges reuse the existing game props.
+
+No new third-party pictures, photos, video or fonts were imported. Private studies remain outside the checkout. These variants use the existing GPL-3.0-only grant to the extent rights exist. Human authorship of generated paths and clearance for separate licensing remain unverified. The community build substitutes Pip and the existing neutral artwork implementations.
+
 ## Evidence and limits
 
 - [README](../../README.md), [charter](../charter.md), [dependency history](../dependencies.md), package metadata, [About](../../src/shared/ui/information.ts) and license commit `7a06a2c` support GPL-3.0-only for original project work. Preserve Justin Butterfras's notice and the tUno contributors notice in `src/apps/rhythm-walk/main.ts`.

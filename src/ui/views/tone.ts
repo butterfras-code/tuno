@@ -1,4 +1,5 @@
 import { names as brandNames } from '../../shared/brand/names.ts';
+import classic from '../../official/assets/character/classic/happy.svg';
 import portrait from '../../official/assets/character/uno-welcome.svg';
 import { pianoKeyboard } from '../../shared/input/piano-keyboard.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
@@ -45,7 +46,10 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   lane.append(marker);
   mini.append(el('p', 'eyebrow', `${brandNames.character} hears...`), miniReadout, lane);
   const friend = el('img','uno tone-friend mobile-only');
-  friend.src=portrait;friend.alt='';
+  const portraits = {default: portrait, classic};
+  friend.src = pickAsset(portraits);
+  friend.alt = '';
+  onUnmount(friend, subscribeTheme(theme => { friend.src = pickAsset(portraits, theme); }));
   top.append(mini, friend);
   const sustain = button('Sustain on', () => store.dispatch({ type: 'sustain', value: !store.get().sustain }));
   sustain.classList.add('control--toggle');

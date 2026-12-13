@@ -251,6 +251,25 @@ try {
     await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().click();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     assert.ok(await pet.locator('#brows, #ears').evaluateAll(nodes => nodes.length === 2 && nodes.every(node => !node.style.transform && !node.style.rotate)), 'stop resets the face');
+    // Keep the live transport and its keyboard gestures when switching rigs.
+    const choose = async id => {
+      await page.locator('.theme-toggle').click();
+      await page.locator('[data-choice='+id+']').click();
+    };
+    await page.getByRole('button', {name:'Start metronome',exact:true}).first().click();
+    await choose('classic');
+    const classic = pet.locator('.classic-beat');
+    assert(await classic.isVisible() && !await pet.locator('#beat-dog').isVisible());
+    assert.equal(await tempo.inputValue(),'240');
+    await page.waitForFunction(()=>Number(document.querySelector('.classic-beat [data-part=tail] ellipse').getAttribute('cy'))>245);
+    await page.waitForFunction(()=>Number(document.querySelector('.classic-beat [data-part=tail] ellipse').getAttribute('cy'))<190);
+    await head.press('Enter');
+    assert(await classic.locator('[data-part=head]').evaluate(n=>n.getAnimations().length>0));
+    await choose('sunny');
+    assert(await pet.locator('#beat-dog').isVisible() && !await classic.isVisible());
+    await page.getByRole('button', {name:'Stop metronome',exact:true}).first().click();
+    // Exercise each pose drawing through the same detector, including offline.
+    if(mode==='hosted-offline') await choose('classic');
     await focus('Tuner');
     await page.evaluate(() => {
       const ac = new AudioContext();
@@ -275,6 +294,13 @@ try {
     await pose('wag'); await pose('beg'); await page.waitForTimeout(320);
     await page.screenshot({ path: `dist/validation/animations/${engine.name()}-${mode}-beg.png` });
     await pose('catch');
+    if(mode==='hosted-offline') {
+      for(const side of ['left','right']){
+        const paw = await page.locator('.pitch-dog [data-part='+side+'-paw]').boundingBox();
+        const tag = await page.locator('.pitch-dog [data-part=tag]').boundingBox();
+        assert(paw && tag && paw.y < tag.y, 'Classic lifts both paws');
+      }
+    }
     assert.equal(await page.locator('.pitch-marker').isVisible(), true);
     await page.waitForTimeout(500);
     await page.screenshot({ path: `dist/validation/animations/${engine.name()}-${mode}-catch.png` });

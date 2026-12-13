@@ -1,3 +1,4 @@
+@import './classic.css';
 html:root{--radius-surface:24px;--radius-control:13px;--radius-card:19px;--launcher-gap:20px}
 html[data-theme=under]{
   color-scheme:dark;
@@ -57,3 +58,19 @@ dialog.appearance-picker::backdrop{background:#081b18aa}
 .appearance-picker p{font:14px/1.4 var(--font-body);color:var(--color-muted);margin:3px 0}
 html[data-theme=under] .area-link img{background:#e5efe9;border-radius:10px}
 html[data-theme=wonderland] .hold-caption{color:var(--color-teal)}
+
+html[data-theme=classic]{
+  color-scheme:light;
+  --color-canvas:#fff4d9;--color-surface:#fffdf7;--color-ink:#432e50;--color-muted:#594d58;
+  --color-accent:#50365d;--color-on-accent:#fffdf7;--color-line:#d8c9b8;--color-teal:#276762;
+  --color-tint:#ebe0fa;--color-backdrop:#36244366;--color-shadow:#48293a23;
+  --sheet:#fffdf7;--panel:#faf3e7;--stroke:#d8c9b8;--cta:#ffce52;--touch:#795897;
+  --grid:transparent;--sky:transparent;--rim:1px solid var(--stroke);--lift:0 2px 0 #744a3625;
+  --radius-control:16px;--radius-surface:25px;--classic-gold-edge:#b77a25;
+}
+html[data-theme=classic] body{background:var(--color-canvas);min-height:100dvh}
+html[data-theme=classic] body>.landscape{display:none}
+html[data-theme=classic] :focus-visible{outline:3px solid #146775;outline-offset:3px}
+.appearance-picker button[data-choice=classic]::before{
+  background:linear-gradient(140deg,#50365d 34%,#fff4d9 34% 68%,#ffce52 68%)
+}

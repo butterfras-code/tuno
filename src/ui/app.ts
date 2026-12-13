@@ -5,6 +5,7 @@ import { shareControl } from '../shared/sharing/share-control.ts';
 import { captureTools, toolAdapter } from '../practice/sharing.ts';
 import { createAppHeader } from '../shared/ui/app-header.ts';
 import { toolPaths } from '../shared/ui/tuno-routes.ts';
+import classicTap from '../official/assets/character/classic/tap.svg';
 import tapHeadAsset from '../official/assets/uno-tap-head.svg';
 import tapHeadWonderlandAsset from '../official/assets/uno-tap-head-wonderland.svg';
 import micAsset from '../assets/mic.svg';
@@ -13,8 +14,6 @@ import stopAsset from '../assets/stop.svg';
 import { pickAsset } from '../shared/theme/assets.ts';
 import { subscribeTheme } from '../shared/theme/state.ts';
 import { onUnmount } from '../shared/ui/unmount.ts';
-
-const tapHeads = { default: tapHeadAsset, wonderland: tapHeadWonderlandAsset } as const;
 import { createAreaNavigation } from '../shared/ui/area-navigation.ts';
 import { prepareOffline } from '../distribution/offline.ts';
 import { createAudioController } from '../audio/controller.ts';
@@ -30,6 +29,8 @@ import { tempoInput } from './tempo.ts';
 import { createMobileTools } from './mobile-tools.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
 import { toolLabel } from './tool-label.ts';
+
+const tapHeads = { classic: classicTap, default: tapHeadAsset, wonderland: tapHeadWonderlandAsset } as const;
 
 /** Mount once. Views observe the same store and retain DOM/focus across updates. */
 export function mountApp(root: HTMLElement, store: PracticeStore) {

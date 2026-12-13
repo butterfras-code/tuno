@@ -1,3 +1,5 @@
+import { classicPose } from './classic-pose.ts';
+import { getTheme } from '../../../shared/theme/state.ts';
 // Corresponding drawing points for the seated end of the trick. Each row
 // follows the path commands of its partner in sit-pretty.ts.
 const down=[
@@ -69,24 +71,35 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
  </g>`);
  const bite=head.querySelector<SVGElement>('.bite')!,chin=bite.querySelector<SVGElement>('.chin')!,inside=bite.querySelector<SVGElement>('.inside')!;
 
+ let rig: ReturnType<typeof classicPose> | undefined;
  let lift=0, pitch=-9,frame=0,previous=-1;
+ let mouth=0, treatPhase=-1;
  function draw(t:number,angle:number,opening:number,flight:number){
-   if(t!==previous){
-     paths.forEach((paint,i)=>paint(i<4?smooth((t-.04)/.89):i>=11?smooth((t-.11)/.89):t));
-     far.setAttribute('transform','rotate('+6*t+' 693 685)');
-     near.setAttribute('transform','rotate('+7*t+' 801 674)');
-     previous=t;
-   }
-   const move='translate('+39*t+' '+(-42*t)+')';
-   collar.setAttribute('transform',move);
-   head.setAttribute('transform',move+' rotate('+angle+' 729 634)');
-   bite.style.display=opening>0?'':'none';
-   if(opening>0){
-     const turn=-opening*38;
-     chin.setAttribute('transform','rotate('+turn+' 694 591)');
-     const r=turn*Math.PI/180;
-     const x=694-57*Math.cos(r)+16*Math.sin(r),y=591-57*Math.sin(r)-16*Math.cos(r);
-     inside.setAttribute('d','M637 575Q644 566 660 580Q677 590 696 591Q'+(x+22)+' '+(y+4)+' '+x+' '+y+'Z');
+   mouth=opening;
+   treatPhase=flight;
+   const classic = getTheme()==='classic';
+   if (classic) rig ??= classicPose(head,treat);
+   rig?.select(classic);
+   if (classic) {
+     rig!.draw(t,angle,opening,stage.dataset.pose==='happy');
+   } else {
+     if(t!==previous){
+       paths.forEach((paint,i)=>paint(i<4?smooth((t-.04)/.89):i>=11?smooth((t-.11)/.89):t));
+       far.setAttribute('transform','rotate('+6*t+' 693 685)');
+       near.setAttribute('transform','rotate('+7*t+' 801 674)');
+       previous=t;
+     }
+     const move='translate('+39*t+' '+(-42*t)+')';
+     collar.setAttribute('transform',move);
+     head.setAttribute('transform',move+' rotate('+angle+' 729 634)');
+     bite.style.display=opening>0?'':'none';
+     if(opening>0){
+       const turn=-opening*38;
+       chin.setAttribute('transform','rotate('+turn+' 694 591)');
+       const r=turn*Math.PI/180;
+       const x=694-57*Math.cos(r)+16*Math.sin(r),y=591-57*Math.sin(r)-16*Math.cos(r);
+       inside.setAttribute('d','M637 575Q644 566 660 580Q677 590 696 591Q'+(x+22)+' '+(y+4)+' '+x+' '+y+'Z');
+     }
    }
    treat.style.display=flight<0?'none':'';
    if(flight>=0){
@@ -122,5 +135,5 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
    }
    animate(last);
  }
- return {play, dispose:()=>cancelAnimationFrame(frame)};
+ return {play, redraw:()=>draw(lift,pitch,mouth,treatPhase), dispose:()=>cancelAnimationFrame(frame)};
 }

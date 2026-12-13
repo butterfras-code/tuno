@@ -15,10 +15,10 @@ function luminance(rgb) {
   return .2126*r+.7152*g+.0722*b;
 }
 try {
-  for (const theme of ['sunny','under','wonderland']) {
+  for (const theme of ['sunny','under','wonderland','classic']) {
     const page = await browser.newPage({viewport:primaryViewports.find(p=>p.id==='chromebook').viewport,reducedMotion:'reduce'});
     page.setDefaultTimeout(6000);
-    // Keep the same prompt across the three review images.
+    // Keep the same prompt across the review images.
     await page.addInitScript(()=>{let seed=174; Math.random=()=>((seed=seed*16807%2147483647)/2147483647);});
     async function open(route) {
       const url = new URL(route,host.url);
@@ -44,7 +44,7 @@ try {
     await check('range','.endpoint-staff:visible');
     await startPractice(page);
     await check('practice','.practice-play .staff:visible');
-    if (theme==='wonderland') {
+    if (theme==='wonderland'||theme==='classic') {
       const key=page.locator('.answer-sharp.answer-unavailable:visible').first();
       const [ink,fill]=await key.evaluate(button=>[
         getComputedStyle(button).color,getComputedStyle(button.querySelector('.answer-bone path')).fill
@@ -54,7 +54,7 @@ try {
     }
     await open('/rhythm/');
     await check('counts','.passage .notation:visible');
-    if (theme==='wonderland') {
+    if (theme==='wonderland'||theme==='classic') {
       const [edge,paper]=await page.locator('.count-slot[aria-pressed=false]').first().evaluate(slot=>[
         getComputedStyle(slot).borderColor,getComputedStyle(slot.closest('.passage')).backgroundColor
       ]);

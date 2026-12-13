@@ -4,6 +4,7 @@ import { arcadeActivities, type ArcadeActivity } from '../shared/classroom/activ
 import { createAppFooter } from '../shared/ui/app-footer.ts';
 import './styles.css';
 import './yard.css';
+import './classic.css';
 import { illustrations } from '../official/site/scenes.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { el } from '../shared/ui/components.ts';
@@ -36,7 +37,14 @@ function launcherCard(name: string, subtitle: string, href: string, image: HTMLI
   const arrow = el('span', 'launcher-arrow', '→'); arrow.setAttribute('aria-hidden', 'true');
   const art = el('div','art'); art.append(image);
   if(!arcade) card.classList.add('story');
-  card.append(art, el('h2', '', name), el('p', '', subtitle), arrow);
+  const title = el('h2', '', name);
+  if (!arcade) {
+    const cue = el('span', 'classic-arrow');
+    cue.setAttribute('aria-hidden', 'true');
+    cue.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12H20M13 5l7 7-7 7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" fill="none"/></svg>';
+    title.append(cue);
+  }
+  card.append(art, title, el('p', '', subtitle), arrow);
   return card;
 }
 if (arcade) {

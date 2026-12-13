@@ -9,10 +9,11 @@ const host = await hostBuild();
 const browser = await ({chromium,firefox})[engine].launch();
 const output = 'dist/validation/drummer-' + engine;
 await mkdir(output,{recursive:true});
-try {
+async function check(theme) {
+  const prefix = theme === 'sunny' ? output+'/' : output+'/classic-';
   const viewport = primaryViewports.find(p=>p.id==='chromebook').viewport;
   const page = await browser.newPage({viewport,deviceScaleFactor:3,hasTouch:true});
-  await page.goto(new URL('/prototypes/rhythm-walk/?fixture=dense-sixteenths&theme=sunny',host.url).href);
+  await page.goto(new URL('/prototypes/rhythm-walk/?fixture=dense-sixteenths&theme='+theme,host.url).href);
   await page.getByRole('button',{name:'Perform',exact:true}).click();
   const pad = page.locator('.performance-surface .pad');
   const dog = pad.locator('.rhythm-drummer');
@@ -24,7 +25,8 @@ try {
       const animation = animate.apply(this,args);
       if (node.contains(this)) {
         animation.pause();
-        if (this.matches('.stick-up,.stick-down')) window.strokes.push(this.classList[0]);
+        if (this.matches('.stick-up,[data-part=left-wrist]')) window.strokes.push('stick-up');
+        if (this.matches('.stick-down,[data-part=right-wrist]')) window.strokes.push('stick-down');
       }
       return animation;
     };
@@ -38,7 +40,7 @@ try {
   await page.waitForTimeout(80);
   const box = await pad.boundingBox();
   const x = box.x + box.width/2, y = box.y + box.height/2;
-  await page.screenshot({path:output+'/playing.png'});
+  await page.screenshot({path:prefix+'playing.png'});
   for (const side of ['right','left']) {
     if (side==='right') {
       await page.keyboard.down('Space');
@@ -51,14 +53,15 @@ try {
         for (const a of node.getAnimations({subtree:true})) {
           if (a.currentTime !== 185) a.currentTime = time;
         }
-        const head = node.querySelector('.drumhead');
-        return [...node.querySelectorAll('.shaft ellipse')].map(tip=>{
-          const point = new DOMPoint(tip.cx.baseVal.value,0).matrixTransform(tip.getScreenCTM()).matrixTransform(head.getScreenCTM().inverse());
-          return Math.hypot(point.x/head.rx.baseVal.value,(point.y-head.cy.baseVal.value)/head.ry.baseVal.value);
+        const drawing = [...node.children].find(svg=>svg.getBoundingClientRect().width>0);
+        const head = drawing.querySelector('.drumhead');
+        return [...drawing.querySelectorAll('.shaft ellipse')].map(tip=>{
+          const point = new DOMPoint(tip.cx.baseVal.value,tip.cy.baseVal.value).matrixTransform(tip.getScreenCTM()).matrixTransform(head.getScreenCTM().inverse());
+          return Math.hypot((point.x-head.cx.baseVal.value)/head.rx.baseVal.value,(point.y-head.cy.baseVal.value)/head.ry.baseVal.value);
         });
       },t);
       if (t===50) assert.deepEqual(distances.map(d=>d<1),[side==='right',side==='left'],'only striking tip lands on drum');
-      if (t<185) await dog.screenshot({path:output+'/'+side+'-'+t+'.png'});
+      if (t<185) await dog.screenshot({path:prefix+side+'-'+t+'.png'});
     }
   }
   for (let i=0;i<8;i++) {
@@ -74,5 +77,10 @@ try {
   await page.getByRole('button',{name:'Stop',exact:true}).click();
   await page.getByRole('button',{name:'Counts',exact:true}).click();
   assert.equal(await page.locator('.brand .rhythm-drummer').evaluate(n=>n.getAnimations({subtree:true}).length),0);
-  console.log(engine,'alternation, contact, repeat suppression, reduced motion and cleanup passed');
+  await page.close();
+  console.log(engine,theme,'alternation, contact, repeat suppression, reduced motion and cleanup passed');
+}
+try {
+  await check('sunny');
+  await check('classic');
 } finally { await browser.close(); await host.close(); }

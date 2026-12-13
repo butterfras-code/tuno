@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" stroke-linecap="round" stroke-linejoin="round">
+  <title>Classic Uno · sit</title>
+  <ellipse cx="160" cy="284" rx="101" ry="11" fill="#48293a23" />
+  <g id="dog">
+    <g id="tail" data-pivot="194 256">
+      <path class="ink" d="M194 256 C274 263 300.942 199.244 299.942 177.331" fill="none" stroke="#1d1921" stroke-width="19" />
+      <path class="ink" d="M194 256 C274 263 300.942 199.244 299.942 177.331" fill="none" stroke="#302e32" stroke-width="14" />
+      <ellipse cx="299.942" cy="177.331" rx="5" ry="5" fill="#e6d7c5" />
+    </g>
+    <g id="haunches">
+      <g id="left-haunch">
+        <path d="M129 199 Q83 201 85 255 C59 261 65 285 91 283 L134 279Z" fill="#24212a" stroke="#1d1921" stroke-width="2.7" />
+        <path class="shade" d="M89 241Q91 214 109 211L99 233Z" fill="#413e43" />
+        <path class="ink" d="M81 277q0 -7 5 -9 M91 278q0 -7 5 -9" fill="none" stroke="#5e575f" stroke-width="2.5" />
+      </g>
+      <g transform="translate(320 0) scale(-1 1)">
+        <g id="right-haunch">
+          <path d="M129 199 Q83 201 85 255 C59 261 65 285 91 283 L134 279Z" fill="#24212a" stroke="#1d1921" stroke-width="2.7" />
+          <path class="shade" d="M89 241Q91 214 109 211L99 233Z" fill="#413e43" />
+          <path class="ink" d="M81 277q0 -7 5 -9 M91 278q0 -7 5 -9" fill="none" stroke="#5e575f" stroke-width="2.5" />
+        </g>
+      </g>
+    </g>
+    <g id="chest">
+      <path d="M114 152 C76 202 96 264 117 278 Q160 288 203 278 C226 259 246 202 206 152Z" fill="#302e32" stroke="#1d1921" stroke-width="2.7" />
+      <path class="shade" d="M93 211 Q96 245 128 248 Q199 261 228 214 Q225 260 202 277 Q160 287 118 277 Q91 251 93 211" fill="#24212a" />
+    </g>
+    <g id="neck" transform="translate(0 0)">
+      <g id="blaze">
+        <path d="M126 166 Q136 194 141 201 L146 199 Q146 214 159 228 L169 211 174 214 Q185 192 191 165Z" fill="#fff6e4" />
+        <path class="shade" d="M135 187L141 201L146 199L158 215L154 198Z" fill="#eadccb" />
+      </g>
+      <g id="collar">
+        <path d="M110 153 Q160 176 210 153 L213 169 Q165 192 107 169Z" fill="#db4a39" stroke="#1d1921" stroke-width="2.7" />
+        <path class="ink" d="M115 164 Q130 171 145 172" fill="none" stroke="#fc946d" stroke-width="2" />
+      </g>
+      <g id="tag" data-pivot="160 170">
+        <ellipse cx="160" cy="181" rx="10" ry="10" fill="#ffca63" stroke="#1d1921" stroke-width="2" />
+        <path class="ink" d="M157 180v3q3 4 6 0v-3" fill="none" stroke="#97552e" stroke-width="2" />
+        <path class="ink" d="M160 169v5" fill="none" stroke="#f7df99" stroke-width="2.8" />
+      </g>
+    </g>
+    <g id="head" data-pivot="160 145" transform="translate(0 0)rotate(4 160 145)">
+      <path d="M95 90 C99 58 130 44 160 51 C195 44 225 65 225 101 L229 126 Q220 155 191 163 Q160 180 127 163 Q88 146 92 120Z" fill="#302e32" stroke="#1d1921" stroke-width="2.7" />
+      <path class="shade" d="M109 76Q125 48 159 55Q186 50 202 69Q182 57 162 62Q137 56 109 76" fill="#413e43" />
+      <path class="shade" d="M95 112Q107 147 145 153L176 153Q207 146 226 115Q219 158 160 170Q101 159 95 112" fill="#24212a" />
+      <g id="folded-ears">
+        <g id="left-ear" data-pivot="111 75" transform="rotate(-4.32 111 75)">
+          <path d="M119 69 C102 47 86 57 70 75 Q60 83 66 100 C72 115 81 134 91 126 C102 118 106 86 119 69Z" fill="#24212a" stroke="#1d1921" stroke-width="2.7" />
+          <path class="shade" d="M69 88Q83 53 105 65 Q90 63 89 105 Q79 80 69 88" fill="#413e43" />
+          <path class="ink" d="M74 101Q78 117 86 120" fill="none" stroke="#514b55" stroke-width="2" />
+        </g>
+        <g transform="translate(320 0) scale(-1 1)">
+          <g id="right-ear" data-pivot="111 75" transform="rotate(5.32 111 75)">
+            <path d="M119 69 C102 47 86 57 70 75 Q60 83 66 100 C72 115 81 134 91 126 C102 118 106 86 119 69Z" fill="#24212a" stroke="#1d1921" stroke-width="2.7" />
+            <path class="shade" d="M69 88Q83 53 105 65 Q90 63 89 105 Q79 80 69 88" fill="#413e43" />
+            <path class="ink" d="M74 101Q78 117 86 120" fill="none" stroke="#514b55" stroke-width="2" />
+          </g>
+        </g>
+      </g>
+      <g id="eyes" data-pivot="160 105">
+        <path class="ink" d="M111 87Q119 77 134 78" fill="none" stroke="#806c60" stroke-width="5.8" />
+        <g id="left-eye" data-pivot="0 0" transform="translate(128 104) scale(1 1)">
+          <ellipse cx="0" cy="0" rx="13" ry="15" fill="#aa6330" stroke="#1d1921" stroke-width="3" />
+          <path class="shade" d="M-11 4Q0 15 11 4Q2 22 -11 4" fill="#fbb751" />
+          <ellipse cx="1" cy="-2" rx="8.9" ry="11" fill="#21181a" />
+          <ellipse cx="4" cy="-7" rx="3.5" ry="3.5" fill="#fff" />
+          <ellipse cx="-3" cy="2" rx="1.45" ry="1.45" fill="#fff6e4" />
+          <path class="ink" d="M-14 -2Q-7 -21 10 -11" fill="none" stroke="#1d1921" stroke-width="3" />
+        </g>
+        <g transform="translate(320 0) scale(-1 1)">
+          <path class="ink" d="M111 87Q119 77 134 78" fill="none" stroke="#806c60" stroke-width="5.8" />
+          <g id="right-eye" data-pivot="0 0" transform="translate(128 104) scale(1 1)">
+            <ellipse cx="0" cy="0" rx="13" ry="15" fill="#aa6330" stroke="#1d1921" stroke-width="3" />
+            <path class="shade" d="M-11 4Q0 15 11 4Q2 22 -11 4" fill="#fbb751" />
+            <ellipse cx="1" cy="-2" rx="8.9" ry="11" fill="#21181a" />
+            <ellipse cx="4" cy="-7" rx="3.5" ry="3.5" fill="#fff" />
+            <ellipse cx="-3" cy="2" rx="1.45" ry="1.45" fill="#fff6e4" />
+            <path class="ink" d="M-14 -2Q-7 -21 10 -11" fill="none" stroke="#1d1921" stroke-width="3" />
+          </g>
+        </g>
+      </g>
+      <g id="jaw" data-pivot="160 145">
+        <path d="M132 141 Q160 178 188 141 Q157 134 132 141Z" fill="#26151e" stroke="#1d1921" stroke-width="2" />
+        <g id="tongue" transform="translate(160 150) scale(1 0)">
+          <path d="M-13 8Q-10 3 0 6Q13 3 13 9 C13 30 -14 31 -13 8Z" fill="#f1847b" stroke="#1d1921" stroke-width="2" />
+          <path class="ink" d="M0 7v6" fill="none" stroke="#ac4953" stroke-width="1.6" />
+        </g>
+      </g>
+      <g id="muzzle" data-pivot="160 130" transform="translate(0 0)">
+        <path d="M127 139 Q136 127 144 115 Q159 104 176 115 Q184 127 193 139 Q187 159 160 150 Q135 161 127 139Z" fill="#786b65" stroke="#1d1921" stroke-width="2.2" />
+        <path class="shade" d="M140 125Q157 102 179 123Q155 117 140 125" fill="#95857a" />
+        <path class="ink" d="M160 136v11 M133 142 Q143 158 160 147 Q178 158 187 142" fill="none" stroke="#1d1921" stroke-width="2.8" />
+        <path d="M142 125 C142 116 178 116 178 125 Q176 136 160 139 Q145 136 142 125" fill="#18161c" stroke="#1d1921" stroke-width="1" />
+        <path class="ink" d="M150 123q6-2 13-1" fill="none" stroke="#716b72" stroke-width="2.7" />
+        <ellipse cx="141" cy="138" rx="1.45" ry="1.45" fill="#1d1921" />
+        <ellipse cx="147" cy="141" rx="1.35" ry="1.35" fill="#1d1921" />
+        <g transform="translate(320 0) scale(-1 1)">
+          <ellipse cx="141" cy="138" rx="1.45" ry="1.45" fill="#1d1921" />
+          <ellipse cx="147" cy="141" rx="1.35" ry="1.35" fill="#1d1921" />
+        </g>
+      </g>
+    </g>
+    <g id="forelegs">
+      <g id="left-arm" data-pivot="113 191">
+        <path d="M113 191 Q105 222 118 267 L144 273 Q142 246 145 215" fill="#413e43" stroke="#1d1921" stroke-width="2.7" />
+        <path class="shade" d="M112 223 Q113 251 117 263 L122 262 Q116 246 112 223" fill="#524e51" />
+        <g id="left-paw" data-pivot="0 0" transform="translate(130 267)rotate(0 0 0)">
+          <path d="M-17 -6C-24 -1 -28 15 -16 19Q-11 22 -5 20Q2 24 9 20Q24 20 19 5Q17 -3 12 -6" fill="#413e43" stroke="#1d1921" stroke-width="2.7" />
+          <path class="ink" d="M-10 20q-2-6 1-10M5 20q3-6 0-10" fill="none" stroke="#1d1921" stroke-width="2.3" />
+          <path class="shade" d="M-20 5Q-14 -4 -5 -2Q-16 2 -20 5" fill="#625d65" />
+          <g transform="scale(0)">
+            <ellipse cx="-1" cy="0" rx="9" ry="6" fill="#aa8880" />
+            <ellipse cx="-12" cy="11" rx="3.2" ry="4" fill="#cfaba1" />
+            <ellipse cx="-2" cy="11" rx="3.2" ry="4" fill="#cfaba1" />
+            <ellipse cx="9" cy="11" rx="3.2" ry="4" fill="#cfaba1" />
+          </g>
+        </g>
+      </g>
+      <g transform="translate(320 0) scale(-1 1)">
+        <g id="right-arm" data-pivot="113 191">
+          <path d="M113 191 Q105 222 118 267 L144 273 Q142 246 145 215" fill="#413e43" stroke="#1d1921" stroke-width="2.7" />
+          <path class="shade" d="M112 223 Q113 251 117 263 L122 262 Q116 246 112 223" fill="#524e51" />
+          <g id="right-paw" data-pivot="0 0" transform="translate(130 267)rotate(0 0 0)">
+            <path d="M-17 -6C-24 -1 -28 15 -16 19Q-11 22 -5 20Q2 24 9 20Q24 20 19 5Q17 -3 12 -6" fill="#413e43" stroke="#1d1921" stroke-width="2.7" />
+            <path class="ink" d="M-10 20q-2-6 1-10M5 20q3-6 0-10" fill="none" stroke="#1d1921" stroke-width="2.3" />
+            <path class="shade" d="M-20 5Q-14 -4 -5 -2Q-16 2 -20 5" fill="#625d65" />
+            <g transform="scale(0)">
+              <ellipse cx="-1" cy="0" rx="9" ry="6" fill="#aa8880" />
+              <ellipse cx="-12" cy="11" rx="3.2" ry="4" fill="#cfaba1" />
+              <ellipse cx="-2" cy="11" rx="3.2" ry="4" fill="#cfaba1" />
+              <ellipse cx="9" cy="11" rx="3.2" ry="4" fill="#cfaba1" />
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
