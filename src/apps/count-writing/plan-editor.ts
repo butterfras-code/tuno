@@ -27,12 +27,23 @@ export function initialCountPosition(plan: CountingPlan, answer: CountingAnswer)
   return plan.counts.find(count => !answer.counts[count.id]) ?? plan.counts[0];
 }
 
+/** A held Enter on a palette button can keep repeating after focus moves. */
+export function bindCountingAction(action: HTMLButtonElement, back: () => void) {
+  action.addEventListener('keydown', event => {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+    if (event.key === 'ArrowLeft' && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+      event.preventDefault();
+      back();
+    }
+  });
+}
+
 /** Each bar is a view of the same passage plan/answer. No measure-local answers. */
 export function createPlanEditor(source: RhythmMeasure, measureIndex: number, options: {
   plan: CountingPlan; answer: () => CountingAnswer; result: () => CountingEvaluation | null; checked?: () => CountingAnswer | null;
   change: (answer: CountingAnswer) => void; palette: HTMLElement; activated: () => void;
   hidden: () => boolean; check: () => void; navigate: (id: CountId, delta: number) => void;
-  classroom?: boolean;
+  classroom?: boolean; action?: HTMLButtonElement;
   reveal: (target: HTMLElement) => void;
 }) {
   const plan = options.plan, prefs = plan.preferences;
@@ -73,8 +84,30 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
   function commit(token: CountToken) {
     if (!selected || options.hidden() || (options.classroom && !tokens.includes(token))) return;
     active = true; options.activated();
+    const fillingBlank = !options.answer().counts[selected];
     buffer.clear(); options.change(enterToken(plan, options.answer(), selected, token));
-    options.navigate(selected, 1);
+    advance(selected, fillingBlank);
+  }
+  function advance(id: CountId, fillingBlank = false) {
+    const atEnd = id === plan.counts.at(-1)?.id;
+    // Keep ordinary corrections sequential. Filling the last blank can happen
+    // anywhere, and doesn't imply that tokens or unit markings are correct.
+    if (atEnd || fillingBlank) {
+      const answer = options.answer();
+      const blank = plan.counts.find(count => !answer.counts[count.id]);
+      if (atEnd && blank) return options.navigate(blank.id, 0);
+      const action = options.action;
+      if (!blank && action && !action.disabled) {
+        suspend();
+        options.palette.onkeydown = null;
+        const prompt = el('p', 'palette-context count-ready', `Choose ${action.textContent} or select a count to edit.`);
+        prompt.setAttribute('role', 'status');
+        options.palette.querySelector('.palette-context')?.replaceWith(prompt);
+        action.focus();
+        return;
+      }
+    }
+    options.navigate(id, 1);
   }
   function toggle(control: keyof UnitAnswer) {
     buffer.clear();
@@ -85,9 +118,15 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
   function key(event: KeyboardEvent) {
     if (options.hidden() || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.key.toLowerCase() === 'r' || event.key.toLowerCase() === 'c') { event.preventDefault(); buffer.clear(); if (!event.repeat) toggle(event.key.toLowerCase() === 'r' ? 'restMarked' : 'durationIndicated'); return; }
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); buffer.clear(); if (selected) options.navigate(selected, event.key === 'ArrowLeft' ? -1 : 1); return; }
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault(); buffer.clear();
+      if (!selected) return;
+      if (event.key === 'ArrowRight') advance(selected);
+      else options.navigate(selected, -1);
+      return;
+    }
     if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); buffer.clear(); const c = event.key === 'Home' ? counts[0] : counts.at(-1); if (c) focusPosition(c.id); return; }
-    if (event.key === 'Enter') { event.preventDefault(); if (!options.classroom) options.check(); return; }
+    if (event.key === 'Enter') { event.preventDefault(); if (!event.repeat && !options.classroom) options.check(); return; }
     if (event.key === 'Escape') { event.preventDefault(); buffer.clear(); suspend(); return; }
     if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); if (buffer.active()) buffer.clear(); else if (selected) options.change(enterToken(plan, options.answer(), selected, '')); return; }
     if (prefs.vocabulary === 'syllables' && event.key === 't') { event.preventDefault(); buffer.key('t'); status.textContent = 'Type a or e to complete ta or te.'; return; }
@@ -233,5 +272,5 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
   });
   layoutObserver.observe(measure);
   refresh();
-  return { card, refresh, focusPosition, erase, focus: (last = false) => { const c = last ? counts.at(-1) : counts[0]; if (c) focusPosition(c.id); }, suspend, resume: refresh, destroy: () => { layoutObserver.disconnect(); card.remove(); } };
+  return { card, refresh, focusPosition, refocus: () => { if (selected) focusPosition(selected); }, erase, focus: (last = false) => { const c = last ? counts.at(-1) : counts[0]; if (c) focusPosition(c.id); }, suspend, resume: refresh, destroy: () => { layoutObserver.disconnect(); card.remove(); } };
 }

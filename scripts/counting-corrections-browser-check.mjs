@@ -18,6 +18,11 @@ try {
     const slots=page.locator('.count-slot'), totals=page.locator('.counting-totals');
     const shot=async name=>{await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`${output}/${width}-${name}.png`,fullPage:true});};
     assert.equal(await slots.first().evaluate(el=>el===document.activeElement),true,'Practice load selects the first count');
+    assert(await slots.evaluateAll(([selected, other]) => {
+      const active = getComputedStyle(selected), idle = getComputedStyle(other);
+      return active.outlineStyle === 'solid' && active.backgroundColor === idle.backgroundColor &&
+        active.color === idle.color && active.borderColor === idle.borderColor;
+    }), 'Selection uses an outline without changing the count fill, text or border');
     await page.getByRole('link',{name:'Settings',exact:true}).click();
     await page.getByRole('link',{name:'Practice',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('.count-slot')===document.activeElement);
@@ -86,6 +91,11 @@ try {
     const target = await page.evaluate(()=>{const s=document.querySelector('.passage-scroll').getBoundingClientRect(),a=document.activeElement.getBoundingClientRect();return {inside:a.left>=s.left-1&&a.right<=s.right+1,active:document.activeElement.matches('.count-slot')};});
     assert.deepEqual(target,{inside:true,active:true});
     for (const [i,key] of ['1','2','3','4','&'].entries()) {await slots.nth(i).focus();await page.keyboard.press(key);}
+    const again = page.getByRole('button',{name:'Check Again',exact:true});
+    assert(await again.evaluate(b => b === document.activeElement));
+    assert.equal(await page.locator('.count-slot[aria-pressed=true]').count(),0);
+    await page.keyboard.press('ArrowLeft');
+    assert(await slots.last().evaluate(b => b === document.activeElement));
     await slots.nth(0).focus(); await page.keyboard.press('r'); await page.keyboard.press('c');
     assert.equal(await totals.textContent(),'5 of 10 correct 50%');
     const checkedExercise = await page.locator('.passage').getAttribute('data-exercise-id');
@@ -104,6 +114,8 @@ try {
     await page.getByRole('button',{name:'Counts',exact:true}).click();
     await page.getByRole('button',{name:'Check Again',exact:true}).click();
     assert.equal(await totals.textContent(),'9 of 10 correct 90%');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'),checkedExercise,'Enter keeps incorrect work in review');
     await page.getByRole('button',{name:'Fix last count'}).click();
     assert(await slots.last().evaluate(n=>n===document.activeElement));
     await page.getByRole('button',{name:'Feedback',exact:true}).click();
@@ -121,7 +133,14 @@ try {
     for (const panel of ['Perform','Counts']) await page.getByRole('button',{name:panel,exact:true}).click();
     assert.equal(await totals.textContent(),'10 of 10 correct 100%');
     assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'),identity);
-    await page.getByRole('button',{name:'Next Exercise',exact:true}).click();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'),identity,'Holding Enter stops at feedback');
+    assert.equal(await totals.textContent(),'10 of 10 correct 100%');
+    await page.keyboard.press('Enter');
+    assert(await slots.first().evaluate(b => b === document.activeElement && b.getAttribute('aria-pressed') === 'true'),
+      'A fresh Enter after perfect feedback starts at the first count');
     assert.equal(await totals.textContent(),'Not yet checked');
     assert.notEqual(await page.locator('.passage').getAttribute('data-exercise-id'),identity);
     await page.locator('[data-counting-preference="restAppearance"][value="slashes"]').evaluate(el => { el.checked=true; el.dispatchEvent(new Event('change',{bubbles:true})); });
@@ -157,6 +176,55 @@ try {
     assert.equal(await slots.last().getAttribute('data-duration'),'edited');
     await page.getByRole('button',{name:'Check Again',exact:true}).click();
     assert.equal(await slots.last().getAttribute('data-duration'),null);
+    if (width >= 1024) {
+      await page.goto(new URL('/rhythm/?fixture=half-rest',host.url).href);
+      const controls = page.locator('.plan-token-palette button, .plan-unit-controls button, .write-actions button');
+      assert(await controls.evaluateAll(nodes => nodes.length > 0 && nodes.every(node => {
+        const box = node.getBoundingClientRect();
+        return box.width >= 56 && box.height >= 52 && box.bottom <= innerHeight;
+      })), 'Desktop count, edit and check targets fit');
+      for (const symbol of ['1','2','3','4','+']) {
+        await page.getByRole('button',{name:'Enter '+symbol,exact:true}).click();
+      }
+      assert.equal(await page.evaluate(() => scrollY),0);
+      assert(await page.getByRole('button',{name:'Check',exact:true}).evaluate(b => b === document.activeElement));
+      await page.keyboard.press('ArrowLeft');
+      assert(await slots.last().evaluate(b => b === document.activeElement));
+    }
+    // Complete a connected rest by touch, leaving the first position blank.
+    await page.goto(new URL('/rhythm/?fixture=all-rests',host.url).href);
+    await slots.nth(1).tap();
+    const token = page.getByRole('button',{name:'Enter 1',exact:true});
+    await token.tap();
+    await page.locator('[data-unit-control=restMarked]').tap();
+    await page.locator('[data-unit-control=durationIndicated]').tap();
+    await token.tap(); await token.tap();
+    assert(await slots.first().evaluate(b => b === document.activeElement));
+    await token.focus();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    const check = page.getByRole('button',{name:'Check',exact:true});
+    assert(await check.evaluate(b => b === document.activeElement));
+    assert.equal(await totals.textContent(),'Not yet checked');
+    // Check cancellation without actually navigating away from the exercise.
+    for (const modifier of ['altKey','metaKey','ctrlKey','shiftKey']) {
+      const untouched = await check.evaluate((button, modifier) => {
+        const event = new KeyboardEvent('keydown', {key:'ArrowLeft', bubbles:true, cancelable:true, [modifier]:true});
+        return button.dispatchEvent(event) && document.activeElement === button;
+      }, modifier);
+      assert(untouched, modifier + ' + ArrowLeft stays available to the browser');
+    }
+    await page.keyboard.press('ArrowLeft');
+    assert(await slots.first().evaluate(b => b === document.activeElement));
+    await slots.last().tap();
+    for (const control of ['restMarked','durationIndicated']) {
+      assert.equal(await page.locator('[data-unit-control='+control+']').getAttribute('aria-pressed'),'true');
+    }
+    await token.tap();
+    assert(await check.evaluate(b => b === document.activeElement));
+    await page.keyboard.press('Enter');
+    assert(await page.locator('.feedback-snapshot').isVisible());
     assert.deepEqual(errors,[]); report.widths.push(width);await context.close();
   }
   report.passed=true;

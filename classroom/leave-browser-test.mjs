@@ -42,7 +42,13 @@ try {
   const slots = student.locator('.count-slot');
   await slots.first().click();
   const count = await slots.count();
-  for (let i=0; i<count; i++) await student.keyboard.press('1');
+  await slots.nth(1).click();
+  for (let i=1; i<count; i++) await student.keyboard.press('1');
+  assert(await slots.first().evaluate(b => b === document.activeElement));
+  await student.getByRole('button',{name:'Enter 1',exact:true}).focus();
+  await student.keyboard.down('Enter');
+  await student.keyboard.down('Enter');
+  await student.keyboard.up('Enter');
   const submit = button(student,'Submit');
   assert(await submit.evaluate(b => b === document.activeElement));
   assert.equal(await student.locator('.count-slot[aria-pressed=true]').count(),0);
@@ -52,6 +58,11 @@ try {
     await student.screenshot({path:output+'/'+profile.id+'.png'});
     assert(await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),profile.id);
   }
+  await student.keyboard.press('ArrowLeft');
+  assert(await slots.first().evaluate(b => b === document.activeElement));
+  await slots.last().click();
+  await student.keyboard.press('1');
+  assert(await submit.evaluate(b => b === document.activeElement));
   await student.keyboard.press('ArrowLeft');
   assert(await slots.last().evaluate(b => b === document.activeElement));
   await student.keyboard.press('1');

@@ -1,3 +1,4 @@
+import { bindCountingAction } from '../count-writing/plan-editor.ts';
 import { names as brandNames } from '../../shared/brand/names.ts';
 import { confirmClassAction, joinActions, leaveClassButton } from '../../shared/classroom/dialog.ts';
 import { setClassActivity } from '../../shared/classroom/suite.ts';
@@ -173,12 +174,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
     },
     true,
   );
-  submit.addEventListener('keydown', event => {
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      score?.focusLast();
-    }
-  });
+  bindCountingAction(submit, () => score?.refocus());
   const prepared = el('section', 'class-prepared');
   const preparedScore = el('div');
   const previewKey = key + 'preview';

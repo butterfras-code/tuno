@@ -33,7 +33,7 @@ import { createHelpPage } from './help.ts';
 import type { AttemptRecord } from './capture.ts';
 import { timingTimelines, renderTimingTimeline } from './timeline.ts';
 import { evaluateAttempt } from './evaluation.ts';
-import { initialCountPosition, createPlanEditor } from '../count-writing/plan-editor.ts';
+import { bindCountingAction, initialCountPosition, createPlanEditor } from '../count-writing/plan-editor.ts';
 import { evaluateAnswer as evaluateCountingAnswer, initializeAnswer } from '../../music/counting/answer.ts';
 import { createPreferenceSession } from './counting-session.ts';
 import { createSettingsPage } from './shared/settings.ts';
@@ -172,6 +172,15 @@ const feedbackButton = button('Feedback', () => showFeedback());
 feedbackButton.addEventListener('pointerdown', event => { if (event.button === 0) event.preventDefault(); });
 feedbackSnapshot.id = 'feedback-panel'; feedbackSnapshot.tabIndex = -1;
 feedbackButton.setAttribute('aria-controls', feedbackSnapshot.id);
+feedbackSnapshot.addEventListener('keydown', event => {
+  // Only a fresh Enter on the feedback panel can advance. Leave its controls alone.
+  if (event.target !== feedbackSnapshot || event.key !== 'Enter' || event.repeat ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const advance = feedbackSnapshot.querySelector<HTMLButtonElement>('.feedback-action[aria-keyshortcuts="Enter"]');
+  if (!advance) return;
+  event.preventDefault();
+  advance.click();
+});
 panelSelector.append(countsButton, performButton, feedbackButton);
 const interactionBody = el('div', 'interaction-body');
 const countPalette = el('section', 'count-palette-host'); countPalette.id = 'count-palette'; countPalette.setAttribute('aria-label', 'Counting input palette');
@@ -236,6 +245,8 @@ function refreshCounting() {
   performance.refreshFeedback();
 }
 const check = button('Check', evaluateAnswer, true);
+const activeEditor = () => editors.find(editor => editor.card.classList.contains('active-count-measure'));
+bindCountingAction(check, () => activeEditor()?.refocus());
 function newExercise(returnToPractice = false) {
   migratedCounting = false;
   const issue = generationIssue(generation);
@@ -249,7 +260,7 @@ function newExercise(returnToPractice = false) {
   if (returnToPractice) location.hash = '#practice';
 }
 const next = button('Next Exercise', () => newExercise(Boolean(practiceView.hidden)), true);
-const erase = button('Erase', () => editors.find(editor => editor.card.classList.contains('active-count-measure'))?.erase());
+const erase = button('Erase', () => activeEditor()?.erase());
 const reset = button('Erase All', () => { activity.countingAnswer = initializeAnswer(activity.countingPlan); refreshCounting(); focusCounts(); });
 const eraseActions = el('div', 'count-erase-actions'); eraseActions.append(erase, reset);
 actions.append(check, eraseActions);
@@ -367,7 +378,7 @@ function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPe
       hidden: () => Boolean(practiceView.hidden) || responsePanel === 'perform' || performing || feedbackOpen,
       reveal: target => workspace.reveal(target),
       change: answer => { if (practiceView.dataset.phase === 'review') practiceView.dataset.phase = 'input'; activity.countingAnswer = answer; refreshCounting(); },
-      check: evaluateAnswer,
+      check: evaluateAnswer, action: check,
       navigate: (id, delta) => {
         const counts = activity.countingPlan.counts, target = counts[counts.findIndex(c => c.id === id) + delta];
         if (target) editors[target.measure]!.focusPosition(target.id);
