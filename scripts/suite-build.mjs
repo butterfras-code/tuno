@@ -1,7 +1,7 @@
 import { brandDefines, brandPlugins, community, names as labels } from './brand.mjs';
 import { browserBanner } from './browser-notices.mjs';
 import * as esbuild from 'esbuild';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { cp, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 const out = new URL('../dist/hosted/', import.meta.url);
 let launcherContext;
@@ -24,6 +24,9 @@ async function writeLauncher(dev, sourceUrl) {
 
 /** Static directory entries work on Pages, ordinary hosts, refresh and bookmarks. */
 export async function buildSuite(dev, sourceUrl) {
+  if (!community) {
+    await cp(new URL('../src/official/coloring/pdf/', import.meta.url), new URL('coloring/', out), { recursive: true });
+  }
   const options = { entryPoints: ['src/site/main.ts'], bundle: true, outfile: new URL('launcher.js', out).pathname,
     loader: { '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' }, format: 'iife', target: 'es2022', minify: !dev,
     banner: browserBanner,

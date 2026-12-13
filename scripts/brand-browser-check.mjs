@@ -25,6 +25,20 @@ try {
     scenes.add(await page.locator('.launcher-card img').first().getAttribute('src'));
   }
   assert.equal(scenes.size, community ? 1 : 3);
+  const coloring = page.getByRole('button', { name: 'Coloring pages' });
+  assert.equal(await coloring.count(), community ? 0 : 1);
+  const pdfs = [...host.files.keys()].filter(name => name.startsWith('coloring/')).sort();
+  assert.deepEqual(pdfs, community ? [] : ['packet', 'percy', 'squirrel', 'uno'].map(name => 'coloring/' + name + '.pdf'));
+  if (!community) {
+    await coloring.click();
+    const links = page.getByRole('dialog').getByRole('link');
+    assert.deepEqual(await links.evaluateAll(nodes => nodes.map(link => link.pathname.slice(1)).sort()), pdfs);
+    for (const link of await links.all()) {
+      const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+      assert.equal(await download.failure(), null);
+    }
+    await page.keyboard.press('Escape');
+  }
   await page.getByRole('button', { name: 'About', exact: true }).click();
   const source = await page.getByRole('link', { name: 'Source code for this version' }).getAttribute('href');
   if (community) assert.match(source, /^\/source(?:-[a-f0-9]{40})?\.zip$/);

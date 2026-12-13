@@ -85,5 +85,5 @@ export function createInformationControls(app: AppIdentity = tuno) {
   const footerNavigation = el('nav', 'information-navigation');
   footerNavigation.setAttribute('aria-label', 'Information and installation');
   footerNavigation.append(createInstallControl(app), about('About'), ...(uno ? [uno('Uno')] : []), tips('Tech tips'), privacy('Privacy'), ...(community ? [] : [createFeedbackLink()]));
-  return { footerNavigation, dialogs };
+  return { footerNavigation, dialogs, createDialog };
 }

@@ -93,3 +93,9 @@ Rebuild with `npm ci` and `npm run build:official` using the pinned Node version
 1. Justin and contributors should confirm chain of title, third-party permissions, publication history and which identifiers actually indicate source. Review possible conflicting names and jurisdictions with counsel.
 2. Counsel should assess derivation, independent distribution versus a combined work, source obligations for embedded or generated artwork, and any proposed terms for delivery, caching and redistribution.
 3. Engineering should verify editable sources and build instructions, independent hosting, notice coverage and equal functionality using the [migration plan](../architecture/branding.md). Record review outcomes per family before changing terms.
+
+## Printable coloring pages
+
+[Editable drawings, digital proof and export instructions](../../src/official/coloring/README.md) for #150. The maintainer specified the characters, identifying features, low-ink treatment, name line, paw, wordmark, footer and optional note hunt. Codex adapted selected paths from the shipped [welcome pose](../../src/official/assets/character/uno-welcome.svg), [Percy begging](../../src/official/assets/yard-pack/percy-beg.svg) and [Eyes Up squirrel](../../src/official/assets/eyes-up-squirrel.svg). The [snare scene](../../src/official/shared/ui/drummer.ts) informed Uno’s pose. Codex composed the outline scenes, redrew details including the paws and drum, placed the notes, wrote prompts and generated the PDFs and contact sheet. No external artwork or private photos were used.
+
+The PDFs embed subsets of the bundled [Nunito](../../src/assets/fonts/nunito-OFL.txt) at fixed weights. The drawings and exports follow the existing GPL-3.0-only grant. Earlier character references and authorship retain the uncertainties above. No separate clearance or new license is claimed. Only the official edition offers these downloads.

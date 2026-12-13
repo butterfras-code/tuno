@@ -1,4 +1,4 @@
-import { names as brandNames } from '../shared/brand/names.ts';
+import { community, names as brandNames, companionNames } from '../shared/brand/names.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { arcadeActivities, type ArcadeActivity } from '../shared/classroom/activities.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
@@ -74,7 +74,24 @@ if (!arcade && !activeRoom()) {
 main.append(cards);
 mountLandscape(brand.parentElement === main ? brand : brand.parentElement!);
 const status = el('div');
-const footer = createAppFooter({ status });
+function coloringPages() {
+  const resources = [el('p', '', 'Download a PDF and print in black and white on US Letter paper.')];
+  for (const [file, title] of [
+    ['packet', 'All three pages'],
+    ['uno', brandNames.character + ' on drums'],
+    ['percy', companionNames.Percy + ' in the yard'],
+    ['squirrel', 'The squirrel’s secret'],
+  ] as const) {
+    const link = el('a', 'control', title);
+    link.href = '/coloring/' + file + '.pdf';
+    link.download = '';
+    const row = el('p');
+    row.append(link);
+    resources.push(row);
+  }
+  return resources;
+}
+const footer = createAppFooter({ status, coloringPages: community || arcade ? undefined : coloringPages() });
 main.append(footer);
 prepareSuiteOffline(status);
 
