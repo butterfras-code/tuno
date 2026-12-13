@@ -319,7 +319,12 @@ g[data-counting-feedback=edited] { outline-color:var(--music-pending) }
   #editor .correction-brief { display:inline }
   #editor .palette-context:has(+ .count-correction-context:not([hidden])) .palette-keyboard-hint { display:none }
   #editor .editing-counts .count-palette-host:has(.count-correction-context:not([hidden])) > :is(.palette-context,.count-correction-context) {
-    flex-basis:auto; line-height:1.2; font-size:13px; min-height:0
+    flex-basis:auto; line-height:1.2; font-size:13px; min-height:0;
+    /* Keep the brief correction beside the position, leaving the next row
+       for the full set of keys and unit controls on short laptops. */
+    @media (min-width:981px) {
+      &.count-correction-context { flex:1 0 65% }
+    }
   }
 }
 

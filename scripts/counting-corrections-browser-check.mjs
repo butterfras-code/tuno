@@ -162,6 +162,21 @@ try {
     assert.equal(await slots.last().getAttribute('data-duration'),'edited');
     await page.getByRole('button',{name:'Check Again',exact:true}).click();
     assert.equal(await slots.last().getAttribute('data-duration'),null);
+    if (width >= 1024) {
+      await page.goto(new URL('/rhythm/?fixture=half-rest',host.url).href);
+      const controls = page.locator('.plan-token-palette button, .plan-unit-controls button, .write-actions button');
+      assert(await controls.evaluateAll(nodes => nodes.length > 0 && nodes.every(node => {
+        const box = node.getBoundingClientRect();
+        return box.width >= 56 && box.height >= 52 && box.bottom <= innerHeight;
+      })), 'Desktop count, edit and check targets fit');
+      for (const symbol of ['1','2','3','4','+']) {
+        await page.getByRole('button',{name:'Enter '+symbol,exact:true}).click();
+      }
+      assert.equal(await page.evaluate(() => scrollY),0);
+      assert(await page.getByRole('button',{name:'Check',exact:true}).evaluate(b => b === document.activeElement));
+      await page.keyboard.press('ArrowLeft');
+      assert(await slots.last().evaluate(b => b === document.activeElement));
+    }
     // Complete a connected rest by touch, leaving the first position blank.
     await page.goto(new URL('/rhythm/?fixture=all-rests',host.url).href);
     await slots.nth(1).tap();

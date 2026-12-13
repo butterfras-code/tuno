@@ -989,3 +989,26 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
 }
 
 .rhythm-app .plan-unit-controls button.control[aria-pressed='true']:not(:disabled) { background: var(--color-teal); color: var(--color-surface); outline: 2px solid var(--color-teal); }
+
+/* Leave notation geometry alone. Give repeated mouse entry more room in
+   both palettes, keeping the unit tools on the same row on short laptops. */
+@media (min-width: 981px) {
+  .class-room[data-role='student'] .count-palette:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+  }
+  .class-room[data-role='student'] .count-palette > p { flex-basis: 100%; margin: 0; }
+  .rhythm-app :is(.plan-token-palette, .plan-unit-controls, .count-erase-actions, .class-student-actions .class-controls) {
+    gap: 10px;
+    margin-block: 0;
+  }
+  .rhythm-app :is(.plan-token-palette, .plan-unit-controls, .write-actions, .class-student-actions) button.control {
+    min-width: clamp(56px, 4.5vw, 68px);
+    min-height: clamp(52px, 6vh, 60px);
+    padding-inline: 16px;
+    font-size: 16px;
+  }
+  .rhythm-app .plan-token-palette button.control { font-size: 20px; }
+}
