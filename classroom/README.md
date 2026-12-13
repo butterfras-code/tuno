@@ -77,16 +77,18 @@ node classroom/rhythm-craft-browser-test.mjs
 node classroom/teacher-ux-browser-test.mjs
 node classroom/projector-lobby-browser-test.mjs
 node classroom/teacher-clarity-browser-test.mjs
+node classroom/teacher-back-browser-test.mjs
 node classroom/doghouse-browser-test.mjs
 node classroom/waiting-practice-browser-test.mjs
 ```
 
-The teacher UX and clarity checks also support Firefox:
+The teacher UX, clarity and Back checks also support Firefox.
 
 ```sh
 npx playwright install firefox
 TUNO_BROWSER=firefox node classroom/teacher-ux-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-clarity-browser-test.mjs
+TUNO_BROWSER=firefox node classroom/teacher-back-browser-test.mjs
 ```
 
 Run the relevant rehearsals for the changed flow. These scripts default to Chromium and use an already-running classroom server; they are separate from root `npm run check`, `npm run test:browser` and `npm run verify`. Root browser checks cover solo games and static suite behavior, not the live Worker integration.
@@ -102,6 +104,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `rhythm-craft-browser-test.mjs` | Live and independent Rhythm Craft launches, assigned entry, scores and viewport profiles | `dist/validation/rhythm-craft-classroom/` |
 | `teacher-ux-browser-test.mjs` | Teaching intent, local/projector demos, permissions, pause, 24 seats and layouts | `screenshots/teacher-ux-<engine>/` |
 | `projector-lobby-browser-test.mjs` | Projector Appearance, room continuity, code clearance and all themes across 12 profiles | `dist/validation/projector-lobby-<engine>/` |
+| `teacher-back-browser-test.mjs` | Setup Back, browser history, home and live controls through an open and closed Uno234 round, student work, projector continuity and explicit room end | None |
 | `teacher-clarity-browser-test.mjs` | Navigation, delayed range loading, launch readiness, reconnect and private preview | `screenshots/teacher-clarity-<engine>/` (or `TUNO_EVIDENCE_DIR`) |
 | `roster-browser-test.mjs` | Teacher removal, cancellation, shared tabs, offline recovery, stale credentials, projection privacy and rejoin | `dist/validation/class-roster/` |
 | `leave-browser-test.mjs` | Student exit, shared tabs, fresh rejoin, relay handoff and Uno234 Submit focus in Holiday Max | `dist/validation/class-leave/` |
