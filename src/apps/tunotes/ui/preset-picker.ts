@@ -3,7 +3,7 @@ import { renderRangeStaff } from './staff.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
-import { clefs, instruments, stringInstruments, vocalRanges, presets } from '../domain/presets.ts';
+import { clefs, bandInstruments, instruments, stringInstruments, vocalRanges, presets } from '../domain/presets.ts';
 import type { PresetSource } from '../domain/presets.ts';
 
 export const titleCase = (text: string) => text[0]!.toUpperCase() + text.slice(1);
@@ -73,7 +73,7 @@ export function presetPicker(customs: () => readonly PresetSource[], select: (id
         for (const p of customs()) { const choice = control(p.name,() => choose(p.id)); choice.dataset.presetId = p.id; choices.append(choice); }
       }
     } else if (step === 1) {
-      const catalog = category === 'Orchestra' ? stringInstruments : instruments.filter(i => !stringInstruments.some(s => s.id === i.id));
+      const catalog = category === 'Orchestra' ? stringInstruments : bandInstruments;
       for (const option of category === 'clef' ? clefs.map(c => ({id:c,name:titleCase(c)})) : category === 'vocal' ? vocalRanges.map(v => ({id:'vocal-'+v.name.toLowerCase(),name:v.name})) : catalog) {
         const tile = control(option.name,() => { item = option.id; step = 2; render(); });
         const voice = category === 'vocal' && vocalRanges.find(v => v.name === option.name);

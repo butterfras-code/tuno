@@ -1,5 +1,5 @@
 import { button, el } from '../../../shared/ui/components.ts';
-import { defaultPreset, instruments, findPresetSource, normalizePreset, type Preset } from '../domain/presets.ts';
+import { defaultPreset, catalogInstrumentId, instruments, findPresetSource, normalizePreset, type Preset } from '../domain/presets.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { captureRange, type RangeSelection } from '../sharing.ts';
 import { rangePicker } from './range-picker.ts';
@@ -10,7 +10,8 @@ export { personalRange };
 function savedInstrument() {
   try {
     const known = localStorage.getItem('tunotes:input-instrument') ?? '';
-    return instruments.find(i => i.id === (known === 'piano' ? 'keyboards' : known.replace(/-(3|4)$/, '')));
+    const id = known === 'piano' ? 'keyboards' : catalogInstrumentId(known.replace(/-(3|4)$/, ''));
+    return instruments.find(i => i.id === id);
   } catch { return undefined; }
 }
 export function personalRangePicker(

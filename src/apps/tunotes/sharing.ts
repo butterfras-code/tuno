@@ -1,7 +1,7 @@
 import { validateAuto, quarterBeats, type AutoSettings } from './engine/auto-every.ts';
 import { bool, choice, list, record, text } from '../../shared/sharing/activity-link.ts';
 import type { ActivityAdapter } from '../../shared/sharing/activity-link.ts';
-import { matchingCatalogPreset, normalizePreset, generatedPresetName, presets } from './domain/presets.ts';
+import { restoreInstrument, matchingCatalogPreset, normalizePreset, generatedPresetName, presets } from './domain/presets.ts';
 import type { Preset, PresetSource } from './domain/presets.ts';
 import { expansionPlan } from './engine/adaptive.ts';
 import { pitchLabel, parsePitch } from './domain/notation.ts';
@@ -53,7 +53,8 @@ export function validateRange(input: unknown, legacySpellings = false, plan: Ran
   if (JSON.stringify(pool) !== JSON.stringify(preset.pool.map(pitchLabel))) throw new Error('This range definition is no longer supported with the same notes.');
   const expansionPools = list(raw.expansionPools,64).map(pool => list(pool,189).map(v => text(v,5)));
   if (JSON.stringify(expansionPools) !== JSON.stringify(plan(preset, adaptive).map(pool => pool.map(pitchLabel)))) throw new Error('This adaptive range is no longer supported with the same expansion.');
-  return {expansionPools,source:structuredClone(raw.source) as PresetSource,pool,adaptive,showKeySignature:bool(raw.showKeySignature)};
+  const source = restoreInstrument(structuredClone(raw.source) as PresetSource);
+  return {expansionPools,source,pool,adaptive,showKeySignature:bool(raw.showKeySignature)};
 }
 export const notesAdapter: ActivityAdapter<NotesActivity> = {
   app:'tunotes',version:1,path:() => '/notes/',
