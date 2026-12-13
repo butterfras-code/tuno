@@ -41,7 +41,7 @@ export function classroomScore(
   for (const [index, measure] of exercise.score.measures.entries()) {
     const editor = createPlanEditor(measure, index, {
       plan,
-      classroom: true,
+      classroom: true, action: submit,
       answer: () => answer,
       result: () => null,
       hidden: () => !editable,
@@ -62,12 +62,6 @@ export function classroomScore(
       navigate: (id, delta) => {
         const next = plan.counts[plan.counts.findIndex((c) => c.id === id) + delta];
         if (next) editors[next.measure]?.focusPosition(next.id);
-        else if (delta > 0 && submit && !submit.disabled && plan.counts.every(c => answer.counts[c.id])) {
-          editors[index]?.suspend();
-          palette.onkeydown = null;
-          palette.replaceChildren(el('p', 'setting-hint', 'Ready to submit. Select a count to edit it.'));
-          submit.focus();
-        }
       },
     });
     editors.push(editor);
@@ -98,10 +92,7 @@ export function classroomScore(
       const target = plan.counts.find(count => count.id === restoredId) ?? initialCountPosition(plan, answer);
       if (editable && target) editors[target.measure]?.focusPosition(target.id);
     },
-    focusLast: () => {
-      const last = plan.counts.at(-1);
-      if (last) editors[last.measure]?.focusPosition(last.id);
-    },
+    refocus: () => editors[active]?.refocus(),
     answer: () => answer,
     setAnswer: (value: CountingAnswer) => { answer = value; editors.forEach(editor => editor.refresh()); },
     erase: () => editors[active]?.erase(),

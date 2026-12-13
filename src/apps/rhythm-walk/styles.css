@@ -962,6 +962,10 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
 .teacher-control-group .teacher-roster-filters { gap: .3rem; margin-block: .6rem; }
 .teacher-control-group .teacher-roster { grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
 .class-student-actions { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem; border-top: 1px solid var(--color-line); background: var(--color-surface); }
+/* Keep the action row in place so a second tap cannot hit Check or Submit. */
+.count-ready { font-weight: 700; }
+.count-ready ~ * { visibility: hidden; }
+.write-actions .control--primary:focus,
 .class-student-actions .control--primary:focus {
   outline: 3px solid var(--color-teal);
   outline-offset: 3px;

@@ -79,7 +79,7 @@ async function countingPlanScenarios(w = window) {
   activate(counts().length - 1);
   const tokenButton = q('.plan-token-palette button');
   tokenButton.focus(); tokenButton.click();
-  assert(d.activeElement === counts().at(-1), 'Last palette token retains focus when there is no next count');
+  assert(d.activeElement === counts()[0], 'Last palette token returns to the first blank when counts remain');
   defaults(); await fixture('half');
   assert(counts().length === 5, 'One-bar editor renders only plan counts');
   assert(!q('.line-handle, .endpoint-prompt, .rest-target'), 'No endpoint controls remain');

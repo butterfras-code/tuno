@@ -86,6 +86,11 @@ try {
     const target = await page.evaluate(()=>{const s=document.querySelector('.passage-scroll').getBoundingClientRect(),a=document.activeElement.getBoundingClientRect();return {inside:a.left>=s.left-1&&a.right<=s.right+1,active:document.activeElement.matches('.count-slot')};});
     assert.deepEqual(target,{inside:true,active:true});
     for (const [i,key] of ['1','2','3','4','&'].entries()) {await slots.nth(i).focus();await page.keyboard.press(key);}
+    const again = page.getByRole('button',{name:'Check Again',exact:true});
+    assert(await again.evaluate(b => b === document.activeElement));
+    assert.equal(await page.locator('.count-slot[aria-pressed=true]').count(),0);
+    await page.keyboard.press('ArrowLeft');
+    assert(await slots.last().evaluate(b => b === document.activeElement));
     await slots.nth(0).focus(); await page.keyboard.press('r'); await page.keyboard.press('c');
     assert.equal(await totals.textContent(),'5 of 10 correct 50%');
     const checkedExercise = await page.locator('.passage').getAttribute('data-exercise-id');
@@ -157,6 +162,32 @@ try {
     assert.equal(await slots.last().getAttribute('data-duration'),'edited');
     await page.getByRole('button',{name:'Check Again',exact:true}).click();
     assert.equal(await slots.last().getAttribute('data-duration'),null);
+    // Complete a connected rest by touch, leaving the first position blank.
+    await page.goto(new URL('/rhythm/?fixture=all-rests',host.url).href);
+    await slots.nth(1).tap();
+    const token = page.getByRole('button',{name:'Enter 1',exact:true});
+    await token.tap();
+    await page.locator('[data-unit-control=restMarked]').tap();
+    await page.locator('[data-unit-control=durationIndicated]').tap();
+    await token.tap(); await token.tap();
+    assert(await slots.first().evaluate(b => b === document.activeElement));
+    await token.focus();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    const check = page.getByRole('button',{name:'Check',exact:true});
+    assert(await check.evaluate(b => b === document.activeElement));
+    assert.equal(await totals.textContent(),'Not yet checked');
+    await page.keyboard.press('ArrowLeft');
+    assert(await slots.first().evaluate(b => b === document.activeElement));
+    await slots.last().tap();
+    for (const control of ['restMarked','durationIndicated']) {
+      assert.equal(await page.locator('[data-unit-control='+control+']').getAttribute('aria-pressed'),'true');
+    }
+    await token.tap();
+    assert(await check.evaluate(b => b === document.activeElement));
+    await page.keyboard.press('Enter');
+    assert(await page.locator('.feedback-snapshot').isVisible());
     assert.deepEqual(errors,[]); report.widths.push(width);await context.close();
   }
   report.passed=true;
