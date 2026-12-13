@@ -177,8 +177,9 @@ try {
   const personalKey = 'tuno.rhythm-walk.preferences.v1';
   const personalBefore = await host.evaluate(key=>localStorage.getItem(key),personalKey);
   await btn(host,'Change exercise').click();
-  await host.getByRole('link', {name:'Settings', exact:true}).click();
+  await host.getByRole('button', { name: 'Counting style', exact: true }).click();
   await host.locator('[data-counting-style=te]').check();
+  await btn(host, 'Close Counting style').click();
   await btn(host, 'Live class').click();
   await wait(host, () => window.roomView?.role === 'teacher');
   assert.deepEqual((await view(host)).exercise, first.exercise);

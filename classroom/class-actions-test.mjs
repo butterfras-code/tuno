@@ -222,10 +222,10 @@ try {
   await b.getByText(/Received by teacher/).waitFor();
   assert.deepEqual((await state(teacher)).roster, results);
   await teacher.goto(base + '/rhythm/');
-  await teacher.getByRole('link', { name: 'Settings', exact: true }).click();
+  await teacher.getByRole('button', { name: 'Counting style', exact: true }).click();
   await teacher.locator('label:has([data-counting-style="te"])').click();
   await teacher.locator('[data-save-counting]').click();
-  await teacher.getByRole('link', { name: 'Practice', exact: true }).click();
+  await teacher.getByRole('button', { name: 'Close Counting style', exact: true }).click();
   await start();
   await a.locator('.count-slot').last().focus();
   await a.keyboard.press('c');
@@ -244,7 +244,7 @@ try {
   }
   const scoreId = (p) => p.locator('.passage').getAttribute('data-exercise-id');
   const before = await Promise.all([a, b, c].map(scoreId));
-  await a.getByRole('link', { name: 'Settings', exact: true }).click();
+  await a.getByRole('button', { name: 'Counting style', exact: true }).click();
   await btn(a, 'New exercise').click();
   assert.notEqual(await scoreId(a), before[0]);
   assert.deepEqual(await Promise.all([b, c].map(scoreId)), before.slice(1));

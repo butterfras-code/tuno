@@ -1,3 +1,4 @@
+import { practiceDialogs } from './practice-dialogs.ts';
 import { names as brandNames } from '../../shared/brand/names.ts';
 import { initTheme } from '../../shared/theme/state.ts';
 import { activeRoom, namespace } from '../../shared/classroom/connection.ts';
@@ -116,16 +117,19 @@ const brand = header.querySelector<HTMLElement>('.brand')!;
 const drummer: (HTMLElement & { strike?: () => void; cancel?: () => void }) | null = room ? null : createDrummer();
 const offlineStatus = el('p', 'small'); offlineStatus.id = 'offline-status';
 prepareOffline(offlineStatus, { id: 'rhythm', name: brandNames.rhythm }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
-const pageTitle = el('h2', 'view-title', 'Practice'); pageTitle.id = 'page-title'; pageTitle.tabIndex = -1;
+const pageTitle = el('h2', 'sr-only', 'Practice'); pageTitle.id = 'page-title'; pageTitle.tabIndex = -1;
 const practiceView = el('section'); practiceView.id = 'practice-view';
 practiceView.dataset.phase = 'setup';
-const exerciseSummary = el('p', 'exercise-summary'); exerciseSummary.setAttribute('role', 'status');
+const exerciseSummary = el('p', 'exercise-summary sr-only'); exerciseSummary.id = 'exercise-summary';
+const notices = el('p', 'exercise-notices'); notices.setAttribute('role', 'status');
+const rhythmDetail = el('span', 'config-detail');
+const styleDetail = el('span', 'config-detail'); styleDetail.id = 'style-detail';
 const picker = select([{ value: '', label: 'Choose a testing fixture…' }, ...practiceFixtures.map(f => ({ value: f.id, label: f.label }))], chooseFixture);
 picker.value = fixtureId; picker.dataset.preset = '';
 const customDialog = el('dialog', 'custom-exercise-dialog'); customDialog.id = 'custom-exercise';
 customDialog.setAttribute('aria-labelledby', 'custom-exercise-title');
 const customTitle = el('h2', '', 'Choose rhythms'); customTitle.id = 'custom-exercise-title';
-const openRhythmPicker = () => { editors.forEach(editor => editor.suspend()); settings.beginPresetSelection(); customClose.disabled = !settings.validGeneration(); customDialog.showModal(); };
+const openRhythmPicker = () => { settings.beginPresetSelection(); customClose.disabled = !settings.validGeneration(); customDialog.showModal(); };
 const customClose = button('Use preset', () => {
   if (!settings.validGeneration()) return;
   settings.finishPresetSelection(true);
@@ -136,7 +140,7 @@ customClose.classList.add('control--primary');
 const cancelPreset = button('Cancel', () => { settings.finishPresetSelection(false); customDialog.close(); });
 const dismissPreset = button('×', () => { settings.finishPresetSelection(false); customDialog.close(); }); dismissPreset.setAttribute('aria-label', 'Cancel rhythm selection');
 customDialog.addEventListener('cancel', () => settings.finishPresetSelection(false));
-customDialog.addEventListener('close', () => { if (customDialog.open) return; settings.finishPresetSelection(false); editors.forEach(editor => editor.resume()); });
+customDialog.addEventListener('close', () => { if (customDialog.open) return; settings.finishPresetSelection(false); });
 const customHeader = el('div', 'custom-exercise-header'); customHeader.append(customTitle, dismissPreset);
 customDialog.append(customHeader);
 const feedbackSnapshot = el('section', 'feedback-snapshot'); feedbackSnapshot.setAttribute('aria-labelledby', 'feedback-snapshot-title');
@@ -247,19 +251,18 @@ function refreshCounting() {
 const check = button('Check', evaluateAnswer, true);
 const activeEditor = () => editors.find(editor => editor.card.classList.contains('active-count-measure'));
 bindCountingAction(check, () => activeEditor()?.refocus());
-function newExercise(returnToPractice = false) {
+function newExercise() {
   migratedCounting = false;
   const issue = generationIssue(generation);
   if (issue) { summary.textContent = issue; return; }
   performance.cancel('New exercise');
   fixtureId = 'generated'; picker.value = '';
   activity.preferences.generation = generation; activity.next();
-  loadExercise(activity.exercise.score, !returnToPractice, false);
+  loadExercise(activity.exercise.score, true, false);
   if (customDialog.open) customDialog.close();
   practiceView.dataset.phase = 'input';
-  if (returnToPractice) location.hash = '#practice';
 }
-const next = button('Next Exercise', () => newExercise(Boolean(practiceView.hidden)), true);
+const next = button('Next Exercise', () => newExercise(), true);
 const erase = button('Erase', () => activeEditor()?.erase());
 const reset = button('Erase All', () => { activity.countingAnswer = initializeAnswer(activity.countingPlan); refreshCounting(); focusCounts(); });
 const eraseActions = el('div', 'count-erase-actions'); eraseActions.append(erase, reset);
@@ -282,14 +285,18 @@ keepCountingDockClear(playArea, passage, interaction);
 practiceView.append(playArea, writeResponse);
 const settings = createSettingsPage({
   initialGeneration: generation,
-  newExercise: () => newExercise(true),
+  newExercise: () => { dialogs.style.dismiss(); newExercise(); },
   initialCounting: preferences.counting,
   isLinked: preferenceSession.isLinked,
   saveCountingDefaults: () => preferenceSession.saveAsDefaults(raw => localStorage.setItem(preferenceKey,raw)),
   counting: value => {
     const scroll = passageScroll.scrollLeft;
+    const selected = passage.querySelector<HTMLElement>('.count-slot[aria-pressed=true]')?.dataset.countId;
     activity.saveCounting(value);
     loadExercise(activity.exercise.score, false, false, true);
+    const target = activity.countingPlan.counts.find(count => count.id === selected) ??
+      initialCountPosition(activity.countingPlan, activity.countingAnswer);
+    if (target && responsePanel === 'counts' && !feedbackOpen) editors[target.measure]?.focusPosition(target.id);
     passageScroll.scrollLeft = scroll;
     practiceView.dataset.phase = activity.countingResult ? 'review' : 'input';
   },
@@ -303,7 +310,8 @@ const presetFooter = el('div', 'rhythm-preset-footer'); presetFooter.append(canc
 customDialog.append(settings.presetChooser, presetFooter);
 for (const event of ['change', 'click']) customDialog.addEventListener(event, () => { customClose.disabled = !settings.validGeneration(); });
 settings.presetTrigger.addEventListener('click', openRhythmPicker);
-settings.levelField.append(sharedActions);
+settings.presetTrigger.append(rhythmDetail);
+settings.presetTrigger.setAttribute('aria-describedby', exerciseSummary.id);
 const exerciseRow = el('div', 'exercise-overview-row');
 exerciseRow.append(settings.levelField);
 practiceView.prepend(exerciseRow);
@@ -312,7 +320,7 @@ if (testing.enabled) {
   fixtures.append(el('summary', '', 'Developer / testing fixtures'), el('p', 'setting-hint', 'Testing access enabled. Selecting a fixed fixture replaces the exercise and clears both responses. New exercise returns to generated practice.'), field('Testing fixture', picker));
   customDialog.append(fixtures);
 }
-practiceView.append(exerciseSummary);
+practiceView.append(exerciseSummary, notices);
 const roomEntry = classroomEntry(() => {
   const exercise = captureRhythm(activity);
   if (preparing) {
@@ -324,25 +332,30 @@ const roomEntry = classroomEntry(() => {
   return exercise;
 });
 if (!preparing && !activeRoom()?.state?.classMode) practiceView.append(roomEntry);
-const nav = el('nav', 'rhythm-nav'); nav.setAttribute('aria-label', 'Rhythm pages');
-const practiceLink = el('a', 'control', 'Practice'); practiceLink.href = '#practice';
-const settingsLink = el('a', 'control', 'Settings'); settingsLink.href = '#settings';
-const helpLink = el('a', 'control', 'Help'); helpLink.href = '#help';
-nav.append(practiceLink, settingsLink, helpLink);
 const sharing = shareControl(rhythmAdapter,() => captureRhythm(activity),() => 'This link opens the displayed exercise with blank responses. Next Exercise continues with the shared preset or custom rhythms.' + (JSON.stringify(preferences.counting) !== JSON.stringify(activity.countingPlan.preferences) ? ' Pending counting changes are not included.' : ''));
 
 const settingsSharing = shareControl({
   app: 'rhythm', version: 1, path: () => '/rhythm/',
   validate: value => captureCountingPreferences(value as CountingPreferences),
   describe: () => `${brandNames.rhythm} counting settings`,
-}, settings.countingSelection, () => 'Includes the choices shown in Settings, including unsaved changes. The current exercise is unchanged.',
+}, settings.countingSelection, () => 'Includes the choices shown in Counting style, including unsaved changes. The current exercise is unchanged.',
 { kind: 'settings', url: value => countingPreferencesUrl(location.href, value) });
-const shareSlot = el('div', 'rhythm-share-slot'); shareSlot.append(sharing);
-const activityToolbar = el('div','activity-toolbar'); activityToolbar.append(nav,shareSlot);
-activitySurface.append(activityToolbar, sharedActivityNotice(sent && room?.role === 'teacher' ? {kind:'none'} : linked,rhythmAdapter), pageTitle, practiceView, settings.page, help.page);
+const dialogs = practiceDialogs(settings.page, help.page, settingsSharing, () => performance.cancel('Opened dialog'));
+const styleButton = dialogs.style.trigger;
+styleButton.classList.add('counting-style-trigger');
+styleButton.append(styleDetail);
+styleButton.setAttribute('aria-describedby', styleDetail.id);
+settings.levelField.append(styleButton, sharedActions);
+const utilities = el('div', 'practice-utilities');
+const helpButton = dialogs.guide.trigger;
+helpButton.title = 'Help';
+helpButton.replaceChildren(el('span', 'help-symbol', '?'));
+utilities.append(helpButton, sharing);
+header.insertBefore(utilities, header.querySelector('.area-navigation'));
+activitySurface.append(sharedActivityNotice(sent && room?.role === 'teacher' ? {kind:'none'} : linked,rhythmAdapter), pageTitle, practiceView);
 const footer = createAppFooter({ app: { id: 'rhythm', name: brandNames.rhythm }, status: offlineStatus });
 if (preparing && room?.role !== 'teacher') activitySurface.prepend(roomEntry);
-main.append(header, activitySurface, footer, customDialog); app.append(main);
+main.append(header, activitySurface, footer, customDialog, dialogs.style.dialog, dialogs.guide.dialog); app.append(main);
 if (!room) {
   main.classList.add('standalone-practice');
   mountLandscape(header);
@@ -350,7 +363,7 @@ if (!room) {
 function chooseFixture(id: string) {
   if (!testing.enabled || !practiceFixtures.some(f => f.id === id)) return;
   fixtureId = id; picker.value = id;
-  loadExercise(practiceFixtures.find(f => f.id === id)!.score, !practiceView.hidden);
+  loadExercise(practiceFixtures.find(f => f.id === id)!.score, true);
 }
 function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPerformance = false) {
   if (!keepPerformance) performance.cancel('Exercise changed');
@@ -375,7 +388,7 @@ function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPe
         editors.forEach((other, otherIndex) => { other.card.classList.toggle('active-count-measure', otherIndex === index); if (otherIndex !== index) other.suspend(); });
         selectResponsePanel('counts');
       },
-      hidden: () => Boolean(practiceView.hidden) || responsePanel === 'perform' || performing || feedbackOpen,
+      hidden: () => responsePanel === 'perform' || performing || feedbackOpen,
       reveal: target => workspace.reveal(target),
       change: answer => { if (practiceView.dataset.phase === 'review') practiceView.dataset.phase = 'input'; activity.countingAnswer = answer; refreshCounting(); },
       check: evaluateAnswer, action: check,
@@ -401,25 +414,35 @@ function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPe
 function updateExerciseSummary() {
   const source = activity.exerciseGeneration.teachingPreset;
   const label = teachingPresetLabel(source);
-  exerciseSummary.textContent = `Current exercise: ${fixtureId === 'generated' ? label : `Testing fixture · ${activity.exercise.label}`} · ${currentMeasures.length} ${currentMeasures.length === 1 ? 'measure' : 'measures'} · ${currentMeasures[0]!.meter.join('/')}.`;
-  if (JSON.stringify(preferences.counting) !== JSON.stringify(activity.countingPlan.preferences) || fixtureId !== 'generated' || hasPendingGeneration(activity)) exerciseSummary.textContent += ' Pending settings apply on New exercise; current responses are kept.';
+  const bars = currentMeasures.length;
+  const meter = [...new Set(currentMeasures.map(m => m.meter.join('/')))].join(' / ');
+  const [beats, unit] = currentMeasures[0]!.meter;
+  const shortName = fixtureId !== 'generated' ? 'Fixture' : source?.customized ? 'Custom' : label.split(' · ')[0];
+  const lengthAndMeter = `${bars} ${bars === 1 ? 'bar' : 'bars'} · ${meter}`;
+  rhythmDetail.textContent = `${shortName} · ${lengthAndMeter}`;
+  settings.presetTrigger.dataset.compact = lengthAndMeter;
+  const counting = activity.countingPlan.preferences;
+  const offbeat = counting.vocabulary === 'syllables' ? 'te' : counting.offbeat;
+  styleDetail.textContent = Array.from({ length: beats }, (_, i) =>
+    unit === 8 ? String(i + 1) : `${i + 1} ${offbeat}`).join(' ');
+  exerciseSummary.textContent = `Current exercise: ${fixtureId === 'generated' ? label : `Testing fixture · ${activity.exercise.label}`} · ${currentMeasures.length} ${currentMeasures.length === 1 ? 'measure' : 'measures'} · ${meter}.`;
+  const pending = hasPendingGeneration(activity) || JSON.stringify(preferences.counting) !== JSON.stringify(counting);
+  if (fixtureId !== 'generated' || pending) exerciseSummary.textContent += ' Pending settings apply on New exercise. Your current answers are kept.';
   const issue = generationIssue(generation);
-  if (preferenceSession.notice) exerciseSummary.textContent += ` ${preferenceSession.notice}`;
-  if (migratedCounting) exerciseSummary.textContent += ' Counting updated: groups are inferred; long-note subdivision is on and dotted subdivision is off. Review Settings.';
-  if (issue) exerciseSummary.textContent += ` New exercise unavailable: ${issue}`;
+  settings.presetTrigger.title = exerciseSummary.textContent;
+  notices.textContent = pending ? 'Pending settings apply to the next exercise.' : '';
+  if (preferenceSession.notice) notices.textContent += ` ${preferenceSession.notice}`;
+  if (migratedCounting) notices.textContent += ' Counting updated: groups are inferred; long-note subdivision is on and dotted subdivision is off. Review Counting style.';
+  if (issue) notices.textContent += ` New exercise unavailable: ${issue}`;
 }
 function updateEditors() {
   persist();
   settings.sync(preferences.counting);
 }
-function showPage(focus = true) {
+function startPractice() {
   next.textContent = room?.role === 'teacher' ? 'Generate preview' : 'Next Exercise';
-  editors.forEach(editor => editor.suspend());
-  performance.cancel('Page changed');
-  const isSettings = location.hash === '#settings';
-  const isHelp = location.hash === '#help';
-  main.dataset.view = isHelp ? 'help' : isSettings ? 'settings' : 'practice';
-  setClassActivity(isSettings || isHelp ? null : 'rhythm', () => captureRhythm(activity), { host: activitySurface, prepare: () => {
+  main.dataset.view = 'practice';
+  setClassActivity('rhythm', () => captureRhythm(activity), { host: activitySurface, prepare: () => {
     if (!room || preparing !== room.code || room.state?.classMode?.mode !== 'rhythm') return;
     const exercise = captureRhythm(activity);
     exercise.preferences.generation = generation;
@@ -432,24 +455,11 @@ function showPage(focus = true) {
       score: generateExercise(generation), preferences: exercise.preferences,
     } }));
   } });
-  practiceView.hidden = isSettings || isHelp; settings.page.hidden = !isSettings; help.page.hidden = !isHelp;
-  for (const link of [practiceLink, settingsLink, helpLink]) link.removeAttribute('aria-current');
-  (isHelp ? helpLink : isSettings ? settingsLink : practiceLink).setAttribute('aria-current', 'page');
-  pageTitle.textContent = isHelp ? 'Help' : isSettings ? 'Settings' : 'Practice';
-  pageTitle.classList.add('sr-only');
-  shareSlot.querySelector<HTMLDialogElement>('dialog[open]')?.close();
-  shareSlot.replaceChildren(isSettings ? settingsSharing : sharing);
-  document.title = `${pageTitle.textContent} — ${brandNames.rhythm}`;
-  updateEditors(); updateResponseView(); editors.forEach(editor => editor.resume()); tieNotation?.refresh();
-  if (!practiceView.hidden && responsePanel === 'counts') {
-    focusCounts();
-    if (focus) window.scrollTo(0, 0);
-  }
-  else if (focus) { pageTitle.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  if (responsePanel === 'counts') focusCounts();
+  dialogs.sync();
 }
-window.addEventListener('hashchange', () => { if (['', '#settings', '#practice', '#help'].includes(location.hash)) showPage(); });
 document.addEventListener('keydown', event => {
-  if (event.defaultPrevented || event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey || event.repeat || practiceView.hidden || responsePanel === 'perform' || performing || feedbackOpen) return;
+  if (event.defaultPrevented || event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey || event.repeat || main.querySelector('dialog[open]') || responsePanel === 'perform' || performing || feedbackOpen) return;
   if ((event.target as Element).closest('button, a, input, select, textarea, [role="button"], [contenteditable], .count-popover')) return;
   event.preventDefault(); evaluateAnswer();
 });
@@ -480,7 +490,7 @@ function updateResponseView() {
   const showPerformance = responsePanel === 'perform' && !feedbackOpen;
   performance.section.hidden = !showPerformance;
   if (drummer) {
-    const stage = showPerformance && !practiceView.hidden ? performance.pad : brand;
+    const stage = showPerformance ? performance.pad : brand;
     if (drummer.parentElement !== stage) { drummer.cancel?.(); stage.prepend(drummer); }
   }
   countPalette.hidden = !writing;
@@ -530,6 +540,6 @@ function decoratePerformance(record: AttemptRecord | null) {
   });
 }
 loadExercise(activity.exercise.score, false, false);
-showPage(false);
+startPractice();
 }
 startWithClass(startRhythm);

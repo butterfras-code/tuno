@@ -46,6 +46,9 @@ try {
     assert.equal(await page.locator('.count-slot').first().textContent(), '·', 'new exercise clears the prior answer');
     assert.match(await page.locator('.exercise-summary').textContent(), /Current exercise: Uno3/);
     assert.doesNotMatch(await page.locator('.exercise-summary').textContent(), /Pending settings/);
+    const summary = await page.locator('.rhythm-preset-trigger .config-detail').textContent();
+    assert(summary.startsWith('Uno3 · '));
+    assert(summary.includes(await page.locator('.plan-measure').count() + ' bar'));
     const appliedId = await exerciseId();
     await page.locator('.count-slot').first().focus(); await page.keyboard.press('1');
     await open(); await use();

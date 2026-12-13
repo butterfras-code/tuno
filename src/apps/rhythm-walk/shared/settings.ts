@@ -67,7 +67,17 @@ export function createSettingsPage(callbacks: {
   activeControls.append(countingGroup, longNotesGroup);
   function change(key: keyof CountingPreferences, value: string | boolean, extra: Partial<CountingPreferences> = {}) {
     counting = captureCountingPreferences({ ...counting, ...extra, [key]: value });
-    saveStatus.textContent = ''; refreshChoices();
+    refreshChoices();
+    saveStatus.textContent = save.disabled ? '' : 'Save to apply these changes.';
+    if (key === 'vocabulary') tip.textContent = counting.vocabulary === 'syllables'
+      ? 'Say 1 te for eighths and 1 ta te ta for sixteenths.'
+      : `Count eighths as 1 ${counting.offbeat} and sixteenths as 1 e ${counting.offbeat} a.`;
+    if (key === 'longNotes') tip.textContent = counting.longNotes
+      ? 'Count each beat in a long note or rest.' : 'Count only the start of a long note or rest.';
+    if (key === 'showDurationLine') tip.textContent = counting.showDurationLine
+      ? 'Connect draws a line between counts in the same note or rest.' : 'Connect will not draw a line.';
+    if (key === 'dotted') tip.textContent = counting.dotted
+      ? 'Add counts inside dotted notes.' : 'Leave out the extra dotted subdivisions.';
   }
   const dottedGroup = el('fieldset', 'settings-pill-field segmented-field dotted-subdivision-field');
   dottedGroup.append(el('legend', '', 'Dotted Notes'));
@@ -159,6 +169,9 @@ export function createSettingsPage(callbacks: {
     longNotesGroup.append(group);
   }
   longNotesGroup.append(dottedGroup);
+  const tip = el('p', 'setting-hint counting-tip');
+  tip.setAttribute('role', 'status');
+  countingGroup.append(tip);
   function refreshChoices() {
     dottedInputs.forEach(input => { input.checked = input.value === String(counting.dotted); });
     restInputs.forEach(input => { input.checked = (counting.includeRests ? counting.restAppearance : 'blank') === input.value; });
@@ -167,6 +180,9 @@ export function createSettingsPage(callbacks: {
       if (input.dataset.subdivisionStyle) input.checked = counting.longNotes ? input.value !== 'none' && appearances[input.value as keyof typeof appearances] === counting.internalAppearance : input.value === 'none';
       else input.checked = input.value === (counting.showDurationLine ? counting.linePlacement : 'none');
     });
+    tip.textContent = counting.includeRests
+      ? 'Mark rests with R. Choose Blank to skip counting rests.'
+      : 'Rest boxes are hidden. Count only the notes.';
     previewScroll.replaceChildren(renderCountingPreview(counting));
     save.disabled = JSON.stringify(counting) === JSON.stringify(savedCounting);
   }
@@ -226,7 +242,6 @@ export function createSettingsPage(callbacks: {
   applyPreset.dataset.setting = 'apply-teaching-preset';
   function renderTeachingPreset() {
     instrumentScope.value = generation.teachingPreset?.scope ?? 'general';
-    presetTrigger.textContent = 'Choose rhythms';
     presetTrigger.setAttribute('aria-haspopup', 'dialog'); presetTrigger.setAttribute('aria-controls', 'custom-exercise');
     teachingAttribution.textContent = `${teachingPresetLabel(generation.teachingPreset)} · for next exercise`;
     if (generation.teachingPreset?.customized && generation.teachingPreset.id.startsWith('uil-')) teachingAttribution.textContent += '. Customized vocabulary; one supported meter per exercise. Reapply a level for verified figure practice.';
@@ -257,9 +272,9 @@ export function createSettingsPage(callbacks: {
     if (!result.supported) teachingEvidence.append(el('p', '', unavailable.join(' ')));
   }
   const teachingField = el('div', 'level-configuration');
-  const presetTrigger = button('Choose preset…'); presetTrigger.classList.add('rhythm-preset-trigger');
-  const triggerField = el('div', 'field'); triggerField.append(presetTrigger);
-  teachingField.append(triggerField);
+  const presetTrigger = button('Choose rhythms'); presetTrigger.classList.add('rhythm-preset-trigger');
+  presetTrigger.setAttribute('aria-label', 'Choose rhythms');
+  teachingField.append(presetTrigger);
   teachingDetails.append(teachingStatus, applyPreset, el('p', 'setting-hint', `${brandNames.character} levels are practice configurations. UIL levels retain their qualified scope; they are not complete composition validators or UIL endorsements. Meters remain editable. No requirement that every allowed figure appear.`));
   teachingAttribution.id = 'pending-level';
   teachingAttribution.hidden = true;

@@ -56,7 +56,7 @@ try {
   }
   // Exercise link semantics once. Resize the open fallback to keep every responsive assertion.
   await page.exposeFunction('checkFallbackWidths', async () => {
-    const field = page.frameLocator('#link-test').locator('.activity-share-url');
+    const field = page.frameLocator('#link-test').locator('#settings-view-dialog .activity-share-url');
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       assert.ok(await field.isVisible(), `Fallback field is visible at ${width}px`);
@@ -96,15 +96,17 @@ try {
     await page.keyboard.press('c');
     await page.getByRole('button', { name: 'Check', exact: true }).click();
     const grading = await page.locator('.counting-totals').textContent();
-    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Counting style', exact: true }).click();
     const saved = page.locator('[data-save-counting]');
     assert.equal(await page.locator('#page-title').evaluate(el=>el.classList.contains('sr-only')),true,'Settings has no visible page heading');
     assert.equal(await page.locator('#settings-view .settings-intro, #settings-view .setting-heading, #settings-view .counting-help, #settings-view .counting-share').count(),0);
     await page.getByRole('button',{name:'Share settings',exact:true}).waitFor({state:'visible'});
-    await page.getByRole('link',{name:'Help',exact:true}).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button',{name:'Help',exact:true}).click();
     assert.match(await page.locator('#help-view').innerText(),/some boxes may need to be filled in again/);
     assert.match(await page.locator('#help-view').innerText(),/arrow keys to move between boxes/);
-    await page.getByRole('link',{name:'Settings',exact:true}).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Counting style', exact: true }).click();
     await page.locator('#settings-view').waitFor({state:'visible'});
     assert.deepEqual(await page.locator('.counting-settings-group').evaluateAll(groups => groups.map(group => [...group.children].filter(child => child.tagName === 'LEGEND' || child.tagName === 'FIELDSET').map(child => child.tagName === 'LEGEND' ? child.textContent : child.querySelector('legend').textContent))), [['Counting', 'Syllables', 'Rests'], ['Subdivision', 'Long Notes', 'Connecting line', 'Dotted Notes']]);
     assert.equal(await page.locator('.counting-save').getByRole('button', {name:'New exercise',exact:true}).count(), 1);
@@ -115,7 +117,7 @@ try {
     assert.equal(await page.locator('#settings-view select').count(), 0, 'Counting choices use notation radios');
     assert.equal(await page.locator('.counting-preview-scroll').evaluate(region => region.scrollWidth <= region.clientWidth + 1 && [...region.querySelectorAll('svg')].every(svg => { const r = svg.getBoundingClientRect(), box = region.getBoundingClientRect(); return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1; })), true, 'All three preview measures scale to fit without scrolling');
     assert.equal(await page.locator('.counting-preview-scroll').getAttribute('tabindex'), null, 'The fitted preview needs no scroll keyboard stop');
-    if (profile.id === 'phone') assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true, 'The standard phone fits the complete Settings page without vertical scrolling');
+    if (profile.id === 'phone') assert.equal(await page.locator('#settings-view-dialog').evaluate(d => d.scrollHeight <= d.clientHeight), true, 'The standard phone fits the complete Settings page without vertical scrolling');
     if (['classroom','chromebook','phone','fold8-cover','phone-small'].includes(profile.id)) assert.equal(await page.locator('.counting-save').evaluate(row => row.getBoundingClientRect().bottom <= innerHeight), true, 'All settings and actions fit the primary and short mobile screens');
     assert.equal(await page.locator('.counting-preview-notation').evaluateAll(examples => examples.length === 3 && examples.every(svg => { const box = svg.viewBox.baseVal; return box.width === 480 && box.height === 170 && [...svg.querySelectorAll('text')].every(text => { const r = text.getBBox(); return r.x >= box.x && r.x + r.width <= box.x + box.width && r.y >= box.y && r.y + r.height <= box.y + box.height; }); })), true, 'Compact preview keeps larger shared glyphs and count labels within each measure');
     const previewMusic = () => page.locator('.counting-preview g[data-event]').evaluateAll(nodes => nodes.map(n => n.outerHTML));
@@ -124,9 +126,9 @@ try {
     assert.equal(await saved.isEnabled(), true);
     assert.deepEqual(await previewMusic(), music, 'The preview passage stays fixed');
     assert.equal(await page.locator('.answer-area').first().getAttribute('data-placement'), 'beside', 'Choices stay draft until Save');
-    await page.getByRole('link', { name: 'Practice', exact: true }).click();
+    await page.getByRole('button', { name: 'Close Counting style', exact: true }).click();
     await page.locator('#practice-view').waitFor({ state: 'visible' });
-    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Counting style', exact: true }).click();
     assert.equal(await page.locator('[data-connection-style="above"]').isChecked(), true, 'Draft survives navigation');
     await saved.click();
     assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'), identity);
@@ -152,27 +154,27 @@ try {
     assert.equal(await page.locator('[data-connection-style="none"]').isChecked(), true);
     await page.locator('[data-connection-style="above"]').check();
     await page.locator('[data-preset]').evaluate(el => { el.value='four-sixteenths'; el.dispatchEvent(new Event('change', {bubbles:true})); });
-    await page.getByRole('link', { name: 'Practice', exact: true }).click();
+    await page.getByRole('button', { name: 'Close Counting style', exact: true }).click();
     await page.locator('#practice-view').waitFor({ state: 'visible' });
     await counts.nth(0).focus(); await page.keyboard.press('1');
     await counts.nth(1).focus(); await page.keyboard.press('e');
-    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Counting style', exact: true }).click();
     const countStyle = page.locator('.counting-style-field');
     assert.deepEqual(await countStyle.locator('input').evaluateAll(inputs => inputs.map(input => input.getAttribute('aria-label'))), ['1 &', '1 +', '1 te']);
     assert.equal(await countStyle.locator('svg').evaluateAll(examples => examples.length === 3 && examples.every(svg => svg.querySelectorAll('ellipse').length === 2 && svg.querySelectorAll('line').length === 3)), true, 'Each counting option shows exactly two beamed eighth notes without staff or barlines');
     if (profile.id === 'chromebook') {
       await page.locator('[data-counting-style="+"]').check(); if (await saved.isEnabled()) await saved.click();
-      await page.getByRole('link', { name: 'Practice', exact: true }).click();
+      await page.getByRole('button', { name: 'Close Counting style', exact: true }).click();
       await page.locator('#practice-view').waitFor({ state: 'visible' });
       await page.getByRole('button', { name: 'Counts', exact: true }).click();
       assert.deepEqual((await page.locator('.plan-token-palette button').allTextContents()).slice(4), ['e', '+', 'a'], '1 + retains e and a for sixteenth entry');
-      await page.getByRole('link', { name: 'Settings', exact: true }).click();
+      await page.getByRole('button', { name: 'Counting style', exact: true }).click();
       await page.locator('[data-counting-style="&"]').check(); if (await saved.isEnabled()) await saved.click();
-      await page.getByRole('link', { name: 'Practice', exact: true }).click();
+      await page.getByRole('button', { name: 'Close Counting style', exact: true }).click();
       await page.locator('#practice-view').waitFor({ state: 'visible' });
       await page.getByRole('button', { name: 'Counts', exact: true }).click();
       assert.deepEqual((await page.locator('.plan-token-palette button').allTextContents()).slice(4), ['e', '&', 'a'], '1 & retains e and a for sixteenth entry');
-      await page.getByRole('link', { name: 'Settings', exact: true }).click();
+      await page.getByRole('button', { name: 'Counting style', exact: true }).click();
     }
     await page.locator('[data-counting-style="te"]').check();
     await saved.click();
@@ -248,7 +250,7 @@ try {
     await page.screenshot({path:`${output}/settings-long-notes-${profile.id}.png`});
     await page.getByRole('button',{name:'Share settings',exact:true}).click();
     const settingsDialog=page.getByRole('dialog',{name:'Share settings',exact:true});
-    await page.waitForFunction(()=>document.querySelector('.activity-share-url')?.value);
+    await page.waitForFunction(()=>document.querySelector('#settings-view-dialog .activity-share-url')?.value);
     const settingsUrl=new URL(await settingsDialog.locator('textarea').inputValue());
     assert.equal(settingsUrl.searchParams.get('counting'), '1');
     assert.equal(settingsUrl.searchParams.has('activity'),false);
@@ -259,11 +261,11 @@ try {
   }
   await page.evaluate(() => localStorage.setItem('tuno.rhythm-walk.preferences.v1', JSON.stringify({ version:1, countingSystem:'syllables', offbeat:'+', presentation:{linePlacement:'above',sustainAppearance:'lowered'}, bpm:123, metronome:false })));
   await page.reload();
-  assert.match(await page.locator('.exercise-summary').textContent(), /Counting updated/);
+  assert.match(await page.locator('.exercise-notices').textContent(), /Counting updated/);
   assert.equal(await page.locator('[data-counting-style]:checked').inputValue(), 'te');
   await page.locator('[data-count-id]').first().focus(); await page.keyboard.press('1');
   await page.reload();
-  assert.doesNotMatch(await page.locator('.exercise-summary').textContent(), /Counting updated/);
+  assert.doesNotMatch(await page.locator('.exercise-notices').textContent(), /Counting updated/);
   assert.ok((await page.locator('[data-count-id]').allTextContents()).every(t => t === '·'));
   assert.deepEqual(errors, []); report.passed = true;
 } finally {

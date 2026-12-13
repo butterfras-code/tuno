@@ -268,9 +268,12 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     card.style.setProperty('--count-font-size', `${Math.min(22, Math.max(10, target * .65))}px`);
     card.style.setProperty('--rest-extent', `${target / 2}px`);
     card.style.setProperty('--rest-bracket-width', `${target * .22}px`);
-    layoutNotation(width, card.closest('[data-role=projector]') && desktop ? 1 : .6);
+    const scale = Number(getComputedStyle(measure).getPropertyValue('--practice-note-scale')) || .6;
+    layoutNotation(width, card.closest('[data-role=projector]') && desktop ? 1 : scale);
   });
   layoutObserver.observe(measure);
+  // A fixed-width bar may survive orientation changes without resizing.
+  if (!options.classroom) layoutObserver.observe(document.documentElement);
   refresh();
   return { card, refresh, focusPosition, refocus: () => { if (selected) focusPosition(selected); }, erase, focus: (last = false) => { const c = last ? counts.at(-1) : counts[0]; if (c) focusPosition(c.id); }, suspend, resume: refresh, destroy: () => { layoutObserver.disconnect(); card.remove(); } };
 }
