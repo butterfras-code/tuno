@@ -76,7 +76,7 @@ Original Stage 2 Custom controls (superseded by [Preset picker and graphical con
 
 Clef catalog, for each clef: staff Lines (0,2,4,6,8), staff Spaces (1,3,5,7), staff Both (0…8); plus 1 or 2 ledger lines above/below/both and 4 above-only/below-only. Expansion envelopes include all positions from the staff through the last named ledger line, inclusively: +1 above ends at 10, +2 below starts at -4, +4 above ends at 16. Default key C and key-only. Clef adaptation may expand one eligible position at a time within -8…16; Lines/Spaces filters continue to apply. No implicit accidentals or key changes through adaptation.
 
-The teacher-approved Starter catalog follows. Its historical proposed expansion column is superseded by the instrument-specific revision below. These are limited reading exercises, **not certified beginner curricula or full playable ranges**. Retain “Starter” labels. All use key-only, both lines and spaces; adaptive expansion keeps the selected level's key. Teacher-reviewed written Starter keys (2026-09-27) are F for flute, oboe and bassoon; G for alto saxophone; C for clarinet, trumpet, horn and keyboards; and B♭ for bass-clef brass. Bounds constrain adaptive growth.
+The teacher-approved Starter catalog follows. Its historical proposed expansion column is superseded by the instrument-specific revision below. These are limited reading exercises, **not certified beginner curricula or full playable ranges**. Retain “Starter” labels. All use key-only, both lines and spaces; adaptive expansion keeps the selected level's key. Teacher-reviewed written Starter keys (2026-09-27) are F for flute, oboe and bassoon; G for alto saxophone; C for clarinet, trumpet, horn and mallet percussion; and B♭ for bass-clef brass. Bounds constrain adaptive growth.
 
 | Instrument/preset | Clef | Starting written range | Expansion bounds | Concert → written semitones |
 | --- | --- | --- | --- | --- |
@@ -90,7 +90,7 @@ The teacher-approved Starter catalog follows. Its historical proposed expansion 
 | Trombone | Bass | B♭2–F3 | E2–B♭3 | 0 |
 | Euphonium (bass clef) | Bass | B♭2–F3 | E2–B♭3 | 0 |
 | Tuba (bass clef) | Bass | B♭1–F2 | E1–B♭2 | 0 |
-| Keyboards | Treble | C4–G4 | C4–G4 | 0 |
+| Mallet Percussion | Treble | C4–G4 | C4–G4 | 0 |
 
 Table bounds indicate inclusive staff positions; the original catalog normalized source boundaries to natural letter/octave strings and derived accidentals from the key. Thus trombone originally started at source position B2 with key Bb, producing B♭2, C3, D3, E♭3, F3. The current catalog spells B♭2 explicitly. The teacher confirmed the starting keys/ranges above on 2026-09-27: clarinet/trumpet sound B♭3–F4, alto saxophone sounds B♭3–F4, and horn sounds F3–C4. The original expansion proposals were superseded; use the instrument-specific bounds below. Instrument metadata must resolve transposition with octave (e.g. +14 for a later tenor-sax profile), not infer it from an ambiguous `Bb` string. Euphonium treble-clef convention is a separate future preset. Do not reuse the initial illustrative clarinet E3–C6 as an endorsed beginner range.
 
@@ -103,7 +103,7 @@ The band director replaced the original Phase 3 formula with explicit written ra
 | Flute | F4–F5 | C4–F5 | C4–C6 | B3–C7 |
 | Oboe | F4–F5 | B♭3–F5 | C4–C6 | B♭3–A6 |
 | Bassoon | F2–F3 | F2–C4 | F2–F4 | B♭1–B♭4 |
-| Keyboards | C4–C5 | C4–G5 | C4–C6 | C3–C6 |
+| Mallet Percussion | C4–C5 | C4–G5 | C4–C6 | C3–C6 |
 | B♭ clarinet | F3–F4 | F3–C5 | F3–F5 | E3–G6 |
 | Alto saxophone | G4–G5 | C4–G5 | C4–C6 | B♭3–F6 |
 | B♭ trumpet | C4–C5 | G3–C5 | G3–G5 | F♯3–C6 |
@@ -112,6 +112,14 @@ The band director replaced the original Phase 3 formula with explicit written ra
 | Tuba | B♭1–B♭2 | F1–B♭2 | F1–F3 | E1–B♭3 |
 
 The catalog records these values in `src/apps/tunotes/domain/presets.ts`. It spells altered endpoints explicitly (for example, `Bb2` or `F#3`), independently of the exercise key. All named clarinet and horn levels use F major; the 2 octave alto saxophone level uses C major. Other keys remain as in the Starter catalog. A level may use `key: null` for no key signature and `accidentals: 'both'` for chromatic spellings. Level IDs remain unique within each instrument. Range authorization does not constitute engraving or physical-device acceptance.
+
+### Mallet Percussion
+
+Students who play bells, xylophone or another mallet instrument choose **Band → Mallet Percussion**. The xylophone tile opens Big 5 and the three octave ranges above. All four use treble clef and concert pitch. Both note pickers use the Band catalog in [presets.ts](../src/apps/tunotes/domain/presets.ts).
+
+The catalog keeps the instrument ID `keyboards` and the original `keyboards-*` preset IDs so saved progress, scores and assignments retain their keys. Older Keyboards and Xylophone selections resolve to this family. Custom titles and the piano input controls are independent of the family label.
+
+See the [Chromebook](validation/mallet-percussion/chromebook.png) and [compact phone](validation/mallet-percussion/compact-phone.png) layouts.
 
 ### String instrument presets (2026-10-24)
 

@@ -2,7 +2,7 @@ import { names as brandNames } from '../../../shared/brand/names.ts';
 import { ensembleIcons, instrumentIcon, voiceIcon } from './catalog-icons.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { control, titleCase } from './preset-picker.ts';
-import { clefs, instruments, presets, vocalRanges, stringInstruments, normalizePreset } from '../domain/presets.ts';
+import { clefs, bandInstruments, instruments, presets, vocalRanges, stringInstruments, normalizePreset } from '../domain/presets.ts';
 import type { Clef } from '../domain/notation.ts';
 import { renderStaff, renderRangeStaff } from './staff.ts';
 import { C_MAJOR, parsePitch, diatonic, chromatic } from '../domain/notation.ts';
@@ -16,7 +16,6 @@ import bassoonIcon from '../../../assets/icons/bassoon.svg';
 import clarinetIcon from '../../../assets/icons/clarinet.svg';
 import fluteIcon from '../../../assets/icons/flute.svg';
 import hornIcon from '../../../assets/icons/french-horn.svg';
-import keyboardIcon from '../../../assets/icons/keyboard.svg';
 import saxophoneIcon from '../../../assets/icons/saxophone.svg';
 import tromboneIcon from '../../../assets/icons/trombone.svg';
 import tubaIcon from '../../../assets/icons/tuba.svg';
@@ -24,11 +23,11 @@ import xylophoneIcon from '../../../assets/icons/xylophone.svg';
 import oboeIcon from '../../../assets/icons/oboe.svg';
 import euphoniumIcon from '../../../assets/icons/euphonium.svg';
 
-const instrumentIcons: Readonly<Record<string,string>> = {
-  Flute: fluteIcon, Oboe: oboeIcon, Bassoon: bassoonIcon, Keyboards: keyboardIcon,
-  'B♭ Clarinet': clarinetIcon, 'Alto saxophone': saxophoneIcon, 'B♭ Trumpet': trumpetIcon,
-  'F Horn': hornIcon, Trombone: tromboneIcon, 'Tuba (bass clef)': tubaIcon, 'Euphonium (bass clef)': euphoniumIcon,
-  Violin: violinIcon, Viola: violinIcon, Cello: celloIcon, 'Double bass': celloIcon, Xylophone: xylophoneIcon,
+const instrumentIcons: Readonly<Record<typeof instruments[number]['id'],string>> = {
+  flute: fluteIcon, oboe: oboeIcon, bassoon: bassoonIcon, keyboards: xylophoneIcon,
+  'clarinet-bb': clarinetIcon, 'alto-sax': saxophoneIcon, 'trumpet-bb': trumpetIcon,
+  'horn-f': hornIcon, trombone: tromboneIcon, tuba: tubaIcon, euphonium: euphoniumIcon,
+  violin: violinIcon, viola: violinIcon, cello: celloIcon, 'double-bass': celloIcon,
 };
 export type CopyPlayers = () => readonly { id: string; name: string; preset: PresetSource }[];
 
@@ -143,7 +142,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   const ensembles = el('div','range-picker-ensembles'); ensembles.setAttribute('role','group'); ensembles.setAttribute('aria-label','Instrument group');
   const instrumentChoices = el('div','range-picker-choices range-picker-instruments');
   const stringIds = new Set<string>(stringInstruments.map(instrument => instrument.id));
-  const catalogs = { Band: [...instruments.filter(instrument => !stringIds.has(instrument.id)).map(instrument => instrument.name),'Xylophone'], Orchestra: stringInstruments.map(instrument => instrument.name) };
+  const catalogs = { Band: bandInstruments, Orchestra: stringInstruments };
   let ensemble: keyof typeof catalogs = 'Band';
   const ensembleButtons = (['Band','Orchestra'] as const).map(name => {
     const button = control(name,() => { ensemble = name; renderInstruments(); });
@@ -152,14 +151,13 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   function renderInstruments() {
     ensembleButtons.forEach(button => button.setAttribute('aria-pressed',String(button.textContent === ensemble)));
     instrumentChoices.replaceChildren();
-    for (const name of catalogs[ensemble]) {
+    for (const instrument of catalogs[ensemble]) {
       const tile = control('',() => {
-        myPresets = false; selectedInstrument = { id: instruments.find(instrument => instrument.name === name)?.id ?? name, name };
+        myPresets = false; selectedInstrument = instrument;
         renderPresets(); show('Presets');
       });
       tile.classList.add('range-picker-choice');
-      const asset = instrumentIcons[name]; if (asset) tile.append(instrumentIcon(asset));
-      tile.append(el('span','',name)); instrumentChoices.append(tile);
+      tile.append(instrumentIcon(instrumentIcons[instrument.id]), el('span','',instrument.name)); instrumentChoices.append(tile);
     }
   }
   renderInstruments(); instrumentPanel.append(ensembles,instrumentChoices);

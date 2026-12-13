@@ -26,8 +26,23 @@ function staffPreset(source: PresetSource) {
   unkeyedStaffIds.add(source.id);
   return normalizePreset(source);
 }
+// The shipped keyboards-* IDs also key progress, scores and shared ranges.
+const malletName = 'Mallet Percussion';
+export function catalogInstrumentId(id: string) {
+  return /^(keyboards|xylophone)$/i.test(id) ? 'keyboards' : id;
+}
+
+export function restoreInstrument(source: PresetSource): PresetSource {
+  if (!source.instrument || catalogInstrumentId(source.instrument) !== 'keyboards') return source;
+  // Old links and local snapshots include the catalog title. Preserve user-defined names.
+  const name = source.id.startsWith('keyboards-')
+    ? source.name.replace(/^(Keyboards|Xylophone) — /, malletName + ' — ') : source.name;
+  return { ...source, instrument: 'keyboards', name };
+}
+
 export function normalizePreset(source: PresetSource, options: { legacySpellings?: boolean } = {}): Preset {
   if (!source.id || !source.name || !['treble', 'bass', 'alto', 'tenor', 'treble-8'].includes(source.clef)) throw new Error('Preset needs an ID, name and supported clef.');
+  source = restoreInstrument(source);
   if (!['lines', 'spaces', 'lines-and-spaces'].includes(source.content)) throw new Error('Choose lines, spaces or both.');
   const low = parsePitch(source.range[0]), high = parsePitch(source.range[1]);
   if (diatonic(low) > diatonic(high) || chromatic(low) > chromatic(high)) throw new Error('Lowest note must not be above highest note.');
@@ -156,7 +171,7 @@ export const stringInstruments = [
 // Ranges use exact written pitches (Bb2 and F#4 are valid endpoints). Set key to
 // null for no key signature, and accidentals to 'both' for chromatic practice.
 // Full is the adaptive limit, not an extra picker choice. IDs are unique per instrument.
-export const instruments = [
+export const bandInstruments = [
   { id: 'flute', name: 'Flute', clef: 'treble', transpose: 0, ranges: {
     start: { name: 'Big 5: F', range: ['F4','C5'], key: 'F' }, full: ['B3','C7'], levels: [
       { id: 'starter-bb', name: 'Big 5: B♭', range: ['Bb4','F5'], key: 'Bb' },
@@ -181,7 +196,7 @@ export const instruments = [
       { id: 'two-octaves', name: '2 octaves', range: ['F2','F4'], key: 'F' },
     ],
   } },
-  { id: 'keyboards', name: 'Keyboards', clef: 'treble', transpose: 0, ranges: {
+  { id: 'keyboards', name: malletName, clef: 'treble', transpose: 0, ranges: {
     start: { range: ['C4','G4'], key: 'C' }, full: ['C3','C6'], levels: [
       { id: 'one-octave', name: '1 octave', range: ['C4','C5'], key: 'C' },
       { id: 'one-and-half-octaves', name: '1.5 octaves', range: ['C4','G5'], key: 'C' },
@@ -238,8 +253,8 @@ export const instruments = [
       { id: 'two-octaves', name: '2 octaves', range: ['F1','F3'], key: 'Bb' },
     ],
   } },
-  ...stringInstruments,
 ] as const satisfies readonly InstrumentDefinition[];
+export const instruments = [...bandInstruments, ...stringInstruments] as const;
 export const writtenToConcert = (pitch: WrittenPitch, concertToWritten: number) => chromatic(pitch) - concertToWritten;
 function instrumentPreset(i: InstrumentDefinition, level: InstrumentLevel): Preset {
   const fullLow = parsePitch(i.ranges.full[0]), fullHigh = parsePitch(i.ranges.full[1]);
