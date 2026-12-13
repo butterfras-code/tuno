@@ -18,6 +18,11 @@ try {
     const slots=page.locator('.count-slot'), totals=page.locator('.counting-totals');
     const shot=async name=>{await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`${output}/${width}-${name}.png`,fullPage:true});};
     assert.equal(await slots.first().evaluate(el=>el===document.activeElement),true,'Practice load selects the first count');
+    assert(await slots.evaluateAll(([selected, other]) => {
+      const active = getComputedStyle(selected), idle = getComputedStyle(other);
+      return active.outlineStyle === 'solid' && active.backgroundColor === idle.backgroundColor &&
+        active.color === idle.color && active.borderColor === idle.borderColor;
+    }), 'Selection uses an outline without changing the count fill, text or border');
     await page.getByRole('link',{name:'Settings',exact:true}).click();
     await page.getByRole('link',{name:'Practice',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('.count-slot')===document.activeElement);
@@ -109,6 +114,8 @@ try {
     await page.getByRole('button',{name:'Counts',exact:true}).click();
     await page.getByRole('button',{name:'Check Again',exact:true}).click();
     assert.equal(await totals.textContent(),'9 of 10 correct 90%');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'),checkedExercise,'Enter keeps incorrect work in review');
     await page.getByRole('button',{name:'Fix last count'}).click();
     assert(await slots.last().evaluate(n=>n===document.activeElement));
     await page.getByRole('button',{name:'Feedback',exact:true}).click();
@@ -126,7 +133,14 @@ try {
     for (const panel of ['Perform','Counts']) await page.getByRole('button',{name:panel,exact:true}).click();
     assert.equal(await totals.textContent(),'10 of 10 correct 100%');
     assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'),identity);
-    await page.getByRole('button',{name:'Next Exercise',exact:true}).click();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'),identity,'Holding Enter stops at feedback');
+    assert.equal(await totals.textContent(),'10 of 10 correct 100%');
+    await page.keyboard.press('Enter');
+    assert(await slots.first().evaluate(b => b === document.activeElement && b.getAttribute('aria-pressed') === 'true'),
+      'A fresh Enter after perfect feedback starts at the first count');
     assert.equal(await totals.textContent(),'Not yet checked');
     assert.notEqual(await page.locator('.passage').getAttribute('data-exercise-id'),identity);
     await page.locator('[data-counting-preference="restAppearance"][value="slashes"]').evaluate(el => { el.checked=true; el.dispatchEvent(new Event('change',{bubbles:true})); });

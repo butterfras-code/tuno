@@ -91,6 +91,7 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
       : !score || pending ? button(score ? 'Check Again' : 'Check counts', counting.check, true)
       : button('Next exercise', counting.next, true);
     action.classList.add('feedback-action');
+    if (score?.percent === 100 && !pending && !counting.nextIssue) action.setAttribute('aria-keyshortcuts', 'Enter');
     if (score && !pending && !first && counting.nextIssue) {
       action.disabled = true;
       message.append(el('span','feedback-location',counting.nextIssue));

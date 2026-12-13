@@ -172,6 +172,15 @@ const feedbackButton = button('Feedback', () => showFeedback());
 feedbackButton.addEventListener('pointerdown', event => { if (event.button === 0) event.preventDefault(); });
 feedbackSnapshot.id = 'feedback-panel'; feedbackSnapshot.tabIndex = -1;
 feedbackButton.setAttribute('aria-controls', feedbackSnapshot.id);
+feedbackSnapshot.addEventListener('keydown', event => {
+  // Only a fresh Enter on the feedback panel can advance. Leave its controls alone.
+  if (event.target !== feedbackSnapshot || event.key !== 'Enter' || event.repeat ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const advance = feedbackSnapshot.querySelector<HTMLButtonElement>('.feedback-action[aria-keyshortcuts="Enter"]');
+  if (!advance) return;
+  event.preventDefault();
+  advance.click();
+});
 panelSelector.append(countsButton, performButton, feedbackButton);
 const interactionBody = el('div', 'interaction-body');
 const countPalette = el('section', 'count-palette-host'); countPalette.id = 'count-palette'; countPalette.setAttribute('aria-label', 'Counting input palette');
