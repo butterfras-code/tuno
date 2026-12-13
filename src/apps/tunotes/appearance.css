@@ -154,3 +154,12 @@ html[data-theme=under] :is(.notes-dog,.result-uno) {
     background:#26241ff0; border-radius:12px; padding-inline:10px
   }
 }
+
+/* Keep unavailable spellings readable and distinguish them by a broken edge. */
+html[data-theme=wonderland] :is(#home, #notes-practice) .answer-input .answer.answer-unavailable {
+  opacity:1;
+  color:var(--color-muted);
+  --bone-fill:var(--color-tint);
+  --bone-stroke:var(--color-muted);
+}
+html[data-theme=wonderland] .answer-input .answer-unavailable .answer-bone path { stroke-dasharray:3 3 }

@@ -39,6 +39,10 @@ html:not([data-theme=sunny]) #app .suite-header .tagline{color:#ffdc93}
 #app .lane-center{border:2px solid var(--color-teal);background:color-mix(in srgb,var(--color-teal) 18%,transparent)}
 #app .lane-tick{background:var(--color-muted)}
 #app .lane-tick span{font-weight:800}
+/* Keep the zero legible where the tuning guide crosses it. */
+html[data-theme=wonderland] #app .lane-tick--center span{
+ z-index:1;background:var(--color-surface);color:var(--color-ink);box-shadow:0 0 0 2px var(--color-surface)
+}
 #app .pitch-marker{filter:drop-shadow(0 2px 1px #37221355)}
 #app .tool-strip{margin-top:18px}
 @media(min-width:701px){

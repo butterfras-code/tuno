@@ -44,8 +44,22 @@ try {
     await check('range','.endpoint-staff:visible');
     await startPractice(page);
     await check('practice','.practice-play .staff:visible');
+    if (theme==='wonderland') {
+      const key=page.locator('.answer-sharp.answer-unavailable:visible').first();
+      const [ink,fill]=await key.evaluate(button=>[
+        getComputedStyle(button).color,getComputedStyle(button.querySelector('.answer-bone path')).fill
+      ]);
+      assert.equal(await key.evaluate(button=>getComputedStyle(button).opacity),'1');
+      assert.ok((luminance(fill)+.05)/(luminance(ink)+.05)>=4.5,'unavailable accidental');
+    }
     await open('/rhythm/');
     await check('counts','.passage .notation:visible');
+    if (theme==='wonderland') {
+      const [edge,paper]=await page.locator('.count-slot[aria-pressed=false]').first().evaluate(slot=>[
+        getComputedStyle(slot).borderColor,getComputedStyle(slot.closest('.passage')).backgroundColor
+      ]);
+      assert.ok((luminance(paper)+.05)/(luminance(edge)+.05)>=3,'count target edge');
+    }
     await page.getByRole('button',{name:'Check',exact:true}).click();
     await check('feedback','.passage .notation:visible');
     await open('/notes/?game=yard-guard');

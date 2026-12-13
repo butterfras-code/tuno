@@ -93,6 +93,16 @@ try {
           const r=n.getBoundingClientRect();
           return r.x>=-1 && r.right<=innerWidth+1 && r.height>=44;
         })),tag+' footer targets');
+        if(id==='wonderland' && (route==='/' || route==='/arcade/')){
+          const cards=p.locator('.launcher-card');
+          await cards.first().focus();
+          await p.keyboard.press('Tab');
+          assert(await cards.nth(1).evaluate(card=>{
+            const style=getComputedStyle(card);
+            return card.matches(':focus-visible') && style.outlineStyle==='solid' &&
+              parseFloat(style.outlineWidth)>=2 && parseFloat(style.outlineOffset)>0;
+          }),tag+' keyboard ring distinct from stitching');
+        }
         const practice=['/tune/','/tone/','/tempo/'].includes(route);
         const scene=p.locator('body > canvas.landscape');
         assert(await scene.evaluate(n=>n.width>0 && n.height>0 &&
