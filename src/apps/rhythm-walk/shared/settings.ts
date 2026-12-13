@@ -1,5 +1,8 @@
 import { names as brandNames } from '../../../shared/brand/names.ts';
+import { countAt, displayCount } from '../../count-writing/input.ts';
+import { fraction } from '../../../music/fraction.ts';
 import { note } from '../../../music/measure.ts';
+import { countingExample } from './counting-example.ts';
 import { renderCountingPreview } from './counting-preview.ts';
 import { rhythmPresetPicker } from './preset-picker.ts';
 import { renderRhythmPattern } from './notation.ts';
@@ -7,7 +10,7 @@ import { createRhythmGenerationControls } from './generation-controls.ts';
 import { button, el, select, segmentedOption } from '../../../shared/ui/components.ts';
 import { captureCountingPreferences } from '../../../music/counting/preferences.ts';
 import type { CountingPreferences } from '../../../music/counting/preferences.ts';
-import { generationIssue, ingredients, selectedSixteenthPatterns } from './generation.ts';
+import { defaultGeneration, generationIssue, ingredients, selectedSixteenthPatterns } from './generation.ts';
 import type { GenerationSettings } from './generation.ts';
 import { generationLevels, teachingPresetLabel, resolveTeachingPreset, applyTeachingPreset, customizeTeachingPreset } from './teaching-presets.ts';
 
@@ -32,7 +35,9 @@ function unavailableReason(reason: string): string {
 
 export function createSettingsPage(callbacks: {
   initialGeneration: GenerationSettings;
-  newExercise: () => void;
+  back: () => void;
+  start: (value: CountingPreferences) => void;
+  dismiss: () => void;
   generation: (value: GenerationSettings) => void;
   initialCounting: CountingPreferences;
   counting: (value: CountingPreferences) => void;
@@ -40,7 +45,8 @@ export function createSettingsPage(callbacks: {
   saveCountingDefaults: () => void;
 }) {
   const page = el('section', 'rhythm-settings'); page.id = 'settings-view'; page.setAttribute('aria-label', 'Rhythm settings');
-  const newExercise = button('New exercise', callbacks.newExercise);
+  const cancel = button('Cancel', () => draft ? callbacks.back() : callbacks.dismiss());
+  let example: ReturnType<typeof countingExample> | undefined;
   const available = el('section', 'card settings-live'); available.setAttribute('aria-label', 'Counting preferences');
   const activeControls = el('div', 'settings-live-controls');
   let counting = callbacks.initialCounting;
@@ -49,15 +55,17 @@ export function createSettingsPage(callbacks: {
   const previewScroll = el('div', 'counting-preview-scroll');
   preview.append(previewScroll);
   const saveStatus = el('p', 'setting-hint'); saveStatus.setAttribute('role', 'status');
-  const save = button('Save', () => {
+  const save = button('Save changes', () => {
+    if (draft) { callbacks.start(counting); return; }
     savedCounting = counting;
     callbacks.counting(counting);
     refreshChoices();
-    saveStatus.textContent = 'Saved.';
+    callbacks.dismiss();
   }, true);
   save.dataset.saveCounting = '';
-  const saveActions = el('div', 'actions counting-save'); saveActions.append(save, newExercise, saveStatus);
+  const saveActions = el('div', 'actions counting-save'); saveActions.append(saveStatus, cancel, save);
   const positionInputs: HTMLInputElement[] = [];
+  const positions = { subdivision: el('fieldset'), connection: el('fieldset') };
   const appearances = { above: 'raised', below: 'lowered', beside: 'unchanged' } as const;
   const restInputs: HTMLInputElement[] = [];
   const vocabularyInputs: HTMLInputElement[] = [];
@@ -67,22 +75,15 @@ export function createSettingsPage(callbacks: {
   activeControls.append(countingGroup, longNotesGroup);
   function change(key: keyof CountingPreferences, value: string | boolean, extra: Partial<CountingPreferences> = {}) {
     counting = captureCountingPreferences({ ...counting, ...extra, [key]: value });
-    saveStatus.textContent = ''; refreshChoices();
+    refreshChoices();
+    saveStatus.textContent = '';
   }
   const dottedGroup = el('fieldset', 'settings-pill-field segmented-field dotted-subdivision-field');
   dottedGroup.append(el('legend', '', 'Dotted Notes'));
   const dottedSegments = el('div', 'pill-selector counting-pill-options notation-pill-options dotted-subdivision-options');
   for (const subdivide of [true, false]) {
-    const example = renderRhythmPattern([note('quarter', { dots: 1 })]);
-    example.setAttribute('viewBox', '0 32 112 120');
-    if (!subdivide) {
-      const glyph = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      glyph.setAttribute('transform', 'translate(32 0)'); glyph.append(...example.childNodes); example.append(glyph);
-    }
-    addSelectorCounts(example, subdivide ? [[22, '1'], [54, '+'], [86, '2']] : [[54, '1']]);
     const { label, input } = segmentedOption({
-      label: subdivide ? 'Subdivide dotted notes: 1 + 2' : 'Do not subdivide dotted notes: 1',
-      content: example, type: 'radio', name: 'dotted-subdivision', value: String(subdivide), checked: counting.dotted === subdivide,
+      label: 'Dotted notes', content: el('span'), type: 'radio', name: 'dotted-subdivision', value: String(subdivide), checked: counting.dotted === subdivide,
       changed: () => change('dotted', subdivide),
     });
     label.className = 'control pill-option'; input.dataset.countingPreference = 'dotted';
@@ -110,11 +111,8 @@ export function createSettingsPage(callbacks: {
   vocabularyGroup.append(el('legend', '', 'Syllables'));
   const vocabularySegments = el('div', 'pill-selector counting-pill-options notation-pill-options counting-style-options');
   for (const value of ['&', '+', 'te'] as const) {
-    const example = renderRhythmPattern([note('eighth'), note('eighth')]);
-    example.setAttribute('viewBox', '0 32 104 120');
-    addSelectorCounts(example, [[22, '1'], [66, value]]);
     const { label, input } = segmentedOption({
-      label: `1 ${value}`, content: example, type: 'radio', name: 'counting-style', value,
+      label: `1 ${value}`, content: el('span'), type: 'radio', name: 'counting-style', value,
       checked: (counting.vocabulary === 'syllables' ? 'te' : counting.offbeat) === value,
       changed: () => change('vocabulary', value === 'te' ? 'syllables' : 'numbers', value === 'te' ? {} : { offbeat: value }),
     });
@@ -123,7 +121,8 @@ export function createSettingsPage(callbacks: {
   }
   vocabularyGroup.append(vocabularySegments); countingGroup.append(vocabularyGroup, restGroup);
   for (const kind of ['subdivision', 'connection'] as const) {
-    const group = el('fieldset', `settings-pill-field segmented-field ${kind}-position-field`);
+    const group = positions[kind];
+    group.className = `settings-pill-field segmented-field ${kind}-position-field`;
     group.append(el('legend', '', kind === 'subdivision' ? 'Long Notes' : 'Connecting line'));
     const options = el('div', `pill-selector counting-pill-options position-pill-options ${kind}-position-options`);
     for (const position of ['none', 'above', 'below', 'beside'] as const) {
@@ -159,6 +158,10 @@ export function createSettingsPage(callbacks: {
     longNotesGroup.append(group);
   }
   longNotesGroup.append(dottedGroup);
+  const tip = el('p', 'setting-hint counting-tip');
+  tip.setAttribute('role', 'status');
+  const intro = el('p', 'counting-intro', 'Here’s how to count the rhythms you chose.');
+  let draft: GenerationSettings | undefined;
   function refreshChoices() {
     dottedInputs.forEach(input => { input.checked = input.value === String(counting.dotted); });
     restInputs.forEach(input => { input.checked = (counting.includeRests ? counting.restAppearance : 'blank') === input.value; });
@@ -167,8 +170,46 @@ export function createSettingsPage(callbacks: {
       if (input.dataset.subdivisionStyle) input.checked = counting.longNotes ? input.value !== 'none' && appearances[input.value as keyof typeof appearances] === counting.internalAppearance : input.value === 'none';
       else input.checked = input.value === (counting.showDurationLine ? counting.linePlacement : 'none');
     });
-    previewScroll.replaceChildren(renderCountingPreview(counting));
-    save.disabled = JSON.stringify(counting) === JSON.stringify(savedCounting);
+    save.disabled = !draft && JSON.stringify(counting) === JSON.stringify(savedCounting);
+    if (!example) return;
+    const { options, source } = example;
+    vocabularyGroup.hidden = !options.vocabulary;
+    restGroup.hidden = !options.rests;
+    dottedGroup.hidden = !options.dotted;
+    positions.subdivision.hidden = !options.long;
+    positions.connection.hidden = !(options.long || options.dotted);
+    countingGroup.hidden = !(options.vocabulary || options.rests);
+    longNotesGroup.hidden = !(options.long || options.dotted);
+    if (options.dotted) {
+      const compound = source.measures[0]!.meter[1] === 8;
+      const dot = source.measures.flatMap(m => m.notes).find(n => n.dots);
+      const type = dot?.type ?? 'quarter';
+      const step = type === 'half' ? 4 : type === 'quarter' ? 8 : 16;
+      for (const input of dottedInputs) {
+        const subdivide = input.value === 'true';
+        const glyph = renderRhythmPattern([note(type, { dots: 1 })]);
+        glyph.setAttribute('viewBox', subdivide ? '0 32 128 120' : '-32 32 112 120');
+        const labels = Array.from({ length: subdivide ? 3 : 1 }, (_,i) =>
+          displayCount(countAt(fraction(i, step), compound, counting.vocabulary), counting.offbeat));
+        addSelectorCounts(glyph, labels.map((token,i) => [22 + 42*i, token]));
+        input.setAttribute('aria-label', (subdivide ? 'Subdivide dotted notes: ' : 'Do not subdivide dotted notes: ') + labels.join(' '));
+        input.nextElementSibling!.replaceWith(glyph);
+      }
+    }
+    const { strip, plan } = renderCountingPreview(source, counting);
+    previewScroll.replaceChildren(strip);
+    const tips = [];
+    const held = plan.units.find(u => u.durationApplicable);
+    const beginner = options.long && !options.vocabulary && !options.rests && !options.dotted &&
+      source.measures.every(m => m.notes.every(n => !n.tieNext && (n.type === 'quarter' || n.type === 'half')));
+    if (beginner && held) {
+      const [first, second] = held.counts;
+      tips.push(`For the half note, enter ${first!.expectedToken} and ${second!.expectedToken}. Select either box and choose Connect.`);
+    } else if (held) tips.push('Join held counts with Connect.');
+    else if (options.long && !counting.longNotes) tips.push('Count only the start of a long note.');
+    if (options.rests) tips.push(counting.includeRests ? 'Use Rest for silence.' : 'Skip rests.');
+    if (plan.counts.some(c => c.expectedToken === 'la')) tips.push('Say triplets as 1 la li.');
+    tip.textContent = tips.join(' ');
   }
   refreshChoices();
   const adopt = button('Save as my defaults', () => {
@@ -178,8 +219,7 @@ export function createSettingsPage(callbacks: {
     } catch { saveStatus.textContent = 'Could not save defaults in this browser. Settings remain session-only.'; }
   });
   adopt.hidden = !callbacks.isLinked();
-  saveActions.insertBefore(adopt, saveStatus);
-  let draft: GenerationSettings | undefined;
+  saveActions.insertBefore(adopt, cancel);
   let generation = structuredClone(callbacks.initialGeneration);
   generation.sixteenthPatterns = selectedSixteenthPatterns(generation);
   const controls = createRhythmGenerationControls({
@@ -189,9 +229,7 @@ export function createSettingsPage(callbacks: {
       generation = next;
       generationChanged(customize);
     },
-    onStatus: issue => {
-      newExercise.disabled = Boolean(issue);
-    },
+
   });
   const exerciseControls = controls.node;
   function updateGenerationStatus() {
@@ -226,20 +264,19 @@ export function createSettingsPage(callbacks: {
   applyPreset.dataset.setting = 'apply-teaching-preset';
   function renderTeachingPreset() {
     instrumentScope.value = generation.teachingPreset?.scope ?? 'general';
-    presetTrigger.textContent = 'Choose rhythms';
     presetTrigger.setAttribute('aria-haspopup', 'dialog'); presetTrigger.setAttribute('aria-controls', 'custom-exercise');
     teachingAttribution.textContent = `${teachingPresetLabel(generation.teachingPreset)} · for next exercise`;
     if (generation.teachingPreset?.customized && generation.teachingPreset.id.startsWith('uil-')) teachingAttribution.textContent += '. Customized vocabulary; one supported meter per exercise. Reapply a level for verified figure practice.';
     const definition = generationLevels.find(p => p.id === generation.teachingPreset?.id);
     teachingEvidence.replaceChildren();
-    if (!definition) { teachingStatus.textContent = 'Choose a level or customize the musical settings. Use preset starts a new exercise when these settings change.'; applyPreset.disabled = true; return; }
+    if (!definition) { teachingStatus.textContent = 'Choose a level or customize the musical settings. Choose Use these rhythms to see an example before you start.'; applyPreset.disabled = true; return; }
     const result = resolveTeachingPreset(definition, undefined, instrumentScope.value as 'general' | 'percussion');
     applyPreset.disabled = !result.supported;
     if (!result.supported) teachingDetails.open = true;
     const unavailable = result.supported ? [] : [...new Set(result.reasons.map(unavailableReason))];
-    teachingStatus.textContent = result.supported ? 'Available: figures and rests for the selected instrument scope. I–II allow quarter rests except on beat 1; III–IV also allow eighth rests and rests on beat 1. Exercise rest limits apply. Ties require customization. Use preset starts a new exercise when these settings change.' : `Unavailable: ${unavailable.slice(0, 2).join(' ')} See all requirements below.`;
+    teachingStatus.textContent = result.supported ? 'Available: figures and rests for the selected instrument scope. I–II allow quarter rests except on beat 1; III–IV also allow eighth rests and rests on beat 1. Exercise rest limits apply. Ties require customization. Choose Use these rhythms to see an example before you start.' : `Unavailable: ${unavailable.slice(0, 2).join(' ')} See all requirements below.`;
     if (!definition.source) {
-      teachingStatus.textContent = result.supported ? `Available: ${brandNames.character} practice configuration. Use preset starts a new exercise when these settings change.` : `Unavailable: ${unavailable.join(' ')}`;
+      teachingStatus.textContent = result.supported ? `Available: ${brandNames.character} practice configuration. Choose Use these rhythms to see an example before you start.` : `Unavailable: ${unavailable.join(' ')}`;
       const settings = definition.recommended;
       teachingEvidence.append(el('p', '', `Time signatures: ${settings.meters!.join(', ')}. One selected meter per exercise; your chosen length is preserved.`),
         el('p', '', `Ingredients: ${ingredients.filter(i => settings.ingredients.includes(i.id)).map(i => i.label).join(', ')}.`),
@@ -257,9 +294,9 @@ export function createSettingsPage(callbacks: {
     if (!result.supported) teachingEvidence.append(el('p', '', unavailable.join(' ')));
   }
   const teachingField = el('div', 'level-configuration');
-  const presetTrigger = button('Choose preset…'); presetTrigger.classList.add('rhythm-preset-trigger');
-  const triggerField = el('div', 'field'); triggerField.append(presetTrigger);
-  teachingField.append(triggerField);
+  const presetTrigger = button('Choose rhythms'); presetTrigger.classList.add('rhythm-preset-trigger');
+  presetTrigger.setAttribute('aria-label', 'Choose rhythms');
+  teachingField.append(presetTrigger);
   teachingDetails.append(teachingStatus, applyPreset, el('p', 'setting-hint', `${brandNames.character} levels are practice configurations. UIL levels retain their qualified scope; they are not complete composition validators or UIL endorsements. Meters remain editable. No requirement that every allowed figure appear.`));
   teachingAttribution.id = 'pending-level';
   teachingAttribution.hidden = true;
@@ -271,11 +308,34 @@ export function createSettingsPage(callbacks: {
     choose: (id, scope) => { instrumentScope.value = scope; applySelectedLevel(id); },
     customize: () => { generation = customizeTeachingPreset(generation); generationChanged(false); },
   });
-  available.append(preview, activeControls, saveActions);
+  available.append(intro, preview, tip, activeControls, saveActions);
+  function showExample() {
+    example = countingExample(generationIssue(generation) ? defaultGeneration() : generation);
+    const fine = example.options.sixteenths;
+    for (const input of vocabularyInputs) {
+      const value = input.value;
+      const notes = Array.from({length: fine ? 4 : 2}, () => note(fine ? '16th' : 'eighth'));
+      const glyph = renderRhythmPattern(notes);
+      glyph.setAttribute('viewBox', fine ? '0 32 192 120' : '0 32 104 120');
+      glyph.classList.toggle('sixteenth-choice', fine);
+      const labels = notes.map((_,i) => displayCount(countAt(fraction(i, fine ? 16 : 8), false,
+        value === 'te' ? 'syllables' : 'numbers'), value === '+' ? '+' : '&'));
+      addSelectorCounts(glyph, labels.map((token,i) => [22 + 44*i, token]));
+      input.setAttribute('aria-label', labels.join(' '));
+      input.nextElementSibling!.replaceWith(glyph);
+    }
+    cancel.textContent = draft ? 'Back' : 'Cancel';
+    save.textContent = draft ? 'Start practice' : 'Save changes';
+    adopt.hidden = !!draft || !callbacks.isLinked();
+    saveStatus.textContent = '';
+    refreshChoices();
+  }
   page.append(available);
   updateGenerationStatus();
   return {
     page,
+    showExample,
+    discardCounting() { example = undefined; counting = savedCounting; refreshChoices(); },
     countingSelection: () => counting,
     exerciseControls,
     presetChooser: presetChooser.node,
@@ -284,7 +344,8 @@ export function createSettingsPage(callbacks: {
     beginPresetSelection() { draft = structuredClone(generation); presetChooser.open(); },
     finishPresetSelection(accept: boolean) {
       if (!draft) return;
-      if (!accept) generation = draft;
+      example = undefined;
+      if (!accept) { generation = draft; counting = savedCounting; refreshChoices(); }
       draft = undefined;
       syncGenerationControls();
       if (accept) generationChanged(false);
@@ -298,10 +359,10 @@ export function createSettingsPage(callbacks: {
       applyPreset.disabled = active;
       exerciseControls.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('input, select, button').forEach(control => { control.disabled = active; });
       save.disabled = active || JSON.stringify(counting) === JSON.stringify(savedCounting);
-      if (!active) { refreshChoices(); newExercise.disabled = Boolean(generationIssue(generation)); renderTeachingPreset(); }
+      if (!active) { refreshChoices(); renderTeachingPreset(); }
     },
     sync: (value: CountingPreferences) => {
-      // Keep an unsaved draft across navigation and exercise redraws.
+      // Redraws with unchanged preferences leave the current draft intact.
       if (JSON.stringify(value) !== JSON.stringify(savedCounting)) {
         counting = value; savedCounting = value;
         refreshChoices();

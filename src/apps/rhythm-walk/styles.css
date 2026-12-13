@@ -8,7 +8,6 @@ main.rhythm-app {
 .rhythm-app .brand { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
 .rhythm-app .wordmark { font: 700 36px/1.3 var(--font-heading); color: var(--color-accent); }
 .rhythm-app .tagline { margin: 0; color: var(--color-muted); font-size: 14px; }
-.rhythm-app .rhythm-nav { margin: 0; gap: var(--space-2); }
 .rhythm-app .view-title { font: 700 24px/1.3 var(--font-heading); margin: 0 0 16px; }
 .rhythm-app .control {
   min-height: var(--control-height);
@@ -20,11 +19,9 @@ main.rhythm-app {
 }
 .rhythm-app .control:hover:not(:disabled) { background: var(--color-tint); border-color: var(--color-accent); }
 .rhythm-app .control--primary,
-.rhythm-app .control[aria-pressed="true"],
-.rhythm-app .rhythm-nav a[aria-current="page"] { background: var(--color-accent); color: var(--color-surface); }
+.rhythm-app .control[aria-pressed="true"] { background: var(--color-accent); color: var(--color-surface); }
 .rhythm-app .control--primary:hover:not(:disabled),
-.rhythm-app .control[aria-pressed="true"]:hover:not(:disabled),
-.rhythm-app .rhythm-nav a[aria-current="page"]:hover { background: var(--color-accent); }
+.rhythm-app .control[aria-pressed="true"]:hover:not(:disabled) { background: var(--color-accent); }
 .rhythm-app .control:focus-visible { outline-color: var(--color-accent); }
 .rhythm-app .passage { border-radius: var(--radius-surface); }
 @media (max-width: 760px) {
@@ -33,8 +30,6 @@ main.rhythm-app {
   .rhythm-app .brand { width: 100%; justify-content: space-between; gap: 4px 8px; }
   .rhythm-app .wordmark { font-size: 28px; }
   .rhythm-app .tagline { font-size: 12px; }
-  .rhythm-app .rhythm-nav { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 2px; border-radius: 14px; background: var(--color-tint); }
-  .rhythm-app .rhythm-nav .control { min-height: 44px; padding: 10px 4px; font-size: 13px; }
   .rhythm-app .view-title { font-size: 21px; margin-bottom: 12px; }
   .rhythm-app .passage { border-radius: var(--radius-card); }
 }
@@ -550,7 +545,6 @@ main.rhythm-app {
 .rhythm-app .app-header .field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .rhythm-app .app-header select { min-height: 44px; max-width: 100%; }
 .rhythm-app .app-header > .control { min-width: 44px; min-height: 44px; padding: 8px; }
-.rhythm-app .rhythm-nav { margin-left: auto; }
 .rhythm-app .passage { margin-top: 0; }
 .shared-interaction { margin: 8px 0; }
 .rhythm-app .count-palette-host { min-height: 0; }
@@ -562,16 +556,12 @@ main.rhythm-app {
 @media (max-width: 760px) {
   .rhythm-app .wordmark { font-size: 24px; }
   .rhythm-app .app-header { gap: 8px; }
-  .rhythm-app .rhythm-nav { width: auto; display: flex; background: none; padding: 0; }
-  .rhythm-app .rhythm-nav .control { padding: 8px; }
-  .rhythm-app .rhythm-nav a[aria-current="page"] { display: none; }
   .rhythm-app .activity-surface { padding: 12px 8px; }
 }
 
 /* Exercise-level controls and one responsive view of the existing rewards. */
 .rhythm-app .app-header { flex-wrap: nowrap; }
 .rhythm-app .app-header .brand { flex: 1; min-width: 0; }
-.rhythm-app .app-header .rhythm-nav { flex: none; margin-left: 0; }
 .exercise-overview-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; margin-bottom: 12px; }
 .exercise-overview-row .level-configuration { min-width: 0; }
 .exercise-overview-row .field { margin: 0; }
@@ -642,11 +632,10 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 }
 
 /* Keep next-exercise actions with the preset they configure. */
-.exercise-overview-row .level-configuration { display: grid; grid-template-columns: repeat(2, minmax(0, 180px)); justify-content: space-between; gap: 8px; align-items: stretch; padding-bottom: 12px; border-bottom: 1px solid var(--color-line); }
-.level-configuration > .field { grid-column: 1; grid-row: 1; min-width: 0; gap: 2px; }
+.exercise-overview-row .level-configuration { display: grid; grid-template-columns: repeat(2, minmax(0, 208px)) 1fr minmax(0, 180px); gap: 8px; align-items: stretch; padding-bottom: 12px; border-bottom: 1px solid var(--color-line); }
 .level-configuration > .level-customize { grid-column: 2; grid-row: 1; padding-inline: 12px; }
 .level-configuration > #pending-level { grid-column: 1 / -1; grid-row: 2; }
-.level-configuration > .setup-actions { grid-column: 2; grid-row: 1; margin: 0; align-items: stretch; }
+.level-configuration > .setup-actions { grid-column: -2; grid-row: 1; margin: 0; align-items: stretch; }
 .rhythm-app .level-configuration .control { width: 100%; min-height: 48px; margin: 0; padding: 10px; justify-content: center; text-align: center; }
 .rhythm-app .level-configuration .rhythm-preset-trigger { color: var(--color-accent); border-color: var(--color-accent); }
 .customize-icon { display: none; width: 20px; height: 20px; }
@@ -755,7 +744,6 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 #practice-view[data-phase='review'] .feedback-snapshot { border-color: var(--color-accent); }
 .feedback-snapshot[data-scored='false'] .treat-ratings:not(:has(.counting-rating)) { display: none; }
 .feedback-snapshot[data-scored='false'] .treat-details { display: none; }
-.rhythm-app[data-view='settings'], .rhythm-app[data-view='help'] { max-width: var(--content-width); }
 .rhythm-settings .settings-live { max-width: 760px; }
 .settings-live-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 .counting-settings-group { min-width: 0; }
@@ -843,7 +831,6 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 .rhythm-settings .position-pill-options .pill-option { padding: 2px; font-size: 14px; }
 @media (max-width: 380px) { .rhythm-settings .position-pill-options .pill-option { font-size: 12px; } }
 
-.rhythm-share-slot { display: flex; flex-shrink: 0; }
 .rhythm-settings .settings-live { padding-top: 12px; }
 .rhythm-settings .counting-preview { padding-top: 0; }
 
@@ -858,8 +845,6 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 .rhythm-help .performance-help p { font-size: inherit; color: inherit; }
 
 /* Settings keep the example, choices and actions close together. */
-.rhythm-app[data-view='settings'] .activity-surface { padding: 16px; }
-.rhythm-app[data-view='settings'] .activity-toolbar { margin-bottom: 8px; }
 .rhythm-settings .settings-live { padding: 0; }
 .rhythm-settings .counting-preview { padding: 0 0 4px; }
 .rhythm-settings > .settings-live > .settings-live-controls { margin-top: 0; gap: 8px; }
@@ -870,10 +855,6 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 .rhythm-settings .counting-save .setting-hint { flex: 0 1 auto; font-size: 12px; }
 .rhythm-settings .counting-save .setting-hint:empty { display: none; }
 @media (max-width: 760px) {
-  main.rhythm-app[data-view='settings'] { padding-block: 8px; }
-  .rhythm-app[data-view='settings'] .app-header { margin-bottom: 8px; }
-  .rhythm-app[data-view='settings'] .activity-surface { padding: 8px; }
-  .rhythm-app[data-view='settings'] .activity-toolbar { margin-bottom: 4px; }
   .rhythm-settings .counting-settings-group { gap: 4px; }
   .rhythm-settings .counting-settings-group > legend { font-size: 14px; line-height: 1.2; }
   .rhythm-settings .settings-pill-field > legend { font-size: 14px; line-height: 1.2; }

@@ -222,10 +222,10 @@ try {
   await b.getByText(/Received by teacher/).waitFor();
   assert.deepEqual((await state(teacher)).roster, results);
   await teacher.goto(base + '/rhythm/');
-  await teacher.getByRole('link', { name: 'Settings', exact: true }).click();
+  await teacher.getByRole('button', { name: 'Counting style', exact: true }).click();
   await teacher.locator('label:has([data-counting-style="te"])').click();
   await teacher.locator('[data-save-counting]').click();
-  await teacher.getByRole('link', { name: 'Practice', exact: true }).click();
+  await teacher.locator('#settings-view-dialog').waitFor({state:'hidden'});
   await start();
   await a.locator('.count-slot').last().focus();
   await a.keyboard.press('c');
@@ -240,12 +240,15 @@ try {
   for (const p of [a, b, c]) {
     await p.waitForURL('**/rhythm/?launch=*');
     await p.locator('#practice-view').waitFor();
+    assert.equal(await p.locator('#custom-exercise[open], #settings-view-dialog[open]').count(), 0);
     assert.deepEqual((await state(p)).classMode.independentRhythm.preferences, exercise.preferences);
   }
   const scoreId = (p) => p.locator('.passage').getAttribute('data-exercise-id');
   const before = await Promise.all([a, b, c].map(scoreId));
-  await a.getByRole('link', { name: 'Settings', exact: true }).click();
-  await btn(a, 'New exercise').click();
+  await a.getByRole('button', { name: 'Counting style', exact: true }).click();
+  await btn(a, 'Cancel').click();
+  assert.equal(await scoreId(a), before[0]);
+  await btn(a, 'Next Exercise').click();
   assert.notEqual(await scoreId(a), before[0]);
   assert.deepEqual(await Promise.all([b, c].map(scoreId)), before.slice(1));
   const convention =

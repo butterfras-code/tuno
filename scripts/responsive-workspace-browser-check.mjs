@@ -90,9 +90,10 @@ try {
       q('.rhythm-preset-trigger').click();
       q('#rhythm-preset-tab-0').click();
       q('[data-preset-id="uno-2"] .rhythm-preset-select').click();
-      all('#custom-exercise button').find(b => b.textContent === 'Use preset').click();
+      all('#custom-exercise button').find(b => b.textContent === 'Use these rhythms').click();
+      all('#custom-exercise button').find(b => b.textContent === 'Start practice').click();
       await settle();
-      check(all('[data-count-id]').every(el => el.textContent === '·') && q('.passage').dataset.exerciseId !== identity && !q('.exercise-summary').textContent.includes('Pending settings'), 'Use preset immediately generates the selected rhythm configuration and clears responses');
+      check(all('[data-count-id]').every(el => el.textContent === '·') && q('.passage').dataset.exerciseId !== identity && !q('.exercise-summary').textContent.includes('Pending settings'), 'Start practice generates the selected rhythm configuration and clears responses');
       all('.write-actions button').find(b => b.textContent === 'Check').click();
       q('.treat-details').open = true; await settle();
       check(visible(q('.treat-details .counting-problem-link, .treat-details p')) && q('.feedback-snapshot').contains(document.activeElement) && rect('.feedback-snapshot').top >= rect('.passage').bottom, 'Check opens feedback below the score');

@@ -23,10 +23,16 @@ try {
       return active.outlineStyle === 'solid' && active.backgroundColor === idle.backgroundColor &&
         active.color === idle.color && active.borderColor === idle.borderColor;
     }), 'Selection uses an outline without changing the count fill, text or border');
-    await page.getByRole('link',{name:'Settings',exact:true}).click();
-    await page.getByRole('link',{name:'Practice',exact:true}).click();
-    await page.waitForFunction(()=>document.querySelector('.count-slot')===document.activeElement);
-    assert.equal(await slots.first().evaluate(el=>el===document.activeElement),true,'returning to Practice selects the first count');
+    const style = page.getByRole('button', {name:'Counting style', exact:true});
+    await slots.nth(2).focus();
+    await style.focus();
+    await page.keyboard.press('Enter');
+    assert(await page.locator('#settings-view-dialog').evaluate(d => d.open && d.contains(document.activeElement)));
+    await page.keyboard.press('Escape');
+    await page.locator('#settings-view-dialog').waitFor({state:'hidden'});
+    assert(await style.evaluate(b => b === document.activeElement), 'Escape returns focus to Counting style');
+    assert.equal(await slots.nth(2).getAttribute('aria-pressed'),'true','The active count survives dismissal');
+    await slots.first().focus();
     assert.equal(await totals.textContent(),'Not yet checked');
     assert.equal(await page.locator('.treat-ratings > li').count(),1);
     await slots.last().focus();

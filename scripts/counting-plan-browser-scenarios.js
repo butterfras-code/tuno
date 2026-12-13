@@ -196,11 +196,11 @@ async function countingReloadScenarios(load, storage, key = 'tuno.rhythm-walk.pr
   let w = await load('?fixture=half');
   const saved = JSON.parse(storage.getItem(key));
   if (saved.counting.vocabulary !== 'syllables' || saved.counting.offbeat !== '+' || saved.counting.linePlacement !== 'above' || saved.counting.internalAppearance !== 'lowered' || !saved.counting.longNotes || saved.counting.dotted || saved.bpm !== 123 || saved.metronome !== false) throw new Error('Old preferences did not migrate');
-  if (!w.document.querySelector('.exercise-summary').textContent.includes('Counting updated')) throw new Error('Missing migration notice');
+  if (!w.document.querySelector('.exercise-notices').textContent.includes('Counting updated')) throw new Error('Missing migration notice');
   w.document.querySelector('[data-count-id]').click();
   w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key:'1', bubbles:true}));
   w = await load('?fixture=half');
   if ([...w.document.querySelectorAll('[data-count-id]')].some(c => c.textContent !== '·')) throw new Error('Responses survived reload');
-  if (w.document.querySelector('.exercise-summary').textContent.includes('Counting updated')) throw new Error('Repeated migration notice');
+  if (w.document.querySelector('.exercise-notices').textContent.includes('Counting updated')) throw new Error('Repeated migration notice');
   return { assertions: 4 };
 }

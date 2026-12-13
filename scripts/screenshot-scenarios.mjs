@@ -105,7 +105,7 @@ export const screenshotScenarios = [
     await button(page, 'Performance pad').waitFor();
   }),
   scenario('uno234-settings', 'Uno234 — settings', '/rhythm/', async page => {
-    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Counting style', exact: true }).click();
     await page.locator('#settings-view').waitFor({ state: 'visible' });
   }),
   scenario('notes-settings', 'tuNotes — options and settings', '/notes/', page => notesMode(page, 'Options')),

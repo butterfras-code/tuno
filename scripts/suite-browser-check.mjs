@@ -145,7 +145,14 @@ try {
   for (const path of ['/prototypes/rhythm-walk/', '/prototypes/count-writing/']) {
     await page.goto(origin + path + '?fixture=half#settings');
     assert.equal(await page.locator('h1').textContent(), 'Uno234');
-    assert.equal(await page.locator('.rhythm-nav [aria-current="page"]').textContent(), 'Settings');
+    assert(await page.getByRole('dialog', { name: 'Counting style', exact: true }).isVisible());
+    await page.keyboard.press('Escape');
+    assert.equal(new URL(page.url()).hash, '#practice');
+    await page.goto(origin + path + '?fixture=half#help');
+    await page.getByRole('dialog', { name: 'Help', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#help-view-dialog').waitFor({state:'hidden'});
+    assert(await page.getByRole('button',{name:'Help',exact:true}).evaluate(b => b === document.activeElement));
   }
   // Prepare each independent app, then test aliases and Tools with networking off.
   for (const path of ['/tune/', '/notes/', '/tone/', '/tempo/']) {

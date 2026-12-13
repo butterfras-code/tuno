@@ -43,9 +43,9 @@ window.__assessmentCheck = (async () => {
   };
   try {
     assert(getComputedStyle(pad).touchAction==='none' && getComputedStyle(pad.querySelector('.pad-action')).userSelect==='none','pad and child labels prevent touch gestures and selection');
-    const outsideMenu=new MouseEvent('contextmenu',{bubbles:true,cancelable:true});document.querySelector('.rhythm-nav').dispatchEvent(outsideMenu);
+    const outsideMenu=new MouseEvent('contextmenu',{bubbles:true,cancelable:true});document.querySelector('.level-configuration').dispatchEvent(outsideMenu);
     assert(!outsideMenu.defaultPrevented,'context menus elsewhere remain available');
-    const outsideTouch=new Event('touchstart',{bubbles:true,cancelable:true});document.querySelector('.rhythm-nav').dispatchEvent(outsideTouch);
+    const outsideTouch=new Event('touchstart',{bubbles:true,cancelable:true});document.querySelector('.level-configuration').dispatchEvent(outsideTouch);
     assert(!outsideTouch.defaultPrevented,'touch gestures elsewhere remain available');
     selectPanel('Counts');choose(preset,'half');choose(preset,scenario==='rest-silence'?'sixteenth-all-rests':scenario==='tap-rest'?'rest':scenario==='compound'?'six-eighths':scenario==='tied'?'tie-dotted':'quarters');choose(tempo,['accepted','tied','tap-rest','zero-length','pair'].includes(scenario)?'120':'180');style.querySelector(`[data-value="${holdStyle?'hold':'tap'}"]`).click();
     button('Reset timing').click();
