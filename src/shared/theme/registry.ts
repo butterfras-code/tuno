@@ -4,6 +4,7 @@ export const THEMES = [
   { id: 'sunny', label: brandNames.sunny, themeColor: '#fff6dd' },
   { id: 'under', label: brandNames.under, themeColor: '#0e1615' },
   { id: 'wonderland', label: brandNames.wonderland, themeColor: '#f8f0df' },
+  { id: 'classic', label: brandNames.classic, themeColor: '#fff4d9' },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]['id'];

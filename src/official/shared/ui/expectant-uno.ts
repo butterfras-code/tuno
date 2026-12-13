@@ -1,3 +1,5 @@
+import {getTheme,subscribeTheme} from '../../../shared/theme/state.ts';
+import classicRest from '../../assets/character/classic/rest.svg';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
@@ -52,6 +54,14 @@ export function animatedUno(prefix = ''){
  let current:UnoPose='sleep';
  stage.dataset.pose=current;
  const changed=()=>animate.play(current,true);
+ let classic=getTheme()==='classic';
+ if(classic){nap.src=classicRest;changed()}
+ const unsubscribe=subscribeTheme(theme=>{
+   if(classic===(theme==='classic'))return;
+   classic=theme==='classic';
+   if(!prefix)nap.src=classic?classicRest:sleepingInBed;
+   animate.redraw();
+ });
  reduced.addEventListener('change',changed);
  return {
    node:stage, head, tail, svg,
@@ -61,6 +71,6 @@ export function animatedUno(prefix = ''){
      stage.dataset.pose=value;
      animate.play(value,instant||value==='sleep');
    },
-   dispose(){reduced.removeEventListener('change',changed);animate.dispose()}
+   dispose(){unsubscribe();reduced.removeEventListener('change',changed);animate.dispose()}
  };
 }

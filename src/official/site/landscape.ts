@@ -22,6 +22,7 @@ export function mountLandscape(header: HTMLElement) {
   const trooper = new Image();
   let lastPaint = '';
   const paint = () => {
+    if (getTheme() === 'classic') return;
     const w = sky.clientWidth, total = sky.clientHeight;
     const edge = Math.ceil(header.getBoundingClientRect().bottom - sky.getBoundingClientRect().top);
     if (!w || !total || edge <= 0) return;
@@ -45,6 +46,11 @@ export function mountLandscape(header: HTMLElement) {
   uno.onload = trooper.onload = () => { lastPaint = ''; paint(); };
   const refresh = () => {
     const theme = getTheme();
+    if (theme === 'classic') {
+      lastPaint = '';
+      sky.width = sky.height = 0;
+      return;
+    }
     if (landing) { lastPaint = ''; uno.src = {sunny,under,wonderland}[theme]; }
     if (landing && theme === 'sunny' && !trooper.src) trooper.src = trooperPose;
     paint();

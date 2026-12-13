@@ -1,3 +1,4 @@
+import classicUno from '../official/assets/character/classic/happy.svg';
 import boneAsset from '../official/assets/volume-bone.svg';
 import wonderlandBoneAsset from '../official/assets/volume-bone-wonderland.svg';
 import unoAsset from '../official/assets/uno-happy.svg';
@@ -10,7 +11,7 @@ import { subscribeTheme, type ThemeId } from '../shared/theme/state.ts';
 import { onUnmount } from '../shared/ui/unmount.ts';
 
 const volumeBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as const;
-const unoArt = { default: unoAsset, wonderland: wonderlandUnoAsset } as const;
+const unoArt = { classic: classicUno, default: unoAsset, wonderland: wonderlandUnoAsset } as const;
 
 export { el, button, unavailableButton, row, field, select, numberInput } from '../shared/ui/components.ts';
 import { el, button } from '../shared/ui/components.ts';

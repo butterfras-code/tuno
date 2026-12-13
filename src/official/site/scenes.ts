@@ -4,6 +4,11 @@ import type { ThemeId } from '../../shared/theme/registry.ts';
 import welcome from '../assets/character/uno-welcome.svg' with {type:'text'};
 import expectant from '../assets/character/uno-expectant.svg' with {type:'text'};
 import { dog, repeat, ink, drummer, drumming } from '../shared/ui/drummer.ts';
+import listen from '../assets/character/classic/listen.svg';
+import reach from '../assets/character/classic/reach.svg';
+import drum from '../assets/character/classic/drum.svg';
+import play from '../assets/character/classic/play.svg';
+const classic = { tune: listen, notes: reach, rhythm: drum, arcade: play };
 const dial=`<g transform="translate(105 116) rotate(-6)" stroke="${ink}" stroke-width="3">
  <rect x="-72" y="-54" width="144" height="111" rx="21" fill="#21423e"/>
  <rect x="-72" y="-62" width="137" height="112" rx="20" fill="#3f937e"/>
@@ -47,7 +52,7 @@ const offering=welcome.replace('rotate(-10)','rotate(-9)').replace('<g id="muzzl
 const glints=`
  <path d="M251 78l12-11M255 87l17-3M76 108l-9-11M70 117l-13-4" stroke="#fff7bb" stroke-width="5"/>
 `;
-type Scene=[string,string,string,[number,number,number,number],string,string,string,string,string];
+type Scene=[keyof typeof classic,string,string,[number,number,number,number],string,string,string,string,string];
 const studies:Scene[]=[
  ['tune','Uno listening beside a tuning dial',welcome,[126,21,173,170],dial,'#7ecfc5','#ffe9a8','#457b60','#254e47'],
  ['notes','Uno reading from a music stand',expectant,[159,30,134,160],music,'#fda671','#ffe5b2','#cd6c44','#853d32'],
@@ -105,5 +110,5 @@ function scene([,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,comp
  </svg>`;
 }
 export const illustrations=studies.map((study,index)=>({
- id:study[0],source:(compact:boolean,theme:ThemeId)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(scene(study,index,compact,theme))
+ id:study[0],source:(compact:boolean,theme:ThemeId)=>theme==='classic' ? classic[study[0]] : 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(scene(study,index,compact,theme))
 }));

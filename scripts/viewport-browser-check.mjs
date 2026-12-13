@@ -6,7 +6,8 @@ import { viewportProfiles } from './viewport-profiles.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
 assert.ok(['chromium', 'firefox'].includes(engine), `Unsupported browser: ${engine}`);
-const output = `dist/validation/viewports-${engine}`;
+const classic = process.env.TUNO_THEME === 'classic';
+const output = `dist/validation/viewports-${engine}${classic ? '-classic' : ''}`;
 await mkdir(output, { recursive: true });
 const release = JSON.parse(await readFile('dist/release.json', 'utf8'));
 const report = {
@@ -20,6 +21,7 @@ try {
   for (const profile of viewportProfiles) {
     const context = await browser.newContext({ viewport: profile.viewport, hasTouch: profile.hasTouch, reducedMotion: 'reduce' });
     try {
+      if (classic) await context.addInitScript(() => localStorage.setItem('tuno.theme.v1','classic'));
       const page = await context.newPage();
       page.setDefaultTimeout(10000);
       const errors = [];
@@ -31,6 +33,7 @@ try {
           const response = await page.goto(new URL(route, host.url).href);
           assert.ok(response.ok(), `${route}: HTTP ${response.status()}`);
           await page.locator('h1').waitFor();
+          if (classic) assert.equal(await page.locator('html').getAttribute('data-theme'),'classic');
           await page.evaluate(() => document.fonts.ready);
           const name = route === '/' ? 'launcher' : route.replaceAll('/', '');
           await page.screenshot({ path: `${output}/${profile.id}-${name}.png` });

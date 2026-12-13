@@ -4,8 +4,8 @@ import { automaticTheme, THEMES, isThemeId } from '../src/shared/theme/registry.
 import { resolveStoredTheme, setTheme, subscribeTheme, followsDevice, applyThemeToDocument } from '../src/shared/theme/state.ts';
 import { pickAsset } from '../src/shared/theme/assets.ts';
 
-test('only the three named themes can be selected', () => {
-  assert.deepEqual(THEMES.map(t => t.label), ['Sunny Yard','Under the Shed','Uno’s Christmas Blanket']);
+test('only the four named themes can be selected', () => {
+  assert.deepEqual(THEMES.map(t => t.label), ['Sunny Yard','Under the Shed','Uno’s Christmas Blanket','tUno Classic']);
   for (const {id,themeColor} of THEMES) {
     assert(isThemeId(id));
     const dataset: Record<string,string> = {};
@@ -28,6 +28,8 @@ test('seasonal defaults use local calendar boundaries and otherwise follow the d
 });
 test('saved choices migrate and previews never overwrite them',()=>{
   const saved=(id:string)=>({getItem:()=>id});
+  assert.equal(resolveStoredTheme(null),'sunny');
+  assert.equal(resolveStoredTheme(saved('unknown')),'sunny');
   assert.equal(resolveStoredTheme(saved('default')),'sunny');
   assert.equal(resolveStoredTheme(saved('fireside')),'wonderland');
   for (const {id} of THEMES) assert.equal(resolveStoredTheme(saved(id)),id);

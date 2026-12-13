@@ -1,0 +1,47 @@
+/* Keep the active music and input controls more prominent than the shell. */
+html[data-theme=classic] {
+  & body :is(#home,#app,#editor) .suite-header .wordmark {
+    color:var(--color-ink); text-shadow:0 2px var(--cta); font-weight:900;
+  }
+  & body :is(#home,#app,#editor) .suite-header .tagline { color:var(--color-muted) }
+  & body :is(#home,#app,#editor) .suite-header :is(.area-link,.suite-tools,.practice-utilities button),
+  & #editor .level-configuration :is(.rhythm-preset-trigger,.counting-style-trigger) {
+    background:var(--color-surface); box-shadow:var(--lift); border:var(--rim); color:var(--color-ink);
+  }
+  & body #app .practice-surface, & body #editor .activity-surface,
+  & body #home .notes-workspace { background:var(--color-surface) }
+  & body :is(#app,#home,#editor) :is(.focus-navigation,.interaction-selector,.pill-selector) {
+    background:#f6eff9; box-shadow:none;
+  }
+  & body :is(#app,#home,#editor) :is(.focus-navigation,.interaction-selector) .control {
+    color:var(--color-ink); font-weight:850; background:transparent;
+  }
+  & body :is(#app,#home,#editor) :is(.focus-navigation,.interaction-selector) .control:is([aria-current=page],[aria-pressed=true]),
+  & body #editor .pill-option:has(input:checked) {
+    background:var(--color-tint); color:var(--color-ink); box-shadow:inset 0 -3px var(--color-ink);
+  }
+  & #editor .count-palette-host button:not(.control--primary) {
+    color:var(--color-ink); background:var(--color-surface); border:var(--rim); box-shadow:var(--lift);
+  }
+  & #editor .count-palette-host .write-actions button:not(.control--primary) {
+    background:transparent; border-color:transparent; box-shadow:none;
+  }
+  & #app .practice-view .control:not(.beat-number,.stop-all-button,.control--primary,[aria-pressed=true]) {
+    background:var(--color-surface); border:var(--rim); box-shadow:var(--lift);
+  }
+  & #app .tempo-nudges { gap:8px }
+  & #app .practice-view .tempo-nudges button.control { background:var(--color-tint) }
+  & #app .tempo-input { color:var(--color-ink) }
+  & #app .practice-navigation .tool-icon { filter:brightness(.42) }
+  & #app .practice-view button.control.metronome-play:not([aria-pressed=true]),
+  & #editor button.control.control--primary:not([aria-pressed=true]), & #editor .feedback-action {
+    background:var(--cta); border:1px solid var(--classic-gold-edge); box-shadow:0 3px var(--classic-gold-edge);
+    color:var(--color-ink); font-weight:900;
+  }
+  & #home .interaction-body { background:var(--panel) }
+  & :is(#home,#notes-practice) .answer-natural { color:var(--color-ink) }
+  & :is(#home,#notes-practice) .answer-bone path { stroke:#89688f }
+  & :is(#home,#notes-practice) .answer-input .answer.answer-unavailable { color:#62576b; background:#e9e4e3; opacity:1 }
+  & :is(#home,#notes-practice) .answer-input .answer.answer-unavailable .answer-bone path { fill:#e9e4e3; stroke:#998f97; stroke-dasharray:3 3 }
+  & body :is(#app,#home,#editor) .control:focus-visible { outline:3px solid #146775; outline-offset:2px }
+}

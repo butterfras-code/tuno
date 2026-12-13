@@ -1,3 +1,6 @@
+import { classicDrawing } from '../shared/ui/classic.ts';
+import happy from '../assets/character/classic/happy.svg' with {type:'text'};
+import { getTheme } from '../../shared/theme/state.ts';
 import front from '../assets/character/uno-welcome.svg' with {type:'text'};
 
 // A head-on view leaves clear space for the tail on both sides of the dog.
@@ -20,7 +23,12 @@ export function beatDog(){
  const node=document.createElement('div');
  node.className='uno uno-animated pulse-dog';
  node.setAttribute('aria-hidden','true');
- node.append(dog);
+ const classic = classicDrawing(happy);
+ classic.root.classList.add('classic-beat');
+ classic.root.setAttribute('viewBox','-12 -12 344 344');
+ const face = classic.part('head'), gazeGroup = classic.part('eyes');
+ const wag = classic.part('tail'), strokes = wag.querySelectorAll('path'), tip = wag.querySelector('ellipse')!;
+ node.append(dog,classic.root);
  const tail=dog.querySelector<SVGGElement>('#beat-tail')!;
  pivot.classList.add('uno-head');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -39,6 +47,11 @@ export function beatDog(){
    const pat=(part:SVGElement,frames:Keyframe[],duration:number)=>{
      pats.push(part.animate(frames,{duration,easing:'ease-in-out'}));
    };
+   if(getTheme()==='classic'){
+     pat(face,[{translate:'0 0'},{translate:'0 11px',offset:.4},{translate:'0 0'}],280);
+     pat(gazeGroup,[{translate:'0 0'},{translate:'4px 3px',offset:.32},{translate:'0 0'}],260);
+     return;
+   }
    // Move toward the hand in perspective without flattening the skull.
    // The muzzle travels a little farther as the head tips down.
    pat(pivot,[
@@ -77,6 +90,11 @@ export function beatDog(){
    },
    accent(amount:number){
      const strength=reduced.matches?0:amount;
+     if(!strength || getTheme()==='classic'){
+       gazeGroup.style.translate=strength?'0 '+(-3*strength)+'px':'';
+       classic.part('folded-ears').style.translate=strength?'0 '+(2*strength)+'px':'';
+       if(strength)return;
+     }
      brows.style.transform=strength?'translateY('+(-12-8*strength)+'px)':'';
      ears.style.rotate=strength?4*strength+'deg':'';
    },
@@ -87,6 +105,19 @@ export function beatDog(){
      // behind the chest when its visible side changes.
      const swing=Math.cos(Math.PI*((index??0)%2+fraction));
      const sides=mode==='sides'&&playing;
+     if(!playing || getTheme()==='classic'){
+       // Fold the tip behind the haunch before changing sides. The lowest
+       // point falls on the beat even when the tempo changes mid-swing.
+       const reach=sides?Math.sin(Math.abs(swing)*Math.PI/2):1;
+       const x=194+106*reach;
+       const y=!playing||mode==='edges'?177:258-86*Math.sin(Math.PI*fraction)**2;
+       const d=`M194 256 C${194+80*reach} 266 ${x} ${y+18} ${x} ${y}`;
+       for(const path of strokes)path.setAttribute('d',d);
+       tip.setAttribute('cx',String(x));
+       tip.setAttribute('cy',String(y));
+       wag.setAttribute('transform',sides&&swing>0?'translate(320 0) scale(-1 1)':'');
+       if(playing)return;
+     }
      mirror.style.transform=sides&&swing>0?'scaleX(-1)':'';
      const degrees=!playing||mode==='edges'?0:sides?-76+72*Math.abs(swing):-36+60*angle/25;
      tail.style.transform='rotate('+degrees+'deg)';

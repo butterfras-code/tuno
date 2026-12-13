@@ -25,7 +25,7 @@ try {
   const qr = lobby.locator('.class-qr');
   await qr.evaluate(img => img.decode());
   const source = await qr.getAttribute('src');
-  for (const theme of ['sunny','wonderland','under']) {
+  for (const theme of ['sunny','wonderland','classic','under']) {
     await toggle.press('Enter');
     if (theme === 'under') {
       await page.getByRole('dialog', {name:'Appearance'}).waitFor();
@@ -60,7 +60,7 @@ try {
   await toggle.waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'under');
   assert.equal(await lobby.locator('.class-code').innerText(), code);
-  console.log('Projector lobby theme switching, persistence and 36 layouts passed.');
+  console.log('Projector lobby theme switching, persistence and 48 layouts passed.');
 } finally {
   await browser.close();
 }

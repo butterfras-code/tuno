@@ -1,3 +1,6 @@
+import sitting from '../../assets/character/classic/sit.svg' with {type:'text'};
+import happy from '../../assets/character/classic/happy.svg' with {type:'text'};
+import { classicDrawing } from './classic.ts';
 import expectant from '../../assets/character/uno-expectant.svg' with { type: 'text' };
 import welcome from '../../assets/character/uno-welcome.svg' with { type: 'text' };
 import type { ThemeId } from '../../../shared/theme/registry.ts';
@@ -11,7 +14,13 @@ const poses = {
   inspect: { tilt: -6, gaze: [14, 14], jaw: .65, ears: 'scale(1.02 1)' },
 } as const;
 
-function portrait(x: number, y: number, scale: number, action: keyof typeof poses) {
+function classicPortrait(x:number,y:number,scale:number,angle:number,smile:boolean) {
+  const {part} = classicDrawing(smile ? happy : sitting);
+  return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale}) translate(-160 -110)">
+    ${part('chest').outerHTML}${part('neck').outerHTML}${part('head').outerHTML}</g>`;
+}
+function portrait(x: number, y: number, scale: number, action: keyof typeof poses, classic:boolean) {
+  if (classic) return classicPortrait(x,y+5,scale*2.8,poses[action].tilt*.6,!!poses[action].jaw);
   const { tilt, gaze, jaw, ears } = poses[action];
   const face = new DOMParser().parseFromString(welcome, 'image/svg+xml').documentElement;
   const part = (id: string) => face.querySelector('#' + id)!;
@@ -65,24 +74,24 @@ function portrait(x: number, y: number, scale: number, action: keyof typeof pose
 const shine = (x: number, y: number, size = 1) =>
   `<path transform="translate(${x} ${y}) scale(${size})" fill="#fffbd6" d="M0-13Q2-2 11 0Q2 2 0 13Q-2 2-11 0Q-2-2 0-13"/>`;
 
-const memory = () => `
+const memory = (classic:boolean) => `
   <path fill="#f16c51" d="M100 0H200V100H100Z"/>
   <path fill="#4b9ec9" d="M100 100H200V200H100Z"/>
   <path fill="#ffbf42" d="M0 100H100V200H0Z"/>
   <path fill="#45ae89" d="M0 0H100V100H0Z"/>
   <path d="M100 0V200M0 100H200" stroke="#573638" stroke-width="6"/>
   <circle cx="100" cy="100" r="66" fill="#ffedbc" stroke="#573638" stroke-width="5"/>
-  ${portrait(98, 92, .258, 'listen')}
+  ${portrait(98, 92, .258, 'listen',classic)}
   <g transform="translate(100 159) rotate(-9)" stroke="#643427" stroke-width="4">
     <path fill="#fff0b2" d="M-23-9C-30-27-53-14-42 0C-52 15-30 26-23 9H23C30 26 52 15 42 0C53-14 30-27 23-9Z"/>
     <path d="M-32-10L-29-6H10" stroke="#fffdf1" fill="none"/>
   </g>
   ${shine(40,52)}${shine(164,66,.8)}`;
 
-const hotDog = () => `
+const hotDog = (classic:boolean) => `
   <path fill="#ffcd56" d="M0 20L105 110L28 0H0ZM200 25L105 110L200 58ZM0 116L105 110L0 150Z"/>
   <path d="M7 115H68M15 130H56M34 145H87" stroke="#fff3b2" stroke-width="7"/>
-  ${portrait(75, 85, .246, 'hurry')}
+  ${portrait(75, 85, .246, 'hurry',classic)}
   <g transform="translate(138 135) rotate(16)" stroke="#49272a" stroke-width="5">
     <path d="M0-43V-55M28-32L36-42" stroke-width="12"/>
     <rect x="-14" y="-65" width="28" height="14" rx="4" fill="#ffd359"/>
@@ -122,7 +131,7 @@ const squirrel = `
     <circle cx="-23" cy="-3" r="2" fill="#29191d" stroke="none"/>
   </g>`;
 
-const yardGuard = () => `
+const yardGuard = (classic:boolean) => `
   <circle cx="66" cy="72" r="46" fill="#fff2a7"/>
   <path d="M0 100Q25 70 47 97Q75 62 107 94Q127 85 139 96Q162 62 200 84V200H0Z" fill="#78a064"/>
   <path d="M0 140Q92 110 200 148V200H0Z" fill="#c6d657"/>
@@ -132,7 +141,7 @@ const yardGuard = () => `
   <path d="M170 69Q144 78 96 62Q132 86 162 86Z" fill="#98603a" stroke="#55332a" stroke-width="3"/>
   ${squirrel}
   <g transform="translate(121 67) scale(-.59 .59)">
-    ${barking()}
+    ${classic ? classicPortrait(93,105,.91,-22,true) : barking()}
   </g>
   <path d="M114 85L119 78M121 94L135 87M123 107L135 109" stroke="#fffad9" stroke-width="5"/>
   <g transform="translate(128 162) rotate(25)" stroke="#5c3427" stroke-width="4">
@@ -162,7 +171,7 @@ const merge = () => `
     </g>
   </g>${shine(103,99,1.4)}`;
 
-const sweeper = () => `
+const sweeper = (classic:boolean) => `
   <pattern id="grass" width="76" height="76" patternUnits="userSpaceOnUse">
     <path d="M0 0H38V38H0ZM38 38H76V76H38Z" fill="#82bb63"/>
     <path d="M11 27L9 18L16 24L23 15L20 27Z" fill="#629344"/>
@@ -173,7 +182,7 @@ const sweeper = () => `
     <path d="M45 26L108 47L45 70Z" fill="#fa5539" stroke="#692d23" stroke-width="4"/>
     <path d="M51 35L76 44" stroke="#ffad73" stroke-width="4"/>
   </g>
-  ${portrait(118, 99, .267, 'sniff')}
+  ${portrait(118, 99, .267, 'sniff',classic)}
   <path d="M0 175Q17 140 47 148Q71 124 100 154Q136 137 153 165L200 144V200H0Z" fill="#b86d3c" stroke="#6c3d2a" stroke-width="4"/>
   <path d="M25 164Q41 140 99 150Q98 171 60 176Z" fill="#743826"/>
   <path d="M43 152Q45 113 78 111Q97 120 89 143L81 150Z" fill="#30292f" stroke="#19151a" stroke-width="4"/>
@@ -186,12 +195,12 @@ const sweeper = () => `
   <path d="M32 151Q42 155 43 166L48 160L55 170Q67 158 85 166L95 177L65 185Z" fill="#d68a46"/>
   <path fill="#884629" d="M30 130l-8-6 5-6 8 6ZM38 110l-4-6 6-3 3 6ZM85 172l7-6 6 5-6 5Z"/>${shine(53,92,.7)}`;
 
-const craft = () => `
+const craft = (classic:boolean) => `
   <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
     <path d="M0 25V0H25" fill="none" stroke="#aae4f3" stroke-width="3"/>
   </pattern>
   <path fill="url(#grid)" d="M0 0H200V200H0Z"/>
-  ${portrait(94, 109, .266, 'inspect')}
+  ${portrait(94, 109, .266, 'inspect',classic)}
   <g transform="translate(-6 -5) rotate(-6 100 70)" stroke="#5b3222" stroke-width="4">
     <path d="M45 70Q47 15 100 15Q151 15 155 70Z" fill="#ffba23"/>
     <path d="M56 62Q61 32 80 30L70 62Z" fill="#fff183" stroke="none"/>
@@ -218,12 +227,14 @@ export type Badge = keyof typeof badges;
 
 // Most pages never display a badge. Compose only the requested portraits
 // and reuse the same drawing when Appearance changes.
-const scenes = new Map<Badge, string>();
+const scenes = new Map<string, string>();
 
 export function arcadeBadge(game: Badge, theme: ThemeId) {
   const [sky, draw] = badges[game];
-  const scene = scenes.get(game) ?? draw();
-  scenes.set(game, scene);
+  const classic = theme==='classic';
+  const key = classic ? 'classic-'+game : game;
+  const scene = scenes.get(key) ?? draw(classic);
+  scenes.set(key, scene);
   const holiday = theme === 'wonderland';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" stroke-linejoin="round" stroke-linecap="round">
     <defs>
@@ -231,7 +242,7 @@ export function arcadeBadge(game: Badge, theme: ThemeId) {
       <linearGradient id="rim" x2=".3" y2="1"><stop stop-color="#fff3b9"/><stop offset="1" stop-color="#efad4e"/></linearGradient>
     </defs>
     <circle cx="100" cy="102" r="96" fill="#915232" stroke="#513133" stroke-width="4"/>
-    <circle cx="100" cy="98" r="96" fill="url(#rim)" stroke="#513133" stroke-width="4"/>
+    <circle cx="100" cy="98" r="96" fill="${classic ? '#ffda78' : 'url(#rim)'}" stroke="#513133" stroke-width="4"/>
     <g clip-path="url(#disc)">
       <circle cx="100" cy="98" r="90" fill="${sky}"/>${scene}
     </g>

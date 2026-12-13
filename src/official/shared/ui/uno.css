@@ -45,3 +45,11 @@
   .yard-pack-dog:is([data-pose='beg'], [data-pose='wag']) .pack-tail { animation-name: pack-wag; }
 }
 .notes-dog .uno-tail { transform-origin:829px 870px; translate:-21px 0 }
+html[data-theme=classic] .notes-dog .notes-gesture { transform-origin:649px 572px }
+@media(prefers-reduced-motion:no-preference) {
+  .pitch-dog:is([data-pose=wag],[data-pose=beg],[data-pose=happy]) [data-part=tail] {
+    transform-origin:194px 256px;
+    animation:classic-wag .23s ease-in-out 7 alternate;
+  }
+}
+@keyframes classic-wag { from { rotate:-9deg } to { rotate:25deg } }

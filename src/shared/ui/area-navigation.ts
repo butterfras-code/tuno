@@ -1,3 +1,6 @@
+import rhythmClassic from '../../official/assets/character/classic/drum.svg';
+import notesClassic from '../../official/assets/character/classic/reach.svg';
+import tuneClassic from '../../official/assets/character/classic/listen.svg';
 import { names as brandNames } from '../brand/names.ts';
 import tuneArtwork from '../../official/assets/launcher/tune.svg';
 import tuneWonderlandArtwork from '../../official/assets/launcher/tune-wonderland.svg';
@@ -12,9 +15,9 @@ import { subscribeTheme, type ThemeId } from '../theme/state.ts';
 import './area-navigation.css';
 
 const areaArt: Record<'tuno' | 'tunotes' | 'rhythm', ThemedAssetVariants> = {
-  tuno: { default: tuneArtwork, wonderland: tuneWonderlandArtwork },
-  tunotes: { default: notesArtwork, wonderland: notesWonderlandArtwork },
-  rhythm: { default: rhythmArtwork, wonderland: rhythmWonderlandArtwork },
+  tuno: { classic: tuneClassic, default: tuneArtwork, wonderland: tuneWonderlandArtwork },
+  tunotes: { classic: notesClassic, default: notesArtwork, wonderland: notesWonderlandArtwork },
+  rhythm: { classic: rhythmClassic, default: rhythmArtwork, wonderland: rhythmWonderlandArtwork },
 };
 
 export function createAreaNavigation(current?: 'tuno' | 'tunotes' | 'rhythm') {

@@ -13,7 +13,7 @@ const origin = new URL(host.url).origin;
 const browser = await ({chromium, firefox})[engine].launch();
 const errors = [];
 const theme = page => page.evaluate(() => document.documentElement.dataset.theme);
-const ids = ['sunny','under','wonderland'];
+const ids = ['sunny','under','wonderland','classic'];
 try {
   const context = await browser.newContext({ colorScheme:'dark' });
   const page = await context.newPage();
@@ -21,12 +21,12 @@ try {
   page.setDefaultTimeout(8000);
   await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
   await page.goto(origin);
-  assert.equal(await theme(page),'wonderland');
+  assert.equal(await theme(page),'sunny');
   const toggle = page.locator('.theme-toggle');
   await toggle.press('Enter');
   const choices = page.locator('.appearance-picker [data-choice]');
-  assert.deepEqual(await choices.allTextContents(),['Sunny Yard','Under the Shed','Uno’s Christmas Blanket']);
-  assert.equal(new Set(await choices.evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n,'::before').backgroundImage))).size,3);
+  assert.deepEqual(await choices.allTextContents(),['Sunny Yard','Under the Shed','Uno’s Christmas Blanket','tUno Classic']);
+  assert.equal(new Set(await choices.evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n,'::before').backgroundImage))).size,4);
   await choices.nth(1).press('Enter');
   assert.equal(await theme(page),'under');
   await page.reload();
@@ -63,6 +63,27 @@ try {
   await toggle.click();
   await choices.nth(1).click();
   await peer.waitForFunction(()=>document.documentElement.dataset.theme==='under');
+  await toggle.click();
+  await choices.nth(3).press('Enter');
+  await peer.waitForFunction(()=>document.documentElement.dataset.theme==='classic');
+  await page.reload();
+  assert.equal(await theme(page),'classic');
+  assert.equal(await page.locator('.story .classic-arrow:visible').count(),4);
+  await page.goto(origin+'/rhythm/');
+  const first=page.locator('[data-count-id]').first();
+  await first.focus();
+  await page.keyboard.press('1');
+  const answer=await first.textContent();
+  const selected=page.locator('.count-slot[aria-pressed=true]');
+  const cursor=await selected.getAttribute('data-count-id');
+  for(const choice of ['sunny','classic']){
+    await toggle.click();
+    await page.locator('[data-choice='+choice+']').click();
+    assert.equal(await theme(page),choice);
+    assert.equal(await first.textContent(),answer);
+    assert.equal(await selected.getAttribute('data-count-id'),cursor);
+    assert.equal(await page.locator('.classic-drum').isVisible(),choice==='classic');
+  }
   await context.close();
 
   const profiles=[...primaryViewports,...viewportProfiles.filter(v=>['narrow','phone-landscape'].includes(v.id))];
@@ -93,7 +114,7 @@ try {
           const r=n.getBoundingClientRect();
           return r.x>=-1 && r.right<=innerWidth+1 && r.height>=44;
         })),tag+' footer targets');
-        if(id==='wonderland' && (route==='/' || route==='/arcade/')){
+        if((id==='wonderland'||id==='classic') && (route==='/' || route==='/arcade/')){
           const cards=p.locator('.launcher-card');
           await cards.first().focus();
           await p.keyboard.press('Tab');
@@ -101,11 +122,12 @@ try {
             const style=getComputedStyle(card);
             return card.matches(':focus-visible') && style.outlineStyle==='solid' &&
               parseFloat(style.outlineWidth)>=2 && parseFloat(style.outlineOffset)>0;
-          }),tag+' keyboard ring distinct from stitching');
+          }),tag+' visible keyboard ring');
         }
         const practice=['/tune/','/tone/','/tempo/'].includes(route);
         const scene=p.locator('body > canvas.landscape');
-        assert(await scene.evaluate(n=>n.width>0 && n.height>0 &&
+        if(id==='classic') assert(await scene.isHidden(),tag+' plain background');
+        else assert(await scene.evaluate(n=>n.width>0 && n.height>0 &&
           n.clientWidth===document.body.clientWidth && n.clientHeight>=innerHeight-1 &&
           getComputedStyle(n).pointerEvents==='none'),tag+' page scenery');
         if(route!=='/'&&route!=='/arcade/'){

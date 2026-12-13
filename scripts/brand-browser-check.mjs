@@ -18,13 +18,13 @@ try {
     assert.deepEqual(errors, [], path);
   };
   const scenes = new Set();
-  for (const theme of ['sunny', 'under', 'wonderland']) {
+  for (const theme of ['sunny', 'under', 'wonderland', 'classic']) {
     await visit('/?theme=' + theme);
     assert.equal(await page.locator('h1').innerText(), names.tuno);
     assert.equal(await page.locator('canvas.landscape').count(), community ? 0 : 1);
     scenes.add(await page.locator('.launcher-card img').first().getAttribute('src'));
   }
-  assert.equal(scenes.size, community ? 1 : 3);
+  assert.equal(scenes.size, community ? 1 : 4);
   await page.getByRole('button', { name: 'About', exact: true }).click();
   const source = await page.getByRole('link', { name: 'Source code for this version' }).getAttribute('href');
   if (community) assert.match(source, /^\/source(?:-[a-f0-9]{40})?\.zip$/);
@@ -37,6 +37,8 @@ try {
       await img.decode();
     });
   } else await page.locator('#beat-tail').waitFor({ state: 'attached' });
+  await page.locator('.theme-toggle').click();
+  await page.locator('[data-choice=classic]').click();
   await visit('/arcade/');
   const games = { memory: names.memory, 'hot-dog': names.relay, 'mutt-merge': names.merge,
     'yard-sweeper': names.sweeper, 'yard-guard': names.guard, 'rhythm-craft': names.craft };
@@ -46,6 +48,7 @@ try {
   }
   for (const [id, label] of Object.entries(games)) {
     await visit(arcadeActivities[id].path);
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'classic');
     assert.equal(await page.locator('h1').first().innerText(), label);
   }
   // Standalone layout must fit even with the neutral header and no scenery canvas.

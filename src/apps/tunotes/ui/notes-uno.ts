@@ -1,3 +1,6 @@
+import { getTheme, subscribeTheme } from '../../../shared/theme/state.ts';
+import classicRest from '../../../official/assets/character/classic/rest.svg';
+import classicSit from '../../../official/assets/character/classic/sit.svg';
 import { animatedUno as poseDog, sleepingInBed } from '../../../official/shared/ui/expectant-uno.ts';
 import { group } from '../../../shared/ui/dog-artwork.ts';
 import type { UnoPose } from '../../../shared/ui/uno-pose.ts';
@@ -11,7 +14,9 @@ export function animatedUno() {
   const dog = poseDog('notes-' + sequence++ + '-');
   const { node, head, tail } = dog;
   node.classList.add('notes-dog');
-  node.querySelector('img')!.src = resting;
+  const refresh = () => { node.querySelector('img')!.src = getTheme()==='classic' ? classicSit : resting; };
+  refresh();
+  const unsubscribe = subscribeTheme(refresh);
   tail?.classList.add('uno-tail');
   // A CSS pivot on the head itself would also move the tuner's SVG rotation.
   const gesture = group('notes-gesture');
@@ -62,16 +67,19 @@ export function animatedUno() {
     dispose() {
       cancel();
       reduced.removeEventListener('change', cancel);
+      unsubscribe();
       dog.dispose();
     },
   };
 }
 
-const portraits = new Map<UnoPose,string>();
+const portraits = new Map<string,string>();
 export function resultPortrait(pose: 'rest' | 'treat' | 'happy') {
-  if (pose === 'rest') return sleepingInBed;
+  const classic = getTheme()==='classic';
+  if (pose === 'rest') return classic ? classicRest : sleepingInBed;
   const value = pose === 'treat' ? 'catch' : 'happy';
-  let image = portraits.get(value);
+  const key = classic ? 'classic-'+value : value;
+  let image = portraits.get(key);
   if (!image) {
     const dog = poseDog();
     dog.pose(value,true);
@@ -81,7 +89,7 @@ export function resultPortrait(pose: 'rest' | 'treat' | 'happy') {
     if (value !== 'happy') svg.querySelector('.grin')!.remove();
     image = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
     dog.dispose();
-    portraits.set(value,image);
+    portraits.set(key,image);
   }
   return image;
 }

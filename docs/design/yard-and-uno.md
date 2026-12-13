@@ -11,8 +11,9 @@ Use the Node version in [`.nvmrc`](../../.nvmrc), run `npm ci` and `npm run dev:
 | Sunny Yard | [Home](http://127.0.0.1:5173/?theme=sunny) | [Tune](http://127.0.0.1:5173/tune/?theme=sunny) | [Tone](http://127.0.0.1:5173/tone/?theme=sunny) | [UnoMet](http://127.0.0.1:5173/tempo/?theme=sunny) |
 | Under the Shed | [Home](http://127.0.0.1:5173/?theme=under) | [Tune](http://127.0.0.1:5173/tune/?theme=under) | [Tone](http://127.0.0.1:5173/tone/?theme=under) | [UnoMet](http://127.0.0.1:5173/tempo/?theme=under) |
 | Uno’s Christmas Blanket | [Home](http://127.0.0.1:5173/?theme=wonderland) | [Tune](http://127.0.0.1:5173/tune/?theme=wonderland) | [Tone](http://127.0.0.1:5173/tone/?theme=wonderland) | [UnoMet](http://127.0.0.1:5173/tempo/?theme=wonderland) |
+| tUno Classic | [Home](http://127.0.0.1:5173/?theme=classic) | [Tune](http://127.0.0.1:5173/tune/?theme=classic) | [Tone](http://127.0.0.1:5173/tone/?theme=classic) | [UnoMet](http://127.0.0.1:5173/tempo/?theme=classic) |
 
-The query selects the initial scene for that page without saving it. Use **Appearance** in the footer to keep a choice across routes and tabs. Remove the query when testing automatic selection. December 1–25 inclusive uses the blanket by local date. Otherwise light uses Sunny Yard and dark uses Under the Shed. The automatic option clears the manual choice. Keep the storage key `tuno.theme.v1` and the `wonderland` ID. Older `default` and `fireside` choices resolve to Sunny Yard and Christmas Blanket respectively. See [registry](../../src/shared/theme/registry.ts), [state](../../src/shared/theme/state.ts) and [theme CSS](../../src/shared/theme/themes.css).
+The query selects the initial scene for that page without saving it. Use **Appearance** in the footer to keep a choice across routes and tabs. A fresh browser opens Sunny Yard. To opt into automatic selection, remove the query and check **Use seasonal and device defaults**. December 1–25 inclusive uses the blanket by local date. Otherwise light uses Sunny Yard and dark uses Under the Shed. The automatic option stores `auto`. Older automatic sessions had no stored value and therefore open Sunny Yard until opted in. Keep the storage key `tuno.theme.v1` and the `wonderland` ID. Older `default` and `fireside` choices resolve to Sunny Yard and Christmas Blanket respectively. See [registry](../../src/shared/theme/registry.ts), [state](../../src/shared/theme/state.ts) and [theme CSS](../../src/shared/theme/themes.css).
 
 ## What makes it feel like Uno
 
@@ -20,6 +21,14 @@ The query selects the initial scene for that page without saving it. Use **Appea
 - Use warm, layered shapes with directional shadows, restrained texture and clear silhouettes. Keep the fur dimensional without posterizing a photo. Avoid glossy fantasy lighting, conspicuous brushwork or exaggerated mascot eyes. Favor broadleaf oak canopies, dappled light and depth. The blue building is the house. The shed is pale.
 - Sunny Yard puts Uno in a warm pool of light with Trooper farther back. Under the Shed looks outward from cool dirt past concrete blocks, joists, roots and sparse grass into a bright daytime yard. Preserve the sunlit opening even with dark controls. Christmas Blanket wraps Uno in plaid by a window. Keep text and notation on quiet surfaces.
 - Carry the setting around the whole practice surface. The launcher has the scene dogs. Inside practice, leave the background dogs out so the interactive Uno owns the student’s attention. Keep controls reachable on a short Chromebook.
+
+## tUno Classic
+
+Keep Classic flat and warm. The launcher pairs mint, peach, lavender and butter yellow with a single link per card. The practice tools use quiet cream surfaces and dark notation on warm paper. Classic skips landscape painting. The same components, classroom actions, input handlers and musical clocks serve all four appearances.
+
+Edit the [Classic SVGs](../../src/official/assets/character/classic/) directly. Keep the 320-unit stage, part IDs and pivot metadata. Uno has a strong chest, long front legs, compact haunches, folded ears and a tapered muzzle. He listens to the fork, reaches for a note, drums and grips a controller. Keep both paws connected to the props. The [pose adapter](../../src/official/shared/ui/classic-pose.ts) places the mouth at the existing score reward anchor and moves the front legs with the shared lift. The drummer uses mirrored wrist pivots at (89,184). The beat dog bends the tail from (194,256), reaching its low point on each scheduled beat.
+
+Check [tuNotes](http://127.0.0.1:5173/notes/?theme=classic) and [Uno234](http://127.0.0.1:5173/rhythm/?theme=classic). Run `TUNO_THEME=classic node scripts/viewport-browser-check.mjs` for the full profile matrix. Check live switching while playing, both wrists at impact, the offline treat catch and reduced motion.
 
 ## Where to edit
 
