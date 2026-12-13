@@ -116,7 +116,12 @@ try {
   const target = await getPitch(practicing);
   await practicing.keyboard.press(target === 'A' ? 'b' : 'a');
   await practicing.locator('.doghouse').getByText(/try again/).waitFor();
+  // The random nickname may be short. Exercise a wrapping identity without changing the seat.
+  const bar = practicing.locator('.class-student-bar');
+  const identity = await bar.evaluate(el => el.firstChild.textContent);
+  await bar.evaluate(el => { el.firstChild.textContent = 'Marimba Malamute · Room WWWWWW'; });
   await layouts(practicing,'doghouse');
+  await bar.evaluate((el, text) => { el.firstChild.textContent = text; }, identity);
   const aName = await a.evaluate(() => window.view.name);
   while ((await state()).active !== aName) await pass();
   await skip();

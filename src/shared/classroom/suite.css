@@ -549,3 +549,8 @@ body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'
 }
 
 .waiting-practice > [role=status]:last-of-type { min-height: 1.4em; }
+
+/* Leave room for a two-line student identity above the Doghouse answer rows. */
+@media (max-width: 40rem) {
+  .class-relay[data-role=student] .doghouse .doghouse-chart { max-height: clamp(8rem, 40dvh - 8rem, 17rem); }
+}
