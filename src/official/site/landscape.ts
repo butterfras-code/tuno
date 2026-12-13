@@ -17,7 +17,7 @@ export function mountLandscape(header: HTMLElement) {
   const ctx = sky.getContext('2d');
   if (!ctx) return;
   document.body.prepend(sky);
-  const landing = header.matches('.launcher-heading-row,.launcher-brand');
+  const landing = header.matches('.launcher-heading-row,.launcher-brand,.projector-heading');
   const uno = new Image();
   const trooper = new Image();
   let lastPaint = '';

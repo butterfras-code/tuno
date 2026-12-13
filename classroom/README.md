@@ -10,6 +10,8 @@ With a class open, configure an activity on the teacher’s device. Its teaching
 
 **Eyes up** pauses student screens, the projector, and round countdowns. A teacher banner remains visible until **Resume class**. **Live class** opens response controls and filters; **Change exercise** keeps the current activity mounted while preparing another. The roster distinguishes loading, choosing a range, ready, working, received responses, and offline states. Connected means the device has a socket; it does not mean the student has finished setup. Readiness is scoped to the current round, resumes after reconnect, and is visible only to the teacher. Empty roster filters stay hidden. **End round** confirms the return to the waiting room. **End room** is separated at the bottom of the room menu and confirms disconnection; students may finish independent activities in place.
 
+On the projector waiting screen, select **Appearance** in the lower right to change the theme without leaving the room. This choice is shared with other tabs in the same browser profile.
+
 On a separate display, open `/join`, enter the room code and choose **Projector**. **Open projector** still works from the teacher screen. A projector can display an assigned tool or its own demonstration, the current shared note, or the selected anonymous rhythm response. **Join info** brings the code and QR back on the board. The room menu on the teacher device also controls join information.
 
 Open Uno234, choose the exercise to display, and select **Start a class room** below the exercise. Share the join link or have students select **Join room** in Uno234 and enter the six-character code. Use **Open projector** on the classroom display. Keep the host tab on the teacher’s screen.
@@ -70,6 +72,7 @@ node classroom/leave-browser-test.mjs
 node classroom/hot-dog-browser-test.mjs
 node classroom/rhythm-craft-browser-test.mjs
 node classroom/teacher-ux-browser-test.mjs
+node classroom/projector-lobby-browser-test.mjs
 node classroom/teacher-clarity-browser-test.mjs
 node classroom/doghouse-browser-test.mjs
 node classroom/waiting-practice-browser-test.mjs
@@ -95,6 +98,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `hot-dog-projector-browser-test.mjs` | Nine independent students, exact projected notes, tempo, Doghouse practice/reentry, championship, podium and projector geometry | `dist/validation/hot-dog-projector/` |
 | `rhythm-craft-browser-test.mjs` | Live and independent Rhythm Craft launches, assigned entry, scores and viewport profiles | `dist/validation/rhythm-craft-classroom/` |
 | `teacher-ux-browser-test.mjs` | Teaching intent, local/projector demos, permissions, pause, 24 seats and layouts | `screenshots/teacher-ux-<engine>/` |
+| `projector-lobby-browser-test.mjs` | Projector Appearance, room continuity, code clearance and all themes across 12 profiles | `dist/validation/projector-lobby-<engine>/` |
 | `teacher-clarity-browser-test.mjs` | Navigation, delayed range loading, launch readiness, reconnect and private preview | `screenshots/teacher-clarity-<engine>/` (or `TUNO_EVIDENCE_DIR`) |
 | `leave-browser-test.mjs` | Student exit, shared tabs, fresh rejoin, relay handoff and Uno234 Submit focus in Holiday Max | `dist/validation/class-leave/` |
 | `waiting-practice-browser-test.mjs` | Lobby range selection, private relay practice, network isolation, on-deck handoff and final three | `dist/validation/waiting-practice/` |

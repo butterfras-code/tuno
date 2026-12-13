@@ -75,6 +75,7 @@ try {
   await projector.goto(new URL(display, base).href);
   await projector.getByRole('heading', { name: 'Join class' }).waitFor();
   await a.addInitScript(() => localStorage.setItem('tuno.theme.v1', 'fireside'));
+  await b.addInitScript(() => localStorage.setItem('tuno.theme.v1', 'sunny'));
   // Choose a real solo preset first, as a returning student's browser would.
   await a.goto(base + '/notes/?game=yard-guard');
   await button(a, 'Choose notes').click();
@@ -365,10 +366,12 @@ try {
     (portrait) => getComputedStyle(portrait, '::after').backgroundImage,
   );
   assert.equal(await late.locator('html').getAttribute('data-theme'), 'wonderland');
-  const [fireside, wonderland] = await Promise.all([costume(a), costume(late)]);
-  assert.notEqual(fireside, 'none');
+  // The legacy fireside preference resolves to Christmas Blanket.
+  assert.equal(await a.locator('html').getAttribute('data-theme'), 'wonderland');
+  const [fireside, wonderland, sunny] = await Promise.all([costume(a), costume(late), costume(b)]);
   assert.notEqual(wonderland, 'none');
-  assert.notEqual(fireside, wonderland);
+  assert.equal(fireside, wonderland);
+  assert.equal(sunny, 'none');
   await reject(b, { action: 'resume' });
   await reject(projector, { action: 'launch', activity: 'rhythm' });
   assert.equal((await state(b)).roster, undefined);

@@ -10,7 +10,9 @@ import { renderBlueprint } from '../../apps/rhythm-craft/blueprint.ts';
 import { craftPlaybackPlan, createCraftPlayer } from '../../apps/rhythm-craft/playback.ts';
 import { describeRhythmCraft, hydrateCraftPuzzle, type RhythmCraftActivity } from '../../apps/rhythm-craft/sharing.ts';
 import { classActivities, type ClassActivity } from './activities.ts';
+import { mountLandscape } from '../../official/site/landscape.ts';
 import { initTheme } from '../theme/state.ts';
+import { createThemeControl } from '../theme/control.ts';
 import { describeRules } from '../../apps/tunotes/engine/challenge.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
@@ -69,10 +71,10 @@ export function classEntry() {
   if (location.pathname.replace(/\/$/, '') === '/join') queueMicrotask(open);
   return row;
 }
-function qr(url: string) {
+function qr(url: string, width = 224) {
   const image = el('img', 'class-qr');
   image.alt = 'Scan to join class';
-  void QRCode.toDataURL(url, { width: 224, margin: 4 })
+  void QRCode.toDataURL(url, { width, margin: 4 })
     .then((src) => (image.src = src))
     .catch(() => (image.hidden = true));
   return image;
@@ -886,12 +888,21 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
     const root = document.querySelector('#app, main')!;
     if (role === 'projector') {
       if (mode.mode === 'challenge') panel.append(el('h2', '', `${brandNames.tunotes} Challenge`), el('p', '', describeRules(mode.notes!.rules)));
-      else panel.append(
-        el('h2', '', 'Join class'),
-        el('h1', 'class-code', code),
-        qr(join),
-        link(location.host + '/join', join),
-      );
+      else {
+        panel.classList.add('projector-lobby');
+        const heading = el('header', 'projector-heading');
+        heading.append(el('h1', '', 'Join class'));
+        const board = el('div', 'projector-board');
+        board.append(
+          el('h2', 'class-code', code),
+          link(location.host + '/join', join),
+          qr(join, 1024),
+        );
+        panel.append(heading, board, createThemeControl());
+        root.replaceChildren(panel);
+        mountLandscape(heading);
+        return;
+      }
     } else {
       panel.append(
         el('h1', '', s.name),

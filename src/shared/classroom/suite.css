@@ -117,13 +117,58 @@
   border: 0;
   text-decoration: underline;
 }
-.class-lobby .class-qr {
-  width: min(34vh, 60vw);
+
+/* Project the join details on solid paper, clear of the landscape. */
+main:has(> .projector-lobby) { max-width:none; padding:0 }
+.class-lobby.projector-lobby {
+  min-height:100dvh; grid-template-rows:24dvh 1fr auto; gap:0; align-items:center;
 }
-.class-lobby .class-code {
-  font-size: clamp(3rem, 10vw, 8rem);
-  letter-spacing: 0.06em;
+.projector-heading {
+  width:100%; display:grid; place-items:center; height:100%;
 }
+.projector-heading h1 {
+  background:var(--color-surface); color:var(--color-ink);
+  padding:.12em .6em; border-radius:var(--radius-surface);
+  font:1000 clamp(2rem, min(6vw, 10dvh), 7rem)/1.15 var(--font-heading);
+  letter-spacing:-.04em;
+}
+.projector-board {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; justify-items:center;
+  gap:3dvh min(3vw,5dvh); width:min(91vw, 155dvh); padding:min(3vw,5dvh);
+  background:var(--color-surface); border:var(--rim); border-radius:var(--radius-surface);
+  box-shadow:var(--lift);
+}
+html[data-theme=wonderland] .projector-board { outline:2px dashed var(--stroke); outline-offset:-9px }
+.projector-board .class-code {
+  font:1000 min(7.5vw,13dvh)/1.1 var(--font-heading);
+  letter-spacing:.035em; color:var(--color-ink); align-self:end;
+}
+.projector-board .class-link {
+  font:850 min(3.7vw,6dvh)/1.2 var(--font-body); padding:.22em .6em;
+  background:var(--color-accent); color:var(--color-on-accent); align-self:start;
+}
+.projector-board .class-link:focus-visible { outline:4px solid var(--color-ink); outline-offset:4px }
+.projector-board .class-qr {
+  grid-column:2; grid-row:1/3; width:min(30vw,44dvh); height:auto;
+  border-radius:var(--radius-control); image-rendering:pixelated;
+}
+@media (max-aspect-ratio: 1/1) {
+  .class-lobby.projector-lobby { grid-template-rows:18dvh 1fr auto }
+  .projector-board { grid-template-columns:minmax(0,1fr); padding:4dvh 4vw; gap:2dvh }
+  .projector-board .class-code { font-size:min(11.7vw,11dvh) }
+  .projector-board .class-link { font-size:min(6vw,4.5dvh) }
+  .projector-board .class-qr { grid-area:auto; width:min(65vw,36dvh) }
+}
+.projector-lobby .theme-toggle {
+  justify-self:end; margin:0 2vw 2dvh; padding:.45em 1em; min-height:44px;
+  background:var(--color-surface); color:var(--color-ink); border:var(--rim);
+  font:800 clamp(1rem,1.4vw,1.5rem)/1.2 var(--font-body);
+  border-radius:var(--radius-control); cursor:pointer;
+}
+.projector-lobby .theme-toggle:focus-visible {
+  outline:3px solid var(--color-surface); outline-offset:3px; box-shadow:0 0 0 7px var(--color-ink);
+}
+
 .class-connection {
   text-align: center;
   margin: 0.4rem;
