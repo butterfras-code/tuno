@@ -125,11 +125,11 @@ body:has(>.landscape) .notes-home:has(>.notes-workspace):not(.is-playing) { padd
   #home .notes-workspace-header .focus-navigation .control { font-size:11px; padding-inline:1px }
 }
 /* Keep the head's existing SVG transform free for the sit-pretty motion. */
-.notes-dog > img,.notes-dog .grin,.notes-dog[data-pose=rest]:not(.uno-looking)>svg,
+.notes-dog > img,.notes-dog .grin,
 .note-preview .notes-dog .treat { display:none }
-.notes-dog[data-pose=rest]:not(.uno-looking)>img { display:block; width:100%; height:100%; object-fit:contain }
+.yard-pack-dog.notes-dog[data-pose=rest]>img { display:block; width:100%; height:100%; object-fit:contain }
 .notes-dog[data-pose=happy] .grin { display:inline }
-.notes-dog .notes-gesture { transform-origin:729px 634px }
+.notes-dog .notes-gesture { transform-origin:729px 634px; transition:rotate 160ms ease-out }
 .notes-dog,.result-uno { filter:drop-shadow(0 3px 2px #472d2026) }
 html[data-theme=under] :is(.notes-dog,.result-uno) {
   background:radial-gradient(ellipse closest-side at 50% 54%,#d7c79a66,#b0d9bf38 64%,transparent)

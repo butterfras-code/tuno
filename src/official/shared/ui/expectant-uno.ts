@@ -5,7 +5,7 @@ import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
 import sleeping from '../../assets/character/uno-sleeping.svg' with {type:'text'};
 import bed from '../../assets/character/bolster-bed.svg' with {type:'text'};
-import type {UnoPose} from '../../../shared/ui/uno-pose.ts';
+import type {NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
 
 // Keep the bare sleeping pose available for the Christmas window scene.
 export const sleepingInBed = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
@@ -65,11 +65,11 @@ export function animatedUno(prefix = ''){
  reduced.addEventListener('change',changed);
  return {
    node:stage, head, tail, svg,
-   pose(value:UnoPose, instant=false){
-     if(value===current)return;
+   pose(value:UnoPose, instant=false, reward?:NoteReward){
+     if(value===current && !reward)return;
      current=value;
      stage.dataset.pose=value;
-     animate.play(value,instant||value==='sleep');
+     animate.play(value,instant||value==='sleep',reward);
    },
    dispose(){unsubscribe();reduced.removeEventListener('change',changed);animate.dispose()}
  };

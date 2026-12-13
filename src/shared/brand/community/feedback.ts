@@ -1,5 +1,5 @@
 import resting from './pip.svg';
-import type { UnoPose } from '../../ui/uno-pose.ts';
+import type { NoteReward, UnoPose } from '../../ui/uno-pose.ts';
 
 export const sleepingInBed = resting;
 
@@ -21,7 +21,7 @@ export function animatedUno(_prefix = '') {
   const head = svg.querySelector<SVGGElement>('.face')!;
   const face = head.querySelector('circle')!;
   const reward = head.querySelector<SVGGElement>('.treat')!;
-  function pose(value: UnoPose, _instant = false) {
+  function pose(value: UnoPose, _instant = false, _reward?: NoteReward) {
     node.dataset.pose = value;
     face.setAttribute('fill', value === 'beg' ? '#ffc45c' : value === 'rest' ? '#b7ccdb' : '#5ccbc1');
     reward.style.display = value === 'catch' ? 'inline' : 'none';

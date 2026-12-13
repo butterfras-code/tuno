@@ -141,7 +141,9 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
         if (disposed) return;
         stage.querySelector('.preview-note')!.classList.add('revealed');
         status.textContent = `${spelling(pitches[index]!)} · ${index+1} of ${total}`;
-        index++; schedule(bounce);
+        index++;
+        if (index === total) dog.pose('beg');
+        schedule(bounce);
       },750);
     };
     bounce();

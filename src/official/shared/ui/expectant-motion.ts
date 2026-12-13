@@ -1,5 +1,7 @@
 import { classicPose } from './classic-pose.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
+import type { NoteReward, UnoPose } from '../../../shared/ui/uno-pose.ts';
+
 // Corresponding drawing points for the seated end of the trick. Each row
 // follows the path commands of its partner in sit-pretty.ts.
 const down=[
@@ -72,16 +74,18 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
  const bite=head.querySelector<SVGElement>('.bite')!,chin=bite.querySelector<SVGElement>('.chin')!,inside=bite.querySelector<SVGElement>('.inside')!;
 
  let rig: ReturnType<typeof classicPose> | undefined;
- let lift=0, pitch=-9,frame=0,previous=-1;
- let mouth=0, treatPhase=-1;
- function draw(t:number,angle:number,opening:number,flight:number){
-   mouth=opening;
+ let treatPhase=-1;
+ const eyes=[...part('near-eye').querySelectorAll('ellipse'), ...part('far-eye').querySelectorAll('ellipse')];
+ let paintedGaze=0;
+ let source: DOMPoint | undefined;
+ let lift=0, pitch=-9, opening=0, gaze=0, smile=0, frame=0, previous=-1;
+ function draw(t:number,angle:number,opening:number,flight:number,screen?:DOMPoint){
    treatPhase=flight;
    const classic = getTheme()==='classic';
    if (classic) rig ??= classicPose(head,treat);
    rig?.select(classic);
    if (classic) {
-     rig!.draw(t,angle,opening,stage.dataset.pose==='happy');
+     rig!.draw(t,angle,opening,smile,gaze);
    } else {
      if(t!==previous){
        paths.forEach((paint,i)=>paint(i<4?smooth((t-.04)/.89):i>=11?smooth((t-.11)/.89):t));
@@ -101,39 +105,82 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
        inside.setAttribute('d','M637 575Q644 566 660 580Q677 590 696 591Q'+(x+22)+' '+(y+4)+' '+x+' '+y+'Z');
      }
    }
+   if(!classic && gaze!==paintedGaze){
+     for(const eye of eyes) eye.setAttribute('transform','translate('+(-2*gaze)+' '+(-1.6*gaze)+')');
+     paintedGaze=gaze;
+   }
    treat.style.display=flight<0?'none':'';
    if(flight>=0){
      const u=1-flight;
+     if(source){
+       // Source measured once in muzzle coordinates. Finish inside the open jaw.
+       const arc=8*flight-4*u*flight*(classic?56:95);
+       if(screen && u>0){
+         const parent=(treat.parentNode as SVGGraphicsElement).getScreenCTM();
+         if(parent){
+           const point=screen.matrixTransform(parent.inverse());
+           source=new DOMPoint(649+(point.x-649)/u,577+(point.y-577-arc)/u);
+         }
+       }
+       const x=(source.x-649)*u, y=(source.y-577)*u+arc;
+       treat.setAttribute('transform','translate('+x+' '+y+') rotate('+(-24*u)+' 649 577)');
+       return;
+     }
      const height=8+96*u-44*4*u*flight+22*smooth((flight-.38)/.42);
      treat.setAttribute('transform','translate('+(-232*u*(1+flight*.7))+' '+(height-22*smooth((flight-.78)/.22))+') rotate('+(-26*u)+' 649 577)');
    }
  }
- function play(value:import('../../../shared/ui/uno-pose.ts').UnoPose,instant=false){
+ function play(value:UnoPose,instant=false,reward?:NoteReward){
    cancelAnimationFrame(frame);
    const to=Number(value==='beg'||value==='catch'), catching=value==='catch';
-   const from=lift,startPitch=pitch,endPitch=to?9:value==='wag'?-4:value==='happy'?-13:-9;
-   const duration=Math.abs(from-to)>.01?(to?460:390):150;
-   const delay=from<.98?duration:0;
-   const end=catching?delay+740:duration;
-   let last=performance.now(),time=0;
+   const from=lift,startPitch=pitch,startJaw=opening,startGaze=gaze,startSmile=smile;
+   const endPitch=to?9:value==='wag'?-4:value==='happy'?-13:-9;
+   const duration=reward?reward.duration*.62:Math.max(150,Math.abs(from-to)*(to?460:390));
+   const delay=!reward && from<.98?duration:0;
+   const end=reward?.duration ?? (catching?delay+740:duration);
+   source=undefined;
+   if(reward?.marker && !reduced.matches && stage.checkVisibility()){
+     const matrix=(treat.parentNode as SVGGraphicsElement).getScreenCTM();
+     const box=reward.marker.getBoundingClientRect();
+     if(matrix && box.width) source=new DOMPoint(box.left+box.width/2,box.top+box.height/2).matrixTransform(matrix.inverse());
+   }
+   // Preview holds the measured muzzle steady until its toy arrives.
+   // Practice leaves the final 117 ms for the bite and follow-through.
+   const contact=reward ? reward.duration*(reward.marker ? .74 : 1) : 450;
+   const start=performance.now();
    function animate(now:number){
-     time=reduced.matches||instant?end:Math.min(end,time+Math.max(0,now-last));
-     last=Math.max(last,now);
+     const time=reduced.matches||instant?end:Math.min(end,Math.max(0,now-start));
      const p=time/duration;
-     const rise=to&&from<.02?smooth((p-.14)/.86)-.055*Math.sin(Math.PI*Math.min(1,p/.26)):smooth(p);
-     lift=mix(from,to,rise);
-     pitch=mix(startPitch,endPitch,smooth(p));
-     const ms=time-delay;
-     let opening=0,flight=-1;
-     if(catching&&ms>=0){
-       pitch+=6*smooth(ms/340)-11*smooth((ms-400)/120)+5*smooth((ms-520)/220);
-       opening=smooth((ms-85)/235)-.77*smooth((ms-416)/92);
-       flight=Math.min(1,ms/450);
+     // Shoulders move back before the wrists leave the ground. Never
+     // extrapolate the seated outlines forward during anticipation.
+     lift=mix(from,to,smooth(p));
+     pitch=mix(startPitch,endPitch,smooth(p*(to?1.22:1)));
+     opening=startJaw*(1-smooth(time/120));
+     smile=mix(startSmile,Number(value==='happy'),smooth(time/150));
+     gaze=startGaze*(1-smooth(time/140));
+     let flight=-1;
+     if(catching && time>=delay){
+       const ms=time-delay;
+       const approach=ms/contact;
+       const close=smooth((ms-contact)/(reward?90:110));
+       const attention=smooth(approach/.55);
+       gaze=mix(gaze,1,attention)*(1-close);
+       if(!reward || reward.marker) pitch+=5*attention-8*close+3*smooth((ms-contact-90)/180);
+       opening=mix(opening,1,smooth((approach-.25)/.58))-.77*close;
+       flight=Math.min(1,approach);
      }
      draw(lift,pitch,opening,flight);
      if(time<end)frame=requestAnimationFrame(animate);
    }
-   animate(last);
+   animate(start);
  }
- return {play, redraw:()=>draw(lift,pitch,mouth,treatPhase), dispose:()=>cancelAnimationFrame(frame)};
+ function redraw(){
+   // The two viewBoxes have different scales. Rebase the remaining arc
+   // at the visible bone on a theme change, without restarting the clock.
+   const f=treatPhase;
+   const matrix=source && f>=0 && f<1 && stage.checkVisibility()
+     ? (treat as SVGGraphicsElement).getScreenCTM() : null;
+   draw(lift,pitch,opening,f,matrix ? new DOMPoint(649,577).matrixTransform(matrix) : undefined);
+ }
+ return {play, redraw, dispose:()=>cancelAnimationFrame(frame)};
 }
