@@ -27,6 +27,9 @@ html[data-theme=wonderland] {
   --music-paper-edge: #d5bb9a;
 }
 
+/* Interactive count boxes need a stronger edge than the paper itself. */
+html[data-theme=wonderland] .passage .count-slot { --color-line: var(--music-staff); }
+
 /* Staff variants change classes when reused in controls, queues and dialogs. */
 :root svg[data-music], :root svg:is(.rhythm-symbol-preview,.rhythm-pattern-preview,.time-signature-preview,.sweeper-note) {
   color: var(--music-ink);

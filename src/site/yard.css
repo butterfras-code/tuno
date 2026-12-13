@@ -137,6 +137,11 @@ html[data-theme=wonderland] body:has(.launcher-cards){
 }
 html[data-theme=wonderland] .launcher-brand h1{color:#fff6de;text-shadow:0 3px #88263b}
 html[data-theme=wonderland] .launcher-brand p{color:#ffdf99}
+/* Keep the subtitle above the blanket seam on short, wide displays. */
+@media(min-width:701px){
+ html[data-theme=wonderland] .launcher-heading-row .launcher-brand{margin-bottom:12px}
+ html[data-theme=wonderland] .launcher-heading-row .launcher-brand p{margin-top:0;line-height:1.1}
+}
 html[data-theme=wonderland] .launcher-card{outline:1px dashed #bd9363;outline-offset:-6px}
 html[data-theme=wonderland] .launcher-arrow{color:#fffaf0;background:#21604c}
 html[data-theme=wonderland] .launcher-card:nth-child(even) .launcher-arrow{background:var(--color-accent)}
@@ -162,6 +167,11 @@ html[data-theme=under] .launcher-cards .story{
   background:linear-gradient(180deg,#273f34,#162823);
 }
 html[data-theme=wonderland] .launcher-cards .story{outline:none}
+/* The decorative stitch must yield to keyboard focus on both launchers. */
+html[data-theme=wonderland] .launcher-cards .launcher-card:focus-visible{
+  outline:3px solid var(--color-surface);outline-offset:3px;
+  box-shadow:0 0 0 7px var(--color-ink)
+}
 html[data-theme=wonderland] .story .art{border-bottom:2px dashed #ac754d}
 .launcher-cards .story .art{width:100%;aspect-ratio:320/204;margin:0 0 13px;overflow:hidden;border-bottom:2px solid var(--edge)}
 .launcher-cards .story .art img{height:100%;width:100%;object-fit:cover;margin:0}
