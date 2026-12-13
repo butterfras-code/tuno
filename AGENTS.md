@@ -18,6 +18,17 @@ Do not fast-forward local `main` or push to remote `main` until the user explici
 
 See [hosting setup](docs/hosting.md) for deployment settings and preview behavior.
 
+## Shared backlog and agent handoffs
+
+Use [GitHub Issues](https://github.com/butterfras-code/tuno/issues) as the shared backlog across threads and environments.
+
+- **Before substantial work**, read the assigned issue and search related issues (including closed ones) and open or merged PRs. Check current `dev` and local changes for existing fixes or work in progress. Flag overlap and stay within the requested scope.
+- **When you find follow-ups**, group them by area in short numbered batches. Give each a one-line student or teacher outcome and a suggested priority (P1–P3). Recommend what to file or defer. Identify ideas and unverified reports separately from confirmed bugs.
+- **Before filing**, get the maintainer’s approval for the proposed items. A direct request to file a specific issue counts. Respect exclusions and deferrals. Recheck for duplicates, reuse matching issues and return verified links. Approval to file only authorizes backlog work. Follow the branching and release rules above for implementation and publication.
+- **In each issue**, preserve the instructional reason, scope, acceptance criteria and validation plan. Include reproduction steps for bugs or a test question for experiments. Apply relevant area, type and priority labels. Omit student identifiers and private classroom data, including in screenshots.
+- **At handoff**, reference related issues by number in the PR. Report progress, blockers, checks run and outstanding musician, classroom or device testing. When authorized to update GitHub, keep issue status current and use `needs-playtesting` for pending playtests. Keep issues open while acceptance criteria remain unmet.
+- **Without GitHub access**, continue independent work and give the maintainer a concise draft or status update. Say which checks or writes remain pending. Keep durable design and architecture decisions in the relevant repo docs.
+
 ## Validation
 
 Use the Node.js 24 version pinned in `.nvmrc` (minimum 24.22.1) and install dependencies with `npm ci`. Run checks appropriate to the change; documentation-only edits need link/content review and `git diff --check`, not an application rebuild. For application changes, use `npm run check` and the relevant browser checks. Follow [release instructions](docs/releasing.md) for full candidate verification with `npm run verify`. Physical-device checks are optional unless the user requests them for that release. Record any untested hardware as untested and proceed without device sign-off. This release policy takes precedence over physical acceptance requirements in linked checklists.
