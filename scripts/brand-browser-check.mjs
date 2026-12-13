@@ -28,7 +28,7 @@ try {
   const coloring = page.getByRole('button', { name: 'Coloring pages' });
   assert.equal(await coloring.count(), community ? 0 : 1);
   const pdfs = [...host.files.keys()].filter(name => name.startsWith('coloring/')).sort();
-  assert.deepEqual(pdfs, community ? [] : ['packet', 'percy', 'squirrel', 'uno'].map(name => 'coloring/' + name + '.pdf'));
+  assert.deepEqual(pdfs, community ? [] : ['blanket', 'packet', 'percy', 'squirrel', 'uno'].map(name => 'coloring/' + name + '.pdf'));
   if (!community) {
     await coloring.click();
     const links = page.getByRole('dialog').getByRole('link');

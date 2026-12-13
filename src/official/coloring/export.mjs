@@ -7,8 +7,9 @@ import { officialNames } from '../../shared/brand/names.ts';
 
 const pages = [
   ['uno', 'Uno on drums', 'Give the snare drum a pattern of your own.'],
-  ['percy', 'Percy in the yard', 'What color will Percy’s ball be?'],
-  ['squirrel', 'The squirrel’s secret', 'Find eight eighth notes. Draw a colorful circle around each one.'],
+  ['percy', 'Uno and Percy in the yard', 'What color will Percy’s ball be?'],
+  ['blanket', officialNames.wonderland, 'Pick two colors and repeat them across the blanket.'],
+  ['squirrel', 'Classic Uno and the squirrel', 'Find eight eighth notes. Draw a colorful circle around each one.'],
 ];
 const read = name => readFile(new URL(name, import.meta.url), 'utf8');
 // Static instances avoid Chromium's Type 3 variable font output and printer glyph warnings.

@@ -77,10 +77,11 @@ const status = el('div');
 function coloringPages() {
   const resources = [el('p', '', 'Download a PDF and print in black and white on US Letter paper.')];
   for (const [file, title] of [
-    ['packet', 'All three pages'],
+    ['packet', 'All four pages'],
     ['uno', brandNames.character + ' on drums'],
-    ['percy', companionNames.Percy + ' in the yard'],
-    ['squirrel', 'The squirrel’s secret'],
+    ['percy', brandNames.character + ' and ' + companionNames.Percy + ' in the yard'],
+    ['blanket', brandNames.wonderland],
+    ['squirrel', 'Classic ' + brandNames.character + ' and the squirrel'],
   ] as const) {
     const link = el('a', 'control', title);
     link.href = '/coloring/' + file + '.pdf';
