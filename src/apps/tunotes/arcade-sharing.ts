@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { arcadeActivities } from '../../shared/classroom/activities.ts';
 import { bool, choice, list, number, record, text, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { pitchLabel } from './domain/notation.ts';
@@ -38,7 +39,7 @@ export const memoryAdapter: ActivityAdapter<MemorySettings> = {
     return {range:validateGameNotes(raw.range), showKeySignature:bool(raw.showKeySignature),
       micOffset:choice(raw.micOffset,microphoneTranspositions.map(t => String(t.offset)))};
   },
-  describe: s => 'Uno Says · ' + s.range.source.name + ' · ' + s.range.notes.length + ' notes',
+  describe: s => `${brandNames.memory} · ` + s.range.source.name + ' · ' + s.range.notes.length + ' notes',
 };
 
 export interface RelaySettings {
@@ -70,13 +71,13 @@ export const relayAdapter: ActivityAdapter<RelaySettings> = {
     return {...settings,pace:{start,rounds:number(pace.rounds,1,256),increase:number(pace.increase,0,100),
       ...(pace.maximum === undefined ? {} : {maximum:number(pace.maximum,start,1000)})}};
   },
-  describe: s => 'Hot Dog · ' + s.players + ' players · ' + s.speed,
+  describe: s => `${brandNames.relay} · ` + s.players + ' players · ' + s.speed,
 };
 export interface MergeSettings { layout: 3 | 4 }
 export const mergeAdapter: ActivityAdapter<MergeSettings> = {
   app:'mutt-merge', version:1, path: () => arcadeActivities['mutt-merge'].path,
   validate(value) { return {layout:number(record(value,['layout']).layout,3,4) as 3 | 4}; },
-  describe: s => 'Mutt Merge · ' + s.layout + '×' + s.layout,
+  describe: s => `${brandNames.merge} · ` + s.layout + '×' + s.layout,
 };
 export interface SweeperSettings { size: 'Small' | 'Medium' | 'Large'; difficulty: 'Easy' | 'Normal' | 'Hard'; key: boolean }
 export const sweeperAdapter: ActivityAdapter<SweeperSettings> = {
@@ -85,6 +86,6 @@ export const sweeperAdapter: ActivityAdapter<SweeperSettings> = {
     const raw = record(value,['size','difficulty','key']);
     return {size:choice(raw.size,['Small','Medium','Large']),difficulty:choice(raw.difficulty,['Easy','Normal','Hard']),key:bool(raw.key)};
   },
-  describe: s => 'Yard Sweeper · ' + s.size + ' · ' + s.difficulty,
+  describe: s => `${brandNames.sweeper} · ` + s.size + ' · ' + s.difficulty,
 };
 export const arcadeAdapters = {memory:memoryAdapter,'hot-dog':relayAdapter,'mutt-merge':mergeAdapter,'yard-sweeper':sweeperAdapter};

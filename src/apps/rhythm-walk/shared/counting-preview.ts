@@ -56,7 +56,7 @@ export function renderCountingPreview(preferences: CountingPreferences) {
         const internal = ci > 0 && unit.durationApplicable;
         const y = internal && preferences.internalAppearance !== 'unchanged' ? (preferences.internalAppearance === 'raised' ? 140 : 170) : 158;
         const token = displayCount(count.expectedToken, preferences.offbeat);
-        svg.append(svgNode('text', { x: x(count.localPosition), y, 'font-size': internal && preferences.internalAppearance !== 'unchanged' ? fontSize * .78 : fontSize, 'text-anchor': 'middle', fill: 'currentColor', stroke: 'var(--notation-surface, var(--color-surface))', 'stroke-width': 5, 'paint-order': 'stroke' }, token));
+        svg.append(svgNode('text', { x: x(count.localPosition), y, 'font-size': internal && preferences.internalAppearance !== 'unchanged' ? fontSize * .78 : fontSize, 'text-anchor': 'middle', fill: 'currentColor', stroke: 'var(--music-paper)', 'stroke-width': 5, 'paint-order': 'stroke' }, token));
         if (unit.expectedRest && preferences.restAppearance === 'slashes') svg.append(svgNode('line', { x1: x(count.localPosition) - 13, x2: x(count.localPosition) + 13, y1: y + 4, y2: y - 26, stroke: 'currentColor', 'stroke-width': 3 }));
       });
       if (unit.expectedRest && preferences.restAppearance === 'parentheses') {

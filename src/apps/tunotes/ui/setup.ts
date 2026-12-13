@@ -1,4 +1,5 @@
 import { clearNoteChoices, forgetNotes, lastChoice, personalRange, rememberRange, restoredPreset } from '../persistence/class-range.ts';
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { clefForPitch, modifiersFor, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset, PresetSource } from '../domain/presets.ts';
@@ -313,8 +314,8 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
   function resetChoices() {
     try { clearNoteChoices(); } catch { /* Storage blocked. */ }
   }
-  const erase = button('Delete all tuNotes data',async () => {
-    if (!window.confirm(store.canDeleteSavedData ? 'Delete all tuNotes profiles, presets, settings and progress in this storage context? Other browsers, files and tUno data are unaffected.' : 'Delete only this tab’s in-memory tuNotes data? Saved data will stay unchanged.')) return;
+  const erase = button(`Delete all ${brandNames.tunotes} data`,async () => {
+    if (!window.confirm(store.canDeleteSavedData ? `Delete all ${brandNames.tunotes} profiles, presets, settings and progress in this storage context? Other browsers, files and ${brandNames.tuno} data are unaffected.` : `Delete only this tab’s in-memory ${brandNames.tunotes} data? Saved data will stay unchanged.`)) return;
     node.inert = true;
     try {
       await store.clear();
@@ -331,7 +332,7 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
   const fileLabel = el('label','setting','Import backup'); const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.id = 'import-backup'; fileLabel.append(file);
   let candidate: Snapshot | undefined; let generation = 0;
   const preview = el('p'); preview.setAttribute('role','status'); preview.id = 'import-preview';
-  const replace = button('Replace tuNotes data',async () => {
+  const replace = button(`Replace ${brandNames.tunotes} data`,async () => {
     if (!candidate) return;
     node.inert = true;
     try {
@@ -348,7 +349,7 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
       const selected = file.files?.[0]; if (!selected) return;
       if (selected.size > MAX_BYTES) throw new Error('Backup exceeds 5 MiB.');
       const parsed = parseBackup(await selected.text()); if (own !== generation) return;
-      candidate = parsed; preview.textContent = `${parsed.profiles.length} profiles, ${parsed.customPresets.length} custom presets, ${parsed.profiles.reduce((sum,p) => sum+p.results.length,0)} results. Replace all current tuNotes data? ${store.durable ? 'This replaces saved data on this device.' : 'Storage unavailable: replacement will be memory-only.'}`; replace.hidden = false;
+      candidate = parsed; preview.textContent = `${parsed.profiles.length} profiles, ${parsed.customPresets.length} custom presets, ${parsed.profiles.reduce((sum,p) => sum+p.results.length,0)} results. Replace all current ${brandNames.tunotes} data? ${store.durable ? 'This replaces saved data on this device.' : 'Storage unavailable: replacement will be memory-only.'}`; replace.hidden = false;
     } catch (error) { if (own === generation) preview.textContent = (error as Error).message; }
   });
   node.append(rememberLabel,profiles.node,create,card,status,erase,exportButton,backupLink,fileLabel,preview,replace); refresh();

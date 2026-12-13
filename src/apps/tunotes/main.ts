@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { startWithClass, setClassActivity } from '../../shared/classroom/suite.ts';
 import { activeRoom, reportStudentStatus } from '../../shared/classroom/connection.ts';
 import { arcadeAdapters, type GameNotes } from './arcade-sharing.ts';
@@ -20,6 +21,8 @@ import './styles.css';
 import './workspace.css';
 import './mode-selectors.css';
 import './multiplayer-toolbar.css';
+import { mountLandscape } from '../../official/site/landscape.ts';
+import './appearance.css';
 import { el } from '../../shared/ui/components.ts';
 import { hotDogView } from './ui/hot-dog-view.ts';
 import { memoryView } from './ui/memory-view.ts';
@@ -101,13 +104,13 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     return {...range,adaptive:assigned.adaptive,showKeySignature:assigned.showKeySignature};
   }
   if (mode?.relay && room) {
-    document.title = 'Class Hot Dog';
+    document.title = `Class ${brandNames.relay}`;
     let range = mode.relay.range;
     if (room.role === 'student' && !range && mode.relay.phase === 'ready') {
       if (mode.rangePolicy === 'assigned') range = arcadeAdapters['hot-dog'].validate(mode.arcade).seats[0];
       else {
         const personal = await Promise.race([
-          studentRange('Hot Dog'),
+          studentRange(brandNames.relay),
           new Promise<undefined>(resolve => {
             const stop = room.subscribe(event => {
               if (event.kind === 'state' && event.state.classMode?.relay?.phase !== 'ready') {
@@ -125,7 +128,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     return cleanup(classHotDog(home, room, range));
   }
   if ((mode?.mode === 'practice' || mode?.mode === 'challenge') && mode.notes) {
-    const name = mode.mode === 'practice' ? 'tuNotes Practice' : 'tuNotes Challenge';
+    const name = mode.mode === 'practice' ? `${brandNames.tunotes} Practice` : `${brandNames.tunotes} Challenge`;
     const range = await launchRange(mode.notes.ranges[0]!,name);
     if (cancelled()) return () => {};
     if (mode.collective && room) {
@@ -158,8 +161,8 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   }
   if (isNotesArcadeActivity(arcade)) {
     const {name,path} = classActivities[arcade];
-    document.title = name + ' · Play Time';
-    const header = createAppHeader(name, arcade === 'yard-sweeper' ? 'Watch your step!' : '', { label: '← Play Time', href: '/arcade/' });
+    document.title = name + ` · ${brandNames.arcade}`;
+    const header = createAppHeader(name, arcade === 'yard-sweeper' ? 'Watch your step!' : '', { label: `← ${brandNames.arcade}`, href: '/arcade/' });
     const store = session.store;
     type GameView = Pick<ReturnType<typeof memoryView>,'node' | 'beforeLeave' | 'dispose'> & { endDemo?: () => void };
     async function open<T>(id: ClassActivity, adapter: ActivityAdapter<T>,
@@ -211,7 +214,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     if (!game) { home.replaceChildren(header,footer); root.append(home); return cleanup(()=>{}); }
     const activeGame = game;
     const back = header.querySelector('a')!;
-    back.setAttribute('aria-label','← Play Time');
+    back.setAttribute('aria-label',`← ${brandNames.arcade}`);
     back.addEventListener('click', event => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
@@ -219,9 +222,10 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     });
     home.replaceChildren(header, game.node, footer);
     root.append(home);
+    mountLandscape(header);
     return cleanup(game.dispose);
   }
-  const header = createAppHeader('tuNotes', 'Read Notes with a friend.');
+  const header = createAppHeader(brandNames.tunotes, 'Read Notes with a friend.');
   header.append(createAreaNavigation('tunotes'));
   const workspace = el('div', 'notes-workspace');
   const workspaceHeader = el('div', 'notes-workspace-header');
@@ -232,7 +236,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   const challenge = el('section','notes-challenge'); challenge.hidden = true;
   const multiplayerPanel = el('section'); multiplayerPanel.hidden = true;
   let multiplayer: ReturnType<typeof multiplayerView> | undefined;
-  const navigation = el('nav','focus-navigation'); navigation.setAttribute('aria-label','tuNotes modes');
+  const navigation = el('nav','focus-navigation'); navigation.setAttribute('aria-label',`${brandNames.tunotes} modes`);
   const views = [practicePanel,challenge,multiplayerPanel,practice.options];
   let current = 0;
   let selection = 0;
@@ -291,6 +295,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     else { if (value.mode === 'challenge') links[1]!.click(); practice.loadActivity(value); }
   }
   root.append(home);
+  mountLandscape(header);
   const stopFitting = playSurface(home,practice.options);
   return cleanup(() => {
     stopFitting(); document.removeEventListener('fullscreenchange',updateFullscreen);

@@ -401,7 +401,7 @@ export function renderNotationStaff(
           rx: whole ? 8.8 : 7.0,
           ry: whole ? 5.4 : 4.8,
           transform: whole ? '' : `rotate(-20 ${nx} ${STAFF_Y})`,
-          fill: hollow ? 'var(--color-surface)' : 'currentColor',
+          fill: hollow ? 'var(--music-paper)' : 'currentColor',
           stroke: 'currentColor',
           'stroke-width': whole ? 2.1 : hollow ? 1.9 : 0.6,
           class: 'rc-staff-notehead',

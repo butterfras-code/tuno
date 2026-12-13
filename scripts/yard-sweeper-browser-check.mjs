@@ -1,3 +1,4 @@
+import { names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -17,7 +18,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(8000);
   await page.goto(new URL('/arcade/', host.url).href);
-  await page.getByRole('link', { name: 'Play Yard Sweeper' }).click();
+  await page.getByRole('link', { name: 'Play ' + brand.sweeper }).click();
   const first = page.getByRole('gridcell').first();
   const cell = i => page.locator('[data-index="' + i + '"]');
   const key = page.getByRole('button', { name: 'Rhythm Key' });
@@ -179,9 +180,9 @@ try {
   await page.reload();
   await first.click();
   assert.equal(await first.getAttribute('data-state'), 'cleared');
-  await page.getByRole('link', { name: '← Play Time' }).click();
+  await page.getByRole('link', { name: '← ' + brand.arcade }).click();
   await page.getByRole('button', { name: 'End run' }).click();
-  await page.getByRole('link', { name: 'Play Yard Sweeper' }).waitFor();
+  await page.getByRole('link', { name: 'Play ' + brand.sweeper }).waitFor();
   assert.deepEqual(errors, []);
   console.log(engine + ': Yard Sweeper passed across ' + viewportProfiles.length + ' viewport profiles, including offline play.');
 } finally {

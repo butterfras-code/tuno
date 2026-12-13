@@ -1,6 +1,6 @@
 # Dependency provenance
 
-The current application and equal-tempered pitch calculations were written in this repository. The detector and signal fixtures now adapt code from the user-owned pitch-tracker repository. Local Figma artwork and fonts are bundled as described below. The browser application has no runtime package dependencies.
+The current application and equal-tempered pitch calculations were written in this repository. The detector and signal fixtures now adapt code from the user-owned pitch-tracker repository. Local Figma artwork and fonts are bundled as described below. The launcher and three app bundles include qrcode 1.5.4 and dijkstrajs 1.0.3 (both MIT) for QR sharing and joining. The [browser notices](../scripts/browser-notices.mjs) retain package notices and earlier source credits in the JavaScript. The MusicXML module uses @xmldom/xmldom 0.9.12 (MIT), absent from the current app output. Recheck notices if that module ships.
 
 Development dependencies are pinned in `package.json`; exact transitive versions and registry integrity hashes are recorded in `package-lock.json`. The initial inventory below uses the installed package manifests.
 
@@ -16,7 +16,7 @@ Development dependencies are pinned in `package.json`; exact transitive versions
 
 Platform-specific tool binaries are development tooling as well. Browser binaries downloaded for Playwright are test infrastructure and are not shipped in either app artifact. Retain upstream licenses if redistributing tools or their binaries.
 
-The project code, documentation, and original artwork are licensed under GNU GPL version 3 only (`GPL-3.0-only`); see [the full license](../LICENSE.txt). Copyright © 2026 Justin Butterfras. `private: true` continues to prevent accidental npm publication. Bundled fonts retain their SIL Open Font License 1.1 terms; development dependencies retain the licenses listed above. Design-reference photographs retain their existing rights and are excluded from the project license grant. The browser bundle contains project source, generated bundler scaffolding, and the artwork/fonts below. No new npm dependencies were added for the design implementation.
+The project code, documentation, and original artwork are licensed under GNU GPL version 3 only (`GPL-3.0-only`); see [the full license](../LICENSE.txt). Copyright © 2026 Justin Butterfras. `private: true` continues to prevent accidental npm publication. Bundled fonts retain their SIL Open Font License 1.1 terms; development dependencies retain the licenses listed above. Design-reference photographs retain their existing rights and are excluded from the project license grant. The browser bundle also contains project source, generated bundler scaffolding, and the artwork/fonts below. No new npm dependencies were added for the design implementation.
 
 ## Bundled visual assets
 
@@ -26,8 +26,8 @@ Imported 2026-09-19 from the user-supplied [tUno Figma design](https://www.figma
 
 | Local asset | Origin | Rights/provenance |
 | --- | --- | --- |
-| `src/assets/uno-happy.svg` | Shared component `4:2`, inner artwork `4:3` | User-provided project artwork; the current 320px tail path is scaled into the existing 300px animation canvas. Figma describes it as an initial vector study from Uno reference photos. Covered by the project’s GPLv3 grant. |
-| `src/assets/pitch-bone.svg` | Tuner marker `5:66` | User-provided project artwork; retained exact export. |
+| `src/official/assets/uno-happy.svg` | Shared component `4:2`, inner artwork `4:3` | User-provided project artwork; the current 320px tail path is scaled into the existing 300px animation canvas. Figma describes it as an initial vector study from Uno reference photos. Covered by the project’s GPLv3 grant. |
+| `src/official/assets/pitch-bone.svg` | Tuner marker `5:66` | User-provided project artwork; retained exact export. |
 | `src/assets/tempo-drag-hint.svg` | Metronome gesture hint `45:401` | User-provided project artwork; retained exact vector geometry for the visible hold/drag affordance. |
 | `src/assets/fonts/nunito.ttf` | [Google Fonts Nunito source](https://github.com/google/fonts/tree/main/ofl/nunito) | Unmodified `Nunito[wght].ttf`, SIL Open Font License 1.1; notice in `nunito-OFL.txt`. |
 | `src/assets/fonts/nunito-sans.ttf` | [Google Fonts Nunito Sans source](https://github.com/google/fonts/tree/main/ofl/nunitosans) | Unmodified `NunitoSans[YTLC,opsz,wdth,wght].ttf`, SIL Open Font License 1.1; notice in `nunito-sans-OFL.txt`. |
@@ -46,7 +46,7 @@ No license file was found in the source checkout. The owner authorized this reus
 
 ## Installation assets — 2026-09-19
 
-`src/assets/icons/app-icon.svg` wraps the existing approved Uno vector in the warm canvas color with padding. Its paths retain the original artwork; it is an installation icon, not a replacement wordmark or new character design. The committed 192px and 512px PNGs were rasterized with `rsvg-convert -w SIZE -h SIZE -o src/assets/icons/icon-SIZE.png src/assets/icons/app-icon.svg`. Builds copy these files without requiring a rasterizer or adding dependencies. Artwork rights remain as described above.
+`src/official/assets/icons/app-icon.svg` wraps the existing approved Uno vector in the warm canvas color with padding. Its paths retain the original artwork; it is an installation icon, not a replacement wordmark or new character design. The committed 192px and 512px PNGs were rasterized with `rsvg-convert -w SIZE -h SIZE -o src/official/assets/icons/icon-SIZE.png src/official/assets/icons/app-icon.svg`. Builds copy these files without requiring a rasterizer or adding dependencies. Artwork rights remain as described above.
 
 The manifest and install-event behavior follow [MDN's installability guidance](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable). The optional prompt depends on browser support; native OS installation remains a manual verification item.
 
@@ -56,11 +56,11 @@ Original SVG exports from the same user-owned Figma file:
 
 | Asset | Figma node |
 | --- | --- |
-| `src/assets/uno-rest.svg` | Rest artwork `7:141` |
-| `src/assets/uno-beg.svg` | Raised-paw artwork `7:193` |
-| `src/assets/uno-head-left.svg` | Left-facing head `32:478` |
+| `src/official/assets/uno-rest.svg` | Rest artwork `7:141` |
+| `src/official/assets/uno-beg.svg` | Raised-paw artwork `7:193` |
+| `src/official/assets/uno-head-left.svg` | Left-facing head `32:478` |
 
-`src/shared/ui/uno.ts` assembles the happy-sit paths into independent body, head and tail groups. The shared three-quarter begging pose and the revised resting profile were drawn for the pack update using the owner’s references. Yard Guard also bundles the corresponding Daisy, Trooper and Percy artwork from `src/assets/yard-pack/`. Issue #15 refines the rest window and adds a closed eye plus moon/stars for the microphone-off scene. The volume slider bone (`src/assets/volume-bone.svg`) has also been redrawn for a cleaner small-size silhouette. All artwork is embedded in both builds, with no runtime Figma requests or added packages. Rights/provenance are unchanged from the bundled visual assets above.
+`src/official/shared/ui/uno.ts` assembles the happy-sit paths into independent body, head and tail groups. The shared three-quarter begging pose and the revised resting profile were drawn for the pack update using the owner’s references. Yard Guard also bundles the corresponding Daisy, Trooper and Percy artwork from `src/official/assets/yard-pack/`. Issue #15 refines the rest window and adds a closed eye plus moon/stars for the microphone-off scene. The volume slider bone (`src/official/assets/volume-bone.svg`) has also been redrawn for a cleaner small-size silhouette. All artwork is embedded in both builds, with no runtime Figma requests or added packages. Rights/provenance are unchanged from the bundled visual assets above.
 
 ## tuNotes notation — 2026-09-26
 

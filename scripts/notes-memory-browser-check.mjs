@@ -1,3 +1,4 @@
+import { names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -42,7 +43,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.clock.install();
   await page.goto(new URL('/arcade/', host.url).href);
-  await page.getByRole('link', {name:'Play Uno Says'}).click();
+  await page.getByRole('link', {name:'Play ' + brand.memory}).click();
   await page.getByRole('button', {name:'Start game', exact:true}).waitFor();
   const capture = async (profile, screen) => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), profile.id + ' ' + screen);

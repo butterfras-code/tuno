@@ -1,15 +1,15 @@
 import './tempo-badge.css';
 import { el } from './components.ts';
 import { tempoDog, tempoDogs } from '../../music/tempo-dogs.ts';
-import labrador from '../../assets/tempo-dogs/labrador.svg';
-import leonberger from '../../assets/tempo-dogs/leonberger.svg';
-import akita from '../../assets/tempo-dogs/akita.svg';
-import airedale from '../../assets/tempo-dogs/airedale.svg';
-import mutt from '../../assets/tempo-dogs/mutt.svg';
-import aussie from '../../assets/tempo-dogs/aussie.svg';
-import vizsla from '../../assets/tempo-dogs/vizsla.svg';
-import poodle from '../../assets/tempo-dogs/poodle.svg';
-import pug from '../../assets/tempo-dogs/pug.svg';
+import labrador from '../../official/assets/tempo-dogs/labrador.svg';
+import leonberger from '../../official/assets/tempo-dogs/leonberger.svg';
+import akita from '../../official/assets/tempo-dogs/akita.svg';
+import airedale from '../../official/assets/tempo-dogs/airedale.svg';
+import mutt from '../../official/assets/tempo-dogs/mutt.svg';
+import aussie from '../../official/assets/tempo-dogs/aussie.svg';
+import vizsla from '../../official/assets/tempo-dogs/vizsla.svg';
+import poodle from '../../official/assets/tempo-dogs/poodle.svg';
+import pug from '../../official/assets/tempo-dogs/pug.svg';
 
 const portraits = { labrador, leonberger, akita, airedale, mutt, aussie, vizsla, poodle, pug };
 export function tempoBadge() {

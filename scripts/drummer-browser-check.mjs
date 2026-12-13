@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { primaryViewports } from './viewport-profiles.mjs';
+
+const engine = process.env.TUNO_BROWSER || 'chromium';
+const host = await hostBuild();
+const browser = await ({chromium,firefox})[engine].launch();
+const output = 'dist/validation/drummer-' + engine;
+await mkdir(output,{recursive:true});
+try {
+  const viewport = primaryViewports.find(p=>p.id==='chromebook').viewport;
+  const page = await browser.newPage({viewport,deviceScaleFactor:3,hasTouch:true});
+  await page.goto(new URL('/prototypes/rhythm-walk/?fixture=dense-sixteenths&theme=sunny',host.url).href);
+  await page.getByRole('button',{name:'Perform',exact:true}).click();
+  const pad = page.locator('.performance-surface .pad');
+  const dog = pad.locator('.rhythm-drummer');
+  // Observe synchronous starts and pause only decorative animations for frame inspection.
+  await dog.evaluate(node=>{
+    window.strokes = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function(...args) {
+      const animation = animate.apply(this,args);
+      if (node.contains(this)) {
+        animation.pause();
+        if (this.matches('.stick-up,.stick-down')) window.strokes.push(this.classList[0]);
+      }
+      return animation;
+    };
+  });
+  const strokes = ()=>page.evaluate(()=>window.strokes);
+  await pad.click();
+  await page.locator('.count-in-display:visible').waitFor();
+  await page.keyboard.press('Space');
+  assert.deepEqual(await strokes(),[],'Start and count-in are not strikes');
+  await page.locator('.count-in-display').waitFor({state:'hidden',timeout:10000});
+  await page.waitForTimeout(80);
+  const box = await pad.boundingBox();
+  const x = box.x + box.width/2, y = box.y + box.height/2;
+  await page.screenshot({path:output+'/playing.png'});
+  for (const side of ['right','left']) {
+    if (side==='right') {
+      await page.keyboard.down('Space');
+      await page.keyboard.down('Space');
+      await page.keyboard.up('Space');
+    } else await page.mouse.click(x,y);
+    assert.deepEqual(await strokes(),side==='right'?['stick-up']:['stick-up','stick-down']);
+    for (const t of [0,25,50,108,185]) {
+      const distances = await dog.evaluate((node,time)=>{
+        for (const a of node.getAnimations({subtree:true})) {
+          if (a.currentTime !== 185) a.currentTime = time;
+        }
+        const head = node.querySelector('.drumhead');
+        return [...node.querySelectorAll('.shaft ellipse')].map(tip=>{
+          const point = new DOMPoint(tip.cx.baseVal.value,0).matrixTransform(tip.getScreenCTM()).matrixTransform(head.getScreenCTM().inverse());
+          return Math.hypot(point.x/head.rx.baseVal.value,(point.y-head.cy.baseVal.value)/head.ry.baseVal.value);
+        });
+      },t);
+      if (t===50) assert.deepEqual(distances.map(d=>d<1),[side==='right',side==='left'],'only striking tip lands on drum');
+      if (t<185) await dog.screenshot({path:output+'/'+side+'-'+t+'.png'});
+    }
+  }
+  for (let i=0;i<8;i++) {
+    if (i%2) await page.keyboard.press('Space');
+    else await page.touchscreen.tap(x,y);
+  }
+  assert.deepEqual(await strokes(),Array.from({length:10},(_,i)=>i%2?'stick-down':'stick-up'));
+  assert.ok(await dog.evaluate(n=>n.getAnimations({subtree:true}).length<=5),'bounded wrist, shaft and impact animations');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
+  await page.keyboard.press('Space');
+  assert.equal((await strokes()).length,10);
+  await page.getByRole('button',{name:'Stop',exact:true}).click();
+  await page.getByRole('button',{name:'Counts',exact:true}).click();
+  assert.equal(await page.locator('.brand .rhythm-drummer').evaluate(n=>n.getAnimations({subtree:true}).length),0);
+  console.log(engine,'alternation, contact, repeat suppression, reduced motion and cleanup passed');
+} finally { await browser.close(); await host.close(); }

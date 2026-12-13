@@ -1,3 +1,4 @@
+@import './official/ui/companion.css';
 @import './shared/input/piano-keyboard.css';
 @import './tokens.css';
 @import './shared/ui/fonts.css';
@@ -749,3 +750,9 @@ img { display: block; max-width: 100%; }
   .practice-surface .practice-navigation { gap: 4px; }
   .practice-navigation .focus-navigation a.control { font-size: 12px; padding: 4px 2px; }
 }
+
+/* Uno's motion is driven by pitch feedback and the audio clock. */
+.pitch-dog>img,.pitch-dog .grin,.pitch-dog[data-pose=sleep]>svg{display:none}
+.pitch-dog[data-pose=happy] .grin{display:inline}
+.pitch-dog[data-pose=sleep]>img{display:block;width:100%;height:100%;object-fit:contain}
+html[data-theme] .pulse-friend .pulse-dog > svg{top:0;height:100%}

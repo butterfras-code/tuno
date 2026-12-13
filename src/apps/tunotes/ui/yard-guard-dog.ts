@@ -1,27 +1,29 @@
-import uno from '../../../assets/uno-beg.svg';
-import unoRest from '../../../assets/uno-rest.svg';
-import daisy from '../../../assets/yard-pack/daisy-beg.svg';
-import daisyRest from '../../../assets/yard-pack/daisy-rest.svg';
-import trooper from '../../../assets/yard-pack/trooper-beg.svg';
-import trooperRest from '../../../assets/yard-pack/trooper-rest.svg';
-import percy from '../../../assets/yard-pack/percy-beg.svg';
-import percyRest from '../../../assets/yard-pack/percy-rest.svg';
-import { attachBegCostume, attachRestCostume } from '../../../shared/theme/uno-costume.ts';
+import { animatedUno } from './notes-uno.ts';
+import daisy from '../../../official/assets/yard-pack/daisy-beg.svg';
+import daisyRest from '../../../official/assets/yard-pack/daisy-rest.svg';
+import trooper from '../../../official/assets/yard-pack/trooper-beg.svg';
+import trooperRest from '../../../official/assets/yard-pack/trooper-rest.svg';
+import percy from '../../../official/assets/yard-pack/percy-beg.svg';
+import percyRest from '../../../official/assets/yard-pack/percy-rest.svg';
 import { el } from '../../../shared/ui/components.ts';
 import { artwork, group } from '../../../shared/ui/dog-artwork.ts';
 import type { UnoPose } from '../../../shared/ui/uno-pose.ts';
 import type { PackMember } from '../engine/yard-guard.ts';
 
 const sprites = {
-  Uno: { active: uno, rest: unoRest, scale: 1 },
   Daisy: { active: daisy, rest: daisyRest, scale: .8 },
   Trooper: { active: trooper, rest: trooperRest, scale: 1 },
   Percy: { active: percy, rest: percyRest, scale: 1.15 },
 };
 
-export function yardDog(member: PackMember, faceRight: boolean) {
-  const node = el('div', 'uno yard-pack-dog');
-  node.dataset.member = member;
+function packDrawing(member: PackMember) {
+  if (member === 'Uno') {
+    const dog = animatedUno();
+    const active = dog.node.querySelector('svg')!;
+    dog.node.querySelector('img')!.classList.add('yard-pack-rest');
+    return { ...dog, active, head: dog.gesture, face: dog.gesture, muzzle: new DOMPoint(649,577) };
+  }
+  const node = el('div', 'uno');
   node.setAttribute('aria-hidden', 'true');
   const sprite = sprites[member];
   node.style.width = `${sprite.scale * 100}%`;
@@ -29,16 +31,24 @@ export function yardDog(member: PackMember, faceRight: boolean) {
   const rest = artwork(sprite.rest);
   rest.style.removeProperty('display');
   rest.classList.add('yard-pack-rest');
-  if (faceRight) active.classList.add('yard-face-right');
-  if (member === 'Uno') {
-    attachBegCostume(active);
-    attachRestCostume(rest.firstElementChild!);
-  }
   const head = group('yard-bark-head');
   const face = active.querySelector<SVGGElement>('.pack-head-art')!;
   face.replaceWith(head);
   head.append(face);
   node.append(active, rest);
+  return {
+    node, active, head, face, muzzle: new DOMPoint(member === 'Daisy' ? 99 : 92,120),
+    pose(value: UnoPose) { if (node.dataset.pose !== value) node.dataset.pose = value; },
+    dispose() {},
+  };
+}
+
+export function yardDog(member: PackMember, faceRight: boolean) {
+  const drawing = packDrawing(member);
+  const { node, active, head, face, muzzle } = drawing;
+  node.classList.add('yard-pack-dog');
+  node.dataset.member = member;
+  if (faceRight) active.classList.add('yard-face-right');
   const callout = el('span', 'yard-bark-callout');
   callout.hidden = true;
   node.append(callout);
@@ -54,10 +64,10 @@ export function yardDog(member: PackMember, faceRight: boolean) {
   }
   return {
     member, node,
-    pose(value: UnoPose) { if (node.dataset.pose !== value) node.dataset.pose = value; },
+    pose: drawing.pose,
     muzzlePosition() {
       const matrix = face.getScreenCTM();
-      return matrix && new DOMPoint(member === 'Daisy' ? 99 : 92, 120).matrixTransform(matrix);
+      return matrix && muzzle.matrixTransform(matrix);
     },
     bark(label?: string) {
       node.classList.add('is-barking');
@@ -76,6 +86,6 @@ export function yardDog(member: PackMember, faceRight: boolean) {
       ], { duration: 240, easing: 'ease-out' });
     },
     clearBark,
-    dispose: clearBark,
+    dispose() { clearBark(); drawing.dispose(); },
   };
 }

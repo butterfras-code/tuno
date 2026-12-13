@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { teacherRosterFilters, responseStatus } from '../../shared/classroom/teacher-roster.ts';
 import { button, el, row } from '../../shared/ui/components.ts';
 import { confirmClassAction } from '../../shared/classroom/dialog.ts';
@@ -54,7 +55,7 @@ export function teacherScreen(
   joinInfo.append(el('strong', '', 'Join link'), link, row(copy, copyStatus), end);
   const room = disclosure('Room ' + code, joinInfo);
   tools.append(room.details, display);
-  header.append(el('h1', '', 'Uno234'), tools);
+  header.append(el('h1', '', brandNames.rhythm), tools);
 
   const controls = el('div', 'teacher-controls');
   const roster = el('div', 'teacher-roster');

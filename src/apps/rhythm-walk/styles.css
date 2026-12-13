@@ -145,12 +145,12 @@ main.rhythm-app {
 .segmented-field { min-width: 0; margin: 0; padding: 0; border: 0; }
 .segmented-field legend { margin-bottom: 8px; }
 .segmented-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-tint); }
-.segmented-option { --notation-surface: var(--color-tint); position: relative; display: grid; place-items: center; min-height: 56px; color: var(--color-ink); cursor: pointer; }
+.segmented-option { position: relative; display: grid; place-items: center; min-height: 56px; color: var(--color-ink); cursor: pointer; }
 .segmented-option + .segmented-option { border-left: 1px solid var(--color-line); }
 .shared-exercise-settings .segmented-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .length-segment-number { font: 700 22px/1 var(--font-heading); }
 .time-signature-preview { width: 28px; height: 42px; pointer-events: none; }
-.segmented-option:has(input:checked) { --notation-surface: var(--color-accent); background: var(--color-accent); color: var(--color-surface); }
+.segmented-option:has(input:checked) { background: var(--color-accent); color: var(--color-surface); }
 .custom-exercise-dialog .segmented-option:has(input[type=checkbox]:checked)::after { content: '✓'; position: absolute; top: 2px; right: 4px; font: 800 10px/1 var(--font-heading); pointer-events: none; }
 .segmented-option:has(input:not(:disabled)):hover { box-shadow: inset 0 0 0 1px var(--color-accent); }
 .segmented-option:has(input:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: -4px; }
@@ -277,7 +277,6 @@ main.rhythm-app {
 .bone-slots { display: inline-flex; gap: 4px; }
 .bone-slot { width: 24px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 2 2; color: var(--color-muted); }
 .bone-slot.earned { fill: currentColor; stroke-dasharray: none; color: var(--color-ink); }
-.treat-unrated { font-size: 12px; color: var(--color-muted); }
 .feedback-snapshot .result-summary { color: var(--color-ink); }
 
 /* Counts and performance occupy the same lower interaction surface. */
@@ -546,7 +545,7 @@ main.rhythm-app {
 .rhythm-overview { position: relative; height: 48px; margin-bottom: 8px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-surface); touch-action: none; cursor: pointer; }
 .rhythm-overview[hidden] { display: none; }
 .rhythm-overview > svg { width: 100%; height: 100%; pointer-events: none; }
-.rhythm-overview-window { position: absolute; top: 0; bottom: 0; border: 2px solid var(--color-accent); background: color-mix(in srgb, var(--color-accent) 15%, transparent); box-sizing: border-box; pointer-events: none; }
+.rhythm-overview-window { position: absolute; top: 0; bottom: 0; border: 2px solid var(--music-playback); background: color-mix(in srgb, var(--music-playback) 10%, transparent); box-sizing: border-box; pointer-events: none; }
 .rhythm-overview:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
 .rhythm-app .app-header { gap: 8px 16px; margin-bottom: 12px; }
 .rhythm-app .brand { width: auto; }
@@ -582,7 +581,14 @@ main.rhythm-app {
 .exercise-overview-row .field { margin: 0; }
 .exercise-overview-row select { width: 100%; min-width: 0; max-width: 100%; }
 .exercise-overview-row #pending-level { margin: 4px 0 0; font-size: 11px; }
-.treat-label-short, .bone-count { display: none; }
+.bone-count { display: none; }
+.performance-guide + .treat-ratings > li { container-type:inline-size }
+@container (max-width: 160px) {
+  .performance-guide + .treat-ratings .bone-slots { display: none; }
+  .bone-count { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; }
+  .bone-count .bone-slot { width: 15px; height: 12px; }
+}
+
 .treat-details > summary { min-height: 44px; box-sizing: border-box; padding: 12px 0; cursor: pointer; font-size: 13px; font-weight: 700; }
 .treat-details[open] { padding-bottom: 12px; }
 .treat-assessment { padding-left: 18px; font-size: 13px; line-height: 1.5; }
@@ -603,10 +609,6 @@ main.rhythm-app {
   .exercise-overview-row .field > span { font-size: 12px; }
   .exercise-overview-row select { min-height: 44px; padding: 8px 22px 8px 6px; font-size: 13px; }
   .exercise-overview-row #pending-level { font-size: 10px; }
-  .treat-label-full, .treat-ratings .bone-slots, .treat-ratings .treat-unrated { display: none; }
-  .treat-label-short { display: inline; }
-  .bone-count { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; }
-  .bone-count .bone-slot { width: 15px; height: 12px; }
   .treat-details > summary { padding: 10px 0; min-height: 44px; font-size: 12px; }
   .treat-details[open] { padding-bottom: 0; }
   .treat-details p, .treat-assessment { font-size: 12px; overflow-wrap: anywhere; }
@@ -755,7 +757,7 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 #practice-view[data-phase='input'] .interaction-body { border-color: var(--color-teal); }
 #practice-view[data-phase='review'] .interaction-body { background: var(--color-surface); }
 #practice-view[data-phase='review'] .feedback-snapshot { border-color: var(--color-accent); }
-.feedback-snapshot[data-scored='false'] .treat-ratings { display: none; }
+.feedback-snapshot[data-scored='false'] .treat-ratings:not(:has(.counting-rating)) { display: none; }
 .feedback-snapshot[data-scored='false'] .treat-details { display: none; }
 .rhythm-app[data-view='settings'], .rhythm-app[data-view='help'] { max-width: var(--content-width); }
 .rhythm-settings .settings-live { max-width: 760px; }
@@ -872,7 +874,7 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 .rhythm-settings .counting-save .setting-hint { flex: 0 1 auto; font-size: 12px; }
 .rhythm-settings .counting-save .setting-hint:empty { display: none; }
 @media (max-width: 760px) {
-  main.rhythm-app[data-view='settings'] { padding-top: 8px; }
+  main.rhythm-app[data-view='settings'] { padding-block: 8px; }
   .rhythm-app[data-view='settings'] .app-header { margin-bottom: 8px; }
   .rhythm-app[data-view='settings'] .activity-surface { padding: 8px; }
   .rhythm-app[data-view='settings'] .activity-toolbar { margin-bottom: 4px; }

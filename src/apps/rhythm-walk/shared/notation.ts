@@ -34,7 +34,7 @@ function writtenSymbol(written: RhythmEvent, nx: number) {
   } else {
     const whole = written.type === 'whole';
     const hollow = whole || written.type === 'half';
-    group.append(node('ellipse', { cx: nx, cy: 100, rx: whole ? 14 : 11, ry: whole ? 8.5 : 7.5, transform: `rotate(${whole ? 0 : -20} ${nx} 100)`, fill: hollow ? 'var(--notation-surface, var(--color-surface))' : 'currentColor', stroke: 'currentColor', 'stroke-width': hollow ? 2.6 : 1, 'data-hollow': String(hollow) }));
+    group.append(node('ellipse', { cx: nx, cy: 100, rx: whole ? 14 : 11, ry: whole ? 8.5 : 7.5, transform: `rotate(${whole ? 0 : -20} ${nx} 100)`, fill: hollow ? 'var(--music-paper)' : 'currentColor', stroke: 'currentColor', 'stroke-width': hollow ? 2.6 : 1, 'data-hollow': String(hollow) }));
     if (!whole) group.append(node('line', { x1: nx + 10, x2: nx + 10, y1: 98, y2: 42, stroke: 'currentColor', 'stroke-width': 2.5 }));
   }
   for (let dot = 0; dot < written.dots; dot++) {
@@ -55,7 +55,7 @@ export function renderRhythmSymbol(written: RhythmEvent) {
   for (const x of triplet ? [22, 62, 102] : [26]) {
     const group = writtenSymbol(written, x);
     if (!triplet && !(written.kind === 'rest') && ['eighth', '16th'].includes(written.type)) appendFlags(group, written, x);
-    if ((written.kind === 'rest') && ['whole', 'half'].includes(written.type)) group.append(node('line', { x1: x - 16, x2: x + 16, y1: 100, y2: 100, stroke: 'currentColor', 'stroke-width': 2 }));
+    if ((written.kind === 'rest') && ['whole', 'half'].includes(written.type)) group.append(node('line', { x1: x - 16, x2: x + 16, y1: 100, y2: 100, stroke: 'var(--music-staff)', 'stroke-width': 2 }));
     svg.append(group);
   }
   if (triplet) {
@@ -89,7 +89,7 @@ export function renderMeasure(measure: RhythmMeasure, label = 'Practice rhythm',
   const groupOf = (event: typeof grid.events[number]) => { const p = divide(event.start, grid.policy.pulse); return Math.floor(p[0] / p[1]); };
   const short = (event: typeof grid.events[number] | undefined) => event && ['eighth', '16th'].includes(event.written.type);
   const x = (tick: number) => slotX(tick, grid.slots.length, grid.fine) * 8;
-  svg.append(node('line', { x1: passage.first ? 80 : 0, x2: passage.last ? 798 : 800, y1: 100, y2: 100, stroke: 'currentColor', 'stroke-width': 2 }));
+  svg.append(node('line', { x1: passage.first ? 80 : 0, x2: passage.last ? 798 : 800, y1: 100, y2: 100, stroke: 'var(--music-staff)', 'stroke-width': 2 }));
   for (const bx of passage.first ? [80, passage.last ? 798 : 800] : [passage.last ? 798 : 800]) svg.append(node('line', { x1: bx, x2: bx, y1: 74, y2: 126, stroke: 'currentColor', 'stroke-width': passage.last && bx !== 80 ? 4 : 2 }));
   if (passage.last) svg.append(node('line', { x1: 790, x2: 790, y1: 74, y2: 126, stroke: 'currentColor', 'stroke-width': 2 }));
   if (passage.first) svg.append(...timeSignatureDigits(measure.meter, 46, 94, 28));
@@ -122,7 +122,7 @@ export function renderMeasure(measure: RhythmMeasure, label = 'Practice rhythm',
   });
   for (const event of grid.events.filter(e => e.tupletGroup === e.index)) {
     const members = grid.events.filter(e => e.tupletGroup === event.index);
-    const text = node('text', { x: (x(event.startSlot) + x(members.at(-1)!.startSlot)) / 2 + 10, y: 28, 'font-size': 30, 'font-family': 'serif', 'font-style': 'italic', 'text-anchor': 'middle', 'data-tuplet': event.tupletGroup! });
+    const text = node('text', { x: (x(event.startSlot) + x(members.at(-1)!.startSlot)) / 2 + 10, y: 28, 'font-size': 30, 'font-family': 'serif', 'font-style': 'italic', 'text-anchor': 'middle', fill: 'currentColor', 'data-tuplet': event.tupletGroup! });
     text.textContent = '3'; svg.append(text);
   }
   return svg;

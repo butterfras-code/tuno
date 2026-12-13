@@ -40,7 +40,7 @@ try {
     await slots.nth(1).focus(); await page.keyboard.press('4');
     await page.getByRole('button',{name:'Check',exact:true}).click();
     assert.equal(await page.locator('.feedback-snapshot').evaluate(el=>el===document.activeElement && !el.hidden),true,'Check displays and focuses Feedback');
-    assert.equal(await totals.textContent(),'4/10 · 40%');
+    assert.equal(await totals.textContent(),'4 of 10 correct 40%');
     assert.equal(await slots.nth(1).getAttribute('data-tokens'),'incorrect');
     assert.equal(await slots.nth(2).getAttribute('data-tokens'),'missing');
     assert.equal(await slots.nth(0).getAttribute('data-rests'),'missing');
@@ -49,7 +49,10 @@ try {
     assert.equal(await page.locator('.passage-feedback').count(),0);
     assert.equal(await page.locator('.count-problem-marker').count(),0);
     assert.equal(await slots.nth(1).textContent(),'4');
-    await page.getByRole('button',{name:'Counts',exact:true}).click();
+    const answers = await slots.allTextContents();
+    await page.getByRole('button',{name:'Fix next count',exact:true}).click();
+    assert.deepEqual(await slots.allTextContents(),answers);
+    assert(await slots.first().evaluate(n=>n===document.activeElement),'first unit needs Rest and Connect');
     await slots.nth(1).focus();
     const focused = await slots.nth(1).evaluate(el => ({
       focus: getComputedStyle(el).outlineStyle,
@@ -67,7 +70,7 @@ try {
     await shot('incorrect');
     await slots.nth(1).focus(); await page.keyboard.press('2');
     assert.equal(await slots.nth(1).getAttribute('data-tokens'),'edited');
-    assert.equal(await totals.textContent(),'4/10 · 40%');
+    assert.equal(await totals.textContent(),'4 of 10 correct 40%');
     assert.match(await page.locator('.counting-confirmation').textContent(),/awaiting/);
     await slots.nth(1).click();
     assert.match(await page.locator('.count-correction-context').textContent(),/edited, awaiting check/);
@@ -76,7 +79,7 @@ try {
     await shot('awaiting-check');
     await page.getByRole('button',{name:'Counts',exact:true}).click();
     await page.getByRole('button',{name:'Check Again',exact:true}).click();
-    assert.equal(await totals.textContent(),'5/10 · 50%');
+    assert.equal(await totals.textContent(),'5 of 10 correct 50%');
     assert.equal(await slots.nth(1).getAttribute('data-tokens'),null);
     await page.locator('.treat-details > summary').click();
     await page.locator('.counting-problem-link').last().click();
@@ -84,12 +87,12 @@ try {
     assert.deepEqual(target,{inside:true,active:true});
     for (const [i,key] of ['1','2','3','4','&'].entries()) {await slots.nth(i).focus();await page.keyboard.press(key);}
     await slots.nth(0).focus(); await page.keyboard.press('r'); await page.keyboard.press('c');
-    assert.equal(await totals.textContent(),'5/10 · 50%');
+    assert.equal(await totals.textContent(),'5 of 10 correct 50%');
     const checkedExercise = await page.locator('.passage').getAttribute('data-exercise-id');
     await page.keyboard.press('Enter');
     assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'),checkedExercise,'checking with Enter does not activate Next prematurely');
     assert.equal(await page.locator('.feedback-snapshot').evaluate(el=>el===document.activeElement && !el.hidden),true,'correct Check displays and focuses Feedback');
-    assert.equal(await totals.textContent(),'10/10 · 100%');
+    assert.equal(await totals.textContent(),'10 of 10 correct 100%');
     assert.equal(await page.locator('.counting-rating').getAttribute('data-bones'),'5');
     assert.equal(await page.locator('.count-problem-marker').count(),0);
     assert.equal(await page.getByRole('button',{name:'Next Exercise',exact:true}).isVisible(),true);
@@ -100,19 +103,23 @@ try {
     assert.equal(await page.locator('.counting-rating').getAttribute('data-bones'),'5');
     await page.getByRole('button',{name:'Counts',exact:true}).click();
     await page.getByRole('button',{name:'Check Again',exact:true}).click();
-    assert.equal(await totals.textContent(),'9/10 · 90%');
+    assert.equal(await totals.textContent(),'9 of 10 correct 90%');
+    await page.getByRole('button',{name:'Fix last count'}).click();
+    assert(await slots.last().evaluate(n=>n===document.activeElement));
+    await page.getByRole('button',{name:'Feedback',exact:true}).click();
     assert.equal(await page.locator('.counting-rating').getAttribute('data-bones'),'4');
     await page.getByRole('button',{name:'Counts',exact:true}).click();
     await slots.last().focus(); await page.keyboard.press('&');
     assert.equal(await page.locator('.counting-rating').getAttribute('data-bones'),'4');
     await page.getByRole('button',{name:'Counts',exact:true}).click();
     await page.getByRole('button',{name:'Check Again',exact:true}).click();
-    assert.equal(await totals.textContent(),'10/10 · 100%');
+    assert.equal(await totals.textContent(),'10 of 10 correct 100%');
     assert.equal(await page.locator('.counting-rating').getAttribute('data-bones'),'5');
+    assert.equal(await page.locator('.feedback-action').textContent(),'Next exercise');
     await shot('corrected');
     const identity=await page.locator('.passage').getAttribute('data-exercise-id');
     for (const panel of ['Perform','Counts']) await page.getByRole('button',{name:panel,exact:true}).click();
-    assert.equal(await totals.textContent(),'10/10 · 100%');
+    assert.equal(await totals.textContent(),'10 of 10 correct 100%');
     assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'),identity);
     await page.getByRole('button',{name:'Next Exercise',exact:true}).click();
     assert.equal(await totals.textContent(),'Not yet checked');

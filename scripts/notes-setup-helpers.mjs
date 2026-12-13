@@ -84,7 +84,7 @@ export async function setModifiers(page,values) {
   }
 }
 export async function notesMode(page, name) {
-  const control = page.getByRole('navigation',{name:'tuNotes modes'}).getByRole('button',{name,exact:true});
+  const control = page.getByRole('navigation',{name:/^(?:tu)?Notes modes$/}).getByRole('button',{name,exact:true});
   await control.click();
   await control.and(page.locator('[aria-pressed="true"]')).waitFor();
 }

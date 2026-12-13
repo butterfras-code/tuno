@@ -43,7 +43,7 @@ test('tempo sign does not change rewards; steady beat remains independent', () =
   const a = { ...metric('tempo', 25), rhythm: 39, steadiness: 7 } as Assessment;
   assert.deepEqual(performanceRewards(record, a).categories.map(c => c.bones), [1, 5, 2, 5]);
   assert.equal(steadinessDescription(7, a), 'Steady');
-  assert.notEqual(musicalFeedback(record, a).suggestion, 'Keep the same pace through the whole exercise.');
+  assert.notEqual(musicalFeedback(record, a).suggestion, 'Now keep the beat steady.');
 });
 test('interrupted, no input, all rests and unavailable assessment never earn bones', () => {
   for (const [r, a] of [
@@ -85,7 +85,7 @@ test('real no-input and all-rest captures preserve silence evidence without rewa
       const r = capture.advance(capture.plan.captureEnd)!;
       const a = assessAttempt(r);
       assert.ok(performanceRewards(r, a).categories.every(c => c.bones === null));
-      assert.equal(musicalFeedback(r, a).summary, rests ? 'You left the rests silent.' : 'We didn’t hear the written notes clearly.');
+      assert.equal(musicalFeedback(r, a).summary, rests ? 'You left the rests silent.' : 'No taps recorded.');
     }
   }
 });
@@ -94,4 +94,28 @@ test('five-bone wording accepts small rhythm mistakes and seven percent tempo va
   const a = { ...metric('tempo', 7), rhythm: 90, missing: 1, steadiness: 7 } as Assessment;
   assert.equal(musicalFeedback(record, a).summary, 'You kept the rhythm!');
   assert.equal(steadinessDescription(7, a), 'Steady');
+});
+
+test('feedback separates measured zero, silence and unavailable evidence', () => {
+  assert.equal(assessed.basis, "performed");
+  const zero = { ...assessed, matchedNotes: 0, rhythm: 0, matches: [], hold: null, tempo: null, steadiness: null };
+  assert.equal(rating(zero,'rhythm'),1);
+  assert.equal(musicalFeedback(record,zero).summary,'No taps matched the written notes.');
+  const silent = { ...zero, capturedAttacks: 0 };
+  assert.equal(rating(silent,'rhythm'),null);
+  assert.equal(musicalFeedback(record,silent).summary,'No taps recorded.');
+  const uncertain = assessAttempt({ ...record, status:'interrupted' });
+  assert.equal(rating(uncertain,'rhythm'),null);
+  assert.match(musicalFeedback(record,uncertain).summary,/couldn’t clearly assess/);
+});
+
+test('feedback recognizes one reliable success and gives a single next step', () => {
+  for (const difference of [-10,10]) {
+    const feedback = musicalFeedback(record,metric('tempo',difference));
+    assert.equal(feedback.summary,'You kept the rhythm!');
+    assert.match(feedback.suggestion!,difference < 0 ? /faster/ : /slower/);
+  }
+  assert.deepEqual(musicalFeedback(record,metric('steadiness',20)), {
+    summary:'You matched the tempo!', suggestion:'Now keep the beat steady.',
+  });
 });

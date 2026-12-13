@@ -18,7 +18,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement) {
   let stage: HTMLElement | undefined, viewport: HTMLElement | undefined;
   let frame = 0, disposed = false;
   const clear = () => {
-    stage?.classList.remove('play-stage','play-stage--compact','play-stage--short','play-stage--grip','play-stage--bottom');
+    stage?.classList.remove('play-stage','play-stage--compact','play-stage--short','play-stage--grip','play-stage--bottom','play-stage--turn-wide');
     stage?.style.removeProperty('width'); stage?.style.removeProperty('height'); stage?.style.removeProperty('transform'); stage?.style.removeProperty('top');
     stage?.style.removeProperty('--play-scale');
     viewport?.classList.remove('play-viewport');
@@ -54,7 +54,10 @@ export function playSurface(home: HTMLElement, options: HTMLElement) {
     const head = stage.classList.contains('multiplayer-round--head-to-head');
     const pairs = multiplayer && stage.querySelectorAll('.multiplayer-seat').length > 1;
     const portrait = width < height;
-    const compact = !grip && !pairs && width < 700;
+    // Base the split on the usable play area after navigation and browser chrome.
+    const turnWide = stage.classList.contains('multiplayer-round--turns') && width >= 540 && height < 470 && width >= 1.5 * height;
+    stage.classList.toggle('play-stage--turn-wide',turnWide);
+    const compact = turnWide || !grip && !pairs && width < 700;
     const challenge = stage.classList.contains('challenge-active');
     // Challenge reserves a scene and feedback above the shared input panel.
     // Switch to the side-by-side layout before that stack runs out of height.
@@ -64,11 +67,11 @@ export function playSurface(home: HTMLElement, options: HTMLElement) {
     stage.classList.toggle('play-stage--compact',compact);
     // The staff flexes above the reserved answer rows. Below these sizes the
     // entire surface still fits, with the multiplayer warning left actionable.
-    const minWidth = grip ? 560 : head ? portrait ? 440 : 1120 : pairs ? 960 : compact ? 344 : 700;
+    const minWidth = turnWide ? 640 : grip ? 560 : head ? portrait ? 440 : 1120 : pairs ? 960 : compact ? 344 : 700;
     const physicalInput = Boolean(stage.querySelector('.note-entry[data-input-method="fingering"], .note-entry[data-input-method="keyboard"]'));
     // Thumb controls need a second row without shrinking their fixed touch targets.
     const inputMinHeight = stage.querySelector('.note-entry .fingering-trigger') ? 800 : 710;
-    const minHeight = grip ? 240 : head ? portrait ? 1120 : 600 : short ? 280 : compact ? physicalInput ? inputMinHeight : 600 : challenge ? 600 : 560;
+    const minHeight = turnWide ? 282 : grip ? 240 : head ? portrait ? 1120 : 600 : short ? 280 : compact ? physicalInput ? inputMinHeight : 600 : challenge ? 600 : 560;
     const preferredWidth = classroom ? 1000 : 1280;
     const preferredHeight = classroom ? 650 : 800;
     const grow = Math.max(1,Math.min(width/preferredWidth,height/preferredHeight));

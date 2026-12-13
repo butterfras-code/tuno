@@ -45,7 +45,7 @@ try{
  let p=await page(390,844);await notesMode(p,'Multi Player');await shot(p,'multiplayer-setup',{fullPage:true});
  await button(p,'Add player').click();await p.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();await configureMultiplayerNotes(p);
  await p.getByRole('button',{name:'Start round',exact:true}).click();await shot(p,'multiplayer-styles',{fullPage:true});await p.getByRole('button',{name:'Cancel',exact:true}).click();
- await button(p,'Start round').click();await shot(p,'style-dialog');await button(p,'Continue to round').click();await button(p,'Ready').click();await p.waitForTimeout(3200);await shot(p,'multiplayer-playing');
+ await button(p,'Start round').click();await shot(p,'style-dialog');await button(p,'Continue to round').click();await button(p,'I’m ready!').click();await p.waitForTimeout(3200);await shot(p,'multiplayer-playing');
  await button(p,'End round').click();await shot(p,'multiplayer-results',{fullPage:true});await p.close();
  p=await page(320,667);await openCustom(p);await shot(p,'custom-portrait');await p.close();
  p=await page(844,390);await openCustom(p);await shot(p,'custom-landscape');await p.close();

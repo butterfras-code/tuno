@@ -1,6 +1,10 @@
 import { inputKind } from './offset.ts';
 import type { TimingOffset } from './offset.ts';
-import type { AttemptRecord } from './capture.ts';
+import type { AttemptRecord, InputEvent } from './capture.ts';
+// Live input and replay agree about calibrated presses near the first note.
+export function isCountIn(event: InputEvent, windowSeconds: number, offset?: TimingOffset | null) {
+  return offset?.input === inputKind(event.source) ? event.time - offset.seconds < -windowSeconds : event.region === 'count-in';
+}
 export interface Hold { down: number; up: number | null; eventIndex: number; countIn: boolean; correction: number }
 /** Input-specific fixed correction only; raw events and durations remain untouched. */
 export function capturedHolds(record: AttemptRecord, timingOffset: TimingOffset | null | undefined = record.timingOffset): Hold[] {
@@ -12,7 +16,7 @@ export function capturedHolds(record: AttemptRecord, timingOffset: TimingOffset 
     const time = e.time - correction;
     if (e.action === 'down') {
       // A measured offset can move an early first attack into its matching window.
-      const countIn = timingOffset?.input === inputKind(e.source) ? time < -record.policy.attackWindow : e.region === 'count-in';
+      const countIn = isCountIn(e, record.policy.attackWindow, timingOffset);
       active = { down: time, up: null, eventIndex, countIn, correction }; holds.push(active);
     } else if (active) { active.up = time; active = undefined; }
   });

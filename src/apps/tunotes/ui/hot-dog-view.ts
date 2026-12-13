@@ -1,10 +1,11 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import type { RelaySettings } from '../arcade-sharing.ts';
 import { endRun } from './end-run.ts';
 import { createMicrophoneCapture } from '../../../shared/audio/microphone.ts';
 import { scheduleClick } from '../../../shared/audio/click.ts';
 import { button, el } from '../../../shared/ui/components.ts';
-import { animatedUno } from '../../../shared/ui/uno.ts';
+import { animatedUno } from './notes-uno.ts';
 import { tempoBadge } from '../../../shared/ui/tempo-badge.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { clefForPitch, instruments } from '../domain/presets.ts';
@@ -102,7 +103,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   choices.append(button('Continue',() => continueTurn(false),true),
     button('Skip handoffs this game',() => continueTurn(true)));
   handoff.append(passTo,el('p','','Hand over the device. The next player presses Continue when ready.'),choices);
-  const back = el('a', 'control', '← Play Time');
+  const back = el('a', 'control', `← ${brandNames.arcade}`);
   back.href = '/arcade/';
   back.addEventListener('click', event => { event.preventDefault(); exit.ask(() => location.assign(back.href)); });
   const playActions = el('div', 'relay-actions'); playActions.append(back, exit.button);

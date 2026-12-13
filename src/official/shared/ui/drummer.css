@@ -1,0 +1,13 @@
+.rhythm-drummer .stick-up { transform-origin:91px 97px }
+.rhythm-drummer .stick-down { transform-origin:228px 106px }
+.rhythm-drummer .drum-strike { opacity:0 }
+@media(prefers-reduced-motion:no-preference) {
+  .brand .rhythm-drummer :is(.stick-up,.stick-down) { transition:transform 95ms ease-out }
+  #editor:has(.plan-token-palette button:active) .brand .stick-up { transform:rotate(121deg) }
+  #editor:has(.plan-token-palette button:active) .brand .stick-down { transform:rotate(-106deg) }
+  #editor:has(.plan-token-palette button:active) .brand .drum-strike { opacity:1 }
+}
+@media(prefers-reduced-motion:reduce) {
+  .rhythm-drummer :is(.stick-up,.stick-down,.shaft) { transform:none!important }
+  .rhythm-drummer .drum-strike { opacity:0!important }
+}

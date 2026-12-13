@@ -26,7 +26,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const results = [];
 const ready = page => page.waitForFunction(() => document.querySelector('#offline-status')?.textContent === 'Offline ready');
 try {
-  const fixture = await build({ stdin: { contents: "import { animatedUno } from './src/shared/ui/uno.ts'; import { onUnmount } from './src/shared/ui/unmount.ts'; window.makeUno = animatedUno; window.onUnmount = onUnmount;", resolveDir: process.cwd() }, bundle: true, write: false, format: 'iife', loader: { '.svg': 'dataurl' } });
+  const fixture = await build({ stdin: { contents: "import { animatedUno } from './src/official/shared/ui/uno.ts'; import { onUnmount } from './src/shared/ui/unmount.ts'; window.makeUno = animatedUno; window.onUnmount = onUnmount;", resolveDir: process.cwd() }, bundle: true, write: false, format: 'iife', loader: { '.svg': 'dataurl' } });
   const lifecycle = await browser.newPage();
   await lifecycle.goto('about:blank');
   await lifecycle.addScriptTag({ content: fixture.outputFiles[0].text });
@@ -173,7 +173,7 @@ try {
       await reopened.setViewportSize({ width, height: 900 });
       assert.equal(await reopened.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
-    assert.equal(await reopened.evaluate(() => window.unoListeners), 1);
+    assert.equal(await reopened.evaluate(() => window.unoListeners), 2, 'shared pose and tuNotes gesture listeners');
     await reopened.evaluate(() => document.querySelector('main').remove());
     await reopened.waitForFunction(() => window.unoListeners === 0);
     assert.equal(await tuner.evaluate(() => window.unoListeners), 3, 'two Uno instances and the metronome visualization preference');

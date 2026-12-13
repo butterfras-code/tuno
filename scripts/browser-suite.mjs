@@ -25,7 +25,7 @@ await withCheckoutLock(async signal => {
   console.log(`Browser verification (${focused ? 'focused' : 'full'}): reports ${directory}`);
   try {
     if (build) {
-      const built = await runJobs([{ check: 'build', command: 'npm', args: ['run', 'build'], exclusive: true }], { directory: join(directory, 'build'), pool });
+      const built = await runJobs([{ check: 'build', command: 'npm', args: ['run', 'build:official'], exclusive: true }], { directory: join(directory, 'build'), pool });
       if (built[0].result !== 'passed') { results = built; throw Error(`Build failed. See ${built[0].log}`); }
     }
     // Fail before scheduling browser checks when there is no build to serve.

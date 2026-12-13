@@ -1,3 +1,4 @@
+import { community, names } from '../brand/names.ts';
 import { createFeedbackLink } from './feedback.ts';
 import './app-footer.css';
 import projectLicense from '../../../LICENSE.txt';
@@ -46,13 +47,13 @@ export function createInformationControls(app: AppIdentity = tuno) {
   projectTerms.append(el('summary', '', 'GNU GPLv3 license'), el('pre', 'license-text', projectLicense));
   const source = el('a', '', 'Source code for this version');
   source.href = document.querySelector<HTMLMetaElement>(`meta[name="${app.id}-source"]`)?.content
-    ?? 'https://github.com/butterfras-code/tuno';
+    ?? (community ? '/source.zip' : 'https://github.com/butterfras-code/tuno');
   const sourceParagraph = el('p');
   sourceParagraph.append(source);
   const about = createDialog('about-information', `About ${app.name}`, [
-    el('p', '', 'Uno’s Practice Tools: tuning, reference tones, tempo, note reading, and rhythm practice with a friend. Free to use, with no ads.'),
+    el('p', '', community ? 'An independent music practice suite based on tUno.' : 'Uno’s Practice Tools: tuning, reference tones, tempo, note reading, and rhythm practice with a friend. Free to use, with no ads.'),
     createUpdateControls(app),
-    el('p', '', 'Copyright © 2026 Justin Butterfras. tUno’s code and original artwork are licensed under the GNU General Public License, version 3 (GPLv3). You can share and change them under that license. There is no warranty.'),
+    el('p', '', 'Copyright © 2026 Justin Butterfras. The software and original artwork in this build are licensed under the GNU General Public License, version 3 only (GPLv3). You can share and change them under that license. There is no warranty.'),
     sourceParagraph, projectTerms,
     el('p', '', 'Bundled fonts include their complete license notices below.'), fontSources, licenses,
   ]);
@@ -61,7 +62,7 @@ export function createInformationControls(app: AppIdentity = tuno) {
     link.href = 'https://ko-fi.com/qjayapp';
     return link;
   };
-  const uno = createDialog('uno-information', 'Meet Uno', [
+  const uno = community ? null : createDialog('uno-information', 'Meet Uno', [
     el('p', '', 'Uno was my first dog and my best friend. Always the goodest boy.'),
     el('p', '', 'I was sick of being sad when reminded of him, so now he can bring a little joy into our lives every day.'),
     el('p', '', 'If you find value in this project, please consider giving time or service to your local animal shelter—or, if you must, supporting this project via the link below so I can make more cute things.'),
@@ -71,10 +72,10 @@ export function createInformationControls(app: AppIdentity = tuno) {
     el('p', '', 'When you use a tool that listens, your microphone audio is processed on your device. The tools do not record it or send it to a server.'),
     el('p', '', 'Your solo practice settings and progress are saved in this browser when storage is available. Clear this site’s data in your browser to remove them.'),
     el('p', '', 'Joining a class gives you a nickname. The room keeps the class activity, its settings and student nicknames. Anyone with the code can open the projector. It shows the class activity and examples your teacher chooses. Only the teacher sees the class roster.'),
-    el('p', '', 'Independent class activities keep answers and scores on your device. In a shared tuNotes Practice round, your teacher sees your nickname and your answer to the current note. In a class Challenge, your device sends your range and result summary when the attempt ends.'),
-    el('p', '', 'In Uno234, your counts stay on your device until you tap Submit. The room saves your latest submission with your nickname. Your teacher can see who submitted and privately read your answer. If your teacher projects it, classmates see a copy of your counts without your nickname.'),
+    el('p', '', `Independent class activities keep answers and scores on your device. In a shared ${names.tunotes} Practice round, your teacher sees your nickname and your answer to the current note. In a class Challenge, your device sends your range and result summary when the attempt ends.`),
+    el('p', '', `In ${names.rhythm}, your counts stay on your device until you tap Submit. The room saves your latest submission with your nickname. Your teacher can see who submitted and privately read your answer. If your teacher projects it, classmates see a copy of your counts without your nickname.`),
     el('p', '', 'Starting another activity or round clears the previous answers. Ending the class deletes the room data. Otherwise the room expires eight hours after it was created and its data is deleted.'),
-    el('p', '', 'There are no ads or tracking analytics in Uno’s Practice Tools. Opening the website or getting an update uses the internet. Open each tool online first. Once it says “Offline ready,” you can practice solo without a connection.'),
+    el('p', '', `There are no ads or tracking analytics in ${names.suite}. Opening the website or getting an update uses the internet. Open each tool online first. Once it says “Offline ready,” you can practice solo without a connection.`),
   ]);
   const tips = createDialog('tips-information', 'Tech tips', [
     el('p', '', 'Open each tool online and wait for “Offline ready” before practicing without a connection. Use Install for browser-specific installation help.'),
@@ -83,6 +84,6 @@ export function createInformationControls(app: AppIdentity = tuno) {
   ]);
   const footerNavigation = el('nav', 'information-navigation');
   footerNavigation.setAttribute('aria-label', 'Information and installation');
-  footerNavigation.append(createInstallControl(app), about('About'), uno('Uno'), tips('Tech tips'), privacy('Privacy'), createFeedbackLink());
+  footerNavigation.append(createInstallControl(app), about('About'), ...(uno ? [uno('Uno')] : []), tips('Tech tips'), privacy('Privacy'), ...(community ? [] : [createFeedbackLink()]));
   return { footerNavigation, dialogs };
 }

@@ -74,6 +74,11 @@ async function run(page,url,mode) {
   assert.equal(await button(page,'Replay').isVisible(),true);
   assert.match(await page.locator('.preview-caption').textContent(),/press Start Practice/);
   assert.equal(await page.locator('.note-preview .uno').getAttribute('data-pose'),'happy');
+  assert(await page.locator('.note-preview .notes-gesture').evaluate(face => {
+    const collar = face.ownerSVGElement.querySelector('[id$="-expectant-collar"]').getBoundingClientRect();
+    const head = face.getBoundingClientRect();
+    return head.bottom >= collar.top && head.top < collar.top && head.right > collar.left && head.left < collar.right;
+  }), 'the seated head meets the collar');
   assert.equal((await previewLabels(page)).length,9);
   assert.equal(await page.locator('.preview-staff').count(),1);
   assert.equal(await page.locator('#practice-counts').isVisible(),false);

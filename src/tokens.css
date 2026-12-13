@@ -1,4 +1,5 @@
 @import './shared/theme/themes.css';
+@import './shared/theme/music.css';
 /* Shared design values from Figma: Foundations · Warmth, clarity, Uno. */
 :root {
   --color-canvas: #f4efe7;

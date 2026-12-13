@@ -1,19 +1,20 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
+import portrait from '../../official/assets/character/uno-welcome.svg';
 import { pianoKeyboard } from '../../shared/input/piano-keyboard.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import type { AudioController } from '../../audio/controller.ts';
 import { noteName } from '../../music/pitch.ts';
 import { TONE_SOUNDS, type ToneSound } from '../../music/tone-sounds.ts';
-import boneAsset from '../../assets/pitch-bone.svg';
-import firesideBoneAsset from '../../assets/pitch-bone-fireside.svg';
-import wonderlandBoneAsset from '../../assets/pitch-bone-wonderland.svg';
+import boneAsset from '../../official/assets/pitch-bone.svg';
+import wonderlandBoneAsset from '../../official/assets/pitch-bone-wonderland.svg';
 import micAsset from '../../assets/mic.svg';
 import { pickAsset } from '../../shared/theme/assets.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
 
-const pitchBones = { default: boneAsset, fireside: firesideBoneAsset, wonderland: wonderlandBoneAsset } as const;
+const pitchBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as const;
 import { LIMITS, toneHz, pitchReading } from '../../practice/state.ts';
 import type { PracticeStore } from '../../practice/state.ts';
-import { button, el, micStatusText, field, select, pitchText, responsiveLabel, row, uno, view, volumePopover, selectorPopover } from '../components.ts';
+import { button, el, micStatusText, field, select, pitchText, responsiveLabel, row, view, volumePopover, selectorPopover } from '../components.ts';
 
 export function createTone(store: PracticeStore, audio: AudioController) {
   const node = view('tone', 'Reference tone');
@@ -42,8 +43,9 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   marker.hidden = true;
   const stopBoneTheme = subscribeTheme(theme => { marker.src = pickAsset(pitchBones, theme); });
   lane.append(marker);
-  mini.append(el('p', 'eyebrow', 'Uno hears...'), miniReadout, lane);
-  const friend = uno('tone-friend mobile-only');
+  mini.append(el('p', 'eyebrow', `${brandNames.character} hears...`), miniReadout, lane);
+  const friend = el('img','uno tone-friend mobile-only');
+  friend.src=portrait;friend.alt='';
   top.append(mini, friend);
   const sustain = button('Sustain on', () => store.dispatch({ type: 'sustain', value: !store.get().sustain }));
   sustain.classList.add('control--toggle');

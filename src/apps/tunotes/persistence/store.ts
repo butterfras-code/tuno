@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { syllables, acceptsSolfege } from '../domain/solfege.ts';
 import type { Letter } from '../domain/notation.ts';
 import { validateAuto, type AutoSettings } from '../engine/auto-every.ts';
@@ -101,9 +102,9 @@ function exposure(value: unknown) {
 /** Version 0 is the supported early backup shape: identical records, without configuration. */
 export function validateSnapshot(input: unknown): Snapshot {
   const o = object(input,['appId','schemaVersion','profiles','customPresets','configuration']);
-  if (o.appId !== 'tunotes') fail('This is not a tuNotes backup.');
+  if (o.appId !== 'tunotes') fail(`This is not a ${brandNames.tunotes} backup.`);
   const version = integer(o.schemaVersion);
-  if (version > 7) fail('This backup needs a newer version of tuNotes.');
+  if (version > 7) fail(`This backup needs a newer version of ${brandNames.tunotes}.`);
   if (version === 0) {
     if (o.configuration !== undefined) fail('Version 0 backups cannot contain configuration.');
     return validateSnapshot({ ...o, schemaVersion: 5, configuration: emptySnapshot().configuration });
@@ -398,7 +399,7 @@ export class NotesStore {
     this.data = emptySnapshot();
     if (this.sharedDefaults) this.sharedDefaults = emptySnapshot(); this.transientPresets.clear();
     if (!this.writeAllowed) { this.message = 'This tab’s in-memory data was deleted. Saved data is unchanged; reload to use it.'; this.statusChanged(); return; }
-    try { this.requireCurrent(); this.storage!.removeItem(STORAGE_KEY); this.saved = null; this.durable = true; this.message = 'All tuNotes data in this storage context was deleted.'; }
+    try { this.requireCurrent(); this.storage!.removeItem(STORAGE_KEY); this.saved = null; this.durable = true; this.message = `All ${brandNames.tunotes} data in this storage context was deleted.`; }
     catch { this.durable = false; this.message = 'In-memory data was deleted. Saved data could not be deleted; reload to review it or clear site data in your browser.'; }
     this.statusChanged();
   }

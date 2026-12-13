@@ -3,3 +3,7 @@ dist/
 *.tsbuildinfo
 .verification-runs/
 screenshots/
+
+# Local design references and unpublished studies
+/docs/design/uno-reference/
+/private-design/

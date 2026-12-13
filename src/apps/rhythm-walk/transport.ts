@@ -1,5 +1,6 @@
 import { scheduleClick } from '../../shared/audio/click.ts';
 import { inputAudioTime } from './timing.ts';
+import { isCountIn } from './evidence.ts';
 import { Capture } from './capture.ts';
 import type { AttemptRecord } from './capture.ts';
 /** Schedules the entire bounded fixture on the audio clock. UI polling never schedules music. */
@@ -37,7 +38,8 @@ export class Transport {
     if (this.disposed) return;
     // Legacy epoch DOM timestamps are normalized to performance.timeOrigin.
     const monotonic = timestampMs > 1e12 ? timestampMs - performance.timeOrigin : timestampMs;
-    this.capture.input(action, source, inputAudioTime(monotonic, this.anchor) - this.exerciseStart, timestampMs, repeat);
+    const event = this.capture.input(action, source, inputAudioTime(monotonic, this.anchor) - this.exerciseStart, timestampMs, repeat);
+    return event.accepted && action === 'down' && !isCountIn(event, this.capture.policy.attackWindow, this.capture.timingOffset);
   }
   interrupt(reason: string) { if (!this.disposed) this.finish(this.capture.interrupt(reason, this.time())); }
   dispose() {

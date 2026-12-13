@@ -28,6 +28,10 @@ One application-owned AudioContext serves capture, tone, and metronome. A 70 ms 
 
 The bundled `/tune/metronome-worklet.js` is included in build identity, integrity checks and offline caches, including the Tone/Tempo aliases. Modern AudioWorklet support is required; engine loading failures leave playback stopped with an error and can be retried.
 
+## Theme and character rendering
+
+The launcher, Arcade and tUno share a decorative page canvas. Theme changes and resizing repaint the landscape independently of the mounted tools. The pitch feedback state machine drives the tuner SVG. Metronome gestures affect separate head and gaze groups while the audio controller supplies beat phase to the tail. The [design handoff](design/yard-and-uno.md) maps source files, storage compatibility and browser checks.
+
 ## Validation
 
 Check artifact checksums and manifest identities/icons; assert that no standalone HTML artifacts or download controls remain. Exercise native-prompt acceptance, dismissal and failure, menu fallback, installed-window behavior, accessible focus and narrow layouts. Run core practice and backup round trips after online preparation with networking disabled. Retain update deferral, cache failure and cross-app isolation checks. Physical browser installation, managed-school policies, microphones and device reopening still require manual acceptance. See [release instructions](releasing.md).

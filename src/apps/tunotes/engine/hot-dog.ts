@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { syllableFor, movableReady } from '../domain/solfege.ts';
 import { pitchLabel, spelling } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
@@ -78,7 +79,7 @@ export class HotDog {
       this.eliminated.push({seat:this.active,reason,expected,...(entered ? {entered} : {})});
       this.survivors = this.survivors.filter(i => i !== this.active);
     }
-    this.feedback = this.player.name + (reason ? ' is out · ' + reason : ' passed Uno!');
+    this.feedback = this.player.name + (reason ? ' is out · ' + reason : ` passed ${brandNames.character}!`);
     this.countdown = reason ? 4 : 0;
     this.phase = reason ? 'eliminated' : 'waiting';
   }

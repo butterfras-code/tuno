@@ -37,11 +37,15 @@ try {
     assert.equal(await page.locator('.passage-scroll').evaluate(el => el.scrollLeft), 0, 'Count-in resets to beginning');
     await page.evaluate(() => {
       window.followSamples = [];
-      window.followTimer = setInterval(() => {
+      // Sample the rendered score and its transport clock in the same frame.
+      // A wall timer can fire twice around a single delayed paint.
+      const sample = () => {
         const scroll = document.querySelector('.passage-scroll');
         const pad = document.querySelector('.pad').getBoundingClientRect();
-        window.followSamples.push({ t: performance.now(), x: scroll.scrollLeft, page: scrollY, pad: pad.top, overview: parseFloat(document.querySelector('.rhythm-overview-window').style.left), expected: 100 * scroll.scrollLeft / scroll.scrollWidth });
-      }, 50);
+        window.followSamples.push({ t: window.followAudio.currentTime * 1000, x: scroll.scrollLeft, page: scrollY, pad: pad.top, overview: parseFloat(document.querySelector('.rhythm-overview-window').style.left), expected: 100 * scroll.scrollLeft / scroll.scrollWidth });
+        window.followTimer = requestAnimationFrame(sample);
+      };
+      window.followTimer = requestAnimationFrame(sample);
     });
     if (fixture === 'dense-sixteenths') {
       const pad = await page.getByRole('button', { name: 'Performance pad', exact: true }).boundingBox();
@@ -51,7 +55,7 @@ try {
       }
     }
     await page.waitForFunction(() => !document.querySelector('.tap-response').classList.contains('active'), null, { timeout: 15000 });
-    const samples = await page.evaluate(() => { clearInterval(window.followTimer); return window.followSamples; });
+    const samples = await page.evaluate(() => { cancelAnimationFrame(window.followTimer); return window.followSamples; });
     assert.ok(samples.length > 20);
     if (fixture === 'dense-sixteenths') {
       // Four equal 4/4 bars at 180 BPM: barline whitespace must not produce
@@ -84,7 +88,15 @@ try {
     const pad = await page.getByRole('button', { name: 'Performance pad', exact: true }).boundingBox();
     // Use browser input directly; locator.click can itself scroll the target.
     await page.mouse.click(pad.x + pad.width / 2, pad.y + pad.height / 2);
-    await page.keyboard.press('Space');
+    await page.keyboard.down('Space');
+    if (fixture === 'half') {
+      const stick = page.locator('.pad .rhythm-drummer .stick-up');
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.pad .stick-up')).transform !== 'none', null, { timeout: 2000 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      assert.equal(await stick.evaluate(n => getComputedStyle(n).transform), 'none', 'Reduced motion keeps Uno still');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+    }
+    await page.keyboard.up('Space');
     await page.touchscreen.tap(pad.x + pad.width / 2, pad.y + pad.height / 2);
     await page.waitForTimeout(100);
     assert.deepEqual(await viewport(), frozen, 'Mouse, touch and keyboard input cannot move a frozen playback viewport');

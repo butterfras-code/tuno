@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { arcadeActivities } from '../../shared/classroom/activities.ts';
 import { bool, choice, record, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { inputInstruments, instrumentAvailability, nonMicInputs } from './domain/input.ts';
@@ -44,7 +45,7 @@ export const yardAdapter: ActivityAdapter<YardSettings> = {
     };
   },
   describe: (value) =>
-    'Yard Guard · ' +
+    `${brandNames.guard} · ` +
     value.range.source.name +
     ' · ' +
     { '2m': '2 min', '5m': '5 min', endless: 'Endless' }[value.timerMode],

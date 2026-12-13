@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../shared/brand/names.ts';
 import { countAt } from './input.ts';
 import type { CountingSystem } from './input.ts';
 import { sourcePolicy } from './meter.ts';
@@ -14,7 +15,7 @@ export function countGrid(source: RhythmMeasure, system: CountingSystem = 'numbe
   const measure = deriveMeasure(source);
   if (measure.beats.some(b => compare(b.duration, policy.pulse)) ||
       source.notes.some(v => !['half', 'quarter', 'eighth', ...(policy.compound ? [] : ['16th', 'whole'])].includes(v.type) || (v.type === 'whole' && v.dots) || (v.timeModification && (policy.compound || v.type !== 'eighth' || v.timeModification[0] !== 3 || v.timeModification[1] !== 2 || v.kind === 'rest' || v.dots)) || v.dots > 1 || (v.type === '16th' && v.dots) || (v.type === 'eighth' && v.dots && (policy.compound || v.kind === 'rest')) || (v.kind === 'rest' && v.type === 'half' && v.dots))) {
-    throw new Error('Uno234 currently supports 2/4, 3/4, 4/4 and 6/8 reviewed whole/half/quarter/eighth/sixteenth material; only sounded eighth triplets; no dotted wholes, dotted sixteenths or dotted-eighth rests.');
+    throw new Error(`${brandNames.rhythm} currently supports 2/4, 3/4, 4/4 and 6/8 reviewed whole/half/quarter/eighth/sixteenth material; only sounded eighth triplets; no dotted wholes, dotted sixteenths or dotted-eighth rests.`);
   }
   const triplets = measure.events.some(e => e.tupletGroup !== null);
   if (measure.events.some(e => e.tupletGroup !== null && (divide(measure.events[e.tupletGroup]!.start, fraction(1, 4))[1] !== 1 || source.notes[e.index - 1]?.tieNext))) throw new Error('Triplet groups must start on quarter beats, without ties to/from members.');

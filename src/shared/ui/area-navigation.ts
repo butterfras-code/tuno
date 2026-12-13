@@ -1,12 +1,10 @@
-import tuneArtwork from '../../assets/launcher/tune.svg';
-import tuneFiresideArtwork from '../../assets/launcher/tune-fireside.svg';
-import tuneWonderlandArtwork from '../../assets/launcher/tune-wonderland.svg';
-import notesArtwork from '../../assets/launcher/notes.svg';
-import notesFiresideArtwork from '../../assets/launcher/notes-fireside.svg';
-import notesWonderlandArtwork from '../../assets/launcher/notes-wonderland.svg';
-import rhythmArtwork from '../../assets/launcher/rhythm.svg';
-import rhythmFiresideArtwork from '../../assets/launcher/rhythm-fireside.svg';
-import rhythmWonderlandArtwork from '../../assets/launcher/rhythm-wonderland.svg';
+import { names as brandNames } from '../brand/names.ts';
+import tuneArtwork from '../../official/assets/launcher/tune.svg';
+import tuneWonderlandArtwork from '../../official/assets/launcher/tune-wonderland.svg';
+import notesArtwork from '../../official/assets/launcher/notes.svg';
+import notesWonderlandArtwork from '../../official/assets/launcher/notes-wonderland.svg';
+import rhythmArtwork from '../../official/assets/launcher/rhythm.svg';
+import rhythmWonderlandArtwork from '../../official/assets/launcher/rhythm-wonderland.svg';
 import { el } from './components.ts';
 import { onUnmount } from './unmount.ts';
 import { pickAsset, type ThemedAssetVariants } from '../theme/assets.ts';
@@ -14,9 +12,9 @@ import { subscribeTheme, type ThemeId } from '../theme/state.ts';
 import './area-navigation.css';
 
 const areaArt: Record<'tuno' | 'tunotes' | 'rhythm', ThemedAssetVariants> = {
-  tuno: { default: tuneArtwork, fireside: tuneFiresideArtwork, wonderland: tuneWonderlandArtwork },
-  tunotes: { default: notesArtwork, fireside: notesFiresideArtwork, wonderland: notesWonderlandArtwork },
-  rhythm: { default: rhythmArtwork, fireside: rhythmFiresideArtwork, wonderland: rhythmWonderlandArtwork },
+  tuno: { default: tuneArtwork, wonderland: tuneWonderlandArtwork },
+  tunotes: { default: notesArtwork, wonderland: notesWonderlandArtwork },
+  rhythm: { default: rhythmArtwork, wonderland: rhythmWonderlandArtwork },
 };
 
 export function createAreaNavigation(current?: 'tuno' | 'tunotes' | 'rhythm') {
@@ -24,9 +22,9 @@ export function createAreaNavigation(current?: 'tuno' | 'tunotes' | 'rhythm') {
   navigation.setAttribute('aria-label', 'Other practice areas');
   const images: { image: HTMLImageElement; variants: ThemedAssetVariants }[] = [];
   for (const area of [
-    { id: 'tuno' as const, name: 'tUno', href: '/tune/' },
-    { id: 'tunotes' as const, name: 'tuNotes', href: '/notes/' },
-    { id: 'rhythm' as const, name: 'Uno234', href: '/rhythm/' },
+    { id: 'tuno' as const, name: brandNames.tuno, href: '/tune/' },
+    { id: 'tunotes' as const, name: brandNames.tunotes, href: '/notes/' },
+    { id: 'rhythm' as const, name: brandNames.rhythm, href: '/rhythm/' },
   ]) {
     if (area.id === current) continue;
     const link = el('a', 'area-link');

@@ -104,14 +104,20 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     const title = el('p', 'palette-context', positionLabel(count));
     title.append(el('span', 'palette-keyboard-hint', options.classroom ? ' · arrows move' : ' · arrows move · Enter checks'));
     const problems = countingProblems(plan, options.result(), options.checked?.() ?? null, options.answer()).filter(p => p.item.countIds.includes(selected!));
-    const explanation = el('p', 'count-correction-context', problems.map(p => p.message).join(' '));
+    const explanation = el('p', 'count-correction-context');
+    const full = el('span', 'correction-full', problems.map(p => p.message).join(' '));
+    const remaining = problems.filter(p => p.state !== 'edited').map(p => p.name);
+    const brief = el('span', 'correction-brief', remaining.length ? 'Check ' + remaining.join(', ') : 'Check again');
+    brief.setAttribute('aria-hidden','true');
+    explanation.append(full, brief);
     explanation.id = `count-correction-${measureIndex}`; explanation.setAttribute('role', 'status');
     explanation.hidden = !problems.length;
     const row = el('div', 'plan-token-palette');
     tokens.forEach(token => { const b = button(displayCount(token, prefs.offbeat), () => commit(token)); b.setAttribute('aria-label', `Enter ${displayCount(token, prefs.offbeat)}`); row.append(b); });
     const controls = el('div', 'plan-unit-controls');
     for (const [control, name, shortcut] of [['restMarked', 'Rest', 'r'], ['durationIndicated', 'Connect', 'c']] as const) {
-      const b = button(`${name} (${shortcut.toUpperCase()})`, () => { toggle(control); buttons.get(selected!)?.focus({ preventScroll: true }); });
+      const b = button(name, () => { toggle(control); buttons.get(selected!)?.focus({ preventScroll: true }); });
+      b.append(el('span', 'unit-shortcut', ` (${shortcut.toUpperCase()})`));
       b.title = `${name} for the selected unit`;
       b.dataset.unitControl = control; b.setAttribute('aria-pressed', String(state[control])); b.setAttribute('aria-keyshortcuts', shortcut); b.setAttribute('aria-label', `${name} for entire unit at ${positionLabel(unit.counts[0]!)}`); controls.append(b);
     }

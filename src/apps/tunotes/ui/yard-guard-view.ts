@@ -1,4 +1,5 @@
 import { rememberRange } from '../persistence/class-range.ts';
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { resolveSharedPreset } from '../sharing.ts';
 import { choice } from '../../../shared/sharing/activity-link.ts';
@@ -8,7 +9,7 @@ import { movableReady } from '../domain/solfege.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import { endRun } from './end-run.ts';
 import { el } from '../../../shared/ui/components.ts';
-import { animatedUno } from '../../../shared/ui/uno.ts';
+import { animatedUno } from './notes-uno.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { noteFrequency, writtenToConcert } from '../../../music/pitch.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
@@ -178,7 +179,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   const picker = soloSetup(store, !assigned && !activeRoom(), 'yard-guard');
   picker.setupPresentation(true);
   picker.companion.append(createArcadeArtwork('yard-guard'));
-  picker.rangeContext('Yard Guard');
+  picker.rangeContext(brandNames.guard);
   picker.rangeTrigger.textContent = 'Choose notes';
 
   if (assigned) {
@@ -276,7 +277,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   setupOptions.append(timer.node, adaptiveBtn, multiplierPreview);
 
   const instructions = el('p', 'arcade-instructions',
-    'Those pesky squirrels are pelting Uno and his friends with acorns! Read notes to earn treats and power up their barks to chase the squirrels away.');
+    `Those pesky squirrels are pelting ${brandNames.character} and his friends with acorns! Read notes to earn treats and power up their barks to chase the squirrels away.`);
   setup.append(instructions, setupTools, picker.node, setupOptions);
 
   function syncSetupControls() {

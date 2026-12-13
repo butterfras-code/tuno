@@ -1,3 +1,4 @@
+import { community } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -5,13 +6,14 @@ const host = await hostBuild();
 const origin = new URL(host.url).origin;
 const browserName = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[browserName].launch();
+const product = community ? 'Studio' : 'tUno';
 const routes = [
-  ['/', 'tUno', '/', '/suite-sw.js'],
-  ['/tune/', 'tUno', '/', '/tune/sw.js'],
-  ['/tone/', 'tUno', '/', '/suite-sw.js'],
-  ['/tempo/', 'tUno', '/', '/suite-sw.js'],
-  ['/notes/', 'tuNotes', '/notes/', '/notes/sw.js'],
-  ['/rhythm/', 'Uno234', '/rhythm/', '/rhythm/sw.js'],
+  ['/', product, '/', '/suite-sw.js'],
+  ['/tune/', product, '/', '/tune/sw.js'],
+  ['/tone/', product, '/', '/suite-sw.js'],
+  ['/tempo/', product, '/', '/suite-sw.js'],
+  ['/notes/', community ? 'Notes' : 'tuNotes', '/notes/', '/notes/sw.js'],
+  ['/rhythm/', community ? 'Rhythm' : 'Uno234', '/rhythm/', '/rhythm/sw.js'],
 ];
 try {
   for (const [route, name, identity, worker] of routes) {
@@ -74,7 +76,7 @@ try {
     const reopened = await context.newPage();
     await reopened.goto(origin + route);
     await reopened.locator('#offline-status').filter({ hasText: /^Offline ready$/ }).waitFor();
-    assert.equal(await reopened.locator('h1').textContent(), route === '/' ? 'tUno' : name);
+    assert.equal(await reopened.locator('h1').textContent(), name);
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`${browserName}: ${route} manifest, install flow, fallback, focus, narrow layout and offline reopening passed`);
@@ -85,6 +87,6 @@ try {
   const page = await installed.newPage(); await page.goto(host.url);
   await page.getByRole('button', { name: 'Install', exact: true }).click();
   await page.getByText('This app is running as an installed app.', { exact: true }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Install tUno', exact: true }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Install ' + product, exact: true }).count(), 0);
   await installed.close();
 } finally { await browser.close(); await host.close(); }

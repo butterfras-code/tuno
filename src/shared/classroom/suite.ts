@@ -1,3 +1,4 @@
+import { names as brandNames } from '../brand/names.ts';
 import { connectNotesStore } from '../../apps/tunotes/persistence/session.ts';
 import { personalRange } from '../../apps/tunotes/persistence/class-range.ts';
 import { responseStatus, teacherRosterFilters } from './teacher-roster.ts';
@@ -14,7 +15,7 @@ import { describeRules } from '../../apps/tunotes/engine/challenge.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
 import QRCode from 'qrcode';
-import squirrelArt from '../../assets/eyes-up-squirrel.svg';
+import squirrelArt from '../../official/assets/eyes-up-squirrel.svg';
 import { activeRoom, createRoom, remember, namespace, participating, reportStudentStatus, type RhythmCraftResult, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
 import { confirmClassAction, joinActions, leaveClassButton } from './dialog.ts';
@@ -327,7 +328,7 @@ function teacherToolbar(
   const projector = link('Open projector ↗', '');
   projector.target = '_blank';
   projector.rel = 'noopener';
-  const home = link('tUno', '/');
+  const home = link(brandNames.tuno, '/');
   const live = button('Live class', () => choose(true));
   const prepare = button('Change exercise', () => {
     if (onLive && room.state?.exercise) {
@@ -339,7 +340,7 @@ function teacherToolbar(
   prepare.title = 'Prepare privately. Students keep their current activity until you start with class.';
   const areaNavigation = createAreaNavigation();
   areaNavigation.classList.add('teacher-area-navigation');
-  const arcade = link('Play Time', '/arcade/'); arcade.classList.add('area-link');
+  const arcade = link(brandNames.arcade, '/arcade/'); arcade.classList.add('area-link');
   areaNavigation.append(arcade);
   const browseHint = el('span', 'teacher-browse-hint', 'Browse privately · your class keeps working');
   areaNavigation.append(browseHint);
@@ -499,7 +500,7 @@ function teacherToolbar(
       click ??= relayClick(room);
       const relay = mode.relay;
       const ready = s.roster!.filter(seat => seat.connected && relay.ready.includes(seat.name));
-      notation.replaceChildren(el('h2', '', 'Class Hot Dog'));
+      notation.replaceChildren(el('h2', '', `Class ${brandNames.relay}`));
       filters.node.hidden = true;
       if (relay.phase === 'ready') {
         const start = button('Start relay', () => room.send('relayStart', {round: s.round}), true);
@@ -511,10 +512,10 @@ function teacherToolbar(
         notation.append(button('Rematch', () => room.send('launch', {activity: 'hot-dog', collective: true,
           round: s.round, settings: mode.arcade, rangePolicy: mode.rangePolicy})));
       } else {
-        answered.textContent = relay.active + ' has Uno · ' + relay.remaining.length + ' still in';
+        answered.textContent = relay.active + ` has ${brandNames.character} · ` + relay.remaining.length + ' still in';
         const skip = button('Skip ' + relay.active, () => room.send('relaySkip', {round: s.round, turn: relay.turn}));
         skip.disabled = mode.paused;
-        notation.append(el('h3', '', relay.active + ' has Uno'), skip, el('p', 'teacher-on-deck', 'On deck · ' + relay.next));
+        notation.append(el('h3', '', relay.active + ` has ${brandNames.character}`), skip, el('p', 'teacher-on-deck', 'On deck · ' + relay.next));
       }
       if (relay.championship) notation.append(el('p', '', 'Final three · Championship phase · Doghouse reentry is closed'));
       if (relay.placements?.length) notation.append(el('p', '', relay.placements.slice(0,3).map((name,i) => (i+1) + '. ' + name).join(' · ')));
@@ -553,7 +554,7 @@ function teacherToolbar(
         playBtn.classList.add('class-craft-play');
         playBtn.setAttribute('aria-pressed', 'false');
         craftPlayBtn = playBtn;
-        header.append(el('h2', '', 'Rhythm Craft · ' + describeRhythmCraft(craft)), playBtn);
+        header.append(el('h2', '', `${brandNames.craft} · ` + describeRhythmCraft(craft)), playBtn);
         const blueprintWrap = el('div', 'class-craft-blueprint');
         blueprintWrap.append(renderBlueprint(sharedPuzzle));
         notation.replaceChildren(header, blueprintWrap);
@@ -598,7 +599,7 @@ function teacherToolbar(
       if (key !== promptKey) {
         promptKey = key;
         notation.replaceChildren();
-        if (!p) notation.append(el('h2', '', 'tuNotes Challenge results'));
+        if (!p) notation.append(el('h2', '', `${brandNames.tunotes} Challenge results`));
         else {
           const staff = el('div', 'class-staff');
           staff.append(renderStaff(p.pitch, p.clef, p.key, p.keyless, p.signature), badge);
@@ -747,7 +748,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
         if (root) root.hidden = false;
         document.querySelector('#app, main')?.replaceChildren();
         notice.hidden = false;
-        notice.replaceChildren(el('span', '', 'Room ended or expired.'), ' ', link('Return to tUno', '/'));
+        notice.replaceChildren(el('span', '', 'Room ended or expired.'), ' ', link(`Return to ${brandNames.tuno}`, '/'));
       }
       return;
     }
@@ -884,7 +885,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
     panel = el('section', 'class-lobby');
     const root = document.querySelector('#app, main')!;
     if (role === 'projector') {
-      if (mode.mode === 'challenge') panel.append(el('h2', '', 'tuNotes Challenge'), el('p', '', describeRules(mode.notes!.rules)));
+      if (mode.mode === 'challenge') panel.append(el('h2', '', `${brandNames.tunotes} Challenge`), el('p', '', describeRules(mode.notes!.rules)));
       else panel.append(
         el('h2', '', 'Join class'),
         el('h1', 'class-code', code),

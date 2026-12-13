@@ -57,7 +57,7 @@ try {
             assert.equal(await page.locator('#practice-view').isVisible(), false);
             assert.equal(await page.locator('#settings-view').isVisible(), false);
             assert.equal(await page.getByRole('link', { name: 'Help', exact: true }).getAttribute('aria-current'), 'page');
-            assert.equal(await page.title(), 'Help — Uno234');
+            assert.equal(await page.title(), release.edition === 'community' ? 'Help — Rhythm' : 'Help — Uno234');
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Help has no horizontal overflow');
             await page.screenshot({ path: `${output}/${profile.id}-rhythm-help.png`, fullPage: true });
             await page.getByRole('link', { name: 'Settings', exact: true }).click();

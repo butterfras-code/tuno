@@ -1,3 +1,4 @@
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { note } from '../../../music/measure.ts';
 import { renderCountingPreview } from './counting-preview.ts';
 import { rhythmPresetPicker } from './preset-picker.ts';
@@ -238,7 +239,7 @@ export function createSettingsPage(callbacks: {
     const unavailable = result.supported ? [] : [...new Set(result.reasons.map(unavailableReason))];
     teachingStatus.textContent = result.supported ? 'Available: figures and rests for the selected instrument scope. I–II allow quarter rests except on beat 1; III–IV also allow eighth rests and rests on beat 1. Exercise rest limits apply. Ties require customization. Use preset starts a new exercise when these settings change.' : `Unavailable: ${unavailable.slice(0, 2).join(' ')} See all requirements below.`;
     if (!definition.source) {
-      teachingStatus.textContent = result.supported ? 'Available: Uno practice configuration. Use preset starts a new exercise when these settings change.' : `Unavailable: ${unavailable.join(' ')}`;
+      teachingStatus.textContent = result.supported ? `Available: ${brandNames.character} practice configuration. Use preset starts a new exercise when these settings change.` : `Unavailable: ${unavailable.join(' ')}`;
       const settings = definition.recommended;
       teachingEvidence.append(el('p', '', `Time signatures: ${settings.meters!.join(', ')}. One selected meter per exercise; your chosen length is preserved.`),
         el('p', '', `Ingredients: ${ingredients.filter(i => settings.ingredients.includes(i.id)).map(i => i.label).join(', ')}.`),
@@ -259,7 +260,7 @@ export function createSettingsPage(callbacks: {
   const presetTrigger = button('Choose preset…'); presetTrigger.classList.add('rhythm-preset-trigger');
   const triggerField = el('div', 'field'); triggerField.append(presetTrigger);
   teachingField.append(triggerField);
-  teachingDetails.append(teachingStatus, applyPreset, el('p', 'setting-hint', 'Uno levels are practice configurations. UIL levels retain their qualified scope; they are not complete composition validators or UIL endorsements. Meters remain editable. No requirement that every allowed figure appear.'));
+  teachingDetails.append(teachingStatus, applyPreset, el('p', 'setting-hint', `${brandNames.character} levels are practice configurations. UIL levels retain their qualified scope; they are not complete composition validators or UIL endorsements. Meters remain editable. No requirement that every allowed figure appear.`));
   teachingAttribution.id = 'pending-level';
   teachingAttribution.hidden = true;
   presetTrigger.setAttribute('aria-describedby', teachingAttribution.id);

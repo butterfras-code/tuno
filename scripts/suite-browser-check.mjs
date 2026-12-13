@@ -85,7 +85,7 @@ try {
       await page.goto(origin + path); await page.reload();
       assert.equal(await page.locator('h1').textContent(), title);
       assert.equal(await page.locator('.suite-header .tagline').textContent(), subtitle);
-      assert.ok(await page.locator('.suite-header .tagline').isVisible());
+      assert.equal(await page.locator('.suite-header .tagline').isVisible(), width > 700, path + ' compact header tagline');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path + ' overflows');
       const otherAreas = {
         tUno: [['tuNotes', '/notes/'], ['Uno234', '/rhythm/']],
@@ -94,9 +94,11 @@ try {
       }[title];
       if (otherAreas) {
         const headerHeight = await page.locator('.suite-header').evaluate(node => node.getBoundingClientRect().height);
-        assert.ok(headerHeight <= 80, 'Other practice areas stay beside the app name');
+        const maxHeight = title === 'tUno' && width > 700 ? 110 : 80;
+        assert.ok(headerHeight <= maxHeight, 'Other practice areas stay beside the app name');
         for (const [name, href] of otherAreas) {
           const link = page.getByRole('navigation', { name: 'Other practice areas' }).getByRole('link', { name, exact: true });
+          assert.ok(await link.isVisible());
           assert.equal(await link.getAttribute('href'), href);
           assert.ok(await link.locator('img').evaluate(image => image.complete && image.naturalWidth > 0));
         }

@@ -1,10 +1,10 @@
 import type { CraftPathId } from '../crafting.ts';
-import { bedArtworks } from './bed.ts';
-import { crewBuildFrames, crewCelebrateGrid } from './crew.ts';
-import { foodArtworks } from './food.ts';
-import { houseArtworks } from './house.ts';
+import { bedArtworks } from '../../../official/apps/rhythm-craft/art/bed.ts';
+import { crewBuildFrames, crewCelebrateGrid } from '../../../official/apps/rhythm-craft/art/crew.ts';
+import { foodArtworks } from '../../../official/apps/rhythm-craft/art/food.ts';
+import { houseArtworks } from '../../../official/apps/rhythm-craft/art/house.ts';
 import { createPixelSvg, type PixelGrid } from './pixel-engine.ts';
-import { toyArtworks } from './toy.ts';
+import { toyArtworks } from '../../../official/apps/rhythm-craft/art/toy.ts';
 
 export { crewBuildFrames, crewCelebrateGrid };
 

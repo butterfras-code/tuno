@@ -1,5 +1,7 @@
 # tUno design direction
 
+For the December 2026 themes and current launcher and practice artwork, use [Yard themes and Uno](design/yard-and-uno.md). The original palette and pose studies below are historical.
+
 Status (2026-11-07): approved design direction, with practice shell, audio, tuner rewards and metronome animation implemented. Physical-device/classroom acceptance remains open. This document preserves the original design decisions; [design handoff](design-handoff.md) and [architecture](architecture.md) describe implementation.
 Decision date: 2026-09-19.  
 Approved by: Justin Butterfras, project founder.
@@ -155,14 +157,9 @@ The first pass includes editable vector artwork, color variables, typography sty
 
 The founder approved the overall character and feel, with the teal-center correction recorded above. Preserve that identity while refining behavior. Figma remains the current design tool; alternative tooling is not a product requirement.
 
-## 9. Included photo references
+## 9. Photo references
 
-Original collages supplied by Justin are included unchanged:
-
-- [Uno collage: poses, bed, and markings](design/uno-reference/C1021731-39CF-4952-9E17-959FE7E8B9C7-COLLAGE.jpg)
-- [Uno collage: face and expression](design/uno-reference/IMG_20150531_190624-COLLAGE.jpg)
-
-These are character reference assets, not runtime images. Keep their original filenames and retain provenance to the founder. Inclusion in this design bundle does not establish a new license for the photos or project.
+Justin supplied two personal reference collages. Keep these outside the working tree. The original rights remain with their holders.
 
 ## 10. Original implementation sequence (historical)
 

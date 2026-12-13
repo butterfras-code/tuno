@@ -1,3 +1,4 @@
+import { companionNames } from '../../shared/brand/names.ts';
 import { button, el } from '../../shared/ui/components.ts';
 import {
   renderCrewBuildFrame,
@@ -245,7 +246,7 @@ export function createUpgradeModal(callbacks: UpgradeModalCallbacks) {
   const buildCaption = el(
     'p',
     'rc-upgrade-caption',
-    'Foreman Uno, Daisy, Trooper & Percy are hard at work…',
+    `Foreman ${companionNames.Uno}, ${companionNames.Daisy}, ${companionNames.Trooper} & ${companionNames.Percy} are hard at work…`,
   );
   const skipBtn = button('Reveal now', () => revealNow());
   skipBtn.classList.add('rc-upgrade-skip-btn');

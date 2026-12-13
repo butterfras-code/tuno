@@ -1,9 +1,10 @@
+import { companionNames } from '../../../shared/brand/names.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { yardDog } from './yard-guard-dog.ts';
 import { YARD_CONFIG, yardPack, type ThreatKind, type YardEvent, type YardFlyer, type YardGuard, type YardSquirrel } from '../engine/yard-guard.ts';
 
-import { createYardActors } from './yard-guard-actors.ts';
+import { createYardActors } from '../../../official/apps/tunotes/ui/yard-guard-actors.ts';
 import { createShed } from './yard-guard-shed.ts';
 import { createYardTrees } from './yard-guard-trees.ts';
 
@@ -44,7 +45,6 @@ interface Palette {
   fortissimo: string;
   bonk: string;
   ink: string;
-  fireside: boolean;
   wonderland: boolean;
 }
 
@@ -52,16 +52,15 @@ function readPalette(host: HTMLElement): Palette {
   const styles = getComputedStyle(host);
   const token = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
   const theme = document.documentElement.dataset.theme;
-  const fireside = theme === 'fireside' || theme === 'wonderland';
   const wonderland = theme === 'wonderland';
   return {
-    skyTop: token('--color-uno-window-sky', wonderland ? '#0b224a' : fireside ? '#2f435a' : '#e4ece8'),
-    skyBottom: wonderland ? '#1a3c70' : fireside ? '#4b6178' : '#f4f7f2',
-    hills: token('--color-uno-window-hills', wonderland ? '#e8f4fc' : fireside ? '#dbe5ec' : '#b7cbbe'),
-    grassTop: wonderland ? '#f2fbff' : fireside ? '#d5e4df' : '#79aa75',
-    grassBottom: wonderland ? '#cbe3f2' : fireside ? '#9db6ad' : '#588656',
-    fence: wonderland ? '#fffef7' : fireside ? '#cfc2b2' : '#dfd2be',
-    canopyLight: wonderland ? '#1c9450' : fireside ? '#7ea597' : '#65a66c',
+    skyTop: token('--color-uno-window-sky', wonderland ? '#0b224a' : '#e4ece8'),
+    skyBottom: wonderland ? '#1a3c70' : '#f4f7f2',
+    hills: token('--color-uno-window-hills', wonderland ? '#e8f4fc' : '#b7cbbe'),
+    grassTop: wonderland ? '#f2fbff' : '#79aa75',
+    grassBottom: wonderland ? '#cbe3f2' : '#588656',
+    fence: wonderland ? '#fffef7' : '#dfd2be',
+    canopyLight: wonderland ? '#1c9450' : '#65a66c',
     acornBody: '#c4833e',
     pinecone: '#7a4b2a',
     birdBeak: '#e59d2c',
@@ -73,7 +72,6 @@ function readPalette(host: HTMLElement): Palette {
     fortissimo: token('--color-accent', '#73556f'),
     bonk: token('--color-destructive', '#8b454b'),
     ink: token('--color-ink', '#342f2d'),
-    fireside,
     wonderland,
   };
 }
@@ -303,7 +301,7 @@ export function yardGuardScene() {
         }
       } else if (event.type === 'upgrade' && event.upgrade === 'ensemble' && event.slot !== undefined) {
         const recruit = game.dogs[event.slot]!;
-        pushEffect({ kind: 'pop', x: recruit.x, y: YARD_CONFIG.grassY - 90, text: recruit.member, color: palette.wave, ageMs: 0, durationMs: 850 });
+        pushEffect({ kind: 'pop', x: recruit.x, y: YARD_CONFIG.grassY - 90, text: companionNames[recruit.member], color: palette.wave, ageMs: 0, durationMs: 850 });
       } else if (event.type === 'upgrade' && event.upgrade === 'dog-food') {
         const lead = game.activeDogs[0];
         if (lead) {
@@ -406,8 +404,8 @@ export function yardGuardScene() {
     lawn.addColorStop(1, palette.grassBottom);
     c.fillStyle = lawn;
     c.fillRect(0, YARD_CONFIG.grassY, W, H - YARD_CONFIG.grassY);
-    trees.drawDistant(c, palette.fireside);
-    drawShed(c, palette.fireside);
+    trees.drawDistant(c, palette.wonderland);
+    drawShed(c, palette.wonderland);
 
     if (palette.wonderland) {
       // Star topper & baubles on the distant pine, plus Christmas lights on the shed fascia
@@ -436,7 +434,7 @@ export function yardGuardScene() {
     c.restore();
 
     const sway = reducedMotion.matches ? 0 : Math.sin(game.elapsedMs / 950) * 1.5;
-    trees.drawOak(c, extraSky, palette.fireside, sway);
+    trees.drawOak(c, extraSky, palette.wonderland, sway);
 
     if (palette.wonderland) {
       const lights = ['#ff2640', '#ffd23f', '#32b5ff', '#2ee87a', '#ff47bc'] as const;
