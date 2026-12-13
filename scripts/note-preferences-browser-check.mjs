@@ -1,3 +1,4 @@
+import { checkCustomIdentity, checkProfileChoices } from './note-preference-scenarios.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -92,6 +93,14 @@ try {
   assert.equal(restored.instrument, 'keyboards');
   assert.equal(restored.name, malletTitle);
   assert.deepEqual(restored.range, ['C4','C5']);
+  for (const check of [checkProfileChoices, checkCustomIdentity]) {
+    const student = await browser.newPage();
+    student.setDefaultTimeout(6000);
+    student.on('pageerror', error => errors.push(error.message));
+    await student.goto(new URL('/notes/', host.url).href);
+    await check(student);
+    await student.close();
+  }
   assert.deepEqual(errors, []);
   console.log('Note preferences passed across ' + viewportProfiles.length + ' viewports.');
 } finally { await browser.close(); await host.close(); }

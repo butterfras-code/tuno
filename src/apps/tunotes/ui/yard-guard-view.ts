@@ -159,6 +159,8 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
 
   const persistSetup = (preset?: Preset) => {
     if (assigned) return;
+    // Keep the legacy guest fallback independent of a profile’s game setup.
+    if (store.profile()) preset = undefined;
     const source = preset
       ? (() => {
           const { pool: _pool, version: _version, ...rest } = preset;
@@ -170,7 +172,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       adaptive,
       muted,
       presetId: preset?.id ?? saved.presetId,
-      customSource: preset && !presets.some(p => p.id === preset.id) ? source : undefined,
+      customSource: !preset || !presets.some(p => p.id === preset.id) ? source : undefined,
     });
   };
 
@@ -607,7 +609,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     if (!playable) { setNotice('Choose a range with notes available for this input.', 'warn'); return; }
     currentRunPreset = nextPreset;
     persistSetup(nextPreset);
-    if (!assigned && !activeRoom()) rememberRange(nextPreset, !!store.data.configuration.showKeySignature);
+    if (!assigned && !activeRoom()) rememberRange(store, nextPreset, !!store.data.configuration.showKeySignature);
     const locked = game.phase === 'paused';
     if (wasFingering && !compatible) {
       entry.setMethod('names');

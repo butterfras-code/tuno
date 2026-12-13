@@ -21,7 +21,7 @@ export function personalRangePicker(
 ) {
   function use(preset: Preset, signature: boolean) {
     const range = captureRange(preset, false, signature);
-    rememberRange(preset, signature);
+    rememberRange(store, preset, signature);
     choose(range);
   }
   const picker = rangePicker(

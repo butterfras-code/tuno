@@ -1,4 +1,4 @@
-import { clearNoteChoices, forgetNotes, lastChoice, personalRange, rememberRange, restoredPreset } from '../persistence/class-range.ts';
+import { clearNoteChoices, forgetNotes, personalChoice, rememberRange, restoredPreset } from '../persistence/class-range.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { clefForPitch, modifiersFor, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
@@ -42,7 +42,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   let adaptiveChoice = (_enabled: boolean) => {};
   let rangeChoice = () => {};
   function commitChoice() {
-    if (personal && current) rememberRange(current, showKeySignature());
+    if (personal && current) rememberRange(store, current, showKeySignature());
     rangeChoice();
   }
   const showKeySignature = () => notation?.get() ?? store.data.configuration.showKeySignature ?? false;
@@ -176,7 +176,6 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     catch (error) { current = undefined; selectionError = (error as Error).message; }
     closeEditor(false);
   }
-  const refresh = () => selectPreset(store.data.configuration.presetId);
   function persistCurrent() {
     if (!currentSource || !current || editing) return false;
     if (!presets.some(p => p.id === current!.id)) {
@@ -193,14 +192,23 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     selectionError = '';
     closeEditor(false);
   }
-  const explicitRange = personal ? lastChoice() : undefined;
-  const savedRange = explicitRange ?? (personal ? personalRange(store) : undefined);
-  if (savedRange) {
-    store.data.configuration.showKeySignature = savedRange.showKeySignature;
-    loadRange(restoredPreset(store, savedRange));
-  } else refresh();
-  const returning = explicitRange ? current : undefined;
-  return { node,picker,savedRange,returning,loadRange,rangeTrigger: rangePickerUI.trigger,rangeContext: rangePickerUI.forContext,refresh,refreshNotation: renderOverview,companion, setupPresentation: (enabled: boolean) => {
+  let returning: Preset | undefined;
+  function refresh() {
+    returning = undefined;
+    const choice = personal ? personalChoice(store) : undefined;
+    if (!choice) {
+      const profile = personal ? store.profile() : undefined;
+      selectPreset(profile?.defaultPresetId ?? store.data.configuration.presetId);
+      return;
+    }
+    store.data.configuration.showKeySignature = choice.range.showKeySignature;
+    const preset = restoredPreset(store, choice);
+    if (choice.explicit) returning = preset;
+    loadRange(preset);
+    return choice.range;
+  }
+  const savedRange = refresh();
+  return { node,picker,savedRange,continuing: () => !!returning && current === returning,loadRange,rangeTrigger: rangePickerUI.trigger,rangeContext: rangePickerUI.forContext,refresh,refreshNotation: renderOverview,companion, setupPresentation: (enabled: boolean) => {
     pickerUI.separateName(enabled); companion.hidden = !enabled;
     adjustRange.textContent = enabled ? 'Customize…' : 'Adjust range';
     if (enabled) {
@@ -232,7 +240,17 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
   const node = el('details','local-data'); node.append(el('summary','','Profiles and backups'));
   node.append(el('p','muted','Profiles save progress on this device. Export a backup to keep a copy. Guest progress lasts until you close the app.'));
   let remembering = false;
-  const remember = button('Remember progress', () => { store.update(data => { data.configuration.remember = !remembering; if (data.configuration.remember) { const p = data.profiles.find(p => p.id === data.configuration.profileId) ?? data.profiles[0]; if (p) { data.configuration.profileId = p.id; data.configuration.presetId = p.defaultPresetId; } } }); refresh(); }); remember.id = 'remember-progress';
+  const remember = button('Remember progress', () => {
+    store.update(data => {
+      data.configuration.remember = !remembering;
+      const profile = data.profiles.find(p => p.id === data.configuration.profileId) ?? data.profiles[0];
+      if (!profile) return;
+      if (data.configuration.remember) data.configuration.profileId = profile.id;
+      data.configuration.presetId = data.configuration.remember ? profile.defaultPresetId : defaultPreset.id;
+    });
+    refresh();
+  });
+  remember.id = 'remember-progress';
   const rememberLabel = el('label','pace-option'); rememberLabel.append(remember);
   const profiles = select('Saved profile',[['','No saved profiles']], ''); profiles.input.id = 'profile';
   const selectedProfile = () => store.data.profiles.find(p => p.id === store.data.configuration.profileId) ?? store.data.profiles[0];
@@ -275,7 +293,7 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
       const index = data.profiles.findIndex(p => p.id === id); data.profiles.splice(index,1);
       const selected = data.profiles[index] ?? data.profiles[index-1];
       data.configuration.profileId = selected?.id ?? null;
-      if (selected && data.configuration.remember) data.configuration.presetId = selected.defaultPresetId;
+      if (data.configuration.remember) data.configuration.presetId = selected?.defaultPresetId ?? defaultPreset.id;
     }); refresh(); saved.textContent = ''; profiles.input.focus();
   }); remove.classList.add('control--destructive'); remove.setAttribute('aria-label','Delete selected profile');
   const footer = el('div','profile-card-footer'); footer.append(navigation,remove);

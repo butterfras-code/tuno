@@ -54,8 +54,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   presetsUI.rangeContext('Practice');
   const selected = presetsUI.selected;
   // Only the original, explicitly chosen range gets a shortcut past the beginner preview.
-  const { returning } = presetsUI;
-  const continuing = () => !!returning && selected() === returning;
+  const { continuing } = presetsUI;
   const options = el('section', 'notes-options'); options.hidden = true;
   options.append(el('h2', '', 'Options'));
   const savedPace = () => store.data.configuration.continueAfter === 'auto' ? 'auto' : store.data.configuration.continueAfter === 'correct' ? 'correct' : 'instant';
@@ -135,7 +134,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     setupUI.summary([...(preset ? [`${pitchLabel(preset.pool[0]!)}–${pitchLabel(preset.pool.at(-1)!)}`] : []), ...(activity === 'challenge' ? [rulesUI.summary()] : [pacingLabel, showIntro ? 'Intro on' : 'Intro off']), ...(useAdaptation ? ['Adaptive'] : [])].join(' · '));
   }
   refreshPreferences(); refreshSettingsSummary();
-  let shownPresetId = store.data.configuration.presetId;
+  let shownProfile = store.profile()?.id;
+  let shownPresetId = store.profile()?.defaultPresetId ?? store.data.configuration.presetId;
   const answers = noteEntry((answer, token) => submit(answer, token), {
     movableDoAllowed: preset => {
       const active = setup.hidden ? session : undefined;
@@ -150,7 +150,16 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const dataUI = localData(store, () => {
     showSetup(); guestContexts.clear(); guestAdaptive = false; presetsUI.refresh();
     pace = savedPace(); auto = store.data.configuration.auto ?? defaultAuto; refreshPacing(); refreshPreferences(); syncSetupInput();
-  },() => { if (store.data.configuration.presetId !== shownPresetId) { shownPresetId = store.data.configuration.presetId; presetsUI.refresh(); } refreshPreferences(); syncSetupInput(); });
+  },() => {
+    const profile = store.profile();
+    const presetId = profile?.defaultPresetId ?? store.data.configuration.presetId;
+    if (personal && (profile?.id !== shownProfile || presetId !== shownPresetId)) {
+      shownProfile = profile?.id;
+      shownPresetId = presetId;
+      presetsUI.refresh();
+    }
+    refreshPreferences(); syncSetupInput();
+  });
   options.append(dataUI.node);
   rulesUI.onChange(refreshSettingsSummary);
   const play = el('section','practice-play'); play.hidden = true;

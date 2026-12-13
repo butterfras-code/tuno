@@ -1,9 +1,12 @@
+import { canonical } from '../../../shared/canonical.ts';
 import { defaultPreset, findPresetSource, normalizePreset, presets, type Preset } from '../domain/presets.ts';
-import { captureRange, validateRange, type RangeSelection } from '../sharing.ts';
+import { captureRange, portableSource, validateRange, type RangeSelection } from '../sharing.ts';
 import type { NotesStore } from './store.ts';
 
 // Keep the existing classroom snapshot readable by previously installed clients.
 export const personalKey = 'tunotes:class-personal-range';
+// Local identity stays out of the portable range, classroom messages and shared links.
+const localIdKey = 'tunotes:class-personal-preset-id';
 const recentKey = 'tunotes:instrument-ranges:v1';
 const yardKey = 'tunotes:yard-guard-settings';
 
@@ -16,55 +19,77 @@ export function recentRanges(): Preset[] {
   } catch { return []; }
 }
 
-export function rememberRange(preset: Preset, signature: boolean) {
+export function rememberRange(store: NotesStore, preset: Preset, signature: boolean) {
+  if (store.profile()) return;
   try {
     const range = captureRange(preset, false, signature);
     const recent = recentRanges().filter(p => p.instrument !== preset.instrument);
     if (preset.instrument) recent.unshift(preset);
+    localStorage.removeItem(localIdKey);
     localStorage.setItem(personalKey, JSON.stringify(range));
+    if (range.source.id === 'custom-shared') localStorage.setItem(localIdKey, preset.id);
     localStorage.setItem(recentKey, JSON.stringify(recent.map(p => p.id)));
   } catch { /* Storage and ranges compatible with only one game stay optional. */ }
 }
 
-export function lastChoice(): RangeSelection | undefined {
-  try {
-    const saved = localStorage.getItem(personalKey);
-    if (saved) return validateRange(JSON.parse(saved));
-  } catch { /* Fall through to a local selection. */ }
+interface PersonalChoice {
+  range: RangeSelection;
+  localId?: string;
+  explicit: boolean;
 }
 
-export function personalRange(store: NotesStore): RangeSelection | undefined {
-  const last = lastChoice();
-  if (last) return last;
+export function personalChoice(store: NotesStore): PersonalChoice | undefined {
+  const profile = store.profile();
+  if (!profile) {
+    try {
+      const saved = localStorage.getItem(personalKey);
+      if (saved) return {
+        range: validateRange(JSON.parse(saved)),
+        localId: localStorage.getItem(localIdKey) ?? undefined,
+        explicit: true,
+      };
+    } catch { /* Fall through to a local selection. */ }
+  }
   let yard: { presetId?: string; customSource?: Preset } = {};
-  try { yard = JSON.parse(localStorage.getItem(yardKey) ?? '{}') ?? {}; }
-  catch { /* Invalid legacy settings. */ }
-  for (const id of [store.data.configuration.presetId, store.profile()?.defaultPresetId, yard.presetId]) {
-    if (!id || (id === defaultPreset.id && id !== yard.presetId && id !== store.profile()?.defaultPresetId)) continue;
+  if (!profile) {
+    try { yard = JSON.parse(localStorage.getItem(yardKey) ?? '{}') ?? {}; }
+    catch { /* Invalid legacy settings. */ }
+  }
+  const ids = profile ? [profile.defaultPresetId] : [store.data.configuration.presetId, yard.presetId];
+  for (const id of ids) {
+    if (!id || (!profile && id === defaultPreset.id && id !== yard.presetId)) continue;
     const preset = findPresetSource(id, store.data.customPresets, 'catalog') ??
       (id === yard.presetId ? yard.customSource : undefined);
     if (preset) try {
-      return captureRange(normalizePreset(preset), false, !!store.data.configuration.showKeySignature);
+      const range = captureRange(normalizePreset(preset), false, !!store.data.configuration.showKeySignature);
+      return {range, localId:id, explicit:false};
     } catch { /* Skip a stale range. */ }
   }
 }
 
-// Preserve named custom presets and their progress keys when restoring a portable snapshot.
-export function restoredPreset(store: NotesStore, range: RangeSelection) {
-  if (range.source.id === 'custom-shared') {
-    for (const source of store.data.customPresets) {
-      try {
-        const preset = normalizePreset(source);
-        if (JSON.stringify(captureRange(preset, false, false).source) === JSON.stringify(range.source)) return preset;
-      } catch { /* Legacy spelling. */ }
-    }
-    return normalizePreset({...range.source, id: 'custom-current'});
+export function personalRange(store: NotesStore): RangeSelection | undefined {
+  return personalChoice(store)?.range;
+}
+
+export function restoredPreset(store: NotesStore, {range, localId}: PersonalChoice) {
+  if (range.source.id !== 'custom-shared') return normalizePreset(range.source);
+  // Never redirect progress to a different preset if the original was edited or removed.
+  const definition = JSON.stringify(canonical(range.source));
+  let match: Preset | undefined;
+  for (const source of store.data.customPresets) {
+    if (localId !== undefined && source.id !== localId) continue;
+    try {
+      const preset = normalizePreset(source);
+      if (JSON.stringify(canonical(portableSource(preset))) !== definition) continue;
+      if (match) { match = undefined; break; } // A legacy snapshot must have exactly one match.
+      match = preset;
+    } catch { /* Legacy spelling. */ }
   }
-  return normalizePreset(range.source);
+  return match ?? normalizePreset({...range.source, id: 'custom-current'});
 }
 
 export function clearNoteChoices() {
-  for (const key of [personalKey, recentKey, 'tunotes:input-method', 'tunotes:input-instrument', 'tunotes:do-system', 'tunotes:mic-transposition'])
+  for (const key of [personalKey, localIdKey, recentKey, 'tunotes:input-method', 'tunotes:input-instrument', 'tunotes:do-system', 'tunotes:mic-transposition'])
     localStorage.removeItem(key);
   const yard = localStorage.getItem(yardKey);
   if (yard) {
