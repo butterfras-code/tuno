@@ -31,7 +31,7 @@ export function initialCountPosition(plan: CountingPlan, answer: CountingAnswer)
 export function bindCountingAction(action: HTMLButtonElement, back: () => void) {
   action.addEventListener('keydown', event => {
     if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-    if (event.key === 'ArrowLeft') {
+    if (event.key === 'ArrowLeft' && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
       event.preventDefault();
       back();
     }

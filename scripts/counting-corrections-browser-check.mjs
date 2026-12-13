@@ -193,6 +193,14 @@ try {
     const check = page.getByRole('button',{name:'Check',exact:true});
     assert(await check.evaluate(b => b === document.activeElement));
     assert.equal(await totals.textContent(),'Not yet checked');
+    // Check cancellation without actually navigating away from the exercise.
+    for (const modifier of ['altKey','metaKey','ctrlKey','shiftKey']) {
+      const untouched = await check.evaluate((button, modifier) => {
+        const event = new KeyboardEvent('keydown', {key:'ArrowLeft', bubbles:true, cancelable:true, [modifier]:true});
+        return button.dispatchEvent(event) && document.activeElement === button;
+      }, modifier);
+      assert(untouched, modifier + ' + ArrowLeft stays available to the browser');
+    }
     await page.keyboard.press('ArrowLeft');
     assert(await slots.first().evaluate(b => b === document.activeElement));
     await slots.last().tap();
