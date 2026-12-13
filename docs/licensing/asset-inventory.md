@@ -88,6 +88,12 @@ Justin directed the setting, Uno’s likeness, game-specific expressions, paw gr
 
 Rebuild with `npm ci` and `npm run build:official` using the pinned Node version. No separate export or Studio runtime is needed. Review the launcher, Arcade, Counts, Perform and note preview with `npm run dev:official`. Preserve the source groups and anchors when replacing a drawing. Keep transport, reward eligibility and note selection outside the illustration modules.
 
+### Classic Yard Pack for Yard Guard
+
+The maintainer selected Percy B, Trooper A and Daisy B for Classic and Yard Guard, directed the build and expression refinements, and specified Trooper's crossed resting paws. Codex authored and refined the SVG contours, pose layers, local pivots and line drawings using the named active and resting pack art, privately supplied labeled likeness references, and the Classic Plus study for visual comparison. The drawings were constructed from paths without photo tracing. No photos, private reference material, study files or new third-party artwork are bundled. Photo ownership and independent reuse permissions are unverified. Keep that evidence private. The existing project grant remains unchanged.
+
+The editable [Yard Pack files](../../src/official/assets/yard-pack/) are the source. Each dog's active and rest pair replaces the corresponding artwork at the same path. The line variants and Percy profile are standalone derivatives for future reference. No export step is needed. See the [registration and review notes](../design/yard-and-uno.md#classic-yard-pack). The existing [community substitution](../../scripts/brand.mjs) maps this family to the neutral player. Storybook Uno, Sunny Yard's sleeping Trooper and Rhythm Craft's pixel crew retain their separate sources and provenance.
+
 ## Decisions before separation
 
 1. Justin and contributors should confirm chain of title, third-party permissions, publication history and which identifiers actually indicate source. Review possible conflicting names and jurisdictions with counsel.

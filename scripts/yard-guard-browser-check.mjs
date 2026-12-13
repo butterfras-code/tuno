@@ -1,4 +1,4 @@
-import { names as brand } from './built-brand.mjs';
+import { community, names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -15,6 +15,55 @@ function buttonLabelForPitch(pitchLabel) {
   const match = /^([A-G])([♯♭]?)/.exec(pitchLabel);
   assert.ok(match, 'Unexpected pitch label: ' + pitchLabel);
   return match[1] + match[2];
+}
+
+// Use copies so both orientations can be checked regardless of recruitment order,
+// without racing the live game's pose updates or changing its simulation.
+async function checkPackArtwork(play) {
+  const recruits = play.locator('.yard-pack-dog:not([data-member="Uno"])');
+  assert.equal(await recruits.count(), 3);
+  await recruits.evaluateAll(dogs => {
+    for (const source of dogs) {
+      const dog = source.cloneNode(true);
+      const name = dog.dataset.member;
+      dog.style.cssText = 'position:fixed;left:0;top:0;width:300px;height:300px;opacity:0';
+      source.after(dog);
+      const active = dog.querySelector('svg');
+      const rest = dog.querySelector('.yard-pack-rest');
+      const face = active.querySelector('.pack-head-art');
+      const jaw = active.querySelector('.pack-bark-jaw path');
+      const shown = selector => getComputedStyle(dog.querySelector(selector)).display !== 'none';
+      try {
+        for (const right of [false, true]) {
+          active.classList.toggle('yard-face-right', right);
+          dog.dataset.pose = 'happy';
+          dog.classList.remove('is-barking');
+          if (!shown('.pack-grounded-paws') || shown('.pack-raised-paws') || shown('.pack-bark-jaw')
+              || !shown('.pack-quiet-jaw')) throw Error(name + ' grounded pose');
+          dog.dataset.pose = 'beg';
+          dog.classList.add('is-barking');
+          if (shown('.pack-grounded-paws') || !shown('.pack-raised-paws') || !shown('.pack-bark-jaw')
+              || shown('.pack-quiet-jaw')) throw Error(name + ' raised paws and bark');
+          // Project yardDog's launch point back into the drawn mouth, including head rotation.
+          const origin = new DOMPoint(name === 'Daisy' ? 99 : 92, 120);
+          for (const angle of [0, 12]) {
+            active.querySelector('.yard-bark-head').style.transform = 'rotate(' + angle + 'deg)';
+            const point = origin.matrixTransform(face.getScreenCTM());
+            if (!jaw.isPointInFill(point.matrixTransform(jaw.getScreenCTM().inverse()))) {
+              throw Error(name + ' bark starts outside the jaw');
+            }
+          }
+          if ((active.getScreenCTM().a < 0) !== right) throw Error(name + ' active direction');
+          dog.dataset.pose = 'rest';
+          if (shown('svg:first-child') || !shown('.yard-pack-rest') || (rest.getScreenCTM().a < 0) !== right) {
+            throw Error(name + ' resting pose or direction');
+          }
+        }
+      } finally {
+        dog.remove();
+      }
+    }
+  });
 }
 
 try {
@@ -146,6 +195,7 @@ try {
       assert.equal(await play.locator('.yard-dog-slot:visible .yard-pack-rest:visible').count(), 0, 'rest art stays hidden during normal play');
       await play.locator('.yard-stage-wrap').scrollIntoViewIfNeeded();
       await capture(profile, 'pack');
+      if (!community && profile.id === 'chromebook') await checkPackArtwork(play);
     }
 
     // Only run full mid-game picker + pause + setup check on primary profiles to keep check brisk.
