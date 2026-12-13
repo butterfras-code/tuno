@@ -1,4 +1,4 @@
-import { buildGrid, type PixelCanvas, type PixelGrid } from './pixel-engine.ts';
+import { buildGrid, type PixelCanvas, type PixelGrid } from '../../../../apps/rhythm-craft/art/pixel-engine.ts';
 
 export const CREW_BUILD_WIDTH = 64;
 export const CREW_BUILD_HEIGHT = 36;

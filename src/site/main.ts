@@ -1,10 +1,10 @@
 import { names as brandNames } from '../shared/brand/names.ts';
-import { mountLandscape } from './landscape.ts';
+import { mountLandscape } from '../official/site/landscape.ts';
 import { arcadeActivities, type ArcadeActivity } from '../shared/classroom/activities.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
 import './styles.css';
 import './yard.css';
-import { illustrations } from './scenes.ts';
+import { illustrations } from '../official/site/scenes.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { el } from '../shared/ui/components.ts';
 import { prepareSuiteOffline } from '../distribution/suite-offline.ts';

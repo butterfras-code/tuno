@@ -14,8 +14,8 @@ export const officialInstall: InstallBrand = {
     rhythm: { name: officialNames.rhythm, title: 'Uno234 — Practice rhythm with a friend' },
   },
   icons: {
-    192: new URL('../../assets/icons/icon-192.png', import.meta.url),
-    512: new URL('../../assets/icons/icon-512.png', import.meta.url),
+    192: new URL('../../official/assets/icons/icon-192.png', import.meta.url),
+    512: new URL('../../official/assets/icons/icon-512.png', import.meta.url),
   },
 };
 

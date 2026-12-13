@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { community, names } from './built-brand.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { communityNames, officialNames } from '../src/shared/brand/names.ts';
 import { arcadeActivities } from '../src/shared/classroom/activities.ts';
 
-const community = JSON.parse(await readFile('dist/release.json', 'utf8')).edition === 'community';
-const names = community ? communityNames : officialNames;
 const host = await hostBuild();
 const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch();
 try {

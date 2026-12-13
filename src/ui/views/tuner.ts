@@ -1,11 +1,11 @@
 import { names as brandNames } from '../../shared/brand/names.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import type { AudioController } from '../../audio/controller.ts';
-import { animatedUno } from '../../shared/ui/expectant-uno.ts';
+import { animatedUno } from '../../official/shared/ui/expectant-uno.ts';
 import { createTunerFeedback, TUNER_FEEDBACK } from '../../practice/feedback.ts';
 import micAsset from '../../assets/mic.svg';
-import boneAsset from '../../assets/pitch-bone.svg';
-import wonderlandBoneAsset from '../../assets/pitch-bone-wonderland.svg';
+import boneAsset from '../../official/assets/pitch-bone.svg';
+import wonderlandBoneAsset from '../../official/assets/pitch-bone-wonderland.svg';
 import { pickAsset } from '../../shared/theme/assets.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
 

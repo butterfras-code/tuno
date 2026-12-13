@@ -10,8 +10,6 @@ The app provides a responsive tuner, reference-note keyboard, and metronome with
 
 ## Project documents and info
 
-- [Yard themes and Uno](docs/design/yard-and-uno.md) covers local preview links, current artwork, animation behavior and where to resume the redesign.
-
 - [Rhythm Walk: current direction](docs/rhythm/README.md) and [shared activity contract](docs/rhythm/unified-activity.md): one exercise with Write Counts, Tap Rhythms and Both modes.
 - [Class Mode and local Wrangler emulation](classroom/README.md): teacher/student/projector workflows, local setup, integration rehearsals and Worker deployment.
 - [tuNotes specification](docs/tuNotes_spec.md) and [staged build plan](docs/tuNotes_build-plan.md): note-reading design and implementation history. Current entry points include Practice, Challenge, local multiplayer and the games below.
@@ -22,14 +20,14 @@ The app provides a responsive tuner, reference-note keyboard, and metronome with
 - [Project charter](docs/charter.md): why tUno exists, who it serves, and the principles that guide scope.
 - [Distribution architecture](docs/architecture.md): PWA installation, shared core, and offline guarantees.
 - [Prototype plan](docs/prototype-plan.md): what to build first and how to decide whether it works well enough.
-- [Approved design direction](docs/design-summary.md): identity, corrected pitch colors, and interaction decisions.
-- [Figma design handoff](docs/design-handoff.md): reviewed screens, visual tokens, interaction contracts, and first-slice integration.
 
 Read these in order. Keep commitments in the charter, distribution decisions in the architecture, and implementation milestones and validation results in the prototype plan. Add architecture decisions as implementation establishes them, rather than documenting an imagined finished system.
 
 Copyright © 2026 Justin Butterfras. tUno’s code, documentation, and original artwork are licensed under the [GNU General Public License, version 3 only](LICENSE.txt) (`GPL-3.0-only`), without warranty. You may redistribute and modify them under those terms. Bundled fonts retain SIL Open Font License 1.1; design-reference photographs and third-party reference screenshots retain their existing rights and are not covered by this grant. See [dependency provenance](docs/dependencies.md) for scope and third-party notices. The apps include the complete GPLv3 text and a source-code link in About.
 
-**Share the technology. Preserve the identity.** The official build uses tUno artwork. For independent hosting, use `npm ci` and `npm run build:community` on the pinned Node version. Serve `dist/hosted/` at the origin root, including its source ZIP. See [both builds and local Class Mode](docs/architecture/branding.md#build-and-check), the [asset terms and proposed transition](ASSET-LICENSES.md) and [draft brand guidance](TRADEMARKS.md). No separately restricted assets are included in either edition.
+**Building your own edition**
+
+Local development and standard builds use the community names, icons and companion. Please choose a distinct identity for independent releases so students can recognize who operates each service. For independent hosting, use `npm ci` and `npm run build` on the pinned Node version. Serve `dist/hosted/` at the origin root, including its source ZIP. See [both builds and local Class Mode](docs/architecture/branding.md#build-and-check), the [asset terms and proposed transition](ASSET-LICENSES.md) and [brand guidance](TRADEMARKS.md). No separately restricted assets are included in either edition.
 
 ## Development
 
@@ -42,7 +40,7 @@ npm run dev
 
 Open <http://127.0.0.1:5173/> for the launcher. One dev server serves the complete site, including `/notes/`, `/rhythm/` and `/arcade/`; `dev:notes`, `dev:counts` and `dev:walk` are aliases for that same server. For working Class Mode, use the [Wrangler setup](classroom/README.md#run-locally) on port 8787 instead: port 5173 has no classroom backend.
 
-Open <http://127.0.0.1:5173/tune/>. Source changes rebuild automatically; refresh the page to see them. Open **Explore a sample pitch** in the tuner to enter a frequency. **Settings** adjusts A4 calibration, written pitch, and Uno visibility. Focus buttons switch views without clearing selections. On mobile, the top navigation switches the main view, while independent Tune/Tone/Tempo tabs switch the shared quick-access card below it. Preferences are saved in browser storage when available; clearing site data removes them. Reloading never starts the microphone or audio. Use **Start listening** for microphone input, hold a piano key to play it when sustain is off, and use **Stop all audio** to release capture and stop output. Start the metronome from any view; in 6/8, BPM counts dotted quarters and **3 per beat** adds eighth-note pulses. Tempo, meter, and subdivision changes take effect at the next unscheduled beat.
+Open <http://127.0.0.1:5173/tune/>. Source changes rebuild automatically; refresh the page to see them. Open **Explore a sample pitch** in the tuner to enter a frequency. **Settings** adjusts A4 calibration, written pitch, and companion visibility. Focus buttons switch views without clearing selections. On mobile, the top navigation switches the main view, while independent Tune/Tone/Tempo tabs switch the shared quick-access card below it. Preferences are saved in browser storage when available; clearing site data removes them. Reloading never starts the microphone or audio. Use **Start listening** for microphone input, hold a piano key to play it when sustain is off, and use **Stop all audio** to release capture and stop output. Start the metronome from any view; in 6/8, BPM counts dotted quarters and **3 per beat** adds eighth-note pulses. Tempo, meter, and subdivision changes take effect at the next unscheduled beat.
 
 ```sh
 npm run check
@@ -50,7 +48,7 @@ npx playwright install chromium firefox
 npm run verify
 ```
 
-`check` runs TypeScript checking, Node's built-in unit tests, and the production PWA builds. `test:browser` rebuilds and runs the registered browser checks in Chromium and Firefox (use `-- --engine chromium` for one-engine iteration). It also checks hosted offline reopening, background updates across tabs, failed/incomplete cache preparation, synthetic audio coexistence, scheduler interruption, and rendered click timing. `verify` runs the full release matrix, including rendered reference-tone/CPU measurements, HTTPS/install checks, and release integrity checks; it writes reports into `dist/validation/`. Classroom Worker rehearsals run separately against Wrangler; see the [classroom test map](classroom/README.md#classroom-integration-checks). These checks do not establish physical-device or microphone support.
+`check` runs TypeScript checking, Node's built-in unit tests, and the official PWA builds for regression testing. `test:browser` rebuilds and runs the registered browser checks in Chromium and Firefox (use `-- --engine chromium` for one-engine iteration). It also checks hosted offline reopening, background updates across tabs, failed/incomplete cache preparation, synthetic audio coexistence, scheduler interruption, and rendered click timing. `verify` runs the full release matrix, including rendered reference-tone/CPU measurements, HTTPS/install checks, and release integrity checks; it writes reports into `dist/validation/`. Classroom Worker rehearsals run separately against Wrangler; see the [classroom test map](classroom/README.md#classroom-integration-checks). These checks do not establish physical-device or microphone support.
 
 ## Build outputs
 
@@ -68,15 +66,13 @@ Musical calculations live in `src/music/pitch.ts`; `src/main.ts` mounts the appl
 
 See [responsive design standards](docs/responsive-design.md) for classroom, Chromebook, phone, and Galaxy Z Fold8 targets. Run `npm run test:responsive` for the shared viewport smoke check.
 
-Run `npm run screenshots -- --replace` for a reusable showcase ZIP at `screenshots/latest.zip`, or use `--new` to keep a timestamped archive. See [screenshot capture](docs/screenshots.md) for scenarios, viewport filters, and output options.
-
 ## UI structure
 
 - `src/tokens.css`: global Figma colors, typography, spacing, and radii; `src/styles.css` defines shared controls and responsive layouts.
 - `src/practice/state.ts`: one application-owned store, typed actions, validation limits, tool/meter definitions, and derived pitch/frequency values. Views do not own duplicate practice state.
 - `src/ui/components.ts`: shared semantic DOM controls, labels, artwork, and pitch formatting. `src/ui/app.ts` owns the header, focus navigation, tool strip, and settings dialog. The shared suite footer and information dialogs live in `src/shared/ui/app-footer.ts` and `src/shared/ui/information.ts`.
 - `src/ui/views/`: focused presentations mounted once and updated in place. Editing a control preserves DOM focus; switching views preserves session values.
-- `src/assets/`: Figma-derived SVG artwork and local font files/notices. The build embeds these assets as data URLs in the hosted bundles and includes complete font notices in the About dialog.
+- `src/assets/`: shared controls, instrument icons and local font files/notices. The build embeds these assets as data URLs in the hosted bundles and includes complete font notices in the About dialog.
 
 `src/audio/controller.ts` owns microphone, reference tone, and metronome resources. `src/music/rhythm.ts` defines beat/subdivision timing and tap tempo; `src/audio/click.ts` synthesizes click envelopes. `src/distribution/` handles hosted caching and readiness, and installation guidance.
 

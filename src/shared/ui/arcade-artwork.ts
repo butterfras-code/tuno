@@ -1,5 +1,5 @@
 import { getTheme, subscribeTheme } from '../theme/state.ts';
-import { arcadeBadge, type Badge } from './arcade-badges.ts';
+import { arcadeBadge, type Badge } from '../../official/shared/ui/arcade-badges.ts';
 import { el } from './components.ts';
 import { onUnmount } from './unmount.ts';
 import './arcade-artwork.css';

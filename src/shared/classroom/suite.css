@@ -157,7 +157,7 @@
   background: var(--squirrel-costume, none) center / contain no-repeat;
 }
 html[data-theme='wonderland'] .eyes-up-portrait {
-  --squirrel-costume: url('../../assets/eyes-up-wonderland.svg');
+  --squirrel-costume: url('../../official/assets/eyes-up-wonderland.svg');
 }
 .eyes-up-portrait img {
   display: block;

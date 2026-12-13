@@ -1,5 +1,6 @@
 import { officialInstall, communityInstall } from '../src/shared/brand/install.ts';
 import { unzipSync } from 'fflate';
+import { communityDeclarations } from './community-source.mjs';
 import { replacement } from './brand.mjs';
 import { browserBanner } from './browser-notices.mjs';
 import assert from 'node:assert/strict';
@@ -16,8 +17,14 @@ if (community) {
   for (const file of ['LICENSE.txt', 'scripts/build.mjs', 'src/shared/brand/community/install.svg', 'classroom/worker.js']) {
     assert.ok(files[file], `Missing community source: ${file}`);
   }
+  const declarations = communityDeclarations();
+  for (const [file, expected] of Object.entries(declarations)) {
+    assert.deepEqual(files[file], expected, 'Missing or modified community declaration: ' + file);
+  }
   for (const file of Object.keys(files)) {
-    if (file.startsWith('src/')) assert.ok(!replacement(file.slice(4)), `Official artwork in community source: ${file}`);
+    if (file.startsWith('src/official/')) {
+      assert.ok(Object.hasOwn(declarations, file), 'Unexpected official file in community source: ' + file);
+    }
   }
 }
 assert.deepEqual(Object.keys(manifestRelease.apps).sort(), ['rhythm', 'tuno', 'tunotes']);
@@ -69,9 +76,13 @@ for (const path of ['launcher.js', ...Object.values(manifestRelease.apps).map(ap
 const metadata = JSON.parse(await readFile(new URL('build-meta.json', dist), 'utf8'));
 const inputs = [metadata.launcher, ...Object.values(metadata.apps)].flatMap(app => Object.keys(app.inputs));
 if (community) {
-  for (const file of inputs) assert.ok(!file.startsWith('src/') || !replacement(file.slice(4)), `Unexpected official input: ${file}`);
+  for (const file of inputs) assert.ok(!file.startsWith('src/') || (!file.startsWith('src/official/') && !replacement(file.slice(4))), `Unexpected official input: ${file}`);
 } else {
-  for (const file of ['src/site/yard.ts', 'src/shared/ui/expectant-uno.ts', 'src/ui/beat-dog.ts', 'src/shared/ui/drummer.ts']) {
+  for (const file of [
+    'src/official/site/yard.ts', 'src/official/shared/ui/expectant-uno.ts',
+    'src/official/ui/beat-dog.ts', 'src/official/shared/ui/drummer.ts',
+    'src/official/shared/ui/uno.css', 'src/official/ui/companion.css', 'src/official/shared/ui/drummer.css',
+  ]) {
     assert.ok(inputs.includes(file), `Missing official artwork: ${file}`);
   }
 }

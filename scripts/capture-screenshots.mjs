@@ -67,7 +67,7 @@ async function run() {
     await lock.writeFile(`${process.pid}\n`);
     temporary = await mkdtemp(join(output, '.capture-'));
     if (!options['no-build']) {
-      const build = spawnSync(process.execPath, ['scripts/build.mjs'], { cwd: root, stdio: 'inherit' });
+      const build = spawnSync(process.execPath, ['scripts/build.mjs', '--official'], { cwd: root, stdio: 'inherit' });
       if (build.error) throw build.error;
       if (build.status !== 0) throw new Error(`Build failed (${build.status}).`);
     }

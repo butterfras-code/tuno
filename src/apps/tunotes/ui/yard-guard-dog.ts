@@ -1,10 +1,10 @@
 import { animatedUno } from './notes-uno.ts';
-import daisy from '../../../assets/yard-pack/daisy-beg.svg';
-import daisyRest from '../../../assets/yard-pack/daisy-rest.svg';
-import trooper from '../../../assets/yard-pack/trooper-beg.svg';
-import trooperRest from '../../../assets/yard-pack/trooper-rest.svg';
-import percy from '../../../assets/yard-pack/percy-beg.svg';
-import percyRest from '../../../assets/yard-pack/percy-rest.svg';
+import daisy from '../../../official/assets/yard-pack/daisy-beg.svg';
+import daisyRest from '../../../official/assets/yard-pack/daisy-rest.svg';
+import trooper from '../../../official/assets/yard-pack/trooper-beg.svg';
+import trooperRest from '../../../official/assets/yard-pack/trooper-rest.svg';
+import percy from '../../../official/assets/yard-pack/percy-beg.svg';
+import percyRest from '../../../official/assets/yard-pack/percy-rest.svg';
 import { el } from '../../../shared/ui/components.ts';
 import { artwork, group } from '../../../shared/ui/dog-artwork.ts';
 import type { UnoPose } from '../../../shared/ui/uno-pose.ts';

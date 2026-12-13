@@ -15,7 +15,7 @@ import { describeRules } from '../../apps/tunotes/engine/challenge.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
 import QRCode from 'qrcode';
-import squirrelArt from '../../assets/eyes-up-squirrel.svg';
+import squirrelArt from '../../official/assets/eyes-up-squirrel.svg';
 import { activeRoom, createRoom, remember, namespace, participating, reportStudentStatus, type RhythmCraftResult, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
 import { confirmClassAction, joinActions, leaveClassButton } from './dialog.ts';

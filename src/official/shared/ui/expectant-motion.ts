@@ -95,7 +95,7 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
      treat.setAttribute('transform','translate('+(-232*u*(1+flight*.7))+' '+(height-22*smooth((flight-.78)/.22))+') rotate('+(-26*u)+' 649 577)');
    }
  }
- function play(value:import('./uno-pose.ts').UnoPose,instant=false){
+ function play(value:import('../../../shared/ui/uno-pose.ts').UnoPose,instant=false){
    cancelAnimationFrame(frame);
    const to=Number(value==='beg'||value==='catch'), catching=value==='catch';
    const from=lift,startPitch=pitch,endPitch=to?9:value==='wag'?-4:value==='happy'?-13:-9;

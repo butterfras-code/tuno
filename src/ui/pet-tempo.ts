@@ -3,7 +3,7 @@ import { onUnmount } from '../shared/ui/unmount.ts';
 import { type AudioController } from '../audio/controller.ts';
 import type { PracticeStore } from '../practice/state.ts';
 import { button, el } from './components.ts';
-import { beatDog } from './beat-dog.ts';
+import { beatDog } from '../official/ui/beat-dog.ts';
 
 export function petTempo(store: PracticeStore, audio: AudioController) {
   const dog = beatDog();

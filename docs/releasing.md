@@ -20,7 +20,7 @@ Follow [the responsive design standard](responsive-design.md). Review the shared
 
 Each app shows its build identifier and the common release version in its installation controls. Install opens the browser prompt when available, otherwise it shows menu guidance and an example address-bar icon. Simulated prompt tests do not establish native OS installation support. Standalone HTML downloads are no longer built or distributed; existing saved copies are not revoked. JSON backup exports remain supported.
 
-`npm run build` replaces `dist/`, including its previous validation reports. Stop the development server before a release build. Save the candidate's reports with its artifacts before building again. `npm run release:check` rechecks an existing build without replacing it. The source revision is captured at build time; use a clean committed tree for a distributable candidate, or retain the explicit dirty flag when reviewing work in progress.
+`npm run build:official` builds the official site locally. Ordinary local `npm run build` selects the community edition. Either command replaces `dist/`, including its previous validation reports. Stop the development server before a release build. Save the candidate's reports with its artifacts before building again. `npm run release:check` rechecks an existing build without replacing it. The source revision is captured at build time; use a clean committed tree for a distributable candidate, or retain the explicit dirty flag when reviewing work in progress.
 
 ## Deployment handoff
 

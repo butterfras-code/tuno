@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 import { test } from 'node:test';
-import { replacement } from '../scripts/brand.mjs';
+import { communityEdition, replacement } from '../scripts/brand.mjs';
 import artwork from '../src/shared/brand/artwork.json' with { type: 'json' };
 
 test('each declared art role has a local source and a local community replacement', async () => {
@@ -21,4 +21,18 @@ test('the community classroom configuration has its own service and no official 
   assert.equal(config.routes, undefined);
   assert.equal(config.env, undefined);
   assert.equal(config.durable_objects.bindings[0].name, 'ROOMS');
+});
+
+test('neutral by default, official on tUno Pages, explicit choice takes priority', () => {
+  const pages = { CF_PAGES: '1', CF_PAGES_URL: 'https://abc123.tuno-864.pages.dev' };
+  assert.equal(communityEdition([], {}), true);
+  assert.equal(communityEdition([], pages), false);
+  for (const CF_PAGES_URL of [undefined, '', 'invalid', 'https://tuno-864.pages.dev.example.org']) {
+    assert.equal(communityEdition([], { ...pages, CF_PAGES_URL }), true);
+  }
+  assert.equal(communityEdition([], { ...pages, CF_PAGES_URL: 'https://tuno-864.pages.dev' }), false);
+  assert.equal(communityEdition([], { ...pages, CF_PAGES_URL: 'https://other-tuno-864.pages.dev' }), true);
+  assert.equal(communityEdition(['--community'], pages), true);
+  assert.equal(communityEdition(['--official'], {}), false);
+  assert.throws(() => communityEdition(['--official', '--community'], {}));
 });

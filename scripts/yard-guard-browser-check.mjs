@@ -1,4 +1,4 @@
-import { names as brand } from './brand.mjs';
+import { names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
