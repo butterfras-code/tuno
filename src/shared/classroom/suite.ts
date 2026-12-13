@@ -666,28 +666,37 @@ function classEndedToast(message: string) {
   window.setTimeout(() => notice.remove(), 6500);
 }
 
-function lobbyPractice() {
+function lobbyPractice(notesArt?: () => HTMLImageElement) {
   const group = el('div', 'lobby-practice');
-  const start = link('Practice notes while you wait', '/notes/?warmup=1');
-  start.classList.add('control--primary');
-  const range = el('p', '', 'Choose your instrument and range to get started.');
-  const change = link('Change instrument or range', '/notes/?warmup=1&choose');
-  change.hidden = true;
-  group.append(start, range, change);
-  // Use the same selection (including solo presets) as the warm-up itself.
+  const choose = link('', '/notes/?warmup=1&choose');
+  choose.classList.add('lobby-choice');
+  if (notesArt) choose.append(notesArt());
+  const copy = el('span', 'lobby-choice-copy');
+  const action = el('span', 'lobby-action', 'Choose my notes');
+  const arrow = el('span', '', ' →');
+  arrow.setAttribute('aria-hidden', 'true');
+  action.append(arrow);
+  copy.append(el('strong', '', 'What do you play?'), el('span', '', 'Which notes do you know?'), action);
+  choose.append(copy);
+  const practice = link('Practice my notes', '/notes/?warmup=1');
+  const range = el('p');
+  const saved = el('div', 'lobby-saved');
+  saved.append(range, practice);
+  saved.hidden = true;
+  group.append(choose, saved);
   void connectNotesStore(localStorage, navigator.locks).then(session => {
     try {
       const selection = personalRange(session.store);
       if (!selection || !group.isConnected) return;
       const { name, range: pitches } = selection.source;
       range.textContent = name + ' · ' + pitches.join('–');
-      change.hidden = false;
+      saved.hidden = false;
     } finally { session.close(); }
   });
   return group;
 }
 
-export function startWithClass(mount: () => void | Promise<unknown>) {
+export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: () => HTMLImageElement) {
   const room = activeRoom();
   if (!room) {
     if (params.has('class-demo')) document.documentElement.dataset.classDemo = 'true';
@@ -918,12 +927,16 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
         return;
       }
     } else {
-      panel.append(
-        el('h1', '', s.name),
-        el('p', '', 'You’ve joined room ' + code + '. Waiting for an activity.'),
-      );
-      if (mode.warmup) panel.append(lobbyPractice());
-      panel.append(leaveClassButton(() => room.send('leaveClass')));
+      initTheme();
+      panel.classList.add('student-lobby');
+      const welcome = el('header');
+      welcome.append(el('h1', '', 'Welcome to ' + brandNames.tuno + '!'), el('p', '', 'Your class is getting ready.'));
+      panel.append(welcome);
+      if (mode.warmup) panel.append(lobbyPractice(notesArt));
+      const identity = el('footer');
+      identity.append(el('strong', '', s.name), el('span', '', 'Room ' + code),
+        leaveClassButton(() => room.send('leaveClass')));
+      panel.append(identity);
     }
     root.replaceChildren(panel);
   });

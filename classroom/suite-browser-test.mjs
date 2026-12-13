@@ -90,15 +90,19 @@ try {
   await b.goto(join);
   await teacher.locator('.suite-menu summary').click();
   await teacher.getByLabel('Practice notes in lobby').uncheck();
-  await wait(b, () => window.roomView?.classMode?.warmup === false);
-  assert.equal(await b.getByRole('link', { name: 'Practice notes while you wait' }).count(), 0);
+  await b.getByText('Your class is getting ready.').waitFor();
+  for (const p of [a, b]) {
+    await wait(p, () => window.roomView?.classMode?.warmup === false);
+    assert.equal(await p.locator('.lobby-practice').count(), 0);
+  }
   await teacher.getByLabel('Practice notes in lobby').check();
   await teacher.locator('.suite-menu summary').click();
   const names = [];
-  const warmup = (p) => p.getByRole('link', { name: 'Practice notes while you wait' });
+  const choose = p => p.getByRole('link', { name: /Choose my notes/ });
+  const practice = p => p.getByRole('link', { name: 'Practice my notes' });
   const playing = (p) => p.locator('.practice-view[data-screen=playing]');
   for (const p of [a, b]) {
-    await warmup(p).click();
+    await (p === a ? practice(p) : choose(p)).click();
     if (p === a) {
       await playing(p)
         .getByRole('heading', { name: /Trumpet/ })
@@ -112,9 +116,9 @@ try {
       await p.getByRole('heading', { name: 'Choose an instrument' }).waitFor();
       await layout(p, 'dialog.range-picker-dialog[open]', 'warmup-range-picker');
       await button(p, 'Close range selection').click();
-      await warmup(p).waitFor();
+      await choose(p).waitFor();
       await p.evaluate(() => localStorage.setItem('tunotes:input-instrument', 'violin'));
-      await warmup(p).click();
+      await choose(p).click();
       await p.getByRole('heading', { name: 'Violin presets' }).waitFor();
       await button(p, 'Back to instruments').click();
       await button(p, 'Flute').click();
@@ -128,7 +132,7 @@ try {
   }
   // The next visit reuses the range chosen in the classroom picker.
   await b.goto(join);
-  await warmup(b).click();
+  await practice(b).click();
   await playing(b).getByRole('heading', { name: /Flute/ }).waitFor();
   await teacher.goto(base + '/notes/');
   const toolbar = teacher.getByRole('navigation', { name: 'Class controls' });

@@ -96,26 +96,74 @@
   text-align: center;
   min-height: 65vh;
 }
-.lobby-practice {
-  display: grid;
-  justify-items: center;
-  gap: .6rem;
-  width: min(100%, 30rem);
+main:has(> .student-lobby) { padding: 1rem; }
+.student-lobby {
+  min-height: calc(100dvh - 2rem);
+  gap: clamp(1rem, 4dvh, 2.25rem);
+  grid-template-columns: minmax(0, 1fr);
 }
-.lobby-practice p { margin: 0; overflow-wrap: anywhere; }
-.class-lobby .lobby-practice .control--primary {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 1rem;
-  font-size: clamp(1.25rem, 4vw, 1.65rem);
-  font-weight: 750;
+.student-lobby h1 { font-size: clamp(1.9rem, 6vw, 3.75rem); letter-spacing: -.04em; }
+.student-lobby header p { font-size: clamp(1rem, 3vw, 1.35rem); }
+.lobby-practice { width: min(100%, 39rem); }
+.student-lobby .lobby-choice {
+  display: grid;
+  grid-template-columns: 46% 1fr;
+  align-items: center;
+  overflow: hidden;
+  padding: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--rim);
+  border-radius: var(--radius-card);
+  box-shadow: var(--lift);
   text-decoration: none;
 }
-.class-lobby .lobby-practice a:not(.control--primary) {
-  background: transparent;
+.lobby-choice img { width: 100%; height: 100%; object-fit: cover; object-position: center 24%; }
+.lobby-choice-copy { display: grid; justify-items: center; gap: .25rem; padding: 1.25rem .6rem; }
+.lobby-choice strong { font: 900 clamp(1.3rem, 3.6vw, 1.7rem)/1.2 var(--font-heading); }
+.lobby-action {
+  margin-top: .6rem;
+  padding: .7rem 1rem;
+  border-radius: var(--radius-control);
+  font-weight: 800;
+  background: var(--color-accent);
+  color: var(--color-surface);
+}
+.lobby-choice:is(:hover,:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 4px; }
+.lobby-choice:active { box-shadow: none; }
+.lobby-saved { margin-top: 1.25rem; overflow-wrap: anywhere; }
+.student-lobby .lobby-saved a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: .35rem;
   color: var(--color-accent);
-  border: 0;
-  text-decoration: underline;
+  background: var(--color-surface);
+  border-color: currentColor;
+  text-decoration: none;
+  font-weight: 750;
+}
+.student-lobby footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .85rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+}
+.student-lobby .class-leave { min-height: 44px; border-radius: var(--radius-control); cursor: pointer; }
+@media (max-width: 36rem) and (min-height: 31rem) {
+  .lobby-practice { max-width: 21rem; }
+  .student-lobby .lobby-choice { grid-template-columns: 1fr; }
+  .lobby-choice img { height: min(23dvh, 12rem); }
+  .lobby-choice-copy { padding: .85rem; }
+}
+@media (max-height: 31rem) {
+  .student-lobby { gap: .6rem; }
+  .student-lobby h1 { font-size: 1.8rem; }
+  .lobby-choice-copy { padding-block: .6rem; }
+  .lobby-choice img { min-height: 0; height: 8rem; }
+  .lobby-saved:not([hidden]) { display: flex; justify-content: center; align-items: center; gap: .75rem; margin-top: .65rem; }
 }
 
 /* Project the join details on solid paper, clear of the landscape. */
