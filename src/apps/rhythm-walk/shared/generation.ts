@@ -103,7 +103,7 @@ export function enableMeter(settings: GenerationSettings, meter: CountMeter): Ge
   const { meter: _legacy, ...current } = settings;
   return { ...current, meters: [...new Set([...(settings.meters ?? [settings.meter ?? '4/4']), meter])], ingredients: [...new Set<IngredientId>([...settings.ingredients, meter === '6/8' ? 'eighth' : 'quarter'])] };
 }
-function plan(settings: GenerationSettings, meter: CountMeter) {
+function plan(settings: GenerationSettings, meter: CountMeter, example = false) {
   const policy = meterPolicy(meter);
   if (!Number.isInteger(settings.measures) || settings.measures < 1 || settings.measures > 4) throw new Error('Choose an exercise length from 1 to 4 measures.');
   if (settings.ingredients.some(id => !ingredients.some(i => i.id === id))) throw new Error('Unknown rhythm ingredient.');
@@ -161,7 +161,7 @@ function plan(settings: GenerationSettings, meter: CountMeter) {
     const tail = minimumRest(add(position, atomDuration(atom)), used + Number(syncAt(atom, position)), bar, Math.max(0, needed - attackCount(atom)));
     return tail !== null && compare(add(restCost(atom), tail), remaining) <= 0;
   });
-  const minimum = minimumRest(fraction(0));
+  const minimum = example ? fraction(0) : minimumRest(fraction(0));
   if (minimum === null || compare(minimum, budget) > 0) throw new Error(`These ingredients cannot fill ${policy.id} with a sounded opening, at least four attacks, and at most 15% rests. Add compatible sounded notes or groupings, or change the notation policy.`);
   return { choicesAt, syncAt, policy, budget, restCost, attackCount };
 }
@@ -231,4 +231,20 @@ export function generateExercise(settings: GenerationSettings, random = Math.ran
     if (candidates.length && draw < .65) return score(candidates[Math.floor(draw / .65 * candidates.length)]!);
   }
   return score(passage);
+}
+
+// Worked bars use the same complete figures and readable placements. The four
+// attacks and rest budget apply to whole exercises, not to a short illustration.
+export function exampleChoices(settings: GenerationSettings, meter: CountMeter) {
+  if (settings.figureProfile) {
+    const figures = figurePlan(settings.figureProfile, meter);
+    return (position: Fraction, _used: number, bar: number) => figures.choicesAt(position)
+      .filter(f => bar || position[0] || f.events[0]!.kind !== 'rest')
+      .map(f => ({ events: f.events, length: f.duration, sync: 0 }));
+  }
+  const planner = plan({ ...settings, measures: 2 }, meter, true);
+  return (position: Fraction, used: number, bar: number) =>
+    planner.choicesAt(position, used, bar, fraction(2), 0).map(atom => ({
+      events: atom.events, length: atomDuration(atom), sync: Number(planner.syncAt(atom, position)),
+    }));
 }

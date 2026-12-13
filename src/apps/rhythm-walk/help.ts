@@ -12,7 +12,7 @@ export function createHelpPage() {
   const start = section('Start here');
   const steps = el('ol');
   for (const text of [
-    'Use Choose rhythms to pick a rhythm level. If your teacher sent you a link, start with the rhythm it opens.',
+    'Use Choose rhythms to pick a rhythm level. Choose Use these rhythms, try counting the example, then choose Start practice. If your teacher sent you a link, start with the rhythm it opens.',
     'Choose Counts to write the counts under the music, or Perform to tap the rhythm.',
     'Look at Feedback to see how you did. Try again, or choose Next Exercise for a new rhythm.',
   ]) steps.append(el('li', '', text));
@@ -33,7 +33,7 @@ export function createHelpPage() {
   section('Choose a counting style',
     'Open Counting style to choose how to write counts. The example shows what your choices look like. Use the counting sounds your teacher has taught you.',
     'Subdivide means adding counts inside a long note or rest to help you keep your place. Dotted subdivision does this for dotted notes. Other choices change how rests and connected counts look.',
-    'Choose Save to use your counting choices in Practice. Answers that still fit are kept; some boxes may need to be filled in again.',
+    'Choose Save changes to use your counting choices in Practice. Answers that still fit are kept; some boxes may need to be filled in again.',
     'Share settings shares your counting choices, including changes you have not saved yet. It does not share your current rhythm. If you opened shared settings, choose Save as my defaults only if you want to keep those choices for next time.');
   section('Keyboard tips',
     'Select a count box, then type your answer. Use the arrow keys to move between boxes and Enter to check. After a perfect score, press Enter again for the next exercise. R marks a rest and C connects counts when those choices are available. Backspace or Delete clears the selected count.',

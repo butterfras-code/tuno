@@ -5,7 +5,7 @@ export async function uilScenarios(page) {
   const dialog = page.getByRole('dialog', { name: 'Choose rhythms', exact: true });
   const button = (root, name) => root.getByRole('button', { name, exact: true });
   const open = () => button(page, 'Choose rhythms').click();
-  const use = () => button(dialog, 'Use preset').click();
+  const use = async () => { await button(dialog, 'Use these rhythms').click(); await button(page, 'Start practice').click(); };
   const generation = () => page.evaluate(() => JSON.parse(localStorage.getItem('tuno.rhythm-walk.preferences.v1')).generation);
   const music = () => page.locator('.passage').getAttribute('data-exercise-id');
   await open();

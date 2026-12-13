@@ -160,7 +160,8 @@ try {
     await chooser.getByRole('tab',{name:scope?'UIL Sight Reading':'Uno’s Choice',exact:true}).click();
     if (scope) await chooser.getByRole('combobox',{name:'UIL instrument scope',exact:true}).selectOption(scope);
     await chooser.getByRole('button',{name:label,exact:true}).click();
-    await chooser.getByRole('button',{name:'Use preset',exact:true}).click();
+    await chooser.getByRole('button',{name:'Use these rhythms',exact:true}).click();
+    await rhythmTeacher.getByRole('button',{name:'Start practice',exact:true}).click();
     assert.ok((await rhythmTeacher.locator('.exercise-summary').textContent()).includes(`Current exercise: ${label}`));
     assert.ok(!(await rhythmTeacher.locator('.exercise-summary').textContent()).includes('Pending settings'));
     const teacherMusic=() => rhythmTeacher.locator('.passage g[data-event]').evaluateAll(nodes => nodes.map(n => [n.dataset.value,n.dataset.kind,n.dataset.dots,n.dataset.start,n.dataset.duration,n.dataset.tieNext,n.dataset.tupletGroup]));

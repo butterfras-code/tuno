@@ -53,7 +53,8 @@ try {
   await host.getByRole('tab',{name:'Custom',exact:true}).click();
   await host.locator('[data-ingredient=eighth]').check();
   for (const other of await host.locator('[data-ingredient]:not([data-ingredient=eighth])').all()) await other.uncheck();
-  await btn(host,'Use preset').click();
+  await btn(host,'Use these rhythms').click();
+  await btn(host,'Start practice').click();
   await btn(host, 'Start a class room').click();
   await wait(host, () => window.roomView?.role === 'teacher');
   const code = new URL(host.url()).searchParams.get('room');
@@ -179,7 +180,7 @@ try {
   await btn(host,'Change exercise').click();
   await host.getByRole('button', { name: 'Counting style', exact: true }).click();
   await host.locator('[data-counting-style=te]').check();
-  await btn(host, 'Close Counting style').click();
+  await btn(host, 'Save changes').click();
   await btn(host, 'Live class').click();
   await wait(host, () => window.roomView?.role === 'teacher');
   assert.deepEqual((await view(host)).exercise, first.exercise);

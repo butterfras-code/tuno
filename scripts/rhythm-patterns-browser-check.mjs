@@ -33,7 +33,8 @@ try {
     for (const pattern of await patterns.all()) await pattern.uncheck();
     await dialog.locator('[data-sixteenth-pattern="16-8-16"]').check();
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('tuno.rhythm-walk.preferences.v1')).generation);
-    await page.getByRole('button', { name: 'Use preset', exact: true }).click();
+    await page.getByRole('button', { name: 'Use these rhythms', exact: true }).click();
+    await page.getByRole('button', { name: 'Start practice', exact: true }).click();
     assert.deepEqual((await read()).sixteenthPatterns, ['16-8-16']);
     assert.equal((await read()).teachingPreset.customized, true);
     assert.notEqual(await page.locator('.passage').getAttribute('data-exercise-id'), identity, 'custom settings immediately replace the exercise');
@@ -48,7 +49,8 @@ try {
     await dialog.getByRole('tab', { name: 'Uno’s Choice', exact: true }).click();
     await dialog.getByRole('button', { name: 'Customize Uno1', exact: true }).click();
     await page.locator('#custom-exercise [name="exercise-length"][value="1"]').check();
-    await page.getByRole('button', { name: 'Use preset', exact: true }).click();
+    await page.getByRole('button', { name: 'Use these rhythms', exact: true }).click();
+    await page.getByRole('button', { name: 'Start practice', exact: true }).click();
     const events = await page.locator('.passage g[data-event]').evaluateAll(nodes => nodes.map(n => [n.dataset.value, n.dataset.kind]));
     assert.deepEqual(events, Array.from({ length: 4 }, () => ['quarter', 'note']));
     assert.deepEqual(errors, []);

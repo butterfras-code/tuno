@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { Activity, defaultPreferences } from '../src/apps/rhythm-walk/activity.ts';
 import { note, score } from '../src/music/measure.ts';
 import { enterToken, toggleUnit, evaluateAnswer } from '../src/music/counting/answer.ts';
-import { countingPreviewScore } from '../src/apps/rhythm-walk/shared/counting-preview.ts';
+const countingPreviewScore = score([
+  { meter: [4, 4], notes: [note('half'), ...Array.from({ length: 4 }, () => note('eighth'))] },
+  { meter: [4, 4], notes: [note('quarter', { dots: 1 }), note('eighth'), note('half', { kind: 'rest' })] },
+  { meter: [4, 4], notes: [...Array.from({ length: 4 }, () => note('16th')), note('half', { dots: 1 })] },
+]);
+
 
 function example() {
   return new Activity(defaultPreferences(), countingPreviewScore);

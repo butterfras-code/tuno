@@ -2,7 +2,7 @@ import { names } from '../../shared/brand/names.ts';
 import { button, el } from '../../shared/ui/components.ts';
 
 /** Keep the legacy fragments shareable without unmounting the student's score. */
-export function practiceDialogs(settings: HTMLElement, help: HTMLElement, share: HTMLElement, interrupt: () => void) {
+export function practiceDialogs(settings: HTMLElement, help: HTMLElement, share: HTMLElement, interrupt: () => void, prepareStyle: () => void, discardStyle: () => void) {
   function panel(hash: string, name: string, content: HTMLElement, utility?: HTMLElement) {
     const trigger = button(name, () => {
       history.pushState({ practiceDialog: hash }, '', hash);
@@ -31,9 +31,11 @@ export function practiceDialogs(settings: HTMLElement, help: HTMLElement, share:
     function closePanel() {
       dialog.querySelector<HTMLDialogElement>('dialog[open]')?.close();
       dialog.close();
+      if (content === settings) discardStyle();
       trigger.focus({ preventScroll: true });
     }
     function dismiss() {
+      if (!dialog.open) return;
       closePanel();
       if (history.state?.practiceDialog === hash) history.back();
       else {
@@ -54,6 +56,7 @@ export function practiceDialogs(settings: HTMLElement, help: HTMLElement, share:
     document.title = `${current?.name ?? 'Practice'} — ${names.rhythm}`;
     if (current && !current.dialog.open) {
       interrupt();
+      if (current === style) prepareStyle();
       current.dialog.showModal();
       current.dialog.scrollTop = 0;
     }

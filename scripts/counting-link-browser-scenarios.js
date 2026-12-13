@@ -45,7 +45,8 @@ async function countingLinkScenarios(load, storage, checkFallbackWidths) {
   assert(JSON.parse(storage.getItem(key)).counting.dotted===true, 'Explicit adoption saves selected pending counting');
   assert(JSON.parse(storage.getItem(key)).bpm===123&&JSON.parse(storage.getItem(key)).metronome===false, 'Adoption preserves unrelated preferences');
   assert(q('[data-count-id]').textContent==='1' && all('[data-count-id]').length>4, 'Adoption applies selections in place and keeps compatible answers');
-  click('New exercise');
+  q('#settings-view-dialog .counting-save button:not([data-save-counting]):not([hidden])').click();
+  click('Next Exercise');
   assert(all('[data-count-id]').every(c=>c.textContent==='·'), 'New exercise clears answers and applies pending configuration');
   w=await load('?counting=invalid'); d=w.document;
   assert(q('.exercise-notices').textContent.includes('Counting link could not be loaded'), 'Invalid link shows concise notice');

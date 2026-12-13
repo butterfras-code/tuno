@@ -403,3 +403,57 @@ body.teacher-mode #editor .practice-utilities { max-width:180px }
   #editor .rhythm-overview { margin-bottom:2px }
   #editor .practice-workspace .passage-scroll { padding-bottom:4px }
 }
+
+/* Completed counts are an example, without an editable cursor or grading. */
+#editor .counting-intro { margin:0 0 8px; font-weight:650 }
+#editor .counting-tip { margin:4px 0 10px; font-size:14px; line-height:1.25 }
+#editor .counting-tip:empty { display:none }
+#editor .counting-preview-strip { align-items:center; justify-content:center; padding-block:4px }
+#editor .counting-preview-strip > svg { max-width:420px; max-height:162px }
+#editor .settings-live-controls:has(> fieldset[hidden]) { grid-template-columns:1fr }
+#editor .settings-live-controls:has(> fieldset[hidden]) > fieldset:not([hidden]) {
+  width:100%; max-width:440px; justify-self:center
+}
+#editor .counting-save { justify-content:flex-end; gap:8px }
+#editor .counting-save .setting-hint { margin-right:auto }
+#editor .counting-save .control--primary:enabled {
+  background:var(--cta); color:#253128; border-color:#ca8e31; box-shadow:0 3px var(--honey-edge,#b57b29)
+}
+@media (max-width:700px) {
+  #editor .counting-preview-strip { flex-direction:column }
+  #editor .counting-preview-strip > svg { width:100%; flex:none; max-height:120px }
+  #editor .counting-intro, #editor .counting-tip { font-size:13px; margin:2px 0 6px }
+  #editor .counting-save { flex-wrap:wrap }
+  #editor .practice-dialog .custom-exercise-header h2 { line-height:1.1 }
+}
+@media (min-width:701px) and (max-height:700px) {
+  #editor .counting-preview-strip > svg { max-height:128px }
+  #editor .rhythm-settings .position-choice-content svg { width:44px }
+  #editor .counting-settings-group { gap:3px }
+}
+#editor .counting-settings-group > legend { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+#editor .counting-intro { line-height:1.25 }
+#editor .counting-pill-options .pill-option { min-width:0 }
+@media (min-width:354px) and (max-width:540px) {
+  #editor .counting-settings-group:first-child:has(.rest-style-field:not([hidden])):has(.counting-style-field:not([hidden])) {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px
+  }
+  #editor .rhythm-settings .rest-style-options .pill-option { padding-inline:1px }
+  #editor .rhythm-settings .rest-style-blank { font-size:13px }
+}
+@media (max-width:540px) and (max-height:700px) {
+  #editor .counting-preview-strip:has(svg + svg) svg { max-height:90px }
+  #editor .counting-preview-strip { padding:0 }
+  #editor .rhythm-settings .notation-pill-options .rhythm-pattern-preview { width:30px }
+  #editor .rhythm-settings .position-choice-content svg { width:34px }
+  #editor .rhythm-settings .counting-save { margin-top:4px }
+  #editor .counting-tip { margin:0 0 3px; font-size:12px }
+  #editor .rhythm-settings > .settings-live > .settings-live-controls { gap:3px }
+}
+@media (min-width:701px) and (max-height:620px) {
+  #editor .practice-dialog { padding-block:8px }
+  #editor .counting-preview-strip > svg { max-height:118px }
+}
+#editor .rhythm-settings .sixteenth-choice { width:76px }
+#editor .counting-style-field:has(.sixteenth-choice) { grid-column:1/-1 }
+#editor .counting-style-field:has(.sixteenth-choice) + .rest-style-field { grid-column:1/-1 }
