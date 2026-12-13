@@ -131,7 +131,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .range-picker-choice svg { width: 64px; height: 72px; color: var(--color-accent); }
 .range-picker-choice strong { font: 700 20px var(--font-heading); }
 .range-picker-choices .range-picker-choice.control:is(:hover,:focus-visible,[aria-pressed='true']) { color: var(--color-surface); background: var(--color-accent); border-color: var(--color-accent); }
-.range-picker-choice:is(:hover,:focus-visible,[aria-pressed='true']) svg { color: inherit; }
+.range-picker-choice:is(:hover,:focus-visible,[aria-pressed='true']) svg:not([data-music]) { color: inherit; }
 .range-picker-instrument-icon { display: block; width: 48px; height: 52px; background: var(--color-accent); mask-repeat: no-repeat; mask-position: center; mask-size: contain; }
 .range-picker-choice:is(:hover,:focus-visible,[aria-pressed='true']) .range-picker-instrument-icon { background: currentColor; }
 .range-picker-panel { padding-top: 20px; }
