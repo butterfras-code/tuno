@@ -60,6 +60,38 @@ try {
   await button('Start Practice').waitFor();
   assert.equal(await saved(), undefined);
   assert.equal(await page.evaluate(() => localStorage.getItem('tunotes:input-method')), null);
+
+  // A returning student can have both an old picker hint and a serialized catalog title.
+  await choosePreset(page, 'keyboards-one-octave');
+  assert.equal(await saved(), 'keyboards-one-octave');
+  await page.evaluate(() => {
+    const key = 'tunotes:class-personal-range';
+    const range = JSON.parse(localStorage.getItem(key));
+    range.source.instrument = 'Xylophone';
+    range.source.name = 'Keyboards — 1 octave';
+    localStorage.setItem(key, JSON.stringify(range));
+    localStorage.setItem('tunotes:input-instrument', 'Xylophone');
+  });
+  await go();
+  const malletTitle = 'Mallet Percussion — 1 octave';
+  await page.getByText(malletTitle, {exact:true}).first().waitFor();
+  await button('Continue').click();
+  await page.locator('.practice-play:visible').waitFor();
+  for (const game of ['memory', 'yard-guard']) {
+    await go('?game=' + game);
+    assert.ok((await page.locator('body').innerText()).includes(malletTitle), game);
+    assert.equal(await saved(), 'keyboards-one-octave');
+  }
+  await go();
+  await choosePreset(page, 'flute-starter');
+  await go();
+  await button('Change notes').click();
+  await button('Use ' + malletTitle).click();
+  const restored = await page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')).source);
+  assert.equal(restored.id, 'keyboards-one-octave');
+  assert.equal(restored.instrument, 'keyboards');
+  assert.equal(restored.name, malletTitle);
+  assert.deepEqual(restored.range, ['C4','C5']);
   assert.deepEqual(errors, []);
   console.log('Note preferences passed across ' + viewportProfiles.length + ' viewports.');
 } finally { await browser.close(); await host.close(); }
