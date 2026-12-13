@@ -13,6 +13,17 @@ import { initTheme, getTheme, subscribeTheme } from '../shared/theme/state.ts';
 
 import { startWithClass, classEntry } from '../shared/classroom/suite.ts';
 import { activeRoom } from '../shared/classroom/connection.ts';
+import { onUnmount } from '../shared/ui/unmount.ts';
+
+function lobbyNotesArt() {
+  const scene = illustrations.find(item => item.id === 'notes')!;
+  const image = el('img');
+  image.alt = '';
+  image.src = scene.source(false, getTheme());
+  onUnmount(image, subscribeTheme(theme => { image.src = scene.source(false, theme); }));
+  return image;
+}
+
 startWithClass(() => {
 initTheme();
 const main = document.querySelector('main')!;
@@ -78,4 +89,4 @@ const footer = createAppFooter({ status });
 main.append(footer);
 prepareSuiteOffline(status);
 
-});
+}, lobbyNotesArt);

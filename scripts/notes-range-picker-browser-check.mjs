@@ -1,3 +1,4 @@
+import { viewportProfiles } from './viewport-profiles.mjs';
 import { checkMalletPicker } from './mallet-scenarios.mjs';
 import { checkAutoEvery } from "./notes-auto-every-scenarios.mjs";
 import { readNotesData } from './notes-storage-helpers.mjs';
@@ -13,6 +14,30 @@ const host = await hostBuild();
 const errors = [];
 try {
   for (const theme of ['sunny','under','wonderland']) await checkMalletPicker(browser,host.url,theme);
+  for (const theme of ['sunny','under','wonderland']) {
+    const page = await browser.newPage({reducedMotion:'reduce'});
+    await page.goto(new URL('/notes/?theme=' + theme, host.url).href);
+    for (const name of ['Choose Notes','Band instruments','Flute'])
+      await page.getByRole('button',{name,exact:true}).click();
+    const tile = page.locator('[data-preset-id="flute-starter"]');
+    const staff = tile.locator('.range-preset-staff');
+    const ink = () => staff.evaluate(svg => getComputedStyle(svg).color);
+    await page.mouse.move(0,0);
+    const normal = await ink();
+    for (const {id,viewport} of viewportProfiles) {
+      await page.setViewportSize(viewport);
+      await tile.hover();
+      assert.equal(await ink(),normal,theme + ' ' + id + ' hovered staff');
+      await page.screenshot({path:'dist/validation/range-ink/' + theme + '-' + id + '.png'});
+    }
+    await page.mouse.move(0,0);
+    await tile.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    assert(await tile.evaluate(el => el.matches(':focus-visible')));
+    assert.equal(await ink(),normal,theme + ' keyboard-focused staff');
+    await page.close();
+  }
   await checkAutoEvery(browser,host);
   for (const [width,height] of [[320,667],[375,667],[390,844],[1024,768],[1366,600]]) {
     const page = await browser.newPage({viewport:{width,height},hasTouch:true});

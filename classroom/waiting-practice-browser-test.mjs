@@ -61,7 +61,21 @@ try {
   }
   const [first, next, reader, fourth, last] = students;
   await mkdir(output,{recursive:true});
-  await fourth.getByRole('link',{name:'Practice notes while you wait'}).click();
+  const choose = p => p.getByRole('link',{name:/Choose my notes/});
+  for (const [p, state] of [[fourth,'new'], [reader,'saved']]) {
+    await p.getByRole('heading',{name:/Welcome to/}).waitFor();
+    await p.getByText('Your class is getting ready.').waitFor();
+    await choose(p).locator('img').evaluate(img => img.decode());
+    if (state === 'saved') await p.getByRole('link',{name:'Practice my notes'}).waitFor();
+    for (const {id,viewport} of viewportProfiles) {
+      await p.setViewportSize(viewport);
+      const box = await choose(p).boundingBox();
+      assert(box.height >= 48 && box.y >= 0 && box.y + box.height <= viewport.height, state + '/' + id);
+      assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), id);
+      await p.screenshot({path:output+'/lobby-'+state+'-'+id+'.png'});
+    }
+  }
+  await choose(fourth).click();
   await fourth.getByRole('heading',{name:'Mallet Percussion presets'}).waitFor();
   await fourth.locator('[data-preset-id="keyboards-one-octave"]').click();
   await fourth.locator('.practice-view[data-screen=playing]').waitFor();
@@ -69,14 +83,7 @@ try {
   assert.equal(saved.source.id,'keyboards-one-octave');
   assert.equal(saved.source.instrument,'keyboards');
   await reader.locator('.lobby-practice p').filter({hasText:/Clarinet/}).waitFor();
-  for (const profile of primaryViewports) {
-    await reader.setViewportSize(profile.viewport);
-    const cta = reader.getByRole('link',{name:'Practice notes while you wait'});
-    const box = await cta.boundingBox();
-    assert(box.height >= 48 && box.y + box.height <= profile.viewport.height);
-    await reader.screenshot({path:output+'/lobby-'+profile.id+'.png'});
-  }
-  await reader.getByRole('link',{name:'Change instrument or range'}).click();
+  await choose(reader).click();
   await reader.getByRole('heading',{name:/Clarinet presets/}).waitFor();
   await btn(reader,'Close range selection').click();
   await reader.locator('.practice-view[data-screen=playing]').waitFor();

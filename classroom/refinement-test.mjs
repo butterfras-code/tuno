@@ -88,7 +88,7 @@ try {
   await button(other,'End room').click();
   await button(other.getByRole('dialog'),'End room').click();
   await other.close();
-  for (const p of [a,b]) await p.getByRole('link',{name:'Practice notes while you wait'}).click();
+  for (const p of [a,b]) await p.getByRole('link',{name:'Practice my notes'}).click();
   for (const profile of viewportProfiles) {
     await b.setViewportSize(profile.viewport);
     for (const label of ['Pause','Finish','Change instrument or range']) {
@@ -138,7 +138,7 @@ try {
   assert.deepEqual((await state(teacher)).roster.map(s => s.name),originalNames);
   await button(teacher,'End round').click();
   await teacher.locator('dialog.class-confirm[open] .control--primary').click();
-  await a.getByRole('link',{name:'Practice notes while you wait'}).waitFor();
+  await a.getByRole('link',{name:'Practice my notes'}).waitFor();
   await button(teacher,'Change exercise').click();
   await button(teacher,'Challenge').click();
   await teacher.getByLabel('Duration (seconds)').fill('15');
@@ -202,7 +202,16 @@ try {
   await button(a,'New game').click();
   const dialog = a.getByRole('dialog',{name:'End this run?'});
   await dialog.waitFor();
-  assert.equal(await dialog.evaluate(d => getComputedStyle(d,'::backdrop').backgroundColor),'rgba(0, 0, 0, 0)');
+  // The solo game retains its themed backdrop after the class ends.
+  const backdrop = await dialog.evaluate(d => {
+    const sample = document.createElement('span');
+    sample.style.backgroundColor = 'var(--color-backdrop)';
+    d.append(sample);
+    const expected = getComputedStyle(sample).backgroundColor;
+    sample.remove();
+    return { expected, actual: getComputedStyle(d,'::backdrop').backgroundColor };
+  });
+  assert.equal(backdrop.actual, backdrop.expected);
   await shot(a,'end-run');
   await button(dialog,'Keep playing').click();
   for (let i=0;i<200 && !(await button(a,'Try another yard').isVisible());i++)
