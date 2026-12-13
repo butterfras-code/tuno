@@ -109,6 +109,18 @@ try {
   await players[1].waitForFunction(() => view.classMode.relay.active === view.name);
   await leave(players[2]);
   await host.waitForFunction(() => view.classMode.relay.phase === 'over' && view.roster.length === 1);
-  console.log('Live relay departure, handoff and finish passed.');
+  await button(host,'Rematch').click();
+  await Promise.all([student.goto(lobby), players[2].goto(lobby)]);
+  for (const p of players) await button(p,'I’m ready').click();
+  await host.getByText('3 ready · 3 joined').waitFor();
+  const active = await student.evaluate(() => view.name);
+  await button(host,'Start relay').click();
+  await host.waitForFunction(name => view.classMode.relay.active === name, active);
+  await button(host,'Remove ' + active).click();
+  await button(host.getByRole('dialog'),'Remove').click();
+  await student.getByText(/Your spot is no longer active/).waitFor();
+  await host.waitForFunction(() => view.roster.length === 2 && view.classMode.relay.remaining.length === 2);
+  await players[1].waitForFunction(() => view.classMode.relay.active === view.name);
+  console.log('Live relay departure, handoff, finish and teacher removal passed.');
   console.log('Submit focus, revision, cancellation, shared tabs, roster, rejoin, draft and lobby exit passed.');
 } finally { await browser.close(); }

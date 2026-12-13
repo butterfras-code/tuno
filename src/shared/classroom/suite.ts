@@ -1,7 +1,7 @@
 import { names as brandNames } from '../brand/names.ts';
 import { connectNotesStore } from '../../apps/tunotes/persistence/session.ts';
 import { personalRange } from '../../apps/tunotes/persistence/class-range.ts';
-import { responseStatus, teacherRosterFilters } from './teacher-roster.ts';
+import { addSeatRemoval, responseStatus, teacherRosterFilters } from './teacher-roster.ts';
 import { createAreaNavigation } from '../ui/area-navigation.ts';
 import { projectorDemoUrl } from './projector-demo.ts';
 import type { RelaySettings } from '../../apps/tunotes/arcade-sharing.ts';
@@ -57,6 +57,7 @@ export function classEntry() {
   input.spellcheck = false;
   form.append(
     el('h2', '', 'Join class'),
+    ...(params.has('released') ? [el('p', '', 'Your spot is no longer active. Enter the room code to join again.')] : []),
     field('Room code', input),
     joinActions(form, dialog, 'Join class', projector =>
       location.assign('/join/?room=' + input.value.toUpperCase() + (projector ? '&display' : ''))),
@@ -445,6 +446,12 @@ function teacherToolbar(
     } else if (!wasConnected) refreshLaunchSummary?.();
     wasConnected = connected;
   }
+  function rosterItem(seat: NonNullable<View['roster']>[number], style: string, label: string) {
+    const item = el('li', style);
+    item.append(el('span', '', label));
+    addSeatRemoval(item, seat);
+    return item;
+  }
   function update(s: View) {
     connectionChanged(true);
     const mode = s.classMode!;
@@ -486,7 +493,7 @@ function teacherToolbar(
     notation.hidden = answered.hidden = summaryDetail.hidden = !mode.collective;
     list.hidden = mode.mode === 'rhythm';
     if (!mode.collective && mode.mode !== 'rhythm') {
-      list.replaceChildren(...s.roster!.map(seat => el('li', 'teacher-seat teacher-seat--' + responseStatus(seat, s), seat.name + ' · ' +
+      list.replaceChildren(...s.roster!.map(seat => rosterItem(seat, 'teacher-seat teacher-seat--' + responseStatus(seat, s), seat.name + ' · ' +
         (seat.connected === false ? 'Disconnected' : mode.mode === 'lobby' ? 'Connected'
           : seat.readiness === 'loading' ? 'Loading activity'
           : seat.readiness === 'choosing-range' ? 'Choosing range'
@@ -522,7 +529,7 @@ function teacherToolbar(
       if (relay.championship) notation.append(el('p', '', 'Final three · Championship phase · Doghouse reentry is closed'));
       if (relay.placements?.length) notation.append(el('p', '', relay.placements.slice(0,3).map((name,i) => (i+1) + '. ' + name).join(' · ')));
       if (relay.phase !== 'over') notation.append(click.control);
-      list.replaceChildren(...s.roster!.map(seat => el('li', '', seat.name + ' · ' + (!seat.connected ? 'Disconnected' :
+      list.replaceChildren(...s.roster!.map(seat => rosterItem(seat, '', seat.name + ' · ' + (!seat.connected ? 'Disconnected' :
         relay.phase === 'ready' ? relay.ready.includes(seat.name) ? 'Ready' : 'Getting ready' :
         relay.remaining.includes(seat.name) ? 'Active' : relay.pending?.includes(seat.name) ? 'Awaiting reentry' : relay.practicing?.[seat.name] !== undefined ? relay.championship ? 'Practicing · reentry closed' : 'Doghouse practice' : 'Watching'))));
     } else if (mode.collective && mode.mode === 'rhythm-craft' && mode.rhythmCraft?.puzzle) {
@@ -585,8 +592,8 @@ function teacherToolbar(
           detail = `${r.solved ? '✓ Solved' : 'Submitted'} · ${pct}% (${r.correct}/${r.total}) · ${time}${tries}`;
         }
         list.append(
-          el(
-            'li',
+          rosterItem(
+            seat,
             'teacher-seat teacher-seat--' + responseStatus(seat, s),
             seat.name +
               ' · ' +
@@ -642,7 +649,7 @@ function teacherToolbar(
                 : p ? 'Working' : 'Awaiting result';
         const rules = mode.notes?.rules;
         const goal = rules?.goal === 'target' && typeof r === 'object' && 'range' in r ? ' · Goal ' + r.correct + '/' + rules.target : '';
-        const item = el('li', 'teacher-seat teacher-seat--' + responseStatus(seat, s), seat.name + ' · ' + (seat.connected === false ?
+        const item = rosterItem(seat, 'teacher-seat teacher-seat--' + responseStatus(seat, s), seat.name + ' · ' + (seat.connected === false ?
           (seat.submitted || seat.progress ? detail + ' · ' : '') + 'Disconnected' : detail) + goal);
         list.append(item);
       }
@@ -703,6 +710,8 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
   let demoFrame: HTMLIFrameElement | undefined, demoId = '';
   function clearDemo() { demoId = ''; demoFrame?.remove(); demoFrame = undefined; }
   let studentBar: HTMLElement | undefined;
+  const projectorCount = el('span', 'projector-count');
+  const lobbyCount = el('span', 'projector-count');
   let projectorJoin: HTMLElement | undefined;
   let projectorControl: HTMLButtonElement | undefined;
   let lastShowJoin: boolean | undefined;
@@ -732,6 +741,10 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
       projectorJoin?.remove();
       projectorControl?.remove();
       panel?.remove();
+      if (event.removed) {
+        location.replace('/join/?released');
+        return;
+      }
       if (event.left) {
         location.replace('/');
         return;
@@ -806,7 +819,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
     if (role === 'projector') {
       if (!projectorJoin) {
         projectorJoin = el('aside', 'projector-join');
-        projectorJoin.append(el('strong', 'class-code', code), qr(join), link(location.host + '/join', join));
+        projectorJoin.append(el('strong', 'class-code', code), projectorCount, qr(join), link(location.host + '/join', join));
         projectorControl = button('Join info', () => showJoin(!!projectorJoin!.hidden));
         projectorControl.classList.add('projector-toggle');
         document.body.append(projectorJoin, projectorControl);
@@ -815,6 +828,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
         projectorJoin!.hidden = !show;
         projectorControl!.setAttribute('aria-expanded', String(show));
       }
+      lobbyCount.textContent = projectorCount.textContent = s.connected === undefined ? '' : s.connected + ' connected';
       projectorControl!.hidden = mode.mode === 'lobby';
       if (lastShowJoin !== !!mode.showJoin || mode.mode === 'lobby') showJoin(!!mode.showJoin && mode.mode !== 'lobby');
       lastShowJoin = !!mode.showJoin;
@@ -898,7 +912,7 @@ export function startWithClass(mount: () => void | Promise<unknown>) {
           link(location.host + '/join', join),
           qr(join, 1024),
         );
-        panel.append(heading, board, createThemeControl());
+        panel.append(heading, board, lobbyCount, createThemeControl());
         root.replaceChildren(panel);
         mountLandscape(heading);
         return;

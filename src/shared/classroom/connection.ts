@@ -86,7 +86,8 @@ export interface View {
   preview?: { id: string; name: string; answer: CountingAnswer };
   projected?: { kind: 'rhythm' | 'expected' | 'answer'; answer?: CountingAnswer };
   response?: string | ChallengeResult | RhythmCraftResult;
-  roster?: { name: string; connected?: boolean; readiness?: StudentStatus; progress?: ChallengeResult; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
+  connected?: number;
+  roster?: { id?: string; name: string; connected?: boolean; readiness?: StudentStatus; progress?: ChallengeResult; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
 }
 export type StudentStatus = 'loading' | 'choosing-range' | 'ready' | 'working';
 
@@ -121,7 +122,11 @@ export function credential(key: string) {
 }
 // Reopening a join link in another tab of the same browser restores its seat.
 async function studentCredential(key: string) {
-  return navigator.locks.request(key, () => {
+  // Pin retries and reloads to this tab's original seat. Another tab may
+  // already have explicitly joined again with a new credential.
+  const previous = sessionStorage.getItem(key);
+  if (previous) return previous;
+  const value = await navigator.locks.request(key, () => {
     const prefix = 'uno234.seat.';
     for (const k of Object.keys(localStorage).filter((k) => k.startsWith(prefix))) {
       if (Number(localStorage.getItem(k)?.split('/')[0]) <= Date.now()) localStorage.removeItem(k);
@@ -133,6 +138,8 @@ async function studentCredential(key: string) {
     localStorage.setItem(seatKey, Date.now() + 8 * 3600_000 + '/' + token);
     return token;
   });
+  sessionStorage.setItem(key, value);
+  return value;
 }
 export class RoomError extends Error {
   status: number;
@@ -178,7 +185,7 @@ export async function createRoom(snapshot: unknown) {
 }
 
 type Role = View['role'];
-type Event = { kind: 'state'; state: View } | { kind: 'ended'; left: boolean } | { kind: 'notice'; message: string };
+type Event = { kind: 'state'; state: View } | { kind: 'ended'; left: boolean; removed: boolean } | { kind: 'notice'; message: string };
 const membership = 'tuno.class.seat';
 export function remember(code: string, role: Role) {
   sessionStorage.setItem(membership, JSON.stringify({ code, role }));
@@ -217,16 +224,20 @@ class Connection {
     this.socket.send(JSON.stringify({ action, round: this.state.round, ...extra }));
     return true;
   }
-  private finish(left = false) {
+  private finish(left = false, removed = false) {
     this.ended = true;
     this.stopped = true;
     this.connected = false;
     sessionStorage.removeItem(membership);
     const key = namespace(this.code);
-    if (this.role === 'student') localStorage.removeItem('uno234.seat.' + key + this.role);
+    if (this.role === 'student') {
+      const shared = 'uno234.seat.' + key + this.role;
+      if (localStorage.getItem(shared)?.split('/')[1] === sessionStorage.getItem(key + this.role))
+        localStorage.removeItem(shared);
+    }
     for (const suffix of [this.role, 'draft', 'settings', 'attempt', 'craft', 'rangePolicy', 'cursor']) sessionStorage.removeItem(key + suffix);
     if (this.state?.classMode) this.state.classMode.paused = false;
-    this.emit({ kind: 'ended', left });
+    this.emit({ kind: 'ended', left, removed });
   }
   private reconnect() {
     if (this.stopped) return;
@@ -279,9 +290,13 @@ class Connection {
         if (data.classMode) remember(this.code, this.role);
         this.emit({ kind: 'state', state: data });
       };
-      socket.onclose = (e) => (e.code === 4001 || e.code === 4002 ? this.finish(e.code === 4002) : this.reconnect());
+      socket.onclose = (e) => {
+        if ([4001, 4002, 4003].includes(e.code)) this.finish(e.code === 4002, e.code === 4003);
+        else this.reconnect();
+      };
     } catch (error) {
       if (error instanceof RoomError && error.status === 410) this.finish();
+      else if (error instanceof RoomError && error.status === 403 && this.role === 'student') this.finish(false, true);
       else if (error instanceof RoomError && [403, 409].includes(error.status))
         this.emit({ kind: 'notice', message: error.message });
       else this.reconnect();

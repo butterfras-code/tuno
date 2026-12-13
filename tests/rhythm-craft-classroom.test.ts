@@ -89,7 +89,7 @@ function createFakeRoom(seatsList: string[] = ['Acoustic Akita', 'Bebop Beagle']
       roomData = next;
     },
     query(sql: string, ...params: unknown[]) {
-      if (sql.startsWith('SELECT name, answer, revision FROM seats')) {
+      if (sql.startsWith('SELECT CAST(rowid AS TEXT) AS id, name, answer, revision FROM seats')) {
         return [...seats.values()].sort((a, b) => a.name.localeCompare(b.name));
       }
       if (sql.startsWith('SELECT answer, revision FROM seats WHERE name=?')) {

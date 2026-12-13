@@ -129,7 +129,9 @@ export class Room {
     if (used.size >= 64) return;
     const available = names.filter(name => !used.has(name));
     const name = available[Math.floor(Math.random() * available.length)];
-    this.query('INSERT INTO seats (name,token) VALUES (?,?)', name, token);
+    // Names can be reused. Give each registration a distinct, non-secret handle,
+    // including when the last row was deleted. Return it as text to preserve all 64 bits.
+    this.query('INSERT INTO seats (rowid,name,token) VALUES (random(),?,?)', name, token);
     return { role: 'student', name };
   }
   countingPlan(s) {
@@ -149,8 +151,8 @@ export class Room {
       const status = actor.readiness?.round === s.round ? actor.readiness.status : 'loading';
       if (!online.has(actor.name) || stages.indexOf(status) > stages.indexOf(online.get(actor.name))) online.set(actor.name, status);
     }
-    return this.query('SELECT name, answer, revision FROM seats ORDER BY name').map(({ name, answer, revision }) => {
-      const seat = { name, connected: online.has(name), readiness: online.get(name), submitted: answer === null ? 0 : 1 };
+    return this.query('SELECT CAST(rowid AS TEXT) AS id, name, answer, revision FROM seats ORDER BY name').map(({ id, name, answer, revision }) => {
+      const seat = { id, name, connected: online.has(name), readiness: online.get(name), submitted: answer === null ? 0 : 1 };
       if (s.challengeProgress?.round === s.round) seat.progress = s.challengeProgress.students[name];
       if (answer && s.collective) seat.response = JSON.parse(answer);
       if (answer && s.exercise) {
@@ -189,7 +191,7 @@ export class Room {
       ...(s.settings && (actor.role !== 'projector' || !s.collective || s.mode === 'challenge' || s.mode === 'rhythm-craft') ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
     };
     if (actor.role !== 'student' && common.classMode) common.classMode.projectorDemo = s.projectorDemo ?? null;
-    if (actor.role === 'projector') return { ...common, projected: s.projected };
+    if (actor.role === 'projector') return { ...common, projected: s.projected, connected: this.onlineStudents().size };
     if (actor.role === 'teacher')
       return {
         ...common,
@@ -258,6 +260,12 @@ export class Room {
       if (action === 'create') return state.teacher === token ? json(true) : json('Code in use', 409);
       if (action === 'projector' && req.method === 'POST') return json(state.projector);
       let actor = this.identity(state, token);
+      // Also guard direct upgrades and legacy joins. Existing rooms gain this
+      // table on demand and erase it along with the room at expiry.
+      if (!actor && (action === 'join' || live)) {
+        this.query('CREATE TABLE IF NOT EXISTS retired (token TEXT PRIMARY KEY)');
+        if (this.query('SELECT 1 FROM retired WHERE token=?', token).length) return json('Seat released', 403);
+      }
       if (action === 'resume') return actor ? json(true) : json('Forbidden', 403);
       if (action === 'join' && req.method === 'POST') {
         // Older clients reserve a seat here. New clients register on the socket upgrade.
@@ -275,7 +283,7 @@ export class Room {
       this.ctx.acceptWebSocket(server);
       server.serializeAttachment(actor);
       server.send(JSON.stringify(this.view(state, actor)));
-      if (actor.role === 'student') this.broadcast(state, a => a.role === 'teacher');
+      if (actor.role === 'student') this.broadcast(state, a => a.role !== 'student');
       return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'room' } });
     } catch {
       return json('Invalid room request', 400);
@@ -293,8 +301,16 @@ export class Room {
         a = ws.deserializeAttachment();
       if (a.role === 'left') return;
       requireValue(s && Date.now() < s.expires);
-      if (a.role === 'student' && cmd.action === 'leaveClass') {
-        const name = a.name;
+      const removing = cmd.action === 'removeStudent';
+      if (removing || cmd.action === 'leaveClass') {
+        requireValue(removing ? a.role === 'teacher' && cmd.round === s.round && typeof cmd.id === 'string' : a.role === 'student');
+        const name = removing
+          ? this.query('SELECT name FROM seats WHERE CAST(rowid AS TEXT)=?', cmd.id)[0]?.name
+          : a.name;
+        if (!name) return; // Already gone, even if the nickname has been reassigned.
+        this.query('CREATE TABLE IF NOT EXISTS retired (token TEXT PRIMARY KEY)');
+        this.query('INSERT INTO retired SELECT token FROM seats WHERE name=?', name);
+        this.grades?.delete(name);
         leaveRelay(s, name, this.onlineStudents());
         if (s.challengeProgress) delete s.challengeProgress.students[name];
         if (s.preview?.name === name) s.preview = null;
@@ -310,7 +326,7 @@ export class Room {
           const actor = peer.deserializeAttachment();
           if (actor.role !== 'student' || actor.name !== name) continue;
           peer.serializeAttachment({ role: 'left' });
-          peer.close(4002, 'Left class');
+          peer.close(removing ? 4003 : 4002, 'Seat released');
         }
         this.broadcast(s, actor => !!s.relay || actor.role !== 'student');
         if (s.relay) await this.schedule(s);
@@ -610,7 +626,7 @@ export class Room {
   }
   onlineStudents() {
     return new Set(this.ctx.getWebSockets().filter(ws => ws.readyState === WebSocket.OPEN)
-      .map(ws => ws.deserializeAttachment().name));
+      .map(ws => ws.deserializeAttachment()).filter(actor => actor.role === 'student').map(actor => actor.name));
   }
   schedule(s) {
     return this.ctx.storage.setAlarm(Math.min(s.expires, (!s.paused && s.relay?.wake) || s.expires));
@@ -627,7 +643,7 @@ export class Room {
     ws.close(1000);
     if (ws.deserializeAttachment()?.role === 'student') {
       const state = this.load();
-      if (state) this.broadcast(state, a => a.role === 'teacher');
+      if (state) this.broadcast(state, a => a.role !== 'student');
     }
   }
 }

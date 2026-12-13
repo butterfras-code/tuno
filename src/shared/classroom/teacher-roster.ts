@@ -1,7 +1,24 @@
 import { button, el } from '../ui/components.ts';
-import type { View } from './connection.ts';
+import { confirmClassAction } from './dialog.ts';
+import { activeRoom, type View } from './connection.ts';
 
 type Seat = NonNullable<View['roster']>[number];
+export function addSeatRemoval(row: HTMLElement, seat: Seat) {
+  if (!seat.id) return; // Older Workers do not provide a removal handle.
+  const remove = button('Remove', async () => {
+    const room = activeRoom();
+    if (room?.role !== 'teacher' || !room.state) return;
+    const round = room.state.round;
+    if (await confirmClassAction('Remove ' + seat.name + '?',
+      'This clears their spot and current response. They can join again with the room code.', 'Remove')) {
+      room.send('removeStudent', { id: seat.id, round });
+    }
+  });
+  remove.setAttribute('aria-label', 'Remove ' + seat.name);
+  remove.classList.add('teacher-remove');
+  row.append(remove);
+}
+
 export function responseStatus(seat: Seat, state: View): 'correct' | 'review' | 'working' | 'offline' | 'received' | 'getting-ready' | 'ready' {
   if (seat.connected === false) return 'offline';
   if (!seat.submitted) return seat.readiness === 'loading' || seat.readiness === 'choosing-range' ? 'getting-ready' : seat.readiness === 'ready' ? 'ready' : 'working';

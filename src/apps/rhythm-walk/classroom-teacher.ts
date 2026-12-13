@@ -1,5 +1,5 @@
 import { names as brandNames } from '../../shared/brand/names.ts';
-import { teacherRosterFilters, responseStatus } from '../../shared/classroom/teacher-roster.ts';
+import { addSeatRemoval, teacherRosterFilters, responseStatus } from '../../shared/classroom/teacher-roster.ts';
 import { button, el, row } from '../../shared/ui/components.ts';
 import { confirmClassAction } from '../../shared/classroom/dialog.ts';
 import { participating } from '../../shared/classroom/connection.ts';
@@ -160,12 +160,22 @@ export function teacherScreen(
           : 'Rhythm');
     rhythm.hidden = state.displaying === 'rhythm';
     expected.hidden = state.open || state.displaying === 'expected';
+    const present = new Set(members.map(member => member.id ?? member.name));
+    for (const [key, item] of seats) {
+      if (present.has(key)) continue;
+      item.parentElement!.remove();
+      seats.delete(key);
+    }
     for (const member of members) {
-      let item = seats.get(member.name);
+      const key = member.id ?? member.name;
+      let item = seats.get(key);
       if (!item) {
         item = button('', () => actions.send('preview', { name: member.name }));
-        roster.append(item);
-        seats.set(member.name, item);
+        const row = el('div', 'teacher-response-row');
+        row.append(item);
+        addSeatRemoval(row, member);
+        roster.append(row);
+        seats.set(key, item);
       }
       const status = member.submitted ? (member.correct ? '✓ Correct' : '× Incorrect')
         : member.readiness === 'loading' ? 'Loading activity'
@@ -174,7 +184,7 @@ export function teacherScreen(
       item.textContent = member.name + ' · ' + (member.connected === false ?
         (member.submitted ? status + ' · ' : '') + 'Disconnected' : status);
       item.disabled = !member.submitted;
-      item.hidden = !filters.matches(member);
+      item.parentElement!.hidden = !filters.matches(member);
       item.className = 'control teacher-seat teacher-seat--' + responseStatus(member, state);
     }
   }

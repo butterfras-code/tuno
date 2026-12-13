@@ -114,8 +114,9 @@ try {
   assert.equal(new Set(names).size, 3);
   assert.deepEqual(
     Object.keys(await view(projector)).sort(),
-    ['classMode', 'role', 'now', 'exercise', 'round', 'open', 'deadline', 'projected'].sort(),
+    ['classMode', 'role', 'now', 'exercise', 'round', 'open', 'deadline', 'connected', 'projected'].sort(),
   );
+  await wait(projector, () => roomView.connected === 3);
   await reject(projector, { action: 'next' });
   const [a, b, c] = students;
   async function enter(p, value) {

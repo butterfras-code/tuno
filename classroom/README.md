@@ -16,6 +16,8 @@ On a separate display, open `/join`, enter the room code and choose **Projector*
 
 Open Uno234, choose the exercise to display, and select **Start a class room** below the exercise. Share the join link or have students select **Join room** in Uno234 and enter the six-character code. Use **Open projector** on the classroom display. Keep the host tab on the teacher’s screen.
 
+In **Live class**, teachers can select **Remove** beside a connected or offline nickname. Confirming clears that seat, its response and any preview or projection of that response. All connected tabs for the seat return to **Join class**. An offline tab does so when it reconnects. The student can enter the same code to join again. The projector shows a connected count in the lobby and join information without exposing the teacher roster.
+
 Students can choose **Leave Class** in the lobby or beside their class name and confirm to return to the launcher. This releases their seat across connected tabs, clears their current submission and draft, and removes them from a running relay. An active turn passes immediately. Rejoining with the room code creates a fresh seat. A dropped connection still keeps the seat for recovery.
 
 When every count box is filled, entering the last count moves focus to **Submit**. Press Left Arrow or select a box to revise. Submission still requires an explicit action.
@@ -69,6 +71,7 @@ node classroom/hot-dog-projector-browser-test.mjs
 node classroom/class-actions-test.mjs
 node classroom/refinement-test.mjs
 node classroom/leave-browser-test.mjs
+node classroom/roster-browser-test.mjs
 node classroom/hot-dog-browser-test.mjs
 node classroom/rhythm-craft-browser-test.mjs
 node classroom/teacher-ux-browser-test.mjs
@@ -100,6 +103,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `teacher-ux-browser-test.mjs` | Teaching intent, local/projector demos, permissions, pause, 24 seats and layouts | `screenshots/teacher-ux-<engine>/` |
 | `projector-lobby-browser-test.mjs` | Projector Appearance, room continuity, code clearance and all themes across 12 profiles | `dist/validation/projector-lobby-<engine>/` |
 | `teacher-clarity-browser-test.mjs` | Navigation, delayed range loading, launch readiness, reconnect and private preview | `screenshots/teacher-clarity-<engine>/` (or `TUNO_EVIDENCE_DIR`) |
+| `roster-browser-test.mjs` | Teacher removal, cancellation, shared tabs, offline recovery, stale credentials, projection privacy and rejoin | `dist/validation/class-roster/` |
 | `leave-browser-test.mjs` | Student exit, shared tabs, fresh rejoin, relay handoff and Uno234 Submit focus in Holiday Max | `dist/validation/class-leave/` |
 | `waiting-practice-browser-test.mjs` | Lobby range selection, private relay practice, network isolation, on-deck handoff and final three | `dist/validation/waiting-practice/` |
 | `doghouse-browser-test.mjs` | Eliminated students' local practice, reentry queue, reconnect and championship closure | `dist/validation/doghouse/` |
@@ -147,7 +151,7 @@ After resolving a failed deployment, rerun the workflow for the current branch t
 CLASSROOM_URL=https://beta.tuno.cc EXPECTED_REVISION="$(git rev-parse origin/dev)" node classroom/submission-smoke.mjs
 ```
 
-The Worker maps each six-character code to one named Durable Object. SQLite stores the validated exercise, round ID, deadline, role credentials, roster, accepted answers, random draw history and separate private/projected snapshots. Room mutations and role-filtered updates run on demand. The hibernatable sockets retain their role across eviction. Clients render the music and count down locally. Student edits stay in tab session storage until explicit submission. A matching round ID and submission revision protect accepted work against stale writes. A student registers at WebSocket upgrade. A returning browser reuses its room credential, including across tabs. The teacher’s joined count comes from distinct connected student identities. Round totals include connected students and any disconnected student whose answer was already accepted. Disconnected seats retain their names for reconnection. Projectors use a separate read-only credential and never occupy a seat.
+The Worker maps each six-character code to one named Durable Object. SQLite stores the validated exercise, round ID, deadline, role credentials, roster, accepted answers, random draw history and separate private/projected snapshots. Room mutations and role-filtered updates run on demand. The hibernatable sockets retain their role across eviction. Clients render the music and count down locally. Student edits stay in tab session storage until explicit submission. A matching round ID and submission revision protect accepted work against stale writes. A student registers at WebSocket upgrade. A returning browser reuses its room credential, including across tabs. The teacher’s joined count comes from distinct connected student identities. Round totals include connected students and any disconnected student whose answer was already accepted. Disconnected seats retain their names for reconnection. Released credentials are retired until room deletion. Only the teacher receives the non-secret seat IDs used for removal, so a stale confirmation cannot select a new seat with the same nickname. Projectors use a separate read-only credential and never occupy a seat.
 
 **Retention and limits.** Ending a room deletes the object's active storage and closes its sockets. An alarm does the same eight hours after creation, including for abandoned rooms. There is a 64-seat limit, a 150-connection limit and a 32 KiB limit for exercise creation and command frames. The score validator also limits exercises to four measures. Keep request-body, credential-header and socket-frame logging disabled. The Worker has no application logging and its configuration disables observability.
 

@@ -599,3 +599,25 @@ body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'
 @media (max-width: 40rem) {
   .class-relay[data-role=student] .doghouse .doghouse-chart { max-height: clamp(8rem, 40dvh - 8rem, 17rem); }
 }
+
+.teacher-response-row:not([hidden]), .class-round-results li:has(.teacher-remove) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+}
+.teacher-response-row .teacher-seat, .class-round-results li > span {
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.teacher-remove.control { min-height: 44px; margin-inline-start: auto; }
+.projector-lobby .projector-count {
+  position: absolute;
+  bottom: .6rem;
+  left: .6rem;
+  padding: .5rem;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
