@@ -28,8 +28,9 @@ test('seasonal defaults use local calendar boundaries and otherwise follow the d
 });
 test('saved choices migrate and previews never overwrite them',()=>{
   const saved=(id:string)=>({getItem:()=>id});
-  assert.equal(resolveStoredTheme(null),'sunny');
-  assert.equal(resolveStoredTheme(saved('unknown')),'sunny');
+  for (const storage of [null, saved('unknown'), saved('auto')]) {
+    assert.equal(resolveStoredTheme(storage),automaticTheme(new Date(),false));
+  }
   assert.equal(resolveStoredTheme(saved('default')),'sunny');
   assert.equal(resolveStoredTheme(saved('fireside')),'wonderland');
   for (const {id} of THEMES) assert.equal(resolveStoredTheme(saved(id)),id);

@@ -21,9 +21,10 @@ try {
   page.setDefaultTimeout(8000);
   await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
   await page.goto(origin);
-  assert.equal(await theme(page),'sunny');
+  assert.equal(await theme(page),'wonderland');
   const toggle = page.locator('.theme-toggle');
   await toggle.press('Enter');
+  assert(await page.locator('.appearance-picker input').isChecked(),'Automatic is enabled on first visit');
   const choices = page.locator('.appearance-picker [data-choice]');
   assert.deepEqual(await choices.allTextContents(),['Sunny Yard','Under the Shed','Uno’s Christmas Blanket','tUno Classic']);
   assert.equal(new Set(await choices.evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n,'::before').backgroundImage))).size,4);
@@ -51,6 +52,7 @@ try {
   await page.goto(origin);
   await toggle.click();
   await page.locator('.appearance-picker input').check();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('tuno.theme.v1')),null);
   assert.equal(await theme(page),'wonderland');
   await page.keyboard.press('Escape');
   await page.clock.setFixedTime(new Date('2027-01-06T12:00:00Z'));

@@ -6,9 +6,9 @@ type Listener = (theme: ThemeId) => void;
 const listeners = new Set<Listener>();
 const scheme = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-color-scheme: dark)') : undefined;
 const auto = () => automaticTheme(new Date(), scheme?.matches ?? false);
-let current: ThemeId = 'sunny';
+let current = auto();
 let initialized = false;
-let manual = true;
+let manual = false;
 
 function preference(value: string | null): ThemeId | null {
   if (isThemeId(value)) return value;
@@ -18,16 +18,11 @@ function preference(value: string | null): ThemeId | null {
   return null;
 }
 
-// No saved choice opens Sunny Yard. Following the device is an explicit preference.
-function stored(value: string | null): ThemeId | null {
-  return value === 'auto' ? null : preference(value) ?? 'sunny';
-}
-
 function chosen(storage?: Pick<Storage,'getItem'> | null, search = '') {
   const preview = preference(new URLSearchParams(search).get('theme'));
   if (preview) return preview;
-  try { return stored(storage?.getItem(THEME_STORAGE_KEY) ?? null); }
-  catch { return 'sunny'; }
+  try { return preference(storage?.getItem(THEME_STORAGE_KEY) ?? null); }
+  catch { return null; }
 }
 
 export function resolveStoredTheme(storage?: Pick<Storage,'getItem'> | null, search = ''): ThemeId {
@@ -56,7 +51,8 @@ export function setTheme(choice: ThemeId | null, persist = true) {
   apply(choice);
   if (persist && typeof window !== 'undefined') {
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, choice ?? 'auto');
+      if (choice) localStorage.setItem(THEME_STORAGE_KEY, choice);
+      else localStorage.removeItem(THEME_STORAGE_KEY);
     } catch { /* The selection still works for this page. */ }
   }
 }
@@ -78,7 +74,7 @@ export function initTheme(): ThemeId {
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('pageshow', refresh);
     window.addEventListener('storage', event => {
-      if (event.key === THEME_STORAGE_KEY || event.key === null) apply(stored(event.newValue));
+      if (event.key === THEME_STORAGE_KEY || event.key === null) apply(preference(event.newValue));
     });
   }
   return current;
