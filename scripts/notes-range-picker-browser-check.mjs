@@ -1,3 +1,4 @@
+import { checkMalletPicker } from './mallet-scenarios.mjs';
 import { checkAutoEvery } from "./notes-auto-every-scenarios.mjs";
 import { readNotesData } from './notes-storage-helpers.mjs';
 import assert from 'node:assert/strict';
@@ -11,6 +12,7 @@ const browser = await ({chromium,firefox})[process.env.TUNO_BROWSER || 'chromium
 const host = await hostBuild();
 const errors = [];
 try {
+  for (const theme of ['sunny','under','wonderland']) await checkMalletPicker(browser,host.url,theme);
   await checkAutoEvery(browser,host);
   for (const [width,height] of [[320,667],[375,667],[390,844],[1024,768],[1366,600]]) {
     const page = await browser.newPage({viewport:{width,height},hasTouch:true});

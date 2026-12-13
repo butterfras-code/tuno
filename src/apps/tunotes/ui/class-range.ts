@@ -1,14 +1,18 @@
 import { button, el } from '../../../shared/ui/components.ts';
-import { defaultPreset, instruments, findPresetSource, normalizePreset, type Preset } from '../domain/presets.ts';
+import { defaultPreset, catalogInstrumentId, instruments, findPresetSource, normalizePreset, type Preset } from '../domain/presets.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { captureRange, type RangeSelection } from '../sharing.ts';
 import { rangePicker } from './range-picker.ts';
 
-import { personalKey, personalRange } from '../persistence/class-range.ts';
+import { personalRange, rememberRange } from '../persistence/class-range.ts';
 export { personalRange };
+
 function savedInstrument() {
-  const known = localStorage.getItem('tunotes:input-instrument') ?? '';
-  return instruments.find((i) => i.id === (known === 'piano' ? 'keyboards' : known.replace(/-(3|4)$/, '')));
+  try {
+    const known = localStorage.getItem('tunotes:input-instrument') ?? '';
+    const id = known === 'piano' ? 'keyboards' : catalogInstrumentId(known.replace(/-(3|4)$/, ''));
+    return instruments.find(i => i.id === id);
+  } catch { return undefined; }
 }
 export function personalRangePicker(
   store: NotesStore,
@@ -17,7 +21,7 @@ export function personalRangePicker(
 ) {
   function use(preset: Preset, signature: boolean) {
     const range = captureRange(preset, false, signature);
-    localStorage.setItem(personalKey, JSON.stringify(range));
+    rememberRange(store, preset, signature);
     choose(range);
   }
   const picker = rangePicker(
@@ -34,6 +38,7 @@ export function personalRangePicker(
     },
     undefined,
     false,
+    { recent: true },
   );
   picker.trigger.hidden = true;
   return {

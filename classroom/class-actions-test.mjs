@@ -4,6 +4,8 @@ import { mkdir } from 'node:fs/promises';
 import { chromium } from '../scripts/test-browsers.mjs';
 import { viewportProfiles, primaryViewports } from '../scripts/viewport-profiles.mjs';
 import { presets } from '../src/apps/tunotes/domain/presets.ts';
+import { openData } from '../scripts/notes-setup-helpers.mjs';
+import { waitNotesSaved } from '../scripts/notes-storage-helpers.mjs';
 import { captureRange } from '../src/apps/tunotes/sharing.ts';
 const base = process.env.CLASSROOM_URL ?? 'http://localhost:8787';
 const output = new URL('../screenshots/class-actions/', import.meta.url);
@@ -81,6 +83,17 @@ try {
   const [teacher, projector, a, b, c] = await Promise.all(
     [undefined, undefined, ...ranges, undefined].map(seat),
   );
+  // B has a saved trumpet profile and a different guest choice on the same device.
+  await b.goto(base + '/notes/');
+  await openData(b);
+  await btn(b, 'Add profile').click();
+  await b.locator('#profile-preset').click();
+  const profilePicker = b.locator('.preset-dialog:visible');
+  await btn(profilePicker, 'Band').click();
+  await btn(profilePicker, 'B♭ Trumpet').click();
+  await profilePicker.locator('[data-preset-id="trumpet-bb-starter"]').click();
+  await waitNotesSaved(b);
+  await b.evaluate(guest => localStorage.setItem('tunotes:class-personal-range', JSON.stringify(guest)), ranges[0]);
   await teacher.goto(base);
   await btn(teacher, 'Start class').click();
   const join = await teacher.locator('.suite-menu-body a').getAttribute('href');
@@ -252,7 +265,8 @@ try {
   await btn(teacher, 'Challenge').click();
   assert.equal(await teacher.getByLabel('Note range on student devices').inputValue(), 'assigned');
   await send();
-  await a.locator('.notes-workspace-header').filter({ hasText: 'Teacher’s range · Bass — Lines' }).waitFor();
+  for (const p of [a, b])
+    await p.locator('.notes-workspace-header').filter({ hasText: 'Teacher’s range · Bass — Lines' }).waitFor();
   await start();
   await a.locator('.class-note-round').filter({ hasText: 'Teacher’s range · Bass — Lines' }).waitFor();
   await btn(teacher, 'Change exercise').click();
@@ -261,6 +275,7 @@ try {
   for (const [index, p] of [a, b].entries())
     await p.locator('.notes-workspace-header').filter({ hasText: ranges[index].source.name }).waitFor();
   await btn(teacher, 'Change exercise').click();
+  assert.deepEqual(await b.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range'))), ranges[0]);
   await btn(teacher, 'Goal').click();
   await teacher.getByLabel('Correct notes', {exact:true}).fill('2');
   await start();

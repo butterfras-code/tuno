@@ -1,32 +1,115 @@
-import { defaultPreset, findPresetSource, normalizePreset, type Preset } from '../domain/presets.ts';
-import { captureRange, validateRange, type RangeSelection } from '../sharing.ts';
+import { canonical } from '../../../shared/canonical.ts';
+import { defaultPreset, findPresetSource, normalizePreset, presets, type Preset } from '../domain/presets.ts';
+import { captureRange, portableSource, validateRange, type RangeSelection } from '../sharing.ts';
 import type { NotesStore } from './store.ts';
 
+// Keep the existing classroom snapshot readable by previously installed clients.
 export const personalKey = 'tunotes:class-personal-range';
-export function personalRange(store: NotesStore): RangeSelection | undefined {
+// Local identity stays out of the portable range, classroom messages and shared links.
+const localIdKey = 'tunotes:class-personal-preset-id';
+const recentKey = 'tunotes:instrument-ranges:v1';
+const yardKey = 'tunotes:yard-guard-settings';
+
+export function recentRanges(): Preset[] {
   try {
-    const saved = localStorage.getItem(personalKey);
-    if (saved) return validateRange(JSON.parse(saved));
-  } catch {
-    /* Fall through to the current solo selection. */
+    const ids: unknown = JSON.parse(localStorage.getItem(recentKey) ?? '[]');
+    if (!Array.isArray(ids)) return [];
+    return presets.filter(p => p.instrument && ids.includes(p.id))
+      .sort((a,b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  } catch { return []; }
+}
+
+export function rememberRange(store: NotesStore, preset: Preset, signature: boolean) {
+  if (store.profile()) return;
+  try {
+    const range = captureRange(preset, false, signature);
+    const recent = recentRanges().filter(p => p.instrument !== preset.instrument);
+    if (preset.instrument) recent.unshift(preset);
+    localStorage.removeItem(localIdKey);
+    localStorage.setItem(personalKey, JSON.stringify(range));
+    if (range.source.id === 'custom-shared') localStorage.setItem(localIdKey, preset.id);
+    localStorage.setItem(recentKey, JSON.stringify(recent.map(p => p.id)));
+  } catch { /* Storage and ranges compatible with only one game stay optional. */ }
+}
+
+interface PersonalChoice {
+  range: RangeSelection;
+  localId?: string;
+  explicit: boolean;
+}
+
+export function personalChoice(store: NotesStore): PersonalChoice | undefined {
+  const profile = store.profile();
+  if (!profile) {
+    try {
+      const saved = localStorage.getItem(personalKey);
+      if (saved) return {
+        range: validateRange(JSON.parse(saved)),
+        localId: localStorage.getItem(localIdKey) ?? undefined,
+        explicit: true,
+      };
+    } catch { /* Fall through to a local selection. */ }
   }
   let yard: { presetId?: string; customSource?: Preset } = {};
-  try {
-    yard = JSON.parse(localStorage.getItem('tunotes:yard-guard-settings') ?? '{}') ?? {};
-  } catch {
-    /* Ignore invalid saved settings. */
+  if (!profile) {
+    try { yard = JSON.parse(localStorage.getItem(yardKey) ?? '{}') ?? {}; }
+    catch { /* Invalid legacy settings. */ }
   }
-  for (const id of [store.data.configuration.presetId, store.profile()?.defaultPresetId, yard.presetId]) {
-    const preset =
-      findPresetSource(id, store.data.customPresets, 'catalog') ??
+  const ids = profile ? [profile.defaultPresetId] : [store.data.configuration.presetId, yard.presetId];
+  for (const id of ids) {
+    if (!id || (!profile && id === defaultPreset.id && id !== yard.presetId)) continue;
+    const preset = findPresetSource(id, store.data.customPresets, 'catalog') ??
       (id === yard.presetId ? yard.customSource : undefined);
-    const chosen = id !== defaultPreset.id || id === yard.presetId || id === store.profile()?.defaultPresetId;
-    if (preset && chosen) {
-      try {
-        return captureRange(normalizePreset(preset), false, !!store.data.configuration.showKeySignature);
-      } catch {
-        /* A stale saved range can be replaced in the picker. */
-      }
-    }
+    if (preset) try {
+      const range = captureRange(normalizePreset(preset), false, !!store.data.configuration.showKeySignature);
+      return {range, localId:id, explicit:false};
+    } catch { /* Skip a stale range. */ }
   }
+}
+
+export function personalRange(store: NotesStore): RangeSelection | undefined {
+  return personalChoice(store)?.range;
+}
+
+export function restoredPreset(store: NotesStore, {range, localId}: PersonalChoice) {
+  if (range.source.id !== 'custom-shared') return normalizePreset(range.source);
+  // Never redirect progress to a different preset if the original was edited or removed.
+  const definition = JSON.stringify(canonical(range.source));
+  let match: Preset | undefined;
+  for (const source of store.data.customPresets) {
+    if (localId !== undefined && source.id !== localId) continue;
+    try {
+      const preset = normalizePreset(source);
+      if (JSON.stringify(canonical(portableSource(preset))) !== definition) continue;
+      if (match) { match = undefined; break; } // A legacy snapshot must have exactly one match.
+      match = preset;
+    } catch { /* Legacy spelling. */ }
+  }
+  return match ?? normalizePreset({...range.source, id: 'custom-current'});
+}
+
+export function clearNoteChoices() {
+  for (const key of [personalKey, localIdKey, recentKey, 'tunotes:input-method', 'tunotes:input-instrument', 'tunotes:do-system', 'tunotes:mic-transposition'])
+    localStorage.removeItem(key);
+  const yard = localStorage.getItem(yardKey);
+  if (yard) {
+    let settings;
+    try { settings = JSON.parse(yard); } catch { /* Discard malformed setup. */ }
+    if (settings && typeof settings === 'object') {
+      delete settings.presetId;
+      delete settings.customSource;
+      localStorage.setItem(yardKey, JSON.stringify(settings));
+    } else localStorage.removeItem(yardKey);
+  }
+}
+
+export async function forgetNotes(store: NotesStore) {
+  clearNoteChoices();
+  store.update(data => {
+    data.configuration.presetId = defaultPreset.id;
+    data.configuration.showKeySignature = false;
+    data.configuration.remember = false;
+    data.configuration.profileId = null;
+  });
+  await store.flush();
 }

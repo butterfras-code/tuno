@@ -53,9 +53,21 @@ try {
   await btn(teacher,'Start class').click();
   const join = await teacher.locator('.suite-menu-body a').getAttribute('href');
   const students = [];
-  for(let i=0;i<5;i++) { const p=await page('clarinet'); students.push(p); await p.goto(join); }
+  for (let i=0;i<5;i++) {
+    const p = await page(i === 3 ? undefined : 'clarinet');
+    if (i === 3) await p.addInitScript(() => localStorage.setItem('tunotes:input-instrument','Xylophone'));
+    students.push(p);
+    await p.goto(join);
+  }
   const [first, next, reader, fourth, last] = students;
   await mkdir(output,{recursive:true});
+  await fourth.getByRole('link',{name:'Practice notes while you wait'}).click();
+  await fourth.getByRole('heading',{name:'Mallet Percussion presets'}).waitFor();
+  await fourth.locator('[data-preset-id="keyboards-one-octave"]').click();
+  await fourth.locator('.practice-view[data-screen=playing]').waitFor();
+  const saved = await fourth.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')));
+  assert.equal(saved.source.id,'keyboards-one-octave');
+  assert.equal(saved.source.instrument,'keyboards');
   await reader.locator('.lobby-practice p').filter({hasText:/Clarinet/}).waitFor();
   for (const profile of primaryViewports) {
     await reader.setViewportSize(profile.viewport);

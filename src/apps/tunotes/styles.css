@@ -1818,6 +1818,10 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   .class-note-round .answer { min-width: 0; padding-inline: 0; grid-column: var(--answer-compact-column) !important; }
 }
 
+.range-shortcuts:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; max-height: 24dvh; overflow: auto; }
+.range-shortcuts .control { min-height: 44px; white-space: normal; }
+.range-shortcuts .forget-notes { margin-inline-start: auto; background: transparent; border-color: transparent; text-decoration: underline; }
+
 /* Reserve answer rows first. Only one player reads this stage at a time. */
 #home .multiplayer-round--turns .multiplayer-seat { container-type:size }
 @container (min-height: 545px) and (min-width: 320px) {

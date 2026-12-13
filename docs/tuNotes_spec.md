@@ -76,7 +76,7 @@ Original Stage 2 Custom controls (superseded by [Preset picker and graphical con
 
 Clef catalog, for each clef: staff Lines (0,2,4,6,8), staff Spaces (1,3,5,7), staff Both (0…8); plus 1 or 2 ledger lines above/below/both and 4 above-only/below-only. Expansion envelopes include all positions from the staff through the last named ledger line, inclusively: +1 above ends at 10, +2 below starts at -4, +4 above ends at 16. Default key C and key-only. Clef adaptation may expand one eligible position at a time within -8…16; Lines/Spaces filters continue to apply. No implicit accidentals or key changes through adaptation.
 
-The teacher-approved Starter catalog follows. Its historical proposed expansion column is superseded by the instrument-specific revision below. These are limited reading exercises, **not certified beginner curricula or full playable ranges**. Retain “Starter” labels. All use key-only, both lines and spaces; adaptive expansion keeps the selected level's key. Teacher-reviewed written Starter keys (2026-09-27) are F for flute, oboe and bassoon; G for alto saxophone; C for clarinet, trumpet, horn and keyboards; and B♭ for bass-clef brass. Bounds constrain adaptive growth.
+The teacher-approved Starter catalog follows. Its historical proposed expansion column is superseded by the instrument-specific revision below. These are limited reading exercises, **not certified beginner curricula or full playable ranges**. Retain “Starter” labels. All use key-only, both lines and spaces; adaptive expansion keeps the selected level's key. Teacher-reviewed written Starter keys (2026-09-27) are F for flute, oboe and bassoon; G for alto saxophone; C for clarinet, trumpet, horn and mallet percussion; and B♭ for bass-clef brass. Bounds constrain adaptive growth.
 
 | Instrument/preset | Clef | Starting written range | Expansion bounds | Concert → written semitones |
 | --- | --- | --- | --- | --- |
@@ -90,7 +90,7 @@ The teacher-approved Starter catalog follows. Its historical proposed expansion 
 | Trombone | Bass | B♭2–F3 | E2–B♭3 | 0 |
 | Euphonium (bass clef) | Bass | B♭2–F3 | E2–B♭3 | 0 |
 | Tuba (bass clef) | Bass | B♭1–F2 | E1–B♭2 | 0 |
-| Keyboards | Treble | C4–G4 | C4–G4 | 0 |
+| Mallet Percussion | Treble | C4–G4 | C4–G4 | 0 |
 
 Table bounds indicate inclusive staff positions; the original catalog normalized source boundaries to natural letter/octave strings and derived accidentals from the key. Thus trombone originally started at source position B2 with key Bb, producing B♭2, C3, D3, E♭3, F3. The current catalog spells B♭2 explicitly. The teacher confirmed the starting keys/ranges above on 2026-09-27: clarinet/trumpet sound B♭3–F4, alto saxophone sounds B♭3–F4, and horn sounds F3–C4. The original expansion proposals were superseded; use the instrument-specific bounds below. Instrument metadata must resolve transposition with octave (e.g. +14 for a later tenor-sax profile), not infer it from an ambiguous `Bb` string. Euphonium treble-clef convention is a separate future preset. Do not reuse the initial illustrative clarinet E3–C6 as an endorsed beginner range.
 
@@ -103,7 +103,7 @@ The band director replaced the original Phase 3 formula with explicit written ra
 | Flute | F4–F5 | C4–F5 | C4–C6 | B3–C7 |
 | Oboe | F4–F5 | B♭3–F5 | C4–C6 | B♭3–A6 |
 | Bassoon | F2–F3 | F2–C4 | F2–F4 | B♭1–B♭4 |
-| Keyboards | C4–C5 | C4–G5 | C4–C6 | C3–C6 |
+| Mallet Percussion | C4–C5 | C4–G5 | C4–C6 | C3–C6 |
 | B♭ clarinet | F3–F4 | F3–C5 | F3–F5 | E3–G6 |
 | Alto saxophone | G4–G5 | C4–G5 | C4–C6 | B♭3–F6 |
 | B♭ trumpet | C4–C5 | G3–C5 | G3–G5 | F♯3–C6 |
@@ -112,6 +112,14 @@ The band director replaced the original Phase 3 formula with explicit written ra
 | Tuba | B♭1–B♭2 | F1–B♭2 | F1–F3 | E1–B♭3 |
 
 The catalog records these values in `src/apps/tunotes/domain/presets.ts`. It spells altered endpoints explicitly (for example, `Bb2` or `F#3`), independently of the exercise key. All named clarinet and horn levels use F major; the 2 octave alto saxophone level uses C major. Other keys remain as in the Starter catalog. A level may use `key: null` for no key signature and `accidentals: 'both'` for chromatic spellings. Level IDs remain unique within each instrument. Range authorization does not constitute engraving or physical-device acceptance.
+
+### Mallet Percussion
+
+Students who play bells, xylophone or another mallet instrument choose **Band → Mallet Percussion**. The xylophone tile opens Big 5 and the three octave ranges above. All four use treble clef and concert pitch. Both note pickers use the Band catalog in [presets.ts](../src/apps/tunotes/domain/presets.ts).
+
+The catalog keeps the instrument ID `keyboards` and the original `keyboards-*` preset IDs so saved progress, scores and assignments retain their keys. Older Keyboards and Xylophone selections resolve to this family. Custom titles and the piano input controls are independent of the family label.
+
+See the [Chromebook](validation/mallet-percussion/chromebook.png) and [compact phone](validation/mallet-percussion/compact-phone.png) layouts.
 
 ### String instrument presets (2026-10-24)
 
@@ -250,6 +258,12 @@ Use absolute monotonic deadlines in time mode and a musical timeline in beat mod
 Current persistence uses IndexedDB transactions and schema-7 JSON backups; the [writer ownership architecture](architecture.md#tunotes-writer-ownership) and [storage validation](validation/tunotes-storage.md) supersede the original snapshot-write mechanics below. CSV analysis export is deferred beyond the first complete release by the product decision of 2026-11-25. It remains future scope, not a first-release acceptance gate. JSON backup/restore is implemented and serves a separate purpose; it does not provide CSV analysis export.
 
 No account or saved name is necessary. Guest sessions are memory-only by default; users opt into Remember progress and choose/create local profiles. Names: 1–40 trimmed characters, rendered as text; fallback Player 1 etc. Config preferences may save independently of progress. Explain: “Progress is saved on this device. Clearing browser or site data may erase it. Export a backup if you want to keep it.” File moves/renames and browser differences can change storage context; the HTML file does not contain saved progress.
+
+**Which range opens**
+
+1. A teacher-assigned range or shared activity controls that activity only. When a class uses personal ranges, the usual profile and guest rules apply.
+2. With Remember progress on and a saved profile selected, switching profiles or reloading opens that profile’s default preset. Choosing a different range for practice does not edit the profile default or replace the guest choice. Change the default under Options → Profiles and backups.
+3. With no active profile, an explicit guest choice enables Continue and Change notes. Returning to guest mode restores that choice. Forget my note choices clears the device shortcuts and input choice and returns to guest mode. Saved profiles, named presets and their progress remain available.
 
 Use the tuNotes-only `tunotes-progress` IndexedDB database, never overwrite tUno preferences. Store profiles separately and apply saves in short transactions so multiple tabs can save safely. Automatically migrate the legacy `tunotes:data:v1` snapshot once. Replacement is one atomic transaction; failures retain saved data and exportable memory. JSON backups remain schema 7. See [the storage contract](architecture.md#tunotes-writer-ownership). Phase 4 uses snapshot schema version 4, with validated Challenge rule/outcome records and activity-isolated observations/results. Schema 0–3 snapshots migrate on a validated copy, retaining Practice history. Phase 3 introduced snapshot schema version 3, retaining the existing storage key and graphical editor version 2. Schema 0/1/2 snapshots migrate on a validated copy. Schema 3 adds optional per-profile adaptive/preview preferences, algorithm-versioned expansion state and result preview exposure; absent exposure remains unknown. Graphical configuration introduced schema version 2. Version 1 settings and history migrate without discarding ledger limits; opening an older Custom preset in the editor converts its effective clipped pool extent into graphical endpoints. New custom definitions carry editorVersion 2, endpoint clefs, available clefs and independent modifiers. Existing comparison fingerprints remain valid; new fingerprints append versioned clef/modifier identity. The original Stage 2 used schema version 1; the explicitly supported version 0 backup shape has identical records but no configuration, migrated to Guest/default setup on a copy. No other legacy format is inferred. Initial JSON store has schemaVersion, appId, profiles (IDs/names), custom presets, configuration, versioned adaptive summaries, and recent results. Cap at 32 profiles, 100 summaries per profile, and 10 outcomes per tracked pitch; do not retain unlimited event logs. Keep at most 128 preset-context records per profile, pruning least-recently-used records. Custom presets are capped at 100. If the complete compact snapshot exceeds 5 MiB, prune oldest observation contexts across profiles, then oldest results if necessary, so exported backups remain importable. Practice keeps only the latest 100 raw in-session observations plus aggregate totals and first-20 correct counts. Keep answers in memory. Save results and learning together at Finish; checkpoint partial results after 20 answers or 30 seconds with unsaved answers, and at safe lifecycle boundaries without relying on unload. Final results replace their partial checkpoints without double counting. Generation checks prevent stale rounds from restoring imported or deleted data. Storage denial/quota/corrupt content switches to usable in-memory mode with an unobtrusive explanation and export still available.
 

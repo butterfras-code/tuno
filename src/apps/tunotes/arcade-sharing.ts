@@ -2,7 +2,7 @@ import { names as brandNames } from '../../shared/brand/names.ts';
 import { arcadeActivities } from '../../shared/classroom/activities.ts';
 import { bool, choice, list, number, record, text, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { pitchLabel } from './domain/notation.ts';
-import { selectedPitches, instruments, vocalRanges, type Preset, type PresetSource } from './domain/presets.ts';
+import { selectedPitches, catalogInstrumentId, instruments, vocalRanges, type Preset, type PresetSource } from './domain/presets.ts';
 import { speedPresets } from './engine/hot-dog.ts';
 import { microphoneTranspositions } from './engine/microphone.ts';
 import { MAX_PLAYERS } from './engine/multiplayer.ts';
@@ -57,7 +57,8 @@ export const relayAdapter: ActivityAdapter<RelaySettings> = {
     const players = number(raw.players,2,MAX_PLAYERS);
     const seats = list(raw.seats,MAX_PLAYERS).map(value => {
       const {instrument,...notes} = record(value,['instrument','source','notes','input']);
-      return {...validateGameNotes(notes), instrument:choice(instrument,['', ...instruments.map(i => i.id), ...vocalRanges.map(v => 'vocal-' + v.name.toLowerCase())])};
+      const id = typeof instrument === 'string' ? catalogInstrumentId(instrument) : instrument;
+      return {...validateGameNotes(notes), instrument:choice(id,['', ...instruments.map(i => i.id), ...vocalRanges.map(v => 'vocal-' + v.name.toLowerCase())])};
     });
     if (seats.length !== 1 && seats.length !== players) throw new Error('Choose notes for every player.');
     const speed = choice(raw.speed,[...Object.keys(speedPresets) as (keyof typeof speedPresets)[],'Custom'] as const);

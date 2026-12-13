@@ -5,7 +5,7 @@ import { gameNotes, type RelaySettings } from '../arcade-sharing.ts';
 import { resolveSharedPreset } from '../sharing.ts';
 import { button, el, field, numberInput, segmentedOption, select } from '../../../shared/ui/components.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
-import { selectedPitches, playablePreset, defaultPreset, instruments, instrumentPresets, normalizePreset } from '../domain/presets.ts';
+import { selectedPitches, playablePreset, defaultPreset, catalogInstrumentId, instruments, instrumentPresets, normalizePreset } from '../domain/presets.ts';
 import { MAX_PLAYERS } from '../engine/multiplayer.ts';
 import { relayPresetRules, relayRoster, speedPresets, type RelayRules } from '../engine/hot-dog.ts';
 import type { NotesStore } from '../persistence/store.ts';
@@ -99,7 +99,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
         const value = saved.slots?.[i];
         if (value && typeof value.name === 'string' && typeof value.input === 'string') {
           seat.preset = normalizePreset(value.preset, { legacySpellings: true });
-          seat.instrument = instruments.find(i => i.id === value.instrument)?.id ?? seat.preset.instrument ?? '';
+          seat.instrument = instruments.find(i => i.id === catalogInstrumentId(value.instrument))?.id ?? seat.preset.instrument ?? '';
           seat.input = value.input; seat.name = value.name;
         }
       });

@@ -1,8 +1,9 @@
+import { recentRanges } from '../persistence/class-range.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { ensembleIcons, instrumentIcon, voiceIcon } from './catalog-icons.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { control, titleCase } from './preset-picker.ts';
-import { clefs, instruments, presets, vocalRanges, stringInstruments, normalizePreset } from '../domain/presets.ts';
+import { clefs, bandInstruments, instruments, presets, vocalRanges, stringInstruments, normalizePreset } from '../domain/presets.ts';
 import type { Clef } from '../domain/notation.ts';
 import { renderStaff, renderRangeStaff } from './staff.ts';
 import { C_MAJOR, parsePitch, diatonic, chromatic } from '../domain/notation.ts';
@@ -16,7 +17,6 @@ import bassoonIcon from '../../../assets/icons/bassoon.svg';
 import clarinetIcon from '../../../assets/icons/clarinet.svg';
 import fluteIcon from '../../../assets/icons/flute.svg';
 import hornIcon from '../../../assets/icons/french-horn.svg';
-import keyboardIcon from '../../../assets/icons/keyboard.svg';
 import saxophoneIcon from '../../../assets/icons/saxophone.svg';
 import tromboneIcon from '../../../assets/icons/trombone.svg';
 import tubaIcon from '../../../assets/icons/tuba.svg';
@@ -24,16 +24,16 @@ import xylophoneIcon from '../../../assets/icons/xylophone.svg';
 import oboeIcon from '../../../assets/icons/oboe.svg';
 import euphoniumIcon from '../../../assets/icons/euphonium.svg';
 
-const instrumentIcons: Readonly<Record<string,string>> = {
-  Flute: fluteIcon, Oboe: oboeIcon, Bassoon: bassoonIcon, Keyboards: keyboardIcon,
-  'B♭ Clarinet': clarinetIcon, 'Alto saxophone': saxophoneIcon, 'B♭ Trumpet': trumpetIcon,
-  'F Horn': hornIcon, Trombone: tromboneIcon, 'Tuba (bass clef)': tubaIcon, 'Euphonium (bass clef)': euphoniumIcon,
-  Violin: violinIcon, Viola: violinIcon, Cello: celloIcon, 'Double bass': celloIcon, Xylophone: xylophoneIcon,
+const instrumentIcons: Readonly<Record<typeof instruments[number]['id'],string>> = {
+  flute: fluteIcon, oboe: oboeIcon, bassoon: bassoonIcon, keyboards: xylophoneIcon,
+  'clarinet-bb': clarinetIcon, 'alto-sax': saxophoneIcon, 'trumpet-bb': trumpetIcon,
+  'horn-f': hornIcon, trombone: tromboneIcon, tuba: tubaIcon, euphonium: euphoniumIcon,
+  violin: violinIcon, viola: violinIcon, cello: celloIcon, 'double-bass': celloIcon,
 };
 export type CopyPlayers = () => readonly { id: string; name: string; preset: PresetSource }[];
 
 /** Guided visual range and exercise chooser. */
-export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true) {
+export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true, preferences?: { recent: true; forget?: () => Promise<void> }) {
   let screen: 'home' | 'Clef' | 'Instrument' | 'Custom' | 'Presets' | 'Adaptive' | 'Players' | 'Vocal' = 'home';
   let instrumentOnly = false;
   let contextName: string | undefined;
@@ -143,7 +143,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   const ensembles = el('div','range-picker-ensembles'); ensembles.setAttribute('role','group'); ensembles.setAttribute('aria-label','Instrument group');
   const instrumentChoices = el('div','range-picker-choices range-picker-instruments');
   const stringIds = new Set<string>(stringInstruments.map(instrument => instrument.id));
-  const catalogs = { Band: [...instruments.filter(instrument => !stringIds.has(instrument.id)).map(instrument => instrument.name),'Xylophone'], Orchestra: stringInstruments.map(instrument => instrument.name) };
+  const catalogs = { Band: bandInstruments, Orchestra: stringInstruments };
   let ensemble: keyof typeof catalogs = 'Band';
   const ensembleButtons = (['Band','Orchestra'] as const).map(name => {
     const button = control(name,() => { ensemble = name; renderInstruments(); });
@@ -152,14 +152,13 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   function renderInstruments() {
     ensembleButtons.forEach(button => button.setAttribute('aria-pressed',String(button.textContent === ensemble)));
     instrumentChoices.replaceChildren();
-    for (const name of catalogs[ensemble]) {
+    for (const instrument of catalogs[ensemble]) {
       const tile = control('',() => {
-        myPresets = false; selectedInstrument = { id: instruments.find(instrument => instrument.name === name)?.id ?? name, name };
+        myPresets = false; selectedInstrument = instrument;
         renderPresets(); show('Presets');
       });
       tile.classList.add('range-picker-choice');
-      const asset = instrumentIcons[name]; if (asset) tile.append(instrumentIcon(asset));
-      tile.append(el('span','',name)); instrumentChoices.append(tile);
+      tile.append(instrumentIcon(instrumentIcons[instrument.id]), el('span','',instrument.name)); instrumentChoices.append(tile);
     }
   }
   renderInstruments(); instrumentPanel.append(ensembles,instrumentChoices);
@@ -196,9 +195,40 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   const vocalChoice = control('',() => show('Vocal'));
   vocalChoice.classList.add('range-picker-choice');
   vocalChoice.append(instrumentIcon(ensembleIcons.Vocal),el('strong','','Vocal'));
+  const shortcuts = el('div','range-shortcuts');
+  function showShortcuts() {
+    shortcuts.replaceChildren();
+    if (!preferences) return;
+    const ranges = recentRanges().filter(p => p.id !== custom.current().id);
+    if (screen === 'home' || (instrumentOnly && screen === 'Instrument')) {
+      for (const preset of ranges) {
+        const use = control('Use ' + preset.name, () => {
+          selectPreset(preset.id, false, preset.instrument?.startsWith('vocal-') || showSignature);
+          dialog.close();
+        });
+        shortcuts.append(use);
+      }
+    }
+    const forget = preferences.forget;
+    if (screen === 'home' && forget) {
+      const clear = control('Forget my note choices', () => {
+        const cancel = control('Cancel', () => { showShortcuts(); heading.focus(); });
+        const confirm = control('Forget choices', async () => {
+          confirm.disabled = true;
+          try { await forget(); location.reload(); }
+          catch { shortcuts.replaceChildren(el('p','','Could not clear this browser’s saved choices.')); }
+        });
+        shortcuts.replaceChildren(el('p','','Reset ranges and input on this device? Saved profiles, scores and custom presets stay.'), cancel, confirm);
+        cancel.focus();
+      });
+      clear.classList.add('forget-notes');
+      shortcuts.append(clear);
+    }
+  }
   const panels = { home, Vocal: voices, Clef: clefPanel, Instrument: instrumentPanel, Custom: customPanel, Presets: presetPanel, Adaptive: adaptivePanel, Players: playerPanel };
   function show(nextScreen: keyof typeof panels, focus = true) {
     screen = nextScreen;
+    showShortcuts();
     lobbyVocal.hidden = !instrumentOnly;
     dialog.dataset.screen = screen;
     for (const [name,panel] of Object.entries(panels)) panel.hidden = name !== screen;
@@ -260,7 +290,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     badge.append(tile.firstElementChild!);
     tile.prepend(badge);
   }
-  dialog.append(header,stepHeading,home,voices,clefPanel,instrumentPanel,customPanel,presetPanel,adaptivePanel,playerPanel); show('home',false);
+  dialog.append(header,stepHeading,shortcuts,home,voices,clefPanel,instrumentPanel,customPanel,presetPanel,adaptivePanel,playerPanel); show('home',false);
   function position() {
     const scale = dialog.getBoundingClientRect().width / dialog.offsetWidth || 1;
     if (window.matchMedia('(max-width: 600px)').matches) {
