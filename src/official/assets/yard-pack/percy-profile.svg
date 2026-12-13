@@ -1,0 +1,125 @@
+<svg width="300" height="300" viewBox="0 0 300 300" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" role="img">
+  <title>Percy in profile, seated</title>
+  <ellipse id="contact" cx="152" cy="273" rx="106" ry="11" fill="#492b22" opacity=".13" />
+  <g id="sitting" transform="translate(150 0) scale(1.12 1) translate(-150 0)">
+    <g id="tail" data-pivot="210 247">
+      <path fill="#35343e" d="M203 241C231 270 254 247 275 257Q271 259 263 265C238 279 208 270 198 260Z" stroke="#1c151c" stroke-width="3.4" />
+      <g class="shading">
+        <path fill="#25232e" d="M213 260Q241 270 263 255Q246 275 213 264" />
+      </g>
+    </g>
+    <g id="far-haunch" data-pivot="152 220">
+      <path fill="#292832" d="M144 197Q136 231 156 249Q121 250 128 265H205L213 222Z" stroke="#1c151c" stroke-width="3.4" />
+    </g>
+    <g id="chest-and-back">
+      <path fill="#35343e" d="M111 107C113 146 79 148 96 205Q114 239 172 250L228 251C245 211 196 176 178 103Z" stroke="#1c151c" stroke-width="3.4" />
+      <g class="shading">
+        <path fill="#25232e" d="M107 145Q136 164 179 129Q158 184 101 199Q119 169 107 145Z" />
+      </g>
+    </g>
+    <g id="near-haunch" data-pivot="198 219">
+      <path fill="#35343e" d="M178 201C209 179 254 217 228 251Q222 266 198 270L151 270C137 258 157 252 178 252C155 243 156 214 178 201Z" stroke="#1c151c" stroke-width="3.4" />
+      <g class="shading">
+        <path fill="#54535f" d="M172 214Q191 182 219 209Q196 198 172 220Z" />
+      </g>
+      <g class="shading">
+        <path fill="#25232e" d="M183 251Q206 255 224 231Q218 258 175 259Z" />
+      </g>
+      <path fill="none" stroke="#1c151c" stroke-width="2" d="M157 269Q154 263 161 260M167 269Q163 263 171 260" />
+    </g>
+    <g id="equipment" transform="translate(-5 0)">
+      <path fill="#ee7928" d="M108 123Q144 147 185 118L189 136Q145 165 105 139Z" stroke="#1c151c" stroke-width="3" />
+      <g class="shading">
+        <path fill="#ffd38b" d="M110 131Q129 141 151 138Q137 143 110 135" />
+      </g>
+    </g>
+    <g id="forelegs">
+      <g id="far-foreleg" transform="translate(101 272) scale(1.12 1)" data-pivot="0 -107">
+        <path fill="#292832" d="M-17 -101C-23 -79 -11 -49 -15 -25C-32 -17 -30 -1 -19 -2Q-10 3 1 -1Q19 0 16 -16C8 -53 26 -83 18 -111Q-3 -139 -17 -101Z" />
+        <path fill="none" stroke="#1c151c" stroke-width="3.2" d="M-17 -101C-23 -79 -11 -49 -15 -25C-32 -17 -30 -1 -19 -2Q-10 3 1 -1Q19 0 16 -16C8 -53 26 -83 18 -111" />
+        <path fill="none" stroke="#1c151c" stroke-width="3" d="M-17 -101Q-15 -113 1 -122" />
+        <g class="shading">
+          <path fill="#25232e" d="M13 -97Q1 -76 4 -31L-6 -38Q9 -23 10 -10Q15 -9 12 -21Q10 -60 13 -97" />
+        </g>
+        <path fill="none" stroke="#1c151c" stroke-width="2.2" d="M-18 -2Q-21 -12 -15 -16M-7 -1Q-10 -11 -4 -15" />
+      </g>
+      <g id="near-foreleg" transform="translate(130 281) scale(1.12 1)" data-pivot="0 -107">
+        <path fill="#35343e" d="M-17 -101C-23 -79 -11 -49 -15 -25C-32 -17 -30 -1 -19 -2Q-10 3 1 -1Q19 0 16 -16C8 -53 26 -83 18 -111Q-3 -139 -17 -101Z" />
+        <path fill="none" stroke="#1c151c" stroke-width="3.2" d="M-17 -101C-23 -79 -11 -49 -15 -25C-32 -17 -30 -1 -19 -2Q-10 3 1 -1Q19 0 16 -16C8 -53 26 -83 18 -111" />
+        <g class="shading">
+          <path fill="#25232e" d="M13 -97Q1 -76 4 -31L-6 -38Q9 -23 10 -10Q15 -9 12 -21Q10 -60 13 -97" />
+        </g>
+        <path fill="none" stroke="#1c151c" stroke-width="2.2" d="M-18 -2Q-21 -12 -15 -16M-7 -1Q-10 -11 -4 -15" />
+      </g>
+    </g>
+  </g>
+  <g id="head" transform="translate(132 79) rotate(-2) scale(1.115)" data-pivot="0 42">
+    <g id="skull">
+      <path fill="#35343e" d="M-57 1C-64 -40 -33 -54 2 -54Q56 -54 56 -6C59 31 36 52 -3 52Q-58 51 -57 1Z" stroke="#1c151c" stroke-width="3.4" />
+      <g id="face-shading">
+        <g class="shading">
+          <path fill="#54535f" d="M-41 -22Q-28 -57 20 -45Q-14 -46 -30 -24L-28 -30Z" />
+        </g>
+        <g class="shading">
+          <path fill="#25232e" d="M-31 32Q9 56 39 6L36 17L46 9Q33 45 -2 48Z" />
+        </g>
+      </g>
+    </g>
+    <g id="ear-near" transform=" rotate(-9 41 -32)" data-pivot="41 -32">
+      <path fill="#292832" d="M29 -39C43 -45 63 -38 75 -32Q84 -28 80 -12L72 12Q72 22 64 19C52 16 42 -3 39 -15Q35 -31 29 -39Z" stroke="#1c151c" stroke-width="3.4" />
+      <g class="shading">
+        <path fill="#54535f" d="M35 -37Q52 -40 73 -27Q55 -33 46 -29Q56 -14 56 2Q45 -10 35 -37" />
+      </g>
+      <path fill="none" stroke="#1c151c" stroke-width="1.6" d="M47 -28Q63 -27 67 -17" />
+    </g>
+    <path fill="#35343e" d="M-58 -8C-61 4 -68 3 -86 5L-72 30L-23 17L-41 -9" />
+    <path fill="none" stroke="#1c151c" stroke-width="3" d="M-58 -8C-61 4 -68 3 -86 5" />
+    <g class="shading">
+      <path fill="#544d53" d="M-10 -8Q-14 2 -17 3L-15 -2L-23 3Q-19 -10 -10 -8" />
+    </g>
+    <g id="far-eye" transform="translate(-26 -5) scale(0.9 1.02)">
+      <g class="shading">
+        <path fill="#25232e" d="M-17 4Q-14 -17 1 -14Q15 -13 18 3Q11 15 -8 12Z" />
+      </g>
+      <path fill="#f4d6aa" d="M-12 3C-12 -10 1 -15 11 -3L14 3Q3 12 -9 7Z" stroke="#1c151c" stroke-width="2.7" />
+      <path fill="#a55d2f" d="M-10.4 0a8.4 8.4 0 1 0 16.8 0a8.4 8.4 0 1 0 -16.8 0" stroke="#1c151c" stroke-width="2" />
+      <path fill="#181318" d="M-8.4 -1a6.4 7.2 0 1 0 12.8 0a6.4 7.2 0 1 0 -12.8 0" />
+      <path fill="#fffefa" d="M-7.45 -4a2.45 2.45 0 1 0 4.9 0a2.45 2.45 0 1 0 -4.9 0" />
+      <path fill="none" stroke="#1c151c" stroke-width="3" d="M-12 1Q-8 -14 6 -8L12 -3" />
+      <path fill="#25232e" d="M-12 -16Q-3 -26 9 -17Q2 -20 -12 -16Z" stroke="#1c151c" stroke-width="1.2" />
+    </g>
+    <g id="muzzle" transform="translate(-57 13) scale(1.11 1)" data-pivot="0 6">
+      <g id="open-grin">
+        <path fill="#22141f" d="M-29 0Q-34 15 -22 31Q-6 53 13 40Q28 29 31 -4Q10 17 -29 0Z" stroke="#1c151c" stroke-width="3" />
+        <path fill="#ffedd7" d="M-25 13L-18 18L-20 24Q-24 22 -25 13ZM20 10L25 8Q26 17 20 22Z" stroke="#1c151c" stroke-width="1.2" />
+        <g id="tongue" data-pivot="0 19">
+          <path fill="#ed8e93" d="M-19 23Q-15 16 -5 20Q12 16 15 26L13 39C11 57 -14 56 -17 39Z" stroke="#1c151c" stroke-width="2.3" />
+          <g id="tongue-markings">
+            <path fill="#775467" d="M-17 25Q-14 19 -7 21L-5 25L-12 29L-7 28Q-6 38 -16 36ZM-3 21Q8 18 13 26L12 37L7 35L4 36L-2 27ZM-2 36Q4 35 5 42L2 46Q-4 44 -2 36Z" />
+          </g>
+          <path fill="none" stroke="#1c151c" stroke-width="1.3" d="M-4 21Q-1 26 -3 35" />
+          <g class="shading">
+            <path fill="#ffbac1" d="M-12 41Q-9 50 2 48Q-9 53 -12 41" />
+          </g>
+        </g>
+      </g>
+      <path fill="#504b52" d="M-27 -8Q-10 -9 -2 -12Q10 -11 20 -1Q33 19 8 19L-13 17Q-33 15 -27 -8Z" />
+      <path fill="none" stroke="#1c151c" stroke-width="2.4" d="M-27 -8Q-33 15 -13 17L8 19Q30 18 23 4" />
+      <g class="shading">
+        <path fill="#615960" d="M-12 -9Q-7 -16 4 -12L-2 -9Z" />
+      </g>
+      <path fill="none" stroke="#1c151c" stroke-width="2.2" d="M-20 3Q-21 16 -18 15Q11 23 25 9" />
+      <path fill="#352832" d="M5.14 6a0.86 0.86 0 1 0 1.72 0a0.86 0.86 0 1 0 -1.72 0" />
+      <path fill="#352832" d="M12.14 4a0.86 0.86 0 1 0 1.72 0a0.86 0.86 0 1 0 -1.72 0" />
+      <path fill="#352832" d="M10.14 10a0.86 0.86 0 1 0 1.72 0a0.86 0.86 0 1 0 -1.72 0" />
+      <g id="nose" transform="translate(-20 -4) scale(1.13)">
+        <path fill="#1c151c" d="M-14 -4Q-11 -11 9 -8C24 -5 9 8 1 9Q-14 6 -14 -4Z" stroke="#1c151c" stroke-width="1.5" />
+        <g class="shading">
+          <path fill="#97796b" d="M-11 -4Q-7 -9 7 -6L-6 -3Z" />
+        </g>
+        <path fill="#181318" d="M-11 1a3 2 0 1 0 6 0a3 2 0 1 0 -6 0" />
+        <path fill="#181318" d="M4 1a3 2 0 1 0 6 0a3 2 0 1 0 -6 0" />
+      </g>
+    </g>
+  </g>
+</svg>

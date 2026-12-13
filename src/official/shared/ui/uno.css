@@ -36,7 +36,12 @@
 
 .uno-beg-head { transform-origin: 155px 134px; }
 .pack-tail { transform-origin: 185px 245px; }
+/* Keep the recruits' low tails above the grass and Daisy's ears free during a bark. */
+.yard-pack-dog .pack-tail { transform-origin: 210px 247px; }
+.yard-pack-dog:not(.notes-dog) > svg:first-child { overflow: visible; }
+@keyframes pack-wag { from { transform: rotate(-12deg); } to { transform: rotate(5deg); } }
 @media (prefers-reduced-motion: no-preference) {
   .uno[data-pose='beg'] .pack-tail, .uno[data-pose='wag'] .pack-tail { animation: uno-wag 350ms ease-in-out infinite alternate; }
+  .yard-pack-dog:is([data-pose='beg'], [data-pose='wag']) .pack-tail { animation-name: pack-wag; }
 }
 .notes-dog .uno-tail { transform-origin:829px 870px; translate:-21px 0 }
