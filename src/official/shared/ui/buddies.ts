@@ -26,8 +26,10 @@ export function drawing(source:string) {
     node.id = prefix+node.id;
   }
   root.removeAttribute('aria-labelledby');
-  for (const node of root.querySelectorAll('[fill^="url(#"]'))
-    node.setAttribute('fill',node.getAttribute('fill')!.replace('url(#','url(#'+prefix));
+  for (const paint of ['fill','stroke']) {
+    for (const node of root.querySelectorAll(`[${paint}^="url(#"]`))
+      node.setAttribute(paint,node.getAttribute(paint)!.replace('url(#','url(#'+prefix));
+  }
   parts.get('raised-paws')?.setAttribute('display','none');
   parts.get('forelegs')?.removeAttribute('display');
   parts.get('tail')?.classList.remove('pack-tail');
@@ -35,7 +37,14 @@ export function drawing(source:string) {
 }
 let sequence = 0;
 export function welcome(id:Buddy, flat:boolean) {
-  return drawing((flat ? classic : storybook)[id]);
+  const art = drawing((flat ? classic : storybook)[id]);
+  if (flat && id === 'Daisy') {
+    // Follow the back contour on the grounded companion, leaving Yard Guard intact.
+    const strap = art.part('equipment').querySelector('path')!;
+    strap.setAttribute('fill','#773d69');
+    strap.setAttribute('d','M113 144Q122 152 141 164Q162 155 176 135L178 145Q166 161 146 171L147 190Q171 187 185 166L188 176Q162 202 106 197L105 190L137 190L136 171L110 152Z');
+  }
+  return art;
 }
 
 export function portrait(id:Buddy, crop=false) {

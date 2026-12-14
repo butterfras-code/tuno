@@ -66,10 +66,10 @@
   <ellipse cx="124" cy="174" rx="27" ry="25" fill="url(#daisy-expectant-shadow)"/>
   <ellipse cx="104" cy="205" rx="25" ry="31" fill="url(#daisy-expectant-light)"/>
   <g id="daisy-expectant-harness" transform="translate(120 181) rotate(0) scale(1)">
-   <path fill="none" stroke="#45281b" stroke-width="13" d="M0 37Q-2 59 1 84"/>
-   <path fill="none" stroke="url(#daisy-expectant-strap)" stroke-width="9" d="M0 37Q-2 59 1 84"/>
-   <path fill="none" stroke="#45281b" stroke-width="13" d="M-33 0Q-30 12 0 37Q30 12 33 0"/>
-   <path fill="none" stroke="url(#daisy-expectant-strap)" stroke-width="9" d="M-33 0Q-30 12 0 37Q30 12 33 0"/>
+   <path fill="none" stroke="#45281b" stroke-width="13" d="M0 37Q-2 59 0 76"/>
+   <path fill="none" stroke="url(#daisy-expectant-strap)" stroke-width="9" d="M0 37Q-2 59 0 76"/>
+   <path fill="url(#daisy-expectant-strap)" stroke="#45281b" stroke-width="2" d="M-34 -1Q-29 -10 -24 -19Q-23 8 0 30Q28 5 35 -25Q36 -16 40 -10Q36 12 0 44Q-29 18 -34 -1Z"/>
+   <path fill="url(#daisy-expectant-strap)" stroke="#45281b" stroke-width="2" d="M-44 29Q-26 68 0 70Q39 74 58 42Q63 44 65 52Q38 88 0 82Q-30 78 -42 49Q-45 40 -44 29Z"/>
    <g transform="translate(-20.79 18.5) rotate(42) scale(1)">
     <path fill="#f5bb52" stroke="#45281b" stroke-width="1.6" d="M-7-5H7V5H-7Z"/>
     <path fill="#633355" d="M-4-3H4V3H-4Z"/>

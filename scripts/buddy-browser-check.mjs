@@ -48,13 +48,15 @@ try {
         const body = joint.ownerSVGElement.querySelector('[id$="-haunches"] > path, [id$="-chest-and-back"] > path');
         const root = new DOMPoint(16,0);
         if (!outline.isPointInFill(root)) throw Error('Tail has no solid base');
+        const bounds = outline.getBBox();
+        const tip = new DOMPoint(bounds.x + bounds.width,0);
         const tips = [];
         for (const start = performance.now(); performance.now()-start < 850;) {
           await new Promise(requestAnimationFrame);
           const matrix = joint.getScreenCTM();
           const point = root.matrixTransform(matrix).matrixTransform(body.getScreenCTM().inverse());
           if (!body.isPointInFill(point)) throw Error('Tail root outside '+body.parentElement.id);
-          tips.push(new DOMPoint(130,0).matrixTransform(matrix).y);
+          tips.push(tip.matrixTransform(matrix).y);
         }
         if (Math.max(...tips)-Math.min(...tips)<joint.ownerSVGElement.getBoundingClientRect().height*.12)
           throw Error('No visible beat excursion');
