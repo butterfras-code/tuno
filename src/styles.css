@@ -603,7 +603,7 @@ img { display: block; max-width: 100%; }
 @media (min-width: 651px) {
   .tone-primary { display: grid; grid-template-columns: minmax(0, 620px) minmax(150px, 1fr); column-gap: 24px; }
   .tone-heading { grid-column: 2; grid-row: 1 / 3; margin: 0 0 24px; align-self: stretch; }
-  .tone-heading .mini-pitch { display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 100%; height: 118px; min-width: 0; padding: 12px; border: 2px solid var(--color-line); border-radius: var(--radius-card); text-align: center; }
+  .tone-heading .mini-pitch { container: tone-meter / inline-size; display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 100%; height: 118px; min-width: 0; padding: 12px; border: 2px solid var(--color-line); border-radius: var(--radius-card); text-align: center; }
   .tone-controls { grid-column: 1; grid-row: 1; }
   .keyboard-heading { grid-column: 1; grid-row: 2; height: auto; }
   .keyboard-layout, .keyboard-hint { grid-column: 1 / -1; }
@@ -621,9 +621,12 @@ img { display: block; max-width: 100%; }
 .mini-flat, .mini-sharp { position: absolute; top: 4px; font-size: 12px; color: var(--color-muted); }
 .mini-flat { left: -14px; }
 .mini-sharp { right: -14px; }
+/* The buddy and the controls both change the space left for the mic. */
 @media (min-width: 651px) and (max-width: 900px) {
-  .tone-heading .mini-pitch { padding-inline: 8px; overflow: hidden; }
-  .mini-readout { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .tone-heading .mini-pitch { padding-inline: 8px; }
+}
+@container tone-meter (max-width: 250px) {
+  .mini-readout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
   .mini-readout .mini-note { font-size: 22px; }
   .mini-status, .mini-feedback { font-size: 10px; }
   .mini-feedback:empty { display: none; }
@@ -631,7 +634,7 @@ img { display: block; max-width: 100%; }
   .mini-mic-button .control-icon { width: 11px; height: 11px; }
 }
 @media (max-width: 650px) {
-  .tone-heading .mini-pitch { display: flex; flex-direction: column; gap: 0; width: calc(100% - 70px); height: 60px; margin-top: 0; }
+  .tone-heading .mini-pitch { container: tone-meter / inline-size; display: flex; flex-direction: column; gap: 0; width: calc(100% - 70px); height: 60px; margin-top: 0; }
   .mini-readout .mini-note { margin: 0; }
   .mini-status, .mini-feedback { font-size: 10px; }
   .mini-lane { height: 22px; }

@@ -26,6 +26,14 @@ async function check(page,label) {
     const stage = document.querySelector('.play-stage');
     const targets = [...document.querySelector('.play-viewport').querySelectorAll('.answer, .staff-panel, button')].filter(visible);
     const failures = [];
+    for (const scene of stage.querySelectorAll('.challenge-scene:is([data-phase=ready],[data-phase=paused])')) {
+      const dog = scene.querySelector('.challenge-dog .uno');
+      if (!dog || !visible(dog)) continue;
+      const buddy = dog.getBoundingClientRect();
+      const cue = scene.querySelector('.challenge-cue').getBoundingClientRect();
+      const rules = scene.querySelector('.challenge-interlude .muted').getBoundingClientRect();
+      if (buddy.top < cue.bottom - 1 || buddy.bottom > rules.top + 1) failures.push('Challenge buddy overlaps instructions');
+    }
     for (const cue of stage.querySelectorAll('.multiplayer-round--turns .multiplayer-panel:not([data-phase=ready]) .multiplayer-intro:not([hidden])')) {
       const dog = cue.nextElementSibling.getBoundingClientRect();
       if ((cue.getBoundingClientRect().bottom > dog.top && cue.getBoundingClientRect().left < dog.right - 1) || dog.bottom > innerHeight + 1) failures.push('Turn instructions overlap Uno or Uno is clipped');

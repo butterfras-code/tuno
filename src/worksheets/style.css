@@ -62,7 +62,7 @@ main.worksheet-app { padding:0 0 32px;max-width:none;font:750 16px/1.4 var(--fon
 html[data-theme=wonderland] .worksheet-app h1 { color:#fff6de;text-shadow:0 3px #88263b }
 @media(max-width:600px) {
  .worksheet-app nav { display:grid;grid-template-columns:repeat(3,1fr) }
- .worksheet-app nav button { padding:7px 3px;font-size:14px;overflow-wrap:anywhere }
+ .worksheet-app nav button { padding:7px 3px;font-size:14px;overflow-wrap:break-word }
 }
 /* Leave the resting character unobstructed on the left of the Yard. */
 @media (min-width:801px) {
