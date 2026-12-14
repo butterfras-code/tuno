@@ -263,8 +263,29 @@ try {
     assert.equal(await tempo.inputValue(),'240');
     await page.waitForFunction(()=>Number(document.querySelector('.classic-beat [data-part=tail] ellipse').getAttribute('cy'))>245);
     await page.waitForFunction(()=>Number(document.querySelector('.classic-beat [data-part=tail] ellipse').getAttribute('cy'))<190);
+    // Check the actual painted head against the collar in screen space.
+    const connected = () => classic.evaluate(svg => {
+      const skull = svg.querySelector('[data-part=head] > path');
+      const collar = svg.querySelector('[data-part=collar] > path');
+      const toHead = skull.getScreenCTM().inverse().multiply(collar.getScreenCTM());
+      return [155, 160, 165].every(x => {
+        const point = new DOMPoint(x, 165);
+        return collar.isPointInFill(point) && skull.isPointInFill(point.matrixTransform(toHead));
+      });
+    });
+    assert(await connected(), 'Classic Uno overlaps the collar at rest');
     await head.press('Enter');
-    assert(await classic.locator('[data-part=head]').evaluate(n=>n.getAnimations().length>0));
+    assert(await classic.locator('.classic-nod').evaluate(n=>n.getAnimations().length>0));
+    assert(await connected(), 'Classic Uno stays attached during a tap');
+    const drag = await page.locator('.tempo-drag-area').boundingBox();
+    const x = drag.x + drag.width / 2, y = drag.y + drag.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 30, { steps: 5 });
+    await page.waitForTimeout(320);
+    assert.equal(await pet.locator('.uno-looking').count(), 1);
+    assert(await connected(), 'Classic Uno stays attached while tracking tempo');
+    await page.mouse.up();
     await choose('sunny');
     assert(await pet.locator('#beat-dog').isVisible() && !await classic.isVisible());
     await page.getByRole('button', {name:'Stop metronome',exact:true}).first().click();

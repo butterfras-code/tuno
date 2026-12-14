@@ -16,8 +16,8 @@
 .pulse-dog #ears{transform-origin:0 -155px}
 .pulse-dog > .classic-beat, html[data-theme=classic] #beat-dog { display:none }
 html[data-theme=classic] .pulse-dog > .classic-beat { display:block }
-.classic-beat [data-part=head] { transform-origin:160px 145px; transition:rotate 145ms ease-out }
-.uno-looking .classic-beat [data-part=head] { rotate:8deg }
+.classic-beat .classic-nod { transform-origin:160px 145px; transition:rotate 145ms ease-out }
+.uno-looking .classic-beat .classic-nod { rotate:8deg }
 .uno-looking .classic-beat [data-part=eyes] { translate:-4px calc(var(--gaze-y) * .3) }
 html .pulse-dog[data-buddy]:not([data-buddy=Uno]) > svg:not(.buddy-beat){display:none}
 @media(prefers-reduced-motion:no-preference){

@@ -34,7 +34,12 @@ export function beatDog(){
  const classic = classicDrawing(happy);
  classic.root.classList.add('classic-beat');
  classic.root.setAttribute('viewBox','-12 -12 344 344');
- const face = classic.part('head'), gazeGroup = classic.part('eyes');
+ // The drawing already rotates around its neck. Apply the CSS pivot on
+ // a parent so it doesn't offset the authored SVG rotation a second time.
+ const classicHead = classic.part('head'), gazeGroup = classic.part('eyes');
+ const face = group('classic-nod');
+ classicHead.replaceWith(face);
+ face.append(classicHead);
  const wag = classic.part('tail'), strokes = wag.querySelectorAll('path'), tip = wag.querySelector('ellipse')!;
  node.append(dog,classic.root);
  const tail=dog.querySelector<SVGGElement>('#beat-tail')!;
