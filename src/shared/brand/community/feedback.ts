@@ -1,7 +1,8 @@
+import type { Buddy } from '../../theme/buddy.ts';
 import resting from './pip.svg';
 import type { NoteReward, UnoPose } from '../../ui/uno-pose.ts';
 
-export function restPortrait() { return resting; }
+export function restPortrait(_id: Buddy) { return resting; }
 export const sleepingInBed = resting;
 
 // Keep the score-to-reward anchor in the same coordinate space as notes-uno.

@@ -4,6 +4,7 @@ import type { ThemeId } from '../../shared/theme/registry.ts';
 import welcome from '../assets/character/uno-welcome.svg' with {type:'text'};
 import expectant from '../assets/character/uno-expectant.svg' with {type:'text'};
 import { dog, repeat, ink, drummer, drumming } from '../shared/ui/drummer.ts';
+import sitting from '../assets/character/classic/sit.svg' with { type: 'text' };
 import listen from '../assets/character/classic/listen.svg';
 import reach from '../assets/character/classic/reach.svg';
 import drum from '../assets/character/classic/drum.svg';
@@ -112,3 +113,27 @@ function scene([,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,comp
 export const illustrations=studies.map((study,index)=>({
  id:study[0],source:(compact:boolean,theme:ThemeId)=>theme==='classic' ? classic[study[0]] : 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(scene(study,index,compact,theme))
 }));
+
+// Slide one corner under the muzzle, leaving the collar, blaze and paws visible.
+const score = `<g id="sheet-music" stroke="#372536" stroke-width="3" stroke-linejoin="round">
+  <path fill="#fffbea" d="M-121 7Q-64-7 5 0Q-1 54 11 95Q-58 84-116 101Q-129 53-121 7Z"/>
+  <path fill="#f0d99c" stroke="none" d="M-119 10Q-57-5 3 2L-1 11Q-54 3-119 16Z"/>
+  <path fill="#efd28e" d="M-116 101L-98 80L-94 95Z"/>
+  <g fill="none" stroke-width="1.6">
+    ${repeat(5,i=>`<path d="M-111 ${39+i*9}q51-10 103-5"/>`)}
+  </g>
+  <path d="M-84 52C-100 42-100 66-85 64C-69 63-73 40-88 46C-112 56-94 85-77 68M-100 62C-104 45-69 33-87 20Q-94 23-88 43L-82 77Q-82 84-90 80" fill="none" stroke-width="3.5" stroke-linecap="round"/>
+  <g fill="#302337" stroke="none">
+    <ellipse cx="-63" cy="60" rx="7" ry="5"/><ellipse cx="-41" cy="51" rx="7" ry="5"/>
+    <ellipse cx="-20" cy="61" rx="7" ry="5"/>
+    <path d="M-60 60V32L-34 24V51H-38V32L-56 38V60ZM-17 61V30H-13V61Z"/>
+  </g>
+</g>`;
+export function resourceArt(theme: ThemeId) {
+  const flat = theme === 'classic';
+  // Classic draws the forelegs last. Layer them behind the head for this pose.
+  const pose = flat ? sitting.replace(/(    <g id="head"[\s\S]*?)(    <g id="forelegs"[\s\S]*?\n    <\/g>)/, '$2$1') : welcome;
+  const grip = flat ? 'translate(159 148) rotate(14) scale(.83)' : 'translate(20 141) rotate(20) scale(2.92)';
+  const svg = pose.replace('<g id="muzzle"', `<g transform="${grip}">${score}</g><g id="muzzle"`);
+  return 'data:image/svg+xml,' + encodeURIComponent(svg);
+}

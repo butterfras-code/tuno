@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 export const contentType = (name) => name.endsWith('.js') ? 'text/javascript'
   : name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png'
+  : name.endsWith('.pdf') ? 'application/pdf' : name.endsWith('.webp') ? 'image/webp'
   : name.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/html';
 export async function hostBuild({ tls = false } = {}) {
   const root = new URL('../dist/hosted/', import.meta.url);

@@ -69,3 +69,34 @@ The [preference module](../../src/shared/theme/buddy.ts) owns the local key `tun
 Use `buddyName()` for personal feedback and brand names for established characters. [Portraits](../../src/official/shared/ui/buddies.ts) resolve from the chosen dog and current family. Only build picker images on opening. Cache static portraits by dog, family and crop. Community substitutes Pip and omits the dog picker. See the [coverage matrix](../design/yard-and-uno.md#selectable-practice-buddies) before changing a game.
 
 Live views subscribe to both preferences and replace only the illustration inside the mounted stage. Release subscriptions on disposal or unmount. The [pose adapter](../../src/official/shared/ui/buddy-pose.ts) maps each open jaw to the renderer’s mouth point, (649, 577) in Classic and (649, 585) in Storybook. The preview toy, score reward and tuner catch share this destination. The adapter reads lift, angle, gaze, smile and mouth opening from the current frame. Preserve the gesture wrapper, reward node, beat clock and drummer wrists. Animation scheduling, interruption and reduced motion stay with the existing controllers. Pass `false` to the tuNotes dog factory for fixed cast members.
+
+## Teacher Resources
+
+The official [suite build](../../scripts/suite-build.mjs) embeds the printable catalog in the online-only `/resources/` entry and copies only the approved public files from `src/official/resources/coloring/`. Keep masters, private references and unused exports outside that directory. Community has no collection, route or links. The existing launcher artwork role supplies the sheet-carrying pose and a neutral music tile. Do not put print files in a service worker integrity map. The release check verifies the PDF hashes separately.
+
+Each collection has a stable ID and title, packet and ordered items. Each item's ID identifies the worksheet across exports. Its collection field identifies the illustration series within Coloring Pages. Keep descriptions in alt, searchable terms in tags, and paper, orientation and page count with the PDF. Add future interactive generators as separate views alongside the printable collections in [the destination](../../src/site/resources.ts). They own their settings and generated output. Only mount populated collections.
+
+For new coloring exports, keep the original PDFs and supplied thumbnails, update the paths and SHA-256 values in the official inventory, and run `python3 scripts/prepare-coloring.py` with Poppler utilities and Pillow. This compares packet and individual page renders, checks margins and thumbnails, and writes lossless 200 dpi WebP previews. Commit those derivatives so Pages needs only Node. Browsing uses lazy thumbnails. Preview and Print load the larger image on demand. Print uses the browser's print dialog with one lossless image per Letter page. Selected printing uses that same path and falls back to a packet download when printing is unavailable. The linked worksheet title and preview's Open PDF action give access to the original in browsers with limited print support.
+
+Run `npm run build:official`, `npm run release:check` and `node scripts/resources-browser-check.mjs`. Repeat the browser check with `TUNO_BROWSER=firefox`. Inspect the Chromium print PDF and viewport captures in `dist/validation/resources-chromium/`. Repeat the release and browser checks after `npm run build:community` to verify exclusion.
+
+The selection stays in the mounted gallery while teachers preview a worksheet or switch themes. The separate [packet module](../../src/site/packet.ts) copies pages from the individual PDFs in inventory order on demand. Only the selected files are fetched. Downloads use short-lived local blob URLs. **Download all pages** always links directly to the combined file.
+
+### Rebuild the Classic sheets
+
+Keep the six editable vectors in `src/official/resources/classic/`. Use librsvg with the repository's variable Nunito font available to Fontconfig. The following commands run from the project root. The archived twelve-page book is a build input for the combined PDF and stays out of the hosted tree. If it is unavailable, pass the original twelve individual files in inventory order as the first twelve inputs to pdfunite.
+
+```sh
+work=$(mktemp -d)
+printf '<fontconfig><dir>%s/src/assets/fonts</dir></fontconfig>\n' "$PWD" > "$work/fonts.conf"
+base=src/official/resources
+for svg in "$base"/classic/*.svg; do
+  FONTCONFIG_FILE="$work/fonts.conf" rsvg-convert -f pdf -o "$base/coloring/pdf/$(basename "$svg" .svg).pdf" "$svg"
+done
+git show 4bdb624eed4154447a3b443d2b968ee48f356db1:src/official/resources/coloring/tUno-Coloring-Book.pdf > "$work/book.pdf"
+(cd "$base/coloring" && pdfunite "$work/book.pdf" pdf/snare-drum-jam.pdf pdf/tuning-fork-tune-up.pdf \
+  pdf/percys-tuba-parade.pdf pdf/daisys-xylophone-garden.pdf \
+  pdf/yard-guard-acorn-alert.pdf pdf/play-time-arcade-champions.pdf tUno-All-Coloring-Pages.pdf)
+```
+
+Update each changed file's byte count and SHA-256 digest, including `packetSha256`, in the inventory. Run the preparation and browser checks above before distributing. Review instrument geometry, text and notation at actual print size.

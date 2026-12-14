@@ -24,3 +24,7 @@ export const illustrations = ([
 export function mountLandscape(header: HTMLElement) {
   header.classList.add('community-heading');
 }
+
+export function resourceArt(_theme: ThemeId) {
+  return tile('♫', '#83d6cc');
+}

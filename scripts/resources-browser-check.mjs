@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import { PDFDocument } from 'pdf-lib';
+import { readFile } from 'node:fs/promises';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
+import { community } from './built-brand.mjs';
+
+const engine = process.env.TUNO_BROWSER || 'chromium';
+const output = 'dist/validation/resources-' + engine;
+const host = await hostBuild();
+const browser = await ({ chromium, firefox })[engine].launch();
+try {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  page.setDefaultTimeout(6000);
+  const errors = [], requests = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => requests.push(request.url()));
+  const visit = async path => {
+    assert.ok((await page.goto(new URL(path, host.url).href)).ok());
+    await page.locator('h1').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+  };
+  await visit('/');
+  assert.equal(await page.locator('.story').count(), 4);
+  assert.equal(await page.locator('[href="/resources/"]').count(), community ? 0 : 2);
+  assert.ok(!requests.some(url => url.includes('/resources/')));
+  assert.ok(!host.files.get('suite-sw.js').toString().includes('resources/'));
+  if (community) {
+    assert.ok(![...host.files.keys()].some(name => name.startsWith('resources/')));
+  } else {
+    await page.locator('.resource-card').press('Enter');
+    await page.waitForURL('**/resources/');
+    await page.goBack();
+    await page.waitForURL(new URL('/', host.url).href);
+    for (const profile of viewportProfiles) {
+      await page.setViewportSize(profile.viewport);
+      const themes = ['classroom', 'chromebook', 'phone', 'tablet'].includes(profile.id)
+        ? ['sunny', 'under', 'wonderland', 'classic'] : ['sunny'];
+      for (const theme of themes) {
+        for (const route of ['/', '/resources/']) {
+          await visit(route + '?theme=' + theme);
+          const name = [profile.id, theme, route === '/' ? 'home' : 'resources'].join('-');
+          await page.evaluate(() => Promise.all([...document.images].filter(i => i.src && i.y < innerHeight).map(i => i.decode())));
+          await page.screenshot({ path: output + '/' + name + '.png' });
+          if (route === '/resources/') {
+            await page.locator('.select-sheet input').first().press('Space');
+            const fit = await page.evaluate(() => {
+              const main = document.querySelector('main');
+              const bar = document.querySelector('.selection-bar');
+              return bar.getBoundingClientRect().bottom <= innerHeight && bar.scrollWidth <= bar.clientWidth + 1 &&
+                main.scrollWidth <= main.clientWidth + 1 && main.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top;
+            });
+            assert.ok(fit, name + ' selection toolbar');
+            await page.screenshot({ path: output + '/' + name + '-selected.png' });
+          }
+          const [x, y] = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
+          assert.ok(x <= 1, name + ' overflow ' + x);
+          if (route === '/' && profile.id.startsWith('chromebook')) assert.ok(y <= 1, name + ' scroll ' + y);
+        }
+      }
+    }
+    assert.ok(!requests.some(url => /\.pdf$|\/previews\//.test(url)));
+    await page.locator('.theme-toggle').click();
+    await page.locator('[data-choice=classic]').click();
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'classic');
+    await page.locator('.theme-toggle').click();
+    await page.locator('.appearance-picker input').check();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => localStorage.getItem('tuno.theme.v1')), null);
+    await page.locator('.arcade-back').click();
+    await page.locator('footer [href="/resources/"]').click();
+    await page.locator('.sheet-card').first().waitFor();
+    const downloads = await page.locator('a[download]').all();
+    assert.equal(await page.locator('.sheet-card').count(), 18);
+    assert.equal(downloads.length, 19);
+    for (const a of downloads) {
+      // Keep sequential downloads below Chromium's burst limit.
+      await page.waitForTimeout(150);
+      const result = page.waitForEvent('download');
+      await a.press('Enter');
+      const file = await result;
+      assert.deepEqual(await readFile(await file.path()), host.files.get(new URL(file.url()).pathname.slice(1)));
+    }
+    for (const card of await page.locator('.sheet-card').all()) {
+      await card.locator('.sheet-preview').press('Enter');
+      await page.locator('.sheet-dialog img').evaluate(img => img.decode());
+      assert.equal(await page.locator('.sheet-dialog a').getAttribute('href'), await card.locator('.open-pdf').getAttribute('href'));
+      await page.keyboard.press('Escape');
+      assert.ok(await card.locator('.sheet-preview').evaluate(el => el.matches(':focus')));
+    }
+    const checks = page.locator('.select-sheet input');
+    const status = page.locator('.selection-count');
+    const save = page.getByRole('button', { name: 'Download selected' });
+    const selectAll = page.getByRole('button', { name: 'Select all' });
+    const clear = page.getByRole('button', { name: 'Clear', exact: true });
+    const print = page.getByRole('button', { name: 'Print selected' });
+    const selectedCount = () => page.locator('.select-sheet input:checked').count();
+    assert.equal(await status.getAttribute('role'), 'status');
+    assert.ok(await checks.evaluateAll(nodes => nodes.every(node => node.ariaLabel?.startsWith('Select '))));
+    assert.ok(!await save.isVisible());
+    await checks.nth(12).press('Space');
+    assert.equal(await status.innerText(), '1 page selected');
+    await page.keyboard.press('Tab');
+    assert.ok(await page.locator('.jump-to-packet').nth(12).evaluate(button => button.matches(':focus-visible')));
+    await page.keyboard.press('Enter');
+    assert.ok(await selectAll.evaluate(button => button.matches(':focus')));
+    await page.locator('.sheet-preview').nth(12).press('Enter');
+    await page.keyboard.press('Escape');
+    assert.ok(await checks.nth(12).isChecked());
+    await page.locator('.theme-toggle').click();
+    await page.locator('[data-choice=under]').click();
+    assert.ok(await checks.nth(12).isChecked());
+    assert.ok(!requests.some(url => url.endsWith('/packet.js')));
+    const urls = await page.locator('.sheet-card .open-pdf').evaluateAll(nodes => nodes.map(a => a.href));
+    async function packet(indices) {
+      const start = requests.length;
+      const download = page.waitForEvent('download', { timeout: 30000 });
+      await save.press('Enter');
+      const file = await download;
+      assert.equal(file.suggestedFilename(), `tUno-Coloring-Pages-${indices.length}.pdf`);
+      await file.saveAs(output + '/' + file.suggestedFilename());
+      const doc = await PDFDocument.load(await readFile(await file.path()));
+      assert.equal(doc.getPageCount(), indices.length);
+      for (const sheet of doc.getPages()) assert.deepEqual(sheet.getSize(), { width: 612, height: 792 });
+      assert.deepEqual(requests.slice(start).filter(url => url.endsWith('.pdf')), indices.map(i => urls[i]));
+    }
+    await page.route('**/resources/packet.js', route => route.abort(), { times: 1 });
+    await save.click();
+    await page.getByText(/PDF unavailable/).waitFor();
+    assert.equal(await selectedCount(), 1);
+    await packet([12]);
+    for (const i of [17, 2, 0, 14, 6]) await checks.nth(i).press('Space');
+    assert.equal(await selectedCount(), 6);
+    // Suspend a request, then fail it. A second attempt must keep exactly this selection.
+    let fail;
+    const pending = new Promise(resolve => { fail = resolve; });
+    await page.route(urls[0], async route => { await pending; await route.abort(); }, { times: 1 });
+    const started = page.waitForRequest(urls[0]);
+    await save.click();
+    await started;
+    assert.equal(await status.innerText(), 'Building PDF…');
+    assert.ok(await save.isDisabled());
+    fail();
+    await page.getByText(/PDF unavailable/).waitFor();
+    assert.equal(await selectedCount(), 6);
+    await packet([0, 2, 6, 12, 14, 17]);
+    await page.evaluate(() => { window.print = () => { window.printed = [...document.querySelectorAll('.print-sheet')].map(img => img.src); }; });
+    await print.click();
+    await page.waitForFunction(() => window.printed?.length === 6);
+    assert.deepEqual(await page.evaluate(() => window.printed), [0, 2, 6, 12, 14, 17].map(i =>
+      urls[i].replace('/pdf/', '/previews/').replace('.pdf', '.webp')));
+    if (engine === 'chromium') {
+      const bytes = await page.pdf({ preferCSSPageSize: true, path: output + '/print-selected.pdf' });
+      assert.equal((await PDFDocument.load(bytes)).getPageCount(), 6);
+    }
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await selectAll.press('Enter');
+    assert.equal(await selectedCount(), 18);
+    await packet([...Array(18).keys()]);
+    await checks.nth(8).uncheck();
+    assert.equal(await selectedCount(), 17);
+    await clear.press('Enter');
+    assert.equal(await selectedCount(), 0);
+    assert.ok(!await save.isVisible());
+    await page.evaluate(() => { window.printed = null; window.print = () => { window.printed = document.querySelector('.print-sheet').src; }; });
+    await page.locator('.sheet-actions button').first().click();
+    await page.waitForFunction(() => window.printed?.endsWith('/backyard-drum-solo.webp'));
+    if (engine === 'chromium') {
+      const result = await page.pdf({ preferCSSPageSize: true, path: output + '/print.pdf' });
+      assert.equal(result.toString('latin1').match(/\/Type \/Page\b/g)?.length, 1);
+    }
+    await page.evaluate(() => { window.dispatchEvent(new Event('afterprint')); window.print = undefined; });
+    assert.equal(await page.locator('.print-sheet').count(), 0);
+    const request = page.context().waitForEvent('request', req => req.url().endsWith('/backyard-drum-solo.pdf'));
+    await page.locator('.sheet-actions button').first().click();
+    await request;
+  }
+  assert.deepEqual(errors, []);
+  console.log(engine, community ? 'community' : 'official', 'resources passed');
+} finally {
+  await browser.close();
+  await host.close();
+}

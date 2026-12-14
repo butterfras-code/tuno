@@ -1,10 +1,11 @@
-import { names as brandNames } from '../shared/brand/names.ts';
+import { community, names as brandNames } from '../shared/brand/names.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { arcadeActivities, type ArcadeActivity } from '../shared/classroom/activities.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
 import './styles.css';
 import './yard.css';
 import './classic.css';
+import { mountResources, resourceCard } from './resources.ts';
 import { illustrations } from '../official/site/scenes.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { el } from '../shared/ui/components.ts';
@@ -25,7 +26,11 @@ function lobbyNotesArt() {
   return image;
 }
 
-startWithClass(() => {
+const collections = document.querySelector('#collections');
+if (collections) {
+  initTheme();
+  mountResources(document.querySelector('main')!, JSON.parse(collections.textContent!));
+} else startWithClass(() => {
 initTheme();
 const main = document.querySelector('main')!;
 const arcade = main.dataset.page === 'arcade';
@@ -91,6 +96,7 @@ if (!arcade && !activeRoom()) {
   main.append(header);
 } else main.append(brand);
 main.append(cards);
+if (!arcade && !community) main.append(resourceCard());
 mountLandscape(brand.parentElement === main ? brand : brand.parentElement!);
 const status = el('div');
 const footer = createAppFooter({ status });

@@ -2,6 +2,8 @@
 
 The current application and equal-tempered pitch calculations were written in this repository. The detector and signal fixtures now adapt code from the user-owned pitch-tracker repository. Local Figma artwork and fonts are bundled as described below. The launcher and three app bundles include qrcode 1.5.4 and dijkstrajs 1.0.3 (both MIT) for QR sharing and joining. The [browser notices](../scripts/browser-notices.mjs) retain package notices and earlier source credits in the JavaScript. The MusicXML module uses @xmldom/xmldom 0.9.12 (MIT), absent from the current app output. Recheck notices if that module ships.
 
+Only the official Teacher Resources route loads the [packet assembler](../src/site/packet.ts), on the first custom download. It bundles pdf-lib 1.17.1, @pdf-lib/standard-fonts 1.0.0 and @pdf-lib/upng 1.0.1 (MIT), pako 1.0.11 (MIT and Zlib) and tslib 1.14.1 (0BSD). The [suite build](../scripts/suite-build.mjs) retains the upstream notices in this separate module. It is outside the launcher and practice bundle graphs and the offline cache.
+
 Development dependencies are pinned in `package.json`; exact transitive versions and registry integrity hashes are recorded in `package-lock.json`. The initial inventory below uses the installed package manifests.
 
 | Package | Version | License | Use |
