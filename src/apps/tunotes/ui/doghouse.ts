@@ -5,11 +5,10 @@ import type { RelayView } from '../../../shared/classroom/connection.ts';
 import { inputInstruments, instrumentAvailability } from '../domain/input.ts';
 import { Doghouse } from '../engine/doghouse.ts';
 import { clefForPitch, type Preset } from '../domain/presets.ts';
-import { spelling } from '../domain/notation.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { noteEntry } from './note-entry.ts';
 import { arcadeKeys } from './arcade-keys.ts';
-import { renderDoghouseStaff } from './staff.ts';
+import { renderStaff } from './staff.ts';
 
 // The personal relay seat carries note names for competition. Keep the
 // student's preferred practice controls local and never start a mic on handoff.
@@ -38,7 +37,7 @@ export function relayPractice(preset: Preset, input: string, signature: boolean,
   const message = el('p'), progress = el('strong','doghouse-progress');
   progress.setAttribute('role','status');
   const meter = el('progress'); meter.max = 10; meter.setAttribute('aria-label','Notes completed toward reentry');
-  const staff = el('div'), feedback = el('p'); feedback.setAttribute('role','status');
+  const staff = el('div');
   const game = new Doghouse(preset);
   if (reentry) {
     try {
@@ -53,16 +52,16 @@ export function relayPractice(preset: Preset, input: string, signature: boolean,
   const keys = arcadeKeys(entry, () => live, () => Infinity, answer => submit(answer), events.signal);
   function submit(answer: NoteAnswer) {
     if (!live) return;
-    const expected = spelling(game.pitch);
+    const expected = entry.answerLabel(game.pitch);
     if (!game.answer(answer)) {
-      feedback.textContent = 'You’re learning! Look for ' + expected + ' on the chart and try again.';
+      entry.feedback.guide('Try ' + expected + ' again.');
       return;
     }
-    feedback.textContent = reentry && game.correct === 10 ? 'Pawsome! Ten notes completed!' : 'Nice reading! Keep going.';
     if (reentry) {
       try { sessionStorage.setItem(reentry.storageKey, JSON.stringify({correct:game.correct})); } catch { /* Local only. */ }
     }
     draw();
+    entry.feedback.celebrate({ treat:false, text: reentry && game.correct === 10 ? 'Ten notes correct!' : '' });
     if (game.correct >= 10 && eligible && !waiting) reentry?.request();
   }
   function draw() {
@@ -70,7 +69,9 @@ export function relayPractice(preset: Preset, input: string, signature: boolean,
     entry.update(preset,{session:1,prompt:game.prompt},true);
     entry.applyInput(!reentry && input === 'mic' ? 'names' : input);
     entry.update(preset,{session:1,prompt:game.prompt},!live);
-    staff.replaceChildren(renderDoghouseStaff(game.pitch,clefForPitch(preset,game.pitch),preset,signature));
+    const chart = renderStaff(game.pitch, clefForPitch(preset, game.pitch), preset.key, preset.keyless, signature, undefined, undefined, { reference: preset });
+    staff.replaceChildren(chart);
+    entry.feedback.mount(chart);
     if (!reentry) return;
     progress.textContent = Math.min(game.correct,10) + '/10 notes correct' + (game.correct > 10 ? ' · ' + game.correct + ' practiced' : '');
     meter.value = Math.min(game.correct,10);
@@ -78,8 +79,9 @@ export function relayPractice(preset: Preset, input: string, signature: boolean,
   message.setAttribute('role','status');
   node.append(headingRow, message);
   if (reentry) node.append(progress, meter);
-  else feedback.textContent = 'Try a note or watch the relay. Only you see your answers.';
-  node.append(staff,feedback,entry.node);
+  node.append(staff);
+  if (!reentry) node.append(el('p', '', 'Try a note or watch the relay. Only you see your answers.'));
+  node.append(entry.node);
   draw();
   return {node, update(r: RelayView, name: string, enabled: boolean) {
     const wasLive = live;
@@ -108,5 +110,5 @@ export function relayPractice(preset: Preset, input: string, signature: boolean,
 
     // Retry only after a room update/reconnection. The elimination token makes retries idempotent.
     if (game.correct >= 10 && eligible && !waiting && live) reentry.request();
-  }, dispose() { live = false; events.abort(); keys.reset(); entry.dispose(); }};
+  }, dispose() { live = false; events.abort(); keys.reset(); entry.feedback.clear(); entry.dispose(); }};
 }

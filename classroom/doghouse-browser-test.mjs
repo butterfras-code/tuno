@@ -80,7 +80,12 @@ try {
   const before = await getPitch(a);
   await a.locator('.doghouse').getByRole('button',{name:before === 'A' ? 'B' : 'A',exact:true}).first().click();
   assert.equal(await getPitch(a),before); assert.match(await a.locator('.doghouse-progress').textContent(),/^0\/10/);
-  assert.match(await a.locator('.doghouse').innerText(),/try again/);
+  const correction = a.locator('.doghouse .answer-feedback');
+  assert.equal(await correction.textContent(),'Try ' + before + ' again.');
+  assert.equal(await a.locator('.doghouse .answer-feedback-announcement').textContent(), await correction.textContent());
+  await a.locator('.doghouse').getByRole('button',{name:before === 'A' ? 'B' : 'A',exact:true}).first().click();
+  assert(await correction.evaluate(t => getComputedStyle(t).opacity === '1' && !t.getAnimations().length));
+  assert.equal(await getPitch(a),before);
   for(let i=0;i<10;i++) await Promise.all([answer(a),answer(b)]);
   await teacher.waitForFunction(() => window.view.classMode.relay.pending.length === 2);
   for(const p of [a,b]) {
@@ -90,6 +95,8 @@ try {
   const queuedTurn=(await state()).turn;
   await a.reload(); await a.locator('.doghouse').getByText(/queued for the next round/).waitFor();
   assert.match(await a.locator('.doghouse-progress').textContent(),/^10\/10/);
+  await a.setViewportSize({width:1366,height:650});
+  await a.screenshot({path:output + '/queued.png'});
   // Pass remaining competitive turns over the protocol, preserving the real server clock.
   const pass = async () => {
     const r=await state();
@@ -112,16 +119,27 @@ try {
   const practicing = students[2]; await practicing.locator('.doghouse').waitFor();
   await btn(teacher,'Eyes up').click();
   await btn(teacher,'Resume class').click();
+  await practicing.setViewportSize({width:1366,height:650});
   await answer(practicing);
   const target = await getPitch(practicing);
   await practicing.keyboard.press(target === 'A' ? 'b' : 'a');
-  await practicing.locator('.doghouse').getByText(/try again/).waitFor();
+  await practicing.locator('.doghouse .answer-feedback').filter({hasText:'Try ' + target + ' again.'}).waitFor();
+  await practicing.screenshot({path:output + '/correction.png'});
   // The random nickname may be short. Exercise a wrapping identity without changing the seat.
   const bar = practicing.locator('.class-student-bar');
   const identity = await bar.evaluate(el => el.firstChild.textContent);
   await bar.evaluate(el => { el.firstChild.textContent = 'Marimba Malamute · Room WWWWWW'; });
   await layouts(practicing,'doghouse');
   await bar.evaluate((el, text) => { el.firstChild.textContent = text; }, identity);
+  await practicing.setViewportSize({width:1366,height:650});
+  assert.equal(await getPitch(practicing), target);
+  await answer(practicing);
+  assert.match(await practicing.locator('.doghouse-progress').innerText(), /^2\/10/);
+  await practicing.waitForFunction(()=> {
+    const text = document.querySelector('.doghouse .answer-feedback[data-correct=true]');
+    return text && Number(getComputedStyle(text).opacity) > .55;
+  });
+  await practicing.screenshot({path:output + '/success.png'});
   const aName = await a.evaluate(() => window.view.name);
   while ((await state()).active !== aName) await pass();
   await skip();

@@ -81,6 +81,7 @@ node classroom/teacher-clarity-browser-test.mjs
 node classroom/teacher-back-browser-test.mjs
 node classroom/doghouse-browser-test.mjs
 node classroom/waiting-practice-browser-test.mjs
+node classroom/student-practice-browser-test.mjs
 ```
 
 The teacher UX, clarity and Back checks also support Firefox.
@@ -110,8 +111,13 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `teacher-clarity-browser-test.mjs` | Navigation, delayed range loading, launch readiness, reconnect and private preview | `screenshots/teacher-clarity-<engine>/` (or `TUNO_EVIDENCE_DIR`) |
 | `roster-browser-test.mjs` | Teacher removal, cancellation, shared tabs, offline recovery, stale credentials, projection privacy and rejoin | `dist/validation/class-roster/` |
 | `leave-browser-test.mjs` | Student exit, shared tabs, fresh rejoin, relay handoff and Uno234 Submit focus in Holiday Max | `dist/validation/class-leave/` |
+| `student-practice-browser-test.mjs` | Student welcome, theme and buddy continuity, label toggle, pacing, teacher handoff, reconnect and independent completion after closure | `dist/validation/student-practice/` |
 | `waiting-practice-browser-test.mjs` | Lobby range selection, private relay practice, network isolation, on-deck handoff and final three | `dist/validation/waiting-practice/` |
 | `doghouse-browser-test.mjs` | Eliminated students' local practice, reentry queue, reconnect and championship closure | `dist/validation/doghouse/` |
+
+The lobby greets the student with the room nickname. The existing room bar keeps it visible during activities. The lobby and independent practice open the shared Appearance picker. Theme and buddy choices stay on the device. A teacher launch still replaces the warm-up while the picker is open.
+
+Private note practice starts with **Note labels** on. Toggling the labels keeps the current prompt. Warm-up and Normal practice move on after a miss, so “That was …” describes the previous note. Correct Only and relay practice keep the same prompt and say “Try … again.” Auto Every offers a retry until the beat advances, then identifies the previous note. Challenge and live class scoring keep their existing rules. See the [student practice review sheet](../docs/evidence/student-practice/README.md).
 
 For isolated Doghouse layout and staff checks, run `node classroom/doghouse-layout-browser-test.mjs` (also supports `TUNO_BROWSER=firefox`) and `node classroom/doghouse-staff-browser-test.mjs`. They use the built notes CSS without a running Worker. Artifacts go to `dist/validation/doghouse-layout-<engine>/` and `dist/validation/doghouse/`. See [the Doghouse guide](../docs/doghouse.md) for the relay practice and reentry contract.
 
