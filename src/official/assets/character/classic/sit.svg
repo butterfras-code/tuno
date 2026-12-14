@@ -63,9 +63,11 @@
         <g id="left-eye" data-pivot="0 0" transform="translate(128 104) scale(1 1)">
           <ellipse cx="0" cy="0" rx="13" ry="15" fill="#aa6330" stroke="#1d1921" stroke-width="3" />
           <path class="shade" d="M-11 4Q0 15 11 4Q2 22 -11 4" fill="#fbb751" />
-          <ellipse cx="1" cy="-2" rx="8.9" ry="11" fill="#21181a" />
-          <ellipse cx="4" cy="-7" rx="3.5" ry="3.5" fill="#fff" />
-          <ellipse cx="-3" cy="2" rx="1.45" ry="1.45" fill="#fff6e4" />
+          <g id="left-gaze">
+            <ellipse cx="1" cy="-2" rx="8.9" ry="11" fill="#21181a" />
+            <ellipse cx="4" cy="-7" rx="3.5" ry="3.5" fill="#fff" />
+            <ellipse cx="-3" cy="2" rx="1.45" ry="1.45" fill="#fff6e4" />
+          </g>
           <path class="ink" d="M-14 -2Q-7 -21 10 -11" fill="none" stroke="#1d1921" stroke-width="3" />
         </g>
         <g transform="translate(320 0) scale(-1 1)">
@@ -73,9 +75,11 @@
           <g id="right-eye" data-pivot="0 0" transform="translate(128 104) scale(1 1)">
             <ellipse cx="0" cy="0" rx="13" ry="15" fill="#aa6330" stroke="#1d1921" stroke-width="3" />
             <path class="shade" d="M-11 4Q0 15 11 4Q2 22 -11 4" fill="#fbb751" />
-            <ellipse cx="1" cy="-2" rx="8.9" ry="11" fill="#21181a" />
-            <ellipse cx="4" cy="-7" rx="3.5" ry="3.5" fill="#fff" />
-            <ellipse cx="-3" cy="2" rx="1.45" ry="1.45" fill="#fff6e4" />
+            <g id="right-gaze">
+              <ellipse cx="1" cy="-2" rx="8.9" ry="11" fill="#21181a" />
+              <ellipse cx="4" cy="-7" rx="3.5" ry="3.5" fill="#fff" />
+              <ellipse cx="-3" cy="2" rx="1.45" ry="1.45" fill="#fff6e4" />
+            </g>
             <path class="ink" d="M-14 -2Q-7 -21 10 -11" fill="none" stroke="#1d1921" stroke-width="3" />
           </g>
         </g>

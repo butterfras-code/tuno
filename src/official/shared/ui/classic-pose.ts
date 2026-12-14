@@ -25,7 +25,11 @@ export function classicPose(head: SVGElement, treat: SVGElement) {
   }));
   const chest = part('chest').firstElementChild!, jaw = part('jaw').firstElementChild!;
   const neck = part('neck'), tongue = part('tongue'), muzzle = part('muzzle');
-  const eyes = part('eyes');
+  const eyes = ['left','right'].map(side => {
+    const eye = part(side+'-eye');
+    return { eye, brow: eye.previousElementSibling!, pupil: part(side+'-gaze'),
+      direction: side === 'left' ? -1 : 1 };
+  });
   let active = false;
   function select(classic: boolean) {
     if (active === classic) return;
@@ -33,10 +37,17 @@ export function classicPose(head: SVGElement, treat: SVGElement) {
     svg.setAttribute('viewBox', classic ? '489 427 320 320' : original);
     for (const node of [...siblings, story]) (node as SVGElement).style.display = classic ? 'none' : '';
     for (const node of [body, face]) node.style.display = classic ? '' : 'none';
-    bone.setAttribute('transform','translate(649 577) rotate(16)' + (classic ? ' scale(.62)' : ''));
+    bone.setAttribute('transform','translate(649 577) ' + (classic ? 'rotate(6) scale(.62)' : 'rotate(16)'));
   }
   function draw(t: number, angle: number, opening: number, smile: number, gaze: number) {
-    eyes.setAttribute('transform',`translate(${-2*gaze} ${-1.5*gaze})`);
+    // The right eye is mirrored. Track left together, then refocus toward
+    // the middle as the bone reaches the open mouth.
+    const alert = .3*t + .7*gaze;
+    for (const { eye, brow, pupil, direction } of eyes) {
+      brow.setAttribute('transform',`translate(0 ${-6*alert})`);
+      eye.setAttribute('transform',`translate(128 104) scale(${1+.07*alert} ${1+.14*alert})`);
+      pupil.setAttribute('transform',`translate(${direction*3*gaze*(1-opening)} ${gaze*(3*opening-1.5)})`);
+    }
     const rise = 39*t;
     head.setAttribute('transform',`translate(0 ${-rise}) rotate(${-angle*.5} 649 572)`);
     neck.setAttribute('transform',`translate(0 ${-rise})`);
@@ -53,9 +64,11 @@ export function classicPose(head: SVGElement, treat: SVGElement) {
       paw.setAttribute('transform',`translate(${x} ${y}) rotate(${158*wrist})`);
       paw.lastElementChild!.setAttribute('transform',`scale(${Math.max(0,2*t-1)})`);
     }
-    jaw.setAttribute('d',`M132 141 Q160 ${178+38*opening+16*smile} 188 141 Q157 134 132 141Z`);
-    tongue.setAttribute('transform',`translate(160 150) scale(1 ${smile})`);
-    muzzle.setAttribute('transform',`translate(0 ${-5*opening})`);
+    // Warm the mouth behind the tongue so the opening reads against black fur.
+    jaw.setAttribute('fill',`rgb(${38+68*opening},${21+11*opening},${30+21*opening})`);
+    jaw.setAttribute('d',`M${132-4*opening} 141 Q160 ${178+45*opening+16*smile} ${188+4*opening} 141 Q157 134 ${132-4*opening} 141Z`);
+    tongue.setAttribute('transform',`translate(160 150) scale(1 ${smile+.96*opening})`);
+    muzzle.setAttribute('transform',`translate(0 ${-9*opening})`);
   }
   return {select, draw};
 }
