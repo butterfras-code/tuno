@@ -79,3 +79,11 @@ Each collection has a stable ID and title, packet and ordered items. Each item's
 For new coloring exports, keep the original PDFs and supplied thumbnails, update the paths and SHA-256 values in the official inventory, and run `python3 scripts/prepare-coloring.py` with Poppler utilities and Pillow. This compares packet and individual page renders, checks margins and thumbnails, and writes lossless 200 dpi WebP previews. Commit those derivatives so Pages needs only Node. Browsing uses lazy thumbnails. Preview and Print load the larger image on demand. Print uses the browser's print dialog with a single Letter page. The linked worksheet title and preview's Open PDF action give access to the original in browsers with limited print support.
 
 Run `npm run build:official`, `npm run release:check` and `node scripts/resources-browser-check.mjs`. Repeat the browser check with `TUNO_BROWSER=firefox`. Inspect the Chromium print PDF and viewport captures in `dist/validation/resources-chromium/`. Repeat the release and browser checks after `npm run build:community` to verify exclusion.
+
+The current **Download all pages** file combines the original book with the six new individual PDFs. The two smaller supplied packets stay intact. To rebuild the combined file from `src/official/resources/coloring/`, run the following command, update `packetSha256` in the inventory, then repeat the print checks above.
+
+```sh
+pdfunite tUno-Coloring-Book.pdf pdf/snare-drum-jam.pdf pdf/tuning-fork-tune-up.pdf \
+  pdf/percys-tuba-parade.pdf pdf/daisys-xylophone-garden.pdf \
+  pdf/yard-guard-acorn-alert.pdf pdf/play-time-arcade-champions.pdf tUno-All-Coloring-Pages.pdf
+```

@@ -108,6 +108,7 @@ if (!community) {
       if (hash) assert.equal(createHash('sha256').update(bytes).digest('hex'), hash, path);
     };
     await check(collection.packet, collection.packetSha256);
+    for (const packet of collection.packets ?? []) await check(packet.pdf, packet.sha256);
     for (const item of collection.items) {
       await check(item.pdf, item.sha256);
       await check(item.preview);

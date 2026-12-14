@@ -60,7 +60,9 @@ try {
     await page.locator('footer [href="/resources/"]').click();
     await page.locator('.sheet-card').first().waitFor();
     const downloads = await page.locator('a[download]').all();
-    assert.equal(downloads.length, 13);
+    assert.equal(await page.locator('.sheet-card').count(), 18);
+    assert.equal(await page.locator('.packet-downloads a').count(), 2);
+    assert.equal(downloads.length, 21);
     for (const a of downloads) {
       // Keep sequential downloads below Chromium's burst limit.
       await page.waitForTimeout(150);

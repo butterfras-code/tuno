@@ -94,7 +94,7 @@ The shared presentation boundary is `src/shared/ui/`: Uno renderer/poses, fonts,
 
 ## Teacher Resources
 
-The official site offers [Teacher Resources](https://tuno.cc/resources/) from the homepage and shared footer. Choose **Download all pages** for the 12-page packet, select a picture to preview it, or use **Print** or **PDF** on a single coloring page. The worksheets are black and white on US Letter. No sign-in is required. Printables need a connection and are excluded from offline practice downloads and community builds. See [catalog and print checks](docs/architecture/branding.md#teacher-resources).
+The official site offers [Teacher Resources](https://tuno.cc/resources/) from the homepage and shared footer. Choose **Download all pages** for the 18-page packet, select a picture to preview it, or use **Print** or **PDF** on a single coloring page. The original 12-page book and six-page Classic set are also available separately below the gallery. The worksheets are black and white on US Letter. No sign-in is required. Printables need a connection and are excluded from offline practice downloads and community builds. See [catalog and print checks](docs/architecture/branding.md#teacher-resources).
 
 ## Games and Class Mode
 

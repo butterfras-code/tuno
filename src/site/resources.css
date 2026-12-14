@@ -2,7 +2,7 @@
   width:min(1160px,92%);
   margin-inline:auto;
 }
-.resource-card, .collection-header, .sheet-card, .sheet-dialog {
+.resource-card, .collection-header, .sheet-card, .sheet-dialog, .packet-downloads {
   border:var(--rim);
   border-radius:var(--radius-card);
   background:var(--color-surface);
@@ -55,6 +55,9 @@ main[data-page=resources] .arcade-back { grid-row:1; margin-right:4vw }
 }
 .sheet-actions > * { flex:1 }
 .sheet-actions > :last-child { background:var(--color-tint); color:var(--color-ink) }
+.packet-downloads { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:16px }
+.packet-downloads h3 { margin:0 auto 0 0; font:850 20px/1.25 var(--font-heading) }
+.packet-downloads a { flex:1 1 260px; background:var(--color-tint); color:var(--color-ink); text-align:center }
 .resource-action:hover { text-decoration:underline }
 .printables :focus-visible, .resource-card:focus-visible {
   outline:3px solid var(--color-ink); outline-offset:2px; box-shadow:0 0 0 7px var(--color-surface);

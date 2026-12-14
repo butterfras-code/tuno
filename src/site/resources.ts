@@ -9,6 +9,7 @@ interface PrintableCollection {
   id: string;
   title: string;
   packet: string;
+  packets?: { title: string; pages: number; pdf: string }[];
   items: {
     id: string;
     title: string;
@@ -135,6 +136,14 @@ function collectionView(collection: PrintableCollection) {
     gallery.append(card);
   }
   section.append(summary, gallery, dialog);
+  if (collection.packets?.length) {
+    const packets = el('div', 'packet-downloads');
+    packets.append(el('h3', '', 'Download smaller sets'));
+    for (const packet of collection.packets) {
+      packets.append(download(base + packet.pdf, `${packet.title} · ${packet.pages} pages ↓`, packet.pdf));
+    }
+    section.append(packets);
+  }
   return section;
 }
 
