@@ -99,6 +99,8 @@ const hosted = new URL('hosted/', dist);
 assert.equal((await readdir(hosted)).includes('resources'), !community);
 if (!community) {
   const html = await readFile(new URL('resources/index.html', hosted), 'utf8');
+  const assembler = await readFile(new URL('resources/packet.js', hosted), 'utf8');
+  assert.ok(assembler.includes('pdf-lib/LICENSE.md'));
   const catalog = JSON.parse(html.match(/id="collections">(.+?)<\/script>/)[1]);
   for (const collection of catalog) {
     const root = new URL(`resources/${collection.id}/`, hosted);
@@ -108,7 +110,7 @@ if (!community) {
       if (hash) assert.equal(createHash('sha256').update(bytes).digest('hex'), hash, path);
     };
     await check(collection.packet, collection.packetSha256);
-    for (const packet of collection.packets ?? []) await check(packet.pdf, packet.sha256);
+
     for (const item of collection.items) {
       await check(item.pdf, item.sha256);
       await check(item.preview);

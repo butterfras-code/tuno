@@ -1,5 +1,5 @@
 {
-  "packetSha256": "7ae16a884bfcf396a0214a6a7ef9aa3ff9a2f6f025537fd74b05303ef19d4f52",
+  "packetSha256": "eee8db367ed5a6795f892afbd6e9089c7c38c8d73692c38ad5371eb45fd65d92",
   "packet": "tUno-All-Coloring-Pages.pdf",
   "previewSize": [
     1700,
@@ -306,30 +306,30 @@
     {
       "id": "snare-drum-jam",
       "order": 13,
-      "title": "Uno's Snare Drum Jam",
+      "title": "Uno’s Snare Drum Jam",
       "collection": "Classic",
       "characters": [
         "Uno",
         "Squirrel"
       ],
       "tags": [
-        "Concert snare drum",
+        "Snare drum",
         "Drumsticks",
-        "Treble clef",
+        "Music stand",
         "Beamed eighth notes",
-        "Music stand"
+        "Quarter note"
       ],
       "season": "Year-round",
       "detail": "Simple",
-      "alt": "Classic Uno drums joyfully on a snare drum while a squirrel taps along on an acorn drum.",
+      "alt": "Uno drums with a pair of sticks beside an open score and a squirrel tapping an acorn.",
       "paper": "US Letter",
       "orientation": "portrait",
       "pages": 1,
       "pdf": "pdf/snare-drum-jam.pdf",
       "preview": "previews/snare-drum-jam.webp",
       "thumbnail": "thumbnails/snare-drum-jam.webp",
-      "pdfBytes": 246640,
-      "sha256": "569e0cebd7d6114dd65f4221c7f8f38684ccce1de18a58f070c4664ba44305b5"
+      "pdfBytes": 48005,
+      "sha256": "ecf65603ea27aa366450735f8845beee4852f7a70010ff54e5e82d888c1a7c83"
     },
     {
       "id": "tuning-fork-tune-up",
@@ -342,76 +342,72 @@
       ],
       "tags": [
         "Tuning fork",
-        "Analog tuner dial",
-        "Treble clef",
-        "Beamed eighth notes",
-        "Soundwave arcs"
+        "Analog tuner",
+        "Vibration"
       ],
       "season": "Year-round",
       "detail": "Simple",
-      "alt": "Classic Uno rings a tuning fork as Classic Daisy tilts her tall ears beside an analog tuner.",
+      "alt": "Uno holds a ringing tuning fork while Daisy listens beside an analog tuner.",
       "paper": "US Letter",
       "orientation": "portrait",
       "pages": 1,
       "pdf": "pdf/tuning-fork-tune-up.pdf",
       "preview": "previews/tuning-fork-tune-up.webp",
       "thumbnail": "thumbnails/tuning-fork-tune-up.webp",
-      "pdfBytes": 207959,
-      "sha256": "2dc1ac9f87eda73e2ec06399bdd4fe6e814c7491c12fdbd2bc97ee4d8532992a"
+      "pdfBytes": 33293,
+      "sha256": "5319e207a5c7cf95d1c2c11bda01f27d20447af0ef13da29b5d93b99bea072ba"
     },
     {
       "id": "percys-tuba-parade",
       "order": 15,
-      "title": "Percy's Tuba Parade",
+      "title": "Percy’s Tuba Parade",
       "collection": "Classic",
       "characters": [
         "Percy",
         "Squirrels"
       ],
       "tags": [
-        "Brass tuba (3 valves)",
-        "Bass clef",
-        "Beamed eighth notes",
-        "Triangle",
-        "Drum major baton"
+        "Tuba",
+        "Brass",
+        "Parade"
       ],
       "season": "Year-round",
       "detail": "Simple",
-      "alt": "Classic Percy marches proudly with a gleaming tuba while two squirrels parade behind him.",
+      "alt": "Percy marches with a three-valve tuba, his spotted tongue out, followed by two squirrels.",
       "paper": "US Letter",
       "orientation": "portrait",
       "pages": 1,
       "pdf": "pdf/percys-tuba-parade.pdf",
       "preview": "previews/percys-tuba-parade.webp",
       "thumbnail": "thumbnails/percys-tuba-parade.webp",
-      "pdfBytes": 252953,
-      "sha256": "b35ce4092fc1f0a2fed8072801f79c0dd893246ffe0bebae890bef1f0dcca1f9"
+      "pdfBytes": 64242,
+      "sha256": "384aa7288a51b96c16020c0404999cce3dcf3b50b7f4f651bffb5a6f682f17e8"
     },
     {
       "id": "daisys-xylophone-garden",
       "order": 16,
-      "title": "Daisy's Xylophone Garden",
+      "title": "Daisy’s Xylophone Garden",
       "collection": "Classic",
       "characters": [
         "Daisy",
         "Squirrel"
       ],
       "tags": [
-        "Graduated concert xylophone",
+        "Xylophone",
         "Mallets",
-        "Beamed eighth notes"
+        "Garden"
       ],
       "season": "Year-round",
       "detail": "Simple",
-      "alt": "Classic Daisy plays a graduated xylophone among backyard daisies as a squirrel peeks from a flowerpot.",
+      "alt": "Daisy plays a graduated xylophone with two mallets as a squirrel watches from a flowerpot.",
       "paper": "US Letter",
       "orientation": "portrait",
       "pages": 1,
       "pdf": "pdf/daisys-xylophone-garden.pdf",
       "preview": "previews/daisys-xylophone-garden.webp",
       "thumbnail": "thumbnails/daisys-xylophone-garden.webp",
-      "pdfBytes": 290198,
-      "sha256": "504787efecffb5e20f36669526e95e336fa451ca09be038d2105c9afda4db25a"
+      "pdfBytes": 57186,
+      "sha256": "2decdf65ebff9c796c6fbaafa379a745eb9aa5786548c2e71d2863c21d78e013"
     },
     {
       "id": "yard-guard-acorn-alert",
@@ -424,20 +420,20 @@
         "Squirrels"
       ],
       "tags": [
-        "Musical bark soundwaves",
-        "Beamed eighth notes"
+        "Yard Guard",
+        "Acorns"
       ],
       "season": "Year-round",
       "detail": "Simple",
-      "alt": "Inspired by Yard Guard: Classic Uno and Percy bark musical notes up at two acorn-dropping oak squirrels.",
+      "alt": "Uno and Percy watch an acorn fall from a branch where two squirrels are sitting.",
       "paper": "US Letter",
       "orientation": "portrait",
       "pages": 1,
       "pdf": "pdf/yard-guard-acorn-alert.pdf",
       "preview": "previews/yard-guard-acorn-alert.webp",
       "thumbnail": "thumbnails/yard-guard-acorn-alert.webp",
-      "pdfBytes": 363518,
-      "sha256": "deec5bebf2204234e0886a5c7795e6f505885fe95977f2bcc55009f38aed8ba0"
+      "pdfBytes": 89116,
+      "sha256": "aba9ef6eb3d652cdc9e5e38c6fe1f84f442bb288c22065d10cd34fc011c9f78d"
     },
     {
       "id": "play-time-arcade-champions",
@@ -450,38 +446,23 @@
         "Trooper"
       ],
       "tags": [
+        "Play Time",
         "Quarter note",
-        "Half note",
-        "Whole note",
-        "Double-whole note",
         "Beamed eighth notes",
-        "Stopwatch"
+        "Mutt Merge",
+        "Hot Dog"
       ],
       "season": "Year-round",
       "detail": "Simple",
-      "alt": "Classic Uno, Daisy, and Trooper gather on a rug with a game controller, Mutt Merge rhythm tiles, and Hot Dog stopwatch.",
+      "alt": "Daisy, Uno and Trooper pose with a game controller, two rhythm tiles and a stopwatch.",
       "paper": "US Letter",
       "orientation": "portrait",
       "pages": 1,
       "pdf": "pdf/play-time-arcade-champions.pdf",
       "preview": "previews/play-time-arcade-champions.webp",
       "thumbnail": "thumbnails/play-time-arcade-champions.webp",
-      "pdfBytes": 222072,
-      "sha256": "2649e468fe2397a4327d55ea4ac5ee66c801434dd638ad3dd8f212698e92a34e"
-    }
-  ],
-  "packets": [
-    {
-      "title": "Original coloring book",
-      "pages": 12,
-      "pdf": "tUno-Coloring-Book.pdf",
-      "sha256": "15f309355c25d9c8382f7ac17249d347b643806c837b8b574314fa93bf53f8f0"
-    },
-    {
-      "title": "Classic coloring pages",
-      "pages": 6,
-      "pdf": "tUno-Classic-Coloring-Pages.pdf",
-      "sha256": "218296e1e4a7a993350cab2180a8faa666a053a21af2c9c0f2e734e2f169c5cb"
+      "pdfBytes": 42736,
+      "sha256": "e442158c589dedb6a8c2cf501fea54c13e5a876ff06baf4cd523723915be6c78"
     }
   ]
 }

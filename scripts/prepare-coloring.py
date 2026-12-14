@@ -30,9 +30,13 @@ for number, pdf in enumerate(pages, 1):
     margin = min(left, top, 1700 - right, 2200 - bottom) / 200
     print(pdf.name, 'minimum margin (inches)', margin, flush=True)
     assert margin >= .25
-    preview = root / catalog['items'][number - 1]['preview']
+    item = catalog['items'][number - 1]
+    preview = root / item['preview']
     image.save(preview, lossless=True)
-    thumbnail = Image.open(root / catalog['items'][number - 1]['thumbnail']).convert('L')
+    if (root.parent / 'classic' / (item['id'] + '.svg')).exists():
+        image.resize((408, 528), Image.Resampling.LANCZOS).save(
+            root / item['thumbnail'], quality=90)
+    thumbnail = Image.open(root / item['thumbnail']).convert('L')
     diff = ImageChops.difference(image.resize(thumbnail.size), thumbnail)
     error = ImageStat.Stat(diff).mean[0]
     print('thumbnail mean absolute error', round(error, 2))

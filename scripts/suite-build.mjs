@@ -21,6 +21,15 @@ async function writeLauncher(dev, sourceUrl) {
     .replace(/<title>.*?<\/title>/, `<title>${labels.arcade} — ${labels.tuno} Arcade</title>`);
   await writeFile(new URL('arcade/index.html', out), arcade);
   if (!community) {
+    const licenses = ['pdf-lib/LICENSE.md', '@pdf-lib/standard-fonts/LICENSE.md', '@pdf-lib/upng/LICENSE',
+      'pako/LICENSE', 'tslib/LICENSE.txt', 'tslib/CopyrightNotice.txt'];
+    const notices = await Promise.all(licenses.map(async name =>
+      name + '\n' + await readFile(new URL('../node_modules/' + name, import.meta.url), 'utf8')));
+    await esbuild.build({
+      entryPoints: ['src/site/packet.ts'], outfile: new URL('resources/packet.js', out).pathname,
+      format: 'esm', bundle: true, minify: !dev, target: 'es2022',
+      banner: { js: notices.join('\n').replace(/^/gm, '// ') },
+    });
     const source = new URL('../src/official/resources/', import.meta.url);
     const inventory = JSON.parse(await readFile(new URL('inventory.json', source), 'utf8'));
     const catalog = [{ id: 'coloring', title: 'Coloring Pages', ...inventory }];

@@ -2,7 +2,7 @@
   width:min(1160px,92%);
   margin-inline:auto;
 }
-.resource-card, .collection-header, .sheet-card, .sheet-dialog, .packet-downloads {
+.resource-card, .collection-header, .sheet-card, .sheet-dialog {
   border:var(--rim);
   border-radius:var(--radius-card);
   background:var(--color-surface);
@@ -55,11 +55,64 @@ main[data-page=resources] .arcade-back { grid-row:1; margin-right:4vw }
 }
 .sheet-actions > * { flex:1 }
 .sheet-actions > :last-child { background:var(--color-tint); color:var(--color-ink) }
-.packet-downloads { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:16px }
-.packet-downloads h3 { margin:0 auto 0 0; font:850 20px/1.25 var(--font-heading) }
-.packet-downloads a { flex:1 1 260px; background:var(--color-tint); color:var(--color-ink); text-align:center }
+.jump-to-packet { display:none; position:absolute; inset:8px auto auto 8px; z-index:1 }
+.select-sheet:has(:checked) + .jump-to-packet { display:block }
+.jump-to-packet:not(:focus) { width:1px; height:1px; min-height:0; clip-path:inset(50%); padding:0; overflow:hidden }
+.sheet-card { position:relative }
+.sheet-preview { width:calc(100% - 32px); margin-inline:auto }
+.sheet-card:has(:checked) { outline:3px solid var(--color-accent); background:var(--color-tint) }
+.select-sheet {
+  display:grid; place-items:center; position:absolute; top:0; right:0;
+  width:48px; height:48px; cursor:pointer;
+}
+.select-sheet input {
+  width:24px; height:24px; cursor:pointer; margin:0; accent-color:var(--color-accent);
+  box-shadow:0 0 0 4px var(--color-surface); border-radius:4px;
+}
+/* Reserve the toolbar row so it never sits on top of a worksheet or footer. */
+@media screen {
+  body:has(> .selection-bar) { display:flex; flex-direction:column; height:100dvh }
+  body > main[data-page=resources] {
+    flex:1; min-height:0; margin:0; overflow-y:auto; scroll-padding-block:10px;
+  }
+}
+.selection-bar { flex:none; width:min(1160px,92%); margin-inline:auto }
+.selection-bar.active { margin-block:6px max(8px,env(safe-area-inset-bottom)) }
+.selection-bar.active {
+  display:flex; align-items:center; gap:12px; padding:10px 16px;
+  border:2px solid var(--color-accent); border-radius:var(--radius-card);
+  background:var(--color-surface); box-shadow:0 4px 24px #18211445;
+}
+.selection-count { font:850 18px/1.2 var(--font-heading) }
+.selection-bar:not(.active) .selection-count {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+.selection-actions:not([hidden]) { display:flex; align-items:center; margin-left:auto; gap:10px }
+.selection-bar button { min-height:48px; padding-inline:16px }
+.selection-bar button:not(.resource-action) {
+  background:none; color:var(--color-accent); border:0; text-decoration:underline;
+  font:800 16px var(--font-body); cursor:pointer;
+}
+.selection-bar button:disabled { cursor:wait; opacity:.7 }
+.selection-actions .print-selected {
+  background:var(--color-tint); color:var(--color-ink);
+}
+
+@media(max-width:900px) and (min-height:501px), (max-width:740px) {
+  .selection-bar.active {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:6px 10px 10px;
+  }
+  .selection-count { align-self:center; grid-row:1; grid-column:1; font-size:15px }
+  .selection-actions:not([hidden]) { display:grid; grid-column:1/-1; grid-row:1/3; grid-template-columns:subgrid; grid-template-rows:subgrid; margin:0; gap:4px }
+  .selection-actions button:first-child { grid-area:1/2; justify-self:start }
+  .selection-actions button:nth-child(2) { grid-area:1/2; justify-self:end }
+  .selection-actions .resource-action { grid-row:2; overflow-wrap:anywhere }
+  .sheet-preview { max-width:clamp(190px,calc((100dvh - 560px)*.77),330px) }
+  .selection-bar button { padding-inline:6px; font-size:14px }
+  .selection-bar button:not(.resource-action) { min-height:44px; font-size:14px }
+}
 .resource-action:hover { text-decoration:underline }
-.printables :focus-visible, .resource-card:focus-visible {
+.selection-bar :focus-visible, .printables :focus-visible, .resource-card:focus-visible {
   outline:3px solid var(--color-ink); outline-offset:2px; box-shadow:0 0 0 7px var(--color-surface);
 }
 .sheet-dialog { width:min(760px,96vw); max-height:94dvh; padding:0 12px 12px }
@@ -74,7 +127,7 @@ main[data-page=resources] .arcade-back { grid-row:1; margin-right:4vw }
   .resource-uno { width:76px }
   main[data-page=resources] > .launcher-brand { height:18vh; margin-bottom:12px }
   .sheet-gallery { margin-top:16px }
-  .sheet-preview { width:min(100%,max(180px,32vh)); margin:auto }
+  .sheet-preview { width:min(100%,clamp(154px,calc((100vh - 426px)*.77),32vh)); margin:auto }
   .sheet-card { gap:9px; padding:10px }
   html[data-theme] body > main:has(.resource-card) { padding-bottom:6px }
   html[data-theme] main:has(.resource-card) .launcher-heading-row { height:19vh }
@@ -97,10 +150,12 @@ main[data-page=resources] .arcade-back { grid-row:1; margin-right:4vw }
   .collection-header .resource-action { grid-column:1/-1; margin:0 }
   .sheet-gallery { margin-top:16px; gap:16px }
 }
-.print-sheet { display:none }
+.print-pages { display:none }
 @media print {
   @page worksheet { size:letter portrait; margin:0 }
-  body:has(> .print-sheet) { margin:0; min-height:0; background:white }
-  body:has(> .print-sheet) > :not(.print-sheet) { display:none }
-  body > .print-sheet { page:worksheet; display:block; width:100%; height:auto }
+  body:has(> .print-pages) { margin:0; min-height:0; background:white }
+  body:has(> .print-pages) > :not(.print-pages) { display:none }
+  body > .print-pages { page:worksheet; display:block }
+  .print-sheet { display:block; width:100%; height:auto; break-after:page }
+  .print-sheet:last-child { break-after:auto }
 }

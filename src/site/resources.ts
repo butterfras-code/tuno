@@ -9,7 +9,6 @@ interface PrintableCollection {
   id: string;
   title: string;
   packet: string;
-  packets?: { title: string; pages: number; pdf: string }[];
   items: {
     id: string;
     title: string;
@@ -53,37 +52,131 @@ function download(url: string, label: string, name: string) {
   return a;
 }
 
-// Printing a single lossless page avoids PDF plug-in and cross-frame print restrictions.
-async function printSheet(url: string, fallback: HTMLAnchorElement, button: HTMLButtonElement) {
-  if (!window.print) {
-    fallback.click();
-    return;
+type Sheet = PrintableCollection['items'][number];
+
+let importAttempt = 0;
+async function downloadPacket(urls: string[]) {
+  // A variable URL keeps the PDF library out of the launcher bundle.
+  const moduleUrl = '/resources/packet.js' + (importAttempt ? '?retry=' + importAttempt : '');
+  const { assemble }: { assemble: (urls: string[]) => Promise<Blob> } = await import(moduleUrl).catch(error => {
+    // A browser may remember a failed module fetch for the life of this tab.
+    importAttempt++;
+    throw error;
+  });
+  const url = URL.createObjectURL(await assemble(urls));
+  const a = download(url, '', `tUno-Coloring-Pages-${urls.length}.pdf`);
+  a.click();
+  // Allow time for the browser's download process to take ownership of the blob.
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// Both print paths use the same lossless Letter renders, without PDF viewer plug-ins.
+async function printSheets(urls: string[]) {
+  const pages = el('div', 'print-pages');
+  for (const url of urls) {
+    const image = el('img', 'print-sheet');
+    image.alt = '';
+    image.src = url;
+    await image.decode();
+    pages.append(image);
   }
-  const sheet = el('img', 'print-sheet');
-  sheet.alt = '';
-  sheet.src = url;
-  button.disabled = true;
-  button.textContent = 'Loading…';
+  document.querySelector('.print-pages')?.remove();
+  document.body.append(pages);
+  const cleanup = () => pages.remove();
+  window.addEventListener('afterprint', cleanup, { once: true });
   try {
-    await sheet.decode();
-    // Some browsers return from print() before capturing the document.
-    document.querySelector('.print-sheet')?.remove();
-    document.body.append(sheet);
-    window.addEventListener('afterprint', () => sheet.remove(), { once: true });
     window.print();
-  } catch {
-    sheet.remove();
-    fallback.textContent = 'Open PDF to print';
-    fallback.focus();
-  } finally {
-    button.disabled = false;
-    button.textContent = 'Print';
+  } catch (error) {
+    cleanup();
+    throw error;
   }
+}
+
+function packetControls(base: string) {
+  const entries = new Map<HTMLInputElement, Sheet>();
+  const bar = el('div', 'selection-bar');
+  bar.setAttribute('role', 'group');
+  bar.ariaLabel = 'Selected pages';
+  const status = el('span', 'selection-count');
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-atomic', 'true');
+  const actions = el('div', 'selection-actions');
+  const all = el('button', '', 'Select all');
+  const clear = el('button', '', 'Clear');
+  const print = el('button', 'resource-action print-selected', 'Print selected');
+  const save = el('button', 'resource-action', 'Download selected');
+  actions.append(all, clear, print, save);
+  bar.append(status, actions);
+
+  let lastChanged: HTMLInputElement | undefined;
+  const selected = () => [...entries].filter(([input]) => input.checked).map(([, item]) => item);
+  function update() {
+    const count = selected().length;
+    actions.hidden = !count;
+    bar.classList.toggle('active', count > 0);
+    status.textContent = `${count} ${count === 1 ? 'page' : 'pages'} selected`;
+  }
+  actions.hidden = true;
+  all.onclick = () => {
+    for (const input of entries.keys()) input.checked = true;
+    update();
+  };
+  clear.onclick = () => {
+    const visible = [...entries.keys()].find(input => {
+      const rect = input.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= bar.getBoundingClientRect().top;
+    });
+    const first = visible ?? lastChanged;
+    for (const input of entries.keys()) input.checked = false;
+    update();
+    first?.focus();
+  };
+  async function run(printing: boolean) {
+    const items = selected();
+    const trigger = printing ? print : save;
+    const controls = [...actions.querySelectorAll('button'), ...entries.keys()];
+    for (const control of controls) control.disabled = true;
+    status.textContent = printing ? 'Preparing print…' : 'Building PDF…';
+    try {
+      if (printing && typeof window.print === 'function') await printSheets(items.map(item => base + item.preview));
+      else await downloadPacket(items.map(item => base + item.pdf));
+      update();
+    } catch {
+      status.textContent = printing ? 'Print failed. Try Download selected.' : 'PDF unavailable. Check your connection and retry.';
+    } finally {
+      for (const control of controls) control.disabled = false;
+      if (document.activeElement === document.body) trigger.focus({ preventScroll: true });
+    }
+  }
+  print.onclick = () => void run(true);
+  save.onclick = () => void run(false);
+  function checkbox(item: Sheet) {
+    const label = el('label', 'select-sheet');
+    const jump = el('button', 'jump-to-packet resource-action', 'Go to selected pages');
+    jump.onclick = () => all.focus();
+    const input = el('input');
+    input.type = 'checkbox';
+    input.ariaLabel = 'Select ' + item.title;
+    input.autocomplete = 'off';
+    input.onchange = () => {
+      lastChanged = input;
+      update();
+      // Keep the newly checked corner visible as the toolbar takes its space.
+      label.scrollIntoView({ block: 'nearest' });
+    };
+    entries.set(input, item);
+    label.append(input);
+    const controls = document.createDocumentFragment();
+    controls.append(label, jump);
+    return controls;
+  }
+  return { bar, checkbox };
 }
 
 function collectionView(collection: PrintableCollection) {
   const section = el('section', 'printables');
   const base = '/resources/' + collection.id + '/';
+  const selection = packetControls(base);
   const summary = el('header', 'collection-header');
   const copy = el('div');
   const count = collection.items.reduce((sum, item) => sum + item.pages, 0);
@@ -128,22 +221,28 @@ function collectionView(collection: PrintableCollection) {
     const actions = el('div', 'sheet-actions');
     const print = el('button', 'resource-action', 'Print');
     print.ariaLabel = 'Print ' + item.title;
-    print.onclick = () => void printSheet(base + item.preview, pdf, print);
+    print.onclick = async () => {
+      if (!window.print) return pdf.click();
+      print.disabled = true;
+      print.textContent = 'Loading…';
+      try {
+        await printSheets([base + item.preview]);
+      } catch {
+        pdf.textContent = 'Open PDF to print';
+        pdf.focus();
+      } finally {
+        print.disabled = false;
+        print.textContent = 'Print';
+      }
+    };
     const save = download(pdf.href, 'PDF ↓', item.id + '.pdf');
     save.ariaLabel = 'Download PDF — ' + item.title;
     actions.append(print, save);
-    card.append(preview, title, actions);
+    card.append(selection.checkbox(item), preview, title, actions);
     gallery.append(card);
   }
   section.append(summary, gallery, dialog);
-  if (collection.packets?.length) {
-    const packets = el('div', 'packet-downloads');
-    packets.append(el('h3', '', 'Download smaller sets'));
-    for (const packet of collection.packets) {
-      packets.append(download(base + packet.pdf, `${packet.title} · ${packet.pages} pages ↓`, packet.pdf));
-    }
-    section.append(packets);
-  }
+  document.body.append(selection.bar);
   return section;
 }
 

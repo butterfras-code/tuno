@@ -18,13 +18,15 @@ export function mountLandscape(header: HTMLElement) {
   if (!ctx) return;
   document.body.prepend(sky);
   const landing = header.matches('.launcher-heading-row,.launcher-brand,.projector-heading');
+  // Resources scrolls inside the viewport above its packet controls.
+  const scrollArea = header.closest<HTMLElement>('main[data-page="resources"]');
   const uno = new Image();
   const trooper = new Image();
   let lastPaint = '';
   const paint = () => {
     if (getTheme() === 'classic') return;
     const w = sky.clientWidth, total = sky.clientHeight;
-    const edge = Math.ceil(header.getBoundingClientRect().bottom - sky.getBoundingClientRect().top);
+    const edge = Math.ceil(header.getBoundingClientRect().bottom + (scrollArea?.scrollTop ?? 0) - sky.getBoundingClientRect().top);
     if (!w || !total || edge <= 0) return;
     // In practice the scenery recedes behind the instrument panel, leaving
     // the header controls at their usual height on a short screen.
