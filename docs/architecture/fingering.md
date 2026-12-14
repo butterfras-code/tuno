@@ -1,0 +1,38 @@
+# Playing from the edge
+
+A student should be able to rest a hand, read the prompt and play without adjusting the browser. Give the hand a stable edge, the eyes an unobstructed staff and the shell ownership of navigation and appearance. Judge success by reach, readable musical marks, stability and finally composition. Empty illustrated space can help.
+
+## Ownership and integration
+
+The original note entry combined method selection with chart setup, layout preferences, resizing, pointer and keyboard routing and the settling policy. Games already reused it. A second geometry decision in the Practice stage reserved space independently of the actual bottom hand. A saved arrangement could survive rotation while the method was inactive. The dock now resolves the current context on layout and returns the reservation for that same placement.
+
+1. Prefer the existing tuNotes `noteEntry` with fingering enabled for a written-note activity. The domain's `FingeringConfiguration` supplies the shared `HandChart` including control kind, labelled fingers, positions, keys, handedness and thumb. Keep pitch ranges, primary and alternate fingerings and correctness in the domain.
+2. For another host call `createFingeringPanel(node, interaction, options)` from `src/shared/input/fingering-panel.ts` with the entry root, interaction region, enabled flag, active/paused/locked and instrument getters, token-aware submit and optional timing. Mount its node. Include the shared hand editor CSS and the existing tuNotes panel and valve presentation rules. Extract those remaining skin rules when the first other app adopts the panel.
+3. Configure the chart on selection. Call sync on activation and update with prompt identity, lock and open-answer information. Forward keydown and keyup. The panel owns pointer capture, held sources, visual states, explicit Open and recognition. Never grade directly on pointerup. Reset on interruption and dispose on teardown. Leave game timing, available notes, score and feedback with the activity.
+4. For edge placement, provide beforeFit to suspend play and return a resume callback. Call dock(bounds, invalidate) from layout with CSS viewport dimensions, measured top obstruction, safe insets, touch capability and minimum reading size. Keep the containing block untransformed. Reserve the returned depth once on the returned edge. Recompute on viewport, shell and method changes. Call dock() on exit. See `ui/play-surface.ts` and `music-stand.css`. An existing panel can omit this contract and continue to resize within its own rectangle.
+
+## Fit and stability
+
+Short landscape windows with a coarse pointer use a side grip below 500 CSS px in height. The right-hand brass index starts low, the horn uses the left edge with a separate thumb and strings retain their own order. Other contexts start at the bottom. This is a posture hypothesis. A hybrid can report touch even while typing. Reverse order leaves the musical assignments intact.
+
+Fit to my hand supports independent diameter, pitch, nearest center and along-edge position. Rest fingers gathers simultaneous pointer centers, orders them anatomically and retains individual offsets in units of pitch. The preview and actual pads share one CSS-pixel solver. Test lights pads without submitting. Apply saves and Cancel discards. Reset to automatic takes effect on Apply. Resizing closes an unfinished fit. Use fine adjustments and keyboard Test when multitouch is limited.
+
+The solver reserves gesture margins, checks square hit boxes for separation and protects the reading minimum. It can shift, compress or decline a fit. The editor explains adjustments. If necessary the dock tries automatic, another edge and finally the original in-flow panel. Reflow waits for release or cancellation during contact. Fit changes never edit the pitch chart.
+
+The local key `tunotes:hand-fit:v1` includes instrument, finger count, orientation, touch capability and short-landscape context. Only explicit application changes the preference. Store edge distances and spacing in CSS pixels and position along the edge as a percentage. Classroom messages, links and musical backups carry no hand geometry. Legacy panel adjustments retain their original storage. They cannot reliably distinguish a saved automatic size from a deliberate choice.
+
+## Migration inventory
+
+| Host | Current boundary and next independent slice |
+| --- | --- |
+| Solo and linked Practice | Measured Music Stand. Tools gathers footer utilities and, on constrained screens, input selection. Preserve immediate answers and feedback. |
+| Challenge | Same Practice view with existing timed stage. Adopt the dock separately after testing countdown, pause and restart. |
+| Uno Says (memory), Yard Guard, Hot Dog Relay | Shared panel in game-owned rectangles. Migrate one at a time around sequence playback, aiming and relay timing respectively. |
+| Doghouse and assigned independent games | Reuse the relevant entry and local fits. Check assignment transitions and returning to the lobby before changing reservations. |
+| Classroom Practice | Shared Practice entry in the classroom frame. Reserve teacher controls and test reconnect and simultaneous teacher changes separately. Warmup explicitly requests names only. |
+| Multiplayer and Pass and Play | Lane entries do not enable fingering. Decide shared-device ownership and focus before adding it. |
+| Mutt Merge and Yard Sweeper | No shared fingering entry. No migration required. |
+
+Existing game panels read a compatible personal fit and constrain it to their own bounds. They retain Move Panel and Adjust Input and may fall back to their previous layout if the fit cannot work there. Exact screen-edge placement requires adopting the dock. Avoid a general layout engine until a second activity establishes common reservation needs.
+
+See [browser evidence and hardware checklist](../evidence/music-stand/README.md) and [musical behavior](../validation/tunotes-fingering.md).

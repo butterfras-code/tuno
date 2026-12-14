@@ -38,4 +38,3 @@ export interface HandChart {
   readonly control?: 'valve' | 'finger';
   readonly fingers: readonly import('./held-fingers.ts').FingerPosition[];
 }
-

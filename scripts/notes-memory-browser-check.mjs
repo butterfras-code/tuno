@@ -175,7 +175,7 @@ try {
   await page.clock.runFor(5100);
   assert.match(await page.locator('.memory-result').textContent(), /Score 0.*Personal best · 0.*Time ran out.*Expected E4/);
   await page.locator('.memory-result').getByRole('button', {name:'Back to setup'}).click();
-  await page.getByText('Offline ready', {exact:true}).waitFor();
+  await page.getByText('Offline ready', {exact:true}).waitFor({state:'attached'});
   await page.context().setOffline(true);
   await page.reload();
   await page.locator('.memory-pool summary').waitFor();
