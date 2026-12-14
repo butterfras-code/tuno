@@ -12,6 +12,8 @@ async function writeLauncher(dev, sourceUrl) {
     .replace('<head>', `<head><meta name="tuno-source" content="${sourceUrl}">`)
     .replace('<link rel="manifest" href="/manifest.webmanifest">', dev ? '' : '<link rel="manifest" href="/manifest.webmanifest">').replace('<!-- styles -->', '<link rel="stylesheet" href="/launcher.css">').replace('<!-- scripts -->', '<script defer src="/launcher.js"></script>');
   await writeFile(new URL('index.html', out), launcher);
+  await mkdir(new URL('resources/worksheets/', out), { recursive: true });
+  await writeFile(new URL('resources/worksheets/index.html', out), (await readFile(new URL('../src/worksheets/index.html', import.meta.url), 'utf8')).replaceAll('{{suite}}', labels.tuno));
   for (const path of ['class/','join/']) {
     await mkdir(new URL(path,out), {recursive:true});
     await writeFile(new URL(path+'index.html',out),launcher);
@@ -43,15 +45,15 @@ async function writeLauncher(dev, sourceUrl) {
 
 /** Static directory entries work on Pages, ordinary hosts, refresh and bookmarks. */
 export async function buildSuite(dev, sourceUrl) {
-  const options = { entryPoints: ['src/site/main.ts'], bundle: true, outfile: new URL('launcher.js', out).pathname,
-    loader: { '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' }, format: 'iife', target: 'es2022', minify: !dev,
+  const options = { entryPoints: { launcher: 'src/site/main.ts', 'resources/worksheets/app': 'src/worksheets/main.ts' }, bundle: true, outdir: out.pathname,
+    loader: { '.png': 'dataurl', '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' }, format: 'iife', target: 'es2022', minify: !dev,
     banner: browserBanner,
     metafile: true,
     define: { ...brandDefines, HOSTED_OFFLINE_ENABLED: String(!dev) },
     plugins: [...brandPlugins, { name: 'launcher-html', setup(build) {
       build.onLoad({ filter: /site[/\\]main\.ts$/ }, async args => ({
         contents: await readFile(args.path, 'utf8'), loader: 'ts',
-        watchFiles: [new URL('../src/site/index.html', import.meta.url).pathname],
+        watchFiles: [new URL('../src/worksheets/index.html', import.meta.url).pathname, new URL('../src/site/index.html', import.meta.url).pathname],
       }));
       build.onEnd(async result => { if (!result.errors.length) await writeLauncher(dev, sourceUrl); });
     } }],

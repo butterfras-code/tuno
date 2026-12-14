@@ -27,7 +27,8 @@ try {
   assert.ok(!requests.some(url => url.includes('/resources/')));
   assert.ok(!host.files.get('suite-sw.js').toString().includes('resources/'));
   if (community) {
-    assert.ok(![...host.files.keys()].some(name => name.startsWith('resources/')));
+    assert.deepEqual([...host.files.keys()].filter(name => name.startsWith('resources/')).sort(),
+      ['resources/worksheets/app.css', 'resources/worksheets/app.js', 'resources/worksheets/index.html']);
   } else {
     await page.locator('.resource-card').press('Enter');
     await page.waitForURL('**/resources/');

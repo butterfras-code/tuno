@@ -1,3 +1,4 @@
+import { exerciseDialog } from './shared/exercise-dialog.ts';
 import { countingSummary } from './shared/counting-example.ts';
 import { practiceDialogs } from './practice-dialogs.ts';
 import { names as brandNames } from '../../shared/brand/names.ts';
@@ -127,39 +128,6 @@ const rhythmDetail = el('span', 'config-detail');
 const styleDetail = el('span', 'config-detail'); styleDetail.id = 'style-detail';
 const picker = select([{ value: '', label: 'Choose a testing fixture…' }, ...practiceFixtures.map(f => ({ value: f.id, label: f.label }))], chooseFixture);
 picker.value = fixtureId; picker.dataset.preset = '';
-const customDialog = el('dialog', 'custom-exercise-dialog'); customDialog.id = 'custom-exercise';
-customDialog.setAttribute('aria-labelledby', 'custom-exercise-title');
-const customTitle = el('h2', '', 'Choose rhythms'); customTitle.id = 'custom-exercise-title';
-const openRhythmPicker = () => { settings.beginPresetSelection(); customClose.disabled = !settings.validGeneration(); customDialog.showModal(); };
-const customClose = button('Use these rhythms', () => {
-  if (!settings.validGeneration()) return;
-  settings.showExample();
-  setCountingStep(true);
-}, true);
-function setCountingStep(enabled: boolean) {
-  customTitle.textContent = enabled ? 'How to count these rhythms' : 'Choose rhythms';
-  customDialog.classList.toggle('practice-dialog', enabled);
-  settings.presetChooser.hidden = presetFooter.hidden = enabled;
-  const fixtures = customDialog.querySelector('details.testing-fixtures');
-  fixtures?.toggleAttribute('hidden', enabled);
-  (enabled ? customDialog : dialogs.style.dialog).append(settings.page);
-  customDialog.scrollTop = 0;
-  if (customDialog.open) {
-    customTitle.tabIndex = -1;
-    customTitle.focus({ preventScroll: true });
-  }
-}
-function closePicker() {
-  settings.finishPresetSelection(false);
-  customDialog.close();
-  setCountingStep(false);
-}
-const cancelPreset = button('Cancel', closePicker);
-const dismissPreset = button('×', closePicker);
-dismissPreset.setAttribute('aria-label', 'Cancel rhythm selection');
-customDialog.addEventListener('cancel', event => { event.preventDefault(); closePicker(); });
-const customHeader = el('div', 'custom-exercise-header'); customHeader.append(customTitle, dismissPreset);
-customDialog.append(customHeader);
 const feedbackSnapshot = el('section', 'feedback-snapshot'); feedbackSnapshot.setAttribute('aria-labelledby', 'feedback-snapshot-title');
 
 const activitySurface = el('section', 'card activity-surface'); activitySurface.setAttribute('aria-label', `${brandNames.rhythm} activity`);
@@ -331,10 +299,7 @@ const settings = createSettingsPage({
     updateExerciseSummary();
   },
 });
-const presetFooter = el('div', 'rhythm-preset-footer'); presetFooter.append(cancelPreset, customClose);
-customDialog.append(settings.presetChooser, presetFooter);
-for (const event of ['change', 'click']) customDialog.addEventListener(event, () => { customClose.disabled = !settings.validGeneration(); });
-settings.presetTrigger.addEventListener('click', openRhythmPicker);
+const { customDialog, setCountingStep } = exerciseDialog(settings, () => dialogs.style.dialog);
 settings.presetTrigger.append(rhythmDetail);
 settings.presetTrigger.setAttribute('aria-describedby', exerciseSummary.id);
 const exerciseRow = el('div', 'exercise-overview-row');

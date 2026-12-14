@@ -16,6 +16,7 @@ export const browserChecks = [
   { file: 'site-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'resources-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'suite-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'worksheets-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'audio-render-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'performance-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'release-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

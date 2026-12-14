@@ -96,7 +96,9 @@ assert.equal((await readdir(dist)).includes('portable'), false, 'No standalone H
 
 // Printable documents are integrity-checked separately from the offline app shell.
 const hosted = new URL('hosted/', dist);
-assert.equal((await readdir(hosted)).includes('resources'), !community);
+const resources = new URL('resources/', hosted);
+assert.deepEqual((await readdir(new URL('worksheets/', resources))).sort(), ['app.css', 'app.js', 'index.html']);
+if (community) assert.deepEqual(await readdir(resources), ['worksheets']);
 if (!community) {
   const html = await readFile(new URL('resources/index.html', hosted), 'utf8');
   const assembler = await readFile(new URL('resources/packet.js', hosted), 'utf8');
