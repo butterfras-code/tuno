@@ -2256,6 +2256,10 @@ main.rhythm-craft-shell:has(.rc-workspace-shell:not([hidden])) {
   width: 100%;
   height: 100%;
   filter: drop-shadow(0 3px 4px #00000022);
+  transform-origin: center bottom;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
 }
 
 .rc-buddy-svg {
@@ -2263,7 +2267,28 @@ main.rhythm-craft-shell:has(.rc-workspace-shell:not([hidden])) {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: 0 0 12px 12px;
+}
+
+.rc-buddy-stage .rcb-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rc-buddy-blink 5.4s ease-in-out infinite;
+}
+
+.rc-buddy-stage[data-mood='idle'] {
+  animation: rc-buddy-breathe 4.2s ease-in-out infinite;
+}
+
+.rc-buddy-stage[data-mood='focused'] {
+  transform: translateY(-1px) rotate(2.4deg);
+}
+
+.rc-buddy-stage[data-mood='anticipate'] {
+  transform: translateY(-2px) scale(1.02) rotate(1.5deg);
+}
+
+.rc-buddy-stage[data-mood='encourage'] {
+  transform: rotate(-2.8deg);
 }
 
 .rc-buddy-stage[data-mood='happy'] {
@@ -2275,7 +2300,13 @@ main.rhythm-craft-shell:has(.rc-workspace-shell:not([hidden])) {
 }
 
 .rc-buddy-stage[data-mood='celebrate'] {
-  animation: rc-buddy-celebrate 0.7s cubic-bezier(0.22, 1, 0.36, 1) 1;
+  animation: rc-buddy-celebrate 0.72s cubic-bezier(0.22, 1, 0.36, 1) 2;
+}
+
+.rc-buddy-stage .rcb-sparkles {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rc-sparkle-pop 0.65s ease-out 1;
 }
 
 .rc-workspace-main .rc-foreman-speech {
@@ -2333,6 +2364,7 @@ main.rhythm-craft-shell:has(.rc-workspace-shell:not([hidden])) {
   place-items: center;
   border-radius: 10px;
   background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  overflow: hidden;
 }
 
 .rc-goal-art-current svg,
@@ -2343,7 +2375,22 @@ main.rhythm-craft-shell:has(.rc-workspace-shell:not([hidden])) {
 }
 
 .rc-goal-bar[data-ready='true'] .rc-goal-art-current {
-  animation: rc-item-lift 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1;
+  animation: rc-item-lift 0.58s cubic-bezier(0.22, 1, 0.36, 1) 1;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #f2b738 65%, transparent);
+}
+
+.rc-goal-bar[data-ready='true'] .rc-goal-art-current::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 22%, #fff8d499 48%, transparent 74%);
+  transform: translateX(-120%);
+  animation: rc-goal-glint 0.95s ease-out 0.15s 1;
+  pointer-events: none;
+}
+
+.rc-goal-bar[data-just-built='true'] .rc-goal-art-current {
+  animation: rc-item-built-pop 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 .rc-goal-arrow {
@@ -2984,8 +3031,36 @@ html[data-theme='under'] .rc-beat-ruler {
 
 @keyframes rc-item-lift {
   0% { transform: translateY(0) scale(1); }
-  40% { transform: translateY(-6px) scale(1.08); }
+  40% { transform: translateY(-6px) scale(1.07); }
   100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes rc-goal-glint {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(130%); }
+}
+
+@keyframes rc-item-built-pop {
+  0% { transform: scale(0.84); opacity: 0.7; }
+  48% { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes rc-buddy-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.015) translateY(-0.5px); }
+}
+
+@keyframes rc-buddy-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.14); }
+  98% { transform: scaleY(1); }
+}
+
+@keyframes rc-sparkle-pop {
+  0% { opacity: 0; transform: scale(0.5); }
+  55% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes rc-buddy-nod {
@@ -2995,18 +3070,21 @@ html[data-theme='under'] .rc-beat-ruler {
 
 @keyframes rc-buddy-lift {
   0%, 100% { transform: translateY(0) scale(1); }
-  40% { transform: translateY(-6px) scale(1.04); }
+  40% { transform: translateY(-5px) scale(1.04); }
 }
 
 @keyframes rc-buddy-celebrate {
   0%, 100% { transform: translateY(0) rotate(0deg); }
-  30% { transform: translateY(-8px) rotate(-3deg); }
-  65% { transform: translateY(-3px) rotate(3deg); }
+  30% { transform: translateY(-7px) rotate(-2.5deg); }
+  65% { transform: translateY(-2px) rotate(2.5deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .rc-buddy-stage,
-  .rc-goal-art-current {
+  .rc-buddy-stage .rcb-eyes,
+  .rc-buddy-stage .rcb-sparkles,
+  .rc-goal-art-current,
+  .rc-goal-art-current::after {
     animation: none !important;
     transition: none !important;
   }

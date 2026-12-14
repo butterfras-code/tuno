@@ -418,6 +418,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     if (justBuilt) return 'celebrate';
     if (!hideRewards && canUpgradePath(visibleProgress(), activeGoalPath)) return 'excited';
     if (validation?.ok) return 'happy';
+    if (validation && !validation.ok) return 'encourage';
+    if (playing !== null) return 'anticipate';
+    if (selectedPiece !== null) return 'focused';
     return 'idle';
   }
   function renderBuddyArt(force = false) {
