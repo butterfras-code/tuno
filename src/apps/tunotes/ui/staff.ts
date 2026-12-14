@@ -20,7 +20,7 @@ function staffAriaLabel(pitch: WrittenPitch, clef: Clef, key: KeySignature, keyl
   const base = `${clef} clef, ${keyless ? 'no key signature' : `${spelling(key.tonic)} major${showKeySignature ? '' : ', accidentals on notes'}`}, ${positionDescription(staffGeometry(pitch, clef).position)}`;
   return value ? `${base}, ${value.dots ? 'dotted ' : ''}${value.type} note` : base;
 }
-function clefGlyph(clef: Clef, transform?: string) {
+export function clefGlyph(clef: Clef, transform?: string) {
   const glyph = svgNode('g', { 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...(transform ? { transform } : {}) });
   if (clef !== 'alto' && clef !== 'tenor') {
     glyph.append(svgNode('path', { d: clef !== 'bass' ? treble : bass, transform: clef !== 'bass' ? 'translate(0 10)' : 'translate(0 0)' }));
@@ -175,7 +175,7 @@ export function renderStaffQueue(
   return svg;
 }
 
-function appendNote(svg: SVGElement, x: number, y: number, position: number, value?: Pick<WrittenNote,'type' | 'dots'>) {
+export function appendNote(svg: SVGElement, x: number, y: number, position: number, value?: Pick<WrittenNote,'type' | 'dots'>) {
   const stem = value && value.type !== 'whole';
   const down = position >= 4;
   if (stem) {
@@ -212,7 +212,7 @@ export function renderRangeStaff(low: WrittenPitch, high: WrittenPitch, clef: Cl
 }
 
 // Original vector accidental glyphs centered on their staff position.
-function accidentalGlyph(value: number, x: number, y: number, kind: string) {
+export function accidentalGlyph(value: number, x: number, y: number, kind: string) {
   const paths = value === 1 ? 'M -4 -17 V 18 M 4 -20 V 15 M -9 -5 L 9 -10 M -9 6 L 9 1' : value === -1 ? 'M -5 -22 V 12 C 15 3 9 -11 -5 -2' : 'M -5 -19 V 9 L 5 5 V -9 L -5 -5 M 5 5 V 19';
   return svgNode('path', { class: kind, d: paths, transform: `translate(${x} ${y})`, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5 });
 }

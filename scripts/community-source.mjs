@@ -27,7 +27,7 @@ export async function writeCommunitySource(hostedRoot, inputs, apps, sourceUrl) 
     'scripts/browser-notices.mjs', 'scripts/community-source.mjs', 'scripts/install-resources.ts',
     'src/assets.d.ts', 'src/shared/ui/uno-pose.ts', 'src/shared/brand/artwork.json', 'src/shared/brand/install.ts', 'src/shared/brand/community/install.svg',
     'src/shared/brand/community/icon-192.png', 'src/shared/brand/community/icon-512.png',
-    'src/site/index.html', 'src/site/404.html', 'src/site/sw.js', 'src/site/_headers',
+    'src/worksheets/index.html', 'src/site/index.html', 'src/site/404.html', 'src/site/sw.js', 'src/site/_headers',
     'src/site/_redirects', 'src/distribution/service-worker.js',
     'classroom/worker.js', 'classroom/hot-dog.js', 'classroom/package.json',
     'classroom/package-lock.json', 'classroom/wrangler.community.jsonc', 'classroom/README.md',

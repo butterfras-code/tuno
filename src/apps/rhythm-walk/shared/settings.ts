@@ -34,6 +34,7 @@ function unavailableReason(reason: string): string {
 }
 
 export function createSettingsPage(callbacks: {
+  startLabel?: string;
   initialGeneration: GenerationSettings;
   back: () => void;
   start: (value: CountingPreferences) => void;
@@ -325,7 +326,7 @@ export function createSettingsPage(callbacks: {
       input.nextElementSibling!.replaceWith(glyph);
     }
     cancel.textContent = draft ? 'Back' : 'Cancel';
-    save.textContent = draft ? 'Start practice' : 'Save changes';
+    save.textContent = draft ? callbacks.startLabel ?? 'Start practice' : 'Save changes';
     adopt.hidden = !!draft || !callbacks.isLinked();
     saveStatus.textContent = '';
     refreshChoices();

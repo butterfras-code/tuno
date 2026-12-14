@@ -1,0 +1,89 @@
+@import '../apps/count-writing/styles.css';
+@import '../apps/rhythm-walk/styles.css';
+@import '../apps/rhythm-walk/workspace.css';
+@import '../apps/rhythm-walk/appearance.css';
+@import '../apps/tunotes/styles.css';
+@import '../apps/tunotes/workspace.css';
+@import '../apps/tunotes/appearance.css';
+
+main.worksheet-app { padding:0 0 32px;max-width:none;font:750 16px/1.4 var(--font-heading) }
+.worksheet-app header { display:grid;grid-template-columns:1fr auto 1fr;gap:12px;min-height:clamp(160px,24vh,230px);padding:16px 6%;text-align:center }
+.worksheet-app h1 { font:1000 clamp(36px,5vw,66px)/1 var(--font-heading);letter-spacing:-.055em;color:var(--color-ink) }
+.worksheet-app header a { justify-self:start;text-decoration:none }
+.worksheet-app header button { justify-self:end }
+.worksheet-desk { width:min(1130px,94%);margin:20px auto }
+.worksheet-app :where(button,a,select,input:not([type=checkbox])) {
+  font:850 16px/1.3 var(--font-heading);color:var(--color-ink);min-height:48px;border:var(--rim,1px solid var(--color-line));
+  border-radius:var(--radius-control);padding:10px 14px;background:var(--color-surface);max-width:100%;box-shadow:0 3px var(--stroke,var(--color-line))
+}
+.worksheet-app :is(button,select,input[type=checkbox]) { cursor:pointer }
+.worksheet-app button:hover { border-color:var(--color-accent) }
+.worksheet-app button:disabled { opacity:.6;cursor:default }
+.worksheet-app :is(nav,form,.print-actions) { background:var(--color-surface);border:var(--rim,1px solid var(--color-line));box-shadow:var(--lift);border-radius:var(--radius-card) }
+.worksheet-app nav { display:flex;flex-wrap:wrap;padding:6px;gap:5px;margin-bottom:22px }
+.worksheet-app nav button { flex:1 1 auto;border:none;box-shadow:none;background:transparent }
+.worksheet-app nav button:hover { background:var(--color-tint) }
+.worksheet-app nav button[aria-pressed=true],.worksheet-app section>button.control { color:var(--color-on-accent);background:var(--color-accent) }
+.worksheet-grid { display:grid;grid-template-columns:minmax(320px,34%) minmax(0,1fr);gap:24px;align-items:start }
+.worksheet-grid form { padding:20px;min-width:0 }
+.worksheet-app :is(section>button,#shuffle) { display:block;width:100% }
+.worksheet-app #shuffle { background:var(--color-tint) }
+.worksheet-app section p { margin:14px 0 18px;text-align:center;font-size:16px }
+.worksheet-app hr { border:0;border-top:1px solid var(--color-line);margin:20px 0 }
+.worksheet-app label { display:block;margin-bottom:12px }
+.worksheet-app :is(input:not([type=checkbox]),select) { display:block;width:100%;margin-top:5px;padding-inline:10px;box-shadow:none;font-weight:700;background:var(--sheet,var(--color-surface)) }
+.worksheet-app input[type=checkbox] { width:21px;height:21px;accent-color:var(--color-accent);vertical-align:middle;margin:5px }
+.print-actions,.worksheet-app .pair { display:flex;gap:10px;align-items:center;flex-wrap:wrap }
+.worksheet-app .pair label { flex:1;min-width:110px }
+.worksheet-app article { min-width:0 }
+.print-actions { margin-bottom:18px;padding:12px;justify-content:flex-end }
+.print-actions label { margin:0 auto 0 0 }
+.worksheet-app #pdf { background:var(--cta,var(--color-tint));color:#162c36 }
+#page { background:white;box-shadow:0 6px 22px #18221228 }
+#page svg { display:block;width:100%;height:auto }
+#error { color:var(--color-destructive);background:var(--color-surface) }
+.worksheet-app article p { text-align:center;font-size:14px;background:var(--color-surface);border-radius:var(--radius-control);padding:8px }
+#app>.notes-home:has(.range-picker-dialog),#app>#editor.rhythm-app { margin:0;padding:0;min-height:0;height:0 }
+@media(max-width:800px) {
+ .worksheet-grid { display:block }
+ .worksheet-app article { margin-top:20px }
+ .print-actions button { flex:auto }
+ .worksheet-app header { grid-template-columns:1fr 1fr;gap:8px;padding:14px 4% 46px }
+ .worksheet-app h1 { grid-column:1/-1;grid-row:1 }
+ .worksheet-app header :is(a,button) { font-size:14px;padding:8px 10px }
+}
+@page { size:letter portrait;margin:0 }
+@media print {
+ html,html[data-theme] body,main.worksheet-app,.worksheet-desk,.worksheet-grid,.worksheet-grid article { display:block;margin:0;padding:0;background:white;max-width:none;width:100%;min-height:0 }
+ body>*:not(.worksheet-app),.worksheet-app :is(header,nav,form,.print-actions,p,#error) { display:none!important }
+ #page { box-shadow:none;width:8.5in;height:11in }
+}
+#editor .rhythm-preset-card.is-selected .rhythm-preset-select[aria-pressed=true] { background:var(--color-tint);color:var(--color-ink) }
+html[data-theme=wonderland] .worksheet-app h1 { color:#fff6de;text-shadow:0 3px #88263b }
+@media(max-width:600px) {
+ .worksheet-app nav { display:grid;grid-template-columns:repeat(3,1fr) }
+ .worksheet-app nav button { padding:7px 3px;font-size:14px;overflow-wrap:anywhere }
+}
+/* Leave the resting character unobstructed on the left of the Yard. */
+@media (min-width:801px) {
+ .worksheet-app header { grid-template-columns:1fr auto 1fr;grid-template-rows:1fr 1fr;gap:10px }
+ .worksheet-app header h1 { grid-area:1/2/3/3 }
+ .worksheet-app header a { grid-area:1/3;place-self:end }
+ .worksheet-app header button { grid-area:2/3;align-self:start }
+}
+#configure { display:none }
+#movable-hint { display:block;margin:-4px 0 14px;color:var(--color-muted) }
+.worksheet-app #suggestion { font-size:14px;background:var(--color-tint);margin-bottom:12px }
+@media screen and (max-width:800px) {
+ .worksheet-app header { min-height:0;padding:10px 4% 26px }
+ .worksheet-app header h1 { font-size:30px }
+ .worksheet-desk { margin-top:10px }
+ .worksheet-app nav { margin-bottom:12px }
+ #configure { display:block;width:100%;margin-bottom:10px;background:var(--color-surface) }
+ #configure[aria-expanded=false]+form { display:none }
+ .worksheet-app article { margin-top:12px }
+ .print-actions { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;gap:8px;margin-bottom:12px }
+ .print-actions button { font-size:14px;line-height:1.15;padding:6px }
+ .print-actions #answerLabel { text-align:center;width:100%;font-size:14px }
+ .print-actions #answerLabel[hidden]~#print { grid-column:1 }
+}

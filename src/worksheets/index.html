@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Worksheets · {{suite}}</title><link rel="stylesheet" href="./app.css"><script defer src="./app.js"></script></head>
+<body><main class="worksheet-app">
+<header class="launcher-heading-row"><a href="/">← {{suite}}</a><h1>Worksheets</h1></header>
+<div class="worksheet-desk">
+<nav aria-label="Document type"><button data-page="notes">Note Identification</button><button data-page="rhythm">Rhythm Counting</button><button data-page="paper">Staff Paper</button></nav>
+<div class="worksheet-grid">
+<button id="configure" aria-expanded="false" aria-controls="options">Worksheet settings</button>
+<form id="options">
+<section id="notes"><p id="notes-detail"></p>
+<label>Presentation style<select id="presentation"><option value="individual">Individual notes</option><option value="continuous">Continuous staff</option></select></label>
+<label>Questions<select id="questions"><option>10</option><option>15</option><option>20</option><option>25</option><option selected>30</option></select></label>
+<label>Answer format<select id="format"><option value="letters">Letter names</option><option value="fixed">Solfège · Fixed Do</option><option value="movable">Solfège · Movable Do</option></select></label>
+<small id="movable-hint">Movable Do needs a key and only notes in that key.</small></section>
+<section id="rhythm" hidden><p id="rhythm-detail"></p></section>
+<section id="paper" hidden>
+<label>Paper preset<select id="paperPreset"><option>Beginner — large staves</option><option selected>Standard manuscript paper</option><option>Compact manuscript paper</option><option>Piano grand staff</option><option>Blank five-line staff</option></select></label>
+<label>Clef<select id="clef"></select></label>
+<label>Systems per page<input type="number" min="1" max="20" id="systems"></label>
+<div class="pair"><label>Staff space (pt)<input type="number" min="4" max="14" step=".5" id="size"></label><label>System gap (pt)<input type="number" min="12" max="150" id="spacing"></label></div>
+<label>Barlines<select id="bars"><option value="0">None</option></select></label>
+<div class="pair"><label>Time signature<select id="time"></select></label><label id="keyLabel">Major key<select id="key"></select></label></div>
+</section>
+<button type="button" id="shuffle">Shuffle exercises</button>
+<hr>
+<label>Print design<select id="design"><option>Clean</option><option selected>Warm</option><option>Playful</option></select></label>
+<label>Title<input id="heading" placeholder="Leave blank to omit"></label><button type="button" id="suggestion" hidden>Use suggested title</button>
+<div class="pair"><label><input id="name" type="checkbox" checked> Name</label><label><input id="date" type="checkbox" checked> Date</label></div>
+</form>
+<article>
+<div class="print-actions"><label id="answerLabel"><input type="checkbox" id="answer"> Answer key</label><button id="print">Print</button><button id="pdf">Download PDF</button><button id="both">Worksheet + key PDF</button></div>
+<div role="alert" id="error"></div><div id="page"></div>
+<p>US Letter · 8½ × 11 in · Print at actual size</p>
+</article></div></div></main><div id="app"><div class="notes-home"></div><div id="editor" class="rhythm-app"></div></div></body></html>
