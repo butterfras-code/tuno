@@ -26,7 +26,8 @@ html[data-theme=classic] {
   & #editor .count-palette-host .write-actions button:not(.control--primary) {
     background:transparent; border-color:transparent; box-shadow:none;
   }
-  & #app .practice-view .control:not(.beat-number,.stop-all-button,.control--primary,[aria-pressed=true]) {
+  /* Range choices supply their own highlights and clef hit areas must stay transparent. */
+  & #app .practice-view .control:not(.beat-number,.stop-all-button,.control--primary,[aria-pressed=true],.range-picker-dialog *) {
     background:var(--color-surface); border:var(--rim); box-shadow:var(--lift);
   }
   & #app .tempo-nudges { gap:8px }

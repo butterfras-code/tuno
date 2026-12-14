@@ -13,8 +13,9 @@ const browser = await ({chromium,firefox})[process.env.TUNO_BROWSER || 'chromium
 const host = await hostBuild();
 const errors = [];
 try {
-  for (const theme of ['sunny','under','wonderland']) await checkMalletPicker(browser,host.url,theme);
-  for (const theme of ['sunny','under','wonderland']) {
+  const themes = ['sunny','under','wonderland','classic'];
+  for (const theme of themes) await checkMalletPicker(browser,host.url,theme);
+  for (const theme of themes) {
     const page = await browser.newPage({reducedMotion:'reduce'});
     await page.goto(new URL('/notes/?theme=' + theme, host.url).href);
     for (const name of ['Choose Notes','Band instruments','Flute'])

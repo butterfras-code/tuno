@@ -40,7 +40,9 @@ try {
     assert.equal(await page.locator('#feedback > span').textContent(), '');
     assert.deepEqual(await staff.boundingBox(), before.staff);
     assert.deepEqual(await answers.boundingBox(), before.answers);
-    const placement = async () => staff.evaluate(svg => {
+    // A prompt change moves feedback to a new staff. Resolve both in one browser task.
+    const placement = async () => page.evaluate(() => {
+      const svg = document.querySelector('.practice-play .staff');
       const text = svg.querySelector('.answer-feedback');
       const bounds = text.getBoundingClientRect();
       const notes = [...svg.querySelectorAll('.notehead, .note-accidental, .ledger')].map(note => note.getBoundingClientRect());
