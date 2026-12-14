@@ -27,5 +27,5 @@ export function animatedUno(_prefix = '') {
     reward.style.display = value === 'catch' ? 'inline' : 'none';
   }
   pose('sleep');
-  return { node, head, tail: null as SVGGElement | null, svg, pose, dispose() {} };
+  return { node, head, tail: null as SVGGElement | null, svg, pose, mouth: () => new DOMPoint(649,585), dispose() {} };
 }

@@ -55,6 +55,9 @@ function outline(path:SVGPathElement,index:number){
    path.setAttribute('d',d);
  };
 }
+// Classic bites at the bone pivot. Storybook bites eight units below.
+const biteOffset = (classic: boolean) => classic ? 0 : 8;
+
 export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement,reduced:MediaQueryList){
  const head=part('head'), collar=part('collar');
  const raised=stage.querySelector<SVGElement>('.raised')!;
@@ -112,9 +115,10 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
    treat.style.display=flight<0?'none':'';
    if(flight>=0){
      const u=1-flight;
+     const landing=biteOffset(classic);
      if(source){
        // Source measured once in muzzle coordinates. Finish inside the open jaw.
-       const arc=8*flight-4*u*flight*(classic?56:95);
+       const arc=landing*flight-4*u*flight*(classic?56:95);
        if(screen && u>0){
          const parent=(treat.parentNode as SVGGraphicsElement).getScreenCTM();
          if(parent){
@@ -126,7 +130,7 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
        treat.setAttribute('transform','translate('+x+' '+y+') rotate('+(-24*u)+' 649 577)');
        return;
      }
-     const height=8+96*u-44*4*u*flight+22*smooth((flight-.38)/.42);
+     const height=8+(landing-8)*flight+96*u-44*4*u*flight+22*smooth((flight-.38)/.42);
      treat.setAttribute('transform','translate('+(-232*u*(1+flight*.7))+' '+(height-22*smooth((flight-.78)/.22))+') rotate('+(-26*u)+' 649 577)');
    }
  }
@@ -182,5 +186,6 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
      ? (treat as SVGGraphicsElement).getScreenCTM() : null;
    draw(lift,pitch,opening,f,matrix ? new DOMPoint(649,577).matrixTransform(matrix) : undefined);
  }
- return {play, redraw, dispose:()=>cancelAnimationFrame(frame)};
+ const mouth = () => new DOMPoint(649,577+biteOffset(getTheme()==='classic'));
+ return {play, redraw, mouth, dispose:()=>cancelAnimationFrame(frame)};
 }

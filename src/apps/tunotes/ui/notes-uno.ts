@@ -38,7 +38,7 @@ export function animatedUno() {
     mouth() {
       // The preview hides the SVG bone, so measure its visible parent instead.
       const matrix = gesture.getScreenCTM();
-      return matrix && new DOMPoint(649,585).matrixTransform(matrix);
+      return matrix && dog.mouth().matrixTransform(matrix);
     },
     pose,
     look(holding: boolean, angle = 0) {

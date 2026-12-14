@@ -34,6 +34,8 @@ async function exercise(theme) {
     return {pose:node.dataset.pose,head:attr('[id$="-expectant-head"]'),
       paw:attr(classic ? '[data-part=left-paw]' : '.near-paw'),
       jaw:attr(classic ? '[data-part=muzzle]' : '.chin'),
+      gaze:classic ? attr('[data-part=left-gaze]') : null,
+      tongue:classic ? attr('[data-part=tongue]') : null,
       open:classic ? attr('[data-part=muzzle]') !== 'translate(0 0)' : node.querySelector('.bite').style.display !== 'none',
       treat:node.querySelector('.treat').style.display === 'none' ? null : attr('.treat')};
   });
@@ -57,14 +59,20 @@ async function exercise(theme) {
   const flight = await state();
   assert.ok(flight.open && flight.treat && flight.treat !== start.treat);
   await answer();
+  if (theme === 'classic') {
+    assert.notEqual(flight.gaze,seated.gaze);
+    assert.notEqual(flight.tongue,seated.tongue);
+  }
   const interrupted = await state();
   assert.equal(interrupted.pose,'happy');
   assert.equal(interrupted.treat,null);
-  for (const key of ['head','paw','jaw']) assert.equal(interrupted[key],flight[key],key);
+  for (const key of ['head','paw','jaw','gaze','tongue']) assert.equal(interrupted[key],flight[key],key);
   await press('Pause');
   await tick(650);
   assert.equal((await state()).pose,'rest','old recovery cannot override pause');
   assert.equal((await state()).paw,seated.paw);
+  assert.equal((await state()).gaze,seated.gaze);
+  assert.equal((await state()).tongue,seated.tongue);
   await press('Resume');
   const nextTreat = async () => {
     for(let i=0;i<6;i++) {
@@ -84,8 +92,8 @@ async function exercise(theme) {
     await page.locator('html[data-theme='+id+']').waitFor({state:'attached'});
     assert.equal(await dog.locator('svg').getAttribute('viewBox'),id==='classic'?'489 427 320 320':'505 427 540 540');
   };
-  const bone = () => dog.locator('.treat').evaluate(n => {
-    const {x,y} = new DOMPoint(649,577).matrixTransform(n.getScreenCTM());
+  const bone = () => dog.locator('.treat > g').evaluate(n => {
+    const {x,y} = new DOMPoint(0,0).matrixTransform(n.getScreenCTM());
     return {x,y};
   });
   const mounted = await dog.elementHandle();
@@ -106,7 +114,13 @@ async function exercise(theme) {
   await change(other); await tick(180);
   const contact = await state();
   assert.ok(contact.open);
-  assert.match(contact.treat,/translate\(0 8\)/,'bone at muzzle');
+  const target = id => id === 'classic' ? 'translate(0 0)' : 'translate(0 8)';
+  const mouth = await dog.locator('.notes-gesture').evaluate((gesture,id) => {
+    const {x,y} = new DOMPoint(649,id === 'classic' ? 577 : 585).matrixTransform(gesture.getScreenCTM());
+    return {x,y};
+  },other);
+  const center = await bone();
+  assert.ok(Math.hypot(center.x-mouth.x,center.y-mouth.y)<1,'bone at muzzle');
   await tick(91);
   assert.equal((await state()).pose,'happy');
   await tick(500);
@@ -114,7 +128,7 @@ async function exercise(theme) {
   await change(theme);
   await nextTreat(); await tick(100);
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.waitForFunction(() => document.querySelector('.practice-companion .treat').getAttribute('transform').includes('translate(0 8)'),null,{polling:20,timeout:1500});
+  await page.waitForFunction(endpoint => document.querySelector('.practice-companion .treat').getAttribute('transform').startsWith(endpoint),target(theme),{polling:20,timeout:1500});
   const still = await state();
   await tick(200); assert.deepEqual(await state(),still);
   await tick(200); assert.equal((await state()).pose,'happy');
@@ -123,6 +137,8 @@ async function exercise(theme) {
   for(let i=0;i<2;i++) {
     await notesMode(page,'Options'); await tick(600); await notesMode(page,'Practice');
     assert.equal((await state()).pose,'rest');
+    assert.equal((await state()).gaze,seated.gaze);
+    assert.equal((await state()).tongue,seated.tongue);
     await press('Resume'); await tick(450);
     assert.equal((await state()).pose,'happy');
   }

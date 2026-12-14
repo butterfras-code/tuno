@@ -64,7 +64,7 @@ export function animatedUno(prefix = ''){
  });
  reduced.addEventListener('change',changed);
  return {
-   node:stage, head, tail, svg,
+   node:stage, head, tail, svg, mouth:animate.mouth,
    pose(value:UnoPose, instant=false, reward?:NoteReward){
      if(value===current && !reward)return;
      current=value;
