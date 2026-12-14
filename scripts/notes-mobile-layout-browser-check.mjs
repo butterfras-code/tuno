@@ -36,7 +36,7 @@ for(const [width,height] of [[320,667],[360,800],[390,844],[600,800],[768,1024],
  page.on('pageerror',error=>errors.push(error.message));
  await page.goto(new URL('/notes/',host.url).href);
  const check=name=>inspect(page,`${width}-${name}`);
- await check('practice');await openRange(page);await check('chooser');
+ await check('practice');assert.ok(await b(page,'Start Practice').isVisible());await openRange(page);await check('chooser');
  await b(rangeDialog(page),'Clef').click();await check('clefs');await b(rangeDialog(page),'Treble').click();await check('presets');
  await b(page,'Close range selection').click();await openCustom(page);await check('custom');
  await rangeDialog(page).getByRole('group',{name:'Key signature'}).getByRole('button',{name:'Key',exact:true}).click();await check('key');
@@ -45,7 +45,7 @@ for(const [width,height] of [[320,667],[360,800],[390,844],[600,800],[768,1024],
  await b(rangeDialog(page),'My Presets').click();await check('my-presets');await b(page,'Close range selection').click();
  await openRange(page);await b(rangeDialog(page),'Band instruments').click();await check('band');await b(rangeDialog(page),'Flute').click();await check('flute');await rangeDialog(page).locator('[data-preset-id="flute-starter"]').click();await check('adaptive');await b(page,'Close range selection').click();
  await notesMode(page,'Challenge');await check('challenge');await b(page,'Start Challenge').click();await check('challenge-ready');await b(page,'Ready').click();await page.waitForTimeout(3200);await b(page,'Finish').click();await check('challenge-results');
- await notesMode(page,'Practice');await startPractice(page);await check('practice-playing');await b(page,'Finish').click();await check('practice-results');
+ await notesMode(page,'Practice');await startPractice(page,{returning:true});await check('practice-playing');await b(page,'Finish').click();await check('practice-results');
  await notesMode(page,'Multi Player');await check('multiplayer');await b(page,'Add player').click();await page.getByRole('dialog').getByRole('textbox').fill('W'.repeat(40));await check('player-editor');await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();await check('multiplayer-two');
  await configureMultiplayerNotes(page);await b(page,'Start round').click();await check('style-dialog');await b(page,'Cancel').click();
  await openRange(page);await check('chooser-players');await b(rangeDialog(page),'Copy from player').click();await check('copy-player');await b(page,'Close range selection').click();

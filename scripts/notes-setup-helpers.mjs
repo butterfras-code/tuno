@@ -104,9 +104,15 @@ export async function setPacing(page, label) {
   await page.getByRole('group',{name:'Practice Mode',exact:true}).getByRole('button',{name:label,exact:true}).click();
   await waitNotesSaved(page);
 }
-export async function startPractice(page) {
+export async function selectPracticeBuddy(page, name) {
+  await page.locator('.theme-toggle').click();
+  await page.locator('.buddy-picker').getByRole('button',{name,exact:true}).click();
+}
+
+export async function startPractice(page, { returning = false } = {}) {
   await notesMode(page,'Practice');
-  await page.getByRole('button',{name:'Start Practice',exact:true}).click();
+  const action = returning ? 'Continue' : 'Start Practice';
+  await page.getByRole('button',{name:action,exact:true}).click();
   await page.waitForFunction(() => Boolean(document.querySelector('.practice-play:not([hidden])') || document.querySelector('.note-preview')));
   if (await page.locator('.note-preview').isVisible()) {
     await page.locator('.note-preview').getByRole('button',{name:'Start Practice',exact:true}).click();

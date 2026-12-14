@@ -1,5 +1,5 @@
 import { readNotesData } from './notes-storage-helpers.mjs';
-import { openRange, rangeDialog, configureMultiplayerNotes, selectPlayer, playerAction } from './notes-setup-helpers.mjs';
+import { openRange, rangeDialog, configureMultiplayerNotes, selectPlayer, playerAction, selectPracticeBuddy } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -83,7 +83,11 @@ async function run(page,url,label) {
   await start(page);await button(page,'End round').click();
   evidence.push(`${label}: copy to all applies the selected custom range to configured and unconfigured players and permits starting`);
   for(let size=1;size<=8;size++) {
-    await open(page,url); await addPlayers(page,size); await start(page);
+    await open(page,url);
+    const buddy = size === 2 ? 'Percy' : 'Uno';
+    // Switch for the two-player round and restore the default for later heats.
+    if (size === 2 || size === 3) await selectPracticeBuddy(page,buddy);
+    await addPlayers(page,size); await start(page);
     for(let turn=0;turn<size;turn++) {
       assert.equal(await page.locator('.multiplayer-panel').count(),1);
       assert.match(await page.locator('.multiplayer-round h2').textContent(),new RegExp(`Turn ${turn+1} of ${size}`));
@@ -91,10 +95,12 @@ async function run(page,url,label) {
     }
     assert.equal(await page.locator('.multiplayer-result-row').count(),size);
     assert.equal(await page.locator('.multiplayer-result-row').filter({hasText:'unranked'}).count(),size);
-    assert.equal(await page.locator('.multiplayer-result-row img[alt="Uno sleeping"]').count(),size);
+    const portraits = page.locator('img.result-uno[data-pose="rest"]')
+      .and(page.getByRole('img',{name:buddy+' resting',exact:true}));
+    assert.equal(await page.locator('.multiplayer-result-row').filter({has:portraits}).count(),size);
     assert.equal(await page.locator('.multiplayer-result-row .result-treats').filter({hasText:'0 treats earned this session'}).count(),size);
   }
-  evidence.push(`${label}: all 1–8 turn rosters completed once in order`);
+  evidence.push(`${label}: all 1–8 turn rosters completed once in order with the selected resting buddy on each unranked row`);
 
   for(let size=1;size<=8;size++) {
     await open(page,url);await addPlayers(page,size);await start(page,'pairs');

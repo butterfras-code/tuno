@@ -42,12 +42,38 @@ try {
     assert.equal(await page.locator('.keycap-held').count(), 0);
     assert.equal(await page.locator('.answer-modifier').count(), 0);
   }
+  // Exercise both disabled-key treatments regardless of the seasonal default.
+  const keyStyle = key => key.evaluate(b => ({
+    opacity: Number(getComputedStyle(b).opacity),
+    edge: getComputedStyle(b.querySelector('.answer-bone path')).strokeDasharray,
+    shadow: getComputedStyle(b.querySelector('.answer-bone')).filter,
+  }));
+  const playable = button(page,'B',-1), unavailable = button(page,'D',-1);
+  for (const theme of ['sunny','under','classic','wonderland']) {
+    await page.locator('.practice-companion .change-buddy').click();
+    await page.locator(`[data-choice="${theme}"]`).click();
+    assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
+    await readyForAnswer(page);
+    assert.ok(await unavailable.evaluate(b => b.disabled && b.tabIndex === -1));
+    assert.equal(await unavailable.getAttribute('aria-disabled'),'true');
+    assert.equal(await playable.getAttribute('aria-disabled'),'false');
+    await page.keyboard.down('ArrowDown');
+    const glow = await keyStyle(playable), mutedGlow = await keyStyle(unavailable);
+    assert.notEqual(glow.shadow,'none');
+    assert.notEqual(mutedGlow.shadow,'none');
+    assert.notEqual(mutedGlow.shadow,glow.shadow,'Unavailable notes retain a distinct modifier highlight');
+    if (theme === 'wonderland' || theme === 'classic') {
+      assert.equal(mutedGlow.opacity,1);
+      assert.notEqual(mutedGlow.edge,'none');
+      assert.notEqual(mutedGlow.edge,glow.edge);
+    } else {
+      assert.ok(mutedGlow.opacity < glow.opacity);
+    }
+    await page.keyboard.up('ArrowDown');
+    await unavailable.click({force:true});
+    await count(page,0);
+  }
   await page.keyboard.down('ArrowDown');
-  const glow = await button(page, 'B', -1).evaluate(b => ({ shadow: getComputedStyle(b.querySelector('.answer-bone')).filter, opacity: getComputedStyle(b).opacity }));
-  const mutedGlow = await button(page, 'D', -1).evaluate(b => ({ shadow: getComputedStyle(b.querySelector('.answer-bone')).filter, opacity: getComputedStyle(b).opacity }));
-  assert.notEqual(glow.shadow, 'none'); assert.notEqual(mutedGlow.shadow, 'none');
-  assert.ok(Number(mutedGlow.opacity) < Number(glow.opacity));
-  assert.notEqual(mutedGlow.shadow, glow.shadow, 'Ghosted notes retain a quieter modifier highlight');
   await page.locator('.answer-input').screenshot({path:`dist/validation/notes-input-${name}-flat-held.png`});
   await page.keyboard.down('ArrowUp'); assert.equal(await page.locator('.answer-modifier').count(), 0);
   await page.keyboard.up('ArrowUp'); assert.equal(await page.locator('.answer-modifier.answer-flat').count(), 5);
@@ -56,7 +82,7 @@ try {
   await page.keyboard.down('ArrowDown'); await page.getByRole('button', {name:'Pause', exact:true}).click();
   assert.equal(await page.locator('.answer-modifier').count(), 0);
   await page.keyboard.up('ArrowDown'); await page.getByRole('button', {name:'Resume', exact:true}).click();
-  results.push('Held arrow highlights the matching row; unavailable keys have muted glow; release, conflicting arrows, blur and pause clear the highlight');
+  results.push('All four themes distinguish disabled keys and block disabled answers. Held arrow highlights the matching row; unavailable keys have muted glow; release, conflicting arrows, blur and pause clear the highlight');
   await button(page, 'B').click({force:true}); await count(page,0);
   assert.match(await page.locator('#practice-counts').textContent(),/0 correct.*Streak 0/);
   await readyForAnswer(page);
@@ -149,7 +175,10 @@ try {
     await readyForAnswer(touch);
     await touch.waitForFunction(() => document.querySelector('.answer[data-letter="B"][data-accidental="-1"]').getAttribute('aria-disabled') === 'false',null,{timeout:3000});
     await touch.getByRole('button',{name:'Finish',exact:true}).first().tap(); await touch.getByRole('button',{name:'Edit setup',exact:true}).first().tap();
-    await setPacing(touch,'Normal'); await startPractice(touch);
+    await setPacing(touch,'Normal');
+    assert.ok(await touch.getByRole('button',{name:'Change notes',exact:true}).isVisible());
+    await startPractice(touch,{returning:true});
+    await count(touch,0);
     from=await center(button(touch,'B')); to=await center(button(touch,'B',-1));
     const cdp=await context.newCDPSession(touch);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:from.x,y:from.y}]});
