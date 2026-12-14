@@ -51,6 +51,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   shared?: boolean;
   timedPrompts?: () => boolean;
   currentPitch?: () => WrittenPitch | undefined;
+  beforeFit?: () => () => void;
   onMethodChange?: () => void;
   guidance: () => boolean;
   showKeySignature: () => boolean | undefined;
@@ -197,7 +198,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const interactionBody = el('div', 'interaction-body');
   let configuration: ReturnType<typeof fingeringFor>;
   const hand = createFingeringPanel(node, interaction, {
-    enabled: options.fingering, disableFingeringWhenLocked: options.disableFingeringWhenLocked,
+    beforeFit: options.beforeFit, enabled: options.fingering, disableFingeringWhenLocked: options.disableFingeringWhenLocked,
     active: () => supported && method === 'fingering', paused: () => inputPaused,
     locked: () => Boolean(lastUpdate?.[2]), instrument: () => selectedInstrument.value,
     submit: (code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token),
@@ -314,7 +315,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   // Keep controls and their live announcement together in every mode.
   node.append(feedback.node);
   return {
-    ...answers, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
+    ...answers, dock: hand.dock, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
     showFingeringTip(begin: () => void) { return supported && method === 'fingering' && hand.tip.show(begin); },
     closeFingeringTip: hand.tip.close,
     get isSolfege() { return method === 'solfege'; },

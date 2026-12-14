@@ -7,6 +7,8 @@ export interface Bounds {
   width: number;
   height: number;
   top: number;
+  /** The caller reserves its own minimum reading region. An existing panel has none. */
+  reading: {width: number; height: number};
   safe: Record<Edge, number>;
   touch: boolean;
 }
@@ -56,8 +58,8 @@ function screen(u: number, v: number, b: Bounds, edge: Edge): Point {
 function pattern(chart: HandChart, fit: Fit): Point[] {
   const family = chart.control === 'finger' ? 'strings' : chart.hand === 'left' ? 'horn' : 'brass';
   const direction = arrangementDirection(family, fit.edge) * (fit.flip ? -1 : 1);
-  // Reversal swaps finger order, never the supporting side of the thumb.
-  const inward = arrangementDirection(family, fit.edge) * (fit.edge === 'right' ? -1 : 1);
+  // Rotate both axes on reversal so the thumb stays on the same anatomical hand.
+  const inward = direction * (fit.edge === 'right' ? -1 : 1);
   return fingerLayout(chart.fingers.length, chart.thumb).points.map(p => [p.along * direction, p.across * inward]);
 }
 function limits(b: Bounds, edge: Edge) {
@@ -65,7 +67,7 @@ function limits(b: Bounds, edge: Edge) {
   const start = bottom ? b.safe.left + 8 : b.top + 6;
   const end = bottom ? b.width - b.safe.right - 8 : b.height - b.safe.bottom - 12;
   const near = Math.max(14, b.safe[edge] + 10);
-  const far = bottom ? b.height - b.top - 118 : b.width - 196;
+  const far = bottom ? b.height - b.top - b.reading.height : b.width - b.reading.width;
   return { start, end, near, far };
 }
 
@@ -138,7 +140,7 @@ export function readFit(chart: HandChart, b: Device): Fit | undefined {
       && [f.size,f.pitch,f.reach,f.along].every(Number.isFinite)
       && f.size >= 48 && f.size <= 124 && f.pitch >= 48 && f.pitch <= 165
       && f.along >= 0 && f.along <= 100 && f.reach >= 0
-      && (!f.shape || Array.isArray(f.shape) && f.shape.length === chart.fingers.length
+      && (f.shape === undefined || Array.isArray(f.shape) && f.shape.length === chart.fingers.length
         && f.shape.every(pair => Array.isArray(pair) && pair.length === 2 && pair.every(n => Number.isFinite(n) && Math.abs(n)<100)))) return f;
   } catch { /* Invalid or unavailable storage selects automatic placement. */ }
 }

@@ -1,11 +1,13 @@
-import { el } from '../../../shared/ui/components.ts';
+import type { createFingeringPanel } from '../../../shared/input/fingering-panel.ts';
+import { device } from '../../../shared/input/hand-dock.ts';
+import { button, el } from '../../../shared/ui/components.ts';
 
 /** Fit a flexible play layout to the space left by the real navigation/footer.
  * Scale up on classroom displays; scale down only below the layout's minimum
  * usable dimensions. Transforming the stage preserves SVG and pointer geometry.
  * Setup, introduction and results retain normal document scrolling and browser text zoom.
  */
-export function playSurface(home: HTMLElement, options: HTMLElement) {
+export function playSurface(home: HTMLElement, options: HTMLElement, dock?: ReturnType<typeof createFingeringPanel>['dock']) {
   const preferenceKey = 'tunotes:classroom-display';
   let classroom = false;
   try { classroom = localStorage.getItem(preferenceKey) === 'true'; } catch { /* Session-only preference. */ }
@@ -17,7 +19,39 @@ export function playSurface(home: HTMLElement, options: HTMLElement) {
   const group = el('section','display-settings'); group.append(label,description); options.insertBefore(group,options.children[1] ?? null);
   let stage: HTMLElement | undefined, viewport: HTMLElement | undefined;
   let frame = 0, disposed = false;
+  const header = home.querySelector<HTMLElement>('.notes-workspace-header')!;
+  const footer = home.querySelector<HTMLElement>('footer')!;
+  const tools = button('Tools', () => {
+    const open = home.toggleAttribute('data-tools');
+    tools.setAttribute('aria-expanded',String(open));
+    if (open) (home.hasAttribute('data-fold')
+      ? home.querySelector<HTMLElement>('.interaction-selector button') : footer.querySelector<HTMLElement>('button'))?.focus();
+  });
+  tools.classList.add('stand-tools');
+  tools.setAttribute('aria-expanded','false');
+  const closeTools = () => {
+    home.removeAttribute('data-tools'); tools.setAttribute('aria-expanded','false');
+  };
+  const selected = (event: Event) => {
+    if (event.target instanceof Element && event.target.closest('.interaction-selector button:not([aria-haspopup]),.instrument-picker button')) closeTools();
+  };
+  const dismiss = (e: Event) => {
+    if (!home.hasAttribute('data-tools')) return;
+    if (e instanceof KeyboardEvent) {
+      if (e.key === 'Escape' && !home.querySelector(':popover-open,dialog[open]')) { closeTools(); tools.focus(); }
+    } else if (e.target instanceof Element && !e.target.closest('.stand-tools,.interaction-selector,.instrument-picker,footer,dialog,:popover-open')) closeTools();
+  };
+  const insets = el('div','stand-insets');
+  if (dock) {
+    header.append(tools,insets);
+    home.addEventListener('click',selected);
+    document.addEventListener('pointerdown',dismiss);
+    document.addEventListener('keydown',dismiss);
+  }
   const clear = () => {
+    closeTools(); dock?.();
+    home.classList.remove('music-stand');
+    for (const name of ['short','hand','compact','display','fold']) home.removeAttribute('data-'+name);
     stage?.classList.remove('play-stage','play-stage--compact','play-stage--short','play-stage--grip','play-stage--bottom','play-stage--turn-wide');
     stage?.style.removeProperty('width'); stage?.style.removeProperty('height'); stage?.style.removeProperty('transform'); stage?.style.removeProperty('top');
     stage?.style.removeProperty('--play-scale');
@@ -38,6 +72,24 @@ export function playSurface(home: HTMLElement, options: HTMLElement) {
       if (stage) window.scrollTo(0,0);
     }
     if (!stage || !viewport) return;
+    if (dock && stage.matches('.practice-view:not(.challenge-active)')) {
+      home.classList.add('music-stand');
+      home.toggleAttribute('data-display',classroom);
+      const style = getComputedStyle(insets);
+      const top = header.getBoundingClientRect().bottom;
+      const safe = {left:parseFloat(style.paddingLeft),right:parseFloat(style.paddingRight),bottom:parseFloat(style.paddingBottom)};
+      const hand = dock({...device(),height:home.clientHeight,safe,top,reading:{width:196,height:118}},schedule);
+      home.toggleAttribute('data-hand',!!hand);
+      for (const edge of ['bottom','left','right'] as const) {
+        home.style.setProperty('--reserve-'+edge,(hand?.edge === edge ? hand.depth : 0)+'px');
+      }
+      home.style.setProperty('--tools-top',top+'px');
+      const width = viewport.clientWidth, height = viewport.clientHeight;
+      home.toggleAttribute('data-short',height < 330 && width >= 440);
+      home.toggleAttribute('data-compact',width < 720);
+      home.toggleAttribute('data-fold',height < 505 || width < 800 && height < 680);
+      return;
+    }
     const multiplayer = stage.classList.contains('multiplayer-round');
     const grip = !multiplayer && Boolean(stage.querySelector('.note-entry:not([hidden])[data-input-method="fingering"]:is([data-grip-position="left"], [data-grip-position="right"])'));
     const bottom = !multiplayer && Boolean(stage.querySelector('.note-entry:not([hidden])[data-input-method="fingering"][data-grip-position="bottom"]'))
@@ -89,16 +141,20 @@ export function playSurface(home: HTMLElement, options: HTMLElement) {
     schedule();
   });
   const resize = new ResizeObserver(schedule);
-  resize.observe(home); resize.observe(home.querySelector('.app-header')!);
+  resize.observe(header); resize.observe(home); resize.observe(home.querySelector('.app-header')!);
   resize.observe(home.querySelector('footer')!);
   const changes = new MutationObserver(records => {
     if (records.some(record => record.type === 'childList'
-      ? record.target instanceof Element && record.target.matches('.multiplayer-panels')
+      ? record.target instanceof Element && record.target.matches('.multiplayer-panels,.fingering-panel')
       : record.oldValue !== (record.target as Element).getAttribute(record.attributeName!))) schedule();
   });
-  changes.observe(home,{subtree:true,childList:true,attributes:true,attributeOldValue:true,attributeFilter:['hidden','data-screen','data-input-method','data-grip-position']});
+  changes.observe(home,{subtree:true,childList:true,attributes:true,attributeOldValue:true,attributeFilter:['hidden','data-screen','data-input-method','data-grip-position','data-instrument']});
   window.addEventListener('resize',schedule);
   document.fonts.ready.then(schedule);
   schedule();
-  return () => { disposed = true; cancelAnimationFrame(frame); resize.disconnect(); changes.disconnect(); window.removeEventListener('resize',schedule); clear(); };
+  return () => { disposed = true; cancelAnimationFrame(frame); resize.disconnect(); changes.disconnect(); window.removeEventListener('resize',schedule);
+    document.removeEventListener('pointerdown',dismiss); document.removeEventListener('keydown',dismiss);
+    home.removeEventListener('click',selected);
+    clear(); tools.remove(); insets.remove();
+  };
 }

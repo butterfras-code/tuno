@@ -32,7 +32,7 @@ export function editHand(chart: HandChart, bounds: Bounds, initial: Fit, finish:
     return control;
   });
   const reverse = button('Reverse order', () => change({...draft,flip:!draft.flip,
-    shape:draft.shape?.map(([x,y]) => [-x,y])}));
+    shape:draft.shape?.map(([x,y]) => [-x,-y])}));
   edges.append(reverse);
   const fine = el('details');
   fine.append(el('summary','','Fine adjustments'));
@@ -50,7 +50,7 @@ export function editHand(chart: HandChart, bounds: Bounds, initial: Fit, finish:
     };
   });
   const calibrate = button('Rest fingers', () => { mode = 'capture'; ready = tested = false; draw(); });
-  const auto = button('Reset to automatic', () => { change(automatic(chart,bounds)); reset = true; });
+  const auto = button('Reset to automatic', () => { change(automatic(chart,bounds)); reset = true; draw(); });
   const test = button('Test', () => { mode = mode === 'test' ? 'edit' : 'test'; draw(); });
   const apply = button('Apply', () => {
     saveFit(chart,bounds,reset ? undefined : draft);
@@ -78,7 +78,7 @@ export function editHand(chart: HandChart, bounds: Bounds, initial: Fit, finish:
     const need = chart.fingers.length;
     const limited = navigator.maxTouchPoints < need;
     message.textContent = !g ? 'Spread the pads or choose another edge.'
-      : mode === 'test' ? 'Try the pads. No answers are scored.'
+      : mode === 'test' ? 'Try the pads or '+chart.fingers.map(f => f.key.toUpperCase()).join(' · ')+'. No answers are scored.'
       : mode === 'capture' ? ready ? 'Lift your fingers, then test the fit.'
       : contacts.size >= need ? 'Spread your fingers. Match the thumb side shown.'
       : 'Rest '+need+' fingers together'+(chart.thumb ? ', including your thumb' : '')+'. '+contacts.size+' of '+need
@@ -97,7 +97,7 @@ export function editHand(chart: HandChart, bounds: Bounds, initial: Fit, finish:
   }
   function contact(event: PointerEvent) {
     contacts.set(event.pointerId,[event.clientX,event.clientY]);
-    if (mode === 'capture') {
+    if (mode === 'capture' && !(ready && contacts.size < chart.fingers.length)) {
       const next = capture(chart,bounds,draft,[...contacts.values()]);
       ready = !!next && !!place(chart,bounds,next);
       if (ready && next) { draft = next; reset = false; }
@@ -111,7 +111,18 @@ export function editHand(chart: HandChart, bounds: Bounds, initial: Fit, finish:
     if (e.type !== 'pointerup') { tested = false; if (mode === 'capture') ready = false; }
     draw();
   };
-  dialog.onkeydown = dialog.onkeyup = e => e.stopPropagation();
+  dialog.onkeyup = e => {
+    e.stopPropagation();
+    const index = chart.fingers.findIndex(f => f.key === e.key.toLowerCase());
+    if (mode === 'test' && index >= 0) pads[index]!.classList.remove('lit');
+  };
+  dialog.onkeydown = e => {
+    e.stopPropagation();
+    if (mode !== 'test') return;
+    const index = chart.fingers.findIndex(f => f.key === e.key.toLowerCase());
+    if (index < 0) return;
+    e.preventDefault(); tested = true; draw(); pads[index]!.classList.add('lit');
+  };
   const close = () => dialog.close();
   window.addEventListener('resize',close);
   dialog.onclose = () => {

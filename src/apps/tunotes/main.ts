@@ -23,6 +23,8 @@ import './mode-selectors.css';
 import './multiplayer-toolbar.css';
 import { mountLandscape } from '../../official/site/landscape.ts';
 import './appearance.css';
+import '../../shared/input/hand-editor.css';
+import './music-stand.css';
 import { el } from '../../shared/ui/components.ts';
 import { hotDogView } from './ui/hot-dog-view.ts';
 import { memoryView } from './ui/memory-view.ts';
@@ -299,7 +301,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   }
   root.append(home);
   mountLandscape(header);
-  const stopFitting = playSurface(home,practice.options);
+  const stopFitting = playSurface(home,practice.options,practice.dock);
   return cleanup(() => {
     stopFitting(); document.removeEventListener('fullscreenchange',updateFullscreen);
     practice.dispose(); multiplayer?.dispose(); saving.dispose();

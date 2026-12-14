@@ -183,6 +183,7 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
       localStorage.setItem(key, JSON.stringify({ position }));
       localStorage.setItem(spacingKey, selectedSpacing);
     } catch { /* Session-only preferences. */ }
+    fingers.node.removeAttribute('data-personal');
     personal = configuration && readFit(configuration, device());
     if (personal) { position = personal.edge; flipped = personal.flip; }
     applyLayout();
@@ -217,7 +218,10 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
         side.textContent = fingerHeld(code, 'leftThumb') ? 'B♭ side — trigger held' : 'F side';
       }, config?.thumb, () => {
         invalidate?.();
-        if (!dock.active && activeScaleKey !== scaleKey()) loadLayout();
+        if (!dock.active) {
+          if (activeScaleKey !== scaleKey()) loadLayout();
+          else resizer.update(selectedScale, fingerSpacing[selectedSpacing], selectedPosition);
+        }
       });
       previous.replaceWith(fingers.node);
       resizer = fingeringResize(fingers.node, changeScale, rect => {
@@ -237,7 +241,9 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     dock(bounds?: Bounds, schedule?: () => void) {
       invalidate = schedule;
       if (bounds && schedule && configuration && options.active()) {
-        return dock.layout(configuration,fingers,bounds,schedule);
+        const result = dock.layout(configuration,fingers,bounds,schedule);
+        if (result && node.dataset.gripPosition !== result.edge) node.dataset.gripPosition = result.edge;
+        return result;
       }
       if (dock.active) { dock.clear(); loadLayout(); }
     },

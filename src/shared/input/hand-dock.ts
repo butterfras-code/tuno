@@ -22,12 +22,11 @@ function paint(node: HTMLElement, g: Placement, left: number, top: number, scale
 
 // Games still own their panel. Reconcile a personal fit inside its actual rectangle.
 export function fitInPanel(node: HTMLElement, chart: HandChart, fit: Fit, rect: DOMRect) {
-  const side = fit.edge !== 'bottom';
-  const bounds = { width: rect.width+(side ? 196 : 0), height: rect.height+(side ? 0 : 118),
+  const bounds = { width: rect.width, height: rect.height, reading:{width:0,height:0},
     safe: {bottom:0,left:0,right:0}, top:0, touch:true };
   const g = place(chart,bounds,fit);
   node.toggleAttribute('data-personal',!!g);
-  if (g) paint(node,g,fit.edge === 'right' ? 196 : 0,side ? 0 : 118,rect.width/node.offsetWidth);
+  if (g) paint(node,g,0,0,rect.width/node.offsetWidth);
 }
 
 export function handDock(beforeEdit: () => () => void) {
