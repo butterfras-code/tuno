@@ -36,3 +36,25 @@ test('challenge snapshots are cumulative, scoped to the round, and cannot replac
   await send('challengeProgress',{activeMs:-1},'replacement');
   assert.equal(errors.length,2);
 });
+
+test('ending a challenge discards progress and resets only occupied answer slots', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`CREATE TABLE seats(answer TEXT, revision INTEGER);
+      INSERT INTO seats VALUES ('{}',0), (NULL,0), ('{}',2)`);
+    const state = {round:'old', expires:Date.now()+60000, collective:true, mode:'challenge',
+      challengeProgress:{round:'old', students:{A:{attempts:1}}}};
+    const room = Object.assign(Object.create(Room.prototype), {
+      ctx:{storage:{transactionSync:fn=>fn(), setAlarm:async()=>{}}, getWebSockets:()=>[]},
+      load:()=>state, save() {},
+      query:sql => db.prepare(sql).run(),
+    });
+    const ws = {deserializeAttachment:()=>({role:'teacher'}), send:assert.fail};
+    await room.webSocketMessage(ws, JSON.stringify({action:'endRound',round:'old'}));
+    assert.equal(state.mode,'lobby');
+    assert.equal(state.challengeProgress,null);
+    assert.equal(db.prepare('SELECT changes() AS n').get().n,2);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM seats WHERE answer IS NULL AND revision=0').get().n,3);
+  } finally { db.close(); }
+});

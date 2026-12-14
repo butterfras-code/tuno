@@ -104,6 +104,9 @@ mountLandscape(brand.parentElement === main ? brand : brand.parentElement!);
 const status = el('div');
 const footer = createAppFooter({ status });
 main.append(footer);
-prepareSuiteOffline(status);
+if (/^\/(class|join)\/?$/.test(location.pathname)) {
+  status.append(el('p', '', 'Class requires internet. For offline solo practice, open each tool online first and wait for “Offline ready”.'));
+  prepareSuiteOffline();
+} else prepareSuiteOffline(status);
 
 }, lobbyNotesArt);

@@ -121,7 +121,7 @@ export function teacherScreen(
   const responses = group('Responses', 'teacher-responses', toolbar, filters.node, roster);
   const projector = group('Projector', 'teacher-projection', discussion, preview);
   const next = group('Next exercise', 'teacher-next-exercise', row(prepare, generate));
-  next.append(el('p', 'teacher-next-hint', 'Preview privately. Students keep this round until you start the next one.'));
+  next.append(el('p', 'teacher-next-hint', 'Preview privately. Starting the next rhythm closes submissions and clears this round’s responses.'));
   controls.append(responses, projector, next);
   const seats = new Map<string, HTMLButtonElement>();
   let current: View;

@@ -71,7 +71,7 @@ export default {
 };
 function newRound(exercise, mode = 'rhythm') {
   return {
-    mode, projectorDemo: null, relay: null, collective: false, prompt: null, revealed: false, startedAt: Date.now(), pausedAt: null, pauseTotal: 0, paused: false, remainingMs: null, settings: null, yard: null, rangePolicy: null,
+    mode, projectorDemo: null, challengeProgress: null, relay: null, collective: false, prompt: null, revealed: false, startedAt: Date.now(), pausedAt: null, pauseTotal: 0, paused: false, remainingMs: null, settings: null, yard: null, rangePolicy: null,
     exercise: mode === 'rhythm' ? rhythmAdapter.validate(exercise) : null,
     round: crypto.randomUUID(),
     open: mode === 'rhythm',
@@ -450,9 +450,11 @@ export class Room {
           if (!s.revealed) {
             s.prompt = nextClassPrompt(s.settings.ranges[0], s.settings.solfege, s.prompt);
             this.ctx.storage.transactionSync(() => {
-              this.query('UPDATE seats SET answer=NULL');
+              this.query('UPDATE seats SET answer=NULL WHERE answer IS NOT NULL');
               this.save(s);
             });
+            this.broadcast(s, () => true);
+            return;
           }
           audience = () => true;
           break;
@@ -598,7 +600,7 @@ export class Room {
           }
           if (s.open && s.timerSeconds) s.deadline = Date.now() + s.timerSeconds * 1000;
           this.ctx.storage.transactionSync(() => {
-            this.query('UPDATE seats SET answer=NULL,revision=0');
+            this.query('UPDATE seats SET answer=NULL,revision=0 WHERE answer IS NOT NULL OR revision<>0');
             this.save(s);
           });
           await this.schedule(s);

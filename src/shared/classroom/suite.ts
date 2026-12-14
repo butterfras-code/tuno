@@ -42,7 +42,7 @@ export function classEntry() {
       remember(code, 'teacher');
       location.assign('/');
     } catch (error) {
-      status.textContent = (error as Error).message;
+      status.textContent = error instanceof TypeError ? 'Connect to the internet to start a class.' : (error as Error).message;
       start.disabled = false;
     }
   });
@@ -57,6 +57,7 @@ export function classEntry() {
   input.spellcheck = false;
   form.append(
     el('h2', '', 'Join class'),
+    el('p', '', 'Stay online to join and follow your teacher’s activities.'),
     ...(params.has('released') ? [el('p', '', 'Your spot is no longer active. Enter the room code to join again.')] : []),
     field('Room code', input),
     joinActions(form, dialog, 'Join class', projector =>
@@ -676,21 +677,21 @@ function lobbyPractice(notesArt?: () => HTMLImageElement) {
   const arrow = el('span', '', ' →');
   arrow.setAttribute('aria-hidden', 'true');
   action.append(arrow);
-  copy.append(el('strong', '', 'What do you play?'), el('span', '', 'Which notes do you know?'), action);
+  const detail = el('span', '', 'Pick your instrument and range.');
+  copy.append(el('strong', '', 'Practice while you wait'), detail, action);
   choose.append(copy);
-  const practice = link('Practice my notes', '/notes/?warmup=1');
-  const range = el('p');
-  const saved = el('div', 'lobby-saved');
-  saved.append(range, practice);
-  saved.hidden = true;
-  group.append(choose, saved);
+  group.append(choose);
   void connectNotesStore(localStorage, navigator.locks).then(session => {
     try {
       const selection = personalRange(session.store);
       if (!selection || !group.isConnected) return;
       const { name, range: pitches } = selection.source;
-      range.textContent = name + ' · ' + pitches.join('–');
-      saved.hidden = false;
+      detail.textContent = 'Saved: ' + name + ' · ' + pitches.join('–');
+      const change = link('Change instrument or range', choose.href);
+      change.classList.add('lobby-change');
+      choose.href = '/notes/?warmup=1';
+      action.replaceChildren('Practice my notes', arrow);
+      group.append(change);
     } finally { session.close(); }
   });
   return group;
@@ -721,6 +722,7 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
   let studentBar: HTMLElement | undefined;
   const projectorCount = el('span', 'projector-count');
   const lobbyCount = el('span', 'projector-count');
+  const lobbyConnection = el('span');
   let projectorJoin: HTMLElement | undefined;
   let projectorControl: HTMLButtonElement | undefined;
   let lastShowJoin: boolean | undefined;
@@ -782,6 +784,14 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       teacher?.connectionChanged(room.connected);
       notice.hidden = false;
       notice.textContent = event.message;
+      if (!room.connected) {
+        lobbyConnection.textContent = 'Disconnected from room ' + code;
+        // A separate tab without an opener starts solo without inheriting this room.
+        const solo = link('Open solo practice in a new tab', '/');
+        solo.target = '_blank';
+        solo.rel = 'noopener';
+        notice.append(' ', solo);
+      }
       return;
     }
     notice.hidden = true;
@@ -903,6 +913,7 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       mountOnce();
       return;
     }
+    lobbyConnection.textContent = 'Connected to room ' + code;
     const key = [mode.mode, mode.warmup, s.name].join('/');
     if (panelKey === key) return;
     panelKey = key;
@@ -930,11 +941,11 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       initTheme();
       panel.classList.add('student-lobby');
       const welcome = el('header');
-      welcome.append(el('h1', '', 'Welcome to ' + brandNames.tuno + '!'), el('p', '', 'Your class is getting ready.'));
+      welcome.append(el('h1', '', 'Welcome to ' + brandNames.tuno + '!'), el('p', '', 'Your teacher’s activity will open here automatically.'));
       panel.append(welcome);
       if (mode.warmup) panel.append(lobbyPractice(notesArt));
       const identity = el('footer');
-      identity.append(el('strong', '', s.name), el('span', '', 'Room ' + code),
+      identity.append(el('strong', '', s.name), lobbyConnection,
         leaveClassButton(() => room.send('leaveClass')));
       panel.append(identity);
     }

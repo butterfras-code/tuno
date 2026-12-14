@@ -61,10 +61,10 @@ try {
   }
   const [first, next, reader, fourth, last] = students;
   await mkdir(output,{recursive:true});
-  const choose = p => p.getByRole('link',{name:/Choose my notes/});
+  const choose = p => p.getByRole('link',{name:/Practice while you wait/});
   for (const [p, state] of [[fourth,'new'], [reader,'saved']]) {
     await p.getByRole('heading',{name:/Welcome to/}).waitFor();
-    await p.getByText('Your class is getting ready.').waitFor();
+    await p.getByText('Your teacher’s activity will open here automatically.').waitFor();
     await choose(p).locator('img').evaluate(img => img.decode());
     if (state === 'saved') await p.getByRole('link',{name:'Practice my notes'}).waitFor();
     for (const {id,viewport} of viewportProfiles) {
@@ -82,8 +82,8 @@ try {
   const saved = await fourth.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')));
   assert.equal(saved.source.id,'keyboards-one-octave');
   assert.equal(saved.source.instrument,'keyboards');
-  await reader.locator('.lobby-practice p').filter({hasText:/Clarinet/}).waitFor();
-  await choose(reader).click();
+  await reader.locator('.lobby-choice-copy').filter({hasText:/Clarinet/}).waitFor();
+  await reader.getByRole('link',{name:'Change instrument or range'}).click();
   await reader.getByRole('heading',{name:/Clarinet presets/}).waitFor();
   await btn(reader,'Close range selection').click();
   await reader.locator('.practice-view[data-screen=playing]').waitFor();

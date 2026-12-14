@@ -116,7 +116,7 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
   const badge = el('strong', 'class-answer');
   badge.setAttribute('role', 'status');
   let drawn = -1,
-    lastSend = -Infinity, lastProgress = -Infinity;
+    lastSend = -Infinity, lastProgress = -Infinity, reportedAttempts = -1;
   function render() {
     const state = room.state!;
     if (state.round !== round || !room.connected) return;
@@ -154,13 +154,18 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
         controls.node.hidden = staff.hidden = clock.hidden = true;
         return;
       }
-      if (!current.paused && performance.now() - lastProgress >= 1000) {
-        room.send('challengeProgress', { round, result: {
+      // Each progress report persists a snapshot and sends the whole roster.
+      // Timed rounds display counts only. Target rounds also display elapsed time.
+      const changed = challenge.attempts !== reportedAttempts || mode.notes!.rules.goal === 'target';
+      if (!current.paused && changed && performance.now() - lastProgress >= 5000) {
+        if (room.send('challengeProgress', { round, result: {
           range: range.source.name + ' · ' + range.source.range.join('–'),
           correct: challenge.correct, attempts: challenge.attempts, score: challenge.score,
           qualified: false, end: 'working', activeMs: challenge.activeMs,
-        } });
-        lastProgress = performance.now();
+        } })) {
+          lastProgress = performance.now();
+          reportedAttempts = challenge.attempts;
+        }
       }
       status.textContent = challenge.last
         ? (challenge.last.correct ? 'Correct' : 'Missed') +

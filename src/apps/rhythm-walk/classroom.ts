@@ -194,7 +194,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
   }
   async function launchNext() {
     const round = state!.round;
-    if (state!.open && !await confirmClassAction('Start next round?', 'Current submissions will close. Everyone receives the new rhythm.', 'Start next round')) return;
+    if (state!.open && !await confirmClassAction('Start next round?', 'This clears the current responses and sends everyone the new rhythm.', 'Start next round')) return;
     send('next', { round, exercise: staged ?? generateNext(), closeCurrent: true });
   }
   prepared.hidden = true;
