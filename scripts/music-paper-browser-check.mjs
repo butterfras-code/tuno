@@ -42,6 +42,46 @@ try {
     }
     await open('/notes/');
     await check('range','.endpoint-staff:visible');
+    const button = name => page.getByRole('button',{name,exact:true});
+    await button('Choose Notes').click();
+    const band = button('Band instruments');
+    await page.mouse.move(0,0);
+    const idle = await band.evaluate(el=>getComputedStyle(el).backgroundColor);
+    async function checkHighlight(state) {
+      const [background,label,icon] = await band.evaluate(el=>[
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el.querySelector('strong')).color,
+        getComputedStyle(el.querySelector('.range-picker-instrument-icon')).backgroundColor,
+      ]);
+      assert.notEqual(background,idle,theme+' '+state+' highlight');
+      for (const ink of [label,icon]) {
+        const [light,dark] = [background,ink].map(luminance).sort((a,b)=>b-a);
+        assert.ok((light+.05)/(dark+.05)>=4.5,theme+' '+state+' Band contrast');
+      }
+    }
+    await band.hover();
+    await checkHighlight('hover');
+    await page.screenshot({path:out+'/'+theme+'-range-hover.png'});
+    await page.mouse.move(0,0);
+    await band.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    assert.ok(await band.evaluate(el=>el.matches(':focus-visible')));
+    await checkHighlight('keyboard');
+    await button('Custom').click();
+    // The clickable overlay sits above the printed clef on each endpoint.
+    for (const end of ['Lowest','Highest']) {
+      const clef = button(end+' note clef: Treble. Change clef');
+      await clef.hover();
+      assert.ok(await clef.evaluate(el=>{
+        const style = getComputedStyle(el);
+        return style.backgroundColor==='rgba(0, 0, 0, 0)' && style.backgroundImage==='none';
+      }),theme+' '+end+' clef must remain visible through the hit area');
+      await clef.click();
+      assert.ok(await button(end+' note clef: Bass. Change clef').isVisible());
+    }
+    await page.screenshot({path:out+'/'+theme+'-custom-clefs.png'});
+    await page.keyboard.press('Escape');
     await startPractice(page);
     await check('practice','.practice-play .staff:visible');
     if (theme==='wonderland'||theme==='classic') {
