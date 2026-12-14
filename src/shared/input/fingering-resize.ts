@@ -21,7 +21,7 @@ export function fingerArrangementOffset(width: number, height: number, handWidth
 }
 
 /** Presentation-only size/position editing. Input gating and persistence belong to the caller. */
-export function fingeringResize(node: HTMLElement, change: (scale: FingerSize, commit: boolean, position: FingerPosition) => void) {
+export function fingeringResize(node: HTMLElement, change: (scale: FingerSize, commit: boolean, position: FingerPosition) => void, custom?: (rect: DOMRect) => boolean) {
   const outline = el('div', 'fingering-resize-outline'); outline.hidden = true; outline.tabIndex = 0;
   outline.setAttribute('role', 'group'); outline.setAttribute('aria-label', 'Finger arrangement position');
   outline.setAttribute('aria-description', 'Drag to reposition. Arrow keys move the controls. Home centers them.');
@@ -42,6 +42,7 @@ export function fingeringResize(node: HTMLElement, change: (scale: FingerSize, c
     if (!node.isConnected) return;
     const rect = node.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+    if (node.hasAttribute('data-docked') || custom?.(rect)) return;
     const style = getComputedStyle(node);
     const widthSpan = Number(style.getPropertyValue('--layout-width'));
     const heightSpan = Number(style.getPropertyValue('--layout-height'));

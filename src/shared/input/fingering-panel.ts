@@ -1,3 +1,5 @@
+import { handDock, fitInPanel, device } from './hand-dock.ts';
+import { readFit, type Bounds, type Fit } from './hand-geometry.ts';
 import { fingeringResize, type FingerPosition, type FingerSize } from './fingering-resize.ts';
 import { fingeringInput } from './fingering-input.ts';
 import { arrangementDirection } from './valve-arrangement.ts';
@@ -19,6 +21,7 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
   instrument(): string;
   submit(code: FingeringCode, token: PromptToken): void;
   timing?: FingeringTiming;
+  beforeFit?: () => () => void;
 }) {
   function reset() { fingers.reset(); policy.cancel(); }
   const policy = new FingeringPolicy(options.submit, options.timing);
@@ -44,7 +47,17 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     hint.append(icon,document.createTextNode(label)); hints.append(hint);
   }
   hints.hidden = true;
+  let invalidate: (() => void) | undefined;
+  let personal: Fit | undefined;
+  const dock = handDock(() => {
+    reset();
+    return options.beforeFit?.() ?? (() => {});
+  });
   const tip = fingeringStartTip(interaction,fingeringPanel,active => {
+    if (dock.active) {
+      if (active) { tip.finish(); dock.control.click(); }
+      return;
+    }
     hints.hidden = !active;
     doneLabel.textContent = active ? 'Done & play' : 'Done';
     editSize(active);
@@ -75,6 +88,7 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     open.disabled = locked || suspended;
   }
   function editSize(value: boolean) {
+    if (value) { personal = undefined; fingers.node.removeAttribute('data-personal'); }
     reset(); resizing = value; restore.hidden = !value;
     flip.style.visibility = value ? 'visible' : 'hidden';
     resizeLabel.hidden = value;
@@ -169,6 +183,8 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
       localStorage.setItem(key, JSON.stringify({ position }));
       localStorage.setItem(spacingKey, selectedSpacing);
     } catch { /* Session-only preferences. */ }
+    personal = configuration && readFit(configuration, device());
+    if (personal) { position = personal.edge; flipped = personal.flip; }
     applyLayout();
   }
   function saveLayout() {
@@ -177,30 +193,38 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     applyLayout();
   }
   move.addEventListener('click', () => {
+    personal = undefined; fingers.node.removeAttribute('data-personal');
     reset(); position = positions[(positions.indexOf(position) + 1) % positions.length]!; loadFlip(); saveLayout();
   });
   flip.addEventListener('click', () => { reset(); saveFlip(!flipped); });
   restore.addEventListener('click', () => { reset(); saveFlip(false); });
   for (const button of [move, flip, resize, restore]) button.addEventListener('pointerdown', () => reset());
   const orientationChanged = () => {
-    if (fingeringPanel.hidden) return;
+    if (fingeringPanel.hidden || dock.active || fingers.contact) return;
     loadLayout();
     if (tip.adjusting) editSize(true);
   };
   if (options.enabled) orientation.addEventListener('change', orientationChanged);
-  const fingeringActions = el('div','fingering-actions'); fingeringActions.append(side,open,hints,layoutTools);
+  const fingeringActions = el('div','fingering-actions'); fingeringActions.append(side,open,hints,layoutTools,dock.control);
   fingeringPanel.append(fingers.node, fingeringActions);
 
   function configure(config?: HandChart) {
     if (configuration !== config) {
-      editSize(false); resizer.dispose(); configuration = config;
+      dock.clear(); editSize(false); resizer.dispose(); configuration = config;
       const previous = fingers.node;
       fingers = fingeringInput(config?.fingers ?? [], (code, intentional) => {
         policy.change(code,intentional);
         side.textContent = fingerHeld(code, 'leftThumb') ? 'B♭ side — trigger held' : 'F side';
-      }, config?.thumb);
+      }, config?.thumb, () => {
+        invalidate?.();
+        if (!dock.active && activeScaleKey !== scaleKey()) loadLayout();
+      });
       previous.replaceWith(fingers.node);
-      resizer = fingeringResize(fingers.node, changeScale);
+      resizer = fingeringResize(fingers.node, changeScale, rect => {
+        if (fingers.contact) return true;
+        if (personal && configuration) fitInPanel(fingers.node,configuration,personal,rect);
+        return fingers.node.hasAttribute('data-personal');
+      });
       resizer.outline.append(flip, restore);
       fingers.node.dataset.instrument = config?.instrument ?? '';
       fingers.node.dataset.hand = config?.hand ?? 'right';
@@ -210,6 +234,13 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     }
   }
   return {
+    dock(bounds?: Bounds, schedule?: () => void) {
+      invalidate = schedule;
+      if (bounds && schedule && configuration && options.active()) {
+        return dock.layout(configuration,fingers,bounds,schedule);
+      }
+      if (dock.active) { dock.clear(); loadLayout(); }
+    },
     node: fingeringPanel, configure, reset, tip, finishAdjustingInput,
     update: policy.update.bind(policy),
     get attackStart() { return policy.attackStart; },
@@ -217,10 +248,10 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
       const active = options.active();
       fingeringPanel.hidden = !active;
       if (!active) finishAdjustingInput();
-      else if (activeScaleKey !== scaleKey()) loadLayout();
+      else if (!dock.active && !fingers.contact && activeScaleKey !== scaleKey()) loadLayout();
       syncFingeringControls();
     },
-    focus() { (options.paused() ? resize : fingers.node.querySelector('button'))?.focus(); },
+    focus() { (options.paused() ? dock.active ? dock.control : resize : fingers.node.querySelector('button'))?.focus(); },
     keydown(event: KeyboardEvent) {
       if (resizing) {
         if (event.key === 'Escape') { event.preventDefault(); editSize(false); resize.focus(); return true; }
@@ -240,7 +271,7 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     },
     keyup(event: KeyboardEvent) { fingers.keyup(event); },
     dispose() {
-      tip.close(); reset(); resizer.dispose();
+      invalidate = undefined; dock.clear(); tip.close(); reset(); resizer.dispose();
       orientation.removeEventListener('change', orientationChanged);
     },
   };
