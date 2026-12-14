@@ -1,6 +1,6 @@
 import { acceptsSolfege, type SolfegeAnswer } from './solfege.ts';
 import { stringFingerings } from './string-fingering.ts';
-import type { FingerPosition } from '../../../shared/input/held-fingers.ts';
+import type { HandChart } from '../../../shared/input/fingering-layout.ts';
 import { chromatic, sameAnswer } from './notation.ts';
 import type { AnswerSpelling, WrittenPitch } from './notation.ts';
 
@@ -8,12 +8,7 @@ import { OPEN_FINGERING, parseFingering, handCode, validFingering } from '../../
 import type { FingeringCode, FingerName } from '../../../shared/input/fingering-code.ts';
 export { OPEN_FINGERING, validFingering } from '../../../shared/input/fingering-code.ts';
 export type { FingeringCode } from '../../../shared/input/fingering-code.ts';
-export interface FingeringConfiguration {
-  readonly instrument: string;
-  readonly hand?: 'left' | 'right';
-  readonly control?: 'valve' | 'finger';
-  /** Array order is the visual arrangement; position identifies an anatomical finger. */
-  readonly fingers: readonly FingerPosition[];
+export interface FingeringConfiguration extends HandChart {
   /** Defaults to primary control 1 for each displayed finger. */
   readonly controls?: Partial<Record<FingerName, readonly string[]>>;
   readonly strings?: readonly string[];
@@ -118,7 +113,7 @@ const hornChart = [
   ['T2','T12','2'], ['T0','0','T1'],
 ];
 export const hornFingering: FingeringConfiguration = {
-  instrument: 'horn-f', hand: 'left',
+  instrument: 'horn-f', hand: 'left', thumb: { index: 3, anchor: 0, along: -0.75, across: 1 },
   fingers: [
     { position: 'leftIndex', label: '1', accessibleLabel: 'Valve 1', key: 'e' },
     { position: 'leftMiddle', label: '2', accessibleLabel: 'Valve 2', key: 'w' },

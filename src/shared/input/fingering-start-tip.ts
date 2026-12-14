@@ -1,4 +1,4 @@
-import { button, el } from '../../../shared/ui/components.ts';
+import { button, el } from '../ui/components.ts';
 
 const dismissalKey = 'tunotes:fingering-tip-dismissed';
 let dismissed = false;

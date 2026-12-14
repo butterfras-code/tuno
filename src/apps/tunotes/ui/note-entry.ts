@@ -3,19 +3,14 @@ import { movableReady, syllableFor, type DoSystem } from '../domain/solfege.ts';
 import { letters } from '../domain/notation.ts';
 import { microphoneInput, type MicSnapshot } from './microphone-input.ts';
 import type { MicrophoneHoldOptions } from '../engine/microphone.ts';
-import { fingerHeld, isOpenFingering } from '../../../shared/input/fingering-code.ts';
+import { isOpenFingering } from '../../../shared/input/fingering-code.ts';
 import { keyboardAnswers } from './keyboard-answers.ts';
-import { fingeringResize, type FingerPosition, type FingerSize } from '../../../shared/input/fingering-resize.ts';
-import { fingeringInput } from '../../../shared/input/fingering-input.ts';
-import { arrangementDirection } from './valve-arrangement.ts';
-import { fingerSpacing, spacingPresets } from '../../../shared/input/fingering-layout.ts';
-import type { FingerSpacing } from '../../../shared/input/fingering-layout.ts';
-import { FingeringPolicy, type FingeringTiming } from '../engine/fingering-policy.ts';
 import { fingeringFor } from '../domain/fingering.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { chromatic } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
-import { fingeringStartTip } from './fingering-start-tip.ts';
+import { createFingeringPanel } from '../../../shared/input/fingering-panel.ts';
+import type { FingeringTiming } from '../../../shared/input/fingering-policy.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { missingAccidentalHint } from '../domain/keyboard-guidance.ts';
 import { spelling } from '../domain/notation.ts';
@@ -159,9 +154,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       refreshMethod();
     }
     if (focusAfter) {
-      if (inputPaused) (method === 'fingering' ? resize : instrumentButton).focus();
+      if (inputPaused && method !== 'fingering') instrumentButton.focus();
       else if (method === 'keyboard') keyboard.focus();
-      else fingers.node.querySelector('button')?.focus();
+      else hand.focus();
     }
   };
   for (const [value, title] of [['names', 'Note Names'], ['solfege','Solfège'], ['instrument', 'Instrument'], ['mic', 'Mic']] as const) {
@@ -200,15 +195,15 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     button.onclick = () => setSystem(value); systems.append(button);
   }
   const interactionBody = el('div', 'interaction-body');
-  const policy = new FingeringPolicy((code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token), options.fingeringTiming);
   let configuration: ReturnType<typeof fingeringFor>;
-  let fingers = fingeringInput([], (code, intentional) => policy.change(code, intentional));
+  const hand = createFingeringPanel(node, interaction, {
+    enabled: options.fingering, disableFingeringWhenLocked: options.disableFingeringWhenLocked,
+    active: () => supported && method === 'fingering', paused: () => inputPaused,
+    locked: () => Boolean(lastUpdate?.[2]), instrument: () => selectedInstrument.value,
+    submit: (code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token),
+    timing: options.fingeringTiming,
+  });
   const keyboard = keyboardAnswers(accept);
-  const fingeringPanel = el('div', 'fingering-panel'); fingeringPanel.hidden = true;
-  const open = el('button', 'control fingering-open', 'Open (Space)'); open.type = 'button'; open.setAttribute('aria-keyshortcuts','Space');
-  open.addEventListener('click', () => policy.open());
-  open.addEventListener('keydown', e => { if (e.repeat && (e.key === ' ' || e.key === 'Enter')) e.preventDefault(); });
-  const side = el('p','muted horn-side','F side'); side.hidden = true;
   const instrumentPicker = el('div', 'instrument-picker');
   instrumentPicker.setAttribute('popover', 'auto');
   instrumentPicker.setAttribute('role', 'dialog'); instrumentPicker.setAttribute('aria-label', 'Choose instrument');
@@ -226,168 +221,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const instrumentHint = el('p', 'muted instrument-picker-hint', 'Choose an instrument preset in Choose Notes to unlock its chart.');
   instrumentHint.hidden = true;
   instrumentPicker.append(instrumentHint);
-  const move = el('button', 'control fingering-move', 'Move Panel'); move.type = 'button';
-  const flip = el('button', 'control fingering-flip'); flip.type = 'button';
-  const flipIcon = el('span', 'fingering-tool-icon', '⇄');
-  flipIcon.setAttribute('aria-hidden', 'true');
-  flip.append(flipIcon);
-  const resize = el('button', 'control fingering-resize'); resize.type = 'button';
-  const resizeLabel = el('span', '', 'Adjust Input'), doneLabel = el('span', '', 'Done');
-  doneLabel.hidden = true; resize.append(resizeLabel, doneLabel);
-  const hints = el('div','fingering-edit-hints');
-  for (const [symbol, label] of [['✥','Drag to move'], ['↘','Drag to resize']] as const) {
-    const hint = el('span'), icon = el('b','',symbol);
-    icon.setAttribute('aria-hidden','true');
-    hint.append(icon,document.createTextNode(label)); hints.append(hint);
-  }
-  hints.hidden = true;
-  const tip = fingeringStartTip(interaction,fingeringPanel,active => {
-    hints.hidden = !active;
-    doneLabel.textContent = active ? 'Done & play' : 'Done';
-    editSize(active);
-  });
-  const layoutTools = el('div', 'fingering-layout-tools'); layoutTools.append(move, resize);
-  const restore = el('button', 'control fingering-restore', '↺'); restore.type = 'button'; restore.hidden = true;
-  restore.setAttribute('aria-label', 'Reset arrangement'); restore.title = 'Reset arrangement';
-  flip.style.visibility = 'hidden';
-  let resizing = false, activeScaleKey = '';
-  let selectedScale: FingerSize = { x: 1, y: 1 };
-  const scales = new Map<string, FingerSize>();
-  let selectedPosition: FingerPosition = { x: 0.5, y: 0.5 };
-  const handPositions = new Map<string, FingerPosition>();
-  const handPositionKey = () => activeScaleKey.replace('finger-scale:', 'finger-position:');
-  const scaleKey = () => `tunotes:finger-scale:${orientation.matches ? 'landscape' : 'portrait'}`;
-  function changeScale(value: FingerSize, commit: boolean, position: FingerPosition) {
-    selectedPosition = { ...position }; handPositions.set(handPositionKey(), selectedPosition);
-    selectedScale = value; scales.set(activeScaleKey, value);
-    node.dataset.handScale = String(Math.min(value.x, value.y));
-    if (commit) try { localStorage.setItem(activeScaleKey, JSON.stringify(value)); localStorage.setItem(handPositionKey(), JSON.stringify(position)); } catch { /* Session-only size and position. */ }
-  }
-  let resizer = fingeringResize(fingers.node, changeScale);
-  resizer.outline.append(flip, restore);
-  function syncFingeringControls() {
-    const locked = Boolean(lastUpdate?.[2]);
-    const suspended = inputPaused || resizing;
-    fingers.enable(supported && method === 'fingering' && !suspended && !(locked && options.disableFingeringWhenLocked));
-    open.disabled = locked || suspended;
-  }
-  function editSize(value: boolean) {
-    reset(); resizing = value; restore.hidden = !value;
-    flip.style.visibility = value ? 'visible' : 'hidden';
-    resizeLabel.hidden = value;
-    doneLabel.hidden = !value;
-    resize.setAttribute('aria-pressed', String(value));
-    resizer.edit(value);
-    syncFingeringControls();
-  }
-  function finishAdjustingInput() { if (resizing) editSize(false); }
-  resize.setAttribute('aria-pressed', 'false');
-  resize.addEventListener('click', () => tip.adjusting ? tip.finish() : editSize(!resizing));
-  type Position = 'left' | 'bottom' | 'right';
-  let position: Position = 'bottom', flipped = false;
-  let selectedSpacing: FingerSpacing = 'regular';
-  const spacingKey = 'tunotes:finger-spacing';
-  let spacingLoaded = false;
-  const layouts = new Map<string, { position: Position }>();
-  const overrides = new Map<string, boolean>();
-  const orientation = matchMedia('(orientation: landscape)');
-  const layoutKey = () => `tunotes:grip:${orientation.matches ? 'landscape' : 'portrait'}`;
-  const legacyKey = (key: string) => key.replace(/:(portrait|landscape)$/, `:${selectedInstrument.value}:$1`);
-  const overrideKey = () => `tunotes:arrangement-v2:${selectedInstrument.value}:${position}:${orientation.matches ? 'landscape' : 'portrait'}`;
-  function loadFlip() {
-    const key = overrideKey();
-    if (!overrides.has(key)) {
-      let value = false;
-      try { value = localStorage.getItem(key) === 'true'; } catch { /* Session-only preference. */ }
-      overrides.set(key, value);
-    }
-    flipped = overrides.get(key)!;
-  }
-  function saveFlip(value: boolean) {
-    flipped = value; overrides.set(overrideKey(), value);
-    try {
-      if (value) localStorage.setItem(overrideKey(), 'true');
-      else localStorage.removeItem(overrideKey());
-    } catch { /* Session-only preference. */ }
-    applyLayout();
-  }
-  function applyLayout() {
-    node.dataset.gripPosition = position;
-    fingers.node.style.setProperty('--direction', String(arrangementDirection(configuration?.control === 'finger' ? 'strings' : configuration?.instrument === 'horn-f' ? 'horn' : 'brass', position)));
-    fingers.node.dataset.flipped = String(flipped);
-    fingers.node.dataset.spacing = selectedSpacing;
-    fingers.node.style.setProperty('--finger-spacing', `${fingerSpacing[selectedSpacing]}px`);
-    resizer.update(selectedScale, fingerSpacing[selectedSpacing], selectedPosition);
-    node.dataset.handScale = String(Math.min(selectedScale.x, selectedScale.y));
-    const next = positions[(positions.indexOf(position) + 1) % positions.length]!;
-    move.setAttribute('aria-label', `Move Panel: ${position}. Move to ${next}`);
-    move.title = `Input on ${position}; move to ${next}`;
-    flip.setAttribute('aria-label', 'Flip finger order');
-    flip.setAttribute('aria-pressed', String(flipped));
-    flip.title = 'Reverse finger order';
-  }
-  const positions: readonly Position[] = ['left', 'bottom', 'right'];
-  function loadLayout() {
-    editSize(false); activeScaleKey = scaleKey();
-    selectedPosition = handPositions.get(handPositionKey()) ?? { x: 0.5, y: 0.5 };
-    if (!handPositions.has(handPositionKey())) try {
-      const value = JSON.parse(localStorage.getItem(handPositionKey()) ?? localStorage.getItem(legacyKey(handPositionKey())) ?? 'null');
-      if (value && Number.isFinite(value.x) && Number.isFinite(value.y) && value.x >= 0 && value.x <= 1 && value.y >= 0 && value.y <= 1) selectedPosition = value;
-    } catch { /* Session-only position. */ }
-    selectedScale = scales.get(scaleKey()) ?? { x: 1, y: 1 };
-    if (!scales.has(scaleKey())) try {
-      const saved = JSON.parse(localStorage.getItem(scaleKey()) ?? localStorage.getItem(legacyKey(scaleKey())) ?? 'null');
-      const value = typeof saved === 'number' ? { x: saved, y: saved } : saved;
-      if (value && [value.x, value.y].every(axis => Number.isFinite(axis) && axis >= 0.75 && axis <= 20)) selectedScale = value;
-    } catch { /* Session-only size. */ }
-    const key = layoutKey();
-    let saved = layouts.get(key);
-    if (!saved) try {
-      const shared = localStorage.getItem(key);
-      const value = JSON.parse(shared ?? localStorage.getItem(legacyKey(key)) ?? 'null');
-      if (value && positions.includes(value.position)) saved = { position: value.position };
-    } catch { /* Session-only layout if storage is unavailable. */ }
-    position = saved?.position ?? 'bottom';
-    loadFlip();
-    // Preserve the baseline of existing saved arrangements after removing the spacing tool.
-    if (!spacingLoaded) try {
-      const value = localStorage.getItem(spacingKey) ?? localStorage.getItem(`${spacingKey}:${selectedInstrument.value}`);
-      if (spacingPresets.includes(value as FingerSpacing)) selectedSpacing = value as FingerSpacing;
-    } catch { /* Session-only spacing if storage is unavailable. */ }
-    spacingLoaded = true;
-    // Adopt the first loaded arrangement, then share it across instrument changes.
-    // Cache defaults too, so unavailable storage cannot restore instrument-specific layouts.
-    handPositions.set(handPositionKey(), selectedPosition);
-    scales.set(activeScaleKey, selectedScale);
-    layouts.set(key, { position });
-    try {
-      localStorage.setItem(handPositionKey(), JSON.stringify(selectedPosition));
-      localStorage.setItem(activeScaleKey, JSON.stringify(selectedScale));
-      localStorage.setItem(key, JSON.stringify({ position }));
-      localStorage.setItem(spacingKey, selectedSpacing);
-    } catch { /* Session-only preferences. */ }
-    applyLayout();
-  }
-  function saveLayout() {
-    const value = { position }; layouts.set(layoutKey(), value);
-    try { localStorage.setItem(layoutKey(), JSON.stringify(value)); } catch { /* Session-only preference. */ }
-    applyLayout();
-  }
-  move.addEventListener('click', () => {
-    reset(); position = positions[(positions.indexOf(position) + 1) % positions.length]!; loadFlip(); saveLayout();
-  });
-  flip.addEventListener('click', () => { reset(); saveFlip(!flipped); });
-  restore.addEventListener('click', () => { reset(); saveFlip(false); });
-  for (const button of [move, flip, resize, restore]) button.addEventListener('pointerdown', () => reset());
-  const orientationChanged = () => {
-    if (method === 'mic') return;
-    loadLayout();
-    if (tip.adjusting) editSize(true);
-  };
-  if (options.fingering) orientation.addEventListener('change', orientationChanged);
-  const fingeringActions = el('div','fingering-actions'); fingeringActions.append(side,open,hints,layoutTools);
-  fingeringPanel.append(fingers.node, fingeringActions);
-  const resetGestures = () => { answers.reset(); fingers.reset(); keyboard.reset(); policy.cancel(); microphone.disarm(); };
+  const resetGestures = () => { answers.reset(); hand.reset(); keyboard.reset(); microphone.disarm(); };
   const reset = () => { resetGestures(); microphone.stop(); };
   const instrumentReasons = new Map<string, string>();
   let anyInstrumentDisabled = false;
@@ -434,7 +268,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const refreshMethod = () => {
     if (!allowMic && method === 'mic') method = 'names';
     const active = supported && method === 'fingering';
-    answers.node.hidden = active || method === 'keyboard' || method === 'mic'; fingeringPanel.hidden = !active;
+    answers.node.hidden = active || method === 'keyboard' || method === 'mic';
     systems.hidden = method !== 'solfege';
     const ready = canMove();
     systems.querySelectorAll('button').forEach(button => {
@@ -446,13 +280,12 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     for (const [value, button] of methodButtons) button.setAttribute('aria-pressed', String(value === (method === 'names' || method === 'solfege' || method === 'mic' ? method : 'instrument')));
     instrumentButton.textContent = instrumentChosen ? selectedInstrument.label : 'Instrument';
     instrumentButton.setAttribute('aria-label', instrumentChosen ? `Choose instrument: ${selectedInstrument.label}` : 'Choose instrument');
-    if (!active && resizing) editSize(false);
-    syncFingeringControls();
+    hand.sync();
     node.dataset.inputMethod = active ? 'fingering' : method;
     notifyInput();
   };
   if (options.fingering) {
-    interactionBody.append(answers.node, fingeringPanel, keyboard.node, microphone.node);
+    interactionBody.append(answers.node, hand.node, keyboard.node, microphone.node);
     interaction.append(methodSelector, systems, interactionBody, instrumentPicker); node.append(interaction);
   } else node.append(answers.node);
 
@@ -463,29 +296,14 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     const availability = options.fingering && instrumentAvailability(selectedInstrument, preset);
     const config = availability ? availability.chart : undefined;
     supported = Boolean(availability && config && !availability.disabled);
-    if (configuration !== config) {
-      editSize(false); resizer.dispose(); configuration = config;
-      const previous = fingers.node;
-      fingers = fingeringInput(config?.fingers ?? [], (code, intentional) => {
-        policy.change(code,intentional);
-        side.textContent = fingerHeld(code, 'leftThumb') ? 'B♭ side — trigger held' : 'F side';
-      }, config?.instrument === 'horn-f' ? { index: 3, anchor: 0, along: -0.75, across: 1 } : undefined);
-      previous.replaceWith(fingers.node);
-      resizer = fingeringResize(fingers.node, changeScale);
-      resizer.outline.append(flip, restore);
-      fingers.node.dataset.instrument = config?.instrument ?? '';
-      fingers.node.dataset.hand = config?.hand ?? 'right';
-      fingers.node.dataset.control = config?.control ?? 'valve';
-      loadLayout();
-      side.hidden = config?.instrument !== 'horn-f';
-    }
+    configuration = config; hand.configure(config);
     if (!supported && method === 'fingering') method = 'names';
     microphone.setPoolRange(preset.pool.length ? Math.min(...preset.pool.map(chromatic)) : undefined);
     microphone.update(token, locked, options.timedPrompts?.() ?? false, overlap);
     keyboard.update(token, locked, preset.pool);
     const pitch = options.currentPitch?.();
     const primary = pitch && config?.pitches[chromatic(pitch)]?.[0];
-    policy.update(token, locked, Boolean(primary && isOpenFingering(primary)), overlap);
+    hand.update(token, locked, Boolean(primary && isOpenFingering(primary)), overlap);
     refreshMethod();
     const identity = `${token.session}:${token.prompt}`;
     if (identity !== prompt || locked) dismiss.hidden = true;
@@ -497,8 +315,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   node.append(feedback.node);
   return {
     ...answers, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
-    showFingeringTip(begin: () => void) { return supported && method === 'fingering' && tip.show(begin); },
-    closeFingeringTip: tip.close,
+    showFingeringTip(begin: () => void) { return supported && method === 'fingering' && hand.tip.show(begin); },
+    closeFingeringTip: hand.tip.close,
     get isSolfege() { return method === 'solfege'; },
     getInputState,
     solfege: {
@@ -514,9 +332,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     answerLabel,
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
-    finishAdjustingInput,
+    finishAdjustingInput: hand.finishAdjustingInput,
     startMic: microphone.start, micState: microphone.getSnapshot, clearMicSubmission: microphone.clearSubmission,
-    get fingeringAttackStart() { return policy.attackStart; },
+    get fingeringAttackStart() { return hand.attackStart; },
     get micAttackStart() { return microphone.attackStart; },
     toggleMic() {
       if (!allowMic) return;
@@ -537,7 +355,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       inputListeners.add(listener);
       return () => { inputListeners.delete(listener); };
     },
-    dispose() { tip.close(); reset(); microphone.dispose(); resizer.dispose(); orientation.removeEventListener('change', orientationChanged); inputListeners.clear(); },
+    dispose() { reset(); hand.dispose(); microphone.dispose(); inputListeners.clear(); },
     get isMusicalKeyboard() { return method === 'keyboard'; },
     applyInput(input: string) {
       const choice = decodeInput(input);
@@ -564,31 +382,17 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     },
     heldKeydown(event: KeyboardEvent) {
       if (!supported || method !== 'fingering' || instrumentPicker.matches(':popover-open')) return false;
-      if (resizing) {
-        if (event.key === 'Escape') { event.preventDefault(); editSize(false); resize.focus(); return true; }
-        if (event.target === resize || event.target === move || event.target === flip || event.target === restore) return false;
-        if (event.key === ' ' || configuration?.fingers.some(f => f.key === event.key.toLowerCase())) { event.preventDefault(); return true; }
-        return false;
-      }
-      // Space is the flashcard Open action even when a valve has focus.
-      // Leave unrelated buttons (Pause, Finish, etc.) their native activation.
-      const button = event.target instanceof HTMLElement ? event.target.closest('button') : null;
-      if (event.key === ' ' && (!button || button === open || fingers.node.contains(button))) {
-        event.preventDefault();
-        if (!event.repeat) policy.open();
-        return true;
-      }
-      return fingers.keydown(event);
+      return hand.keydown(event);
     },
-    heldKeyup(event: KeyboardEvent) { fingers.keyup(event); },
-    focus() { if (method === 'mic') microphone.focus(); else if (method === 'keyboard') keyboard.focus(); else if (supported && method === 'fingering') fingers.node.querySelector('button')?.focus(); else answers.focus(); },
+    heldKeyup(event: KeyboardEvent) { hand.keyup(event); },
+    focus() { if (method === 'mic') microphone.focus(); else if (method === 'keyboard') keyboard.focus(); else if (supported && method === 'fingering') hand.focus(); else answers.focus(); },
     update,
     paused(paused: boolean) {
       if (inputPaused === paused) return;
       inputPaused = paused;
       if (paused) reset();
-      else finishAdjustingInput();
-      syncFingeringControls();
+      else hand.finishAdjustingInput();
+      hand.sync();
       statusText.textContent = paused ? 'Paused. Resume when you’re ready.' : '';
     },
     focusedKey(event: KeyboardEvent, fresh: boolean) {

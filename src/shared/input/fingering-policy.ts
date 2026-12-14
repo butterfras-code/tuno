@@ -1,7 +1,5 @@
-import { parseFingering, fingerPositions, canonicalFingering, isOpenFingering } from '../../../shared/input/fingering-code.ts';
-import { OPEN_FINGERING } from '../domain/fingering.ts';
-import type { FingeringCode } from '../domain/fingering.ts';
-import type { PromptToken } from './practice.ts';
+import { parseFingering, fingerPositions, canonicalFingering, isOpenFingering, OPEN_FINGERING, type FingeringCode } from './fingering-code.ts';
+export interface PromptToken { readonly session: number; readonly prompt: number }
 
 export const FINGERING_SETTLE_MS = 350;
 export interface FingeringTiming {

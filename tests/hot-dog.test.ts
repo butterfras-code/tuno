@@ -112,7 +112,7 @@ test('speed presets, custom caps, and badge boundaries use actual BPM', () => {
 });
 
 test('a partial chord can finish across the deadline without extending the first press budget', async t => {
-  const { FingeringPolicy } = await import('../src/apps/tunotes/engine/fingering-policy.ts');
+  const { FingeringPolicy } = await import('../src/shared/input/fingering-policy.ts');
   const g = game(2);
   for (let i=0;i<4;i++) g.beat();
   let time = 3970;

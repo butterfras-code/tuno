@@ -30,3 +30,12 @@ export function fingerLayout(count: number, thumb?: ThumbPlacement) {
     points: points.map(p => ({ along: p.along - (minAlong + maxAlong) / 2, across: p.across - (minAcross + maxAcross) / 2 })),
   };
 }
+
+export interface HandChart {
+  readonly thumb?: ThumbPlacement;
+  readonly instrument: string;
+  readonly hand?: 'left' | 'right';
+  readonly control?: 'valve' | 'finger';
+  readonly fingers: readonly import('./held-fingers.ts').FingerPosition[];
+}
+
