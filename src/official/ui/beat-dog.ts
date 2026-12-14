@@ -1,6 +1,8 @@
+import { getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
+import { welcome, fur } from '../shared/ui/buddies.ts';
 import { classicDrawing } from '../shared/ui/classic.ts';
 import happy from '../assets/character/classic/happy.svg' with {type:'text'};
-import { getTheme } from '../../shared/theme/state.ts';
+import { getTheme, subscribeTheme } from '../../shared/theme/state.ts';
 import front from '../assets/character/uno-welcome.svg' with {type:'text'};
 
 // A head-on view leaves clear space for the tail on both sides of the dog.
@@ -42,11 +44,62 @@ export function beatDog(){
  const snout=head.querySelectorAll<SVGGElement>('#muzzle,#smile');
  const gaze=eyes.querySelectorAll<SVGCircleElement>('circle');
  const pats:Animation[]=[];
+ // New dogs use the same 320-unit beat stage and tail curve as Classic.
+ let buddy: ReturnType<typeof welcome> | undefined;
+ let extension: SVGGElement | undefined;
+ let family = getTheme()==='classic';
+ function select(){
+   stopPat();
+   buddy?.root.remove();
+   buddy=undefined;
+   extension=undefined;
+   const id=getBuddy();
+   node.dataset.buddy=id;
+   if(id==='Uno')return;
+   buddy=welcome(id,family);
+   const {root,part,parts}=buddy;
+   root.classList.add('buddy-beat');
+   root.setAttribute('viewBox','-12 -12 344 344');
+   const art=document.createElementNS('http://www.w3.org/2000/svg','g');
+   art.append(...root.children);
+   const scale=id==='Daisy'?.9:1;
+   art.setAttribute('transform',`translate(160 287) scale(${scale}) `+
+     (family?'translate(-150 -286)':'scale(.31) translate(-290 -1000)'));
+   parts.get('tail')?.remove();
+   extension=wag.cloneNode(true) as SVGGElement;
+   extension.removeAttribute('transform');
+   extension.querySelector('ellipse')!.remove();
+   extension.lastElementChild!.setAttribute('stroke',fur[id][0]);
+   extension.removeAttribute('data-part');
+   extension.classList.add('beat-extension');
+   root.append(extension,art);
+   const nod=document.createElementNS('http://www.w3.org/2000/svg','g');
+   part('head').before(nod);
+   nod.append(part('head'));
+   nod.style.transformOrigin='center 80%';
+   nod.style.transformBox='fill-box';
+   parts.set('nod',nod);
+   node.append(root);
+ }
+ select();
+ const stopBuddy=subscribeBuddy(select);
+ const stopTheme=subscribeTheme(theme=>{
+   if(family===(theme==='classic'))return;
+   family=theme==='classic';
+   if(buddy)select();
+ });
  function stopPat(){
    for(const animation of pats.splice(0)) animation.cancel();
  }
  function dip(){
    if(reduced.matches)return;
+   if(buddy){
+     const nod=buddy.part('nod');
+     const translate=getComputedStyle(nod).translate;
+     stopPat();
+     pats.push(nod.animate([{translate},{translate:'0 10px',offset:.4},{translate:'0 0'}],{duration:280,easing:'ease-in-out'}));
+     return;
+   }
    // Sample only on contact. A second tap may land mid-rebound.
    const tilt=getComputedStyle(pivot).transform;
    const lids=getComputedStyle(eyes).scale;
@@ -85,6 +138,13 @@ export function beatDog(){
    stopPat();
    node.classList.remove('uno-looking');
    tail.style.transform='';
+   if(buddy){
+     buddy.part('nod').style.rotate='';
+     for(const key of ['eyes','near-eye','far-eye']){
+       const eye=buddy.parts.get(key);
+       if(eye)eye.style.translate='';
+     }
+   }
  }
 
  const ears=dog.querySelector<SVGGElement>('#ears')!;
@@ -99,10 +159,24 @@ export function beatDog(){
    look(active:boolean,angle=0){
      node.classList.toggle('uno-looking',active&&!reduced.matches);
      // Tempo drags only change the vertical gaze, never the neck position.
+     if(buddy) {
+       buddy.part('nod').style.rotate=active&&!reduced.matches?'6deg':'';
+       for(const key of ['eyes','near-eye','far-eye']){
+         const eye=buddy.parts.get(key);
+         if(eye) eye.style.translate=active&&!reduced.matches?'-4px '+(-angle*.14)+'px':'';
+       }
+     }
      if(active)node.style.setProperty('--gaze-y',(-angle*.32)+'px');
    },
    accent(amount:number){
      const strength=reduced.matches?0:amount;
+     if(buddy){
+       for(const key of ['ear-far','ear-near','ears']){
+         const part=buddy.parts.get(key);
+         if(part)part.style.translate=strength?'0 '+(strength*3)+'px':'';
+       }
+       return;
+     }
      if(!strength || getTheme()==='classic'){
        gazeGroup.style.translate=strength?'0 '+(-3*strength)+'px':'';
        classic.part('folded-ears').style.translate=strength?'0 '+(2*strength)+'px':'';
@@ -118,13 +192,18 @@ export function beatDog(){
      // behind the chest when its visible side changes.
      const swing=Math.cos(Math.PI*((index??0)%2+fraction));
      const sides=mode==='sides'&&playing;
-     if(!playing || getTheme()==='classic'){
+     if(buddy || !playing || getTheme()==='classic'){
        // Fold the tip behind the haunch before changing sides. The lowest
        // point falls on the beat even when the tempo changes mid-swing.
        const reach=sides?Math.sin(Math.abs(swing)*Math.PI/2):1;
        const x=194+106*reach;
        const y=!playing||mode==='edges'?177:258-86*Math.sin(Math.PI*fraction)**2;
        const d=`M194 256 C${194+80*reach} 266 ${x} ${y+18} ${x} ${y}`;
+       if(buddy && extension){
+         for(const path of extension.children)path.setAttribute('d',d);
+         extension.setAttribute('transform',sides&&swing>0?'translate(320 0) scale(-1 1)':'');
+         return;
+       }
        for(const path of strokes)path.setAttribute('d',d);
        tip.setAttribute('cx',String(x));
        tip.setAttribute('cy',String(y));
@@ -135,6 +214,6 @@ export function beatDog(){
      const degrees=!playing||mode==='edges'?0:sides?-76+72*Math.abs(swing):-36+60*angle/25;
      tail.style.transform='rotate('+degrees+'deg)';
    },
-   dispose(){reset();reduced.removeEventListener('change',reset)}
+   dispose(){stopBuddy();stopTheme();reset();reduced.removeEventListener('change',reset)}
  };
 }

@@ -163,3 +163,34 @@ html[data-theme=wonderland] :is(#home, #notes-practice) .answer-input .answer.an
   --bone-stroke:var(--color-muted);
 }
 html[data-theme=wonderland] .answer-input .answer-unavailable .answer-bone path { stroke-dasharray:3 3 }
+
+.notes-dog .change-buddy{
+ position:absolute;top:0;right:0;display:grid;place-items:center;min-width:44px;min-height:44px;
+ background:transparent;color:var(--color-accent);border:0;padding:0;cursor:pointer;
+ font:800 20px/1 var(--font-body);border-radius:50%;isolation:isolate
+}
+.notes-dog .change-buddy::before{
+ content:"";position:absolute;inset:7px;background:var(--color-surface);border-radius:50%;
+ border:1px solid var(--color-line);z-index:-1
+}
+.notes-dog .change-buddy:focus-visible{outline:3px solid var(--color-accent)}
+.notes-dog .change-buddy:hover::before{background:var(--color-tint)}
+.note-preview .change-buddy,.challenge-scene:not([data-phase=playing]) .change-buddy{display:none}
+@media(max-width:760px){
+ .notes-dog .change-buddy{top:-10px;right:-8px;font-size:16px}
+ .notes-dog .change-buddy::before{inset:10px}
+}
+
+/* Reserve room beside the title without reducing staff or answer height. */
+#home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom,.previewing):has(.change-buddy) > .practice-companion{
+ display:block;position:absolute;left:calc(50% - 94px);top:0;width:56px;height:52px;margin:0
+}
+#home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom) .practice-companion .uno{width:52px;height:52px}
+#home .play-stage--short .practice-companion .change-buddy{top:0;right:-31px}
+#home .play-stage--short .practice-companion .treat-progress{display:none}
+#home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom):has(.change-buddy) .practice-play > :is(h2,.counts){padding-right:90px}
+.challenge-dog .notes-dog .change-buddy,.multiplayer-panel .notes-dog .change-buddy{top:0;right:0}
+@media(max-height:450px){
+ #home .play-stage--short:has(.change-buddy) .practice-play > .counts{font-size:12px;line-height:1.2}
+ #home .play-stage--short:has(.change-buddy) .practice-play > h2{font-size:16px}
+}

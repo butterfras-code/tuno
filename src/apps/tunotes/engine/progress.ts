@@ -1,4 +1,4 @@
-import { names as brandNames } from '../../../shared/brand/names.ts';
+import { buddyName } from '../../../shared/theme/buddy.ts';
 import type { UnoPose } from '../../../shared/ui/uno-pose.ts';
 export const DEFAULT_BENCHMARK = 10;
 const RECENT_ANSWERS = 20;
@@ -42,6 +42,6 @@ export class NotesProgress {
       if (treat) { this.count++; this.lastTreat = correct; }
     }
     return { pose: this.pose, look: fresh && milestone === 1, nod: (fresh && milestone === 3) || streakReward,
-      treat, text: treat ? `A treat for ${brandNames.character}! Keep exploring.` : streakReward ? `${streak} in a row! Keep going.` : '' };
+      treat, text: treat ? `A treat for ${buddyName()}! Keep exploring.` : streakReward ? `${streak} in a row! Keep going.` : '' };
   }
 }

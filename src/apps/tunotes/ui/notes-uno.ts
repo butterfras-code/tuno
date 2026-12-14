@@ -1,7 +1,10 @@
+import { community } from '../../../shared/brand/names.ts';
+import { createThemeControl } from '../../../shared/theme/control.ts';
+import { getBuddy,subscribeBuddy } from '../../../shared/theme/buddy.ts';
+import { portrait } from '../../../official/shared/ui/buddies.ts';
 import { getTheme, subscribeTheme } from '../../../shared/theme/state.ts';
-import classicRest from '../../../official/assets/character/classic/rest.svg';
 import classicSit from '../../../official/assets/character/classic/sit.svg';
-import { animatedUno as poseDog, sleepingInBed } from '../../../official/shared/ui/expectant-uno.ts';
+import { animatedUno as poseDog, restPortrait } from '../../../official/shared/ui/expectant-uno.ts';
 import { group } from '../../../shared/ui/dog-artwork.ts';
 import type { UnoPose } from '../../../shared/ui/uno-pose.ts';
 import resting from '../../../official/assets/character/uno-resting.svg';
@@ -10,11 +13,19 @@ let sequence = 0;
 
 const rewardMs = 450;
 
-export function animatedUno() {
-  const dog = poseDog('notes-' + sequence++ + '-');
+export function animatedUno(personal = true) {
+  const dog = poseDog('notes-' + sequence++ + '-',personal);
   const { node, head, tail } = dog;
   node.classList.add('notes-dog');
-  const refresh = () => { node.querySelector('img')!.src = getTheme()==='classic' ? classicSit : resting; };
+  if (personal && !community) {
+    node.removeAttribute('aria-hidden');
+    node.append(createThemeControl(true));
+  }
+  const refresh = () => {
+    const id = personal ? getBuddy() : 'Uno';
+    node.querySelector('img')!.src = id !== 'Uno' ? portrait(id) : getTheme()==='classic' ? classicSit : resting;
+  };
+  const stopBuddy = personal ? subscribeBuddy(refresh) : () => {};
   refresh();
   const unsubscribe = subscribeTheme(refresh);
   tail?.classList.add('uno-tail');
@@ -60,6 +71,7 @@ export function animatedUno() {
       clearTimeout(recovery);
       stopNod();
       reduced.removeEventListener('change', stopNod);
+      stopBuddy();
       unsubscribe();
       dog.dispose();
     },
@@ -69,9 +81,11 @@ export function animatedUno() {
 const portraits = new Map<string,string>();
 export function resultPortrait(pose: 'rest' | 'treat' | 'happy') {
   const classic = getTheme()==='classic';
-  if (pose === 'rest') return classic ? classicRest : sleepingInBed;
+  const id = getBuddy();
+  if (id!=='Uno' && pose==='happy') return portrait(id);
+  if (pose === 'rest') return restPortrait(id);
   const value = pose === 'treat' ? 'catch' : 'happy';
-  const key = classic ? 'classic-'+value : value;
+  const key = id + (classic ? 'classic-'+value : value);
   let image = portraits.get(key);
   if (!image) {
     const dog = poseDog();

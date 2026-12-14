@@ -1,6 +1,5 @@
-import { names as brandNames } from '../../shared/brand/names.ts';
-import classic from '../../official/assets/character/classic/happy.svg';
-import portrait from '../../official/assets/character/uno-welcome.svg';
+import { buddyName, getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
+import { portrait } from '../../official/shared/ui/buddies.ts';
 import { pianoKeyboard } from '../../shared/input/piano-keyboard.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import type { AudioController } from '../../audio/controller.ts';
@@ -44,12 +43,17 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   marker.hidden = true;
   const stopBoneTheme = subscribeTheme(theme => { marker.src = pickAsset(pitchBones, theme); });
   lane.append(marker);
-  mini.append(el('p', 'eyebrow', `${brandNames.character} hears...`), miniReadout, lane);
+  mini.append(el('p', 'eyebrow', `${buddyName()} hears...`), miniReadout, lane);
   const friend = el('img','uno tone-friend mobile-only');
-  const portraits = {default: portrait, classic};
-  friend.src = pickAsset(portraits);
   friend.alt = '';
-  onUnmount(friend, subscribeTheme(theme => { friend.src = pickAsset(portraits, theme); }));
+  const refresh = () => {
+    friend.src = portrait(getBuddy());
+    friend.dataset.buddy = getBuddy();
+    mini.firstElementChild!.textContent = buddyName() + ' hears...';
+  };
+  refresh();
+  onUnmount(friend, subscribeTheme(refresh));
+  onUnmount(friend, subscribeBuddy(refresh));
   top.append(mini, friend);
   const sustain = button('Sustain on', () => store.dispatch({ type: 'sustain', value: !store.get().sustain }));
   sustain.classList.add('control--toggle');

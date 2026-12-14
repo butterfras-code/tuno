@@ -1,3 +1,6 @@
+import { getBuddy, subscribeBuddy, type Buddy } from '../../../shared/theme/buddy.ts';
+import { portrait } from './buddies.ts';
+import { resting } from './buddy-pose.ts';
 import {getTheme,subscribeTheme} from '../../../shared/theme/state.ts';
 import classicRest from '../../assets/character/classic/rest.svg';
 import {sitPretty} from './sit-pretty.ts';
@@ -12,7 +15,13 @@ export const sleepingInBed = 'data:image/svg+xml;charset=utf-8,' + encodeURIComp
  bed.replace('<g id="sleeper"/>', sleeping.replace('<svg ', '<svg x="6" y="657" '))
 );
 
-export function animatedUno(prefix = ''){
+export function restPortrait(id: Buddy) {
+ const classic = getTheme()==='classic';
+ if (id==='Uno') return classic ? classicRest : sleepingInBed;
+ return classic ? resting[id] : portrait(id);
+}
+
+export function animatedUno(prefix = '', personal = true){
  const stage=document.createElement('div');
  stage.className='uno uno-animated pitch-dog';
  stage.setAttribute('aria-hidden','true');
@@ -55,12 +64,19 @@ export function animatedUno(prefix = ''){
  stage.dataset.pose=current;
  const changed=()=>animate.play(current,true);
  let classic=getTheme()==='classic';
- if(classic){nap.src=classicRest;changed()}
+ function refresh(){
+   const id=personal?getBuddy():'Uno';
+   stage.dataset.buddy=id;
+   nap.src=restPortrait(id);
+   animate.redraw();
+ }
+ const stopBuddy=personal?subscribeBuddy(refresh):()=>{};
+ if(classic || (personal && getBuddy()!=='Uno'))refresh();
+ else stage.dataset.buddy='Uno';
  const unsubscribe=subscribeTheme(theme=>{
    if(classic===(theme==='classic'))return;
    classic=theme==='classic';
-   if(!prefix)nap.src=classic?classicRest:sleepingInBed;
-   animate.redraw();
+   refresh();
  });
  reduced.addEventListener('change',changed);
  return {
@@ -71,6 +87,6 @@ export function animatedUno(prefix = ''){
      stage.dataset.pose=value;
      animate.play(value,instant||value==='sleep',reward);
    },
-   dispose(){unsubscribe();reduced.removeEventListener('change',changed);animate.dispose()}
+   dispose(){stopBuddy();unsubscribe();reduced.removeEventListener('change',changed);animate.dispose()}
  };
 }

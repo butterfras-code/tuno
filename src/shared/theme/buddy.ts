@@ -1,0 +1,37 @@
+import { community, companionNames } from '../brand/names.ts';
+
+export const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy'] as const;
+export type Buddy = typeof buddies[number];
+export const BUDDY_KEY = 'tuno.buddy.v1';
+export function resolveBuddy(value: unknown): Buddy {
+  return buddies.find(id => id === value) ?? 'Uno';
+}
+export function buddyFamily(theme: string) {
+  return theme === 'classic' ? 'classic' : 'storybook';
+}
+
+let selected: Buddy = 'Uno';
+const listeners = new Set<() => void>();
+function apply(value: unknown) {
+  const next = resolveBuddy(value);
+  if (next === selected) return;
+  selected = next;
+  listeners.forEach(update => update());
+}
+if (!community && typeof window !== 'undefined') {
+  try { apply(localStorage.getItem(BUDDY_KEY)); } catch { /* Page-local choice. */ }
+  window.addEventListener('storage', event => {
+    if (event.key === BUDDY_KEY || event.key === null) apply(event.newValue);
+  });
+}
+export const getBuddy = () => selected;
+export const buddyName = () => companionNames[selected];
+export function chooseBuddy(id: Buddy) {
+  if (community) return;
+  apply(id);
+  try { localStorage.setItem(BUDDY_KEY, selected); } catch { /* Page-local choice. */ }
+}
+export function subscribeBuddy(update: () => void) {
+  listeners.add(update);
+  return () => { listeners.delete(update); };
+}

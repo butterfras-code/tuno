@@ -93,7 +93,7 @@ Justin selected the likenesses and poses in six private PNG studies. Codex used 
 
 Justin requested a second pass to preserve head volume across poses, broaden Percy’s chest and paws, shorten Daisy’s neck, enlarge her head by about 8% and soften the shading. Codex revised the contours and gradients, differentiated Daisy’s seated build from Trooper’s and compared both poses in measured metronome and tuner frames.
 
-The SVGs are the editable masters. Each ID starts with the dog and pose. Left and right refer to the viewer. Each `data-pivot` gives x and y in the group's own coordinates before its transform. Keep the source viewBoxes paired with Uno's corresponding poses. No picker or runtime role is registered.
+The SVGs are the editable masters. Each ID starts with the dog and pose. Left and right refer to the viewer. Each `data-pivot` gives x and y in the group's own coordinates before its transform. Keep the source viewBoxes paired with Uno's corresponding poses. Justin also requested a longer, less rounded muzzle for Percy and approved the six Storybook drawings. Codex adapted private instances of the approved art and the Classic Yard Pack for the [practice roles](../design/yard-and-uno.md#selectable-practice-buddies), including the grounded Classic portraits, moving paw and ears, beat tail and drum grips. The [portrait role](../../src/shared/brand/artwork.json) has a neutral substitute. No new external sources or permission changes.
 
 ### Shared illustrations through `22b8dd4` and the practice fit pass
 

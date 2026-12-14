@@ -1,6 +1,10 @@
+import { getBuddy, subscribeBuddy } from '../../../shared/theme/buddy.ts';
+import { group } from '../../../shared/ui/dog-artwork.ts';
+import { onUnmount } from '../../../shared/ui/unmount.ts';
+import { welcome as buddyDrawing, fur } from './buddies.ts';
 import drum from '../../assets/character/classic/drum.svg' with {type:'text'};
 import { classicDrawing } from './classic.ts';
-import { getTheme } from '../../../shared/theme/state.ts';
+import { getTheme, subscribeTheme } from '../../../shared/theme/state.ts';
 import welcome from '../../assets/character/uno-welcome.svg' with {type:'text'};
 
 // The launcher and Uno234 share a 320 × 204 drawing stage.
@@ -60,6 +64,58 @@ export function createDrummer() {
   classic.root.classList.add('classic-drum');
   classic.root.setAttribute('viewBox','0 25 320 272.5');
   holder.append(classic.root);
+  // Keep both wrist nodes in place through a preference change. A strike
+  // already in progress continues on the same timeline and the same hand.
+  const story = holder.querySelector('svg > g')!;
+  const original = story.querySelector('svg')!;
+  const arms = original.nextElementSibling!;
+  const seated = ['head','neck','chest','haunches','tail'].map(classic.part);
+  let replacement: SVGElement | undefined;
+  const paints = new Map<Element,string>();
+  function paint(node:Element, color:string) {
+    paints.set(node,node.getAttribute('fill')!);
+    node.setAttribute('fill',color);
+  }
+  function select(){
+    const id=getBuddy(), flat=getTheme()==='classic';
+    holder.dataset.buddy=id;
+    replacement?.remove();
+    for (const [node,color] of paints) node.setAttribute('fill',color);
+    paints.clear();
+    original.style.display=id==='Uno'?'':'none';
+    for(const part of seated)part.style.display=id==='Uno'?'':'none';
+    if(id==='Uno')return;
+    const {root,parts}=buddyDrawing(id,flat);
+    for(const key of ['tail','haunches','forelegs','raised-paws','leg-left','leg-right','paw-left','paw-right','contact'])
+      parts.get(key)?.remove();
+    root.querySelectorAll('g > ellipse[fill$="-shade)"]').forEach(shadow=>shadow.remove());
+    const [coat,toes,light]=fur[id];
+    const art=group('drummer-buddy');
+    art.append(...root.children);
+    replacement=art;
+    if(flat){
+      art.setAttribute('transform','translate(15 13)');
+      classic.part('snare').before(art);
+      for(const side of ['left','right']){
+        paint(classic.part(side+'-arm').firstElementChild!,coat);
+        paint(classic.part(side+'-paw').firstElementChild!,toes);
+      }
+    }else{
+      art.setAttribute('transform','translate(97 -16) scale(.22)');
+      original.after(art);
+      paint(arms.firstElementChild!,coat);
+      paint(arms.lastElementChild!,light);
+      for(const shaft of story.querySelectorAll('.shaft')) {
+        // The stick's grip follows the same wrist as the shaft.
+        const grip=shaft.parentElement!.nextElementSibling!;
+        paint(grip.firstElementChild!,toes);
+        paint(grip.children[1]!,light);
+      }
+    }
+  }
+  select();
+  onUnmount(holder,subscribeBuddy(select));
+  onUnmount(holder,subscribeTheme(select));
   // Uno faces us. His right paw is on the viewer's left.
   const impact = holder.querySelector('.drum-strike')!;
   const hands = [
