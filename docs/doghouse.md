@@ -10,9 +10,9 @@ Practice answers stay on the device. They have no score, progress target or reen
 
 ## Practice after elimination
 
-An eliminated student receives an independent, untimed activity using their selected preset, clef, pitches, accidentals and input method. The existing staff renderer and note-entry controls provide the notation and touch, mouse, keyboard, instrument and microphone surfaces. A separate reference lane to the left of the target note labels selected pitches, staggered by staff position; alternate accidentals share a slash-separated label. Ledger positions are included. Mixed-clef pools show the pitches assigned to the displayed clef.
+An eliminated student receives an independent, untimed activity using their selected preset, clef, pitches, accidentals and input method. The existing staff renderer and note-entry controls provide the notation and touch, mouse, keyboard, instrument and microphone surfaces. The same staff used for independent classroom practice places the selected note labels between the clef (and any key signature) and the target accidental or note. Line and space labels occupy staggered columns. Alternate accidentals share a slash-separated label. Ledger positions are included. Mixed-clef pools show the pitches assigned to the displayed clef.
 
-Incorrect answers retain the question and progress. A missed pitch returns after three other completed questions. Ten correct questions earn reentry; practice continues while waiting and after the championship begins. The local completed-question count survives a tab reload through session storage. A reload starts a fresh question and review schedule. Each later elimination starts a new ten-question attempt.
+Incorrect answers retain the question and progress. The staff keeps a short correction above the music until a correct answer replaces it with praise. Repeated misses leave that message in place without replaying an animation. The relay status and reentry meter remain separate. A missed pitch returns after three other completed questions. Ten correct questions earn reentry; practice continues while waiting and after the championship begins. The local completed-question count survives a tab reload through session storage. A reload starts a fresh question and review schedule. Each later elimination starts a new ten-question attempt.
 
 ## Multiplayer authority
 

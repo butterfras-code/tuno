@@ -1,4 +1,5 @@
 import { autoControls } from './auto-controls.ts';
+import { createThemeControl } from '../../../shared/theme/control.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { defaultAuto, quarterBeats } from '../engine/auto-every.ts';
 import { scheduleClick } from '../../../shared/audio/click.ts';
@@ -36,7 +37,11 @@ function button(text: string, action: () => void) {
   const node = el('button', 'control', text); node.type = 'button'; node.addEventListener('click', action); return node;
 }
 export function practiceView(store: NotesStore, shared = false, namesOnly = false) {
-  const classRound = shared ? activeRoom()?.state?.round : undefined;
+  const classroom = shared ? activeRoom() : undefined;
+  const classRound = classroom?.state?.round;
+  const mode = classroom?.state?.classMode;
+  const studentPractice = classroom?.role === 'student' && (mode?.mode === 'lobby' || mode?.mode === 'practice') && !mode.collective;
+  let labeled = true;
   let activity: 'practice' | 'challenge' = 'practice';
   const rulesUI = challengeSetup('Challenge Mode',true);
   const node = el('section', 'practice-view');
@@ -268,7 +273,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     }
   };
   const promptIdentity = (s: Practice) => [s.session,s.prompt,store.data.configuration.showKeySignature ?? false,s.countingIn].join(':');
-  const render = () => {
+  const render = (redraw = false) => {
     if (!session || session.state === 'finished') return;
     const paused = session.state === 'paused';
     const waiting = session instanceof Challenge && session.phase !== 'playing';
@@ -297,14 +302,15 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     updateBeat(session);
     stats.textContent = `${session.correct} correct / ${session.attempts} attempts · Accuracy ${accuracy(session)} · Streak ${session.streak} (best ${session.bestStreak})`;
     const identity = promptIdentity(session);
-    if (renderedPrompt !== identity) {
-      inputSince = performance.now() - (session.auto ? session.activeMs - session.inputStartMs : 0);
+    if (redraw || renderedPrompt !== identity) {
+      if (renderedPrompt !== identity) inputSince = performance.now() - (session.auto ? session.activeMs - session.inputStartMs : 0);
       renderedPrompt = identity;
       const clef = clefForPitch(session.preset, session.pitch);
       const upcoming = session.upcomingEvent && !session.countingIn ? session.upcomingEvent : undefined;
       const upcomingClef = upcoming ? clefForPitch(session.preset, upcoming.pitch) : undefined;
       const sameClefUpcoming = upcoming && upcomingClef === clef ? { pitch: upcoming.pitch, clef: upcomingClef, value: upcoming.written } : undefined;
-      staff.replaceChildren(renderStaff(session.pitch, clef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, session.currentEvent?.written, sameClefUpcoming));
+      staff.replaceChildren(renderStaff(session.pitch, clef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, session.currentEvent?.written, sameClefUpcoming,
+        studentPractice && !isChallenge ? { reference: session.activePreset, hideLabels: !labeled } : 'normal'));
       if (upcoming && upcomingClef && upcomingClef !== clef) {
         const preview = renderStaff(upcoming.pitch, upcomingClef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, upcoming.written);
         preview.classList.add('upcoming-note'); preview.setAttribute('aria-label','Next note, ' + preview.getAttribute('aria-label'));
@@ -316,7 +322,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     const solfege = answers.isSolfege;
     answers.hint(solfege && !countingInLocked ? answers.solfege.context + ' · Tap a syllable or press 1–7.' : countingInLocked ? 'Count in — get ready…' : undefined);
     answerNotice.mount(staff.querySelector('svg')!);
-    if (paused || waiting) answerNotice.clear();
+    if (waiting || (paused && (!studentPractice || isChallenge))) answerNotice.clear();
     staff.hidden = !isChallenge && paused;
     const locked = !session.inputOpen || waiting;
     answers.update(session.activePreset, session.inputToken, locked, session.earlyNext);
@@ -343,7 +349,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   };
   const syncAuto = () => session?.advanceAuto(() => {
     persistOutcome();
-    if (session) progress.update(session.correct,session.streak,session.attempts);
+    if (session) {
+      progress.update(session.correct,session.streak,session.attempts);
+      if (studentPractice) answerNotice.guide(`That was ${answers.answerLabel(session.pitch)}.`);
+    }
   }, previousAnnouncement => { render(); showAnswer(previousAnnouncement); });
   const showAnswer = (previousAnnouncement?: string) => {
     if (!session) return;
@@ -356,7 +365,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (reward.nod) dog.nod();
     }
     treatProgress.textContent = `${progress.remaining} to a treat`;
-    answers.respond(session, reward, previousAnnouncement);
+    answers.respond(session, reward, previousAnnouncement, studentPractice && !(session instanceof Challenge));
     if (session.state === 'finished') finish(); else render();
   };
   const submit = (answer: NoteAnswer, token: PromptToken) => {
@@ -364,7 +373,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     syncAuto();
     if (session?.queueAutoAnswer(token,answer)) return;
     if (!session?.answer(token, answer)) { if (session?.state === 'finished') finish(); return; }
-    if (session.auto && session.state === 'running') { answerNotice.show('Try again',false); return; }
+    if (session.auto && session.state === 'running') {
+      if (studentPractice) answerNotice.guide(`Try ${answers.answerLabel(session.pitch)} again.`);
+      else answerNotice.show('Try again',false);
+      return;
+    }
     showAnswer(previousAnnouncement);
   };
   let tipSession: Practice | undefined;
@@ -454,6 +467,16 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const controls = el('div', 'control-row'); controls.append(pause, soundButton, continueButton, button('Finish', finish));
   const keyboardHelp = el('details', 'practice-help');
   keyboardHelp.append(el('summary','','How to answer'),el('p', 'muted keyboard-help', 'Strings: F/D/S/A = fingers 1–4 (index to little finger). Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.'));
+  if (studentPractice) {
+    node.classList.add('class-practice');
+    const labels = button('Note labels', () => {
+      labeled = !labeled;
+      labels.setAttribute('aria-pressed', String(labeled));
+      render(true);
+    });
+    labels.setAttribute('aria-pressed', 'true');
+    controls.append(labels, createThemeControl());
+  }
   controls.append(keyboardHelp);
   play.append(playHeader, counts, scene.node, staff, feedback, answers.node, controls);
   if (namesOnly) playHeader.after(controls);

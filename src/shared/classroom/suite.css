@@ -99,10 +99,20 @@
 main:has(> .student-lobby) { padding: 1rem; }
 .student-lobby {
   min-height: calc(100dvh - 2rem);
-  gap: clamp(1rem, 4dvh, 2.25rem);
+  gap: clamp(.65rem, 2.4dvh, 1.5rem);
   grid-template-columns: minmax(0, 1fr);
 }
-.student-lobby h1 { font-size: clamp(1.9rem, 6vw, 3.75rem); letter-spacing: -.04em; }
+.student-lobby h1 { font-size: clamp(1.75rem, 6vw, 3.75rem); line-height: 1.1; letter-spacing: -.035em; text-wrap: balance; overflow-wrap: anywhere; }
+.student-lobby > .theme-toggle {
+  min-height: 44px;
+  padding: .4rem 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  color: var(--color-accent);
+  background: var(--color-surface);
+  font-weight: 750;
+  cursor: pointer;
+}
 .student-lobby header p { font-size: clamp(1rem, 3vw, 1.35rem); }
 .lobby-practice { width: min(100%, 39rem); }
 .student-lobby .lobby-choice {
@@ -154,11 +164,11 @@ main:has(> .student-lobby) { padding: 1rem; }
 @media (max-width: 36rem) and (min-height: 31rem) {
   .lobby-practice { max-width: 21rem; }
   .student-lobby .lobby-choice { grid-template-columns: 1fr; }
-  .lobby-choice img { height: min(23dvh, 12rem); }
+  .lobby-choice img { height: min(18dvh, 12rem); }
   .lobby-choice-copy { padding: .85rem; }
 }
 @media (max-height: 31rem) {
-  .student-lobby { gap: .6rem; }
+  .student-lobby { gap: .3rem; }
   .student-lobby h1 { font-size: 1.8rem; }
   .lobby-choice-copy { padding-block: .6rem; }
   .lobby-choice img { min-height: 0; height: 8rem; }
@@ -617,7 +627,7 @@ body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'
 .doghouse-progress { font-size: 1.35rem; }
 .relay-practice progress { width: min(24rem, 100%); margin: auto; accent-color: var(--color-primary); }
 .class-relay[data-role=student] .doghouse-chart { margin-inline: auto; width: min(100%, 48rem); height: clamp(10rem, 33dvh, 17rem); }
-.doghouse-pitch-label { paint-order: stroke; stroke: var(--color-surface); stroke-width: 5px; stroke-linejoin: round; }
+.doghouse-pitch-label { paint-order: stroke; stroke: var(--music-paper); stroke-width: 4px; stroke-linejoin: round; }
 @media (max-height: 700px) {
   .class-relay[data-role=student] .doghouse-chart { height: 25dvh; min-height: 8rem; }
   .relay-practice .answer-preview { display: none; }

@@ -1940,3 +1940,36 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 #home .play-stage--turn-wide .multiplayer-panel:is([data-phase=paused],[data-phase=countdown]) .multiplayer-intro + .uno {
   grid-area:1/1/-1/2; width:100%; max-width:240px; height:100%; max-height:100%; margin:auto
 }
+
+/* Give private classroom prompts the space otherwise reserved for status copy.
+   Pause and keyboard guidance still use their own row. */
+#home .class-practice:not(.challenge-active) .practice-play {
+  & > .feedback:has(> span:empty):has(> button[hidden]) { display: none; }
+  & > .control-row { gap: 4px 6px; }
+  & > .control-row button { padding-inline: .6rem; }
+}
+#home .class-practice:is(.play-stage--compact,.play-stage--short):not(.challenge-active) {
+  & .practice-play-header h2 { font-size: 1.125rem; margin: 0; }
+  & .control-row button { font-size: .875rem; padding-inline: .45rem; }
+  & .practice-help summary { font-size: .8rem; }
+}
+#home.class-warmup #notes-practice {
+  padding-block: .6rem;
+  & .practice-help { margin: 0; }
+  & .practice-help summary { padding-block: .5rem; }
+}
+@media (min-width: 760px) and (max-height: 500px) {
+  #home.class-warmup {
+    padding-block: .35rem;
+    & #notes-practice .practice-view { grid-template-columns: minmax(0,1fr); }
+    & .practice-companion { display: none; }
+    & .practice-play {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+      column-gap: .75rem;
+      & > * { grid-column: 1; }
+      & > .control-row { grid-column: 1 / -1; grid-row: 1; }
+      & > .note-entry { grid-column: 2; grid-row: 2 / span 4; align-self: center; }
+    }
+  }
+}

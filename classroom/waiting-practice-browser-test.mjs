@@ -63,7 +63,9 @@ try {
   await mkdir(output,{recursive:true});
   const choose = p => p.getByRole('link',{name:/Practice while you wait/});
   for (const [p, state] of [[fourth,'new'], [reader,'saved']]) {
-    await p.getByRole('heading',{name:/Welcome to/}).waitFor();
+    await p.waitForFunction(() => window.view?.name);
+    const name = await p.evaluate(() => view.name);
+    await p.getByRole('heading',{name:'You’re ' + name + '!',exact:true}).waitFor();
     await p.getByText('Your teacher’s activity will open here automatically.').waitFor();
     await choose(p).locator('img').evaluate(img => img.decode());
     if (state === 'saved') await p.getByRole('link',{name:'Practice my notes'}).waitFor();
@@ -121,7 +123,7 @@ try {
   const initial = await pitch();
   await practice.locator(`.answer:visible:enabled:not([aria-label="${initial}"])`).first().tap();
   assert.equal(await pitch(), initial);
-  await practice.getByText(/try again/).waitFor();
+  await practice.locator('.answer-feedback').filter({hasText:'Try ' + initial + ' again.'}).waitFor();
   await layouts(reader,'practice');
   await reader.setViewportSize({width:1366,height:650});
   const sent = () => reader.evaluate(() => window.sent.length);
