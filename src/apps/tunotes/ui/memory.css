@@ -54,3 +54,35 @@ dialog.arcade-dialog:not([open]) { display: none; }
 .memory-view:is([data-phase='response'], [data-phase='complete']) .memory-stage .uno {
   width: 2.5rem; bottom: 0;
 }
+
+/* Keep the full answer keyboard beside the sequence on short screens. */
+@media (min-width: 740px) and (max-height: 760px) {
+  .notes-home:has(.memory-view .memory-play:not(.relay-play, [hidden])) {
+    padding-block-start: 4px;
+    max-width: 78rem;
+  }
+  .memory-view:has(.memory-play:not(.relay-play, [hidden])) { margin-block: 4px; max-width: none; }
+  .memory-play:not(.relay-play) {
+    padding: 8px;
+    & .arcade-fingering-layout:where(:not(:has([data-input-method="fingering"]))) {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      gap: .75rem;
+      align-items: center;
+    }
+    & .arcade-fingering-stimulus { display: block; }
+    & .memory-stage { height: clamp(8rem, 32dvh, 15rem); }
+    & .memory-stage .uno { max-width: 16%; }
+    & .note-entry { margin-bottom: 0; }
+    & .interaction-body, & .input-workspace { padding-block: 0; }
+  }
+}
+@media (min-width: 740px) and (max-height: 480px) {
+  .memory-play:not(.relay-play) {
+    & .answer-rows { display: block; }
+    & .answer-key-hints, & .answer[data-repeat='true'] { display: none; }
+    & .answers { min-width: 0; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+    & .answer { min-width: 0; grid-column: var(--answer-compact-column) !important; }
+    & .answer-preview { margin-block: 0; }
+  }
+}

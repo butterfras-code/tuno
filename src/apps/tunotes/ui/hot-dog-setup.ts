@@ -454,6 +454,18 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     tempoForecast.hidden = false;
     tempoForecast.textContent = nextBpm === rules.start ? 'The tempo stays the same throughout the relay.'
       : 'Round ' + (rules.rounds + 1) + ' starts at ' + nextBpm + ' BPM.';
+    // The Worker uses the ready roster for live presets. The local player
+    // selector only governs pass-and-play, including independent practice.
+    if (activeRoom()?.role === 'teacher' && speed !== 'Custom' && rules.increase) {
+      const paired = (local: string, live: string) => [
+        el('span', 'teacher-local-settings', local), el('span', 'relay-live-pace', live),
+      ];
+      const rounds = tempoValues[2]!;
+      rounds.replaceChildren(...paired(String(rules.rounds), 'By class size'));
+      const threshold = speedPresets[speed].turns;
+      tempoForecast.replaceChildren(...paired(tempoForecast.textContent,
+        `With ${threshold} or more ready players, the tempo rises every round. Smaller groups get more rounds at each tempo.`));
+    }
   }
 
   function capture(): RelaySettings {

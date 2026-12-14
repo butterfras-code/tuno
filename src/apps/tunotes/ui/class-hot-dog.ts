@@ -146,6 +146,11 @@ export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<type
     controls.node.style.visibility = showTask ? '' : 'hidden';
     controls.node.inert = !showTask;
     placeholder.hidden = showTask;
+    const hint = r.phase === 'over' ? 'Relay finished' :
+      onDeck ? 'Wait for your note, then answer in four beats.' :
+      s.name && r.phase !== 'ready' && !r.remaining.includes(s.name) ? 'Watch the relay on the projector.' :
+      'Your note appears here on your turn.';
+    if (placeholder.textContent !== hint) placeholder.textContent = hint;
     cue.style.visibility = beat.hidden ? 'hidden' : '';
     frame.refresh();
     if (!staff.hidden && r.note && drawn !== r.turn) {

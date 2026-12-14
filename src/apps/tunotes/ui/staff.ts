@@ -250,20 +250,21 @@ export function renderDoghouseStaff(pitch: WrittenPitch, clef: Clef, preset: imp
   const positions = [...rows.keys()];
   const top = Math.min(0, ...positions.map(p => staffY(p) - 20));
   const bottom = Math.max(200, ...positions.map(p => staffY(p) + 20));
-  // Keep the clef and signature anchored. Move the whole pitch (including
-  // accidental and ledger lines) into the space beyond both label columns.
-  const target = svgNode('g', {transform:'translate(215 0)'});
-  svg.querySelectorAll('.notehead, .ledger, .note-accidental').forEach(node => target.append(node));
-  svg.append(target);
-  const width = 550 + offset;
-  svg.setAttribute('viewBox', `0 ${top} ${width} ${bottom-top}`);
+  // Extend the viewBox to the left, leaving the original staff, clef,
+  // accidentals and note together at their normal coordinates.
+  const gutter = 210;
+  svg.setAttribute('viewBox', `-${gutter} ${top} ${gutter + 360 + offset} ${bottom-top}`);
   svg.setAttribute('aria-label', `${clef} clef, practice note ${pitchLabel(pitch)}. Reference: ${[...rows.values()].map(names => [...names].join(' or ')).join(', ')}`);
   svg.classList.add('doghouse-chart');
-  svg.querySelectorAll(':scope > line:not(.ledger)').forEach(line => line.setAttribute('x2', String(width-20)));
+
   const referenceLines = svgNode('g', {'aria-hidden':'true'});
+  for (let line = 0; line <= 8; line += 2) {
+    referenceLines.append(svgNode('line', {x1:8-gutter, x2:24, y1:staffY(line), y2:staffY(line),
+      stroke:'currentColor', 'stroke-dasharray':'3 5', opacity:0.5}));
+  }
   const labels = svgNode('g', {});
   for (const [position, names] of rows) {
-    const x = 145 + offset + (Math.abs(position % 2) * 100), y = staffY(position);
+    const x = 12 - gutter + Math.abs(position % 2) * 100, y = staffY(position);
     for (const ledger of ledgerPositions(position)) referenceLines.append(svgNode('line', {x1:x-8, x2:x+78,y1:staffY(ledger),y2:staffY(ledger),stroke:'currentColor','stroke-width':1}));
     const label = svgNode('text', {x,y,dy:'.32em',class:'doghouse-pitch-label',fill:'currentColor','font-size':20,'font-weight':700});
     label.textContent = [...names].join('/');
