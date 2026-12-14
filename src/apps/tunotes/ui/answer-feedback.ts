@@ -55,10 +55,12 @@ export function answerFeedback() {
   let previousPhrase = '';
   let variation = { x: 0, y: 0, angle: 0 };
   const place = (staff: SVGSVGElement) => {
-    const x = staff.viewBox.baseVal.width / 2 + variation.x;
+    const chart = staff.classList.contains('practice-staff');
+    const x = staff.viewBox.baseVal.width / 2 + (chart ? 0 : variation.x);
+    const angle = chart ? 0 : variation.angle;
     text.setAttribute('x', String(x));
     text.setAttribute('y', '0');
-    text.setAttribute('transform', `rotate(${variation.angle} ${x} 0)`);
+    text.setAttribute('transform', `rotate(${angle} ${x} 0)`);
     if (!text.textContent) return;
     const notes = [...staff.querySelectorAll<SVGGraphicsElement>('.notehead, .note-accidental, .ledger')].map(boundsOf);
     const top = Math.min(...notes.map(note => note.top));
@@ -66,8 +68,8 @@ export function answerFeedback() {
     const view = staff.viewBox.baseVal;
     const first = view.y + 6, last = view.y + view.height - 6;
     const belowStart = Math.max(first, bottom + 10), aboveEnd = Math.min(last, top - 10);
-    const below = last - belowStart >= aboveEnd - first;
-    const bandTop = below ? belowStart : first, bandBottom = below ? last : aboveEnd;
+    const below = !chart && last - belowStart >= aboveEnd - first;
+    const bandTop = below ? belowStart : first, bandBottom = chart ? view.y + 41 : below ? last : aboveEnd;
     const lines = [...text.querySelectorAll('tspan')];
     // Fit longer announcements inside the available band without covering notation.
     let size = 28, bounds;
@@ -82,14 +84,16 @@ export function answerFeedback() {
     } while (size >= 10 && (bounds.bottom - bounds.top > bandBottom - bandTop || bounds.left < 8 || bounds.right > view.width - 8));
     const y = Math.max(bandTop - bounds.top, Math.min((below ? 170 : 30) + variation.y, bandBottom - bounds.bottom));
     text.setAttribute('y', String(y));
-    text.setAttribute('transform', `rotate(${variation.angle} ${x} ${y})`);
+    text.setAttribute('transform', `rotate(${angle} ${x} ${y})`);
   };
   const clear = () => {
     animation?.cancel(); animation = undefined;
     resize.disconnect(); anchor = undefined; layer.removeAttribute('transform');
+    text.style.removeProperty('opacity');
     text.textContent = ''; node.textContent = '';
   };
-  const show = (message: string, correct: boolean, duration = 1000) => {
+  const show = (message: string, correct: boolean, duration: number | null = 1000) => {
+    if (duration === null && node.textContent === message && text.style.opacity === '1') return;
     clear();
     const lines: string[] = [];
     for (const paragraph of message.split('\n')) {
@@ -111,6 +115,12 @@ export function answerFeedback() {
     variation = { x: (Math.random() - 0.5) * 16, y: (Math.random() - 0.5) * 10, angle: reduced ? 0 : (Math.random() - 0.5) * 8 };
     if (staff) {
       place(staff);
+    }
+    if (duration === null) {
+      text.style.opacity = '1';
+      return;
+    }
+    if (staff && !staff.classList.contains('practice-staff')) {
       const matrix = staff.getScreenCTM(), frame = staff.parentElement!.getBoundingClientRect();
       if (matrix) anchor = new DOMMatrix().translate(-frame.left, -frame.top).multiply(matrix);
       resize.observe(staff);
@@ -124,6 +134,7 @@ export function answerFeedback() {
   };
   return {
     node, clear, show,
+    guide(message: string) { show(message, false, null); },
     mount(next: SVGSVGElement) {
       staff = next;
       if (root.parentNode !== staff) {

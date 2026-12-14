@@ -70,6 +70,10 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const allowsMovable = options.movableDoAllowed ?? movableReady;
   const canMove = () => !!currentPreset && allowsMovable(currentPreset);
   const effectiveSystem = () => canMove() ? system : 'fixed';
+  function answerLabel(pitch: WrittenPitch) {
+    const tonic = doLetter();
+    return tonic ? syllableFor(pitch.letter, tonic) : spelling(pitch);
+  }
   const doLetter = () => method === 'solfege' ? effectiveSystem() === 'fixed' ? 'C' : currentPreset?.key.tonic.letter : undefined;
   const answers = answerControls((value,token) => {
     const tonic = doLetter();
@@ -507,7 +511,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       },
       setSystem,
     },
-    answerLabel(pitch: WrittenPitch) { const tonic = doLetter(); return tonic ? syllableFor(pitch.letter,tonic) : spelling(pitch); },
+    answerLabel,
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
     finishAdjustingInput,
@@ -603,9 +607,12 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
         feedback.show(shortcut ? shortcut(hint) : hint, false, 2500);
       } else answers.letter(letter, accidental);
     },
-    respond(session: Practice, reward: { treat: boolean; text: string }, previousAnnouncement?: string) {
+    respond(session: Practice, reward: { treat: boolean; text: string }, previousAnnouncement?: string, classroomPractice = false) {
       if (session.last!.correct) feedback.celebrate(reward, session.announcement !== previousAnnouncement ? session.announcement : '');
-      else feedback.show(session.continueAfter === 'correct' ? 'Try again' : `That note is ${doLetter() ? syllableFor(session.pitch.letter,doLetter()!) : spelling(session.pitch)}.`, false);
+      else if (classroomPractice && !session.auto) {
+        const name = answerLabel(session.last!.pitch);
+        feedback.guide(session.continueAfter === 'correct' ? `Try ${name} again.` : `That was ${name}.`);
+      } else feedback.show(session.continueAfter === 'correct' ? 'Try again' : `That note is ${answerLabel(session.pitch)}.`, false);
       // Toasts keep their own lifetime while zero-delay prompts advance immediately.
       if (!session.selfPaced) session.advance(session.token);
     },

@@ -1,4 +1,4 @@
-import { clefForPitch } from '../domain/presets.ts';
+import { clefForPitch, type Preset } from '../domain/presets.ts';
 import type { WrittenNote } from '../../../music/score.ts';
 import { ledgerPositions, positionDescription, staffPosition, keyAccidental, keyPositions, spelling, pitchLabel } from '../domain/notation.ts';
 import type { Clef, KeySignature, WrittenPitch } from '../domain/notation.ts';
@@ -45,19 +45,23 @@ export function renderStaff(
   showKeySignature = false,
   value?: Pick<WrittenNote, 'type' | 'dots'>,
   upcoming?: { pitch: WrittenPitch; clef: Clef; value?: Pick<WrittenNote, 'type' | 'dots'> },
-  layout: 'normal' | 'turn' = 'normal',
+  layout: 'normal' | 'turn' | { reference: Preset; hideLabels?: boolean } = 'normal',
 ) {
   const signature = showKeySignature && !keyless;
   const sharedUpcoming = upcoming && upcoming.clef === clef ? upcoming : undefined;
   const geometry = staffGeometry(pitch, clef);
   const nextGeometry = sharedUpcoming ? staffGeometry(sharedUpcoming.pitch, sharedUpcoming.clef) : undefined;
-  const offset = signature ? Math.abs(key.fifths) * 19 : 0;
+  const keyWidth = signature ? Math.abs(key.fifths) * 19 : 0;
+  const chart = typeof layout === 'object' ? referenceLabels(layout.reference, clef, keyWidth) : undefined;
+  // Keep the normal target position unless grouped spellings need more room.
+  const offset = keyWidth + (chart?.extra ?? 0);
   // A single shared prompt needs less empty staff after the note. Keep the
   // original clef and signature spacing and room for the accidental/ledger.
   const turn = layout === 'turn' && !sharedUpcoming;
   const width = (sharedUpcoming ? 510 : turn ? 272 : 360) + offset;
-  const top = Math.min(turn ? 14 : 0, geometry.noteY - 30, ...(nextGeometry ? [nextGeometry.noteY - 30] : []));
-  const bottom = Math.max(turn && clef !== 'treble-8' ? 186 : 200, geometry.noteY + 30, ...(nextGeometry ? [nextGeometry.noteY + 30] : []));
+  // Reserve a clear strip above all printed marks for classroom feedback.
+  const top = Math.min(chart?.top ?? (turn ? 14 : 0), geometry.noteY - 30, ...(nextGeometry ? [nextGeometry.noteY - 30] : []));
+  const bottom = Math.max(chart?.bottom ?? (turn && clef !== 'treble-8' ? 186 : 200), geometry.noteY + 30, ...(nextGeometry ? [nextGeometry.noteY + 30] : []));
   const svg = svgNode('svg', { viewBox: `0 ${top} ${width} ${bottom - top}`, role: 'img', 'aria-label': staffAriaLabel(pitch, clef, key, keyless, showKeySignature, value), 'data-music': 'staff', class: 'staff' });
   for (let p = 0; p <= 8; p += 2) svg.append(svgNode('line', { x1: 24, x2: width - 24, y1: staffY(p), y2: staffY(p), stroke: 'currentColor', 'stroke-width': 1.5 }));
   svg.append(clefGlyph(clef));
@@ -76,6 +80,12 @@ export function renderStaff(
     const nextGroup = svgNode('g', { class: 'upcoming-note', role: 'img', 'aria-label': `Next note, ${staffAriaLabel(sharedUpcoming.pitch, sharedUpcoming.clef, key, keyless, showKeySignature, sharedUpcoming.value)}` });
     drawPitch(nextGroup, sharedUpcoming.pitch, nextGeometry, 398 + offset, sharedUpcoming.value);
     svg.append(nextGroup);
+  }
+  if (chart) svg.classList.add('practice-staff');
+  if (chart && typeof layout === 'object' && !layout.hideLabels) {
+    svg.classList.add('doghouse-chart');
+    svg.setAttribute('aria-label', `${svg.getAttribute('aria-label')}, practice note ${pitchLabel(pitch)}. Reference: ${chart.description}`);
+    svg.append(chart.layer);
   }
   return svg;
 }
@@ -236,40 +246,42 @@ export function renderPreviewStaff(pitch: WrittenPitch, clef: Clef, key: KeySign
   return svg;
 }
 
-/** Persistent reference chart, in its own left-hand lane away from the target note. */
-export function renderDoghouseStaff(pitch: WrittenPitch, clef: Clef, preset: import('../domain/presets.ts').Preset, signature: boolean) {
-  const svg = renderStaff(pitch, clef, preset.key, preset.keyless, signature);
-  const offset = signature && !preset.keyless ? Math.abs(preset.key.fifths) * 19 : 0;
+// Separate line and space columns. Only pitches in the active clef belong here.
+function referenceLabels(preset: Preset, clef: Clef, keyWidth: number) {
   const rows = new Map<number, Set<string>>();
-  for (const p of preset.pool) {
-    if (clefForPitch(preset, p) !== clef) continue;
-    const position = staffPosition(p, clef);
+  for (const pitch of preset.pool) {
+    if (clefForPitch(preset, pitch) !== clef) continue;
+    const position = staffPosition(pitch, clef);
     if (!rows.has(position)) rows.set(position, new Set());
-    rows.get(position)!.add(spelling(p));
+    rows.get(position)!.add(spelling(pitch));
   }
-  const positions = [...rows.keys()];
-  const top = Math.min(0, ...positions.map(p => staffY(p) - 20));
-  const bottom = Math.max(200, ...positions.map(p => staffY(p) + 20));
-  // Extend the viewBox to the left, leaving the original staff, clef,
-  // accidentals and note together at their normal coordinates.
-  const gutter = 210;
-  svg.setAttribute('viewBox', `-${gutter} ${top} ${gutter + 360 + offset} ${bottom-top}`);
-  svg.setAttribute('aria-label', `${clef} clef, practice note ${pitchLabel(pitch)}. Reference: ${[...rows.values()].map(names => [...names].join(' or ')).join(', ')}`);
-  svg.classList.add('doghouse-chart');
-
-  const referenceLines = svgNode('g', {'aria-hidden':'true'});
-  for (let line = 0; line <= 8; line += 2) {
-    referenceLines.append(svgNode('line', {x1:8-gutter, x2:24, y1:staffY(line), y2:staffY(line),
-      stroke:'currentColor', 'stroke-dasharray':'3 5', opacity:0.5}));
-  }
-  const labels = svgNode('g', {});
+  const layer = svgNode('g', {class:'practice-labels', 'aria-hidden':'true'});
+  const widths = [0, 0];
+  const column = (position: number) => Math.abs(position % 2);
   for (const [position, names] of rows) {
-    const x = 12 - gutter + Math.abs(position % 2) * 100, y = staffY(position);
-    for (const ledger of ledgerPositions(position)) referenceLines.append(svgNode('line', {x1:x-8, x2:x+78,y1:staffY(ledger),y2:staffY(ledger),stroke:'currentColor','stroke-width':1}));
-    const label = svgNode('text', {x,y,dy:'.32em',class:'doghouse-pitch-label',fill:'currentColor','font-size':20,'font-weight':700});
-    label.textContent = [...names].join('/');
-    labels.append(label);
+    const col = column(position);
+    const length = [...names].join('/').length;
+    widths[col] = Math.max(widths[col]!, length === 1 ? 24 : 12 * length + 8);
   }
-  svg.append(referenceLines, labels);
-  return svg;
+  const start = 110 + keyWidth;
+  const gap = 6;
+  const width = widths[0]! + gap + widths[1]!;
+  for (const ledger of new Set([...rows.keys()].flatMap(ledgerPositions))) {
+    layer.append(svgNode('line', {x1:start - 3, x2:start + width + 3, y1:staffY(ledger), y2:staffY(ledger), stroke:'currentColor'}));
+  }
+  for (const [position, names] of rows) {
+    const col = column(position);
+    const x = start + (col ? widths[0]! + gap : 0) + widths[col]! / 2;
+    const label = svgNode('text', { x, y:staffY(position), dy:'.34em', 'text-anchor':'middle',
+      class:'doghouse-pitch-label', fill:'currentColor', 'font-size':18, 'font-weight':700 });
+    label.textContent = [...names].join('/');
+    layer.append(label);
+  }
+  const ys = [...rows.keys()].map(staffY);
+  return {
+    layer, extra: Math.max(0, width - 50),
+    top: Math.min(-12, ...ys.map(y => y - 74)),
+    bottom: Math.max(200, ...ys.map(y => y + 30)),
+    description: [...rows.values()].map(names => [...names].join(' or ')).join(', '),
+  };
 }

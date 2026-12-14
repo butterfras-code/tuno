@@ -1011,9 +1011,10 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       initTheme();
       panel.classList.add('student-lobby');
       const welcome = el('header');
-      welcome.append(el('h1', '', 'Welcome to ' + brandNames.tuno + '!'), el('p', '', 'Your teacher’s activity will open here automatically.'));
+      welcome.append(el('h1', '', 'You’re ' + s.name + '!'), el('p', '', 'Your teacher’s activity will open here automatically.'));
       panel.append(welcome);
       if (mode.warmup) panel.append(lobbyPractice(notesArt));
+      panel.append(createThemeControl());
       const identity = el('footer');
       identity.append(lobbyConnection);
       panel.append(identity);
