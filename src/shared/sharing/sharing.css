@@ -33,11 +33,11 @@
   .activity-share-label { display: none; }
   .activity-share-dialog { padding: 16px; }
 }
-/* Keep sharing reachable while Head to Head hides the mode navigation. */
-#home.notes-home.is-playing:has(.multiplayer-round--head-to-head:not([hidden])) > .notes-workspace { grid-template-rows: auto minmax(0, 1fr); }
-#home.notes-home.is-playing:has(.multiplayer-round--head-to-head:not([hidden])) .notes-workspace-header { display: flex; justify-content: flex-end; }
-#home.notes-home.is-playing:has(.multiplayer-round--head-to-head:not([hidden])) .notes-workspace-header .focus-navigation,
-#home.notes-home.is-playing:has(.multiplayer-round--head-to-head:not([hidden])) .notes-workspace-header .notes-fullscreen { display: none; }
+/* Only shared sessions need the local exit notice beside Head to Head. */
+#home.notes-home.is-playing:has(.multiplayer-round--head-to-head:not([hidden])):has(.shared-activity-notice:not([hidden])) > .notes-workspace { grid-template-rows: auto minmax(0, 1fr); }
+#home.notes-home.is-playing:has(.multiplayer-round--head-to-head:not([hidden])):has(.shared-activity-notice:not([hidden])) .notes-workspace-header { display: flex; justify-content: flex-end; }
+#home.notes-home.is-playing:has(.multiplayer-round--head-to-head:not([hidden])):has(.shared-activity-notice:not([hidden])) .notes-workspace-header .focus-navigation,
+#home.notes-home.is-playing:has(.multiplayer-round--head-to-head:not([hidden])):has(.shared-activity-notice:not([hidden])) .notes-workspace-header .notes-fullscreen { display: none; }
 
 .notes-workspace-header > .shared-activity-notice { flex-basis: 100%; }
 #home.is-playing .notes-workspace-header > .shared-activity-notice { flex: 0 1 auto; padding: 0; margin: 0; border: 0; }

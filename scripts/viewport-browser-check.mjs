@@ -39,6 +39,7 @@ try {
           await page.screenshot({ path: `${output}/${profile.id}-${name}.png` });
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Page horizontal overflow');
           if (route !== '/' && route !== '/arcade/') {
+            await page.getByRole('button', {name:'More',exact:true}).click();
             await page.locator('footer').getByRole('button', { name: 'About', exact: true }).click();
             const dialog = page.getByRole('dialog');
             await dialog.waitFor();

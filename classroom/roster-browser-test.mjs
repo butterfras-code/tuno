@@ -41,7 +41,8 @@ async function layouts(page, stage, target) {
 try {
   const teacher = await client(), student = await client(), other = await client(), projector = await client();
   await teacher.goto(base + '/rhythm/');
-  await button(teacher, 'Start a class room').click();
+  await teacher.locator('.shell-class').click();
+  await button(teacher, 'Start class').click();
   const join = await teacher.locator('.suite-menu-body a').getAttribute('href');
   const code = new URL(join).searchParams.get('room');
   await Promise.all([student.goto(join), other.goto(join), projector.goto(join + '&display')]);

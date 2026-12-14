@@ -7,6 +7,10 @@ viewport pixels (available browser content), not hardware resolution or promises
 of device emulation. These are test targets, not required CSS breakpoints; use
 fluid layout and content-driven breakpoints between them.
 
+## Shared navigation
+
+Follow the [application shell](architecture/application-shell.md) for frame sizing, menus and role-specific controls. Change the workspace width freely while keeping navigation aligned to the viewport. Compare Uno234 and Mutt Merge at 1366 × 650. Rotate a phone with the selector open and check focus, labels, the task and the utility footer. Keep the frame in normal flow so zoom and long settings can scroll.
+
 ## Recompose around the task
 
 When the aspect ratio or available space changes, rearrange the activity first. Prioritize in this order.

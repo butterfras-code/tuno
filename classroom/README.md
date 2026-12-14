@@ -1,6 +1,6 @@
 # tUno Class Mode
 
-Select **Start class** on the tUno home page or at `/class`. Students can scan the room QR, follow the join link, or enter the code at `/join`. The room menu contains the QR, copy action and remembered lobby warm-up preference. The teacher can browse the suite while students practice notes for their instruments. The activity navigation stays above the panel in live and preparation views. Browsing is private: students keep their current activity until the teacher chooses **Start with class** or **Send to class**. When lobby practice is enabled, the illustrated **Choose my notes** card opens the instrument and range picker. With a saved range, the same card shows **Practice my notes** and the saved notes. **Change instrument or range** opens the picker. The teacher’s launch replaces warm-up automatically. If a range is missing, the tuNotes picker opens at the known instrument’s presets or asks for an instrument. Choosing a range starts practice immediately.
+Open **Class** and choose **Start class**. Wide Home screens show the two class actions directly. Home, tools, games and resources start a lobby. Uno234 starts with the current exercise. On smaller screens, open the activity name to switch tools. The footer offers **Appearance**, **Accessibility**, **Help** and **More**. See the [application shell](../docs/architecture/application-shell.md). Students can scan the room QR, follow the join link, or enter the code at `/join`. The room menu contains the QR, copy action and remembered lobby warm-up preference. The teacher can browse the suite while students practice notes for their instruments. The activity navigation stays above the panel in live and preparation views. Browsing is private: students keep their current activity until the teacher chooses **Start with class** or **Send to class**. When lobby practice is enabled, the illustrated **Choose my notes** card opens the instrument and range picker. With a saved range, the same card shows **Practice my notes** and the saved notes. **Change instrument or range** opens the picker. The teacher’s launch replaces warm-up automatically. If a range is missing, the tuNotes picker opens at the known instrument’s presets or asks for an instrument. Choosing a range starts practice immediately.
 
 With a class open, configure an activity on the teacher’s device. Its teaching panel offers **Live together**, **Independent practice**, and **Demo on my screen** where supported. The room strip identifies what students are doing, what the projector shows, and what the teacher is preparing. Unsupported views explain that they run locally while the room stays connected.
 
@@ -14,7 +14,7 @@ On the projector waiting screen, select **Appearance** in the lower right to cha
 
 On a separate display, open `/join`, enter the room code and choose **Projector**. **Open projector** still works from the teacher screen. A projector can display an assigned tool or its own demonstration, the current shared note, or the selected anonymous rhythm response. **Join info** brings the code and QR back on the board. The room menu on the teacher device also controls join information.
 
-Open Uno234, choose the exercise to display, and select **Start a class room** below the exercise. Share the join link or have students select **Join room** in Uno234 and enter the six-character code. Use **Open projector** on the classroom display. Keep the host tab on the teacher’s screen.
+Open Uno234, choose the exercise to display, and choose **Class** → **Start class** in the header. Share the join link or have students choose **Class** → **Join class** in Uno234 and enter the six-character code. Use **Open projector** on the classroom display. Keep the host tab on the teacher’s screen.
 
 In **Live class**, teachers can select **Remove** beside a connected or offline nickname. Confirming clears that seat, its response and any preview or projection of that response. All connected tabs for the seat return to **Join class**. An offline tab does so when it reconnects. The student can enter the same code to join again. The projector shows a connected count in the lobby and join information without exposing the teacher roster.
 
@@ -79,6 +79,7 @@ node classroom/teacher-ux-browser-test.mjs
 node classroom/projector-lobby-browser-test.mjs
 node classroom/teacher-clarity-browser-test.mjs
 node classroom/teacher-back-browser-test.mjs
+node classroom/shared-shell-browser-test.mjs
 node classroom/doghouse-browser-test.mjs
 node classroom/waiting-practice-browser-test.mjs
 node classroom/student-practice-browser-test.mjs
@@ -91,6 +92,7 @@ npx playwright install firefox
 TUNO_BROWSER=firefox node classroom/teacher-ux-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-clarity-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-back-browser-test.mjs
+TUNO_BROWSER=firefox node classroom/shared-shell-browser-test.mjs
 ```
 
 Run the relevant rehearsals for the changed flow. These scripts default to Chromium and use an already-running classroom server; they are separate from root `npm run check`, `npm run test:browser` and `npm run verify`. Root browser checks cover solo games and static suite behavior, not the live Worker integration.
@@ -107,6 +109,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `rhythm-craft-browser-test.mjs` | Live and independent Rhythm Craft launches, assigned entry, scores and viewport profiles | `dist/validation/rhythm-craft-classroom/` |
 | `teacher-ux-browser-test.mjs` | Teaching intent, local/projector demos, permissions, pause, 24 seats and layouts | `screenshots/teacher-ux-<engine>/` |
 | `projector-lobby-browser-test.mjs` | Projector Appearance, room continuity, code clearance and all themes across 12 profiles | `dist/validation/projector-lobby-<engine>/` |
+| `shared-shell-browser-test.mjs` | Live rhythm to independent Mutt Merge, appearance, same-room navigation and launch visibility across 12 profiles and a zoom-equivalent viewport | `dist/validation/shared-shell/` |
 | `teacher-back-browser-test.mjs` | Setup Back, browser history, home and live controls through an open and closed Uno234 round, student work, projector continuity and explicit room end | None |
 | `teacher-clarity-browser-test.mjs` | Navigation, delayed range loading, launch readiness, reconnect and private preview | `screenshots/teacher-clarity-<engine>/` (or `TUNO_EVIDENCE_DIR`) |
 | `roster-browser-test.mjs` | Teacher removal, cancellation, shared tabs, offline recovery, stale credentials, projection privacy and rejoin | `dist/validation/class-roster/` |

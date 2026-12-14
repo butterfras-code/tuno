@@ -22,7 +22,7 @@ try {
     const page = await context.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(origin + route);
-    await page.locator('#offline-status').filter({ hasText: /^Offline ready$/ }).waitFor();
+    await page.locator('#offline-status').filter({ hasText: /^Offline ready$/ }).waitFor({state:'attached'});
     const metadata = await page.evaluate(async () => {
       const url = document.querySelector('link[rel="manifest"]').href;
       return { url, manifest: await (await fetch(url)).json(), worker: navigator.serviceWorker.controller.scriptURL };
@@ -31,10 +31,11 @@ try {
     assert.equal(metadata.manifest.display, 'standalone');
     assert.equal(new URL(metadata.worker).pathname, worker);
     if (route === '/rhythm/') {
-      const title = await page.locator('h1').boundingBox();
-      const brand = await page.locator('.app-header .brand').boundingBox();
+      const title = await page.locator('.shell-menu').boundingBox();
+      const brand = await page.locator('.shell-location').boundingBox();
       assert.ok(title.x + title.width <= brand.x + brand.width + 1, 'Rhythm title fits without overlapping header controls');
     }
+    await page.getByRole('button', {name:'More',exact:true}).click();
     const trigger = page.getByRole('button', { name: 'Install', exact: true });
     const originalMode = route === '/notes/' ? await page.locator('.focus-navigation [aria-pressed="true"]').textContent() : null;
     assert.equal(await trigger.evaluate(node => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)', 'Install is a text control');
@@ -75,7 +76,7 @@ try {
     await page.close();
     const reopened = await context.newPage();
     await reopened.goto(origin + route);
-    await reopened.locator('#offline-status').filter({ hasText: /^Offline ready$/ }).waitFor();
+    await reopened.locator('#offline-status').filter({ hasText: /^Offline ready$/ }).waitFor({state:'attached'});
     assert.equal(await reopened.locator('h1').textContent(), name);
     assert.deepEqual(errors, []);
     await context.close();
@@ -85,6 +86,7 @@ try {
   const installed = await browser.newContext();
   await installed.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   const page = await installed.newPage(); await page.goto(host.url);
+  await page.getByRole('button', {name:'More',exact:true}).click();
   await page.getByRole('button', { name: 'Install', exact: true }).click();
   await page.getByText('This app is running as an installed app.', { exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Install ' + product, exact: true }).count(), 0);

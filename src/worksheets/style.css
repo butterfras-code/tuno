@@ -87,3 +87,4 @@ html[data-theme=wonderland] .worksheet-app h1 { color:#fff6de;text-shadow:0 3px 
  .print-actions #answerLabel { text-align:center;width:100%;font-size:14px }
  .print-actions #answerLabel[hidden]~#print { grid-column:1 }
 }
+.worksheet-app header.launcher-heading-row h1 { grid-column:1/-1; justify-self:center }

@@ -14,7 +14,7 @@ try {
   const waitForHiddenText = (text) => page.waitForFunction((value) => document.body.textContent.includes(value), text);
   await page.goto(host.url);
   assert.equal(await page.evaluate(() => isSecureContext), true);
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await page.getByRole('button', { name: 'A4 = 440 Hz', exact: true }).click();
   const reference = page.getByRole('slider', { name: 'A4 reference (Hz)', exact: true });
   await reference.press('ArrowRight');
@@ -27,6 +27,7 @@ try {
   await reference.press('ArrowLeft');
   await reference.press('ArrowLeft');
   await page.keyboard.press('Escape');
+  await page.getByRole('button', {name:'More',exact:true}).click();
   const installControl = page.getByRole('button', { name: 'Install', exact: true });
   assert.equal(await page.getByRole('navigation', { name: 'Information and installation' }).getByRole('button', { name: 'Install' }).count(), 1);
   await installControl.click();
@@ -36,8 +37,10 @@ try {
   assert.match(await page.locator('.install-help').textContent(), /Add to Home Screen/);
   await page.keyboard.press('Escape');
   assert.equal(await installControl.evaluate((button) => document.activeElement === button), true);
-  for (const [name, title] of [['About', 'About tUno'], ['Uno', 'Meet Uno'], ['Tech tips', 'Tech tips'], ['Privacy', 'Your privacy']]) {
+  for (const [name, title] of [['About', 'About tUno'], ['Uno', 'Meet Uno'], ['Tech help', 'Tech tips'], ['Privacy', 'Your privacy']]) {
     const trigger = page.getByRole('button', { name, exact: true });
+    if (['Tech help', 'Accessibility'].includes(name) && await page.locator('.footer-more').isVisible()) await page.keyboard.press('Escape');
+    if (!await trigger.isVisible()) await page.getByRole('button', {name:'More',exact:true}).click();
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: title, exact: true });
     await dialog.waitFor();
@@ -52,7 +55,7 @@ try {
     if (name === 'Uno') {
       assert.equal(await dialog.getByRole('link', { name: 'Support on Ko-fi' }).getAttribute('href'), 'https://ko-fi.com/qjayapp');
     }
-    if (name === 'Tech tips') {
+    if (name === 'Tech help') {
       assert.match(await dialog.textContent(), /Noise cancellation or voice isolation can filter out musical notes/);
     }
     if (name === 'Uno') {
@@ -101,7 +104,7 @@ try {
   await page.evaluate(() => dispatchEvent(new Event('appinstalled')));
   await waitForHiddenText('App installed.');
   await page.reload();
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await page.getByRole('button', { name: 'Play tone', exact: true }).click();
   await page.getByRole('button', { name: 'Stop tone', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Start metronome', exact: true }).click();

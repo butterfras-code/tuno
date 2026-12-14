@@ -1,26 +1,27 @@
+import playClassic from '../../official/assets/character/classic/play.svg';
+import playWinter from '../../official/assets/launcher/play-time-wonderland.svg';
 import rhythmClassic from '../../official/assets/character/classic/drum.svg';
 import notesClassic from '../../official/assets/character/classic/reach.svg';
 import tuneClassic from '../../official/assets/character/classic/listen.svg';
 import { names as brandNames } from '../brand/names.ts';
-import tuneArtwork from '../../official/assets/launcher/tune.svg';
-import tuneWonderlandArtwork from '../../official/assets/launcher/tune-wonderland.svg';
-import notesArtwork from '../../official/assets/launcher/notes.svg';
 import notesWonderlandArtwork from '../../official/assets/launcher/notes-wonderland.svg';
-import rhythmArtwork from '../../official/assets/launcher/rhythm.svg';
 import rhythmWonderlandArtwork from '../../official/assets/launcher/rhythm-wonderland.svg';
 import { el } from './components.ts';
 import { onUnmount } from './unmount.ts';
 import { pickAsset, type ThemedAssetVariants } from '../theme/assets.ts';
 import { subscribeTheme, type ThemeId } from '../theme/state.ts';
-import './area-navigation.css';
+import { focusForPath } from './tuno-routes.ts';
 
-const areaArt: Record<'tuno' | 'tunotes' | 'rhythm', ThemedAssetVariants> = {
-  tuno: { classic: tuneClassic, default: tuneArtwork, wonderland: tuneWonderlandArtwork },
-  tunotes: { classic: notesClassic, default: notesArtwork, wonderland: notesWonderlandArtwork },
-  rhythm: { classic: rhythmClassic, default: rhythmArtwork, wonderland: rhythmWonderlandArtwork },
+const areaArt: Record<'tuno' | 'tunotes' | 'rhythm' | 'arcade', ThemedAssetVariants> = {
+  arcade: { default: playClassic, wonderland: playWinter },
+  tuno: { default: tuneClassic },
+  tunotes: { default: notesClassic, wonderland: notesWonderlandArtwork },
+  rhythm: { default: rhythmClassic, wonderland: rhythmWonderlandArtwork },
 };
 
-export function createAreaNavigation(current?: 'tuno' | 'tunotes' | 'rhythm') {
+export function createAreaNavigation() {
+  const game = new URLSearchParams(location.search).has('game');
+  const current = game ? '/arcade/' : focusForPath(location.pathname) ? '/tune/' : location.pathname;
   const navigation = el('nav', 'area-navigation');
   navigation.setAttribute('aria-label', 'Other practice areas');
   const images: { image: HTMLImageElement; variants: ThemedAssetVariants }[] = [];
@@ -28,11 +29,11 @@ export function createAreaNavigation(current?: 'tuno' | 'tunotes' | 'rhythm') {
     { id: 'tuno' as const, name: brandNames.tuno, href: '/tune/' },
     { id: 'tunotes' as const, name: brandNames.tunotes, href: '/notes/' },
     { id: 'rhythm' as const, name: brandNames.rhythm, href: '/rhythm/' },
+    { id: 'arcade' as const, name: brandNames.arcade, href: '/arcade/' },
   ]) {
-    if (area.id === current) continue;
-    const link = el('a', 'area-link');
+    const link = el('a', 'shell-area');
     link.href = area.href;
-    if (!current && location.pathname === area.href) link.setAttribute('aria-current', 'page');
+    if (current === area.href) link.ariaCurrent = location.pathname === current ? 'page' : 'location';
     const graphic = el('img');
     const variants = areaArt[area.id];
     Object.assign(graphic, { src: pickAsset(variants), alt: '', width: 48, height: 48 });

@@ -42,6 +42,7 @@ const reject = async (p, cmd) => {
 try {
   const host = await page();
   await host.goto(base);
+  await btn(host,'More').click();
   await host.getByText('Free and ad-free. Solo practice stays on this device.', {exact:true}).waitFor();
   await btn(host,'Privacy').click();
   const privacy = host.getByRole('dialog',{name:'Your privacy'});
@@ -55,14 +56,15 @@ try {
   for (const other of await host.locator('[data-ingredient]:not([data-ingredient=eighth])').all()) await other.uncheck();
   await btn(host,'Use these rhythms').click();
   await btn(host,'Start practice').click();
-  await btn(host, 'Start a class room').click();
+  await btn(host, 'Class').click();
+  await btn(host, 'Start class').click();
   await wait(host, () => window.roomView?.role === 'teacher');
   const code = new URL(host.url()).searchParams.get('room');
   const join = base + '/rhythm/?room=' + code;
   await host.getByText('Waiting for students').waitFor();
-  await host.locator('.suite-menu summary').click();
+  await host.locator('.suite-menu > summary').click();
   assert(await btn(host,'Copy join link').isVisible());
-  await host.locator('.suite-menu summary').click();
+  await host.locator('.suite-menu > summary').click();
   assert(await btn(host,'Close submissions').isHidden());
   await host.screenshot({path:new URL('waiting-teacher.png',output).pathname});
   const projector = await page();
@@ -75,16 +77,18 @@ try {
   const students = await Promise.all([page(), page(), page()]);
   await students[0].goto(base + '/rhythm/');
   const joining = students[0];
-  const openJoin = btn(joining, 'Join room');
+  const openJoin = btn(joining, 'Join class');
+  await btn(joining, 'Class').tap();
   await openJoin.tap();
-  const dialog = joining.getByRole('dialog', {name:'Join a class room'});
+  const dialog = joining.getByRole('dialog', {name:'Join class'});
   const codeField = dialog.getByRole('textbox', {name:/Room code/});
   assert(await codeField.evaluate(input => input === document.activeElement));
   await codeField.fill('abc');
   await codeField.press('Enter');
   assert(await dialog.isVisible() && await codeField.evaluate(input => !input.validity.valid));
   await codeField.press('Escape');
-  assert(await openJoin.evaluate(button => button === document.activeElement));
+  assert(await btn(joining, 'Class').evaluate(button => button === document.activeElement));
+  await btn(joining, 'Class').press('Enter');
   await openJoin.press('Enter');
   for (const profile of viewportProfiles) {
     await joining.setViewportSize(profile.viewport);
@@ -93,6 +97,7 @@ try {
     await dialog.screenshot({path:new URL(profile.id+'-join.png',output).pathname});
   }
   await dialog.getByRole('button', {name:'Cancel'}).tap();
+  await btn(joining, 'Class').tap();
   await openJoin.tap();
   await codeField.fill(code.toLowerCase());
   await codeField.press('Enter');
@@ -221,7 +226,7 @@ try {
   assert(await btn(late, 'Submit').isDisabled());
   const sameSeat = await a.context().newPage();
   await sameSeat.goto(join);
-  await sameSeat.locator('.class-student-identity').filter({ hasText: names[0] }).waitFor();
+  await sameSeat.locator('.class-student-bar').filter({ hasText: names[0] }).waitFor();
   await sameSeat.close();
   await btn(host, 'Reveal expected counts').click();
   await wait(projector, () => roomView.projected.kind === 'expected');
@@ -278,7 +283,8 @@ try {
   await host.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End room'}).click();
   for (const p of [...students, late]) {
     await p.getByText('Class has ended. Choose an activity to continue.', { exact: true }).waitFor();
-    await btn(p,'Start a class room').waitFor();
+    if (await p.locator('.shell-class').isVisible()) await btn(p,'Class').click();
+    await btn(p,'Start class').waitFor();
   }
   for (const p of [projector, host]) await p.getByText('Room ended or expired.', { exact: true }).waitFor();
   const solo = await page();

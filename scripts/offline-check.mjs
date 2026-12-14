@@ -46,10 +46,10 @@ try {
   const context = await browser.newContext();
   let page = await context.newPage();
   await page.goto(url);
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   for (let refresh = 0; refresh < 3; refresh++) {
     await page.reload();
-    await page.getByText('Offline ready', { exact: true }).waitFor();
+    await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   }
   await page.evaluate(() => caches.open('tuno:unrelated-scope:keep'));
   await page.getByRole('button', { name: 'Play tone', exact: true }).click();
@@ -63,14 +63,14 @@ try {
     const keys = await caches.keys();
     return keys.some(key => key.endsWith('test-update-0002'));
   });
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   assert.equal(await page.getByRole('button', { name: 'Stop tone', exact: true }).isVisible(), true, 'Silent worker update does not interrupt active audio');
   assert.equal(await page.locator('meta[name="tuno-version"]').getAttribute('content'), version, 'Open tab keeps its current document until reloaded');
 
   const other = await context.newPage();
   await other.goto(url);
   assert.equal(await other.locator('meta[name="tuno-version"]').getAttribute('content'), revision, 'Online visits immediately receive the live version even with another tab open');
-  await other.getByText('Offline ready', { exact: true }).waitFor();
+  await other.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await page.locator('button', { hasText: 'Stop all audio' }).evaluate((button) => button.click());
   await page.close();
   await other.close();
@@ -80,10 +80,10 @@ try {
   await context.setOffline(true);
   page = await context.newPage();
   await page.goto(url);
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   assert.equal(await page.locator('meta[name="tuno-version"]').getAttribute('content'), revision);
   await page.reload();
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   assert.ok((await page.evaluate(() => caches.keys())).includes('tuno:unrelated-scope:keep'));
   await page.evaluate(async () => {
     const keys = await caches.keys();
@@ -95,7 +95,7 @@ try {
   online = true;
   await context.setOffline(false);
   await page.reload();
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await context.close();
 
   failCss = true;

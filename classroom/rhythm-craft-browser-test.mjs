@@ -467,14 +467,14 @@ try {
   await clickSlotAt(studentA, sendBlocks[0].measure, sendBlocks[0].relStart);
   assert.equal(await studentA.locator('.rc-placed').count(), 1);
 
-  await teacher.locator('.suite-menu summary').click();
+  await teacher.locator('.suite-menu > summary').click();
   await btn(teacher, 'End room').click();
   await teacher.getByRole('dialog', { name: 'End this class?' }).getByRole('button', { name: 'End room' }).click();
 
   await studentA.getByText('Class has ended. You can finish your current activity.', { exact: true }).waitFor();
   assert.equal(await studentA.locator('.rc-placed').count(), 1);
   assert.equal(await studentA.locator('.class-student-bar').count(), 0);
-  await studentA.getByRole('link', { name: '← Play Time' }).waitFor();
+  await studentA.getByRole('link', { name: 'Back to Play Time' }).waitFor();
 
   // Scenario 7b: End room during Start round with class ALSO preserves student's active puzzle locally and unlocks Change level
   await teacher.goto(base);
@@ -494,7 +494,7 @@ try {
   await studentB.locator(`.rc-piece[data-piece-key="${round2Blocks[0].kind}:${round2Blocks[0].type}"]`).click();
   await clickSlotAt(studentB, round2Blocks[0].measure, round2Blocks[0].relStart);
 
-  await teacher.locator('.suite-menu summary').click();
+  await teacher.locator('.suite-menu > summary').click();
   await btn(teacher, 'End room').click();
   await teacher.getByRole('dialog', { name: 'End this class?' }).getByRole('button', { name: 'End room' }).click();
 

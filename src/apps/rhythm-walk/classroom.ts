@@ -1,8 +1,8 @@
 import { bindCountingAction } from '../count-writing/plan-editor.ts';
 import { names as brandNames } from '../../shared/brand/names.ts';
-import { confirmClassAction, joinActions, leaveClassButton } from '../../shared/classroom/dialog.ts';
-import { setClassActivity } from '../../shared/classroom/suite.ts';
-import { button, el, field, row } from '../../shared/ui/components.ts';
+import { confirmClassAction, leaveClassButton } from '../../shared/classroom/dialog.ts';
+import { classEntry, registerLiveAction, setClassActivity } from '../../shared/classroom/suite.ts';
+import { button, el, row } from '../../shared/ui/components.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
 import { canonical } from '../../shared/sharing/activity-link.ts';
 import { generateExercise } from './shared/generation.ts';
@@ -44,45 +44,10 @@ export function classroomEntry(capture: () => RhythmActivity) {
     );
     return box;
   }
-  const start = button('Start a class room', async () => {
-    start.disabled = true;
-    try {
-      const code = await createRoom(capture());
-      location.assign(roomUrl(code, '&host'));
-    } catch (error) {
-      status.textContent = (error as Error).message;
-      start.disabled = false;
-    }
+  return classEntry(async () => {
+    const code = await createRoom(capture());
+    location.assign(roomUrl(code, '&host'));
   });
-  const dialog = el('dialog', 'class-join-dialog');
-  const heading = el('h2', '', 'Join a class room');
-  heading.id = 'class-join-heading';
-  dialog.setAttribute('aria-labelledby', heading.id);
-  const form = el('form');
-  const input = el('input', 'control');
-  input.maxLength = 6;
-  input.required = true;
-  input.pattern = '[A-Za-z2-9]{6}';
-  input.title = 'Enter the six-character room code.';
-  input.autocapitalize = 'characters';
-  input.autocomplete = 'off';
-  input.spellcheck = false;
-  input.autofocus = true;
-  form.append(
-    heading,
-    field('Room code (6 characters)', input),
-    joinActions(form, dialog, 'Join', projector =>
-      location.assign(roomUrl(input.value.toUpperCase(), projector ? '&display' : ''))),
-  );
-  const open = button('Join room', () => {
-    form.reset();
-    dialog.showModal();
-    input.focus();
-  });
-  open.setAttribute('aria-haspopup', 'dialog');
-  dialog.append(form);
-  box.append(row(start, open), status, dialog);
-  return box;
 }
 export function openClassroom(target = document.querySelector<HTMLElement>('#app')!, code = params.get('room'), embedded = false) {
   if (code === null) return false;
@@ -208,6 +173,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
     tick();
     phase.textContent = s.open ? 'Round open' : 'Round closed';
     if (role !== 'student') identity.textContent = 'Room ' + code;
+    else if (s.classMode) identity.hidden = true;
     else if (!previous) identity.replaceChildren(s.name!, leaveClassButton(() => connection.send('leaveClass')));
     let lost = false;
     if (role === 'student' && draft() && draft()!.round !== s.round) {
@@ -272,6 +238,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
           generate: () => previewNext(generateNext()),
         });
         if (s.classMode) {
+          registerLiveAction(teacher.primary);
           teacher.header.querySelector('.teacher-header-tools')?.remove();
           teacher.header.classList.add('teacher-suite-heading');
         }
@@ -314,6 +281,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
   }
   function finish() {
 
+    teacher?.primary.remove();
     teacher?.header.replaceWith(title);
     clearInterval(timer);
     home.hidden = false;
@@ -343,5 +311,5 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
       notice.textContent = event.message;
     }
   });
-  return () => { unsubscribe(); clearInterval(timer); stagedScore?.destroy(); score?.destroy(); main.remove(); };
+  return () => { unsubscribe(); teacher?.primary.remove(); clearInterval(timer); stagedScore?.destroy(); score?.destroy(); main.remove(); };
 }

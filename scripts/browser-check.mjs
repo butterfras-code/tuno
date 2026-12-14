@@ -50,7 +50,7 @@ try {
       assert.match(await accuracyTrigger.textContent(), new RegExp(label));
     }
     if (mode === 'hosted') {
-      await page.getByText('Offline ready', { exact: true }).waitFor();
+      await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
       host.setAvailable(false);
       await context.setOffline(true);
       await page.close();
@@ -59,7 +59,7 @@ try {
       await page.goto(url);
       await page.bringToFront();
       await page.waitForFunction(() => !document.hidden);
-      await page.getByText('Offline ready', { exact: true }).waitFor();
+      await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
     }
     assert.equal(await page.getByRole('button', { name: 'Settings', exact: true }).count(), 0);
     const setTransposition = async name => {

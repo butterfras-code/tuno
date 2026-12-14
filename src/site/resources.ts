@@ -76,7 +76,7 @@ export function resourceCard() {
 export function mountHub(main: HTMLElement) {
   const hero = el('header', 'launcher-brand resource-hero');
   hero.append(illustration(), el('h1', '', 'Teacher Resources'),
-    el('p', '', 'Printable activities for your classroom.'), link('/', '← Practice tools', 'arcade-back'));
+    el('p', '', 'Printable activities for your classroom.'));
   main.append(hero, destinationLinks(false), createAppFooter());
   mountLandscape(hero);
 }
@@ -283,7 +283,7 @@ function collectionView(collection: PrintableCollection) {
 
 export function mountColoring(main: HTMLElement, collections: PrintableCollection[]) {
   const heading = el('header', 'launcher-brand');
-  heading.append(link('/resources/', '← Teacher Resources', 'arcade-back'), el('h1', '', 'Coloring Pages'));
+  heading.append(el('h1', '', 'Coloring Pages'));
   main.append(heading, ...collections.map(collectionView), createAppFooter());
   mountLandscape(heading);
 }

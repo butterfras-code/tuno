@@ -6,7 +6,7 @@ export function classroomButton(page, name) {
     async click() {
       const previous = await page.evaluate(() => window.roomView ?? window.view);
       await page.getByRole('button', {name:independent?'Independent practice':'Live together', exact:true}).click();
-      await page.locator('.class-launch .teacher-launch-actions .control--primary').click();
+      await page.locator('.teacher-primary:visible .control--primary').click();
       // Older flows already accept notes rounds and replacements explicitly.
       const expectsConfirmation = independent ? previous?.open : previous?.open || new URL(page.url()).pathname === '/notes/' && !new URL(page.url()).searchParams.has('game');
       if (!expectsConfirmation) await page.locator('dialog.class-confirm[open] .control--primary').click();

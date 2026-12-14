@@ -13,8 +13,8 @@ import { shareControl, sharedActivityNotice } from '../../shared/sharing/share-c
 import { captureRhythm, hasPendingGeneration, rhythmAdapter } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
 import { prepareOffline } from '../../distribution/offline.ts';
+import { addActivityShare } from '../../shared/ui/shell.ts';
 import { createAppHeader } from '../../shared/ui/app-header.ts';
-import { createAreaNavigation } from '../../shared/ui/area-navigation.ts';
 import type { CountId } from '../../music/counting/plan.ts';
 import type { RhythmScore } from '../../music/score.ts';
 // Copyright (C) 2026 tUno contributors. SPDX-License-Identifier: GPL-3.0-only
@@ -59,9 +59,7 @@ if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
   const main = el('main', 'rhythm-app rhythm-craft-shell');
   main.id = 'rhythm-craft';
   if (room) main.dataset.classRole = room.role;
-  const header = createAppHeader(brandNames.craft, `${brandNames.character}’s rhythm construction site`, { label: `← ${brandNames.arcade}`, href: '/arcade/' });
-  const backLink = header.querySelector<HTMLAnchorElement>('a');
-  if (room && room.role !== 'teacher' && backLink) backLink.hidden = true;
+  const header = createAppHeader(brandNames.craft, `${brandNames.character}’s rhythm construction site`);
   const offlineStatus = el('p', 'small');
   offlineStatus.id = 'offline-status';
   prepareOffline(offlineStatus, { id: 'rhythm', name: brandNames.rhythm }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
@@ -72,7 +70,6 @@ if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
           mode: room.state?.classMode,
           onRoomEnded: () => {
             delete main.dataset.classRole;
-            if (backLink) backLink.hidden = false;
           },
         }
       : undefined,
@@ -112,8 +109,17 @@ let tieNotation: ReturnType<typeof renderPassageTies> | null = null;
 let currentMeasures: readonly RhythmMeasure[] = [];
 const app = document.querySelector<HTMLElement>('#app')!;
 const main = el('main', 'rhythm-app'); main.id = 'editor';
-const header = createAppHeader(brandNames.rhythm, 'Practice rhythm with a friend.');
-header.append(createAreaNavigation('rhythm'));
+const roomEntry = classroomEntry(() => {
+  const exercise = captureRhythm(activity);
+  if (preparing) {
+    const issue = generationIssue(generation);
+    if (issue) throw Error(issue);
+    exercise.preferences.generation = generation;
+    exercise.preferences.counting = settings.countingSelection();
+  }
+  return exercise;
+});
+const header = createAppHeader(brandNames.rhythm, 'Practice rhythm with a friend.', preparing ? undefined : roomEntry);
 const brand = header.querySelector<HTMLElement>('.brand')!;
 // A static replacement can provide just the element. Motion stays with the illustration.
 const drummer: (HTMLElement & { strike?: () => void; cancel?: () => void }) | null = room ? null : createDrummer();
@@ -311,17 +317,6 @@ if (testing.enabled) {
   customDialog.append(fixtures);
 }
 practiceView.append(exerciseSummary, notices);
-const roomEntry = classroomEntry(() => {
-  const exercise = captureRhythm(activity);
-  if (preparing) {
-    const issue = generationIssue(generation);
-    if (issue) throw Error(issue);
-    exercise.preferences.generation = generation;
-    exercise.preferences.counting = settings.countingSelection();
-  }
-  return exercise;
-});
-if (!preparing && !activeRoom()?.state?.classMode) practiceView.append(roomEntry);
 const sharing = shareControl(rhythmAdapter,() => captureRhythm(activity),() => 'This link opens the displayed exercise with blank responses. Next Exercise continues with the shared preset or custom rhythms.' + (JSON.stringify(preferences.counting) !== JSON.stringify(activity.countingPlan.preferences) ? ' Pending counting changes are not included.' : ''));
 
 const settingsSharing = shareControl({
@@ -340,8 +335,9 @@ const utilities = el('div', 'practice-utilities');
 const helpButton = dialogs.guide.trigger;
 helpButton.title = 'Help';
 helpButton.replaceChildren(el('span', 'help-symbol', '?'));
-utilities.append(helpButton, sharing);
-header.insertBefore(utilities, header.querySelector('.area-navigation'));
+utilities.append(helpButton);
+(header.querySelector('.shell-right') ?? header).prepend(utilities);
+addActivityShare(header, sharing);
 activitySurface.append(sharedActivityNotice(sent && room?.role === 'teacher' ? {kind:'none'} : linked,rhythmAdapter), pageTitle, practiceView);
 const footer = createAppFooter({ app: { id: 'rhythm', name: brandNames.rhythm }, status: offlineStatus });
 if (preparing && room?.role !== 'teacher') activitySurface.prepend(roomEntry);

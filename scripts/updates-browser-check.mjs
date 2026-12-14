@@ -38,6 +38,7 @@ function restore() { host.files.clear(); for (const [name, bytes] of original) h
 const browser = await ({ chromium, firefox })[engine].launch();
 const notice = page => page.getByRole('region', { name: 'App update', exact: true });
 async function manualCheck(page) {
+  await page.getByRole('button', {name:'More',exact:true}).click();
   await page.getByRole('button', { name: 'About', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^About / });
   const check = dialog.getByRole('button', { name: 'Check for updates', exact: true });
@@ -48,7 +49,7 @@ async function manualCheck(page) {
 }
 async function ready(page, route = '/tune/') {
   await page.goto(origin + route);
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
 }
 try {
   const context = await browser.newContext();
@@ -86,7 +87,7 @@ try {
   // Reloading while another tab is open immediately switches to the live version without blocking.
   await about.getByRole('button', { name: 'Reload', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('meta[name="tuno-version"]').content === 'update-ready-0002');
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   assert.equal(await page.getByRole('button', { name: 'A4 = 442 Hz', exact: true }).isVisible(), true);
   assert.equal(await page.evaluate(() => localStorage.getItem('saved-update-progress')), '{"correct":12,"attempts":15}');
   assert.ok((await page.evaluate(() => caches.keys())).includes('sibling:keep'));
@@ -97,7 +98,7 @@ try {
   await context.setOffline(true); host.setAvailable(false);
   await page.reload();
   await page.waitForFunction(() => document.querySelector('meta[name="tuno-version"]').content === 'update-ready-0002');
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   about = await manualCheck(page);
   await about.getByText('You’re offline. Reconnect to check for updates.', { exact: true }).waitFor();
   await page.keyboard.press('Escape');
@@ -107,7 +108,7 @@ try {
   deploy('update-online-0003');
   await page.reload();
   await page.waitForFunction(() => document.querySelector('meta[name="tuno-version"]').content === 'update-online-0003');
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   assert.equal(await notice(page).count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
@@ -125,7 +126,7 @@ try {
     deploy('update-route-0004');
     await tool.reload();
     await tool.waitForFunction(({ id }) => document.querySelector(`meta[name="${id}-version"]`).content === 'update-route-0004', { id });
-    await tool.getByText('Offline ready', { exact: true }).waitFor();
+    await tool.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
     assert.equal(new URL(tool.url()).pathname, route);
     assert.equal(await tool.evaluate(() => JSON.stringify(Object.entries(localStorage).sort())), saved, route + ': saved data preserved');
     assert.equal(await notice(tool).count(), 0);
@@ -133,7 +134,7 @@ try {
     host.setAvailable(false); await isolated.setOffline(true);
     await tool.reload();
     await tool.waitForFunction(({ id }) => document.querySelector(`meta[name="${id}-version"]`).content === 'update-route-0004', { id });
-    await tool.getByText('Offline ready', { exact: true }).waitFor();
+    await tool.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
     host.setAvailable(true); await isolated.setOffline(false);
     await isolated.close();
     console.log(`${engine}: ${route} live reload and offline sync passed`);
@@ -152,7 +153,7 @@ try {
   host.setAvailable(false); await failed.setOffline(true);
   await failedPage.reload();
   assert.equal(await failedPage.locator('meta[name="tuno-version"]').getAttribute('content'), release.apps.tuno.build, 'Previous verified cache survives failed integrity deploy');
-  await failedPage.getByText('Offline ready', { exact: true }).waitFor();
+  await failedPage.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   host.setAvailable(true); await failed.setOffline(false);
   await failed.close();
 
@@ -165,7 +166,7 @@ try {
   deploy('update-navigation-0006');
   await tune.reload();
   await tune.waitForFunction(() => document.querySelector('meta[name="tuno-version"]').content === 'update-navigation-0006');
-  await tune.getByText('Offline ready', { exact: true }).waitFor();
+  await tune.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   assert.equal(new URL(tune.url()).pathname, '/tone/');
   await navigation.close();
 
@@ -185,7 +186,7 @@ try {
   await recovery.getByText('Offline preparation incomplete · Reopen online to retry', { exact: true }).waitFor();
   host.setAvailable(true); await evicted.setOffline(false);
   await recovery.reload();
-  await recovery.getByText('Offline ready', { exact: true }).waitFor();
+  await recovery.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await evicted.close();
 
   // Active tuNotes round stays completely undisturbed when a new build deploys.

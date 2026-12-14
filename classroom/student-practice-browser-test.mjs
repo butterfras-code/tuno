@@ -118,6 +118,7 @@ try {
   await choose('classic');
   assert.equal(await pitch(),assigned);
   await capture('independent',1280,600);
+  const beforeRetry = await staff.elementHandle();
   await student.keyboard.press(assigned==='A'?'b':'a');
   await student.locator('.answer-feedback').filter({hasText:'Try '+assigned+' again.'}).waitFor();
   for (const {id,viewport} of viewportProfiles) {
@@ -129,8 +130,12 @@ try {
   }
   assert.equal(await pitch(),assigned);
   assert(await staff.locator('.answer-feedback').evaluate(t=>getComputedStyle(t).opacity==='1'));
+  // Correct Only advances to a fresh prompt for the same pitch after the feedback window.
+  // Observe that transition before checking that ending the room keeps the new staff mounted.
+  await beforeRetry.waitForElementState('hidden');
+  assert.equal(await pitch(), assigned);
   const prompt = await staff.elementHandle();
-  await teacher.locator('.suite-menu summary').click();
+  await teacher.locator('.suite-menu > summary').click();
   await btn(teacher,'End room').click();
   await btn(teacher.getByRole('dialog'),'End room').click();
   await student.getByText('Class has ended. You can finish your current activity.').waitFor();

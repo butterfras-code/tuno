@@ -96,7 +96,7 @@ html[data-theme=wonderland] .sweeper-cell[data-state=covered]::before { backgrou
   .notes-home:has(> .sweeper) .app-header .tagline { display: none; }
 }
 @container sweeper-home (max-width: 695px) {
-  .sweeper { --board-max-h: max(220px, calc(100svh - 296px)); display: flex; flex-direction: column; gap: 6px; }
+  .sweeper { --board-max-h: max(220px, calc(100svh - 310px)); display: flex; flex-direction: column; gap: 6px; }
   .sweeper-tools {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
