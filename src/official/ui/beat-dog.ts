@@ -1,4 +1,5 @@
 import { getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
+import { group } from '../../shared/ui/dog-artwork.ts';
 import { buddyTail } from './buddy-tail.ts';
 import { welcome } from '../shared/ui/buddies.ts';
 import { classicDrawing } from '../shared/ui/classic.ts';
@@ -42,7 +43,12 @@ export function beatDog(){
  // Leave the collar and neck fixed. Turn the muzzle farther than the
  // forehead, with a smaller offset for the eyes and brows.
  const eyes=dog.querySelector<SVGGElement>('#eyes')!;
- const snout=head.querySelectorAll<SVGGElement>('#muzzle,#smile');
+ // Keep the tap on a separate transform. Firefox can otherwise leave a
+ // finishing tap's translate in place of the next tempo drag's CSS translate.
+ const snout=group('tap-snout');
+ const smile=head.querySelector('#smile')!;
+ smile.before(snout);
+ snout.append(smile,head.querySelector('#muzzle')!);
  const gaze=eyes.querySelectorAll<SVGCircleElement>('circle');
  const pats:Animation[]=[];
  let buddy: ReturnType<typeof welcome> | undefined;
@@ -97,11 +103,11 @@ export function beatDog(){
    // Sample only on contact. A second tap may land mid-rebound.
    const tilt=getComputedStyle(pivot).transform;
    const lids=getComputedStyle(eyes).scale;
-   const muzzle=getComputedStyle(snout[0]!).translate;
-   const glance=getComputedStyle(gaze[0]!).translate;
+   const muzzle=getComputedStyle(snout).transform;
+   const glance=getComputedStyle(gaze[0]!).transform;
    const classicDip=getComputedStyle(face).translate;
    const classicScale=getComputedStyle(face).scale;
-   const classicGaze=getComputedStyle(gazeGroup).translate;
+   const classicGaze=getComputedStyle(gazeGroup).transform;
    stopPat();
    const pat=(part:SVGElement,frames:Keyframe[],duration:number)=>{
      pats.push(part.animate(frames,{duration,easing:'ease-in-out'}));
@@ -112,7 +118,7 @@ export function beatDog(){
      {translate:'0 10px',scale:'1.035',offset:.4},
      {translate:'0 0',scale:'1'}
    ],280);
-   pat(gazeGroup,[{translate:classicGaze},{translate:'3px 2px',offset:.32},{}],260);
+   pat(gazeGroup,[{transform:classicGaze},{transform:'translate(3px,2px)',offset:.32},{transform:'none'}],260);
    // Move toward the hand in perspective without flattening the skull.
    // The muzzle travels a little farther as the head tips down.
    pat(pivot,[
@@ -121,12 +127,12 @@ export function beatDog(){
      {transform:'translateY(35px) scale(1.052)',offset:.49},
      {transform:'none'}
    ],280);
-   for(const part of snout)pat(part,[
-     {translate:muzzle},{translate:'0 9px',offset:.43},{}
+   pat(snout,[
+     {transform:muzzle},{transform:'translateY(9px)',offset:.43},{transform:'none'}
    ],280);
    // A quick glance away precedes the dip. The eyelids soften as the hand lands.
    pat(eyes,[{scale:lids},{scale:'1 .76',offset:.42},{scale:'1 1'}],240);
-   for(const dot of gaze)pat(dot,[{translate:glance},{translate:'7px 6px',offset:.32},{}],260);
+   for(const dot of gaze)pat(dot,[{transform:glance},{transform:'translate(7px,6px)',offset:.32},{transform:'none'}],260);
  }
  function reset(){
    stopPat();

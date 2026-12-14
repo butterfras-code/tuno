@@ -18,6 +18,7 @@
  <g id="daisy-welcome-tail" data-pivot="230 286">
   <path fill="url(#daisy-welcome-coat)" stroke="#45281b" stroke-width="2.6" d="M225 279C272 279 306 344 270 368Q283 326 229 300Z"/>
   <path fill="#cd7435" d="M251 301Q290 329 274 361Q280 329 251 301"/>
+  <path id="daisy-welcome-tail-tip" fill="#fffaf0" d="M276 346L280 349L280 345L285 347Q282 357 273 364Q276 354 276 346Z"/>
  </g>
  <g id="daisy-welcome-haunches" transform="translate(47 48) scale(.78 .88)">
   <path fill="url(#daisy-welcome-fold)" stroke="#45281b" stroke-width="3" d="M142 219C92 234 79 304 121 327Q139 346 203 342Q257 346 255 295L240 214Z"/>
@@ -118,6 +119,7 @@
   <ellipse cx="0" cy="28" rx="41" ry="29" fill="url(#daisy-welcome-shadow)"/>
   <ellipse cx="-35" cy="5" rx="11" ry="14" fill="url(#daisy-welcome-light)"/>
   <ellipse cx="35" cy="5" rx="11" ry="14" fill="url(#daisy-welcome-light)"/>
+  <path id="daisy-welcome-forehead" fill="#fffaf0" d="M-3 -49Q1 -44 4 -40L3 -41Q5 -36 0 -31L-1 -35L-4 -37L-3 -38Q-6 -43 -3 -49Z"/>
   <g id="daisy-welcome-eyes">
    <g id="daisy-welcome-eye-left" transform="translate(-26 -13) rotate(-5) scale(0.82)" data-pivot="0 0">
     <ellipse cx="0" cy="0" rx="29" ry="26" fill="url(#daisy-welcome-shadow)"/>

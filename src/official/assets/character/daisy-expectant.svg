@@ -15,6 +15,7 @@
  <g id="daisy-expectant-tail" transform="translate(12 37) scale(.89 .9)" data-pivot="195 340">
   <path fill="url(#daisy-expectant-coat)" stroke="#45281b" stroke-width="2.7" d="M177 328C240 368 289 320 323 366C325 375 311 362 283 366Q212 379 175 361Z"/>
   <path fill="url(#daisy-expectant-fold)" d="M205 344Q224 357 269 354L250 359Q302 353 319 365Q296 361 266 366Q209 375 191 356Z"/>
+  <path id="daisy-expectant-tail-tip" fill="#fffaf0" d="M301 351Q313 355 322 367Q311 364 299 364L304 360L299 361L304 356Z"/>
  </g>
  <ellipse cx="148" cy="362" rx="133" ry="19" fill="url(#daisy-expectant-shade)"/>
  <ellipse cx="134" cy="382" rx="60" ry="19" fill="url(#daisy-expectant-shade)"/>
@@ -116,6 +117,7 @@
   <ellipse cx="25" cy="15" rx="26" ry="25" fill="url(#daisy-expectant-shadow)"/>
   <ellipse cx="19" cy="5" rx="20" ry="13" fill="url(#daisy-expectant-light)"/>
   <ellipse cx="-16" cy="28" rx="33" ry="18" fill="url(#daisy-expectant-shadow)"/>
+  <path id="daisy-expectant-forehead" fill="#fffaf0" d="M-18 -47Q-13 -43 -14 -39L-12 -40Q-13 -35 -21 -30L-20 -34L-23 -33Q-23 -41 -18 -47Z"/>
   <g id="daisy-expectant-eyes">
    <g id="daisy-expectant-eye-left" transform="translate(-40 -21) rotate(-16) scale(0.68)" data-pivot="0 0">
     <ellipse cx="0" cy="0" rx="29" ry="26" fill="url(#daisy-expectant-shadow)"/>

@@ -94,7 +94,7 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
    }
    if (id==='Percy'||id==='Trooper'||id==='Daisy') {
      rig?.select(false);
-     friend ??= buddyPose(id,classic,head,treat);
+     friend ??= buddyPose(id,classic,head,treat,mouth());
      friend.draw(t,angle,opening,smile,gaze);
    } else if (classic) {
      rig ??= classicPose(head,treat);
@@ -198,6 +198,6 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
      ? (treat as SVGGraphicsElement).getScreenCTM() : null;
    draw(lift,pitch,opening,f,matrix ? new DOMPoint(649,577).matrixTransform(matrix) : undefined);
  }
- const mouth = () => new DOMPoint(649,577+biteOffset(getTheme()==='classic'));
+ function mouth() { return new DOMPoint(649,577+biteOffset(getTheme()==='classic')); }
  return {play, redraw, mouth, dispose:()=>cancelAnimationFrame(frame)};
 }

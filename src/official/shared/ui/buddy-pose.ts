@@ -1,26 +1,97 @@
 import { group } from '../../../shared/ui/dog-artwork.ts';
-import { drawing, welcome, type Friend } from './buddies.ts';
+import { daisyMarkings, drawing, welcome, type Friend } from './buddies.ts';
 import Percy from '../../assets/character/percy-expectant.svg' with {type:'text'};
 import Trooper from '../../assets/character/trooper-expectant.svg' with {type:'text'};
 import Daisy from '../../assets/character/daisy-expectant.svg' with {type:'text'};
 import percyRest from '../../assets/yard-pack/percy-rest.svg';
 import trooperRest from '../../assets/yard-pack/trooper-rest.svg';
-import daisyRest from '../../assets/yard-pack/daisy-rest.svg';
+import daisyRest from '../../assets/yard-pack/daisy-rest.svg' with {type:'text'};
 
-export const resting = {Percy:percyRest, Trooper:trooperRest, Daisy:daisyRest};
+let restingDaisy: string;
+export const resting = {
+  Percy:percyRest, Trooper:trooperRest,
+  get Daisy() {
+    if (!restingDaisy) {
+      const art = drawing(daisyRest);
+      daisyMarkings(art);
+      restingDaisy = 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(art.root));
+    }
+    return restingDaisy;
+  }
+};
 const waiting = {Percy,Trooper,Daisy};
-// Points on each lip in local head coordinates. Preserve the common reward
-// destination even when tuNotes has wrapped the face in its gesture group.
-const lips = {Percy:[-70,23], Trooper:[-60,32], Daisy:[-62,24]} as const;
+// Storybook contact points in the unrotated head, between upper lip and chin.
+// Classic has an additional portrait and muzzle transform, including the tilt.
+const lips = {Percy:[-61,28], Trooper:[-53,36], Daisy:[-54,29]} as const;
 
-export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGElement) {
-  const {root,part,parts} = flat ? welcome(id,true) : drawing(waiting[id]);
+function trackingEye(eye: SVGGElement, flat: boolean) {
+  const pupil = group('buddy-gaze');
+  if (flat) {
+    // Keep the iris, pupil and catchlight together inside the stationary lid.
+    const center = eye.querySelector('path[fill="#181318"]')!;
+    const iris = center.previousElementSibling!, shine = center.nextElementSibling!;
+    iris.before(pupil);
+    pupil.append(iris,center,shine);
+  } else {
+    const iris = eye.querySelector('[id*="-gaze-eye-"]')!;
+    iris.before(pupil);
+    pupil.append(iris);
+  }
+  const direction = eye.transform.baseVal.consolidate()!.matrix.a < 0 ? 1 : -1;
+  return (attention: number, gaze: number, opening: number) => {
+    eye.style.translate = '0 '+(-attention)+'px';
+    pupil.setAttribute('transform',`translate(${direction*gaze*(2.5-1.8*opening)} ${gaze*(3*opening-1.4)})`);
+  };
+}
+
+// Only the lower jaw opens. The upper lip rises slightly ahead of contact.
+function catchJaw(id:Friend, flat:boolean, part:ReturnType<typeof drawing>['part']) {
+  const muzzle = part('muzzle');
+  if (flat) {
+    const quiet = muzzle.querySelector<SVGGElement>('.pack-quiet-jaw')!;
+    const lower = id==='Daisy' ? part('bark') : quiet;
+    const upper = group('buddy-upper');
+    upper.append(...Array.from(muzzle.children).filter(n=>n!==quiet && n!==part('bark')));
+    muzzle.append(upper);
+    lower.classList.add('buddy-jaw');
+    return (opening:number, smile:number) => {
+      const open = Math.max(opening,smile*.46);
+      upper.setAttribute('transform',`translate(0 ${-4*open})`);
+      if (id==='Daisy') {
+        lower.style.display=open>0?'inline':'none';
+        quiet.style.display=open>0?'none':'';
+      }
+      const stretch = id==='Daisy' ? open : 1+open*(id==='Percy' ? .08 : .25);
+      lower.setAttribute('transform',`translate(0 13) scale(1 ${stretch}) translate(0 -13)`);
+    };
+  }
+  const lower = part('mouth');
+  lower.classList.add('buddy-jaw');
+  const [x,y] = lips[id];
+  const inside = group('buddy-bite');
+  const front = id==='Percy' ? -25 : -19;
+  inside.innerHTML = `<path fill="#602033" d="M${front} -12Q13 -9 49 1Q27 23 ${front+3} 11Q${front-1} 5 ${front} -12Z"/>
+    <path fill="#e78984" d="M-11 10Q3 3 14 9L25 11Q7 16 -11 10Z"/>`;
+  muzzle.before(inside);
+  return (opening:number, smile:number) => {
+    const open = Math.max(opening,smile*.45);
+    lower.setAttribute('transform',`rotate(${-15*open} -6 27)`);
+    muzzle.setAttribute('transform',`translate(0 ${-4*open})`);
+    inside.setAttribute('transform',`translate(${x} ${y}) scale(1 ${open})`);
+  };
+}
+
+export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGElement, target:DOMPoint) {
+  const {root,part} = flat ? welcome(id,true) : drawing(waiting[id]);
   const svg = head.ownerSVGElement!;
   const view = svg.getAttribute('viewBox')!;
   const face = part('head');
-  const [x,y] = flat ? [id==='Daisy'?99:92,120] : lips[id];
-  const lip = new DOMPoint(x,y).matrixTransform(face.transform.baseVal.consolidate()!.matrix);
-  const [dx,dy] = [649-lip.x,577-lip.y];
+  const local = flat
+    ? new DOMPoint(-4,21).matrixTransform(part('muzzle').transform.baseVal.consolidate()!.matrix)
+        .matrixTransform(part('portrait').transform.baseVal.consolidate()!.matrix)
+    : new DOMPoint(...lips[id]);
+  const lip = local.matrixTransform(face.transform.baseVal.consolidate()!.matrix);
+  const [dx,dy] = [target.x-lip.x,target.y-lip.y];
   const origin = 'translate('+dx+' '+dy+')';
   const size = flat ? (id==='Daisy'?364:340) : (id==='Daisy'?512:480);
   svg.setAttribute('viewBox',[dx+(flat?150:140)-size/2,dy+(flat?317:416)-size,size,size].join(' '));
@@ -39,7 +110,8 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
   treat.before(portrait);
   const bone = treat.firstElementChild!;
   const grip = bone.getAttribute('transform')!;
-  bone.setAttribute('transform','translate(649 577) rotate(14) scale('+(flat?.61:.83)+')');
+  const gripAngle = flat ? {Percy:6,Trooper:-4,Daisy:12}[id] : 14;
+  bone.setAttribute('transform',`translate(649 577) rotate(${gripAngle}) scale(${flat ? .61 : .83})`);
   // A CSS origin on the source group would also shift its authored scale.
   const tail = group('buddy-wag');
   part('tail').before(tail);
@@ -53,7 +125,8 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
     joint.style.transformOrigin=flat?(i?'41px -32px':'-41px -32px'):(i?'42px -21px':'-34px -28px');
     return joint;
   }) : [];
-  const eyes = flat ? [part('near-eye'),part('far-eye')] : [part('eyes')];
+  const eyes = (flat ? ['near-eye','far-eye'] : ['eye-left','eye-right'])
+    .map(key=>trackingEye(part(key),flat));
   const paw = group('offered-paw');
   if(id==='Percy') {
     if(flat) {
@@ -67,8 +140,7 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
       paw.append(part('leg-left'),part('paw-left'));
     }
   }
-  const jaw = parts.get('mouth');
-  const smile = face.querySelector<SVGElement>('.pack-quiet-jaw');
+  const jaw = catchJaw(id,flat,part);
   const joint = new DOMPoint(flat?144:10,flat?126:47).matrixTransform(face.transform.baseVal.getItem(0).matrix);
   function draw(t:number,angle:number,opening:number,smilePhase:number,gaze:number) {
     const tilt = id==='Daisy'?-.8:id==='Trooper'?-.65:-.42;
@@ -77,13 +149,8 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
     earJoints.forEach((ear,i)=>{
       ear.style.rotate=(i?1:-1)*t*12+'deg';
     });
-    for(const eye of eyes) eye.style.translate=(-2*gaze)+'px '+(-t*(id==='Trooper'?3:1)-1.6*gaze)+'px';
-    const open = Math.max(opening,smilePhase*.62);
-    if(jaw) jaw.setAttribute('transform',`rotate(${-12*open} -6 27)`);
-    if(smile) {
-      smile.style.display=open>.15?'none':'';
-      part('bark').style.display=open>.15?'inline':'none';
-    }
+    for(const eye of eyes) eye(t*(id==='Trooper'?3:1),gaze,opening);
+    jaw(opening,smilePhase);
   }
   function remove() {
     body.remove(); portrait.remove();

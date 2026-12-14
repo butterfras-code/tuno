@@ -36,9 +36,21 @@ export function drawing(source:string) {
   return { root, parts, part:(key:string)=>parts.get(key)! };
 }
 let sequence = 0;
+
+// These two Classic portraits share a skull, but the curled tails differ.
+export function daisyMarkings(art:ReturnType<typeof drawing>) {
+  art.part('skull').insertAdjacentHTML('beforeend',
+    '<path class="white-forehead" fill="#fffaf0" d="M-16 -41Q-12 -37 -13 -32L-12 -33Q-14 -28 -20 -25L-19 -29L-22 -28Q-21 -37 -16 -41Z"/>');
+  const tip = art.parts.has('rest-head')
+    ? 'M271 233Q276 230 277 223Q282 232 274 240L274 237L271 238Z'
+    : 'M273 264L277 266L276 262L282 262Q284 271 273 277Q276 271 273 264Z';
+  art.part('tail').insertAdjacentHTML('beforeend',`<path class="white-tip" fill="#fffaf0" d="${tip}"/>`);
+}
+
 export function welcome(id:Buddy, flat:boolean) {
   const art = drawing((flat ? classic : storybook)[id]);
   if (flat && id === 'Daisy') {
+    daisyMarkings(art);
     // Follow the back contour on the grounded companion, leaving Yard Guard intact.
     const strap = art.part('equipment').querySelector('path')!;
     strap.setAttribute('fill','#773d69');

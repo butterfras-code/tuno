@@ -38,6 +38,10 @@ export function buddyTail(id: Friend, classic: boolean, drawing: ReturnType<type
       <path d="${shape.shadow}" fill="url(#${part('fold').id})"/>
       <path d="${shape.light}" fill="#fff4dc" opacity=".2"/>`);
   }
+  if (id==='Daisy') {
+    joint.insertAdjacentHTML('beforeend',
+      '<path class="white-tip" fill="#fffaf0" d="M95 -1Q100 -5 103 -15Q108 -5 101 7L98 3L96 5Z"/>');
+  }
   parts.get('tail')?.remove();
   drawing.root.prepend(joint);
 
