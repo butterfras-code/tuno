@@ -1,10 +1,11 @@
 import resting from './pip.svg';
 import type { NoteReward, UnoPose } from '../../ui/uno-pose.ts';
 
+export function restPortrait() { return resting; }
 export const sleepingInBed = resting;
 
 // Keep the score-to-reward anchor in the same coordinate space as notes-uno.
-export function animatedUno(_prefix = '') {
+export function animatedUno(_prefix = '', _personal = true) {
   const node = document.createElement('div');
   node.className = 'uno uno-animated pitch-dog';
   node.setAttribute('aria-hidden', 'true');

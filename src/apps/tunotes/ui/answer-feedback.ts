@@ -1,10 +1,10 @@
-import { names as brandNames } from '../../../shared/brand/names.ts';
+import { buddyName } from '../../../shared/theme/buddy.ts';
 import { el } from '../../../shared/ui/components.ts';
 
 export const positivePhrases = ['Correct!', 'Great!', 'Yes!', 'Way to go!', 'You got it!', "That’s right!", "That’s a W!"];
 
 export function celebrationMessage(reward: { treat: boolean; text: string }, announcement: string, ordinary: string) {
-  const messages = [...(reward.treat ? [`A treat for ${brandNames.character}!`] : []), ...(announcement ? [announcement] : [])];
+  const messages = [...(reward.treat ? [`A treat for ${buddyName()}!`] : []), ...(announcement ? [announcement] : [])];
   return messages.length ? messages.join('\n') : reward.text || ordinary;
 }
 

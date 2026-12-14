@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild, prepareOfflineContext } from './test-host.mjs';
+import { choosePreset, startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
+
+const engine = process.env.TUNO_BROWSER || 'chromium';
+const browser = await ({chromium,firefox})[engine].launch();
+const host = await hostBuild();
+const out = 'dist/validation/buddies-'+engine;
+await mkdir(out,{recursive:true});
+const url = path => new URL(path,host.url).href;
+const ids = ['Uno','Percy','Trooper','Daisy'];
+const errors = [];
+const pick = async (page,id,control='.theme-toggle') => {
+  await page.locator(control).first().click();
+  await page.locator('.buddy-picker [data-buddy='+id+']').click();
+};
+try {
+  const context = await browser.newContext({ viewport:{width:1366,height:650} });
+  context.on('page',page=>page.on('pageerror',e=>errors.push(e.message)));
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  await page.goto(url('/notes/'));
+  const toggle = page.locator('.theme-toggle');
+  const group = page.locator('.buddy-picker');
+  await toggle.click();
+  assert.equal(await group.locator('[aria-pressed=true]').textContent(),'Uno');
+  await group.locator('button').first().press('ArrowRight');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('tuno.buddy.v1')),'Percy');
+  await page.reload();
+  const peer = await context.newPage();
+  await peer.goto(url('/tempo/'));
+  assert.equal(await peer.locator('.pulse-dog').getAttribute('data-buddy'),'Percy');
+  await peer.getByRole('button',{name:'Start metronome',exact:true}).first().click();
+  // The tail must overlap real coat geometry, even on the narrowest dog.
+  // Sample in screen space so the artwork's nested transforms are included.
+  for (const theme of ['sunny','classic']) {
+    await peer.locator('.theme-toggle').click();
+    await peer.locator('[data-choice='+theme+']').click();
+    const shapes = new Set();
+    for (const id of ids.slice(1)) {
+      await pick(peer,id);
+      const path = await peer.locator('.buddy-tail').evaluate(async joint => {
+        const outline = joint.querySelector('path');
+        const body = joint.ownerSVGElement.querySelector('[id$="-haunches"] > path, [id$="-chest-and-back"] > path');
+        const root = new DOMPoint(16,0);
+        if (!outline.isPointInFill(root)) throw Error('Tail has no solid base');
+        const bounds = outline.getBBox();
+        const tip = new DOMPoint(bounds.x + bounds.width,0);
+        const tips = [];
+        for (const start = performance.now(); performance.now()-start < 850;) {
+          await new Promise(requestAnimationFrame);
+          const matrix = joint.getScreenCTM();
+          const point = root.matrixTransform(matrix).matrixTransform(body.getScreenCTM().inverse());
+          if (!body.isPointInFill(point)) throw Error('Tail root outside '+body.parentElement.id);
+          tips.push(tip.matrixTransform(matrix).y);
+        }
+        if (Math.max(...tips)-Math.min(...tips)<joint.ownerSVGElement.getBoundingClientRect().height*.12)
+          throw Error('No visible beat excursion');
+        return outline.getAttribute('d');
+      });
+      shapes.add(path);
+    }
+    assert.equal(shapes.size,3,'Each buddy has its own tail silhouette');
+  }
+  await pick(peer,'Percy');
+  await choosePreset(page,'treble-lines-and-spaces');
+  await startPractice(page);
+  const dog = page.locator('.practice-companion .notes-dog');
+  const shortcut = '.practice-companion .change-buddy';
+  const head = page.locator('.practice-play .notehead').first();
+  const score = page.locator('#practice-counts');
+  for(let i=0;i<10;i++){
+    await readyForAnswer(page);
+    const y = Number((await head.getAttribute('transform')).match(/translate\(\S+ (\d+)/)[1]);
+    await page.keyboard.press('EFGABCDEF'[(140-y)/10]);
+    await page.waitForFunction(n=>document.querySelector('#practice-counts').textContent.startsWith(n+' correct'),i+1);
+    if(i!==3)continue;
+    await readyForAnswer(page);
+    const state = async()=>[await head.getAttribute('transform'),await score.textContent()];
+    const before = await state();
+    const original = await dog.elementHandle();
+    for(const theme of ['sunny','under','wonderland','classic']){
+      await page.locator(shortcut).click();
+      await page.locator('[data-choice='+theme+']').click();
+      for(const id of ids){
+        await pick(page,id,shortcut);
+        assert.equal(await dog.getAttribute('data-buddy'),id);
+        assert.equal(await dog.locator('.buddy-face').count(),id==='Uno'?0:1);
+        assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
+        assert.deepEqual(await state(),before);
+        assert(await original.evaluate(node=>node.isConnected));
+      }
+    }
+    await peer.locator('.pulse-dog[data-buddy=Daisy]').waitFor();
+    await pick(peer,'Trooper');
+    await peer.getByRole('button',{name:'Stop metronome',exact:true}).first().click();
+    await dog.and(page.locator('[data-buddy=Trooper]')).waitFor();
+  }
+  await dog.and(page.locator('[data-pose=catch]')).waitFor();
+  await page.getByRole('button',{name:'Finish',exact:true}).click();
+  await page.locator('.result-uno:visible').first().evaluate(img=>img.decode());
+  assert.match(await page.locator('.result-uno:visible').first().getAttribute('alt'),/Trooper/);
+  await page.goto(url('/tone/'));
+  assert.equal(await page.locator('.tone-friend').getAttribute('data-buddy'),'Trooper');
+  await page.goto(url('/rhythm/'));
+  await page.locator('.rhythm-drummer[data-buddy=Trooper]').first().waitFor({state:'attached'});
+  await page.goto(url('/tune/'));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  for(const {id,viewport} of [...viewportProfiles,{id:'desktop',viewport:{width:1440,height:900}}]){
+    await page.setViewportSize(viewport);
+    await toggle.click();
+    const picker=page.locator('.appearance-picker');
+    await group.locator('img').evaluateAll(items=>Promise.all(items.map(img=>img.decode())));
+    assert(await picker.evaluate(d=>d.scrollWidth<=d.clientWidth+1),id);
+    await page.screenshot({path:out+'/'+id+'.png'});
+    await page.keyboard.press('Escape');
+  }
+  await page.setViewportSize({width:390,height:844});
+  for (const id of ids) {
+    await pick(page,id);
+    assert.equal(await page.locator('.pitch-dog').getAttribute('data-buddy'),id);
+    await page.getByRole('button',{name:'Wake '+id+'!'}).waitFor();
+  }
+  await pick(page,'Trooper');
+  await prepareOfflineContext(context,host.url);
+  await page.reload();
+  await page.getByRole('button',{name:'Wake Trooper!'}).waitFor({state:'attached'});
+  await pick(page,'Daisy');
+  assert.equal(await page.locator('.pitch-dog').getAttribute('data-buddy'),'Daisy');
+  await context.setOffline(false);
+  await page.evaluate(()=>localStorage.setItem('tuno.buddy.v1','obsolete'));
+  await page.reload();
+  assert.equal(await page.locator('.pitch-dog').getAttribute('data-buddy'),'Uno');
+  await page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked')}}));
+  await page.reload();
+  await pick(page,'Percy');
+  assert.equal(await page.locator('.pitch-dog').getAttribute('data-buddy'),'Percy');
+  assert.deepEqual(errors,[]);
+  console.log(engine,'buddy choices, active practice, reward, tabs, offline and storage fallback passed');
+} finally { await browser.close(); await host.close(); }

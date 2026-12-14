@@ -161,3 +161,7 @@ html[data-theme=under] #app :is(.pitch-dog,.pulse-dog,.tone-friend){
   #app .tuner-friend .uno { width:112px; height:112px }
   #app .piano { height:100px }
 }
+@media(min-width:990px){
+ #app .tone-heading:has(.tone-friend[data-buddy]:not([data-buddy=Uno],[hidden])){align-items:center;gap:6px}
+ #app .tone-friend[data-buddy]:not([data-buddy=Uno],[hidden]){display:block;width:76px;height:90px}
+}

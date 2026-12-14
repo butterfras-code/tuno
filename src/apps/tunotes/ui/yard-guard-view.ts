@@ -496,7 +496,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   result.addEventListener('cancel', event => { event.preventDefault(); showSetup(); });
   const resultTitle = el('h2', '', 'Yard Secured!');
   resultTitle.tabIndex = -1;
-  const resultDog = animatedUno();
+  const resultDog = animatedUno(false);
   const resultSummary = el('strong', 'memory-score');
   const resultStats = el('dl', 'yard-result-stats');
   const resultBest = el('p', 'yard-result-best');

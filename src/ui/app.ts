@@ -1,3 +1,5 @@
+import { getBuddy, subscribeBuddy } from '../shared/theme/buddy.ts';
+import { portrait } from '../official/shared/ui/buddies.ts';
 import { names as brandNames } from '../shared/brand/names.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import './practice-art.css';
@@ -134,7 +136,12 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
       iconLabel(tap, 'Tap tempo', pickAsset(tapHeads));
       const tapIcon = tap.querySelector('img')!;
       tapIcon.classList.add('tap-head');
-      onUnmount(tap, subscribeTheme(theme => { tapIcon.src = pickAsset(tapHeads, theme); }));
+      const refresh = () => {
+        tapIcon.src = getBuddy()==='Uno' ? pickAsset(tapHeads) : portrait(getBuddy(),true);
+      };
+      refresh();
+      onUnmount(tap, subscribeTheme(refresh));
+      onUnmount(tap, subscribeBuddy(refresh));
       compactControl('TAP', tap);
       compactControl('SUBDIVISION', subdivPicker.trigger);
     }

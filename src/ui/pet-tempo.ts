@@ -1,4 +1,4 @@
-import { names as brandNames } from '../shared/brand/names.ts';
+import { buddyName, subscribeBuddy } from '../shared/theme/buddy.ts';
 import { onUnmount } from '../shared/ui/unmount.ts';
 import { type AudioController } from '../audio/controller.ts';
 import type { PracticeStore } from '../practice/state.ts';
@@ -8,9 +8,9 @@ import { beatDog } from '../official/ui/beat-dog.ts';
 export function petTempo(store: PracticeStore, audio: AudioController) {
   const dog = beatDog();
   const node = el('div', 'pet-tempo');
-  const head = button(`Tap ${brandNames.character}’s head to set tempo`);
+  const head = button(`Tap ${buddyName()}’s head to set tempo`);
   head.className = 'pet-head';
-  const body = button(`Double-tap ${brandNames.character}’s body to switch visualization`);
+  const body = button(`Double-tap ${buddyName()}’s body to switch visualization`);
   body.className = 'pet-body';
   for (const target of [head, body]) {
     target.setAttribute('aria-label', target.textContent!);
@@ -27,7 +27,7 @@ export function petTempo(store: PracticeStore, audio: AudioController) {
   let contact: { id: number; x: number; y: number; moved: boolean } | undefined;
   const updateMotion = () => {
     node.dataset.tailMotion = motion;
-    body.setAttribute('aria-label', `${labels[motion]}. Double-tap ${brandNames.character}’s body or press Enter or Space to switch visualization`);
+    body.setAttribute('aria-label', `${labels[motion]}. Double-tap ${buddyName()}’s body or press Enter or Space to switch visualization`);
   };
   const motionChanged = () => {
     if (!chosen) {
@@ -36,6 +36,10 @@ export function petTempo(store: PracticeStore, audio: AudioController) {
     }
   };
   updateMotion();
+  onUnmount(node, subscribeBuddy(() => {
+    head.setAttribute('aria-label', `Tap ${buddyName()}’s head to set tempo`);
+    updateMotion();
+  }));
   reduced.addEventListener('change', motionChanged);
   const cycleVisualization = () => {
     chosen = true;

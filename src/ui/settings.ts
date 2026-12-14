@@ -1,4 +1,5 @@
-import { names as brandNames } from '../shared/brand/names.ts';
+import { onUnmount } from '../shared/ui/unmount.ts';
+import { buddyName, subscribeBuddy } from '../shared/theme/buddy.ts';
 import { LIMITS, TRANSPOSITIONS } from '../practice/state.ts';
 import type { PracticeStore } from '../practice/state.ts';
 import { button, el, field, numberInput, row, select } from './components.ts';
@@ -17,7 +18,11 @@ export function createSettings(store: PracticeStore) {
   transposition.id = 'transposition';
   const showUno = el('input');
   showUno.type = 'checkbox';
-  const display = field(`Show ${brandNames.character}`, showUno);
+  const display = field(`Show ${buddyName()}`, showUno);
+  onUnmount(dialog, subscribeBuddy(() => {
+    display.querySelector('.field-label')!.textContent = 'Show ' + buddyName();
+    showUno.setAttribute('aria-label','Show ' + buddyName());
+  }));
   display.classList.add('checkbox-field');
   const appearance = select([{ value: 'auto', label: 'Seasonal and device defaults' }, ...THEMES.map(theme => ({ value: theme.id, label: theme.label }))]);
   appearance.id = 'appearance-theme';

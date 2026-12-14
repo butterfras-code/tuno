@@ -9,14 +9,16 @@ const host = await hostBuild();
 const browser = await ({chromium,firefox})[engine].launch();
 const output = 'dist/validation/drummer-' + engine;
 await mkdir(output,{recursive:true});
-async function check(theme) {
-  const prefix = theme === 'sunny' ? output+'/' : output+'/classic-';
+async function check(theme,buddy='Uno') {
+  const prefix = output+'/'+theme+'-'+buddy+'-';
   const viewport = primaryViewports.find(p=>p.id==='chromebook').viewport;
   const page = await browser.newPage({viewport,deviceScaleFactor:3,hasTouch:true});
+  if (buddy !== 'Uno') await page.addInitScript(id=>localStorage.setItem('tuno.buddy.v1',id),buddy);
   await page.goto(new URL('/prototypes/rhythm-walk/?fixture=dense-sixteenths&theme='+theme,host.url).href);
   await page.getByRole('button',{name:'Perform',exact:true}).click();
   const pad = page.locator('.performance-surface .pad');
   const dog = pad.locator('.rhythm-drummer');
+  assert.equal(await dog.getAttribute('data-buddy'),buddy);
   // Observe synchronous starts and pause only decorative animations for frame inspection.
   await dog.evaluate(node=>{
     window.strokes = [];
@@ -78,9 +80,12 @@ async function check(theme) {
   await page.getByRole('button',{name:'Counts',exact:true}).click();
   assert.equal(await page.locator('.brand .rhythm-drummer').evaluate(n=>n.getAnimations({subtree:true}).length),0);
   await page.close();
-  console.log(engine,theme,'alternation, contact, repeat suppression, reduced motion and cleanup passed');
+  console.log(engine,theme,buddy,'alternation, contact, repeat suppression, reduced motion and cleanup passed');
 }
 try {
   await check('sunny');
   await check('classic');
+  await check('sunny','Percy');
+  await check('classic','Daisy');
+  await check('sunny','Trooper');
 } finally { await browser.close(); await host.close(); }

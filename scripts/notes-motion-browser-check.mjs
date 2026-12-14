@@ -74,8 +74,8 @@ async function exercise(theme) {
   assert.equal((await state()).gaze,seated.gaze);
   assert.equal((await state()).tongue,seated.tongue);
   await press('Resume');
-  const nextTreat = async () => {
-    for(let i=0;i<6;i++) {
+  const nextTreat = async (limit=6) => {
+    for(let i=0;i<limit;i++) {
       await tick(100); await answer();
       if ((await state()).pose === 'catch') return;
     }
@@ -119,6 +119,22 @@ async function exercise(theme) {
     const {x,y} = new DOMPoint(649,id === 'classic' ? 577 : 585).matrixTransform(gesture.getScreenCTM());
     return {x,y};
   },other);
+  // Hit-test the visible jaw path, independently of the renderer's shared
+  // destination. A correct transform on the bone alone can hide a misplaced face.
+  async function atMouth() {
+    const result = await dog.evaluate(node => {
+      const classic = document.documentElement.dataset.theme === 'classic';
+      const uno = node.dataset.buddy === 'Uno';
+      const jaw = node.querySelector(uno
+        ? classic ? '[data-part=jaw] > path' : '.bite .inside'
+        : classic ? '.buddy-jaw > path' : '.buddy-bite > path');
+      const center = new DOMPoint().matrixTransform(node.querySelector('.treat > g').getScreenCTM());
+      const p = center.matrixTransform(jaw.getScreenCTM().inverse());
+      return {inside:jaw.checkVisibility() && jaw.isPointInFill(p), dog:node.dataset.buddy,classic,x:p.x,y:p.y};
+    });
+    assert.ok(result.inside,JSON.stringify(result));
+  }
+  await atMouth();
   const center = await bone();
   assert.ok(Math.hypot(center.x-mouth.x,center.y-mouth.y)<1,'bone at muzzle');
   await tick(91);
@@ -141,6 +157,36 @@ async function exercise(theme) {
     assert.equal((await state()).tongue,seated.tongue);
     await press('Resume'); await tick(450);
     assert.equal((await state()).pose,'happy');
+  }
+  const choose = async buddy => {
+    await peer.evaluate(id => localStorage.setItem('tuno.buddy.v1',id),buddy);
+    await page.locator('.practice-companion [data-buddy='+buddy+']').waitFor({state:'attached'});
+  };
+  const expression = () => dog.evaluate(node => ({
+    jaw:node.querySelector('.buddy-jaw').getAttribute('transform'),
+    gaze:[...node.querySelectorAll('.buddy-gaze')].map(eye=>eye.getAttribute('transform')),
+  }));
+  for (const buddy of ['Percy','Trooper','Daisy']) {
+    await nextTreat(16); await tick(130);
+    const point = await bone();
+    await choose(buddy);
+    const switched = await bone();
+    assert.ok(Math.hypot(switched.x-point.x,switched.y-point.y)<1,buddy+' switch moved the treat');
+    const tracking = await expression();
+    assert.equal(tracking.gaze.length,2);
+    await tick(230);
+    await atMouth();
+    const catching = await expression();
+    assert.notEqual(catching.jaw,tracking.jaw);
+    for (const [index,eye] of catching.gaze.entries()) assert.notEqual(eye,tracking.gaze[index]);
+    await tick(91);
+    assert.equal(await dog.getAttribute('data-pose'),'happy');
+    await tick(500);
+    const recovered = await expression();
+    assert.notEqual(recovered.jaw,catching.jaw);
+    assert.deepEqual(recovered.gaze,['translate(0 0)','translate(0 0)']);
+    assert.equal(await dog.locator('.treat').isVisible(),false);
+    await choose('Uno');
   }
   assert.deepEqual(errors,[]);
   await context.close();

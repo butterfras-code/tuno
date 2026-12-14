@@ -1,4 +1,4 @@
-import { names as brandNames } from '../../../shared/brand/names.ts';
+import { buddyName } from '../../../shared/theme/buddy.ts';
 import { musicalSeconds, quarterPulse } from '../../../music/tempo.ts';
 import { pitchedEvent, quarterBeats, validateAuto } from './auto-every.ts';
 import type { AutoSettings } from './auto-every.ts';
@@ -198,7 +198,7 @@ export class Practice {
           const direction = diatonic(pitch) < low ? 'lower ' : diatonic(pitch) > high ? 'higher ' : '';
           return `a ${direction}${spelling(pitch)}`;
         });
-        this.announcement = `New ${notes.length === 1 ? 'Note' : 'Notes'}! ${brandNames.character} added ${notes.join(' and ')}!`;
+        this.announcement = `New ${notes.length === 1 ? 'Note' : 'Notes'}! ${buddyName()} added ${notes.join(' and ')}!`;
       }
     } else this.learning = { ...this.learning, notes: observe(this.learning.notes,this.records.at(-1)!) };
     this.submissions++; this.responseTotalMs += responseMs;

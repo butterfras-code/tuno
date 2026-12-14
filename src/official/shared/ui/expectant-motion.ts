@@ -1,3 +1,4 @@
+import { buddyPose } from './buddy-pose.ts';
 import { classicPose } from './classic-pose.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
 import type { NoteReward, UnoPose } from '../../../shared/ui/uno-pose.ts';
@@ -76,6 +77,7 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
  </g>`);
  const bite=head.querySelector<SVGElement>('.bite')!,chin=bite.querySelector<SVGElement>('.chin')!,inside=bite.querySelector<SVGElement>('.inside')!;
 
+ let friend: ReturnType<typeof buddyPose> | undefined;
  let rig: ReturnType<typeof classicPose> | undefined;
  let treatPhase=-1;
  const eyes=[...part('near-eye').querySelectorAll('ellipse'), ...part('far-eye').querySelectorAll('ellipse')];
@@ -85,11 +87,21 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
  function draw(t:number,angle:number,opening:number,flight:number,screen?:DOMPoint){
    treatPhase=flight;
    const classic = getTheme()==='classic';
-   if (classic) rig ??= classicPose(head,treat);
-   rig?.select(classic);
-   if (classic) {
-     rig!.draw(t,angle,opening,smile,gaze);
+   const id = stage.dataset.buddy;
+   if(friend && (id!==friend.id || classic!==friend.flat)){
+     friend.remove();
+     friend=undefined;
+   }
+   if (id==='Percy'||id==='Trooper'||id==='Daisy') {
+     rig?.select(false);
+     friend ??= buddyPose(id,classic,head,treat,mouth());
+     friend.draw(t,angle,opening,smile,gaze);
+   } else if (classic) {
+     rig ??= classicPose(head,treat);
+     rig.select(true);
+     rig.draw(t,angle,opening,smile,gaze);
    } else {
+     rig?.select(false);
      if(t!==previous){
        paths.forEach((paint,i)=>paint(i<4?smooth((t-.04)/.89):i>=11?smooth((t-.11)/.89):t));
        far.setAttribute('transform','rotate('+6*t+' 693 685)');
@@ -186,6 +198,6 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
      ? (treat as SVGGraphicsElement).getScreenCTM() : null;
    draw(lift,pitch,opening,f,matrix ? new DOMPoint(649,577).matrixTransform(matrix) : undefined);
  }
- const mouth = () => new DOMPoint(649,577+biteOffset(getTheme()==='classic'));
+ function mouth() { return new DOMPoint(649,577+biteOffset(getTheme()==='classic')); }
  return {play, redraw, mouth, dispose:()=>cancelAnimationFrame(frame)};
 }

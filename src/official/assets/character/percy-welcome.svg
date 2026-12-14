@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-220 50 1000 1000" width="300" height="300" role="img" aria-labelledby="percy-welcome-title">
+<title id="percy-welcome-title">Percy welcomes you with a grin and a spotted tongue</title>
+<defs>
+<radialGradient id="percy-welcome-light"><stop stop-color="#b7a7a6" stop-opacity="0.145"/><stop offset="1" stop-color="#b7a7a6" stop-opacity="0"/></radialGradient>
+<radialGradient id="percy-welcome-shadow"><stop stop-color="#100d12" stop-opacity="0.32"/><stop offset="1" stop-color="#100d12" stop-opacity="0"/></radialGradient>
+<radialGradient id="percy-welcome-coat" cx=".31" cy=".22" r=".86"><stop stop-color="#595258"/><stop offset=".6" stop-color="#383338"/><stop offset="1" stop-color="#252126"/></radialGradient>
+ <linearGradient id="percy-welcome-fold" x2=".32" y2="1"><stop stop-color="#383338"/><stop offset=".55" stop-color="#252126"/><stop offset="1" stop-color="#1d191e"/></linearGradient>
+ <radialGradient id="percy-welcome-amber" cy=".84" r=".82"><stop stop-color="#ffb552"/><stop offset=".55" stop-color="#a24e1d"/><stop offset="1" stop-color="#462319"/></radialGradient>
+ <linearGradient id="percy-welcome-nose-leather" x2=".32" y2="1"><stop stop-color="#77625b"/><stop offset=".55" stop-color="#392c2c"/><stop offset="1" stop-color="#20191b"/></linearGradient>
+ <linearGradient id="percy-welcome-velvet" x2=".32" y2="1"><stop stop-color="#4b454a"/><stop offset=".55" stop-color="#363135"/><stop offset="1" stop-color="#272226"/></linearGradient>
+ <linearGradient id="percy-welcome-strap" x2=".32" y2="1"><stop stop-color="#ff9e3c"/><stop offset=".55" stop-color="#f0641b"/><stop offset="1" stop-color="#ba3715"/></linearGradient>
+ <radialGradient id="percy-welcome-shade"><stop stop-color="#301610" stop-opacity=".36"/><stop offset="1" stop-color="#301610" stop-opacity="0"/></radialGradient>
+</defs>
+<g transform="translate(-196 77) scale(2.40)" stroke-linecap="round" stroke-linejoin="round">
+ <ellipse cx="192" cy="334" rx="125" ry="19" fill="url(#percy-welcome-shade)"/>
+ <ellipse cx="171" cy="379" rx="44" ry="19" fill="url(#percy-welcome-shade)"/>
+ <ellipse cx="240" cy="379" rx="42" ry="19" fill="url(#percy-welcome-shade)"/>
+ <g id="percy-welcome-haunches">
+  <path fill="url(#percy-welcome-fold)" stroke="#171317" stroke-width="3" d="M142 219C92 234 79 304 121 327Q139 346 203 342Q257 346 255 295L240 214Z"/>
+  <path fill="url(#percy-welcome-coat)" d="M143 235Q93 252 108 298Q112 269 127 265Q106 306 160 317Z"/>
+  <path fill="#1d191e" d="M115 299Q132 331 178 317L224 284Q208 346 156 334Z"/>
+  <g id="percy-welcome-hind-paw-left" transform="translate(134 340) rotate(-6) scale(1)" data-pivot="0 -10">
+   <path fill="url(#percy-welcome-fold)" d="M-19 1Q-19-11-10-15Q0-19 12-14Q20-8 19 3Q18 12 10 12Q3 16-5 13Q-21 15-19 1Z"/>
+   <path fill="#171317" d="M-9-16C-27-8-23 18-6 14Q2 18 11 13C26 13 22-9 10-15C20-7 21 11 10 11Q1 15-5 12C-21 14-21-6-9-16"/>
+   <path fill="#1d191e" d="M-18 0Q-12 10-6 7Q3 12 9 7Q14 8 18 1Q18 12 10 11Q3 15-5 12Q-18 14-18 0"/>
+   <path fill="#645b60" d="M-16-4Q-10-19 5-15Q-8-13-16-4"/>
+   <ellipse cx="-6" cy="-6" rx="11" ry="8" fill="url(#percy-welcome-light)"/>
+   <ellipse cx="8" cy="5" rx="9" ry="7" fill="url(#percy-welcome-shadow)"/>
+   <path fill="#171317" d="M-6 14Q-10 3-2-6Q-7 3-4 14M8 13Q12 2 4-6Q9 4 6 13"/>
+  </g>
+ </g>
+ <g id="percy-welcome-torso" transform="translate(-18 0) scale(1.09 1)" data-pivot="202 225">
+  <path fill="url(#percy-welcome-coat)" stroke="#171317" stroke-width="3" d="M156 111C153 154 131 157 132 190C100 256 144 302 192 306C249 305 306 242 271 176Q266 151 250 126Z"/>
+  <path fill="url(#percy-welcome-fold)" d="M159 132Q142 182 204 222L191 209L207 213Q180 179 189 153M133 196Q134 230 161 237Q143 222 133 196M267 174Q283 220 242 239Q270 215 267 174"/>
+  <path fill="#595258" d="M141 176Q140 212 169 222Q145 197 141 176M270 205Q267 223 251 234Q272 226 270 205"/>
+  <path fill="#1d191e" d="M146 216Q161 244 200 248L189 228Q212 241 215 256Q224 230 250 222L237 241L258 236Q232 291 192 295Q152 276 146 216"/>
+  <ellipse cx="212" cy="185" rx="56" ry="44" fill="url(#percy-welcome-shadow)"/>
+  <ellipse cx="197" cy="218" rx="59" ry="32" fill="url(#percy-welcome-shadow)"/>
+  <ellipse cx="161" cy="217" rx="27" ry="31" fill="url(#percy-welcome-light)"/>
+  <g id="percy-welcome-collar">
+   <path fill="url(#percy-welcome-strap)" stroke="#171317" stroke-width="2.3" d="M150 145Q176 195 225 196Q259 193 266 159Q268 206 223 208Q165 207 150 145Z"/>
+   <path fill="none" stroke="#171317" stroke-width="1.6" d="M200 193L198 204"/>
+  </g>
+ </g>
+ <g id="percy-welcome-leg-left" transform="translate(161 0) scale(1 1)" data-pivot="0 248">
+  <path fill="url(#percy-welcome-coat)" d="M-35 216Q-36 240-21 264Q-4 327-15 359Q-19 375 16 367Q11 310 21 268C35 253 21 232 2 233Q-17 232-35 216"/>
+  <path fill="#171317" d="M-35 211Q-39 233-22 265Q-6 326-16 360L-13 361Q-3 320-20 263Q-34 236-35 211M17 365Q12 310 22 269Q32 259 25 249Q29 259 20 267Q9 310 14 365"/>
+  <path fill="url(#percy-welcome-fold)" d="M-24 233Q-19 257 0 274L-5 259Q9 269 25 251Q9 285 12 357L5 352Q4 274-24 233"/>
+  <ellipse cx="-9" cy="249" rx="20" ry="21" fill="url(#percy-welcome-light)"/>
+  <ellipse cx="7" cy="290" rx="9" ry="33" fill="url(#percy-welcome-shadow)"/>
+  <path fill="#595258" d="M-17 265Q1 304-5 346Q-4 309-17 265"/>
+ </g>
+ <g id="percy-welcome-leg-right" transform="translate(249 0) scale(-1 1)" data-pivot="0 248">
+  <path fill="url(#percy-welcome-coat)" d="M-35 216Q-36 240-21 264Q-4 327-15 359Q-19 375 16 367Q11 310 21 268C35 253 21 232 2 233Q-17 232-35 216"/>
+  <path fill="#171317" d="M-35 211Q-39 233-22 265Q-6 326-16 360L-13 361Q-3 320-20 263Q-34 236-35 211M17 365Q12 310 22 269Q32 259 25 249Q29 259 20 267Q9 310 14 365"/>
+  <path fill="url(#percy-welcome-fold)" d="M-24 233Q-19 257 0 274L-5 259Q9 269 25 251Q9 285 12 357L5 352Q4 274-24 233"/>
+  <ellipse cx="-9" cy="249" rx="20" ry="21" fill="url(#percy-welcome-light)"/>
+  <ellipse cx="7" cy="290" rx="9" ry="33" fill="url(#percy-welcome-shadow)"/>
+  <path fill="#595258" d="M-17 265Q1 304-5 346Q-4 309-17 265"/>
+ </g>
+ <g id="percy-welcome-paw-left" transform="translate(161 370) rotate(5) scale(1.17)" data-pivot="0 -10">
+  <path fill="url(#percy-welcome-coat)" d="M-19 1Q-19-11-10-15Q0-19 12-14Q20-8 19 3Q18 12 10 12Q3 16-5 13Q-21 15-19 1Z"/>
+  <path fill="#171317" d="M-9-16C-27-8-23 18-6 14Q2 18 11 13C26 13 22-9 10-15C20-7 21 11 10 11Q1 15-5 12C-21 14-21-6-9-16"/>
+  <path fill="#1d191e" d="M-18 0Q-12 10-6 7Q3 12 9 7Q14 8 18 1Q18 12 10 11Q3 15-5 12Q-18 14-18 0"/>
+  <path fill="#645b60" d="M-16-4Q-10-19 5-15Q-8-13-16-4"/>
+  <ellipse cx="-6" cy="-6" rx="11" ry="8" fill="url(#percy-welcome-light)"/>
+  <ellipse cx="8" cy="5" rx="9" ry="7" fill="url(#percy-welcome-shadow)"/>
+  <path fill="#171317" d="M-6 14Q-10 3-2-6Q-7 3-4 14M8 13Q12 2 4-6Q9 4 6 13"/>
+ </g>
+ <g id="percy-welcome-paw-right" transform="translate(249 369) rotate(-6) scale(1.17)" data-pivot="0 -10">
+  <path fill="url(#percy-welcome-coat)" d="M-19 1Q-19-11-10-15Q0-19 12-14Q20-8 19 3Q18 12 10 12Q3 16-5 13Q-21 15-19 1Z"/>
+  <path fill="#171317" d="M-9-16C-27-8-23 18-6 14Q2 18 11 13C26 13 22-9 10-15C20-7 21 11 10 11Q1 15-5 12C-21 14-21-6-9-16"/>
+  <path fill="#1d191e" d="M-18 0Q-12 10-6 7Q3 12 9 7Q14 8 18 1Q18 12 10 11Q3 15-5 12Q-18 14-18 0"/>
+  <path fill="#645b60" d="M-16-4Q-10-19 5-15Q-8-13-16-4"/>
+  <ellipse cx="-6" cy="-6" rx="11" ry="8" fill="url(#percy-welcome-light)"/>
+  <ellipse cx="8" cy="5" rx="9" ry="7" fill="url(#percy-welcome-shadow)"/>
+  <path fill="#171317" d="M-6 14Q-10 3-2-6Q-7 3-4 14M8 13Q12 2 4-6Q9 4 6 13"/>
+ </g>
+ <g id="percy-welcome-head" transform="translate(209 97) rotate(-10) scale(1) scale(1.06 1)" data-pivot="0 57">
+  <g id="percy-welcome-ears">
+   <g id="percy-welcome-ear-left" transform="scale(-1 1)" data-pivot="45 -51">
+    <path fill="url(#percy-welcome-fold)" stroke="#171317" stroke-width="3" d="M35-56Q53-80 70-63C83-52 103-52 91-21Q82-11 79 2Q71 13 67-7Q56-42 42-46Z"/>
+    <path fill="#1d191e" d="M48-57Q80-56 82-25L88-32Q83-15 74-5Q68-40 48-57"/>
+    <path fill="#595258" d="M59-59Q93-48 89-34Q85-49 59-59"/>
+   </g>
+   <g id="percy-welcome-ear-right" transform="scale(1 1)" data-pivot="45 -51">
+    <path fill="url(#percy-welcome-fold)" stroke="#171317" stroke-width="3" d="M35-56Q53-80 70-63C83-52 103-52 91-21Q82-11 79 2Q71 13 67-7Q56-42 42-46Z"/>
+    <path fill="#1d191e" d="M48-57Q80-56 82-25L88-32Q83-15 74-5Q68-40 48-57"/>
+    <path fill="#595258" d="M59-59Q93-48 89-34Q85-49 59-59"/>
+   </g>
+  </g>
+  <path fill="url(#percy-welcome-coat)" stroke="#171317" stroke-width="2.8" d="M-64-8C-60-51-36-79 8-77Q57-76 62-22C76 8 59 31 47 50Q31 89 3 92Q-27 89-47 56Q-77 23-64-8Z"/>
+  <path fill="#595258" d="M-56-28Q-39-72 6-71Q-23-64-25-48L-18-55Q-45-48-56-28"/>
+  <path fill="url(#percy-welcome-fold)" d="M-60-4Q-53 26-21 19L-11 56Q-56 46-60-4M61-11Q58 14 29 12L20 39Q61 36 61-11M-10-50Q-3-38-7-9L5 7Q-1-18 7-40L14-44Q0-57-10-50"/>
+  <ellipse cx="0" cy="-50" rx="35" ry="16" fill="url(#percy-welcome-light)"/>
+  <ellipse cx="0" cy="28" rx="41" ry="29" fill="url(#percy-welcome-shadow)"/>
+  <ellipse cx="-43" cy="1" rx="15" ry="14" fill="url(#percy-welcome-light)"/>
+  <ellipse cx="43" cy="1" rx="15" ry="14" fill="url(#percy-welcome-light)"/>
+  <g id="percy-welcome-eyes">
+   <g id="percy-welcome-eye-left" transform="translate(-33 -23) rotate(-5) scale(0.94)" data-pivot="0 0">
+    <ellipse cx="0" cy="0" rx="29" ry="26" fill="url(#percy-welcome-shadow)"/>
+    <path fill="#211d21" d="M-19 8Q-15-17-1-16Q14-17 19 10Q10 8 2 13Q-10 17-19 8"/>
+    <path fill="#ffdfbc" stroke="#151115" stroke-width="2.4" d="M-15 5C-12-14 7-18 15 5Q1 13-15 5Z"/>
+    <g id="percy-welcome-gaze-eye-left" transform="translate(0 -1)">
+     <ellipse cx="0" cy="0" rx="11" ry="11" fill="#151115"/>
+     <ellipse cx="0" cy="0" rx="9.5" ry="9.5" fill="url(#percy-welcome-amber)"/>
+     <ellipse cx="0" cy="-2" rx="6.8" ry="7.5" fill="#130f13"/>
+     <ellipse cx="-3" cy="-5" rx="2.8" ry="2.6" fill="#fff9eb"/>
+     <ellipse cx="4" cy="-2" rx="1.1" ry="1.1" fill="#ffe6b4"/>
+    </g>
+    <path fill="#151115" d="M-18 8Q-12-17 3-13Q14-12 18 9Q9-8 4-9Q-10-13-18 8"/>
+    <path fill="#645b60" d="M-13 11Q0 18 12 11Q2 21-13 11"/>
+    <path fill="#645b60" d="M-14-21Q-6-33 9-26L14-20Q0-27-14-21"/>
+    <path fill="#867676" d="M-17-23Q-6-38 11-27Q-5-33-17-23"/>
+   </g>
+   <g id="percy-welcome-eye-right" transform="translate(34 -23) rotate(5) scale(0.94)" data-pivot="0 0">
+    <ellipse cx="0" cy="0" rx="29" ry="26" fill="url(#percy-welcome-shadow)"/>
+    <path fill="#211d21" d="M-19 8Q-15-17-1-16Q14-17 19 10Q10 8 2 13Q-10 17-19 8"/>
+    <path fill="#ffdfbc" stroke="#151115" stroke-width="2.4" d="M-15 5C-12-14 7-18 15 5Q1 13-15 5Z"/>
+    <g id="percy-welcome-gaze-eye-right" transform="translate(0 -1)">
+     <ellipse cx="0" cy="0" rx="11" ry="11" fill="#151115"/>
+     <ellipse cx="0" cy="0" rx="9.5" ry="9.5" fill="url(#percy-welcome-amber)"/>
+     <ellipse cx="0" cy="-2" rx="6.8" ry="7.5" fill="#130f13"/>
+     <ellipse cx="-3" cy="-5" rx="2.8" ry="2.6" fill="#fff9eb"/>
+     <ellipse cx="4" cy="-2" rx="1.1" ry="1.1" fill="#ffe6b4"/>
+    </g>
+    <path fill="#151115" d="M-18 8Q-12-17 3-13Q14-12 18 9Q9-8 4-9Q-10-13-18 8"/>
+    <path fill="#645b60" d="M-13 11Q0 18 12 11Q2 21-13 11"/>
+    <path fill="#645b60" d="M-14-21Q-6-33 9-26L14-20Q0-27-14-21"/>
+    <path fill="#867676" d="M-17-23Q-6-38 11-27Q-5-33-17-23"/>
+   </g>
+  </g>
+  <g id="percy-welcome-mouth" data-pivot="4 29">
+   <path fill="#170f14" stroke="#171317" stroke-width="2.8" d="M-47 14Q-32 33 6 28Q41 29 50 11C40 65 28 102 3 101Q-25 99-47 14Z"/>
+   <path fill="#723e40" d="M-32 33Q2 50 38 29Q31 87 3 91Q-22 89-32 33"/>
+   <path fill="#ffecd5" d="M-31 33L-21 35Q-21 43-25 42Q-25 49-28 46Q-30 44-31 33M37 30Q35 43 31 44L30 40Q25 42 26 33Z"/>
+   <path fill="#f398a0" stroke="#171317" stroke-width="2" d="M-18 49Q-12 31 1 48C21 24 27 54 25 76C23 110-16 110-18 77Z"/>
+   <path fill="#c26573" d="M-17 55Q-14 34 1 48Q20 27 23 56Q12 44 4 58L2 89L0 57Q-10 44-17 55"/>
+   <path fill="#54414b" d="M-16 48Q-11 37-3 46L-1 53L-6 51Q-11 55-13 66Q-18 64-16 48M4 45Q17 34 20 48L16 47Q20 55 15 59L10 53L9 57ZM15 66Q18 60 23 65L22 74Q15 77 15 66M3 83Q9 76 11 85Q10 96 4 93ZM-7 68L-3 65L-2 71L-6 73Z"/>
+   <ellipse cx="-13" cy="73" rx="2" ry="2.6" fill="#654852"/>
+   <ellipse cx="-7" cy="87" rx="1.5" ry="1.9500000000000002" fill="#654852"/>
+   <ellipse cx="7" cy="65" rx="2.1" ry="2.7300000000000004" fill="#654852"/>
+   <ellipse cx="11" cy="76" rx="1.6" ry="2.08" fill="#654852"/>
+   <ellipse cx="0" cy="62" rx="1.2" ry="1.56" fill="#654852"/>
+  </g>
+  <g id="percy-welcome-muzzle" data-pivot="0 14">
+   <path fill="url(#percy-welcome-velvet)" d="M-39 29L-23 4Q-14-11-3-12Q12-14 23 3L39 27Q43 36 36 41L27 45Q18 48 3 42Q-12 48-24 46L-35 41Q-42 38-39 29Z"/>
+   <path fill="#171317" d="M-13-8Q-20-1-22 5L-38 30Q-41 37-34 40L-24 45Q-12 47 3 41Q18 47 27 44L35 40Q42 36 38 28L22 4Q19-2 13-8Q20-4 24 3L40 27Q44 37 36 42L27 46Q18 49 3 43Q-12 49-24 47L-36 42Q-44 38-40 29L-24 4Q-19-5-13-8Z"/>
+   <path fill="#595258" d="M-33 24L-20 4Q-12-10 0-9Q-12-5-17 10L-20 19L-21 12Z"/>
+   <path fill="none" stroke="#151115" stroke-width="2.4" d="M2 31L3 42"/>
+   <ellipse cx="-19" cy="32" rx="1.15" ry="1.4" fill="#151115"/>
+   <ellipse cx="-26" cy="28" rx="1.15" ry="1.4" fill="#151115"/>
+   <ellipse cx="-29" cy="36" rx="1.15" ry="1.4" fill="#151115"/>
+   <ellipse cx="-22" cy="40" rx="1.15" ry="1.4" fill="#151115"/>
+   <path fill="#171317" d="M-34 42Q-58 16-39 10Q-53 17-34 42"/>
+   <ellipse cx="19" cy="32" rx="1.15" ry="1.4" fill="#151115"/>
+   <ellipse cx="26" cy="28" rx="1.15" ry="1.4" fill="#151115"/>
+   <ellipse cx="29" cy="36" rx="1.15" ry="1.4" fill="#151115"/>
+   <ellipse cx="22" cy="40" rx="1.15" ry="1.4" fill="#151115"/>
+   <path fill="#171317" d="M36 42Q58 14 40 10Q54 18 36 42"/>
+   <ellipse cx="1" cy="26" rx="26" ry="19" fill="url(#percy-welcome-shadow)"/>
+   <g id="percy-welcome-nose" transform="translate(1 20) rotate(0) scale(1)" data-pivot="0 0">
+    <path fill="url(#percy-welcome-nose-leather)" stroke="#151115" stroke-width="2.2" d="M-21-4C-20-16 14-18 20-8C27 3 9 12 2 14Q-4 15-15 8Q-23 4-21-4Z"/>
+    <path fill="#151115" d="M-17-1C-11-8-6-1-10 4Q-17 5-17-1M17-3C12-10 6-2 11 2Q17 3 17-3M-1 5L1 13L2 4"/>
+    <path fill="#b79b88" d="M-16-6Q-7-15 9-10Q-4-11-16-6"/>
+   </g>
+  </g>
+ </g>
+</g>
+</svg>

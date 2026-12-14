@@ -1,6 +1,10 @@
+import { getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
+import { group } from '../../shared/ui/dog-artwork.ts';
+import { buddyTail } from './buddy-tail.ts';
+import { welcome } from '../shared/ui/buddies.ts';
 import { classicDrawing } from '../shared/ui/classic.ts';
 import happy from '../assets/character/classic/happy.svg' with {type:'text'};
-import { getTheme } from '../../shared/theme/state.ts';
+import { getTheme, subscribeTheme } from '../../shared/theme/state.ts';
 import front from '../assets/character/uno-welcome.svg' with {type:'text'};
 
 // A head-on view leaves clear space for the tail on both sides of the dog.
@@ -30,7 +34,12 @@ export function beatDog(){
  const classic = classicDrawing(happy);
  classic.root.classList.add('classic-beat');
  classic.root.setAttribute('viewBox','-12 -12 344 344');
- const face = classic.part('head'), gazeGroup = classic.part('eyes');
+ // The drawing already rotates around its neck. Apply the CSS pivot on
+ // a parent so it doesn't offset the authored SVG rotation a second time.
+ const classicHead = classic.part('head'), gazeGroup = classic.part('eyes');
+ const face = group('classic-nod');
+ classicHead.replaceWith(face);
+ face.append(classicHead);
  const wag = classic.part('tail'), strokes = wag.querySelectorAll('path'), tip = wag.querySelector('ellipse')!;
  node.append(dog,classic.root);
  const tail=dog.querySelector<SVGGElement>('#beat-tail')!;
@@ -39,22 +48,71 @@ export function beatDog(){
  // Leave the collar and neck fixed. Turn the muzzle farther than the
  // forehead, with a smaller offset for the eyes and brows.
  const eyes=dog.querySelector<SVGGElement>('#eyes')!;
- const snout=head.querySelectorAll<SVGGElement>('#muzzle,#smile');
+ // Keep the tap on a separate transform. Firefox can otherwise leave a
+ // finishing tap's translate in place of the next tempo drag's CSS translate.
+ const snout=group('tap-snout');
+ const smile=head.querySelector('#smile')!;
+ smile.before(snout);
+ snout.append(smile,head.querySelector('#muzzle')!);
  const gaze=eyes.querySelectorAll<SVGCircleElement>('circle');
  const pats:Animation[]=[];
+ let buddy: ReturnType<typeof welcome> | undefined;
+ let drawTail: ReturnType<typeof buddyTail> | undefined;
+ let family = getTheme()==='classic';
+ function select(){
+   stopPat();
+   buddy?.root.remove();
+   buddy=undefined;
+   drawTail=undefined;
+   const id=getBuddy();
+   node.dataset.buddy=id;
+   if(id==='Uno')return;
+   buddy=welcome(id,family);
+   const {root,part,parts}=buddy;
+   root.classList.add('buddy-beat');
+   root.setAttribute('viewBox','-12 -12 344 344');
+   const art=document.createElementNS('http://www.w3.org/2000/svg','g');
+   art.append(...root.children);
+   const scale=id==='Daisy'?.9:1;
+   art.setAttribute('transform',`translate(160 287) scale(${scale}) `+
+     (family?'translate(-150 -286)':'scale(.31) translate(-290 -1000)'));
+   root.append(art);
+   drawTail=buddyTail(id,family,buddy);
+   const nod=document.createElementNS('http://www.w3.org/2000/svg','g');
+   part('head').before(nod);
+   nod.append(part('head'));
+   nod.style.transformOrigin='center 80%';
+   nod.style.transformBox='fill-box';
+   parts.set('nod',nod);
+   node.append(root);
+ }
+ select();
+ const stopBuddy=subscribeBuddy(select);
+ const stopTheme=subscribeTheme(theme=>{
+   if(family===(theme==='classic'))return;
+   family=theme==='classic';
+   if(buddy)select();
+ });
  function stopPat(){
    for(const animation of pats.splice(0)) animation.cancel();
  }
  function dip(){
    if(reduced.matches)return;
+   if(buddy){
+     const nod=buddy.part('nod');
+     const translate=getComputedStyle(nod).translate;
+     stopPat();
+     pats.push(nod.animate([{translate},{translate:'0 10px',offset:.4},{translate:'0 0'}],{duration:280,easing:'ease-in-out'}));
+     return;
+   }
    // Sample only on contact. A second tap may land mid-rebound.
    const tilt=getComputedStyle(pivot).transform;
    const lids=getComputedStyle(eyes).scale;
-   const muzzle=getComputedStyle(snout[0]!).translate;
-   const glance=getComputedStyle(gaze[0]!).translate;
+   const muzzle=getComputedStyle(snout).transform;
+   const glance=getComputedStyle(gaze[0]!).transform;
    const classicDip=getComputedStyle(face).translate;
    const classicScale=getComputedStyle(face).scale;
-   const classicGaze=getComputedStyle(gazeGroup).translate;
+   const classicGaze=getComputedStyle(gazeGroup).transform;
    stopPat();
    const pat=(part:SVGElement,frames:Keyframe[],duration:number)=>{
      pats.push(part.animate(frames,{duration,easing:'ease-in-out'}));
@@ -65,7 +123,7 @@ export function beatDog(){
      {translate:'0 10px',scale:'1.035',offset:.4},
      {translate:'0 0',scale:'1'}
    ],280);
-   pat(gazeGroup,[{translate:classicGaze},{translate:'3px 2px',offset:.32},{}],260);
+   pat(gazeGroup,[{transform:classicGaze},{transform:'translate(3px,2px)',offset:.32},{transform:'none'}],260);
    // Move toward the hand in perspective without flattening the skull.
    // The muzzle travels a little farther as the head tips down.
    pat(pivot,[
@@ -74,17 +132,24 @@ export function beatDog(){
      {transform:'translateY(35px) scale(1.052)',offset:.49},
      {transform:'none'}
    ],280);
-   for(const part of snout)pat(part,[
-     {translate:muzzle},{translate:'0 9px',offset:.43},{}
+   pat(snout,[
+     {transform:muzzle},{transform:'translateY(9px)',offset:.43},{transform:'none'}
    ],280);
    // A quick glance away precedes the dip. The eyelids soften as the hand lands.
    pat(eyes,[{scale:lids},{scale:'1 .76',offset:.42},{scale:'1 1'}],240);
-   for(const dot of gaze)pat(dot,[{translate:glance},{translate:'7px 6px',offset:.32},{}],260);
+   for(const dot of gaze)pat(dot,[{transform:glance},{transform:'translate(7px,6px)',offset:.32},{transform:'none'}],260);
  }
  function reset(){
    stopPat();
    node.classList.remove('uno-looking');
    tail.style.transform='';
+   if(buddy){
+     buddy.part('nod').style.rotate='';
+     for(const key of ['eyes','near-eye','far-eye']){
+       const eye=buddy.parts.get(key);
+       if(eye)eye.style.translate='';
+     }
+   }
  }
 
  const ears=dog.querySelector<SVGGElement>('#ears')!;
@@ -99,10 +164,24 @@ export function beatDog(){
    look(active:boolean,angle=0){
      node.classList.toggle('uno-looking',active&&!reduced.matches);
      // Tempo drags only change the vertical gaze, never the neck position.
+     if(buddy) {
+       buddy.part('nod').style.rotate=active&&!reduced.matches?'6deg':'';
+       for(const key of ['eyes','near-eye','far-eye']){
+         const eye=buddy.parts.get(key);
+         if(eye) eye.style.translate=active&&!reduced.matches?'-4px '+(-angle*.14)+'px':'';
+       }
+     }
      if(active)node.style.setProperty('--gaze-y',(-angle*.32)+'px');
    },
    accent(amount:number){
      const strength=reduced.matches?0:amount;
+     if(buddy){
+       for(const key of ['ear-far','ear-near','ears']){
+         const part=buddy.parts.get(key);
+         if(part)part.style.translate=strength?'0 '+(strength*3)+'px':'';
+       }
+       return;
+     }
      if(!strength || getTheme()==='classic'){
        gazeGroup.style.translate=strength?'0 '+(-3*strength)+'px':'';
        classic.part('folded-ears').style.translate=strength?'0 '+(2*strength)+'px':'';
@@ -118,6 +197,7 @@ export function beatDog(){
      // behind the chest when its visible side changes.
      const swing=Math.cos(Math.PI*((index??0)%2+fraction));
      const sides=mode==='sides'&&playing;
+     if(drawTail)return drawTail(playing,mode,fraction,swing);
      if(!playing || getTheme()==='classic'){
        // Fold the tip behind the haunch before changing sides. The lowest
        // point falls on the beat even when the tempo changes mid-swing.
@@ -135,6 +215,6 @@ export function beatDog(){
      const degrees=!playing||mode==='edges'?0:sides?-76+72*Math.abs(swing):-36+60*angle/25;
      tail.style.transform='rotate('+degrees+'deg)';
    },
-   dispose(){reset();reduced.removeEventListener('change',reset)}
+   dispose(){stopBuddy();stopTheme();reset();reduced.removeEventListener('change',reset)}
  };
 }

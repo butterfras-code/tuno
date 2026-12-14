@@ -81,6 +81,22 @@ On 2026-12-12, Justin Butterfras directed two refinements to existing project ar
 
 Both render from editable sources at runtime. No raster exports are required. Run `npm run dev` and inspect `/arcade/?theme=wonderland` and `/tempo/`. The [animation check](../../scripts/animation-browser-check.mjs) verifies the head proportions after a build.
 
+### Practice buddies · 2026-12-13
+
+Justin selected the likenesses and poses in six private PNG studies. Codex used those studies and the current Uno pair as visual references to author editable SVG paths and inspect rendered sizes. Percy keeps his spotted tongue and offers a paw, Trooper keeps both paws down and looks up through dark eye markings, and Daisy changes her ear angle and neck extension above a purple harness. No third-party artwork was separately imported. Earlier authorship, AI use, third-party inputs and permissions for the studies remain unverified. The project grant is unchanged. Confirm input permissions before publication.
+
+| Character | Welcome | Expectant |
+| --- | --- | --- |
+| Percy | [Welcome](../../src/official/assets/character/percy-welcome.svg) | [Expectant](../../src/official/assets/character/percy-expectant.svg) |
+| Trooper | [Welcome](../../src/official/assets/character/trooper-welcome.svg) | [Expectant](../../src/official/assets/character/trooper-expectant.svg) |
+| Daisy | [Welcome](../../src/official/assets/character/daisy-welcome.svg) | [Expectant](../../src/official/assets/character/daisy-expectant.svg) |
+
+Justin requested a second pass to preserve head volume across poses, broaden Percy’s chest and paws, shorten Daisy’s neck, enlarge her head by about 8% and soften the shading. Codex revised the contours and gradients, differentiated Daisy’s seated build from Trooper’s and compared both poses in measured metronome and tuner frames.
+
+The SVGs are the editable masters. Each ID starts with the dog and pose. Left and right refer to the viewer. Each `data-pivot` gives x and y in the group's own coordinates before its transform. Keep the source viewBoxes paired with Uno's corresponding poses. Justin also requested a longer, less rounded muzzle for Percy and approved the six Storybook drawings. Codex adapted private instances of the approved art and the Classic Yard Pack for the [practice roles](../design/yard-and-uno.md#selectable-practice-buddies), including the grounded Classic portraits, moving paw and ears, beat tail and drum grips. The [portrait role](../../src/shared/brand/artwork.json) has a neutral substitute. After Justin flagged detached, blunt metronome tails, Codex drew [individual tapered outlines](../../src/official/ui/buddy-tail.ts) for Percy's broad sweep, Trooper's turned tip and Daisy's finer curve. The renderer uses the welcome coat and fold gradients or the corresponding Yard Pack tail colors. The hip joint sits behind the seated drawing in the metronome's 320-unit coordinate system. At Justin’s request, Codex shortened the visible metronome sweep of Daisy’s tail by about 30% and connected her shoulder straps and girth band to the back contour. The Classic harness adjustment applies only to the practice instance. No new external sources or permission changes.
+
+Justin supplied a private photo of Daisy and requested her small white forehead mark and white tail tip in both families. Codex drew the markings as local SVG paths in the Storybook masters, Classic practice instances and moving metronome tail. The photograph is excluded from the repository and review materials. Its authorship and redistribution permissions are unverified. Codex also adapted the existing three mouths and eye groups to the renderer's catch target, including editable mouth interiors and tongue shapes in the [pose adapter](../../src/official/shared/ui/buddy-pose.ts). Yard Guard's source artwork and the existing grant are unchanged.
+
 ### Shared illustrations through `22b8dd4` and the practice fit pass
 
 Justin directed the setting, Uno’s likeness, game-specific expressions, paw grip and drum contact, and reviewed the poses. Codex assisted with SVG and canvas implementation, motion, responsive placement and frame checks. This records direction and implementation, without attributing authorship of each underlying drawing. Earlier contributors, reference rights and earlier AI involvement remain unknown where the evidence above is incomplete. This pass imported no third-party artwork. These are revisions to the existing project assets under the current grant.

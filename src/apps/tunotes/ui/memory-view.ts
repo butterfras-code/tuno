@@ -50,7 +50,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   const panel = el('div', 'memory-stage');
   const staff = el('div', 'memory-staff');
   const feedback = el('p', 'memory-feedback'); feedback.setAttribute('role', 'status');
-  const dog = animatedUno();
+  const dog = animatedUno(false);
   panel.append(staff, feedback, dog.node);
   const meter = el('progress'); meter.setAttribute('aria-label', 'Response time remaining');
   const time = el('span', 'memory-time');

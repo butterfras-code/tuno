@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-220 50 1000 1000" width="300" height="300" role="img" aria-labelledby="daisy-welcome-title">
+<title id="daisy-welcome-title">Daisy greets you with one ear raised</title>
+<defs>
+<radialGradient id="daisy-welcome-light"><stop stop-color="#ffdda0" stop-opacity="0.24"/><stop offset="1" stop-color="#ffdda0" stop-opacity="0"/></radialGradient>
+<radialGradient id="daisy-welcome-shadow"><stop stop-color="#592415" stop-opacity="0.32"/><stop offset="1" stop-color="#592415" stop-opacity="0"/></radialGradient>
+<radialGradient id="daisy-welcome-coat" cx=".31" cy=".22" r=".86"><stop stop-color="#ffcc7c"/><stop offset=".6" stop-color="#efa052"/><stop offset="1" stop-color="#cd7435"/></radialGradient>
+ <linearGradient id="daisy-welcome-fold" x2=".32" y2="1"><stop stop-color="#efa052"/><stop offset=".55" stop-color="#cd7435"/><stop offset="1" stop-color="#9c5029"/></linearGradient>
+ <radialGradient id="daisy-welcome-amber" cy=".84" r=".82"><stop stop-color="#ffb552"/><stop offset=".55" stop-color="#a24e1d"/><stop offset="1" stop-color="#462319"/></radialGradient>
+ <linearGradient id="daisy-welcome-nose-leather" x2=".32" y2="1"><stop stop-color="#77625b"/><stop offset=".55" stop-color="#392c2c"/><stop offset="1" stop-color="#20191b"/></linearGradient>
+ <linearGradient id="daisy-welcome-velvet" x2=".32" y2="1"><stop stop-color="#ffe2ae"/><stop offset=".55" stop-color="#fbd39c"/><stop offset="1" stop-color="#d49257"/></linearGradient>
+ <linearGradient id="daisy-welcome-strap" x2=".32" y2="1"><stop stop-color="#b36295"/><stop offset=".55" stop-color="#7d3b69"/><stop offset="1" stop-color="#522741"/></linearGradient>
+ <radialGradient id="daisy-welcome-shade"><stop stop-color="#301610" stop-opacity=".36"/><stop offset="1" stop-color="#301610" stop-opacity="0"/></radialGradient>
+</defs>
+<g transform="translate(-196 77) scale(2.40)" stroke-linecap="round" stroke-linejoin="round">
+ <ellipse cx="192" cy="334" rx="125" ry="19" fill="url(#daisy-welcome-shade)"/>
+ <ellipse cx="171" cy="379" rx="44" ry="19" fill="url(#daisy-welcome-shade)"/>
+ <ellipse cx="240" cy="379" rx="42" ry="19" fill="url(#daisy-welcome-shade)"/>
+ <g id="daisy-welcome-tail" data-pivot="230 286">
+  <path fill="url(#daisy-welcome-coat)" stroke="#45281b" stroke-width="2.6" d="M225 279C272 279 306 344 270 368Q283 326 229 300Z"/>
+  <path fill="#cd7435" d="M251 301Q290 329 274 361Q280 329 251 301"/>
+  <path id="daisy-welcome-tail-tip" fill="#fffaf0" d="M276 346L280 349L280 345L285 347Q282 357 273 364Q276 354 276 346Z"/>
+ </g>
+ <g id="daisy-welcome-haunches" transform="translate(47 48) scale(.78 .88)">
+  <path fill="url(#daisy-welcome-fold)" stroke="#45281b" stroke-width="3" d="M142 219C92 234 79 304 121 327Q139 346 203 342Q257 346 255 295L240 214Z"/>
+  <path fill="url(#daisy-welcome-coat)" d="M143 235Q93 252 108 298Q112 269 127 265Q106 306 160 317Z"/>
+  <path fill="#9c5029" d="M115 299Q132 331 178 317L224 284Q208 346 156 334Z"/>
+  <g id="daisy-welcome-hind-paw-left" transform="translate(134 340) rotate(-6) scale(1)" data-pivot="0 -10">
+   <path fill="url(#daisy-welcome-fold)" d="M-19 1Q-19-11-10-15Q0-19 12-14Q20-8 19 3Q18 12 10 12Q3 16-5 13Q-21 15-19 1Z"/>
+   <path fill="#45281b" d="M-9-16C-27-8-23 18-6 14Q2 18 11 13C26 13 22-9 10-15C20-7 21 11 10 11Q1 15-5 12C-21 14-21-6-9-16"/>
+   <path fill="#9c5029" d="M-18 0Q-12 10-6 7Q3 12 9 7Q14 8 18 1Q18 12 10 11Q3 15-5 12Q-18 14-18 0"/>
+   <path fill="#ffcc7c" d="M-16-4Q-10-19 5-15Q-8-13-16-4"/>
+   <ellipse cx="-6" cy="-6" rx="11" ry="8" fill="url(#daisy-welcome-light)"/>
+   <ellipse cx="8" cy="5" rx="9" ry="7" fill="url(#daisy-welcome-shadow)"/>
+   <path fill="#45281b" d="M-6 14Q-10 3-2-6Q-7 3-4 14M8 13Q12 2 4-6Q9 4 6 13"/>
+  </g>
+  <g id="daisy-welcome-hind-paw-right" transform="translate(236 340) rotate(10) scale(0.9)" data-pivot="0 -10">
+   <path fill="url(#daisy-welcome-fold)" d="M-19 1Q-19-11-10-15Q0-19 12-14Q20-8 19 3Q18 12 10 12Q3 16-5 13Q-21 15-19 1Z"/>
+   <path fill="#45281b" d="M-9-16C-27-8-23 18-6 14Q2 18 11 13C26 13 22-9 10-15C20-7 21 11 10 11Q1 15-5 12C-21 14-21-6-9-16"/>
+   <path fill="#9c5029" d="M-18 0Q-12 10-6 7Q3 12 9 7Q14 8 18 1Q18 12 10 11Q3 15-5 12Q-18 14-18 0"/>
+   <path fill="#ffcc7c" d="M-16-4Q-10-19 5-15Q-8-13-16-4"/>
+   <ellipse cx="-6" cy="-6" rx="11" ry="8" fill="url(#daisy-welcome-light)"/>
+   <ellipse cx="8" cy="5" rx="9" ry="7" fill="url(#daisy-welcome-shadow)"/>
+   <path fill="#45281b" d="M-6 14Q-10 3-2-6Q-7 3-4 14M8 13Q12 2 4-6Q9 4 6 13"/>
+  </g>
+ </g>
+ <g id="daisy-welcome-torso" data-pivot="202 225">
+  <path fill="url(#daisy-welcome-coat)" stroke="#45281b" stroke-width="2.6" d="M158 98Q173 148 162 162C123 206 143 259 167 277Q203 302 231 266C251 245 260 218 238 187Q229 161 239 121Z"/>
+  <path fill="#cd7435" d="M164 128Q190 151 197 212L181 183L187 209Q161 180 164 128M229 149Q220 201 209 207Q224 199 235 177Z"/>
+  <path fill="#ffdc96" d="M170 161Q167 182 181 194Q171 177 170 161M226 171Q215 207 197 221Q221 206 226 171"/>
+  <ellipse cx="202" cy="166" rx="32" ry="22" fill="url(#daisy-welcome-shadow)"/>
+  <ellipse cx="178" cy="210" rx="28" ry="31" fill="url(#daisy-welcome-light)"/>
+  <ellipse cx="203" cy="256" rx="31" ry="28" fill="url(#daisy-welcome-shadow)"/>
+  <g id="daisy-welcome-harness" transform="translate(201 191) rotate(0) scale(1)">
+   <path fill="none" stroke="#45281b" stroke-width="13" d="M0 43Q-2 65 0 83"/>
+   <path fill="none" stroke="url(#daisy-welcome-strap)" stroke-width="9" d="M0 43Q-2 65 0 83"/>
+   <path fill="url(#daisy-welcome-strap)" stroke="#45281b" stroke-width="2" d="M-47 -17Q-42 -26 -36 -31Q-38 -2 0 36Q32 7 33 -26Q36 -19 39 -6Q39 16 0 49Q-42 15 -47 -17Z"/>
+   <path fill="none" stroke="#45281b" stroke-width="13" d="M-39 61Q-26 80 0 83Q29 82 39 59"/>
+   <path fill="none" stroke="url(#daisy-welcome-strap)" stroke-width="9" d="M-39 61Q-26 80 0 83Q29 82 39 59"/>
+   <g transform="translate(-24.57 21.5) rotate(42) scale(1)">
+    <path fill="#f5bb52" stroke="#45281b" stroke-width="1.6" d="M-7-5H7V5H-7Z"/>
+    <path fill="#633355" d="M-4-3H4V3H-4Z"/>
+   </g>
+   <g transform="translate(24.57 21.5) rotate(-42) scale(1)">
+    <path fill="#f5bb52" stroke="#45281b" stroke-width="1.6" d="M-7-5H7V5H-7Z"/>
+    <path fill="#633355" d="M-4-3H4V3H-4Z"/>
+   </g>
+   <ellipse cx="0" cy="43" rx="9" ry="9" fill="#45281b"/>
+   <ellipse cx="0" cy="43" rx="7" ry="7" fill="#f5bb52"/>
+   <ellipse cx="0" cy="43" rx="4" ry="4" fill="#602f4e"/>
+  </g>
+ </g>
+ <g id="daisy-welcome-leg-left" transform="translate(171 0) scale(1 1)" data-pivot="0 248">
+  <path fill="url(#daisy-welcome-coat)" d="M-25 220Q-29 239-17 263Q2 339-8 361Q-14 375 13 369Q9 281 15 256Q12 238-25 220"/>
+  <path fill="#45281b" d="M-25 216Q-30 241-18 264Q0 338-9 361L-7 361Q3 337-16 262Q-27 238-25 216M16 250Q9 312 14 366L11 366Q7 288 16 250"/>
+  <ellipse cx="-6" cy="246" rx="16" ry="22" fill="url(#daisy-welcome-light)"/>
+  <path fill="#cd7435" d="M-8 248Q3 268 9 262Q6 278 10 353Q4 292-8 248"/>
+ </g>
+ <g id="daisy-welcome-leg-right" transform="translate(227 0) scale(-1 1)" data-pivot="0 248">
+  <path fill="url(#daisy-welcome-coat)" d="M-25 220Q-29 239-17 263Q2 339-8 361Q-14 375 13 369Q9 281 15 256Q12 238-25 220"/>
+  <path fill="#45281b" d="M-25 216Q-30 241-18 264Q0 338-9 361L-7 361Q3 337-16 262Q-27 238-25 216M16 250Q9 312 14 366L11 366Q7 288 16 250"/>
+  <ellipse cx="-6" cy="246" rx="16" ry="22" fill="url(#daisy-welcome-light)"/>
+  <path fill="#cd7435" d="M-8 248Q3 268 9 262Q6 278 10 353Q4 292-8 248"/>
+ </g>
+ <g id="daisy-welcome-paw-left" transform="translate(171 370) rotate(5) scale(0.84)" data-pivot="0 -10">
+  <path fill="url(#daisy-welcome-coat)" d="M-19 1Q-19-11-10-15Q0-19 12-14Q20-8 19 3Q18 12 10 12Q3 16-5 13Q-21 15-19 1Z"/>
+  <path fill="#45281b" d="M-9-16C-27-8-23 18-6 14Q2 18 11 13C26 13 22-9 10-15C20-7 21 11 10 11Q1 15-5 12C-21 14-21-6-9-16"/>
+  <path fill="#9c5029" d="M-18 0Q-12 10-6 7Q3 12 9 7Q14 8 18 1Q18 12 10 11Q3 15-5 12Q-18 14-18 0"/>
+  <path fill="#ffcc7c" d="M-16-4Q-10-19 5-15Q-8-13-16-4"/>
+  <ellipse cx="-6" cy="-6" rx="11" ry="8" fill="url(#daisy-welcome-light)"/>
+  <ellipse cx="8" cy="5" rx="9" ry="7" fill="url(#daisy-welcome-shadow)"/>
+  <path fill="#45281b" d="M-6 14Q-10 3-2-6Q-7 3-4 14M8 13Q12 2 4-6Q9 4 6 13"/>
+ </g>
+ <g id="daisy-welcome-paw-right" transform="translate(227 369) rotate(-6) scale(0.84)" data-pivot="0 -10">
+  <path fill="url(#daisy-welcome-coat)" d="M-19 1Q-19-11-10-15Q0-19 12-14Q20-8 19 3Q18 12 10 12Q3 16-5 13Q-21 15-19 1Z"/>
+  <path fill="#45281b" d="M-9-16C-27-8-23 18-6 14Q2 18 11 13C26 13 22-9 10-15C20-7 21 11 10 11Q1 15-5 12C-21 14-21-6-9-16"/>
+  <path fill="#9c5029" d="M-18 0Q-12 10-6 7Q3 12 9 7Q14 8 18 1Q18 12 10 11Q3 15-5 12Q-18 14-18 0"/>
+  <path fill="#ffcc7c" d="M-16-4Q-10-19 5-15Q-8-13-16-4"/>
+  <ellipse cx="-6" cy="-6" rx="11" ry="8" fill="url(#daisy-welcome-light)"/>
+  <ellipse cx="8" cy="5" rx="9" ry="7" fill="url(#daisy-welcome-shadow)"/>
+  <path fill="#45281b" d="M-6 14Q-10 3-2-6Q-7 3-4 14M8 13Q12 2 4-6Q9 4 6 13"/>
+ </g>
+ <g id="daisy-welcome-head" transform="translate(201 117) rotate(-17) scale(0.886)" data-pivot="0 57">
+  <g id="daisy-welcome-ears">
+   <g id="daisy-welcome-ear-left" data-pivot="-38 -31">
+    <path fill="url(#daisy-welcome-coat)" stroke="#45281b" stroke-width="2.8" d="M-35-41Q-63-65-93-64C-106-61-89-36-77-30L-80-31Q-77-21-64-18Q-60-9-48-7Z"/>
+    <path fill="#a35338" d="M-48-18Q-63-31-72-34L-67-34L-90-56Q-52-51-48-18"/>
+    <path fill="#d17e56" d="M-87-53Q-68-48-61-37L-74-41Z"/>
+   </g>
+   <g id="daisy-welcome-ear-right" data-pivot="39 -34">
+    <path fill="url(#daisy-welcome-coat)" stroke="#45281b" stroke-width="2.8" d="M32-43Q48-65 88-74Q98-74 91-57L78-30L78-35Q75-20 51-14Z"/>
+    <path fill="#995039" d="M48-24Q54-54 87-67L72-40L73-46Q61-37 59-25"/>
+    <path fill="#d98557" d="M62-43Q70-56 84-63L76-48Z"/>
+   </g>
+  </g>
+  <path fill="url(#daisy-welcome-coat)" stroke="#45281b" stroke-width="2.8" d="M-55-5Q-58-64 0-60Q57-60 51-6Q51 11 37 25L31 51Q19 75-10 61Q-24 58-32 35L-50 14Z"/>
+  <path fill="#ffcc7c" d="M-49-16Q-41-56 10-57Q-23-51-29-36L-21-40Q-44-33-49-16"/>
+  <path fill="url(#daisy-welcome-fold)" d="M-48 0Q-42 19-12 19L-5 42L-31 32M48-2Q44 22 24 25L14 18Z"/>
+  <ellipse cx="0" cy="-40" rx="35" ry="16" fill="url(#daisy-welcome-light)"/>
+  <ellipse cx="0" cy="28" rx="41" ry="29" fill="url(#daisy-welcome-shadow)"/>
+  <ellipse cx="-35" cy="5" rx="11" ry="14" fill="url(#daisy-welcome-light)"/>
+  <ellipse cx="35" cy="5" rx="11" ry="14" fill="url(#daisy-welcome-light)"/>
+  <path id="daisy-welcome-forehead" fill="#fffaf0" d="M-3 -49Q1 -44 4 -40L3 -41Q5 -36 0 -31L-1 -35L-4 -37L-3 -38Q-6 -43 -3 -49Z"/>
+  <g id="daisy-welcome-eyes">
+   <g id="daisy-welcome-eye-left" transform="translate(-26 -13) rotate(-5) scale(0.82)" data-pivot="0 0">
+    <ellipse cx="0" cy="0" rx="29" ry="26" fill="url(#daisy-welcome-shadow)"/>
+    <path fill="#ae602f" d="M-19 8Q-15-17-1-16Q14-17 19 10Q10 8 2 13Q-10 17-19 8"/>
+    <path fill="#ffdfbc" stroke="#151115" stroke-width="2.4" d="M-15 5C-12-14 7-18 15 5Q1 13-15 5Z"/>
+    <g id="daisy-welcome-gaze-eye-left" transform="translate(0 -1)">
+     <ellipse cx="0" cy="0" rx="11" ry="11" fill="#151115"/>
+     <ellipse cx="0" cy="0" rx="9.5" ry="9.5" fill="url(#daisy-welcome-amber)"/>
+     <ellipse cx="0" cy="-2" rx="6.8" ry="7.5" fill="#130f13"/>
+     <ellipse cx="-3" cy="-5" rx="2.8" ry="2.6" fill="#fff9eb"/>
+     <ellipse cx="4" cy="-2" rx="1.1" ry="1.1" fill="#ffe6b4"/>
+    </g>
+    <path fill="#151115" d="M-18 8Q-12-17 3-13Q14-12 18 9Q9-8 4-9Q-10-13-18 8"/>
+    <path fill="#ffd78d" d="M-13 11Q0 18 12 11Q2 21-13 11"/>
+    <path fill="#9c4e25" d="M-14-21Q-6-33 9-26L14-20Q0-27-14-21"/>
+    <path fill="#ffdc96" d="M-17-23Q-6-38 11-27Q-5-33-17-23"/>
+   </g>
+   <g id="daisy-welcome-eye-right" transform="translate(29 -12) rotate(5) scale(0.82)" data-pivot="0 0">
+    <ellipse cx="0" cy="0" rx="29" ry="26" fill="url(#daisy-welcome-shadow)"/>
+    <path fill="#ae602f" d="M-19 8Q-15-17-1-16Q14-17 19 10Q10 8 2 13Q-10 17-19 8"/>
+    <path fill="#ffdfbc" stroke="#151115" stroke-width="2.4" d="M-15 5C-12-14 7-18 15 5Q1 13-15 5Z"/>
+    <g id="daisy-welcome-gaze-eye-right" transform="translate(0 -1)">
+     <ellipse cx="0" cy="0" rx="11" ry="11" fill="#151115"/>
+     <ellipse cx="0" cy="0" rx="9.5" ry="9.5" fill="url(#daisy-welcome-amber)"/>
+     <ellipse cx="0" cy="-2" rx="6.8" ry="7.5" fill="#130f13"/>
+     <ellipse cx="-3" cy="-5" rx="2.8" ry="2.6" fill="#fff9eb"/>
+     <ellipse cx="4" cy="-2" rx="1.1" ry="1.1" fill="#ffe6b4"/>
+    </g>
+    <path fill="#151115" d="M-18 8Q-12-17 3-13Q14-12 18 9Q9-8 4-9Q-10-13-18 8"/>
+    <path fill="#ffd78d" d="M-13 11Q0 18 12 11Q2 21-13 11"/>
+    <path fill="#9c4e25" d="M-14-21Q-6-33 9-26L14-20Q0-27-14-21"/>
+    <path fill="#ffdc96" d="M-17-23Q-6-38 11-27Q-5-33-17-23"/>
+   </g>
+  </g>
+  <g id="daisy-welcome-mouth">
+   <path fill="#ffefe0" stroke="#45281b" stroke-width="2.4" d="M-20 48L24 45Q23 70 2 65Q-17 65-20 48Z"/>
+  </g>
+  <g id="daisy-welcome-muzzle" transform="translate(3 20) scale(.67 .76)" data-pivot="0 14">
+   <path fill="url(#daisy-welcome-velvet)" stroke="#45281b" stroke-width="2.2" d="M-42 23Q-34 16-28 7Q-5-14 22 2Q38 10 42 27C48 48 18 45 3 35Q-23 55-40 37Q-46 33-42 23Z"/>
+   <path fill="#ffe6b9" d="M-37 23Q-26 1 1 1Q-19 4-24 22L-25 16Z"/>
+   <path fill="none" stroke="#151115" stroke-width="2.4" d="M2 25V35"/>
+   <ellipse cx="-19" cy="28" rx="1.15" ry="1.4" fill="#99613b"/>
+   <ellipse cx="-26" cy="24" rx="1.15" ry="1.4" fill="#99613b"/>
+   <ellipse cx="-29" cy="32" rx="1.15" ry="1.4" fill="#99613b"/>
+   <ellipse cx="-22" cy="36" rx="1.15" ry="1.4" fill="#99613b"/>
+   <ellipse cx="19" cy="28" rx="1.15" ry="1.4" fill="#99613b"/>
+   <ellipse cx="26" cy="24" rx="1.15" ry="1.4" fill="#99613b"/>
+   <ellipse cx="29" cy="32" rx="1.15" ry="1.4" fill="#99613b"/>
+   <ellipse cx="22" cy="36" rx="1.15" ry="1.4" fill="#99613b"/>
+   <ellipse cx="1" cy="19" rx="27.560000000000002" ry="20.14" fill="url(#daisy-welcome-shadow)"/>
+   <g id="daisy-welcome-nose" transform="translate(1 13) rotate(0) scale(1.06)" data-pivot="0 0">
+    <path fill="url(#daisy-welcome-nose-leather)" stroke="#151115" stroke-width="2.2" d="M-21-4C-20-16 14-18 20-8C27 3 9 12 2 14Q-4 15-15 8Q-23 4-21-4Z"/>
+    <path fill="#151115" d="M-17-1C-11-8-6-1-10 4Q-17 5-17-1M17-3C12-10 6-2 11 2Q17 3 17-3M-1 5L1 13L2 4"/>
+    <path fill="#b79b88" d="M-16-6Q-7-15 9-10Q-4-11-16-6"/>
+   </g>
+  </g>
+ </g>
+</g>
+</svg>

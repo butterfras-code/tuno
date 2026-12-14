@@ -54,3 +54,7 @@ html[data-theme=classic] .notes-dog .notes-gesture { transform-origin:649px 572p
   }
 }
 @keyframes classic-wag { from { rotate:0deg } to { rotate:25deg } }
+@media(prefers-reduced-motion:no-preference){
+ .pitch-dog:is([data-pose=wag],[data-pose=beg],[data-pose=happy],[data-pose=catch]) .buddy-wag{animation:buddy-wag .25s ease-in-out 6 alternate}
+}
+@keyframes buddy-wag{from{rotate:0deg}to{rotate:-20deg}}

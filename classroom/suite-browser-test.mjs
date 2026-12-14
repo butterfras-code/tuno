@@ -75,6 +75,7 @@ try {
   await projector.goto(new URL(display, base).href);
   await projector.getByRole('heading', { name: 'Join class' }).waitFor();
   await a.addInitScript(() => localStorage.setItem('tuno.theme.v1', 'fireside'));
+  await a.addInitScript(() => { if (!localStorage.getItem('tuno.buddy.v1')) localStorage.setItem('tuno.buddy.v1','Percy'); });
   await b.addInitScript(() => localStorage.setItem('tuno.theme.v1', 'sunny'));
   // Choose a real solo preset first, as a returning student's browser would.
   await a.goto(base + '/notes/?game=yard-guard');
@@ -172,6 +173,16 @@ try {
   await button(a, 'Begin').click();
   if (sentPractice.intro) await a.locator('.preview-start').click();
   await playing(a).getByRole('heading', { name: sentPractice.ranges[0].source.name, exact: true }).waitFor();
+  // A personal choice must survive an assigned range and stay out of room state.
+  const companion = playing(a).locator('.practice-companion .notes-dog');
+  assert.equal(await companion.getAttribute('data-buddy'),'Percy');
+  const round = (await state(a)).round;
+  await companion.locator('.change-buddy').click();
+  await a.locator('.buddy-picker [data-buddy=Daisy]').click();
+  assert.equal(await companion.getAttribute('data-buddy'),'Daisy');
+  assert.equal((await state(a)).round,round);
+  assert.equal(await b.evaluate(()=>localStorage.getItem('tuno.buddy.v1')),null);
+  assert(!JSON.stringify(sentPractice).includes('Percy'));
   await button(teacher, 'Eyes up').click();
   await a.getByRole('heading', { name: 'Eyes up!' }).waitFor();
   await button(teacher, 'Resume class').click();

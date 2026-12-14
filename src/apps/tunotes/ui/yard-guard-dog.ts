@@ -18,7 +18,7 @@ const sprites = {
 
 function packDrawing(member: PackMember) {
   if (member === 'Uno') {
-    const dog = animatedUno();
+    const dog = animatedUno(false);
     const active = dog.node.querySelector('svg')!;
     dog.node.querySelector('img')!.classList.add('yard-pack-rest');
     return { ...dog, active, head: dog.gesture, face: dog.gesture, muzzle: new DOMPoint(649,577) };

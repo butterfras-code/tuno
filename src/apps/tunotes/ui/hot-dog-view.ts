@@ -62,7 +62,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   const next = el('span','relay-next');
   const players = el('div','relay-players'); players.append(title,next);
   const stage = el('div','relay-stage');
-  const dog = animatedUno(); const staff = el('div','relay-staff');
+  const dog = animatedUno(false); const staff = el('div','relay-staff');
   const beats = el('strong','relay-beats');
   const popup = el('div','relay-elimination');
   popup.setAttribute('role','status');

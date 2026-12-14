@@ -61,3 +61,11 @@ for SIZE in 192 512; do
   rsvg-convert -w "$SIZE" -h "$SIZE" -o "icon-$SIZE.png" install.svg
 done
 ```
+
+## Practice companion resolution
+
+The [preference module](../../src/shared/theme/buddy.ts) owns the local key `tuno.buddy.v1`. Only Uno, Percy, Trooper and Daisy are valid. Missing, removed or obsolete values resolve to Uno. Storage errors leave the page-local choice in memory. Storage events update other tabs. Keep this key out of exercise URLs, classroom payloads, scoring and audio state.
+
+Use `buddyName()` for personal feedback and brand names for established characters. [Portraits](../../src/official/shared/ui/buddies.ts) resolve from the chosen dog and current family. Only build picker images on opening. Cache static portraits by dog, family and crop. Community substitutes Pip and omits the dog picker. See the [coverage matrix](../design/yard-and-uno.md#selectable-practice-buddies) before changing a game.
+
+Live views subscribe to both preferences and replace only the illustration inside the mounted stage. Release subscriptions on disposal or unmount. The [pose adapter](../../src/official/shared/ui/buddy-pose.ts) maps each open jaw to the renderer’s mouth point, (649, 577) in Classic and (649, 585) in Storybook. The preview toy, score reward and tuner catch share this destination. The adapter reads lift, angle, gaze, smile and mouth opening from the current frame. Preserve the gesture wrapper, reward node, beat clock and drummer wrists. Animation scheduling, interruption and reduced motion stay with the existing controllers. Pass `false` to the tuNotes dog factory for fixed cast members.
