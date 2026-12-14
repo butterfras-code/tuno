@@ -214,7 +214,67 @@ const craft = (classic:boolean) => `
   <path transform="translate(5 45) scale(.84)" d="M147 142V104L177 97V134A10 8 0 1 1 171 127V110L153 115V143A10 8 0 1 1 147 136Z" fill="#fffae1" stroke="#224668" stroke-width="3"/>
   ${shine(37,101)}`;
 
+// The same portraits and disc frame as Play Time, with bolder foreground
+// shapes so the subject is legible at shortcut size.
+const stave = '<path d="M0 0H88M0 8H88M0 16H88M0 24H88M0 32H88" stroke="#755548" stroke-width="1.7"/>';
+const clef = '<path d="M19 30C8 29 11 17 20 18C33 20 28 35 17 35C4 35 3 23 10 16C16 10 27 5 19-10C6-2 24 30 22 39C21 47 10 47 12 40" fill="none" stroke="#382737" stroke-width="4"/>';
+const paper = '<rect width="110" height="81" rx="7" fill="#fffae5" stroke="#492b39" stroke-width="4"/>';
+const noteSheet = (classic:boolean) => `
+  ${portrait(76,80,.239,'inspect',classic)}${shine(149,46)}
+  <g transform="translate(69 116) rotate(-13)">
+    ${paper}<g transform="translate(10 23)">${stave}${clef}
+    <ellipse cx="55" cy="24" rx="10" ry="7" transform="rotate(-22 55 24)" fill="#332539"/>
+    <path d="M63 23V-9" stroke="#332539" stroke-width="5"/></g>
+  </g>`;
+const grip = (x:number, y:number, angle:number) => `
+  <g transform="translate(${x} ${y}) rotate(${angle})" stroke="#20141c" stroke-width="3">
+    <path fill="#393138" d="M-16 1Q-17-15 0-15Q17-15 16 3Q17 13 7 12Q0 18-6 13Q-16 15-16 1Z"/>
+    <path fill="none" d="M-6 12L-7 5M7 12L6 5"/>
+  </g>`;
+const rhythmSheet = (classic:boolean) => `
+  ${portrait(90,74,.225,'hurry',classic)}
+  <g stroke="#522c35" stroke-width="4">
+    <path d="M43 130H158V180Q94 200 43 180Z" fill="#e94737"/>
+    <path d="M52 146L68 186L86 150L104 188L122 150L140 183L151 144" fill="none" stroke="#ffd266"/>
+    <ellipse cx="100" cy="134" rx="58" ry="15" fill="#fff7d6"/>
+    <path d="M18 88L77 134Q91 140 81 126L25 79ZM181 83L122 126Q112 140 127 134L188 93Z" fill="#ffbd5e"/>
+  </g>
+  ${grip(44,103,34)}${grip(155,105,-34)}
+  <path d="M144 76V47L164 42V71" fill="none" stroke="#fff7d6" stroke-width="4"/>
+  <path d="M144 47L164 42" stroke="#fff7d6" stroke-width="8"/>
+  <g fill="#fff7d6"><ellipse cx="138" cy="76" rx="8" ry="6"/><ellipse cx="158" cy="71" rx="8" ry="6"/></g>`;
+const staffSheet = (classic:boolean) => `
+  ${portrait(117,77,.235,'sniff',classic)}
+  <g transform="translate(29 105) rotate(8)">
+    ${paper}<g transform="translate(11 17) scale(1 .62)">${stave}${clef}</g>
+    <g transform="translate(11 49) scale(1 .62)">${stave}</g>
+  </g>
+  <g transform="translate(99 174) rotate(-54)" stroke="#492b39" stroke-width="4">
+    <path d="M0 0L24-11H108V11H24Z" fill="#ffe1a3"/>
+    <path d="M24-11H96V11H24Z" fill="#ffc137"/><path d="M96-11H114V11H96Z" fill="#ff8577"/>
+    <path d="M0 0L10-4V4Z" fill="#492b39"/>
+  </g>`;
+const colorSheet = (classic:boolean) => `
+  ${portrait(82,79,.245,'listen',classic)}${shine(148,52)}
+  <g transform="translate(26 119) rotate(-8)">
+    ${paper}
+    <g stroke="#533145" stroke-width="3">
+      <path d="M27 25Q2 48 17 51L33 39M67 26Q91 44 78 51L60 39" fill="#f99547"/>
+      <path d="M25 30Q45 4 69 30L70 49Q46 67 25 49Z" fill="white"/>
+      <path d="M26 30Q45 7 48 24Q54 53 26 47Z" fill="#ffb94c" stroke="none"/>
+      <path d="M36 34v2M57 34v2M43 42h8l-4 4Z"/>
+    </g>
+  </g>
+  ${['#ed5361','#ffcf35','#34bfa8'].map((color,i)=>`
+    <g transform="translate(${119+i*16} 171) rotate(${i*17-8})" fill="${color}" stroke="#482539" stroke-width="3">
+      <path d="M-9 8V-61L0-79L9-61V8Z"/><path d="M-9-54H9M-9-46H9M-9-16H9"/>
+    </g>`).join('')}`;
+
 const badges = {
+  'note-sheet': ['#6ac9aa', noteSheet],
+  'rhythm-sheet': ['#397aaf', rhythmSheet],
+  'staff-sheet': ['#b598df', staffSheet],
+  'color-sheet': ['#ffc55c', colorSheet],
   memory: ['#386455', memory],
   'hot-dog': ['#f38038', hotDog],
   'yard-guard': ['#80d0db', yardGuard],

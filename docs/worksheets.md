@@ -1,6 +1,6 @@
 # Printable worksheets
 
-## Routing contract for the #177 PR handoff
+## Teacher Resources routes
 
 Run `npm run dev:official` and open [the local generator](http://127.0.0.1:5173/resources/worksheets/). Link directly to these paths on the same origin.
 
@@ -12,7 +12,7 @@ Run `npm run dev:official` and open [the local generator](http://127.0.0.1:5173/
 
 The bare path, an empty type and unrecognized values open Note Identification without rewriting the incoming URL. All three tabs remain available. Selecting a different tab updates only `type` and adds one history entry. Selecting the active tab adds none. Back and Forward restore the selected type. Refresh opens the same type with a fresh exercise. Links identify a document type only. They do not encode titles, settings, exercises or answers.
 
-The integration PR owns homepage shortcuts, the Teacher Resources landing page and coloring navigation. This branch supplies the generator and its direct links only.
+The homepage shortcuts and the cards at `/resources/` use the same [catalog](../src/site/resources.ts). Each worksheet mode links back to that hub. The official coloring gallery has its own static entry at `/resources/coloring/`. The generator bundle loads only on the worksheet route.
 
 ## Using the generator
 

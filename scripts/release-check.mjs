@@ -98,9 +98,11 @@ assert.equal((await readdir(dist)).includes('portable'), false, 'No standalone H
 const hosted = new URL('hosted/', dist);
 const resources = new URL('resources/', hosted);
 assert.deepEqual((await readdir(new URL('worksheets/', resources))).sort(), ['app.css', 'app.js', 'index.html']);
-if (community) assert.deepEqual(await readdir(resources), ['worksheets']);
+const hub = await readFile(new URL('index.html', resources), 'utf8');
+assert.ok(hub.includes('data-page="resources"') && !hub.includes('id="collections"'));
+if (community) assert.deepEqual((await readdir(resources)).sort(), ['index.html', 'worksheets']);
 if (!community) {
-  const html = await readFile(new URL('resources/index.html', hosted), 'utf8');
+  const html = await readFile(new URL('resources/coloring/index.html', hosted), 'utf8');
   const assembler = await readFile(new URL('resources/packet.js', hosted), 'utf8');
   assert.ok(assembler.includes('pdf-lib/LICENSE.md'));
   const catalog = JSON.parse(html.match(/id="collections">(.+?)<\/script>/)[1]);

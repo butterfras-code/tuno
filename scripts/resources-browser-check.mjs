@@ -23,14 +23,38 @@ try {
   };
   await visit('/');
   assert.equal(await page.locator('.story').count(), 4);
-  assert.equal(await page.locator('[href="/resources/"]').count(), community ? 0 : 2);
+  assert.equal(await page.locator('[href="/resources/"]').count(), 2);
   assert.ok(!requests.some(url => url.includes('/resources/')));
   assert.ok(!host.files.get('suite-sw.js').toString().includes('resources/'));
+  const links = ['notes', 'rhythm', 'staff'].map(type => '/resources/worksheets/?type=' + type);
+  if (!community) links.push('/resources/coloring/');
+  const targets = selector => page.locator(selector).evaluateAll(nodes => nodes.map(a => a.getAttribute('href')));
+  assert.deepEqual(await targets('.resource-shortcut'), links);
+  await page.locator('.resource-home').press('Enter');
+  await page.waitForURL('**/resources/');
+  assert.deepEqual(await targets('.resource-grid a'), links);
+  assert.ok(!requests.some(url => /packet\.js|worksheets\/app|\.pdf$/.test(url)));
+  for (const [index, href] of links.entries()) {
+    await page.locator('.resource-grid a').nth(index).press('Enter');
+    await page.waitForURL(new URL(href, host.url).href);
+    if (index < 3) await page.locator('#' + ['notes','rhythm','paper'][index]).waitFor();
+    else await page.locator('.sheet-card').first().waitFor();
+    await page.locator('header a[href="/resources/"]').click();
+    await page.waitForURL('**/resources/');
+  }
+  await page.locator('.arcade-back').click();
+  await page.locator('.resource-shortcut').nth(2).click();
+  await page.locator('#paper').waitFor();
+  await page.goBack();
+  await page.waitForURL(new URL('/', host.url).href);
+  await page.goForward();
+  await page.locator('#paper').waitFor();
+  await page.goBack();
   if (community) {
     assert.deepEqual([...host.files.keys()].filter(name => name.startsWith('resources/')).sort(),
-      ['resources/worksheets/app.css', 'resources/worksheets/app.js', 'resources/worksheets/index.html']);
+      ['resources/index.html', 'resources/worksheets/app.css', 'resources/worksheets/app.js', 'resources/worksheets/index.html']);
   } else {
-    await page.locator('.resource-card').press('Enter');
+    await page.locator('.resource-home').press('Enter');
     await page.waitForURL('**/resources/');
     await page.goBack();
     await page.waitForURL(new URL('/', host.url).href);
@@ -39,12 +63,13 @@ try {
       const themes = ['classroom', 'chromebook', 'phone', 'tablet'].includes(profile.id)
         ? ['sunny', 'under', 'wonderland', 'classic'] : ['sunny'];
       for (const theme of themes) {
-        for (const route of ['/', '/resources/']) {
+        for (const route of ['/', '/resources/', '/resources/coloring/']) {
           await visit(route + '?theme=' + theme);
-          const name = [profile.id, theme, route === '/' ? 'home' : 'resources'].join('-');
+          const name = [profile.id, theme, route === '/' ? 'home' : route === '/resources/' ? 'hub' : 'resources'].join('-');
           await page.evaluate(() => Promise.all([...document.images].filter(i => i.src && i.y < innerHeight).map(i => i.decode())));
           await page.screenshot({ path: output + '/' + name + '.png' });
-          if (route === '/resources/') {
+          if (route === '/') assert.equal(await page.locator('.resource-shortcuts').isVisible(), profile.viewport.width > 900);
+          if (route === '/resources/coloring/') {
             await page.locator('.select-sheet input').first().press('Space');
             const fit = await page.evaluate(() => {
               const main = document.querySelector('main');
@@ -70,7 +95,9 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => localStorage.getItem('tuno.theme.v1')), null);
     await page.locator('.arcade-back').click();
+    await page.locator('.resource-hero .arcade-back').click();
     await page.locator('footer [href="/resources/"]').click();
+    await page.locator('.resource-grid a[href="/resources/coloring/"]').click();
     await page.locator('.sheet-card').first().waitFor();
     const downloads = await page.locator('a[download]').all();
     assert.equal(await page.locator('.sheet-card').count(), 18);

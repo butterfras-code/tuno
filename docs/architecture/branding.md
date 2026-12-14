@@ -72,7 +72,9 @@ Live views subscribe to both preferences and replace only the illustration insid
 
 ## Teacher Resources
 
-The official [suite build](../../scripts/suite-build.mjs) embeds the printable catalog in the online-only `/resources/` entry and copies only the approved public files from `src/official/resources/coloring/`. Keep masters, private references and unused exports outside that directory. Community has no collection, route or links. The existing launcher artwork role supplies the sheet-carrying pose and a neutral music tile. Do not put print files in a service worker integrity map. The release check verifies the PDF hashes separately.
+The [suite build](../../scripts/suite-build.mjs) writes the Teacher Resources hub at `/resources/` for both editions. The [destination list](../../src/site/resources.ts) supplies the wide homepage shortcuts and hub cards. Link each worksheet mode by its [type parameter](../worksheets.md) and keep generator code in the worksheet bundle. Phones use one hub link. Normal anchors preserve browser navigation.
+
+The official build embeds the printable catalog in the online-only `/resources/coloring/` entry and copies only the approved public files from `src/official/resources/coloring/`. Keep masters, private references and unused exports outside that directory. Community omits the coloring route, its links, assets and PDF assembly module. The existing launcher artwork role supplies the sheet-carrying pose and a neutral music tile. Do not put print files in a service worker integrity map. The release check verifies the PDF hashes separately.
 
 Each collection has a stable ID and title, packet and ordered items. Each item's ID identifies the worksheet across exports. Its collection field identifies the illustration series within Coloring Pages. Keep descriptions in alt, searchable terms in tags, and paper, orientation and page count with the PDF. Add future interactive generators as separate views alongside the printable collections in [the destination](../../src/site/resources.ts). They own their settings and generated output. Only mount populated collections.
 

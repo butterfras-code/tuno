@@ -1,3 +1,5 @@
+import { community, names } from '../shared/brand/names.ts';
+import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { resourceArt } from '../official/site/scenes.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { getTheme, subscribeTheme } from '../shared/theme/state.ts';
@@ -36,14 +38,47 @@ function illustration() {
   return image;
 }
 
+const destinations = [
+  { badge: 'note-sheet', title: 'Note Worksheets', href: '/resources/worksheets/?type=notes',
+    description: 'Create note-reading worksheets with your choice of clefs, instruments and ranges.' },
+  { badge: 'rhythm-sheet', title: 'Rhythm Worksheets', href: '/resources/worksheets/?type=rhythm',
+    description: 'Generate rhythm-counting exercises with matching answer keys.' },
+  { badge: 'staff-sheet', title: 'Staff Paper', href: '/resources/worksheets/?type=staff',
+    description: 'Print blank music paper with the clefs and spacing you need.' },
+  ...(community ? [] : [{ badge: 'color-sheet', title: 'Coloring Pages', href: '/resources/coloring/',
+    description: `Color ${names.character} and his friends in musical adventures.` } as const]),
+] as const;
+
+function destinationLinks(compact: boolean) {
+  const nav = el('nav', compact ? 'resource-shortcuts' : 'launcher-cards resource-grid');
+  nav.ariaLabel = 'Classroom printables';
+  for (const { badge, title, description, href } of destinations) {
+    const card = link(href, '', compact ? 'resource-shortcut' : 'launcher-card');
+    card.append(createArcadeArtwork(badge), el(compact ? 'span' : 'h2', '', title));
+    if (!compact) card.append(el('p', '', description));
+    nav.append(card);
+  }
+  return nav;
+}
+
 export function resourceCard() {
-  const card = link('/resources/', '', 'resource-card');
+  const row = el('section', 'resource-card');
+  const home = link('/resources/', '', 'resource-home');
   const copy = el('div');
-  copy.append(el('h2', '', 'Teacher Resources'), el('p', '', 'Free printable activities for your classroom.'));
+  copy.append(el('h2', '', 'Teacher Resources'), el('span', 'browse', 'Browse all →'));
   const arrow = el('span', 'resource-chevron', '›');
   arrow.ariaHidden = 'true';
-  card.append(illustration(), copy, el('span', 'browse', 'Browse resources'), arrow);
-  return card;
+  home.append(illustration(), copy, arrow);
+  row.append(home, destinationLinks(true));
+  return row;
+}
+
+export function mountHub(main: HTMLElement) {
+  const hero = el('header', 'launcher-brand resource-hero');
+  hero.append(illustration(), el('h1', '', 'Teacher Resources'),
+    el('p', '', 'Printable activities for your classroom.'), link('/', '← Practice tools', 'arcade-back'));
+  main.append(hero, destinationLinks(false), createAppFooter());
+  mountLandscape(hero);
 }
 
 function download(url: string, label: string, name: string) {
@@ -180,7 +215,7 @@ function collectionView(collection: PrintableCollection) {
   const summary = el('header', 'collection-header');
   const copy = el('div');
   const count = collection.items.reduce((sum, item) => sum + item.pages, 0);
-  copy.append(el('h2', '', collection.title),
+  copy.append(el('h2', '', 'Choose your pages'),
     el('p', '', `${count} pages · ${collection.items[0]!.paper} · Black and white`));
   summary.append(illustration(), copy, download(base + collection.packet, 'Download all pages', collection.packet));
   const gallery = el('div', 'sheet-gallery');
@@ -246,9 +281,9 @@ function collectionView(collection: PrintableCollection) {
   return section;
 }
 
-export function mountResources(main: HTMLElement, collections: PrintableCollection[]) {
+export function mountColoring(main: HTMLElement, collections: PrintableCollection[]) {
   const heading = el('header', 'launcher-brand');
-  heading.append(link('/', '← Home', 'arcade-back'), el('h1', '', 'Teacher Resources'));
+  heading.append(link('/resources/', '← Teacher Resources', 'arcade-back'), el('h1', '', 'Coloring Pages'));
   main.append(heading, ...collections.map(collectionView), createAppFooter());
   mountLandscape(heading);
 }
