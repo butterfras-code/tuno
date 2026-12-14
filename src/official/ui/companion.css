@@ -1,13 +1,14 @@
 #expectant-tail{transform-origin:829px 870px;translate:-21px 0}
-.pitch-dog:is([data-pose=wag],[data-pose=happy],[data-pose=beg]) #expectant-tail{transform:rotate(-24deg)}
+.pitch-dog:is([data-pose=wag],[data-pose=happy],[data-pose=beg],[data-pose=catch]) #expectant-tail{transform:rotate(-18deg)}
 @media(prefers-reduced-motion:no-preference){
- .pitch-dog:is([data-pose=wag],[data-pose=happy],[data-pose=beg]) #expectant-tail{animation:tail-wag .22s ease-in-out 7 alternate}
+ .pitch-dog:is([data-pose=wag],[data-pose=happy],[data-pose=beg],[data-pose=catch]) #expectant-tail{animation:tail-wag 1.6s ease-in-out}
 }
-@keyframes tail-wag{from{transform:rotate(4deg)}to{transform:rotate(-44deg)}}
-#beat-nod{transform-box:fill-box;transform-origin:50% 77%}
+@keyframes tail-wag{0%,28%,55%,80%{transform:rotate(0deg)}14%,42%,68%{transform:rotate(-42deg)}91%{transform:rotate(-27deg)}100%{transform:rotate(-18deg)}}
+#beat-turn{transition:transform 145ms ease-out}
+#beat-turn,#beat-nod{transform-box:fill-box;transform-origin:50% 77%}
 #beat-dog #eyes{transform-box:fill-box;transform-origin:center}
-#beat-dog :is(#eyes,#eyes circle,#muzzle,#smile){transition:translate 140ms ease-out}
-.uno-looking #beat-nod{transform:translate(-22px,9px) rotate(5deg)}
+#beat-dog :is(#eyes,#brows,#eyes circle,#muzzle,#smile){transition:translate 140ms ease-out}
+.uno-looking #beat-turn{transform:translate(-22px,9px) rotate(5deg)}
 .uno-looking #beat-dog :is(#eyes,#brows){translate:-23px 1px}
 .uno-looking #beat-dog #eyes circle{translate:-10px var(--gaze-y)}
 .uno-looking #beat-dog :is(#muzzle,#smile){translate:-51px 0}
@@ -15,5 +16,6 @@
 .pulse-dog #ears{transform-origin:0 -155px}
 .pulse-dog > .classic-beat, html[data-theme=classic] #beat-dog { display:none }
 html[data-theme=classic] .pulse-dog > .classic-beat { display:block }
-.uno-looking .classic-beat [data-part=head] { transform-origin:160px 145px; rotate:8deg }
+.classic-beat [data-part=head] { transform-origin:160px 145px; transition:rotate 145ms ease-out }
+.uno-looking .classic-beat [data-part=head] { rotate:8deg }
 .uno-looking .classic-beat [data-part=eyes] { translate:-4px calc(var(--gaze-y) * .3) }

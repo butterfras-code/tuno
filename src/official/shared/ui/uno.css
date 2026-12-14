@@ -14,9 +14,10 @@
 .uno-tail { transform-origin: 185.625px 246.464px; transition: transform 200ms ease-out; }
 .uno-playing .uno-tail { transition: none; }
 .uno-animated[data-pose='wag'] .uno-tail,
+.notes-dog[data-pose='catch'] .uno-tail,
 .uno-animated[data-pose='beg'] .uno-tail,
-.uno-animated[data-pose='happy'] .uno-tail { animation: uno-wag 350ms ease-in-out infinite alternate; }
-@keyframes uno-wag { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+.uno-animated[data-pose='happy'] .uno-tail { animation: uno-wag 350ms ease-in-out 4 alternate; }
+@keyframes uno-wag { from { transform: rotate(0deg); } to { transform: rotate(-34deg); } }
 .uno-reward { position: absolute; width: 30%; height: auto; left: 35%; top: 45%; opacity: 0; pointer-events: none; transition: opacity 300ms ease-in-out; }
 .uno-animated[data-pose='catch'] .uno-reward { opacity: 1; transition: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -47,9 +48,9 @@
 .notes-dog .uno-tail { transform-origin:829px 870px; translate:-21px 0 }
 html[data-theme=classic] .notes-dog .notes-gesture { transform-origin:649px 572px }
 @media(prefers-reduced-motion:no-preference) {
-  .pitch-dog:is([data-pose=wag],[data-pose=beg],[data-pose=happy]) [data-part=tail] {
+  .pitch-dog:is([data-pose=wag],[data-pose=beg],[data-pose=happy],[data-pose=catch]) [data-part=tail] {
     transform-origin:194px 256px;
-    animation:classic-wag .23s ease-in-out 7 alternate;
+    animation:classic-wag .25s ease-in-out 6 alternate;
   }
 }
-@keyframes classic-wag { from { rotate:-9deg } to { rotate:25deg } }
+@keyframes classic-wag { from { rotate:0deg } to { rotate:25deg } }

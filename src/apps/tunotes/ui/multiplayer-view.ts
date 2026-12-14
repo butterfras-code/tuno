@@ -568,6 +568,7 @@ export function multiplayerView(store: NotesStore) {
       if (phase !== lane.phase) {
         lane.phase = phase; lane.inputSince = performance.now();
         lane.announcement.textContent = phase === 'playing' ? `${displayNames(players).get(lane.player.id)}: Go!` : phase === 'paused' ? 'Paused. Resume when ready.' : phase === 'finished' ? 'Finished.' : handoff ? lane.heading.textContent! : phase === 'ready' ? 'Ready when you are.' : '';
+        lane.dog.look(false);
         lane.dog.pose(phase === 'playing' ? lane.progress.pose : phase === 'finished' ? 'happy' : phase === 'paused' ? 'rest' : 'wag');
         lane.answers.reset();
       }
@@ -597,8 +598,12 @@ export function multiplayerView(store: NotesStore) {
       guestContexts.set(key,{ fingerprint:fingerprint(s.preset,s.adaptive,'challenge'), version:1, updated:Date.now(), notes:structuredClone(s.learning.notes) as Context['notes'], ...(s.adaptive ? {learning:s.savedLearning} : {}) });
     }
     const reward = lane.progress.update(s.correct,s.streak,s.attempts);
-    lane.dog.pose(reward.treat ? 'catch' : reward.pose);
-    lane.dog.look(reward.look,-8); if (reward.nod) lane.dog.nod();
+    lane.dog.look(reward.look,-8);
+    if (reward.treat) lane.dog.catch(lane.stats);
+    else {
+      lane.dog.pose(reward.pose);
+      if (reward.nod) lane.dog.nod();
+    }
     lane.answers.respond(s,reward,previousAnnouncement);
     renderRound();
   }

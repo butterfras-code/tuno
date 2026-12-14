@@ -182,7 +182,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   let progress = new NotesProgress();
   let renderedPrompt = '';
   let inputSince = 0;
-  let treatUntil = 0;
   let disposed = false, resumeAfterClass = false, classHold = false;
   const showModifier = () => answers.modifier(session && !play.hidden && session.state !== 'paused' && session.state !== 'finished' && arrows.size === 1
     ? arrows.has('ArrowUp') ? 1 : arrows.has('ArrowDown') ? -1 : 0 : undefined);
@@ -215,7 +214,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     closePreview(); answerNotice.clear(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     if (hadActive) resetInput(); else resetGestures();
     answers.paused(false); answers.lockForSetup(); answers.setSelectorDisabled(false); syncSetupInput();
-    presetsUI.companion.prepend(dog.node); play.insertBefore(staff,feedback); scene.node.hidden = true; node.classList.remove('challenge-active'); treatProgress.hidden = true; treatUntil = 0;
+    presetsUI.companion.prepend(dog.node); play.insertBefore(staff,feedback); scene.node.hidden = true; node.classList.remove('challenge-active'); treatProgress.hidden = true;
     node.dataset.screen = 'setup';
     setup.hidden = false; play.hidden = true; result.hidden = true; dog.pose('rest'); dog.look(false); if (!node.hidden) picker.focus();
   };
@@ -243,7 +242,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       answers.node.hidden = true; keyboardHelp.hidden = true; feedback.hidden = true; controls.hidden = true;
     }
     coaching.textContent = session.attempts ? recommendation(session.attempts,session.correct,session.learning.notes,session.misses) : 'Ready when you are. Try a note next time.';
-    if (performance.now() >= treatUntil) dog.pose(progress.treats ? 'happy' : 'rest'); dog.look(false);
+    dog.pose(progress.treats ? 'happy' : 'rest'); dog.look(false);
     if (!(session instanceof Challenge)) resultHeading.focus();
   };
   const pause = button('Pause', () => {
@@ -324,7 +323,13 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     showModifier();
     continueButton.hidden = !(session.selfPaced && session.state === 'feedback');
     answers.paused(paused);
-    if (paused) { dog.look(false); }
+    if (!isChallenge && presentedState !== session.state) {
+      if (paused || presentedState === 'paused') {
+        dog.look(false);
+        dog.pose(paused ? 'rest' : progress.pose);
+      }
+      presentedState = session.state;
+    }
   };
   const persistOutcome = () => {
     if (!session) return;
@@ -345,10 +350,12 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     persistOutcome();
     const reward = progress.update(session.correct, session.streak, session.attempts);
     dog.look(reward.look, -8);
-    if (reward.treat || performance.now() >= treatUntil) dog.pose(reward.treat ? 'catch' : reward.pose);
-    if (reward.nod) dog.nod();
+    if (reward.treat) dog.catch(session instanceof Challenge ? scene.treat : counts);
+    else {
+      dog.pose(reward.pose);
+      if (reward.nod) dog.nod();
+    }
     treatProgress.textContent = `${progress.remaining} to a treat`;
-    if (reward.treat) { dog.catch(session instanceof Challenge ? scene.treat : counts); treatUntil = performance.now() + 450; }
     answers.respond(session, reward, previousAnnouncement);
     if (session.state === 'finished') finish(); else render();
   };
@@ -401,7 +408,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
       store.beginRound(session, profileId);
       session.preview = exposure;
-      progress = new NotesProgress(rules ? store.challengeBenchmark(preset,useAdaptive,rules) : store.benchmark(preset,useAdaptive)); resetGestures(); treatUntil = 0;
+      progress = new NotesProgress(rules ? store.challengeBenchmark(preset,useAdaptive,rules) : store.benchmark(preset,useAdaptive)); resetGestures();
       node.classList.toggle('challenge-active', Boolean(rules));
       if (rules) { scene.notation.append(staff); scene.dogSlot.prepend(dog.node); }
       else { play.insertBefore(staff,feedback); dogHome.prepend(dog.node); }
@@ -507,7 +514,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     scheduledClick = scheduleClick(audio,{time:audio.currentTime + Math.max(0,target-now)/1000,beat,part:0,downbeat:beat===0},{accent:true,clickVolume:45,clickSound:'wood'});
   };
   const timer = setInterval(() => {
-    if (treatUntil && performance.now() >= treatUntil) { dog.pose(session?.state === 'finished' && progress.treats ? 'happy' : progress.pose); treatUntil = 0; }
     if (session?.state === 'finished') finish();
     if (!session || session.state === 'finished' || session.state === 'paused') return;
     if (session.auto) { tickAuto(session); return; }

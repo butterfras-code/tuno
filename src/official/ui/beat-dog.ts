@@ -19,7 +19,11 @@ export function beatDog(){
  const head=dog.querySelector('#head')!;
  const pivot=document.createElementNS("http://www.w3.org/2000/svg",'g');
  pivot.id='beat-nod';
- head.replaceWith(pivot);pivot.append(head);
+ // Drag and tap can overlap. Keep the turn outside the tap pivot so
+ // releasing a drag never replaces an in-progress dip.
+ const turn=document.createElementNS('http://www.w3.org/2000/svg','g');
+ turn.id='beat-turn';
+ head.replaceWith(turn);turn.append(pivot);pivot.append(head);
  const node=document.createElement('div');
  node.className='uno uno-animated pulse-dog';
  node.setAttribute('aria-hidden','true');
@@ -42,30 +46,40 @@ export function beatDog(){
    for(const animation of pats.splice(0)) animation.cancel();
  }
  function dip(){
-   stopPat();
    if(reduced.matches)return;
+   // Sample only on contact. A second tap may land mid-rebound.
+   const tilt=getComputedStyle(pivot).transform;
+   const lids=getComputedStyle(eyes).scale;
+   const muzzle=getComputedStyle(snout[0]!).translate;
+   const glance=getComputedStyle(gaze[0]!).translate;
+   const classicDip=getComputedStyle(face).translate;
+   const classicScale=getComputedStyle(face).scale;
+   const classicGaze=getComputedStyle(gazeGroup).translate;
+   stopPat();
    const pat=(part:SVGElement,frames:Keyframe[],duration:number)=>{
      pats.push(part.animate(frames,{duration,easing:'ease-in-out'}));
    };
-   if(getTheme()==='classic'){
-     pat(face,[{translate:'0 0'},{translate:'0 11px',offset:.4},{translate:'0 0'}],280);
-     pat(gazeGroup,[{translate:'0 0'},{translate:'4px 3px',offset:.32},{translate:'0 0'}],260);
-     return;
-   }
+   // Both drawings share the tap phase, even across a live appearance change.
+   pat(face,[
+     {translate:classicDip,scale:classicScale},
+     {translate:'0 10px',scale:'1.035',offset:.4},
+     {translate:'0 0',scale:'1'}
+   ],280);
+   pat(gazeGroup,[{translate:classicGaze},{translate:'3px 2px',offset:.32},{}],260);
    // Move toward the hand in perspective without flattening the skull.
    // The muzzle travels a little farther as the head tips down.
    pat(pivot,[
-     {transform:'none'},
+     {transform:tilt},
      {transform:'translateY(38px) scale(1.055)',offset:.34},
      {transform:'translateY(35px) scale(1.052)',offset:.49},
      {transform:'none'}
    ],280);
    for(const part of snout)pat(part,[
-     {translate:'0 0'},{translate:'0 9px',offset:.43},{translate:'0 0'}
+     {translate:muzzle},{translate:'0 9px',offset:.43},{}
    ],280);
    // A quick glance away precedes the dip. The eyelids soften as the hand lands.
-   pat(eyes,[{scale:'1 1'},{scale:'1 .76',offset:.42},{scale:'1 1'}],240);
-   for(const dot of gaze)pat(dot,[{translate:'0 0'},{translate:'7px 6px',offset:.32},{translate:'0 0'}],260);
+   pat(eyes,[{scale:lids},{scale:'1 .76',offset:.42},{scale:'1 1'}],240);
+   for(const dot of gaze)pat(dot,[{translate:glance},{translate:'7px 6px',offset:.32},{}],260);
  }
  function reset(){
    stopPat();
@@ -83,7 +97,6 @@ export function beatDog(){
  return {
    node,nod:dip,
    look(active:boolean,angle=0){
-     stopPat();
      node.classList.toggle('uno-looking',active&&!reduced.matches);
      // Tempo drags only change the vertical gaze, never the neck position.
      if(active)node.style.setProperty('--gaze-y',(-angle*.32)+'px');

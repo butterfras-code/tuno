@@ -24,6 +24,8 @@ The query selects the initial scene for that page without saving it. Use **Appea
 
 ## tUno Classic
 
+See [companion motion](companion-motion.md) for interruption, reward timing, live appearance changes and the two drawing conventions.
+
 Keep Classic flat and warm. The launcher pairs mint, peach, lavender and butter yellow with a single link per card. The practice tools use quiet cream surfaces and dark notation on warm paper. Classic skips landscape painting. The same components, classroom actions, input handlers and musical clocks serve all four appearances.
 
 Edit the [Classic SVGs](../../src/official/assets/character/classic/) directly. Keep the 320-unit stage, part IDs and pivot metadata. Uno has a strong chest, long front legs, compact haunches, folded ears and a tapered muzzle. He listens to the fork, reaches for a note, drums and grips a controller. Keep both paws connected to the props. The [pose adapter](../../src/official/shared/ui/classic-pose.ts) places the mouth at the existing score reward anchor and moves the front legs with the shared lift. The drummer uses mirrored wrist pivots at (89,184). The beat dog bends the tail from (194,256), reaching its low point on each scheduled beat.

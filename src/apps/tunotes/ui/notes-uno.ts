@@ -8,8 +8,8 @@ import resting from '../../../official/assets/character/uno-resting.svg';
 
 let sequence = 0;
 
-/** A note reward lasts 450ms. Use the settled catch drawing and fly the
- * treat from the score independently of the tuner's longer pitch sequence. */
+const rewardMs = 450;
+
 export function animatedUno() {
   const dog = poseDog('notes-' + sequence++ + '-');
   const { node, head, tail } = dog;
@@ -23,12 +23,16 @@ export function animatedUno() {
   gesture.append(...head.children);
   head.append(gesture);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const jaw = head.querySelector<SVGGElement>('.treat')!;
-  const treat = jaw.querySelector('g')!;
   let nod: Animation | undefined;
-  let flight: Animation | undefined;
-  function cancel() { nod?.cancel(); flight?.cancel(); }
-  reduced.addEventListener('change', cancel);
+  let recovery: ReturnType<typeof setTimeout> | undefined;
+  const stopNod = () => nod?.cancel();
+  reduced.addEventListener('change', stopNod);
+  function pose(value: UnoPose) {
+    clearTimeout(recovery);
+    recovery = undefined;
+    // Preview supplies its own toy. It measures the raised muzzle after beg.
+    dog.pose(value, false, value === 'catch' ? { duration: 750 } : undefined);
+  }
   return {
     node, gesture,
     mouth() {
@@ -36,37 +40,26 @@ export function animatedUno() {
       const matrix = gesture.getScreenCTM();
       return matrix && new DOMPoint(649,585).matrixTransform(matrix);
     },
-    pose(value: UnoPose) {
-      if (value !== 'catch') flight?.cancel();
-      dog.pose(value, value === 'catch' || value === 'rest');
-    },
+    pose,
     look(holding: boolean, angle = 0) {
       gesture.style.rotate = holding ? angle + 'deg' : '';
       node.classList.toggle('uno-looking', holding);
     },
     nod() {
-      nod?.cancel();
-      if (!reduced.matches) nod = gesture.animate(
-        [{rotate:'0deg'}, {rotate:'-9deg', offset:.35}, {rotate:'0deg'}],
-        {duration:260, easing:'ease-out'});
+      if (reduced.matches || nod?.playState === 'running' || recovery !== undefined) return;
+      nod = gesture.animate(
+        [{transform:'rotate(0deg)'}, {transform:'rotate(-7deg)', offset:.38}, {transform:'rotate(0deg)'}],
+        {duration:260, easing:'ease-in-out'});
     },
     catch(marker: HTMLElement) {
-      flight?.cancel();
-      if (reduced.matches || !node.checkVisibility()) return;
-      const matrix = jaw.getScreenCTM();
-      if (!matrix) return;
-      const start = marker.getBoundingClientRect();
-      const point = new DOMPoint(start.left + start.width/2, start.top + start.height/2).matrixTransform(matrix.inverse());
-      // Animate inside the rotated muzzle so the bone lands in the jaw.
-      const x = point.x - 649, y = point.y - 577;
-      flight = treat.animate([
-        {translate:x+'px '+y+'px'}, {translate:x/2+'px '+(Math.min(y,0)-100)+'px'},
-        {translate:'0px 0px'},
-      ], {duration:450, easing:'ease-in-out'});
+      clearTimeout(recovery);
+      dog.pose('catch', false, { marker, duration: rewardMs });
+      recovery = setTimeout(() => pose('happy'), rewardMs);
     },
     dispose() {
-      cancel();
-      reduced.removeEventListener('change', cancel);
+      clearTimeout(recovery);
+      stopNod();
+      reduced.removeEventListener('change', stopNod);
       unsubscribe();
       dog.dispose();
     },
