@@ -53,8 +53,9 @@ export function mountLandscape(header: HTMLElement) {
       sky.width = sky.height = 0;
       return;
     }
-    if (landing) { lastPaint = ''; uno.src = {sunny,under,wonderland}[theme]; }
-    if (landing && theme === 'sunny' && !trooper.src) trooper.src = trooperPose;
+    const showDogs = landing && !header.classList.contains('resource-hero');
+    if (showDogs) { lastPaint = ''; uno.src = {sunny,under,wonderland}[theme]; }
+    if (showDogs && theme === 'sunny' && !trooper.src) trooper.src = trooperPose;
     paint();
   };
   const observer = new ResizeObserver(paint);
