@@ -183,7 +183,7 @@ html[data-theme=wonderland] .answer-input .answer-unavailable .answer-bone path 
 
 /* Reserve room beside the title without reducing staff or answer height. */
 #home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom,.previewing):has(.change-buddy) > .practice-companion{
- display:block;position:absolute;left:calc(50% - 94px);top:0;width:56px;height:52px;margin:0
+ display:block;position:absolute;left:calc(50% - 94px);right:auto;top:0;width:56px;height:52px;margin:0
 }
 #home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom) .practice-companion .uno{width:52px;height:52px}
 #home .play-stage--short .practice-companion .change-buddy{top:0;right:-31px}

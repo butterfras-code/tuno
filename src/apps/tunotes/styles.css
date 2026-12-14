@@ -841,6 +841,13 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 #home .play-stage--short .answer-rows { display: block; }
 #home .play-stage--short .answer-key-hints { display: none; }
 #home .play-stage--short .practice-play > .control-row { grid-column: 1 / -1; grid-row: 4; }
+/* A wrapped score changes the staff row's center. Keep the keys centered in
+   their own column, with pause feedback in the space vacated by the staff. */
+#home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom) .practice-play:has(> .note-entry[data-input-method='names']) {
+  & > .note-entry { grid-row: 1 / -1; }
+  & > .control-row { grid-column: 1; }
+  & > .staff-panel[hidden] + .feedback { grid-area: 3 / 1; align-self: center; }
+}
 #home .play-stage--short .challenge-scene { grid-column: 1; grid-row: 1 / 4; min-height: 0; }
 #home .play-stage--short .challenge-scene:is([data-phase='ready'],[data-phase='countdown'],[data-phase='paused']) .challenge-dog { top: 70px; width: 75px; }
 /* The intro fills the regular activity panel without expanding the page. */

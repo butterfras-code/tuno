@@ -115,8 +115,25 @@ try {
       const lanes=page.locator('.multiplayer-panel');
       if(await lanes.count()) {
         for(const lane of await lanes.all()) {await lane.locator('.answer-natural').first().click();assert.match(await lane.locator('.muted').first().textContent(),/1 attempts/);}
+      } else if (mode === 'Practice' && width === 844 && height === 390) {
+        // A 100% score can wrap in Firefox. Exercise it on every run, regardless of the prompt.
+        const transform = await page.locator('.practice-play .staff .notehead').first().getAttribute('transform');
+        const y = Number(/translate\([^ ]+ ([^)]+)\)/.exec(transform)[1]);
+        const letter = 'EFGABCDEF'[(140 - y) / 10]; // E4 through F5 on the default treble staff
+        await page.locator('.answer-natural:visible').filter({hasText:new RegExp('^'+letter+'$')}).first().click();
+        assert.match(await page.locator('#practice-counts').textContent(), /1 correct \/ 1 attempts · Accuracy 100%/);
       } else {await page.locator('.answer-natural:visible').first().click();}
       await check(page,`${label} feedback`);
+      if (mode === 'Practice' && width === 844 && height === 390) {
+        // Below 760px the phone companion rule must not pull the buddy over the input tabs.
+        await page.setViewportSize({width:740,height:360});
+        await check(page,'740×360 Practice feedback');
+        const buddy = await page.locator('.practice-companion .change-buddy').boundingBox();
+        const input = await page.locator('.practice-play .note-entry').boundingBox();
+        assert.ok(buddy.x + buddy.width <= input.x,'Buddy stays in the staff column');
+        await page.setViewportSize({width,height});
+        await check(page,`${label} restored`);
+      }
       await button(page,'Pause').click();await check(page,`${label} paused`);
       await button(page,'Resume').click();await check(page,`${label} resumed`);
       if (width===1920 && await button(page,'Enter fullscreen').isVisible()) {
