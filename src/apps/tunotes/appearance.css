@@ -75,7 +75,6 @@ body:has(>.landscape) .notes-home:has(>.notes-workspace):not(.is-playing) { padd
   .notes-home .suite-header .brand { background:var(--color-surface); padding:6px; border-radius:14px }
   .notes-home .suite-header .wordmark { font-size:clamp(24px,8vw,32px); overflow-wrap:anywhere }
   .notes-home .suite-header .tagline { display:none }
-  .notes-home:not(.is-playing) .suite-header .area-navigation { width:auto; justify-self:end; grid-template-columns:1fr }
   .notes-home .suite-header .area-link { min-height:32px; font-size:12px; padding:3px 8px }
 }
 .notes-home .notes-workspace,.range-picker-dialog {

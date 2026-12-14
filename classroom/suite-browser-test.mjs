@@ -406,7 +406,7 @@ try {
   await button(late, 'Choose range').click();
   await late.getByRole('heading', { name: 'Violin presets' }).waitFor();
   await button(teacher, 'Eyes up').click();
-  await teacher.getByRole('link', { name: 'Home', exact: true }).first().click();
+  await teacher.getByRole('link', { name: 'tUno home', exact: true }).first().click();
   await teacher.getByRole('link', { name: /Uno234.*Counting Practice/ }).click();
   await button(teacher, 'Start round with class').click();
   await teacher.getByText('0 of 3 submitted', { exact: true }).waitFor();

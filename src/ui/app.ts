@@ -5,6 +5,7 @@ import { mountLandscape } from '../official/site/landscape.ts';
 import './practice-art.css';
 import { shareControl } from '../shared/sharing/share-control.ts';
 import { captureTools, toolAdapter } from '../practice/sharing.ts';
+import { addActivityShare } from '../shared/ui/shell.ts';
 import { createAppHeader } from '../shared/ui/app-header.ts';
 import { toolPaths } from '../shared/ui/tuno-routes.ts';
 import classicTap from '../official/assets/character/classic/tap.svg';
@@ -74,7 +75,8 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   stopAllButton.replaceChildren(stopAllIcon, el('span', 'stop-all-label', 'Stop all audio'));
   stopAllButton.hidden = true;
   const panelHeader = el('div', 'practice-navigation');
-  panelHeader.append(navigation, stopAllButton, shareControl(toolAdapter,() => captureTools(store)));
+  panelHeader.append(navigation, stopAllButton);
+  addActivityShare(header, shareControl(toolAdapter,() => captureTools(store)));
   main.append(panelHeader, createTuner(store, audio), createTone(store, audio), createMetronome(store, audio));
   const tools = el('aside', 'tool-strip');
   tools.setAttribute('aria-label', 'Practice tools');

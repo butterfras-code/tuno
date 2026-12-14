@@ -25,6 +25,7 @@ try {
     scenes.add(await page.locator('.launcher-card img').first().getAttribute('src'));
   }
   assert.equal(scenes.size, community ? 1 : 4);
+  await page.getByRole('button', {name:'More',exact:true}).click();
   await page.getByRole('button', { name: 'About', exact: true }).click();
   const source = await page.getByRole('link', { name: 'Source code for this version' }).getAttribute('href');
   if (community) assert.match(source, /^\/source(?:-[a-f0-9]{40})?\.zip$/);

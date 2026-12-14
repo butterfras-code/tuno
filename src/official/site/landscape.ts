@@ -26,7 +26,9 @@ export function mountLandscape(header: HTMLElement) {
   const paint = () => {
     if (getTheme() === 'classic') return;
     const w = sky.clientWidth, total = sky.clientHeight;
-    const edge = Math.ceil(header.getBoundingClientRect().bottom + (scrollArea?.scrollTop ?? 0) - sky.getBoundingClientRect().top);
+    // A teacher can switch to live results while the launcher's hero is hidden.
+    const guide = header.closest('[hidden]') ? document.querySelector('.suite-toolbar') ?? header : header;
+    const edge = Math.ceil(guide.getBoundingClientRect().bottom + (scrollArea?.scrollTop ?? 0) - sky.getBoundingClientRect().top);
     if (!w || !total || edge <= 0) return;
     // In practice the scenery recedes behind the instrument panel, leaving
     // the header controls at their usual height on a short screen.

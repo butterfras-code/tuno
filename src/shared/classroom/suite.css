@@ -693,7 +693,7 @@ body .student-lobby { min-height:min(70dvh, 680px) }
   .teacher-mode .suite-toolbar .teacher-context { font-size:12px; gap:2px 8px }
   .teacher-mode .suite-toolbar .teacher-browse-hint { display:none }
   body.teacher-mode .suite-toolbar { padding:2px; font-size:13px }
-  .suite-toolbar .shell-bar .suite-menu > summary { font-size:0; min-width:44px; padding:4px }
+  html body.teacher-mode .suite-toolbar .shell-bar .suite-menu > summary { font-size:0; min-width:44px; padding:4px }
   .suite-toolbar .shell-bar .suite-menu > summary::before { content:'Room'; font-size:13px }
   html body .shell-bar .teacher-primary > button.control { max-width:100px; white-space:normal }
   .class-student-bar .student-room { max-width:40vw; font-size:12px }
@@ -716,3 +716,32 @@ body.teacher-mode:has(.double-whole) .double-whole { --board-width:clamp(175px,c
 @media(max-height:450px) {
   body.teacher-mode:has(.double-whole) .double-whole { --board-width:clamp(165px,calc(100svh - 220px),300px) }
 }
+body.teacher-mode .suite-toolbar,body .class-student-bar {
+  background:transparent; border:none; box-shadow:none; padding:0;
+}
+body.teacher-mode .suite-toolbar > .shell-bar { flex:none }
+body:has(.class-student-bar) .class-room > h1:first-child {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+body.teacher-mode .suite-toolbar > .teacher-joined,
+body.teacher-mode .suite-toolbar > .teacher-context {
+  background:var(--color-surface); color:var(--color-ink); border-radius:12px; padding:4px 8px;
+}
+body.teacher-mode .suite-toolbar > button[aria-pressed] {
+  background:var(--color-accent); color:var(--color-on-accent);
+}
+/* Lobby copy sits on the landscape. Keep the invitation as the main touch target. */
+.student-lobby > header h1 {
+  color:var(--shell-logo); text-shadow:0 1px 3px var(--shell-outline);
+  -webkit-text-stroke:4px var(--shell-outline); paint-order:stroke fill;
+}
+.student-lobby > header p,.student-lobby > footer {
+  width:fit-content; margin-inline:auto; padding:4px 12px; border-radius:16px;
+  color:var(--color-ink); background:var(--color-surface); -webkit-text-stroke:0; text-shadow:none;
+}
+.student-lobby > header p { margin-top:6px }
+.teacher-mode .class-round-results,.teacher-mode .suite-toolbar > .class-link {
+  background:var(--color-surface); border-radius:var(--radius-surface);
+}
+.teacher-mode .suite-toolbar > .class-link { padding:6px 10px }
+.teacher-mode .suite-menu-body .practice-utilities .help-symbol::after { content:' Rhythm help' }

@@ -9,9 +9,13 @@ async function checkFooter(page, appName, width) {
   for (const rect of await nav.locator('button:visible, a:visible').evaluateAll(nodes => nodes.map(node => {
     const r = node.getBoundingClientRect(); return { x: r.x, right: r.right, height: r.height };
   }))) assert.ok(rect.x >= 0 && rect.right <= width && rect.height >= 44, 'Footer target clipped or too small');
+  const more = nav.getByRole('button',{ name:'More' });
+  await more.click();
   assert.equal(await nav.getByRole('link', { name: 'Feedback/Suggestions?' }).getAttribute('href'), 'mailto:feedback@tuno.cc');
   for (const [name, title] of [['About', `About ${appName}`], ['Uno', 'Meet Uno'], ['Accessibility', 'Accessibility'], ['Tech help', 'Tech tips'], ['Privacy', 'Your privacy'], ['Install', `Install ${appName}`]]) {
     const trigger = nav.getByRole('button', { name, exact: true });
+    if (['Tech help', 'Accessibility'].includes(name) && await page.locator('.footer-more').isVisible()) await page.keyboard.press('Escape');
+    if (!await trigger.isVisible()) await more.click();
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: title, exact: true });
     await dialog.waitFor();
@@ -55,7 +59,7 @@ try {
   const manifest = await installed.evaluate(async () => (await fetch('/rhythm/manifest.webmanifest')).json());
   assert.equal(manifest.id, './');
   assert.equal(manifest.scope, './');
-  await installed.getByRole('link', { name: 'Home', exact: true }).click();
+  await installed.getByRole('link', { name: 'tUno home', exact: true }).click();
   await installed.locator('.launcher-card').first().waitFor();
   await fresh.close();
   const context = await browser.newContext({ hasTouch: true });
@@ -78,14 +82,14 @@ try {
       await page.locator(`.launcher-card[href="${path}"]`).tap();
       await page.waitForURL(origin + path);
       assert.equal(new URL(page.url()).pathname, path);
-      await page.getByRole('link', { name: 'Home', exact: true }).click();
+      await page.getByRole('link', { name: 'tUno home', exact: true }).click();
       assert.equal(new URL(page.url()).pathname, '/');
     }
     for (const [path, title, subtitle] of routes) {
       await page.goto(origin + path); await page.reload();
       assert.equal(await page.locator('h1').textContent(), title);
       assert.equal(await page.locator('.suite-header .tagline').textContent(), subtitle);
-      assert.equal(await page.locator('.suite-header .tagline').isVisible(), await page.locator('.shell-bar').evaluate(bar => bar.clientWidth - 8 > 700), path + ' compact header tagline');
+      assert.equal(await page.locator('.suite-header .tagline').isVisible(), false, path + ' compact header tagline');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path + ' overflows');
       const otherAreas = {
         tUno: [['tuNotes', '/notes/'], ['Uno234', '/rhythm/']],
@@ -118,7 +122,8 @@ try {
         assert.ok(box.x >= 0 && box.right <= width && box.height >= 40, path + ' navigation clipped');
       }
       await checkFooter(page, title, width);
-      await page.getByRole('link', { name: 'Home', exact: true }).click();
+      if (await page.locator('.footer-more').isVisible()) await page.keyboard.press('Escape');
+      await page.getByRole('link', { name: 'tUno home', exact: true }).click();
       assert.equal(new URL(page.url()).pathname, '/');
     }
     await page.goto(origin);
@@ -140,7 +145,7 @@ try {
   // Leaving the app stops live playback, including when restored from history.
   await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
   await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().waitFor();
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'tUno home', exact: true }).click();
   await page.goBack();
   await page.getByRole('button', { name: 'Start metronome', exact: true }).first().waitFor();
   // Keyboard links and old rhythm links retain their query/hash state.
@@ -168,19 +173,19 @@ try {
   // Prepare each independent app, then test aliases and Tools with networking off.
   for (const path of ['/tune/', '/notes/', '/tone/', '/tempo/']) {
     await page.goto(origin + path);
-    await page.getByText('Offline ready', { exact: true }).waitFor();
+    await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   }
   console.log('Checking offline route entry and Tools');
   await context.setOffline(true); host.setAvailable(false);
   for (const path of ['/tone/', '/tempo/', '/tune/', '/notes/', '/rhythm/']) {
     await page.goto(origin + path); await page.reload();
-    if (path !== '/rhythm/') await page.getByText('Offline ready', { exact: true }).waitFor();
+    if (path !== '/rhythm/') await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
     else assert.equal(await page.locator('h1').textContent(), 'Uno234');
     if (path === '/tempo/') {
       await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
       await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().waitFor();
     }
-    await page.getByRole('link', { name: 'Home', exact: true }).click();
+    await page.getByRole('link', { name: 'tUno home', exact: true }).click();
     await page.locator('.launcher-card').first().waitFor();
     assert.equal(await page.locator('a.launcher-card').count(), 4);
     assert.equal(await page.locator('.launcher-card').nth(3).getAttribute('href'), '/arcade/');
@@ -220,7 +225,7 @@ try {
   await page.getByRole('heading', { name: 'Mutt Merge', exact: true }).waitFor();
   await page.getByRole('button', { name: 'New Game', exact: true }).waitFor();
   await page.goBack();
-  await page.getByRole('link', {name:'Home'}).click();
+  await page.getByRole('link', {name:'tUno home'}).click();
   assert.equal(new URL(page.url()).pathname, '/');
   assert.deepEqual(errors, []);
   await context.close();

@@ -2,7 +2,7 @@ import { names as brandNames } from '../brand/names.ts';
 import { connectNotesStore } from '../../apps/tunotes/persistence/session.ts';
 import { personalRange } from '../../apps/tunotes/persistence/class-range.ts';
 import { addSeatRemoval, responseStatus, teacherRosterFilters } from './teacher-roster.ts';
-import { shellBar, shortenEntry } from '../ui/shell.ts';
+import { shellBar, classMenu } from '../ui/shell.ts';
 import { createAppFooter } from '../ui/app-footer.ts';
 import { projectorDemoUrl } from './projector-demo.ts';
 import type { RelaySettings } from '../../apps/tunotes/arcade-sharing.ts';
@@ -71,9 +71,14 @@ export function classEntry(startExercise?: () => Promise<void>) {
     dialog.showModal();
     input.focus();
   };
-  row.append(start, button('Join class', open), status, dialog);
+  const join = button('Join class', open);
+  row.append(start, join, status, dialog);
+  dialog.addEventListener('close', () => {
+    const trigger = row.querySelector<HTMLButtonElement>('.shell-class');
+    if (trigger && !trigger.hidden) trigger.focus();
+  });
   if (location.pathname.replace(/\/$/, '') === '/join') queueMicrotask(open);
-  return shortenEntry(row);
+  return classMenu(row);
 }
 function qr(url: string, width = 224) {
   const image = el('img', 'class-qr');
@@ -357,8 +362,8 @@ function teacherToolbar(
   liveActions = livePrimary;
   const title = el('strong', 'shell-title');
   const bar = shellBar(title, primary, 'teacher');
-  bar.insertBefore(menu, primary);
-  bar.append(livePrimary);
+  primary.before(menu);
+  primary.after(livePrimary);
   const live = button('Live class', () => choose(true));
   const prepare = button('Change exercise', () => {
     if (onLive && room.state?.exercise) {
@@ -443,6 +448,7 @@ function teacherToolbar(
     livePrimary.hidden = !show;
     title.textContent = show ? (mode && mode.mode !== 'lobby' ? classActivities[mode.mode].name : 'Lobby') :
       document.querySelector('.suite-header h1, .launcher-brand h1, .worksheet-app h1')?.textContent ?? brandNames.tuno;
+    title.classList.toggle('shell-repeated', (!show && !params.has('game')) || title.textContent === bar.querySelector('[aria-current]')?.textContent);
     if (rhythmStyle) rhythmStyle.disabled = !show;
     if (show && !pendingLaunch && !onLive && room.state?.classMode?.mode === 'rhythm' && !rhythmHost.firstChild && !mountingRhythm) {
       mountingRhythm = true;
@@ -686,9 +692,11 @@ function teacherToolbar(
   function syncShell() {
     const footer = app.querySelector('.suite-footer');
     if (footer) app.after(footer);
+    const share = app.querySelector('.suite-header > .activity-share');
+    if (share) menuBody.insertBefore(share, danger);
+    const utilities = app.querySelector('.suite-header > .practice-utilities');
+    if (utilities) menuBody.insertBefore(utilities, danger);
     if (params.has('game')) {
-      const share = app.querySelector('.suite-header > .activity-share');
-      if (share) menuBody.insertBefore(share, danger);
       menuBody.insertBefore(projector, danger);
       menuBody.insertBefore(context, danger);
     }
@@ -804,6 +812,8 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
         const root = document.querySelector('#app, main')!;
         if (!root.querySelector('.suite-footer')) root.append(createAppFooter());
         teacher?.syncShell();
+        const guide = teacher?.toolbar ?? studentBar;
+        if (guide && !document.querySelector('canvas.landscape')) mountLandscape(guide);
       });
     }
   };
@@ -1022,5 +1032,6 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       document.body.prepend(studentBar);
     }
     root.replaceChildren(panel, createAppFooter());
+    if (studentBar && !document.querySelector('canvas.landscape')) mountLandscape(studentBar);
   });
 }

@@ -56,7 +56,6 @@ dialog.appearance-picker::backdrop{background:#081b18aa}
 .appearance-picker label{min-height:44px;font-size:14px;cursor:pointer}
 .appearance-picker label input{width:20px;height:20px;accent-color:var(--color-accent)}
 .appearance-picker p{font:14px/1.4 var(--font-body);color:var(--color-muted);margin:3px 0}
-html[data-theme=under] .area-link img{background:#e5efe9;border-radius:10px}
 /* Keep focus inside the button face, clear of the lights and plaid. */
 html[data-theme=wonderland] :is(#app,#home,#editor) .suite-header :is(a,button):focus-visible,
 html[data-theme=wonderland] :is(.launcher-heading-row,.launcher-brand) :is(a,button):focus-visible {

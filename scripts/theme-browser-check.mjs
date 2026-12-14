@@ -135,11 +135,14 @@ try {
         if(route!=='/'&&route!=='/arcade/'){
           const maxHeight=practice ? (profile.viewport.height<=800 ? 86 : 110) : 80;
           assert(await p.locator('.suite-header').evaluate((n,limit)=>n.getBoundingClientRect().height<=limit,maxHeight),tag+' header');
+          await p.getByRole('button', {name:'More',exact:true}).click();
           await p.locator('footer').getByRole('button',{name:'About',exact:true}).click();
           assert(await p.getByRole('dialog').evaluate(el=>{
             const r=el.getBoundingClientRect();
             return r.x>=-1&&r.right<=innerWidth+1&&r.y>=-1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;
           }),tag+' About dialog');
+          await p.keyboard.press('Escape');
+          await p.locator('.footer-more:popover-open').waitFor();
           await p.keyboard.press('Escape');
           await p.evaluate(()=>window.scrollTo(0,0));
         }

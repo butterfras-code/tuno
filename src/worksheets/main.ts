@@ -170,8 +170,9 @@ window.addEventListener('popstate',()=>{
   const next = readRoute();
   if (next !== type) activate(next);
 });
-document.querySelector('form')!.onsubmit=e=>e.preventDefault();
-document.querySelector('form')!.oninput=e=>{
+const options = document.querySelector<HTMLFormElement>('#options')!;
+options.onsubmit=e=>e.preventDefault();
+options.oninput=e=>{
   const target=e.target as HTMLElement;
   if (target.id==='heading') {
     headings[type]=value('heading');

@@ -28,7 +28,15 @@ export function createInformationControls(app: AppIdentity = tuno) {
     dialog.append(heading, ...content, actions);
     dialogs.push(dialog);
     return (label: string) => {
-      const trigger = button(label, () => dialog.showModal());
+      const trigger = button(label, () => {
+        // showModal dismisses an unrelated popover. Restore its keyboard path on close.
+        if (panel.contains(trigger)) dialog.addEventListener('close', () => {
+          if (!panel.isConnected) return;
+          panel.showPopover({ source: more });
+          trigger.focus();
+        }, { once: true });
+        dialog.showModal();
+      });
       trigger.setAttribute('aria-haspopup', 'dialog');
       trigger.setAttribute('aria-controls', id);
       return trigger;
@@ -88,9 +96,16 @@ export function createInformationControls(app: AppIdentity = tuno) {
   ]);
   const footerNavigation = el('nav', 'information-navigation');
   footerNavigation.setAttribute('aria-label', 'Information and installation');
-  footerNavigation.append(accessibility('Accessibility'), tips('Tech help'), createInstallControl(app), about('About'), ...(uno ? [uno('Uno')] : []), privacy('Privacy'), ...(community ? [] : [createFeedbackLink()]));
+  const more = button('More');
+  const panel = el('div', 'footer-more');
+  panel.popover = 'auto';
+  more.popoverTargetElement = panel;
+  const help = tips('Help');
+  help.ariaLabel = 'Tech help';
+  footerNavigation.append(accessibility('Accessibility'), help, more, panel);
+  panel.append(createInstallControl(app), about('About'), ...(uno ? [uno('Uno')] : []), privacy('Privacy'), ...(community ? [] : [createFeedbackLink()]));
   const resources = el('a', 'control', 'Teacher Resources');
   resources.href = '/resources/';
-  footerNavigation.append(resources);
-  return { footerNavigation, dialogs };
+  panel.append(resources);
+  return { footerNavigation, dialogs, panel };
 }

@@ -12,32 +12,14 @@
 /* Suite navigation shares a readable boundary; practice may extend beyond it. */
 .app-header.suite-header { width: 100%; max-width: var(--content-width); margin-inline: auto; }
 
-/* The shared row sizes itself inside the activity's available space. */
 html body :is(#app,#home,#editor,#rhythm-craft) .app-header.suite-header:has(.shell-bar) {
-  display:flex; flex-wrap:wrap; gap:4px; min-height:0; padding:0; margin-block:0 8px;
+  display:block; min-height:0; padding:0; margin-block:0 4px; background:none; border:none; box-shadow:none;
 }
-.app-header .shell-bar { flex:1 1 270px }
-html body :is(#app,#home,#editor) .shell-bar .brand {
-  min-width:0; flex:0 1 auto; padding:0; margin:0 auto 0 0; display:flex; gap:0;
+html body :is(#home,#editor,#rhythm-craft) .shell-location .brand { padding:0; margin:0; flex:0 1 auto; min-width:0 }
+/* Vertical insets belong to the shell, not the centered activity container. */
+html body :is(#home,#app,#editor,#rhythm-craft):has(> .suite-header .shell-bar) {
+  padding-block-start:0;
 }
-html body :is(#app,#home,#editor) .shell-bar .brand .wordmark {
-  color:var(--color-ink); text-shadow:none; font-size:24px; line-height:1.1; overflow-wrap:normal;
-}
-html body :is(#app,#home,#editor) .shell-bar .brand .tagline { color:var(--color-muted); font-size:12px; margin:0 }
-.shell-bar .brand:has(.rhythm-drummer) { padding-left:64px!important }
-.shell-bar .brand .rhythm-drummer { position:absolute; width:60px; left:0; top:50%; translate:0 -50% }
-@container (max-width: 700px) {
-  html body :is(#app,#home,#editor) .shell-bar .brand .wordmark { font-size:16px; letter-spacing:-.04em }
-  html body :is(#app,#home,#editor) .shell-bar .brand .tagline { display:none }
-  .shell-bar .brand:has(.rhythm-drummer) { padding-left:0!important }
-  .shell-bar .brand .rhythm-drummer { display:none }
-}
-@container (max-width: 440px) {
-  .shell-bar .brand { overflow:hidden }
-  .shell-bar .wordmark { max-width:100%; overflow:hidden }
-  html body :is(#app,#home) .shell-bar .brand .wordmark { white-space:normal; text-align:left; font-size:14px }
-}
-@media(max-height:690px) {
-  html body #home .app-header.suite-header:has(.shell-bar) { margin-bottom:2px }
-  #home .shell-bar { padding-block:0 }
+@media (max-height:700px) {
+  html body :is(#home,#app,#editor,#rhythm-craft):has(> .suite-header .shell-bar) { padding-block-end:2px }
 }

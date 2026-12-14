@@ -164,6 +164,7 @@ try {
     await ready(tuner); await ready(reopened);
     assert.equal(await tuner.locator('h1').textContent(), 'tUno');
     assert.equal(await reopened.locator('h1').textContent(), 'tuNotes');
+    await reopened.getByRole('button', {name:'More',exact:true}).click();
     await reopened.getByRole('button', { name: 'Install', exact: true }).click();
     await reopened.getByRole('dialog', { name: 'Install tuNotes' }).waitFor();
     assert.equal(await reopened.getByRole('link', { name: 'Download offline HTML' }).count(), 0);

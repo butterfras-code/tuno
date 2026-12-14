@@ -10,69 +10,110 @@ function link(label: string, href: string) {
   return node;
 }
 
-// A single set of links keeps focus order and the current route consistent across rotations.
-function shortcuts(bar: HTMLElement, teacher: boolean) {
+// One set of destinations. Changing layouts must neither remount the activity nor lose keyboard focus.
+function shortcuts(bar: HTMLElement, left: HTMLElement, title: HTMLElement, teacher: boolean) {
   const nav = createAreaNavigation();
   if (teacher) nav.classList.add('teacher-area-navigation');
-  const arcade = link(names.arcade, '/arcade/');
-  arcade.classList.add('area-link');
-  if (location.pathname === arcade.pathname) arcade.ariaCurrent = 'page';
-  if (new URLSearchParams(location.search).has('game')) nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
-  nav.append(arcade);
-  const menu = button('Menu');
+  const menu = button('');
   menu.classList.add('shell-menu');
+  menu.title = 'Switch activity';
+  const label = el('span');
+  menu.append(label);
+  const syncTitle = () => { label.textContent = title.querySelector('h1')?.textContent || title.textContent || 'Activities'; };
+  syncTitle();
+  const changes = teacher ? new MutationObserver(syncTitle) : undefined;
+  changes?.observe(title, { childList: true });
   menu.popoverTargetElement = nav;
-  bar.append(menu, nav);
-  const observer = new ResizeObserver(([entry]) => {
-    const compact = entry!.contentRect.width < 890;
-    if (compact === !!nav.popover) return;
+  left.append(menu);
+  bar.append(nav);
+  const compact = matchMedia('(max-width: 1099px)');
+  const layout = () => {
     const focused = nav.contains(document.activeElement);
-    if (compact) nav.popover = 'auto';
-    else {
-      nav.hidePopover();
+    const restore = !compact.matches && document.activeElement === menu;
+    menu.hidden = !compact.matches;
+    if (compact.matches) {
+      nav.popover = 'auto';
+      if (focused) menu.focus();
+    } else {
+      if (nav.matches(':popover-open')) nav.hidePopover();
       nav.removeAttribute('popover');
+      if (restore) nav.querySelector('a')?.focus();
     }
-    const restore = !compact && document.activeElement === menu;
-    menu.hidden = !compact;
-    if (compact && focused) menu.focus();
-    if (restore) nav.querySelector('a')?.focus();
+  };
+  layout();
+  compact.addEventListener('change', layout);
+  onUnmount(bar, () => {
+    changes?.disconnect();
+    compact.removeEventListener('change', layout);
   });
-  menu.hidden = true;
-  observer.observe(bar);
-  onUnmount(bar, () => observer.disconnect());
 }
 
 export function shellBar(title: string | HTMLElement, actions: HTMLElement, role: 'solo' | 'teacher' | 'student' = 'solo') {
   const bar = el('div', 'shell-bar');
+  bar.dataset.role = role;
   bar.setAttribute('role', 'group');
   bar.ariaLabel = 'Activity navigation';
   const game = new URLSearchParams(location.search).has('game');
   const resource = location.pathname.startsWith('/resources/') && location.pathname !== '/resources/';
-  if (role !== 'student') {
-    const home = link('Home', '/');
+  const landing = location.pathname === '/' && role === 'solo';
+  const left = el('div', 'shell-location');
+  bar.append(left);
+  if (role !== 'student' && !landing) {
+    const home = link(names.tuno, '/');
     home.classList.add('shell-home');
-    home.ariaLabel = 'Home';
-    bar.append(home);
+    home.ariaLabel = names.tuno + ' home';
+    left.append(home);
     if (game || resource) {
-      const back = link('← ' + (game ? names.arcade : 'Teacher Resources'), game ? '/arcade/' : '/resources/');
+      const back = link('', game ? '/arcade/' : '/resources/');
       back.classList.add('shell-back');
-      back.ariaLabel = back.textContent;
-      bar.append(back);
+      back.ariaLabel = back.title = 'Back to ' + (game ? names.arcade : 'Teacher Resources');
+      left.append(back);
     }
   }
-  bar.append(typeof title === 'string' ? el('strong', 'shell-title', title) : title);
-  if (role !== 'student') shortcuts(bar, role === 'teacher');
+  if (!landing) {
+    const identity = typeof title === 'string' ? el('strong', 'shell-title', title) : title;
+    left.append(identity);
+    if (role !== 'student') {
+      if (!game && role === 'solo') identity.classList.add('shell-repeated');
+      shortcuts(bar, left, identity, role === 'teacher');
+    }
+  }
+  const right = el('div', 'shell-right');
   actions.classList.add('shell-actions');
-  bar.append(actions);
+  right.append(actions);
+  bar.append(right);
   bar.addEventListener('keydown', event => event.stopPropagation());
   return bar;
 }
 
-export function shortenEntry(entry: HTMLElement) {
-  const buttons = entry.querySelectorAll<HTMLButtonElement>(':scope > button');
-  buttons.forEach((control, index) => {
-    control.ariaLabel = control.textContent;
-    control.replaceChildren(index ? 'Join' : 'Start', el('span', 'shell-long', ' class'));
-  });
+/** A teacher's share link is collected into Room when the async activity mounts. */
+export function addActivityShare(header: HTMLElement, share: HTMLElement) {
+  const right = header.querySelector('.shell-right');
+  if (right) right.prepend(share);
+  else if (share.querySelector('.teacher-share')) header.append(share);
+}
+
+export function classMenu(entry: HTMLElement) {
+  const menu = button('Class');
+  menu.classList.add('shell-class');
+  const choices = el('div', 'shell-choices');
+  choices.append(...entry.querySelectorAll(':scope > button'));
+  entry.prepend(menu, choices);
+  menu.popoverTargetElement = choices;
+  if (/^\/(class|join)\/?$/.test(location.pathname)) {
+    menu.hidden = true;
+    return entry;
+  }
+  const direct = matchMedia('(min-width: 700px)');
+  const layout = () => {
+    menu.hidden = location.pathname === '/' && direct.matches;
+    if (menu.hidden) choices.removeAttribute('popover');
+    else choices.popover = 'auto';
+  };
+  layout();
+  if (location.pathname === '/') {
+    direct.addEventListener('change', layout);
+    onUnmount(entry, () => direct.removeEventListener('change', layout));
+  }
   return entry;
 }

@@ -43,7 +43,7 @@ try {
  await Promise.all([projector.goto(new URL(display,base).href),a.goto(join),b.goto(join)]);
  assert.equal(await teacher.locator('.teacher-roster-filters').isVisible(),false);
  await layout(teacher,'waiting');
- await teacher.locator('.suite-menu summary').click();await layout(teacher,'room-menu');await teacher.locator('.suite-menu summary').click();
+ await teacher.locator('.suite-menu > summary').click();await layout(teacher,'room-menu');await teacher.locator('.suite-menu > summary').click();
  await teacher.goto(base+'/notes/');
  await teacher.locator('.class-launch').waitFor();
  assert.equal(await teacher.locator('.suite-toolbar .class-launch').count(),0);
@@ -97,7 +97,7 @@ try {
  await button(teacher,'Eyes up').click();await teacher.locator('.teacher-paused:visible').waitFor();await projector.locator('dialog.eyes-up[open]').waitFor();
  await layout(teacher,'paused');
  await teacher.locator('.teacher-paused').getByRole('button',{name:'Resume class'}).click();
- await teacher.locator('.suite-menu summary').click();await button(teacher,'Return projector to class').click();
+ await teacher.locator('.suite-menu > summary').click();await button(teacher,'Return projector to class').click();
  await projector.waitForFunction(()=>!document.querySelector('.class-demo-display'));
  // A projector on the notes route must be able to display a tool snapshot.
  await teacher.goto(base+'/tempo/');

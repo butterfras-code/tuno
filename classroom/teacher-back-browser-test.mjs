@@ -32,14 +32,14 @@ try {
   const confirm = () => teacher.locator('dialog.class-confirm[open] .control--primary').click();
   await teacher.goto(base);
   await button(teacher, 'Start class').click();
-  const join = await teacher.locator('.suite-menu-body a').getAttribute('href');
+  const join = await teacher.locator('.suite-menu-body a[href*="/join/"]').getAttribute('href');
   await Promise.all([student.goto(join), projector.goto(join + '&display')]);
   await student.locator('.class-lobby').waitFor();
   await projector.locator('.projector-lobby').waitFor();
   await teacher.waitForFunction(() => view.roster[0]?.connected);
   const seat = await teacher.evaluate(() => view.roster[0].id);
   async function checkRoom(round, mode, open) {
-    assert.equal(await teacher.locator('.suite-menu-body a').getAttribute('href'), join);
+    assert.equal(await teacher.locator('.suite-menu-body a[href*="/join/"]').getAttribute('href'), join);
     for (const [page, role] of [[teacher,'teacher'], [student,'student'], [projector,'projector']]) {
       assert.deepEqual(await page.evaluate(() =>
         [socket.readyState, view.role, view.round, view.classMode.mode, view.open]),

@@ -37,6 +37,7 @@ try {
   await solo.goto(base + '/arcade/');
   await solo.locator('a[href*="yard-sweeper"]').click();
   await solo.getByRole('gridcell').first().click();
+  await solo.getByRole('button',{name:'More',exact:true}).click();
   await solo.getByText('Offline ready',{exact:true}).waitFor();
   await solo.context().setOffline(true);
   await solo.reload();

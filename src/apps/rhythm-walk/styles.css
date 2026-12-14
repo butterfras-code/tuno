@@ -1,5 +1,5 @@
 /* App shell follows tUno and tuNotes; notation keeps the count editor's styles. */
-html { scrollbar-gutter: stable; }
+
 main.rhythm-app {
   max-width: none;
   padding: 24px 24px 12px;

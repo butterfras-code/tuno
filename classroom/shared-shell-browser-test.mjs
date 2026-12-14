@@ -13,6 +13,7 @@ async function appearance(page, theme) {
   assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
 }
 
+const capture = (page, name) => page.screenshot({ path: 'dist/validation/shared-shell/' + name + '.png' });
 try {
   const teacher = await browser.newPage({ viewport: { width: 1366, height: 650 } });
   const student = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -23,6 +24,10 @@ try {
   const url = await join.getAttribute('href');
   await student.goto(url);
   await student.locator('.student-lobby').waitFor();
+  const identity = await student.locator('.student-room').innerText();
+  assert.equal(await student.locator('.student-lobby h1').innerText(), 'You’re ' + identity.split(' · ')[0] + '!');
+  assert.equal(await student.locator('.shell-home, .class-student-bar .area-navigation').count(), 0);
+  await capture(teacher, 'teacher-lobby');
   await appearance(student, 'classic');
   await appearance(teacher, 'sunny');
   await teacher.goto(origin + '/resources/worksheets/');
@@ -30,9 +35,18 @@ try {
   await teacher.waitForURL('**/resources/');
   assert.equal(await join.getAttribute('href'), url);
   assert.equal(await teacher.locator('.teacher-primary button:visible, .suite-entry').count(), 0);
+  await teacher.getByRole('link', { name: 'tUno home', exact: true }).click();
+  await teacher.waitForURL(origin + '/');
+  assert.equal(await join.getAttribute('href'), url);
   await teacher.locator('.shell-bar a[href="/rhythm/"]').click();
+  await button(teacher, 'Start with class').waitFor();
+  await capture(teacher, 'prepare');
   await button(teacher, 'Start with class').click();
   await confirm(teacher);
+  await button(student, 'Submit').waitFor();
+  assert.equal(await student.locator('.student-room').innerText(), identity);
+  await capture(student, 'student-rhythm');
+  await capture(teacher, 'teacher-rhythm');
   await button(student, 'Submit').click();
   await student.getByText('Submission received.', { exact: true }).waitFor();
   await button(teacher, 'Close submissions').click();
@@ -42,6 +56,9 @@ try {
   const send = button(teacher, 'Send to class');
   await send.waitFor();
   assert.equal(await join.getAttribute('href'), url);
+  await teacher.locator('.suite-menu > summary').click();
+  await capture(teacher, 'room-menu');
+  await teacher.keyboard.press('Escape');
   // 200% browser zoom halves the Chromebook's available CSS viewport.
   const zoom = { id: 'chromebook-zoom', viewport: { width: 683, height: 325 } };
   for (const { id, viewport } of [...viewportProfiles, zoom]) {
@@ -57,6 +74,8 @@ try {
   await confirm(teacher);
   await student.locator('.dw-board').waitFor();
   assert.equal(await student.locator('.suite-entry, .teacher-primary').count(), 0);
+  assert.equal(await student.locator('.student-room').innerText(), identity);
+  await capture(student, 'student-merge');
   const board = student.locator('.dw-board');
   await board.focus();
   await student.keyboard.press('ArrowLeft');

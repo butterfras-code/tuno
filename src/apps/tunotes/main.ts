@@ -15,6 +15,7 @@ import { notesAdapter, resolveSharedPreset } from './sharing.ts';
 import type { ActivityLink } from '../../shared/sharing/activity-link.ts';
 import type { NotesActivity, RangeSelection } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
+import { addActivityShare } from '../../shared/ui/shell.ts';
 import { createAppHeader } from '../../shared/ui/app-header.ts';
 import './styles.css';
 import './workspace.css';
@@ -184,7 +185,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
       if (cancelled()) return;
       const game = create(settings);
       setClassActivity(id,game.capture, { host: game.node, endDemo: game.endDemo, demo: () => game.node.querySelector<HTMLButtonElement>('.start-split-main')?.click() });
-      header.append(shareControl(adapter,game.capture));
+      addActivityShare(header, shareControl(adapter,game.capture));
       return game;
     }
     function personalNotes(notes: GameNotes, range: RangeSelection): GameNotes {
@@ -217,7 +218,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     if (!game) { home.replaceChildren(header,footer); root.append(home); return cleanup(()=>{}); }
     const activeGame = game;
     const navigation = header.querySelector('.shell-bar') ?? document.querySelector('.suite-toolbar .shell-bar');
-    navigation?.querySelectorAll<HTMLAnchorElement>('.shell-link, .area-link').forEach(back => back.addEventListener('click', event => {
+    navigation?.querySelectorAll<HTMLAnchorElement>('.shell-link, .shell-area').forEach(back => back.addEventListener('click', event => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       activeGame.beforeLeave(() => location.assign(back.href));
@@ -273,7 +274,8 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     });
     navigation.append(control); return control;
   });
-  workspaceHeader.append(navigation,shareControl(notesAdapter,() => activityIndex === 2 ? multiplayer!.captureActivity() : practice.captureActivity()));
+  workspaceHeader.append(navigation);
+  addActivityShare(header, shareControl(notesAdapter,() => activityIndex === 2 ? multiplayer!.captureActivity() : practice.captureActivity()));
   const fullscreen = el('button','control notes-fullscreen','Enter fullscreen'); fullscreen.type = 'button';
   fullscreen.hidden = true;
   const fullscreenStatus = el('p','fullscreen-status'); fullscreenStatus.setAttribute('role','status');

@@ -22,9 +22,9 @@ try {
   await page.locator('.launcher-card[href="/notes/"]').click();
   assert.equal(page.url(), origin + '/notes/');
   await page.goto(host.url);
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await page.reload();
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   assert.equal(await page.evaluate(() => navigator.serviceWorker.controller.scriptURL), origin + '/tune/sw.js');
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
   assert.equal(manifest.id, '/');
@@ -33,15 +33,15 @@ try {
   assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration('/')).active.scriptURL), origin + '/suite-sw.js');
   await page.goto(origin + '/notes/');
   assert.equal(await page.locator('h1').textContent(), 'tuNotes');
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await page.reload();
   assert.equal(await page.evaluate(() => navigator.serviceWorker.controller.scriptURL), origin + '/notes/sw.js');
   await page.goto(host.url);
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   host.setAvailable(false);
   await context.setOffline(true);
   await page.reload();
-  await page.getByText('Offline ready', { exact: true }).waitFor();
+  await page.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await page.getByRole('button', { name: 'Play tone', exact: true }).click();
   await page.getByRole('button', { name: 'Stop tone', exact: true }).waitFor();
   assert.deepEqual(failures, []);
@@ -63,7 +63,7 @@ try {
   const first = await old.newPage();
   await first.goto(origin);
   await first.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await first.getByText('Offline ready', { exact: true }).waitFor();
+  await first.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await first.getByRole('button', { name: 'Play tone', exact: true }).waitFor();
   const second = await old.newPage();
   await second.goto(origin);
@@ -95,7 +95,7 @@ try {
   // The new tune worker claims this client; await retirement explicitly because
   // navigation can race the old worker's activation.
   await probe.goto(origin + '/tune/');
-  await probe.getByText('Offline ready', { exact: true }).waitFor();
+  await probe.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await probe.evaluate(async () => {
     const deadline = Date.now() + 15000;
     while (Date.now() < deadline) {
@@ -114,14 +114,14 @@ try {
   assert.equal(probe.url(), origin + '/');
   await probe.goto(origin + '/notes/');
   await probe.reload();
-  await probe.getByText('Offline ready', { exact: true }).waitFor();
+  await probe.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   assert.equal(await probe.evaluate(() => navigator.serviceWorker.controller.scriptURL), origin + '/notes/sw.js');
   await probe.goto(host.url);
-  await probe.getByText('Offline ready', { exact: true }).waitFor();
+  await probe.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   host.setAvailable(false);
   await old.setOffline(true);
   await probe.reload();
-  await probe.getByText('Offline ready', { exact: true }).waitFor();
+  await probe.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await old.close();
   console.log('Site routing, manifest identity, sibling isolation, offline playback, and deferred legacy root-worker retirement passed.');
 } finally {

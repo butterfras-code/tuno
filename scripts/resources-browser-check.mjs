@@ -96,6 +96,7 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem('tuno.theme.v1')), null);
     await page.locator('.shell-back').click();
     await page.locator('.shell-home').click();
+    await page.getByRole('button',{name:'More',exact:true}).click();
     await page.locator('footer [href="/resources/"]').click();
     await page.locator('.resource-grid a[href="/resources/coloring/"]').click();
     await page.locator('.sheet-card').first().waitFor();
