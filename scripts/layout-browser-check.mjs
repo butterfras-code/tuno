@@ -59,7 +59,7 @@ try {
     findings.push({ width, view, issues });
     assert.deepEqual(issues, [], `${width}px ${view}`);
   };
-  for (const width of [320, 360, 375, 390, 414, 430, 650, 768, 1120]) {
+  for (const width of [320, 360, 375, 390, 414, 430, 650, 768, 911, 1120]) {
     await page.setViewportSize({ width, height: width === 1120 ? 820 : 900 });
     await page.goto(host.url);
     await page.evaluate(() => document.fonts.ready);
@@ -83,7 +83,22 @@ try {
         assert.ok(Math.abs(rows.bottom[0].width - rows.top[0].width) < 1, 'Note matches Play width');
         assert.ok(Math.abs(rows.bottom[1].x - rows.top[1].x) < 1, 'Octave aligns with Sustain');
         assert.ok(Math.abs(rows.bottom[1].x + rows.bottom[1].width - rows.top[3].x - rows.top[3].width) < 1, 'Octave spans remaining controls');
+        assert.ok(await page.locator('.mini-mic-button').evaluate(mic => {
+          const box = mic.getBoundingClientRect(), panel = mic.closest('.mini-pitch').getBoundingClientRect();
+          return box.left >= panel.left - 1 && box.right <= panel.right + 1;
+        }), width + ' mic stays inside the tuner readout');
         const key = page.locator('.piano-key--white').first();
+        const accidental = page.locator('.piano-key--black').first();
+        await key.press('Tab');
+        assert.ok(await accidental.evaluate(black => {
+          const style = getComputedStyle(black);
+          return black.matches(':focus-visible') && style.outlineColor === style.color && parseFloat(style.outlineWidth) >= 3;
+        }), 'Black key focus uses its contrasting label color');
+        await page.keyboard.press('Shift+Tab');
+        assert.ok(await accidental.evaluate(black => {
+          const box = black.getBoundingClientRect();
+          return document.elementFromPoint(box.left + box.width / 4, box.top + box.height / 2) === black;
+        }), 'Focused natural leaves the adjacent accidental exposed');
         const selectedNote = (await key.getAttribute('aria-label')).replace('Select ', '');
         await key.click();
         await page.locator('.note-picker-trigger').filter({ hasText: selectedNote }).waitFor();
@@ -184,5 +199,5 @@ try {
   }
   assert.deepEqual(errors, []);
   await writeFile(`${directory}/${engine.name()}-results.json`, JSON.stringify(findings, null, 2));
-  console.log(`${engine.name()}: ${findings.length} layout checks; all views, 9 widths, popovers, live beats, 240 BPM and SVG tap target passed.`);
+  console.log(`${engine.name()}: ${findings.length} layout checks; all views, 10 widths, popovers, live beats, 240 BPM and SVG tap target passed.`);
 } finally { await browser.close(); await host.close(); }

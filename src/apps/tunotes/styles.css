@@ -1723,6 +1723,27 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .input-mic-status { margin: 0; font-size: 12px; line-height: 1.4; }
 .input-mic-box.is-live .input-mic-status { color: color-mix(in srgb, var(--color-teal) 85%, var(--color-ink)); }
 
+/* Reserve the space between the cue and the rules for the buddy.
+   Let wrapped instructions take priority over the illustration. */
+#home .play-stage .challenge-scene[data-phase=ready],
+#home .play-stage:not(.play-stage--bottom) .challenge-scene[data-phase=paused] {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  justify-items: center;
+  padding-bottom: 12px;
+  & .challenge-hud { justify-self: stretch; }
+  & .challenge-interlude { display: contents; }
+  & .challenge-cue { margin: 0; }
+  & .muted { margin: 4px 12px 8px; }
+  & .challenge-dog {
+    position: static;
+    transform: none;
+    grid-row: 3;
+    container-type: size;
+  }
+  & .uno { width: min(100%, 100cqh); margin-inline: auto; }
+}
+
 /* Compact Challenge Ready interlude when the live input workspace shares the viewport. */
 #home .play-stage .challenge-scene:is([data-phase='ready'],[data-phase='countdown'],[data-phase='paused']) .challenge-dog { pointer-events: none; }
 #home .play-stage--compact .challenge-scene:is([data-phase='ready'],[data-phase='countdown'],[data-phase='paused']) .challenge-dog { top: 68px; width: clamp(72px, 24vw, 104px); }

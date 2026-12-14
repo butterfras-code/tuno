@@ -76,6 +76,12 @@ try {
     for (const profile of viewportProfiles) {
       await page.setViewportSize(profile.viewport);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),profile.id);
+      assert.ok(await page.locator('[data-page=notes]').evaluate(button => {
+        const word = document.createRange();
+        word.setStart(button.firstChild, 'Note '.length);
+        word.setEndAfter(button.firstChild);
+        return word.getClientRects().length === 1;
+      }), profile.id + ' keeps Identification on one line');
       const small = await page.isVisible('#configure');
       if (small) {
         assert.ok(await page.isHidden('#options'));
