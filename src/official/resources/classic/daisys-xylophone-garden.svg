@@ -2400,11 +2400,11 @@
     C 560.822 1168.456, 572.008 1182.200, 586.844 1182.200
     C 605.827 1182.200, 608.555 1164.482, 591.650 1150.980
     C 585.199 1145.827, 584.066 1145.459, 580 1147.193" stroke="none" fill="black" fill-rule="evenodd"/>
-    <g id="harness" stroke="black" stroke-width="7" stroke-linejoin="round" fill="white">
- <path d="M463 681Q507 697 563 681L554 711Q512 725 470 711Z"/>
- <path d="M516 673L512 698L538 700L542 673" stroke="none"/>
- <path d="M519 655L512 699L538 701L545 654" fill="none"/>
-</g>
+    <g id="harness" stroke="black" stroke-width="7" stroke-linecap="round" fill="none">
+      <path d="M344 701 Q364 722 405 727"/>
+      <path d="M467 682 Q487 689 513 689 M544 687 Q568 684 599 671"/>
+      <path d="M469 711 Q524 729 583 706"/>
+    </g>
   </g>
   <g id="footer" text-anchor="middle">
     <text x="306" y="731" font-size="13">Music is more fun with a friend like Uno!</text>

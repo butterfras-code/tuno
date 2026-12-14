@@ -1,5 +1,5 @@
 {
-  "packetSha256": "eee8db367ed5a6795f892afbd6e9089c7c38c8d73692c38ad5371eb45fd65d92",
+  "packetSha256": "71ca70f2f659e26d2cc9b6b9652a6b966b690142e51719851cd266cee2eee69b",
   "packet": "tUno-All-Coloring-Pages.pdf",
   "previewSize": [
     1700,
@@ -406,8 +406,8 @@
       "pdf": "pdf/daisys-xylophone-garden.pdf",
       "preview": "previews/daisys-xylophone-garden.webp",
       "thumbnail": "thumbnails/daisys-xylophone-garden.webp",
-      "pdfBytes": 57186,
-      "sha256": "2decdf65ebff9c796c6fbaafa379a745eb9aa5786548c2e71d2863c21d78e013"
+      "pdfBytes": 57178,
+      "sha256": "6c9d08897b40d5ca3cd9991f1e054ee46773234abb8e4dbd31247f36f29c2655"
     },
     {
       "id": "yard-guard-acorn-alert",
