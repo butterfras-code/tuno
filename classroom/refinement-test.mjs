@@ -25,6 +25,13 @@ async function page(instrument, touch = false) {
     window.WebSocket = class extends WebSocket {
       constructor(...args) {
         super(...args);
+        window.progress = [];
+        const send = this.send.bind(this);
+        this.send = data => {
+          const cmd = JSON.parse(data);
+          if (cmd.action === 'challengeProgress') window.progress.push(cmd.result.attempts);
+          send(data);
+        };
         this.addEventListener('message', e => {
           const v = JSON.parse(e.data);
           if (v.role) window.roomView = v;
@@ -64,6 +71,18 @@ async function fillCounts(p, exercise) {
 try {
   const [teacher, projector, a, b] = await Promise.all([page(), page(), page('clarinet'), page('flute',true)]);
   teacherPage = teacher;
+  const traffic = {};
+  for (const [role, client] of Object.entries({teacher, projector, a, b})) {
+    const counts = traffic[role] = {posts:0, upgrades:0, commands:0, frames:0, bytes:0};
+    client.on('request', req => {
+      if (new URL(req.url()).pathname.startsWith('/class-api/') && req.method() === 'POST') counts.posts++;
+    });
+    client.on('websocket', ws => {
+      counts.upgrades++;
+      ws.on('framesent', () => counts.commands++);
+      ws.on('framereceived', ({payload}) => { counts.frames++; counts.bytes += Buffer.byteLength(payload); });
+    });
+  }
   await teacher.goto(base);
   await button(teacher,'Start class').click();
   const join = await teacher.locator('.suite-menu-body a').getAttribute('href');
@@ -147,6 +166,14 @@ try {
   for (const p of [a,b]) await p.locator('.answer:enabled:visible').first().click();
   await teacher.getByText('2 of 2 results received',{exact:true}).waitFor({timeout:25000});
   assert((await state(teacher)).roster.every(s => s.response.attempts === 1));
+  for (const p of [a,b]) {
+    assert.deepEqual(await p.evaluate(() => window.progress), [0,1]);
+    assert((await state(p)).response);
+  }
+  await projector.getByRole('heading',{name:/Challenge/}).waitFor();
+  await teacher.goto(base+'/notes/?game=yard-sweeper');
+  await button(teacher,'Send to class').click();
+  for (const p of [a,b,projector]) await p.locator('.sweeper-grid').waitFor();
   await teacher.goto(base+'/rhythm/');
   await button(teacher,'Send to class').click();
   await a.waitForURL('**/rhythm/?launch=*');
@@ -178,6 +205,14 @@ try {
   await button(teacher.getByRole('dialog'),'Start next round').click();
   await a.waitForFunction(round => roomView.round !== round, before);
   await button(teacher,'0 of 2 submitted').waitFor();
+  const next = (await state(a)).round;
+  for (const p of [teacher,b,projector]) await p.waitForFunction(id => window.roomView?.round === id, next);
+  assert.equal((await state(teacher)).preview,null);
+  assert.deepEqual((await state(projector)).projected,{kind:'rhythm'});
+  for (const p of [a,b]) {
+    assert.equal((await state(p)).accepted,null);
+    assert.equal((await state(p)).revision,0);
+  }
   await teacher.goto(base+'/notes/?game=yard-sweeper');
   await teacher.getByLabel('Board size').selectOption('Medium');
   await button(teacher,'Live class').click();
@@ -199,6 +234,7 @@ try {
   assert(await board.evaluate(node => node.isConnected));
   assert.equal(await a.locator('[data-state=cleared]').count(),cleared);
   assert.equal(await a.locator('.class-student-bar').count(),0);
+  await a.locator('.class-toast').waitFor({state:'detached',timeout:9000});
   await button(a,'New game').click();
   const dialog = a.getByRole('dialog',{name:'End this run?'});
   await dialog.waitFor();
@@ -218,6 +254,7 @@ try {
     await a.locator('.sweeper-cell[data-state=covered]').first().click();
   await button(a,'Try another yard').waitFor();
   assert.deepEqual(errors,[]);
+  console.log(traffic);
   console.log('Two-student rehearsal passed, including projector join, presence, round release, corrected resubmission, private preparation and finishing the same game after class.');
 } finally {
   await browser.close();

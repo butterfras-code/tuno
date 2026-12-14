@@ -108,7 +108,7 @@ function createFakeRoom(seatsList: string[] = ['Acoustic Akita', 'Bebop Beagle']
         }
         return [];
       }
-      if (sql === 'UPDATE seats SET answer=NULL,revision=0') {
+      if (sql === 'UPDATE seats SET answer=NULL,revision=0 WHERE answer IS NOT NULL OR revision<>0') {
         for (const seat of seats.values()) {
           seat.answer = null;
           seat.revision = 0;

@@ -91,11 +91,18 @@ try {
   await b.goto(join);
   await teacher.locator('.suite-menu summary').click();
   await teacher.getByLabel('Practice notes in lobby').uncheck();
-  await b.getByText('Your class is getting ready.').waitFor();
+  await b.getByText('Your teacher’s activity will open here automatically.').waitFor();
   for (const p of [a, b]) {
     await wait(p, () => window.roomView?.classMode?.warmup === false);
     assert.equal(await p.locator('.lobby-practice').count(), 0);
   }
+  const nickname = (await state(b)).name;
+  await b.context().setOffline(true);
+  await b.evaluate(() => roomSocket.close());
+  await b.getByText(/^Disconnected from room /).waitFor();
+  await b.context().setOffline(false);
+  await b.getByText(/^Connected to room /).waitFor();
+  assert.equal((await state(b)).name, nickname);
   await teacher.getByLabel('Practice notes in lobby').check();
   await teacher.locator('.suite-menu summary').click();
   const names = [];

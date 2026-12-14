@@ -244,7 +244,11 @@ class Connection {
     this.connected = false;
     this.emit({
       kind: 'notice',
-      message: 'Disconnected. Draft kept on this device. Reconnecting to verify receipt…',
+      message: !this.state
+        ? 'Class unavailable. Check your connection. Retrying…'
+        : this.role === 'student' && isRhythmRound(this.state)
+          ? 'Disconnected. Draft kept on this device. Reconnecting to verify receipt…'
+          : 'Disconnected from class. Reconnecting…',
     });
     setTimeout(() => void this.connect(), this.retry);
     this.retry = Math.min(15000, this.retry * 2);
