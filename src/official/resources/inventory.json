@@ -1,0 +1,311 @@
+{
+  "packetSha256": "15f309355c25d9c8382f7ac17249d347b643806c837b8b574314fa93bf53f8f0",
+  "packet": "tUno-Coloring-Book.pdf",
+  "previewSize": [
+    1700,
+    2200
+  ],
+  "thumbnailSize": [
+    408,
+    528
+  ],
+  "items": [
+    {
+      "id": "backyard-drum-solo",
+      "order": 1,
+      "title": "Uno’s Backyard Drum Solo",
+      "collection": "Classic",
+      "characters": [
+        "Uno",
+        "Squirrel"
+      ],
+      "tags": [
+        "drums",
+        "backyard"
+      ],
+      "season": "Year-round",
+      "detail": "Simple",
+      "alt": "Uno plays a drum decorated with notes as a squirrel peeks over the fence.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/backyard-drum-solo.pdf",
+      "preview": "previews/backyard-drum-solo.webp",
+      "thumbnail": "thumbnails/backyard-drum-solo.webp",
+      "pdfBytes": 501805,
+      "sha256": "8ce417216176dc3c3f5dc4cf04aa127900768477d7d21b2cb9ccccd188d6f4b2"
+    },
+    {
+      "id": "squirrel-conductor",
+      "order": 2,
+      "title": "The Squirrel Conductor",
+      "collection": "Classic",
+      "characters": [
+        "Uno",
+        "Squirrel"
+      ],
+      "tags": [
+        "conducting",
+        "eighth notes"
+      ],
+      "season": "Year-round",
+      "detail": "Simple",
+      "alt": "A squirrel on a stump conducts Uno with an acorn surrounded by eight eighth notes.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/squirrel-conductor.pdf",
+      "preview": "previews/squirrel-conductor.webp",
+      "thumbnail": "thumbnails/squirrel-conductor.webp",
+      "pdfBytes": 1023307,
+      "sha256": "1c01bf6e190c4a781a3310d0273d95af60c07922e2d3402fe1b918ee03cede16"
+    },
+    {
+      "id": "play-fetch",
+      "order": 3,
+      "title": "Uno and Percy Play Fetch",
+      "collection": "Classic",
+      "characters": [
+        "Uno",
+        "Percy",
+        "Squirrel"
+      ],
+      "tags": [
+        "fetch",
+        "backyard"
+      ],
+      "season": "Year-round",
+      "detail": "Simple",
+      "alt": "Uno and Percy chase a ball marked with a pair of notes while a squirrel watches from a tree.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/play-fetch.pdf",
+      "preview": "previews/play-fetch.webp",
+      "thumbnail": "thumbnails/play-fetch.webp",
+      "pdfBytes": 1207720,
+      "sha256": "e8aed48b94ea1565b58db89cb4ff5b4cca3f0913e2a433c069dc81af1e178d60"
+    },
+    {
+      "id": "christmas-blanket",
+      "order": 4,
+      "title": "Uno’s Christmas Blanket",
+      "collection": "Classic",
+      "characters": [
+        "Uno"
+      ],
+      "tags": [
+        "quilt",
+        "Christmas tree"
+      ],
+      "season": "Christmas",
+      "detail": "Simple",
+      "alt": "Uno sleeps beside a Christmas tree under a patchwork quilt with hearts, stars and musical notes.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/christmas-blanket.pdf",
+      "preview": "previews/christmas-blanket.webp",
+      "thumbnail": "thumbnails/christmas-blanket.webp",
+      "pdfBytes": 1082693,
+      "sha256": "081476b897f860b90ba2eae5ffad6626a408761e7870e1a2f46485a3ee1397ae"
+    },
+    {
+      "id": "whos-in-the-tuba",
+      "order": 5,
+      "title": "Who’s in the Tuba?",
+      "collection": "Storybook",
+      "characters": [
+        "Uno",
+        "Squirrel"
+      ],
+      "tags": [
+        "tuba",
+        "brass"
+      ],
+      "season": "Year-round",
+      "detail": "Detailed",
+      "alt": "Uno looks up at a squirrel peeking out of the bell of a tuba in a bandstand.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/whos-in-the-tuba.pdf",
+      "preview": "previews/whos-in-the-tuba.webp",
+      "thumbnail": "thumbnails/whos-in-the-tuba.webp",
+      "pdfBytes": 1407210,
+      "sha256": "44a495629bb6b68b64076690c453bf3776e92c39585f6bf5585381a8c75f654b"
+    },
+    {
+      "id": "frog-chorus",
+      "order": 6,
+      "title": "Percy and the Frog Chorus",
+      "collection": "Storybook",
+      "characters": [
+        "Percy",
+        "Frogs"
+      ],
+      "tags": [
+        "singing",
+        "pond"
+      ],
+      "season": "Year-round",
+      "detail": "Detailed",
+      "alt": "Percy watches three frogs sing as notes curl across a lily pond.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/frog-chorus.pdf",
+      "preview": "previews/frog-chorus.webp",
+      "thumbnail": "thumbnails/frog-chorus.webp",
+      "pdfBytes": 1410855,
+      "sha256": "b57fa300d19e59c636e241a8add9b86a460cb9b029c2e7e2b2402cc60732c9b9"
+    },
+    {
+      "id": "first-piano-lesson",
+      "order": 7,
+      "title": "Daisy’s First Piano Lesson",
+      "collection": "Storybook",
+      "characters": [
+        "Daisy"
+      ],
+      "tags": [
+        "piano",
+        "treble clef"
+      ],
+      "season": "Year-round",
+      "detail": "Detailed",
+      "alt": "Daisy reaches for a piano key beneath a framed treble clef.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/first-piano-lesson.pdf",
+      "preview": "previews/first-piano-lesson.webp",
+      "thumbnail": "thumbnails/first-piano-lesson.webp",
+      "pdfBytes": 1428985,
+      "sha256": "4cef43eb93693b5e57145cdfe60bf999b87a95ddda6f45b5aa91cbacf3e04ebe"
+    },
+    {
+      "id": "parade",
+      "order": 8,
+      "title": "Trooper Leads the Parade",
+      "collection": "Storybook",
+      "characters": [
+        "Trooper",
+        "Squirrels"
+      ],
+      "tags": [
+        "marching band",
+        "snare drum",
+        "cymbals"
+      ],
+      "season": "Year-round",
+      "detail": "Detailed",
+      "alt": "Trooper marches under musical pennants with two squirrels playing drums and cymbals.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/parade.pdf",
+      "preview": "previews/parade.webp",
+      "thumbnail": "thumbnails/parade.webp",
+      "pdfBytes": 1421546,
+      "sha256": "662bc87c9c25ab4538c3099a239aa920270d30f5b68feffdf2db481442530351"
+    },
+    {
+      "id": "rhythm-craft-workshop",
+      "order": 9,
+      "title": "Uno’s Rhythm Craft Workshop",
+      "collection": "Storybook",
+      "characters": [
+        "Uno",
+        "Squirrels"
+      ],
+      "tags": [
+        "Rhythm Craft",
+        "doghouse"
+      ],
+      "season": "Year-round",
+      "detail": "Detailed",
+      "alt": "Uno wears a hard hat as two squirrels carry a plank decorated with notes to his doghouse.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/rhythm-craft-workshop.pdf",
+      "preview": "previews/rhythm-craft-workshop.webp",
+      "thumbnail": "thumbnails/rhythm-craft-workshop.webp",
+      "pdfBytes": 1341772,
+      "sha256": "a8b8374bcbe033065ea168b499e2dfda14a87477a6662f37918d105a94aaab90"
+    },
+    {
+      "id": "midnight-express",
+      "order": 10,
+      "title": "The Midnight Express",
+      "collection": "Storybook",
+      "characters": [
+        "Uno"
+      ],
+      "tags": [
+        "train",
+        "steam"
+      ],
+      "season": "Year-round",
+      "detail": "Detailed",
+      "alt": "Uno leans out of a locomotive as clouds of musical notes rise from the smokestack.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/midnight-express.pdf",
+      "preview": "previews/midnight-express.webp",
+      "thumbnail": "thumbnails/midnight-express.webp",
+      "pdfBytes": 1435248,
+      "sha256": "d9f020f0b73c74ce61e5d053f8db5219a1a4d0bdba9a7df551127e48170a648f"
+    },
+    {
+      "id": "bells-in-the-snow",
+      "order": 11,
+      "title": "Bells in the Snow",
+      "collection": "Storybook",
+      "characters": [
+        "Uno"
+      ],
+      "tags": [
+        "handbell",
+        "scarf"
+      ],
+      "season": "Winter",
+      "detail": "Detailed",
+      "alt": "Uno carries a bell through the snow in a scarf patterned with music notes.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/bells-in-the-snow.pdf",
+      "preview": "previews/bells-in-the-snow.webp",
+      "thumbnail": "thumbnails/bells-in-the-snow.webp",
+      "pdfBytes": 1313261,
+      "sha256": "95ecedf0a9f1fac6fcd09343a5d1f88c15dd64b7719348fadee49b309a0a1309"
+    },
+    {
+      "id": "wind-chimes",
+      "order": 12,
+      "title": "Wind Chimes at Dusk",
+      "collection": "Storybook",
+      "characters": [
+        "Uno"
+      ],
+      "tags": [
+        "wind chimes",
+        "porch"
+      ],
+      "season": "Year-round",
+      "detail": "Detailed",
+      "alt": "Uno rests on a porch beneath wind chimes shaped like music notes.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/wind-chimes.pdf",
+      "preview": "previews/wind-chimes.webp",
+      "thumbnail": "thumbnails/wind-chimes.webp",
+      "pdfBytes": 1380007,
+      "sha256": "b7c77264a2fa42a2a519798e5715592c560bd180332d03f7bbdd3c638b19fe6d"
+    }
+  ]
+}

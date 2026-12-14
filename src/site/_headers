@@ -18,3 +18,5 @@
   Cache-Control: no-cache
 /rhythm/*
   Cache-Control: no-cache
+/resources/*
+  Cache-Control: no-cache

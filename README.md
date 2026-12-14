@@ -92,6 +92,10 @@ The shared presentation boundary is `src/shared/ui/`: Uno renderer/poses, fonts,
 
 `tuno.cc/` is the Practice Tools launcher. `/tune/`, `/tone/` and `/tempo/` share the tUno application. `/notes/` serves tuNotes with its own manifest, worker, and offline cache. `/rhythm/` serves Uno234 with its own PWA installation. The Arcade is at `/arcade/`; Class Mode starts at `/class/` and students/projectors enter at `/join/`. See [hosting and migration](docs/hosting.md) for installed tUno migration and staging checks.
 
+## Teacher Resources
+
+The official site offers [Teacher Resources](https://tuno.cc/resources/) from the homepage and shared footer. Choose **Download all pages** for the 12-page packet, select a picture to preview it, or use **Print** or **PDF** on a single coloring page. The worksheets are black and white on US Letter. No sign-in is required. Printables need a connection and are excluded from offline practice downloads and community builds. See [catalog and print checks](docs/architecture/branding.md#teacher-resources).
+
 ## Games and Class Mode
 
 **Play Time** at `/arcade/` links six games. Game query parameters select views inside the existing apps; games do not have separate bundles or PWA installations.

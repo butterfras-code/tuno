@@ -1,4 +1,5 @@
 import { officialInstall, communityInstall } from '../src/shared/brand/install.ts';
+import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { communityDeclarations } from './community-source.mjs';
 import { replacement } from './brand.mjs';
@@ -91,3 +92,26 @@ for (const input of Object.keys(metadata.apps.tunotes.inputs)) {
 }
 
 assert.equal((await readdir(dist)).includes('portable'), false, 'No standalone HTML output');
+
+
+// Printable documents are integrity-checked separately from the offline app shell.
+const hosted = new URL('hosted/', dist);
+assert.equal((await readdir(hosted)).includes('resources'), !community);
+if (!community) {
+  const html = await readFile(new URL('resources/index.html', hosted), 'utf8');
+  const catalog = JSON.parse(html.match(/id="collections">(.+?)<\/script>/)[1]);
+  for (const collection of catalog) {
+    const root = new URL(`resources/${collection.id}/`, hosted);
+    const check = async (path, hash) => {
+      const bytes = await readFile(new URL(path, root));
+      assert.ok(bytes.length > 0 && bytes.length < 25 * 1024 * 1024, path);
+      if (hash) assert.equal(createHash('sha256').update(bytes).digest('hex'), hash, path);
+    };
+    await check(collection.packet, collection.packetSha256);
+    for (const item of collection.items) {
+      await check(item.pdf, item.sha256);
+      await check(item.preview);
+      await check(item.thumbnail);
+    }
+  }
+}
