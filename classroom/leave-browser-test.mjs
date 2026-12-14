@@ -36,7 +36,7 @@ async function leave(page) {
 try {
   const teacher = await client(), student = await client();
   await teacher.goto(base+'/rhythm/');
-  await button(teacher,'Start a class room').click();
+  await button(teacher,'Start class').click();
   const join = await teacher.locator('.suite-menu-body a, .teacher-menu-body a').getAttribute('href');
   await student.goto(join);
   const slots = student.locator('.count-slot');

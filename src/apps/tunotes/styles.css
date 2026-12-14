@@ -1940,3 +1940,5 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 #home .play-stage--turn-wide .multiplayer-panel:is([data-phase=paused],[data-phase=countdown]) .multiplayer-intro + .uno {
   grid-area:1/1/-1/2; width:100%; max-width:240px; height:100%; max-height:100%; margin:auto
 }
+#home.is-playing:has(> footer.suite-footer) { grid-template-rows:auto minmax(0,1fr) auto }
+#home.is-playing:has(.multiplayer-round--head-to-head:not([hidden])) > header.suite-header { display:flex }

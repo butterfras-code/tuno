@@ -188,5 +188,5 @@ export function teacherScreen(
       item.className = 'control teacher-seat teacher-seat--' + responseStatus(member, state);
     }
   }
-  return { header, controls, update };
+  return { header, controls, primary, update };
 }

@@ -668,3 +668,41 @@ body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'
   background: var(--color-surface);
   color: var(--color-ink);
 }
+
+body.teacher-mode .suite-toolbar { position:static; padding:4px 8px; gap:4px 8px }
+.suite-toolbar .shell-bar .suite-menu { margin-left:auto }
+.suite-toolbar .shell-bar .teacher-primary { margin:0 }
+.suite-toolbar .teacher-primary:empty { display:none }
+.suite-toolbar .shell-bar .suite-menu-body { position:fixed; inset:64px 8px auto auto; max-width:calc(100vw - 16px); box-sizing:border-box }
+.suite-toolbar .teacher-browse-hint { margin-left:auto }
+.teacher-launch-actions:has(> [hidden]:only-child) { display:none }
+body .class-student-bar { padding:0; text-align:left }
+.class-student-bar .student-room { font-size:13px; overflow-wrap:anywhere }
+body .student-lobby { min-height:min(70dvh, 680px) }
+@media(max-width:700px), (max-height:500px) {
+  .teacher-mode .suite-toolbar .teacher-context { font-size:12px; gap:2px 8px }
+  .teacher-mode .suite-toolbar .teacher-browse-hint { display:none }
+  body.teacher-mode .suite-toolbar { padding:2px; font-size:13px }
+  .suite-toolbar .shell-bar .suite-menu > summary { font-size:0; min-width:44px; padding:4px }
+  .suite-toolbar .shell-bar .suite-menu > summary::before { content:'Room'; font-size:13px }
+  html body .shell-bar .teacher-primary > button.control { max-width:100px; white-space:normal }
+  .class-student-bar .student-room { max-width:40vw; font-size:12px }
+}
+/* Room identity and the active route already occupy the shared row. */
+body:has(.class-student-bar) .suite-header > .brand,
+body.teacher-mode .suite-header > .brand {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+body:has(.class-student-bar,.suite-toolbar) :is(#app,#home,#editor) .app-header.suite-header {
+  min-height:0; margin:0; padding:0; display:flex; justify-content:flex-end;
+}
+body:has(.class-student-bar,.suite-toolbar) .suite-header > .activity-share { background:var(--color-surface); border-radius:var(--radius-control) }
+body.teacher-mode .suite-toolbar .shell-bar .suite-menu > summary { min-height:44px; display:flex; align-items:center; box-sizing:border-box }
+body.teacher-mode .suite-toolbar .shell-bar .suite-menu { flex:none }
+.suite-toolbar .shell-bar .suite-menu-body .teacher-share summary { font-size:14px }
+body.teacher-mode .suite-menu-body .teacher-context { display:grid; gap:4px }
+body.teacher-mode .suite-menu-body .teacher-browse-hint { margin:0 }
+body.teacher-mode:has(.double-whole) .double-whole { --board-width:clamp(175px,calc(100svh - 270px),540px) }
+@media(max-height:450px) {
+  body.teacher-mode:has(.double-whole) .double-whole { --board-width:clamp(165px,calc(100svh - 220px),300px) }
+}

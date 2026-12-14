@@ -1,0 +1,75 @@
+.shell-bar {
+  container-type:inline-size;
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:4px;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  padding:4px;
+  color:var(--color-ink);
+  background:var(--color-surface);
+  font:800 15px/1.2 var(--font-heading);
+  border-radius:var(--radius-control);
+}
+.shell-bar .shell-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.shell-bar .shell-actions, .shell-bar .shell-actions > .control-row {
+  display:flex; align-items:center; flex-wrap:nowrap; gap:4px; margin:0 0 0 auto; padding:0; position:static; flex:none;
+}
+.shell-bar .shell-actions > [role=status]:empty { display:none }
+.shell-bar .shell-actions > [role=status]:not(:empty) {
+  position:absolute; top:100%; right:0; background:var(--color-surface); padding:8px; z-index:3;
+}
+html body .shell-bar :is(.shell-link,button.shell-menu,.shell-actions > button,.shell-actions > .control-row > button,.shell-actions summary,.area-link) {
+  display:inline-flex; flex:none; align-items:center; justify-content:center; box-sizing:border-box;
+  min-height:44px; min-width:44px; width:auto; height:auto; margin:0; padding:6px 10px;
+  border:1px solid var(--color-line); border-radius:13px; box-shadow:none;
+  background:var(--color-surface); color:var(--color-ink); text-decoration:none;
+  font:800 14px/1.2 var(--font-heading); cursor:pointer; white-space:nowrap;
+}
+html body .shell-bar [hidden] { display:none!important }
+html body .shell-bar .shell-actions :is(button.control--primary,button:first-child:not(dialog *)) {
+  background:var(--color-accent); color:var(--color-on-accent);
+}
+.shell-bar .shell-long { white-space:pre }
+.shell-bar button:disabled { opacity:.65 }
+html body .shell-bar :is(a,button,summary):focus-visible { outline:3px solid var(--color-teal); outline-offset:1px }
+html body .shell-bar :is(a,button,summary):hover { border-color:var(--color-accent) }
+html body .shell-bar .area-navigation {
+  margin:auto; padding:0; gap:4px; width:auto; max-width:100%; order:0;
+}
+html body .shell-bar .area-navigation:not([popover]) { display:flex; flex-wrap:nowrap }
+html body .shell-bar .area-navigation[popover]:not(:popover-open) { display:none }
+html body .shell-bar .area-navigation:popover-open {
+  display:grid; grid-template-columns:1fr 1fr; position:fixed; inset:0; width:min(330px,90vw);
+  max-height:85dvh; padding:12px; box-sizing:border-box; background:var(--color-surface);
+  border:1px solid var(--color-line); border-radius:18px; box-shadow:0 8px 32px var(--color-shadow-strong);
+}
+html body .shell-bar .area-navigation .area-link { flex-direction:row; gap:4px; padding:5px 8px }
+html body .shell-bar .area-navigation img { display:block; width:30px; height:30px; flex-basis:30px }
+html body .shell-bar .area-navigation [aria-current] { background:var(--color-tint); color:var(--color-ink) }
+html body .shell-bar button.shell-menu { margin-left:auto }
+@container (max-width: 700px) {
+  html body .shell-bar :is(.shell-link,button.shell-menu,.shell-actions > button,.shell-actions > .control-row > button,.shell-actions summary) { font-size:13px; padding:4px 6px }
+  .shell-bar .shell-long { display:none }
+  html body .shell-bar a.shell-link:is(.shell-home,.shell-back) { font-size:0; padding:0 }
+  .shell-bar .shell-home::before { content:''; width:20px; height:20px; background:currentColor; clip-path:polygon(0 44%,50% 0,100% 44%,90% 44%,90% 100%,60% 100%,60% 62%,40% 62%,40% 100%,10% 100%,10% 44%) }
+  .shell-bar .shell-back::before { content:'←'; font-size:21px }
+}
+@media (max-height:500px) { .shell-bar { padding-block:0 } }
+@media print { .shell-bar, footer.suite-footer { display:none!important } }
+@container (max-width: 360px) {
+  .shell-bar .shell-title { white-space:normal; line-height:1.05; font-size:13px; overflow-wrap:anywhere }
+}
+@container (max-width: 320px) {
+  .shell-bar:has(.shell-back) .shell-title { font-size:12px; overflow-wrap:normal }
+  html body .shell-bar:has(.shell-back) .teacher-primary.shell-actions > button.control { max-width:70px }
+}
+/* Avoid a frame of overflow before ResizeObserver updates the popover. */
+@container (max-width:889px) {
+  html body .shell-bar .area-navigation:not([popover]) { display:none }
+}
+@container (max-width: 440px) {
+  html body .shell-bar .teacher-primary.shell-actions > button.control { max-width:86px; white-space:normal; padding:3px }
+}

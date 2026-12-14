@@ -39,10 +39,10 @@ try {
     await page.waitForURL(new URL(href, host.url).href);
     if (index < 3) await page.locator('#' + ['notes','rhythm','paper'][index]).waitFor();
     else await page.locator('.sheet-card').first().waitFor();
-    await page.locator('header a[href="/resources/"]').click();
+    await page.locator('.shell-back').click();
     await page.waitForURL('**/resources/');
   }
-  await page.locator('.arcade-back').click();
+  await page.locator('.shell-home').click();
   await page.locator('.resource-shortcut').nth(2).click();
   await page.locator('#paper').waitFor();
   await page.goBack();
@@ -94,8 +94,8 @@ try {
     await page.locator('.appearance-picker input').check();
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => localStorage.getItem('tuno.theme.v1')), null);
-    await page.locator('.arcade-back').click();
-    await page.locator('.resource-hero .arcade-back').click();
+    await page.locator('.shell-back').click();
+    await page.locator('.shell-home').click();
     await page.locator('footer [href="/resources/"]').click();
     await page.locator('.resource-grid a[href="/resources/coloring/"]').click();
     await page.locator('.sheet-card').first().waitFor();

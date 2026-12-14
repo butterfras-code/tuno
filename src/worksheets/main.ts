@@ -1,5 +1,8 @@
 import { initTheme } from '../shared/theme/state.ts';
-import { createThemeControl } from '../shared/theme/control.ts';
+import { classEntry, startWithClass } from '../shared/classroom/suite.ts';
+import { activeRoom } from '../shared/classroom/connection.ts';
+import { shellBar } from '../shared/ui/shell.ts';
+import { createAppFooter } from '../shared/ui/app-footer.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { initialRhythms, noteChooser, rhythmChooser, rhythmSummary } from './pickers.ts';
 import './style.css';
@@ -23,7 +26,12 @@ const value = (id:string) => input(id).value;
 const option = (id:string, text:string, key=text) => select(id).add(new Option(text,key));
 initTheme();
 const header = document.querySelector('header')!;
-header.append(createThemeControl());
+startWithClass(() => {
+  const main = document.querySelector('main')!;
+  if (activeRoom()) return;
+  main.before(shellBar('Worksheets', classEntry()));
+  main.after(createAppFooter());
+});
 mountLandscape(header);
 
 let preset = defaultPreset, signature = true;

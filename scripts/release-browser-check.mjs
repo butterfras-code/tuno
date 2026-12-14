@@ -36,7 +36,7 @@ try {
   assert.match(await page.locator('.install-help').textContent(), /Add to Home Screen/);
   await page.keyboard.press('Escape');
   assert.equal(await installControl.evaluate((button) => document.activeElement === button), true);
-  for (const [name, title] of [['About', 'About tUno'], ['Uno', 'Meet Uno'], ['Tech tips', 'Tech tips'], ['Privacy', 'Your privacy']]) {
+  for (const [name, title] of [['About', 'About tUno'], ['Uno', 'Meet Uno'], ['Tech help', 'Tech tips'], ['Privacy', 'Your privacy']]) {
     const trigger = page.getByRole('button', { name, exact: true });
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: title, exact: true });
@@ -52,7 +52,7 @@ try {
     if (name === 'Uno') {
       assert.equal(await dialog.getByRole('link', { name: 'Support on Ko-fi' }).getAttribute('href'), 'https://ko-fi.com/qjayapp');
     }
-    if (name === 'Tech tips') {
+    if (name === 'Tech help') {
       assert.match(await dialog.textContent(), /Noise cancellation or voice isolation can filter out musical notes/);
     }
     if (name === 'Uno') {

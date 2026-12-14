@@ -89,7 +89,7 @@ try {
   await a.getByRole('textbox', { name: 'Room code' }).fill(new URL(join).searchParams.get('room'));
   await a.getByRole('dialog').getByRole('button', { name: 'Join class' }).click();
   await b.goto(join);
-  await teacher.locator('.suite-menu summary').click();
+  await teacher.locator('.suite-menu > summary').click();
   await teacher.getByLabel('Practice notes in lobby').uncheck();
   await b.getByText('Your teacher’s activity will open here automatically.').waitFor();
   for (const p of [a, b]) {
@@ -104,7 +104,7 @@ try {
   await b.getByText(/^Connected to room /).waitFor();
   assert.equal((await state(b)).name, nickname);
   await teacher.getByLabel('Practice notes in lobby').check();
-  await teacher.locator('.suite-menu summary').click();
+  await teacher.locator('.suite-menu > summary').click();
   const names = [];
   const choose = p => p.getByRole('link', { name: /Choose my notes/ });
   const practice = p => p.getByRole('link', { name: 'Practice my notes' });
@@ -313,11 +313,13 @@ try {
   await button(inputDialog,'Movable Do').click();
   await button(inputDialog,'Close input options').click();
   const share = button(teacher, 'Share activity');
+  await teacher.locator('.suite-menu > summary').click();
   await teacher.locator('.teacher-share summary').click();
   await share.click();
   await wait(teacher, () => document.querySelector('.activity-share-url')?.value);
   const url = await teacher.getByRole('textbox', { name: 'Activity link', includeHidden: true }).inputValue();
   await button(teacher, 'Close').click();
+  await teacher.locator('.suite-menu > summary').click();
   const solo = await page();
   await solo.goto(url);
   await button(solo, 'Input method: Solfège, Movable Do').waitFor();
@@ -404,7 +406,7 @@ try {
   await button(late, 'Choose range').click();
   await late.getByRole('heading', { name: 'Violin presets' }).waitFor();
   await button(teacher, 'Eyes up').click();
-  await teacher.getByRole('link', { name: 'tUno', exact: true }).first().click();
+  await teacher.getByRole('link', { name: 'Home', exact: true }).first().click();
   await teacher.getByRole('link', { name: /Uno234.*Counting Practice/ }).click();
   await button(teacher, 'Start round with class').click();
   await teacher.getByText('0 of 3 submitted', { exact: true }).waitFor();
@@ -460,7 +462,7 @@ try {
   });
   await reject(teacher, { action: 'launch', activity: 'unknown' });
   await reject(teacher, { action: 'launch', activity: 'yard-guard', rangePolicy: 'assigned', settings: {} });
-  await teacher.locator('.suite-menu summary').click();
+  await teacher.locator('.suite-menu > summary').click();
   await teacher.getByLabel('Practice notes in lobby').uncheck();
   await wait(teacher, () => roomView.classMode.warmup === false);
   await button(teacher, 'End room').click();
@@ -471,7 +473,7 @@ try {
   await button(teacher, 'Start class').click();
   await teacher.locator('.suite-toolbar').waitFor();
   assert.equal((await state(teacher)).classMode.warmup, false);
-  await teacher.locator('.suite-menu summary').click();
+  await teacher.locator('.suite-menu > summary').click();
   await button(teacher, 'End room').click();
   await teacher.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End room'}).click();
   await teacher.getByText('Room ended or expired.', { exact: true }).waitFor();

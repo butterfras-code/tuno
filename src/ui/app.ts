@@ -16,7 +16,6 @@ import stopAsset from '../assets/stop.svg';
 import { pickAsset } from '../shared/theme/assets.ts';
 import { subscribeTheme } from '../shared/theme/state.ts';
 import { onUnmount } from '../shared/ui/unmount.ts';
-import { createAreaNavigation } from '../shared/ui/area-navigation.ts';
 import { prepareOffline } from '../distribution/offline.ts';
 import { createAudioController } from '../audio/controller.ts';
 import { noteName } from '../music/pitch.ts';
@@ -42,7 +41,6 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   document.addEventListener('visibilitychange', () => audio.visibilityChanged(document.hidden));
   const settings = createSettings(store);
   const header = createAppHeader(brandNames.tuno, 'Practice with a friend.');
-  header.append(createAreaNavigation('tuno'));
   mountLandscape(header);
   const navigation = el('nav', 'focus-navigation');
   navigation.setAttribute('aria-label', `${brandNames.tuno} tools`);

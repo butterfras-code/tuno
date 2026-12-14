@@ -15,6 +15,7 @@ import { initTheme, getTheme, subscribeTheme } from '../shared/theme/state.ts';
 
 import { startWithClass, classEntry } from '../shared/classroom/suite.ts';
 import { activeRoom } from '../shared/classroom/connection.ts';
+import { shellBar } from '../shared/ui/shell.ts';
 import { onUnmount } from '../shared/ui/unmount.ts';
 
 function lobbyNotesArt() {
@@ -29,11 +30,14 @@ function lobbyNotesArt() {
 declare const COMMUNITY_BUILD: boolean;
 const collections = document.querySelector('#collections');
 const resources = document.querySelector<HTMLElement>('main[data-page="resources"]');
+startWithClass(() => {
 if (resources) {
+  if (!activeRoom()) resources.before(shellBar(collections ? 'Coloring Pages' : 'Teacher Resources', classEntry()));
   initTheme();
   if (!COMMUNITY_BUILD && collections) mountColoring(resources, JSON.parse(collections.textContent!));
   else mountHub(resources);
-} else startWithClass(() => {
+  return;
+}
 initTheme();
 const main = document.querySelector('main')!;
 const arcade = main.dataset.page === 'arcade';
@@ -56,8 +60,6 @@ function launcherCard(name: string, subtitle: string, href: string, image: HTMLI
   return card;
 }
 if (arcade) {
-  const back = el('a', 'arcade-back', '← Practice tools'); back.href = '/';
-  brand.append(back);
   brand.append(el('h1', '', brandNames.arcade), el('p', '', `${brandNames.character}’s musical arcade`));
   const cardsByGame = {
     'memory': { description: 'Read, remember, and repeat the notes in order!', art: 'memory' },
@@ -93,9 +95,10 @@ if (arcade) {
     cards.append(launcherCard(name,subtitle,'/'+scene.id+'/',image));
   });
 }
-if (!arcade && !activeRoom()) {
+if (!activeRoom()) main.before(shellBar(arcade ? brandNames.arcade : brandNames.tuno, classEntry()));
+if (!arcade) {
   const header = el('div', 'launcher-heading-row');
-  header.append(brand, classEntry());
+  header.append(brand);
   main.append(header);
 } else main.append(brand);
 main.append(cards);

@@ -30,7 +30,7 @@ async function layouts(p,name){
   await p.setViewportSize(profile.viewport);
   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name}: ${profile.id} page overflow`);
-  if(name.startsWith('teacher'))assert(await p.locator('.teacher-area-navigation').isVisible());
+  if(name.startsWith('teacher'))assert(await p.locator('.teacher-area-navigation:visible, .shell-menu:visible').count() === 1);
   if(name==='student-rhythm-input' && ['chromebook','chromebook-short'].includes(profile.id)){
    const box=await btn(p,'Submit').boundingBox();assert(box && box.y>=0 && box.y+box.height<=profile.viewport.height,`${profile.id}: Submit must be on screen`);
   }
@@ -53,7 +53,7 @@ try{
  await shot(teacher,'teacher-notes-setup');
  await btn(teacher,'Start with class').click();assert.match(await teacher.locator('dialog.class-confirm[open]').innerText(),/C4–G4/);await confirm(teacher);
  await teacher.waitForFunction(()=>sent.some(frame=>frame.action==='launch'));
- await teacher.locator('.class-launch .control--primary').evaluate(b=>b.click());
+ await teacher.locator('.teacher-primary:visible .control--primary').evaluate(b=>b.click());
  assert.equal(await teacher.evaluate(()=>sent.filter(f=>f.action==='launch').length),1,'No repeated launch while awaiting acknowledgement');
  await student.waitForURL('**/notes/?launch=*');await student.waitForFunction(()=>window.rangeLoading===true);
  assert.equal(await student.locator('.answer:visible').count(),0);

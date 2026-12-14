@@ -2,7 +2,8 @@ import { names as brandNames } from '../brand/names.ts';
 import { connectNotesStore } from '../../apps/tunotes/persistence/session.ts';
 import { personalRange } from '../../apps/tunotes/persistence/class-range.ts';
 import { addSeatRemoval, responseStatus, teacherRosterFilters } from './teacher-roster.ts';
-import { createAreaNavigation } from '../ui/area-navigation.ts';
+import { shellBar, shortenEntry } from '../ui/shell.ts';
+import { createAppFooter } from '../ui/app-footer.ts';
 import { projectorDemoUrl } from './projector-demo.ts';
 import type { RelaySettings } from '../../apps/tunotes/arcade-sharing.ts';
 import '../../apps/rhythm-craft/blueprint.css';
@@ -31,13 +32,14 @@ function link(label: string, href: string) {
   a.href = href;
   return a;
 }
-export function classEntry() {
+export function classEntry(startExercise?: () => Promise<void>) {
   const row = el('section', 'suite-entry');
   const status = el('span');
   status.setAttribute('role', 'status');
   const start = button('Start class', async () => {
     start.disabled = true;
     try {
+      if (startExercise) return await startExercise();
       const code = await createRoom({ mode: 'lobby', warmup: localStorage.getItem(warmupKey) !== 'off' });
       remember(code, 'teacher');
       location.assign('/');
@@ -71,7 +73,7 @@ export function classEntry() {
   };
   row.append(start, button('Join class', open), status, dialog);
   if (location.pathname.replace(/\/$/, '') === '/join') queueMicrotask(open);
-  return row;
+  return shortenEntry(row);
 }
 function qr(url: string, width = 224) {
   const image = el('img', 'class-qr');
@@ -115,6 +117,13 @@ function takeover(role: 'student' | 'projector') {
 }
 
 // Each app registers its current activity after mounting. The teacher toolbar owns the controls.
+let launchActions: HTMLElement | undefined;
+let liveActions: HTMLElement | undefined;
+
+// The activity owns the button's label, enabled state and handler, including on reconnect.
+export function registerLiveAction(action: HTMLButtonElement) {
+  liveActions?.replaceChildren(action);
+}
 let launchSlot: HTMLElement | undefined;
 let endTeacherDemo: (() => void) | undefined;
 let stageTeacherNext: (() => void) | undefined;
@@ -155,6 +164,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
   endTeacherDemo = options.endDemo;
   stageTeacherNext = options.prepare;
   slot.replaceChildren();
+  launchActions?.replaceChildren();
   slot.hidden = false;
   document.body.dataset.teacherDelivery = 'live';
   document.body.dataset.teacherActivity = id ?? '';
@@ -282,7 +292,9 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
     const control = button(label, () => { if (delivery === 'demo' && mode !== 'demo') options.endDemo?.(); delivery = mode; update(); });
     buttons.push({ mode, control }); choices.append(control);
   }
-  const actions = el('div', 'teacher-launch-actions'); actions.append(action, projectDemo);
+  const actions = el('div', 'teacher-launch-actions');
+  actions.append(projectDemo);
+  launchActions?.append(action);
   slot.append(heading, choices, description, rangeField, selectionSummary, actions, status);
   update();
 }
@@ -310,6 +322,7 @@ function teacherToolbar(
   const toggle = el('label');
   toggle.append(enabled, ' Practice notes in lobby');
   menuBody.append(
+    el('strong', '', 'Room ' + code),
     qr(join),
     link(join, join),
     button('Copy join link', async () => {
@@ -327,12 +340,25 @@ function teacherToolbar(
     }),
   );
   menu.append(summary, menuBody);
+  menu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.open) {
+      menu.open = false;
+      summary.focus();
+    }
+  });
   const joined = el('span', 'teacher-joined'),
     pause = button('Eyes up', () => room.send(room.state?.classMode?.paused ? 'resume' : 'pause'));
   const projector = link('Open projector ↗', '');
   projector.target = '_blank';
   projector.rel = 'noopener';
-  const home = link(brandNames.tuno, '/');
+  const primary = el('div', 'teacher-primary');
+  launchActions = primary;
+  const livePrimary = el('div', 'teacher-primary shell-actions');
+  liveActions = livePrimary;
+  const title = el('strong', 'shell-title');
+  const bar = shellBar(title, primary, 'teacher');
+  bar.insertBefore(menu, primary);
+  bar.append(livePrimary);
   const live = button('Live class', () => choose(true));
   const prepare = button('Change exercise', () => {
     if (onLive && room.state?.exercise) {
@@ -342,12 +368,7 @@ function teacherToolbar(
     } else choose(false);
   });
   prepare.title = 'Prepare privately. Students keep their current activity until you start with class.';
-  const areaNavigation = createAreaNavigation();
-  areaNavigation.classList.add('teacher-area-navigation');
-  const arcade = link(brandNames.arcade, '/arcade/'); arcade.classList.add('area-link');
-  areaNavigation.append(arcade);
   const browseHint = el('span', 'teacher-browse-hint', 'Browse privately · your class keeps working');
-  areaNavigation.append(browseHint);
   const endRound = button('End round', async () => {
     if (await confirmClassAction('Return class to the waiting room?', 'This ends the round. Your room stays connected for the next activity.', 'End round')) room.send('endRound');
   });
@@ -364,7 +385,8 @@ function teacherToolbar(
   pausedBanner.append(el('strong', '', 'Class paused · Eyes up is on'), button('Resume class', () => room.send('resume')));
   const workspaceNav = el('div', 'teacher-workspace-nav');
   workspaceNav.append(live, prepare);
-  toolbar.append(home, menu, joined, pause, projector, workspaceNav, context, pausedBanner);
+  toolbar.append(bar, joined, pause, projector, workspaceNav, context, pausedBanner);
+  context.append(browseHint);
   const stopDemo = button('Return projector to class', () => room.send('clearProjectorDemo'));
   menuBody.append(stopDemo);
   const danger = el('div', 'teacher-danger');
@@ -417,6 +439,10 @@ function teacherToolbar(
     endRound.hidden = !show || !(mode?.collective || mode?.mode === 'rhythm');
     app.hidden = show && !onLive;
     toolbar.classList.toggle('show-live', show);
+    primary.hidden = show;
+    livePrimary.hidden = !show;
+    title.textContent = show ? (mode && mode.mode !== 'lobby' ? classActivities[mode.mode].name : 'Lobby') :
+      document.querySelector('.suite-header h1, .launcher-brand h1, .worksheet-app h1')?.textContent ?? brandNames.tuno;
     if (rhythmStyle) rhythmStyle.disabled = !show;
     if (show && !pendingLaunch && !onLive && room.state?.classMode?.mode === 'rhythm' && !rhythmHost.firstChild && !mountingRhythm) {
       mountingRhythm = true;
@@ -439,11 +465,12 @@ function teacherToolbar(
   let wasConnected = true;
   function connectionChanged(connected: boolean) {
     pause.disabled = endRound.disabled = !connected;
+    livePrimary.inert = !connected;
     results.inert = !connected;
     app.inert = showingLive && onLive && !connected;
     if (!connected) {
       joined.textContent = 'Reconnecting…';
-      launchSlot?.querySelector<HTMLButtonElement>('.teacher-launch-actions .control--primary')?.setAttribute('disabled', '');
+      launchActions?.querySelector<HTMLButtonElement>('button')?.setAttribute('disabled', '');
     } else if (!wasConnected) refreshLaunchSummary?.();
     wasConnected = connected;
   }
@@ -468,7 +495,7 @@ function teacherToolbar(
         const savedView = sessionStorage.getItem(viewKey);
         if (!onLive && navigation?.type === 'reload' && savedView) showingLive = savedView === 'live';
       } catch { /* A fresh navigation starts in preparation without hijacking it. */ }
-      document.body.prepend(toolbar, areaNavigation, results);
+      document.body.prepend(toolbar, results);
       menu.open = false;
       init = true;
     } else if (joined.textContent === '0 joined' && s.roster?.length) menu.open = false;
@@ -656,7 +683,33 @@ function teacherToolbar(
       }
     }
   }
-  return { toolbar, update, connectionChanged, dispose() { disposeRhythm?.(); click?.dispose(); craftPlayer.stop(); document.removeEventListener('visibilitychange', stopCraftWhenHidden); window.removeEventListener('pagehide', craftPlayer.stop); stopLaunchSummary?.(); stopLaunchSummary = refreshLaunchSummary = undefined; app.inert = false; areaNavigation.remove(); document.body.classList.remove('teacher-mode'); delete document.body.dataset.teacherDelivery; delete document.body.dataset.teacherActivity; launchSlot?.remove(); } };
+  function syncShell() {
+    const footer = app.querySelector('.suite-footer');
+    if (footer) app.after(footer);
+    if (params.has('game')) {
+      const share = app.querySelector('.suite-header > .activity-share');
+      if (share) menuBody.insertBefore(share, danger);
+      menuBody.insertBefore(projector, danger);
+      menuBody.insertBefore(context, danger);
+    }
+    choose(showingLive, false);
+  }
+  function dispose() {
+    disposeRhythm?.();
+    click?.dispose();
+    craftPlayer.stop();
+    document.removeEventListener('visibilitychange', stopCraftWhenHidden);
+    window.removeEventListener('pagehide', craftPlayer.stop);
+    stopLaunchSummary?.();
+    stopLaunchSummary = refreshLaunchSummary = undefined;
+    app.inert = false;
+    launchActions = liveActions = undefined;
+    document.body.classList.remove('teacher-mode');
+    delete document.body.dataset.teacherDelivery;
+    delete document.body.dataset.teacherActivity;
+    launchSlot?.remove();
+  }
+  return { toolbar, update, connectionChanged, syncShell, dispose };
 }
 
 const endedNoticeKey = 'tuno.class.ended-notice';
@@ -719,6 +772,13 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
   let teacher: ReturnType<typeof teacherToolbar> | undefined;
   let demoFrame: HTMLIFrameElement | undefined, demoId = '';
   function clearDemo() { demoId = ''; demoFrame?.remove(); demoFrame = undefined; }
+  function studentHeader(activity: string, name: string) {
+    const actions = el('div');
+    actions.append(el('span', 'student-room', name + ' · Room ' + code), leaveClassButton(() => room!.send('leaveClass')));
+    const header = el('header', 'class-student-bar');
+    header.append(shellBar(activity, actions, 'student'));
+    return header;
+  }
   let studentBar: HTMLElement | undefined;
   const projectorCount = el('span', 'projector-count');
   const lobbyCount = el('span', 'projector-count');
@@ -738,7 +798,13 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
     if (!mounted) {
       mounted = true;
       const round = room.state?.round;
-      void Promise.resolve(mount()).then(() => reportStudentStatus('ready', round));
+      void Promise.resolve(mount()).then(() => {
+        reportStudentStatus('ready', round);
+        if (role === 'projector' || params.has('embedded') || room.ended) return;
+        const root = document.querySelector('#app, main')!;
+        if (!root.querySelector('.suite-footer')) root.append(createAppFooter());
+        teacher?.syncShell();
+      });
     }
   };
   room.subscribe((event) => {
@@ -765,6 +831,11 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       if (independent) {
         if (paused) window.dispatchEvent(new Event('class-resume'));
         notice.remove();
+        const brand = document.querySelector<HTMLElement>('.suite-header .brand');
+        if (brand) {
+          const header = brand.parentElement!;
+          header.prepend(shellBar(brand, classEntry()));
+        }
         classEndedToast('Class has ended. You can finish your current activity.');
       } else if (role === 'student' && last) {
         sessionStorage.setItem(endedNoticeKey, 'Class has ended. Choose an activity to continue.');
@@ -905,9 +976,8 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
     }
     if (!waiting) {
       panel?.remove();
-      if (role === 'student' && !onLive && !studentBar) {
-        studentBar = el('header', 'class-student-bar', s.name + ' · Room ' + code);
-        studentBar.append(leaveClassButton(() => room.send('leaveClass')));
+      if (role === 'student' && !studentBar) {
+        studentBar = studentHeader(mode.mode === 'lobby' ? brandNames.tunotes : classActivities[mode.mode].name, s.name!);
         document.body.prepend(studentBar);
       }
       mountOnce();
@@ -945,10 +1015,11 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       panel.append(welcome);
       if (mode.warmup) panel.append(lobbyPractice(notesArt));
       const identity = el('footer');
-      identity.append(el('strong', '', s.name), lobbyConnection,
-        leaveClassButton(() => room.send('leaveClass')));
+      identity.append(lobbyConnection);
       panel.append(identity);
+      studentBar ??= studentHeader('Lobby', s.name!);
+      document.body.prepend(studentBar);
     }
-    root.replaceChildren(panel);
+    root.replaceChildren(panel, createAppFooter());
   });
 }

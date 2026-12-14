@@ -29,7 +29,7 @@ try {
       const source = await teacher.locator('meta[name="rhythm-source"]').getAttribute('content');
       assert.equal(source,'https://github.com/butterfras-code/tuno/tree/'+revision);
     }
-    await teacher.getByRole('button',{name:'Start a class room',exact:true}).click();
+    await teacher.getByRole('button',{name:'Start class',exact:true}).click();
     const join = await teacher.locator('.suite-menu-body a, .teacher-menu-body a').getAttribute('href');
     const marker = await teacher.evaluate(() => window.smokeDocument = crypto.randomUUID());
     await student.goto(join);

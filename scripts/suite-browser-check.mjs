@@ -10,7 +10,7 @@ async function checkFooter(page, appName, width) {
     const r = node.getBoundingClientRect(); return { x: r.x, right: r.right, height: r.height };
   }))) assert.ok(rect.x >= 0 && rect.right <= width && rect.height >= 44, 'Footer target clipped or too small');
   assert.equal(await nav.getByRole('link', { name: 'Feedback/Suggestions?' }).getAttribute('href'), 'mailto:feedback@tuno.cc');
-  for (const [name, title] of [['About', `About ${appName}`], ['Uno', 'Meet Uno'], ['Tech tips', 'Tech tips'], ['Privacy', 'Your privacy'], ['Install', `Install ${appName}`]]) {
+  for (const [name, title] of [['About', `About ${appName}`], ['Uno', 'Meet Uno'], ['Accessibility', 'Accessibility'], ['Tech help', 'Tech tips'], ['Privacy', 'Your privacy'], ['Install', `Install ${appName}`]]) {
     const trigger = nav.getByRole('button', { name, exact: true });
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: title, exact: true });
@@ -55,7 +55,7 @@ try {
   const manifest = await installed.evaluate(async () => (await fetch('/rhythm/manifest.webmanifest')).json());
   assert.equal(manifest.id, './');
   assert.equal(manifest.scope, './');
-  await installed.getByRole('link', { name: '← Tools' }).click();
+  await installed.getByRole('link', { name: 'Home', exact: true }).click();
   await installed.locator('.launcher-card').first().waitFor();
   await fresh.close();
   const context = await browser.newContext({ hasTouch: true });
@@ -78,14 +78,14 @@ try {
       await page.locator(`.launcher-card[href="${path}"]`).tap();
       await page.waitForURL(origin + path);
       assert.equal(new URL(page.url()).pathname, path);
-      await page.getByRole('link', { name: '← Tools' }).click();
+      await page.getByRole('link', { name: 'Home', exact: true }).click();
       assert.equal(new URL(page.url()).pathname, '/');
     }
     for (const [path, title, subtitle] of routes) {
       await page.goto(origin + path); await page.reload();
       assert.equal(await page.locator('h1').textContent(), title);
       assert.equal(await page.locator('.suite-header .tagline').textContent(), subtitle);
-      assert.equal(await page.locator('.suite-header .tagline').isVisible(), width > 700, path + ' compact header tagline');
+      assert.equal(await page.locator('.suite-header .tagline').isVisible(), await page.locator('.shell-bar').evaluate(bar => bar.clientWidth - 8 > 700), path + ' compact header tagline');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path + ' overflows');
       const otherAreas = {
         tUno: [['tuNotes', '/notes/'], ['Uno234', '/rhythm/']],
@@ -94,8 +94,15 @@ try {
       }[title];
       if (otherAreas) {
         const headerHeight = await page.locator('.suite-header').evaluate(node => node.getBoundingClientRect().height);
-        const maxHeight = title === 'tUno' && width > 700 ? 110 : 80;
+        const maxHeight = (title === 'tUno' && width > 700 || title === 'Uno234' && width <= 400) ? 110 : 80;
         assert.ok(headerHeight <= maxHeight, 'Other practice areas stay beside the app name');
+        const menu = page.locator('.shell-menu');
+        if (await menu.isVisible()) {
+          await menu.focus();
+          await page.keyboard.press('Enter');
+          await page.keyboard.press('Tab');
+          assert(await page.locator('.area-navigation').evaluate(nav => nav.contains(document.activeElement)));
+        }
         for (const [name, href] of otherAreas) {
           const link = page.getByRole('navigation', { name: 'Other practice areas' }).getByRole('link', { name, exact: true });
           assert.ok(await link.isVisible());
@@ -103,11 +110,15 @@ try {
           assert.ok(await link.locator('img').evaluate(image => image.complete && image.naturalWidth > 0));
         }
       }
+      if (await page.locator('.shell-menu').isVisible()) {
+        await page.keyboard.press('Escape');
+        assert(await page.locator('.shell-menu').evaluate(b => b === document.activeElement));
+      }
       for (const box of await page.locator('.suite-header .control:visible').evaluateAll(nodes => nodes.map(n => { const r = n.getBoundingClientRect(); return { x: r.x, right: r.right, height: r.height }; }))) {
         assert.ok(box.x >= 0 && box.right <= width && box.height >= 40, path + ' navigation clipped');
       }
       await checkFooter(page, title, width);
-      await page.getByRole('link', { name: '← Tools' }).click();
+      await page.getByRole('link', { name: 'Home', exact: true }).click();
       assert.equal(new URL(page.url()).pathname, '/');
     }
     await page.goto(origin);
@@ -129,13 +140,13 @@ try {
   // Leaving the app stops live playback, including when restored from history.
   await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
   await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().waitFor();
-  await page.getByRole('link', { name: '← Tools' }).click();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
   await page.goBack();
   await page.getByRole('button', { name: 'Start metronome', exact: true }).first().waitFor();
   // Keyboard links and old rhythm links retain their query/hash state.
   await page.goto(origin);
   const tuneCard = page.locator('a.launcher-card[href="/tune/"]');
-  for (let i = 0; i < 6 && !(await tuneCard.evaluate(node => node === document.activeElement)); i++) {
+  for (let i = 0; i < 10 && !(await tuneCard.evaluate(node => node === document.activeElement)); i++) {
     await page.keyboard.press('Tab');
   }
   assert.ok(await tuneCard.evaluate(node => node === document.activeElement), 'tUno launcher card is reachable via Tab');
@@ -169,7 +180,7 @@ try {
       await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
       await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().waitFor();
     }
-    await page.getByRole('link', { name: '← Tools' }).click();
+    await page.getByRole('link', { name: 'Home', exact: true }).click();
     await page.locator('.launcher-card').first().waitFor();
     assert.equal(await page.locator('a.launcher-card').count(), 4);
     assert.equal(await page.locator('.launcher-card').nth(3).getAttribute('href'), '/arcade/');
@@ -209,7 +220,7 @@ try {
   await page.getByRole('heading', { name: 'Mutt Merge', exact: true }).waitFor();
   await page.getByRole('button', { name: 'New Game', exact: true }).waitFor();
   await page.goBack();
-  await page.getByRole('link', {name:'← Practice tools'}).click();
+  await page.getByRole('link', {name:'Home'}).click();
   assert.equal(new URL(page.url()).pathname, '/');
   assert.deepEqual(errors, []);
   await context.close();

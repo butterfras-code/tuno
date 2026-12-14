@@ -82,9 +82,13 @@ export function createInformationControls(app: AppIdentity = tuno) {
     el('p', '', 'If the tuner cannot hear your instrument, check your microphone permission and move closer to the mic.'),
     el('p', '', 'Noise cancellation or voice isolation can filter out musical notes. Try turning these features off in your device or headset settings if the signal is weak.'),
   ]);
+  const accessibility = createDialog('accessibility-information', 'Accessibility', [
+    el('p', '', 'Use Tab and Shift + Tab to move between controls. Press Enter to follow a link or Space to press a button. Escape closes a menu or dialog.'),
+    el('p', '', 'Use browser zoom to enlarge the page. Turn on reduced motion in your device settings to limit animation. Choose Appearance to change the contrast between the page and the music.'),
+  ]);
   const footerNavigation = el('nav', 'information-navigation');
   footerNavigation.setAttribute('aria-label', 'Information and installation');
-  footerNavigation.append(createInstallControl(app), about('About'), ...(uno ? [uno('Uno')] : []), tips('Tech tips'), privacy('Privacy'), ...(community ? [] : [createFeedbackLink()]));
+  footerNavigation.append(accessibility('Accessibility'), tips('Tech help'), createInstallControl(app), about('About'), ...(uno ? [uno('Uno')] : []), privacy('Privacy'), ...(community ? [] : [createFeedbackLink()]));
   const resources = el('a', 'control', 'Teacher Resources');
   resources.href = '/resources/';
   footerNavigation.append(resources);

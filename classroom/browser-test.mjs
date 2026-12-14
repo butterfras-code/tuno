@@ -55,7 +55,7 @@ try {
   for (const other of await host.locator('[data-ingredient]:not([data-ingredient=eighth])').all()) await other.uncheck();
   await btn(host,'Use these rhythms').click();
   await btn(host,'Start practice').click();
-  await btn(host, 'Start a class room').click();
+  await btn(host, 'Start class').click();
   await wait(host, () => window.roomView?.role === 'teacher');
   const code = new URL(host.url()).searchParams.get('room');
   const join = base + '/rhythm/?room=' + code;
@@ -75,9 +75,9 @@ try {
   const students = await Promise.all([page(), page(), page()]);
   await students[0].goto(base + '/rhythm/');
   const joining = students[0];
-  const openJoin = btn(joining, 'Join room');
+  const openJoin = btn(joining, 'Join class');
   await openJoin.tap();
-  const dialog = joining.getByRole('dialog', {name:'Join a class room'});
+  const dialog = joining.getByRole('dialog', {name:'Join class'});
   const codeField = dialog.getByRole('textbox', {name:/Room code/});
   assert(await codeField.evaluate(input => input === document.activeElement));
   await codeField.fill('abc');
@@ -221,7 +221,7 @@ try {
   assert(await btn(late, 'Submit').isDisabled());
   const sameSeat = await a.context().newPage();
   await sameSeat.goto(join);
-  await sameSeat.locator('.class-student-identity').filter({ hasText: names[0] }).waitFor();
+  await sameSeat.locator('.class-student-bar').filter({ hasText: names[0] }).waitFor();
   await sameSeat.close();
   await btn(host, 'Reveal expected counts').click();
   await wait(projector, () => roomView.projected.kind === 'expected');
@@ -278,7 +278,7 @@ try {
   await host.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End room'}).click();
   for (const p of [...students, late]) {
     await p.getByText('Class has ended. Choose an activity to continue.', { exact: true }).waitFor();
-    await btn(p,'Start a class room').waitFor();
+    await btn(p,'Start class').waitFor();
   }
   for (const p of [projector, host]) await p.getByText('Room ended or expired.', { exact: true }).waitFor();
   const solo = await page();

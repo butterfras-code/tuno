@@ -79,3 +79,15 @@ footer.suite-footer {
 @media (max-width: 400px) {
   .suite-footer .information-navigation { column-gap: 0; }
 }
+
+/* Keep the offline indicator available when it changes during a game. */
+body:has(.is-playing,.double-whole,.sweeper,.memory-play:not([hidden]),.rc-workspace-shell,.class-student-bar,.suite-toolbar,.yard-guard-playing) {
+  & footer.suite-footer { margin-block:0; padding-block:0; grid-template-columns:minmax(0,1fr) }
+  & .suite-footer-status > p:first-child { display:none }
+  & .suite-footer-status { text-align:center }
+  & .information-navigation { justify-content:center; margin:0; gap:0 }
+  & .information-navigation > :nth-child(n+4) { display:none }
+  & .information-navigation button.control { padding:4px }
+}
+#home.is-playing > footer.suite-footer { display:grid; padding:0; margin:0 }
+#home.is-playing > footer.suite-footer .suite-footer-status { display:none }

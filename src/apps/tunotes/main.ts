@@ -16,7 +16,6 @@ import type { ActivityLink } from '../../shared/sharing/activity-link.ts';
 import type { NotesActivity, RangeSelection } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
 import { createAppHeader } from '../../shared/ui/app-header.ts';
-import { createAreaNavigation } from '../../shared/ui/area-navigation.ts';
 import './styles.css';
 import './workspace.css';
 import './mode-selectors.css';
@@ -125,7 +124,9 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     }
     if (cancelled()) return () => {};
     root.append(home);
-    return cleanup(classHotDog(home, room, range));
+    const dispose = classHotDog(home, room, range);
+    home.append(footer);
+    return cleanup(dispose);
   }
   if ((mode?.mode === 'practice' || mode?.mode === 'challenge') && mode.notes) {
     const name = mode.mode === 'practice' ? `${brandNames.tunotes} Practice` : `${brandNames.tunotes} Challenge`;
@@ -133,7 +134,9 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     if (cancelled()) return () => {};
     if (mode.collective && room) {
       root.append(home);
-      return cleanup(classRound(home,room,range));
+      const dispose = classRound(home,room,range);
+      home.append(footer);
+      return cleanup(dispose);
     }
     const practice = practiceView(session.store,true);
     practice.setActivity(mode.mode);
@@ -162,7 +165,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   if (isNotesArcadeActivity(arcade)) {
     const {name,path} = classActivities[arcade];
     document.title = name + ` · ${brandNames.arcade}`;
-    const header = createAppHeader(name, arcade === 'yard-sweeper' ? 'Watch your step!' : '', { label: `← ${brandNames.arcade}`, href: '/arcade/' });
+    const header = createAppHeader(name, arcade === 'yard-sweeper' ? 'Watch your step!' : '');
     const store = session.store;
     type GameView = Pick<ReturnType<typeof memoryView>,'node' | 'beforeLeave' | 'dispose'> & { endDemo?: () => void };
     async function open<T>(id: ClassActivity, adapter: ActivityAdapter<T>,
@@ -213,20 +216,18 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     if (cancelled()) { game?.dispose(); return () => {}; }
     if (!game) { home.replaceChildren(header,footer); root.append(home); return cleanup(()=>{}); }
     const activeGame = game;
-    const back = header.querySelector('a')!;
-    back.setAttribute('aria-label',`← ${brandNames.arcade}`);
-    back.addEventListener('click', event => {
+    const navigation = header.querySelector('.shell-bar') ?? document.querySelector('.suite-toolbar .shell-bar');
+    navigation?.querySelectorAll<HTMLAnchorElement>('.shell-link, .area-link').forEach(back => back.addEventListener('click', event => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       activeGame.beforeLeave(() => location.assign(back.href));
-    });
+    }));
     home.replaceChildren(header, game.node, footer);
     root.append(home);
     mountLandscape(header);
     return cleanup(game.dispose);
   }
   const header = createAppHeader(brandNames.tunotes, 'Read Notes with a friend.');
-  header.append(createAreaNavigation('tunotes'));
   const workspace = el('div', 'notes-workspace');
   const workspaceHeader = el('div', 'notes-workspace-header');
   const practice = practiceView(session.store, linked.kind === 'loaded');
