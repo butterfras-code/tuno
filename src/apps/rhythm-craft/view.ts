@@ -1,12 +1,14 @@
 import { names as brandNames } from '../../shared/brand/names.ts';
 import { activeRoom, namespace, type RhythmCraftResult, type View } from '../../shared/classroom/connection.ts';
-import { craftPlaybackPlan, createCraftPlayer, TONE_SOUNDS } from './playback.ts';
+import { buddyName, getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
+import { getTheme, subscribeTheme } from '../../shared/theme/state.ts';
+import { renderConstructionBuddy, type BuddyMood } from '../../official/apps/rhythm-craft/construction-buddy.ts';
+import { craftPlaybackPlan, createCraftPlayer, playbackSeconds, TONE_SOUNDS } from './playback.ts';
 import type { ToneSound } from '../../music/tone-sounds.ts';
 import { add, compare, divide, fraction, toNumber } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
 import { deriveScore } from '../../music/score.ts';
 import type { WrittenType } from '../../music/written.ts';
-import { createArcadeArtwork } from '../../shared/ui/arcade-artwork.ts';
 import { button, el, field, select } from '../../shared/ui/components.ts';
 import {
   BAR_GAP,
@@ -15,6 +17,7 @@ import {
   TOTAL_WIDTH,
   renderBlueprint,
   renderBlueprintKey,
+  xForMeasureFraction,
 } from './blueprint.ts';
 import {
   STAFF_HEIGHT,
@@ -74,6 +77,7 @@ import {
   type RhythmCraftActivity,
 } from './sharing.ts';
 import {
+  canUpgradePath,
   craftPathIds,
   createProgressStore,
   getItemLevel,
@@ -322,9 +326,31 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   let suppressDragClick = false;
 
   let playing: 'blueprint' | 'response' | null = null;
+  let playRafId = 0;
+  let playStartedAt = 0;
+  let playDurationSec = 0;
   let bpm = initialCraft && classRole !== 'teacher' ? initialCraft.bpm : 80;
   let sound: ToneSound = initialCraft && classRole !== 'teacher' ? initialCraft.sound : 'triangle';
-  const player = createCraftPlayer(() => { playing = null; syncPlayback(); });
+
+  function updatePlayheadPosition(progressRatio: number | null) {
+    if (progressRatio === null) {
+      playheadLine.hidden = true;
+      return;
+    }
+    const clamped = Math.max(0, Math.min(1, progressRatio));
+    const svgX = clamped < 0.5
+      ? BLUEPRINT_LEFT + clamped * 2 * MEASURE_SPAN
+      : BLUEPRINT_LEFT + MEASURE_SPAN + BAR_GAP + (clamped - 0.5) * 2 * MEASURE_SPAN;
+    playheadLine.hidden = false;
+    playheadLine.style.left = pct(svgX);
+  }
+
+  const player = createCraftPlayer(() => {
+    playing = null;
+    cancelAnimationFrame(playRafId);
+    updatePlayheadPosition(null);
+    syncPlayback();
+  });
   const blueprintPlay = button('▶', () => { void togglePlayback('blueprint'); });
   const responsePlay = button('▶', () => { void togglePlayback('response'); });
   for (const control of [blueprintPlay, responsePlay]) control.classList.add('rc-play');
@@ -342,8 +368,27 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
 
   async function togglePlayback(target: 'blueprint' | 'response') {
     if (playing === target) { player.stop(); return; }
-    const pending = player.play(craftPlaybackPlan(puzzle, target === 'response' ? workspace : undefined), puzzle.meter, bpm, sound);
-    playing = target; syncPlayback();
+    const plan = craftPlaybackPlan(puzzle, target === 'response' ? workspace : undefined);
+    playDurationSec = playbackSeconds(plan.length, puzzle.meter, bpm);
+    const pending = player.play(plan, puzzle.meter, bpm, sound);
+    playing = target;
+    syncPlayback();
+    playStartedAt = performance.now();
+    const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reducedMotion && playDurationSec > 0) {
+      const tick = () => {
+        if (!playing) return;
+        const elapsed = (performance.now() - playStartedAt) / 1000;
+        if (elapsed >= playDurationSec) {
+          updatePlayheadPosition(null);
+          return;
+        }
+        updatePlayheadPosition(elapsed / playDurationSec);
+        playRafId = requestAnimationFrame(tick);
+      };
+      cancelAnimationFrame(playRafId);
+      playRafId = requestAnimationFrame(tick);
+    }
     try { await pending; } catch (error) { setStatus(error instanceof Error ? error.message : 'Unable to play audio.', 'error'); }
   }
 
@@ -354,20 +399,39 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   const node = el('section', 'rc-app');
   node.setAttribute('aria-label', brandNames.craft);
 
-  // --- HUD: Pixel-art Uno Foreman + 4 Material Counters ---
+  // --- HUD: Expressive Construction Buddy + Contextual Guidance ---
   const hud = el('section', 'card rc-hud');
   const foremanWrap = el('div', 'rc-foreman');
-  const unoArt = createArcadeArtwork('rhythm-craft');
-  unoArt.classList.add('rc-foreman-art');
+  const buddyHost = el('div', 'rc-foreman-art');
   const foremanCopy = el('div', 'rc-foreman-copy');
-  const foremanName = el('span', 'rc-foreman-name', `Foreman ${brandNames.character}`);
+  const foremanName = el('span', 'rc-foreman-name', `Foreman ${buddyName()}`);
   const foremanStatus = el('p', 'rc-foreman-speech');
   foremanStatus.setAttribute('role', 'status');
   const classReceipt = el('p', 'rc-class-receipt');
   classReceipt.setAttribute('role', 'status');
   classReceipt.hidden = true;
   foremanCopy.append(foremanName, foremanStatus, classReceipt);
-  foremanWrap.append(unoArt, foremanCopy);
+  foremanWrap.append(buddyHost, foremanCopy);
+
+  let lastBuddyRenderKey = '';
+  function computeBuddyMood(): BuddyMood {
+    if (justBuilt) return 'celebrate';
+    if (!hideRewards && canUpgradePath(visibleProgress(), activeGoalPath)) return 'excited';
+    if (validation?.ok) return 'happy';
+    return 'idle';
+  }
+  function renderBuddyArt(force = false) {
+    const buddy = getBuddy();
+    const theme = getTheme();
+    const mood = computeBuddyMood();
+    const key = `${buddy}:${activeGoalPath}:${theme}:${mood}`;
+    foremanName.textContent = `Foreman ${buddyName()}`;
+    if (!force && key === lastBuddyRenderKey) return;
+    lastBuddyRenderKey = key;
+    buddyHost.replaceChildren(renderConstructionBuddy(buddy, activeGoalPath, theme, mood));
+  }
+  const unsubscribeBuddy = subscribeBuddy(() => renderBuddyArt(true));
+  const unsubscribeTheme = subscribeTheme(() => renderBuddyArt(true));
 
   const materialsGrid = el('div', 'rc-materials');
   materialsGrid.setAttribute('aria-label', 'Construction materials');
@@ -478,55 +542,61 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
 
   const blueprintSection = el('section', 'rc-blueprint-section');
   blueprintSection.setAttribute('aria-label', 'Target rhythm blueprint');
-  const blueprintLabelRow = el('div', 'rc-band-header');
-  blueprintLabelRow.append(
-    el('span', 'rc-band-title', 'Target Blueprint'), blueprintPlay,
-    el('span', 'rc-band-hint', 'Match timing, dots, ties & expression'),
-  );
+  const blueprintPlayCol = el('div', 'rc-play-col');
+  blueprintPlayCol.append(blueprintPlay, el('span', 'rc-play-caption', 'Target'));
   const blueprintHost = el('div', 'rc-blueprint-host');
-  blueprintSection.append(blueprintLabelRow, blueprintHost);
+  blueprintSection.append(blueprintPlayCol, blueprintHost);
+
+  const rulerRow = el('div', 'rc-ruler-row');
+  rulerRow.setAttribute('aria-hidden', 'true');
+  const beatRuler = el('div', 'rc-beat-ruler');
+  rulerRow.append(el('span', 'rc-ruler-spacer'), beatRuler);
 
   const workspaceSection = el('section', 'rc-workspace-section');
   workspaceSection.setAttribute('aria-label', 'Student notation workspace');
-  const workspaceLabelRow = el('div', 'rc-band-header');
-  workspaceLabelRow.append(
-    el('span', 'rc-band-title', 'Your Notation'), responsePlay,
-    el('span', 'rc-band-hint', 'Drag pieces or marks to place, move, or swap; click to remove'),
-  );
+  const workspacePlayCol = el('div', 'rc-play-col');
+  workspacePlayCol.append(responsePlay, el('span', 'rc-play-caption', 'Yours'));
   const workspaceTrack = el('div', 'rc-workspace-track');
-  workspaceSection.append(workspaceLabelRow, workspaceTrack);
+  workspaceSection.append(workspacePlayCol, workspaceTrack);
 
-  board.append(blueprintSection, workspaceSection);
+  const playheadHost = el('div', 'rc-playhead-host');
+  playheadHost.setAttribute('aria-hidden', 'true');
+  const playheadLine = el('div', 'rc-playhead');
+  playheadLine.hidden = true;
+  playheadLine.append(el('span', 'rc-playhead-cap'));
+  playheadHost.append(playheadLine);
+
+  board.append(blueprintSection, rulerRow, workspaceSection, playheadHost);
   boardScroll.append(board);
 
   const blueprintValue = el('div', 'rc-blueprint-value');
-  blueprintValue.append(el('strong', '', 'Blueprint value'));
+  blueprintValue.title = 'Materials earned for completing this blueprint';
   const rewardValues = materialCatalog.map(meta => {
     const item = el('span', 'rc-blueprint-material');
     const count = el('strong');
-    item.title = meta.sourceLabel;
-    item.append(renderMaterialIcon(meta.id), meta.label + ' ', count);
+    item.title = `${meta.label} (${meta.sourceLabel})`;
+    item.append(renderMaterialIcon(meta.id), count);
     blueprintValue.append(item);
-    return { id: meta.id, count };
+    return { id: meta.id, item, count };
   });
 
-  const stageSubRow = el('div', 'rc-stage-subrow');
-  stageSubRow.append(blueprintValue, listeningBar);
-  stage.append(stageHeader, stageSubRow, boardScroll);
+  const remainingStatus = el('p', 'rc-selection-banner rc-remaining-inline');
+  remainingStatus.setAttribute('role', 'status');
+  stageTitleWrap.append(remainingStatus, blueprintValue);
 
   // --- Workspace actions and notation palette ---
   const dock = el('section', 'card rc-dock');
   const dockTop = el('div', 'rc-dock-top');
   const selectionBanner = el('p', 'rc-selection-banner', '');
   selectionBanner.setAttribute('aria-live', 'polite');
-  const cancelSelectBtn = button('Cancel selection', () => {
+  const cancelSelectBtn = button('Clear', () => {
     selectedPiece = null;
     renderAll();
   });
   cancelSelectBtn.classList.add('rc-cancel-select');
   cancelSelectBtn.hidden = true;
-  const paletteHeading = el('h2', 'rc-stage-title', 'Notation Palette');
-  dockTop.append(paletteHeading, selectionBanner, cancelSelectBtn);
+  const paletteHeading = el('h2', 'rc-stage-title', 'Notation Tools');
+  dockTop.append(paletteHeading, cancelSelectBtn);
 
   const paletteHost = el('div', 'rc-palette');
   paletteHost.setAttribute('role', 'group');
@@ -541,14 +611,13 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   undoBtn.setAttribute('aria-label', 'Undo');
   const resetBtn = button('Reset', handleReset);
   const newPuzzleBtn = button('Next puzzle', handleNewPuzzle);
-  actionsBar.append(newPuzzleBtn, undoBtn, resetBtn, submitBtn);
+  newPuzzleBtn.classList.add('rc-next-btn');
+  actionsBar.append(undoBtn, resetBtn, newPuzzleBtn, submitBtn);
   const workspaceFooter = el('div', 'rc-workspace-footer');
-  const remainingStatus = el('p', 'rc-selection-banner');
-  remainingStatus.setAttribute('role', 'status');
-  workspaceFooter.append(remainingStatus, actionsBar);
-  workspaceSection.append(workspaceFooter);
+  workspaceFooter.append(listeningBar, actionsBar);
 
-  dock.append(dockTop, paletteHost);
+  stage.append(stageHeader, boardScroll, workspaceFooter);
+  dock.append(dockTop, paletteHost, selectionBanner);
 
   // --- Blueprint Key Modal Dialog ---
   const keyDialog = el('dialog', 'rc-key-dialog');
@@ -674,11 +743,13 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     },
   });
 
-  const topBand = el('div', 'rc-top-band');
-  topBand.append(hud, goalBar.node);
+  const leftRail = el('div', 'rc-c2-left');
+  const leftTop = el('div', 'rc-top-band');
+  leftTop.append(hud, goalBar.node);
+  leftRail.append(leftTop, dock);
 
   const workspaceMain = el('div', 'rc-workspace-main');
-  workspaceMain.append(topBand, stage, dock);
+  workspaceMain.append(leftRail, stage);
 
   const workspaceShell = el('div', 'rc-workspace-shell');
   workspaceShell.append(workspaceMain, walkthroughPanel.node);
@@ -1008,9 +1079,34 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
 
   function renderBlueprintArea() {
     const presetName = craftConfigLabel(config);
-    stageMeta.textContent = `${puzzle.meter} · 2 measures · ${presetName}`;
-    for (const { id, count } of rewardValues) count.textContent = String(puzzle.reward[id]);
+    stageMeta.textContent = `${puzzle.meter} · ${presetName}`;
+    for (const { id, item, count } of rewardValues) {
+      const val = puzzle.reward[id];
+      item.hidden = val <= 0;
+      count.textContent = `+${val}`;
+    }
     blueprintHost.replaceChildren(renderBlueprint(puzzle, validation));
+
+    // Shared Beat Ruler aligned to blueprint & notation coordinates
+    beatRuler.replaceChildren();
+    const gutter = el('span', 'rc-ruler-gutter', 'BEAT');
+    gutter.style.width = pct(BLUEPRINT_LEFT);
+    beatRuler.append(gutter);
+    const beatsPerBar = puzzle.meter === '6/8' ? 6 : Number(puzzle.meter.split('/')[0]);
+    for (let m = 0; m < 2; m++) {
+      const barLen = fraction(puzzle.score.measures[m]!.meter[0], puzzle.score.measures[m]!.meter[1]);
+      const step = puzzle.meter === '6/8' ? fraction(1, 8) : fraction(1, 4);
+      for (let b = 0; b < beatsPerBar; b++) {
+        const pos = fraction(b * step[0], step[1]);
+        const tick = el('span', 'rc-ruler-tick', String(b + 1));
+        tick.style.left = pct(xForMeasureFraction(m, pos, barLen));
+        if (b === 0) tick.classList.add('is-downbeat');
+        beatRuler.append(tick);
+      }
+    }
+    const barSplit = el('span', 'rc-ruler-barline');
+    barSplit.style.left = pct(BLUEPRINT_LEFT + MEASURE_SPAN + BAR_GAP / 2);
+    beatRuler.append(barSplit);
   }
 
   function renderWorkspaceArea(demo: ReturnType<typeof computeDemoTarget>) {
@@ -1430,7 +1526,15 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
       paletteHost.append(card);
     }
 
-    submitBtn.textContent = validation?.ok ? 'Solved ✓' : 'Submit';
+    const solved = Boolean(validation?.ok);
+    paletteHost.dataset.density = puzzle.pieces.length > 5 ? 'dense' : 'simple';
+    if (solved) {
+      remainingStatus.textContent = 'Complete!';
+    }
+    submitBtn.textContent = solved ? 'Solved ✓' : 'Submit';
+    submitBtn.classList.toggle('control--primary', !solved);
+    submitBtn.classList.toggle('is-solved', solved);
+    newPuzzleBtn.classList.toggle('control--primary', solved && !synchronizedRound);
     undoBtn.disabled = undoStack.length === 0;
     resetBtn.disabled = workspace.events.length === 0 && workspace.ties.length === 0;
   }
@@ -1478,6 +1582,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
 
     syncClassControls();
     syncPlayback();
+    renderBuddyArt();
     renderMaterials();
     if (!hideRewards) {
       goalBar.update({
@@ -2051,6 +2156,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
     },
     dispose() {
       unsubscribeRoom?.();
+      unsubscribeBuddy();
+      unsubscribeTheme();
+      cancelAnimationFrame(playRafId);
       player.stop();
       entryConfigurator.dispose();
       upgradeModal.dispose();

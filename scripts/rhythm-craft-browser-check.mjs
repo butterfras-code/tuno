@@ -291,7 +291,7 @@ try {
   assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'workspace');
   const foremanArt = page.locator('.rc-hud .rc-foreman-art');
   assert.ok(await foremanArt.isVisible());
-  assert.equal(await foremanArt.getAttribute('src'), cardArtSrc);
+  assert.ok(await foremanArt.locator('.rc-buddy-svg').isVisible());
 
   const walkthrough = page.locator('.rc-walkthrough-panel');
   await walkthrough.waitFor();
@@ -355,13 +355,14 @@ try {
   assert.ok(toolOrder.includes('How to play') && toolOrder.includes('Blueprint Key'));
   assert.ok(toolOrder.indexOf('How to play') < toolOrder.indexOf('Blueprint Key'));
 
-  // 4. Verify side-by-side HUD + Chew Bone goal bar + required-only graphical meters + unboosted Uno1 rules
+  // 4. Verify C2 two-column layout (Foreman HUD + Chew Bone project in left rail, stage on right)
   const goalBar = page.locator('.rc-goal-bar');
   const hudBox = await page.locator('.rc-hud').boundingBox();
   const goalBox = await goalBar.boundingBox();
-  assert.ok(hudBox && goalBox, 'Both HUD and Construction Panel have layout boxes');
-  assert.ok(goalBox.x >= hudBox.x + hudBox.width - 1, `Construction panel sits right of Foreman HUD (${goalBox.x} >= ${hudBox.x + hudBox.width})`);
-  assert.ok(Math.abs(goalBox.y - hudBox.y) < 40, `HUD and Construction panel align in top band (${hudBox.y} vs ${goalBox.y})`);
+  const stageBox = await page.locator('.rc-stage').boundingBox();
+  assert.ok(hudBox && goalBox && stageBox, 'HUD, Construction Panel, and Stage have layout boxes');
+  assert.ok(goalBox.y >= hudBox.y + hudBox.height - 4, `Construction panel sits below Foreman HUD (${goalBox.y} >= ${hudBox.y + hudBox.height})`);
+  assert.ok(stageBox.x >= goalBox.x + goalBox.width - 2, `Musical stage sits right of left companion rail (${stageBox.x} >= ${goalBox.x + goalBox.width})`);
 
   assert.equal(await goalBar.locator('.rc-goal-sprite').getAttribute('data-level'), '0');
   assert.equal(await goalBar.locator('.rc-goal-sprite-name').textContent(), 'Stick');
@@ -926,8 +927,8 @@ try {
     await page.evaluate(() => window.scrollTo(0, 0));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     assert.ok(overflow, `${profile.id}: workspace must not have horizontal overflow`);
-    const footer = page.locator('.rc-workspace-section .rc-workspace-footer');
-    assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Next puzzle', 'Undo', 'Reset', 'Submit']);
+    const footer = page.locator('.rc-workspace-footer');
+    assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Undo', 'Reset', 'Next puzzle', 'Submit']);
     if (primaryViewports.some(p => p.id === profile.id)) {
       await page.screenshot({ path: `${out}/${profile.id}.png` });
     }

@@ -70,7 +70,7 @@ export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
   const noteEl = el('p', 'rc-goal-boost');
   noteEl.hidden = true;
 
-  summary.append(headRow, titleEl, reqsEl, earnedEl, builtAnnouncement, noteEl);
+  summary.append(headRow, titleEl);
 
   const actions = el('div', 'rc-goal-actions');
   let activePathId: CraftPathId = 'house';
@@ -83,8 +83,11 @@ export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
   const changeBtn = button('Change build', callbacks.onChangeBuild);
   changeBtn.classList.add('rc-change-build-btn');
 
-  actions.append(buildBtn, changeBtn);
-  node.append(spriteWrap, summary, actions);
+  headRow.append(changeBtn);
+  const topStage = el('div', 'rc-goal-top');
+  topStage.append(spriteWrap, summary);
+  actions.append(buildBtn);
+  node.append(topStage, reqsEl, earnedEl, builtAnnouncement, noteEl, actions);
 
   function update(state: BuildGoalBarState) {
     const { progress, pathId, config, lastAward, justBuilt } = state;
@@ -101,19 +104,34 @@ export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
     node.dataset.ready = String(affordable);
     node.dataset.justBuilt = String(builtThis);
 
-    // Always keep the sprite showing the current built item until the upgrade reveal fires
+    // Larger current item illustration + subtle blueprint-tinted next-upgrade preview
     spriteWrap.dataset.level = String(level);
-    spriteWrap.replaceChildren(
-      renderItemArtwork(pathId, level),
-      el('span', 'rc-goal-sprite-name', current.name),
-    );
+    const currentBox = el('div', 'rc-goal-art-current');
+    currentBox.title = `Current: ${current.name} (Level ${level})`;
+    currentBox.append(renderItemArtwork(pathId, level));
+    if (affordable || builtThis) {
+      const sparkle = el('span', 'rc-goal-sparkle', '✦');
+      sparkle.setAttribute('aria-hidden', 'true');
+      currentBox.append(sparkle);
+    }
+    const artChildren: HTMLElement[] = [currentBox];
+    if (next) {
+      const arrow = el('span', 'rc-goal-arrow', '→');
+      arrow.setAttribute('aria-hidden', 'true');
+      const nextBox = el('div', 'rc-goal-art-next');
+      nextBox.title = `Next upgrade: ${next.name} (Level ${next.level})`;
+      nextBox.append(renderItemArtwork(pathId, next.level));
+      artChildren.push(arrow, nextBox);
+    }
+    artChildren.push(el('span', 'rc-goal-sprite-name', current.name));
+    spriteWrap.replaceChildren(...artChildren);
 
     pathBadge.textContent = path.label;
-    levelBadge.textContent = `Level ${level}/${MAX_ITEM_LEVEL}`;
+    levelBadge.textContent = `Lv ${level}/${MAX_ITEM_LEVEL}`;
 
     if (next) {
       nextBadge.textContent = `Next · Lv ${next.level}`;
-      nextBadge.hidden = false;
+      nextBadge.hidden = true;
       titleEl.textContent = next.name;
       const reqNodes: HTMLElement[] = [];
       for (const meta of materialCatalog) {
@@ -127,6 +145,8 @@ export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
         meter.dataset.material = meta.id;
         meter.dataset.met = String(met);
         meter.style.setProperty('--rc-req-accent', meta.accent);
+        meter.title = `${meta.label}: ${owned} of ${need} (${meta.sourceLabel})`;
+        meter.setAttribute('aria-label', `${meta.label}: ${owned} of ${need}`);
 
         const iconBox = el('span', 'rc-req-icon');
         iconBox.append(renderMaterialIcon(meta.id));
@@ -135,7 +155,7 @@ export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
         const labelRow = el('div', 'rc-req-top');
         const nameEl = el('span', 'rc-req-name', meta.label);
         const valueEl = el('span', 'rc-req-count', `${owned}/${need}`);
-        labelRow.append(nameEl, valueEl);
+        labelRow.append(iconBox, nameEl, valueEl);
 
         if (gained > 0) {
           labelRow.append(el('span', 'rc-req-delta', `+${gained}`));
@@ -153,9 +173,10 @@ export function createBuildGoalBar(callbacks: BuildGoalBarCallbacks) {
         barTrack.append(barFill);
 
         body.append(labelRow, barTrack);
-        meter.append(iconBox, body);
+        meter.append(body);
         reqNodes.push(meter);
       }
+      reqsEl.dataset.count = String(reqNodes.length);
       reqsEl.replaceChildren(...reqNodes);
       reqsEl.hidden = reqNodes.length === 0;
 
