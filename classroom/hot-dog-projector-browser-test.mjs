@@ -55,7 +55,19 @@ async function exactPrompt() {
   const d=await relay();
   assert.equal(await display.locator('.relay-board-next li').first().locator('strong').innerText(),r.next);
   assert.deepEqual(d.opens,r.opens); assert.equal(d.bpm,r.bpm);
-  assert.equal(await display.locator('.relay-board-meter').getAttribute('aria-valuenow'),await p.locator('.class-relay-beats').innerText());
+  // The projector paints on animation frames and the player on beat timers.
+  // Sample together and allow a short paint delay at a beat boundary.
+  const counts = () => Promise.all([
+    display.locator('.relay-board-meter').getAttribute('aria-valuenow'),
+    p.locator('.class-relay-beats').innerText(),
+  ]);
+  let [projected, student] = await counts();
+  if (projected !== student) {
+    await display.waitForTimeout(80);
+    [projected, student] = await counts();
+  }
+  assert.equal((await relay()).turn, r.turn);
+  assert.equal(projected, student);
   assert.deepEqual(d.practicing,{}); assert.deepEqual(d.pending,[]); assert.equal(d.feedback,undefined);
   report.turns.push({turn:r.turn,player:r.active,bpm:r.bpm,opens:r.opens});
   return p;

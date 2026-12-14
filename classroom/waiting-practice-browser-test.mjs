@@ -39,11 +39,11 @@ async function layouts(p, state) {
       ? [...document.querySelectorAll('*')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).map(el => el.tagName + '#' + el.id + '.' + el.className + ' ' + el.getBoundingClientRect().right).slice(0,10)
       : []);
     assert.deepEqual(overflow, [], state + '/' + profile.id + ' overflow ' + overflow.join(', '));
-    if (primaryViewports.includes(profile) || profile.id.startsWith('chromebook')) {
+    if (primaryViewports.includes(profile) || profile.id.startsWith('chromebook') || profile.id === 'phone-landscape') {
       const bottom = await p.locator('.waiting-practice .answers').evaluate(el => el.getBoundingClientRect().bottom);
       assert(bottom <= profile.viewport.height, profile.id + ' answer controls extend below the viewport');
     }
-    if (primaryViewports.includes(profile))
+    if (primaryViewports.includes(profile) || profile.id === 'phone-landscape')
       await p.screenshot({path: output + '/' + state + '-' + profile.id + '.png'});
   }
 }
@@ -111,6 +111,8 @@ try {
   const skip = async () => { const turn=(await state()).turn; await teacher.getByRole('button',{name:/^Skip /}).click(); await teacher.waitForFunction(turn => window.view.classMode.relay.turn !== turn || window.view.classMode.relay.phase === 'over',turn); };
   const practice = reader.locator('.waiting-practice');
   await practice.getByText(/2 players ahead/).waitFor();
+  await practice.getByRole('heading',{name:'Private practice'}).waitFor();
+  await practice.getByText('Next: ' + (await state()).next, {exact:false}).waitFor();
   await last.locator('.waiting-practice [aria-label="Solfège answers"]').waitFor();
   assert.equal(await next.locator('.waiting-practice').count(),0);
   assert.equal(await practice.locator('progress:visible, .doghouse-progress').count(),0);
@@ -135,6 +137,7 @@ try {
   await reader.keyboard.up('a');
   await reader.getByRole('status').filter({hasText:'You’re next'}).waitFor();
   assert.equal(await practice.count(),0);
+  await reader.getByText(/Wait for your note, then answer in four beats/).waitFor();
   await fourth.locator('.waiting-practice').waitFor();
   await skip();
   await reader.locator('.class-staff .notehead').waitFor();

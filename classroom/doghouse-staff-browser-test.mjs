@@ -14,6 +14,13 @@ await mkdir(root+'/dist/validation/doghouse',{recursive:true});
 for(const clef of ['treble','bass','alto','tenor','treble-8']) {
 const result=await page.evaluate(clef=>{const svg=window.makeChart(clef);document.querySelector('#chart').replaceChildren(svg);return {labels:[...svg.querySelectorAll('.doghouse-pitch-label')].map(t=>t.textContent),groups:svg.lastElementChild.tagName,ledgerCount:svg.querySelectorAll('line').length};},clef);
 assert(result.labels.some(l=>l.includes('/')));assert(result.ledgerCount>5);assert.equal(result.groups,'g');
+assert(await page.locator('.doghouse-chart').evaluate(svg => {
+  const left = svg.querySelector(':scope > line').getBoundingClientRect().left;
+  return [...svg.querySelectorAll('.doghouse-pitch-label')].every(label => {
+    const box = label.getBoundingClientRect();
+    return box.left >= svg.getBoundingClientRect().left && box.right < left;
+  });
+}), clef + ' reference labels fit to the left of the staff');
 await page.screenshot({path:root+'/dist/validation/doghouse/reference-'+clef+'.png'});
 }
 console.log('Five clefs, accidental grouping and ledger reference layers passed.');

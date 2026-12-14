@@ -33,7 +33,7 @@ export function doghousePractice(preset: Preset, input: string, signature: boole
 export function relayPractice(preset: Preset, input: string, signature: boolean,
   reentry?: {storageKey: string; request: () => void}) {
   const node = el('section', reentry ? 'relay-practice doghouse' : 'relay-practice waiting-practice');
-  const heading = el('h2', '', reentry ? 'You’re in the Doghouse!' : 'Practice while you wait');
+  const heading = el('h2', '', reentry ? 'You’re in the Doghouse!' : 'Private practice');
   const headingRow = el('header','doghouse-heading'); headingRow.append(createArcadeArtwork('hot-dog'),heading);
   const message = el('p'), progress = el('strong','doghouse-progress');
   progress.setAttribute('role','status');
@@ -75,10 +75,10 @@ export function relayPractice(preset: Preset, input: string, signature: boolean,
     progress.textContent = Math.min(game.correct,10) + '/10 notes correct' + (game.correct > 10 ? ' · ' + game.correct + ' practiced' : '');
     meter.value = Math.min(game.correct,10);
   }
-  if (!reentry) message.setAttribute('role','status');
+  message.setAttribute('role','status');
   node.append(headingRow, message);
   if (reentry) node.append(progress, meter);
-  else feedback.textContent = 'Try a note or watch the relay. No score.';
+  else feedback.textContent = 'Try a note or watch the relay. Only you see your answers.';
   node.append(staff,feedback,entry.node);
   draw();
   return {node, update(r: RelayView, name: string, enabled: boolean) {
@@ -93,15 +93,18 @@ export function relayPractice(preset: Preset, input: string, signature: boolean,
     if (!reentry) {
       // Remaining players stay in turn order. A new lap wraps to the first seat.
       const ahead = (r.remaining.indexOf(name) - r.remaining.indexOf(r.active!) + r.remaining.length) % r.remaining.length;
-      const text = r.active + ` has ${brandNames.character} · ` + ahead + ' players ahead of you';
+      const text = r.active + ` has ${brandNames.character} · ` + ahead + ' players ahead · Next: ' + r.next;
       if (message.textContent !== text) message.textContent = text;
       return;
     }
     eligible = !r.championship && r.phase !== 'over'; waiting = r.pending.includes(name);
     meter.setAttribute('aria-label', eligible ? 'Notes completed toward reentry' : 'Notes completed in practice');
-    message.textContent = r.championship ? 'Final three! Reentry is closed. Keep building your note-reading skills.' :
+    const update = r.phase === 'over' ? (r.remaining[0] ? r.remaining[0] + ' wins!' : 'Round finished') :
+      r.championship ? 'Final three! Reentry is closed. You can still practice.' :
       waiting ? 'Pawsome! You’re queued for the next round. Keep practicing while you wait.' :
-      'Get 10 notes right to earn your way back into the relay. Take your time!';
+      'Get 10 notes right to rejoin next round.';
+    const text = eligible && !waiting && r.feedback && r.feedback !== 'Unavailable' ? r.feedback + ' · ' + update : update;
+    if (message.textContent !== text) message.textContent = text;
 
     // Retry only after a room update/reconnection. The elimination token makes retries idempotent.
     if (game.correct >= 10 && eligible && !waiting && live) reentry.request();

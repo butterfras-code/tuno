@@ -49,7 +49,7 @@ async function layouts(p, state) {
     assert.deepEqual(overflow, [], state + '/' + profile.id + ' overflow ' + overflow.join(', '));
     if (state === 'active') {
       const bottom = await p.locator('.answers').evaluate(el => el.getBoundingClientRect().bottom);
-      if (profile.viewport.height >= 600) assert(bottom <= profile.viewport.height, profile.id + ' answer controls extend below the viewport: '+bottom);
+      if (profile.viewport.height >= 600 || profile.id === 'phone-landscape') assert(bottom <= profile.viewport.height, profile.id + ' answer controls extend below the viewport: '+bottom);
       const height = await p.evaluate(()=>document.documentElement.scrollHeight);
       // Extreme sizes may use one ordinary document scroll path, never clipping.
       if (['chromebook','chromebook-short','classroom','phone','fold8-cover'].includes(profile.id))
@@ -87,6 +87,10 @@ try {
   const [display, a, b, c] = await Promise.all([page(),page('clarinet'),page('trumpet'),page('flute')]);
   await Promise.all([display.goto(new URL(projection,base).href), ...[a,b,c].map(p => p.goto(join))]);
   await teacher.goto(base + '/notes/?game=hot-dog');
+  await teacher.getByRole('radio', {name:'Classic', exact:true}).check();
+  assert.match(await teacher.locator('.relay-pace-forecast').innerText(), /8 or more ready players/);
+  assert.doesNotMatch(await teacher.locator('.relay-pace-forecast').innerText(), /Round 5/);
+  await teacher.getByRole('radio', {name:'Steady', exact:true}).check();
   const launch = async policy => {
     await teacher.getByLabel('Note range on student devices').selectOption(policy);
     await btn(teacher, 'Open class relay').click();

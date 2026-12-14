@@ -39,11 +39,11 @@ async function layouts(p, state) {
       ? [...document.querySelectorAll('*')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).map(el => el.tagName + '#' + el.id + '.' + el.className + ' ' + el.getBoundingClientRect().right).slice(0,10)
       : []);
     assert.deepEqual(overflow, [], state + '/' + profile.id + ' overflow ' + overflow.join(', '));
-    if (primaryViewports.includes(profile) || profile.id.startsWith('chromebook')) {
+    if (primaryViewports.includes(profile) || profile.id.startsWith('chromebook') || profile.id === 'phone-landscape') {
       const bottom = await p.locator('.doghouse .answers').evaluate(el => el.getBoundingClientRect().bottom);
       assert(bottom <= profile.viewport.height, profile.id + ' answer controls extend below the viewport');
     }
-    if (primaryViewports.includes(profile))
+    if (primaryViewports.includes(profile) || profile.id === 'phone-landscape')
       await p.screenshot({path: output + '/' + state + '-' + profile.id + '.png'});
   }
 }
@@ -136,7 +136,7 @@ try {
   await skip(); await skip();
   assert.equal((await state()).phase,'over');
   assert.equal((await state()).placements[0],finalists[2]);
-  await practicing.reload(); await practicing.locator('.doghouse').getByText(/Final three!/).waitFor();
+  await practicing.reload(); await practicing.locator('.doghouse').getByText(finalists[2] + ' wins!').waitFor();
   await btn(teacher,'Change exercise').click();
   await teacher.getByLabel('Doghouse – Practice your way back into the game!').uncheck();
   await btn(teacher,'Open class relay').click(); await btn(teacher,'Start round').click();
