@@ -1,5 +1,6 @@
 import { getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
-import { welcome, fur } from '../shared/ui/buddies.ts';
+import { buddyTail } from './buddy-tail.ts';
+import { welcome } from '../shared/ui/buddies.ts';
 import { classicDrawing } from '../shared/ui/classic.ts';
 import happy from '../assets/character/classic/happy.svg' with {type:'text'};
 import { getTheme, subscribeTheme } from '../../shared/theme/state.ts';
@@ -44,15 +45,14 @@ export function beatDog(){
  const snout=head.querySelectorAll<SVGGElement>('#muzzle,#smile');
  const gaze=eyes.querySelectorAll<SVGCircleElement>('circle');
  const pats:Animation[]=[];
- // New dogs use the same 320-unit beat stage and tail curve as Classic.
  let buddy: ReturnType<typeof welcome> | undefined;
- let extension: SVGGElement | undefined;
+ let drawTail: ReturnType<typeof buddyTail> | undefined;
  let family = getTheme()==='classic';
  function select(){
    stopPat();
    buddy?.root.remove();
    buddy=undefined;
-   extension=undefined;
+   drawTail=undefined;
    const id=getBuddy();
    node.dataset.buddy=id;
    if(id==='Uno')return;
@@ -65,14 +65,8 @@ export function beatDog(){
    const scale=id==='Daisy'?.9:1;
    art.setAttribute('transform',`translate(160 287) scale(${scale}) `+
      (family?'translate(-150 -286)':'scale(.31) translate(-290 -1000)'));
-   parts.get('tail')?.remove();
-   extension=wag.cloneNode(true) as SVGGElement;
-   extension.removeAttribute('transform');
-   extension.querySelector('ellipse')!.remove();
-   extension.lastElementChild!.setAttribute('stroke',fur[id][0]);
-   extension.removeAttribute('data-part');
-   extension.classList.add('beat-extension');
-   root.append(extension,art);
+   root.append(art);
+   drawTail=buddyTail(id,family,buddy);
    const nod=document.createElementNS('http://www.w3.org/2000/svg','g');
    part('head').before(nod);
    nod.append(part('head'));
@@ -192,18 +186,14 @@ export function beatDog(){
      // behind the chest when its visible side changes.
      const swing=Math.cos(Math.PI*((index??0)%2+fraction));
      const sides=mode==='sides'&&playing;
-     if(buddy || !playing || getTheme()==='classic'){
+     if(drawTail)return drawTail(playing,mode,fraction,swing);
+     if(!playing || getTheme()==='classic'){
        // Fold the tip behind the haunch before changing sides. The lowest
        // point falls on the beat even when the tempo changes mid-swing.
        const reach=sides?Math.sin(Math.abs(swing)*Math.PI/2):1;
        const x=194+106*reach;
        const y=!playing||mode==='edges'?177:258-86*Math.sin(Math.PI*fraction)**2;
        const d=`M194 256 C${194+80*reach} 266 ${x} ${y+18} ${x} ${y}`;
-       if(buddy && extension){
-         for(const path of extension.children)path.setAttribute('d',d);
-         extension.setAttribute('transform',sides&&swing>0?'translate(320 0) scale(-1 1)':'');
-         return;
-       }
        for(const path of strokes)path.setAttribute('d',d);
        tip.setAttribute('cx',String(x));
        tip.setAttribute('cy',String(y));

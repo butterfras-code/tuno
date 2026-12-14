@@ -35,6 +35,36 @@ try {
   await peer.goto(url('/tempo/'));
   assert.equal(await peer.locator('.pulse-dog').getAttribute('data-buddy'),'Percy');
   await peer.getByRole('button',{name:'Start metronome',exact:true}).first().click();
+  // The tail must overlap real coat geometry, even on the narrowest dog.
+  // Sample in screen space so the artwork's nested transforms are included.
+  for (const theme of ['sunny','classic']) {
+    await peer.locator('.theme-toggle').click();
+    await peer.locator('[data-choice='+theme+']').click();
+    const shapes = new Set();
+    for (const id of ids.slice(1)) {
+      await pick(peer,id);
+      const path = await peer.locator('.buddy-tail').evaluate(async joint => {
+        const outline = joint.querySelector('path');
+        const body = joint.ownerSVGElement.querySelector('[id$="-haunches"] > path, [id$="-chest-and-back"] > path');
+        const root = new DOMPoint(16,0);
+        if (!outline.isPointInFill(root)) throw Error('Tail has no solid base');
+        const tips = [];
+        for (const start = performance.now(); performance.now()-start < 850;) {
+          await new Promise(requestAnimationFrame);
+          const matrix = joint.getScreenCTM();
+          const point = root.matrixTransform(matrix).matrixTransform(body.getScreenCTM().inverse());
+          if (!body.isPointInFill(point)) throw Error('Tail root outside '+body.parentElement.id);
+          tips.push(new DOMPoint(130,0).matrixTransform(matrix).y);
+        }
+        if (Math.max(...tips)-Math.min(...tips)<joint.ownerSVGElement.getBoundingClientRect().height*.12)
+          throw Error('No visible beat excursion');
+        return outline.getAttribute('d');
+      });
+      shapes.add(path);
+    }
+    assert.equal(shapes.size,3,'Each buddy has its own tail silhouette');
+  }
+  await pick(peer,'Percy');
   await choosePreset(page,'treble-lines-and-spaces');
   await startPractice(page);
   const dog = page.locator('.practice-companion .notes-dog');
