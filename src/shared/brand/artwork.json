@@ -14,6 +14,7 @@
     "metronome.character": ["official/ui/beat-dog.ts", "pulse.ts"],
     "game.guard.actors": ["official/apps/tunotes/ui/yard-guard-actors.ts", "actors.ts"],
     "game.craft.crew": ["official/apps/rhythm-craft/art/crew.ts", "grids.ts"],
+    "game.craft.buddy": ["official/apps/rhythm-craft/construction-buddy.ts", "craft-buddy.ts"],
     "game.craft.bed": ["official/apps/rhythm-craft/art/bed.ts", "grids.ts"],
     "game.craft.toy": ["official/apps/rhythm-craft/art/toy.ts", "grids.ts"],
     "game.craft.house": ["official/apps/rhythm-craft/art/house.ts", "grids.ts"],

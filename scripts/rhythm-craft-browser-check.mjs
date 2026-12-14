@@ -291,7 +291,7 @@ try {
   assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'workspace');
   const foremanArt = page.locator('.rc-hud .rc-foreman-art');
   assert.ok(await foremanArt.isVisible());
-  assert.equal(await foremanArt.getAttribute('src'), cardArtSrc);
+  assert.ok(await foremanArt.locator('.rc-buddy-svg').isVisible());
 
   const walkthrough = page.locator('.rc-walkthrough-panel');
   await walkthrough.waitFor();
@@ -355,13 +355,14 @@ try {
   assert.ok(toolOrder.includes('How to play') && toolOrder.includes('Blueprint Key'));
   assert.ok(toolOrder.indexOf('How to play') < toolOrder.indexOf('Blueprint Key'));
 
-  // 4. Verify side-by-side HUD + Chew Bone goal bar + required-only graphical meters + unboosted Uno1 rules
+  // 4. Verify C2 two-column layout (Foreman HUD + Chew Bone project in left rail, stage on right)
   const goalBar = page.locator('.rc-goal-bar');
   const hudBox = await page.locator('.rc-hud').boundingBox();
   const goalBox = await goalBar.boundingBox();
-  assert.ok(hudBox && goalBox, 'Both HUD and Construction Panel have layout boxes');
-  assert.ok(goalBox.x >= hudBox.x + hudBox.width - 1, `Construction panel sits right of Foreman HUD (${goalBox.x} >= ${hudBox.x + hudBox.width})`);
-  assert.ok(Math.abs(goalBox.y - hudBox.y) < 40, `HUD and Construction panel align in top band (${hudBox.y} vs ${goalBox.y})`);
+  const stageBox = await page.locator('.rc-stage').boundingBox();
+  assert.ok(hudBox && goalBox && stageBox, 'HUD, Construction Panel, and Stage have layout boxes');
+  assert.ok(goalBox.y >= hudBox.y + hudBox.height - 4, `Construction panel sits below Foreman HUD (${goalBox.y} >= ${hudBox.y + hudBox.height})`);
+  assert.ok(stageBox.x >= goalBox.x + goalBox.width - 2, `Musical stage sits right of left companion rail (${stageBox.x} >= ${goalBox.x + goalBox.width})`);
 
   assert.equal(await goalBar.locator('.rc-goal-sprite').getAttribute('data-level'), '0');
   assert.equal(await goalBar.locator('.rc-goal-sprite-name').textContent(), 'Stick');
@@ -926,8 +927,8 @@ try {
     await page.evaluate(() => window.scrollTo(0, 0));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     assert.ok(overflow, `${profile.id}: workspace must not have horizontal overflow`);
-    const footer = page.locator('.rc-workspace-section .rc-workspace-footer');
-    assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Next puzzle', 'Undo', 'Reset', 'Submit']);
+    const footer = page.locator('.rc-workspace-footer');
+    assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Undo', 'Reset', 'Next puzzle', 'Submit']);
     if (primaryViewports.some(p => p.id === profile.id)) {
       await page.screenshot({ path: `${out}/${profile.id}.png` });
     }
@@ -1021,6 +1022,92 @@ try {
   await legacyPage.getByRole('button', { name: 'Switch build', exact: true }).click();
   await legacyPage.locator('.rc-configurator').waitFor();
   await legacyCtx.close();
+
+  // Construction buddy framing & accessory placement regression check (all 4 buddies x Storybook & Classic)
+  const buddyCtx = await browser.newContext({ viewport: { width: 1366, height: 650 } });
+  const buddyPage = await buddyCtx.newPage();
+  buddyPage.on('pageerror', e => errors.push(`buddy-check: ${e.message}`));
+  for (const theme of ['yard', 'classic']) {
+    for (const buddy of ['Uno', 'Percy', 'Trooper', 'Daisy']) {
+      await buddyPage.goto(page.url());
+      await buddyPage.evaluate(([t, b]) => {
+        localStorage.setItem('tuno.theme.v1', t);
+        localStorage.setItem('tuno.buddy.v1', b);
+        localStorage.setItem('tuno:rhythm-craft:entry', JSON.stringify({ presetId: 'uno-1', buildGoal: 'house', walkthroughDismissed: true }));
+      }, [theme, buddy]);
+      await buddyPage.reload();
+      await buddyPage.getByRole('button', { name: 'Start building', exact: true }).click();
+      await buddyPage.locator('.rc-buddy-svg').waitFor();
+      const geom = await buddyPage.evaluate(() => {
+        const svg = document.querySelector('.rc-buddy-svg');
+        const head = svg?.querySelector('.rcb-head');
+        const eyes = [...(svg?.querySelectorAll('.rcb-eyes') ?? [])];
+        const hats = [...(svg?.querySelectorAll('.rcb-hat-mount') ?? [])];
+        const tool = svg?.querySelector('.rcb-tool');
+        if (!svg || !head || !eyes.length || !hats.length || !tool) return null;
+        const union = (els) => {
+          const rs = els.map(e => e.getBoundingClientRect());
+          const left = Math.min(...rs.map(r => r.left));
+          const top = Math.min(...rs.map(r => r.top));
+          const right = Math.max(...rs.map(r => r.right));
+          const bottom = Math.max(...rs.map(r => r.bottom));
+          return { left, top, right, bottom, width: right - left, height: bottom - top };
+        };
+        const sr = svg.getBoundingClientRect();
+        const hr = head.getBoundingClientRect();
+        const er = union(eyes);
+        const hatr = union(hats);
+        const tr = tool.getBoundingClientRect();
+        return {
+          svg: { left: sr.left, top: sr.top, right: sr.right, bottom: sr.bottom, width: sr.width, height: sr.height },
+          head: { left: hr.left, top: hr.top, right: hr.right, bottom: hr.bottom, width: hr.width, height: hr.height },
+          eyes: er,
+          hat: hatr,
+          tool: { left: tr.left, top: tr.top, right: tr.right, bottom: tr.bottom, width: tr.width, height: tr.height },
+        };
+      });
+      assert.ok(geom, `${theme}/${buddy}: buddy SVG has head, eyes, hat, and tool`);
+      const tol = 4;
+      // 1. Eyes must be completely inside the SVG viewport (never cropped!)
+      assert.ok(
+        geom.eyes.left >= geom.svg.left - tol &&
+        geom.eyes.right <= geom.svg.right + tol &&
+        geom.eyes.top >= geom.svg.top - tol &&
+        geom.eyes.bottom <= geom.svg.bottom + tol,
+        `${theme}/${buddy}: eyes must not be cropped inside SVG frame`,
+      );
+      // 2. Hard hat must be inside SVG frame, properly proportioned to head, and positioned ABOVE eyes
+      assert.ok(
+        geom.hat.top >= geom.svg.top - tol &&
+        geom.hat.left >= geom.svg.left - tol &&
+        geom.hat.right <= geom.svg.right + tol,
+        `${theme}/${buddy}: hard hat must fit inside SVG frame`,
+      );
+      assert.ok(
+        geom.hat.width >= geom.head.width * 0.38,
+        `${theme}/${buddy}: hard hat must not be undersized (${Math.round(geom.hat.width)} vs head ${Math.round(geom.head.width)})`,
+      );
+      const hatCy = (geom.hat.top + geom.hat.bottom) / 2;
+      const eyesCy = (geom.eyes.top + geom.eyes.bottom) / 2;
+      assert.ok(
+        hatCy < geom.eyes.top + 4 && geom.hat.bottom < eyesCy,
+        `${theme}/${buddy}: hard hat must sit above eyes, never obscuring them`,
+      );
+      // 3. Tool must be inside SVG frame and positioned in the mouth/muzzle band below eyes
+      const toolCy = (geom.tool.top + geom.tool.bottom) / 2;
+      assert.ok(
+        geom.tool.left >= geom.svg.left - tol &&
+        geom.tool.right <= geom.svg.right + tol &&
+        geom.tool.bottom <= geom.svg.bottom + tol,
+        `${theme}/${buddy}: held tool must fit inside SVG frame`,
+      );
+      assert.ok(
+        toolCy > geom.eyes.bottom && toolCy < geom.head.bottom + 8,
+        `${theme}/${buddy}: held tool must sit in mouth/muzzle band below eyes (toolCy=${Math.round(toolCy)}, eyesBottom=${Math.round(geom.eyes.bottom)}, headBottom=${Math.round(geom.head.bottom)})`,
+      );
+    }
+  }
+  await buddyCtx.close();
 
   // Offline reload preserves state cleanly
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
