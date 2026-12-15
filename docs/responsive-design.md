@@ -135,3 +135,7 @@ and fold without reloading. Confirm exercise, answer, settings, and feedback are
 retained and controls remain reachable. Repeat with a dialog open and with audio
 active; record any browser interruption and verify safe recovery. Automated
 viewport resizing cannot establish physical folding or audio behavior.
+
+## Reading and performing
+
+For simultaneous reading and playing, reserve the playing hand from an accessible edge first. Measure actual line spacing, noteheads, target centers and clearance from utilities. Keep the hand stable through prompt and feedback changes. Test direct entry, rotation with another method active, return to a saved fit, cancellation during resize and enlarged text. Allow long configuration content to scroll. Record physical reach separately from browser geometry. See the [shared fingering contract](architecture/fingering.md).

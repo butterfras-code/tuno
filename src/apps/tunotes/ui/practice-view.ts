@@ -146,6 +146,14 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const active = setup.hidden ? session : undefined;
       return movableReady(preset,(active?.adaptive ?? useAdaptation) ? expansionPlan(active?.preset ?? preset) : []);
     },
+    beforeFit() {
+      const current = session;
+      const resume = current?.state === 'running';
+      if (resume) pause.click();
+      return () => {
+        if (resume && current === session && !disposed && !document.hidden && !classHold && session?.state === 'paused') pause.click();
+      };
+    },
     fingering: !namesOnly, allowMic: !namesOnly, shared, onMethodChange: () => { resetGestures(); queueMicrotask(() => { if (session && !play.hidden) render(); showFingeringTip(); }); },
     currentPitch: () => session?.inputPitch, timedPrompts: () => Boolean(session?.auto),
     guidance: () => { try { return storage ? storage.getItem(guidanceKey) !== 'false' : keyboardGuidance; } catch { return keyboardGuidance; } }, showKeySignature: () => store.data.configuration.showKeySignature,
@@ -568,7 +576,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (preset) return captureRange(preset, session && setup.hidden ? session.adaptive : useAdaptation,
       store.data.configuration.showKeySignature ?? false);
   }
-  return { node, options, store, dispose, pauseClass, resumeClass, currentRange,
+  return { node, options, dock: answers.dock, store, dispose, pauseClass, resumeClass, currentRange,
     rememberClassSetup: async () => {
       if (!presetsUI.saveConfiguration(pace === 'click')) throw new Error('Apply a valid note range before starting.');
       await store.flush();

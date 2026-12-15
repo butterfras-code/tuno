@@ -128,3 +128,7 @@ In the official edition, open **Appearance → Choose your practice buddy**. Eac
 Use the existing anticipation cue for Uno's sit-pretty, Percy's paw, Trooper's upward gaze and Daisy's listening tilt. Do not interpolate between illustration families. The next artwork pass could add dedicated Storybook sleeping poses, then separate relaxed-to-attentive limb drawings if needed. Supply their local pivots and mouth anchors to the existing motion controller. Coordinate transitions and interruption work with #153 and #170.
 
 After an official build, run `node scripts/buddy-browser-check.mjs` and repeat with `TUNO_BROWSER=firefox`. Inspect the picker captures under `dist/validation/buddies-*`. Check that the fifth note and the four correct answers remain in place when changing dog and appearance. Run the drummer and notes viewport checks, then the [class rehearsal](../../classroom/README.md) for student isolation.
+
+## Active music practice
+
+Keep the chosen buddy and illustrated surroundings visible around the reading area. Pose and feedback changes must leave the student’s resting hand still. See [Music Stand](../architecture/fingering.md).

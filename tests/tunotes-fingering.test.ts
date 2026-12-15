@@ -6,7 +6,7 @@ import { chromatic, parsePitch } from '../src/apps/tunotes/domain/notation.ts';
 import { presets, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { expansionPlan } from '../src/apps/tunotes/engine/adaptive.ts';
 import { HeldFingers } from '../src/shared/input/held-fingers.ts';
-import { FINGERING_SETTLE_MS, FingeringPolicy } from '../src/apps/tunotes/engine/fingering-policy.ts';
+import { FINGERING_SETTLE_MS, FingeringPolicy } from '../src/shared/input/fingering-policy.ts';
 import { Practice } from '../src/apps/tunotes/engine/practice.ts';
 import { Challenge, defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { fitFingerArrangement, fingerArrangementOffset } from '../src/shared/input/fingering-resize.ts';

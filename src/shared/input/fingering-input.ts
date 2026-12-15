@@ -7,7 +7,7 @@ import { fingerLayout } from './fingering-layout.ts';
 import type { ThumbPlacement } from './fingering-layout.ts';
 
 /** Rendering and physical input only: no notes, validation, or submission timers. */
-export function fingeringInput(fingers: readonly FingerPosition[], change: (code: FingeringCode, intentional: boolean) => void, thumb?: ThumbPlacement) {
+export function fingeringInput(fingers: readonly FingerPosition[], change: (code: FingeringCode, intentional: boolean) => void, thumb?: ThumbPlacement, released?: () => void) {
   const node = el('div', 'fingering-input'); node.setAttribute('role', 'group'); node.setAttribute('aria-label', 'Held fingers');
   const layout = fingerLayout(fingers.length, thumb);
   node.style.setProperty('--span-along', String(layout.along));
@@ -43,6 +43,7 @@ export function fingeringInput(fingers: readonly FingerPosition[], change: (code
       if (!pointers.delete(e.pointerId)) return;
       const changed = held.up(`pointer:${e.pointerId}`);
       if (button.hasPointerCapture(e.pointerId)) button.releasePointerCapture(e.pointerId);
+      if (!pointers.size) released?.();
       if (changed || e.type !== 'pointerup') notify(e.type === 'pointerup');
     };
     button.addEventListener('pointerup', release); button.addEventListener('pointercancel', release); button.addEventListener('lostpointercapture', release);
@@ -55,11 +56,12 @@ export function fingeringInput(fingers: readonly FingerPosition[], change: (code
   }
   function reset() {
     const captured = [...pointers]; pointers.clear(); held.reset(); notify(false);
+    if (captured.length) released?.();
     for (const [id, b] of captured) if (b.hasPointerCapture(id)) b.releasePointerCapture(id);
   }
   notify(false);
   return {
-    node, reset, get code() { return held.code; },
+    node, reset, get contact() { return pointers.size > 0; }, get code() { return held.code; },
     enable(value: boolean) { if (enabled && !value) reset(); enabled = value; buttons.forEach(b => { b.disabled = !value; }); },
     keydown(event: KeyboardEvent) {
       const focused = buttons.indexOf(event.target as HTMLButtonElement);

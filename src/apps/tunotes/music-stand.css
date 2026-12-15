@@ -1,0 +1,161 @@
+/* The shell owns the top two rows. Only the playing surface consumes a hand reservation. */
+.stand-insets { position: absolute; visibility: hidden; pointer-events: none; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#home:not(.music-stand) .stand-tools { display: none; }
+html body #home.is-playing.music-stand:has(.suite-header) {
+  padding-block: env(safe-area-inset-top) max(var(--reserve-bottom),env(safe-area-inset-bottom));
+  gap: 4px;
+}
+#home.is-playing.music-stand {
+  .notes-workspace { background: color-mix(in srgb,var(--color-surface) 89%,transparent); border-radius: 22px; }
+  .notes-workspace-header { flex-wrap: nowrap; padding: 4px 6px; }
+  .stand-tools { min-height: 44px; padding: 5px 9px; }
+  .notes-workspace > .play-viewport {
+    overflow: auto; margin-inline: var(--reserve-left) var(--reserve-right); width: auto;
+  }
+  .play-stage.practice-view {
+    position: relative; inset: auto; width: 100%; height: 100%; min-height: 170px; background: transparent;
+    padding: 8px; gap: 5px 14px; margin: 0;
+    grid-template-columns: minmax(0,1fr) clamp(256px,22vw,390px);
+    grid-template-rows: auto auto minmax(88px,1fr) auto auto;
+    grid-template-areas: 'title friend' 'counts friend' 'paper friend' 'feedback actions' 'entry entry';
+  }
+  .practice-stage, .practice-play { display: contents; }
+  .practice-play-header { grid-area: title; min-width: 0; padding: 0; }
+  .practice-play-header h2 { margin: 0; font-size: clamp(16px,1.6vw,24px); white-space: normal; }
+  .counts { grid-area: counts; min-height: 0; padding: 0; }
+  .practice-play > .staff-panel {
+    grid-area: paper; min-width: 0; min-height: 0; align-self: stretch; height: auto; padding: 0;
+    grid-template-rows: minmax(0,1fr); border-radius: 18px; border: 0; box-shadow: 0 2px 5px #291d091a;
+  }
+  .staff-panel > .staff { min-height: 0; min-width: 0; width: 100%; height: 100%; max-height: none; }
+  .practice-play > .feedback { grid-area: feedback; min-height: 0; margin: 0; align-self: center; }
+  &:not([data-compact],[data-short],[data-hand]) .practice-play > .feedback { min-height: 44px; }
+  .practice-play > .control-row { grid-area: actions; align-self: center; justify-content: center; gap: 4px; }
+  .practice-play > .control-row .control { min-height: 44px; padding: 4px 10px; }
+  .control-row, .counts, .practice-play-header { justify-content: center; text-align: center; }
+  .play-stage > .practice-companion {
+    grid-area: friend; container-type: size; display: grid; justify-items: center; align-content: center; position: static;
+    align-self: stretch; width: 100%; margin: 0; min-height: 0; height: auto;
+  }
+  .practice-companion .uno { width: min(100cqw, max(44px, 100cqh - 38px)); height: auto; max-height: 100%; aspect-ratio: 1; }
+  .practice-companion .change-buddy { top: 0; right: 0; }
+  .play-stage .note-entry { grid-area: entry; position: static; width: 100%; margin: 0; align-self: end; min-width: 0; }
+  .input-workspace, .interaction-body { min-width: 0; background: transparent; border: 0; padding: 0; gap: 4px; }
+  .interaction-selector { width: min(760px,100%); margin-inline: auto; }
+  .fingering-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin: 0; gap: 4px; }
+  .fingering-actions .control { min-height: 44px; margin: 0; padding: 4px 8px; font-size: 14px; }
+  &:has([data-docked]) .fingering-layout-tools { display: none; }
+  .fingering-start-tip { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%,-50%); z-index: 8; width: min(540px,95%); max-height: 90dvh; }
+  .keyboard-answers { max-width: 1180px; margin: auto; }
+  .piano { height: clamp(108px,21dvh,255px); min-width: 0; }
+  .answer-input { max-width: 960px; margin: auto; }
+  .note-entry[data-input-method=solfege] .answer-input { max-width: 720px; }
+  .note-entry[data-input-method=solfege] .answer { min-height: clamp(48px,8dvh,74px); }
+  .notes-mic { max-width: 660px; margin: auto; }
+  .notes-mic-pitch { font-size: clamp(22px,4dvh,42px); }
+  .notes-mic-meter { height: 12px; }
+  &[data-display] .answers { grid-template-rows: 56px 60px 56px; }
+  &[data-hand]:not([data-compact]) .play-stage.practice-view {
+    grid-template-columns: minmax(0,1fr) clamp(300px,22vw,390px);
+    grid-template-areas: 'paper title' 'paper counts' 'paper friend' 'paper actions' 'paper entry' 'feedback feedback';
+    grid-template-rows: auto auto minmax(60px,1fr) auto auto auto;
+  }
+  &[data-hand] .interaction-selector .control { padding-inline: 2px; font-size: 13px; overflow-wrap: anywhere; }
+  &[data-compact] {
+    .play-stage.practice-view {
+      padding: 4px; gap: 3px 6px;
+      grid-template-columns: minmax(0,1fr) 68px;
+      grid-template-areas: 'title friend' 'counts friend' 'paper paper' 'feedback feedback' 'actions actions' 'entry entry';
+      grid-template-rows: auto auto minmax(76px,1fr) auto auto auto;
+    }
+    .play-stage > .practice-companion { width: 64px; }
+    .practice-companion .treat-progress { font-size: 10px; margin: 0; }
+    .counts { font-size: 12px; text-align: left; }
+    .control-row .control { min-width: 0; font-size: 14px; }
+  }
+  &[data-short] {
+    .play-stage.practice-view {
+      grid-template-areas: 'title actions' 'counts entry' 'paper entry' 'feedback entry';
+      grid-template-columns: minmax(0,1fr) minmax(0,54%);
+      grid-template-rows: auto auto minmax(84px,1fr) auto;
+      padding: 2px; gap: 2px 6px; min-height: 146px;
+    }
+    .play-stage > .practice-companion { display: none; }
+    .counts { font-size: 12px; }
+    .practice-help summary { font-size: 0; min-width: 40px; text-align: center; }
+    .practice-help summary::after { content: '?'; font-size: 16px; }
+    .fingering-actions .control { font-size: 13px; padding-inline: 4px; }
+    .horn-side { margin: 0; font-size: 12px; width: 100%; }
+    .practice-play-header h2 { font-size: 15px; }
+    &:not([data-hand]) .play-stage > .practice-companion {
+      display: grid; position: absolute; grid-area: auto; inset: 0 auto auto 0; justify-self: start; width: 52px; height: 52px;
+    }
+    &:not([data-hand]) .practice-play-header { padding-left: 54px; }
+    .practice-companion .treat-progress { display: none; }
+    .practice-companion .uno { width: 48px; }
+    .answer-key-hints { display: none; }
+    .answer-rows { display: block; }
+    .keyboard-answers .piano { height: clamp(110px,38dvh,180px); }
+    .notes-mic { gap: 3px; }
+    &[data-hand] .play-stage.practice-view {
+      grid-template-areas: 'paper title' 'paper counts' 'paper actions' 'paper entry' 'feedback feedback';
+      grid-template-rows: auto auto minmax(48px,1fr) auto auto;
+      grid-template-columns: minmax(0,1fr) minmax(196px,37%);
+    }
+  }
+  &[data-fold]:not([data-short]) {
+    .play-stage > .practice-companion { height: 60px; }
+    .practice-companion .uno { width: 52px; }
+    .practice-companion .treat-progress { display: none; }
+    .practice-play-header { margin: 0; }
+    .practice-help summary { font-size: 13px; }
+    .horn-side { margin: 0; font-size: 12px; }
+    .control-row .control, .fingering-actions .control { padding-inline: 5px; font-size: 13px; }
+  }
+  footer.suite-footer, &[data-fold] .interaction-selector { display: none; }
+  &[data-tools] footer.suite-footer, &[data-tools][data-fold] .interaction-selector {
+    display: grid; position: fixed; left: 50%; top: var(--tools-top); z-index: 30; transform: translateX(-50%);
+    background: var(--color-surface); width: min(550px,96vw); padding: 6px; border-radius: 12px; box-shadow: 0 5px 24px #17211140;
+  }
+  &[data-tools][data-fold] footer.suite-footer { top: calc(var(--tools-top) + 64px); }
+}
+@media (orientation:portrait) and (min-width:730px) {
+  #home.is-playing.music-stand[data-hand]:not([data-compact]) .play-stage.practice-view {
+    grid-template-columns: minmax(0,1fr) 30%;
+    grid-template-rows: auto auto minmax(50px,auto) minmax(170px,1fr) auto auto;
+    grid-template-areas: 'title friend' 'counts friend' 'actions friend' 'paper paper' 'feedback feedback' 'entry entry';
+  }
+}
+@media (max-width:560px) {
+  #home.is-playing.music-stand .notes-workspace-header {
+    padding: 4px 2px; gap: 2px;
+    .focus-navigation { min-width: 0; flex-basis: 130px; grid-template-columns: 1fr 1.2fr 1fr 1fr; }
+    .focus-navigation .control { min-width: 0; padding-inline: 0; white-space: normal; overflow-wrap: anywhere; }
+    .notes-fullscreen { font-size: 0; width: 42px; min-width: 42px; padding: 0; }
+    .notes-fullscreen::before { content: '⛶'; font-size: 20px; }
+    .stand-tools { padding: 4px; font-size: 13px; }
+  }
+}
+#home.music-stand[data-short] {
+  .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px 2px; }
+  .answer { min-width: min(44px,100%); padding-inline: 0; grid-column: var(--answer-compact-column) !important; }
+  .answer[data-repeat=true] { display: none; }
+  .practice-companion .change-buddy { right: -28px; }
+  .practice-play-header { margin: 0; }
+}
+#home.music-stand[data-compact] .practice-companion .change-buddy { right: -8px; }
+/* Preserve live connection and save errors when routine utilities are folded. */
+#home.music-stand:not([data-tools]) footer.suite-footer:has(> [role=status]:not(:empty)) {
+  display: grid;
+  .information-navigation { display: none; }
+}
+/* Let a high handprint use the short edge beside both navigation rows. */
+#home.music-stand:has([data-docked][data-high-grip]) :is(.suite-header,.notes-workspace-header) {
+  margin-inline: var(--reserve-left) var(--reserve-right);
+  width: auto;
+  justify-self: stretch;
+}
+#home.music-stand:has([data-docked][data-high-grip]) .shell-bar {
+  width: 100%;
+  margin-inline: 0;
+}
