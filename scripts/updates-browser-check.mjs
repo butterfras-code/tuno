@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -17,7 +18,7 @@ function deploy(build, broken = false) {
   host.files.clear();
   for (const [name, bytes] of original) {
     let data = bytes;
-    if (!name.endsWith('.png')) {
+    if (/\.(?:html|js|css|webmanifest)$/.test(name)) {
       let text = bytes.toString();
       for (const old of builds) text = text.replaceAll(old, build);
       data = Buffer.from(text);
@@ -205,6 +206,9 @@ try {
   await practicing.close();
 
   console.log(`${engine}: network-first live loads across all routes, silent background cache updates without interrupting practice, About check/reload, offline fallback, failed integrity preservation, and cache recovery passed`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close(); await host.close();
 }

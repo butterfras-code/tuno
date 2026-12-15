@@ -9,8 +9,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 export const GLOBAL_RUNNERS = 6;
 export const TASK_RUNNERS = 3;
 // Leave CPU and memory for browser subprocesses and the desktop.
-export const RELEASE_RUNNERS = Math.max(1, Math.min(8, Math.floor(availableParallelism() / 2), Math.floor(totalmem() / (3 * 1024 ** 3))));
+export const RELEASE_RUNNERS = Math.max(1, Math.min(14, availableParallelism() - 2, Math.floor(totalmem() / (2 * 1024 ** 3))));
 const commandRunner = fileURLToPath(new URL('./verification-command.mjs', import.meta.url));
+const pairRunner = fileURLToPath(new URL('./verification-pair.mjs', import.meta.url));
 const defaultPool = join(tmpdir(), `tuno-verification-v1-${process.getuid?.() ?? 'user'}`);
 const contention = 200;
 
@@ -58,12 +59,12 @@ export class VerificationPool {
     this.directory = directory; this.cwd = cwd; this.signal = signal; this.timeoutMs = timeoutMs;
     mkdirSync(directory, { recursive: true, mode: 0o700 });
   }
-  async run(job, log, marker) {
+  async run(job, log, marker, preferredSlot) {
     const queuedAt = Date.now();
     const fd = openSync(log, 'a');
     let outcome;
     try {
-      let offset = Math.floor(Math.random() * this.slots);
+      let offset = preferredSlot ?? Math.floor(Math.random() * this.slots);
       do {
         if (this.signal?.aborted) return { result: 'cancelled', elapsedMs: 0, waitMs: Date.now() - queuedAt, log };
         const slot = offset++ % this.slots;
@@ -90,21 +91,51 @@ export async function runJobs(jobs, { directory, pool = new VerificationPool(), 
   mkdirSync(directory, { recursive: true });
   const results = jobs.map(job => ({ check: job.check, ...(job.engine ? { engine: job.engine, file: job.file } : {}), exclusive: Boolean(job.exclusive), result: 'pending' }));
   onUpdate(results);
-  async function run(index) {
-    const job = jobs[index];
-    const name = `${String(index + 1).padStart(3, '0')}-${job.check.replace(/[^a-zA-Z0-9_.-]/g, '-')}`;
-    results[index].result = 'queued'; onUpdate(results);
-    let result;
-    try { result = await pool.run(job, join(directory, `${name}.log`), join(directory, `${name}.started.json`)); }
-    catch (error) { result = { result: 'failed', error: error.message, elapsedMs: 0, waitMs: 0, log: join(directory, `${name}.log`) }; }
-    Object.assign(results[index], result); onUpdate(results);
-    progress(`${results.filter(r => !['pending', 'queued'].includes(r.result)).length}/${jobs.length} ${job.check}: ${result.result} (${(result.elapsedMs / 1000).toFixed(1)}s; waited ${(result.waitMs / 1000).toFixed(1)}s)`);
+  function prefix(index) {
+    const name = jobs[index].check.replace(/[^a-zA-Z0-9_.-]/g, '-');
+    return join(directory, `${String(index + 1).padStart(3, '0')}-${name}`);
   }
-  // Run isolated checks first, without consuming two local workers waiting on
-  // their own exclusive gate. Other tasks still coordinate through OS locks.
-  for (let i = 0; i < jobs.length; i++) if (jobs[i].exclusive) await run(i);
+  async function run(indices, preferredSlot) {
+    const base = prefix(indices[0]);
+    const paired = indices.length === 2;
+    const report = base + '.pair.json';
+    for (const index of indices) results[index].result = 'queued';
+    onUpdate(results);
+    let outcomes;
+    try {
+      const job = paired ? {
+        exclusive: true, command: process.execPath,
+        args: [pairRunner, report, ...indices.map(i => JSON.stringify({ ...jobs[i], log: prefix(i) + '.log' }))],
+      } : jobs[indices[0]];
+      const log = base + (paired ? '.pair.log' : '.log');
+      const outcome = await pool.run(job, log, base + '.started.json', preferredSlot);
+      if (paired && outcome.result === 'passed') {
+        const children = JSON.parse(readFileSync(report, 'utf8'));
+        if (children.length !== indices.length) throw Error('Incomplete browser pair report');
+        outcomes = children.map(child => ({ ...child, waitMs: outcome.waitMs, timedOut: false }));
+      } else outcomes = indices.map(() => outcome);
+    } catch (error) {
+      outcomes = indices.map(i => ({ result: 'failed', error: error.message, elapsedMs: 0, waitMs: 0, log: prefix(i) + '.log' }));
+    }
+    indices.forEach((index, i) => {
+      const result = outcomes[i];
+      Object.assign(results[index], result); onUpdate(results);
+      progress(`${results.filter(r => !['pending', 'queued'].includes(r.result)).length}/${jobs.length} ${jobs[index].check}: ${result.result} (${(result.elapsedMs / 1000).toFixed(1)}s; waited ${(result.waitMs / 1000).toFixed(1)}s)`);
+    });
+  }
+  // Both engines of a designated suite can share one exclusive lease. No
+  // other suite or worktree can start until both have exited.
+  const isolated = jobs.flatMap((job, i) => job.exclusive ? [i] : []);
+  while (isolated.length) {
+    const first = isolated.shift();
+    const group = jobs[first].pair;
+    const peer = group && workers >= 2 ? isolated.findIndex(i => jobs[i].pair === group) : -1;
+    await run(peer < 0 ? [first] : [first, isolated.splice(peer, 1)[0]]);
+  }
   const pending = jobs.flatMap((job, i) => job.exclusive ? [] : [i]);
-  await Promise.all(Array.from({ length: workers }, async () => { while (pending.length) await run(pending.shift()); }));
+  await Promise.all(Array.from({ length: Math.min(workers, pending.length) }, async (_, slot) => {
+    while (pending.length) await run([pending.shift()], slot);
+  }));
   return results;
 }
 

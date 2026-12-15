@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { community } from './built-brand.mjs';
 import { startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
 import { notesMode, openData, setToggle, setPacing } from './notes-setup-helpers.mjs';
@@ -101,7 +102,7 @@ async function loop(page, mode) {
   for (const width of [360,768,1280]) {
     await page.setViewportSize({width,height:900});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
-    await page.screenshot({path:`dist/validation/notes-results-${name}-${width}.png`,fullPage:true});
+    await reviewScreenshot(page, {path:`dist/validation/notes-results-${name}-${width}.png`,fullPage:true});
   }
   const statsBox = await page.locator('.practice-results .practice-result-stats').boundingBox();
   const rewardBox = await page.locator('.practice-results .result-reward').boundingBox();
@@ -127,7 +128,7 @@ async function loop(page, mode) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const sizes = await page.locator('.answer:visible').evaluateAll(buttons => buttons.map(b => ({ w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })));
     assert.ok(sizes.every(s => s.w >= 44 && s.h >= 44));
-    await page.screenshot({ path: `dist/validation/notes-${name}-${mode}-${width}.png` });
+    await reviewScreenshot(page, { path: `dist/validation/notes-${name}-${mode}-${width}.png` });
   }
   // 200% effective viewport, and browser CSS zoom, both must retain usable controls.
   await page.setViewportSize({ width: 640, height: 450 });
@@ -175,7 +176,7 @@ try {
   await fixture.setContent('<style>body{display:grid;grid-template-columns:1fr 1fr;font:18px sans-serif;color:#262626}svg{width:360px}</style>');
   await fixture.addScriptTag({ content: notation.outputFiles[0].text });
   assert.equal(await fixture.locator('.ledger').count(), 2);
-  await fixture.screenshot({ path: `dist/validation/notes-${name}-clefs.png` }); await fixture.close();
+  await reviewScreenshot(fixture, { path: `dist/validation/notes-${name}-clefs.png` }); await fixture.close();
   const hosted = await browser.newContext(); await hosted.addInitScript(instrument); const page = await hosted.newPage(); await page.goto(new URL('/notes/', host.url).href);
   await page.waitForFunction(() => document.querySelector('#offline-status')?.textContent === 'Offline ready');
   await page.evaluate(() => localStorage.setItem('tuno-test-sentinel', 'preserve'));
@@ -196,4 +197,7 @@ try {
   const release = JSON.parse(await readFile('dist/release.json', 'utf8'));
   await writeFile(`dist/validation/notes-${name}.json`, JSON.stringify({ build: release.apps.tunotes.build, browser: browser.version(), results }, null, 2));
   console.log(results.join('\n'));
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

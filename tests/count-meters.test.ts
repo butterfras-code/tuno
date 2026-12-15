@@ -2,16 +2,17 @@ import { notationOnly } from './score-test-support.ts';
 import { note } from './score-test-support.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { existsSync } from 'node:fs';
 import { meterFixtures } from '../src/apps/count-writing/fixtures.ts';
 import { blankAnswer, evaluatePassage } from './legacy/count-evaluation.ts';
 import type { CountSymbol, Span } from './legacy/count-evaluation.ts';
 import { countGrid } from '../src/apps/count-writing/grid.ts';
 import { passageGrid, spanPieces } from './legacy/count-passage.ts';
-import { defaultGeneration, generateExercise as generateScore, generationIssue, ingredients } from '../src/apps/count-writing/generation.ts';
-import { meterPolicy, meters, syncopated } from '../src/apps/count-writing/meter.ts';
+import { defaultGeneration, generateExercise as generateScore, generationIssue } from '../src/apps/count-writing/generation.ts';
+import { meters, syncopated } from '../src/apps/count-writing/meter.ts';
 import { readableRestPlacement } from '../src/apps/count-writing/notation-policy.ts';
-import { derivePassage } from './score-test-support.ts';
-import { compare, fraction } from '../src/music/fraction.ts';
+import { testMeterSweep } from './count-meters-sweep.ts';
+import { fraction } from '../src/music/fraction.ts';
 const numbers: CountSymbol[] = ['1', '2', '3', '4', '5', '6'];
 const fixture = (id: string) => meterFixtures.find(f => f.id === id)!.score.measures;
 // Explicit musical expectations: no grid-derived answer oracle.
@@ -84,41 +85,15 @@ test('syncopation uses the dotted-quarter pulse, not each numbered eighth', () =
   assert.equal(generationIssue(allowed), null);
   assert.deepEqual(notationOnly(generateExercise(allowed, () => 0)[0]!.notes), notationOnly([note('quarter'), note('quarter'), note('quarter')]));
 });
-function seeded(seed: number) { return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; }; }
-// The original eight ingredients occupy the low byte. Exercise empty and single
-// pools, pitched/rest-only pools, matched note/rest pairs and mixed pools locally.
-const sampledMasks = [0, 1, 2, 4, 8, 16, 32, 64, 128, 0x0f, 0xf0, 0x11, 0x22, 0x44, 0x88, 0x55, 0xaa, 0xff];
-const masks = process.env.TUNO_EXHAUSTIVE_GENERATION === '1'
-  ? Array.from({ length: 256 }, (_, mask) => mask)
-  : sampledMasks;
-test(`all meters, lengths and pattern modes are bounded and exact across ${masks.length} ingredient subsets`, () => {
-  assert.deepEqual(defaultGeneration().meters, ['4/4']); assert.equal(defaultGeneration().measures, 2);
-  for (const allowUnintuitiveNotation of [false, true]) for (const meter of meters) for (const measures of [1, 2, 3, 4]) for (const mask of masks) for (const mode of [0, 1, 2, 3]) {
-    const selected = ingredients.filter((_, i) => mask & (1 << i));
-    const settings = { meters: [meter], measures, ingredients: selected.map(i => i.id), ties: !!(mode & 1), syncopation: !!(mode & 2), allowUnintuitiveNotation };
-    if (generationIssue(settings)) { assert.throws(() => generateExercise(settings, seeded(mask))); continue; }
-    const source = generateExercise(settings, seeded(mask + measures));
-    assert.deepEqual(source, generateExercise(settings, seeded(mask + measures)));
-    const policy = meterPolicy(meter), derived = derivePassage(source), grid = passageGrid(source);
-    const size = meter === '2/4' ? 4 : meter === '4/4' ? 8 : 6;
-    assert.deepEqual(grid.offsets, Array.from({ length: measures }, (_, i) => i * size));
-    assert.equal(grid.slots.length, size * measures);
-    source.forEach((bar, i) => {
-      assert.equal(compare(derived.measures[i]!.length, policy.length), 0);
-      assert.equal(blankAnswer(bar).symbols.length, size);
-      assert.equal(grid.grids[i]!.slots[0]!.symbol, '1');
-      derived.measures[i]!.events.forEach(e => {
-        const { id: _id, tieNext: _, ...mods } = e.written;
-        assert.ok(selected.some(s => {const {id: _id, tieNext: _tie, ...expected} = s.event; return JSON.stringify(expected) === JSON.stringify(mods);}));
-        assert.ok(allowUnintuitiveNotation || readableRestPlacement(e.written, e.start, meter));
-      });
-    });
-    const perBar = Array<number>(measures).fill(0);
-    derived.attacks.forEach(a => { if (syncopated(a.start, a.duration, policy.pulse)) perBar[a.sources[0]!.measure]!++; });
-    assert.ok(perBar.every(n => n <= (settings.syncopation ? 1 : 0)));
-    assert.ok(derived.attacks.filter(a => a.sources.length > 1).length <= (settings.ties ? 1 : 0));
+test('supported meters match parallel sweep test files', () => {
+  // 4/4 runs below. Node discovers the other meters as parallel test files.
+  for (const meter of meters) {
+    if (meter === '4/4') continue;
+    const file = new URL(`./count-meters-${meter.replace('/', '-')}.test.ts`, import.meta.url);
+    assert.ok(existsSync(file), `Missing exhaustive sweep for ${meter}`);
   }
 });
+testMeterSweep('4/4');
 
 test('short simple-meter barline ties use actual offsets and numbering resets', () => {
   for (const numerator of [2, 3]) {

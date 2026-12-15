@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -52,7 +53,7 @@ try {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.locator('[data-count-id]').first().click();
     await page.evaluate(() => scrollTo(0, 0));
-    await page.screenshot({ path: `${output}/${width}.png`, fullPage: true });
+    await reviewScreenshot(page, { path: `${output}/${width}.png`, fullPage: true });
   }
   // Exercise link semantics once. Resize the open fallback to keep every responsive assertion.
   await page.exposeFunction('checkFallbackWidths', async () => {
@@ -189,11 +190,11 @@ try {
     assert.equal(await counts.nth(1).textContent(), '·', 'Changed vocabulary clears incompatible tokens');
     assert.deepEqual(await previewMusic(), music, 'Exercise and counting changes never regenerate the preview');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    await page.screenshot({ path: `${output}/settings-${profile.id}.png`, fullPage: true });
+    await reviewScreenshot(page, { path: `${output}/settings-${profile.id}.png`, fullPage: true });
     await page.locator('.position-pill-options').first().scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${output}/settings-choices-${profile.id}.png` });
+    await reviewScreenshot(page, { path: `${output}/settings-choices-${profile.id}.png` });
     await countStyle.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${output}/settings-counting-style-${profile.id}.png` });
+    await reviewScreenshot(page, { path: `${output}/settings-counting-style-${profile.id}.png` });
     assert.equal(await page.locator('[data-counting-preference="offbeat"]').count(), 0, 'One counting selector replaces separate vocabulary and offbeat controls');
     await page.locator('[data-counting-style="&"]').check();
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('tuno.rhythm-walk.preferences.v1')).counting.vocabulary), 'syllables', 'Unsaved choices never overwrite saved defaults');
@@ -225,7 +226,7 @@ try {
       assert.equal(await page.locator('[data-rest-style="slashes"]').isChecked(), true, 'Rest segments support native radio keyboard navigation');
     }
     await restGroup.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${output}/settings-rests-${profile.id}.png` });
+    await reviewScreenshot(page, { path: `${output}/settings-rests-${profile.id}.png` });
     await page.goto(`${url}?fixture=dotted-quarter#settings`);
     const dottedGroup = page.locator('.dotted-subdivision-field');
     assert.equal(await dottedGroup.locator('input[type="checkbox"]').count(), 0);
@@ -242,7 +243,7 @@ try {
     await page.locator('[data-counting-preference="dotted"][value="false"]').check(); await saveAndReopen();
     assert.equal(await counts.count(), unsubdivided);
     await dottedGroup.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${output}/settings-dotted-${profile.id}.png` });
+    await reviewScreenshot(page, { path: `${output}/settings-dotted-${profile.id}.png` });
     for (const [kind, expectedFields] of [['subdivision', {none:{longNotes:false},above:{longNotes:true,internalAppearance:'raised'},below:{longNotes:true,internalAppearance:'lowered'},beside:{longNotes:true,internalAppearance:'unchanged'}}],['connection',{none:{showDurationLine:false},above:{showDurationLine:true,linePlacement:'above'},below:{showDurationLine:true,linePlacement:'below'},beside:{showDurationLine:true,linePlacement:'beside'}}]]) {
       const labels=await page.locator(`.${kind}-position-options .position-choice-content > span`).allTextContents();
       assert.deepEqual(labels,['None','Above','Below','Beside']);
@@ -254,7 +255,7 @@ try {
       }
     }
     await page.locator('.subdivision-position-field').scrollIntoViewIfNeeded();
-    await page.screenshot({path:`${output}/settings-long-notes-${profile.id}.png`});
+    await reviewScreenshot(page, {path:`${output}/settings-long-notes-${profile.id}.png`});
     await page.getByRole('button',{name:'Share settings',exact:true}).click();
     const settingsDialog=page.getByRole('dialog',{name:'Share settings',exact:true});
     await page.waitForFunction(()=>document.querySelector('#settings-view-dialog .activity-share-url')?.value);
@@ -262,7 +263,7 @@ try {
     assert.equal(settingsUrl.searchParams.get('counting'), '1');
     assert.equal(settingsUrl.searchParams.has('activity'),false);
     assert.equal(await settingsDialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,'Settings sharing dialog fits');
-    await page.screenshot({path:`${output}/settings-sharing-${profile.id}.png`});
+    await reviewScreenshot(page, {path:`${output}/settings-sharing-${profile.id}.png`});
     await settingsDialog.getByRole('button',{name:'Close',exact:true}).click();
     report.checks.push({profile: profile.id, savedCounting: true});
   }
@@ -275,6 +276,9 @@ try {
   assert.doesNotMatch(await page.locator('.exercise-notices').textContent(), /Counting updated/);
   assert.ok((await page.locator('[data-count-id]').allTextContents()).every(t => t === '·'));
   assert.deepEqual(errors, []); report.passed = true;
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2));
   await browser.close(); await host?.close();

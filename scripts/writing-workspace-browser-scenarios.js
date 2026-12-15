@@ -37,7 +37,10 @@ async function writingWorkspaceScenarios(w = window) {
   assert(Math.abs(scroll.scrollLeft - (scroll.scrollWidth - scroll.clientWidth)) < 1, 'Overview End reaches passage end');
   key(overview, 'Home'); assert(scroll.scrollLeft === 0, 'Overview Home reaches passage start');
   key(overview, 'ArrowRight'); assert(scroll.scrollLeft > 0, 'Overview arrow navigation scrolls');
-  scroll.scrollLeft = 123; await settle();
+  scroll.scrollLeft = 123;
+  for (let t = 0; t < 1000 && Number(overview.getAttribute('aria-valuenow')) !== 123; t += 25) {
+    await new Promise(resolve => w.setTimeout(resolve, 25));
+  }
   assert(Number(overview.getAttribute('aria-valuenow')) === 123, 'Manual scroll synchronizes accessible overview value');
   all('button').find(b => b.textContent === 'Perform').click(); await settle();
   assert(!q('.passage').classList.contains('writing-workspace') && q('.passage').classList.contains('performance-workspace'), 'Performance uses the continuous score without editable count targets');

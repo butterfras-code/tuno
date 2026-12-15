@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -187,6 +188,9 @@ try {
   await mkdir('dist/validation', { recursive: true });
   await writeFile(`dist/validation/dual-app-${browserName}.json`, JSON.stringify({ builds: Object.fromEntries(Object.entries(release.apps).map(([id, app]) => [id, app.build])), results }, null, 2));
   console.log(`${browserName}: ${results.join('\n')}`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));

@@ -1,5 +1,6 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
-import { notesMode, openData, setToggle, setPacing } from './notes-setup-helpers.mjs';
+import { reachDeadline, notesMode, openData, setToggle, setPacing } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -102,7 +103,7 @@ async function run(page,url,mode) {
     const {staff,dog,head,previous,next}=layout;
     assert.ok(dog.x >= staff.x+staff.width); assert.ok(Math.abs(head.x+head.width/2-staff.x-staff.width/2)<1);
     assert.equal(previous.y,next.y);
-    await page.screenshot({path:`dist/validation/notes-adaptive-${name}-${mode}-${width}.png`,fullPage:true});
+    await reviewScreenshot(page, {path:`dist/validation/notes-adaptive-${name}-${mode}-${width}.png`,fullPage:true});
   }
   await page.evaluate(()=>{document.documentElement.style.zoom='2';});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -118,7 +119,7 @@ async function run(page,url,mode) {
   data=await readData(page);
   const first=data.profiles[0].results[0];assert.equal(first.attempts,1);assert.ok(first.activeMs<1000);
   assert.deepEqual(first.preview,{shown:true,skipped:true,completed:true});
-  await page.clock.runFor(20000); assert.equal(await page.locator('.note-preview').count(),0);
+  await reachDeadline(page, 20000); assert.equal(await page.locator('.note-preview').count(),0);
   assert.match(await page.locator('#result-summary').textContent(),/1 attempts/);
   await button(page,'Edit setup').click();
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -181,7 +182,7 @@ async function expansion(page) {
   });
   assert.equal(placement.contained,true); // Frozen feedback masks the following note rather than moving around it.
   await page.waitForTimeout(200);
-  await page.screenshot({path:`dist/validation/notes-adaptive-${name}-floating-expansion.png`});
+  await reviewScreenshot(page, {path:`dist/validation/notes-adaptive-${name}-floating-expansion.png`});
   // Floating announcements preserve every answer target’s position.
   assert.equal(after.length,before.length);
   after.forEach((n,i)=> {
@@ -221,4 +222,7 @@ try {
   assert.deepEqual(errors,[]);
   const release=JSON.parse(await readFile('dist/release.json','utf8'));
   await writeFile(`dist/validation/notes-adaptive-${name}.json`,JSON.stringify({build:release.apps.tunotes.build,browser:browser.version(),results},null,2));console.log(results.join('\n'));
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {await browser.close();await host.close();}

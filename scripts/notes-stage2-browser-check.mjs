@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
 import { notesMode, openData, setToggle, setPacing } from './notes-setup-helpers.mjs';
 import { choosePreset, setEndpoint, setModifiers, setKey, useRange, openCustom, rangeDialog, saveCustom } from './notes-setup-helpers.mjs';
@@ -59,7 +60,7 @@ try {
   assert.match(await page.locator('#profile-history').textContent(),/1 recent sessions · 20 correct/);
   assert.equal(await page.evaluate(() => localStorage.getItem('tuno-preferences')),'preserve');
   results.push('Profile names render as text; progress/configuration survive reload into setup; export, previewed replacement, malformed/future-schema rejection, Guest isolation and tUno preferences preserved');
-  for(const width of [360,768,1280]) { await page.setViewportSize({width,height:900}); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true); await page.screenshot({path:`dist/validation/notes-stage2-${name}-${width}.png`,fullPage:true}); }
+  for(const width of [360,768,1280]) { await page.setViewportSize({width,height:900}); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true); await reviewScreenshot(page, {path:`dist/validation/notes-stage2-${name}-${width}.png`,fullPage:true}); }
   await page.setViewportSize({width:640,height:900}); await page.evaluate(() => { document.documentElement.style.zoom='2'; }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true); await page.evaluate(() => { document.documentElement.style.zoom=''; });
   const offlineContext = await browser.newContext();
   const offlineUrl = new URL('/notes/', host.url).href;
@@ -94,8 +95,11 @@ try {
   }
   for(const clef of ['treble','bass','alto','tenor']) for(const key of keyNames) { const section=document.createElement('section'); const h=document.createElement('h3'); h.textContent=clef+' '+key; section.append(h,renderStaff(parsePitch('C4'),clef,keySignature(key),false,true)); document.body.append(section); } for(const [pitch,clef,key] of [['F4','treble','G'],['F#4','treble','C'],['Gb4','treble','C'],['B#3','treble','C#'],['Cb4','bass','Cb'],['C7','treble','C']]) { const s=document.createElement('section'); const h=document.createElement('h3'); h.textContent=pitch+' '+clef+' '+key; s.append(h,renderStaff(parsePitch(pitch),clef,keySignature(key),false,true)); document.body.append(s); }`,resolveDir:process.cwd()},bundle:true,write:false,format:'iife'});
   const fixture = await browser.newPage({viewport:{width:1400,height:1000}}); await fixture.setContent('<style>body{display:grid;grid-template-columns:repeat(4,1fr);font:16px sans-serif}svg{width:100%;height:180px}h3{margin:8px}</style>'); await fixture.addScriptTag({content:fixtureCode.outputFiles[0].text});
-  assert.equal(await fixture.locator('svg').count(),66); assert.equal(await fixture.locator('.key-accidental').count(),239); await fixture.screenshot({path:`dist/validation/notes-stage2-${name}-notation.png`,fullPage:true});
+  assert.equal(await fixture.locator('svg').count(),66); assert.equal(await fixture.locator('.key-accidental').count(),239); await reviewScreenshot(fixture, {path:`dist/validation/notes-stage2-${name}-notation.png`,fullPage:true});
   results.push('66 notation review fixtures: every clef/key, natural cancellation, explicit sharp/flat, B-sharp/C-flat octave identities and flute C7 ledger extent');
   assert.deepEqual(errors,[]);
   const release=JSON.parse(await readFile('dist/release.json','utf8')); await writeFile(`dist/validation/notes-stage2-${name}.json`,JSON.stringify({build:release.apps.tunotes.build,browser:browser.version(),results},null,2)); console.log(results.join('\n'));
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { checkMalletPicker } from './mallet-scenarios.mjs';
 import { checkAutoEvery } from "./notes-auto-every-scenarios.mjs";
@@ -29,7 +30,7 @@ try {
       await page.setViewportSize(viewport);
       await tile.hover();
       assert.equal(await ink(),normal,theme + ' ' + id + ' hovered staff');
-      await page.screenshot({path:'dist/validation/range-ink/' + theme + '-' + id + '.png'});
+      await reviewScreenshot(page, {path:'dist/validation/range-ink/' + theme + '-' + id + '.png'});
     }
     await page.mouse.move(0,0);
     await tile.focus();
@@ -46,7 +47,7 @@ try {
     await page.goto(new URL('/notes/',host.url).href);
     await page.locator('.activity-setup-toolbar').waitFor();
     assert.equal(await page.getByRole('button',{name:/^(Choose preset…|Select range|Customize…)$/}).count(),0,'redundant setup buttons are removed');
-    if (width===375 || width===1366) await page.screenshot({path:`/tmp/tuno-notes-entry-${width}.png`});
+    if (width===375 || width===1366) await reviewScreenshot(page, {path:`dist/validation/notes-entry-${browser.browserType().name()}-${width}.png`});
     assert.equal(await page.getByRole('tab',{name:'Practice settings',exact:true}).count(),0);
     const actions = await page.locator('.activity-setup-toolbar > .practice-setup-tabs > button:not([hidden]), .activity-setup-toolbar > .start-split').evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height,top:r.top};}));
     assert.equal(actions.length,2); assert.ok(actions[0].right<=actions[1].left+1 && actions[1].width>=actions[0].width); assert.ok(Math.abs(actions[0].height-actions[1].height)<=1); assert.ok(Math.abs(actions[0].top-actions[1].top)<=1);
@@ -408,4 +409,7 @@ try {
   await modesPage.close();
   assert.deepEqual(errors,[]);
   console.log('Visual custom range: clefs, accidentals, dragging, chevrons, keyboard, bounds, cancel/apply, Notes entry in all modes and mobile layout passed.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

@@ -1,19 +1,16 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { chromium, firefox, webkit } from './test-browsers.mjs';
-import { hostBuild, prepareOfflineContext } from './test-host.mjs';
+import { runHostedModes, chromium, firefox, webkit } from './test-browsers.mjs';
+import { prepareOfflineContext } from './test-host.mjs';
 const engineName = process.env.TUNO_BROWSER || 'chromium';
 
-const host = await hostBuild();
 const measurements = [];
 let browser;
 try {
   browser = await ({ chromium, firefox, webkit })[engineName].launch();
-  for (const [mode, url] of [
-    ['hosted', host.url],
-    ['hosted-offline', host.url],
-  ]) {
+  await runHostedModes(async (host, url, mode) => {
     const context = await browser.newContext({ viewport: { width: 1120, height: 1000 } });
     let page = await context.newPage();
     const stopAllAudio = () => page.locator('button', { hasText: 'Stop all audio' }).evaluate((button) => button.click());
@@ -467,18 +464,20 @@ try {
         await page.setViewportSize({ width, height: 900 });
         for (const focus of ['Tuner', 'Reference tone', 'Metronome']) {
           await selectTool(focus);
-          await page.screenshot({ path: join(directory, `${focus.replaceAll(' ', '-')}-${width}.png`), fullPage: true });
+          await reviewScreenshot(page, { path: join(directory, `${focus.replaceAll(' ', '-')}-${width}.png`), fullPage: true });
         }
       }
     }
     console.log(`${mode}: shared state, controls, font/image decoding, responsive layouts, and keyboard checks passed in ${engineName} ${browser.version()}.`);
     await context.close();
-    host.setAvailable(true);
-  }
+  });
+  measurements.sort((a, b) => a.mode.localeCompare(b.mode));
   const release = JSON.parse(await readFile(new URL('../dist/release.json', import.meta.url), 'utf8'));
   await mkdir(new URL('../dist/validation/', import.meta.url), { recursive: true });
   await writeFile(new URL(`../dist/validation/${engineName}-integrated.json`, import.meta.url), JSON.stringify({ build: release.build, revision: release.revision, dirty: release.dirty, browser: `${engineName} ${browser.version()}`, measuredAt: new Date().toISOString(), route: 'Synthetic microphone and virtual audio output', measurements }, null, 2));
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser?.close();
-  await host.close();
 }

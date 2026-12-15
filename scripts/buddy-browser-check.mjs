@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -142,7 +143,7 @@ try {
     const picker=page.locator('.appearance-picker');
     await group.locator('img').evaluateAll(items=>Promise.all(items.map(img=>img.decode())));
     assert(await picker.evaluate(d=>d.scrollWidth<=d.clientWidth+1),id);
-    await page.screenshot({path:out+'/'+id+'.png'});
+    await reviewScreenshot(page, {path:out+'/'+id+'.png'});
     await page.keyboard.press('Escape');
   }
   await page.setViewportSize({width:390,height:844});
@@ -167,4 +168,7 @@ try {
   assert.equal(await page.locator('.pitch-dog').getAttribute('data-buddy'),'Percy');
   assert.deepEqual(errors,[]);
   console.log(engine,'buddy choices, active practice, reward, tabs, offline and storage fallback passed');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

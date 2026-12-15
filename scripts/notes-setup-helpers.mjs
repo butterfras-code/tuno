@@ -140,3 +140,10 @@ export async function playerAction(page,name) {
  if(!await target.isVisible()) await openPlayers(page);
  await target.click();
 }
+
+// For idle intervals where the next assertion observes a deadline. Keep
+// runFor throughout sequences that need every intermediate playback frame.
+export async function reachDeadline(page, ms) {
+  await page.clock.fastForward(ms - 50);
+  await page.clock.runFor(50);
+}

@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
 import { readFile } from 'node:fs/promises';
@@ -67,7 +68,7 @@ try {
           await visit(route + '?theme=' + theme);
           const name = [profile.id, theme, route === '/' ? 'home' : route === '/resources/' ? 'hub' : 'resources'].join('-');
           await page.evaluate(() => Promise.all([...document.images].filter(i => i.src && i.y < innerHeight).map(i => i.decode())));
-          await page.screenshot({ path: output + '/' + name + '.png' });
+          await reviewScreenshot(page, { path: output + '/' + name + '.png' });
           if (route === '/') assert.equal(await page.locator('.resource-shortcuts').isVisible(), profile.viewport.width > 900);
           if (route === '/resources/coloring/') {
             await page.locator('.select-sheet input').first().press('Space');
@@ -78,7 +79,7 @@ try {
                 main.scrollWidth <= main.clientWidth + 1 && main.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top;
             });
             assert.ok(fit, name + ' selection toolbar');
-            await page.screenshot({ path: output + '/' + name + '-selected.png' });
+            await reviewScreenshot(page, { path: output + '/' + name + '-selected.png' });
           }
           const [x, y] = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
           assert.ok(x <= 1, name + ' overflow ' + x);
@@ -207,6 +208,9 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(engine, community ? 'community' : 'official', 'resources passed');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();

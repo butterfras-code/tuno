@@ -1,6 +1,7 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { chromium, firefox } from './test-browsers.mjs';
+import { runIsolatedCases, chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 
 // Exercise the same pulse and click modules using the browser's audio renderer.
@@ -96,10 +97,10 @@ window.renderMixedPeak = async (sampleRate, sound) => {
 const host = await hostBuild();
 const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch();
 try {
-  const page = await browser.newPage();
-  await page.goto(host.url);
-  await page.addScriptTag({ content: bundle.outputFiles[0].text });
-  for (const sampleRate of [44100, 48000]) {
+  await runIsolatedCases([44100, 48000], async sampleRate => {
+    const page = await browser.newPage();
+    await page.goto(host.url);
+    await page.addScriptTag({ content: bundle.outputFiles[0].text });
     const captured = await page.evaluate(rate => window.captureMetronome(rate), sampleRate);
     assert.equal(captured.rate, sampleRate);
     assert.ok(captured.onsets.length >= 16, 'actual audio continues through a one-second main-thread stall');
@@ -134,6 +135,10 @@ try {
       }
       if (sound === 'rich') assert.ok(a[1] > 0.05 && a[2] > 0.025 && a[3] > 0.01);
     }
-  }
+    await page.close();
+  });
   console.log('Real AudioWorklet output survives a one-second main-thread stall at 44.1/48 kHz without gaps or phase drift. Rendered all four clicks at 44.1/48 kHz: onset error <1 ms, correct accents, silent zero volume. All five reference tones retain their fundamental and expected harmonics.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

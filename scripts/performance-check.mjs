@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -62,4 +63,7 @@ try {
   await mkdir(new URL('../dist/validation/', import.meta.url), { recursive: true });
   await writeFile(new URL(`../dist/validation/${engineName}-performance.json`, import.meta.url), JSON.stringify(report, null, 2));
   console.log(`${report.browser}: ${result.frames} frames, max error ${result.maxCents.toFixed(3)} cents, analysis median/p95/max ${result.analysisMedianMs.toFixed(2)}/${result.analysisP95Ms.toFixed(2)}/${result.analysisMaxMs.toFixed(2)} ms; calibrated rendered tones <0.1 cent and silent after stop.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); }

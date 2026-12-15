@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { community, names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -99,7 +100,7 @@ try {
 
   async function capture(profile, state) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), profile.id + ' ' + state + ' overflow');
-    await page.screenshot({ path: `${out}/${profile.id}-${state}.png` });
+    await reviewScreenshot(page, { path: `${out}/${profile.id}-${state}.png` });
   }
 
   for (const profile of viewportProfiles) {
@@ -340,6 +341,9 @@ try {
 
   assert.deepEqual(errors, []);
   console.log(`Yard Guard passed across ${viewportProfiles.length} profiles in ${engine}`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();

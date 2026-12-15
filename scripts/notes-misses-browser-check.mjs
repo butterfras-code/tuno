@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import { startPractice } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -46,4 +47,7 @@ try {
   await page.waitForTimeout(300); assert.notEqual(await pitch(),retry);
   assert.deepEqual(errors,[]);
   console.log('Unavailable guesses are ignored and in-pool misses score; default advances; streak resets, best streak persists, floating feedback expires; Correct retries and persists.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

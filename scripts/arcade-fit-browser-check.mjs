@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 // Check the active task, not the footer or secondary setup panels.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -61,7 +62,7 @@ try {
         if (overflow > 1 || missed.length) failures.push({key,state,overflow,missed});
       }
       await check('active');
-      await page.screenshot({path:out + '/' + key + '.jpg', quality:82});
+      await reviewScreenshot(page, {path:out + '/' + key + '.jpg', quality:82});
       if (game === 'craft') {
         await page.locator('.rc-piece').first().click();
         await check('selection');
@@ -74,6 +75,9 @@ try {
   }
   assert.deepEqual(failures, []);
   console.log('Arcade tasks fit at all seven target sizes.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();

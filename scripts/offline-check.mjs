@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -107,6 +108,9 @@ try {
   assert.equal((await brokenPage.evaluate(() => caches.keys())).length, 0, 'Failed installation must discard its partial cache');
   await failed.close();
   console.log('Hosted offline: network-first live loads, silent background cache update without interrupting playback, offline fallback with redirected HTML, scope isolation, missing-cache repair, and failed installation cleanup passed.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser?.close();
   await new Promise((resolve) => server.close(resolve));

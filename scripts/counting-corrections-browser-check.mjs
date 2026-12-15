@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -16,7 +17,7 @@ try {
     await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.locator('.interaction-selector button:visible').evaluateAll(buttons=>buttons.every(button=>button.scrollWidth<=button.clientWidth)),true,'Response pill labels fit without overlap');
     const slots=page.locator('.count-slot'), totals=page.locator('.counting-totals');
-    const shot=async name=>{await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`${output}/${width}-${name}.png`,fullPage:true});};
+    const shot=async name=>{await page.evaluate(()=>window.scrollTo(0,0));await reviewScreenshot(page, {path:`${output}/${width}-${name}.png`,fullPage:true});};
     assert.equal(await slots.first().evaluate(el=>el===document.activeElement),true,'Practice load selects the first count');
     assert(await slots.evaluateAll(([selected, other]) => {
       const active = getComputedStyle(selected), idle = getComputedStyle(other);
@@ -234,5 +235,8 @@ try {
     assert.deepEqual(errors,[]); report.widths.push(width);await context.close();
   }
   report.passed=true;
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {await writeFile(`${output}/report.json`,JSON.stringify(report,null,2));await browser.close();await host.close();}
 console.log(JSON.stringify(report));

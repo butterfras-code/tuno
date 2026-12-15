@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -48,7 +49,7 @@ async function share(page,adapter) {
   const downloaded = page.waitForEvent('download'); await download.click();
   assert.equal((await downloaded).suggestedFilename(),`${adapter.app}-activity-qr.png`);
   assert.ok(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'no dialog horizontal overflow');
-  await page.screenshot({path:`${artifacts}/share-dialog-${adapter.app}-${page.viewportSize().width}.png`});
+  await reviewScreenshot(page, {path:`${artifacts}/share-dialog-${adapter.app}-${page.viewportSize().width}.png`});
 
   await dialog.getByRole('button',{name:'Copy link',exact:true}).click();
   await page.waitForFunction(() => /Link copied|Copy the selected/.test(document.querySelector('.activity-share-dialog [role="status"]')?.textContent));
@@ -68,7 +69,7 @@ async function open(adapter,value,width=390) {
   assert.match(await page.locator('.shared-activity-notice').textContent(),/Shared activity/);
   assert.deepEqual(await share(page,adapter),adapter.validate(value));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),'no horizontal page overflow');
-  await page.screenshot({path:`${artifacts}/${adapter.app}-${value.mode ?? value.focus ?? value.preferences?.mode}-${width}.png`});
+  await reviewScreenshot(page, {path:`${artifacts}/${adapter.app}-${value.mode ?? value.focus ?? value.preferences?.mode}-${width}.png`});
   return {page,context,url};
 }
 try {
@@ -280,4 +281,7 @@ try {
   }
   assert.deepEqual(errors,[]);
   console.log(`${engine}: all tools, solo modes, custom range, multiplayer formats, both rhythm panels, session isolation, malformed links and mobile layout passed. URL lengths ${Math.min(...sizes)}–${Math.max(...sizes)}.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {await browser.close();await host.close();}

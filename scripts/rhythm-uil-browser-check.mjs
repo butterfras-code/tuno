@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -17,7 +18,7 @@ try {
   const dialog=page.getByRole('dialog',{name:'Choose rhythms',exact:true});
   await dialog.getByRole('tab',{name:'UIL Sight Reading',exact:true}).click();
   assert.equal(await dialog.getByRole('combobox',{name:'UIL instrument scope',exact:true}).inputValue(),'percussion');
-  await page.screenshot({path:`${output}/${width}-presets.png`,fullPage:true});
+  await reviewScreenshot(page, {path:`${output}/${width}-presets.png`,fullPage:true});
   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
   assert.ok((await page.locator('.count-slot').allTextContents()).every(v=>v==='·'));
   for(const vocabulary of ['numbers','syllables']) {
@@ -36,8 +37,11 @@ try {
    await page.getByRole('button',{name:'Check',exact:true}).click();
    assert.equal(await page.locator('.count-slot[data-tokens]').count(),0);
   }
-  await page.screenshot({path:`${output}/${width}.png`,fullPage:true});
+  await reviewScreenshot(page, {path:`${output}/${width}.png`,fullPage:true});
   assert.deepEqual(errors,[]);await context.close();
  }
  await writeFile(`${output}/report.json`,JSON.stringify({passed:true,engine,report},null,2));console.log(JSON.stringify(report));
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {await browser.close();await host.close();}

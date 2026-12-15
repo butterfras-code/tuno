@@ -10,6 +10,7 @@ import {
   microphoneTranspositions,
 } from '../src/apps/tunotes/engine/microphone.ts';
 import { noteFrequency, writtenToConcert } from '../src/music/pitch.ts';
+import { instruments, presets } from '../src/apps/tunotes/domain/presets.ts';
 
 const hold = (policy: MicrophoneHold, note: number, offset = 0, start = 0) => {
   let result;
@@ -295,5 +296,34 @@ test('a separated wrong attack confirms sooner than a pitch change inside a sust
       if (answer !== undefined) answers.push([answer, t]);
     }
     assert.deepEqual(answers, [[67, separated ? 450 : 625]]);
+  }
+});
+
+test('all fifteen instrument starter presets define a valid microphone transposition offset', () => {
+  const expected: Record<string, number> = {
+    'trumpet-bb': 2,
+    'clarinet-bb': 2,
+    'alto-sax': 9,
+    'horn-f': 7,
+    'double-bass': 12,
+    flute: 0,
+    oboe: 0,
+    bassoon: 0,
+    keyboards: 0,
+    trombone: 0,
+    euphonium: 0,
+    tuba: 0,
+    violin: 0,
+    viola: 0,
+    cello: 0,
+  };
+  assert.deepEqual(instruments.map(item => item.id).sort(), Object.keys(expected).sort());
+  const validOffsets = new Set(microphoneTranspositions.map(t => t.offset));
+  for (const instrument of instruments) {
+    assert.equal(instrument.transpose, expected[instrument.id]);
+    assert.equal(validOffsets.has(instrument.transpose as (typeof microphoneTranspositions)[number]['offset']), true);
+    const starter = presets.find(preset => preset.id === `${instrument.id}-starter`);
+    assert.ok(starter, `missing starter preset for ${instrument.id}`);
+    assert.equal(starter!.instrument, instrument.id);
   }
 });

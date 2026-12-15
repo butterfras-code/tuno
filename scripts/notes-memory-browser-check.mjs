@@ -1,3 +1,5 @@
+import { reachDeadline } from './notes-setup-helpers.mjs';
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -47,7 +49,7 @@ try {
   await page.getByRole('button', {name:'Start game', exact:true}).waitFor();
   const capture = async (profile, screen) => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), profile.id + ' ' + screen);
-    await page.screenshot({path: out + '/' + profile.id + '-' + screen + '.png'});
+    await reviewScreenshot(page, {path: out + '/' + profile.id + '-' + screen + '.png'});
   };
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);
@@ -83,7 +85,7 @@ try {
     assert.match(await page.locator('.memory-feedback').textContent(), /1 \/ 2/);
     assert.equal(await page.locator('.memory-staff .queue-note').count(), 1);
     await capture(profile, 'partial-response');
-    await page.clock.runFor(5050);
+    await reachDeadline(page, 5050);
     assert.match(await page.locator('.memory-result').textContent(), /Score 1.*Time ran out/);
     await capture(profile, 'result');
     await page.getByRole('button', {name:'Play again'}).click();
@@ -91,7 +93,8 @@ try {
     assert.equal(await page.locator('.memory-heading strong').textContent(), 'Sequence · 1');
     await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
     await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
-    await page.clock.runFor(6000);
+    // The game ended. Check for stale callbacks after the response deadline.
+    await reachDeadline(page, 6000);
     assert.ok(await page.locator('.memory-setup').isVisible());
   }
   // Six rounds in a fresh profile. Draw ABDFGG and roll across the controls
@@ -172,7 +175,7 @@ try {
   await page.keyboard.press('D');
   await page.clock.runFor(100);
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response');
-  await page.clock.runFor(5100);
+  await reachDeadline(page, 5100);
   assert.match(await page.locator('.memory-result').textContent(), /Score 0.*Personal best · 0.*Time ran out.*Expected E4/);
   await page.locator('.memory-result').getByRole('button', {name:'Back to setup'}).click();
   await page.getByText('Offline ready', {exact:true}).waitFor({state:'attached'});
@@ -217,7 +220,7 @@ try {
   await page.getByRole('button', {name:/Start game/}).click();
   const fingerTip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
   await fingerTip.waitFor();
-  await page.clock.runFor(5000);
+  await reachDeadline(page, 5000);
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'),'setup');
   await fingerTip.getByRole('button',{name:'Play',exact:true}).click();
   await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
@@ -304,6 +307,9 @@ try {
   await page.getByText(/Microphone permission denied/).filter({visible:true}).first().waitFor();
   assert.deepEqual(errors, []);
   console.log(engine + ' Uno Says passed across ' + viewportProfiles.length + ' viewport profiles.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }
 
 async function checkKeyboardAccidentals(page) {

@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -24,4 +25,7 @@ try {
  assert.equal(await dialog.getByRole('group',{name:'Accidentals',exact:true}).isVisible(),false);
  await useRange(page);assert.match(await page.locator('#preset-summary').textContent(),/No key signature/);
  assert.deepEqual(errors,[]);console.log(`${engine}: content/clef validation, single-note ranges, spelling modifiers and keyless conversion passed.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {await browser.close();await host.close();}

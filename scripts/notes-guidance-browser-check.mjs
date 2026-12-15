@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
 import { positivePhrases } from '../src/apps/tunotes/ui/answer-feedback.ts';
 import assert from 'node:assert/strict';
@@ -59,7 +60,7 @@ try {
       previousPlacement = placement.transform;
       if (repeat === 0) {
         await mkdir('dist/validation', { recursive: true });
-        await page.screenshot({ path: `dist/validation/notes-guidance-${name}-${pitch.replace('#', 'sharp')}.png` });
+        await reviewScreenshot(page, { path: `dist/validation/notes-guidance-${name}-${pitch.replace('#', 'sharp')}.png` });
       }
       assert.deepEqual(await staff.boundingBox(), staffBounds);
       assert.equal(await page.getByRole('button', { name: 'Dismiss accidental reminders', exact: true }).isVisible(), true);
@@ -97,4 +98,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(`${name}: flat, sharp and cancellation-natural hints repeat without attempts, prompt changes or saved learning; immediate correct retry; opt-out scores literally and progresses; preference and settings persist across reloads.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

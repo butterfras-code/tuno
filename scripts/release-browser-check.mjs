@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { readFile } from 'node:fs/promises';
@@ -112,6 +113,9 @@ try {
   await clickHiddenButton('Stop all audio');
   await context.close();
   console.log(`${engineName}: accessible install/footer dialogs, localhost HTTPS manifest/icons, cached offline reopening/playback, and simulated install lifecycle passed.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();

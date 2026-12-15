@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -16,10 +17,10 @@ try {
     page.on('pageerror', e => errors.push(e.message));
     const url = new URL('/prototypes/rhythm-walk/', host.url).href;
     await page.goto(url); await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: `${output}/${width}-default.png`, fullPage: true });
+    await reviewScreenshot(page, { path: `${output}/${width}-default.png`, fullPage: true });
     await page.getByRole('button', { name: 'Perform', exact: true }).click();
     await page.locator('.tap-response').waitFor({ state: 'visible' });
-    await page.screenshot({ path: `${output}/${width}-perform.png`, fullPage: true });
+    await reviewScreenshot(page, { path: `${output}/${width}-perform.png`, fullPage: true });
     await page.goto(`${url}?fixture=dense-sixteenths`);
     const layouts = await page.evaluate(async () => {
       const checks = [], q = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
@@ -154,7 +155,7 @@ try {
       await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(100);
       assert.equal(await page.locator('.treat-ratings > li:not(.counting-rating)').count(), 4);
       assert.ok(await page.locator('[data-metric="hold"]').getAttribute('data-bones'));
-      await page.screenshot({ path: `${output}/${width}-expanded-feedback.png`, fullPage: true });
+      await reviewScreenshot(page, { path: `${output}/${width}-expanded-feedback.png`, fullPage: true });
       await page.getByRole('button', {name:'Perform',exact:true}).click();
     });
     await page.evaluate(() => { window.__assessmentScenario = 'accepted'; });
@@ -173,6 +174,9 @@ try {
     await context.close();
   }
   report.passed = true;
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2));
   await browser.close(); await host.close();

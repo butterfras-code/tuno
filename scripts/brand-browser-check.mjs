@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { community, names } from './built-brand.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -65,6 +66,9 @@ try {
     }
   }
   console.log('Launcher, install source, metronome, six game entries and compact rhythm controls passed.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();

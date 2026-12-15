@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 // Measure the prompt and response as a pair before any locator can scroll them.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -38,7 +39,7 @@ try {
       const missing = Object.keys(bounds).filter(k=>!bounds[k].visible);
       if (missing.length) console.log(id,state,JSON.stringify(bounds));
       report.push({id,viewport,state,bounds,missing});
-      await page.screenshot({path:output+'/'+id+'-'+state+'.png'});
+      await reviewScreenshot(page, {path:output+'/'+id+'-'+state+'.png'});
     }
     await open('rhythm');
     const tab = name => page.getByRole('button',{name,exact:true}).evaluate(button=>button.click());
@@ -71,6 +72,9 @@ try {
     await page.close();
   }
   assert.deepEqual(report.filter(r=>r.missing.length).map(r=>r.id+' '+r.state+' '+r.missing), []);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await writeFile(output+'/visibility.json',JSON.stringify(report,null,2));
   await browser.close(); await host.close();

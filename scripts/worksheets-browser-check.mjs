@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -89,7 +90,7 @@ try {
           assert.ok(await page.locator('#page').evaluate(el=>el.getBoundingClientRect().top<innerHeight),profile.id);
         }
       }
-      await page.screenshot({path:output+'/'+type+'-'+profile.id+'.png',fullPage:true});
+      await reviewScreenshot(page, {path:output+'/'+type+'-'+profile.id+'.png',fullPage:true});
       if (type!=='paper') {
         if (small) await page.click('#configure');
         await page.click('#'+type+' button');
@@ -100,7 +101,7 @@ try {
           const bounds=d.getBoundingClientRect();
           return bounds.left>=-1 && bounds.right<=innerWidth+1 && bounds.bottom<=innerHeight+1 && bounds.top>=-1;
         }),type+' modal '+profile.id);
-        await page.screenshot({path:output+'/'+type+'-picker-'+profile.id+'.png'});
+        await reviewScreenshot(page, {path:output+'/'+type+'-picker-'+profile.id+'.png'});
         await page.keyboard.press('Escape');
         if (small) await page.click('#configure');
       }
@@ -254,4 +255,7 @@ try {
     }
   }
   console.log('Worksheets passed:',output);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

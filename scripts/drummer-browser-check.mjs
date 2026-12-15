@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -42,7 +43,7 @@ async function check(theme,buddy='Uno') {
   await page.waitForTimeout(80);
   const box = await pad.boundingBox();
   const x = box.x + box.width/2, y = box.y + box.height/2;
-  await page.screenshot({path:prefix+'playing.png'});
+  await reviewScreenshot(page, {path:prefix+'playing.png'});
   for (const side of ['right','left']) {
     if (side==='right') {
       await page.keyboard.down('Space');
@@ -63,7 +64,7 @@ async function check(theme,buddy='Uno') {
         });
       },t);
       if (t===50) assert.deepEqual(distances.map(d=>d<1),[side==='right',side==='left'],'only striking tip lands on drum');
-      if (t<185) await dog.screenshot({path:prefix+side+'-'+t+'.png'});
+      if (t<185) await reviewScreenshot(dog, {path:prefix+side+'-'+t+'.png'});
     }
   }
   for (let i=0;i<8;i++) {
@@ -90,4 +91,7 @@ try {
   await check('classic','Ollie');
   await check('sunny','Ollie');
   await check('sunny','Trooper');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

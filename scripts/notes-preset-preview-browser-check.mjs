@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -39,4 +40,7 @@ try {
   assert.deepEqual(errors,[]);await page.close();
  }
  console.log(`${engine}: illustrated preset cards, modal bounds, cancel/accept, accidental display toggles and overview in all activities passed.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {await browser.close();await host.close();}

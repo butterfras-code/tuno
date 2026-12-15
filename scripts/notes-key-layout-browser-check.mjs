@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { build } from 'esbuild';
@@ -55,6 +56,9 @@ try {
     }
   }
   console.log(`${engine}: all supported keys retain desktop tonic and stacked mobile spelling columns in both compact layouts; tonic clicks submit correctly.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();

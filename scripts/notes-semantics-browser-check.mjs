@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 // Narrow relationship and accepted-answer regression; room state is deliberately controlled.
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
@@ -38,7 +39,7 @@ try {
     const layout=await page.locator('#notes-multi-player .multiplayer-setup').evaluate(n=>getComputedStyle(n).display);
     assert.equal(layout,'grid','The renamed panel retains its existing setup layout');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Multiplayer fits '+profile.id);
-    await page.screenshot({path:`dist/validation/notes-semantics/${engine}-multiplayer-${profile.id}.png`,fullPage:true});
+    await reviewScreenshot(page, {path:`dist/validation/notes-semantics/${engine}-multiplayer-${profile.id}.png`,fullPage:true});
    }
    await page.setViewportSize({width:1280,height:720});
   }
@@ -76,7 +77,7 @@ try {
  await mkdir('dist/validation/notes-semantics',{recursive:true});
  for(const profile of viewportProfiles) {
   await page.setViewportSize(profile.viewport);
-  await page.screenshot({path:`dist/validation/notes-semantics/${engine}-${profile.id}.png`,fullPage:true});
+  await reviewScreenshot(page, {path:`dist/validation/notes-semantics/${engine}-${profile.id}.png`,fullPage:true});
   assert(await status.evaluate(p=>p.scrollWidth<=p.clientWidth+1),'Acknowledgement fits '+profile.id);
   assert(await page.locator('.answer-preview').evaluate(p=>p.scrollWidth<=p.clientWidth+1),'Instruction fits '+profile.id);
  }
@@ -90,4 +91,7 @@ try {
  await page.keyboard.press('e'); assert.equal(await page.evaluate(()=>sent.length),3);
  assert.deepEqual(errors,[]);
  console.log(`${engine}: relationships, keyboard modes, acceptance, locked revision, reveal, next note, pause and deduplicated receipt passed; ${viewportProfiles.length} viewport captures.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {await browser.close();await host.close();}

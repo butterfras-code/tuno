@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -15,10 +16,13 @@ try {
     await page.goto(new URL('/notes/',host.url).href);
     await page.evaluate(() => document.fonts.ready);
     const check = async (state) => {
-      await page.screenshot({path:`dist/validation/practice-${engine}-${width}-${state}.png`,fullPage:true});
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true,`${width} ${state}: horizontal page overflow`);
       const compactResults = state === 'results' && (width <= 760 || width <= 900 && height <= 500);
-      assert.equal(await page.locator('.suite-footer').isVisible(), !['playing','paused'].includes(state) && !compactResults, `${width} ${state}: footer visibility`);
+      const expectFooter = !['playing','paused'].includes(state) && !compactResults;
+      await page.locator('.suite-footer').waitFor({ state: expectFooter ? 'visible' : 'hidden', timeout: 5000 });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await reviewScreenshot(page, {path:`dist/validation/practice-${engine}-${width}-${state}.png`,fullPage:true});
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true,`${width} ${state}: horizontal page overflow`);
+      assert.equal(await page.locator('.suite-footer').isVisible(), expectFooter, `${width} ${state}: footer visibility`);
       // Setup and introduction scroll naturally to the shared suite information;
       // live practice and compact results fit without page scrolling.
       if (height >= 768 && ['playing','paused'].includes(state)) assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight),true,`${width} ${state}: page should fit`);
@@ -100,4 +104,7 @@ try {
     assert.deepEqual(errors,[]); await page.close();
   }
   console.log(`${engine}: Practice setup, introduction, touch play, pause, results and custom editing fit target devices.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

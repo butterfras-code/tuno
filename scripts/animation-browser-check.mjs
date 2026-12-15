@@ -1,14 +1,15 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { chromium, firefox } from './test-browsers.mjs';
-import { hostBuild, prepareOfflineContext } from './test-host.mjs';
+import { runHostedModes, chromium, firefox } from './test-browsers.mjs';
+import { prepareOfflineContext } from './test-host.mjs';
 
 const engine = ({ chromium, firefox })[process.env.TUNO_BROWSER || 'chromium'];
-const host = await hostBuild();
-const browser = await engine.launch();
 await mkdir('dist/validation/animations', { recursive: true });
-try {
-  for (const [mode, url] of [['hosted', host.url], ['hosted-offline', host.url]]) {
+await runHostedModes(async (host, url, mode) => {
+  // Concurrent pointer drags in Firefox can interfere across contexts.
+  const browser = await engine.launch();
+  try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
     if (mode === 'hosted-offline') { await prepareOfflineContext(context, url); host.setAvailable(false); }
     const defaults = await context.newPage();
@@ -88,7 +89,7 @@ try {
         return {overlap:head.bottom - collar.top, offset:(nose.left + nose.width/2 - collar.left)/collar.width};
       });
       assert.ok(turn.overlap > 0 && turn.offset < .48, 'Uno looks toward the tempo with his chin still over his collar');
-      await page.screenshot({ path: `dist/validation/animations/${engine.name()}-${mode}-drag.png` });
+      await reviewScreenshot(page, { path: `dist/validation/animations/${engine.name()}-${mode}-drag.png` });
       await page.mouse.up();
       assert.equal(await pet.locator('.uno-looking').count(), 0, 'release restores the head');
       if (engine === chromium) {
@@ -177,7 +178,7 @@ try {
     assert.ok(sides.some(sample => sample.center < 0) && sides.some(sample => sample.center > 0), 'tail crosses Uno centerline');
     assert.ok(sides.some(sample => sample.tipY < 0.34) && sides.some(sample => sample.tipY > 0.50), 'tail sweeps up behind the chest between beats');
     assert.ok(sides.some(sample => sample.tipX < 0.25) && sides.some(sample => sample.tipX > 0.75), 'tail tip stays distinct from the torso on each side');
-    await page.screenshot({ path: `dist/validation/animations/${engine.name()}-${mode}-tail-sides.png` });
+    await reviewScreenshot(page, { path: `dist/validation/animations/${engine.name()}-${mode}-tail-sides.png` });
     await body.dblclick();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'edges', 'mouse double-click reaches green edges');
     await page.waitForTimeout(60);
@@ -313,7 +314,7 @@ try {
     await page.getByRole('button', { name: 'Wake Uno!', exact: true }).click();
     const pose = value => page.waitForFunction(value => document.querySelector('.tuner-friend .uno').dataset.pose === value, value);
     await pose('wag'); await pose('beg'); await page.waitForTimeout(320);
-    await page.screenshot({ path: `dist/validation/animations/${engine.name()}-${mode}-beg.png` });
+    await reviewScreenshot(page, { path: `dist/validation/animations/${engine.name()}-${mode}-beg.png` });
     await pose('catch');
     if(mode==='hosted-offline') {
       for(const side of ['left','right']){
@@ -324,7 +325,7 @@ try {
     }
     assert.equal(await page.locator('.pitch-marker').isVisible(), true);
     await page.waitForTimeout(500);
-    await page.screenshot({ path: `dist/validation/animations/${engine.name()}-${mode}-catch.png` });
+    await reviewScreenshot(page, { path: `dist/validation/animations/${engine.name()}-${mode}-catch.png` });
     await pose('happy'); await page.waitForTimeout(2800);
     assert.equal(await hint.isVisible(), true);
     assert.equal(await hint.textContent(), 'Hold a note to give Uno a treat');
@@ -357,7 +358,10 @@ try {
     assert.equal(await page.locator('.tuner-friend .pitch-dog > svg').isVisible(), false);
     await page.evaluate(() => window.signal.ac.close());
     assert.deepEqual(errors, []);
-    await context.close(); host.setAvailable(true);
+    await context.close();
     console.log(`${engine.name()} ${mode}: poses, rewards, audio phase, pet taps/drags, cancellation and reduced motion passed`);
-  }
-} finally { await browser.close(); await host.close(); }
+  } catch (error) {
+    await captureFailure(browser, error, mode);
+    throw error;
+  } finally { await browser.close(); }
+});

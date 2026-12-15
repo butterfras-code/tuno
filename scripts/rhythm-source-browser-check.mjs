@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 /** Cross-browser completed capture checks; not a physical latency/device test.
  * Uses the local build; optional COUNT_WRITING_URL overrides the hosted fixture. */
 import assert from 'node:assert/strict';
@@ -137,4 +138,7 @@ try {
   await context.close();
  }
  report.passed = true;
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2)); await browser.close(); await host?.close(); }

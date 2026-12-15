@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { checkDock, checkPersonalFit, openMethods } from './notes-hand-checks.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -163,7 +164,7 @@ async function checkResize(page, context) {
     const r = await button.boundingBox();
     assert.ok(r.x >= area.x-1 && r.y >= area.y-1 && r.x+r.width <= area.x+area.width+1 && r.y+r.height <= area.y+area.height+1, `${context}: resized control stays inside its area`);
   }
-  await page.screenshot({path:`dist/validation/resize-${context.replaceAll(' ','-')}-${name}.png`});
+  await reviewScreenshot(page, {path:`dist/validation/resize-${context.replaceAll(' ','-')}-${name}.png`});
   const large = await root.locator('.fingering-valve').first().boundingBox();
   assert.ok(large.width >= before.width-1, `${context}: fill never shrinks the hand`);
   await handle.press('Home'); await page.clock.runFor(100);
@@ -181,7 +182,7 @@ async function checkResize(page, context) {
   }));
   assert.ok(Math.abs(Math.min(...all.map(r=>r.x))-area.x) < 1 && Math.abs(Math.min(...all.map(r=>r.y))-area.y) < 1, `${context}: controls can reach the input edges`);
   assert.ok(all.every(r=>r.x>=area.x-1 && r.y>=area.y-1 && r.right<=area.x+area.width+1 && r.bottom<=area.y+area.height+1));
-  await page.screenshot({path:`dist/validation/position-${context.replaceAll(' ','-')}-${name}.png`});
+  await reviewScreenshot(page, {path:`dist/validation/position-${context.replaceAll(' ','-')}-${name}.png`});
   await placement.press('Home'); await page.clock.runFor(50);
   assert.deepEqual(await root.locator('.fingering-valve').first().boundingBox(),initial, `${context}: Home centers the hand`);
   await page.getByRole('button', {name:'Done',exact:true}).click();
@@ -214,7 +215,7 @@ async function checkLayouts(page) {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     const buttons = await page.locator('.fingering-valve:visible').evaluateAll(bs=>bs.map(b=>({w:b.clientWidth,h:b.clientHeight})));
     assert.ok(buttons.every(b=>b.w>=44 && b.h>=44));
-    await page.screenshot({path:`dist/validation/notes-fingering-${name}-${width}.png`});
+    await reviewScreenshot(page, {path:`dist/validation/notes-fingering-${name}-${width}.png`});
     await openMethods(page);
     await instrumentPill(page).click();
     const menu = page.getByRole('dialog',{name:'Choose instrument',exact:true});
@@ -223,7 +224,7 @@ async function checkLayouts(page) {
     assert.equal(await menu.locator('[data-instrument="violin"]').textContent(),'Violin (string presets only)');
     assert.equal(await menu.locator('[data-instrument="tuba-3"]').textContent(),'B♭ Tuba – 3V (outside note range)');
     assert.equal(await menu.locator('.instrument-picker-hint').isVisible(),true);
-    await page.screenshot({path:`dist/validation/notes-instrument-picker-${name}-${width}.png`});
+    await reviewScreenshot(page, {path:`dist/validation/notes-instrument-picker-${name}-${width}.png`});
     await page.mouse.click(2,2);
     assert.equal(await menu.count(),0);
     if (await instrumentPill(page).isVisible()) await instrumentPill(page).blur();
@@ -263,10 +264,21 @@ async function checkLayouts(page) {
     assert.ok(await presetPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await presetPage.waitForFunction(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Finish')?.getBoundingClientRect().bottom <= innerHeight);
     const finish=await presetPage.getByRole('button',{name:'Finish',exact:true}).boundingBox();
-    await presetPage.screenshot({path:`dist/validation/notes-layout-${id}-${name}.png`,fullPage:true});
+    await reviewScreenshot(presetPage, {path:`dist/validation/notes-layout-${id}-${name}.png`,fullPage:true});
     assert.ok(finish && finish.y+finish.height<=800,`${id}: Finish must remain onscreen ${JSON.stringify(finish)}`);
     await presetPage.close();
   }
+}
+
+// CDP can acknowledge cancellation before the renderer dispatches the event.
+// Wait for delivery, then assert the input state without polling for a match.
+async function cancelTouches(page, cdp) {
+  await page.evaluate(() => {
+    window.touchesCancelled = false;
+    document.addEventListener('touchcancel', () => { window.touchesCancelled = true; }, { once:true, capture:true });
+  });
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+  await page.waitForFunction(() => window.touchesCancelled, undefined, { timeout:1000 });
 }
 
 async function checkInstrumentLayouts(instruments) {
@@ -300,7 +312,7 @@ async function checkInstrumentLayouts(instruments) {
         const trigger=await phone.locator('.fingering-trigger').boundingBox();
         assert.ok(trigger.x<valves[0].x && trigger.y>valves[0].y && trigger.x+trigger.width<staff.x);
       }
-      await phone.screenshot({path:`dist/validation/notes-grip-${instrument}-${viewport.width}-${name}.png`});
+      await reviewScreenshot(phone, {path:`dist/validation/notes-grip-${instrument}-${viewport.width}-${name}.png`});
     }
     if(name==='chromium') {
       const cdp=await context.newCDPSession(phone), points=[];
@@ -310,7 +322,7 @@ async function checkInstrumentLayouts(instruments) {
       }
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
       assert.equal(await phone.locator('.fingering-valve[aria-pressed="true"]').count(),2);
-      await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+      await cancelTouches(phone, cdp);
       assert.equal(await phone.locator('.fingering-input').getAttribute('data-code'),'00000|00000');
       await cdp.detach();
     }
@@ -329,7 +341,7 @@ async function checkInstrumentLayouts(instruments) {
     await screen.goto(new URL('/notes/',host.url).href);
     await choosePreset(screen,`${instrument}-starter`);
     // Chromium full-page capture resets touch emulation, including maxTouchPoints.
-    await screen.screenshot({path:`dist/validation/${instrument}-${profile.id}-setup-${name}.png`,fullPage:!profile.hasTouch});
+    await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-setup-${name}.png`,fullPage:!profile.hasTouch});
     await startPractice(screen); await chooseMethod(screen,'fingering');
     if (['tuba','euphonium'].includes(instrument)) await selectInstrument(screen,`${instrument}-4`);
     console.log(`Checking ${instrument} ${profile.id}`);
@@ -341,7 +353,7 @@ async function checkInstrumentLayouts(instruments) {
         const r = button.getBoundingClientRect(); return {x:r.x,y:r.y};
       }));
       assert.ok(three.x < two.x && two.x < one.x && trigger.x > one.x && trigger.y > one.y, `${profile.id}: horn opens as 3–2–1 with the trigger at bottom right`);
-      await screen.screenshot({path:`dist/validation/horn-default-${profile.id}-${name}.png`});
+      await reviewScreenshot(screen, {path:`dist/validation/horn-default-${profile.id}-${name}.png`});
     }
     const move = screen.getByRole('button',{name:/^Move Panel:/});
     const flip = screen.locator('.fingering-flip');
@@ -351,16 +363,16 @@ async function checkInstrumentLayouts(instruments) {
     await screen.waitForTimeout(410);
     for(const key of keys) await screen.keyboard.up(key);
     assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await screen.screenshot({path:`dist/validation/${instrument}-${profile.id}-input-${name}.png`,fullPage:!profile.hasTouch});
+    await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-input-${name}.png`,fullPage:!profile.hasTouch});
     await openMethods(screen);
     await instrumentPill(screen).click();
     const menu=await screen.getByRole('dialog',{name:'Choose instrument',exact:true}).boundingBox();
     assert.ok(menu.x>=0 && menu.y>=0 && menu.x+menu.width<=profile.viewport.width && menu.y+menu.height<=profile.viewport.height);
-    await screen.screenshot({path:`dist/validation/${instrument}-${profile.id}-menu-${name}.png`,fullPage:!profile.hasTouch});
+    await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-menu-${name}.png`,fullPage:!profile.hasTouch});
     await screen.keyboard.press('Escape');
     await screen.keyboard.press('Escape');
     await screen.getByRole('button',{name:'Finish',exact:true}).click();
-    await screen.screenshot({path:`dist/validation/${instrument}-${profile.id}-results-${name}.png`,fullPage:!profile.hasTouch});
+    await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-results-${name}.png`,fullPage:!profile.hasTouch});
     if (instrument === 'horn-f') {
       await notesMode(screen,'Challenge');
       await screen.getByRole('button',{name:'Start Challenge',exact:true}).click();
@@ -372,7 +384,7 @@ async function checkInstrumentLayouts(instruments) {
       for (let step = 0; step < 3; step++) {
         await move.click(); await screen.clock.runFor(100);
         const position = await screen.locator('.note-entry').getAttribute('data-grip-position');
-        await screen.screenshot({path:`dist/validation/grip-challenge-${profile.id}-${position}-${name}.png`});
+        await reviewScreenshot(screen, {path:`dist/validation/grip-challenge-${profile.id}-${position}-${name}.png`});
         const scene = await screen.locator('.challenge-scene').boundingBox();
         const finish = await screen.getByRole('button',{name:'Finish',exact:true}).boundingBox();
         assert.ok(scene.width >= 100 && scene.height >= 80,`Challenge notation needs room: ${profile.id} ${position} ${JSON.stringify(scene)}`);
@@ -396,16 +408,24 @@ async function checkInstrumentLayouts(instruments) {
           return button.contains(document.elementFromPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2));
         });
         assert.ok(await reachable(),`Challenge Resume clipped: ${profile.id} ${position}`);
-        await screen.screenshot({path:`dist/validation/grip-challenge-${profile.id}-${position}-paused-${name}.png`});
+        await reviewScreenshot(screen, {path:`dist/validation/grip-challenge-${profile.id}-${position}-paused-${name}.png`});
         if (profile.id === 'phone-landscape' && position === 'bottom') {
-          for (const viewport of [{width:667,height:375},{width:683,height:325}]) {
+          const resizePausedStage = async viewport => {
             await screen.setViewportSize(viewport);
+            // Native resize notifications schedule the stage fit on the
+            // virtual clock. Wait for layout before advancing those frames.
+            await screen.evaluate(() => new Promise(resolve => {
+              const observer = new ResizeObserver(() => { observer.disconnect(); resolve(); });
+              observer.observe(document.documentElement);
+            }));
             await screen.clock.runFor(100);
+          };
+          for (const viewport of [{width:667,height:375},{width:683,height:325}]) {
+            await resizePausedStage(viewport);
             assert.ok(await reachable(),`Challenge Resume clipped: ${viewport.width}×${viewport.height}`);
-            await screen.screenshot({path:`dist/validation/grip-challenge-${viewport.width}-bottom-paused-${name}.png`});
+            await reviewScreenshot(screen, {path:`dist/validation/grip-challenge-${viewport.width}-bottom-paused-${name}.png`});
           }
-          await screen.setViewportSize(profile.viewport);
-          await screen.clock.runFor(100);
+          await resizePausedStage(profile.viewport);
         }
         await screen.keyboard.press('Escape');
         await size.waitFor({state:'hidden'});
@@ -481,7 +501,7 @@ async function checkArcadeStringLayouts() {
           }
           assert.ok(await screen.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${context}: horizontal overflow`);
           await screen.evaluate(() => scrollTo(0, 0));
-          await screen.screenshot({ path: `dist/validation/${game}-violin-${profile.id}-${side}-${name}.png`, fullPage: true });
+          await reviewScreenshot(screen, { path: `dist/validation/${game}-violin-${profile.id}-${side}-${name}.png`, fullPage: true });
         }
         await move.click();
       }
@@ -496,8 +516,11 @@ async function checkArcadeStringLayouts() {
         assert.ok(staff.width >= stage.width - 10, 'Hot Dog notation uses the full stage width beside a phone grip');
       }
       await screen.evaluate(() => scrollTo(0, 0));
-      await screen.screenshot({ path: `dist/validation/${game}-violin-phone-playing-${name}.png`, fullPage: true });
+      await reviewScreenshot(screen, { path: `dist/validation/${game}-violin-phone-playing-${name}.png`, fullPage: true });
       console.log(`${game}: string fingerboard on either side across ${viewportProfiles.length} profiles`);
+    } catch (error) {
+      await captureFailure(browser, error);
+      throw error;
     } finally {
       await screen.close();
     }
@@ -706,7 +729,7 @@ async function checkShared() {
     assert.equal(await code(),'00000|01100'); await settle(); assert.equal(await correct(),1);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[a]});
     assert.equal(await code(),'00000|00100');
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+    await cancelTouches(page, cdp);
     await settle(); assert.equal(await attempts(),1); assert.equal(await code(),'00000|00000');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await cdp.detach();
@@ -721,7 +744,7 @@ async function checkShared() {
   await settle(); assert.equal(await attempts(),1);
   await page.keyboard.up('v'); await settle(); assert.equal(await attempts(),2); assert.equal(await correct(),2);
   await page.getByRole('button',{name:'Open (Space)',exact:true}).click(); assert.equal(await correct(),3);
-  await page.screenshot({path:`dist/validation/notes-horn-${name}.png`});
+  await reviewScreenshot(page, {path:`dist/validation/notes-horn-${name}.png`});
   assert.equal(await page.locator('.fingering-input').evaluate(root=>getComputedStyle(root).touchAction),'none','Gaps in the fingering surface also block pinch/pan');
   for (const type of ['touchstart','touchmove','gesturestart','gesturechange']) {
     const canceled = await page.evaluate(type=>{
@@ -773,13 +796,7 @@ async function checkShared() {
       assert.equal(await code(),'00101|00000','Partial release retains valve 2 and trigger');
       await page.keyboard.down('v'); await page.keyboard.up('v');
       assert.equal(await code(),'00101|00000','Keyboard release cannot release a held thumb touch');
-      // CDP can acknowledge cancellation before the page receives the event.
-      await page.evaluate(() => {
-        window.fixture.cancelled = false;
-        document.addEventListener('touchcancel', () => { window.fixture.cancelled = true; }, { once:true, capture:true });
-      });
-      await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
-      await page.waitForFunction(() => window.fixture.cancelled, undefined, { timeout:1000 });
+      await cancelTouches(page, cdp);
       assert.equal(await code(),'00000|00000');
     }
     await cdp.detach();
@@ -844,7 +861,7 @@ async function checkShared() {
       }
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
       assert.equal(await code(),'00000|00101'); await settle(); assert.equal(await correct(),1);
-      await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+      await cancelTouches(page, cdp);
       assert.equal(await code(),'00000|00000'); await cdp.detach();
     }
     await valves.selectOption(`${instrument}-3`);
@@ -891,7 +908,7 @@ async function checkShared() {
   for (const width of [1280,360]) {
     await page.setViewportSize({width,height:800});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await page.screenshot({path:`dist/validation/notes-keyboard-${name}-${width}.png`});
+    await reviewScreenshot(page, {path:`dist/validation/notes-keyboard-${name}-${width}.png`});
   }
   await chooseMethod(page,'fingering'); await page.keyboard.down('j');
   await chooseMethod(page,'keyboard'); await page.keyboard.up('j'); await settle(); assert.equal(await attempts(),1);
@@ -940,4 +957,7 @@ try {
     await checkShared();
   }
   assert.deepEqual(errors, []);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

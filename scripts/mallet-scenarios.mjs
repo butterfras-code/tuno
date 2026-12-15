@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { bandInstruments } from '../src/apps/tunotes/domain/presets.ts';
@@ -25,7 +26,7 @@ export async function checkMalletPicker(browser, url, theme) {
         return label.left >= box.left && label.right <= box.right && label.bottom <= box.bottom &&
           tile.scrollWidth <= tile.clientWidth && getComputedStyle(tile.firstElementChild).maskImage !== 'none';
       }), id);
-      await page.screenshot({path:'screenshots/mallet/' + browser.browserType().name() + '-' + theme + '-' + id + '.png'});
+      await reviewScreenshot(page, {path:'screenshots/mallet/' + browser.browserType().name() + '-' + theme + '-' + id + '.png'});
     }
     await mallets.click();
     await page.getByRole('heading',{name:'Mallet Percussion presets'}).waitFor();
@@ -33,5 +34,8 @@ export async function checkMalletPicker(browser, url, theme) {
       tiles => tiles.map(tile => tile.dataset.presetId)), [
       'keyboards-starter','keyboards-one-octave','keyboards-one-and-half-octaves','keyboards-two-octaves',
     ]);
+  } catch (error) {
+    await captureFailure(browser, error);
+    throw error;
   } finally { await page.close(); }
 }
