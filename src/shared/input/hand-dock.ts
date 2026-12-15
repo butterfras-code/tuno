@@ -61,6 +61,7 @@ export function handDock(beforeEdit: () => () => void) {
     const xs = g.points.map(p => p[0]), ys = g.points.map(p => p[1]);
     const left = Math.min(...xs)-g.size/2, top = Math.min(...ys)-g.size/2;
     node.dataset.docked = fit.edge;
+    node.toggleAttribute('data-high-grip',fit.edge !== 'bottom' && top < bounds.top+6 && !!fit.fullEdge);
     for (const [name,value] of Object.entries({left,top,width:Math.max(...xs)-left+g.size/2,height:Math.max(...ys)-top+g.size/2})) {
       node.style.setProperty('--dock-'+name,value+'px');
     }

@@ -78,7 +78,9 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
       const style = getComputedStyle(insets);
       const top = header.getBoundingClientRect().bottom;
       const safe = {left:parseFloat(style.paddingLeft),right:parseFloat(style.paddingRight),bottom:parseFloat(style.paddingBottom)};
-      const hand = dock({...device(),height:home.clientHeight,safe,top,reading:{width:196,height:118}},schedule);
+      const hand = dock({...device(),height:home.clientHeight,safe,top,
+        sideNavigation:innerWidth >= 560 ? {top:parseFloat(getComputedStyle(home).paddingTop),width:370} : undefined,
+        reading:{width:196,height:118}},schedule);
       home.toggleAttribute('data-hand',!!hand);
       for (const edge of ['bottom','left','right'] as const) {
         home.style.setProperty('--reserve-'+edge,(hand?.edge === edge ? hand.depth : 0)+'px');

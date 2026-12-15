@@ -149,3 +149,13 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   display: grid;
   .information-navigation { display: none; }
 }
+/* Let a high handprint use the short edge beside both navigation rows. */
+#home.music-stand:has([data-docked][data-high-grip]) :is(.suite-header,.notes-workspace-header) {
+  margin-inline: var(--reserve-left) var(--reserve-right);
+  width: auto;
+  justify-self: stretch;
+}
+#home.music-stand:has([data-docked][data-high-grip]) .shell-bar {
+  width: 100%;
+  margin-inline: 0;
+}

@@ -47,7 +47,7 @@ test('fit preserves curvature, rejects collisions and keeps preferred geometry a
   const next = capture(trumpet,tablet,fit,curve)!;
   assert.deepEqual(place(trumpet,tablet,next)!.points,curve);
   assert.equal(capture(trumpet,tablet,fit,curve.slice(1)),undefined);
-  assert.equal(place(trumpet,tablet,{...fit,pitch:49}),undefined);
+  assert.equal(place(trumpet,tablet,{...fit,pitch:47}),undefined);
   assert.equal(capture(horn,tablet,fit,[[500,700],[600,700],[700,700],[800,700]]),undefined);
   saveFit(trumpet,tablet,next);
   assert.equal(readFit(trumpet,{...tablet,touch:false}),undefined);
@@ -58,4 +58,22 @@ test('fit preserves curvature, rejects collisions and keeps preferred geometry a
   assert.deepEqual(place(trumpet,tablet,readFit(trumpet,tablet)!)!.points,curve);
   saveFit(trumpet,tablet);
   assert.equal(readFit(trumpet,tablet),undefined);
+});
+
+test('a handprint spends padding and pad size before moving the hand', () => {
+  const landscape = {...phone,sideNavigation:{top:0,width:370}};
+  const fit = automatic(trumpet,landscape);
+  for (const spacing of [48,49,50,51,52,76]) {
+    const points: Point[] = [[608,114+2*spacing],[608,114+spacing],[608,114]];
+    const print = capture(trumpet,landscape,fit,points)!;
+    const result = place(trumpet,landscape,print)!;
+    assert.ok(result.points.every(([x,y],i) => Math.hypot(x-points[i]![0],y-points[i]![1]) < 1e-8));
+    assert.ok(result.size >= 48 && result.size <= spacing);
+  }
+  const near: Point[] = [[622,230],[622,156],[622,82]];
+  const adjusted = place(trumpet,landscape,capture(trumpet,landscape,fit,near)!)!;
+  assert.deepEqual(adjusted.points,near);
+  assert.equal(adjusted.size,62);
+  const overlap: Point[] = [[608,230],[608,183],[608,114]];
+  assert.equal(place(trumpet,landscape,capture(trumpet,landscape,fit,overlap)!),undefined);
 });

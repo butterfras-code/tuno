@@ -8,7 +8,7 @@ export async function openMethods(page) {
   }
 }
 
-export async function checkDock(page, expected) {
+export async function checkDock(page, expected, gap = 4) {
   await page.locator('.fingering-input[data-docked="'+expected+'"]').waitFor();
   const result = await page.evaluate(async () => {
     await document.fonts.ready;
@@ -21,8 +21,10 @@ export async function checkDock(page, expected) {
     const hand = document.querySelector('.fingering-input');
     const edge = hand.dataset.docked;
     const warnings = [];
+    const bar = rect(document.querySelector('.shell-bar'));
+    if (bar.left < -1 || bar.right > innerWidth+1) warnings.push('shell outside viewport');
     const pads = [...hand.querySelectorAll('.fingering-valve')].map(rect);
-    const obstacles = [...document.querySelectorAll('.staff-panel,.notes-workspace-header,.control-row,.fingering-actions,.interaction-selector,footer')].map(rect);
+    const obstacles = [...document.querySelectorAll('.staff-panel,.shell-bar,.notes-workspace-header,.control-row,.fingering-actions,.interaction-selector,footer')].map(rect);
     for (const [i,r] of pads.entries()) {
       if (r.width < 47.95 || r.height < 47.95 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) warnings.push('target bounds');
       if (!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.fingering-valve')) warnings.push('covered pad');
@@ -42,7 +44,7 @@ export async function checkDock(page, expected) {
   assert.ok(Math.abs(result.step)>6 && result.note.every(n=>n>6),label);
   assert.ok(result.reach>=48 && result.reach<=80,label);
   const [one,two] = result.centers;
-  assert.ok(Math.hypot(one[0]-two[0],one[1]-two[1])>=result.diameter+3.9,label);
+  assert.ok(Math.hypot(one[0]-two[0],one[1]-two[1])>=result.diameter+gap-0.1,label);
   return result;
 }
 
@@ -98,11 +100,39 @@ export async function checkPersonalFit(browser, host, engine) {
     const cdp = await page.context().newCDPSession(page);
     const touch = (points=[],type=points.length?'touchStart':'touchEnd') => cdp.send('Input.dispatchTouchEvent',
       {type,touchPoints:points.map(([x,y],id)=>({id,x,y}))});
+    await page.setViewportSize({width:844,height:390}); await settle();
+    await fit.click();
+    const apply = editor.getByRole('button',{name:'Apply',exact:true});
+    const samples = editor.locator('.hand-sample');
+    const color = () => samples.first().evaluate(p=>getComputedStyle(p).backgroundColor);
+    const originalColor = await color();
+    const high = [[785,216],[785,165],[785,114]];
+    await touch(high.slice(0,1));
+    assert.equal(await editor.locator('.hand-contact').count(),1);
+    assert.ok(await apply.isDisabled());
+    await touch();
+    await touch([[785,216],[785,186],[785,114]]);
+    assert.ok(await apply.isDisabled());
+    assert.doesNotMatch(await editor.innerText(),/thumb/i);
+    await touch();
+    await touch(high);
+    assert.ok(await apply.isEnabled());
+    assert.notEqual(await color(),originalColor);
+    closeTo(await centers('.hand-sample'),high);
+    await touch();
+    await click('Apply'); await settle();
+    const actual = await checkDock(page,'right',3);
+    closeTo(actual.centers,high);
+    assert.equal(actual.diameter,48);
+    await launch(); closeTo(await centers(),high);
+    await page.setViewportSize(viewport); await settle();
     const curve = [[597,696],[697,680],[793,703]];
     for (const points of [[[600,700],[700,700],[800,700]],curve]) {
-      await fit.click(); await click('Rest fingers');
+      await fit.click();
       await touch(points); closeTo(await centers('.hand-sample'),points); await touch();
-      await click('Test'); await touch(points); await touch(); await click('Apply'); await settle();
+      await click('Test'); await touch(points);
+      assert.notEqual(await color(),originalColor);
+      await touch(); await click('Apply'); await settle();
       closeTo(await centers(),points);
     }
     assert.match(await page.locator('#practice-counts').innerText(),/0 attempts/);

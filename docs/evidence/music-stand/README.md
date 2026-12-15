@@ -42,13 +42,14 @@ Open http://127.0.0.1:4173/notes/ and select a brass preset, start Practice, the
 
 ## Results and limits
 
-- Both editions built. The main check passed 740 tests. Chromium and Firefox exercised saved placement, reversal, transfer to Challenge, reset and horn layouts. Chromium touch injection reproduced 100-pixel spacing and the curved points (597,696), (697,680), (793,703) within one CSS pixel in preview and play. No attempts scored during calibration. Held contacts stayed still on resize and touch cancellation cleared the hand. Switching through microphone during rotation restored the original fit.
+- Both editions built. The main check passed 741 tests. Chromium and Firefox exercised saved placement, reversal, transfer to Challenge, reset and horn layouts. Chromium touch injection reproduced 100-pixel spacing and the curved points (597,696), (697,680), (793,703) within one CSS pixel in preview and play. At 844 × 390 the right-hand trumpet print (785,216), (785,165), (785,114) kept all three centers through Apply and reload. Its 51 px spacing allowed 48 px pads with 3 px gaps. The test checks contact markers, actual pressed background, immediate retry after an overlapping print, Apply without Test and shell clearance. No attempts scored during calibration. Held contacts stayed still on resize and touch cancellation cleared the hand. Switching through microphone during rotation restored the original fit.
 - Chromium checks covered Practice, Challenge, Pass and Play, entry, feedback, keyboard, solfège, mock microphone, Uno Says including offline, Yard Guard and shared game input. Additional inspection covered four themes, reduced motion, a 24 px root and 200% browser zoom. No physical keyboard rollover, real microphone, live classroom or device posture certification.
+- One Chromium run missed the paused Challenge Resume hit target during the 667 × 375 to 683 × 325 transition. The same check passed on rerun. Cause unconfirmed. Recheck on a short landscape phone.
 - The separate Hot Dog Relay browser check reports a 695 px document at 1366 × 650 on both builds. Keep that regression guard. Investigate the game page independently before changing its layout.
 
 ## Physical playtest
 
 1. With a phone held horizontally, reach in from the right for trumpet and from the left for horn. Check finger order, trigger clearance, palm occlusion and system gestures before looking away from the hand.
 2. Repeat on a tablet held upright and lying flat. Read high and low notes with accidentals, hold combinations, change one finger and release into an open answer. Watch for drift during feedback.
-3. Try four valves and violin. Rest fingers, lift one at a time, Test, Apply, reload and switch activities. Compare spacing and reset to automatic.
+3. Try four valves and violin. Place fingers, lift one at a time, Apply, reload and switch activities. Repeat with optional Test. Compare spacing and reset to automatic.
 4. Rotate, change browser chrome, enter and leave fullscreen, enlarge text and try a hybrid keyboard. Report the instrument, posture, CSS viewport and the first action that felt awkward.

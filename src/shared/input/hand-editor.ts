@@ -21,12 +21,16 @@ export function editHand(chart: HandChart, bounds: Bounds, initial: Fit, finish:
     plane.append(pad);
     return pad;
   });
-  let draft = initial, reset = false, tested = false;
+  const markers = new Map<number, HTMLElement>();
+  const keys = new Set<string>();
+  const need = chart.fingers.length;
+  let draft = initial, reset = false, captured = false;
+  let problem = '';
   let mode: 'edit' | 'capture' | 'test' = 'edit';
-  let ready = true;
+  let ready = true, changed = false;
   const edgeButtons = (['left','bottom','right'] as const).map(edge => {
     const control = button(edge[0]!.toUpperCase()+edge.slice(1), () => {
-      if (draft.edge !== edge) change({...draft,edge,shape:undefined});
+      if (draft.edge !== edge) change({...draft,edge,shape:undefined,fullEdge:false});
     });
     edges.append(control);
     return control;
@@ -49,79 +53,94 @@ export function editHand(chart: HandChart, bounds: Bounds, initial: Fit, finish:
       caption.textContent = label+' · '+Math.round(draft[field])+(field === 'along' ? '%' : ' px');
     };
   });
-  const calibrate = button('Rest fingers', () => { mode = 'capture'; ready = tested = false; draw(); });
-  const auto = button('Reset to automatic', () => { change(automatic(chart,bounds)); reset = true; draw(); });
-  const test = button('Test', () => { mode = mode === 'test' ? 'edit' : 'test'; draw(); });
+  const auto = button('Reset to automatic', () => change(automatic(chart,bounds),true));
+  const test = button('Test', () => {
+    mode = mode === 'test' ? 'edit' : 'test';
+    keys.clear(); draw();
+  });
   const apply = button('Apply', () => {
     saveFit(chart,bounds,reset ? undefined : draft);
     dialog.close();
   },true);
   const cancel = button('Cancel', () => dialog.close());
   settings.append(edges,fine);
-  actions.append(calibrate,auto,test,apply,cancel);
+  actions.append(apply,test,auto,cancel);
   guide.append(title,settings,message,actions);
   dialog.append(plane,guide);
   document.body.append(dialog);
-  function change(next: Fit) {
-    draft = next; reset = tested = false; ready = true; mode = 'edit'; draw();
+  function change(next: Fit, automaticReset = false) {
+    draft = next; changed = true; reset = automaticReset; captured = false; problem = ''; ready = true; mode = 'edit'; draw();
   }
   function draw() {
     const g = place(chart,bounds,draft);
     dialog.dataset.edge = draft.edge;
-    settings.hidden = mode !== 'edit';
-    calibrate.hidden = mode !== 'edit';
+    settings.hidden = mode === 'test';
     edgeButtons.forEach((b,i) => b.setAttribute('aria-pressed', String(['left','bottom','right'][i] === draft.edge)));
     reverse.setAttribute('aria-pressed',String(draft.flip));
     fields.forEach(sync => sync());
     test.textContent = mode === 'test' ? 'Edit' : 'Test';
     test.disabled = !ready || !g || !!contacts.size;
-    const need = chart.fingers.length;
-    const limited = navigator.maxTouchPoints < need;
-    message.textContent = !g ? 'Spread the pads or choose another edge.'
-      : mode === 'test' ? 'Try the pads or '+chart.fingers.map(f => f.key.toUpperCase()).join(' · ')+'. No answers are scored.'
-      : mode === 'capture' ? ready ? 'Lift your fingers, then test the fit.'
-      : contacts.size >= need ? 'Spread your fingers. Match the thumb side shown.'
-      : 'Rest '+need+' fingers together'+(chart.thumb ? ', including your thumb' : '')+'. '+contacts.size+' of '+need
-      : limited ? 'Use Fine adjustments if your screen cannot track '+need+' touches.' : 'Choose an edge or rest your fingers to fit.';
-    if (g?.changes.length) message.textContent += ' '+g.changes.join(' ');
+    const instruction = 'Rest '+need+' fingers together'+(chart.thumb ? ', including your thumb' : '')+' on the '+draft.edge+' edge.';
+    const hint = mode === 'test' ? 'Try the pads or '+chart.fingers.map(f => f.key.toUpperCase()).join(' · ')+'. No answers are scored.'
+      : problem || (!g ? 'Spread the pads or choose another edge.'
+      : captured ? 'Handprint ready. Apply or place your fingers again.'
+      : contacts.size ? instruction+' '+contacts.size+' of '+need+'.'
+      : instruction+(navigator.maxTouchPoints < need ? ' You can also use Fine adjustments.' : ''));
+    const text = hint + (ready && g?.changes.length ? ' '+g.changes.join(' ') : '');
+    if (message.textContent !== text) message.textContent = text;
     pads.forEach((pad,i) => {
-      pad.hidden = !g;
+      pad.hidden = !g || !ready;
       if (!g) return;
       const [x,y] = g.points[i]!;
       Object.assign(pad.style,{left:x+'px',top:y+'px',width:g.size+'px',height:g.size+'px'});
       const hit = [...contacts.values()].some(([a,b]) => Math.max(Math.abs(x-a),Math.abs(y-b)) <= g.size/2);
-      pad.classList.toggle('lit',hit);
-      if (mode === 'test' && hit) tested = true;
+      pad.classList.toggle('lit',hit || keys.has(chart.fingers[i]!.key));
     });
-    apply.disabled = !ready || !g || !!contacts.size || (!tested && !reset);
+    apply.disabled = !changed || !ready || !g;
   }
   function contact(event: PointerEvent) {
-    contacts.set(event.pointerId,[event.clientX,event.clientY]);
-    if (mode === 'capture' && !(ready && contacts.size < chart.fingers.length)) {
+    const id = event.pointerId;
+    contacts.set(id,[event.clientX,event.clientY]);
+    const marker = markers.get(id) ?? el('span','hand-contact');
+    if (!markers.has(id)) { markers.set(id,marker); plane.append(marker); }
+    marker.style.left = event.clientX+'px';
+    marker.style.top = event.clientY+'px';
+    if (mode !== 'test') {
+      mode = 'capture';
       const next = capture(chart,bounds,draft,[...contacts.values()]);
-      ready = !!next && !!place(chart,bounds,next);
-      if (ready && next) { draft = next; reset = false; }
+      ready = captured = !!next && !!place(chart,bounds,next);
+      if (ready && next) { draft = next; changed = true; reset = false; }
+      problem = contacts.size > need ? 'Use only '+need+' fingers.'
+        : contacts.size !== need || ready ? ''
+        : !next && chart.thumb ? 'Check the thumb side and spread your fingers a little.'
+        : !next ? 'Place your fingers along the '+draft.edge+' edge.'
+        : 'Pads need 48 px each. Spread close fingers a little and try again.';
     }
     draw();
   }
   plane.onpointerdown = e => { e.preventDefault(); plane.setPointerCapture(e.pointerId); contact(e); };
-  plane.onpointermove = e => { if (contacts.has(e.pointerId)) contact(e); };
+  plane.onpointermove = e => {
+    if (contacts.has(e.pointerId) && !(mode === 'capture' && captured && contacts.size < need)) contact(e);
+  };
   plane.onpointerup = plane.onpointercancel = plane.onlostpointercapture = e => {
     if (!contacts.delete(e.pointerId)) return;
-    if (e.type !== 'pointerup') { tested = false; if (mode === 'capture') ready = false; }
+    markers.get(e.pointerId)?.remove(); markers.delete(e.pointerId);
+    if (mode === 'capture' && e.type !== 'pointerup') {
+      ready = captured = false;
+      problem = 'Touch interrupted. Place your fingers again.';
+    }
+    if (!contacts.size && mode === 'capture') mode = 'edit';
     draw();
   };
   dialog.onkeyup = e => {
     e.stopPropagation();
-    const index = chart.fingers.findIndex(f => f.key === e.key.toLowerCase());
-    if (mode === 'test' && index >= 0) pads[index]!.classList.remove('lit');
+    if (keys.delete(e.key.toLowerCase())) draw();
   };
   dialog.onkeydown = e => {
     e.stopPropagation();
-    if (mode !== 'test') return;
-    const index = chart.fingers.findIndex(f => f.key === e.key.toLowerCase());
-    if (index < 0) return;
-    e.preventDefault(); tested = true; draw(); pads[index]!.classList.add('lit');
+    const key = e.key.toLowerCase();
+    if (mode !== 'test' || !chart.fingers.some(f => f.key === key)) return;
+    e.preventDefault(); keys.add(key); draw();
   };
   const close = () => dialog.close();
   window.addEventListener('resize',close);
