@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300" role="img" aria-labelledby="ollie-play-title">
+<title id="ollie-play-title">Ollie · play</title>
+<defs>
+<radialGradient id="ollie-play-coat" cx=".31" cy=".24" r=".82">
+<stop offset="0" stop-color="#e6b678"/>
+<stop offset="0.3333333333333333" stop-color="#c68c53"/>
+<stop offset="0.6666666666666666" stop-color="#9b6039"/>
+<stop offset="1" stop-color="#673820"/>
+</radialGradient>
+<radialGradient id="ollie-play-fold" cx=".31" cy=".24" r=".82">
+<stop offset="0" stop-color="#85502f"/>
+<stop offset="0.5" stop-color="#59321f"/>
+<stop offset="1" stop-color="#361f18"/>
+</radialGradient>
+<radialGradient id="ollie-play-gold" cx=".31" cy=".24" r=".82">
+<stop offset="0" stop-color="#ffe0aa"/>
+<stop offset="0.5" stop-color="#e5b575"/>
+<stop offset="1" stop-color="#c7874e"/>
+</radialGradient>
+<radialGradient id="ollie-play-milk" cx=".31" cy=".24" r=".82">
+<stop offset="0" stop-color="#fff4d6"/>
+<stop offset="0.5" stop-color="#f8d4a4"/>
+<stop offset="1" stop-color="#d99861"/>
+</radialGradient>
+<radialGradient id="ollie-play-iris" cx=".5" cy=".9" r=".88">
+<stop offset="0" stop-color="#faffba"/>
+<stop offset="0.3333333333333333" stop-color="#b7ce82"/>
+<stop offset="0.6666666666666666" stop-color="#5f733d"/>
+<stop offset="1" stop-color="#28311e"/>
+</radialGradient>
+<radialGradient id="ollie-play-leather" cx=".31" cy=".24" r=".82">
+<stop offset="0" stop-color="#ffae76"/>
+<stop offset="0.5" stop-color="#bb5b3a"/>
+<stop offset="1" stop-color="#6c2c25"/>
+</radialGradient>
+<radialGradient id="ollie-play-shell" cx=".31" cy=".24" r=".82">
+<stop offset="0" stop-color="#ffd299"/>
+<stop offset="0.5" stop-color="#d48960"/>
+<stop offset="1" stop-color="#995434"/>
+</radialGradient>
+<linearGradient id="ollie-play-limb" x1="0" y1="0" x2="0" y2="1">
+<stop stop-color="#cc9059" stop-opacity="0"/>
+<stop offset=".38" stop-color="#ce935a"/>
+<stop offset="1" stop-color="#915534"/>
+</linearGradient>
+<radialGradient id="ollie-play-reach" gradientUnits="userSpaceOnUse" cx="194" cy="125" r="159">
+<stop offset="0" stop-color="#edbe81"/>
+<stop offset="0.3333333333333333" stop-color="#cc9256"/>
+<stop offset="0.6666666666666666" stop-color="#a4693e"/>
+<stop offset="1" stop-color="#753f28"/>
+</radialGradient>
+</defs>
+<g transform="translate(0 0)" stroke-linejoin="round" stroke-linecap="round">
+<ellipse id="ollie-play-contact" cx="150" cy="270" rx="108" ry="10" fill="#492b22" opacity=".14"/>
+<g id="ollie-play-tail" data-pivot="109 206" class="pack-tail">
+<path d="M112 220C18 222 4 115 64 106C94 103 89 136 67 135C36 145 68 198 114 193Z" fill="url(#ollie-play-coat)" stroke="#331d19" stroke-width="2.5"/>
+<path d="M61 109Q54 121 67 133C92 134 88 102 61 109Z M34 133Q43 144 55 143L54 155Q40 157 31 147Z M41 180Q54 183 62 172L72 181Q64 194 52 194Z M77 209Q88 205 89 191L102 194Q99 209 94 215Z" fill="url(#ollie-play-fold)" stroke="none" stroke-width="0"/>
+</g>
+<g id="ollie-play-far-haunch" >
+<path d="M119 205C115 226 105 262 133 262H149C166 262 161 245 146 244Q138 242 151 228L166 214Z" fill="#a46740" stroke="#331d19" stroke-width="2.5"/>
+</g>
+<path d="M149 260Q145 255 149 251M140 260Q137 256 141 251" fill="none" stroke="#331d19" stroke-width="2.3"/>
+<g id="ollie-play-chest-and-back" >
+<path d="M85 187Q94 165 141 143L191 127C211 169 202 191 191 213Q170 232 119 235Z" fill="url(#ollie-play-reach)" stroke="#331d19" stroke-width="2.5"/>
+<path d="M101 169Q103 196 135 198Q115 184 116 161Z M128 154Q131 177 163 180Q143 169 145 145Z" fill="url(#ollie-play-fold)" stroke="none" stroke-width="0"/>
+</g>
+<g id="ollie-play-near-haunch" >
+<path d="M104 165Q75 173 77 207C79 225 63 226 68 243L66 254C61 273 89 274 101 270Q113 262 98 251C88 247 115 230 127 212" fill="url(#ollie-play-coat)" stroke="#331d19" stroke-width="2.5"/>
+<g transform="translate(94 269) rotate(0)">
+<path d="M-7 0Q-10 -5 -7 -10M2 1Q-1 -5 3 -10" fill="none" stroke="#331d19" stroke-width="2.6"/>
+</g>
+<path d="M81 197L105 208L79 206Z M77 216L99 224L73 224Z" fill="url(#ollie-play-fold)" stroke="none" stroke-width="0"/>
+</g>
+<g id="ollie-play-near-foreleg" >
+<path d="M153 194C153 218 179 238 185 259Q190 276 220 271C241 269 227 247 211 249C199 226 197 209 199 190Q200 180 200 164" fill="url(#ollie-play-reach)" stroke="#331d19" stroke-width="2.5"/>
+<g transform="translate(218 269) rotate(0)">
+<path d="M-7 0Q-10 -5 -7 -10M2 1Q-1 -5 3 -10" fill="none" stroke="#331d19" stroke-width="2.6"/>
+</g>
+<path d="M197 202Q187 216 163 211Q181 226 198 215Z M200 225Q192 235 176 230Q188 242 203 235Z" fill="url(#ollie-play-fold)" stroke="none" stroke-width="0"/>
+</g>
+<g id="ollie-play-offered-paw" data-pivot="186 151">
+<path d="M187 176C199 171 211 159 223 143C236 126 241 117 252 108C265 93 247 77 232 88Q224 94 221 104C213 115 201 124 182 134" fill="url(#ollie-play-reach)" stroke="#331d19" stroke-width="2.5"/>
+<path d="M237 87Q247 88 245 100M228 94Q239 94 236 106" fill="none" stroke="#331d19" stroke-width="2.6"/>
+<path d="M222 106Q221 117 239 121L235 127Q217 124 217 110Z" fill="url(#ollie-play-fold)" stroke="none" stroke-width="0"/>
+</g>
+<g id="ollie-play-head" transform="translate(150 104) rotate(-22) scale(0.84)" data-pivot="10 47">
+<g id="ollie-play-ears">
+<g id="ollie-play-ear-left" transform="translate(-46 0) scale(-1 1)" data-pivot="0 -32">
+<path d="M-26 -31Q-19 -66 9 -90Q17 -96 21 -79Q30 -42 17 -16Z" fill="url(#ollie-play-coat)" stroke="#331d19" stroke-width="2.7"/>
+<path d="M-17 -40Q-9 -61 13 -83Q21 -59 13 -29Z" fill="url(#ollie-play-shell)" stroke="none" stroke-width="0"/>
+<path d="M-15 -39L-10 -55L-9 -47L-3 -61L-3 -49L8 -60L4 -44L13 -49L5 -33Z" fill="url(#ollie-play-gold)" stroke="none" stroke-width="0"/>
+<path d="M-15 -44Q-7 -65 12 -83" fill="none" stroke="#6f3a28" stroke-width="1.6"/>
+</g>
+<g id="ollie-play-ear-right" transform="translate(46 0) scale(1 1)" data-pivot="0 -32">
+<path d="M-26 -31Q-19 -66 9 -90Q17 -96 21 -79Q30 -42 17 -16Z" fill="url(#ollie-play-coat)" stroke="#331d19" stroke-width="2.7"/>
+<path d="M-17 -40Q-9 -61 13 -83Q21 -59 13 -29Z" fill="url(#ollie-play-shell)" stroke="none" stroke-width="0"/>
+<path d="M-15 -39L-10 -55L-9 -47L-3 -61L-3 -49L8 -60L4 -44L13 -49L5 -33Z" fill="url(#ollie-play-gold)" stroke="none" stroke-width="0"/>
+<path d="M-15 -44Q-7 -65 12 -83" fill="none" stroke="#6f3a28" stroke-width="1.6"/>
+</g>
+
+</g>
+<g id="ollie-play-skull">
+<path d="M-70 -9Q-66 -56 -8 -59Q47 -62 65 -23C88 25 46 60 -4 58Q-66 58 -70 -9Z" fill="url(#ollie-play-coat)" stroke="#331d19" stroke-width="2.7"/>
+<path d="M-59 -24Q-34 -55 7 -50Q-8 -53 -9 -56Q-44 -55 -59 -24Z" fill="url(#ollie-play-gold)" stroke="none" stroke-width="0"/>
+<path d="M-63 14Q-37 46 3 44Q49 43 67 9Q50 56 -3 56Q-49 55 -63 14Z" fill="#734028" stroke="none" stroke-width="0"/>
+<path d="M-68 -2Q-54 -4 -44 10Q-51 5 -65 10Z M-63 15Q-50 12 -39 20Q-53 18 -59 22Z M69 -5Q52 -12 31 6Q56 -1 68 6Z M66 11Q59 9 32 16Q48 18 57 25Z M51 31L26 25L43 37Z" fill="url(#ollie-play-fold)" stroke="none" stroke-width="0"/>
+<g id="ollie-play-forehead" transform="translate(-11.760000000000002 0)">
+<path d="M-27 -49Q-20 -47 -12 -33L-8 -52L1 -41L9 -54L14 -33L29 -50Q22 -37 15 -23L3 -39L-1 -29L-7 -39L-10 -25Z M-2 -55L3 -47L7 -56Z" fill="url(#ollie-play-fold)" stroke="none" stroke-width="0"/>
+</g>
+<path d="M-65 -13Q-58 -33 -36 -28Q-53 -27 -65 -13M-4 -25Q17 -42 37 -17Q15 -31 -4 -25" fill="url(#ollie-play-gold)" stroke="none" stroke-width="0"/>
+</g>
+<g id="ollie-play-eyes">
+<g id="ollie-play-eye-left" transform="translate(-46 -6) scale(0.8 1)" data-pivot="0 0">
+<path d="M-18 0Q-16 -18 1 -18Q17 -17 17 1Q13 16 -2 16Q-14 15 -18 0Z" fill="#251716" stroke="#331d19" stroke-width="2"/>
+<g id="ollie-play-gaze-eye-left">
+<ellipse cx="0" cy="0" rx="14.7" ry="15" fill="url(#ollie-play-iris)"/>
+<ellipse cx="0" cy="-3" rx="9" ry="10.8" fill="#150f11"/>
+<ellipse cx="-4" cy="-9" rx="3.3" ry="#fff" fill="undefined"/>
+<ellipse cx="4" cy="-5" rx="1.45" ry="1.45" fill="#fff3da"/>
+<path d="M4 12Q10 9 11 5" fill="none" stroke="#fffbc1" stroke-width="1.1"/>
+</g>
+<path d="M-21 0Q-16 -25 5 -19Q15 -17 21 -4Q12 -15 4 -16Q-11 -18 -17 3Z" fill="#291916" stroke="none" stroke-width="0"/>
+</g>
+<g id="ollie-play-eye-right" transform="translate(11 -6) scale(1.07 1)" data-pivot="0 0">
+<path d="M-18 0Q-16 -18 1 -18Q17 -17 17 1Q13 16 -2 16Q-14 15 -18 0Z" fill="#251716" stroke="#331d19" stroke-width="2"/>
+<g id="ollie-play-gaze-eye-right">
+<ellipse cx="0" cy="0" rx="14.7" ry="15" fill="url(#ollie-play-iris)"/>
+<ellipse cx="0" cy="-3" rx="9" ry="10.8" fill="#150f11"/>
+<ellipse cx="-4" cy="-9" rx="3.3" ry="#fff" fill="undefined"/>
+<ellipse cx="4" cy="-5" rx="1.45" ry="1.45" fill="#fff3da"/>
+<path d="M4 12Q10 9 11 5" fill="none" stroke="#fffbc1" stroke-width="1.1"/>
+</g>
+<path d="M-21 0Q-16 -25 5 -19Q15 -17 21 -4Q12 -15 4 -16Q-11 -18 -17 3Z" fill="#291916" stroke="none" stroke-width="0"/>
+</g>
+
+</g>
+<g id="ollie-play-mouth" transform="translate(-21 0)">
+<path d="M-17 26Q1 31 18 25Q15 51 -1 51Q-15 50 -17 26Z" fill="#57222b" stroke="#331d19" stroke-width="1.5"/>
+<path d="M-10 41Q0 35 10 40Q1 58 -10 41Z" fill="#f38b84" stroke="none" stroke-width="0"/>
+</g>
+<g id="ollie-play-muzzle" transform="translate(-21 0)">
+<path d="M-30 19Q-25 7 -12 9L-8 -5Q0 -14 8 -5L12 9Q30 5 35 19Q34 36 14 36L0 31Q-24 41 -30 19Z" fill="url(#ollie-play-milk)" stroke="none" stroke-width="0"/>
+<path d="M-10 11Q-8 -13 0 -13Q9 -10 11 9Z" fill="url(#ollie-play-coat)" stroke="none" stroke-width="0"/>
+<g id="ollie-play-nose">
+<path d="M-11 10Q-7 5 9 8Q14 10 4 17L0 19Q-6 19 -11 10Z" fill="url(#ollie-play-leather)" stroke="#331d19" stroke-width="1.6"/>
+<path d="M-7 10L-3 9" fill="none" stroke="#ffca98" stroke-width="1.3"/>
+<path d="M0 19V27" fill="none" stroke="#331d19" stroke-width="1.8"/>
+</g>
+<path d="M-17 26Q-10 33 0 27Q10 34 20 25" fill="none" stroke="#331d19" stroke-width="2.15"/>
+<g id="ollie-play-whiskers">
+<g transform="scale(-1 1)">
+<ellipse cx="13" cy="18" rx="1.3" ry="1.3" fill="#703b24"/>
+<ellipse cx="17" cy="21" rx="1" ry="1" fill="#703b24"/>
+<ellipse cx="19" cy="16" rx="1.1" ry="1.1" fill="#703b24"/>
+<path d="M21 19Q41 11 60 14M22 23Q44 20 62 27M21 26Q46 28 55 38" fill="none" stroke="#fff0ce" stroke-width="1.15"/>
+</g>
+<g transform="scale(1 1)">
+<ellipse cx="13" cy="18" rx="1.3" ry="1.3" fill="#703b24"/>
+<ellipse cx="17" cy="21" rx="1" ry="1" fill="#703b24"/>
+<ellipse cx="19" cy="16" rx="1.1" ry="1.1" fill="#703b24"/>
+<path d="M21 19Q41 11 60 14M22 23Q44 20 62 27M21 26Q46 28 55 38" fill="none" stroke="#fff0ce" stroke-width="1.15"/>
+</g>
+</g>
+
+</g>
+
+</g>
+<g id="ollie-play-note" >
+<path d="M240 61V21Q267 23 272 44L252 37V67C247 90 208 76 225 62Q231 57 240 61Z" fill="#2abcae" stroke="#40221c" stroke-width="3"/>
+</g>
+
+</g>
+</svg>

@@ -92,7 +92,7 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
      friend.remove();
      friend=undefined;
    }
-   if (id==='Percy'||id==='Trooper'||id==='Daisy') {
+   if (id==='Percy'||id==='Trooper'||id==='Daisy'||id==='Ollie') {
      rig?.select(false);
      friend ??= buddyPose(id,classic,head,treat,mouth());
      friend.draw(t,angle,opening,smile,gaze);

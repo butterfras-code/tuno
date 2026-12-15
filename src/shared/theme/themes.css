@@ -80,7 +80,8 @@ html[data-theme=classic] :focus-visible{outline:3px solid #146775;outline-offset
 }
 
 .appearance-picker:has(.buddy-picker){width:min(480px,96vw)}
-.buddy-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;min-width:0;border:0;border-bottom:1px solid var(--color-line);margin:12px 0;padding:0 0 14px}
+.buddy-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;min-width:0;border:0;border-bottom:1px solid var(--color-line);margin:12px 0;padding:0 0 14px}
+@media(max-width:374px){.buddy-picker{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .buddy-picker legend{font:800 17px var(--font-heading);padding:0 0 10px}
 .appearance-picker .buddy-picker button{position:relative;flex-direction:column;gap:2px;min-width:0;height:auto;padding:6px 1px 8px;font-size:clamp(12px,3.5vw,15px)}
 .buddy-picker img{width:94%;height:clamp(54px,12dvh,92px);object-fit:contain}

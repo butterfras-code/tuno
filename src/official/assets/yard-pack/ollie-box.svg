@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300" role="img" stroke-linecap="round" stroke-linejoin="round">
+<title>Ollie sitting in his box</title>
+<ellipse id="contact" cx="150" cy="270" rx="108" ry="10" fill="#492b22" opacity=".14"/>
+<g id="box-back" >
+<path d="M34 191L98 135L266 159L211 229Z" fill="#805036" stroke="#40221c" stroke-width="4"/>
+<path d="M34 191L98 135L266 159L258 167L101 146L43 198Z" fill="#efba85" stroke="#40221c" stroke-width="2.6"/>
+</g>
+<g id="sitting" >
+<g id="chest-and-back" >
+<path d="M56 206C24 120 125 75 207 126Q255 180 193 229Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M69 132Q68 163 111 174Q81 149 85 121Z M103 115Q102 148 152 151Q124 137 122 110Z M58 153Q61 180 91 185Q66 188 54 170Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+<g id="forelegs" >
+<path d="M159 171L164 211M194 171Q194 194 191 215" fill="none" stroke="#40221c" stroke-width="3"/>
+</g>
+<g id="tail" data-pivot="66 184" class="pack-tail">
+<path d="M60 177Q81 215 168 200Q216 188 197 227L62 222Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M99 200Q90 211 94 218L108 218Q104 209 112 203Z M132 205L128 220L142 221L146 205Z M171 202Q163 214 171 223L195 224Q210 192 171 202Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+
+</g>
+<g id="head" transform="translate(173 101) rotate(-13) scale(0.94) translate(-144 -86)" data-pivot="144 126" class="pack-head-art">
+<g id="portrait" transform="translate(144 86)" >
+<g id="ear-far" transform="translate(-42 0) scale(-1 1)" data-pivot="0 -32">
+<path d="M-27 -43Q-20 -61 4 -79Q12 -85 18 -72Q26 -52 25 -20Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M-16 -45Q-7 -58 8 -70Q16 -54 17 -30Z" fill="#eda98b" stroke="none" stroke-width="0"/>
+</g>
+<g id="ear-near" transform="translate(42 0) scale(1 1)" data-pivot="0 -32">
+<path d="M-27 -43Q-20 -61 4 -79Q12 -85 18 -72Q26 -52 25 -20Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M-16 -45Q-7 -58 8 -70Q16 -54 17 -30Z" fill="#eda98b" stroke="none" stroke-width="0"/>
+</g>
+<g id="skull" >
+<path d="M-63 -12Q-50 -55 0 -54Q51 -55 63 -12C77 33 43 56 0 56S-76 33 -63 -12Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M-62 10Q-51 46 3 46Q46 46 63 11Q58 53 0 54Q-55 53 -62 10" fill="#a46740" stroke="none" stroke-width="0"/>
+<path d="M-65 1Q-51 -4 -36 9Q-52 6 -63 13Z M64 0Q48 -5 35 10Q51 6 63 13Z M61 17Q50 13 39 20Q53 19 56 24Z" fill="#70422c" stroke="none" stroke-width="0"/>
+<g id="tabby-m" transform="translate(0 0)" >
+<path d="M-24 -46L-12 -33L-2 -44L9 -30L24 -46L11 -41L-1 -50L-12 -40Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+<ellipse cx="0" cy="29" rx="31" ry="22" fill="#ffe1b9"/>
+</g>
+<g id="brows" >
+<path d="M-38 -26Q-30 -32 -23 -28M18 -28Q29 -34 36 -28" fill="none" stroke="#40221c" stroke-width="3.8"/>
+</g>
+<g id="far-eye" transform="translate(-29 -4) scale(1 1)" >
+<path d="M-15 0C-15 -21 15 -21 15 0S-15 21 -15 0Z" fill="#40221c" stroke="#40221c" stroke-width="2"/>
+<path d="M-13 0C-13 -18 13 -18 13 0S-13 18 -13 0Z" fill="#c0ce89" stroke="none" stroke-width="0"/>
+<path d="M-11 -3C-11 -17 10 -17 10 -3S-11 11 -11 -3Z" fill="#181318" stroke="none" stroke-width="0"/>
+<ellipse cx="-5" cy="-7" rx="2.9" ry="2.9" fill="#fffaf0"/>
+</g>
+<g id="near-eye" transform="translate(29 -4) scale(-1 1)" >
+<path d="M-15 0C-15 -21 15 -21 15 0S-15 21 -15 0Z" fill="#40221c" stroke="#40221c" stroke-width="2"/>
+<path d="M-13 0C-13 -18 13 -18 13 0S-13 18 -13 0Z" fill="#c0ce89" stroke="none" stroke-width="0"/>
+<path d="M-11 -3C-11 -17 10 -17 10 -3S-11 11 -11 -3Z" fill="#181318" stroke="none" stroke-width="0"/>
+<ellipse cx="-5" cy="-7" rx="2.9" ry="2.9" fill="#fffaf0"/>
+</g>
+<g id="muzzle" transform="translate(4 13)" data-pivot="0 6">
+<g id="bark" class="pack-bark-jaw" display="none">
+<path d="M-18 12Q-7 18 10 12Q8 35 -4 35Q-15 34 -18 12Z" fill="#652631" stroke="#40221c" stroke-width="3"/>
+<g id="tongue" >
+<path d="M-12 26Q-5 21 5 26Q-4 41 -12 26Z" fill="#f69289" stroke="none" stroke-width="0"/>
+</g>
+
+</g>
+<g id="quiet" class="pack-quiet-jaw">
+<path d="M-19 13Q-12 20 -4 13Q4 20 11 13" fill="none" stroke="#40221c" stroke-width="3.1"/>
+</g>
+<g id="nose" >
+<path d="M-14 2Q-4 -2 6 2Q6 6 -4 11Q-11 8 -14 2Z" fill="#a95244" stroke="#40221c" stroke-width="2.6"/>
+<path d="M-4 10V13" fill="none" stroke="#40221c" stroke-width="2.6"/>
+</g>
+<g id="whiskers" >
+<path d="M-21 9Q-35 6 -53 9M-21 15Q-34 15 -49 20M15 9Q32 5 48 9M16 15Q32 14 45 20" fill="none" stroke="#70422c" stroke-width="3.8"/>
+<path d="M-21 9Q-35 6 -53 9M-21 15Q-34 15 -49 20M15 9Q32 5 48 9M16 15Q32 14 45 20" fill="none" stroke="#ffe1b9" stroke-width="2.5"/>
+</g>
+
+</g>
+
+</g>
+
+</g>
+<g id="box-front" >
+<path d="M34 191L208 220L266 159L258 225L203 278L42 251Z" fill="#ce9060" stroke="#40221c" stroke-width="4"/>
+<path d="M208 220L266 159L258 225L203 278Z" fill="#995e3b" stroke="#40221c" stroke-width="3"/>
+<path d="M42 197L204 224" fill="none" stroke="#efb783" stroke-width="2.5"/>
+</g>
+
+</svg>

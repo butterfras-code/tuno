@@ -10,9 +10,12 @@ import classicPercy from '../../assets/yard-pack/percy-beg.svg' with {type:'text
 import classicDaisy from '../../assets/yard-pack/daisy-beg.svg' with {type:'text'};
 import classicTrooper from '../../assets/yard-pack/trooper-beg.svg' with {type:'text'};
 
+import ollie from '../../assets/character/ollie-welcome.svg' with {type:'text'};
+import classicOllie from '../../assets/yard-pack/ollie-beg.svg' with {type:'text'};
+
 export type Friend = Exclude<Buddy,'Uno'>;
-const storybook = { Uno:uno, Percy:percy, Daisy:daisy, Trooper:trooper };
-const classic = { Uno:classicUno, Percy:classicPercy, Daisy:classicDaisy, Trooper:classicTrooper };
+const storybook = { Uno:uno, Percy:percy, Daisy:daisy, Trooper:trooper, Ollie:ollie };
+const classic = { Uno:classicUno, Percy:classicPercy, Daisy:classicDaisy, Trooper:classicTrooper, Ollie:classicOllie };
 const cache = new Map<string,string>();
 
 // Only modify a private instance. The Yard Guard sources retain their game poses.
@@ -49,6 +52,8 @@ export function daisyMarkings(art:ReturnType<typeof drawing>) {
 
 export function welcome(id:Buddy, flat:boolean) {
   const art = drawing((flat ? classic : storybook)[id]);
+  // Ollie offers one paw in the standalone illustration. Ground it for portraits.
+  if (flat && id === 'Ollie') art.part('far-foreleg').removeAttribute('display');
   if (flat && id === 'Daisy') {
     daisyMarkings(art);
     // Follow the back contour on the grounded companion, leaving Yard Guard intact.
@@ -74,6 +79,7 @@ export function portrait(id:Buddy, crop=false) {
 
 // Paint for articulated extensions, in coat, toes and highlight order.
 export const fur = {
+  Ollie: ['#bb8050','#c88b54','#f4c78e'],
   Percy: ['#39343c','#39343c','#625962'],
   Trooper: ['#c7763d','#ffebd8','#e5a365'],
   Daisy: ['#eda34f','#eda34f','#ffce84'],

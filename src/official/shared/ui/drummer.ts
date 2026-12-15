@@ -76,9 +76,20 @@ export function createDrummer() {
     paints.set(node,node.getAttribute('fill')!);
     node.setAttribute('fill',color);
   }
+  // The cat has a narrower chest. Taper both forelegs into his bib while
+  // keeping the original wrists and sticks on the drum contact timeline.
+  const forelegs = [classic.part('left-arm').firstElementChild!, classic.part('right-arm').firstElementChild!,
+    arms.firstElementChild!, arms.lastElementChild!];
+  const originalPaths = forelegs.map(node=>node.getAttribute('d')!);
+  const catArm = 'M123 172 Q104 168 81 187 Q78 205 98 208 Q115 209 129 189';
+  const catPaths = [catArm,catArm,
+    'M132 94 C115 93 100 100 88 115 C80 130 98 140 114 130 Q126 124 136 108 M190 94 C204 90 224 101 233 120 C239 137 219 142 206 132 Q193 121 186 109',
+    'M104 108 Q117 95 131 98 Q119 101 114 110Z M197 97 Q209 96 221 111 Q207 102 197 102Z'];
   function select(){
     const id=getBuddy(), flat=getTheme()==='classic';
     holder.dataset.buddy=id;
+    const paths = id==='Ollie' ? catPaths : originalPaths;
+    forelegs.forEach((node,i)=>node.setAttribute('d',paths[i]!));
     replacement?.remove();
     for (const [node,color] of paints) node.setAttribute('fill',color);
     paints.clear();
@@ -94,14 +105,14 @@ export function createDrummer() {
     art.append(...root.children);
     replacement=art;
     if(flat){
-      art.setAttribute('transform','translate(15 13)');
+      art.setAttribute('transform',id==='Ollie'?'translate(28 25) scale(.94)':'translate(15 13)');
       classic.part('snare').before(art);
       for(const side of ['left','right']){
         paint(classic.part(side+'-arm').firstElementChild!,coat);
         paint(classic.part(side+'-paw').firstElementChild!,toes);
       }
     }else{
-      art.setAttribute('transform','translate(97 -16) scale(.22)');
+      art.setAttribute('transform',id==='Ollie'?'translate(110 -16) scale(.22)':'translate(97 -16) scale(.22)');
       original.after(art);
       paint(arms.firstElementChild!,coat);
       paint(arms.lastElementChild!,light);

@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300" role="img" stroke-linecap="round" stroke-linejoin="round">
+<title>Ollie waiting with one paw up</title>
+<ellipse id="contact" cx="150" cy="275" rx="108" ry="10" fill="#492b22" opacity=".14"/>
+<g id="sitting" >
+<g id="tail" data-pivot="210 247" class="pack-tail">
+<path d="M187 239C236 257 269 226 243 219C221 215 224 187 246 189C304 193 292 287 188 269Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M239 216C223 205 234 185 250 192Q241 202 246 217Z M258 226Q270 221 277 211L280 224Q273 234 257 236Z M245 244Q254 259 270 251L258 261Q240 260 235 248Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+<g id="far-haunch" >
+<path d="M109 207Q70 217 85 251C61 253 63 273 83 273H124Z" fill="#a46740" stroke="#40221c" stroke-width="4"/>
+<g transform="translate(85 271) rotate(0)">
+<path d="M-7 0Q-10 -5 -7 -10M2 1Q-1 -5 3 -10" fill="none" stroke="#40221c" stroke-width="2.6"/>
+</g>
+</g>
+<g id="chest-and-back" >
+<path d="M99 120C104 148 79 163 82 198C83 225 96 240 122 253C155 271 224 270 226 232C228 185 191 148 165 116Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M169 132Q158 154 122 163Q155 164 179 145Z M191 158Q179 177 153 179Q175 186 200 170Z M211 185Q194 199 175 197Q194 210 219 199Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+<g id="near-haunch" >
+<path d="M175 211C144 224 158 250 160 252C132 253 130 277 154 277C228 278 241 232 218 197" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M151 272Q211 268 221 224Q227 278 151 274Z" fill="#a46740" stroke="none" stroke-width="0"/>
+<g transform="translate(161 275) rotate(0)">
+<path d="M-7 0Q-10 -5 -7 -10M2 1Q-1 -5 3 -10" fill="none" stroke="#40221c" stroke-width="2.6"/>
+</g>
+</g>
+<g id="forelegs" >
+<g id="far-foreleg" display="none">
+<path d="M82 200C83 218 90 234 88 248C68 249 66 272 87 272H105Q109 244 112 220" fill="#a46740" stroke="#40221c" stroke-width="4"/>
+<g transform="translate(94 270) rotate(0)">
+<path d="M-7 0Q-10 -5 -7 -10M2 1Q-1 -5 3 -10" fill="none" stroke="#40221c" stroke-width="2.6"/>
+</g>
+</g>
+<g id="near-foreleg" >
+<path d="M115 214C114 225 117 238 110 251C88 252 86 280 110 280C127 281 133 277 134 266C135 244 144 224 153 205Q160 189 157 179" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<g transform="translate(114 278) rotate(0)">
+<path d="M-7 0Q-10 -5 -7 -10M2 1Q-1 -5 3 -10" fill="none" stroke="#40221c" stroke-width="2.6"/>
+</g>
+<path d="M149 204Q141 212 121 208Q131 218 145 216Z M139 228Q128 234 115 227Q121 239 136 238Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+
+</g>
+<g id="raised-paws" >
+<g id="raised-far-foreleg" data-pivot="106 187">
+<path d="M91 181C80 174 64 179 56 195C49 214 62 225 77 218Q86 214 85 202C95 213 107 215 114 202Q119 192 112 177" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path fill="#70422c" d="M73 181Q87 186 88 199Q94 185 85 180Z"/>
+<g transform="translate(69 218) rotate(9)">
+<path d="M-7 0Q-10 -5 -7 -10M2 1Q-1 -5 3 -10" fill="none" stroke="#40221c" stroke-width="2.6"/>
+</g>
+</g>
+
+</g>
+
+</g>
+<g id="head" transform="translate(123 101) rotate(15) scale(1) translate(-144 -86)" data-pivot="144 126" class="pack-head-art">
+<g id="portrait" transform="translate(144 86)" >
+<g id="ear-far" transform="translate(-42 0) scale(-1 1)" data-pivot="0 -32">
+<path d="M-27 -43Q-20 -61 4 -79Q12 -85 18 -72Q26 -52 25 -20Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M-16 -45Q-7 -58 8 -70Q16 -54 17 -30Z" fill="#eda98b" stroke="none" stroke-width="0"/>
+</g>
+<g id="ear-near" transform="translate(42 0) scale(1 1)" data-pivot="0 -32">
+<path d="M-27 -43Q-20 -61 4 -79Q12 -85 18 -72Q26 -52 25 -20Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M-16 -45Q-7 -58 8 -70Q16 -54 17 -30Z" fill="#eda98b" stroke="none" stroke-width="0"/>
+</g>
+<g id="skull" >
+<path d="M-63 -12Q-50 -55 0 -54Q51 -55 63 -12C77 33 43 56 0 56S-76 33 -63 -12Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M-62 10Q-51 46 3 46Q46 46 63 11Q58 53 0 54Q-55 53 -62 10" fill="#a46740" stroke="none" stroke-width="0"/>
+<path d="M-65 1Q-51 -4 -36 9Q-52 6 -63 13Z M64 0Q48 -5 35 10Q51 6 63 13Z M61 17Q50 13 39 20Q53 19 56 24Z" fill="#70422c" stroke="none" stroke-width="0"/>
+<g id="tabby-m" transform="translate(-8.55 0)" >
+<path d="M-24 -46L-12 -33L-2 -44L9 -30L24 -46L11 -41L-1 -50L-12 -40Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+<ellipse cx="-19" cy="29" rx="31" ry="22" fill="#ffe1b9"/>
+</g>
+<g id="brows" >
+<path d="M-53 -22Q-48 -29 -40 -27M-2 -28Q7 -34 15 -28" fill="none" stroke="#40221c" stroke-width="3.8"/>
+</g>
+<g id="far-eye" transform="translate(-41 -4) scale(0.82 1)" >
+<path d="M-15 0C-15 -21 15 -21 15 0S-15 21 -15 0Z" fill="#40221c" stroke="#40221c" stroke-width="2"/>
+<path d="M-13 0C-13 -18 13 -18 13 0S-13 18 -13 0Z" fill="#c0ce89" stroke="none" stroke-width="0"/>
+<path d="M-11 -3C-11 -17 10 -17 10 -3S-11 11 -11 -3Z" fill="#181318" stroke="none" stroke-width="0"/>
+<ellipse cx="-5" cy="-7" rx="2.9" ry="2.9" fill="#fffaf0"/>
+</g>
+<g id="near-eye" transform="translate(10 -4) scale(-1 1)" >
+<path d="M-15 0C-15 -21 15 -21 15 0S-15 21 -15 0Z" fill="#40221c" stroke="#40221c" stroke-width="2"/>
+<path d="M-13 0C-13 -18 13 -18 13 0S-13 18 -13 0Z" fill="#c0ce89" stroke="none" stroke-width="0"/>
+<path d="M-11 -3C-11 -17 10 -17 10 -3S-11 11 -11 -3Z" fill="#181318" stroke="none" stroke-width="0"/>
+<ellipse cx="-5" cy="-7" rx="2.9" ry="2.9" fill="#fffaf0"/>
+</g>
+<g id="muzzle" transform="translate(-15 13)" data-pivot="0 6">
+<g id="bark" class="pack-bark-jaw" display="none">
+<path d="M-18 12Q-7 18 10 12Q8 35 -4 35Q-15 34 -18 12Z" fill="#652631" stroke="#40221c" stroke-width="3"/>
+<g id="tongue" >
+<path d="M-12 26Q-5 21 5 26Q-4 41 -12 26Z" fill="#f69289" stroke="none" stroke-width="0"/>
+</g>
+
+</g>
+<g id="quiet" class="pack-quiet-jaw">
+<path d="M-19 13Q-12 20 -4 13Q4 20 11 13" fill="none" stroke="#40221c" stroke-width="3.1"/>
+</g>
+<g id="nose" >
+<path d="M-14 2Q-4 -2 6 2Q6 6 -4 11Q-11 8 -14 2Z" fill="#a95244" stroke="#40221c" stroke-width="2.6"/>
+<path d="M-4 10V13" fill="none" stroke="#40221c" stroke-width="2.6"/>
+</g>
+<g id="whiskers" >
+<path d="M-21 9Q-35 6 -53 9M-21 15Q-34 15 -49 20M15 9Q32 5 48 9M16 15Q32 14 45 20" fill="none" stroke="#70422c" stroke-width="3.8"/>
+<path d="M-21 9Q-35 6 -53 9M-21 15Q-34 15 -49 20M15 9Q32 5 48 9M16 15Q32 14 45 20" fill="none" stroke="#ffe1b9" stroke-width="2.5"/>
+</g>
+
+</g>
+
+</g>
+
+</g>
+
+</svg>

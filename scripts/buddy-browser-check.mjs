@@ -11,7 +11,7 @@ const host = await hostBuild();
 const out = 'dist/validation/buddies-'+engine;
 await mkdir(out,{recursive:true});
 const url = path => new URL(path,host.url).href;
-const ids = ['Uno','Percy','Trooper','Daisy'];
+const ids = ['Uno','Percy','Trooper','Daisy','Ollie'];
 const errors = [];
 const pick = async (page,id,control='.theme-toggle') => {
   await page.locator(control).first().click();
@@ -64,7 +64,33 @@ try {
       });
       shapes.add(path);
     }
-    assert.equal(shapes.size,3,'Each buddy has its own tail silhouette');
+    assert.equal(shapes.size,ids.length-1,'Each buddy has its own tail silhouette');
+
+    // Ollie's curled tip used to emerge beside the cheek as the tail flipped.
+    // Check the whole outline in the 344-unit metronome view on both swings.
+    assert.equal(await peer.locator('.pulse-dog').getAttribute('data-buddy'),'Ollie');
+    const bodyButton = peer.locator('.pet-body');
+    await bodyButton.press('Enter');
+    await peer.locator('.pet-tempo[data-tail-motion=sides] .buddy-tail').evaluate(async joint => {
+      const path = joint.querySelector('path');
+      const length = path.getTotalLength();
+      const outline = Array.from({length:100}, (_,i)=>path.getPointAtLength(length*i/100));
+      const sides = new Set();
+      let crossed = false;
+      for (const start = performance.now(); performance.now()-start < 2500;) {
+        await new Promise(requestAnimationFrame);
+        const matrix = joint.ownerSVGElement.getScreenCTM().inverse().multiply(joint.getScreenCTM());
+        const points = outline.map(point=>point.matrixTransform(matrix));
+        if (points.some(p=>p.y<100)) throw Error('Ollie tail reaches head height');
+        if (points.some(p=>p.x<60)) sides.add('left');
+        if (points.some(p=>p.x>260)) sides.add('right');
+        if (points.every(p=>p.x>120 && p.x<200)) crossed = true;
+        if (crossed && sides.size===2) return;
+      }
+      throw Error('Expected a full horizontal wag with a tucked crossover');
+    });
+    await bodyButton.press('Enter'); // Green edges
+    await bodyButton.press('Enter'); // Vertical wag
   }
   await pick(peer,'Percy');
   await choosePreset(page,'treble-lines-and-spaces');
@@ -95,7 +121,7 @@ try {
         assert(await original.evaluate(node=>node.isConnected));
       }
     }
-    await peer.locator('.pulse-dog[data-buddy=Daisy]').waitFor();
+    await peer.locator('.pulse-dog[data-buddy=Ollie]').waitFor();
     await pick(peer,'Trooper');
     await peer.getByRole('button',{name:'Stop metronome',exact:true}).first().click();
     await dog.and(page.locator('[data-buddy=Trooper]')).waitFor();
@@ -125,10 +151,10 @@ try {
     assert.equal(await page.locator('.pitch-dog').getAttribute('data-buddy'),id);
     await page.getByRole('button',{name:'Wake '+id+'!'}).waitFor();
   }
-  await pick(page,'Trooper');
+  await pick(page,'Ollie');
   await prepareOfflineContext(context,host.url);
   await page.reload();
-  await page.getByRole('button',{name:'Wake Trooper!'}).waitFor({state:'attached'});
+  await page.getByRole('button',{name:'Wake Ollie!'}).waitFor({state:'attached'});
   await pick(page,'Daisy');
   assert.equal(await page.locator('.pitch-dog').getAttribute('data-buddy'),'Daisy');
   await context.setOffline(false);

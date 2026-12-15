@@ -1023,12 +1023,12 @@ try {
   await legacyPage.locator('.rc-configurator').waitFor();
   await legacyCtx.close();
 
-  // Construction buddy framing & accessory placement regression check (all 4 buddies x Storybook & Classic)
+  // Construction buddy framing & accessory placement regression check (all 5 buddies x Storybook & Classic)
   const buddyCtx = await browser.newContext({ viewport: { width: 1366, height: 650 } });
   const buddyPage = await buddyCtx.newPage();
   buddyPage.on('pageerror', e => errors.push(`buddy-check: ${e.message}`));
   for (const theme of ['yard', 'classic']) {
-    for (const buddy of ['Uno', 'Percy', 'Trooper', 'Daisy']) {
+    for (const buddy of ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie']) {
       await buddyPage.goto(page.url());
       await buddyPage.evaluate(([t, b]) => {
         localStorage.setItem('tuno.theme.v1', t);
@@ -1061,12 +1061,16 @@ try {
         return {
           svg: { left: sr.left, top: sr.top, right: sr.right, bottom: sr.bottom, width: sr.width, height: sr.height },
           head: { left: hr.left, top: hr.top, right: hr.right, bottom: hr.bottom, width: hr.width, height: hr.height },
+          eyeSpread: eyes.length === 2 ? Math.abs(eyes[0].getBoundingClientRect().x - eyes[1].getBoundingClientRect().x) : null,
           eyes: er,
           hat: hatr,
           tool: { left: tr.left, top: tr.top, right: tr.right, bottom: tr.bottom, width: tr.width, height: tr.height },
         };
       });
       assert.ok(geom, `${theme}/${buddy}: buddy SVG has head, eyes, hat, and tool`);
+      if (buddy === 'Ollie' && theme === 'classic') {
+        assert.ok(geom.eyeSpread > geom.head.width * .15, 'Classic Ollie keeps both eyes apart while blinking');
+      }
       const tol = 4;
       // 1. Eyes must be completely inside the SVG viewport (never cropped!)
       assert.ok(

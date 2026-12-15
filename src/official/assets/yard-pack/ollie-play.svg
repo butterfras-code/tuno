@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300" role="img" stroke-linecap="round" stroke-linejoin="round">
+<title>Ollie reaching for a note</title>
+<ellipse id="contact" cx="150" cy="270" rx="108" ry="10" fill="#492b22" opacity=".14"/>
+<g id="tail" data-pivot="109 206" class="pack-tail">
+<path d="M112 220C18 222 4 115 64 106C94 103 89 136 67 135C36 145 68 198 114 193Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M61 109Q54 121 67 133C92 134 88 102 61 109Z M34 133Q43 144 55 143L54 155Q40 157 31 147Z M41 180Q54 183 62 172L72 181Q64 194 52 194Z M77 209Q88 205 89 191L102 194Q99 209 94 215Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+<g id="far-haunch" >
+<path d="M119 205C115 226 105 262 133 262H149C166 262 161 245 146 244Q138 242 151 228L166 214Z" fill="#a46740" stroke="#40221c" stroke-width="4"/>
+</g>
+<path d="M149 260Q145 255 149 251M140 260Q137 256 141 251" fill="none" stroke="#40221c" stroke-width="2.3"/>
+<g id="chest-and-back" >
+<path d="M85 187Q94 165 141 143L191 127C211 169 202 191 191 213Q170 232 119 235Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M101 169Q103 196 135 198Q115 184 116 161Z M128 154Q131 177 163 180Q143 169 145 145Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+<g id="near-haunch" >
+<path d="M104 165Q75 173 77 207C79 225 63 226 68 243L66 254C61 273 89 274 101 270Q113 262 98 251C88 247 115 230 127 212" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<g transform="translate(94 269) rotate(0)">
+<path d="M-7 0Q-10 -5 -7 -10M2 1Q-1 -5 3 -10" fill="none" stroke="#40221c" stroke-width="2.6"/>
+</g>
+<path d="M81 197L105 208L79 206Z M77 216L99 224L73 224Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+<g id="near-foreleg" >
+<path d="M153 194C153 218 179 238 185 259Q190 276 220 271C241 269 227 247 211 249C199 226 197 209 199 190Q200 180 200 164" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<g transform="translate(218 269) rotate(0)">
+<path d="M-7 0Q-10 -5 -7 -10M2 1Q-1 -5 3 -10" fill="none" stroke="#40221c" stroke-width="2.6"/>
+</g>
+<path d="M197 202Q187 216 163 211Q181 226 198 215Z M200 225Q192 235 176 230Q188 242 203 235Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+<g id="offered-paw" data-pivot="186 151">
+<path d="M187 176C199 171 211 159 223 143C236 126 241 117 252 108C265 93 247 77 232 88Q224 94 221 104C213 115 201 124 182 134" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M237 87Q247 88 245 100M228 94Q239 94 236 106" fill="none" stroke="#40221c" stroke-width="2.6"/>
+<path d="M222 106Q221 117 239 121L235 127Q217 124 217 110Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+<g id="head" transform="translate(150 99) rotate(-22) scale(0.87) translate(-144 -86)" data-pivot="144 126" class="pack-head-art">
+<g id="portrait" transform="translate(144 86)" >
+<g id="ear-far" transform="translate(-42 0) scale(-1 1)" data-pivot="0 -32">
+<path d="M-27 -43Q-20 -61 4 -79Q12 -85 18 -72Q26 -52 25 -20Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M-16 -45Q-7 -58 8 -70Q16 -54 17 -30Z" fill="#eda98b" stroke="none" stroke-width="0"/>
+</g>
+<g id="ear-near" transform="translate(42 0) scale(1 1)" data-pivot="0 -32">
+<path d="M-27 -43Q-20 -61 4 -79Q12 -85 18 -72Q26 -52 25 -20Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M-16 -45Q-7 -58 8 -70Q16 -54 17 -30Z" fill="#eda98b" stroke="none" stroke-width="0"/>
+</g>
+<g id="skull" >
+<path d="M-63 -12Q-50 -55 0 -54Q51 -55 63 -12C77 33 43 56 0 56S-76 33 -63 -12Z" fill="#bd8554" stroke="#40221c" stroke-width="4"/>
+<path d="M-62 10Q-51 46 3 46Q46 46 63 11Q58 53 0 54Q-55 53 -62 10" fill="#a46740" stroke="none" stroke-width="0"/>
+<path d="M-65 1Q-51 -4 -36 9Q-52 6 -63 13Z M64 0Q48 -5 35 10Q51 6 63 13Z M61 17Q50 13 39 20Q53 19 56 24Z" fill="#70422c" stroke="none" stroke-width="0"/>
+<g id="tabby-m" transform="translate(-8.55 0)" >
+<path d="M-24 -46L-12 -33L-2 -44L9 -30L24 -46L11 -41L-1 -50L-12 -40Z" fill="#70422c" stroke="none" stroke-width="0"/>
+</g>
+<ellipse cx="-19" cy="29" rx="31" ry="22" fill="#ffe1b9"/>
+</g>
+<g id="brows" >
+<path d="M-53 -22Q-48 -29 -40 -27M-2 -28Q7 -34 15 -28" fill="none" stroke="#40221c" stroke-width="3.8"/>
+</g>
+<g id="far-eye" transform="translate(-41 -4) scale(0.82 1)" >
+<path d="M-15 0C-15 -21 15 -21 15 0S-15 21 -15 0Z" fill="#40221c" stroke="#40221c" stroke-width="2"/>
+<path d="M-13 0C-13 -18 13 -18 13 0S-13 18 -13 0Z" fill="#c0ce89" stroke="none" stroke-width="0"/>
+<path d="M-11 -3C-11 -17 10 -17 10 -3S-11 11 -11 -3Z" fill="#181318" stroke="none" stroke-width="0"/>
+<ellipse cx="-5" cy="-7" rx="2.9" ry="2.9" fill="#fffaf0"/>
+</g>
+<g id="near-eye" transform="translate(10 -4) scale(-1 1)" >
+<path d="M-15 0C-15 -21 15 -21 15 0S-15 21 -15 0Z" fill="#40221c" stroke="#40221c" stroke-width="2"/>
+<path d="M-13 0C-13 -18 13 -18 13 0S-13 18 -13 0Z" fill="#c0ce89" stroke="none" stroke-width="0"/>
+<path d="M-11 -3C-11 -17 10 -17 10 -3S-11 11 -11 -3Z" fill="#181318" stroke="none" stroke-width="0"/>
+<ellipse cx="-5" cy="-7" rx="2.9" ry="2.9" fill="#fffaf0"/>
+</g>
+<g id="muzzle" transform="translate(-15 13)" data-pivot="0 6">
+<g id="bark" class="pack-bark-jaw">
+<path d="M-18 12Q-7 18 10 12Q8 35 -4 35Q-15 34 -18 12Z" fill="#652631" stroke="#40221c" stroke-width="3"/>
+<g id="tongue" >
+<path d="M-12 26Q-5 21 5 26Q-4 41 -12 26Z" fill="#f69289" stroke="none" stroke-width="0"/>
+</g>
+
+</g>
+<g id="quiet" class="pack-quiet-jaw" display="none">
+<path d="M-19 13Q-12 20 -4 13Q4 20 11 13" fill="none" stroke="#40221c" stroke-width="3.1"/>
+</g>
+<g id="nose" >
+<path d="M-14 2Q-4 -2 6 2Q6 6 -4 11Q-11 8 -14 2Z" fill="#a95244" stroke="#40221c" stroke-width="2.6"/>
+<path d="M-4 10V13" fill="none" stroke="#40221c" stroke-width="2.6"/>
+</g>
+<g id="whiskers" >
+<path d="M-21 9Q-35 6 -53 9M-21 15Q-34 15 -49 20M15 9Q32 5 48 9M16 15Q32 14 45 20" fill="none" stroke="#70422c" stroke-width="3.8"/>
+<path d="M-21 9Q-35 6 -53 9M-21 15Q-34 15 -49 20M15 9Q32 5 48 9M16 15Q32 14 45 20" fill="none" stroke="#ffe1b9" stroke-width="2.5"/>
+</g>
+
+</g>
+
+</g>
+
+</g>
+<g id="note" >
+<path d="M240 61V21Q267 23 272 44L252 37V67C247 90 208 76 225 62Q231 57 240 61Z" fill="#44bcaf" stroke="#40221c" stroke-width="3"/>
+</g>
+
+</svg>
