@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -28,7 +29,7 @@ async function inspect(page,label) {
   return {pageOverflow:document.documentElement.scrollWidth>innerWidth+1,dialogOverflow:root.tagName==='DIALOG'&&root.scrollWidth>root.clientWidth+1,problems};
  });
  if(result.pageOverflow||result.dialogOverflow||result.problems.length)findings.push({label,...result});
- if(process.env.TUNO_SCREENSHOTS || result.problems.length) await page.screenshot({path:`dist/validation/mobile-layout-${process.env.TUNO_BROWSER || 'chromium'}/${label}.png`,fullPage:true});
+ if(process.env.TUNO_SCREENSHOTS === '1' || result.pageOverflow || result.dialogOverflow || result.problems.length) await page.screenshot({path:`dist/validation/mobile-layout-${process.env.TUNO_BROWSER || 'chromium'}/${label}.png`,fullPage:true});
 }
 try{
 for(const [width,height] of [[320,667],[360,800],[390,844],[600,800],[768,1024],[844,390]]){
@@ -36,6 +37,7 @@ for(const [width,height] of [[320,667],[360,800],[390,844],[600,800],[768,1024],
  page.on('pageerror',error=>errors.push(error.message));
  await page.goto(new URL('/notes/',host.url).href);
  const check=name=>inspect(page,`${width}-${name}`);
+ await b(page,'Start Practice').waitFor();
  await check('practice');assert.ok(await b(page,'Start Practice').isVisible());await openRange(page);await check('chooser');
  await b(rangeDialog(page),'Clef').click();await check('clefs');await b(rangeDialog(page),'Treble').click();await check('presets');
  await b(page,'Close range selection').click();await openCustom(page);await check('custom');
@@ -44,7 +46,7 @@ for(const [width,height] of [[320,667],[360,800],[390,844],[600,800],[768,1024],
  await saveCustom(page,'W'.repeat(80));await openRange(page);await check('chooser-saved');
  await b(rangeDialog(page),'My Presets').click();await check('my-presets');await b(page,'Close range selection').click();
  await openRange(page);await b(rangeDialog(page),'Band instruments').click();await check('band');await b(rangeDialog(page),'Flute').click();await check('flute');await rangeDialog(page).locator('[data-preset-id="flute-starter"]').click();await check('adaptive');await b(page,'Close range selection').click();
- await notesMode(page,'Challenge');await check('challenge');await b(page,'Start Challenge').click();await check('challenge-ready');await b(page,'Ready').click();await page.waitForTimeout(3200);await b(page,'Finish').click();await check('challenge-results');
+ await notesMode(page,'Challenge');await check('challenge');await b(page,'Start Challenge').click();await check('challenge-ready');await page.clock.install();await b(page,'Ready').click();await page.clock.fastForward(3000);await page.clock.runFor(200);await page.clock.resume();await b(page,'Finish').click();await check('challenge-results');
  await notesMode(page,'Practice');await startPractice(page,{returning:true});await check('practice-playing');await b(page,'Finish').click();await check('practice-results');
  await notesMode(page,'Multi Player');await check('multiplayer');await b(page,'Add player').click();await page.getByRole('dialog').getByRole('textbox').fill('W'.repeat(40));await check('player-editor');await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();await check('multiplayer-two');
  await configureMultiplayerNotes(page);await b(page,'Start round').click();await check('style-dialog');await b(page,'Cancel').click();
@@ -70,6 +72,9 @@ for(const [width,height] of [[320,667],[360,800],[390,844],[600,800],[768,1024],
  }
  await page.close();console.log(width,'audited');
 }
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 }finally{await browser.close();await host.close();await writeFile(`dist/validation/mobile-layout-${process.env.TUNO_BROWSER || 'chromium'}/findings.json`,JSON.stringify(findings,null,2));}
 assert.deepEqual(errors,[],'mobile interactions must not throw');
 assert.deepEqual(findings,[],'mobile controls and chooser text must fit horizontally');

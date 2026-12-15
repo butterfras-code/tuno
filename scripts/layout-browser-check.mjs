@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -114,7 +115,7 @@ try {
         await page.getByRole('button', { name: 'Stop tone', exact: true }).first().click();
       }
       await inspect(width, view);
-      await page.screenshot({ path: `${directory}/${engine.name()}-${width}-${view}.png`, fullPage: true });
+      await reviewScreenshot(page, { path: `${directory}/${engine.name()}-${width}-${view}.png`, fullPage: true });
     }
     const tempo = page.getByLabel('Tempo (BPM)', { exact: true });
     await tempo.fill('240'); await tempo.press('Enter');
@@ -131,7 +132,7 @@ try {
     assert.equal(await page.locator('.beat:visible').count(), 7);
     await page.getByRole('button', { name: 'Accent beat 7', exact: true }).click();
     await inspect(width, 'numbers-240');
-    await page.screenshot({ path: `${directory}/${engine.name()}-${width}-numbers.png`, fullPage: true });
+    await reviewScreenshot(page, { path: `${directory}/${engine.name()}-${width}-numbers.png`, fullPage: true });
     await tempo.fill('96'); await tempo.press('Enter');
     for (const [trigger, option, focus] of [['Tuner accuracy', 'BEG', 'Tuner'], ['Note', 'A', 'Reference tone'], ['Octave', '4', 'Reference tone'], ['Quick subdivision', '7', 'Metronome']]) {
       await selectTool(focus);
@@ -148,7 +149,7 @@ try {
     await page.locator('.tool-card').nth(1).getByRole('button', { name: '40%', exact: true }).click();
     const slider = page.getByLabel('Quick tone volume', { exact: true });
     await slider.fill('63'); await slider.press('ArrowRight');
-    await page.screenshot({ path: `${directory}/${engine.name()}-${width}-volume.png`, fullPage: true });
+    await reviewScreenshot(page, { path: `${directory}/${engine.name()}-${width}-volume.png`, fullPage: true });
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.tool-card').nth(1).getByRole('button', { name: '64%', exact: true }).isVisible(), true);
     await selectTool('Metronome');
@@ -185,7 +186,7 @@ try {
       await page.getByRole('tab', { name: 'Tone', exact: true }).click();
       await page.locator('.tool-card').nth(1).getByRole('button', { name: 'Stop tone', exact: true }).click();
       assert.equal(await page.locator('#view-tuner').isVisible(), true);
-      await page.screenshot({ path: `${directory}/${engine.name()}-${width}-independent.png`, fullPage: true });
+      await reviewScreenshot(page, { path: `${directory}/${engine.name()}-${width}-independent.png`, fullPage: true });
       await page.setViewportSize({ width: 1120, height: 900 });
       await page.waitForFunction(() => [...document.querySelectorAll('.tool-card')].filter(node => node.checkVisibility()).length === 3);
       await page.setViewportSize({ width, height: 900 });
@@ -200,4 +201,7 @@ try {
   assert.deepEqual(errors, []);
   await writeFile(`${directory}/${engine.name()}-results.json`, JSON.stringify(findings, null, 2));
   console.log(`${engine.name()}: ${findings.length} layout checks; all views, 10 widths, popovers, live beats, 240 BPM and SVG tap target passed.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

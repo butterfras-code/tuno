@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -40,7 +41,7 @@ try {
     assert.notEqual(await page.locator('.passage').getAttribute('data-exercise-id'), identity, 'custom settings immediately replace the exercise');
     await page.getByRole('button', { name: 'Choose rhythms', exact: true }).click();
     assert.equal(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1), true);
-    await page.screenshot({ path: `${output}/${width}.png`, fullPage: true });
+    await reviewScreenshot(page, { path: `${output}/${width}.png`, fullPage: true });
     await page.reload();
     assert.deepEqual((await read()).sixteenthPatterns, ['16-8-16']);
     await page.getByRole('button', { name: 'Choose rhythms', exact: true }).click();
@@ -59,4 +60,7 @@ try {
   }
   await writeFile(`${output}/report.json`, JSON.stringify(results, null, 2));
   console.log(results);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

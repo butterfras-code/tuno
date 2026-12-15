@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
 import { startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
 import { notesMode, openData, setToggle, setPacing } from './notes-setup-helpers.mjs';
@@ -74,7 +75,7 @@ try {
     await count(page,0);
   }
   await page.keyboard.down('ArrowDown');
-  await page.locator('.answer-input').screenshot({path:`dist/validation/notes-input-${name}-flat-held.png`});
+  await reviewScreenshot(page.locator('.answer-input'), {path:`dist/validation/notes-input-${name}-flat-held.png`});
   await page.keyboard.down('ArrowUp'); assert.equal(await page.locator('.answer-modifier').count(), 0);
   await page.keyboard.up('ArrowUp'); assert.equal(await page.locator('.answer-modifier.answer-flat').count(), 5);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
@@ -141,7 +142,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
     const sizes = await page.locator('.answer:visible').evaluateAll(bs => bs.map(b => { const r=b.getBoundingClientRect(); return [r.width,r.height]; }));
     assert.ok(sizes.every(([w,h])=>w>=44 && h>=44), JSON.stringify({width,sizes}));
-    await page.screenshot({path:`dist/validation/notes-input-${name}-${width}.png`,fullPage:true});
+    await reviewScreenshot(page, {path:`dist/validation/notes-input-${name}-${width}.png`,fullPage:true});
   }
   await page.getByRole('button',{name:'Finish',exact:true}).first().click();
   assert.deepEqual(await readNotesData(page, data => data.profiles[0].contexts.flatMap(c=>Object.values(c.notes).flat()).map(o=>o.answer.letter+o.answer.accidental).sort()),submitted.sort());
@@ -211,8 +212,8 @@ try {
     assert.ok(Math.abs(cs.x+cs.width/2-(c.x+c.width/2+d.x+d.width/2)/2)<1);
     assert.ok(Math.abs(cs.x+cs.width/2-df.x-df.width/2)<1);
     assert.ok(cs.width<c.width && df.width<d.width, 'Accidentals fit their labels within the staggered columns');
-    await preview.screenshot({path:`dist/validation/notes-input-${name}-${preset}.png`,fullPage:true});
-    await preview.locator('.note-entry').screenshot({path:`dist/validation/notes-answer-panel-${name}-${preset}.png`});
+    await reviewScreenshot(preview, {path:`dist/validation/notes-input-${name}-${preset}.png`,fullPage:true});
+    await reviewScreenshot(preview.locator('.note-entry'), {path:`dist/validation/notes-answer-panel-${name}-${preset}.png`});
     await preview.close();
   }
   results.push('C, B-flat and G tonic-to-tonic layouts; duplicate tonic accepts answers; rendered sharp/flat half-key alignment and octave width');
@@ -220,4 +221,7 @@ try {
   const release=JSON.parse(await readFile('dist/release.json','utf8'));
   await writeFile(`dist/validation/notes-input-${name}.json`,JSON.stringify({build:release.apps.tunotes.build,browser:browser.version(),results},null,2));
   console.log(results.join('\n'));
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

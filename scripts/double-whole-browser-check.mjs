@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -21,7 +22,7 @@ try {
       await page.goto(new URL('/arcade/', host.url).href);
       const link = page.getByRole('link', { name: 'Play ' + brand.merge });
       await link.scrollIntoViewIfNeeded();
-      await page.screenshot({ path: out + '/' + id + '-menu.png' });
+      await reviewScreenshot(page, { path: out + '/' + id + '-menu.png' });
       await link.click();
       const counter = page.locator('.dw-counter');
       await counter.waitFor();
@@ -61,14 +62,14 @@ try {
       const board = await page.locator('.dw-board').boundingBox();
       const goal = await page.locator('.dw-goal').boundingBox();
       assert.ok(goal.y >= 0 && goal.y + goal.height <= board.y + 1 && board.y + board.height <= viewport.height, id + ': goal and board');
-      await page.screenshot({ path: out + '/' + id + '-opening.png' });
+      await reviewScreenshot(page, { path: out + '/' + id + '-opening.png' });
       await page.getByRole('button', { name: 'How to play' }).click();
       const dialog = page.getByRole('dialog', { name: 'How to play' });
       const rect = await dialog.boundingBox();
       assert.ok(rect && rect.y >= 0 && rect.y + rect.height <= viewport.height + 1, id + ': How to play');
       await page.keyboard.press('ArrowLeft');
       assert.equal(await counter.textContent(), '0 moves');
-      await page.screenshot({ path: out + '/' + id + '-help.png' });
+      await reviewScreenshot(page, { path: out + '/' + id + '-help.png' });
       await dialog.getByRole('button', { name: 'Close' }).click();
       await page.locator('.dw-board').focus();
       for (let i = 0; i < 48; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
@@ -78,7 +79,7 @@ try {
       });
       await settleTiles();
       await quarter.scrollIntoViewIfNeeded();
-      await page.screenshot({ path: out + '/' + id + '-rest-rescue.png' });
+      await reviewScreenshot(page, { path: out + '/' + id + '-rest-rescue.png' });
       const note = page.locator('.dw-cell[aria-label$="Quarter"]').last();
       const before = await counter.textContent();
       if (hasTouch && engine === 'chromium') {
@@ -161,18 +162,24 @@ try {
       await page.evaluate(() => scrollTo(0, 0));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await settleTiles();
-      await page.screenshot({ path: out + '/' + id + '-board.png' });
+      await reviewScreenshot(page, { path: out + '/' + id + '-board.png' });
       for (let i = 8; i < 77; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
       await page.getByRole('heading', { name: 'You made a double whole!' }).waitFor();
       assert.equal(await page.getByRole('button', { name: 'Slide up' }).count(), 0);
       assert.equal(await newGame.isVisible(), true);
       await settleTiles();
-      await page.screenshot({ path: out + '/' + id + '-win.png' });
+      await reviewScreenshot(page, { path: out + '/' + id + '-win.png' });
       await page.getByRole('button', { name: 'Play again' }).click();
       assert.equal(await counter.textContent(), '0 moves');
+    } catch (error) {
+      await captureFailure(browser, error);
+      throw error;
     } finally { await page.close(); }
   }
   console.log('Mutt Merge passed at all ' + viewportProfiles.length + ' profiles (' + engine + ').');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();

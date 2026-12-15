@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -73,6 +74,9 @@ try {
         await context.close();
       }
       console.log(`${engine.name()}: tempo editing, dragging, wheel, bounds, and cancellation passed at desktop and mobile sizes`);
+    } catch (error) {
+      await captureFailure(browser, error);
+      throw error;
     } finally { await browser.close(); }
   }
 } finally { await host.close(); }

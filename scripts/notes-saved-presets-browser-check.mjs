@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -58,4 +59,7 @@ try {
  await page.goto(new URL('/notes/',host.url).href);const before=await page.locator('#preset-summary').textContent();
  await openCustom(page);await useRange(page);assert.equal(await page.locator('#preset-summary').textContent(),before);
  assert.deepEqual(errors,[]);console.log(`${engine}: legacy/instrument keys, draft notation, named saves, My Presets in all modes, reload and offline persistence passed.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {await browser.close();await host.close();}

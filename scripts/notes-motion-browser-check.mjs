@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -229,4 +230,7 @@ async function exercise(theme) {
 }
 try {
   for (const theme of ['sunny','classic']) await exercise(theme);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

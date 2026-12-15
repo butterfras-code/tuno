@@ -160,13 +160,17 @@ test('focused selection is explicit, validates typos, and keeps sensitive checks
   for (const file of ['performance-check.mjs', 'animation-browser-check.mjs', 'browser-check.mjs']) assert.ok(browserJobs().filter(j => j.file === file).every(j => j.exclusive));
 });
 
-test('release schedules every browser check and each fingering section exactly once', () => {
+test('release schedules every browser check and each split section exactly once', () => {
   const plan = selectedBrowserPlan([], {}).plan;
   const jobs = releaseBrowserJobs(plan);
-  const sections = ['shared', 'horn-f', 'trumpet-bb', 'tuba', 'euphonium', 'violin', 'viola', 'cello', 'double-bass'];
+  const splitSections = {
+    'notes-fingering-browser-check.mjs': ['shared', 'horn-f', 'trumpet-bb', 'tuba', 'euphonium', 'violin', 'viola', 'cello', 'double-bass'],
+    'notes-viewport-browser-check.mjs': ['Practice', 'Challenge', 'Pass and Play', 'Side by Side', 'Head to Head', 'display'],
+  };
+  assert.equal(new Set(jobs.map(job => job.check)).size, jobs.length);
   for (const { engine, file } of plan) {
     const scheduled = jobs.filter(job => job.engine === engine && job.file === file);
-    const expected = file === 'notes-fingering-browser-check.mjs' ? sections : [undefined];
+    const expected = splitSections[file] ?? [undefined];
     assert.deepEqual(scheduled.map(job => job.args[1]), expected, `${engine}: ${file}`);
   }
 });
@@ -188,4 +192,67 @@ test('release rejects local browser overrides before creating a run and browser-
     assert.match(stderr, new RegExp(name));
     assert.equal(existsSync(join(root, '.verification-runs')), false);
   }
+});
+
+test('only designated release suites pair engines and keep the exclusive lock', () => {
+  const jobs = releaseBrowserJobs(undefined, { pairEngines: true });
+  assert.deepEqual(jobs.map(({ pair, ...job }) => job), releaseBrowserJobs());
+  const paired = jobs.filter(job => job.pair);
+  assert.equal(paired.length, 8);
+  for (const file of ['browser-check.mjs', 'animation-browser-check.mjs', 'audio-render-check.mjs', 'performance-follow-browser-check.mjs']) {
+    const group = paired.filter(job => job.pair === file);
+    assert.ok(group.every(job => job.exclusive && job.file === file));
+    assert.deepEqual(group.map(job => job.engine).sort(), ['chromium', 'firefox']);
+  }
+});
+
+test('a failed peer keeps its own exit status and log while the other engine completes', async t => {
+  const env = setup(t);
+  const releaseFile = join(env.root, 'release');
+  const jobs = [0, 1].map(i => ({
+    ...job(env, 'pair', i, { exclusive: true, fail: i === 0, releaseFile }), pair: 'suite',
+  }));
+  const options = { pool: new VerificationPool({ directory: env.pool }), progress: () => {} };
+  const pair = runJobs(jobs, { ...options, directory: join(env.root, 'pair') });
+  try {
+    await waitFor(() => events(env.events).length === 2);
+    const other = runJobs([job(env, 'other', 0)], { ...options, directory: join(env.root, 'other') });
+    await delay(150);
+    assert.equal(events(env.events).length, 2);
+    writeFileSync(releaseFile, 'go');
+    assert.equal((await other)[0].result, 'passed');
+  } finally { writeFileSync(releaseFile, 'go'); }
+  const results = await pair;
+  assert.deepEqual(results.map(r => r.result), ['failed', 'passed']);
+  assert.deepEqual(results.map(r => r.exitCode), [7, 0]);
+  assert.notEqual(results[0].log, results[1].log);
+  assert.ok(results.every(r => existsSync(r.log)));
+  assert.equal(events(env.events)[4].task, 'other');
+});
+
+test('paired checks honour cancellation and still report the pending queue', async t => {
+  const env = setup(t);
+  const controller = new AbortController();
+  const pool = new VerificationPool({ directory: env.pool, signal: controller.signal });
+  const jobs = [0, 1].map(i => ({
+    ...job(env, 'pair', i, { exclusive: true, duration: 10000 }), pair: 'suite',
+  }));
+  const running = runJobs([...jobs, job(env, 'later', 0)], {
+    directory: join(env.root, 'run'), pool, progress: () => {},
+  });
+  try { await waitFor(() => events(env.events).length === 2); }
+  finally { controller.abort(); }
+  const results = await running;
+  assert.deepEqual(results.map(r => r.result), ['cancelled', 'cancelled', 'cancelled']);
+  assert.deepEqual(events(env.events).map(e => e.task), ['pair', 'pair']);
+});
+
+test('all independent timing cases run even if one fails', async () => {
+  const { runIsolatedCases } = await import('../scripts/test-browsers.mjs');
+  const seen = [];
+  await assert.rejects(runIsolatedCases([1, 2, 3, 4, 5], async item => {
+    seen.push(item);
+    if (item === 1 || item === 3) throw Error('failed ' + item);
+  }), error => error instanceof AggregateError && error.errors.length === 2);
+  assert.deepEqual(seen.sort(), [1, 2, 3, 4, 5]);
 });

@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { startPractice } from './notes-setup-helpers.mjs';
@@ -11,7 +12,7 @@ export async function checkAutoEvery(browser,host) {
       await page.setViewportSize(profile.viewport);
       if (screen === 'setup') await page.locator('.auto-selected').scrollIntoViewIfNeeded();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),profile.id + ' ' + screen);
-      await page.screenshot({path:`dist/validation/auto-every/${browser.browserType().name()}/${profile.id}-${screen}.png`});
+      await reviewScreenshot(page, {path:`dist/validation/auto-every/${browser.browserType().name()}/${profile.id}-${screen}.png`});
     }
   };
   try {
@@ -75,5 +76,8 @@ export async function checkAutoEvery(browser,host) {
     await results.waitFor();
     await layouts('results');
     assert.deepEqual(errors,[]);
+  } catch (error) {
+    await captureFailure(browser, error);
+    throw error;
   } finally { await page.close(); }
 }

@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -146,7 +147,7 @@ try {
           await p.keyboard.press('Escape');
           await p.evaluate(()=>window.scrollTo(0,0));
         }
-        if(profile.id==='chromebook'||profile.id==='phone')await p.screenshot({path:output+'/'+tag+'.png'});
+        if(profile.id==='chromebook'||profile.id==='phone')await reviewScreenshot(p, {path:output+'/'+tag+'.png'});
         if(route==='/rhythm/'){
           const drummer=p.locator('.rhythm-drummer');
           assert(await drummer.evaluate(n=>!!n.closest('.brand') && n.getAttribute('aria-hidden')==='true'),tag+' header Uno');
@@ -169,6 +170,9 @@ try {
     console.log(engine,profile.id,'passed');
   }
   assert.deepEqual(errors,[]);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();

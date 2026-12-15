@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
 import { openRange, rangeDialog, configureMultiplayerNotes, selectPlayer, playerAction, selectPracticeBuddy } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
@@ -159,11 +160,11 @@ async function run(page,url,label) {
     await headPanels.nth(i).locator('.answer-natural').first().click();
     assert.match(await headPanels.nth(i).locator('.muted').first().textContent(),/2 attempts/);
   }
-  await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-head-to-head-portrait.png`});
+  await reviewScreenshot(page, {path:`dist/validation/notes-multiplayer-${name}-${label}-head-to-head-portrait.png`});
   await page.setViewportSize({width:1280,height:800});
   await page.clock.runFor(250);
   assert.equal(await head.locator('.multiplayer-fit-warning').isVisible(),false);
-  await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-head-to-head.png`});
+  await reviewScreenshot(page, {path:`dist/validation/notes-multiplayer-${name}-${label}-head-to-head.png`});
   await button(page,'End round').click();
   await open(page,url);await addPlayers(page,3);await page.setViewportSize({width:960,height:550});
 
@@ -251,10 +252,10 @@ async function run(page,url,label) {
   assert.equal(await remove.locator('svg').evaluate(node=>getComputedStyle(node).backgroundColor), destructiveColor);
   const removeBox=await remove.boundingBox();
   assert.ok(removeBox.width >= 43.99 && removeBox.height >= 43.99,`44px touch target (allowing subpixel rounding): ${JSON.stringify(removeBox)}`);
-  await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-setup.png`,fullPage:true});
+  await reviewScreenshot(page, {path:`dist/validation/notes-multiplayer-${name}-${label}-setup.png`,fullPage:true});
   await page.setViewportSize({width:360,height:800});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-phone-setup.png`,fullPage:true});
+  await reviewScreenshot(page, {path:`dist/validation/notes-multiplayer-${name}-${label}-phone-setup.png`,fullPage:true});
   await page.setViewportSize({width:1280,height:900});
   await start(page,'pairs');
   assert.equal(await page.locator('.multiplayer-panel').count(),2);
@@ -294,7 +295,7 @@ async function run(page,url,label) {
   await page.keyboard.press('KeyZ');await page.keyboard.up('Digit8');
   assert.match(await panels.nth(0).locator('.muted').first().textContent(),new RegExp(`${beforeLeft} attempts`));
   assert.match(await panels.nth(1).locator('.muted').first().textContent(),new RegExp(`${beforeRight} attempts`));
-  await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-pair.png`});
+  await reviewScreenshot(page, {path:`dist/validation/notes-multiplayer-${name}-${label}-pair.png`});
   await page.clock.fastForward(16000);
   await page.locator('.multiplayer-round h2').getByText('Heat 2 of 2').waitFor({state:'visible'});
   assert.match(await page.locator('.multiplayer-round h2').textContent(),/Heat 2 of 2/);
@@ -302,10 +303,10 @@ async function run(page,url,label) {
   await readyAndExpire(page);
   assert.equal(await page.locator('.multiplayer-result-row').count(),3);
   assert.match(await page.locator('.multiplayer-result').innerText(),/Player 1 · Seat/);
-  await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-results.png`,fullPage:true});
+  await reviewScreenshot(page, {path:`dist/validation/notes-multiplayer-${name}-${label}-results.png`,fullPage:true});
   await page.setViewportSize({width:360,height:800});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-phone-results.png`,fullPage:true});
+  await reviewScreenshot(page, {path:`dist/validation/notes-multiplayer-${name}-${label}-phone-results.png`,fullPage:true});
   await page.setViewportSize({width:1280,height:900});
   await button(page,'Retry').click();await page.locator('.multiplayer-round').waitFor();assert.match(await page.locator('.multiplayer-round h2').textContent(),/Heat 1 of 2/);
   assert.match(await page.locator('.multiplayer-panel').first().locator('.muted').first().textContent(),/0 attempts/);
@@ -360,15 +361,15 @@ async function run(page,url,label) {
   assert.equal(await page.locator('.multiplayer-fit-warning').isVisible(),true);
   assert.equal(await button(page,'Pause').isVisible(),true);
   assert.equal(await page.locator('.multiplayer-panel[data-phase="paused"]').count(),0);
-  await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-phone-recovery.png`,fullPage:true});
+  await reviewScreenshot(page, {path:`dist/validation/notes-multiplayer-${name}-${label}-phone-recovery.png`,fullPage:true});
   await button(page,'Switch to Pass and Play').click();await page.locator('.multiplayer-round h2').filter({hasText:/Turn 1 of 3/}).waitFor();assert.match(await page.locator('.multiplayer-round h2').textContent(),/Turn 1 of 3/);
   await page.setViewportSize({width:360,height:800});
   await page.clock.runFor(150);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   const ready = await page.getByRole('button',{name:/^(Ready|I’m ready!)$/}).boundingBox();
   assert.ok(ready && ready.x >= 0 && ready.x + ready.width <= 361 && ready.y + ready.height <= 800);
-  await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-phone-turn.png`,fullPage:true});
-  await page.setViewportSize({width:768,height:900});await page.clock.runFor(150);await page.screenshot({path:`dist/validation/notes-multiplayer-${name}-${label}-tablet-turn.png`,fullPage:true});
+  await reviewScreenshot(page, {path:`dist/validation/notes-multiplayer-${name}-${label}-phone-turn.png`,fullPage:true});
+  await page.setViewportSize({width:768,height:900});await page.clock.runFor(150);await reviewScreenshot(page, {path:`dist/validation/notes-multiplayer-${name}-${label}-tablet-turn.png`,fullPage:true});
   await page.setViewportSize({width:1280,height:900});
   await button(page,'End round').click();assert.equal(await page.locator('.multiplayer-result-row').count(),3);
   await open(page,url);
@@ -467,4 +468,7 @@ try {
   await run(await offline.newPage(), offlineUrl, 'hosted-offline');
   await offline.close(); host.setAvailable(true);
   await writeFile(`dist/validation/notes-multiplayer-${name}.json`,JSON.stringify({browser:name,evidence},null,2));console.log(evidence.join('\n'));
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {await browser.close();await host.close();}

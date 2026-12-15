@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import { community } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -91,4 +92,7 @@ try {
   await page.getByText('This app is running as an installed app.', { exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Install ' + product, exact: true }).count(), 0);
   await installed.close();
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

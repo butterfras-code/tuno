@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -24,6 +25,7 @@ try {
       if (classic) await context.addInitScript(() => localStorage.setItem('tuno.theme.v1','classic'));
       const page = await context.newPage();
       page.setDefaultTimeout(10000);
+      page.setDefaultNavigationTimeout(15000);
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       for (const route of ['/', '/arcade/', '/tune/', '/tone/', '/tempo/', '/notes/', '/rhythm/']) {
@@ -36,7 +38,7 @@ try {
           if (classic) assert.equal(await page.locator('html').getAttribute('data-theme'),'classic');
           await page.evaluate(() => document.fonts.ready);
           const name = route === '/' ? 'launcher' : route.replaceAll('/', '');
-          await page.screenshot({ path: `${output}/${profile.id}-${name}.png` });
+          await reviewScreenshot(page, { path: `${output}/${profile.id}-${name}.png` });
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Page horizontal overflow');
           if (route !== '/' && route !== '/arcade/') {
             await page.getByRole('button', {name:'More',exact:true}).click();
@@ -47,7 +49,7 @@ try {
             const { width, height } = profile.viewport;
             assert.ok(bounds && bounds.x >= -1 && bounds.y >= -1 && bounds.x + bounds.width <= width + 1 && bounds.y + bounds.height <= height + 1, 'About dialog outside viewport');
             assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'About dialog horizontal overflow');
-            await page.screenshot({ path: `${output}/${profile.id}-${name}-about.png` });
+            await reviewScreenshot(page, { path: `${output}/${profile.id}-${name}-about.png` });
             await page.keyboard.press('Escape');
             assert.equal(await dialog.count(), 0, 'Escape closes About dialog');
           }
@@ -81,7 +83,7 @@ try {
             assert(await page.locator('#help-view-dialog').evaluate(d => d.matches(':modal') && d.contains(document.activeElement)));
             assert.equal(await page.title(), release.edition === 'community' ? 'Help — Rhythm' : 'Help — Uno234');
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Help has no horizontal overflow');
-            await page.screenshot({ path: `${output}/${profile.id}-rhythm-help.png`, fullPage: true });
+            await reviewScreenshot(page, { path: `${output}/${profile.id}-rhythm-help.png`, fullPage: true });
             await page.goBack(); await help.waitFor({ state: 'hidden' });
             await page.goForward(); await help.waitFor({ state: 'visible' });
             await page.keyboard.press('Escape');
@@ -105,10 +107,16 @@ try {
           throw new Error(`${profile.id} ${route}: ${error.message}`, { cause: error });
         }
       }
+    } catch (error) {
+      await captureFailure(browser, error);
+      throw error;
     } finally { await context.close(); }
     console.log(`${engine}: ${profile.id} passed`);
   }
   report.passed = true;
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await writeFile(`${output}/results.json`, JSON.stringify(report, null, 2));
   await browser?.close();

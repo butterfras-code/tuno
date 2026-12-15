@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -38,7 +39,7 @@ try {
       });
       const [paper,...marks] = colors.map(luminance);
       assert.ok(paper>.68 && marks.every((ink,i)=>(paper+.05)/(ink+.05)>=(i===1?3:7)),theme+' '+label+' '+colors);
-      await page.screenshot({path:out+'/'+theme+'-'+label+'.png'});
+      await reviewScreenshot(page, {path:out+'/'+theme+'-'+label+'.png'});
     }
     await open('/notes/');
     await check('range','.endpoint-staff:visible');
@@ -61,7 +62,7 @@ try {
     }
     await band.hover();
     await checkHighlight('hover');
-    await page.screenshot({path:out+'/'+theme+'-range-hover.png'});
+    await reviewScreenshot(page, {path:out+'/'+theme+'-range-hover.png'});
     await page.mouse.move(0,0);
     await band.focus();
     await page.keyboard.press('Tab');
@@ -80,7 +81,7 @@ try {
       await clef.click();
       assert.ok(await button(end+' note clef: Bass. Change clef').isVisible());
     }
-    await page.screenshot({path:out+'/'+theme+'-custom-clefs.png'});
+    await reviewScreenshot(page, {path:out+'/'+theme+'-custom-clefs.png'});
     await page.keyboard.press('Escape');
     await startPractice(page);
     await check('practice','.practice-play .staff:visible');
@@ -109,4 +110,7 @@ try {
     await page.close();
     console.log(engine,theme,'paper, staff and notation passed');
   }
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

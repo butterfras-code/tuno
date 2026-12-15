@@ -1,11 +1,14 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { startPractice, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
-import { setToggle } from './notes-setup-helpers.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
+import { viewportModes } from './verification-browser.mjs';
 
+const section = process.argv[2];
+assert.ok(!section || section === 'display' || viewportModes.includes(section), 'Unknown notes viewport section');
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({chromium,firefox})[engine].launch();
 const host = await hostBuild();
@@ -63,7 +66,8 @@ try {
     [3840,2160],[2560,1440],[1920,1080],[1184,1104],[1366,768],[1024,768],[960,600],[390,844],[844,390]]
     .map(size => [size.join('x'), size]));
   for (const [width,height] of sizes.values()) {
-    for (const mode of ['Practice','Challenge','Pass and Play','Side by Side','Head to Head']) {
+    for (const mode of viewportModes) {
+      if (section && section !== mode) continue;
       const page = await browser.newPage({viewport:{width,height},hasTouch:engine==='chromium'});
       const errors=[]; page.on('pageerror',error=>errors.push(error.message));
       await page.clock.install(); await page.goto(new URL('/notes/',host.url).href);
@@ -118,7 +122,7 @@ try {
         return errors;
       });
       assert.deepEqual(conflicts, [], label + ': local character paint servers');
-      if(width===1920 || width===390) await page.screenshot({path:`dist/validation/viewport-${engine}-${width}-${mode.replaceAll(' ','-')}.png`});
+      if(width===1920 || width===390) await reviewScreenshot(page, {path:`dist/validation/viewport-${engine}-${width}-${mode.replaceAll(' ','-')}.png`});
       // Pointer targeting must still work through any fitting transform/rotation.
       const lanes=page.locator('.multiplayer-panel');
       if(await lanes.count()) {
@@ -171,6 +175,13 @@ try {
       console.log(`${label}: fits`);
     }
   }
+  if (!section || section === 'display') await checkDisplay();
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
+} finally {await browser.close();await host.close();}
+
+async function checkDisplay() {
   const page=await browser.newPage({viewport:{width:1920,height:1080}});
   await page.clock.install();await page.goto(new URL('/notes/',host.url).href);
   await button(page,'Options').click();await page.getByLabel('Classroom display',{exact:true}).check();
@@ -196,4 +207,4 @@ try {
     assert.ok(staff.height>0 && staff.y>=panel.y && staff.y+staff.height<=panel.y+panel.height+1,`${width}: intro staff fits the panel`);
     await intro.close();
   }
-} finally {await browser.close();await host.close();}
+}

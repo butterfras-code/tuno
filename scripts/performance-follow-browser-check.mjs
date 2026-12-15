@@ -1,16 +1,17 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
-import { chromium, firefox } from './test-browsers.mjs';
+import { runIsolatedCases, chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const host = await hostBuild();
 const browser = await ({ chromium, firefox })[engine].launch(engine === 'chromium' ? { args: ['--autoplay-policy=no-user-gesture-required'] } : { firefoxUserPrefs: { 'media.autoplay.default': 0 } });
 try {
-  for (const { width, fixture, counts } of [
+  await runIsolatedCases([
     { width: 390, fixture: 'dense-sixteenths', counts: false },
     { width: 320, fixture: 'dense-sixteenths', counts: true },
     { width: 320, fixture: 'tie-across-bar', counts: true },
     { width: 1440, fixture: 'half', counts: false },
-  ]) {
+  ], async ({ width, fixture, counts }) => {
     const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: true });
     await page.addInitScript(() => {
       const NativeAudioContext = window.AudioContext;
@@ -119,5 +120,8 @@ try {
     assert.deepEqual(errors, []);
     console.log(`${engine}: ${width}px ${fixture}, written counts ${counts}: passed`);
     await page.close();
-  }
+  });
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

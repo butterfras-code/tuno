@@ -3,7 +3,7 @@ import { browserPlan, validateBrowserChecks } from './browser-checks.mjs';
 // These measure real-time behavior or rely on animation timing. Do not run
 // alongside other managed jobs, even when those belong to another worktree.
 export const exclusiveChecks = new Set(['performance-check.mjs', 'animation-browser-check.mjs', 'browser-check.mjs', 'audio-render-check.mjs',
-  'performance-follow-browser-check.mjs', 'layout-browser-check.mjs', 'offline-check.mjs']);
+  'performance-follow-browser-check.mjs']);
 
 export function activeBrowserOverrides(env) {
   return ['COUNT_WRITING_URL', 'TUNO_FINGERING_FIXTURE_ONLY', 'TUNO_FINGERING_INSTRUMENTS']
@@ -38,18 +38,49 @@ export function browserJobs(plan = browserPlan()) {
 
 export const layoutInstruments = ['horn-f', 'trumpet-bb', 'tuba', 'euphonium', 'violin', 'viola', 'cello', 'double-bass'];
 
-export function releaseBrowserJobs(plan = browserPlan()) {
-  // Queue the longest intact scenarios early so the final worker has a short tail.
-  const longest = [
-    'notes-viewport-browser-check.mjs', 'notes-multiplayer-browser-check.mjs',
-    'rhythm-uil-browser-check.mjs', 'hot-dog-browser-check.mjs', 'notes-memory-browser-check.mjs',
-    'responsive-workspace-browser-check.mjs',
-  ];
-  const jobs = browserJobs(plan).sort((a, b) => Number(longest.includes(b.file)) - Number(longest.includes(a.file)));
-  return jobs.flatMap(job => {
-    if (job.file !== 'notes-fingering-browser-check.mjs') return [job];
-    return ['shared', ...layoutInstruments].map(section => ({
+// A focused invocation without a section still exercises the entire script.
+export const viewportModes = ['Practice', 'Challenge', 'Pass and Play', 'Side by Side', 'Head to Head'];
+const releaseSections = {
+  'notes-fingering-browser-check.mjs': ['shared', ...layoutInstruments],
+  'notes-viewport-browser-check.mjs': [...viewportModes, 'display'],
+};
+
+// Keep the slowest scenarios off the tail of the queue in both engines.
+// Interleave engines even for unranked jobs. Launching an entire queue of
+// Firefox instances together can stall navigation on an otherwise idle host.
+const priority = [
+  'notes-multiplayer', 'rhythm-uil', 'hot-dog', 'counting-plan', 'notes-memory',
+  'responsive-workspace', 'notes-range-picker', 'activity-sharing', 'notes-challenge',
+  'theme', 'notes-mobile-layout', 'updates', 'yard-guard', 'suite', 'rhythm-source',
+  'layout', 'notes-viewport', 'viewport', 'notes-microphone', 'notes-solfege',
+  'double-whole', 'notes-results', 'drummer', 'rhythm-craft', 'rhythm-preset-picker',
+].map(name => name + '-browser-check.mjs');
+// Leave short jobs to fill the remaining slots as longer checks finish.
+const shortChecks = new Set([
+  'tempo', 'site', 'release', 'brand', 'dual-app', 'notes-key-layout',
+  'notes-semantics', 'notes-configurator', 'notes-ui', 'notes-entry',
+].map(name => name + '-browser-check.mjs'));
+
+const pairedSuites = new Set(['browser-check.mjs', 'animation-browser-check.mjs', 'audio-render-check.mjs', 'performance-follow-browser-check.mjs']);
+
+export function releaseBrowserJobs(plan = browserPlan(), { pairEngines = false } = {}) {
+  const jobs = browserJobs(plan).flatMap(job => {
+    if (pairEngines && pairedSuites.has(job.file)) return [{ ...job, pair: job.file }];
+    const sections = releaseSections[job.file];
+    if (!sections) return [job];
+    return sections.map(section => ({
       ...job, check: `${job.check} (${section})`, args: [...job.args, section],
     }));
   });
+  function rank(job) {
+    if (job.exclusive) return -1;
+    if (shortChecks.has(job.file)) return priority.length + 1;
+    if (job.file === 'notes-fingering-browser-check.mjs' && ['shared', 'horn-f'].includes(job.args[1])) return 4;
+    const index = priority.indexOf(job.file);
+    return index < 0 ? priority.length : index;
+  }
+  const order = new Map(plan.map(({ file }, index) => [file, index]));
+  const sectionIndex = job => releaseSections[job.file]?.indexOf(job.args[1]) ?? 0;
+  return jobs.sort((a, b) => rank(a) - rank(b) || order.get(a.file) - order.get(b.file)
+    || sectionIndex(a) - sectionIndex(b) || b.engine.localeCompare(a.engine));
 }

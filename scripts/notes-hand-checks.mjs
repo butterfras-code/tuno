@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { choosePreset,startPractice,notesMode } from './notes-setup-helpers.mjs';
 
@@ -152,5 +153,8 @@ export async function checkPersonalFit(browser, host, engine) {
     await settle(); closeTo(await centers(),curve);
     assert.match(await page.locator('#practice-counts').innerText(),/0 attempts/);
     await launch(); closeTo(await centers(),curve);
+  } catch (error) {
+    await captureFailure(browser, error);
+    throw error;
   } finally { await page.close(); }
 }

@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -124,6 +125,9 @@ try {
   await probe.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await old.close();
   console.log('Site routing, manifest identity, sibling isolation, offline playback, and deferred legacy root-worker retirement passed.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();

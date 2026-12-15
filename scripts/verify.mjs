@@ -9,6 +9,7 @@ await withCheckoutLock(async signal => {
   const overrides = activeBrowserOverrides(process.env);
   if (overrides.length) throw Error(`Unset ${overrides.join(', ')} before release verification. Use browser-suite.mjs for focused checks.`);
   const directory = createRun('release');
+  const screenshots = process.env.TUNO_SCREENSHOTS === '1' ? 'all' : 'failures';
   const pool = new VerificationPool({ signal, slots: Math.max(GLOBAL_RUNNERS, RELEASE_RUNNERS) });
   const started = Date.now();
   let results = [], automatedChecksPassed = false, failure;
@@ -18,7 +19,7 @@ await withCheckoutLock(async signal => {
     const report = {
       build: release.build, revision: release.revision, dirty: release.dirty,
       checkedAt: new Date().toISOString(), elapsedMs: Date.now() - started,
-      automatedChecksPassed, physicalAcceptance: 'pending', failure, results,
+      automatedChecksPassed, screenshots, physicalAcceptance: 'pending', failure, results,
       runners: { global: pool.slots, perTask: RELEASE_RUNNERS }, runDirectory: directory,
       untested: ['Managed Chromebook', 'Physical Safari', 'Real microphone/speakers/headphones', 'OS installation', 'Production HTTPS deployment', 'Classroom projection', 'Galaxy Z Fold8 measured viewports and physical fold/unfold transition'],
       unavailable: ['Automated WebKit: required system libraries absent on this host'],
@@ -42,11 +43,18 @@ await withCheckoutLock(async signal => {
       if (checked.some(item => item.result !== 'passed')) throw Error(`Preflight failed: ${job.check}. See ${checked[0].log}`);
     }
     const preflight = [...results];
-    await runJobs(releaseBrowserJobs(browserPlan()), {
+    const jobs = releaseBrowserJobs(browserPlan(), { pairEngines: RELEASE_RUNNERS >= 12 }).map(job => ({
+      ...job,
+      env: {
+        ...job.env,
+        TUNO_FAILURE_DIR: join(directory, 'failures', job.check.replace(/[^a-zA-Z0-9_.-]/g, '-')),
+      },
+    }));
+    await runJobs(jobs, {
       directory: join(directory, 'browser'), pool, workers: RELEASE_RUNNERS,
       onUpdate: browser => { results = [...preflight, ...browser.map(item => ({ ...item }))]; save(); },
     });
-    automatedChecksPassed = results.every(item => item.result === 'passed');
+    automatedChecksPassed = results.length === preflight.length + jobs.length && results.every(item => item.result === 'passed');
     if (!automatedChecksPassed) failure = 'One or more browser checks failed or were cancelled. See individual logs; all checks were collected.';
   } catch (error) { failure = error.message; }
   finally {

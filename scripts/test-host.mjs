@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createHash, X509Certificate } from 'node:crypto';
 import { createServer as httpServer } from 'node:http';
 import { createServer as httpsServer } from 'node:https';
@@ -13,11 +14,21 @@ export const contentType = (name) => name.endsWith('.js') ? 'text/javascript'
   : name.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/html';
 export async function hostBuild({ tls = false } = {}) {
   const root = new URL('../dist/hosted/', import.meta.url);
-  const files = new Map(await Promise.all((await readdir(root, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile()).map(async (entry) => {
+  // Index only build outputs. Most checks never request the large coloring PDFs.
+  // A mutable deployment fixture gets a complete snapshot on first access.
+  const pending = new Map(), files = new Map();
+  for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
     const filename = join(entry.parentPath, entry.name);
-    const name = relative(fileURLToPath(root), filename).split(sep).join('/');
-    return [name, await readFile(filename)];
-  })));
+    pending.set(relative(fileURLToPath(root), filename).split(sep).join('/'), filename);
+  }
+  function asset(name) {
+    if (pending.has(name)) {
+      files.set(name, readFileSync(pending.get(name)));
+      pending.delete(name);
+    }
+    return files.get(name);
+  }
   let certDirectory;
   let certificate;
   if (tls) {
@@ -29,18 +40,21 @@ export async function hostBuild({ tls = false } = {}) {
   const handler = (request, response) => {
     if (!available) { response.destroy(); return; }
     const pathname = new URL(request.url, 'http://localhost').pathname;
-    const redirect = files.get('_redirects').toString().split('\n').map((line) => line.trim().split(/\s+/)).find(([from]) => from === pathname);
+    const redirect = asset('_redirects').toString().split('\n').map((line) => line.trim().split(/\s+/)).find(([from]) => from === pathname);
     if (redirect) { response.writeHead(Number(redirect[2]), { Location: redirect[1] }).end(); return; }
     if (pathname.endsWith('/index.html')) { response.writeHead(308, { Location: pathname.slice(0, -10) }).end(); return; }
     const name = pathname.slice(1) + (pathname.endsWith('/') ? 'index.html' : '');
-    if (!files.has(name) || name.startsWith('_')) { response.writeHead(404).end(); return; }
+    if (name.startsWith('_') || !asset(name)) { response.writeHead(404).end(); return; }
     response.writeHead(200, { 'Content-Type': contentType(name), 'Cache-Control': 'no-cache' });
     response.end(files.get(name));
   };
   const server = tls ? httpsServer(certificate, handler) : httpServer(handler);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
-    files, // Mutable deployment fixture for upgrade tests.
+    get files() {
+      for (const name of pending.keys()) asset(name);
+      return files;
+    },
     setAvailable(value) { available = value; },
     certificateSpki: tls ? createHash('sha256').update(new X509Certificate(certificate.cert).publicKey.export({ type: 'spki', format: 'der' })).digest('base64') : undefined,
     url: `${tls ? 'https' : 'http'}://127.0.0.1:${server.address().port}/tune/`,

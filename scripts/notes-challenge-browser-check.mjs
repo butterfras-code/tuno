@@ -1,8 +1,9 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { hostBuild, prepareOfflineContext } from './test-host.mjs';
-import { notesMode, selectPracticeBuddy } from './notes-setup-helpers.mjs';
+import { notesMode, selectPracticeBuddy, reachDeadline } from './notes-setup-helpers.mjs';
 const name=process.env.TUNO_BROWSER || 'chromium';
 const browser=await ({chromium,firefox})[name].launch(), host=await hostBuild();
 const evidence=[];
@@ -42,7 +43,7 @@ async function run(page,url,label) {
     });
     assert.equal(fits,true,'Scene and all play controls fit the viewport');
   };
-  const save=async(state)=>{await page.screenshot({path:`dist/validation/notes-challenge-${name}-${label}-${state}.png`,fullPage:true});};
+  const save=async(state)=>{await reviewScreenshot(page, {path:`dist/validation/notes-challenge-${name}-${label}-${state}.png`,fullPage:true});};
   await save('ready');
   await button(page,'Ready').click();await page.clock.runFor(1050);assert.equal(await page.locator('.challenge-cue').textContent(),'2');
   assert.equal(await page.locator('.challenge-dog .uno').getAttribute('data-pose'),'wag');
@@ -59,7 +60,7 @@ async function run(page,url,label) {
   };
   await page.keyboard.press(await answer());assert.match(await page.locator('#practice-counts').textContent(),/1 correct \/ 1 attempts/);
   assert.match(await page.locator('#challenge-stats').textContent(),/1 correct/);await stableFrame();await save('playing');
-  await page.clock.runFor(15000);
+  await reachDeadline(page, 15000);
   assert.equal(await page.locator('#challenge-result .scoreboard-value strong').textContent(),'1.00');
   assert.equal(await page.locator('#challenge-correct').textContent(),'1');assert.equal(await page.locator('#challenge-accuracy').textContent(),'100%');
   assert.equal(await page.locator('.round-details').evaluate(n=>n.open),false);
@@ -69,7 +70,7 @@ async function run(page,url,label) {
   assert.match(await page.locator('#challenge-result .result-treats').textContent(),/^0 treats earned this session$/);
   await save('scoreboard');await stableFrame();
   await button(page,'Play again').click();await page.locator('#challenge-status').filter({hasText:/Ready/}).waitFor();assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
-  await button(page,'Ready').click();await page.clock.runFor(18050);assert.equal(await page.locator('#challenge-result .scoreboard-value strong').textContent(),'0.00');assert.match(await page.locator('.round-details').textContent(),/Unranked/);
+  await button(page,'Ready').click();await reachDeadline(page, 18050);assert.equal(await page.locator('#challenge-result .scoreboard-value strong').textContent(),'0.00');assert.match(await page.locator('.round-details').textContent(),/Unranked/);
   const rest = page.locator('#challenge-result img.result-uno[data-pose="rest"]');
   assert.ok(await rest.and(page.getByRole('img',{name:'Uno resting',exact:true})).isVisible());
   const unoPortrait = await rest.getAttribute('src');
@@ -77,7 +78,7 @@ async function run(page,url,label) {
   await selectPracticeBuddy(page,'Daisy');
   await button(page,'Start Challenge').click();
   await button(page,'Ready').click();
-  await page.clock.runFor(18050);
+  await reachDeadline(page, 18050);
   assert.ok(await rest.and(page.getByRole('img',{name:'Daisy resting',exact:true})).isVisible());
   assert.notEqual(await rest.getAttribute('src'),unoPortrait);
   await rest.evaluate(image => image.decode());
@@ -85,10 +86,10 @@ async function run(page,url,label) {
   await button(page,'Change setup').click();
   await selectPracticeBuddy(page,'Uno');
   await button(page,'Goal').click();await page.getByLabel('Correct notes',{exact:true}).fill('1');assert.equal(await page.getByLabel('Timeout (seconds)').count(),0);
-  await button(page,'Start Challenge').click();await button(page,'Ready').click();await page.clock.runFor(3050);await page.keyboard.press(await answer());
+  await button(page,'Start Challenge').click();await button(page,'Ready').click();await reachDeadline(page, 3050);await page.keyboard.press(await answer());
   assert.equal(await page.locator('#challenge-result .scoreboard-value span').textContent(),'seconds');assert.match(await page.locator('.round-details').textContent(),/Qualified/);
   assert.equal(await page.locator('#challenge-correct').textContent(),'1');
-  await button(page,'Play again').click();await button(page,'Ready').click();await page.clock.runFor(3050);
+  await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 3050);
   // Visibility loss pauses with explicit Resume, and completion stays unranked.
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});});
@@ -103,12 +104,12 @@ async function run(page,url,label) {
   await button(page,'Note Names').click();
   await page.keyboard.press(await answer());
   assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
-  await save('paused');await page.clock.runFor(20000);
+  await save('paused');await reachDeadline(page, 20000);
   await button(page,'Resume').click();await page.keyboard.press(await answer());assert.match(await page.locator('#challenge-result').textContent(),/pause[\s\S]*Unranked.*Interrupted/);
-  await button(page,'Play again').click();await button(page,'Ready').click();await page.clock.runFor(18050);assert.equal(await page.locator('#challenge-result').isVisible(),false);await page.clock.fastForward(105000);assert.match(await page.locator('#challenge-result').textContent(),/Nice practice.*0 of 1[\s\S]*Unranked/);
-  await button(page,'Play again').click();await button(page,'Ready').click();await page.clock.runFor(3050);await button(page,'Finish').click();assert.match(await page.locator('#challenge-result').textContent(),/ended this round early[\s\S]*Unranked/);
+  await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 18050);assert.equal(await page.locator('#challenge-result').isVisible(),false);await page.clock.fastForward(105000);assert.match(await page.locator('#challenge-result').textContent(),/Nice practice.*0 of 1[\s\S]*Unranked/);
+  await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 3050);await button(page,'Finish').click();assert.match(await page.locator('#challenge-result').textContent(),/ended this round early[\s\S]*Unranked/);
   await button(page,'Change setup').click();await button(page,'Timed').click();await page.getByLabel('Duration (seconds)').fill('60');
-  await button(page,'Start Challenge').click();await button(page,'Ready').click();await page.clock.runFor(3050);
+  await button(page,'Start Challenge').click();await button(page,'Ready').click();await reachDeadline(page, 3050);
   await page.evaluate(()=>{
     window.treatCatches=0;
     const dog=document.querySelector('.challenge-dog .uno');
@@ -126,7 +127,7 @@ async function run(page,url,label) {
   assert.equal(await page.locator('#challenge-result .scoreboard-value strong').textContent(),'60.02');
   assert.match(await page.locator('#challenge-result .result-treats').textContent(),/^8 treats earned this session$/);
   assert.equal(await page.locator('#challenge-correct').textContent(),'61');assert.equal(await page.locator('#challenge-accuracy').textContent(),'98%');
-  for(const width of [360,768,1280]) {await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:`dist/validation/notes-challenge-${name}-${label}-${width}.png`,fullPage:true});
+  for(const width of [360,768,1280]) {await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await reviewScreenshot(page, {path:`dist/validation/notes-challenge-${name}-${label}-${width}.png`,fullPage:true});
     await page.locator('.round-details summary').click();assert.equal(await page.getByText('Qualified',{exact:true}).isVisible(),true);await page.locator('.round-details summary').click();}
   await button(page,'Change setup').click();
   await modes.getByRole('button',{name:'Correct Only',exact:true}).click();
@@ -136,7 +137,7 @@ async function run(page,url,label) {
   await button(page,'Start Challenge').click();
   await page.locator('#challenge-status').filter({hasText:/Ready/}).waitFor();
   assert.match(await page.locator('.challenge-interlude .muted').textContent(),/Correct Only/);
-  await button(page,'Ready').click();await page.clock.runFor(3050);
+  await button(page,'Ready').click();await reachDeadline(page, 3050);
   const retryTarget = await answer();
   const retryTransform = await page.locator('.staff-panel .notehead').getAttribute('transform');
   const wrongKey = retryTarget === 'a' ? 'b' : 'a';
@@ -159,7 +160,7 @@ async function run(page,url,label) {
   await page.emulateMedia({reducedMotion:'reduce'});
   await button(page,'Start Challenge').click();await button(page,'Ready').click();
   assert.equal(await page.locator('.challenge-dog .uno-tail').evaluate(n=>getComputedStyle(n).animationName),'none');
-  await page.clock.runFor(3100);await button(page,'Finish').click();await button(page,'Change setup').click();
+  await reachDeadline(page, 3100);await button(page,'Finish').click();await button(page,'Change setup').click();
   await page.emulateMedia({reducedMotion:'no-preference'});
   await notesMode(page,'Practice');assert.equal(await button(page,'Start Practice').isVisible(),true);assert.equal(await page.locator('.challenge-settings').isVisible(),false);
   assert.deepEqual(errors,[]);evidence.push(`${label}: rules validation, Ready/countdown gating, timed score, zero attempts, Target completion/timeout, visibility pause, partial run, retry, navigation, stable note area, centered wagging count-in, compact scoreboard/details, eight treats in a 61-correct run, mistake relief, reduced motion and responsive layout passed`);
@@ -174,4 +175,7 @@ try {
   await run(await offline.newPage(), offlineUrl, 'hosted-offline');
   await offline.close(); host.setAvailable(true);
   await writeFile(`dist/validation/notes-challenge-${name}.json`,JSON.stringify({browser:name,evidence},null,2));console.log(evidence.join('\n'));
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {await browser.close();await host.close();}

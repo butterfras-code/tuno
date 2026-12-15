@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -222,7 +223,7 @@ try {
   assert.equal(await levelPreview.locator('.rc-level-meter').textContent(), '4/4');
   assert.equal(await levelPreview.locator('.rc-level-change-cue').textContent(), 'Change level');
   assert.equal(await levelPreview.locator('.rhythm-preset-symbol svg').count(), 3);
-  await page.screenshot({ path: `${out}/configurator-chromebook.png` });
+  await reviewScreenshot(page, { path: `${out}/configurator-chromebook.png` });
 
   // On phone (390x844), gallery becomes horizontally scrollable with arrow controls and zero document overflow
   await page.setViewportSize(primaryViewports[2].viewport);
@@ -236,7 +237,7 @@ try {
   assert.equal(phoneGalleryCheck.docOverflow, false);
   assert.equal(phoneGalleryCheck.galleryScrolls, true, 'Phone switches build gallery to horizontal scrolling');
   await page.locator('.rc-gallery-arrow').first().waitFor({ state: 'visible' });
-  await page.screenshot({ path: `${out}/configurator-phone.png` });
+  await reviewScreenshot(page, { path: `${out}/configurator-phone.png` });
   await page.setViewportSize(primaryViewports[1].viewport);
 
   // 2. Reused Uno234 Choose rhythms dialog from configurator
@@ -258,7 +259,7 @@ try {
     0,
     'Uno5 omits dotted-quarter-rest in Rhythm Craft',
   );
-  await page.screenshot({ path: `${out}/preset-dialog-chromebook.png` });
+  await reviewScreenshot(page, { path: `${out}/preset-dialog-chromebook.png` });
 
   // Switch to UIL Sight Reading tab and verify Percussion scope works
   await presetDialog.getByRole('tab', { name: 'UIL Sight Reading', exact: true }).click();
@@ -316,7 +317,7 @@ try {
     return { mainRight: main.right, panelLeft: panel.left };
   });
   assert.ok(wideBoxes.panelLeft >= wideBoxes.mainRight - 2, 'Wide viewport places walkthrough panel beside puzzle');
-  await page.screenshot({ path: `${out}/walkthrough-chromebook.png` });
+  await reviewScreenshot(page, { path: `${out}/walkthrough-chromebook.png` });
 
   await page.setViewportSize(primaryViewports[2].viewport);
   const phoneBoxes = await page.evaluate(() => {
@@ -326,7 +327,7 @@ try {
   });
   assert.equal(phoneBoxes.overflow, false);
   assert.ok(phoneBoxes.panelBottom <= phoneBoxes.stageTop + 2, 'Small viewport places walkthrough panel inline above puzzle');
-  await page.screenshot({ path: `${out}/walkthrough-phone.png` });
+  await reviewScreenshot(page, { path: `${out}/walkthrough-phone.png` });
   await page.setViewportSize(primaryViewports[1].viewport);
 
   // Verify "Skip" in an isolated fresh context dismisses & stays off when returning via Start building
@@ -469,7 +470,7 @@ try {
   assert.equal(await goalBar.locator('.rc-goal-sprite').getAttribute('data-level'), '0');
   assert.equal(await goalBar.locator('.rc-goal-sprite-name').textContent(), 'Stick');
   assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Chew Bone');
-  await page.screenshot({ path: `${out}/upgrade-building-chromebook.png` });
+  await reviewScreenshot(page, { path: `${out}/upgrade-building-chromebook.png` });
 
   // Wait for silent automatic transition from building crew to item reveal
   await page.locator('#rc-upgrade-dialog[data-phase="revealed"]').waitFor({ timeout: 5000 });
@@ -484,7 +485,7 @@ try {
   assert.equal(await goalBar.locator('.rc-goal-sprite').getAttribute('data-level'), '1');
   assert.equal(await goalBar.locator('.rc-goal-sprite-name').textContent(), 'Chew Bone');
   assert.equal(await goalBar.locator('.rc-goal-title').textContent(), 'Tennis Ball');
-  await page.screenshot({ path: `${out}/upgrade-reveal-chromebook.png` });
+  await reviewScreenshot(page, { path: `${out}/upgrade-reveal-chromebook.png` });
 
   await upgradeDialog.getByRole('button', { name: 'Keep building', exact: true }).click();
   await upgradeDialog.waitFor({ state: 'hidden' });
@@ -497,7 +498,7 @@ try {
     await goalBar.locator('.rc-req-meter').evaluateAll(els => els.map(e => e.getAttribute('data-material'))),
     ['structure', 'detail'],
   );
-  await page.screenshot({ path: `${out}/upgrade-built-chromebook.png` });
+  await reviewScreenshot(page, { path: `${out}/upgrade-built-chromebook.png` });
 
   await page.getByRole('button', { name: 'Next puzzle', exact: true }).click();
   assert.ok((await page.locator('.rc-stage-meta').textContent()).endsWith(brand.character + '1'));
@@ -522,7 +523,7 @@ try {
     await boostPage.locator('.rc-boost-note').textContent(),
     /For Squirrel Plushie, puzzles also add dots & ties and dynamics & articulations so you can earn Connectors & Decor/,
   );
-  await boostPage.screenshot({ path: `${out}/boost-chromebook.png` });
+  await reviewScreenshot(boostPage, { path: `${out}/boost-chromebook.png` });
 
   await boostPage.getByRole('button', { name: 'Start building', exact: true }).click();
   await boostPage.locator('.rc-workspace-shell').waitFor();
@@ -575,7 +576,7 @@ try {
   assert.equal(await toyReturnCard.locator('.rc-build-next-name').textContent(), 'Tennis Ball');
   assert.equal(await toyReturnCard.locator('.rc-path-progress').isVisible(), true);
   assert.equal(await page.locator('.rc-level-preview-card .rc-level-name').textContent(), brand.character + '1');
-  await page.screenshot({ path: `${out}/returning-chromebook.png` });
+  await reviewScreenshot(page, { path: `${out}/returning-chromebook.png` });
 
   // Clicking Start building continues right into workspace without forcing tutorial
   await page.getByRole('button', { name: 'Start building', exact: true }).click();
@@ -645,7 +646,7 @@ try {
 
   await page.getByRole('button', { name: 'Submit', exact: true }).click();
   await page.getByText(/Blueprint matched!/).waitFor();
-  await page.screenshot({ path: `${out}/chromebook-solved.png` });
+  await reviewScreenshot(page, { path: `${out}/chromebook-solved.png` });
 
   const tiesBefore = await page.locator('.rc-notation-svg .rc-staff-tie').count();
   await page.locator('.rc-chip-tie').first().click();
@@ -658,7 +659,7 @@ try {
   await page.getByRole('button', { name: 'Submit', exact: true }).click();
   assert.match(await page.locator('.rc-foreman-speech').textContent(), /Not quite yet/);
   assert.ok((await page.locator('[data-mismatch="true"]').count()) >= 2);
-  await page.screenshot({ path: `${out}/chromebook-mismatch.png` });
+  await reviewScreenshot(page, { path: `${out}/chromebook-mismatch.png` });
 
   // Undo & Redo buttons + keyboard shortcuts + Reset undoability
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -930,7 +931,7 @@ try {
     const footer = page.locator('.rc-workspace-footer');
     assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Undo', 'Reset', 'Next puzzle', 'Submit']);
     if (primaryViewports.some(p => p.id === profile.id)) {
-      await page.screenshot({ path: `${out}/${profile.id}.png` });
+      await reviewScreenshot(page, { path: `${out}/${profile.id}.png` });
     }
   }
 
@@ -1027,9 +1028,9 @@ try {
   const buddyCtx = await browser.newContext({ viewport: { width: 1366, height: 650 } });
   const buddyPage = await buddyCtx.newPage();
   buddyPage.on('pageerror', e => errors.push(`buddy-check: ${e.message}`));
+  await buddyPage.goto(page.url());
   for (const theme of ['yard', 'classic']) {
     for (const buddy of ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie']) {
-      await buddyPage.goto(page.url());
       await buddyPage.evaluate(([t, b]) => {
         localStorage.setItem('tuno.theme.v1', t);
         localStorage.setItem('tuno.buddy.v1', b);
@@ -1122,6 +1123,9 @@ try {
   assert.equal(await page.locator('.rc-app').getAttribute('data-step'), 'workspace');
   assert.deepEqual(errors, []);
   console.log(`${engine}: Rhythm Craft single-screen configurator, reused preset dialog, goal boost, walkthrough, upgrade loop, legacy migration, offline reload, and ${viewportProfiles.length} viewport profiles passed.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();

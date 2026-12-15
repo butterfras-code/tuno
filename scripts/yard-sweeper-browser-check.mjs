@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -69,7 +70,7 @@ try {
       profile.id + ': How to play dialog must not move play area'
     );
     if (profile.id === 'chromebook' || profile.id === 'phone') {
-      await page.screenshot({ path: out + '/' + profile.id + '-help.png' });
+      await reviewScreenshot(page, { path: out + '/' + profile.id + '-help.png' });
     }
     await page.keyboard.press('Escape');
     await helpDialog.waitFor({ state: 'hidden' });
@@ -78,7 +79,7 @@ try {
       [item.querySelector('b').textContent, item.querySelectorAll('ellipse').length, item.querySelectorAll('circle').length, item.querySelectorAll('line').length, item.querySelectorAll('path').length])),
       [['1',1,0,1,0], ['2',1,0,1,0], ['3',1,1,1,0], ['4',1,0,0,0], ['6',1,1,0,0], ['7',1,2,0,0], ['8',1,0,0,1]]);
     assert.equal(await page.locator('.sweeper-key li svg').count(), 7);
-    await page.screenshot({ path: out + '/' + profile.id + '-key.png' });
+    await reviewScreenshot(page, { path: out + '/' + profile.id + '-key.png' });
     await page.keyboard.press('Escape');
     await first.click({ button: 'right' });
     await first.click();
@@ -93,7 +94,7 @@ try {
     assert.ok(await page.evaluate(() => !document.activeElement.closest('[role=grid]')));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), profile.id);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: out + '/' + profile.id + '-play.png' });
+    await reviewScreenshot(page, { path: out + '/' + profile.id + '-play.png' });
     await reset.click();
     await page.getByRole('button', { name: 'Keep playing' }).click();
     assert.equal(await cell(1).getAttribute('data-state'), 'cleared');
@@ -160,7 +161,7 @@ try {
   for (const profile of primaryViewports) {
     await page.setViewportSize(profile.viewport);
     await page.evaluate(() => scrollTo(0, 0));
-    await page.screenshot({ path: out + '/' + profile.id + '-lost.png' });
+    await reviewScreenshot(page, { path: out + '/' + profile.id + '-lost.png' });
   }
   const frozen = await page.getByRole('timer').textContent();
   await page.waitForTimeout(1100);
@@ -173,7 +174,7 @@ try {
   for (const profile of primaryViewports) {
     await page.setViewportSize(profile.viewport);
     await page.evaluate(() => scrollTo(0, 0));
-    await page.screenshot({ path: out + '/' + profile.id + '-won.png' });
+    await reviewScreenshot(page, { path: out + '/' + profile.id + '-won.png' });
   }
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await context.setOffline(true);
@@ -185,6 +186,9 @@ try {
   await page.getByRole('link', { name: 'Play ' + brand.sweeper }).waitFor();
   assert.deepEqual(errors, []);
   console.log(engine + ': Yard Sweeper passed across ' + viewportProfiles.length + ' viewport profiles, including offline play.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();

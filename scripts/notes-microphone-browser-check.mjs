@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -116,7 +117,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, profile.id);
     const bounds = await page.locator('.notes-mic').boundingBox();
     assert.ok(bounds.x >= -1 && bounds.x + bounds.width <= profile.viewport.width + 1 && bounds.y + bounds.height <= profile.viewport.height + 1, `${profile.id}: input fits viewport`);
-    await page.screenshot({ path: `dist/validation/notes-mic-${name}-${profile.id}.png` });
+    await reviewScreenshot(page, { path: `dist/validation/notes-mic-${name}-${profile.id}.png` });
   }
   await page.setViewportSize({width:1366,height:650});
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
@@ -162,7 +163,7 @@ try {
   await inputDialog.getByRole('button', { name: 'Start mic', exact: true }).click();
   await inputDialog.getByRole('button', { name: 'Stop mic', exact: true }).waitFor();
   await page.waitForFunction(() => /C4/.test(document.querySelector('.input-mic-pitch')?.textContent ?? ''));
-  await page.screenshot({ path: `dist/validation/notes-setup-input-popover-${name}.png` });
+  await reviewScreenshot(page, { path: `dist/validation/notes-setup-input-popover-${name}.png` });
   await page.keyboard.press('Escape');
   assert.equal(await splitToggle.evaluate(el => el.classList.contains('is-live')), true, 'closed split trigger stays badged live');
   await page.getByRole('button', { name: 'Start Challenge', exact: true }).click();
@@ -171,7 +172,7 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Stop mic', exact: true }).isVisible(), true, 'live mic controls are visible on Challenge Ready');
   await page.waitForTimeout(450);
   assert.match(await page.locator('#practice-counts').textContent(), /\/ 0 attempts/, 'sustained pitch during Challenge Ready never scores');
-  await page.screenshot({ path: `dist/validation/notes-challenge-ready-mic-${name}.png` });
+  await reviewScreenshot(page, { path: `dist/validation/notes-challenge-ready-mic-${name}.png` });
   await page.getByRole('button', { name: 'Ready', exact: true }).click();
   await page.waitForFunction(() => /remaining/.test(document.querySelector('#challenge-status')?.textContent ?? ''), { timeout: 6000 });
   await page.waitForTimeout(450);
@@ -184,4 +185,7 @@ try {
   assert.equal(await page.evaluate(() => window.micTest.streams.every(s => s.getTracks().every(t => t.readyState === 'ended'))), true, 'finishing Challenge disposes capture');
   assert.deepEqual(errors, []);
   await writeFile(`dist/validation/notes-mic-${name}.json`, JSON.stringify({ browser: browser.version(), profiles: viewportProfiles.map(p => p.id), results: ['Every instrument preset preselects its transposition without starting the mic', 'Manual overrides and saved fallback are preserved', 'All transpositions preserve written C4', '300 ms hold and sustained-note latch across prompt changes', 'Brief silence, unreliable input, pitch wobbles and octave glitches cannot rearm held notes', 'Confirmed quiet release allows a fresh repeated note', 'Stable legato pitch changes submit once', 'Pause and mode change stop tracks', 'Permission denial and audio interruption recover on explicit retry', 'Finishing disposes capture', 'Setup split-Start popover pre-configures Names/Fingering/Mic with real options and carries a live mic through Challenge Ready and countdown without scoring across Go!', 'All primary and secondary viewports fit with counted-note guidance'], errors },null,2));
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

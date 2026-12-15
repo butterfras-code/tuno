@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -150,6 +151,9 @@ try {
     assert.deepEqual(errors, []);
     await page.close(); console.log(`Preset picker passed at ${width}px`);
   }
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }
 
 // Read the actual SVG answers, including the marks around each inferred unit.

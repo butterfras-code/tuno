@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
 import { startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
@@ -10,6 +11,7 @@ const host = await hostBuild();
 try {
   const page = await browser.newPage(); const errors=[]; page.on('pageerror',e=>errors.push(e.message));
   await page.goto(new URL('/notes/', host.url).href);
+  await page.locator('.preset-preview .notehead').first().waitFor();
   assert.equal(await page.locator('.preset-preview .notehead').count(),2);
   assert.match(await page.locator('#preset-summary').textContent(),/No key signature · E4–F5/);
   assert.equal(await page.locator('#adaptive, #meet-notes').count(),0);
@@ -58,8 +60,11 @@ try {
         const start=await page.getByRole('button',{name:'Start Practice',exact:true}).boundingBox();
         assert.ok(start.width >= 44 && start.height >= 44);
       }
-      await page.screenshot({path:`dist/validation/notes-ui-${process.env.TUNO_BROWSER || 'chromium'}-${mode.toLowerCase()}-${width}.png`,fullPage:true});
+      await reviewScreenshot(page, {path:`dist/validation/notes-ui-${process.env.TUNO_BROWSER || 'chromium'}-${mode.toLowerCase()}-${width}.png`,fullPage:true});
     }
   }
   assert.deepEqual(errors,[]); console.log('Navigation, range summary, toggles, persistence, mode-switch pause and responsive layouts passed.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

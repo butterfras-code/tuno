@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { positivePhrases } from '../src/apps/tunotes/ui/answer-feedback.ts';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -58,7 +59,7 @@ try {
     assert.ok(Math.abs(first.x - first.center) <= 8, 'Feedback stays near the horizontal center');
     assert.ok(first.opacity <= 0.65, 'Feedback is translucent');
     await mkdir('dist/validation', { recursive: true });
-    await page.screenshot({ path: `dist/validation/notes-feedback-${name}-${width}-${pace}-${pitch.replace('#', 'sharp')}.png` });
+    await reviewScreenshot(page, { path: `dist/validation/notes-feedback-${name}-${width}-${pace}-${pitch.replace('#', 'sharp')}.png` });
     await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.answer-feedback')).opacity) === 0);
     // Advancing the prompt must not cut off the one-second animation.
     assert.ok(await page.locator('.answer-feedback').evaluate(text => text.getAnimations()[0].currentTime >= 1000));
@@ -90,7 +91,7 @@ try {
       await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.answer-feedback')).opacity) > 0.6);
       assert.equal((await placement()).overlaps, false);
       assert.equal((await placement()).contained, true);
-      await page.screenshot({ path: `dist/validation/notes-feedback-${name}-treat.png` });
+      await reviewScreenshot(page, { path: `dist/validation/notes-feedback-${name}-treat.png` });
     }
     assert.deepEqual(errors, []);
     await context.close();
@@ -142,4 +143,7 @@ try {
     await context.close();
   }
   console.log(`${name}: translucent feedback varies its placement, clears notation and fades for one second across pacing modes, repeats, preserves layout, supports reduced motion and clears on pause.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -45,7 +46,7 @@ try {
   assert.match(await page.locator('.relay-selection').textContent(),/^Shared notes/);
   async function capture(profile, state) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),profile.id+' '+state);
-    await page.screenshot({path:out+'/'+profile.id+'-'+state+'.png'});
+    await reviewScreenshot(page, {path:out+'/'+profile.id+'-'+state+'.png'});
   }
   async function wrongNatural(board) {
     const transform = await board.locator('.notehead').first().getAttribute('transform');
@@ -353,4 +354,7 @@ try {
   await legacy.close();
   assert.deepEqual(errors,[]);
   console.log('Hot Dog passed across '+viewportProfiles.length+' profiles in '+engine);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

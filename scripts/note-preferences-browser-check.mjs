@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { checkCustomIdentity, checkProfileChoices } from './note-preference-scenarios.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -33,10 +34,10 @@ try {
     await page.setViewportSize(viewport);
     await button('Continue').waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id);
-    await page.screenshot({path:`dist/validation/preferences-${engine}/` + id + '.png'});
+    await reviewScreenshot(page, {path:`dist/validation/preferences-${engine}/` + id + '.png'});
     await button('Change notes').click();
     await page.getByRole('button',{name:/^Use .*Clarinet/}).waitFor();
-    await page.screenshot({path:`dist/validation/preferences-${engine}/` + id + '-picker.png'});
+    await reviewScreenshot(page, {path:`dist/validation/preferences-${engine}/` + id + '-picker.png'});
     await page.keyboard.press('Escape');
   }
   await button('Continue').click();
@@ -103,4 +104,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log('Note preferences passed across ' + viewportProfiles.length + ' viewports.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

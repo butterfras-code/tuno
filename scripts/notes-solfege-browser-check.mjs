@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -94,9 +95,9 @@ try {
     await openRange(page);
     const dialog = rangeDialog(page);
     const press = async locator => hasTouch ? locator.tap() : locator.click();
-    await page.screenshot({path:output+'/'+id+'-categories.png'});
+    await reviewScreenshot(page, {path:output+'/'+id+'-categories.png'});
     await press(dialog.getByRole('button',{name:'Vocal',exact:true}));
-    await page.screenshot({path:output+'/'+id+'-voices.png'});
+    await reviewScreenshot(page, {path:output+'/'+id+'-voices.png'});
     const voice = ({tablet:'Tenor',narrow:'Bass','fold8-inner':'Soprano'})[id] ?? 'Alto';
     await press(dialog.getByRole('button',{name:voice,exact:true}));
     for (const p of vocalPresets.filter(p => p.name.startsWith(voice))) {
@@ -106,7 +107,7 @@ try {
       assert.deepEqual(await card.locator('.range-preset-note-label').allTextContents(),
         [pitchLabel(p.pool[0]),pitchLabel(p.pool.at(-1))]);
     }
-    await page.screenshot({path:output+'/'+id+'-picker.png'});
+    await reviewScreenshot(page, {path:output+'/'+id+'-picker.png'});
     const key = id === 'classroom' ? 'bb' : hasTouch ? 'f' : 'g';
     const level = key === 'bb' ? 3 : 1;
     await press(dialog.locator('[data-preset-id="vocal-'+voice.toLowerCase()+'-uil-'+level+'-'+key+'"]'));
@@ -126,7 +127,7 @@ try {
     const labels = ['Do','Re','Mi','Fa','Sol','La','Ti'];
     assert.deepEqual(await answers.allTextContents(),labels);
     assert.ok(await play.locator('.answer-scroll').evaluate(el => el.scrollWidth <= el.clientWidth+1), 'all seven syllables fit the answer row');
-    await page.screenshot({path:output+'/'+id+'-practice.png'});
+    await reviewScreenshot(page, {path:output+'/'+id+'-practice.png'});
     const poolSize = ['phone','phone-small','chromebook','classroom','classroom-small'].includes(id)
       ? vocalPresets.find(p => p.id === 'vocal-'+voice.toLowerCase()+'-uil-'+level+'-'+key).pool.length : 1;
     // Two complete shuffled bags check both scoring and correction for every spelling.
@@ -180,4 +181,7 @@ try {
     await page.close();
   }
   console.log('Solfège scoring passed in Challenge, Uno Says, Yard Guard, Hot Dog and both multiplayer lanes. Practice scoring, corrections, reload and vocal picker passed across all viewport profiles.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

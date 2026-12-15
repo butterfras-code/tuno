@@ -1,3 +1,4 @@
+import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -163,6 +164,7 @@ try {
     assert.equal(await page.locator('h1').textContent(), 'Uno234');
     assert(await page.getByRole('dialog', { name: 'Counting style', exact: true }).isVisible());
     await page.keyboard.press('Escape');
+    await page.waitForURL(url => url.hash === '#practice');
     assert.equal(new URL(page.url()).hash, '#practice');
     await page.goto(origin + path + '?fixture=half#help');
     await page.getByRole('dialog', { name: 'Help', exact: true }).waitFor();
@@ -228,4 +230,7 @@ try {
   assert.deepEqual(errors, []);
   await context.close();
   console.log('Suite: desktop/mobile, touch/keyboard, direct loads, refresh, history, audio exit, legacy rhythm links and offline routes passed.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }

@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -38,7 +39,7 @@ async function answer(page) { await readyForAnswer(page); await page.locator('.p
 async function finish(page) { await page.getByRole('button', { name: 'Finish', exact: true }).first().click(); await waitNotesSaved(page); }
 async function screenshot(page, name) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await page.screenshot({ path: `${output}/${name}.png`, fullPage: true });
+  await reviewScreenshot(page, { path: `${output}/${name}.png`, fullPage: true });
 }
 try {
   await mkdir(output, { recursive: true });
@@ -124,6 +125,9 @@ try {
   }
   report.checks.push('Storage denial, quota and corrupt legacy data keep play and backup export available; recovery details and activity screens fit primary profiles and existing narrow sizes');
   assert.deepEqual(errors, []); report.passed = true; console.log(JSON.stringify(report));
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2)); await browser.close(); await host.close();
 }

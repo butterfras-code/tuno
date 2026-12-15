@@ -1,3 +1,4 @@
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 // Exercise the same application frame across narrow and wide activities.
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -9,7 +10,7 @@ const engine = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({chromium, firefox})[engine].launch();
 const host = await hostBuild();
 const out = 'dist/validation/shell-' + engine + '/';
-const capture = (page, name) => page.screenshot({path:out + name + '.png'});
+const capture = (page, name) => reviewScreenshot(page, {path:out + name + '.png'});
 const routes = {
   home:'/', rhythm:'/rhythm/', notes:'/notes/', tune:'/tune/', tone:'/tone/', tempo:'/tempo/',
   arcade:'/arcade/', merge:'/notes/?game=mutt-merge', resources:'/resources/', worksheets:'/resources/worksheets/',
@@ -72,7 +73,10 @@ async function checkContrast(page) {
 try {
   const desktop = await browser.newPage({viewport:{width:1366,height:650}, reducedMotion:'reduce'});
   const phone = await browser.newPage({viewport:{width:390,height:844}, hasTouch:true, reducedMotion:'reduce'});
-  for (const page of [desktop, phone]) page.setDefaultTimeout(6000);
+  for (const page of [desktop, phone]) {
+    page.setDefaultTimeout(6000);
+    page.setDefaultNavigationTimeout(15000);
+  }
   for (const profile of viewportProfiles.filter(p => ['chromebook','chromebook-short','classroom','phone','fold8-cover','phone-landscape'].includes(p.id))) {
     const {width} = profile.viewport;
     const page = profile.hasTouch ? phone : desktop;
@@ -147,6 +151,9 @@ try {
   await phone.locator('.shell-area[href="/tune/"]').tap();
   await phone.waitForURL('**/tune/');
   console.log(engine+': shared anchors, alpha, press, focus, touch, rotation and zoom passed.');
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally {
   await browser.close();
   await host.close();
