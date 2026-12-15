@@ -773,7 +773,13 @@ async function checkShared() {
       assert.equal(await code(),'00101|00000','Partial release retains valve 2 and trigger');
       await page.keyboard.down('v'); await page.keyboard.up('v');
       assert.equal(await code(),'00101|00000','Keyboard release cannot release a held thumb touch');
+      // CDP can acknowledge cancellation before the page receives the event.
+      await page.evaluate(() => {
+        window.fixture.cancelled = false;
+        document.addEventListener('touchcancel', () => { window.fixture.cancelled = true; }, { once:true, capture:true });
+      });
       await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+      await page.waitForFunction(() => window.fixture.cancelled, undefined, { timeout:1000 });
       assert.equal(await code(),'00000|00000');
     }
     await cdp.detach();

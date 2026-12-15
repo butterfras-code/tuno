@@ -56,10 +56,18 @@ try {
   for (const profile of viewportProfiles) {
     await go.waitFor();
     if (profile !== viewportProfiles[0]) await page.setViewportSize(profile.viewport);
-    await page.evaluate(() => scrollTo(0,0));
-    const chooseBox = await chooseAll.boundingBox(), perPlayerBox = await choosePlayers.boundingBox(), goBox = await go.boundingBox();
+    // Settle the resized viewport and compare all three controls in one frame.
+    await page.evaluate(() => {
+      scrollTo(0, 0);
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    const [chooseBox, perPlayerBox, goBox] = await chooseAll.or(choosePlayers).or(go).evaluateAll(buttons =>
+      buttons.map(button => {
+        const { y, height } = button.getBoundingClientRect();
+        return { y, height };
+      }));
     assert.ok(chooseBox && perPlayerBox && goBox && Math.abs(chooseBox.y - perPlayerBox.y) <= 1,profile.id+' note buttons share a row');
-    assert.ok(profile.viewport.width <= 540 ? goBox.y > chooseBox.y : Math.abs(chooseBox.y - goBox.y) <= 1,profile.id+' Start placement');
+    assert.ok(profile.viewport.width <= 540 ? goBox.y > chooseBox.y : Math.abs(chooseBox.y - goBox.y) <= 1,profile.id+' Start placement '+JSON.stringify({chooseBox, perPlayerBox, goBox}));
     assert.ok([chooseBox,perPlayerBox,goBox].every(box => box.height >= 48),profile.id+' touch heights');
     assert.deepEqual(await page.locator('.relay-range output').allTextContents(),['E4','F5']);
     await capture(profile,'setup');
