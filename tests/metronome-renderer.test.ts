@@ -48,6 +48,24 @@ test('overlapping click tails are mixed and free pulse has no accents', () => {
   assert.ok(engine.snapshot().every(pulse => !pulse.accented));
 });
 
+test('a brief render gap plays one late pulse and keeps subsequent subdivisions on the original grid', () => {
+  const rate = 48000;
+  for (const late of [64, 128]) {
+    const engine = new MetronomeRenderer(rate, 0, samples, { ...defaults, tempo: 240 });
+    engine.render(new Float32Array(4000 - (128 - late)), 0);
+    const output = new Float32Array(4001);
+    engine.render(output, (4000 + late) / rate);
+    assert.equal(output[0], 0.25);
+    assert.equal(output[4000 - late], 0.25);
+    assert.equal(output.filter(Boolean).length, 2);
+  }
+});
+
+test('a pulse more than one render quantum late still interrupts playback', () => {
+  const engine = new MetronomeRenderer(48000, 0, samples, defaults);
+  assert.throws(() => engine.render(new Float32Array(128), 129 / 48000), /timeline was interrupted/);
+});
+
 test('an actual audio-clock discontinuity cannot replay missed clicks in a burst', () => {
   const engine = new MetronomeRenderer(48000, 0, samples, defaults);
   engine.render(new Float32Array(128), 0);

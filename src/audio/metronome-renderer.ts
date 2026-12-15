@@ -25,9 +25,11 @@ export class MetronomeRenderer {
   }
 
   render(output: Float32Array, start: number) {
-    // A discontinuous audio clock must never turn missed beats into a burst.
-    // Throwing in process reports processorerror to the controller for an explicit restart.
-    if (this.timeline.time < start - 1 / this.rate) throw Error('Metronome audio timeline was interrupted.');
+    // A browser can skip a render quantum. Play a slightly late pulse on
+    // the first available sample without moving the next beat. Cap recovery
+    // well below the shortest subdivision so missed clicks never bunch up.
+    const grace = Math.min(128 / this.rate, 0.004);
+    if (start > this.timeline.time + grace) throw Error('Metronome audio timeline was interrupted.');
     for (let frame = 0; frame < output.length; frame++) {
       const now = start + frame / this.rate;
       if (this.timeline.time <= now + 0.5 / this.rate) {
