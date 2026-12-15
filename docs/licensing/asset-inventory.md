@@ -169,13 +169,13 @@ As part of the Rhythm Craft C2 Foreman's Workshop redesign, the maintainer direc
 
 ## Ollie, selectable practice buddy
 
-Justin requested both families for Ollie, his friend Chris's brown tabby. Justin supplied private reference photos, selected the Classic and Storybook concepts and requested editable artwork. OpenAI image generation produced the concept studies. Codex authored the SVG paths and motion bindings with the existing buddy assets as style and rig references. The green eyes, striped tail, forehead markings, extended paw and box pose draw on those references. No photographic pixels or embedded raster images are included.
+Justin requested both families for Ollie, his friend Chris's brown tabby. Justin confirmed that Chris supplied the private photos specifically for use as references for Ollie’s tUno artwork. Justin selected the Classic and Storybook concepts and requested editable artwork. OpenAI image generation produced the concept studies. Codex authored the SVG paths and motion bindings with the existing buddy assets as style and rig references. The green eyes, striped tail, forehead markings, extended paw and box pose draw on those references. No photographic pixels or embedded raster images are included.
 
 - Classic sources in `src/official/assets/yard-pack/` include ollie-beg, ollie-rest, ollie-box and ollie-play.
 - Storybook sources in `src/official/assets/character/` include ollie-welcome, ollie-expectant, ollie-rest, ollie-box and ollie-play. These SVGs are editable masters. Keep the eye groups, muzzle, jaw, paw, ears and tail IDs intact. The Storybook reward point is (-21, 31) in head space.
 - Box and play are spare expressions. The selectable buddy uses existing roles and the community edition retains its neutral replacements.
 
-Confirm rights to publish the resulting likeness and artwork under the project terms before release. Reference photo authorship and permission have not been verified. Keep photos and studies private. No change to the existing licensing grant.
+Permission to use the photos as visual references is confirmed. Keep the photos and concept studies private. The existing artwork license remains unchanged.
 
 ### Anatomy review · 2026-12-15
 
