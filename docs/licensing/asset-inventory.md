@@ -180,3 +180,5 @@ Confirm rights to publish the resulting likeness and artwork under the project t
 ### Anatomy review · 2026-12-15
 
 At the maintainer’s request, Codex adapted the supplied Ollie v4 horizontal wag to tuck the curled tip behind the torso during the side change. Codex also rounded the eye patch inside the existing [Moderato Mutt badge](../../src/official/assets/tempo-dogs/mutt.svg) to preserve a two-ear silhouette. No additional reference material was used. The existing provenance and permissions above still apply.
+
+After the maintainer identified a second mouth in Ollie’s happy pose, Codex revised the Storybook expectant and play vectors. The open mouth now meets the base of the nose and replaces the closed smile. The existing catch target and Classic artwork are unchanged. No new sources or permission changes.

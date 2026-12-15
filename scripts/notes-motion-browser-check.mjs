@@ -166,6 +166,15 @@ async function exercise(theme) {
     jaw:node.querySelector('.buddy-jaw').getAttribute('transform'),
     gaze:[...node.querySelectorAll('.buddy-gaze')].map(eye=>eye.getAttribute('transform')),
   }));
+  const checkOllieMouth = async open => {
+    const visible = await dog.evaluate(node => {
+      const face = node.querySelector('.buddy-face');
+      const quiet = face.querySelector('[id$="-quiet"]');
+      const bite = face.querySelector('.buddy-bite, .pack-bark-jaw');
+      return [quiet,bite].map(layer=>getComputedStyle(layer).display!=='none');
+    });
+    assert.deepEqual(visible,[!open,open],theme+' Ollie shows exactly one mouth');
+  };
   const percyArm = () => dog.evaluate(node => {
     const arm = node.querySelector('.buddy-body').querySelector('[id$="-expectant-leg-left"], [id$="-raised-far-foreleg"]');
     const collar = node.querySelector('.buddy-body').querySelector('[id$="-expectant-collar"], [id$="-equipment"]');
@@ -186,6 +195,7 @@ async function exercise(theme) {
     await tick(230);
     await atMouth();
     const catching = await expression();
+    if (buddy==='Ollie') await checkOllieMouth(true);
     const raised = buddy==='Percy' && await percyArm();
     assert.notEqual(catching.jaw,tracking.jaw);
     for (const [index,eye] of catching.gaze.entries()) assert.notEqual(eye,tracking.gaze[index]);
@@ -193,6 +203,15 @@ async function exercise(theme) {
     assert.equal(await dog.getAttribute('data-pose'),'happy');
     await tick(500);
     const recovered = await expression();
+    if (buddy==='Ollie') {
+      await checkOllieMouth(true); // Happy between treats
+      await press('Pause');
+      await tick(650);
+      await checkOllieMouth(false);
+      await press('Resume');
+      await tick(450);
+      await checkOllieMouth(true);
+    }
     if (raised) {
       const lowered = await percyArm();
       assert.ok(raised.outside && lowered.outside,'Percy’s far shoulder stays outside the collar');

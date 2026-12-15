@@ -73,15 +73,17 @@ function catchJaw(id:Friend, flat:boolean, part:ReturnType<typeof drawing>['part
     // Both pieces have an authored horizontal offset. Keep it during the catch.
     const chin = part('mouth');
     chin.classList.add('buddy-jaw');
-    const inside = group('buddy-bite');
-    inside.innerHTML = '<path fill="#602033" d="M-18 -6Q0 3 18 -6Q12 16 0 16Q-12 16 -18 -6Z"/><path fill="#ea9385" d="M-10 10Q0 5 10 10Q0 20 -10 10Z"/>';
-    muzzle.before(inside);
-    const [x,y] = lips.Ollie;
+    const quiet = part('quiet'), inside = part('open');
+    inside.classList.add('buddy-bite');
+    const [x] = lips.Ollie;
     return (opening:number, smile:number) => {
       const open = Math.max(opening,smile*.48);
       chin.setAttribute('transform',`translate(${x} ${10*open})`);
       muzzle.setAttribute('transform',`translate(${x} ${-5*open})`);
-      inside.setAttribute('transform',`translate(${x} ${y}) scale(1 ${open})`);
+      // Both expressions share the base of the nose in muzzle coordinates.
+      quiet.style.display = open > 0 ? 'none' : '';
+      inside.style.display = open > 0 ? 'inline' : 'none';
+      inside.setAttribute('transform',`translate(0 27) scale(1 ${open}) translate(0 -27)`);
     };
   }
   const lower = part('mouth');
