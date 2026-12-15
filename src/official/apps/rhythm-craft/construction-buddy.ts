@@ -256,7 +256,7 @@ const STORYBOOK_SPECS: Record<Buddy, StorybookSpec> = {
     // Upright ears: place hard hat before #daisy-welcome-ears so her tall golden ears
     // emerge naturally around the hard hat crown without being chopped or buried.
     hatBeforeEars: true,
-    hatTransform: 'translate(1 -42) rotate(4) scale(0.45 0.40)',
+    hatTransform: 'translate(1 -48) rotate(4) scale(0.45 0.40)',
     toolTransform: 'translate(6 49) rotate(6) scale(0.42)',
     viewBox: '-2 74 568 574',
     headPivot: '0 57',

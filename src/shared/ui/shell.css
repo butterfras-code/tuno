@@ -1,5 +1,7 @@
 /* Center on the viewport even when the score or game has a narrow max-width. */
 :root {
+  /* Measure the available inline size after page zoom, including CSS zoom. */
+  container-type:inline-size;
   --shell-alpha:60%;
   --shell-floor:55%;
   --shell-ink:#142f23;
@@ -35,7 +37,7 @@
 .shell-bar {
   display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   align-items:center; gap:var(--shell-gap); position:relative;
-  box-sizing:border-box; width:94vw; margin-inline:calc(50% - 47vw);
+  box-sizing:border-box; width:94cqw; margin-inline:calc(50% - 47cqw);
   padding-block:clamp(4px,calc(5dvh - 29px),13px);
   color:var(--color-ink); font:850 16px/1.2 var(--font-heading);
 }
@@ -138,7 +140,7 @@ html body .shell-bar :is(a,button,summary):focus-visible,html body footer.suite-
   }
 }
 @media(max-width:700px) {
-  .shell-bar { width:calc(100vw - 16px); margin-inline:calc(50% - 50vw + 8px); padding-block:5px; column-gap:2px }
+  .shell-bar { width:calc(100cqw - 16px); margin-inline:calc(50% - 50cqw + 8px); padding-block:5px; column-gap:2px }
   html body .shell-bar :is(.shell-menu,.shell-class,.shell-actions > button,.shell-actions > .control-row > button,.suite-menu > summary) {
     font-size:13px; padding:4px 7px;
   }

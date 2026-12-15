@@ -180,7 +180,7 @@ try {
   await page.reload();
   await first.click();
   assert.equal(await first.getAttribute('data-state'), 'cleared');
-  await page.getByRole('link', { name: '← ' + brand.arcade }).click();
+  await page.getByRole('link', { name: 'Back to ' + brand.arcade }).click();
   await page.getByRole('button', { name: 'End run' }).click();
   await page.getByRole('link', { name: 'Play ' + brand.sweeper }).waitFor();
   assert.deepEqual(errors, []);

@@ -29,7 +29,8 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   }
   .staff-panel > .staff { min-height: 0; min-width: 0; width: 100%; height: 100%; max-height: none; }
   .practice-play > .feedback { grid-area: feedback; min-height: 0; margin: 0; align-self: center; }
-  &:not([data-compact],[data-short],[data-hand]) .practice-play > .feedback { min-height: 44px; }
+  /* Keep the staff still when the accidental reminder appears. */
+  &:not([data-fold],[data-hand]) .practice-play > .feedback { min-height: 44px; }
   .practice-play > .control-row { grid-area: actions; align-self: center; justify-content: center; gap: 4px; }
   .practice-play > .control-row .control { min-height: 44px; padding: 4px 10px; }
   .control-row, .counts, .practice-play-header { justify-content: center; text-align: center; }

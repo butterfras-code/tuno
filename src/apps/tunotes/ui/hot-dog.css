@@ -169,6 +169,7 @@
 .relay-handoff h2 { margin: 0; font-size: clamp(1.75rem, 4vw, 3rem); overflow-wrap: anywhere; max-width: 100%; }
 .relay-handoff p { margin: 0; }
 .relay-handoff .control-row { justify-content: center; }
+.relay-handoff .control-row .control { min-height: 50px; }
 
 /* Active relay dedicates the available content viewport to music and input. */
 body:has(.relay-play:not([hidden])) .app-header { margin:0 }
@@ -200,9 +201,6 @@ body:has(.relay-play:not([hidden])) .app-header > .activity-share { display:none
   .relay-play .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
   .relay-play .answer { min-width: 0; grid-column: var(--answer-compact-column) !important; }
   .relay-play .input-workspace { margin-block: 0; }
-}
-@media (max-height: 600px) {
-  .relay-play .relay-staff .staff { height: 6rem; }
 }
 @media (max-height: 480px) and (min-width: 650px) {
   .relay-play .arcade-fingering-stimulus { display: block; }
@@ -241,13 +239,29 @@ body:has(.relay-play:not([hidden])) .app-header > .activity-share { display:none
 }
 
 /* Leave room for the shared navigation above the active relay. */
-@media (max-height:610px) {
+@media (max-height:780px) {
   .relay .relay-play { padding-block:2px; gap:2px }
   .relay-play .relay-players h2 { font-size:22px }
   .relay-play .relay-stage .uno { max-width:90px }
+  .relay-play .relay-staff .staff { height: 6rem; }
 }
 @media (min-width:650px) and (max-height:480px) {
   .relay-play .relay-bar { float:right; position:static; gap:6px }
-  .relay-play .relay-players { min-height:48px; margin-right:8px; border:0; padding:0 }
+  .relay-play .relay-players { min-height:32px; margin-right:8px; border:0; padding:0 }
   .relay-play .arcade-fingering-layout { clear:both }
+  .relay-play .input-workspace, .relay-play .interaction-body { padding-block:2px }
+}
+
+@media (max-height:610px) {
+  #home:has(.relay-play:not([hidden])) > .suite-footer { margin-top:0 }
+  .relay-play .relay-stats, .relay-play .relay-feedback { margin:0 }
+  .relay-play .tempo-badge img { width:32px; height:32px }
+  .relay-play .relay-bar { font-size:14px; gap:4px }
+  .relay-play .tempo-badge { gap:4px }
+}
+@media (max-height:580px) and (max-width:600px) {
+  .relay-play .input-workspace, .relay-play .interaction-body { padding-block:3px }
+  .relay-play .tempo-badge img { display:none }
+  .relay-play .relay-players { padding:0; font-size:14px }
+  .relay-play .relay-players h2 { font-size:18px }
 }

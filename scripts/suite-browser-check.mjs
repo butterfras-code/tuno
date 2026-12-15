@@ -216,10 +216,8 @@ try {
   assert.equal(await craftWelcomeArt.getAttribute('src'), craftArtwork, 'Rhythm Craft reuses its card image');
   await page.getByRole('button', { name: 'Start building', exact: true }).click();
   await page.getByRole('button', { name: 'Next puzzle', exact: true }).waitFor();
-  const craftForemanArt = page.locator('.rc-hud .arcade-artwork');
-  assert.ok(await craftForemanArt.isVisible(), 'Rhythm Craft shows Uno on workspace');
-  assert.equal(await craftForemanArt.getAttribute('src'), craftArtwork, 'Rhythm Craft reuses its card image');
-  await craftForemanArt.evaluate(image => image.decode());
+  const craftForemanArt = page.locator('.rc-hud .rc-foreman-art .rc-buddy-svg');
+  assert.ok(await craftForemanArt.isVisible(), 'Rhythm Craft shows the animated foreman on the workspace');
   await page.goBack();
   await games.getByRole('link', { name: 'Play Mutt Merge' }).click();
   await page.getByRole('heading', { name: 'Mutt Merge', exact: true }).waitFor();

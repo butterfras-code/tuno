@@ -22,14 +22,20 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
   const header = home.querySelector<HTMLElement>('.notes-workspace-header')!;
   const footer = home.querySelector<HTMLElement>('footer')!;
   const tools = button('Tools', () => {
-    const open = home.toggleAttribute('data-tools');
-    tools.setAttribute('aria-expanded',String(open));
-    if (open) (home.hasAttribute('data-fold')
+    if (home.hasAttribute('data-tools')) return closeTools();
+    home.setAttribute('data-tools','');
+    document.addEventListener('pointerdown',dismiss);
+    document.addEventListener('keydown',dismiss);
+    tools.setAttribute('aria-expanded','true');
+    (home.hasAttribute('data-fold')
       ? home.querySelector<HTMLElement>('.interaction-selector button') : footer.querySelector<HTMLElement>('button'))?.focus();
   });
   tools.classList.add('stand-tools');
   tools.setAttribute('aria-expanded','false');
   const closeTools = () => {
+    if (!home.hasAttribute('data-tools')) return;
+    document.removeEventListener('pointerdown',dismiss);
+    document.removeEventListener('keydown',dismiss);
     home.removeAttribute('data-tools'); tools.setAttribute('aria-expanded','false');
   };
   const selected = (event: Event) => {
@@ -45,8 +51,6 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
   if (dock) {
     header.append(tools,insets);
     home.addEventListener('click',selected);
-    document.addEventListener('pointerdown',dismiss);
-    document.addEventListener('keydown',dismiss);
   }
   const clear = () => {
     closeTools(); dock?.();
@@ -155,7 +159,6 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
   document.fonts.ready.then(schedule);
   schedule();
   return () => { disposed = true; cancelAnimationFrame(frame); resize.disconnect(); changes.disconnect(); window.removeEventListener('resize',schedule);
-    document.removeEventListener('pointerdown',dismiss); document.removeEventListener('keydown',dismiss);
     home.removeEventListener('click',selected);
     clear(); tools.remove(); insets.remove();
   };
