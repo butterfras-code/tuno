@@ -1,6 +1,6 @@
 import { community, companionNames } from '../brand/names.ts';
 
-export const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy'] as const;
+export const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'] as const;
 export type Buddy = typeof buddies[number];
 export const BUDDY_KEY = 'tuno.buddy.v1';
 export function resolveBuddy(value: unknown): Buddy {

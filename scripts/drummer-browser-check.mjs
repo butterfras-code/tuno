@@ -87,5 +87,7 @@ try {
   await check('classic');
   await check('sunny','Percy');
   await check('classic','Daisy');
+  await check('classic','Ollie');
+  await check('sunny','Ollie');
   await check('sunny','Trooper');
 } finally { await browser.close(); await host.close(); }

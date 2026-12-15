@@ -1,3 +1,5 @@
+import ollieStory from '../../assets/character/ollie-welcome.svg' with { type: 'text' };
+import ollieClassic from '../../assets/yard-pack/ollie-beg.svg' with { type: 'text' };
 import unoStory from '../../assets/character/uno-welcome.svg' with { type: 'text' };
 import percyStory from '../../assets/character/percy-welcome.svg' with { type: 'text' };
 import trooperStory from '../../assets/character/trooper-welcome.svg' with { type: 'text' };
@@ -150,6 +152,7 @@ function grippedLowerJawStory(buddy: Buddy): string {
         <path fill="#382224" d="M-27 36 Q2 52 30 36 Q2 43 -27 36 Z"/>
       </g>`;
   }
+  if (buddy === 'Ollie') return '<path class="rcb-grip-jaw" fill="#ffe1b9" stroke="#40221c" stroke-width="2" d="M-17 25Q0 56 17 25Z"/>';
   // Daisy: delicate golden-cream chin
   return `
     <g class="rcb-grip-jaw">
@@ -181,6 +184,7 @@ function grippedLowerJawClassic(buddy: Buddy): string {
         <path d="M-16 18 Q-1 26 16 17 Q0 22 -16 18 Z" fill="#edd3b3"/>
       </g>`;
   }
+  if (buddy === 'Ollie') return '<path class="rcb-grip-jaw" fill="#ffe1b9" stroke="#40221c" stroke-width="2" d="M-20 12Q-4 40 12 12Z"/>';
   // Daisy: delicate golden chin
   return `
     <g class="rcb-grip-jaw">
@@ -246,6 +250,15 @@ const STORYBOOK_SPECS: Record<Buddy, StorybookSpec> = {
     headPivot: '0 57',
     sparkleCoords: [52, 54, 544, 56],
   },
+  Ollie: {
+    raw: ollieStory,
+    headId: 'ollie-welcome-head', earsId: 'ollie-welcome-ears', eyesId: 'ollie-welcome-eyes',
+    mouthId: 'ollie-welcome-mouth', muzzleId: 'ollie-welcome-muzzle',
+    hatBeforeEars: false,
+    hatTransform: 'translate(0 -45) rotate(-4) scale(0.46 0.4)',
+    toolTransform: 'translate(-21 32) rotate(-5) scale(.38)',
+    viewBox: '-92 28 628 636', headPivot: '10 47', sparkleCoords: [14,134,467,139],
+  },
   Daisy: {
     raw: daisyStory,
     headId: 'daisy-welcome-head',
@@ -294,6 +307,12 @@ const CLASSIC_PACK_SPECS: Record<Exclude<Buddy, 'Uno'>, ClassicPackSpec> = {
     toolTransform: 'translate(-3 16) scale(-1 1) rotate(6) scale(0.37)',
     viewBox: '50 -14 230 218',
     sparkleCoords: [78, 16, 250, 22],
+  },
+  Ollie: {
+    raw: ollieClassic, jawId: 'quiet', hatBeforeNearEar: false,
+    hatTransform: 'translate(0 -41) rotate(-10) scale(.43 .36)',
+    toolTransform: 'translate(-4 18) scale(-1 1) rotate(5) scale(.39)',
+    viewBox: '48 -24 246 244', sparkleCoords: [72,22,254,22],
   },
   Daisy: {
     raw: daisyClassic,
@@ -486,9 +505,16 @@ export function renderConstructionBuddy(
   const muzzle = svg.querySelector(`#${prefix}_muzzle`);
   const quietJaw = svg.querySelector(`#${prefix}_${spec.jawId}`);
 
+  if (buddy === 'Ollie' && portrait) portrait.setAttribute('transform', 'translate(144 86) rotate(-10)');
   if (head) head.classList.add('rcb-head');
-  if (farEye) farEye.classList.add('rcb-eyes');
-  if (nearEye) nearEye.classList.add('rcb-eyes');
+  for (const eye of [farEye, nearEye]) {
+    if (!eye) continue;
+    // Blink inside the eye so CSS animation preserves its authored placement.
+    const lid = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+    lid.classList.add('rcb-eyes');
+    lid.append(...Array.from(eye.childNodes));
+    eye.append(lid);
+  }
 
   // Attach tool INSIDE #muzzle, right after the gripped lower jaw and BEFORE the upper muzzle/lips
   if (quietJaw) {
