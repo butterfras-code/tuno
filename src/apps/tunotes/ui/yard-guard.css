@@ -865,10 +865,6 @@ body:has(#home.yard-guard-playing) .theme-garland {
     padding: clamp(8px, 1vw, 16px);
   }
 
-  .yard-play-grid {
-    min-height: calc(100dvh - 7rem);
-  }
-
   .yard-reading {
     display: flex;
     flex-direction: column;
@@ -945,4 +941,38 @@ body:has(#home.yard-guard-playing) .theme-garland {
   .yard-guard-view:has(.yard-play:not([hidden])) { margin-block-start: 2px; }
   .yard-play { padding-block: 4px; }
   .yard-play .answer-scroll { padding-block: 3px; }
+}
+
+@media (min-width: 961px) {
+  /* The real header, footer and safe area take their natural share first. */
+  #home.yard-guard-playing {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  .yard-guard-playing .yard-guard-view {
+    width: 100%;
+    display: grid;
+    flex: 1;
+  }
+}
+
+@media (min-width: 961px) and (max-height: 760px) {
+  .yard-setup { padding-block: .5rem; }
+  .yard-setup .preset-overview .preset-preview { margin-top: .35rem; }
+  .yard-setup .activity-setup-toolbar { margin-block-end: .35rem; padding-bottom: .35rem; }
+  .yard-setup .preset-summary { margin-block: .25rem; }
+  .yard-setup .arcade-instructions { margin-bottom: .35rem; }
+  .yard-setup .yard-setup-options { margin-top: .35rem; }
+  .yard-guard-playing .yard-reading { gap: .25rem; }
+}
+
+/* Reclaim wrapper padding before reducing space for the staff or answers. */
+@media (min-width: 961px) and (max-height: 760px),
+       (min-width: 601px) and (max-width: 960px) and (min-height: 501px) and (max-height: 900px) {
+  .yard-guard-playing .yard-play-grid { gap: 4px; }
+  .yard-guard-playing .yard-guard-view { margin-block: 3px; }
+  .yard-guard-playing .yard-play { padding-block: 4px; }
+  .yard-guard-playing .yard-queue-panel { padding-block: 3px; }
+  .yard-play :is(.input-workspace, .interaction-body, .answer-input, .answer-scroll, .answer-key-hints) { padding-block: 0; }
 }
