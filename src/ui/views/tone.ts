@@ -14,7 +14,7 @@ import { subscribeTheme } from '../../shared/theme/state.ts';
 const pitchBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as const;
 import { LIMITS, toneHz, pitchReading } from '../../practice/state.ts';
 import type { PracticeStore } from '../../practice/state.ts';
-import { button, el, micStatusText, field, select, pitchText, responsiveLabel, row, view, volumePopover, selectorPopover } from '../components.ts';
+import { actionButton, button, el, micStatusText, field, select, pitchText, responsiveLabel, row, view, volumePopover, selectorPopover } from '../components.ts';
 
 export function createTone(store: PracticeStore, audio: AudioController) {
   const node = view('tone', 'Reference tone');
@@ -60,7 +60,7 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   const volume = el('input');
   Object.assign(volume, { type: 'range', min: '0', max: '100', step: '1' });
   volume.addEventListener('input', () => store.dispatch({ type: 'tone-volume', value: Number(volume.value) }));
-  const play = button('Play tone', audio.toggleTone, true);
+  const play = actionButton('transport', 'Play tone', audio.toggleTone);
   play.classList.add('tone-play');
   const desktopVolume = volumePopover('Tone volume', volume);
   desktopVolume.node.classList.remove('mobile-only');
@@ -73,7 +73,7 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   soundField.className = 'tone-sound-field';
   sound.title = 'Sine: pure tone. Triangle: gentle overtones. Rich: stronger overtones for low notes. Sweet: rounded clarinet/sax-like reeds. Clear: bright oboe/trumpet-like overtones.';
   const controls = row(play, sustain, desktopVolume.node, soundField);
-  controls.classList.add('tone-controls');
+  controls.classList.add('tone-controls', 'ui-controls');
   const notes = selectorPopover('Choose note', Array.from({ length: 73 }, (_, index) => ({ value: 24 + index, label: noteName(24 + index) })), value => { store.dispatch({ type: 'tone-note', value: Number(value) }); void audio.playTone(); });
   notes.popup.classList.add('tone-note-popup');
   const notePicker = notes.trigger;

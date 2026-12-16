@@ -70,6 +70,17 @@ async function calibration(page, url) {
   await page.getByRole('button', { name: 'Perform', exact: true }).click();
   const trigger = page.getByRole('button', { name: 'Calibrate', exact: true });
   const dialog = page.locator('.timing-dialog[open]');
+  // Focus returns before the queued close handler cancels calibration. Let that
+  // handler finish before reopening the dialog for the next independent case.
+  async function dismiss(key) {
+    await dialog.evaluate(el => {
+      window.timingDialogClosed = false;
+      el.addEventListener('close', () => { window.timingDialogClosed = true; }, { once: true });
+    });
+    await page.keyboard.press(key);
+    await page.waitForFunction(() => window.timingDialogClosed);
+    assert(await trigger.evaluate(el => el === document.activeElement));
+  }
   await trigger.press('Enter');
   await dialog.waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -83,8 +94,7 @@ async function calibration(page, url) {
     await checkDialog(dialog);
     if (target !== close) await page.keyboard.press('Tab');
   }
-  await page.keyboard.press('Enter');
-  assert(await trigger.evaluate(el => el === document.activeElement));
+  await dismiss('Enter');
   await trigger.press('Enter');
   await dialog.locator('select').selectOption('keyboard');
   await start.press('Enter');
@@ -94,7 +104,7 @@ async function calibration(page, url) {
   assert.equal(await pad.getAttribute('aria-pressed'), 'true');
   await checkDialog(dialog);
   await page.keyboard.up('Space');
-  await page.keyboard.press('Escape');
+  await dismiss('Escape');
   await trigger.press('Enter');
   for (const id of ['phone-landscape', 'narrow']) {
     await page.setViewportSize(viewportProfiles.find(p => p.id === id).viewport);
@@ -104,8 +114,7 @@ async function calibration(page, url) {
     assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
       el.getBoundingClientRect().height <= innerHeight && el.lastElementChild.getBoundingClientRect().bottom <= innerHeight));
   }
-  await page.keyboard.press('Escape');
-  assert(await trigger.evaluate(el => el === document.activeElement));
+  await dismiss('Escape');
   await trigger.tap();
   await checkbox.tap();
   assert(!await checkbox.isChecked());

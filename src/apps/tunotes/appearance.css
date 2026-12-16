@@ -88,15 +88,15 @@ body:has(>.landscape) .notes-home:has(>.notes-workspace):not(.is-playing) { padd
 .notes-home :is(.control-row,.notes-options,.session-results) > .control:not(:disabled),
 .notes-home .activity-setup-toolbar > button.control { box-shadow:0 2px var(--color-line) }
 .notes-home .control:active:not(:disabled),.range-picker-dialog button:active:not(:disabled) { translate:0 2px }
-.notes-home .start-split,.notes-home .activity-setup-toolbar > .control--primary,
+.notes-home .start-split { box-shadow:0 3px var(--color-cta-edge,#b57b29) }
 .notes-home .session-results .control--primary,.range-picker-dialog .visual-range-actions .control--primary {
   box-shadow:0 3px #b57b29
 }
-.notes-home .activity-setup-toolbar :is(.start-split-main,.control--primary),
+.notes-home .activity-setup-toolbar .control--primary,
 .notes-home .session-results .control--primary,.range-picker-dialog .visual-range-actions .control--primary {
   background:var(--cta); color:#253128; border-color:#ca8e31; font-weight:900
 }
-.notes-home .start-split-main:focus-visible { outline-color:#253128 }
+.notes-home .start-split-main:where(.control):focus-visible { outline-color:#253128 }
 .notes-home .preset-name,.notes-home .session-results h2,.range-picker-dialog h3 {
   font-family:Nunito,var(--font-heading); font-weight:1000; letter-spacing:-.025em
 }

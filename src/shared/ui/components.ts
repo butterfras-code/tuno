@@ -10,6 +10,13 @@ export function button(label: string, onClick?: () => void, primary = false): HT
   if (onClick) node.addEventListener('click', onClick);
   return node;
 }
+// Keep legacy paint off explicitly adopted actions. The containing group owns the palette.
+export function actionButton(role: 'transport' | 'cta' | 'primary', label: string, onClick: () => void) {
+  const node = button(label, onClick);
+  node.classList.replace('control', 'ui-control');
+  node.classList.add('control--' + role);
+  return node;
+}
 export function unavailableButton(label: string, descriptionId: string): HTMLButtonElement {
   const node = button(label);
   node.disabled = true;

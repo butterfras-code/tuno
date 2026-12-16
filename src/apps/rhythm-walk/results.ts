@@ -1,7 +1,7 @@
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import { buddyName, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { countingScore, correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
-import { el, button } from '../../shared/ui/components.ts';
+import { actionButton, el, button } from '../../shared/ui/components.ts';
 import type { Assessment } from './assessment.ts';
 import type { AttemptRecord } from './capture.ts';
 import { rewardPolicy, type TreatBagState } from './rewards.ts';
@@ -91,8 +91,9 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     message.append(el('strong','feedback-headline',headline));
     if (hint) message.append(el('span','feedback-location',hint));
     const action = first ? button(last ? 'Fix last count' : 'Fix next count', () => counting.navigate(first.id), true)
-      : !score || pending ? button(score ? 'Check Again' : 'Check counts', counting.check, true)
-      : button('Next exercise', counting.next, true);
+      : !score || pending ? actionButton('primary', score ? 'Check Again' : 'Check counts', counting.check)
+      : actionButton('primary', 'Next exercise', counting.next);
+    if (!first) item.classList.add('ui-controls');
     action.classList.add('feedback-action');
     if (score?.percent === 100 && !pending && !counting.nextIssue) action.setAttribute('aria-keyshortcuts', 'Enter');
     if (score && !pending && !first && counting.nextIssue) {

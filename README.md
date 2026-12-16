@@ -68,7 +68,8 @@ See [responsive design standards](docs/responsive-design.md) for classroom, Chro
 
 ## UI structure
 
-- `src/tokens.css`: global Figma colors, typography, spacing, and radii; `src/styles.css` defines shared controls and responsive layouts.
+- `src/tokens.css`: global colors, typography, spacing and radii. Keep responsive layout in each application.
+- [Shared controls](docs/architecture/control-baselines.md) are the default for new actions. Use `actionButton` with an explicit role, scope the palette to its group and capture existing controls before migrating them. See the [B2 comparison sheet](docs/architecture/control-adoption-b2.png).
 - `src/practice/state.ts`: one application-owned store, typed actions, validation limits, tool/meter definitions, and derived pitch/frequency values. Views do not own duplicate practice state.
 - `src/ui/components.ts`: shared semantic DOM controls, labels, artwork, and pitch formatting. `src/ui/app.ts` owns the header, focus navigation, tool strip, and settings dialog. The shared suite footer and information dialogs live in `src/shared/ui/app-footer.ts` and `src/shared/ui/information.ts`.
 - `src/ui/views/`: focused presentations mounted once and updated in place. Editing a control preserves DOM focus; switching views preserves session values.

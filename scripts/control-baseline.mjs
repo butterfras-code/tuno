@@ -80,6 +80,9 @@ async function capture(browser, origin, profile, theme, save) {
       await page.goto(origin + route + '?theme=' + theme);
       await page.waitForFunction(() => document.querySelector('#offline-status')?.textContent === 'Offline ready');
       if (name === 'calibration') {
+        await page.locator('.write-actions > button').first().waitFor();
+        await ready(page);
+        await save(page, key + 'counts', 'button, select');
         // Settle the score and pad before the browser composites the modal backdrop.
         await ready(page);
         await page.getByRole('button', { name: 'Perform', exact: true }).click();

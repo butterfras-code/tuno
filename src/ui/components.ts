@@ -13,7 +13,7 @@ import { onUnmount } from '../shared/ui/unmount.ts';
 const volumeBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as const;
 const unoArt = { classic: classicUno, default: unoAsset, wonderland: wonderlandUnoAsset } as const;
 
-export { el, button, unavailableButton, row, field, select, numberInput } from '../shared/ui/components.ts';
+export { el, button, actionButton, unavailableButton, row, field, select, numberInput } from '../shared/ui/components.ts';
 import { el, button } from '../shared/ui/components.ts';
 export function uno(className = ''): HTMLImageElement {
   const image = el('img', `uno ${className}`);

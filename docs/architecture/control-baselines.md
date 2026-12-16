@@ -1,11 +1,11 @@
 # Shared controls and visual baselines
 
-The [tuner microphone](../../src/ui/views/tuner.ts) is the first production consumer of [controls.css](../../src/shared/ui/controls.css). Tune, Tone and UnoMet load one bundle. Only the main microphone opts in. The lower strip, Wake, settings and other tools still use local styles. The [development specimen](../../scripts/controls/specimen.ts) shows factory markup with shared styles, a diagnostic palette and plain markup. Its actions are illustrative.
+The [tuner microphone](../../src/ui/views/tuner.ts) is the first production consumer of [controls.css](../../src/shared/ui/controls.css). Tune, Tone and UnoMet load one bundle. The three main audio transports now opt in. The lower strip, Wake and settings still use local styles. See [B2 production actions](#b2-production-actions) for the tuNotes and Uno234 rollout. The [development specimen](../../scripts/controls/specimen.ts) shows factory markup with shared styles, a diagnostic palette and plain markup. Its actions are illustrative.
 
 ## Migrate one control
 
 1. Identify the action, its accessible name and every state. Inspect the winning rules in each theme, including responsive selectors and any consumers of class names in JS and tests. Add the **unmodified** consumer to the [capture scenarios](../../scripts/control-baseline.mjs) and prove its reference repeats before editing production styles.
-2. Choose the role below. Import controls.css once in the application's stylesheet after tokens and fonts, as in [the practice entry](../../src/styles.css). Keep CSS imports out of shared factories. Add only newly reviewed emitted files to the [deployment allowlist](../../scripts/controls/deployment.mjs). Check sibling routes in the same bundle.
+2. Choose the role below. Import controls.css once at the application entry, as in [the practice entry](../../src/styles.css). Keep CSS imports out of shared factories. Add only newly reviewed emitted files to the [deployment allowlist](../../scripts/controls/deployment.mjs). Check sibling routes in the same bundle.
 3. Add `.ui-controls` to the smallest containing group for inherited tokens. It styles no descendants by itself. Opt in individual elements with `.ui-control`, `.ui-row` or `.ui-field`. Portaled content needs its own token scope. Preserve native semantics and listeners from [the factories](../../src/shared/ui/components.ts).
 4. Retire conflicting local paint and obsolete selectors. Keep layout constraints where they serve the task. Test the result before opting in a sibling. Never add an ID selector to beat the old cascade.
 
@@ -35,6 +35,36 @@ The shared sheet owns type, minimum size, border, radius, elevation, hover, phys
 
 **B1 visual review** against `a33299f`. The glyph now follows the label, correcting dark-on-dark active artwork. Under uses on-teal (#15252a) for the active label in both editions. The shared 3px focus offset replaces 4px and Classic's 2px. Classic retains its theme ring color. The hidden mobile label no longer needs the old row's 12px font. The measured geometry, CTA fill and edge, hover border and 2px press travel are unchanged. Do not apply a transport role to all highlighted buttons. Preserve the lower tools and simultaneous audio. Keep musical notation and gameplay feedback independent.
 
+## B2 production actions
+
+Use [`actionButton(role, label, onClick)`](../../src/shared/ui/components.ts) for new actions in an opted-in entry. It delegates to the native button factory and replaces the legacy marker. Pass the role explicitly. Scope `.ui-controls` to the containing group, then attach any layout hook and update accessible state in the view. Keep existing controls on the old factory until their interactions and reference images have been reviewed.
+
+```ts
+const play = actionButton('transport', 'Play tone', audio.toggleTone);
+play.classList.add('tone-play');
+const controls = row(play, sustain, desktopVolume.node, soundField);
+controls.classList.add('tone-controls', 'ui-controls');
+```
+
+The [worksheet stylesheet](../../src/worksheets/style.css) imports local layout rules from **both** music apps. Load the recipe in the [tuNotes](../../src/apps/tunotes/main.ts) and [Uno234](../../src/apps/rhythm-walk/main.ts) entries. Use local class names in reused layout sheets. Only `app.css` and `app.js` under `tune/`, `notes/` and `rhythm/` may ship shared markers. A new filename or route needs a deployment test.
+
+| Action | Shared role and local constraints |
+| --- | --- |
+| Tone and UnoMet | Transport, like the microphone. The main buttons change label and pressed state with playback. Preserve Tone’s 56px row and UnoMet’s full-width 44px phone target. The lower tools remain independent. |
+| Start Practice, Continue, Start Challenge | CTA on the main half only. The wrapper owns the continuous edge. The inset focus ring uses the label color so the clipped seam stays visible. Keep the Input button, its currentColor icon, live indicator and popover separate. Other games use the same split builder. |
+| Preview Start Practice and multiplayer Start round | CTA. Keep the skip hint, matching preview position and roster grid. In-round Ready, dialog confirmation and result actions retain their existing roles. |
+| Next Exercise and Check / Check Again | CTA. Retain the 900 weight for the measured widths beside Erase. Classic supplies its own ink and gold edge through scoped variables. Keep the responsive dock and the count editor’s focus handling. |
+| Counting feedback Check counts, Check Again and Next exercise | Primary. Use accent and on-accent even in Classic. Correction links, performance retries and secondary results actions are independent. |
+
+### Visual review against 560bc05
+
+[Compare the four themes at Chromebook and phone sizes](control-adoption-b2.png). The sheet pairs real Chromium captures from the official build. Button-only crops end at the border box, so exterior shadows are visible only in the surrounding page crops.
+
+- UnoMet starts gold with a 3px edge. Both active transports use on-teal instead of surface, including the dark label in Under the Shed. Tone at rest is unchanged.
+- Session starts use the shared 700 weight. Preview and Start round gain the gold edge. Feedback actions use 700 and the accent border, replacing Classic’s competing gold treatment. The main Counts controls keep their resting appearance.
+- Non-transport actions underline on hover-capable pointers and show an inset press. Transports keep the accent hover border and 2px travel. Keyboard focus uses the shared ring except at the split seam. Disabled opacity is 0.6.
+- The full-screen comparison covered seven profiles in official Chromium and Chromebook and phone in the other three edition/engine combinations. Of 832 images, 728 matched exactly. The 52 tuNotes changes stayed within the Start label and the 52 UnoMet changes within the transport and its edge. All measured button bounds and overflow matched. Both runs repeated with zero pixel changes. An additional 56 official Chromium crops cover preview, Challenge, multiplayer, feedback, Check Again and both Stop states.
+
 ## Run a comparison
 
 Use the pinned Node version and repository Playwright browsers. Stop any dev server before building. From the root, choose fresh directories outside the checkout.
@@ -48,20 +78,23 @@ node scripts/control-baseline.mjs --reference "$out/base" --output "$out/repeat"
 # After changing and rebuilding the candidate
 node scripts/control-baseline.mjs --reference "$out/base" --output "$out/candidate"
 node scripts/tuner-control-browser-check.mjs
+node scripts/action-control-browser-check.mjs
+node scripts/calibration-sweeper-browser-check.mjs
 ```
 
 - Run separate pairs with `TUNO_BROWSER=firefox` and with `npm run build:community`. Never rebuild during capture. For a smoke test append `--profiles chromebook` to both capture commands. The default [profiles](../../scripts/viewport-profiles.mjs) cover all four primary sizes plus narrow, phone-landscape and tablet. Fold sizes remain provisional.
-- Each edition and engine gives **420 images** across seven profiles and four themes. Each combination covers Home, tuNotes setup, Uno234 Perform → Calibrate, tone, metronome, five tuner states (idle, keyboard focus, hover, down and permission pending) and five full-page specimen states (default, focus, hover, down and selected). The pending promise avoids real permission prompts and moving audio levels. Touch profiles use a synthetic pointer.
-- Open the generated `specimen.html` locally to switch themes. The host checks deployed files before adding the specimen in memory. Only the approved entry may contain shared markers. Specimen text and [probe colors](../../scripts/controls/probe.css) are checked even there. Inspect `manifest.json` for build identity, computed styles, dimensions and overflow. Keep the diff or exact source for dirty builds.
+- Each edition and engine gives **448 images** across seven profiles and four themes. Each combination covers Home, tuNotes setup, Uno234 Counts, Perform → Calibrate, tone, metronome, five tuner states (idle, keyboard focus, hover, down and permission pending) and five full-page specimen states (default, focus, hover, down and selected). The pending promise avoids real permission prompts and moving audio levels. Touch profiles use a synthetic pointer.
+- Open the generated `specimen.html` locally to switch themes. The host checks deployed files before adding the specimen in memory. Only approved files may contain shared markers. Specimen text and [probe colors](../../scripts/controls/probe.css) are checked even there. Inspect `manifest.json` for build identity, computed styles, dimensions and overflow. Keep the diff or exact source for dirty builds.
 - Use the same OS, browser revision, fonts, locale, date, seed, scale and motion preference. Each profile/theme starts fresh. Capture waits for offline preparation, content, fonts, images and layout. **Zero changed pixels** is the comparison threshold. Different encodings are decoded and compared per RGBA pixel. A one-pixel self-test runs every time. Size changes fail. Equal-size changes produce a before image and pink diff. The command exits nonzero even for planned differences.
 - For an intentional change, list each affected state, compare changed pixels to the relevant glyph, label or focus bounds, and verify geometry and overflow separately. Inspect the surrounding shell and unchanged captures. Record the reason and run a separate candidate repeat. Preserve the old reference until review. Never mask a control or loosen the threshold.
+- [The action check](../../scripts/action-control-browser-check.mjs) exercises real keyboard and emulated touch activation, hover, press, focus, synthetic disabling, split input and the counting correction loop. It verifies both resting and active palette pairs on the mounted controls.
 - [The tuner check](../../scripts/tuner-control-browser-check.mjs) uses real Tab and Space, simulated permission outcomes, a synthetic 440 Hz stream and independent lower transports. It injects the test palette at runtime. [Pair checks](../../scripts/controls/measure.mjs) require matching foreground and background tokens and at least 4.5 to 1 for opaque enabled text. They cannot establish real hardware, physical touch, translucent artwork or notation readability. Run relevant audio, [responsive](../responsive-design.md) and [edition](branding.md) checks too.
 
 ## Calibration and Yard Sweeper contrast
 
 [Before and after, desktop, Chromebook and phone](calibration-sweeper.png) · [Chromium and Firefox regression check](../../scripts/calibration-sweeper-browser-check.mjs)
 
-The calibration differences from [#193](https://github.com/butterfras-code/tuno/pull/193) at `560bc05` are intentional. Only the 28 open-dialog captures changed in the official Chromium matrix. The dialog bounds and overflow stayed the same. All 392 other images and the 420-image candidate repeat matched exactly. Keep the zero-pixel threshold.
+The calibration differences from [#193](https://github.com/butterfras-code/tuno/pull/193) at `560bc05` are intentional. In the original 420-image official Chromium matrix, only the 28 open-dialog captures changed. The current harness adds 28 Counts captures. The dialog bounds and overflow stayed the same. All 392 other images and the 420-image candidate repeat matched exactly. Keep the zero-pixel threshold.
 
 The original `--color-paper` was undefined, so the dialog painted white behind theme ink. The official Under the Shed landscape overrides the root surface and muted colors on the body. The dialog now uses the inherited `--color-surface` with `--color-ink` and `--color-muted`. The score keeps its own music paper. Action borders use the accent, and disabled controls replace half-opacity paint with muted text and a dashed border.
 

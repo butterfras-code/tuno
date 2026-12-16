@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { THEMES } from '../src/shared/theme/registry.ts';
+import { chromium, firefox } from './test-browsers.mjs';
+import { primaryViewports } from './viewport-profiles.mjs';
+import { hostBuild } from './test-host.mjs';
+import { notesMode } from './notes-setup-helpers.mjs';
+import { checkPairs } from './controls/measure.mjs';
+import { checkControlDeployment } from './controls/deployment.mjs';
+import { captureFailure } from './verification-screenshots.mjs';
+
+const probe = await readFile(new URL('controls/probe.css', import.meta.url), 'utf8');
+const host = await hostBuild();
+const browser = await ({ chromium, firefox })[process.env.TUNO_BROWSER || 'chromium'].launch();
+
+async function exercise(page, theme, touch) {
+  const open = async route => {
+    await page.goto(new URL('/' + route + '/?theme=' + theme, host.url).href);
+    await page.locator('html[data-theme=' + theme + ']').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+  };
+  const activate = node => touch ? node.tap() : node.press('Space');
+  async function inspect(selector, role, active = false) {
+    const node = page.locator(selector + ':visible');
+    await node.waitFor();
+    assert(await node.evaluate((el, role) => el.matches('button.ui-control.control--' + role + ':not(.control)'), role), selector);
+    const pair = role === 'primary' ? 'accent' : active ? 'teal' : 'cta';
+    const check = async () => {
+      const pairs = await page.evaluate(checkPairs, [[selector, pair]]);
+      assert(pairs.length && pairs.every(p => p.paired && p.ratio >= 4.5), JSON.stringify({ selector, pairs }));
+    };
+    await page.mouse.move(0, 0);
+    await check();
+    const style = await page.addStyleTag({ content: probe.replace('#probe', '.ui-controls:has(' + selector + ')') });
+    await check();
+    assert.equal(await node.evaluate(el => getComputedStyle(el).backgroundColor), {
+      accent: 'rgb(0, 76, 82)', teal: 'rgb(50, 51, 116)', cta: 'rgb(69, 17, 120)',
+    }[pair]);
+    if (pair === 'cta') {
+      const [line, shadow] = await node.evaluate(el => {
+        const split = el.closest('.start-split');
+        return [getComputedStyle(el).borderTopColor, getComputedStyle(split ?? el).boxShadow];
+      });
+      if (selector !== '.start-split-main') assert.equal(line, 'rgb(52, 16, 83)');
+      assert.equal(shadow, 'rgb(40, 6, 61) 0px 3px 0px 0px');
+    }
+    await style.evaluate(el => el.remove());
+    if (role === 'transport') {
+      assert.equal(await node.getAttribute('aria-pressed'), String(active));
+      assert.equal(await node.evaluate(el => getComputedStyle(el, '::before').content), 'none');
+    } else assert.equal(await node.getAttribute('aria-pressed'), null);
+    assert(await node.isEnabled());
+    await node.evaluate(el => { el.disabled = true; });
+    assert.equal(await node.evaluate(el => getComputedStyle(el).opacity), '0.6');
+    await node.evaluate(el => { el.disabled = false; });
+    await page.keyboard.press('Tab');
+    await node.focus();
+    assert(await node.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
+    if (!touch) {
+      const border = await node.evaluate(el => getComputedStyle(el).borderColor);
+      await node.hover();
+      assert(await node.evaluate((el, previous) => el.matches(':hover') && (previous
+        ? getComputedStyle(el).borderColor !== previous
+        : getComputedStyle(el).textDecorationLine === 'underline'), role === 'transport' ? border : null), selector);
+      await page.mouse.down();
+      assert(await node.evaluate((el, transport) => el.matches(':active') && (transport
+        ? getComputedStyle(el).translate === '0px 2px'
+        : getComputedStyle(el).boxShadow.includes('inset')), role === 'transport'), selector);
+      // Release away from the button. Only the keyboard or touch should activate it.
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+    }
+    return node;
+  }
+  for (const [route, selector, start, stop] of [
+    ['tone', '.tone-play', 'Play tone', 'Stop tone'],
+    ['tempo', '.metronome-play', 'Start metronome', 'Stop metronome'],
+  ]) {
+    await open(route);
+    const play = await inspect(selector, 'transport');
+    const named = name => play.and(page.getByRole('button', { name, exact: true })).waitFor();
+    await named(start);
+    await activate(play);
+    await named(stop);
+    await inspect(selector, 'transport', true);
+    await activate(play);
+    await named(start);
+    assert.equal(await play.getAttribute('aria-pressed'), 'false');
+  }
+  await open('notes');
+  const start = await inspect('.start-split-main', 'cta');
+  const toggle = page.locator('.start-split-toggle:visible');
+  const a = await start.boundingBox(), b = await toggle.boundingBox();
+  assert(Math.abs(a.x + a.width - b.x) < .01);
+  assert.equal(a.height, b.height);
+  assert(await start.evaluate(el => {
+    const css = getComputedStyle(el);
+    return css.outlineOffset === '-3px' && css.outlineColor === css.color && css.boxShadow === 'none';
+  }));
+  assert(await toggle.evaluate(el => !el.matches('.ui-control') && el.getAttribute('aria-haspopup') === 'dialog'));
+  await activate(toggle);
+  await page.locator('.start-split-toggle[aria-expanded=true]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.start-split-toggle[aria-expanded=false]:visible').waitFor();
+  await activate(start);
+  await inspect('.preview-start', 'cta');
+  await page.locator('.preview-back').click();
+  await notesMode(page, 'Challenge');
+  await inspect('.start-split-main', 'cta');
+  await notesMode(page, 'Multi Player');
+  await inspect('.multiplayer-start', 'cta');
+
+  await open('rhythm');
+  const next = await inspect('.exercise-next', 'cta');
+  await activate(next);
+  await page.getByRole('button', { name: 'Feedback', exact: true }).click();
+  const feedback = await inspect('.feedback-action', 'primary');
+  await activate(feedback);
+  await page.getByRole('button', { name: /Fix .*count/ }).click();
+  const again = await inspect('.count-check', 'cta');
+  assert.equal(await again.innerText(), 'Check Again');
+  await activate(again);
+  await page.getByRole('button', { name: /Fix .*count/ }).waitFor();
+  await activate(next);
+  assert.equal(await (await inspect('.count-check', 'cta')).innerText(), 'Check');
+}
+
+try {
+  checkControlDeployment(host.files);
+  for (const { id, viewport, hasTouch } of primaryViewports.filter(p => ['chromebook', 'phone'].includes(p.id))) {
+    for (const theme of THEMES) {
+      const page = await browser.newPage({ viewport, hasTouch, reducedMotion: 'reduce' });
+      page.setDefaultTimeout(6000);
+      await exercise(page, theme.id, hasTouch);
+      console.log(id, theme.id, 'action controls passed');
+      await page.close();
+    }
+  }
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
+} finally {
+  await browser.close();
+  await host.close();
+}

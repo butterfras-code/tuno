@@ -18,9 +18,9 @@ main.rhythm-app {
   padding: 12px 16px;
 }
 .rhythm-app .control:hover:not(:disabled) { background: var(--color-tint); border-color: var(--color-accent); }
-.rhythm-app .control--primary,
+.rhythm-app :where(.control).control--primary,
 .rhythm-app .control[aria-pressed="true"] { background: var(--color-accent); color: var(--color-surface); }
-.rhythm-app .control--primary:hover:not(:disabled),
+.rhythm-app :where(.control).control--primary:hover:not(:disabled),
 .rhythm-app .control[aria-pressed="true"]:hover:not(:disabled) { background: var(--color-accent); }
 .rhythm-app .control:focus-visible { outline-color: var(--color-accent); }
 .rhythm-app .passage { border-radius: var(--radius-surface); }
@@ -643,7 +643,7 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 .level-configuration > .level-customize { grid-column: 2; grid-row: 1; padding-inline: 12px; }
 .level-configuration > #pending-level { grid-column: 1 / -1; grid-row: 2; }
 .level-configuration > .setup-actions { grid-column: -2; grid-row: 1; margin: 0; align-items: stretch; }
-.rhythm-app .level-configuration .control { width: 100%; min-height: 48px; margin: 0; padding: 10px; justify-content: center; text-align: center; }
+.rhythm-app .level-configuration :is(.control, .exercise-next) { width: 100%; min-height: 48px; margin: 0; padding: 10px; justify-content: center; text-align: center; }
 .rhythm-app .level-configuration .rhythm-preset-trigger { color: var(--color-accent); border-color: var(--color-accent); }
 .customize-icon { display: none; width: 20px; height: 20px; }
 @media (max-width: 1100px) {
@@ -949,7 +949,6 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
 /* Keep the action row in place so a second tap cannot hit Check or Submit. */
 .count-ready { font-weight: 700; }
 .count-ready ~ * { visibility: hidden; }
-.write-actions .control--primary:focus,
 .class-student-actions .control--primary:focus {
   outline: 3px solid var(--color-teal);
   outline-offset: 3px;
@@ -988,7 +987,7 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
     gap: 10px;
     margin-block: 0;
   }
-  .rhythm-app :is(.plan-token-palette, .plan-unit-controls, .write-actions, .class-student-actions) button.control {
+  .rhythm-app :is(.plan-token-palette, .plan-unit-controls, .write-actions, .class-student-actions) button:is(.control, .count-check) {
     min-width: clamp(56px, 4.5vw, 68px);
     min-height: clamp(52px, 6vh, 60px);
     padding-inline: 16px;

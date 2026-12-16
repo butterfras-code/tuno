@@ -34,8 +34,12 @@ html[data-theme=classic] {
   & #app .practice-view .tempo-nudges button.control { background:var(--color-tint) }
   & #app .tempo-input { color:var(--color-ink) }
   & #app .practice-navigation .tool-icon { filter:brightness(.42) }
-  & #app .practice-view button.control.metronome-play:not([aria-pressed=true]),
-  & #editor button.control.control--primary:not([aria-pressed=true]), & #editor .feedback-action {
+  & :where(.setup-actions,.write-actions) {
+    --color-on-cta:var(--color-ink);
+    --color-cta-line:var(--classic-gold-edge);
+    --color-cta-edge:var(--classic-gold-edge);
+  }
+  & #editor button.control.control--primary:not([aria-pressed=true]), & #editor .feedback-action:where(.control) {
     background:var(--cta); border:1px solid var(--classic-gold-edge); box-shadow:0 3px var(--classic-gold-edge);
     color:var(--color-ink); font-weight:900;
   }

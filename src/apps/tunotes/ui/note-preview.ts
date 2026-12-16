@@ -1,5 +1,5 @@
 import { previewPitches } from '../engine/preview.ts';
-import { el } from '../../../shared/ui/components.ts';
+import { actionButton, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
 import { spelling } from '../domain/notation.ts';
 import { clefForPitch } from '../domain/presets.ts';
@@ -63,15 +63,15 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
   const cancel = () => { clearTimeout(timer); nextStep = undefined; flight?.cancel(); flight = undefined; };
   const dispose = () => { if (disposed) return; disposed = true; cancel(); media.removeEventListener('change',replay); dog.dispose(); };
   const enter = (skipped: boolean) => { if (disposed) return; const exposure = { shown: true, skipped, completed }; dispose(); begin(exposure); };
-  const start = button('',() => enter(introducing));
-  start.classList.add('control--primary','preview-start');
+  const start = actionButton('cta', '', () => enter(introducing));
+  start.classList.add('preview-start');
   start.setAttribute('aria-label','Start Practice');
   const skipHint = el('span','preview-skip-hint','(Skip Intro)');
   skipHint.setAttribute('aria-hidden','true');
   start.append(el('span','','Start Practice'),skipHint);
   const again = button('Replay',() => replay());
   const actions = el('div','control-row preview-actions'); actions.append(navigation,again); actions.hidden = true;
-  const controls = el('div','activity-setup-toolbar preview-toolbar');
+  const controls = el('div','activity-setup-toolbar preview-toolbar ui-controls');
   if (onBack) {
     const back = button('',() => { if (disposed) return; dispose(); onBack(); });
     back.classList.add('preview-back');

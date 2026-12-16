@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// Tune, Tone and UnoMet share this one entry. Admit exact emitted files only.
-const adopters = new Set(['tune/app.css', 'tune/app.js']);
+// Tune, Tone and UnoMet share the tune entry. Admit exact emitted files only.
+const adopters = new Set(['tune/app.css', 'tune/app.js', 'notes/app.css', 'notes/app.js', 'rhythm/app.css', 'rhythm/app.js']);
 const specimen = /control-specimen|Contrast test palette|Factory markup without component styles|#probe\b|#(?:451178|ffefd0|341053|28063d)\b/i;
 
 // Match declarations too, even if a probe is copied under a new selector.
