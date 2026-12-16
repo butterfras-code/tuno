@@ -3,7 +3,7 @@ import type { AudioInfo } from '../../shared/audio/attacks/capture.ts';
 import { evaluate } from '../../shared/audio/attacks/matching.ts';
 import { similarityThreshold } from '../../shared/audio/attacks/signal.ts';
 import type { Observed } from '../../shared/audio/attacks/signal.ts';
-import { button, el } from '../../shared/ui/components.ts';
+import type { AttemptRecord, Capture as RhythmCapture, InputEvent } from './capture.ts';
 import type { Plan } from './timing.ts';
 
 const windowMs = 180;
@@ -25,11 +25,30 @@ export function microphoneReview(plan: Plan, candidates: Observed[]) {
   return { expected, detected, raw, clickLike };
 }
 
-export function createMicSession(plan: Plan, bpm: number, metronome: boolean, sensitivity: number, ui: {
+export type MicEvidence = ReturnType<typeof microphoneReview> & {
+  candidates: Observed[];
+  settings: { processing: boolean; intervalMs: number; sensitivity: number };
+  audio: AudioInfo;
+  windowMs: number;
+  units: string;
+};
+
+// Feed every eligible onset to Tap, including unmatched sounds. The lab's
+// fixed-window comparison is diagnostic only. Times share the score origin.
+export function microphoneAttempt(capture: RhythmCapture, evidence: MicEvidence): AttemptRecord {
+  const record = capture.advance(capture.plan.captureEnd)!;
+  const events = evidence.detected.map(({ time }): InputEvent => ({
+    source: 'microphone', action: 'down', accepted: true, time, timestampMs: time * 1000,
+    region: time < 0 ? 'count-in' : time < record.plan.duration ? 'exercise' : 'tail',
+  }));
+  return { ...record, events, microphone: evidence, endedAt: endTime(record.plan) };
+}
+
+export function createMicSession(plan: Plan, metronome: boolean, sensitivity: number, ui: {
   follow: (clock: () => number, duration: number) => void;
   tick: (time: number, count: number, peak: number) => void;
   strike: () => void;
-  finish: (message: string, details?: HTMLElement) => void;
+  finish: (message: string, details?: MicEvidence) => void;
 }) {
   const capture = new Capture();
   // Keep the gap below a sixteenth at fast tempi.
@@ -44,36 +63,16 @@ export function createMicSession(plan: Plan, bpm: number, metronome: boolean, se
     stopped = true;
     capture.stop();
   }
-  function finish(message: string, details?: HTMLElement) {
+  function finish(message: string, details?: MicEvidence) {
     if (stopped) return;
     stop();
     ui.finish(message, details);
   }
   function complete(audio: AudioInfo) {
-    const { expected, detected, raw, clickLike } = microphoneReview(plan, candidates);
-    const details = el('details', 'mic-details');
-    details.append(el('summary', '', 'Review detected claps'));
-    if (clickLike) details.append(el('p', '', `${clickLike} sound(s) resemble the click. Try turning off Metronome or using headphones.`));
-    details.append(el('p', '', 'Times include device delay. The mic can miss quiet claps or pick up other sounds. No grade or hold check.'));
-    const list = el('ol');
-    raw.beats.forEach((hit, i) => {
-      const first = plan.notes[i]!.sources[0]!;
-      const label = hit ? `${Math.round(hit.errorMs)} ms` : 'No matching sound';
-      list.append(el('li', '', `Bar ${first.measure + 1}, symbol ${first.event + 1} · ${label}`));
+    finish('Mic off · Timing includes device delay.', {
+      ...microphoneReview(plan, candidates), candidates, settings, audio, windowMs,
+      units: 'Seconds from the first beat, signed raw timing errors in ms. Positive means late.',
     });
-    details.append(list);
-    const download = button('Download mic evidence', () => {
-      const data = { bpm, metronome, windowMs, settings, audio, plan, candidates, expected, detected, raw, clickLike,
-        units: 'Seconds from the first beat, signed timing errors in ms. Positive means late.' };
-      const link = el('a');
-      link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-      link.download = 'rhythm-mic-beta.json';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    });
-    details.append(download);
-    const warning = clickLike ? ' Possible metronome bleed. Try turning off Metronome.' : '';
-    finish(`Mic Beta · ${raw.matched} of ${raw.expected} attacks matched · ${raw.extra} extra sounds.${warning}`, details);
   }
   async function begin() {
     try {

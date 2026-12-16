@@ -17,6 +17,7 @@ function assess(deltas: number[], input: InputKind, method: TimingOffset['method
 /** Estimate only from completed, sufficiently dense, consistent and unambiguous patterns. */
 export function estimateOffset(record: AttemptRecord): OffsetResult {
   const fail = (reason: string): OffsetResult => ({ ok: false, reason });
+  if (record.microphone) return fail('Microphone timing is separate from pad calibration.');
   if (record.status !== 'completed') return fail('Complete an exercise before estimating timing.');
   const downs = record.events.filter(e => e.accepted && e.action === 'down' && e.region !== 'outside' && e.time >= -.4);
   if (new Set(downs.map(e => inputKind(e.source))).size !== 1) return fail('Use one input method, then calibrate it.');

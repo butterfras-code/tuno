@@ -994,9 +994,6 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
 .play-style-segmented:has(.mic-choice) { grid-template-columns:auto auto auto }
 .mic-beta { font-size:.8em; margin-left:4px; color:var(--color-teal); font-weight:800 }
 .mic-message { margin:8px 0 0; font-size:14px; font-weight:650 }
-.mic-details { margin-top:8px }
-.mic-details summary { cursor:pointer; font-weight:700 }
-.mic-details ol { font-variant-numeric:tabular-nums }
 .mic-sensitivity:not([hidden]) { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:700; min-width:0 }
 .mic-sensitivity input { min-width:0; width:110px; accent-color:var(--color-teal) }
 .mic-level { width:40%; max-width:170px; height:12px }

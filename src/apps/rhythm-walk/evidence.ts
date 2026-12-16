@@ -12,6 +12,11 @@ export function capturedHolds(record: AttemptRecord, timingOffset: TimingOffset 
   let active: Hold | undefined;
   record.events.forEach((e, eventIndex) => {
     if (!e.accepted || e.region === 'outside') return;
+    // A clap is a point, with no sustained input across a rest or pad correction.
+    if (e.source === 'microphone') {
+      holds.push({ down: e.time, up: e.time, eventIndex, countIn: e.time < -record.policy.attackWindow, correction: 0 });
+      return;
+    }
     const correction = timingOffset?.input === inputKind(e.source) ? timingOffset.seconds : 0;
     const time = e.time - correction;
     if (e.action === 'down') {

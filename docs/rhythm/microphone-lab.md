@@ -6,7 +6,9 @@ Open `/labs/mic/` directly on a Pages preview or beta deployment. Locally use No
 
 In solo [Uno234](http://127.0.0.1:5173/rhythm/) choose **Perform → Mic Beta → Start mic**. Only Start mic requests access. Clap each new attack after the count-in. Ties continue through the next symbol without another clap. Turn off **Metronome** to hear only the count-in. The sensitivity slider adjusts the detection threshold for the next run.
 
-The beta uses the current score, tempo and meter, with a separate local review below the pad. A match is an observed sound within ±180 ms. It can include speaker bleed. Timing includes device delay and the pad calibration does not apply. The mic can miss quiet or closely spaced claps. Review raw evidence before inferring a playing error. The optional JSON contains timings and track settings without recordings or device identifiers. There are no mic grades, rewards, saved input preferences or class submissions. The direct diagnostic lab remains available for calibration and comparisons.
+A completed run opens **Feedback**. Detected claps use the same attack, rest, tempo and steadiness assessment, timeline and rewards as Tap. No hold or release is graded. **Try again** starts a new mic attempt. Stop, interruption and permission denial produce no score. Mic selection stays local to the page and is unavailable in Class Mode.
+
+**Perform → Timing evidence → Download mic evidence** includes the Tap assessment alongside the lab's raw ±180 ms comparison, candidate timestamps and track settings. All eligible onsets enter assessment, including extras. The raw comparison never determines the score. Mic event timestamps are relative to the first beat. They include device delay and neither use nor update pad calibration. A warning identifies possible click pickup, but the score can still reflect the metronome. Repeat with the metronome off or headphones. The mic can miss quiet or closely spaced claps. Review evidence before inferring a playing error. The separate diagnostic lab remains ungraded.
 
 ## Clap a written exercise
 

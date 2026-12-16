@@ -14,7 +14,7 @@ import type { AttemptRecord } from './capture.ts';
 import { evaluateAttempt } from './evaluation.ts';
 import { planPassage } from './timing.ts';
 import type { Plan } from './timing.ts';
-import { createMicSession } from './microphone.ts';
+import { createMicSession, microphoneAttempt } from './microphone.ts';
 import { Transport } from './transport.ts';
 
 export function createPerformance(options: { microphone?: boolean; strike?: () => void; completed?: () => void; follow: (clock: (() => number) | null, duration: number) => void; treatBag: HTMLElement; countingFeedback?: () => CountingFeedbackContext; exercise: () => Exercise; preferences: Preferences; changed: () => void; busy: (active: boolean) => void; decorate: (record: AttemptRecord | null) => void; next: () => void; nextIssue: () => string | null }) {
@@ -106,8 +106,9 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
   const stop = button('Stop', () => cancel('Stopped by learner')); stop.classList.add('pad-stop'); stop.disabled = true;
   const download = button('Download timing evidence', () => {
     if (!result) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ ...result, assessment: assessAttempt(result) }, null, 2)], { type: 'application/json' }));
-    const link = el('a'); link.href = url; link.download = `rhythm-walk-${result.exercise.id}.json`; link.click(); URL.revokeObjectURL(url);
+    const { microphone, ...attempt } = result;
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ ...attempt, ...microphone, assessment: assessAttempt(result) }, null, 2)], { type: 'application/json' }));
+    const link = el('a'); link.href = url; link.download = microphone ? 'rhythm-mic-beta.json' : `rhythm-walk-${result.exercise.id}.json`; link.click(); URL.revokeObjectURL(url);
   }); download.hidden = true;
   const actions = el('div', 'pad-tools'); actions.append(stop);
   // Keep the long event list collapsed under Perform, separate from the summary.
@@ -150,7 +151,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     pad.setAttribute('aria-label', enabled ? 'Start microphone' : 'Performance pad');
     reset();
   }
-  function endMic(message: string, details?: HTMLElement) {
+  function endMic(message: string) {
     if (!mic) return;
     options.follow(null, 0);
     mic.stop(); mic = undefined;
@@ -159,19 +160,16 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     status.textContent = 'Mic off';
     lock(false);
     micMessage.textContent = message;
-    if (details) review.replaceChildren(details);
   }
-  function beginMic() {
-    const measures = options.exercise().score.measures;
-    const bpm = tempo.valueAsNumber;
-    const plan = planPassage(measures, bpm, undefined, sourcePolicy(measures[0]!).pulse);
-    review.replaceChildren();
-    renderCountIn(plan);
+  function beginMic(capture: Capture) {
+    const { plan } = capture;
+    result = null; review.replaceChildren(); download.hidden = true;
+    options.decorate(null);
     lock(true);
     pad.disabled = true;
     micMessage.textContent = 'Requesting microphone access…';
     stop.focus({ preventScroll: true });
-    mic = createMicSession(plan, bpm, metronome.checked, sensitivity.valueAsNumber, {
+    mic = createMicSession(plan, capture.metronome, sensitivity.valueAsNumber, {
       follow: (clock, duration) => {
         micMessage.textContent = 'Mic on · Clap each attack after the count-in. Stay quiet on rests.';
         options.follow(clock, duration);
@@ -183,7 +181,10 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
         level.value = Math.min(1, Math.sqrt(peak * 3));
       },
       strike: () => options.strike?.(),
-      finish: endMic,
+      finish(message, evidence) {
+        endMic(message);
+        if (evidence) finish(microphoneAttempt(capture, evidence));
+      },
     });
     void mic.begin();
   }
@@ -224,12 +225,14 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
   async function begin() {
     if (transport || starting || mic) return;
     if (!tempo.reportValidity()) return;
-    if (micMode) return beginMic();
     // Snapshot before awaiting audio activation, even though controls are locked.
-    const capture = new Capture(options.exercise(), tempo.valueAsNumber, metronome.checked, undefined, timing.current(), options.preferences.playStyle);
+    const capture = new Capture(options.exercise(), tempo.valueAsNumber, metronome.checked, undefined,
+      micMode ? undefined : timing.current(), micMode ? 'tap' : options.preferences.playStyle);
     treatBag.begin(); renderFeedback();
     results?.panel.remove(); results = null; surface.hidden = false;
     renderCountIn(capture.plan);
+    actions.append(sensitivityLabel);
+    if (micMode) return beginMic(capture);
     const token = ++generation; pending = capture;
     starting = true; startCancelled = false; lock(true); status.textContent = 'Ready — activating audio';
     try {
@@ -253,16 +256,18 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
   function offset(value: number | null) { return value === null ? 'no release observed' : Math.abs(value) < .0005 ? 'on time (0 ms)' : `${Math.round(Math.abs(value) * 1000)} ms ${value < 0 ? 'early' : 'late'}`; }
   function finish(record: AttemptRecord) {
     options.follow(null, 0);
-    const correction = record.timingOffset ?? timing.consider(record);
+    const correction = record.microphone ? undefined : record.timingOffset ?? timing.consider(record);
     if (correction) record = { ...record, timingOffset: correction };
     clearCountIn(); pulse.hidden = true;
     result = record; transport = null; pointer = null; lock(false); pulse.classList.remove('lit'); pad.setAttribute('aria-pressed', 'false');
     download.hidden = false;
+    download.textContent = record.microphone ? 'Download mic evidence' : 'Download timing evidence';
     const assessment = assessAttempt(record);
     treatBag.finish(record, assessment); renderFeedback(record.status === 'interrupted');
     results?.panel.remove();
     results = createResults(record, () => { void begin(); }, options.next, options.nextIssue());
     surface.hidden = true; surface.after(results.panel);
+    if (record.microphone) results.panel.after(sensitivityLabel);
     // Focus a noninteractive heading. A finishing Space/pointer release cannot
     // trigger a result action, and hidden pad click synthesis cannot restart.
     if (!main.closest('[hidden]')) results.heading.focus({ preventScroll: true });
@@ -275,7 +280,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     status.textContent = 'Reviewing';
     if (record.timingOffset) evidence.append(el('p', '', `${Math.round(record.timingOffset.seconds * 1000)} ms timing offset subtracted for ${record.timingOffset.input === 'keyboard' ? 'keyboard' : 'touch / mouse'}. This fixed session correction changes neither spacing nor hold lengths. Other input methods remain uncorrected.`));
     const holdStyle = (record.playStyle ?? 'hold') === 'hold';
-    evidence.append(el('p', '', `${holdStyle ? 'Tap + Hold' : 'Tap'} · ${evaluation.evidenceAvailable ? `${evaluation.matches.length} matched attacks · ${evaluation.missing.length} missing · ${evaluation.extra.length} extra.` : 'Musical assessment unavailable; target-relative evidence below is ungraded.'} ${holdStyle ? 'Review attacks, duration and releases below.' : 'Review attacks below. Releases are not graded.'}`));
+    evidence.append(el('p', '', `${record.microphone ? 'Mic Beta' : holdStyle ? 'Tap + Hold' : 'Tap'} · ${evaluation.evidenceAvailable ? `${evaluation.matches.length} matched attacks · ${evaluation.missing.length} missing · ${evaluation.extra.length} extra.` : 'Musical assessment unavailable; target-relative evidence below is ungraded.'} ${holdStyle ? 'Review attacks, duration and releases below.' : 'Review attacks below. Releases are not graded.'}`));
     if (holdStyle) evidence.append(el('p', 'note', record.assessmentPolicy?.version !== 2 ? 'Legacy attempt: expected dashed end sections retain the saved target-time lift allowance. Hold feedback retains the original release policy.' : 'Expected bars show written duration at target tempo. Sustain is assessed from your own attack at the labeled assessment tempo. Lift between separate notes; hold through ties.'));
     if (holdStyle && record.holdPolicy?.version === 4) evidence.append(el('p', 'note', 'Sounds shorter than 400 ms at the assessment tempo are excluded from hold accuracy. In longer tied sounds, only the final written member is optional when shorter than 400 ms. Rest releases are still reviewed.'));
     const list = el('ol');
@@ -306,7 +311,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
       details.append(rawList); evidence.append(details);
     }
     options.completed?.();
-    if (record.events.some(e => e.region === 'count-in' && e.action === 'down' && e.accepted)) evidence.append(el('p', '', 'Count-in presses were retained separately. A hold across the start creates no exercise attack; release it before pressing again.'));
+    if (!record.microphone && record.events.some(e => e.region === 'count-in' && e.action === 'down' && e.accepted)) evidence.append(el('p', '', 'Count-in presses were retained separately. A hold across the start creates no exercise attack; release it before pressing again.'));
   }
   // Starting is a separate gesture: its release must never enter the capture.
   let startingKey = false;
@@ -398,7 +403,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     renderCountIn(plan);
     const count = plan.pulses.filter(p => p.countIn).length;
     instructions.textContent = micMode
-      ? `Choose Start mic. After ${count} clicks, clap once per attack. Tied notes need one clap. Keep rests quiet. Audio stays on this device. The beta gives ungraded feedback.`
+      ? `Choose Start mic. After ${count} clicks, clap once per attack. Tied notes need one clap. Keep rests quiet. Audio stays on this device. Mic Beta uses Tap feedback.`
       : `Tap the pad or press Space to start. You will hear ${count} clicks to help you get ready. Lift your finger (or release Space) before the rhythm begins, then play on the pad or with Space.`;
   }
   function cancel(reason: string) {
@@ -415,10 +420,11 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     cancel('Exercise changed');
     treatBag.clear(); delete options.treatBag.dataset.exerciseId; renderFeedback();
     result = null; results?.panel.remove(); results = null;
+    actions.append(sensitivityLabel);
     surface.hidden = false; review.replaceChildren(); download.hidden = true;
     padAction.textContent = micMode ? 'Start mic' : 'Tap to start';
     padHint.hidden = micMode;
-    micMessage.textContent = 'Clap after the count-in. Audio stays on this device. Beta feedback is ungraded.';
+    micMessage.textContent = 'Clap after the count-in. Audio stays on this device. Mic Beta uses Tap feedback.';
     status.textContent = 'Ready'; options.decorate(null); refreshExercise();
   }
   refreshExercise();

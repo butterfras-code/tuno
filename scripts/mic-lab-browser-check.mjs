@@ -138,12 +138,30 @@ try {
       await page.locator('.score-tempo input').fill('180');
       await page.getByRole('checkbox', { name: 'Metronome during exercise' }).check();
       await start.click();
-      await page.locator('.mic-details').waitFor();
-      assert.match(await page.innerText('.mic-message'), /8 of 8/);
-      await page.locator('.mic-details summary').click();
-      assert.match(await page.innerText('.mic-details'), /8 sound.*resemble/);
-      assert.equal(await page.locator('.feedback-snapshot').isVisible(), false);
-      await start.click();
+      await page.locator('#feedback-panel').waitFor();
+      assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended')));
+      assert.match(await page.innerText('#feedback-panel'), /Possible metronome bleed/);
+      assert.match(await page.innerText('.rhythm-grade'), /Rhythm accuracy/);
+      assert.equal(await page.locator('.timing-timeline').count(), 2);
+      for (const { id, viewport } of viewportProfiles) {
+        await page.setViewportSize(viewport);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id);
+        await page.screenshot({ path: `${out}/feedback-${engine.name()}-${id}.png`, fullPage: true });
+      }
+      await control('Perform').click();
+      await page.locator('.timing-evidence summary').click();
+      const saved = page.waitForEvent('download');
+      await control('Download mic evidence').click();
+      const evidence = JSON.parse(await readFile(await (await saved).path(), 'utf8'));
+      assert.equal(evidence.raw.matched, 8);
+      assert.equal(evidence.clickLike, 8);
+      assert.equal(evidence.assessment.matchedNotes, 8);
+      assert.equal(evidence.assessment.hold, null);
+      assert.equal(evidence.playStyle, 'tap');
+      assert.equal(evidence.timingOffset, undefined);
+      assert.ok(!JSON.stringify(evidence).includes('fixed-test-input'));
+      await control('Feedback').click();
+      await control('Try again').click();
       await page.waitForFunction(() => window.tracks.length === 2);
       await control('Stop').click();
       assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended')));
