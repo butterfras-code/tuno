@@ -1,6 +1,6 @@
 # Workspace fit review
 
-Compare the official edition at `560bc05` (#193) with this branch. Each sheet pairs the same state and viewport. A coral line marks the viewport edge on full-page captures that extend below it. Detail views crop around the affected controls. All rooms are local Wrangler test rooms with synthetic participants. Codes vary between runs.
+Compare the official edition at `d61ef55` (through #195, including #193 and #194) with this branch. Each sheet pairs the same state and viewport. A coral line marks the viewport edge on full-page captures that extend below it. Detail views crop around the affected controls. All rooms are local Wrangler test rooms with synthetic participants. Codes vary between runs.
 
 [Classroom and projector](classroom.jpg) · [Game setup and play](games.jpg) · [Practice and shell](practice.jpg) · [Short screens and Fold8](sizes.jpg)
 
@@ -37,6 +37,8 @@ Use the [responsive profiles](../../../scripts/viewport-profiles.mjs) plus 1440 
 
 Chromium checks also used 200% browser zoom (1366 × 650 became 683 × 325), 125% root text at 400 × 550, a 30 px emulated bottom safe area, touch, Tab, Enter, Escape, rotation and reduced motion. No page-wide horizontal overflow in the zoom and text probes on Home, Tune, UnoMet, Uno234 or the three game setups. No physical phone, foldable, musician or back-of-room projector review was performed.
 
-Both editions passed builds, release metadata, brand, PWA, viewport, teacher UX and workspace checks in Chromium. The official activity checks covered simultaneous audio, mic state, preset selection, notation and input visibility, game progression, buddy artwork, handoff, pause, re-entry and reconnect. Shared navigation and translucent controls retain the existing focus and theme checks. No music, identity, persistence, input or classroom protocol code changed.
+After #194 and #195 landed, both engines passed the 14-profile workspace check. The separate action-control and calibration/Sweeper checks also passed in Chromium. The verification plan includes all three checks in both engines (146 runs total).
 
-**Known test issue.** The community Rhythm Craft gameplay script expects the official buddy's head, eye, hat and tool SVG groups. Its geometry assertion also failed on an isolated community build of unchanged `560bc05`. The official check passes. Keep the assertion intact pending an edition-aware artwork test.
+Across the original pass and refresh, both editions passed builds, release metadata, brand, PWA, viewport, teacher UX and workspace checks in Chromium. The official activity checks covered simultaneous audio, mic state, preset selection, notation and input visibility, game progression, buddy artwork, handoff, pause, re-entry and reconnect. Shared navigation and translucent controls retain the existing focus and theme checks. No music, identity, persistence, input or classroom protocol code changed.
+
+**Known test issue.** The community Rhythm Craft gameplay script expects the official buddy's head, eye, hat and tool SVG groups. Its geometry assertion also failed on an isolated community build of unchanged `d61ef55`. The official check passes. Keep the assertion intact pending an edition-aware artwork test.
