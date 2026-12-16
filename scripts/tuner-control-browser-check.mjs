@@ -42,13 +42,16 @@ async function check(page, role) {
   }, png.toString('base64')), 'Missing microphone stroke or cutout for ' + role);
 }
 
-async function exercise(page, theme) {
+async function exercise(page, theme, hasTouch) {
   await page.goto(host.url + '?theme=' + theme);
   const mic = page.locator('.tuner-mic');
   await mic.waitFor();
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
-  assert.equal(await page.locator('.ui-control, .ui-field, .ui-row').count(), 1);
+  assert.equal(await page.locator('.ui-control, .ui-field, .ui-row').count(), 3);
+  for (const action of ['tuner-mic', 'tone-play', 'metronome-play']) {
+    assert.equal(await page.locator('.ui-control.control--transport.' + action).count(), 1);
+  }
   await check(page, 'cta');
   for (let i = 0; i < 20 && !await mic.evaluate(el => el.matches(':focus-visible')); i++) {
     await page.keyboard.press('Tab');
@@ -90,11 +93,12 @@ async function exercise(page, theme) {
   await page.waitForFunction(() => document.querySelector('.pitch-note').textContent === 'A4');
   await check(page, 'teal');
   // Phones expose the same live panels through lower tabs. Stay in Tune.
+  const activate = node => hasTouch ? node.tap() : node.click();
   async function toggle(tool, before, after) {
     const tab = page.locator('#tool-tab-' + tool);
-    if (await tab.isVisible()) await tab.click();
+    if (await tab.isVisible()) await activate(tab);
     const panel = page.locator('#tool-panel-' + tool);
-    await panel.getByRole('button', { name: before, exact: true }).click();
+    await activate(panel.getByRole('button', { name: before, exact: true }));
     await panel.getByRole('button', { name: after, exact: true }).waitFor();
     assert(await mic.isVisible());
   }
@@ -139,7 +143,7 @@ try {
     for (const theme of THEMES) {
       const page = await browser.newPage({ viewport, hasTouch, reducedMotion: 'reduce' });
       page.setDefaultTimeout(7000);
-      await exercise(page, theme.id);
+      await exercise(page, theme.id, hasTouch);
       console.log(id, theme.id, 'microphone states and palette passed');
       await page.close();
     }

@@ -10,7 +10,7 @@ import { resultMetric, scoreHint } from './results.ts';
 import headToHeadIcon from '../../../official/assets/uno-head-to-head.svg';
 import sideBySideIcon from '../../../official/assets/uno-side-by-side.svg';
 import passAndPlayIcon from '../../../official/assets/uno-pass-and-play.svg';
-import { el } from '../../../shared/ui/components.ts';
+import { actionButton, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
 import { defaultPreset, fingerprint, clefForPitch, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset } from '../domain/presets.ts';
@@ -91,7 +91,7 @@ export function multiplayerView(store: NotesStore) {
   roundSetup.append(rules.node);
   const setupError = el('p','feedback'); setupError.setAttribute('role','alert');
   const setupFullscreen = button('Enter fullscreen',toggleFullscreen); setupFullscreen.classList.add('multiplayer-setup-fullscreen');
-  const start = button('Start round',() => startRound(true)); start.classList.add('control--primary');
+  const start = actionButton('cta', 'Start round', () => startRound(true));
   start.setAttribute('aria-haspopup','dialog'); start.classList.add('multiplayer-start');
   const styleDialog = el('dialog','key-picker-dialog multiplayer-style-dialog');
   styleDialog.setAttribute('aria-labelledby','multiplayer-style-title');
@@ -153,6 +153,7 @@ export function multiplayerView(store: NotesStore) {
   const setupUtilities = el('div','multiplayer-setup-utilities'); setupUtilities.append(setupFullscreen);
   editor.prepend(setupUtilities);
   setupUI.node.append(roundSetup,setupError); setupUI.action(rosterSection); setupUI.action(start);
+  setupUI.node.classList.add('ui-controls');
   setup.append(setupUI.node);
 
   const round = el('section','multiplayer-round'); round.hidden = true;

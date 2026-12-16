@@ -39,6 +39,7 @@ export function checkPairs(roles = [
   for (const group of document.querySelectorAll('.ui-controls')) {
     for (const [selector, role] of roles) {
       const node = group.querySelector(selector);
+      if (!node) continue; // Production pages can mount several independent control groups.
       const css = getComputedStyle(node);
       const expected = document.createElement('span');
       expected.style.color = 'var(--color-on-' + role + ')';

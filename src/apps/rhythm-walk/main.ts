@@ -21,6 +21,7 @@ import type { RhythmScore } from '../../music/score.ts';
 import '../../tokens.css';
 import '../../shared/ui/fonts.css';
 import '../count-writing/styles.css';
+import '../../shared/ui/controls.css';
 import './styles.css';
 import './workspace.css';
 import { mountLandscape } from '../../official/site/landscape.ts';
@@ -28,7 +29,7 @@ import { createDrummer } from '../../official/shared/ui/drummer.ts';
 import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
 import './appearance.css';
-import { button, el, field, select } from '../../shared/ui/components.ts';
+import { actionButton, button, el, field, select } from '../../shared/ui/components.ts';
 import { createRhythmCraftView } from '../rhythm-craft/view.ts';
 import { Activity, presets as practiceFixtures, preferenceKey, fixtureAccess } from './activity.ts';
 import { createPerformance } from './performance.ts';
@@ -145,7 +146,7 @@ passage.append(passageScroll);
 const workspace = createWritingWorkspace(passage, passageScroll, passageStrip, () => currentMeasures);
 const help = createHelpPage();
 const summary = el('p', 'practice-status'); summary.setAttribute('role', 'status');
-const actions = el('div', 'actions write-actions');
+const actions = el('div', 'actions write-actions ui-controls');
 const writeResponse = el('section', 'write-response'); writeResponse.setAttribute('aria-label', 'Write Counts');
 const showCounts = el('input'); showCounts.type = 'checkbox'; showCounts.checked = preferences.showCounts;
 showCounts.setAttribute('aria-label', 'Show written counts during performance');
@@ -240,7 +241,8 @@ function refreshCounting() {
   check.textContent = activity.countingResult ? 'Check Again' : 'Check';
   performance.refreshFeedback();
 }
-const check = button('Check', evaluateAnswer, true);
+const check = actionButton('cta', 'Check', evaluateAnswer);
+check.classList.add('count-check');
 const activeEditor = () => editors.find(editor => editor.card.classList.contains('active-count-measure'));
 bindCountingAction(check, () => activeEditor()?.refocus());
 function newExercise() {
@@ -254,12 +256,13 @@ function newExercise() {
   if (customDialog.open) customDialog.close();
   practiceView.dataset.phase = 'input';
 }
-const next = button('Next Exercise', () => newExercise(), true);
+const next = actionButton('cta', 'Next Exercise', () => newExercise());
+next.classList.add('exercise-next');
 const erase = button('Erase', () => activeEditor()?.erase());
 const reset = button('Erase All', () => { activity.countingAnswer = initializeAnswer(activity.countingPlan); refreshCounting(); focusCounts(); });
 const eraseActions = el('div', 'count-erase-actions'); eraseActions.append(erase, reset);
 actions.append(check, eraseActions);
-const sharedActions = el('div', 'setup-actions'); sharedActions.append(next);
+const sharedActions = el('div', 'setup-actions ui-controls'); sharedActions.append(next);
 
 writeResponse.append(summary);
 help.performanceInstructions.append(performance.help);

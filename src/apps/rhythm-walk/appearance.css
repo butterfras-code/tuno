@@ -49,6 +49,8 @@ body:has(>.landscape) .rhythm-app { --honey-edge:#b57b29 }
   background:linear-gradient(155deg,var(--color-surface) 55%,color-mix(in srgb,var(--panel) 48%,var(--color-surface)))
 }
 #editor .control { font-weight:800 }
+/* Keep the measured Check width beside Erase and the same emphasis on Next. */
+.exercise-next,.count-check { font-weight:900 }
 #editor :is(.interaction-selector,.rhythm-preset-tabs,.pill-selector) {
   background:var(--panel); box-shadow:inset 0 0 0 1px var(--color-line)
 }
@@ -60,7 +62,7 @@ body:has(>.landscape) .rhythm-app { --honey-edge:#b57b29 }
 #editor .level-configuration :is(.rhythm-preset-trigger,.counting-style-trigger) {
   border:2px solid var(--color-accent); background:var(--sheet); box-shadow:0 2px var(--color-line)
 }
-#editor :is(.setup-actions,.write-actions,.rhythm-preset-footer,.counting-save) .control--primary,
+#editor :is(.rhythm-preset-footer,.counting-save) .control--primary,
 .rhythm-craft-shell .rc-app .rc-start-btn {
   background:var(--cta); color:#253128; border-color:#ca8e31; font-weight:900;
   box-shadow:0 3px var(--honey-edge,#b57b29)
@@ -137,7 +139,7 @@ html[data-theme=under] .rhythm-drummer {
     #editor[data-view=practice] .activity-surface { padding:6px 8px }
     #editor .exercise-overview-row { margin-bottom:4px }
     #editor .exercise-overview-row .level-configuration { padding-bottom:4px; border:0 }
-    #editor .level-configuration .control { padding-inline:4px }
+    #editor .level-configuration :is(.control,.exercise-next) { padding-inline:4px }
     #editor .rhythm-overview { height:40px; margin-bottom:2px }
     #editor .practice-workspace > .shared-interaction { margin-top:2px; padding:0; gap:4px }
     #editor .interaction-body { padding:5px }
@@ -150,10 +152,10 @@ html[data-theme=under] .rhythm-drummer {
     #editor .editing-counts :is(.palette-context,.palette-empty,.count-correction-context,.plan-token-palette) { flex-basis:100%; margin:0 }
     #editor .editing-counts .plan-unit-controls { margin:0 }
     #editor .editing-counts .count-erase-actions { margin:0 0 0 auto; gap:2px }
-    #editor .write-actions .control { min-height:48px; padding-inline:8px }
+    #editor .write-actions :is(.control,.count-check) { min-height:48px; padding-inline:8px }
     #editor .plan-unit-controls .unit-shortcut { display:none }
     #editor .passage .plan-answer { min-height:100px; padding-bottom:0 }
-    #editor .editing-counts .write-actions > .control { margin-inline:auto }
+    #editor .editing-counts .write-actions > .count-check { margin-inline:auto }
     #editor .editing-counts .count-erase-actions .control { font-size:13px; padding-inline:3px }
     #editor .rhythm-preset-trigger { font-size:14px }
     #editor .palette-context { line-height:1.25 }
@@ -166,7 +168,7 @@ html[data-theme=under] .rhythm-drummer {
     #editor .rhythm-overview { height:34px }
     #editor .performance-surface > .pad { min-height:84px; height:84px }
     #editor .plan-unit-controls button.control { padding-inline:4px }
-    #editor .editing-counts .write-actions > .control { padding-inline:5px }
+    #editor .editing-counts .write-actions > .count-check { padding-inline:5px }
     #editor .editing-counts .interaction-body { column-gap:3px }
   }
   @media (min-width:651px) and (max-width:980px) and (max-height:500px) {
@@ -355,7 +357,7 @@ g[data-counting-feedback=edited] { outline-color:var(--music-pending) }
   #editor .brand .rhythm-drummer { width:clamp(32px,11vw,55px) }
   #editor .practice-utilities { gap:4px }
   #editor .exercise-overview-row .level-configuration { grid-template-columns:1.12fr 1fr .93fr; gap:5px }
-  #editor .level-configuration .control { padding:4px 2px; font-size:clamp(13px,3.55vw,16px); line-height:1.16 }
+  #editor .level-configuration :is(.control,.exercise-next) { padding:4px 2px; font-size:clamp(13px,3.55vw,16px); line-height:1.16 }
   #editor .config-detail { font-size:11px }
   #editor .counting-style-trigger .config-detail { word-spacing:.08em }
   #editor .practice-dialog { padding:8px; max-height:calc(100dvh - 16px) }
@@ -372,7 +374,7 @@ g[data-counting-feedback=edited] { outline-color:var(--music-pending) }
   #editor .suite-header .area-link { padding-inline:3px; font-size:11px }
 }
 @media (min-width:651px) and (max-width:980px) and (max-height:500px) {
-  #editor .level-configuration .control { padding-block:2px; min-height:44px; font-size:14px }
+  #editor .level-configuration :is(.control,.exercise-next) { padding-block:2px; min-height:44px; font-size:14px }
   #editor .config-detail { font-size:12px }
   #editor .practice-workspace { --practice-note-scale:.67 }
 }

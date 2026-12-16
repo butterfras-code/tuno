@@ -19,7 +19,7 @@ import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
 import { fingerprint } from '../domain/presets.ts';
 import type { Context } from '../persistence/store.ts';
-import { el } from '../../../shared/ui/components.ts';
+import { actionButton, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import type { NotesStore } from '../persistence/store.ts';
@@ -449,10 +449,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (classHold) pauseClass();
   };
   const practiceLabel = () => continuing() ? 'Continue' : 'Start Practice';
-  const startButton = button(practiceLabel(), start);
+  const startButton = actionButton('cta', practiceLabel(), start);
   if (continuing()) setupUI.notesLabel('Change notes');
-  startButton.classList.add('control--primary');
   const startControl = startInputControl(startButton, answers);
+  startControl.node.classList.add('ui-controls');
   startControl.setDisabled(!selected());
   syncSetupInput();
   presetsUI.onChange(() => {

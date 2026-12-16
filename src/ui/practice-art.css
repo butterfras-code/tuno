@@ -25,7 +25,7 @@ html:not([data-theme=sunny]) #app .suite-header .tagline{color:#ffdc93}
 #app .practice-view .control:not(.beat-number):not(.stop-all-button){
  border-color:var(--color-line);box-shadow:0 2px var(--color-line);font-weight:800
 }
-#app .practice-view .control:is(.control--primary,.wake-uno-button):not([aria-pressed=true]){
+#app .practice-view .control.wake-uno-button:not([aria-pressed=true]){
  background:var(--cta);color:#253128;border-color:#ca8e31;box-shadow:0 3px #b57b29
 }
 #app .practice-view .wake-uno-button .control-icon{filter:brightness(.25)}
@@ -139,7 +139,7 @@ html[data-theme=under] #app :is(.pitch-dog,.pulse-dog,.tone-friend){
   #app .metronome-heading,#app .rhythm-controls { grid-column:2 }
   #app .metronome-heading { min-height:0; align-self:end }
   #app .rhythm-controls { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-self:start }
-  #app .rhythm-controls .control { padding-inline:4px }
+  #app .rhythm-controls :is(.control,.metronome-play) { padding-inline:4px }
   #app .beat-hint { position:static; grid-column:2; margin:0 }
   #app .beat-grid { position:static; grid-column:2; transform:none; width:100%; margin-bottom:6px }
   #app .beat { height:38px }

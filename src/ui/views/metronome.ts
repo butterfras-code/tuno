@@ -4,7 +4,7 @@ import type { AudioController } from '../../audio/controller.ts';
 import { CLICK_SOUNDS, type ClickSound } from '../../music/click-sounds.ts';
 import { LIMITS, METERS, meterInfo } from '../../practice/state.ts';
 import type { Meter, PracticeStore } from '../../practice/state.ts';
-import { button, el, field, responsiveLabel, row, select, view, volumePopover } from '../components.ts';
+import { actionButton, button, el, field, responsiveLabel, row, select, view, volumePopover } from '../components.ts';
 import { petTempo } from '../pet-tempo.ts';
 import { tempoDrag, tempoInput } from '../tempo.ts';
 import dragHintAsset from '../../assets/tempo-drag-hint.svg';
@@ -38,7 +38,7 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
   increase.classList.add('tempo-nudges', 'tempo-nudges--increase');
   decrease.classList.add('tempo-nudges', 'tempo-nudges--decrease');
   const transport = el('div', 'tempo-controls');
-  const play = button('Start metronome', audio.toggleMetronome);
+  const play = actionButton('transport', 'Start metronome', audio.toggleMetronome);
   play.classList.add('metronome-play');
   transport.append(increase, reading, decrease);
   const friend = el('div', 'pulse-friend');
@@ -105,7 +105,7 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
   const compactVolume = volumePopover('Beat volume', volume);
   compactVolume.node.classList.add('beat-volume');
   const rhythmControls = row(play, subdivisionField, soundField, compactVolume.node);
-  rhythmControls.classList.add('rhythm-controls');
+  rhythmControls.classList.add('rhythm-controls', 'ui-controls');
   node.append(top, beatHint, beats, current, body, rhythmControls, note);
   onUnmount(node, subscribeBuddy(() => {
     if (!store.get().numbered) mode.textContent = 'View: ' + buddyName();
