@@ -1,0 +1,38 @@
+/* The specimen owns the page layout and diagnostic palette only. */
+body {
+  margin: auto;
+  max-width: 60rem;
+  padding: 16px;
+  font: 16px/1.4 var(--font-body);
+  color: var(--color-ink);
+}
+h1, h2 { font-family: var(--font-heading); margin: 0 0 12px; }
+h1 { font-size: 28px; }
+h2 { font-size: 20px; }
+body > label { display: flex; align-items: center; gap: 12px; }
+section {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+section > div + div { margin-top: 16px; }
+#probe {
+  color-scheme: light;
+  --color-surface: #f0fffa;
+  --color-ink: #20204f;
+  --color-tint: #d7f9ed;
+  --color-line: #46867e;
+  --color-accent: #004c52;
+  --color-on-accent: #fff9ae;
+  --color-focus: #004c52;
+  --color-cta: #451178;
+  --color-on-cta: #ffefd0;
+  --color-cta-line: #341053;
+  --color-cta-edge: #28063d;
+  --color-destructive: #82204f;
+  --color-on-destructive: #fffbef;
+  --color-teal: #323374;
+  --color-on-teal: #bfffee;
+}
