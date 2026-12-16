@@ -51,11 +51,19 @@
   border-radius: var(--radius-card);
   padding: 1.5rem;
 }
+.suite-join::backdrop { background: var(--color-backdrop); }
+.suite-join:has(.class-join-actions) {
+  box-sizing: border-box;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
 .suite-join .field {
   display: grid;
   margin: 1rem 0;
 }
 .suite-join input {
+  min-width: 0;
   text-transform: uppercase;
 }
 .suite-toolbar details {
@@ -398,8 +406,17 @@ body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - 3rem); }
   border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink);
   box-shadow: 0 3px 16px #24202422; padding: .6rem 1rem;
 }
-.projector-join { bottom: 4.2rem; display: grid; gap: .5rem; justify-items: center; }
-.projector-join .class-code { font-size: 2.2rem; }
+.projector-join {
+  bottom: calc(4.2rem + env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 5rem - env(safe-area-inset-bottom));
+  max-width: calc(100vw - 2rem);
+  box-sizing: border-box;
+  overflow: auto;
+  display: grid; gap: .5rem; justify-items: center;
+}
+.projector-toggle { bottom: calc(.6rem + env(safe-area-inset-bottom)); }
+.projector-toggle, .projector-join { right: max(.6rem, env(safe-area-inset-right)); }
+.projector-join .class-code { font-size: clamp(2.2rem, 3.5vw, 4.5rem); }
 .class-toast { pointer-events: none; max-width: calc(100vw - 2rem); }
 .class-prepared { margin-top: .75rem; padding: .75rem; border: 1px solid var(--color-line); border-radius: var(--radius-card); }
 .class-confirm { max-width: min(25rem, 92vw); }
