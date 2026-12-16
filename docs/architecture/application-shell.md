@@ -2,6 +2,8 @@
 
 Activity URLs, classroom seats and offline workers remain independent. The frame is shared DOM and CSS. A route change can load another document. Changing themes, viewport size or the open menu must leave the mounted activity alone.
 
+See [control styles and visual baselines](control-baselines.md) for the development-only control specimen, color ownership and exact screenshot comparisons.
+
 ## Adding an activity
 
 1. Use [createAppHeader](../../src/shared/ui/app-header.ts) for a practice workspace. Browsing pages use [shellBar](../../src/shared/ui/shell.ts) with their existing hero and [classEntry](../../src/shared/classroom/suite.ts). Pass the activity name from brand configuration. Keep the document heading accessible even when an illustrated shortcut or hero already identifies the activity.

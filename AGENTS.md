@@ -49,6 +49,8 @@ For new or substantially revised art, update the [asset inventory](docs/licensin
 
 ## Responsive UI
 
+Before adding or migrating common controls, read [shared controls and visual baselines](docs/architecture/control-baselines.md). Reuse the semantic role that matches the action. Opt in one control at a time, keep layout local and capture the unchanged consumer before migration. Preserve the persistent lower Tune, Tone and UnoMet controls and simultaneous audio.
+
 For appearance, launcher art or character motion changes, start with [Yard themes and Uno](docs/design/yard-and-uno.md). Keep the design Workshop separate from the student build.
 
 Follow [the responsive design standard](docs/responsive-design.md) for UI changes. Validate affected screens at all four primary profiles from `scripts/viewport-profiles.mjs`, plus applicable secondary/stress profiles, and run the relevant activity checks. Review viewport screenshots; preserve existing regression sizes. Treat the Galaxy Z Fold8 sizes as provisional until physically measured.

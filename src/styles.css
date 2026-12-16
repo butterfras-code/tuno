@@ -3,6 +3,7 @@
 @import './tokens.css';
 @import './shared/ui/fonts.css';
 @import './shared/ui/uno.css';
+@import './shared/ui/controls.css';
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font: 16px/1.4 var(--font-body); }
@@ -545,15 +546,12 @@ img { display: block; max-width: 100%; }
   .tone-output .volume-popover { min-width: 0; }
 }
 
-.tuner-options .tuner-mic { flex: 0 0 44px; padding: 0; display: grid; place-items: center; }
-.tuner-mic[aria-pressed='true'] .control-icon { filter: brightness(0) invert(1); }
 .tone-sound-field { position: relative; min-width: 0; }
 .tone-sound-field .field-label { position: absolute; top: 4px; left: 12px; font-size: 10px; pointer-events: none; }
 .tone-sound-field .tone-sound { width: 100%; padding-top: 18px; padding-bottom: 4px; }
 @media (max-width: 650px) {
   .tuner-options { gap: 6px; }
   .tuner-options .control { padding-inline: 6px; font-size: 12px; }
-  .tuner-options .tuner-mic { padding: 0; }
   .tone-sound-field .field-label { left: 8px; }
 }
 
@@ -661,10 +659,14 @@ img { display: block; max-width: 100%; }
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding-inline: 16px;
+  padding-block: 0;
 }
-.tuner-mic .control-icon { filter: brightness(0) invert(1); }
-.tuner-mic[aria-pressed='true'],
+.tuner-mic .control-icon {
+  background: currentColor;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  forced-color-adjust: none;
+}
 .tone-play[aria-pressed='true'],
 .metronome-play[aria-pressed='true'],
 .compact-tool > .control[aria-pressed='true'] {
@@ -740,7 +742,7 @@ img { display: block; max-width: 100%; }
 }
 @media (max-width: 650px) {
   .tuner-mic-label { display: none; }
-  .tuner-options .tuner-mic { flex: 0 0 44px; padding: 0; }
+  .tuner-options .tuner-mic { min-block-size: 48px; padding: 0; }
   .tuner-body:not(.tuner-body--no-friend) .pitch-readout--idle .pitch-feedback { display: none; }
   .tuner-body:not(.tuner-body--no-friend) .pitch-readout--idle .pitch-detail { grid-row: 1 / 3; align-self: center; }
   .tuner-friend .uno { height: 200px; margin-top: 4px; }

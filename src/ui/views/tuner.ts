@@ -29,14 +29,16 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   calibration.node.classList.add('tuner-reference');
   const showUno = button(`Show ${buddyName()}`, () => updateSettings({ showUno: !store.get().showUno }));
   showUno.classList.add('control--toggle');
-  const listen = button('Start listening', audio.toggleMic, true);
-  listen.classList.add('tuner-mic');
-  const micIcon = el('img', 'control-icon');
-  Object.assign(micIcon, { src: micAsset, alt: '' });
+  const listen = button('Start listening', audio.toggleMic);
+  listen.classList.replace('control', 'ui-control');
+  listen.classList.add('control--transport', 'tuner-mic');
+  const micIcon = el('span', 'control-icon');
+  micIcon.setAttribute('aria-hidden', 'true');
+  micIcon.style.maskImage = `url(${JSON.stringify(micAsset)})`;
   const micLabel = el('span', 'tuner-mic-label', 'Start listening');
   listen.replaceChildren(micIcon, micLabel);
   const options = row(listen, transposition.trigger, calibration.node, showUno);
-  options.classList.add('tuner-options');
+  options.classList.add('tuner-options', 'ui-controls');
   node.append(options, transposition.popup);
 
   const body = el('div', 'tuner-body');

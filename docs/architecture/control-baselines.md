@@ -1,0 +1,62 @@
+# Shared controls and visual baselines
+
+The [tuner microphone](../../src/ui/views/tuner.ts) is the first production consumer of [controls.css](../../src/shared/ui/controls.css). Tune, Tone and UnoMet load one bundle. Only the main microphone opts in. The lower strip, Wake, settings and other tools still use local styles. The [development specimen](../../scripts/controls/specimen.ts) shows factory markup with shared styles, a diagnostic palette and plain markup. Its actions are illustrative.
+
+## Migrate one control
+
+1. Identify the action, its accessible name and every state. Inspect the winning rules in each theme, including responsive selectors and any consumers of class names in JS and tests. Add the **unmodified** consumer to the [capture scenarios](../../scripts/control-baseline.mjs) and prove its reference repeats before editing production styles.
+2. Choose the role below. Import controls.css once in the application's stylesheet after tokens and fonts, as in [the practice entry](../../src/styles.css). Keep CSS imports out of shared factories. Add only newly reviewed emitted files to the [deployment allowlist](../../scripts/controls/deployment.mjs). Check sibling routes in the same bundle.
+3. Add `.ui-controls` to the smallest containing group for inherited tokens. It styles no descendants by itself. Opt in individual elements with `.ui-control`, `.ui-row` or `.ui-field`. Portaled content needs its own token scope. Preserve native semantics and listeners from [the factories](../../src/shared/ui/components.ts).
+4. Retire conflicting local paint and obsolete selectors. Keep layout constraints where they serve the task. Test the result before opting in a sibling. Never add an ID selector to beat the old cascade.
+
+| Purpose | Visual contract |
+| --- | --- |
+| Ordinary button or select | Ink on tint, shared type, radius and minimum height. Button pointer states stay off native selects. |
+| Primary action | `.control--primary` pairs accent and on-accent. |
+| Highlighted start action | `.control--cta` pairs CTA and on-CTA with line and edge. The scoped default fill reads the theme's `--cta`. |
+| Raised audio start/stop | `.control--transport` shares the CTA paint. `aria-pressed=true` uses teal and on-teal, with a lower edge and no check. Use a changing action label. |
+| Destructive action | `.control--destructive` uses destructive and its own foreground. Reserve it for loss of work. |
+| Persistent toggle | `aria-pressed` drives the teal pair and a check. Pointer down is transient. |
+| Icon only | `.control--icon` keeps a full target. Supply an accessible name. |
+
+### Worked example
+
+The old `button('Start listening', audio.toggleMic, true)` produced `.control.control--primary`. Practice art repainted primary as gold, Classic targeted ordinary controls, and the local pressed rule borrowed surface for text. Adding another marker would have kept these rules in competition. B1 removes the legacy marker on this button and keeps the factory callback.
+
+```ts
+const listen = button('Start listening', audio.toggleMic);
+listen.classList.replace('control', 'ui-control');
+listen.classList.add('control--transport', 'tuner-mic');
+// After assembling the existing row, including its unchanged siblings
+options.classList.add('tuner-options', 'ui-controls');
+```
+
+The shared sheet owns type, minimum size, border, radius, elevation, hover, physical press, focus and disabled feedback. The application owns the audio state, label and pressed attribute. Pending and live input both offer Stop. Denied and unavailable input allow retry. Preserve the 44 × 48 phone target, icon-only label breakpoint, row placement and short landscape padding. Remove the microphone from local pressed paint and filter lists, leaving remaining consumers in place. The decorative 17px SVG uses a currentColor mask. Quote the data URL with `JSON.stringify` so embedded SVG quotes survive. Test for both stroke and cutout pixels.
+
+**B1 visual review** against `a33299f`. The glyph now follows the label, correcting dark-on-dark active artwork. Under uses on-teal (#15252a) for the active label in both editions. The shared 3px focus offset replaces 4px and Classic's 2px. Classic retains its theme ring color. The hidden mobile label no longer needs the old row's 12px font. The measured geometry, CTA fill and edge, hover border and 2px press travel are unchanged. Do not apply a transport role to all highlighted buttons. Preserve the lower tools and simultaneous audio. Keep musical notation and gameplay feedback independent.
+
+## Run a comparison
+
+Use the pinned Node version and repository Playwright browsers. Stop any dev server before building. From the root, choose fresh directories outside the checkout.
+
+```sh
+npm ci
+npm run build:official
+out=$(mktemp -d)
+node scripts/control-baseline.mjs --output "$out/base"
+node scripts/control-baseline.mjs --reference "$out/base" --output "$out/repeat"
+# After changing and rebuilding the candidate
+node scripts/control-baseline.mjs --reference "$out/base" --output "$out/candidate"
+node scripts/tuner-control-browser-check.mjs
+```
+
+- Run separate pairs with `TUNO_BROWSER=firefox` and with `npm run build:community`. Never rebuild during capture. For a smoke test append `--profiles chromebook` to both capture commands. The default [profiles](../../scripts/viewport-profiles.mjs) cover all four primary sizes plus narrow, phone-landscape and tablet. Fold sizes remain provisional.
+- Each edition and engine gives **420 images** across seven profiles and four themes. Each combination covers Home, tuNotes setup, Uno234 Perform → Calibrate, tone, metronome, five tuner states (idle, keyboard focus, hover, down and permission pending) and five full-page specimen states (default, focus, hover, down and selected). The pending promise avoids real permission prompts and moving audio levels. Touch profiles use a synthetic pointer.
+- Open the generated `specimen.html` locally to switch themes. The host checks deployed files before adding the specimen in memory. Only the approved entry may contain shared markers. Specimen text and [probe colors](../../scripts/controls/probe.css) are checked even there. Inspect `manifest.json` for build identity, computed styles, dimensions and overflow. Keep the diff or exact source for dirty builds.
+- Use the same OS, browser revision, fonts, locale, date, seed, scale and motion preference. Each profile/theme starts fresh. Capture waits for offline preparation, content, fonts, images and layout. **Zero changed pixels** is the comparison threshold. Different encodings are decoded and compared per RGBA pixel. A one-pixel self-test runs every time. Size changes fail. Equal-size changes produce a before image and pink diff. The command exits nonzero even for planned differences.
+- For an intentional change, list each affected state, compare changed pixels to the relevant glyph, label or focus bounds, and verify geometry and overflow separately. Inspect the surrounding shell and unchanged captures. Record the reason and run a separate candidate repeat. Preserve the old reference until review. Never mask a control or loosen the threshold.
+- [The tuner check](../../scripts/tuner-control-browser-check.mjs) uses real Tab and Space, simulated permission outcomes, a synthetic 440 Hz stream and independent lower transports. It injects the test palette at runtime. [Pair checks](../../scripts/controls/measure.mjs) require matching foreground and background tokens and at least 4.5 to 1 for opaque enabled text. They cannot establish real hardware, physical touch, translucent artwork or notation readability. Run relevant audio, [responsive](../responsive-design.md) and [edition](branding.md) checks too.
+
+## Separate work
+
+Under the Shed currently gives the calibration dialog near-white text on white. The baseline deliberately captures that defect. Yard Sweeper covered tile focus and Neon layout are outside this pilot. Related work includes [#151](https://github.com/butterfras-code/tuno/issues/151), [#156](https://github.com/butterfras-code/tuno/issues/156) and [#157](https://github.com/butterfras-code/tuno/issues/157).
