@@ -807,8 +807,16 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
   .rhythm-preset-select.control { padding: 10px 12px; }
   .rhythm-preset-symbols { gap: 4px 6px; padding-right: 0; }
 }
-.rhythm-preset-footer { position: sticky; bottom: -24px; padding-bottom: 12px; background: var(--color-surface); }
-@media (max-width: 440px) { .rhythm-preset-footer { bottom: -16px; } }
+.custom-exercise-dialog { scroll-padding-block-end: 6rem; }
+.rhythm-preset-more {
+  align-self: center; margin-inline-end: auto; font-weight: 700;
+}
+.rhythm-preset-more[hidden] { display: block; visibility: hidden; }
+.rhythm-preset-footer { position: sticky; bottom: -24px; flex-wrap: wrap; padding-bottom: 12px; background: var(--color-surface); }
+@media (max-width: 440px) {
+  .rhythm-preset-more { flex-basis: 100%; }
+  .rhythm-preset-footer { bottom: -16px; padding-top: 6px; }
+}
 
 /* Counting settings show the written result before it is saved to the passage. */
 .rhythm-settings .settings-live { max-width: none; border: 0; }

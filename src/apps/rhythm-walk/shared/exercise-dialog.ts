@@ -39,7 +39,17 @@ export function exerciseDialog(settings: ReturnType<typeof createSettingsPage>, 
   const customHeader = el('div', 'custom-exercise-header'); customHeader.append(customTitle, dismissPreset);
   customDialog.append(customHeader);
   const presetFooter = el('div', 'rhythm-preset-footer'); presetFooter.append(cancelPreset, customClose);
+  const more = el('span', 'rhythm-preset-more', 'More below ↓');
+  more.setAttribute('aria-hidden', 'true');
+  presetFooter.prepend(more);
   customDialog.append(settings.presetChooser, presetFooter);
+  const updateScrollHint = () => {
+    more.hidden = customDialog.scrollHeight - customDialog.clientHeight - customDialog.scrollTop <= 2;
+  };
+  const sizes = new ResizeObserver(updateScrollHint);
+  sizes.observe(customDialog);
+  sizes.observe(settings.presetChooser);
+  customDialog.addEventListener('scroll', updateScrollHint);
   for (const event of ['change', 'click']) customDialog.addEventListener(event, () => { customClose.disabled = !settings.validGeneration(); });
   settings.presetTrigger.addEventListener('click', openRhythmPicker);
   return { customDialog, setCountingStep };
