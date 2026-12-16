@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Detector, chirp } from '../src/labs/mic/signal.ts';
 import type { Observed } from '../src/labs/mic/signal.ts';
-import { calibrate, evaluate } from '../src/labs/mic/analysis.ts';
+import { calibrate, evaluate, pattern } from '../src/labs/mic/analysis.ts';
 import { schedule } from '../src/labs/mic/audio.ts';
 import { trial } from '../src/labs/mic/report.ts';
 
@@ -101,4 +101,13 @@ test('a clap after click bleed is visible even when debounce rejects it', () => 
   assert.equal(result.detected.length, 1);
   assert.equal(result.adjusted, null);
   assert.equal(result.candidates.length, 2);
+});
+
+test('clapping exercise keeps rests silent and matches offbeat eighths', () => {
+  const figures = pattern(4, 'example');
+  const plan = schedule('Performance', { ...settings, figures }, 0);
+  const positions = plan.expected.map(e => Math.round((e.time - plan.start) / .375));
+  assert.deepEqual(positions, [0, 2, 3, 4, 8, 9, 10, 12, 13, 14, 16, 20, 21, 22, 24, 25, 26, 27, 28]);
+  assert.equal(plan.end - plan.start, 12);
+  assert.equal(evaluate(plan.expected, plan.expected, 0, 180).matched, 19);
 });

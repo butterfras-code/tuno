@@ -11,17 +11,21 @@
 <main>
 <header><a href="/" id="brand">Home</a><span>Research preview</span></header>
 <h1>Microphone lab</h1>
-<p>Clap, snap or tap each quarter note after four count-in beats. Stay quiet during setup.</p>
+<p>Listen for four count-in clicks, then the rhythm. Choose Start to clap it back with the microphone.</p>
 <div class="workspace">
 <section class="live">
 <div class="row"><h2 id="phase">Ready</h2><span id="permission" role="status">Mic off · permission not requested</span></div>
+<div class="actions">
+<select id="pattern" aria-label="Clapping rhythm"><option value="quarters">Quarter notes</option><option value="example">Clap exercise</option><option value="generated">Generated rhythm</option></select>
+<button id="generate">New rhythm</button><button id="listen">Listen</button></div>
+<div id="score"></div>
 <div id="beats" aria-label="Visual metronome"><b>1</b><b>2</b><b>3</b><b>4</b></div>
+<div class="actions"><button id="start" class="primary">Start</button><button id="stop" disabled>Stop</button><button id="repeat" disabled>Repeat</button><button id="reset">Reset</button></div>
+<p id="status" role="status">4/4 · One bar of count-in · Listen works with the mic off</p>
 <div class="row"><strong id="level">Input —</strong><span id="floor">Noise floor —</span></div>
 <meter min="-90" max="0" value="-90" id="meter" aria-label="Microphone level in dBFS"></meter>
 <canvas width="960" height="160" aria-label="Recent microphone peaks, noise floor and detected attacks"></canvas>
 <div class="row small"><span>Input · <i>noise floor</i> · <em>attacks</em></span><span id="hits">0 attacks</span></div>
-<div class="actions"><button id="start" class="primary">Start</button><button id="stop" disabled>Stop</button><button id="repeat" disabled>Repeat</button><button id="reset">Reset</button></div>
-<p id="status" role="status">4/4 · One bar of count-in · Four quarter notes per bar</p>
 <hr>
 <h2>Acoustic tests</h2>
 <div class="actions"><button id="calibrate">Calibrate delay</button><button id="silence">Test in silence</button></div>

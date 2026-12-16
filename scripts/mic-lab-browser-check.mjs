@@ -19,6 +19,18 @@ try {
       // AudioWorklet, detector, exports and track teardown, no hardware.
       await page.addInitScript(() => {
         window.tracks = [];
+        window.tones = [];
+        // Tap the actual destination signal without changing the audible route.
+        const connect = AudioNode.prototype.connect;
+        AudioNode.prototype.connect = function (target, ...args) {
+          if (this instanceof GainNode && target === this.context.destination) {
+            const tap = this.context.createAnalyser();
+            tap.fftSize = 8192;
+            connect.call(this, tap);
+            window.tones.push(tap);
+          }
+          return connect.call(this, target, ...args);
+        };
         const proto = AudioContext.prototype;
         const resume = proto.resume;
         proto.resume = function () { window.ac = this; return resume.call(this); };
@@ -52,6 +64,17 @@ try {
       page.setDefaultTimeout(15000);
       assert.equal(await page.evaluate(() => window.tracks.length), 0);
       await page.fill('#bpm', '200');
+      await page.selectOption('#pattern', 'example');
+      await page.click('#listen');
+      await page.waitForFunction(() => window.tones.length === 23);
+      await page.waitForFunction(() => window.tones.slice(4).some(tap => {
+        const samples = new Float32Array(tap.fftSize);
+        tap.getFloatTimeDomainData(samples);
+        return samples.some(v => Math.abs(v) > .05);
+      }));
+      await page.getByText(/Your turn/).waitFor();
+      assert.equal(await page.evaluate(() => window.tracks.length), 0);
+      await page.selectOption('#pattern', 'quarters');
       await page.fill('#measures', '1');
       for (const [id, n] of [['calibrate', 1], ['silence', 2], ['start', 3]]) {
         await page.click('#' + id);
@@ -70,22 +93,29 @@ try {
       assert.equal(trials[1].interference.falsePositives, 4);
       assert.equal(trials[2].notes, 'synthetic');
       assert.ok(trials[2].adjusted.ms.absoluteMean < 4);
+      await page.fill('#measures', '4');
+      await page.selectOption('#pattern', 'example');
+      await page.selectOption('#sound', 'Count-in only');
+      await page.click('#start');
+      await page.waitForFunction(() => document.querySelector('#history').length === 4);
+      assert.match(await page.innerText('#review'), /19 expected/);
+      assert.match(await page.innerText('#review'), /1\.2&/);
       for (const { id, viewport } of viewportProfiles) {
         await page.setViewportSize(viewport);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id);
         await page.screenshot({ path: `${out}/${engine.name()}-${id}.png`, fullPage: true });
       }
       await page.locator('#results details').first().locator('summary').click();
-      assert.equal(await page.locator('#comparison tr').count(), 4);
+      assert.equal(await page.locator('#comparison tr').count(), 5);
       await page.check('#processing');
       assert.match(await page.innerText('#calibration'), /changed/);
       await page.click('#repeat');
-      await page.waitForFunction(() => window.tracks.length === 4);
+      await page.waitForFunction(() => window.tracks.length === 5);
       await page.click('#stop');
       assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended')));
-      await page.selectOption('#sound', 'Count-in only');
+      await page.fill('#measures', '1');
       await page.click('#silence');
-      await page.waitForFunction(() => document.querySelector('#history').length === 4);
+      await page.waitForFunction(() => document.querySelector('#history').length === 5);
       assert.match(await page.innerText('#review'), /0 false positives/);
       await page.click('#reset');
       assert.equal(await page.locator('#history option').count(), 0);

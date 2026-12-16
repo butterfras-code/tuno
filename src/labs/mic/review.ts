@@ -38,11 +38,14 @@ export function review(host: HTMLElement, t: Trial) {
     return;
   }
   const { plan, raw, adjusted, detected } = t;
-  const beat = (i: number) => `${1 + Math.floor(i / 4)}.${i % 4 + 1}`;
+  const beat = (i: number) => {
+    const eighth = Math.round((plan.expected[i]!.time - plan.start) * t.settings.bpm / 30);
+    return `${1 + Math.floor(eighth / 8)}.${1 + Math.floor(eighth % 8 / 2)}${eighth % 2 ? '&' : ''}`;
+  };
   const scroll = document.createElement('div');
   scroll.className = 'scroll';
   const chart = document.createElement('div');
-  chart.style.minWidth = plan.expected.length * 46 + 'px';
+  chart.style.minWidth = (t.settings.measures * 4 + 2) * (t.settings.figures?.includes('pair') ? 100 : 46) + 'px';
   scroll.append(chart);
   const shift = (adjusted?.offsetMs ?? 0) / 1000;
   const left = Math.min(plan.start, (detected[0]?.time ?? plan.start) - Math.max(0, shift)) - .25;

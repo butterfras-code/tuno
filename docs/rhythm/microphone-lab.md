@@ -2,6 +2,10 @@
 
 Open `/labs/mic/` directly on a Pages preview or beta deployment. Locally use Node from [the pin](../../.nvmrc), `npm ci`, then `npm run dev:official` and [localhost](http://127.0.0.1:5173/labs/mic/). Other devices need HTTPS. The page has no suite link, installed-app cache entry, classroom connection or gameplay effect. It requires Web Audio, AudioWorklet and microphone permission. The output selector describes the physical setup. Change routing in the OS.
 
+## Clap a written exercise
+
+Open [the four-bar example](http://127.0.0.1:5173/labs/mic/?rhythm=clap) locally or append `?rhythm=clap` to the preview route. This selects 19 attacks with paired eighths, quarter notes and rests, plus count-in-only accompaniment. The plain route retains the quarter-note baseline. **Listen** plays four wood clicks and the written drum attacks with the mic off. **Start** captures the displayed rhythm using the selected metronome setting. **New rhythm** makes a fresh pattern for the current measure count. It stays fixed through playback and repetition. The report keeps each beat's figure and labels offbeats with an ampersand.
+
 ## What we can reuse
 
 - Uno234 [generates written figures](../../src/apps/rhythm-walk/shared/generation.ts) as a typed RhythmScore. [Notation](../../src/apps/rhythm-walk/shared/notation.ts) lays out derived events in SVG. [MusicXML](../../src/music/musicxml.ts) is a strict import/export and round-trip format. The lab authors quarter notes with [score helpers](../../src/music/measure.ts) and reuses [planPassage](../../src/apps/rhythm-walk/timing.ts) for attacks, duration and count-in. The existing key/pad capture tracks one held input and carries gameplay policies. Microphone candidates need independent evidence.

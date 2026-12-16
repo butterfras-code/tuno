@@ -1,6 +1,8 @@
 import './main.css';
 import { names } from '../../shared/brand/names.ts';
-import { Capture, schedule } from './audio.ts';
+import { renderRhythmPattern, renderRhythmSymbol } from '../../apps/rhythm-walk/shared/notation.ts';
+import { pattern, written } from './analysis.ts';
+import { Capture, schedule, listen } from './audio.ts';
 import type { AudioInfo, Mode, Schedule, Settings } from './audio.ts';
 import type { Observed } from './signal.ts';
 import { calibrationText, summary, trial } from './report.ts';
@@ -23,8 +25,55 @@ let calibratedOutput: number | undefined;
 el('brand').textContent = names.tuno + ' / ' + names.rhythm;
 form.onsubmit = event => event.preventDefault();
 
+const choice = input('pattern');
+const measures = input('measures');
+const score = el('score');
+if (new URLSearchParams(location.search).get('rhythm') === 'clap') {
+  choice.value = 'example';
+  input('sound').value = 'Count-in only';
+}
+let figures: ReturnType<typeof pattern>;
+let preview: AudioContext | undefined;
+let frame = 0;
+let highlighted: HTMLElement | undefined;
+function displayScore() {
+  if (!measures.validity.valid) return;
+  figures = pattern(measures.valueAsNumber, choice.value);
+  score.replaceChildren();
+  for (let i = 0; i < figures.length; i += 4) {
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    const number = document.createElement('small');
+    number.textContent = String(i / 4 + 1);
+    bar.append(number);
+    figures.slice(i, i + 4).forEach((figure, beat) => {
+      const cell = document.createElement('span');
+      const notes = written(figure);
+      cell.append(notes.length === 2 ? renderRhythmPattern(notes) : renderRhythmSymbol(notes[0]!),
+        figure === 'rest' ? 'Rest' : String(beat + 1) + (figure === 'pair' ? ' &' : ''));
+      bar.append(cell);
+    });
+    score.append(bar);
+  }
+}
+function highlight(beat: number) {
+  const next = beat < 0 ? undefined : score.querySelectorAll('span')[beat];
+  if (next === highlighted) return;
+  highlighted?.classList.remove('on');
+  highlighted = next;
+  if (!next) return;
+  next.classList.add('on');
+  const bar = next.parentElement!;
+  const top = bar.getBoundingClientRect().top - score.getBoundingClientRect().top;
+  if (top < 0 || top + bar.offsetHeight > score.clientHeight) score.scrollTop += top;
+}
+choice.onchange = displayScore;
+measures.oninput = displayScore;
+button('generate').onclick = () => { choice.value = 'generated'; displayScore(); };
+displayScore();
+
 function settings(): Settings {
-  return { bpm: input('bpm').valueAsNumber, measures: input('measures').valueAsNumber,
+  return { figures, bpm: input('bpm').valueAsNumber, measures: input('measures').valueAsNumber,
     sound: input('sound').value, visual: input('visual').checked,
     sensitivity: input('sensitivity').valueAsNumber, intervalMs: input('interval').valueAsNumber,
     output: input('output').value, processing: input('processing').checked,
@@ -46,7 +95,8 @@ navigator.mediaDevices?.addEventListener('devicechange', () => {
 
 function controls(busy: boolean) {
   form.querySelector('fieldset')!.disabled = busy;
-  for (const id of ['start', 'calibrate', 'silence']) button(id).disabled = busy;
+  choice.disabled = busy;
+  for (const id of ['start', 'calibrate', 'silence', 'listen', 'generate']) button(id).disabled = busy;
   button('repeat').disabled = busy || !previous;
   button('stop').disabled = !busy;
   history.disabled = busy;
@@ -54,6 +104,10 @@ function controls(busy: boolean) {
 function stop(message: string) {
   if (current === 'Calibration' && !calibration)
     el('calibration').textContent = 'Calibration incomplete. No offset available.';
+  cancelAnimationFrame(frame);
+  if (preview) void preview.close();
+  preview = undefined;
+  highlight(-1);
   current = undefined;
   active?.stop();
   active = undefined;
@@ -76,8 +130,41 @@ function show() {
 }
 const db = (value: number) => Math.max(-90, 20 * Math.log10(value));
 
+button('listen').onclick = async () => {
+  if (active || preview || !form.reportValidity()) return;
+  const s = settings();
+  controls(true);
+  score.scrollTop = 0;
+  el('status').textContent = 'Listen for four clicks, then the drum. Mic stays off.';
+  let context: AudioContext;
+  try { context = preview = new AudioContext(); }
+  catch { return stop('Web Audio unavailable. Try a recent Chromium or Firefox browser.'); }
+  try {
+    await context.resume();
+    if (context !== preview) return;
+    const { first, end } = listen(context, s);
+    context.onstatechange = () => {
+      if (context === preview && context.state !== 'running') stop('Playback interrupted. Choose Listen to retry.');
+    };
+    const update = () => {
+      if (context !== preview) return;
+      const now = context.currentTime;
+      if (now >= end + .1) return stop('Your turn. Choose Start to clap the same rhythm.');
+      const beat = Math.floor((now - first) * s.bpm / 60);
+      el('phase').textContent = beat < 4 ? 'Count in' : 'Listen';
+      if (s.visual) highlight(beat - 4);
+      Array.from(el('beats').children).forEach((b, i) => b.classList.toggle('on', s.visual && i === beat % 4));
+      frame = requestAnimationFrame(update);
+    };
+    update();
+  } catch {
+    if (context === preview) stop('Playback unavailable. Check browser audio permissions and try again.');
+  }
+};
+
 async function run(mode: Mode) {
-  if (active || !form.reportValidity()) return;
+  if (active || preview || !form.reportValidity()) return;
+  score.scrollTop = 0;
   const s = settings();
   if (!s.visual && s.sound === 'Off' && mode === 'Performance') {
     el('status').textContent = 'Enable a visual or audible cue for the count-in.';
@@ -128,6 +215,7 @@ async function run(mode: Mode) {
         el('level').textContent = 'Input ' + Math.round(db(m.peak)) + ' dBFS';
         el('floor').textContent = 'Noise floor ' + Math.round(db(m.floor)) + ' dBFS';
         const beat = Math.floor((now - plan.first) / (mode === 'Calibration' ? .8 : 60 / s.bpm));
+        if (mode !== 'Calibration' && s.visual) highlight(beat - 4);
         const phase = beat < 0 ? 'Sampling room' : now >= plan.end ? 'Finishing' :
           mode === 'Calibration' ? 'Click ' + (beat + 1) + ' / 8' : beat < 4 ? 'Count in' :
           (mode === 'Silence' ? 'Stay silent' : 'Play') + ' · bar ' + Math.floor(beat / 4) + ' / ' + s.measures;
@@ -170,7 +258,7 @@ button('repeat').onclick = () => void run(previous!);
 button('stop').onclick = () => stop('Run cancelled.');
 window.addEventListener('pagehide', () => stop('Run cancelled.'));
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && active) stop('Run cancelled while hidden.');
+  if (document.hidden && (active || preview)) stop('Run cancelled while hidden.');
 });
 history.onchange = show;
 input('notes').oninput = () => { trials[history.selectedIndex]!.notes = input('notes').value; };
