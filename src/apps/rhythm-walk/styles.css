@@ -158,10 +158,17 @@ main.rhythm-app {
 @media (max-width: 440px) { .custom-exercise-dialog .shared-exercise-settings { grid-template-columns: minmax(0, 1fr); } .custom-exercise-header h2 { font-size: 18px; } }
 @media (max-width: 380px) { .ingredient-headings, .ingredient-value-row { grid-template-columns: minmax(0, 1fr) 90px; } }
 @media (min-width: 760px) { .shared-exercise-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.timing-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-sizing: border-box; overflow: auto; border: 1px solid var(--color-line); border-radius: 18px; padding: 20px; background: var(--color-paper, white); color: var(--color-ink); }
+.timing-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-sizing: border-box; overflow: auto; border: 1px solid var(--color-line); border-radius: 18px; padding: 20px; background: var(--color-surface); color: var(--color-ink); overflow-wrap: anywhere; scroll-padding: 8px; }
 .timing-dialog::backdrop { background: var(--color-backdrop); }
 .timing-dialog .calibration { margin: 0 0 16px; }
 .timing-dialog .actions { flex-wrap: wrap; }
+.timing-dialog .control { border-color: var(--color-accent); max-width: 100%; }
+.timing-dialog .control:disabled {
+  opacity: 1; color: var(--color-muted); background: var(--color-surface);
+  border: 1px dashed currentColor;
+}
+.timing-dialog input[type=checkbox] { accent-color: var(--color-accent); }
+.timing-dialog input[type=checkbox]:not(:checked) { box-shadow: 0 0 0 1px var(--color-ink); }
 .timing-timeline { display: block; width: 100%; height: auto; margin-top: 8px; }
 .timeline-label { font: 16px var(--font-body); fill: var(--color-muted); }
 .timeline-rail { stroke: var(--color-line); stroke-width: 2; }

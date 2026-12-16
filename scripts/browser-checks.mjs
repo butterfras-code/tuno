@@ -67,6 +67,7 @@ export const browserChecks = [
   { file: 'hot-dog-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'double-whole-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'yard-guard-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'calibration-sweeper-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'yard-sweeper-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'rhythm-craft-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-memory-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
