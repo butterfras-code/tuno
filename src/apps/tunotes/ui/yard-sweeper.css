@@ -77,7 +77,17 @@ body:has(.sweeper) .theme-garland { display: none; }
   content: ''; position: absolute; bottom: 22%; left: 17%; width: 8px; height: 6px;
   background: #72966e; clip-path: polygon(0 15%, 45% 65%, 65% 0, 70% 62%, 100% 32%, 72% 100%, 35% 100%);
 }
-.sweeper-cell:focus-visible { z-index: 1; outline: 3px solid var(--color-ink); outline-offset: -4px; }
+/* Tile colors span light grass and dark revealed squares within one theme.
+   Keep both rings inside the scroll clip and the inner ring behind the clues. */
+.sweeper-grid .sweeper-cell:focus-visible {
+  z-index: 1; outline: 2px solid #14251e; outline-offset: -2px;
+}
+/* Let the pressed edge show through when a pointer presses the keyboard target. */
+.sweeper-grid .sweeper-cell:focus-visible:active { outline-style: dashed; }
+.sweeper-cell:focus-visible::after {
+  content: ''; position: absolute; inset: 1px; z-index: -1; pointer-events: none;
+  border: 2px solid white; border-radius: 2px;
+}
 @media (hover: hover) { .sweeper-cell:hover { filter: brightness(.94); } }
 .sweeper-cell:active { box-shadow: inset 0 0 0 2px var(--color-teal); }
 .sweeper-note, .sweeper-marker { display: block; height: 82%; width: 82%; pointer-events: none; }
