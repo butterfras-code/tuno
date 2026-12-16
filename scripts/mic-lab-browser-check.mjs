@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile } from 'node:fs/promises';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
+
+const host = await hostBuild();
+const out = 'dist/validation/mic';
+await mkdir(out, { recursive: true });
+try {
+  for (const engine of [firefox, chromium]) {
+    if (process.env.TUNO_BROWSER && engine.name() !== process.env.TUNO_BROWSER) continue;
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage();
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      // Synthetic stream and a fixed digital return path. Real scheduling,
+      // AudioWorklet, detector, exports and track teardown, no hardware.
+      await page.addInitScript(() => {
+        window.tracks = [];
+        const proto = AudioContext.prototype;
+        const resume = proto.resume;
+        proto.resume = function () { window.ac = this; return resume.call(this); };
+        navigator.mediaDevices.getUserMedia = async () => {
+          if (window.deny) throw new DOMException('Denied', 'NotAllowedError');
+          const stream = window.ac.createMediaStreamDestination().stream;
+          const [track] = stream.getTracks();
+          const settings = track.getSettings.bind(track);
+          track.getSettings = () => ({ ...settings(), deviceId: 'fixed-test-input' });
+          window.tracks.push(track);
+          return stream;
+        };
+        proto.createMediaStreamSource = function () {
+          this.loop = this.createDelay();
+          this.loop.delayTime.value = .08;
+          const quiet = this.createConstantSource();
+          // Firefox can elide all-zero input channels before the first pulse.
+          quiet.offset.value = .00001;
+          quiet.connect(this.loop);
+          quiet.start();
+          return this.loop;
+        };
+        const create = proto.createBufferSource;
+        proto.createBufferSource = function () {
+          const source = create.call(this);
+          source.connect(this.loop);
+          return source;
+        };
+      });
+      await page.goto(new URL('/labs/mic/', host.url).href);
+      page.setDefaultTimeout(15000);
+      assert.equal(await page.evaluate(() => window.tracks.length), 0);
+      await page.fill('#bpm', '200');
+      await page.fill('#measures', '1');
+      for (const [id, n] of [['calibrate', 1], ['silence', 2], ['start', 3]]) {
+        await page.click('#' + id);
+        await page.waitForFunction(count => document.querySelector('#history').length === count, n)
+          .catch(async e => { console.error(errors, await page.innerText('#status')); throw e; });
+        assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended')));
+        console.log(engine.name(), await page.innerText('#status'));
+      }
+      await page.fill('#notes', 'synthetic');
+      const pending = page.waitForEvent('download');
+      await page.click('#download');
+      const json = await readFile(await (await pending).path(), 'utf8');
+      assert.doesNotMatch(json, /deviceId|groupId|label|userAgent/);
+      const { trials } = JSON.parse(json);
+      assert.equal(trials[0].calibration.detected, 8);
+      assert.equal(trials[1].interference.falsePositives, 4);
+      assert.equal(trials[2].notes, 'synthetic');
+      assert.ok(trials[2].adjusted.ms.absoluteMean < 4);
+      for (const { id, viewport } of viewportProfiles) {
+        await page.setViewportSize(viewport);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id);
+        await page.screenshot({ path: `${out}/${engine.name()}-${id}.png`, fullPage: true });
+      }
+      await page.locator('#results details').first().locator('summary').click();
+      assert.equal(await page.locator('#comparison tr').count(), 4);
+      await page.check('#processing');
+      assert.match(await page.innerText('#calibration'), /changed/);
+      await page.click('#repeat');
+      await page.waitForFunction(() => window.tracks.length === 4);
+      await page.click('#stop');
+      assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended')));
+      await page.selectOption('#sound', 'Count-in only');
+      await page.click('#silence');
+      await page.waitForFunction(() => document.querySelector('#history').length === 4);
+      assert.match(await page.innerText('#review'), /0 false positives/);
+      await page.click('#reset');
+      assert.equal(await page.locator('#history option').count(), 0);
+      await page.evaluate(() => { window.deny = true; });
+      await page.click('#start');
+      await page.getByText(/permission denied/).waitFor();
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  }
+} finally { await host.close(); }

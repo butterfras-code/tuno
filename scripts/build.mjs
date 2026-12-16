@@ -152,6 +152,27 @@ async function buildApp(app) {
   }
 }
 for (const app of apps) await buildApp(app);
+// Direct-only diagnostics, outside installed apps, navigation and offline lists.
+const lab = {
+  entryPoints: ['src/labs/mic/main.ts', 'src/labs/mic/worklet.ts'],
+  outdir: path.join(hostedRoot, 'labs/mic'), bundle: true, format: 'esm',
+  define: brandDefines, metafile: true, minify: !dev,
+  plugins: [{ name: 'mic-page', setup(build) {
+    build.onEnd(async () => {
+      const template = await readFile('src/labs/mic/index.html');
+      await writeFile(path.join(lab.outdir, 'index.html'), template);
+    });
+  } }],
+};
+if (dev) {
+  const context = await esbuild.context(lab);
+  await context.rebuild();
+  await context.watch();
+} else {
+  const result = await esbuild.build(lab);
+  sourceInputs.add('src/labs/mic/index.html');
+  for (const file of Object.keys(result.metafile.inputs)) sourceInputs.add(file);
+}
 const launcher = await buildSuite(dev, sourceUrl);
 if (!dev) await writeFile(path.join(root, 'dist/build-meta.json'), JSON.stringify({ ...metadata.tuno, apps: metadata, launcher }, null, 2));
 if (community && !dev) {
