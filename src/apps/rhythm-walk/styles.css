@@ -1011,3 +1011,10 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
   .play-style-segmented:has(.mic-choice) .play-style-option { padding-inline:1px; white-space:normal }
   .mic-beta { display:block; margin:0 }
 }
+@media(min-width:651px) and (max-width:980px) and (max-height:500px) {
+  .performance-setup-primary:has(.mic-choice) { width:100%; flex-wrap:nowrap; gap:4px }
+  .performance-setup-primary:has(.mic-choice) .score-tempo { padding-inline:5px; gap:4px }
+  .performance-setup-primary:has(.mic-choice) .tempo-bpm { display:none }
+  .play-style-segmented:has(.mic-choice) { flex:1; min-width:0 }
+  .play-style-segmented:has(.mic-choice) .play-style-option { font-size:12px; padding-inline:4px }
+}
