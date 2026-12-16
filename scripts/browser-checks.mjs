@@ -65,6 +65,7 @@ export const browserChecks = [
   { file: 'rhythm-uil-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-mobile-layout-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'arcade-fit-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'workspace-fit-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'hot-dog-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'double-whole-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'yard-guard-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

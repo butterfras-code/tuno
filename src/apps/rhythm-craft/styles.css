@@ -3410,3 +3410,17 @@ html[data-theme='under'] .rc-beat-ruler {
 @media (max-height: 660px) {
   .rhythm-craft-shell:has(.rc-workspace-shell[data-walkthrough='closed']:not([hidden])) .tagline { display: none; }
 }
+
+/* Keep the level preview and launch together below the full furniture gallery. */
+@media (min-width: 960px) and (max-height: 740px) {
+  .rc-entry-screen { grid-template-columns: minmax(0, 1fr) minmax(20rem, .85fr); }
+  .rc-entry-screen > :is(.rc-entry-welcome, .rc-gallery-section) { grid-column: 1 / -1; }
+  .rc-entry-screen > .rc-entry-actions { align-content: center; justify-content: center; }
+  .rc-entry-screen .rc-entry-summary { text-align: center; }
+}
+@media (min-width: 960px) and (max-height: 640px) {
+  .rc-entry-screen :is(.rc-gallery-section, .rc-level-section, .rc-entry-welcome, .rc-level-preview-card) {
+    padding-block: 4px;
+    row-gap: 4px;
+  }
+}

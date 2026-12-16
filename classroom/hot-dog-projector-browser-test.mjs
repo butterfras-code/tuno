@@ -109,6 +109,28 @@ try {
   await launch();
   await display.locator('.relay-board-player').filter({hasText:'9 ready'}).waitFor();
   await screenshotLayouts('waiting');
+  const toggle = display.locator('.projector-toggle');
+  const joinPanel = display.locator('.projector-join');
+  if (!await joinPanel.isVisible()) await toggle.press('Enter');
+  await joinPanel.waitFor();
+  for (const {id,viewport} of viewportProfiles) {
+    await display.setViewportSize(viewport);
+    const geometry = await display.evaluate(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const sound = box('.relay-board-footer button:not(.projector-toggle)');
+      const toggle = box('.projector-toggle');
+      const panel = box('.projector-join');
+      const code = box('.projector-join .class-code');
+      const qr = box('.projector-join .class-qr');
+      const apart = (a,b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+      return apart(toggle,sound) && apart(panel,toggle) && apart(panel,sound) &&
+        apart(code,qr) && code.left >= 0 && code.right <= innerWidth && qr.bottom <= innerHeight + 1;
+    });
+    assert(geometry, id+' projector controls and join panel');
+  }
+  await toggle.press('Enter');
+  await joinPanel.waitFor({state:'hidden'});
+  await display.setViewportSize({width:1920,height:1080});
   await button(teacher,'Start relay').click();
   await exactPrompt();
   // Confirm a full lap, exact prompts and authoritative schedules on every turn.

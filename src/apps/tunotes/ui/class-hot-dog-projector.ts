@@ -31,7 +31,13 @@ export function classHotDogProjector(home: HTMLElement, room: NonNullable<Return
   const sound = relayClick(room);
   const footer = el('footer', 'relay-board-footer'); footer.append(notice, sound.control);
   node.append(header, player, cue, meter, stage, upcoming, stats, footer);
+  // Keep the suite-owned controls and listeners, but let the scoreboard
+  // lay them out alongside its sound control and notation.
+  const toggle = document.querySelector<HTMLButtonElement>('.projector-toggle');
+  const join = document.querySelector<HTMLElement>('.projector-join');
+  if (toggle) footer.append(toggle);
   home.replaceChildren(node);
+  if (join) home.append(join);
   let previous: RelayView | undefined, drawn = '', timeline = -1, opening = 0;
   let animation = 0, announcementTimer: number | undefined, disposed = false, lastCount = '';
   const live = () => room.connected && !room.state?.classMode?.paused && !document.hidden;
@@ -130,6 +136,8 @@ export function classHotDogProjector(home: HTMLElement, room: NonNullable<Return
   document.addEventListener('visibilitychange', update);
   update();
   return () => {
+    if (join?.parentElement === home) document.body.append(join);
+    if (toggle?.parentElement === footer) document.body.append(toggle);
     disposed = true; off(); sound.dispose(); cancelAnimationFrame(animation); clearTimeout(announcementTimer);
     document.removeEventListener('visibilitychange', update);
   };

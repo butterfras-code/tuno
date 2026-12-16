@@ -19,6 +19,10 @@ try {
     for (const {id, viewport} of viewportProfiles) {
       await p.setViewportSize(viewport);
       assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), id);
+      if (route === 'class' && viewport.width >= 1280) {
+        const notice = await p.locator('.class-connectivity').boundingBox();
+        assert(notice && notice.y + notice.height <= viewport.height + 1, id+' connection notice');
+      }
       await p.screenshot({path:'dist/validation/class-entry/'+route+'-'+id+'.png',fullPage:true});
     }
   }

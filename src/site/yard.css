@@ -139,7 +139,10 @@ html[data-theme=wonderland] .launcher-brand h1{color:#fff6de;text-shadow:0 3px #
 html[data-theme=wonderland] .launcher-brand p{color:#ffdf99}
 /* Keep the subtitle above the blanket seam on short, wide displays. */
 @media(min-width:701px){
- html[data-theme=wonderland] .launcher-heading-row .launcher-brand{margin-bottom:12px}
+ html[data-theme=wonderland] .launcher-heading-row .launcher-brand{
+  position:relative;
+  bottom:clamp(12px,15%,30px);
+ }
  html[data-theme=wonderland] .launcher-heading-row .launcher-brand p{margin-top:0;line-height:1.1}
 }
 html[data-theme=wonderland] .launcher-card{outline:1px dashed #bd9363;outline-offset:-6px}
@@ -204,3 +207,12 @@ html[data-theme=under] .launcher-cards .story .launcher-arrow{color:#172e26}
 
 /* Keep the full illustration visible even on narrow launcher cards. */
 main:has(.community-heading) .story .art img { object-fit: contain; padding: 8px; box-sizing: border-box }
+
+/* /class and /join keep the connection notice outside More. Share the
+   footer row when both fit, and let the notice wrap below on small screens. */
+html body main footer.suite-footer:has(> .class-connectivity) {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:6px 16px;
+}

@@ -1,11 +1,14 @@
-#home:has(.relay-scoreboard) { max-width: none; padding: .5rem 1rem; }
-.relay-scoreboard { box-sizing: border-box; height: calc(100dvh - 1rem); display: grid; grid-template-rows: auto auto 2.75rem .75rem minmax(8rem,1fr) auto auto 3.5rem; gap: .5rem; color: var(--color-ink); }
+#home:has(.relay-scoreboard) {
+  max-width: none; padding: .5rem max(1rem, env(safe-area-inset-right)) .5rem max(1rem, env(safe-area-inset-left));
+  display: grid; height: 100dvh; grid-template: minmax(0,1fr) auto / minmax(0,1fr) auto;
+}
+.relay-scoreboard { box-sizing: border-box; min-width: 0; min-height: 0; display: grid; grid-template-rows: auto auto 2.75rem .75rem minmax(8rem,1fr) auto auto auto; gap: .5rem; color: var(--color-ink); }
 .relay-scoreboard [hidden] { display: none; }
 .relay-board-heading { display: flex; align-items: center; gap: 1rem; }
 .relay-scoreboard .relay-board-heading .arcade-artwork { width: 3.5rem; height: 3.5rem; flex: none; margin: 0; }
 .relay-board-heading h1 { font-size: clamp(1.5rem, 2.5vw, 3rem); }
 .relay-board-phase { margin-inline-start: auto; font-size: clamp(1.2rem, 2.2vw, 2.5rem); text-align: end; }
-.relay-board-player { margin: 0; text-align: center; font-size: clamp(2rem, 4.8vw, 5rem); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.relay-board-player { margin: 0; text-align: center; font-size: clamp(2rem, 4.8vw, 5rem); line-height: 1.15; overflow-wrap: anywhere; }
 .relay-board-cue { text-align: center; font-size: 2.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .relay-board-meter { overflow: hidden; border: 2px solid currentColor; border-radius: 1rem; }
 .relay-board-meter > div { height: 100%; background: var(--color-accent); transform-origin: left; }
@@ -18,9 +21,9 @@
 .relay-board-next strong { display: block; font-size: clamp(1.15rem,2.3vw,2.5rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .relay-board-stats { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: .25rem 1.5rem; font-size: clamp(1rem,1.8vw,2rem); }
 .relay-board-stats strong { font-size: 1.25em; }
-.relay-board-footer { display: flex; align-items: center; gap: 1rem; min-width: 0; }
-.relay-board-announcement { flex: 1; margin: 0; font-family: var(--font-heading); font-size: clamp(1rem,2vw,2rem); line-height: 1.15; }
-.relay-board-footer .control { flex: none; font-size: 1rem; margin-inline-end: 5rem; }
+.relay-board-footer { display: flex; align-items: center; gap: .5rem; min-width: 0; flex-wrap: wrap; justify-content: end; }
+.relay-board-announcement { flex: 1 1 10rem; margin: 0; overflow-wrap: anywhere; font-family: var(--font-heading); font-size: clamp(1rem,2vw,2rem); line-height: 1.15; }
+.relay-board-footer .control { flex: none; font-size: 1rem; max-width: 100%; white-space: normal; }
 .relay-board-waiting { text-align: center; align-content: center; font-size: clamp(1.3rem,2.5vw,2.5rem); }
 .relay-scoreboard .relay-board-waiting .arcade-artwork { width: min(18dvh,9rem); height: min(18dvh,9rem); margin: auto; }
 .relay-board-ready-names { font-size: .8em; }
@@ -35,7 +38,7 @@
 @keyframes relay-board-cheer { from { transform: translateY(.3rem); opacity: .3; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .relay-board-celebrate .relay-board-announcement { animation: none; } }
 @media (max-height: 650px) {
-  .relay-scoreboard { grid-template-rows: auto auto 2rem .5rem minmax(6rem,1fr) auto auto 3rem; gap: .25rem; }
+  .relay-scoreboard { grid-template-rows: auto auto 2rem .5rem minmax(6rem,1fr) auto auto auto; gap: .25rem; }
   .relay-board-cue { font-size: 1.8rem; }
   .relay-scoreboard .relay-board-heading .arcade-artwork { width: 2rem; height: 2rem; }
   .relay-board-player { font-size: clamp(1.6rem,3.5vw,3rem); }
@@ -62,3 +65,25 @@
 .relay-board-next { grid-row: 6; }
 .relay-board-stats { grid-row: 7; }
 .relay-board-footer { grid-row: 8; }
+
+#home:has(.relay-scoreboard) > .suite-footer { grid-column: 1 / -1; }
+.relay-board-footer .projector-toggle { position: static; }
+.relay-board-announcement:empty { display: none; }
+#home > .relay-scoreboard + .projector-join {
+  position: static;
+  align-self: center;
+  margin-inline-start: 1rem;
+}
+@media (max-width: 700px) {
+  #home:has(.relay-scoreboard) {
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  }
+  #home > .relay-scoreboard + .projector-join {
+    margin: .5rem auto 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: .5rem;
+  }
+  .relay-scoreboard + .projector-join .class-qr { grid-area: 1 / 2 / span 3; width: min(28vw, 8rem); }
+  .relay-scoreboard + .projector-join .class-code { font-size: min(7vw, 2.5rem); }
+}
