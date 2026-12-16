@@ -5,6 +5,7 @@ import { button, el, field, row, segmentedOption, select } from '../../src/share
 import { THEMES } from '../../src/shared/theme/registry.ts';
 import { applyThemeToDocument } from '../../src/shared/theme/state.ts';
 import './specimen.css';
+import './probe.css';
 
 const requested = new URLSearchParams(location.search).get('theme');
 const theme = THEMES.find(item => item.id === requested) ?? THEMES[0];

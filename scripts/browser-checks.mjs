@@ -9,6 +9,7 @@ export const browserChecks = [
   { file: 'counting-plan-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'layout-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'tuner-control-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'tempo-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'animation-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'offline-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

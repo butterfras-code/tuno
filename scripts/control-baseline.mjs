@@ -7,6 +7,7 @@ import { THEMES } from '../src/shared/theme/registry.ts';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
+import { checkControlDeployment } from './controls/deployment.mjs';
 import { measure, checkPairs } from './controls/measure.mjs';
 import { checkComparator, comparePixels } from './controls/pixels.mjs';
 
@@ -17,7 +18,7 @@ assert(values.output, 'Supply --output <new directory> and optionally --referenc
 const output = resolve(values.output);
 const fromDist = relative(resolve('dist'), output);
 assert(fromDist === '..' || fromDist.startsWith('..' + sep), 'Keep captures outside dist, which builds replace');
-const defaults = [...primaryViewports.map(p => p.id), 'narrow', 'phone-landscape'];
+const defaults = [...primaryViewports.map(p => p.id), 'narrow', 'phone-landscape', 'tablet'];
 const profiles = (values.profiles?.split(',') ?? defaults).map(id => {
   const profile = viewportProfiles.find(p => p.id === id);
   assert(profile, 'Unknown profile ' + id);
@@ -39,7 +40,9 @@ const scenarios = [
   ['home', '/', '.launcher-card'],
   ['notes', '/notes/', '.start-split-main'],
   ['calibration', '/rhythm/', '.timing-dialog[open]'],
+  ['tone', '/tone/', '.tone-play'],
   ['tempo', '/tempo/', '.metronome-play'],
+  ['tuner', '/tune/', '.tuner-mic'],
 ];
 
 async function specimen() {
@@ -87,7 +90,36 @@ async function capture(browser, origin, profile, theme, save) {
       await page.locator(target).first().waitFor();
       await ready(page);
       assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
-      await save(page, key + name, target + ', button, select, dialog[open] :is(h2,p,label)');
+      const selector = target + ', button, select, dialog[open] :is(h2,p,label)';
+      if (name !== 'tuner') {
+        await save(page, key + name, selector);
+        continue;
+      }
+      const mic = page.locator(target);
+      const record = state => save(page, key + 'tuner-' + state,
+        selector + ', .tuner-mic .control-icon, .tuner-mic-label, .tool-strip, .suite-header, .suite-footer');
+      await page.mouse.move(0, 0);
+      await record('idle');
+      await page.keyboard.press('Tab');
+      await mic.focus();
+      assert(await mic.evaluate(node => node.matches(':focus-visible')));
+      await record('focus');
+      await mic.blur();
+      await mic.hover();
+      assert(await mic.evaluate(node => node.matches(':hover')));
+      await record('hover');
+      // Hold the permission request open without accessing real hardware.
+      await page.evaluate(() => Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        configurable: true, value: () => new Promise(() => {}),
+      }));
+      await page.mouse.down();
+      assert(await mic.evaluate(node => node.matches(':active')));
+      await record('down');
+      await page.mouse.up();
+      await page.mouse.move(0, 0);
+      await page.locator('.tuner-mic[aria-pressed=true]').waitFor();
+      await ready(page);
+      await record('requesting');
     }
     await page.goto(origin + '/control-specimen.html?theme=' + theme);
     await ready(page);
@@ -142,11 +174,7 @@ try {
   await writeFile(join(output, 'specimen.html'), html);
   host = await hostBuild();
   const files = host.files;
-  for (const [path, content] of files) {
-    if (/\.(css|html|js)$/.test(path)) {
-      assert(!content.includes('ui-control') && !content.includes('control-specimen'), 'Fixture leaked into ' + path);
-    }
-  }
+  checkControlDeployment(files);
   files.set('control-specimen.html', Buffer.from(html));
   const captures = {};
   const failures = [];

@@ -1,5 +1,4 @@
-/* Phase A. Only the development specimen imports this sheet. Opt in each
-   element separately so a settings panel can contain legacy controls. */
+/* Scope the palette to a group. Opt in to presentation one element at a time. */
 :where(.ui-controls) {
   --color-cta: var(--cta);
   --color-on-cta: #253128;
@@ -47,7 +46,7 @@ button.ui-control { cursor: pointer; touch-action: manipulation; }
   color: var(--color-on-accent);
   border-color: var(--color-accent);
 }
-.ui-control.control--cta {
+.ui-control:is(.control--cta, .control--transport) {
   background: var(--color-cta);
   color: var(--color-on-cta);
   border-color: var(--color-cta-line);
@@ -67,13 +66,23 @@ button.ui-control { cursor: pointer; touch-action: manipulation; }
   color: var(--color-on-teal);
   border-color: var(--color-teal);
 }
-.ui-control[aria-pressed=true]::before { content: '✓ ' / ''; }
+.ui-control[aria-pressed=true]:where(:not(.control--transport))::before { content: '✓ ' / ''; }
 .ui-control:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
 @media (hover: hover) {
-  button.ui-control:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
+  button.ui-control:where(:not(.control--transport)):enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
-button.ui-control:enabled:active { box-shadow: inset 0 0 0 2px currentColor; }
+button.ui-control:where(:not(.control--transport)):enabled:active { box-shadow: inset 0 0 0 2px currentColor; }
 .ui-control:disabled { cursor: default; opacity: .6; }
+
+/* A raised start/stop action signals active audio through its label and teal
+   pair. Keep the physical press distinct from a checked preference. */
+.ui-control.control--transport { font-weight: 800; }
+.ui-control.control--transport[aria-pressed=true] {
+  border-color: var(--color-line);
+  box-shadow: 0 2px var(--color-line);
+}
+.ui-control.control--transport:enabled:hover { border-color: var(--color-accent); }
+.ui-control.control--transport:enabled:active { translate: 0 2px; }

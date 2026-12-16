@@ -1,0 +1,18 @@
+#probe {
+  color-scheme: light;
+  --color-surface: #f0fffa;
+  --color-ink: #20204f;
+  --color-tint: #d7f9ed;
+  --color-line: #46867e;
+  --color-accent: #004c52;
+  --color-on-accent: #fff9ae;
+  --color-focus: #004c52;
+  --color-cta: #451178;
+  --color-on-cta: #ffefd0;
+  --color-cta-line: #341053;
+  --color-cta-edge: #28063d;
+  --color-destructive: #82204f;
+  --color-on-destructive: #fffbef;
+  --color-teal: #323374;
+  --color-on-teal: #bfffee;
+}

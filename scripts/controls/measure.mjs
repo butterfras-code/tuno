@@ -21,7 +21,10 @@ export function measure(selector) {
   };
 }
 
-export function checkPairs() {
+export function checkPairs(roles = [
+  ['.control--primary', 'accent'], ['.control--cta', 'cta'],
+  ['.control--destructive', 'destructive'], ['[aria-pressed=true]', 'teal'],
+]) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   function luminance(color) {
@@ -34,10 +37,7 @@ export function checkPairs() {
   }
   const pairs = [];
   for (const group of document.querySelectorAll('.ui-controls')) {
-    for (const [selector, role] of [
-      ['.control--primary', 'accent'], ['.control--cta', 'cta'],
-      ['.control--destructive', 'destructive'], ['[aria-pressed=true]', 'teal'],
-    ]) {
+    for (const [selector, role] of roles) {
       const node = group.querySelector(selector);
       const css = getComputedStyle(node);
       const expected = document.createElement('span');
