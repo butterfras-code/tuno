@@ -12,13 +12,14 @@ test('release integrity requires every app asset and verifies its shipped bytes'
   t.after(() => rm(root, { recursive: true, force: true }));
   const directory = pathToFileURL(root + '/');
   const base = {};
-  for (const name of ['index.html', 'app.js', 'app.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'sw.js', 'metronome-worklet.js']) {
+  for (const name of ['index.html', 'app.js', 'app.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'sw.js', 'metronome-worklet.js', 'attack-worklet.js']) {
     await writeFile(new URL(name, directory), name);
     base[name] = createHash('sha256').update(name).digest('hex');
   }
   for (const id of ['tuno', 'tunotes', 'rhythm']) {
     const checksums = { ...base };
     if (id !== 'tuno') delete checksums['metronome-worklet.js'];
+    if (id !== 'rhythm') delete checksums['attack-worklet.js'];
     await verifyAppChecksums(id, directory, checksums);
     for (const name of Object.keys(checksums)) {
       const incomplete = { ...checksums };

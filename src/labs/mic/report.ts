@@ -1,7 +1,8 @@
 import { calibrate, evaluate, median } from './analysis.ts';
-import type { AudioInfo, Mode, Schedule, Settings } from './audio.ts';
-import { similarityThreshold } from './signal.ts';
-import type { Observed } from './signal.ts';
+import type { AudioInfo } from '../../shared/audio/attacks/capture.ts';
+import type { Mode, Schedule, Settings } from './audio.ts';
+import { similarityThreshold } from '../../shared/audio/attacks/signal.ts';
+import type { Observed } from '../../shared/audio/attacks/signal.ts';
 
 export type Calibration = ReturnType<typeof calibrate>;
 export function trial(mode: Mode, settings: Settings, audio: AudioInfo, plan: Schedule,

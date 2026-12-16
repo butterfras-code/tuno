@@ -122,6 +122,42 @@ try {
       await page.evaluate(() => { window.deny = true; });
       await page.click('#start');
       await page.getByText(/permission denied/).waitFor();
+      // Exercise the same synthetic return path inside solo Uno234.
+      await page.goto(new URL('/rhythm/?fixture=quarters', host.url).href);
+      const control = name => page.getByRole('button', { name, exact: true });
+      await control('Perform').click();
+      await control('Microphone Beta').click();
+      const start = control('Start microphone');
+      assert.equal(await page.evaluate(() => window.tracks.length), 0);
+      for (const { id, viewport } of viewportProfiles) {
+        await page.setViewportSize(viewport);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+          [...document.querySelectorAll('.play-style-option')].every(b => b.scrollWidth <= b.clientWidth + 1)), id);
+        await page.screenshot({ path: `${out}/uno-${engine.name()}-${id}.png`, fullPage: true });
+      }
+      await page.locator('.score-tempo input').fill('180');
+      await page.getByRole('checkbox', { name: 'Metronome during exercise' }).check();
+      await start.click();
+      await page.locator('.mic-details').waitFor();
+      assert.match(await page.innerText('.mic-message'), /8 of 8/);
+      await page.locator('.mic-details summary').click();
+      assert.match(await page.innerText('.mic-details'), /8 sound.*resemble/);
+      assert.equal(await page.locator('.feedback-snapshot').isVisible(), false);
+      await start.click();
+      await page.waitForFunction(() => window.tracks.length === 2);
+      await control('Stop').click();
+      assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended')));
+      await page.evaluate(() => { window.deny = true; });
+      await start.click();
+      await page.getByText(/permission denied/).waitFor();
+      await page.evaluate(() => { window.deny = false; });
+      await start.click();
+      await page.getByText(/Mic on ·/).waitFor();
+      await control('Counts').click();
+      assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended')));
+      await control('Perform').click();
+      await control('Tap').click();
+      assert.ok(await control('Performance pad').isVisible());
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   }

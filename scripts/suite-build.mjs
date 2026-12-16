@@ -74,7 +74,7 @@ export async function buildSuite(dev, sourceUrl) {
   const arcade = await readFile(new URL('arcade/index.html', out), 'utf8');
   const tune = await readFile(new URL('tune/index.html', out), 'utf8');
   const tuneHtml = tune.replaceAll('href="./', 'href="/tune/').replaceAll('src="./', 'src="/tune/').replaceAll('content="./', 'content="/tune/');
-  const rhythmNames = ['rhythm/index.html', 'rhythm/app.js', 'rhythm/app.css'];
+  const rhythmNames = ['rhythm/index.html', 'rhythm/app.js', 'rhythm/app.css', 'rhythm/attack-worklet.js'];
   const rhythmBytes = dev ? [] : await Promise.all(rhythmNames.map(name => readFile(new URL(name, out))));
   const version = createHash('sha256').update(launcher).update(arcade).update(tuneHtml).update(await readFile(new URL('launcher.js', out))).update(await readFile(new URL('launcher.css', out))).update(Buffer.concat(rhythmBytes)).digest('hex').slice(0, 16);
   await writeFile(new URL('index.html', out), launcher.replace('</head>', `<meta name="suite-version" content="${version}"></head>`));

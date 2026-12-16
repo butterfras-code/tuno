@@ -14,9 +14,10 @@ import type { AttemptRecord } from './capture.ts';
 import { evaluateAttempt } from './evaluation.ts';
 import { planPassage } from './timing.ts';
 import type { Plan } from './timing.ts';
+import { createMicSession } from './microphone.ts';
 import { Transport } from './transport.ts';
 
-export function createPerformance(options: { strike?: () => void; completed?: () => void; follow: (clock: (() => number) | null, duration: number) => void; treatBag: HTMLElement; countingFeedback?: () => CountingFeedbackContext; exercise: () => Exercise; preferences: Preferences; changed: () => void; busy: (active: boolean) => void; decorate: (record: AttemptRecord | null) => void; next: () => void; nextIssue: () => string | null }) {
+export function createPerformance(options: { microphone?: boolean; strike?: () => void; completed?: () => void; follow: (clock: (() => number) | null, duration: number) => void; treatBag: HTMLElement; countingFeedback?: () => CountingFeedbackContext; exercise: () => Exercise; preferences: Preferences; changed: () => void; busy: (active: boolean) => void; decorate: (record: AttemptRecord | null) => void; next: () => void; nextIssue: () => string | null }) {
   const main = el('section', 'tap-response'); main.setAttribute('aria-label', 'Tap Rhythms');
   const treatBag = new TreatBagState();
   const renderFeedback = (interrupted = false) => renderTreatBag(options.treatBag, treatBag, interrupted, options.countingFeedback?.());
@@ -40,8 +41,15 @@ export function createPerformance(options: { strike?: () => void; completed?: ()
   playField.setAttribute('aria-label', 'How to play');
   playField.setAttribute('aria-describedby', 'instructions');
   playField.dataset.setting = 'how-to-play';
+  let micMode = false;
+  let mic: ReturnType<typeof createMicSession> | undefined;
+  const micChoice = button('Mic', () => selectMic(true));
+  micChoice.className = 'play-style-option mic-choice';
+  micChoice.append(el('span', 'mic-beta', 'Beta'));
+  micChoice.setAttribute('aria-label', 'Microphone Beta');
   const playButtons = playOptions.map(option => {
     const choice = button(option.label, () => {
+      if (micMode) selectMic(false);
       if (options.preferences.playStyle === option.value) return;
       options.preferences.playStyle = option.value as PlayStyle;
       syncPlayStyle();
@@ -53,9 +61,11 @@ export function createPerformance(options: { strike?: () => void; completed?: ()
     playField.append(choice);
     return { value: option.value, button: choice };
   });
+  if (options.microphone) playField.append(micChoice);
   const syncPlayStyle = () => {
+    micChoice.setAttribute('aria-pressed', String(micMode));
     for (const item of playButtons) {
-      item.button.setAttribute('aria-pressed', String(options.preferences.playStyle === item.value));
+      item.button.setAttribute('aria-pressed', String(!micMode && options.preferences.playStyle === item.value));
     }
   };
   syncPlayStyle();
@@ -113,11 +123,70 @@ export function createPerformance(options: { strike?: () => void; completed?: ()
   dialog.addEventListener('close', () => timing.cancel());
   dialog.addEventListener('click', event => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) { timing.cancel(); dialog.close(); } } });
   const calibrate = button('Calibrate', () => dialog.showModal());
-  actions.append(calibrate);
+  const sensitivity = el('input');
+  sensitivity.type = 'range'; sensitivity.min = '0'; sensitivity.max = '100'; sensitivity.value = '65';
+  const sensitivityLabel = el('label', 'mic-sensitivity', 'Sensitivity');
+  sensitivityLabel.append(sensitivity); sensitivityLabel.hidden = true;
+  actions.append(calibrate, sensitivityLabel);
+  const level = el('meter', 'mic-level');
+  level.max = 1; level.hidden = true; level.setAttribute('aria-label', 'Microphone level');
+  pad.append(level);
+  const micMessage = el('p', 'mic-message');
+  micMessage.setAttribute('role', 'status');
+  micMessage.hidden = true;
   const help = el('div', 'performance-help');
   help.append(instructions);
   const surface = el('div', 'performance-surface'); surface.append(pad, actions);
-  main.append(surface, review, dialog);
+  main.append(surface, micMessage, review, dialog);
+
+  function selectMic(enabled: boolean) {
+    if (enabled === micMode) return;
+    micMode = enabled;
+    syncPlayStyle();
+    main.classList.toggle('mic-mode', enabled);
+    calibrate.hidden = enabled;
+    sensitivityLabel.hidden = !enabled;
+    micMessage.hidden = !enabled;
+    pad.setAttribute('aria-label', enabled ? 'Start microphone' : 'Performance pad');
+    reset();
+  }
+  function endMic(message: string, details?: HTMLElement) {
+    if (!mic) return;
+    options.follow(null, 0);
+    mic.stop(); mic = undefined;
+    clearCountIn(); pulse.hidden = level.hidden = true;
+    level.value = 0;
+    status.textContent = 'Mic off';
+    lock(false);
+    micMessage.textContent = message;
+    if (details) review.replaceChildren(details);
+  }
+  function beginMic() {
+    const measures = options.exercise().score.measures;
+    const bpm = tempo.valueAsNumber;
+    const plan = planPassage(measures, bpm, undefined, sourcePolicy(measures[0]!).pulse);
+    review.replaceChildren();
+    renderCountIn(plan);
+    lock(true);
+    pad.disabled = true;
+    micMessage.textContent = 'Requesting microphone access…';
+    stop.focus({ preventScroll: true });
+    mic = createMicSession(plan, bpm, metronome.checked, sensitivity.valueAsNumber, {
+      follow: (clock, duration) => {
+        micMessage.textContent = 'Mic on · Clap each attack after the count-in. Stay quiet on rests.';
+        options.follow(clock, duration);
+      },
+      tick: (time, heard, peak) => {
+        tickPlan(plan, time);
+        padAction.textContent = time < -plan.countIn ? 'Get ready' : time < 0 ? 'Count In' : `Clap · ${heard} heard`;
+        level.hidden = time < 0;
+        level.value = Math.min(1, Math.sqrt(peak * 3));
+      },
+      strike: () => options.strike?.(),
+      finish: endMic,
+    });
+    void mic.begin();
+  }
 
   function lock(active: boolean) {
     timing.setLocked(active);
@@ -125,29 +194,37 @@ export function createPerformance(options: { strike?: () => void; completed?: ()
     tempo.disabled = metronome.disabled = active;
     playField.classList.toggle('is-locked', active);
     for (const item of playButtons) item.button.disabled = active;
-    stop.disabled = !active; pad.disabled = false; padAction.textContent = active ? 'Starting…' : result ? 'Try again' : 'Tap to start'; padHint.hidden = active; download.disabled = calibrate.disabled = active;
+    micChoice.disabled = sensitivity.disabled = active;
+    stop.disabled = !active; pad.disabled = false; padAction.textContent = active ? 'Starting…' : result ? 'Try again' : 'Tap to start'; padHint.hidden = active || micMode;
+    if (micMode && !active) padAction.textContent = 'Start mic';
+    download.disabled = calibrate.disabled = active;
   }
   function tick(time: number) {
     if (!transport) return;
     const phase = transport.capture.phase(time);
-    countInDisplay.hidden = phase !== 'count-in'; pulse.hidden = phase === 'count-in';
+    tickPlan(transport.capture.plan, time);
     padAction.textContent = phase === 'count-in' ? 'Count In' : transport.capture.playStyle === 'hold' ? 'Tap + Hold' : 'Tap';
     const next = phase === 'count-in' ? 'Count-in — release before the start' : time >= transport.capture.plan.duration ? 'Performing — capturing final input' : 'Performing';
     if (status.textContent !== next) status.textContent = next;
-    const pulses = transport.capture.plan.pulses;
+  }
+  function tickPlan(plan: Plan, time: number) {
+    countInDisplay.hidden = time >= 0 || (micMode && time < -plan.countIn);
+    pulse.hidden = time < 0;
+    const pulses = plan.pulses;
     const latest = [...pulses].reverse().find(p => p.time <= time);
     const countClicks = pulses.filter(p => p.countIn);
     countInDots.forEach((dot, index) => {
       const click = countClicks[index]!;
-      const active = time >= click.time && time < click.time + transport!.capture.plan.pulseSeconds && time < 0;
+      const active = time >= click.time && time < click.time + plan.pulseSeconds && time < 0;
       dot.classList.toggle('lit', active);
       if (active) dot.setAttribute('aria-current', 'true'); else dot.removeAttribute('aria-current');
     });
-    pulse.classList.toggle('lit', !!latest && time - latest.time < Math.min(.12, transport.capture.plan.pulseSeconds / 3));
+    pulse.classList.toggle('lit', !!latest && time - latest.time < Math.min(.12, plan.pulseSeconds / 3));
   }
   async function begin() {
-    if (transport || starting) return;
+    if (transport || starting || mic) return;
     if (!tempo.reportValidity()) return;
+    if (micMode) return beginMic();
     // Snapshot before awaiting audio activation, even though controls are locked.
     const capture = new Capture(options.exercise(), tempo.valueAsNumber, metronome.checked, undefined, timing.current(), options.preferences.playStyle);
     treatBag.begin(); renderFeedback();
@@ -238,8 +315,8 @@ export function createPerformance(options: { strike?: () => void; completed?: ()
   pad.addEventListener('contextmenu', event => event.preventDefault());
   // Cancel native touch gestures before long-press recognition. Pointer events
   // still own capture; this listener must not create a second musical input.
-  pad.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
-  pad.addEventListener('click', event => { if (!pad.closest('[hidden]') && event.detail === 0 && !transport && !starting) void begin(); });
+  pad.addEventListener('touchstart', event => { if (!micMode) event.preventDefault(); }, { passive: false });
+  pad.addEventListener('click', event => { if (!pad.closest('[hidden]') && (micMode || event.detail === 0) && !transport && !starting) void begin(); });
   // Keyboard capture works across the Perform panel (even when another button/toggle has focus),
   // while leaving number/text/select fields and open dialogs untouched.
   const handledSpace = new WeakSet<KeyboardEvent>();
@@ -247,12 +324,12 @@ export function createPerformance(options: { strike?: () => void; completed?: ()
     if (event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey) return false;
     if (main.hidden || surface.hidden || main.closest('[hidden]') || document.querySelector('dialog[open]')) return false;
     const target = event.target instanceof HTMLElement ? event.target : null;
-    if (transport && target === stop) return false;
+    if ((transport && target === stop) || target === micChoice) return false;
     if (target?.closest('input:not([type="checkbox"]), select, textarea, [contenteditable="true"]')) return false;
     return true;
   };
   const onSpaceDown = (event: KeyboardEvent) => {
-    if (handledSpace.has(event) || !canCaptureSpace(event)) return;
+    if (micMode || handledSpace.has(event) || !canCaptureSpace(event)) return;
     handledSpace.add(event);
     event.preventDefault();
     if (!transport) {
@@ -283,7 +360,7 @@ export function createPerformance(options: { strike?: () => void; completed?: ()
   document.addEventListener('keyup', onSpaceUp);
   let pointer: number | null = null;
   pad.addEventListener('pointerdown', e => {
-    if (e.button !== 0) return;
+    if (micMode || e.button !== 0) return;
     e.preventDefault(); pad.focus({ preventScroll: true });
     if (!transport) {
       if (!starting) { startingPointer = e.pointerId; pad.setPointerCapture(e.pointerId); void begin(); }
@@ -303,9 +380,14 @@ export function createPerformance(options: { strike?: () => void; completed?: ()
   pad.addEventListener('pointercancel', e => { if (pointer === e.pointerId) { pointer = null; transport?.interrupt('Pointer cancelled'); } });
   pad.addEventListener('lostpointercapture', e => { if (pointer === e.pointerId) { pointer = null; transport?.interrupt('Pointer capture lost'); } });
   pad.addEventListener('blur', e => { if (e.relatedTarget === stop) return; if (starting) startCancelled = true; transport?.interrupt('Performance pad lost focus'); });
-  window.addEventListener('blur', () => { if (starting) startCancelled = true; transport?.interrupt('Window lost focus'); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { startCancelled = true; transport?.interrupt('Page backgrounded'); } });
-  window.addEventListener('pagehide', () => transport?.interrupt('Page left'));
+  window.addEventListener('blur', () => {
+    // A permission prompt can blur the window before capture starts.
+    if (mic?.listening) endMic('Mic off · Window lost focus.');
+    if (starting) startCancelled = true;
+    transport?.interrupt('Window lost focus');
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { endMic('Mic off · Page hidden.'); startCancelled = true; transport?.interrupt('Page backgrounded'); } });
+  window.addEventListener('pagehide', () => { endMic('Mic off'); transport?.interrupt('Page left'); });
 
   function pulseLabel() { return sourcePolicy(options.exercise().score.measures[0]!).compound ? 'dotted-quarter' : 'quarter-note'; }
   function refreshExercise() {
@@ -315,9 +397,12 @@ export function createPerformance(options: { strike?: () => void; completed?: ()
     const plan = planPassage(options.exercise().score.measures, options.preferences.bpm, undefined, sourcePolicy(options.exercise().score.measures[0]!).pulse);
     renderCountIn(plan);
     const count = plan.pulses.filter(p => p.countIn).length;
-    instructions.textContent = `Tap the pad or press Space to start. You will hear ${count} clicks to help you get ready. Lift your finger (or release Space) before the rhythm begins, then play on the pad or with Space.`;
+    instructions.textContent = micMode
+      ? `Choose Start mic. After ${count} clicks, clap once per attack. Tied notes need one clap. Keep rests quiet. Audio stays on this device. The beta gives ungraded feedback.`
+      : `Tap the pad or press Space to start. You will hear ${count} clicks to help you get ready. Lift your finger (or release Space) before the rhythm begins, then play on the pad or with Space.`;
   }
   function cancel(reason: string) {
+    endMic('Mic off · ' + reason);
     timing.cancel();
     if (dialog.open) dialog.close();
     if (starting && pending) {
@@ -325,6 +410,16 @@ export function createPerformance(options: { strike?: () => void; completed?: ()
       finish(capture.interrupt(reason, -capture.plan.countIn));
     }
     transport?.interrupt(reason);
+  }
+  function reset() {
+    cancel('Exercise changed');
+    treatBag.clear(); delete options.treatBag.dataset.exerciseId; renderFeedback();
+    result = null; results?.panel.remove(); results = null;
+    surface.hidden = false; review.replaceChildren(); download.hidden = true;
+    padAction.textContent = micMode ? 'Start mic' : 'Tap to start';
+    padHint.hidden = micMode;
+    micMessage.textContent = 'Clap after the count-in. Audio stays on this device. Beta feedback is ungraded.';
+    status.textContent = 'Ready'; options.decorate(null); refreshExercise();
   }
   refreshExercise();
   return {
@@ -338,7 +433,7 @@ export function createPerformance(options: { strike?: () => void; completed?: ()
     record: () => result,
     syncResults: () => results?.sync(options.nextIssue()),
     refreshFeedback: renderFeedback,
-    reset: () => { cancel('Exercise changed'); treatBag.clear(); delete options.treatBag.dataset.exerciseId; renderFeedback(); result = null; results?.panel.remove(); results = null; surface.hidden = false; review.replaceChildren(); download.hidden = true; padAction.textContent = 'Tap to start'; status.textContent = 'Ready'; options.decorate(null); refreshExercise(); },
+    reset,
   };
 
 }

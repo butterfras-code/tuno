@@ -2,9 +2,11 @@ import './main.css';
 import { names } from '../../shared/brand/names.ts';
 import { renderRhythmPattern, renderRhythmSymbol } from '../../apps/rhythm-walk/shared/notation.ts';
 import { pattern, written } from './analysis.ts';
-import { Capture, schedule, listen } from './audio.ts';
-import type { AudioInfo, Mode, Schedule, Settings } from './audio.ts';
-import type { Observed } from './signal.ts';
+import { Capture } from '../../shared/audio/attacks/capture.ts';
+import type { AudioInfo } from '../../shared/audio/attacks/capture.ts';
+import { schedule, listen } from './audio.ts';
+import type { Mode, Schedule, Settings } from './audio.ts';
+import type { Observed } from '../../shared/audio/attacks/signal.ts';
 import { calibrationText, summary, trial } from './report.ts';
 import type { Calibration, Trial } from './report.ts';
 import { comparison, draw, review } from './review.ts';
@@ -244,7 +246,7 @@ async function run(mode: Mode) {
         stop(mode + ' complete. Review the trial below.');
         show();
       },
-    });
+    }, '/labs/mic/worklet.js');
   } catch (error) {
     fail(error instanceof Error && error.name === 'NotAllowedError' ? 'Microphone permission denied. Allow access in site settings.' :
       error instanceof Error && error.name === 'Error' ? error.message : 'Cannot open microphone or worklet. Check device availability and permissions.');

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Detector, chirp } from '../src/labs/mic/signal.ts';
-import type { Observed } from '../src/labs/mic/signal.ts';
+import { Detector, chirp } from '../src/shared/audio/attacks/signal.ts';
+import type { Observed } from '../src/shared/audio/attacks/signal.ts';
 import { calibrate, evaluate, pattern } from '../src/labs/mic/analysis.ts';
 import { schedule } from '../src/labs/mic/audio.ts';
 import { trial } from '../src/labs/mic/report.ts';

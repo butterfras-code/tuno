@@ -2,6 +2,12 @@
 
 Open `/labs/mic/` directly on a Pages preview or beta deployment. Locally use Node from [the pin](../../.nvmrc), `npm ci`, then `npm run dev:official` and [localhost](http://127.0.0.1:5173/labs/mic/). Other devices need HTTPS. The page has no suite link, installed-app cache entry, classroom connection or gameplay effect. It requires Web Audio, AudioWorklet and microphone permission. The output selector describes the physical setup. Change routing in the OS.
 
+## Try Mic Beta in Uno234
+
+In solo [Uno234](http://127.0.0.1:5173/rhythm/) choose **Perform → Mic Beta → Start mic**. Only Start mic requests access. Clap each new attack after the count-in. Ties continue through the next symbol without another clap. Turn off **Metronome** to hear only the count-in. The sensitivity slider adjusts the detection threshold for the next run.
+
+The beta uses the current score, tempo and meter, with a separate local review below the pad. A match is an observed sound within ±180 ms. It can include speaker bleed. Timing includes device delay and the pad calibration does not apply. The mic can miss quiet or closely spaced claps. Review raw evidence before inferring a playing error. The optional JSON contains timings and track settings without recordings or device identifiers. There are no mic grades, rewards, saved input preferences or class submissions. The direct diagnostic lab remains available for calibration and comparisons.
+
 ## Clap a written exercise
 
 Open [the four-bar example](http://127.0.0.1:5173/labs/mic/?rhythm=clap) locally or append `?rhythm=clap` to the preview route. This selects 19 attacks with paired eighths, quarter notes and rests, plus count-in-only accompaniment. The plain route retains the quarter-note baseline. **Listen** plays four wood clicks and the written drum attacks with the mic off. **Start** captures the displayed rhythm using the selected metronome setting. **New rhythm** makes a fresh pattern for the current measure count. It stays fixed through playback and repetition. The report keeps each beat's figure and labels offbeats with an ampersand.
@@ -14,9 +20,9 @@ Open [the four-bar example](http://127.0.0.1:5173/labs/mic/?rhythm=clap) locally
 
 ## Reading evidence
 
-[Capture](../../src/labs/mic/audio.ts) schedules after input starts. The first 1.3 seconds establish ambient conditions. The [worklet](../../src/labs/mic/worklet.ts) uses frame indices divided by context sample rate. This measures arrival on the Web Audio graph. Hardware sampling, resampling and input buffering can precede it. The visual pulse follows the context and can lag on a busy display. Browser latency estimates and output timestamps describe parts of the output path only.
+[Capture](../../src/labs/mic/audio.ts) schedules after input starts. The first 1.3 seconds establish ambient conditions. The [worklet](../../src/shared/audio/attacks/worklet.ts) uses frame indices divided by context sample rate. This measures arrival on the Web Audio graph. Hardware sampling, resampling and input buffering can precede it. The visual pulse follows the context and can lag on a busy display. Browser latency estimates and output timestamps describe parts of the output path only.
 
-[Detection](../../src/labs/mic/signal.ts) uses approximately 2 ms RMS blocks, a fast envelope, a slowly adapting floor and a first-difference energy ratio as a brightness cue. The onset time is the leading block boundary. A 22 ms rolling window supports normalized sweep correlation. Candidate confidence expresses threshold margin, not probability. Peaks inside the minimum gap remain marked in JSON. Overlapping attacks, the 14 ms correlation wait, room echoes, gain changes and sustained noise can merge, split or obscure events.
+[Detection](../../src/shared/audio/attacks/signal.ts) uses approximately 2 ms RMS blocks, a fast envelope, a slowly adapting floor and a first-difference energy ratio as a brightness cue. The onset time is the leading block boundary. A 22 ms rolling window supports normalized sweep correlation. Candidate confidence expresses threshold margin, not probability. Peaks inside the minimum gap remain marked in JSON. Overlapping attacks, the 14 ms correlation wait, room echoes, gain changes and sustained noise can merge, split or obscure events.
 
 [Calibration and alignment](../../src/labs/mic/analysis.ts) use provisional research parameters.
 
