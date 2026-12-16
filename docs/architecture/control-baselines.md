@@ -79,6 +79,7 @@ node scripts/control-baseline.mjs --reference "$out/base" --output "$out/repeat"
 node scripts/control-baseline.mjs --reference "$out/base" --output "$out/candidate"
 node scripts/tuner-control-browser-check.mjs
 node scripts/action-control-browser-check.mjs
+node scripts/calibration-sweeper-browser-check.mjs
 ```
 
 - Run separate pairs with `TUNO_BROWSER=firefox` and with `npm run build:community`. Never rebuild during capture. For a smoke test append `--profiles chromebook` to both capture commands. The default [profiles](../../scripts/viewport-profiles.mjs) cover all four primary sizes plus narrow, phone-landscape and tablet. Fold sizes remain provisional.
@@ -89,6 +90,27 @@ node scripts/action-control-browser-check.mjs
 - [The action check](../../scripts/action-control-browser-check.mjs) exercises real keyboard and emulated touch activation, hover, press, focus, synthetic disabling, split input and the counting correction loop. It verifies both resting and active palette pairs on the mounted controls.
 - [The tuner check](../../scripts/tuner-control-browser-check.mjs) uses real Tab and Space, simulated permission outcomes, a synthetic 440 Hz stream and independent lower transports. It injects the test palette at runtime. [Pair checks](../../scripts/controls/measure.mjs) require matching foreground and background tokens and at least 4.5 to 1 for opaque enabled text. They cannot establish real hardware, physical touch, translucent artwork or notation readability. Run relevant audio, [responsive](../responsive-design.md) and [edition](branding.md) checks too.
 
+## Calibration and Yard Sweeper contrast
+
+[Before and after, desktop, Chromebook and phone](calibration-sweeper.png) · [Chromium and Firefox regression check](../../scripts/calibration-sweeper-browser-check.mjs)
+
+The calibration differences from [#193](https://github.com/butterfras-code/tuno/pull/193) at `560bc05` are intentional. In the original 420-image official Chromium matrix, only the 28 open-dialog captures changed. The current harness adds 28 Counts captures. The dialog bounds and overflow stayed the same. All 392 other images and the 420-image candidate repeat matched exactly. Keep the zero-pixel threshold.
+
+The original `--color-paper` was undefined, so the dialog painted white behind theme ink. The official Under the Shed landscape overrides the root surface and muted colors on the body. The dialog now uses the inherited `--color-surface` with `--color-ink` and `--color-muted`. The score keeps its own music paper. Action borders use the accent, and disabled controls replace half-opacity paint with muted text and a dashed border.
+
+Official Chromium ratios to 1, rounded after measuring. Arrows show before and after. The covered column takes the lower of the two alternating tile contrasts for each version. The action column measures enabled text on the control fill.
+
+| Theme and ID | Heading, instructions and labels | Guidance | Disabled Reset | Action | Covered focus |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sunny Yard (`sunny`) | 11.76 → 11.64 | 6.58 → 6.51 | 2.58 → 6.51 | 10.19 | 6.80 → 9.25 |
+| Under the Shed (`under`) | 1.05 → 12.58 | 1.32 → 10.05 | 2.25 → 10.05 | 6.78 | 1.50 → 9.25 |
+| Uno’s Christmas Blanket (`wonderland`) | 11.56 → 11.35 | 7.24 → 7.11 | 2.49 → 7.11 | 9.26 | 9.91 → 13.71 |
+| tUno Classic (`classic`) | 12.03 → 11.83 | 7.99 → 7.86 | 2.52 → 7.86 | 9.50 | 3.76 → 9.25 |
+
+For Under the Shed, ink `#fff9e9` and guidance `#dae3d7` now sit on `#1d3431`. The previous Reset figures estimate compositing both text and fill at 50% over white. The check resolves inherited colors and transparent layers, then checks text, borders and keyboard outlines.
+
+Yard Sweeper keeps light grass even in Under the Shed. The old ink outline gave 1.50 and 1.64 on the two greens. The new 2px dark edge (`#14251e`) gives 10.12 and 9.25. Its 2px white inner band gives 13.23 against the dark cleared surface and 12.10 against dark hazards. The bands contrast 15.99 with each other. A simultaneous pointer press makes the outer edge dashed until release. The test samples both bands along all four sides of actual focused tiles, including scroll corners, markers, clues and hazards on each size.
+
 ## Separate work
 
-Under the Shed currently gives the calibration dialog near-white text on white. The baseline deliberately captures that defect. Yard Sweeper covered tile focus and Neon layout are outside this pilot. Related work includes [#151](https://github.com/butterfras-code/tuno/issues/151), [#156](https://github.com/butterfras-code/tuno/issues/156) and [#157](https://github.com/butterfras-code/tuno/issues/157).
+Neon layout remains outside this pilot. Related work includes [#151](https://github.com/butterfras-code/tuno/issues/151), [#156](https://github.com/butterfras-code/tuno/issues/156) and [#157](https://github.com/butterfras-code/tuno/issues/157).
