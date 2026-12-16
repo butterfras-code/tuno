@@ -34,6 +34,7 @@ try {
                 (state === 'playing' && innerWidth >= 700 && innerHeight >= 800)) {
               const bottom = box('.suite-footer').bottom;
               if (bottom > innerHeight + 1) issues.push('footer +' + Math.round(bottom-innerHeight));
+              if (document.documentElement.scrollHeight > innerHeight + 1) issues.push('page overflow');
             }
             if (state === 'tune') {
               const label = box('.lane-label--sharp');
