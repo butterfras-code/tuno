@@ -1,3 +1,4 @@
+import type { MicEvidence } from './microphone.ts';
 import { createScore } from '../../music/score.ts';
 import { assessmentPolicy, holdPolicy } from './assessment-policy.ts';
 import type { AssessmentPolicy, HoldPolicy } from './assessment-policy.ts';
@@ -19,6 +20,7 @@ export interface ClockEvidence {
   readonly sampleRate: number; readonly baseLatency: number; readonly outputLatency?: number;
 }
 export interface AttemptRecord {
+  readonly microphone?: MicEvidence;
   readonly assessmentPolicy?: AssessmentPolicy;
   readonly holdPolicy?: HoldPolicy;
   readonly playStyle?: PlayStyle;

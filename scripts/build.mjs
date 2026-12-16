@@ -63,7 +63,9 @@ async function buildApp(app) {
         build.onLoad({ filter: /[/\\]main\.ts$/ }, async (args) => ({
           contents: await readFile(args.path, 'utf8'),
           loader: 'ts',
-          watchFiles: [path.join(root, app.template), ...(app.id === 'tuno' ? [
+          watchFiles: [path.join(root, app.template),
+            ...(app.id === 'rhythm' ? [path.join(root, 'src/shared/audio/attacks/worklet.ts')] : []),
+            ...(app.id === 'tuno' ? [
             'src/audio/metronome-worklet.ts', 'src/audio/metronome-renderer.ts', 'src/music/rhythm.ts',
           ].map(name => path.join(root, name)) : [])],
         }));
@@ -85,11 +87,12 @@ async function buildApp(app) {
           const workerTemplate = await readFile(path.join(root, 'src/distribution/service-worker.js'), 'utf8');
           const worker = workerTemplate.replaceAll('__APP_ID__', app.id).replace('__EXCLUDED_PATHS__', JSON.stringify(app.excluded));
           const audioResources = {};
-          if (app.id === 'tuno') {
-            const worklet = await esbuild.build({ absWorkingDir: root, entryPoints: ['src/audio/metronome-worklet.ts'],
+          if (app.id === 'tuno' || app.id === 'rhythm') {
+            const entry = app.id === 'tuno' ? 'src/audio/metronome-worklet.ts' : 'src/shared/audio/attacks/worklet.ts';
+            const worklet = await esbuild.build({ absWorkingDir: root, entryPoints: [entry],
               bundle: true, write: false, metafile: true, format: 'esm', platform: 'browser', target: 'es2022', minify: !dev });
             for (const file of Object.keys(worklet.metafile.inputs)) sourceInputs.add(file);
-            audioResources['metronome-worklet.js'] = worklet.outputFiles[0].text;
+            audioResources[app.id === 'tuno' ? 'metronome-worklet.js' : 'attack-worklet.js'] = worklet.outputFiles[0].text;
           }
           const version = createHash('sha256').update(template + js + css + worker + manifest + Object.values(audioResources).join('') + packageInfo.version + sourceUrl).update(icons['icon-192.png']).update(icons['icon-512.png']).digest('hex').slice(0, 16);
           const render = (styles, scripts) => template
@@ -152,6 +155,27 @@ async function buildApp(app) {
   }
 }
 for (const app of apps) await buildApp(app);
+// Direct-only diagnostics, outside installed apps, navigation and offline lists.
+const lab = {
+  entryPoints: { main: 'src/labs/mic/main.ts', worklet: 'src/shared/audio/attacks/worklet.ts' },
+  outdir: path.join(hostedRoot, 'labs/mic'), bundle: true, format: 'esm',
+  define: brandDefines, metafile: true, minify: !dev,
+  plugins: [{ name: 'mic-page', setup(build) {
+    build.onEnd(async () => {
+      const template = await readFile('src/labs/mic/index.html');
+      await writeFile(path.join(lab.outdir, 'index.html'), template);
+    });
+  } }],
+};
+if (dev) {
+  const context = await esbuild.context(lab);
+  await context.rebuild();
+  await context.watch();
+} else {
+  const result = await esbuild.build(lab);
+  sourceInputs.add('src/labs/mic/index.html');
+  for (const file of Object.keys(result.metafile.inputs)) sourceInputs.add(file);
+}
 const launcher = await buildSuite(dev, sourceUrl);
 if (!dev) await writeFile(path.join(root, 'dist/build-meta.json'), JSON.stringify({ ...metadata.tuno, apps: metadata, launcher }, null, 2));
 if (community && !dev) {

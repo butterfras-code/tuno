@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 export async function verifyAppChecksums(id, directory, checksums) {
   const required = ['index.html', 'app.js', 'app.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'sw.js'];
+  if (id === 'rhythm') required.push('attack-worklet.js');
   if (id === 'tuno') required.push('metronome-worklet.js');
   for (const name of required) {
     assert.ok(Object.hasOwn(checksums, name), `${id}: missing checksum for ${name}`);

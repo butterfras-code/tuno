@@ -184,6 +184,7 @@ const paletteEmpty = el('p', 'palette-empty', 'Select a count box above to enter
 const performanceSetup = el('div', 'performance-setup');
 
 const performance = createPerformance({
+  microphone: !room && !preparing,
   strike: drummer?.strike,
   follow: (clock, duration) => clock ? workspace.startFollowing(clock, duration) : workspace.stopFollowing(),
   treatBag: feedbackSnapshot,

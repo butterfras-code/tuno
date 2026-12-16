@@ -3,7 +3,7 @@ import { browserPlan, validateBrowserChecks } from './browser-checks.mjs';
 // These measure real-time behavior or rely on animation timing. Do not run
 // alongside other managed jobs, even when those belong to another worktree.
 export const exclusiveChecks = new Set(['performance-check.mjs', 'animation-browser-check.mjs', 'browser-check.mjs', 'audio-render-check.mjs',
-  'performance-follow-browser-check.mjs']);
+  'mic-lab-browser-check.mjs', 'performance-follow-browser-check.mjs']);
 
 export function activeBrowserOverrides(env) {
   return ['COUNT_WRITING_URL', 'TUNO_FINGERING_FIXTURE_ONLY', 'TUNO_FINGERING_INSTRUMENTS']

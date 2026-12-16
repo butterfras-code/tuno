@@ -19,6 +19,7 @@ export const browserChecks = [
   { file: 'shared-shell-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'worksheets-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'audio-render-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'mic-lab-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'performance-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'release-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'pwa-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

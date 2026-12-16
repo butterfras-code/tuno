@@ -151,13 +151,13 @@ test('same-checkout guard refuses a second verification before it writes artifac
 });
 
 test('focused selection is explicit, validates typos, and keeps sensitive checks isolated', () => {
-  assert.equal(selectedBrowserPlan([], {}).plan.length, 136);
+  assert.equal(selectedBrowserPlan([], {}).plan.length, 138);
   const selection = selectedBrowserPlan(['--check', 'notes-fingering-browser-check.mjs', '--engine', 'firefox'], {});
   assert.equal(selection.focused, true); assert.equal(selection.plan.length, 1);
   assert.throws(() => selectedBrowserPlan(['--check', 'typo'], {}), /Unknown/);
   assert.throws(() => selectedBrowserPlan(['--engine', 'webkit'], {}), /Unsupported/);
   assert.throws(() => selectedBrowserPlan(['--check'], {}), /Missing/);
-  for (const file of ['performance-check.mjs', 'animation-browser-check.mjs', 'browser-check.mjs']) assert.ok(browserJobs().filter(j => j.file === file).every(j => j.exclusive));
+  for (const file of ['performance-check.mjs', 'animation-browser-check.mjs', 'browser-check.mjs', 'mic-lab-browser-check.mjs']) assert.ok(browserJobs().filter(j => j.file === file).every(j => j.exclusive));
 });
 
 test('release schedules every browser check and each split section exactly once', () => {

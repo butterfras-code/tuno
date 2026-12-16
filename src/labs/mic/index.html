@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microphone lab</title>
+<link rel="stylesheet" href="/labs/mic/main.css">
+<script type="module" src="/labs/mic/main.js"></script>
+</head>
+<body>
+<main>
+<header><a href="/" id="brand">Home</a><span>Research preview</span></header>
+<h1>Microphone lab</h1>
+<p>Listen for four count-in clicks, then the rhythm. Choose Start to clap it back with the microphone.</p>
+<div class="workspace">
+<section class="live">
+<div class="row"><h2 id="phase">Ready</h2><span id="permission" role="status">Mic off · permission not requested</span></div>
+<div class="actions">
+<select id="pattern" aria-label="Clapping rhythm"><option value="quarters">Quarter notes</option><option value="example">Clap exercise</option><option value="generated">Generated rhythm</option></select>
+<button id="generate">New rhythm</button><button id="listen">Listen</button></div>
+<div id="score"></div>
+<div id="beats" aria-label="Visual metronome"><b>1</b><b>2</b><b>3</b><b>4</b></div>
+<div class="actions"><button id="start" class="primary">Start</button><button id="stop" disabled>Stop</button><button id="repeat" disabled>Repeat</button><button id="reset">Reset</button></div>
+<p id="status" role="status">4/4 · One bar of count-in · Listen works with the mic off</p>
+<div class="row"><strong id="level">Input —</strong><span id="floor">Noise floor —</span></div>
+<meter min="-90" max="0" value="-90" id="meter" aria-label="Microphone level in dBFS"></meter>
+<canvas width="960" height="160" aria-label="Recent microphone peaks, noise floor and detected attacks"></canvas>
+<div class="row small"><span>Input · <i>noise floor</i> · <em>attacks</em></span><span id="hits">0 attacks</span></div>
+<hr>
+<h2>Acoustic tests</h2>
+<div class="actions"><button id="calibrate">Calibrate delay</button><button id="silence">Test in silence</button></div>
+<p id="calibration">No calibration. Use speakers for eight clicks. Stay silent for both tests.</p>
+<p class="small">Audio stays on this device. No recordings. Stop cancels a run. Reset clears all session trials and calibration.</p>
+</section>
+<section>
+<h2>Trial settings</h2>
+<form id="settings"><fieldset>
+<label>Tempo (BPM)<input id="bpm" type="number" min="40" max="200" value="80" required></label>
+<label>Measures<input id="measures" type="number" min="1" max="16" value="4" required></label>
+<label class="wide">Audible metronome<select id="sound"><option>Continuous</option><option>Count-in only</option><option>Off</option></select></label>
+<label class="wide check"><input type="checkbox" checked id="visual">Visual metronome</label>
+<label class="wide">Listening through<select id="output"><option>Unknown</option><option>Speakers</option><option>Wired headphones</option><option>Bluetooth headphones</option></select></label>
+<label class="wide check"><input type="checkbox" id="processing">Request browser processing</label>
+<small class="wide">Echo cancellation, noise suppression and automatic gain. Check actual settings below.</small>
+<label class="wide">Sensitivity <output id="value">65</output><input type="range" min="0" max="100" value="65" id="sensitivity"></label>
+<label>Min gap (ms)<input id="interval" type="number" min="25" max="500" value="100" required></label>
+<label>Match ± (ms)<input id="window" type="number" min="10" max="500" value="180" required></label>
+<label class="wide">Extra offset (ms)<input id="manual" type="number" min="-500" max="1000" value="0" step="0.1" required></label>
+<small class="wide">Positive values shift detections earlier. Recalibrate after routing or volume changes.</small>
+</fieldset></form>
+</section>
+</div>
+<section id="results" hidden>
+<div class="row"><h2>Session trials</h2><select id="history" aria-label="Review trial"></select></div>
+<details><summary>Compare trials</summary><div id="comparison"></div>
+<small>¹ Requested processing. MAE is mean absolute error in milliseconds. Silence trials assume no performer.</small></details>
+<div id="review"></div>
+<label>Test notes · optional, included in JSON. Omit names and personal details.
+<textarea id="notes" maxlength="600" rows="2" autocomplete="off"></textarea></label>
+<div class="actions"><button id="download">Download session JSON</button><button id="copy">Copy trial summary</button><span id="copied" role="status"></span></div>
+</section>
+<section><details><summary>Audio diagnostics</summary>
+<p>Browser reports and latency estimates in seconds. Output timestamp pairs context seconds with performance milliseconds. Null means unavailable. These estimates do not measure the full round trip.</p>
+<pre id="info">Start a run to inspect audio settings.</pre></details></section>
+</main></body></html>
