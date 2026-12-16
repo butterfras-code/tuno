@@ -124,13 +124,34 @@ html body .shell-bar :is(a,button,summary):focus-visible,html body footer.suite-
   }
   html body .shell-bar :is(button,a,summary):active { translate:0 1px; transition:none }
 }
-@media(max-width:1399px) {
+/* Let Class and activity utilities take their intrinsic widths first. */
+@media(min-width:761px) {
+  .shell-bar .shell-right:has(.activity-share) {
+    justify-self:stretch;
+    justify-content:end;
+    min-width:0;
+  }
+  .shell-bar .shell-right > .activity-share {
+    container: share / inline-size;
+    flex:0 1 11rem;
+    min-width:44px;
+    justify-content:end;
+  }
+  .shell-bar .shell-right > :not(.activity-share) { flex:none }
+}
+@container share (width < 10rem) {
   .shell-right .activity-share-label { display:none }
   html body .shell-bar .activity-share > .activity-share-button { padding:0 }
 }
 @media(max-width:1199px) {
   html body .shell-bar .area-navigation .shell-area { font-size:14px; padding-right:8px }
   html body .shell-bar .area-navigation img { width:34px; height:34px }
+}
+@media(min-width:761px) and (max-width:1099px) {
+  .shell-bar:has(.shell-right > .activity-share) { grid-template-columns:minmax(0,1fr) 0 minmax(0,1fr) }
+}
+@media(max-width:760px) {
+  html body .shell-bar .activity-share > .activity-share-button { padding:0 }
 }
 @media(max-width:1099px) {
   .shell-bar { grid-template-columns:minmax(0,1fr) 0 auto }

@@ -108,6 +108,7 @@ const status = el('div');
 const footer = createAppFooter({ status });
 main.append(footer);
 if (/^\/(class|join)\/?$/.test(location.pathname)) {
+  status.classList.add('class-connectivity');
   status.append(el('p', '', 'Class requires internet. For offline solo practice, open each tool online first and wait for “Offline ready”.'));
   prepareSuiteOffline();
 } else prepareSuiteOffline(status);
