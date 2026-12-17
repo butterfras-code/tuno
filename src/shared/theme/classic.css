@@ -27,7 +27,7 @@ html[data-theme=classic] {
     background:transparent; border-color:transparent; box-shadow:none;
   }
   /* Range choices supply their own highlights and clef hit areas must stay transparent. */
-  & #app .practice-view .control:not(.beat-number,.stop-all-button,.control--primary,[aria-pressed=true],.range-picker-dialog *) {
+  & #app .practice-view .control:not(.beat-number,.stop-all-button,.wake-uno-button,.control--primary,[aria-pressed=true],.range-picker-dialog *) {
     background:var(--color-surface); border:var(--rim); box-shadow:var(--lift);
   }
   & #app .tempo-nudges { gap:8px }

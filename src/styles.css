@@ -274,8 +274,6 @@ img { display: block; max-width: 100%; }
 .compact-tool > .tool-status,
 .compact-tool > .accuracy-toggle { display: flex; width: 75px; height: 34px; min-height: 34px; margin: 0; padding: 0 5px; align-items: center; justify-content: center; overflow: hidden; border-radius: 11px; font: 700 12px/1.3 var(--font-heading); text-align: center; white-space: nowrap; }
 .compact-tool > :is(.control,.tool-status,.accuracy-toggle) { border: 0; background: var(--color-tint); color: var(--color-ink); }
-.compact-tool > .ui-control.control--transport { box-shadow: none; }
-.compact-tool > .ui-control:focus-visible { outline-offset: -3px; outline-color: currentColor; }
 .compact-tool .desktop-label, .compact-tool .mobile-label { overflow: hidden; text-overflow: ellipsis; }
 .compact-tool .desktop-label { display: none !important; }
 .compact-tool .mobile-label { display: block; }
@@ -663,7 +661,7 @@ img { display: block; max-width: 100%; }
   gap: 8px;
   padding-block: 0;
 }
-.tuner-mic .control-icon, .compact-tool .control--transport .control-icon {
+span.control-icon {
   background: currentColor;
   mask-size: contain;
   mask-repeat: no-repeat;
@@ -704,8 +702,6 @@ img { display: block; max-width: 100%; }
   color: var(--color-ink);
   font: 700 15px/1.2 var(--font-heading);
 }
-.wake-uno-button:hover:not(:disabled) { background: var(--color-accent); color: var(--color-surface); }
-.wake-uno-button:hover:not(:disabled) .control-icon { filter: brightness(0) invert(1); }
 
 .mini-mic-button {
   display: inline-flex;

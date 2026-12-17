@@ -42,7 +42,7 @@ export function checkPairs(roles = [
       if (!node) continue; // Production pages can mount several independent control groups.
       const css = getComputedStyle(node);
       const expected = document.createElement('span');
-      expected.style.color = 'var(--color-on-' + role + ')';
+      expected.style.color = role === 'tint' ? 'var(--color-ink)' : 'var(--color-on-' + role + ')';
       expected.style.backgroundColor = 'var(--color-' + role + ')';
       group.append(expected);
       const target = getComputedStyle(expected);

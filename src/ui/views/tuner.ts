@@ -71,10 +71,8 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   const holdCaption = el('div', 'hold-caption');
   const wakeButton = button(`Wake ${buddyName()}!`, audio.toggleMic);
   wakeButton.classList.add('wake-uno-button');
-  const wakeIcon = el('img', 'control-icon');
-  Object.assign(wakeIcon, { src: micAsset, alt: '' });
   const wakeLabel = el('span', '', `Wake ${buddyName()}!`);
-  wakeButton.replaceChildren(wakeIcon, wakeLabel);
+  wakeButton.replaceChildren(micIcon.cloneNode(), wakeLabel);
   const holdStatus = el('p', 'hold-status muted');
   holdStatus.setAttribute('role', 'status');
   holdStatus.hidden = true;

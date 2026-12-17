@@ -46,7 +46,7 @@ button.ui-control { cursor: pointer; touch-action: manipulation; }
   color: var(--color-on-accent);
   border-color: var(--color-accent);
 }
-.ui-control:is(.control--cta, .control--transport) {
+.ui-control:is(.control--cta, .control--transport:where(:not(.control--compact))) {
   background: var(--color-cta);
   color: var(--color-on-cta);
   border-color: var(--color-cta-line);
@@ -86,3 +86,12 @@ button.ui-control:where(:not(.control--transport)):enabled:active { box-shadow: 
 }
 .ui-control.control--transport:enabled:hover { border-color: var(--color-accent); }
 .ui-control.control--transport:enabled:active { translate: 0 2px; }
+
+/* Secondary transports share the ordinary ink/tint and running teal pair.
+   Keep feedback inside the flat control when the surrounding strip clips. */
+.ui-control.control--transport.control--compact {
+  box-shadow: none;
+  &:not([aria-pressed=true]) { border: 0; }
+  &:enabled:hover { box-shadow: inset 0 0 0 2px currentColor; }
+  &:focus-visible { outline-offset: -3px; outline-color: currentColor; }
+}
