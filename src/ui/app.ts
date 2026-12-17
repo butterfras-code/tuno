@@ -83,8 +83,15 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   const popups: HTMLElement[] = [];
   const accuracyPicker = selectorPopover('Tuner accuracy', TUNER_ACCURACIES, value => store.dispatch({ type: 'tuner-accuracy', value: value as typeof TUNER_ACCURACIES[number]['value'] }));
   popups.push(accuracyPicker.popup);
-  const notePicker = selectorPopover('Note', Array.from({ length: 12 }, (_, value) => ({ value, label: noteName(60 + value).replace(/\d+$/, '') })), value => store.dispatch({ type: 'tone-note', value: (store.get().octave + 1) * 12 + Number(value) }));
-  const octavePicker = selectorPopover('Octave', Array.from({ length: LIMITS.octave.max }, (_, i) => ({ value: i + 1, label: String(i + 1) })), value => store.dispatch({ type: 'octave', value: Number(value) }));
+  const selectQuickTone = (pitchClass: number, octave: number) => {
+    store.dispatch({ type: 'tone-note', value: (octave + 1) * 12 + pitchClass });
+  };
+  const notePicker = selectorPopover('Note', Array.from({ length: 12 }, (_, value) => ({ value, label: noteName(60 + value).replace(/\d+$/, '') })), value => selectQuickTone(Number(value), store.get().octave));
+  const octavePicker = selectorPopover('Octave', Array.from({ length: LIMITS.octave.max }, (_, i) => ({ value: i + 1, label: String(i + 1) })), value => {
+    const octave = Number(value);
+    store.dispatch({ type: 'octave', value: octave });
+    selectQuickTone(store.get().toneNote % 12, octave);
+  });
   const subdivPicker = selectorPopover('Quick subdivision', Array.from({ length: 7 }, (_, i) => ({ value: i + 1, label: String(i + 1) })), value => store.dispatch({ type: 'subdivision', value: Number(value) }));
   popups.push(notePicker.popup, octavePicker.popup, subdivPicker.popup);
   const volumeInput = el('input');
