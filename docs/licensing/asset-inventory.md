@@ -136,7 +136,7 @@ The editable [Yard Pack files](../../src/official/assets/yard-pack/) are the sou
 
 ## Teacher Resources and coloring collection
 
-The maintainer supplied and approved the packet, 12 individual PDFs, WebP thumbnails and descriptive inventory in `tUno-Coloring-Resources.zip` for official distribution. The originals in `src/official/resources/coloring/` keep the supplied artwork, text and pagination. The inventory adds the packet hash and records the larger preview paths and dimensions. Codex used [Poppler and Pillow](../../scripts/prepare-coloring.py) to check the pages and produce lossless grayscale print previews from the individual PDFs. No illustration was regenerated. Earlier authorship, AI involvement, fonts, reference permissions and third-party provenance of the supplied exports have not been independently established.
+The maintainer supplied and approved the packet, 12 individual PDFs, WebP thumbnails and descriptive inventory in `tUno-Coloring-Resources.zip` for official distribution. The initial import preserved the supplied artwork, text and pagination. The inventory adds the packet hash and records the larger preview paths and dimensions. Codex used [Poppler and Pillow](../../scripts/prepare-coloring.py) to check the pages and produce lossless grayscale print previews from the individual PDFs. The initial import used the supplied illustrations. Earlier authorship, AI involvement, fonts, reference permissions and third-party provenance of the supplied exports have not been independently established.
 
 The maintainer directed a happy Uno carrying sheet music below the four tools. Codex adapted the existing welcome and Classic seated drawings in `src/official/site/scenes.ts` with a hand-positioned SVG score behind the muzzle, preserving the original poses and pivots. Classic layers the forelegs behind the score. No new external artwork or private studies were imported. The community launcher provides a neutral symbol and omits this collection. The existing GPL grant remains unchanged. This record does not establish separate licensing rights.
 
@@ -151,7 +151,31 @@ The earlier SVG layouts at [4bdb624](https://github.com/butterfras-code/tuno/tre
 
 The maintainer specified the six scenes, the individual dogs' features, corrected grips and instruments, and the original twelve pages' typography and footer. Codex used OpenAI image generation with renders of the project Classic seated, drumming and playing Uno, the three Yard Pack poses, the earlier six-page contact sheet and the approved book as references. A second pass adjusted Daisy's mallets and ears, Trooper's markings, the controller and game tiles. No external illustration, private likeness photo or additional font was imported.
 
-The black contours were traced from those purpose-made illustrations with Potrace. Codex added editable SVG details for the snare score, valve tubing and harness and set the page furniture using the approved Letter layout and Nunito. The [editable sources](../../src/official/resources/classic/) and [export steps](../architecture/branding.md#rebuild-the-classic-sheets) reproduce the six revised pages. Only the combined book and individual PDFs are hosted. The original twelve pages are unchanged. The instrument designs are simplified illustrations and have not had independent musician or classroom review. Existing project and font terms continue to apply. Separate rights in AI-assisted revisions remain unverified.
+The black contours were traced from those purpose-made illustrations with Potrace. Codex added editable SVG details for the snare score, valve tubing and harness and set the page furniture using the approved Letter layout and Nunito. The [previous collection](https://github.com/butterfras-code/tuno/tree/bf35a8af12cf3b5d229db456a9ce2436c1fc282e/src/official/resources) remains in Git history. The instrument designs are simplified illustrations and have not had independent musician or classroom review. Existing project and font terms continue to apply. Separate rights in AI-assisted revisions remain unverified.
+
+### Current five-page collection
+
+The maintainer selected the following five sheets to replace the previous collection. The [export steps](../architecture/branding.md#rebuild-the-classic-sheets) cover the two editable SVGs and the three supplied PDF masters.
+
+#### Internalizing the Pulse
+
+The maintainer replaced the xylophone scene with a study of steady beat, chose the title and specified that Daisy’s head and tail should follow the metronome’s pendulum. OpenAI image generation used renders of the project’s [seated Daisy](../../src/official/assets/yard-pack/daisy-line.svg) and [begging pose](../../src/official/assets/yard-pack/daisy-beg.svg) as character references. Codex selected a rightward swing, a wind-up metronome, a braided rug and matching motion lines. At the maintainer’s request, a second OpenAI image edit widened the view, placed the smaller metronome on a low table and showed Daisy watching from the floor, using her approximate 25-pound size for scale. Codex traced the black contours with Potrace. The [editable sheet](../../src/official/resources/classic/daisys-xylophone-garden.svg) retains the prior ID for existing links. No external artwork or private photographs were used. The existing project grant applies. Separate rights in this AI-assisted artwork remain unverified.
+
+#### Sing the Songs of Your People
+
+The maintainer supplied the title, the ensemble singing prompt and the idea of a shared lined bubble above a simple stage. OpenAI image generation used project renders of Uno’s welcome portrait and the Yard Pack’s Percy, Trooper, Daisy and Ollie as likeness references. Codex specified the six singers, including a squirrel with an acorn, the individual expressions, stage and curtains. Codex traced the line art with Potrace, completed the stage edges and drew the shared bubble with one tail per singer and four handwriting lines in the [editable sheet](../../src/official/resources/classic/sing-the-songs-of-your-people.svg). The sheet uses the existing Nunito layout. No outside images or private photos were supplied. The existing project grant applies. Separate rights in the AI-assisted illustration remain unverified.
+
+#### Ollie’s Revenge
+
+The maintainer supplied the finished [Ollie’s Revenge PDF](../../src/official/resources/coloring/pdf/ollies-revenge.pdf) for the collection. This PDF is the master for the page, including its custom footer and scales book. Codex preserved the supplied file byte for byte, rendered the gallery images with Poppler and Pillow and added the sheet to the combined packet. An earlier concept used OpenAI image generation with the maintainer’s Ollie reference and the project’s Uno portrait. The final PDF’s derivation, use of AI and separate reuse rights have not been independently established. The existing project grant applies.
+
+#### Dynamic Differences
+
+The maintainer supplied Dynamic-Differences-v2.pdf as the [finished page](../../src/official/resources/coloring/pdf/dynamic-differences.pdf). Codex preserved the PDF byte for byte, rendered the gallery images with Poppler and Pillow and appended the page to the packet. The source artwork, third-party references, AI involvement and separate reuse rights remain unverified. The existing project grant applies.
+
+#### A Real Page-Turner
+
+The maintainer supplied [A Real Page-Turner](../../src/official/resources/coloring/pdf/a-real-page-turner.pdf) as a finished PDF. Codex kept the original file unchanged, used the printed title for the gallery, rendered previews with Poppler and Pillow and added the page to the packet. The artwork’s origins, third-party references, AI involvement and separate reuse rights remain unverified. The existing project grant applies.
 
 ## Worksheet prototype (#177)
 

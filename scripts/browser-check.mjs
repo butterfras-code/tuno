@@ -23,6 +23,7 @@ try {
       window.audioContexts = [];
       window.AudioContext = class extends NativeAudioContext {
         constructor(...args) { super(...args); window.audioContexts.push(this); }
+        createOscillator() { return this.lastOscillator = super.createOscillator(); }
         createGain() { const node = super.createGain(); this.lastCreatedGain = node; return node; }
       };
     });
@@ -82,6 +83,19 @@ try {
       await nav.getByRole('link', { name, exact: true }).click();
       if (await tab.isVisible()) await tab.click();
     };
+    // Change only the bottom octave control, starting with the default B-flat.
+    const quickTone = page.locator('#tool-panel-tone');
+    const quickOctave = quickTone.getByRole('button', { name: 'Octave', exact: true });
+    await quickTone.getByRole('button', { name: 'Play tone' }).click();
+    const expectPitch = hz => page.waitForFunction(expected =>
+      window.audioContexts.some(context => Math.abs(context.lastOscillator?.frequency.value - expected) < 0.1), hz);
+    await expectPitch(233.08);
+    for (const [octave, hz] of [[4, 466.16], [5, 932.33], [3, 233.08]]) {
+      await quickOctave.click();
+      await page.getByRole('menuitemradio', { name: String(octave), exact: true }).click();
+      await expectPitch(hz);
+    }
+    await quickTone.getByRole('button', { name: 'Stop tone' }).click();
     await selectTool('Reference tone');
     await page.getByRole('button', { name: 'Select F♯3', exact: true }).click();
     const soundingKey = page.getByRole('button', { name: 'Select F♯3', exact: true });
@@ -95,6 +109,7 @@ try {
     const selectedFrequency = await page.locator('.note-picker-trigger').innerText();
     await page.getByRole('button', { name: '+ Octave', exact: true }).click();
     assert.equal(await page.locator('.note-picker-trigger').innerText(), selectedFrequency);
+    assert.match(await quickOctave.textContent(), /^3 /, 'Quick octave follows G3 while the keyboard browses octave 4');
     assert.equal(await page.getByRole('button', { name: 'Select C4', exact: true }).isVisible(), true);
     await page.getByRole('button', { name: 'Sustain on', exact: true }).click();
     assert.equal(await page.getByRole('button', { name: 'Stop tone', exact: true }).count(), 0, 'Turning sustain off immediately stops the sounding tone');

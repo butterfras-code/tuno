@@ -141,7 +141,15 @@ try {
       const bounds = await menu.boundingBox();
       assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
       assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 901);
-      await menu.getByRole('menuitemradio', { name: option, exact: true }).click();
+      const choice = menu.getByRole('menuitemradio', { name: option, exact: true });
+      const frequency = page.locator('.selected-tone .muted');
+      if (trigger === 'Octave') {
+        await choice.focus();
+        assert.equal(await frequency.textContent(), '220.0 Hz', 'Browsing leaves A3 selected');
+      }
+      await choice.click();
+      if (trigger === 'Note') assert.equal(await frequency.textContent(), '220.0 Hz');
+      if (trigger === 'Octave') assert.equal(await frequency.textContent(), '440.0 Hz', 'Selecting octave 4 moves A3 to A4');
       assert.equal(await menu.count(), 0);
       assert.equal(await page.locator(`#view-${{ Tuner: 'tuner', 'Reference tone': 'tone', Metronome: 'metronome' }[focus]}`).isVisible(), true, 'Quick selectors preserve focus view');
     }
