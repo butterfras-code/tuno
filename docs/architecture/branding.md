@@ -74,7 +74,7 @@ Live views subscribe to both preferences and replace only the illustration insid
 
 The [suite build](../../scripts/suite-build.mjs) writes the Teacher Resources hub at `/resources/` for both editions. The [destination list](../../src/site/resources.ts) supplies the wide homepage shortcuts and hub cards. Link each worksheet mode by its [type parameter](../worksheets.md) and keep generator code in the worksheet bundle. Phones use one hub link. Normal anchors preserve browser navigation.
 
-The official build embeds the printable catalog in the online-only `/resources/coloring/` entry and copies only the approved public files from `src/official/resources/coloring/`. Keep masters, private references and unused exports outside that directory. Community omits the coloring route, its links, assets and PDF assembly module. The existing launcher artwork role supplies the sheet-carrying pose and a neutral music tile. Do not put print files in a service worker integrity map. The release check verifies the PDF hashes separately.
+The official build embeds the printable catalog in the online-only `/resources/coloring/` entry and copies the packet, PDFs, previews and thumbnails listed in `inventory.json` from `src/official/resources/coloring/`. Keep masters and private references outside that directory. Removing a sheet from the inventory and rebuilding the packet excludes it from the next official build. Community omits the coloring route, its links, assets and PDF assembly module. The existing launcher artwork role supplies the sheet-carrying pose and a neutral music tile. Do not put print files in a service worker integrity map. The release check verifies the PDF hashes separately.
 
 Each collection has a stable ID and title, packet and ordered items. Each item's ID identifies the worksheet across exports. Its collection field identifies the illustration series within Coloring Pages. Keep descriptions in alt, searchable terms in tags, and paper, orientation and page count with the PDF. Add future interactive generators as separate views alongside the printable collections in [the destination](../../src/site/resources.ts). They own their settings and generated output. Only mount populated collections.
 
@@ -86,19 +86,25 @@ The selection stays in the mounted gallery while teachers preview a worksheet or
 
 ### Rebuild the Classic sheets
 
-Keep the six editable vectors in `src/official/resources/classic/`. Use librsvg with the repository's variable Nunito font available to Fontconfig. The following commands run from the project root. The archived twelve-page book is a build input for the combined PDF and stays out of the hosted tree. If it is unavailable, pass the original twelve individual files in inventory order as the first twelve inputs to pdfunite.
+Keep the editable vectors in `src/official/resources/classic/`. Use librsvg with the repository's variable Nunito font available to Fontconfig. The following commands run from the project root. Build the combined PDF from the individual sheets in inventory order.
 
 ```sh
 work=$(mktemp -d)
 printf '<fontconfig><dir>%s/src/assets/fonts</dir></fontconfig>\n' "$PWD" > "$work/fonts.conf"
 base=src/official/resources
-for svg in "$base"/classic/*.svg; do
-  FONTCONFIG_FILE="$work/fonts.conf" rsvg-convert -f pdf -o "$base/coloring/pdf/$(basename "$svg" .svg).pdf" "$svg"
-done
-git show 4bdb624eed4154447a3b443d2b968ee48f356db1:src/official/resources/coloring/tUno-Coloring-Book.pdf > "$work/book.pdf"
-(cd "$base/coloring" && pdfunite "$work/book.pdf" pdf/snare-drum-jam.pdf pdf/tuning-fork-tune-up.pdf \
-  pdf/percys-tuba-parade.pdf pdf/daisys-xylophone-garden.pdf \
-  pdf/yard-guard-acorn-alert.pdf pdf/play-time-arcade-champions.pdf tUno-All-Coloring-Pages.pdf)
+# Export only the SVG you edited. Use the stable ID from inventory.json.
+id=sing-the-songs-of-your-people
+FONTCONFIG_FILE="$work/fonts.conf" rsvg-convert -f pdf -o "$base/coloring/pdf/$id.pdf" "$base/classic/$id.svg"
+(cd "$base/coloring" && python3 - <<'PYTHON'
+import json
+import subprocess
+from pathlib import Path
+
+catalog = json.loads(Path("../inventory.json").read_text())
+pages = [item["pdf"] for item in sorted(catalog["items"], key=lambda item: item["order"])]
+subprocess.run(["pdfunite", *pages, catalog["packet"]], check=True)
+PYTHON
+)
 ```
 
 Update each changed file's byte count and SHA-256 digest, including `packetSha256`, in the inventory. Run the preparation and browser checks above before distributing. Review instrument geometry, text and notation at actual print size.
