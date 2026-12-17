@@ -19,7 +19,7 @@ export class Transport {
     this.anchor = { performanceMs: performance.now(), audioSeconds: context.currentTime };
     this.exerciseStart = context.currentTime + capture.policy.leadIn + capture.plan.countIn;
     capture.setClockEvidence({ ...this.anchor, exerciseStart: this.exerciseStart, sampleRate: context.sampleRate, baseLatency: context.baseLatency, outputLatency: context.outputLatency });
-    const clickSettings = activityClickSettings(110);
+    const clickSettings = activityClickSettings();
     capture.plan.pulses.forEach(p => {
       if (p.countIn || capture.metronome) this.clicks.push(scheduleClick(context, { time: this.exerciseStart + p.time, downbeat: p.downbeat, part: 0, beat: 0 }, clickSettings));
     });

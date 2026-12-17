@@ -1,3 +1,4 @@
+import { mixedOutput } from '../../shared/audio/mix.ts';
 import { add, compare, toNumber } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
 import { deriveScore } from '../../music/score.ts';
@@ -70,10 +71,11 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
   const timeline = createTimeline(start);
   const duration = seconds(plan.length);
   const beats = meter === '6/8' ? 2 : Number(meter[0]);
-  const clickSettings = activityClickSettings(40);
+  const output = mixedOutput(context);
+  const clickSettings = activityClickSettings();
   while (timeline.time < start + duration - 0.000001) {
     const pulse = timeline.next({ tempo: bpm, beats, subdivision: 1 });
-    voices.push(scheduleClick(context, pulse, clickSettings).oscillator);
+    voices.push(scheduleClick(context, pulse, clickSettings, output).oscillator);
   }
   for (const attack of plan.attacks) {
     const gain = context.createGain();
@@ -86,7 +88,7 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
       oscillator.connect(gain);
       return oscillator;
     });
-    gain.connect(context.destination);
+    gain.connect(output);
     const onset = start + seconds(attack.start);
     const last = attack.segments.at(-1)!;
     const end = start + seconds(add(last.start, last.duration)) -

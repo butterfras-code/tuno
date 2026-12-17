@@ -51,7 +51,7 @@ export function createTimingPanel(options: { audio: () => Promise<AudioContext>;
       if (context.state !== 'running' || document.hidden || !document.hasFocus()) { stop('Calibration could not start. Return to this page and try again.'); return; }
       anchor = { performanceMs: performance.now(), audioSeconds: context.currentTime };
       firstClick = context.currentTime + .25;
-      const clickSettings = activityClickSettings(110);
+      const clickSettings = activityClickSettings();
       for (let i = 0; i < calibrationCount; i++) clicks.push(scheduleClick(context, { time: firstClick + i * calibrationPulse, downbeat: i % 4 === 0, part: 0, beat: 0 }, clickSettings));
       context.addEventListener('statechange', audioChanged);
       message.textContent = 'Listen to four warm-up clicks, then tap once with each click. Follow the sound rather than waiting for the text to change.';

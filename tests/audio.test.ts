@@ -34,6 +34,7 @@ test('audio cancellation, coexistence, settings, disconnect and interruption', a
     async close() {}
     createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
     createAnalyser() { return { fftSize: 4096, disconnect() {}, getFloatTimeDomainData(data: Float32Array) { data.fill(0); } }; }
+    createWaveShaper() { return { connect() {} }; }
     createPeriodicWave() { return {}; }
     createGain() { return { gain: parameter(), connect() {}, disconnect() {} }; }
     createOscillator() {

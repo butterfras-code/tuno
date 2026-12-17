@@ -8,7 +8,7 @@ async function renderSamples(rate: number): Promise<ClickSamples> {
     const roles = await Promise.all(['accent', 'beat', 'part'].map(async role => {
       const ac = new OfflineAudioContext(1, Math.ceil(rate * 0.061), rate);
       scheduleClick(ac, { time: 0, downbeat: role === 'accent', part: role === 'part' ? 1 : 0, beat: 0 },
-        { accent: true, clickVolume: 100, clickSound: sound });
+        { accent: true, clickVolume: 100, clickSound: sound }, ac.destination);
       return [role, (await ac.startRendering()).getChannelData(0)] as const;
     }));
     return [sound, Object.fromEntries(roles)] as const;

@@ -1,9 +1,10 @@
+import { mixedOutput } from './mix.ts';
 import type { Pulse } from '../../music/rhythm.ts';
 import type { ClickSound } from '../../music/click-sounds.ts';
 export type ClickSettings = Readonly<{ accent: boolean; clickVolume: number; clickSound: ClickSound; passageNote?: boolean }>;
 
 /** Short synthesized sounds keep both distributions independent of sound files. */
-export function scheduleClick(context: BaseAudioContext, pulse: Pulse, settings: ClickSettings) {
+export function scheduleClick(context: BaseAudioContext, pulse: Pulse, settings: ClickSettings, destination: AudioNode = mixedOutput(context)) {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   const accented = pulse.downbeat && settings.accent;
@@ -19,24 +20,22 @@ export function scheduleClick(context: BaseAudioContext, pulse: Pulse, settings:
   } else {
     oscillator.frequency.value = (beep ? (accented ? 2880 : 2160) : accented ? 1500 : 1000) * subdivisionPitch;
   }
-  // Doubling peak gain alone would clip accents with the reference tone.
-  // Hold the attack briefly to double RMS while keeping the original end time.
-  // The mic lab also uses this synth for written drum notes, outside the beat mix.
+  // Normalize the original 0.78 / 0.675 / 0.4 balance to a full-scale accent.
+  // The slider scales every sound equally, including Beep.
+  const peak = accented ? 1 : pulse.part === 0 ? 0.675 / 0.78 : 0.4 / 0.78;
   const attack = pulse.time + (beep ? 0.001 : 0.002);
   const volume = settings.clickVolume / 100;
-  const peak = accented ? 0.78 : pulse.part === 0 ? 0.675 : 0.4;
-  const level = settings.passageNote ? volume * 0.5 : Math.min(0.99, volume * peak * (beep ? 0.65 : 1));
-  const hold = settings.passageNote ? 0 : (accented ? 0.0064 : pulse.part === 0 ? 0.0029 : 0.0015)
-    * (drum ? 1.4 : beep ? 0.92 : 1);
+  const level = volume * (settings.passageNote ? 0.5 : peak);
+  const hold = settings.passageNote ? 0 : accented ? 0.024 : pulse.part === 0 ? 0.016 : 0.009;
   gain.gain.setValueAtTime(0, pulse.time);
   gain.gain.linearRampToValueAtTime(level, attack);
   if (level > 0) {
     if (hold) gain.gain.setValueAtTime(level, attack + hold);
-    gain.gain.exponentialRampToValueAtTime(0.00001, pulse.time + duration - 0.005);
+    gain.gain.exponentialRampToValueAtTime(settings.passageNote ? 0.00001 : level * 0.00001, pulse.time + duration - 0.005);
   }
   gain.gain.setValueAtTime(0, pulse.time + duration);
   oscillator.connect(gain);
-  gain.connect(context.destination);
+  gain.connect(destination);
   const cleanup = () => { oscillator.disconnect(); gain.disconnect(); };
   oscillator.onended = cleanup;
   oscillator.start(pulse.time);

@@ -233,7 +233,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
     click?.stop(); click = undefined;
     scheduledRole = role;
     if (role !== 'silent') click = scheduleClick(audio,{time:game.nextBeat/1000, beat:0, part:0, downbeat:role === 'accent'},
-      activityClickSettings(100));
+      activityClickSettings());
   }
   function tick(attack = pending()) {
     const g = game;

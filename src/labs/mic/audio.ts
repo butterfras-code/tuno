@@ -31,7 +31,7 @@ export function listen(context: BaseAudioContext, s: Settings) {
   const plan = exercise(s.bpm, s.measures, s.figures);
   const first = context.currentTime + .12;
   const start = first + plan.countIn;
-  const clickSettings = activityClickSettings(140);
+  const clickSettings = activityClickSettings();
   for (const pulse of plan.pulses) {
     if (pulse.countIn) scheduleClick(context, { ...pulse, time: start + pulse.time, part: 0 },
       clickSettings);

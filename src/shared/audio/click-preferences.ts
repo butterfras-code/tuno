@@ -2,10 +2,10 @@ import { CLICK_SOUNDS, DEFAULT_CLICK_SOUND } from '../../music/click-sounds.ts';
 import type { ClickSettings } from './click.ts';
 
 export const PREFERENCES_KEY = 'tuno.preferences.v1';
-export const DEFAULT_CLICK_VOLUME = 100;
+export const DEFAULT_CLICK_VOLUME = 50;
 
-// Read once when scheduling a passage. Each activity retains its own mix.
-export function activityClickSettings(fullLevel: number): ClickSettings {
+// Read once when scheduling a passage.
+export function activityClickSettings(): ClickSettings {
   let saved: { clickVolume?: unknown; clickSound?: unknown } | null = null;
   try {
     saved = JSON.parse(localStorage.getItem(PREFERENCES_KEY) ?? 'null');
@@ -15,7 +15,7 @@ export function activityClickSettings(fullLevel: number): ClickSettings {
     ? volume : DEFAULT_CLICK_VOLUME;
   return {
     accent: true,
-    clickVolume: fullLevel * percent / 100,
+    clickVolume: percent,
     clickSound: CLICK_SOUNDS.find(sound => sound.value === saved?.clickSound)?.value ?? DEFAULT_CLICK_SOUND,
   };
 }

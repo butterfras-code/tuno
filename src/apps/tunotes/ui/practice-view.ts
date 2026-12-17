@@ -543,7 +543,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (target <= scheduledAt + 0.1 || now - target > 100) return;
     const beat = next === target ? (s.beat+1) % s.beats : s.beat;
     scheduledAt = target;
-    scheduledClick = scheduleClick(audio,{time:audio.currentTime + Math.max(0,target-now)/1000,beat,part:0,downbeat:beat===0},activityClickSettings(90));
+    scheduledClick = scheduleClick(audio,{time:audio.currentTime + Math.max(0,target-now)/1000,beat,part:0,downbeat:beat===0},activityClickSettings());
   };
   const timer = setInterval(() => {
     if (session?.state === 'finished') finish();

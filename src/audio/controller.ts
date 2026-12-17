@@ -1,3 +1,4 @@
+import { mixedOutput } from '../shared/audio/mix.ts';
 import { names as brandNames } from '../shared/brand/names.ts';
 import { createReferenceTone, setToneSound } from '../shared/audio/tone.ts';
 import { detectPitch } from './detector.ts';
@@ -142,7 +143,7 @@ export function createAudioController(store: PracticeStore) {
       await ac.resume();
       if (generation !== toneGeneration) return;
       if (!oscillator) {
-        const voice = createReferenceTone(ac, toneHz(store.get()), store.get().toneSound);
+        const voice = createReferenceTone(ac, toneHz(store.get()), store.get().toneSound, mixedOutput(ac));
         oscillator = voice.oscillator;
         gain = voice.gain;
       }
@@ -225,7 +226,7 @@ export function createAudioController(store: PracticeStore) {
       metronomeGain = ac.createGain();
       metronomeGain.gain.value = store.get().clickVolume / 100;
       node.connect(metronomeGain);
-      metronomeGain.connect(ac.destination);
+      metronomeGain.connect(mixedOutput(ac));
       node.port.onmessage = ({ data }: MessageEvent<VisualPulse[]>) => {
         if (metronome !== node) return;
         positionPending = false;

@@ -48,7 +48,7 @@ test('invalid metronome settings do not enter shared state', () => {
   store.dispatch({ type: 'subdivision', value: 0 });
   store.dispatch({ type: 'click-volume', value: -1 });
   assert.equal(store.get().subdivision, 1);
-  assert.equal(store.get().clickVolume, 100);
+  assert.equal(store.get().clickVolume, 50);
 });
 test('tap tempo uses the latest four intervals', () => {
   const tap = createTapTempo();

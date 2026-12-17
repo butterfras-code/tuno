@@ -39,7 +39,7 @@ export function relayClick(room: NonNullable<ReturnType<typeof activeRoom>>) {
       // Enabling audio or returning to the tab mid-beat waits for the next boundary.
       if (elapsed - beat * duration < Math.min(100, duration / 2))
         scheduleClick(audio, {time: audio.currentTime, beat, part: 0, downbeat: beat === 0},
-          activityClickSettings(130));
+          activityClickSettings());
     }
     if (beat < 3) timer = window.setTimeout(tick, Math.max(1, Math.ceil((Math.max(-1, beat) + 1) * duration - elapsed)));
   }

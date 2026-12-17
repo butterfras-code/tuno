@@ -9,6 +9,7 @@ const bundle = await build({ stdin: {
   contents: `import { createTimeline } from './src/music/rhythm.ts';
 import { DEFAULT_CLICK_VOLUME } from './src/shared/audio/click-preferences.ts';
 import { scheduleClick } from './src/audio/click.ts';
+import { mixedOutput } from './src/shared/audio/mix.ts';
 import { prepareMetronome } from './src/audio/metronome.ts';
 import { createReferenceTone, setToneSound } from './src/shared/audio/tone.ts';
 window.captureMetronome = async (rate) => {
@@ -36,20 +37,20 @@ window.captureMetronome = async (rate) => {
     const recorder = new AudioWorkletNode(ac, 'test-recorder', { outputChannelCount: [1] });
     const recorded = new Promise(resolve => { recorder.port.onmessage = event => resolve(event.data); });
     const node = create({ tempo: 120, beats: 2, subdivision: 3, clickSound: 'beep', beatAccents: [true, false] });
-    node.connect(recorder).connect(ac.destination);
+    node.connect(recorder).connect(mixedOutput(ac));
     setTimeout(() => { const until = performance.now() + 1000; while (performance.now() < until) {} }, 250);
     const data = await recorded;
-    const onsets = [], peaks = []; let last = -rate;
+    const onsets = [], energies = []; let last = -rate;
     for (let i = 0; i < data.length; i++) {
       if (Math.abs(data[i]) > 0.005 && i - last > rate * 0.08) {
         onsets.push(i / rate); last = i;
-        let peak = 0;
-        for (let j = i; j < Math.min(i + rate * 0.04, data.length); j++) peak = Math.max(peak, Math.abs(data[j]));
-        peaks.push(peak);
+        let energy = 0;
+        for (let j = i; j < Math.min(i + rate * 0.04, data.length); j++) energy += data[j] ** 2;
+        energies.push(energy);
       }
     }
     node.port.postMessage({ type: 'stop' }); node.disconnect(); node.port.close();
-    return { onsets, peaks, rate: ac.sampleRate };
+    return { onsets, energies, rate: ac.sampleRate };
   } finally { URL.revokeObjectURL(url); await ac.close(); }
 };
 window.renderTone = async (sampleRate, sound, initialSound = sound) => {
@@ -91,10 +92,11 @@ window.renderClicks = async (sampleRate, sound, volume = DEFAULT_CLICK_VOLUME) =
 };
 window.renderMixedPeak = async (sampleRate, sound) => {
   const ac = new OfflineAudioContext(1, sampleRate, sampleRate);
-  const voice = createReferenceTone(ac, 440, 'rich');
+  const output = mixedOutput(ac);
+  const voice = createReferenceTone(ac, 440, 'rich', output);
   voice.gain.gain.value = 0.2;
   const timeline = createTimeline(0.1);
-  for (let i = 0; i < 25; i++) scheduleClick(ac, timeline.next({ tempo: 240, beats: 2, subdivision: 7 }), { accent: true, clickVolume: 100, clickSound: sound });
+  for (let i = 0; i < 25; i++) scheduleClick(ac, timeline.next({ tempo: 240, beats: 2, subdivision: 7 }), { accent: true, clickVolume: 100, clickSound: sound }, output);
   const data = (await ac.startRendering()).getChannelData(0);
   let peak = 0;
   for (const sample of data) peak = Math.max(peak, Math.abs(sample));
@@ -111,37 +113,27 @@ try {
     assert.equal(captured.rate, sampleRate);
     assert.ok(captured.onsets.length >= 16, 'actual audio continues through a one-second main-thread stall');
     captured.onsets.forEach((time, index) => assert.ok(Math.abs(time - captured.onsets[0] - index / 6) < 0.001, 'no gap, burst or phase drift during a UI stall'));
-    assert.ok(captured.peaks[0] > captured.peaks[3] && captured.peaks[3] > captured.peaks[1], 'worklet retains downbeat/beat/subdivision amplitudes');
+    assert.ok(captured.energies[0] > captured.energies[3] && captured.energies[3] > captured.energies[1], 'worklet retains downbeat/beat/subdivision energy');
 
-    // Former full-scale RMS over 60 ms, ordered by accent, beat and subdivision.
-    const previous = {
-      click: [0.1000, 0.0674, 0.0346], wood: [0.0816, 0.0550, 0.0282],
-      beep: [0.0720, 0.0490, 0.0248], drum: [0.0972, 0.0656, 0.0338],
-    };
-    for (const sound of Object.keys(previous)) {
+    for (const sound of ['click', 'wood', 'beep', 'drum']) {
       const result = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound), [sampleRate, sound]);
-      result.rms.forEach((rms, i) => {
-        const ratio = rms / previous[sound][i];
-        assert.ok(ratio > 1.90 && ratio < 2.12, `${sound} role ${i} RMS increased by ${ratio}x`);
+      const full = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound, 100), [sampleRate, sound]);
+      console.log(sampleRate, sound, 'maximum peaks', full.accents.slice(0, 4), 'RMS', full.rms);
+      full.rms.forEach((rms, i) => assert.ok(Math.abs(result.rms[i] / rms - 0.5) < 0.005, 'default is half amplitude'));
+      assert.ok(full.rms[0] > full.rms[1] && full.rms[1] > full.rms[2], 'accents retain more energy');
+      const levels = [1, 0.675 / 0.78, 0.4 / 0.78];
+      [0, 3, 1].forEach((index, role) => {
+        const peak = full.accents[index];
+        assert.ok(peak < 1 && Math.abs(peak / levels[role] - 1) < 0.06,
+          `${sound} role ${role} preserves normalized peak gain (${peak})`);
       });
       assert.equal(result.onsets.length, 12);
       result.onsets.forEach((time, index) => assert.ok(Math.abs(time - (0.1 + index / 6)) < 0.001));
-      assert.ok(result.accents[0] > result.accents[3]);
-      assert.ok(result.accents[3] > result.accents[1]);
-      assert.ok(result.accents[0] > 0.4, `${sound}: default downbeat has useful peak level`);
-      assert.ok(result.accents[3] > 0.2, `${sound}: default beat has useful peak level`);
       const mixedPeak = await page.evaluate(([rate, sound]) => window.renderMixedPeak(rate, sound), [sampleRate, sound]);
-      assert.ok(mixedPeak < 1, `${sound}: full-volume clicks and tone do not clip (${mixedPeak})`);
+      assert.ok(mixedPeak > 0.98 && mixedPeak < 1, `${sound}: full-volume clicks and tone do not clip (${mixedPeak})`);
       const silent = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound, 0), [sampleRate, sound]);
       assert.equal(silent.peak, 0);
       assert.deepEqual(silent.onsets, []);
-    }
-    for (const volume of [110, 130, 140]) {
-      for (const sound of Object.keys(previous)) {
-        const { accents } = await page.evaluate(([rate, sound, volume]) => window.renderClicks(rate, sound, volume), [sampleRate, sound, volume]);
-        assert.ok(Math.max(...accents) < 1, `${sound} at ${volume}% stays below clipping`);
-        assert.ok(accents[0] > accents[3], 'Loud activity clicks retain downbeat accents');
-      }
     }
     for (const sound of ['sine', 'triangle', 'rich', 'sweet', 'clear']) {
       const { amplitudes: a, peak } = await page.evaluate(([rate, sound]) => window.renderTone(rate, sound), [sampleRate, sound]);
