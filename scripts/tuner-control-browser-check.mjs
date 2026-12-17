@@ -27,7 +27,7 @@ async function check(page, role) {
 
 async function checkMask(control, role) {
   const png = await control.locator('.control-icon').screenshot();
-  assert(await control.evaluate(async (el, data) => {
+  const ratio = await control.evaluate(async (el, data) => {
     const img = new Image();
     img.src = 'data:image/png;base64,' + data;
     await img.decode();
@@ -35,15 +35,23 @@ async function checkMask(control, role) {
     function pixel(color) {
       ctx.fillStyle = color;
       ctx.fillRect(0, 0, 1, 1);
-      return new Uint32Array(ctx.getImageData(0, 0, 1, 1).data.buffer)[0];
+      const data = ctx.getImageData(0, 0, 1, 1).data;
+      const luminance = [.2126, .7152, .0722].reduce((sum, weight, i) => {
+        const c = data[i] / 255;
+        return sum + weight * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+      }, 0);
+      return { rgba: new Uint32Array(data.buffer)[0], luminance };
     }
     const style = getComputedStyle(el);
     const stroke = pixel(style.color);
     const fill = pixel(style.backgroundColor);
     ctx.drawImage(img, 0, 0);
     const pixels = new Uint32Array(ctx.getImageData(0, 0, img.width, img.height).data.buffer);
-    return pixels.includes(stroke) && pixels.includes(fill);
-  }, png.toString('base64')), 'Missing transport stroke or cutout for ' + role);
+    if (!pixels.includes(stroke.rgba) || !pixels.includes(fill.rgba)) throw Error('Missing icon stroke or cutout');
+    const [dark, light] = [stroke.luminance, fill.luminance].sort((a, b) => a - b);
+    return (light + .05) / (dark + .05);
+  }, png.toString('base64'));
+  assert(ratio >= 4.5, role + ' contrast ' + ratio);
 }
 
 async function exercise(page, theme, hasTouch) {
@@ -56,6 +64,22 @@ async function exercise(page, theme, hasTouch) {
   for (const action of ['tuner-mic', 'tone-play', 'metronome-play']) {
     assert.equal(await page.locator('.ui-control.control--transport.' + action).count(), 1);
   }
+  const compact = page.locator('.tool-strip .control--transport.control--compact');
+  assert.equal(await compact.count(), 3);
+  for (const control of await compact.all()) {
+    assert(await control.evaluate(el => {
+      const style = getComputedStyle(el);
+      const adjacent = getComputedStyle(el.closest('.compact-tools').querySelector('.compact-tool:nth-child(2) > :last-child'));
+      return ['backgroundColor', 'color', 'border', 'boxShadow'].every(key => style[key] === adjacent[key]);
+    }), 'Idle transport should match adjacent controls');
+  }
+  const wake = page.locator('.wake-uno-button');
+  const stopAll = page.getByRole('button', { name: 'Stop all audio', exact: true });
+  assert(await wake.evaluate(el => {
+    const show = getComputedStyle(document.querySelector('.tuner-options .control--toggle'));
+    return ['backgroundColor', 'color', 'boxShadow'].every(key => getComputedStyle(el)[key] === show[key]);
+  }));
+  await checkMask(wake, 'Wake');
   await check(page, 'cta');
   for (let i = 0; i < 20 && !await mic.evaluate(el => el.matches(':focus-visible')); i++) {
     await page.keyboard.press('Tab');
@@ -108,7 +132,7 @@ async function exercise(page, theme, hasTouch) {
     const control = panel.locator('.control--transport');
     async function checkAction(name) {
       const active = name.startsWith('Stop');
-      const role = active ? 'teal' : 'cta';
+      const role = active ? 'teal' : 'tint';
       await panel.getByRole('button', { name, exact: true }).waitFor();
       assert.equal(await control.getAttribute('aria-pressed'), String(active));
       assert.equal(await panel.locator('.compact-label').first().innerText(), name.split(' ')[0].toUpperCase());
@@ -161,9 +185,8 @@ async function exercise(page, theme, hasTouch) {
       await page.keyboard.press('Tab');
       await control.focus();
       assert(await control.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
-      const border = await control.evaluate(el => getComputedStyle(el).borderColor);
       await control.hover();
-      assert.notEqual(await control.evaluate(el => getComputedStyle(el).borderColor), border);
+      assert(await control.evaluate(el => getComputedStyle(el).boxShadow.includes('inset')));
       await page.mouse.down();
       assert(await control.evaluate(el => getComputedStyle(el).translate.includes('2px')));
       await page.mouse.move(0, 0);
@@ -173,6 +196,34 @@ async function exercise(page, theme, hasTouch) {
       await control.evaluate(el => { el.disabled = false; });
     }
   }
+
+  // Wake is a second entry to the same microphone. Stop all returns focus
+  // to the workspace, even when only the square is visible on a phone.
+  await wake.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.pitch-note').textContent === 'A4');
+  await tone();
+  await toggle('metronome', 'Start metronome', 'Stop metronome');
+  assert.equal(await compact.filter({ visible: true }).count(), page.viewportSize().width <= 650 ? 1 : 3);
+  assert.equal(await page.locator('.tool-strip .control--compact[aria-pressed=true]').count(), 3);
+  await checkMask(stopAll, 'Stop all');
+  if (!hasTouch) {
+    await stopAll.hover();
+    await checkMask(stopAll, 'Stop all hover');
+    await page.mouse.down();
+    await checkMask(stopAll, 'Stop all pressed');
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+  }
+  await page.keyboard.press('Tab');
+  await stopAll.focus();
+  assert(await stopAll.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
+  await checkMask(stopAll, 'Stop all focus');
+  await page.keyboard.press('Space');
+  assert(await stopAll.isHidden());
+  assert(await page.locator('#practice').evaluate(el => document.activeElement === el));
+  assert.equal(await page.locator('.tool-strip .control--compact[aria-pressed=false]').count(), 3);
+  assert(await page.evaluate(() => window.input.stream.getTracks().every(t => t.readyState === 'ended')));
+  await page.evaluate(() => window.input.context.close());
 
   // A permission failure must remain retryable. Exercise disabled styling separately.
   assert(await mic.isEnabled());

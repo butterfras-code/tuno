@@ -15,6 +15,7 @@ The [tuner microphone](../../src/ui/views/tuner.ts) is the first production cons
 | Primary action | `.control--primary` pairs accent and on-accent. |
 | Highlighted start action | `.control--cta` pairs CTA and on-CTA with line and edge. The scoped default fill reads the theme's `--cta`. |
 | Raised audio start/stop | `.control--transport` shares the CTA paint. `aria-pressed=true` uses teal and on-teal, with a lower edge and no check. Use a changing action label. |
+| Compact audio start/stop | Add `.control--compact` to a secondary `.control--transport` in a persistent tool strip. Idle uses ink on tint with no border or elevation. Running keeps the teal pair and STOP caption. |
 | Destructive action | `.control--destructive` uses destructive and its own foreground. Reserve it for loss of work. |
 | Persistent toggle | `aria-pressed` drives the teal pair and a check. Pointer down is transient. |
 | Icon only | `.control--icon` keeps a full target. Supply an accessible name. |
@@ -111,11 +112,30 @@ For Under the Shed, ink `#fff9e9` and guidance `#dae3d7` now sit on `#1d3431`. T
 
 Yard Sweeper keeps light grass even in Under the Shed. The old ink outline gave 1.50 and 1.64 on the two greens. The new 2px dark edge (`#14251e`) gives 10.12 and 9.25. Its 2px white inner band gives 13.23 against the dark cleared surface and 12.10 against dark hazards. The bands contrast 15.99 with each other. A simultaneous pointer press makes the outer edge dashed until release. The test samples both bands along all four sides of actual focused tiles, including scroll corners, markers, clues and hazards on each size.
 
+## Primary and compact audio actions
+
+Reserve the raised gold transport for the recommended action in the current workspace. Use `actionButton('transport', ...)` with the additional `control--compact` class for an independent secondary source that remains available while another tool has focus. Apply it to the same live button on mobile. The shared variant owns the flat edge, inset hover and keyboard focus. Keep dimensions, grid placement and the caption in the tool strip. Keep `aria-pressed`, the action name, caption and icon synchronized with that source alone.
+
+Wake uses Show’s ink and tint, keeping the microphone and the buddy’s name. Stop all audio retains its safety colors. Both icons use the foreground as a mask fill, including when the Stop all label is hidden.
+
+[Full Chromebook workspaces](audio-hierarchy-desktop.webp) · [Full phone workspaces](audio-hierarchy-phone.webp) · [Control crops before and after](audio-hierarchy-details.webp)
+
+Official Chromium against `ece07e8`. The workspace sheets show idle and simultaneous playback with a synthetic microphone. Ratios below use the rendered icon interior and button fill from lossless screenshots, before encoding the review sheets.
+
+| Theme | Idle compact and Wake | Running compact | Stop all icon |
+| --- | ---: | ---: | ---: |
+| Sunny Yard | 10.19 | 6.73 | 5.57 |
+| Under the Shed | 6.78 | 10.13 | 6.88 |
+| Uno’s Christmas Blanket | 9.26 | 7.05 | 5.57 |
+| tUno Classic | 9.50 | 6.45 | 5.57 |
+
+The Stop all square in Under the Shed previously measured 1.09. The [tuner check](../../scripts/tuner-control-browser-check.mjs) checks the primary and secondary pairs separately, including keyboard activation of Wake and focus recovery after Stop all.
+
 ## Compact audio and classroom relay contrast
 
 [Before and after in all four themes](relay-compact-contrast.png) · [Transport checks](../../scripts/tuner-control-browser-check.mjs) · [Live relay rehearsal](../../classroom/hot-dog-browser-test.mjs)
 
-The lower actions use the same transport colors as the main actions. Their columns retain local sizing, a flat edge and an inset focus ring inside the clipped cards. The microphone keeps its glyph while START changes to STOP. Tone and UnoMet also switch their glyphs. Each action reads its own audio state.
+In the original #197 comparison, the lower actions used the same transport colors as the main actions. The [compact variant](#primary-and-compact-audio-actions) supersedes the idle treatment below. Their columns retain local sizing, a flat edge and an inset focus ring inside the clipped cards. The microphone keeps its glyph while START changes to STOP. Tone and UnoMet also switch their glyphs. Each action reads its own audio state.
 
 Official Chromium measurements against `0caed07`, rounded to two decimals. The relay column compares opaque ink with the pixels behind the title, turn, progress and count-in text, captured again with glyphs transparent. The regression check also composites the message backgrounds over black and white. The audio columns use rendered icon interiors and adjacent button fills. Captions sit on the tool cards.
 

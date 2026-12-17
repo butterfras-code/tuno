@@ -25,11 +25,6 @@ html:not([data-theme=sunny]) #app .suite-header .tagline{color:#ffdc93}
 #app .practice-view .control:not(.beat-number):not(.stop-all-button){
  border-color:var(--color-line);box-shadow:0 2px var(--color-line);font-weight:800
 }
-#app .practice-view .control.wake-uno-button:not([aria-pressed=true]){
- background:var(--cta);color:#253128;border-color:#ca8e31;box-shadow:0 3px #b57b29
-}
-#app .practice-view .wake-uno-button .control-icon{filter:brightness(.25)}
-#app .practice-view .wake-uno-button[aria-pressed=true] .control-icon{filter:none}
 #app .practice-view .control:active{translate:0 2px}
 #app .practice-view .control:hover:not(:disabled){border-color:var(--color-accent)}
 #app .pitch-readout .eyebrow,#app .lane-label,#app .tempo-reading .muted{letter-spacing:.1em;font-weight:900}

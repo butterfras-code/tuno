@@ -70,8 +70,9 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   stopAllButton.classList.add('stop-all-button');
   stopAllButton.setAttribute('aria-label', 'Stop all audio');
   stopAllButton.title = 'Stop all audio';
-  const stopAllIcon = el('img', 'control-icon');
-  Object.assign(stopAllIcon, { src: stopAsset, alt: '' });
+  const stopAllIcon = el('span', 'control-icon');
+  stopAllIcon.setAttribute('aria-hidden', 'true');
+  stopAllIcon.style.maskImage = `url(${JSON.stringify(stopAsset)})`;
   stopAllButton.replaceChildren(stopAllIcon, el('span', 'stop-all-label', 'Stop all audio'));
   stopAllButton.hidden = true;
   const panelHeader = el('div', 'practice-navigation');
@@ -117,6 +118,7 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
         ? ['Play tone', 'Stop tone', audio.toggleTone] as const
         : ['Start metronome', 'Stop metronome', audio.toggleMetronome] as const;
     const action = actionButton('transport', start, toggle);
+    action.classList.add('control--compact');
     const icon = el('span', 'control-icon');
     action.replaceChildren(icon);
     toolLabel(title, tool.id, true);
