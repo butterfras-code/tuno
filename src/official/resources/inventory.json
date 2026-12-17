@@ -1,5 +1,5 @@
 {
-  "packetSha256": "fb33e440b883ffac352a06d0a7cb791e1fc1dce71fe3ddeba5742f8923c69755",
+  "packetSha256": "da06f0aa730dcc0b32e7bde7388d064fb4ad2e9498cc377a5a3c1a2efb61e1d6",
   "packet": "tUno-All-Coloring-Pages.pdf",
   "previewSize": [
     1700,
@@ -21,20 +21,20 @@
       ],
       "season": "Year-round",
       "detail": "Simple",
-      "alt": "Daisy sits on a rug, gazing at a mechanical metronome on a small table. Her head and tail tilt right with the pendulum.",
+      "alt": "Daisy watches a metronome on a table. The metronome raises a finger and asks, “But are you subdividing?”",
       "paper": "US Letter",
       "orientation": "portrait",
       "pages": 1,
       "pdf": "pdf/daisys-xylophone-garden.pdf",
       "preview": "previews/daisys-xylophone-garden.webp",
       "thumbnail": "thumbnails/daisys-xylophone-garden.webp",
-      "pdfBytes": 39604,
-      "sha256": "0dcf7a075fe6d40d2884ec43e8b4fb0b7b621299e6d3a2f1a0799edb929694a2"
+      "pdfBytes": 2052295,
+      "sha256": "d52cb29157c887bb3ebe6910c110cf799d7d945ad2a2fcd9b1ad3d7d174d5ebe"
     },
     {
       "id": "sing-the-songs-of-your-people",
       "order": 2,
-      "title": "Sing the Songs of Your People",
+      "title": "The Choir Sounds Better With All the Parts",
       "collection": "Classic",
       "characters": [
         "Uno",
@@ -52,15 +52,15 @@
       ],
       "season": "Year-round",
       "detail": "Simple",
-      "alt": "Ollie, Percy, Uno, Trooper, Daisy and a squirrel sing together onstage beneath a shared speech bubble with four blank lines for lyrics.",
+      "alt": "A cat, four dogs and a squirrel sing together onstage beneath a shared speech bubble with four blank lines for lyrics.",
       "paper": "US Letter",
       "orientation": "portrait",
       "pages": 1,
       "pdf": "pdf/sing-the-songs-of-your-people.pdf",
       "preview": "previews/sing-the-songs-of-your-people.webp",
       "thumbnail": "thumbnails/sing-the-songs-of-your-people.webp",
-      "pdfBytes": 59711,
-      "sha256": "d901361ec00827db75ea1ad4a3b47be9549e6c1d83d2afb6f226e4a852198b97"
+      "pdfBytes": 1742092,
+      "sha256": "06693423b53067c57456ce382cf0f45816405a53239e4a4081e6f6212d759a12"
     },
     {
       "id": "ollies-revenge",

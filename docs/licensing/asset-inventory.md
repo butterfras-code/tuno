@@ -155,7 +155,7 @@ The black contours were traced from those purpose-made illustrations with Potrac
 
 ### Current five-page collection
 
-The maintainer selected the following five sheets to replace the previous collection. The [export steps](../architecture/branding.md#rebuild-the-classic-sheets) cover the two editable SVGs and the three supplied PDF masters.
+The maintainer supplied and approved `tUno-Revised-Coloring-Pages-v2.pdf` for the first two sheets, *Internalizing the Pulse* and *The Choir Sounds Better With All the Parts*. These PDF pages supersede the earlier SVG versions described below. Codex split the file and rebuilt the packet and previews with Poppler and Pillow. The revisions’ underlying sources, AI involvement, third-party references and separate permissions remain unverified. The existing project grant applies.
 
 #### Internalizing the Pulse
 
