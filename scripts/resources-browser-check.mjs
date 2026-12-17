@@ -102,8 +102,13 @@ try {
     await page.locator('.resource-grid a[href="/resources/coloring/"]').click();
     await page.locator('.sheet-card').first().waitFor();
     const downloads = await page.locator('a[download]').all();
-    assert.equal(await page.locator('.sheet-card').count(), 18);
-    assert.equal(downloads.length, 19);
+    const inventory = JSON.parse(await readFile(new URL('../src/official/resources/inventory.json', import.meta.url), 'utf8'));
+    const sheetCount = inventory.items.length;
+    const expectedFiles = ['index.html', inventory.packet, ...inventory.items.flatMap(item => [item.pdf, item.preview, item.thumbnail])];
+    const coloringFiles = [...host.files.keys()].filter(path => path.startsWith('resources/coloring/'));
+    assert.deepEqual(coloringFiles.sort(), expectedFiles.map(file => 'resources/coloring/' + file).sort());
+    assert.equal(await page.locator('.sheet-card').count(), sheetCount);
+    assert.equal(downloads.length, sheetCount + 1);
     for (const a of downloads) {
       // Keep sequential downloads below Chromium's burst limit.
       await page.waitForTimeout(150);
@@ -129,18 +134,18 @@ try {
     assert.equal(await status.getAttribute('role'), 'status');
     assert.ok(await checks.evaluateAll(nodes => nodes.every(node => node.ariaLabel?.startsWith('Select '))));
     assert.ok(!await save.isVisible());
-    await checks.nth(12).press('Space');
+    await checks.last().press('Space');
     assert.equal(await status.innerText(), '1 page selected');
     await page.keyboard.press('Tab');
-    assert.ok(await page.locator('.jump-to-packet').nth(12).evaluate(button => button.matches(':focus-visible')));
+    assert.ok(await page.locator('.jump-to-packet').last().evaluate(button => button.matches(':focus-visible')));
     await page.keyboard.press('Enter');
     assert.ok(await selectAll.evaluate(button => button.matches(':focus')));
-    await page.locator('.sheet-preview').nth(12).press('Enter');
+    await page.locator('.sheet-preview').last().press('Enter');
     await page.keyboard.press('Escape');
-    assert.ok(await checks.nth(12).isChecked());
+    assert.ok(await checks.last().isChecked());
     await page.locator('.theme-toggle').click();
     await page.locator('[data-choice=under]').click();
-    assert.ok(await checks.nth(12).isChecked());
+    assert.ok(await checks.last().isChecked());
     assert.ok(!requests.some(url => url.endsWith('/packet.js')));
     const urls = await page.locator('.sheet-card .open-pdf').evaluateAll(nodes => nodes.map(a => a.href));
     async function packet(indices) {
@@ -159,9 +164,10 @@ try {
     await save.click();
     await page.getByText(/PDF unavailable/).waitFor();
     assert.equal(await selectedCount(), 1);
-    await packet([12]);
-    for (const i of [17, 2, 0, 14, 6]) await checks.nth(i).press('Space');
-    assert.equal(await selectedCount(), 6);
+    await packet([sheetCount - 1]);
+    await checks.first().press('Space');
+    const selection = [0, sheetCount - 1];
+    assert.equal(await selectedCount(), selection.length);
     // Suspend a request, then fail it. A second attempt must keep exactly this selection.
     let fail;
     const pending = new Promise(resolve => { fail = resolve; });
@@ -173,36 +179,37 @@ try {
     assert.ok(await save.isDisabled());
     fail();
     await page.getByText(/PDF unavailable/).waitFor();
-    assert.equal(await selectedCount(), 6);
-    await packet([0, 2, 6, 12, 14, 17]);
+    assert.equal(await selectedCount(), selection.length);
+    await packet(selection);
     await page.evaluate(() => { window.print = () => { window.printed = [...document.querySelectorAll('.print-sheet')].map(img => img.src); }; });
     await print.click();
-    await page.waitForFunction(() => window.printed?.length === 6);
-    assert.deepEqual(await page.evaluate(() => window.printed), [0, 2, 6, 12, 14, 17].map(i =>
+    await page.waitForFunction(count => window.printed?.length === count, selection.length);
+    assert.deepEqual(await page.evaluate(() => window.printed), selection.map(i =>
       urls[i].replace('/pdf/', '/previews/').replace('.pdf', '.webp')));
     if (engine === 'chromium') {
       const bytes = await page.pdf({ preferCSSPageSize: true, path: output + '/print-selected.pdf' });
-      assert.equal((await PDFDocument.load(bytes)).getPageCount(), 6);
+      assert.equal((await PDFDocument.load(bytes)).getPageCount(), selection.length);
     }
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await checks.first().uncheck();
     await selectAll.press('Enter');
-    assert.equal(await selectedCount(), 18);
-    await packet([...Array(18).keys()]);
-    await checks.nth(8).uncheck();
-    assert.equal(await selectedCount(), 17);
+    assert.equal(await selectedCount(), sheetCount);
+    await packet([...Array(sheetCount).keys()]);
+    await checks.first().uncheck();
+    assert.equal(await selectedCount(), sheetCount - 1);
     await clear.press('Enter');
     assert.equal(await selectedCount(), 0);
     assert.ok(!await save.isVisible());
     await page.evaluate(() => { window.printed = null; window.print = () => { window.printed = document.querySelector('.print-sheet').src; }; });
     await page.locator('.sheet-actions button').first().click();
-    await page.waitForFunction(() => window.printed?.endsWith('/backyard-drum-solo.webp'));
+    await page.waitForFunction(path => window.printed?.endsWith(path), inventory.items[0].preview);
     if (engine === 'chromium') {
       const result = await page.pdf({ preferCSSPageSize: true, path: output + '/print.pdf' });
       assert.equal(result.toString('latin1').match(/\/Type \/Page\b/g)?.length, 1);
     }
     await page.evaluate(() => { window.dispatchEvent(new Event('afterprint')); window.print = undefined; });
     assert.equal(await page.locator('.print-sheet').count(), 0);
-    const request = page.context().waitForEvent('request', req => req.url().endsWith('/backyard-drum-solo.pdf'));
+    const request = page.context().waitForEvent('request', req => req.url() === urls[0]);
     await page.locator('.sheet-actions button').first().click();
     await request;
   }

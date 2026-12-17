@@ -40,7 +40,9 @@ async function writeLauncher(dev, sourceUrl) {
     const catalog = [{ id: 'coloring', title: 'Coloring Pages', ...inventory }];
     const html = hub.replace('<title>Teacher Resources', '<title>Coloring Pages')
       .replace('</main>', () => `</main><script type="application/json" id="collections">${JSON.stringify(catalog).replaceAll('<', '\\u003c')}</script>`);
-    await cp(new URL('coloring/', source), new URL('resources/coloring/', out), { recursive: true });
+    const files = [inventory.packet, ...inventory.items.flatMap(item => [item.pdf, item.preview, item.thumbnail])];
+    await Promise.all(files.map(file =>
+      cp(new URL('coloring/' + file, source), new URL('resources/coloring/' + file, out))));
     await writeFile(new URL('resources/coloring/index.html', out), html);
   }
 }
