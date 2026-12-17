@@ -1,3 +1,4 @@
+import { DEFAULT_CLICK_VOLUME } from '../shared/audio/click-volume.ts';
 import { DEFAULT_A4_HZ, identifyPitch, noteFrequency } from '../music/pitch.ts';
 import { CLICK_SOUNDS, type ClickSound } from '../music/click-sounds.ts';
 import { TONE_SOUNDS, type ToneSound } from '../music/tone-sounds.ts';
@@ -55,7 +56,7 @@ export function createPracticeStore() {
     micStatus: 'idle', pitchUpdatedAt: 0, liveHz: null, displayHz: null, rms: 0, quality: 0, tonePlaying: false, metronomePlaying: false, currentBeat: null, currentPart: 0, audioError: '',
     focus: 'tuner', tunerAccuracy: 'beginner', manualHz: null, a4: DEFAULT_A4_HZ, transposition: 0,
     showUno: true, toneNote: 58, octave: 3, sustain: true, toneVolume: 40, toneSound: 'rich',
-    tempo: 96, meter: 'free', numbered: false, subdivision: 1, accent: true, beatAccents: Array.from({length: beatAccentCount}, (_, i) => i === 0), clickVolume: 50, clickSound: 'click',
+    tempo: 96, meter: 'free', numbered: false, subdivision: 1, accent: true, beatAccents: Array.from({length: beatAccentCount}, (_, i) => i === 0), clickVolume: DEFAULT_CLICK_VOLUME, clickSound: 'click',
   });
   const listeners = new Set<(state: PracticeState) => void>();
   return {

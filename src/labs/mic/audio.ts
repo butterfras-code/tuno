@@ -1,6 +1,7 @@
 import type { Detection } from '../../shared/audio/attacks/signal.ts';
 import { exercise } from './analysis.ts';
 import { scheduleClick } from '../../shared/audio/click.ts';
+import { activityClickVolume } from '../../shared/audio/click-volume.ts';
 import type { Expected, Figure } from './analysis.ts';
 
 export type Mode = 'Calibration' | 'Performance' | 'Silence';
@@ -30,9 +31,10 @@ export function listen(context: BaseAudioContext, s: Settings) {
   const plan = exercise(s.bpm, s.measures, s.figures);
   const first = context.currentTime + .12;
   const start = first + plan.countIn;
+  const clickVolume = activityClickVolume(140);
   for (const pulse of plan.pulses) {
     if (pulse.countIn) scheduleClick(context, { ...pulse, time: start + pulse.time, part: 0 },
-      { accent: true, clickSound: 'wood', clickVolume: 70 });
+      { accent: true, clickSound: 'wood', clickVolume });
   }
   for (const event of plan.notes) {
     scheduleClick(context, { time: start + event.start, downbeat: false, beat: 0, part: 0 },

@@ -5,6 +5,7 @@ import { TONE_SOUNDS, type ToneSound } from '../../music/tone-sounds.ts';
 import { noteFrequency } from '../../music/pitch.ts';
 import { createTimeline } from '../../music/rhythm.ts';
 import { scheduleClick } from '../../shared/audio/click.ts';
+import { activityClickVolume } from '../../shared/audio/click-volume.ts';
 import { setToneSound } from '../../shared/audio/tone.ts';
 import { measureOffset, placedEventDuration, type CraftPuzzle, type DynamicMark, type EventExpression, type WorkspaceState } from './model.ts';
 
@@ -69,9 +70,10 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
   const timeline = createTimeline(start);
   const duration = seconds(plan.length);
   const beats = meter === '6/8' ? 2 : Number(meter[0]);
+  const clickVolume = activityClickVolume(40);
   while (timeline.time < start + duration - 0.000001) {
     const pulse = timeline.next({ tempo: bpm, beats, subdivision: 1 });
-    voices.push(scheduleClick(context, pulse, { accent: true, clickVolume: 20, clickSound: 'wood' }).oscillator);
+    voices.push(scheduleClick(context, pulse, { accent: true, clickVolume, clickSound: 'wood' }).oscillator);
   }
   for (const attack of plan.attacks) {
     const gain = context.createGain();

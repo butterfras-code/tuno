@@ -7,6 +7,7 @@ import { hostBuild } from './test-host.mjs';
 // Exercise the same pulse and click modules using the browser's audio renderer.
 const bundle = await build({ stdin: {
   contents: `import { createTimeline } from './src/music/rhythm.ts';
+import { DEFAULT_CLICK_VOLUME } from './src/shared/audio/click-volume.ts';
 import { scheduleClick } from './src/audio/click.ts';
 import { prepareMetronome } from './src/audio/metronome.ts';
 import { createReferenceTone, setToneSound } from './src/shared/audio/tone.ts';
@@ -67,7 +68,7 @@ window.renderTone = async (sampleRate, sound, initialSound = sound) => {
   });
   return { amplitudes, peak: data.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) };
 };
-window.renderClicks = async (sampleRate, volume, sound) => {
+window.renderClicks = async (sampleRate, sound, volume = DEFAULT_CLICK_VOLUME) => {
   const ac = new OfflineAudioContext(1, sampleRate * 3, sampleRate);
   const timeline = createTimeline(0.1);
   for (let i = 0; i < 12; i++) scheduleClick(ac, timeline.next({ tempo: 120, beats: 2, subdivision: 3 }), { accent: true, clickVolume: volume, clickSound: sound });
@@ -108,18 +109,23 @@ try {
     assert.ok(captured.peaks[0] > captured.peaks[3] && captured.peaks[3] > captured.peaks[1], 'worklet retains downbeat/beat/subdivision amplitudes');
 
     for (const sound of ['click', 'wood', 'beep', 'drum']) {
-      const result = await page.evaluate(([rate, sound]) => window.renderClicks(rate, 50, sound), [sampleRate, sound]);
+      const result = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound), [sampleRate, sound]);
       assert.equal(result.onsets.length, 12);
       result.onsets.forEach((time, index) => assert.ok(Math.abs(time - (0.1 + index / 6)) < 0.001));
       assert.ok(result.accents[0] > result.accents[3]);
       assert.ok(result.accents[3] > result.accents[1]);
-      assert.ok(result.accents[0] > 0.2, `${sound}: default downbeat has useful peak level`);
-      assert.ok(result.accents[3] > 0.1, `${sound}: default beat has useful peak level`);
+      assert.ok(result.accents[0] > 0.4, `${sound}: default downbeat has useful peak level`);
+      assert.ok(result.accents[3] > 0.2, `${sound}: default beat has useful peak level`);
       const mixedPeak = await page.evaluate(([rate, sound]) => window.renderMixedPeak(rate, sound), [sampleRate, sound]);
       assert.ok(mixedPeak < 1, `${sound}: full-volume clicks and tone do not clip (${mixedPeak})`);
-      const silent = await page.evaluate(([rate, sound]) => window.renderClicks(rate, 0, sound), [sampleRate, sound]);
+      const silent = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound, 0), [sampleRate, sound]);
       assert.equal(silent.peak, 0);
       assert.deepEqual(silent.onsets, []);
+    }
+    for (const volume of [110, 130, 140]) {
+      const { accents } = await page.evaluate(([rate, volume]) => window.renderClicks(rate, 'wood', volume), [sampleRate, volume]);
+      assert.ok(Math.max(...accents) < 1, `Wood at ${volume}% stays below clipping`);
+      assert.ok(accents[0] > accents[3], 'Loud activity clicks retain downbeat accents');
     }
     for (const sound of ['sine', 'triangle', 'rich', 'sweet', 'clear']) {
       const { amplitudes: a, peak } = await page.evaluate(([rate, sound]) => window.renderTone(rate, sound), [sampleRate, sound]);

@@ -1,6 +1,7 @@
 import { TOOLS, type Action, type PracticeStore } from './state.ts';
 
-export const PREFERENCES_KEY = 'tuno.preferences.v1';
+import { PREFERENCES_KEY } from '../shared/audio/click-volume.ts';
+export { PREFERENCES_KEY };
 type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 const fields = {
   tunerAccuracy: 'tuner-accuracy', toneNote: 'tone-note', octave: 'octave',

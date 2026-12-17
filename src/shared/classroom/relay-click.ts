@@ -1,4 +1,5 @@
 import { scheduleClick } from '../audio/click.ts';
+import { activityClickVolume } from '../audio/click-volume.ts';
 import { button } from '../ui/components.ts';
 import type { activeRoom } from './connection.ts';
 
@@ -38,7 +39,7 @@ export function relayClick(room: NonNullable<ReturnType<typeof activeRoom>>) {
       // Enabling audio or returning to the tab mid-beat waits for the next boundary.
       if (elapsed - beat * duration < Math.min(100, duration / 2))
         scheduleClick(audio, {time: audio.currentTime, beat, part: 0, downbeat: beat === 0},
-          {accent: true, clickVolume: 65, clickSound: 'wood'});
+          {accent: true, clickVolume: activityClickVolume(130), clickSound: 'wood'});
     }
     if (beat < 3) timer = window.setTimeout(tick, Math.max(1, Math.ceil((Math.max(-1, beat) + 1) * duration - elapsed)));
   }
