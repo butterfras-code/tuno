@@ -1,15 +1,16 @@
+import { beepHold } from '../music/beep.ts';
 import { createTimeline } from '../music/rhythm.ts';
 import type { Pulse, Rhythm } from '../music/rhythm.ts';
 import type { ClickSound } from '../music/click-sounds.ts';
 
-export type MetronomeSettings = Rhythm & Readonly<{ clickSound: ClickSound; beatAccents: readonly boolean[] }>;
+export type MetronomeSettings = Rhythm & Readonly<{ clickSound: ClickSound; clickVolume: number; beatAccents: readonly boolean[] }>;
 export type ClickSamples = Record<ClickSound, Readonly<{ accent: Float32Array; beat: Float32Array; part: Float32Array }>>;
 export type VisualPulse = Pulse & Readonly<{ duration: number; index: number; accented: boolean }>;
 
 /** The audio thread owns time. UI messages only change future settings or read a bounded history. */
 export class MetronomeRenderer {
   private timeline: ReturnType<typeof createTimeline>;
-  private voices: { data: Float32Array; offset: number }[] = [];
+  private voices: { data: Float32Array; offset: number; release: number }[] = [];
   private history: VisualPulse[] = [];
   private beatIndex = -1;
   private beatDuration = 0;
@@ -36,7 +37,14 @@ export class MetronomeRenderer {
         const pulse = this.timeline.next(this.settings);
         const accented = this.settings.beats > 0 && pulse.part === 0 && !!this.settings.beatAccents[pulse.beat];
         const bank = this.samples[this.settings.clickSound];
-        this.voices.push({ data: accented ? bank.accent : pulse.part === 0 ? bank.beat : bank.part, offset: 0 });
+        const data = accented ? bank.accent : pulse.part === 0 ? bank.beat : bank.part;
+        // The Beep bank holds the longest pulse. Shorten its sustain at lower
+        // settings and leave a gap before the next subdivision, even at 240 BPM.
+        const release = this.settings.clickSound === 'beep'
+          ? Math.round(this.rate * Math.min(0.001 + beepHold(accented, pulse.part, this.settings.clickVolume),
+            this.timeline.time - pulse.time - 0.008))
+          : data.length;
+        this.voices.push({ data, offset: 0, release });
         if (pulse.part === 0) { this.beatIndex++; this.beatDuration = 60 / this.settings.tempo; }
         this.history.push({ ...pulse, index: this.beatIndex, duration: this.beatDuration, accented });
         // Even with the main thread frozen, memory use stays constant.
@@ -45,8 +53,9 @@ export class MetronomeRenderer {
       let value = 0;
       for (let index = this.voices.length - 1; index >= 0; index--) {
         const voice = this.voices[index]!;
-        value += voice.data[voice.offset++] ?? 0;
-        if (voice.offset >= voice.data.length) this.voices.splice(index, 1);
+        const fade = Math.max(0, voice.offset - voice.release) / (this.rate * 0.002);
+        if (fade < 1) value += (voice.data[voice.offset++] ?? 0) * (1 - fade);
+        if (fade >= 1 || voice.offset >= voice.data.length) this.voices.splice(index, 1);
       }
       output[frame] = value;
     }

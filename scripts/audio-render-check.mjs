@@ -36,7 +36,7 @@ window.captureMetronome = async (rate) => {
     await ac.audioWorklet.addModule(url);
     const recorder = new AudioWorkletNode(ac, 'test-recorder', { outputChannelCount: [1] });
     const recorded = new Promise(resolve => { recorder.port.onmessage = event => resolve(event.data); });
-    const node = create({ tempo: 120, beats: 2, subdivision: 3, clickSound: 'beep', beatAccents: [true, false] });
+    const node = create({ tempo: 120, beats: 2, subdivision: 3, clickSound: 'beep', clickVolume: 100, beatAccents: [true, false] });
     node.connect(recorder).connect(mixedOutput(ac));
     setTimeout(() => { const until = performance.now() + 1000; while (performance.now() < until) {} }, 250);
     const data = await recorded;
@@ -105,6 +105,50 @@ window.renderMixedPeak = async (sampleRate, sound) => {
 const host = await hostBuild();
 const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch();
 try {
+  // Probe the final mix while moving the actual slider, without restarting.
+  const live = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await live.addInitScript(() => {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function(target, ...args) {
+      if (target === this.context.destination && this.context instanceof AudioContext) {
+        const tap = window.beatOutput = this.context.createAnalyser();
+        tap.fftSize = 8192;
+        connect.call(this, tap);
+      }
+      return connect.call(this, target, ...args);
+    };
+  });
+  await live.goto(new URL('/tempo/', host.url).href);
+  await live.getByRole('button', { name: 'Start metronome', exact: true }).first().tap();
+  await live.waitForFunction(() => window.beatOutput);
+  await live.locator('.beat-volume button').tap();
+  const slider = live.getByLabel('Beat volume', { exact: true });
+  await slider.focus();
+  const measure = () => live.evaluate(async () => {
+    const data = new Float32Array(window.beatOutput.fftSize);
+    // Flush any pulse scheduled before the adjustment, then capture a whole beat.
+    await new Promise(resolve => setTimeout(resolve, 350));
+    let peak = 0, energy = 0;
+    for (let i = 0; i < 20; i++) {
+      window.beatOutput.getFloatTimeDomainData(data);
+      peak = Math.max(peak, ...data.map(Math.abs));
+      energy = Math.max(energy, data.reduce((sum, x) => sum + x * x, 0));
+      await new Promise(resolve => setTimeout(resolve, 40));
+    }
+    return { peak, energy };
+  });
+  assert.equal(await slider.inputValue(), '50');
+  const half = await measure();
+  await slider.press('End');
+  const full = await measure();
+  assert.ok(Math.abs(full.peak / half.peak - 2) < 0.02, 'live peak doubles from 50 to 100');
+  assert.ok(full.energy > 9 * half.energy, 'live Beep adds sustain above 50%');
+  await slider.press('Home');
+  assert.equal((await measure()).peak, 0);
+  await slider.press('End');
+  assert.ok((await measure()).peak > 0.8, 'live playback resumes from mute');
+  console.log('Live Beep at 50% and 100%', half, full);
+  await live.close();
   await runIsolatedCases([44100, 48000], async sampleRate => {
     const page = await browser.newPage();
     await page.goto(host.url);
@@ -119,7 +163,8 @@ try {
       const result = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound), [sampleRate, sound]);
       const full = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound, 100), [sampleRate, sound]);
       console.log(sampleRate, sound, 'maximum peaks', full.accents.slice(0, 4), 'RMS', full.rms);
-      full.rms.forEach((rms, i) => assert.ok(Math.abs(result.rms[i] / rms - 0.5) < 0.005, 'default is half amplitude'));
+      full.accents.forEach((peak, i) => assert.ok(Math.abs(result.accents[i] / peak - 0.5) < 0.01, 'default is half peak'));
+      if (sound === 'beep') assert.ok(full.rms[1] > result.rms[1] * 3, 'upper half also increases sustained Beep output');
       assert.ok(full.rms[0] > full.rms[1] && full.rms[1] > full.rms[2], 'accents retain more energy');
       const levels = [1, 0.675 / 0.78, 0.4 / 0.78];
       [0, 3, 1].forEach((index, role) => {

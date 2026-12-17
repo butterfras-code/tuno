@@ -206,7 +206,7 @@ export function createAudioController(store: PracticeStore) {
   function metronomeSettings(): MetronomeSettings {
     const state = store.get();
     return { tempo: state.tempo, beats: meterInfo(state).beats, subdivision: state.subdivision,
-      clickSound: state.clickSound, beatAccents: state.beatAccents };
+      clickSound: state.clickSound, clickVolume: state.clickVolume, beatAccents: state.beatAccents };
   }
   async function startMetronome() {
     if (metronome || metronomePending) return;
@@ -254,7 +254,7 @@ export function createAudioController(store: PracticeStore) {
   let previous = store.get();
   const unsubscribe = store.subscribe((state) => {
     if (metronome && (state.tempo !== previous.tempo || state.meter !== previous.meter || state.subdivision !== previous.subdivision
-      || state.clickSound !== previous.clickSound || state.beatAccents !== previous.beatAccents)) {
+      || state.clickSound !== previous.clickSound || state.clickVolume !== previous.clickVolume || state.beatAccents !== previous.beatAccents)) {
       metronome.port.postMessage({ type: 'settings', settings: metronomeSettings() });
     }
     if (metronomeGain && context && state.clickVolume !== previous.clickVolume) {
