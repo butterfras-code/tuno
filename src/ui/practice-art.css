@@ -186,7 +186,7 @@ html[data-theme=under] #app :is(.pitch-dog,.pulse-dog,.tone-friend){
 @media(min-width:651px) {
   #app .tool-strip .tool-card { height:auto; min-height:0; padding-block:6px }
   #app .compact-tools { margin-top:2px }
-  #app .compact-tool > :is(.control,.tool-status,.accuracy-toggle) { min-height:38px }
+  #app .compact-tool > :is(.control,.ui-control,.tool-status,.accuracy-toggle) { min-height:38px }
 }
 @media(min-width:651px) and (max-width:1079px) {
   #app .compact-label { font-size:10px }

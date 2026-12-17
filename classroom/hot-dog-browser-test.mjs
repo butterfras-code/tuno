@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from '../scripts/test-browsers.mjs';
 import { viewportProfiles, primaryViewports } from '../scripts/viewport-profiles.mjs';
+import { THEMES } from '../src/shared/theme/registry.ts';
 import { captureRange } from '../src/apps/tunotes/sharing.ts';
 import { presets } from '../src/apps/tunotes/domain/presets.ts';
 
@@ -69,6 +70,48 @@ async function layouts(p, state) {
     if (primaryViewports.includes(profile) || state === 'active')
       await p.screenshot({path: output + '/' + state + '-' + profile.id + '.png'});
   }
+}
+// The same student surfaces carry ready, turn and result copy. Bound every
+// artwork pixel by compositing their actual CSS over black and white.
+async function checkMessages(p, selectors) {
+  const original = await p.locator('html').getAttribute('data-theme');
+  const theme = newValue => p.evaluate(newValue => {
+    dispatchEvent(new StorageEvent('storage', {key:'tuno.theme.v1', newValue}));
+  }, newValue);
+  for (const {id} of THEMES) {
+    await theme(id);
+    assert.equal(await p.locator('html').getAttribute('data-theme'), id);
+    await p.locator('.class-relay').evaluate((root, selectors) => {
+      const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
+      function luminance(...colors) {
+        ctx.clearRect(0, 0, 1, 1);
+        for (const color of colors) {
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+        }
+        const [r,g,b,a] = ctx.getImageData(0, 0, 1, 1).data;
+        if (a !== 255) throw Error('Translucent text');
+        return [r,g,b].reduce((sum, byte, i) => {
+          const c = byte / 255;
+          return sum + [.2126,.7152,.0722][i] * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+        }, 0);
+      }
+      for (const selector of selectors) {
+        const node = root.querySelector(selector);
+        const layers = [];
+        for (let el = node; el !== root; el = el.parentElement) {
+          const style = getComputedStyle(el);
+          if (style.opacity !== '1') throw Error('Dimmed ' + selector);
+          layers.unshift(style.backgroundColor);
+        }
+        const ink = luminance(getComputedStyle(node).color);
+        const dark = luminance('#000', ...layers), light = luminance('#fff', ...layers);
+        const ratio = Math.max((dark + .05)/(ink + .05), (ink + .05)/(light + .05));
+        if (ratio < 4.5) throw Error(selector + ' contrast ' + ratio);
+      }
+    }, selectors);
+  }
+  await theme(original);
 }
 const teacher = await page();
 try {
@@ -231,6 +274,10 @@ try {
     await display.reload();
     await display.getByText(name + ' wins!').waitFor();
     await layouts(display,'winner');
+    await a.locator('.class-relay[data-phase=over]').waitFor();
+    await checkMessages(a, ['.activity-context h1', '.activity-context h2', '.activity-context p',
+      '.class-relay-placeholder', '.class-relay-beats', '.activity-secondary summary', '.activity-overflow-warning']);
+    await checkMessages(b, ['.doghouse-heading h2', '.relay-practice > p', '.doghouse-progress']);
     await btn(teacher, 'Rematch').click();
     await btn(a, 'I’m ready').waitFor();
     await btn(teacher, 'Change exercise').click();

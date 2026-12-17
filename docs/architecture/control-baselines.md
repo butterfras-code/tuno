@@ -1,6 +1,6 @@
 # Shared controls and visual baselines
 
-The [tuner microphone](../../src/ui/views/tuner.ts) is the first production consumer of [controls.css](../../src/shared/ui/controls.css). Tune, Tone and UnoMet load one bundle. The three main audio transports now opt in. The lower strip, Wake and settings still use local styles. See [B2 production actions](#b2-production-actions) for the tuNotes and Uno234 rollout. The [development specimen](../../scripts/controls/specimen.ts) shows factory markup with shared styles, a diagnostic palette and plain markup. Its actions are illustrative.
+The [tuner microphone](../../src/ui/views/tuner.ts) is the first production consumer of [controls.css](../../src/shared/ui/controls.css). Tune, Tone and UnoMet load one bundle. The three main audio transports and their compact counterparts opt in. Wake and settings still use local styles. See [B2 production actions](#b2-production-actions) for the tuNotes and Uno234 rollout. The [development specimen](../../scripts/controls/specimen.ts) shows factory markup with shared styles, a diagnostic palette and plain markup. Its actions are illustrative.
 
 ## Migrate one control
 
@@ -110,6 +110,23 @@ Official Chromium ratios to 1, rounded after measuring. Arrows show before and a
 For Under the Shed, ink `#fff9e9` and guidance `#dae3d7` now sit on `#1d3431`. The previous Reset figures estimate compositing both text and fill at 50% over white. The check resolves inherited colors and transparent layers, then checks text, borders and keyboard outlines.
 
 Yard Sweeper keeps light grass even in Under the Shed. The old ink outline gave 1.50 and 1.64 on the two greens. The new 2px dark edge (`#14251e`) gives 10.12 and 9.25. Its 2px white inner band gives 13.23 against the dark cleared surface and 12.10 against dark hazards. The bands contrast 15.99 with each other. A simultaneous pointer press makes the outer edge dashed until release. The test samples both bands along all four sides of actual focused tiles, including scroll corners, markers, clues and hazards on each size.
+
+## Compact audio and classroom relay contrast
+
+[Before and after in all four themes](relay-compact-contrast.png) · [Transport checks](../../scripts/tuner-control-browser-check.mjs) · [Live relay rehearsal](../../classroom/hot-dog-browser-test.mjs)
+
+The lower actions use the same transport colors as the main actions. Their columns retain local sizing, a flat edge and an inset focus ring inside the clipped cards. The microphone keeps its glyph while START changes to STOP. Tone and UnoMet also switch their glyphs. Each action reads its own audio state.
+
+Official Chromium measurements against `0caed07`, rounded to two decimals. The relay column compares opaque ink with the pixels behind the title, turn, progress and count-in text, captured again with glyphs transparent. The regression check also composites the message backgrounds over black and white. The audio columns use rendered icon interiors and adjacent button fills. Captions sit on the tool cards.
+
+| Theme | Relay minimum | Idle icon | Active icon | Caption |
+| --- | ---: | ---: | ---: | ---: |
+| Sunny Yard | 1.43 → 9.62 | 11.44 → 9.18 | 6.80 → 6.73 | 6.51 |
+| Under the Shed | 1.00 → 8.65 | 1.85 → 9.09 | 1.56 → 10.13 | 10.05 |
+| Uno’s Christmas Blanket | 1.00 → 8.87 | 10.58 → 9.69 | 7.18 → 7.05 | 7.11 |
+| tUno Classic | 11.00 → 11.74 | 10.42 → 9.17 | 6.56 → 6.45 | 7.86 |
+
+The four primary sizes plus tablet, narrow and phone landscape retained the measured relay prompt, response and compact button bounds. In the 64-image Chromebook comparison, only the 28 Tune, Tone and UnoMet captures changed. All measured geometry and overflow matched. Both baseline and candidate repeated exactly.
 
 ## Separate work
 

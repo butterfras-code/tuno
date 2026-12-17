@@ -22,8 +22,12 @@ async function check(page, role) {
   assert.equal(pairs.length, 1);
   assert(pairs[0].paired && pairs[0].ratio >= 4.5, JSON.stringify(pairs));
   // Prove that the rendered mask has foreground pixels, even without a visible label.
-  const png = await mic.locator('.control-icon').screenshot();
-  assert(await mic.evaluate(async (el, data) => {
+  await checkMask(mic, role);
+}
+
+async function checkMask(control, role) {
+  const png = await control.locator('.control-icon').screenshot();
+  assert(await control.evaluate(async (el, data) => {
     const img = new Image();
     img.src = 'data:image/png;base64,' + data;
     await img.decode();
@@ -39,7 +43,7 @@ async function check(page, role) {
     ctx.drawImage(img, 0, 0);
     const pixels = new Uint32Array(ctx.getImageData(0, 0, img.width, img.height).data.buffer);
     return pixels.includes(stroke) && pixels.includes(fill);
-  }, png.toString('base64')), 'Missing microphone stroke or cutout for ' + role);
+  }, png.toString('base64')), 'Missing transport stroke or cutout for ' + role);
 }
 
 async function exercise(page, theme, hasTouch) {
@@ -48,7 +52,7 @@ async function exercise(page, theme, hasTouch) {
   await mic.waitFor();
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
-  assert.equal(await page.locator('.ui-control, .ui-field, .ui-row').count(), 3);
+  assert.equal(await page.locator('.ui-control, .ui-field, .ui-row').count(), 6);
   for (const action of ['tuner-mic', 'tone-play', 'metronome-play']) {
     assert.equal(await page.locator('.ui-control.control--transport.' + action).count(), 1);
   }
@@ -94,12 +98,31 @@ async function exercise(page, theme, hasTouch) {
   await check(page, 'teal');
   // Phones expose the same live panels through lower tabs. Stay in Tune.
   const activate = node => hasTouch ? node.tap() : node.click();
+  // Chromium's transient native tap overlay tints every screenshot pixel.
+  if (hasTouch) await page.addStyleTag({ content: '.compact-tool button { -webkit-tap-highlight-color: transparent }' });
+  const sampled = new Set();
   async function toggle(tool, before, after) {
     const tab = page.locator('#tool-tab-' + tool);
     if (await tab.isVisible()) await activate(tab);
     const panel = page.locator('#tool-panel-' + tool);
-    await activate(panel.getByRole('button', { name: before, exact: true }));
-    await panel.getByRole('button', { name: after, exact: true }).waitFor();
+    const control = panel.locator('.control--transport');
+    async function checkAction(name) {
+      const active = name.startsWith('Stop');
+      const role = active ? 'teal' : 'cta';
+      await panel.getByRole('button', { name, exact: true }).waitFor();
+      assert.equal(await control.getAttribute('aria-pressed'), String(active));
+      assert.equal(await panel.locator('.compact-label').first().innerText(), name.split(' ')[0].toUpperCase());
+      const pairs = await page.evaluate(checkPairs, [['#tool-panel-' + tool + ' .control--transport', role]]);
+      assert.equal(pairs.length, 1);
+      assert(pairs[0].paired && pairs[0].ratio >= 4.5, JSON.stringify(pairs));
+      if (!sampled.has(name)) {
+        await checkMask(control, name);
+        sampled.add(name);
+      }
+    }
+    await checkAction(before);
+    await activate(control);
+    await checkAction(after);
     assert(await mic.isVisible());
   }
   const tone = () => toggle('tone', 'Play tone', 'Stop tone');
@@ -114,12 +137,42 @@ async function exercise(page, theme, hasTouch) {
   await toggle('metronome', 'Stop metronome', 'Start metronome');
   assert.equal(await playing('Stop tone'), 'true');
   await mic.click();
+  assert(await page.evaluate(() => window.input.stream.getTracks().every(t => t.readyState === 'ended')));
   assert.equal(await playing('Stop tone'), 'true');
+  await toggle('metronome', 'Start metronome', 'Stop metronome');
+  await stopTone();
+  assert.equal(await playing('Stop metronome'), 'true');
+  await tone();
+  await page.evaluate(() => window.input.context.close());
+  await toggle('tuner', 'Start listening', 'Stop listening');
+  await page.waitForFunction(() => document.querySelector('.pitch-note').textContent === 'A4');
+  await toggle('tuner', 'Stop listening', 'Start listening');
+  assert.equal(await playing('Stop tone'), 'true');
+  assert.equal(await playing('Stop metronome'), 'true');
+  await toggle('metronome', 'Stop metronome', 'Start metronome');
   await stopTone();
   assert(await page.evaluate(() => window.input.stream.getTracks().every(t => t.readyState === 'ended')));
   await page.evaluate(() => window.input.context.close());
   await page.mouse.move(0, 0);
   await check(page, 'cta');
+  assert.equal(sampled.size, 6);
+  if (!hasTouch) {
+    for (const control of await page.locator('.compact-tool .control--transport').all()) {
+      await page.keyboard.press('Tab');
+      await control.focus();
+      assert(await control.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'));
+      const border = await control.evaluate(el => getComputedStyle(el).borderColor);
+      await control.hover();
+      assert.notEqual(await control.evaluate(el => getComputedStyle(el).borderColor), border);
+      await page.mouse.down();
+      assert(await control.evaluate(el => getComputedStyle(el).translate.includes('2px')));
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+      await control.evaluate(el => { el.disabled = true; });
+      assert.equal(await control.evaluate(el => getComputedStyle(el).opacity), '0.6');
+      await control.evaluate(el => { el.disabled = false; });
+    }
+  }
 
   // A permission failure must remain retryable. Exercise disabled styling separately.
   assert(await mic.isEnabled());

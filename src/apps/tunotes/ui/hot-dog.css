@@ -286,3 +286,27 @@ body:has(.relay-play:not([hidden])) .app-header > .activity-share { display:none
   }
   .relay-setup dl.relay-pace-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Protect student messages over the scene without moving the timed task.
+   Borrow padding from the surrounding space, including in the short rail. */
+.class-relay[data-role=student] {
+  & :is(.activity-context, .activity-secondary, .activity-overflow-warning,
+        .class-relay-cue, .class-relay-placeholder, .doghouse-heading,
+        .relay-practice > p, .doghouse-progress) {
+    background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+    color: var(--color-ink);
+    border-radius: var(--radius-control);
+    overflow-wrap: anywhere;
+    padding-inline: .5rem;
+    margin-inline: -.5rem;
+  }
+  & :is(.class-relay-cue, .class-relay-placeholder, .doghouse-heading,
+        .relay-practice > p, .doghouse-progress) {
+    justify-self: center;
+    max-width: 100%;
+  }
+  & :is(.class-relay-placeholder, .doghouse-heading, .relay-practice > p, .doghouse-progress) {
+    padding-block: .2rem;
+    margin-block: 0;
+  }
+}
