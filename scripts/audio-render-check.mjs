@@ -79,7 +79,12 @@ window.renderClicks = async (sampleRate, sound, volume = DEFAULT_CLICK_VOLUME) =
   for (let i = 0; i < data.length; i++) {
     if (Math.abs(data[i]) > 0.005 && i - last > sampleRate * 0.05) { onsets.push(i / sampleRate); last = i; }
   }
-  return { onsets, peak: Math.max(...data.subarray(0, sampleRate)), accents: Array.from({ length: 12 }, (_, i) => {
+  const rms = [0, 3, 1].map(i => {
+    const start = Math.round((0.1 + i / 6) * sampleRate);
+    const samples = data.subarray(start, start + Math.round(0.06 * sampleRate));
+    return Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
+  });
+  return { onsets, rms, peak: Math.max(...data.subarray(0, sampleRate)), accents: Array.from({ length: 12 }, (_, i) => {
     const start = Math.floor((0.1 + i / 6) * sampleRate);
     return Math.max(...data.subarray(start, start + Math.floor(0.04 * sampleRate)).map(Math.abs));
   }) };
@@ -108,8 +113,17 @@ try {
     captured.onsets.forEach((time, index) => assert.ok(Math.abs(time - captured.onsets[0] - index / 6) < 0.001, 'no gap, burst or phase drift during a UI stall'));
     assert.ok(captured.peaks[0] > captured.peaks[3] && captured.peaks[3] > captured.peaks[1], 'worklet retains downbeat/beat/subdivision amplitudes');
 
-    for (const sound of ['click', 'wood', 'beep', 'drum']) {
+    // Former full-scale RMS over 60 ms, ordered by accent, beat and subdivision.
+    const previous = {
+      click: [0.1000, 0.0674, 0.0346], wood: [0.0816, 0.0550, 0.0282],
+      beep: [0.0720, 0.0490, 0.0248], drum: [0.0972, 0.0656, 0.0338],
+    };
+    for (const sound of Object.keys(previous)) {
       const result = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound), [sampleRate, sound]);
+      result.rms.forEach((rms, i) => {
+        const ratio = rms / previous[sound][i];
+        assert.ok(ratio > 1.90 && ratio < 2.12, `${sound} role ${i} RMS increased by ${ratio}x`);
+      });
       assert.equal(result.onsets.length, 12);
       result.onsets.forEach((time, index) => assert.ok(Math.abs(time - (0.1 + index / 6)) < 0.001));
       assert.ok(result.accents[0] > result.accents[3]);

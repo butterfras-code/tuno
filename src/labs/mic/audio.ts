@@ -38,7 +38,7 @@ export function listen(context: BaseAudioContext, s: Settings) {
   }
   for (const event of plan.notes) {
     scheduleClick(context, { time: start + event.start, downbeat: false, beat: 0, part: 0 },
-      { accent: false, clickSound: 'drum', clickVolume: 90 });
+      { accent: false, clickSound: 'drum', clickVolume: 90, passageNote: true });
   }
   return { first, end: start + plan.duration };
 }
