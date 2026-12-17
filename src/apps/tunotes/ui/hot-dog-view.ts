@@ -4,6 +4,7 @@ import type { RelaySettings } from '../arcade-sharing.ts';
 import { endRun } from './end-run.ts';
 import { createMicrophoneCapture } from '../../../shared/audio/microphone.ts';
 import { scheduleClick } from '../../../shared/audio/click.ts';
+import { activityClickSettings } from '../../../shared/audio/click-preferences.ts';
 import { button, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
 import { tempoBadge } from '../../../shared/ui/tempo-badge.ts';
@@ -232,7 +233,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
     click?.stop(); click = undefined;
     scheduledRole = role;
     if (role !== 'silent') click = scheduleClick(audio,{time:game.nextBeat/1000, beat:0, part:0, downbeat:role === 'accent'},
-      {accent:true, clickVolume:50, clickSound:'wood'});
+      activityClickSettings());
   }
   function tick(attack = pending()) {
     const g = game;

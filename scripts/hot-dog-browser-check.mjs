@@ -186,7 +186,7 @@ try {
     const start = OscillatorNode.prototype.start;
     const stop = OscillatorNode.prototype.stop;
     OscillatorNode.prototype.start = function(at) {
-      if (this.type === 'triangle') window.clicks.push({voice:this,time:at,hz:this.frequency.value});
+      if (this.type === 'square') window.clicks.push({voice:this,time:at,hz:this.frequency.value});
       if (this.type === 'sine') window.cues.push({time:at,hz:this.frequency.value});
       return start.call(this,at);
     };
@@ -221,13 +221,13 @@ try {
     await capture(profile,'turn-handoff');
   }
   const clicks = () => page.evaluate(() => window.clicks.filter(c => !c.cancelled).map(c => c.hz));
-  assert.deepEqual(await clicks(),[1500,1000], 'no metronome clicks are scheduled during the handoff');
+  assert.deepEqual(await clicks(),[2880,2160], 'no metronome clicks are scheduled during the handoff');
   await page.keyboard.press('Tab');
   assert.ok(await continueTurn.evaluate(button => button === document.activeElement));
   await page.keyboard.press('Enter');
   await page.getByRole('heading',{name:'Riley',exact:true}).waitFor();
   assert.match(await play.locator('.relay-stats').textContent(),/Round 1 · 74 BPM/);
-  assert.deepEqual((await clicks()).slice(0,3),[1500,1000,1500], 'the next player starts on a new downbeat');
+  assert.deepEqual((await clicks()).slice(0,3),[2880,2160,2880], 'the next player starts on a new downbeat');
   await page.evaluate(() => { window.hz = 233.08188; }); // Sounding B-flat 3, written trumpet C4.
   await page.getByRole('heading',{name:'Pass to Jordan',exact:true}).waitFor();
   await continueTurn.click();

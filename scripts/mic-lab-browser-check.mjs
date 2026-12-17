@@ -20,10 +20,10 @@ try {
       await page.addInitScript(() => {
         window.tracks = [];
         window.tones = [];
-        // Tap the actual destination signal without changing the audible route.
+        // Tap each voice before the shared output limiter without changing playback.
         const connect = AudioNode.prototype.connect;
         AudioNode.prototype.connect = function (target, ...args) {
-          if (this instanceof GainNode && target === this.context.destination) {
+          if (this instanceof GainNode && target instanceof GainNode) {
             const tap = this.context.createAnalyser();
             tap.fftSize = 8192;
             connect.call(this, tap);

@@ -7,7 +7,9 @@ import { hostBuild } from './test-host.mjs';
 // Exercise the same pulse and click modules using the browser's audio renderer.
 const bundle = await build({ stdin: {
   contents: `import { createTimeline } from './src/music/rhythm.ts';
+import { DEFAULT_CLICK_VOLUME } from './src/shared/audio/click-preferences.ts';
 import { scheduleClick } from './src/audio/click.ts';
+import { mixedOutput } from './src/shared/audio/mix.ts';
 import { prepareMetronome } from './src/audio/metronome.ts';
 import { createReferenceTone, setToneSound } from './src/shared/audio/tone.ts';
 window.captureMetronome = async (rate) => {
@@ -34,21 +36,21 @@ window.captureMetronome = async (rate) => {
     await ac.audioWorklet.addModule(url);
     const recorder = new AudioWorkletNode(ac, 'test-recorder', { outputChannelCount: [1] });
     const recorded = new Promise(resolve => { recorder.port.onmessage = event => resolve(event.data); });
-    const node = create({ tempo: 120, beats: 2, subdivision: 3, clickSound: 'click', beatAccents: [true, false] });
-    node.connect(recorder).connect(ac.destination);
+    const node = create({ tempo: 120, beats: 2, subdivision: 3, clickSound: 'beep', clickVolume: 100, beatAccents: [true, false] });
+    node.connect(recorder).connect(mixedOutput(ac));
     setTimeout(() => { const until = performance.now() + 1000; while (performance.now() < until) {} }, 250);
     const data = await recorded;
-    const onsets = [], peaks = []; let last = -rate;
+    const onsets = [], energies = []; let last = -rate;
     for (let i = 0; i < data.length; i++) {
       if (Math.abs(data[i]) > 0.005 && i - last > rate * 0.08) {
         onsets.push(i / rate); last = i;
-        let peak = 0;
-        for (let j = i; j < Math.min(i + rate * 0.04, data.length); j++) peak = Math.max(peak, Math.abs(data[j]));
-        peaks.push(peak);
+        let energy = 0;
+        for (let j = i; j < Math.min(i + rate * 0.04, data.length); j++) energy += data[j] ** 2;
+        energies.push(energy);
       }
     }
     node.port.postMessage({ type: 'stop' }); node.disconnect(); node.port.close();
-    return { onsets, peaks, rate: ac.sampleRate };
+    return { onsets, energies, rate: ac.sampleRate };
   } finally { URL.revokeObjectURL(url); await ac.close(); }
 };
 window.renderTone = async (sampleRate, sound, initialSound = sound) => {
@@ -67,7 +69,7 @@ window.renderTone = async (sampleRate, sound, initialSound = sound) => {
   });
   return { amplitudes, peak: data.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) };
 };
-window.renderClicks = async (sampleRate, volume, sound) => {
+window.renderClicks = async (sampleRate, sound, volume = DEFAULT_CLICK_VOLUME) => {
   const ac = new OfflineAudioContext(1, sampleRate * 3, sampleRate);
   const timeline = createTimeline(0.1);
   for (let i = 0; i < 12; i++) scheduleClick(ac, timeline.next({ tempo: 120, beats: 2, subdivision: 3 }), { accent: true, clickVolume: volume, clickSound: sound });
@@ -78,17 +80,23 @@ window.renderClicks = async (sampleRate, volume, sound) => {
   for (let i = 0; i < data.length; i++) {
     if (Math.abs(data[i]) > 0.005 && i - last > sampleRate * 0.05) { onsets.push(i / sampleRate); last = i; }
   }
-  return { onsets, peak: Math.max(...data.subarray(0, sampleRate)), accents: Array.from({ length: 12 }, (_, i) => {
+  const rms = [0, 3, 1].map(i => {
+    const start = Math.round((0.1 + i / 6) * sampleRate);
+    const samples = data.subarray(start, start + Math.round(0.06 * sampleRate));
+    return Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
+  });
+  return { onsets, rms, peak: Math.max(...data.subarray(0, sampleRate)), accents: Array.from({ length: 12 }, (_, i) => {
     const start = Math.floor((0.1 + i / 6) * sampleRate);
     return Math.max(...data.subarray(start, start + Math.floor(0.04 * sampleRate)).map(Math.abs));
   }) };
 };
 window.renderMixedPeak = async (sampleRate, sound) => {
   const ac = new OfflineAudioContext(1, sampleRate, sampleRate);
-  const voice = createReferenceTone(ac, 440, 'rich');
+  const output = mixedOutput(ac);
+  const voice = createReferenceTone(ac, 440, 'rich', output);
   voice.gain.gain.value = 0.2;
   const timeline = createTimeline(0.1);
-  for (let i = 0; i < 25; i++) scheduleClick(ac, timeline.next({ tempo: 240, beats: 2, subdivision: 7 }), { accent: true, clickVolume: 100, clickSound: sound });
+  for (let i = 0; i < 25; i++) scheduleClick(ac, timeline.next({ tempo: 240, beats: 2, subdivision: 7 }), { accent: true, clickVolume: 100, clickSound: sound }, output);
   const data = (await ac.startRendering()).getChannelData(0);
   let peak = 0;
   for (const sample of data) peak = Math.max(peak, Math.abs(sample));
@@ -97,6 +105,50 @@ window.renderMixedPeak = async (sampleRate, sound) => {
 const host = await hostBuild();
 const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch();
 try {
+  // Probe the final mix while moving the actual slider, without restarting.
+  const live = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await live.addInitScript(() => {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function(target, ...args) {
+      if (target === this.context.destination && this.context instanceof AudioContext) {
+        const tap = window.beatOutput = this.context.createAnalyser();
+        tap.fftSize = 8192;
+        connect.call(this, tap);
+      }
+      return connect.call(this, target, ...args);
+    };
+  });
+  await live.goto(new URL('/tempo/', host.url).href);
+  await live.getByRole('button', { name: 'Start metronome', exact: true }).first().tap();
+  await live.waitForFunction(() => window.beatOutput);
+  await live.locator('.beat-volume button').tap();
+  const slider = live.getByLabel('Beat volume', { exact: true });
+  await slider.focus();
+  const measure = () => live.evaluate(async () => {
+    const data = new Float32Array(window.beatOutput.fftSize);
+    // Flush any pulse scheduled before the adjustment, then capture a whole beat.
+    await new Promise(resolve => setTimeout(resolve, 350));
+    let peak = 0, energy = 0;
+    for (let i = 0; i < 20; i++) {
+      window.beatOutput.getFloatTimeDomainData(data);
+      peak = Math.max(peak, ...data.map(Math.abs));
+      energy = Math.max(energy, data.reduce((sum, x) => sum + x * x, 0));
+      await new Promise(resolve => setTimeout(resolve, 40));
+    }
+    return { peak, energy };
+  });
+  assert.equal(await slider.inputValue(), '50');
+  const half = await measure();
+  await slider.press('End');
+  const full = await measure();
+  assert.ok(Math.abs(full.peak / half.peak - 2) < 0.02, 'live peak doubles from 50 to 100');
+  assert.ok(full.energy > 9 * half.energy, 'live Beep adds sustain above 50%');
+  await slider.press('Home');
+  assert.equal((await measure()).peak, 0);
+  await slider.press('End');
+  assert.ok((await measure()).peak > 0.8, 'live playback resumes from mute');
+  console.log('Live Beep at 50% and 100%', half, full);
+  await live.close();
   await runIsolatedCases([44100, 48000], async sampleRate => {
     const page = await browser.newPage();
     await page.goto(host.url);
@@ -105,19 +157,26 @@ try {
     assert.equal(captured.rate, sampleRate);
     assert.ok(captured.onsets.length >= 16, 'actual audio continues through a one-second main-thread stall');
     captured.onsets.forEach((time, index) => assert.ok(Math.abs(time - captured.onsets[0] - index / 6) < 0.001, 'no gap, burst or phase drift during a UI stall'));
-    assert.ok(captured.peaks[0] > captured.peaks[3] && captured.peaks[3] > captured.peaks[1], 'worklet retains downbeat/beat/subdivision amplitudes');
+    assert.ok(captured.energies[0] > captured.energies[3] && captured.energies[3] > captured.energies[1], 'worklet retains downbeat/beat/subdivision energy');
 
     for (const sound of ['click', 'wood', 'beep', 'drum']) {
-      const result = await page.evaluate(([rate, sound]) => window.renderClicks(rate, 50, sound), [sampleRate, sound]);
+      const result = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound), [sampleRate, sound]);
+      const full = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound, 100), [sampleRate, sound]);
+      console.log(sampleRate, sound, 'maximum peaks', full.accents.slice(0, 4), 'RMS', full.rms);
+      full.accents.forEach((peak, i) => assert.ok(Math.abs(result.accents[i] / peak - 0.5) < 0.01, 'default is half peak'));
+      if (sound === 'beep') assert.ok(full.rms[1] > result.rms[1] * 3, 'upper half also increases sustained Beep output');
+      assert.ok(full.rms[0] > full.rms[1] && full.rms[1] > full.rms[2], 'accents retain more energy');
+      const levels = [1, 0.675 / 0.78, 0.4 / 0.78];
+      [0, 3, 1].forEach((index, role) => {
+        const peak = full.accents[index];
+        assert.ok(peak < 1 && Math.abs(peak / levels[role] - 1) < 0.06,
+          `${sound} role ${role} preserves normalized peak gain (${peak})`);
+      });
       assert.equal(result.onsets.length, 12);
       result.onsets.forEach((time, index) => assert.ok(Math.abs(time - (0.1 + index / 6)) < 0.001));
-      assert.ok(result.accents[0] > result.accents[3]);
-      assert.ok(result.accents[3] > result.accents[1]);
-      assert.ok(result.accents[0] > 0.2, `${sound}: default downbeat has useful peak level`);
-      assert.ok(result.accents[3] > 0.1, `${sound}: default beat has useful peak level`);
       const mixedPeak = await page.evaluate(([rate, sound]) => window.renderMixedPeak(rate, sound), [sampleRate, sound]);
-      assert.ok(mixedPeak < 1, `${sound}: full-volume clicks and tone do not clip (${mixedPeak})`);
-      const silent = await page.evaluate(([rate, sound]) => window.renderClicks(rate, 0, sound), [sampleRate, sound]);
+      assert.ok(mixedPeak > 0.98 && mixedPeak < 1, `${sound}: full-volume clicks and tone do not clip (${mixedPeak})`);
+      const silent = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound, 0), [sampleRate, sound]);
       assert.equal(silent.peak, 0);
       assert.deepEqual(silent.onsets, []);
     }

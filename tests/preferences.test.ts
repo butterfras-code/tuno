@@ -59,3 +59,26 @@ test('corrupt or blocked storage leaves practice usable', () => {
     assert.equal(store.get().tempo, 120);
   }
 });
+
+test('activity clicks follow saved metronome volume including mute and default to half level', async t => {
+  const { activityClickSettings } = await import('../src/shared/audio/click-preferences.ts');
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  });
+  const storage = memory();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  const store = createPracticeStore();
+  keepPreferences(store, storage);
+  assert.equal(store.get().clickSound, 'beep');
+  assert.deepEqual(activityClickSettings(), { accent: true, clickSound: 'beep', clickVolume: 50 });
+  store.dispatch({ type: 'click-sound', value: 'wood' });
+  assert.equal(activityClickSettings().clickSound, 'wood');
+  store.dispatch({ type: 'click-volume', value: 100 });
+  assert.equal(activityClickSettings().clickVolume, 100);
+  store.dispatch({ type: 'click-volume', value: 0 });
+  assert.equal(activityClickSettings().clickVolume, 0);
+  storage.setItem(PREFERENCES_KEY, 'invalid');
+  assert.deepEqual(activityClickSettings(), { accent: true, clickSound: 'beep', clickVolume: 50 });
+});

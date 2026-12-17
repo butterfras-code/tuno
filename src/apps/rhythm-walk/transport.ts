@@ -1,4 +1,5 @@
 import { scheduleClick } from '../../shared/audio/click.ts';
+import { activityClickSettings } from '../../shared/audio/click-preferences.ts';
 import { inputAudioTime } from './timing.ts';
 import { isCountIn } from './evidence.ts';
 import { Capture } from './capture.ts';
@@ -18,8 +19,9 @@ export class Transport {
     this.anchor = { performanceMs: performance.now(), audioSeconds: context.currentTime };
     this.exerciseStart = context.currentTime + capture.policy.leadIn + capture.plan.countIn;
     capture.setClockEvidence({ ...this.anchor, exerciseStart: this.exerciseStart, sampleRate: context.sampleRate, baseLatency: context.baseLatency, outputLatency: context.outputLatency });
+    const clickSettings = activityClickSettings();
     capture.plan.pulses.forEach(p => {
-      if (p.countIn || capture.metronome) this.clicks.push(scheduleClick(context, { time: this.exerciseStart + p.time, downbeat: p.downbeat, part: 0, beat: 0 }, { accent: true, clickVolume: 55, clickSound: 'wood' }));
+      if (p.countIn || capture.metronome) this.clicks.push(scheduleClick(context, { time: this.exerciseStart + p.time, downbeat: p.downbeat, part: 0, beat: 0 }, clickSettings));
     });
     const finish = (record: AttemptRecord) => { this.dispose(); onEnd(record); };
     this.finish = finish;

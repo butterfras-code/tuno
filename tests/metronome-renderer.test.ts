@@ -7,7 +7,7 @@ import type { ClickSamples, MetronomeSettings } from '../src/audio/metronome-ren
 const samples = Object.fromEntries(['click', 'wood', 'beep', 'drum'].map(sound => [sound,
   { accent: new Float32Array([0.75]), beat: new Float32Array([0.5]), part: new Float32Array([0.25]) },
 ])) as ClickSamples;
-const defaults: MetronomeSettings = { tempo: 120, beats: 2, subdivision: 3, clickSound: 'click', beatAccents: [true, false] };
+const defaults: MetronomeSettings = { tempo: 120, beats: 2, subdivision: 3, clickSound: 'click', clickVolume: 50, beatAccents: [true, false] };
 
 for (const rate of [44100, 48000]) {
   test(`audio-thread pulses stay on time without UI callbacks at ${rate} Hz`, () => {
@@ -72,4 +72,26 @@ test('an actual audio-clock discontinuity cannot replay missed clicks in a burst
   const output = new Float32Array(128);
   assert.throws(() => engine.render(output, 10), /timeline was interrupted/);
   assert.ok(output.every(sample => sample === 0));
+});
+
+test('live volume extends Beep on the next pulse without merging fast subdivisions', () => {
+  const rate = 10000;
+  const voice = new Float32Array(900).fill(1);
+  const bank = { ...samples, beep: { accent: voice, beat: voice, part: voice } };
+  const settings = { ...defaults, clickSound: 'beep' as const, beats: 0, subdivision: 1 };
+  const engine = new MetronomeRenderer(rate, 0, bank, settings);
+  const output = new Float32Array(rate / 2);
+  engine.render(output, 0);
+  assert.equal(output[300], 0);
+  engine.settings = { ...settings, clickVolume: 100 };
+  engine.render(output, 0.5);
+  assert.equal(output[300], 1);
+  assert.equal(output[520], 0);
+  engine.settings = { ...settings, clickVolume: 100, tempo: 240, subdivision: 7 };
+  engine.render(output, 1);
+  for (let i = 1; i < 14; i++) {
+    const onset = Math.round(i * rate / 28);
+    assert.equal(output[onset - 10], 0);
+    assert.equal(output[onset], 1);
+  }
 });

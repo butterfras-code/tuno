@@ -25,14 +25,14 @@ export function setToneSound(context: BaseAudioContext, oscillator: OscillatorNo
 }
 
 /** Shared by the live controller and offline audio-render regression checks. */
-export function createReferenceTone(context: BaseAudioContext, frequency: number, sound: ToneSound = 'sine') {
+export function createReferenceTone(context: BaseAudioContext, frequency: number, sound: ToneSound = 'sine', destination: AudioNode = context.destination) {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   gain.gain.value = 0;
   oscillator.frequency.value = frequency;
   setToneSound(context, oscillator, sound);
   oscillator.connect(gain);
-  gain.connect(context.destination);
+  gain.connect(destination);
   oscillator.start();
   return { oscillator, gain };
 }

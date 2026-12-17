@@ -1,3 +1,4 @@
+import { mixedOutput } from '../shared/audio/mix.ts';
 import { names as brandNames } from '../shared/brand/names.ts';
 import { createReferenceTone, setToneSound } from '../shared/audio/tone.ts';
 import { detectPitch } from './detector.ts';
@@ -142,7 +143,7 @@ export function createAudioController(store: PracticeStore) {
       await ac.resume();
       if (generation !== toneGeneration) return;
       if (!oscillator) {
-        const voice = createReferenceTone(ac, toneHz(store.get()), store.get().toneSound);
+        const voice = createReferenceTone(ac, toneHz(store.get()), store.get().toneSound, mixedOutput(ac));
         oscillator = voice.oscillator;
         gain = voice.gain;
       }
@@ -205,7 +206,7 @@ export function createAudioController(store: PracticeStore) {
   function metronomeSettings(): MetronomeSettings {
     const state = store.get();
     return { tempo: state.tempo, beats: meterInfo(state).beats, subdivision: state.subdivision,
-      clickSound: state.clickSound, beatAccents: state.beatAccents };
+      clickSound: state.clickSound, clickVolume: state.clickVolume, beatAccents: state.beatAccents };
   }
   async function startMetronome() {
     if (metronome || metronomePending) return;
@@ -225,7 +226,7 @@ export function createAudioController(store: PracticeStore) {
       metronomeGain = ac.createGain();
       metronomeGain.gain.value = store.get().clickVolume / 100;
       node.connect(metronomeGain);
-      metronomeGain.connect(ac.destination);
+      metronomeGain.connect(mixedOutput(ac));
       node.port.onmessage = ({ data }: MessageEvent<VisualPulse[]>) => {
         if (metronome !== node) return;
         positionPending = false;
@@ -253,7 +254,7 @@ export function createAudioController(store: PracticeStore) {
   let previous = store.get();
   const unsubscribe = store.subscribe((state) => {
     if (metronome && (state.tempo !== previous.tempo || state.meter !== previous.meter || state.subdivision !== previous.subdivision
-      || state.clickSound !== previous.clickSound || state.beatAccents !== previous.beatAccents)) {
+      || state.clickSound !== previous.clickSound || state.clickVolume !== previous.clickVolume || state.beatAccents !== previous.beatAccents)) {
       metronome.port.postMessage({ type: 'settings', settings: metronomeSettings() });
     }
     if (metronomeGain && context && state.clickVolume !== previous.clickVolume) {

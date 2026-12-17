@@ -1,3 +1,4 @@
+import { activityClickSettings } from '../click-preferences.ts';
 import { chirp } from './signal.ts';
 import type { Detection, Observed } from './signal.ts';
 
@@ -89,6 +90,10 @@ export class Capture {
   play(clicks: number[]) {
     const context = this.context!;
     const samples = chirp(context.sampleRate);
+    // Scale playback only. Detection uses the original matched-filter template.
+    const peak = samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+    const gain = peak ? 0.999 * activityClickSettings().clickVolume / 100 / peak : 0;
+    for (let i = 0; i < samples.length; i++) samples[i] = samples[i]! * gain;
     const buffer = context.createBuffer(1, samples.length, context.sampleRate);
     buffer.getChannelData(0).set(samples);
     for (const time of clicks) {
