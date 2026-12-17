@@ -22,7 +22,7 @@ import { createAudioController } from '../audio/controller.ts';
 import { noteName } from '../music/pitch.ts';
 import { LIMITS, TOOLS, TUNER_ACCURACIES } from '../practice/state.ts';
 import type { PracticeStore } from '../practice/state.ts';
-import { button, el, micStatusText, pitchText, responsiveLabel, selectorPopover, volumePopover } from './components.ts';
+import { actionButton, button, el, micStatusText, pitchText, responsiveLabel, selectorPopover, volumePopover } from './components.ts';
 import { createSettings } from './settings.ts';
 import { createTuner } from './views/tuner.ts';
 import { createTone } from './views/tone.ts';
@@ -92,50 +92,56 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   volumeInput.addEventListener('input', () => store.dispatch({ type: 'tone-volume', value: Number(volumeInput.value) }));
   const quickVolume = volumePopover('Quick tone volume', volumeInput);
   popups.push(quickVolume.node.querySelector('.volume-popup')!);
-  const iconLabel = (control: HTMLButtonElement, label: string, asset: string) => {
-    control.setAttribute('aria-label', label);
-    let icon = control.querySelector('img');
-    if (!icon) { icon = el('img', 'control-icon'); icon.alt = ''; control.replaceChildren(icon); }
-    if (icon.getAttribute('src') !== asset) icon.src = asset;
-  };
   const summaries = TOOLS.map((tool) => {
     const card = el('section', 'tool-card');
     const title = el('h2', 'eyebrow', tool.label.toUpperCase());
     const status = el('p', 'tool-status');
     const tempoStatus = el('span');
-    const action = tool.id === 'tuner'
-      ? button('Start listening', audio.toggleMic)
+    const [start, stop, toggle] = tool.id === 'tuner'
+      ? ['Start listening', 'Stop listening', audio.toggleMic] as const
       : tool.id === 'tone'
-        ? button('Play tone', audio.toggleTone)
-        : button('Start metronome', audio.toggleMetronome);
+        ? ['Play tone', 'Stop tone', audio.toggleTone] as const
+        : ['Start metronome', 'Stop metronome', audio.toggleMetronome] as const;
+    const action = actionButton('transport', start, toggle);
+    const icon = el('span', 'control-icon');
+    action.replaceChildren(icon);
     toolLabel(title, tool.id, true);
     const compact = el('div', 'compact-tools');
     const compactControl = (label: string, control: HTMLElement) => {
       const column = el('div', 'compact-tool');
-      column.append(el('span', 'compact-label', label), control);
+      const caption = el('span', 'compact-label', label);
+      column.append(caption, control);
       compact.append(column);
-      return column;
+      return caption;
     };
     card.append(title, compact);
+    const caption = compactControl('', action);
+    action.parentElement!.classList.add('ui-controls');
+    function updateAction(active: boolean) {
+      if (action.getAttribute('aria-pressed') === String(active)) return;
+      action.setAttribute('aria-pressed', String(active));
+      action.setAttribute('aria-label', active ? stop : start);
+      caption.textContent = active ? 'STOP' : tool.id === 'tone' ? 'PLAY' : 'START';
+      const asset = tool.id === 'tuner' ? micAsset : active ? stopAsset : playAsset;
+      icon.style.maskImage = `url(${JSON.stringify(asset)})`;
+    }
     if (tool.id === 'tuner') {
-      compactControl('MIC', action);
       compactControl('PITCH', status);
       compactControl('ACCURACY', accuracyPicker.trigger);
       compact.append(el('div', 'compact-tool compact-tool--empty'));
     } else if (tool.id === 'tone') {
-      compactControl('PLAY', action);
       compactControl('VOLUME', quickVolume.trigger);
       compactControl('NOTE', notePicker.trigger);
       compactControl('OCTAVE', octavePicker.trigger);
     } else {
-      compactControl('START', action);
       status.append(tempoInput(store, 'Quick tempo (BPM)'), tempoStatus);
       compactControl('TEMPO', status);
       const tap = button('Tap tempo', audio.tapTempo);
       tap.classList.add('tool-tap');
-      iconLabel(tap, 'Tap tempo', pickAsset(tapHeads));
-      const tapIcon = tap.querySelector('img')!;
-      tapIcon.classList.add('tap-head');
+      tap.setAttribute('aria-label', 'Tap tempo');
+      const tapIcon = el('img', 'control-icon tap-head');
+      tapIcon.alt = '';
+      tap.replaceChildren(tapIcon);
       const refresh = () => {
         tapIcon.src = getBuddy()==='Uno' ? pickAsset(tapHeads) : portrait(getBuddy(),true);
       };
@@ -146,7 +152,7 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
       compactControl('SUBDIVISION', subdivPicker.trigger);
     }
     tools.append(card);
-    return { title, status, action, tempoStatus };
+    return { title, status, updateAction, tempoStatus };
   });
   createMobileTools(tools);
   const availability = el('p', '', 'Reference tones and metronome clicks may be picked up by the microphone. Use headphones to compare.');
@@ -171,15 +177,12 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
     const stopAllHadFocus = !anyActive && document.activeElement === stopAllButton;
     stopAllButton.hidden = !anyActive;
     if (stopAllHadFocus) main.focus();
-    iconLabel(summaries[0]!.action, listening ? 'Stop listening' : 'Start listening', micAsset);
-    summaries[0]!.action.setAttribute('aria-pressed', String(listening));
+    summaries[0]!.updateAction(listening);
     accuracyPicker.update(state.tunerAccuracy);
-    iconLabel(summaries[1]!.action, state.tonePlaying ? 'Stop tone' : 'Play tone', state.tonePlaying ? stopAsset : playAsset);
-    summaries[1]!.action.setAttribute('aria-pressed', String(state.tonePlaying));
+    summaries[1]!.updateAction(state.tonePlaying);
     summaries[0]!.status.textContent = state.micStatus !== 'idle' ? micStatusText(state.micStatus) : state.manualHz === null ? '—' : `Sample · ${pitchText(state).note}`;
     responsiveLabel(summaries[1]!.status, `${noteName(state.toneNote)} · ${state.sustain ? 'Sustain' : 'Selected'}`, noteName(state.toneNote));
-    iconLabel(summaries[2]!.action, state.metronomePlaying ? 'Stop metronome' : 'Start metronome', state.metronomePlaying ? stopAsset : playAsset);
-    summaries[2]!.action.setAttribute('aria-pressed', String(state.metronomePlaying));
+    summaries[2]!.updateAction(state.metronomePlaying);
     responsiveLabel(summaries[2]!.tempoStatus, ` BPM · ${state.metronomePlaying ? 'Playing' : 'Stopped'}`, ' BPM');
     notePicker.update(state.toneNote % 12);
     octavePicker.update(state.octave);

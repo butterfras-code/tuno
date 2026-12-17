@@ -8,5 +8,5 @@
   .tool-strip .tool-card[hidden] { display: none; }
   .tool-strip .tool-card > .eyebrow { display: none; }
   .tool-strip .compact-tools { height: 58px; }
-  .tool-strip .compact-tool > .control, .tool-strip .compact-tool > .tool-status { min-height: 44px; height: 44px; }
+  .tool-strip .compact-tool > :is(.control,.ui-control), .tool-strip .compact-tool > .tool-status { min-height: 44px; height: 44px; }
 }
