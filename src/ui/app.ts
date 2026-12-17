@@ -83,10 +83,17 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   const popups: HTMLElement[] = [];
   const accuracyPicker = selectorPopover('Tuner accuracy', TUNER_ACCURACIES, value => store.dispatch({ type: 'tuner-accuracy', value: value as typeof TUNER_ACCURACIES[number]['value'] }));
   popups.push(accuracyPicker.popup);
+  // The piano can browse a different octave while the reference tone keeps sounding.
+  const toneOctave = (note: number) => Math.floor(note / 12) - 1;
   const selectQuickTone = (pitchClass: number, octave: number) => {
     store.dispatch({ type: 'tone-note', value: (octave + 1) * 12 + pitchClass });
   };
-  const notePicker = selectorPopover('Note', Array.from({ length: 12 }, (_, value) => ({ value, label: noteName(60 + value).replace(/\d+$/, '') })), value => selectQuickTone(Number(value), store.get().octave));
+  const notePicker = selectorPopover('Note', Array.from({ length: 12 }, (_, value) => ({ value, label: noteName(60 + value).replace(/\d+$/, '') })), value => {
+    // C7 is the keyboard's top endpoint. Other notes stop at octave 6.
+    const pitchClass = Number(value);
+    const octave = toneOctave(store.get().toneNote);
+    selectQuickTone(pitchClass, pitchClass === 0 ? octave : Math.min(octave, LIMITS.octave.max));
+  });
   const octavePicker = selectorPopover('Octave', Array.from({ length: LIMITS.octave.max }, (_, i) => ({ value: i + 1, label: String(i + 1) })), value => {
     const octave = Number(value);
     store.dispatch({ type: 'octave', value: octave });
@@ -189,7 +196,7 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
     summaries[2]!.action.setAttribute('aria-pressed', String(state.metronomePlaying));
     responsiveLabel(summaries[2]!.tempoStatus, ` BPM · ${state.metronomePlaying ? 'Playing' : 'Stopped'}`, ' BPM');
     notePicker.update(state.toneNote % 12);
-    octavePicker.update(state.octave);
+    octavePicker.update(toneOctave(state.toneNote));
     quickVolume.trigger.textContent = `${state.toneVolume}%`;
     volumeInput.value = String(state.toneVolume);
     subdivPicker.update(state.subdivision);
