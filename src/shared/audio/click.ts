@@ -17,7 +17,7 @@ export function scheduleClick(context: BaseAudioContext, pulse: Pulse, settings:
     oscillator.frequency.setValueAtTime((accented ? 720 : 480) * subdivisionPitch, pulse.time);
     oscillator.frequency.exponentialRampToValueAtTime((accented ? 240 : 160) * subdivisionPitch, pulse.time + 0.025);
   } else {
-    oscillator.frequency.value = (beep ? (accented ? 2080 : 1560) : accented ? 1500 : 1000) * subdivisionPitch;
+    oscillator.frequency.value = (beep ? (accented ? 2880 : 2160) : accented ? 1500 : 1000) * subdivisionPitch;
   }
   // Doubling peak gain alone would clip accents with the reference tone.
   // Hold the attack briefly to double RMS while keeping the original end time.

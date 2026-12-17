@@ -7,7 +7,7 @@ import { hostBuild } from './test-host.mjs';
 // Exercise the same pulse and click modules using the browser's audio renderer.
 const bundle = await build({ stdin: {
   contents: `import { createTimeline } from './src/music/rhythm.ts';
-import { DEFAULT_CLICK_VOLUME } from './src/shared/audio/click-volume.ts';
+import { DEFAULT_CLICK_VOLUME } from './src/shared/audio/click-preferences.ts';
 import { scheduleClick } from './src/audio/click.ts';
 import { prepareMetronome } from './src/audio/metronome.ts';
 import { createReferenceTone, setToneSound } from './src/shared/audio/tone.ts';
@@ -35,7 +35,7 @@ window.captureMetronome = async (rate) => {
     await ac.audioWorklet.addModule(url);
     const recorder = new AudioWorkletNode(ac, 'test-recorder', { outputChannelCount: [1] });
     const recorded = new Promise(resolve => { recorder.port.onmessage = event => resolve(event.data); });
-    const node = create({ tempo: 120, beats: 2, subdivision: 3, clickSound: 'click', beatAccents: [true, false] });
+    const node = create({ tempo: 120, beats: 2, subdivision: 3, clickSound: 'beep', beatAccents: [true, false] });
     node.connect(recorder).connect(ac.destination);
     setTimeout(() => { const until = performance.now() + 1000; while (performance.now() < until) {} }, 250);
     const data = await recorded;
@@ -137,9 +137,11 @@ try {
       assert.deepEqual(silent.onsets, []);
     }
     for (const volume of [110, 130, 140]) {
-      const { accents } = await page.evaluate(([rate, volume]) => window.renderClicks(rate, 'wood', volume), [sampleRate, volume]);
-      assert.ok(Math.max(...accents) < 1, `Wood at ${volume}% stays below clipping`);
-      assert.ok(accents[0] > accents[3], 'Loud activity clicks retain downbeat accents');
+      for (const sound of Object.keys(previous)) {
+        const { accents } = await page.evaluate(([rate, sound, volume]) => window.renderClicks(rate, sound, volume), [sampleRate, sound, volume]);
+        assert.ok(Math.max(...accents) < 1, `${sound} at ${volume}% stays below clipping`);
+        assert.ok(accents[0] > accents[3], 'Loud activity clicks retain downbeat accents');
+      }
     }
     for (const sound of ['sine', 'triangle', 'rich', 'sweet', 'clear']) {
       const { amplitudes: a, peak } = await page.evaluate(([rate, sound]) => window.renderTone(rate, sound), [sampleRate, sound]);

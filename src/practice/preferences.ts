@@ -1,6 +1,6 @@
 import { TOOLS, type Action, type PracticeStore } from './state.ts';
 
-import { PREFERENCES_KEY } from '../shared/audio/click-volume.ts';
+import { PREFERENCES_KEY } from '../shared/audio/click-preferences.ts';
 export { PREFERENCES_KEY };
 type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 const fields = {

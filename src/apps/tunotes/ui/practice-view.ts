@@ -3,7 +3,7 @@ import { createThemeControl } from '../../../shared/theme/control.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { defaultAuto, quarterBeats } from '../engine/auto-every.ts';
 import { scheduleClick } from '../../../shared/audio/click.ts';
-import { activityClickVolume } from '../../../shared/audio/click-volume.ts';
+import { activityClickSettings } from '../../../shared/audio/click-preferences.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { captureRange, resolveSharedPreset } from '../sharing.ts';
 import type { NotesActivity } from '../sharing.ts';
@@ -543,7 +543,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (target <= scheduledAt + 0.1 || now - target > 100) return;
     const beat = next === target ? (s.beat+1) % s.beats : s.beat;
     scheduledAt = target;
-    scheduledClick = scheduleClick(audio,{time:audio.currentTime + Math.max(0,target-now)/1000,beat,part:0,downbeat:beat===0},{accent:true,clickVolume: activityClickVolume(90),clickSound:'wood'});
+    scheduledClick = scheduleClick(audio,{time:audio.currentTime + Math.max(0,target-now)/1000,beat,part:0,downbeat:beat===0},activityClickSettings(90));
   };
   const timer = setInterval(() => {
     if (session?.state === 'finished') finish();

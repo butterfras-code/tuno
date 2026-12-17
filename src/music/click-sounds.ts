@@ -6,3 +6,4 @@ export const CLICK_SOUNDS = [
 ] as const;
 
 export type ClickSound = typeof CLICK_SOUNDS[number]['value'];
+export const DEFAULT_CLICK_SOUND: ClickSound = 'beep';

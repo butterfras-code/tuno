@@ -103,7 +103,7 @@ export const settingsGroups: readonly SettingsGroup[] = [
     settings: [
       undecided('metronome-policy', 'Adaptive metronome assistance', 'Manual on/off control already works. The adaptive assistance schedule remains open.'),
       undecided('metronome-pulse', 'Subdivision metronome choices', 'The metronome already uses quarter-note pulses in simple meters and dotted-quarter pulses in 6/8. Selectable subdivision clicks remain planned.'),
-      undecided('click-sound', 'Selectable click sound and accents', 'Wood clicks and downbeat accents already play with fixed settings. Sound and accent choices remain planned.'),
+      undecided('click-sound', 'Selectable click sound and accents', 'Clicks follow the saved metronome sound in the tuning tools. Separate sound and accent controls remain planned.'),
       number('click-volume', 'Adjustable click volume (%)', 'Clicks follow the saved metronome volume in the tuning tools. A separate control remains planned.'),
       { id: 'tap-feedback', label: 'Sound on student taps', kind: 'check', availability: 'decision', hint: 'Whether tap feedback is offered, and its default state, remain undecided.' },
       undecided('tap-sound', 'Tap sound and volume', 'Sound choice and volume need review alongside output latency.'),

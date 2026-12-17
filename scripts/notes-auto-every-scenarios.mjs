@@ -37,7 +37,7 @@ export async function checkAutoEvery(browser,host) {
     assert.equal(await current.getAttribute('data-value'),'dotted-half');
     await page.waitForFunction(() => window.practiceClicks.length >= 5);
     const clicks = await page.evaluate(() => window.practiceClicks.slice(0,5));
-    assert.deepEqual(clicks.map(c => c.frequency),[1500,1000,1000,1500,1000]);
+    assert.deepEqual(clicks.map(c => c.frequency),[2880,2160,2160,2880,2160]);
     assert.ok(Math.abs(clicks[4].time - clicks[1].time - 2.25) < .08,'next group keeps tempo');
     await layouts('playing');
     await play.getByRole('button',{name:'Metronome on'}).click();

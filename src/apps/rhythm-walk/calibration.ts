@@ -1,6 +1,6 @@
 import { button, el, field, select } from '../../shared/ui/components.ts';
 import { scheduleClick } from '../../shared/audio/click.ts';
-import { activityClickVolume } from '../../shared/audio/click-volume.ts';
+import { activityClickSettings } from '../../shared/audio/click-preferences.ts';
 import { inputAudioTime } from './timing.ts';
 import { calibrationCount, calibrationPulse, calibrationWarmup, estimateOffset, estimateTapOffset, readOffset } from './offset.ts';
 import type { InputKind, TimingOffset } from './offset.ts';
@@ -51,8 +51,8 @@ export function createTimingPanel(options: { audio: () => Promise<AudioContext>;
       if (context.state !== 'running' || document.hidden || !document.hasFocus()) { stop('Calibration could not start. Return to this page and try again.'); return; }
       anchor = { performanceMs: performance.now(), audioSeconds: context.currentTime };
       firstClick = context.currentTime + .25;
-      const clickVolume = activityClickVolume(110);
-      for (let i = 0; i < calibrationCount; i++) clicks.push(scheduleClick(context, { time: firstClick + i * calibrationPulse, downbeat: i % 4 === 0, part: 0, beat: 0 }, { accent: true, clickVolume, clickSound: 'wood' }));
+      const clickSettings = activityClickSettings(110);
+      for (let i = 0; i < calibrationCount; i++) clicks.push(scheduleClick(context, { time: firstClick + i * calibrationPulse, downbeat: i % 4 === 0, part: 0, beat: 0 }, clickSettings));
       context.addEventListener('statechange', audioChanged);
       message.textContent = 'Listen to four warm-up clicks, then tap once with each click. Follow the sound rather than waiting for the text to change.';
       pad.hidden = progress.hidden = false; pad.focus();
