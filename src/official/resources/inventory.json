@@ -1,5 +1,5 @@
 {
-  "packetSha256": "be1c6925d977495d1cce3e8f9d0c43f10ee84f2ba359325b903a63ea66859023",
+  "packetSha256": "d0d23d9422a1fb4932bcb126bfec07076f58cdb564d7a5c1e6191129d2e4e48c",
   "packet": "tUno-All-Coloring-Pages.pdf",
   "previewSize": [
     1700,
@@ -160,15 +160,15 @@
       ],
       "season": "Year-round",
       "detail": "Simple",
-      "alt": "Backstage, Uno rests a paw on a trembling Trooper’s shoulder and says, “You’ve got this, fur real.”",
+      "alt": "Beside a director’s chair and curtain ropes, Uno rests a paw on a trembling Trooper’s shoulder and says, “You’ve got this, fur real.”",
       "paper": "US Letter",
       "orientation": "portrait",
       "pages": 1,
       "pdf": "pdf/stage-fright.pdf",
       "preview": "previews/stage-fright.webp",
       "thumbnail": "thumbnails/stage-fright.webp",
-      "pdfBytes": 142054,
-      "sha256": "31e6e4a29b90f9d8147f3b9df2c4a397410ea8f3a099fedaa27f84d8a724dc41"
+      "pdfBytes": 322460,
+      "sha256": "b073d89d8a4f509f4fdbfc0cadb4527a5d62685d36b33bb043a526adfcb787a0"
     }
   ]
 }
