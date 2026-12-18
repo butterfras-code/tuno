@@ -1,3 +1,4 @@
+import { activeRoom, participating, type View } from './connection.ts';
 import { button, el, row } from '../ui/components.ts';
 
 export function leaveClassButton(send: () => boolean) {
@@ -23,19 +24,61 @@ export function joinActions(form: HTMLFormElement, dialog: HTMLDialogElement, la
   return actions;
 }
 
-export function confirmClassAction(title: string, detail: string, action: string) {
+function responseSummary(state: View) {
+  const seats = state.roster?.filter(participating) ?? [];
+  if (!seats.length || state.classMode?.relay || !(state.exercise || state.classMode?.collective)) return '';
+  const count = seats.filter(seat => seat.submitted).length;
+  return `${count} of ${seats.length} received · ${seats.length - count} missing`;
+}
+
+export function endRoomButton(end: () => void) {
+  const control = button('End room', async () => {
+    if (await confirmClassAction('End this class?',
+      'Everyone disconnects and all room responses are deleted. Independent practice can continue on each device.',
+      'End room', 'transition')) end();
+  });
+  control.classList.add('class-destructive');
+  return control;
+}
+
+export function confirmClassAction(title: string, detail: string, action: string,
+  kind: 'remove' | 'launch' | 'transition' = 'remove') {
   return new Promise<boolean>(resolve => {
+    const room = activeRoom();
+    const round = room?.state?.round;
+    const origin = document.activeElement;
     const dialog = el('dialog', 'suite-join class-confirm');
     dialog.setAttribute('aria-label', title);
     const cancel = button('Cancel', () => dialog.close());
-    dialog.append(el('h2', '', title), el('p', '', detail),
-      row(cancel, button(action, () => dialog.close('accept'), true)));
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      resolve(dialog.returnValue === 'accept');
-    }, { once: true });
+    const accept = button(action, () => dialog.close('accept'), kind === 'launch');
+    accept.dataset.confirm = '';
+    if (kind !== 'launch') accept.classList.add('class-destructive');
+    const summary = el('strong');
+    if (room?.state && kind === 'transition') summary.textContent = responseSummary(room.state);
+    const description = el('p', '', detail);
+    description.id = 'class-consequence';
+    summary.id = 'class-response-summary';
+    dialog.setAttribute('aria-describedby', summary.id + ' ' + description.id);
+    const body = el('div', 'class-confirm-body');
+    body.append(el('h2', '', title), summary, description);
+    dialog.append(body, row(cancel, accept));
+    cancel.autofocus = true;
     document.body.append(dialog);
     dialog.showModal();
-    cancel.focus();
+    // While the teacher considers the action, more seats can submit or disconnect.
+    const unsubscribe = room?.subscribe(event => {
+      if (event.kind === 'notice' && room.connected) return;
+      if (event.kind !== 'state' || event.state.round !== round) {
+        dialog.close();
+        return;
+      }
+      if (kind === 'transition') summary.textContent = responseSummary(event.state);
+    });
+    dialog.addEventListener('close', () => {
+      unsubscribe?.();
+      dialog.remove();
+      if (origin instanceof HTMLElement && origin.isConnected) origin.focus({preventScroll:true});
+      resolve(dialog.returnValue === 'accept' && room?.state?.round === round);
+    }, { once: true });
   });
 }

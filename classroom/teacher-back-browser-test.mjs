@@ -29,7 +29,7 @@ try {
   const setup = () => teacher.locator('.teacher-area-navigation a[href="/rhythm/"]').click();
   const home = () => teacher.locator('.suite-toolbar a[href="/"]').click();
   const live = () => button(teacher, 'Live class').click();
-  const confirm = () => teacher.locator('dialog.class-confirm[open] .control--primary').click();
+  const confirm = () => teacher.locator('dialog.class-confirm[open] [data-confirm]').click();
   await teacher.goto(base);
   await button(teacher, 'Start class').click();
   const join = await teacher.locator('.suite-menu-body a[href*="/join/"]').getAttribute('href');

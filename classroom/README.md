@@ -20,13 +20,28 @@ In **Live class**, teachers can select **Remove** beside a connected or offline 
 
 Students can choose **Leave Class** in the lobby or beside their class name and confirm to return to the launcher. This releases their seat across connected tabs, clears their current submission and draft, and removes them from a running relay. An active turn passes immediately. Rejoining with the room code creates a fresh seat. A dropped connection still keeps the seat for recovery.
 
-When every count box is filled, entering the last count moves focus to **Submit**. Press Left Arrow or select a box to revise. Submission still requires an explicit action.
+When every count box is filled, entering the last count moves focus to the submission control. Press Left Arrow or select a box to revise. Submission still requires an explicit action.
 
 A student can submit any combination of blanks and allowed count symbols, including incorrect counts. The teacher can preview by nickname or draw randomly from submissions. **Show on projector** copies that private preview, including its rest and duration marks. **Return to rhythm** clears the display and **Reveal expected counts** shows the counting plan. Both actions leave submissions alone.
 
 Teacher Uno234 controls are grouped into **Responses**, **Projector**, and **Next exercise**. **Generate preview** changes only the private preview; **Start with class** sends that preview. Live note practice uses **Next note** to advance and omits solo pacing choices. Assigned independent note practice opens a compact summary with **Begin**.
 
 A new room starts untimed. Later Uno234 rounds reuse the duration selected in that room, including Off. Open **Timer · Off** to choose a duration. **+30 sec** extends a running or expired countdown. At zero, students can still submit until **Close submissions**. Use **Change exercise** to change the vocabulary or preset (**Configure next round** in older standalone rooms). **Generate preview** generates a private exercise while submissions remain open. **Start with class** sends that exercise to everyone. Starting a new rhythm closes submissions and clears responses, including the private and projected previews. Review answers before advancing. After explicit closure, **Start next round** also advances the class. The teacher roster grades each accepted answer using the same count, rest and duration rules as solo practice.
+
+### Uno234 receipts and round changes
+
+**Received by teacher** means the current counts and markings match the answer stored for this seat in this round. An incorrect or partial answer gets the same receipt. Only the teacher sees the roster and can open the work. Select a student again to see a resubmission. Private previews and projected answers are separate snapshots and stay as selected until changed or cleared.
+
+| On the student device | What happens |
+| --- | --- |
+| Ready to submit | Submit sends one answer, including blanks. Editing alone sends no counts. |
+| Sending… | Keep working. A timer or pause update does not confirm receipt. Newer edits need another send. |
+| Received by teacher | Sent is inactive. Returning to the accepted answer restores the receipt. |
+| Changes not sent | The teacher still has the accepted version. Send changes replaces it on acceptance. |
+| Offline or receipt unconfirmed | Keep this tab open. Reconnection checks the seat again. Retry while open if needed. The ten-second wait is a UI limit and does not cancel a request already in transit. |
+| Submissions closed | The screen distinguishes this answer, an earlier answer and no answer. The last local draft can still be visible. The teacher can only review accepted work. |
+
+**Close submissions** locks answers for review in one step. It cannot be undone. **Start next round** asks before replacing an open rhythm or clearing received work, even after closure. **End round** clears the round and keeps the class connected in the lobby. **End room** disconnects the class and deletes the room. In confirmations, Cancel has initial focus and Escape cancels. Counts use the same participating seats as the roster, including disconnected students with accepted answers. A student who disconnects without submitting drops out of the denominator.
 
 Class Mode uses the existing Worker route, SQLite binding, and room expiry. The Durable Object stores the current launch and pause state alongside the Uno234 data. Its round UUID identifies each launch, including repeated sends of the same game. Each participating page resumes one role-specific WebSocket. Independent practice runs locally. Pausing stores the remaining countdown duration and resuming creates a new deadline.
 
@@ -66,6 +81,7 @@ Keep Wrangler running in one terminal. In another, from the root:
 ```sh
 npx playwright install chromium
 node classroom/browser-test.mjs
+node classroom/receipt-browser-test.mjs --layouts
 node classroom/suite-browser-test.mjs
 node classroom/hot-dog-projector-browser-test.mjs
 node classroom/class-actions-test.mjs
@@ -99,6 +115,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 
 | Rehearsal | Coverage | Screenshots |
 | --- | --- | --- |
+| `receipt-browser-test.mjs` | Local only. Teacher, projector, seven students, held sends and replies, retry, closure, preview isolation, focus and cancellation. Add `--layouts` for four themes across the 12 profiles and enlarged text. Supports Firefox. | `dist/validation/receipts/` or `TUNO_EVIDENCE_DIR` |
 | `browser-test.mjs` | Uno234 rounds, permissions, stale/closed submissions, timer, projection, responsive layouts and offline solo practice | `dist/validation/classroom/` |
 | `suite-browser-test.mjs` | Suite launches, student ranges, Yard Guard, pause/resume, reconnects and live projection | `screenshots/class-mode/` |
 | `class-actions-test.mjs` | Practice/Challenge and rhythm rounds, independent sends, teacher/student ranges and responsive states | `screenshots/class-actions/` |

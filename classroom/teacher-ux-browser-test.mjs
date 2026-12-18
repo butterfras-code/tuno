@@ -22,7 +22,7 @@ async function seat() {
 }
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
 const state=p=>p.evaluate(()=>window.roomView);
-const confirm=async p=>{await p.locator('dialog.class-confirm[open] .control--primary').click();};
+const confirm=async p=>{await p.locator('dialog.class-confirm[open] [data-confirm]').click();};
 async function layout(page, name) {
   for(const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);

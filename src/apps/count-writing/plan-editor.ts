@@ -100,7 +100,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
       if (!blank && action && !action.disabled) {
         suspend();
         options.palette.onkeydown = null;
-        const prompt = el('p', 'palette-context count-ready', `Choose ${action.textContent} or select a count to edit.`);
+        const prompt = el('p', 'palette-context count-ready', options.classroom ? 'Select a count or press Left Arrow to edit.' : `Choose ${action.textContent} or select a count to edit.`);
         prompt.setAttribute('role', 'status');
         options.palette.querySelector('.palette-context')?.replaceWith(prompt);
         action.focus();

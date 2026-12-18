@@ -957,12 +957,32 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
 /* Keep the action row in place so a second tap cannot hit Check or Submit. */
 .count-ready { font-weight: 700; }
 .count-ready ~ * { visibility: hidden; }
-.class-student-actions .control--primary:focus {
-  outline: 3px solid var(--color-teal);
-  outline-offset: 3px;
+.class-student-actions .class-controls:not([hidden]) { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; }
+/* A second tap on Send changes must never land on Erase after the label shrinks. */
+.class-student-actions .class-controls > button:first-child { width: 9em; max-width: 100%; }
+.class-student-actions button.control--primary { color: var(--color-on-accent); }
+.class-student-actions button.control:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+.class-student-actions button.control[aria-disabled=true] { cursor: default; }
+.class-student-actions > p {
+  margin: 0;
+  font: 750 1rem/1.3 var(--font-body);
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
 }
-.class-student-actions .class-controls { display: flex; gap: .5rem; margin: 0; }
-.class-student-actions > p { margin: 0; font-size: .9rem; }
+.class-student-actions[data-receipt] > p { padding: .5rem .75rem; border-radius: var(--radius-control); }
+.class-student-actions[data-receipt=received] > p {
+  color: var(--color-on-teal);
+  background: var(--color-teal);
+}
+.class-student-actions[data-receipt=received] > p::before { content: '✓  ' / ''; font-weight: 900; }
+.class-student-actions:is([data-receipt=edited], [data-receipt=retry]) > p {
+  background: var(--color-surface);
+  border: 2px dashed var(--color-accent);
+}
+.class-student-actions:is([data-receipt=sending], [data-receipt=closed]) > p {
+  background: var(--color-tint);
+  border-inline-start: .35rem solid var(--color-accent);
+}
 .class-room[data-role='student'] .activity-surface { padding-block: 1rem; }
 .class-room[data-role='student'] .class-student-identity { font-size: 1rem; margin: 0; }
 @media (max-width: 800px) {

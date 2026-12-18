@@ -38,7 +38,7 @@ try {
     await student.locator('.count-slot').first().click();
     await student.keyboard.press('1');
     await student.getByRole('button',{name:'Submit',exact:true}).click();
-    await student.getByText('Submission received.',{exact:true}).waitFor();
+    await student.getByText('Received by teacher',{exact:true}).waitFor();
     const progress = teacher.getByRole('button',{name:'1 of 1 submitted',exact:true});
     await progress.waitFor();
     const answer = teacher.getByRole('button',{name:/ · (× Incorrect|✓ Correct)$/});

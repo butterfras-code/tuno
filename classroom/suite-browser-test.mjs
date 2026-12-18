@@ -414,7 +414,7 @@ try {
     await p.locator('.count-slot').first().click();
     await p.keyboard.press(String(i + 1));
     await button(p, 'Submit').click();
-    await p.getByText('Submission received.', { exact: true }).waitFor();
+    await p.getByText('Received by teacher', { exact: true }).waitFor();
   }
   await button(teacher, names[0] + ' · × Incorrect').click();
   await button(teacher, 'Show on projector').click();
@@ -441,6 +441,7 @@ try {
   assert.equal(resumed.name, names[0]);
   await button(teacher, 'Close submissions').click();
   await button(teacher, 'Start next round').click();
+  await button(teacher.getByRole('dialog'), 'Start next round').click();
   await teacher.getByText('0 of 3 submitted', { exact: true }).waitFor();
   // Sending a replacement from another suite page needs explicit closure while work is open.
   await teacher.goto(base + '/notes/?game=yard-guard');

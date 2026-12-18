@@ -151,3 +151,11 @@ The four primary sizes plus tablet, narrow and phone landscape retained the meas
 ## Separate work
 
 Neon layout remains outside this pilot. Related work includes [#151](https://github.com/butterfras-code/tuno/issues/151), [#156](https://github.com/butterfras-code/tuno/issues/156) and [#157](https://github.com/butterfras-code/tuno/issues/157).
+
+## Class Mode submission and safety controls
+
+Use [the local receipt rehearsal](../../classroom/receipt-browser-test.mjs) against [Wrangler](../../classroom/README.md#run-locally) for this consumer. A static control specimen cannot exercise authoritative acknowledgment. Capture each revision in a separate directory with `TUNO_EVIDENCE_DIR` and run with `--layouts`. Check the action, Erase position, status, roster, isolated projector and both steps of End room. Use synthetic rooms and keep credentials and join information out of evidence.
+
+The Uno234 student action uses the existing native button factory and toggles the primary role. Importing `actionButton` in the classroom module also ships the practice marker in `launcher.js` through the embedded teacher view. Keep the shared deployment guard unchanged. Keep the button width stable through sending and receipt so a second tap cannot erase work. Preserve keyboard focus with `aria-disabled` and guard activation explicitly. Update the single polite status only when its message changes. Match the full written answer against the current seat's accepted value. A generic room update is insufficient to release a pending send. Keep a newer local draft even if it matches the previous accepted answer.
+
+The suite also mounts confirmations on routes outside the shared recipe's deployment allowlist. Use the classroom-scoped destructive tint, foreground and border on both steps of End room. Consolidate when the shared sheet supports those routes. Test the intended action by accessible name or `[data-confirm]`, independently of paint. Do not use a positive primary style to identify destructive confirmations.

@@ -417,7 +417,7 @@ try {
 
   // Teacher ends round -> everyone returns to lobby cleanly
   await btn(teacher, 'End round').click();
-  await teacher.locator('dialog.class-confirm[open] .control--primary').click();
+  await teacher.locator('dialog.class-confirm[open] [data-confirm]').click();
   for (const p of [studentA, studentB, lateC]) {
     await p.waitForURL(url => url.pathname === '/class/');
   }

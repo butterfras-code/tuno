@@ -1,7 +1,7 @@
 import { names as brandNames } from '../../shared/brand/names.ts';
 import { addSeatRemoval, teacherRosterFilters, responseStatus } from '../../shared/classroom/teacher-roster.ts';
 import { button, el, row } from '../../shared/ui/components.ts';
-import { confirmClassAction } from '../../shared/classroom/dialog.ts';
+import { endRoomButton } from '../../shared/classroom/dialog.ts';
 import { participating } from '../../shared/classroom/connection.ts';
 import type { View } from './classroom.ts';
 
@@ -48,9 +48,7 @@ export function teacherScreen(
       copyStatus.textContent = 'Select the join link above to copy it.';
     }
   });
-  const end = button('End room', async () => {
-    if (await confirmClassAction('End this class?', 'Room responses will be deleted.', 'End room')) actions.send('end');
-  });
+  const end = endRoomButton(() => actions.send('end'));
   const joinInfo = el('div', 'teacher-menu-body');
   joinInfo.append(el('strong', '', 'Join link'), link, row(copy, copyStatus), end);
   const room = disclosure('Room ' + code, joinInfo);
@@ -98,13 +96,17 @@ export function teacherScreen(
     },
     true,
   );
+  primary.classList.add('round-action');
+  const consequence = el('small');
+  consequence.id = 'round-action-detail';
+  primary.setAttribute('aria-describedby', consequence.id);
   const prepare = button('Change settings', actions.configure);
   const generate = button('Generate preview', actions.generate);
   const toolbar = el('div', 'teacher-toolbar');
   toolbar.append(row(progress, random), row(timer.details, extend, waiting, primary));
   const privateLabel = el('strong'),
     share = button('Show on projector', () => actions.send('show', { preview: current.preview?.id }));
-  const preview = row(privateLabel, share);
+  const preview = row(privateLabel, el('span', '', 'Select the student again to see their latest answer.'), share);
   const projected = el('span'),
     rhythm = button('Return to rhythm', () => actions.send('rhythm'));
   const expected = button('Reveal expected counts', () => actions.send('expected'));
@@ -121,7 +123,7 @@ export function teacherScreen(
   const responses = group('Responses', 'teacher-responses', toolbar, filters.node, roster);
   const projector = group('Projector', 'teacher-projection', discussion, preview);
   const next = group('Next exercise', 'teacher-next-exercise', row(prepare, generate));
-  next.append(el('p', 'teacher-next-hint', 'Preview privately. Starting the next rhythm closes submissions and clears this round’s responses.'));
+  next.append(el('p', 'teacher-next-hint', 'Generate a private preview without changing student screens.'));
   controls.append(responses, projector, next);
   const seats = new Map<string, HTMLButtonElement>();
   let current: View;
@@ -133,12 +135,16 @@ export function teacherScreen(
     current = state;
     filters.update(state);
     filters.node.hidden = roster.hidden;
-    progress.textContent = count + ' of ' + members.filter(participating).length + ' submitted';
+    const total = members.filter(participating).length;
+    progress.textContent = count + ' of ' + total + ' submitted';
     progress.hidden = !members.length;
     random.hidden = !count;
     waiting.hidden = !!members.length;
     primary.hidden = !members.length && state.open;
-    primary.textContent = state.open ? 'Close submissions' : 'Start next round';
+    const label = state.open ? 'Close submissions' : 'Start next round';
+    primary.setAttribute('aria-label', label);
+    consequence.textContent = state.open ? `${count}/${total} in · Locks answers` : `Clears ${count} response${count === 1 ? '' : 's'}`;
+    if (primary.firstChild?.textContent !== label) primary.replaceChildren(label, consequence);
     primary.disabled = !!state.classMode?.paused;
     const timed = !!state.deadline || state.classMode?.remainingMs != null;
     timer.details.hidden = !state.open || !members.length;

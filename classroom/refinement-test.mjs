@@ -65,7 +65,7 @@ async function fillCounts(p, exercise) {
     for (const key of c.expectedToken) await p.keyboard.press(key);
     const last = c === plan.counts.at(-1);
     assert.equal(await p.locator('.count-slot[aria-pressed=true]').count(), last ? 0 : 1);
-    if (last) assert(await button(p,'Submit').evaluate(b => b === document.activeElement));
+    if (last) assert(await p.getByRole('button',{name:/^(Submit|Send changes)$/}).evaluate(b => b === document.activeElement));
   }
 }
 try {
@@ -156,7 +156,7 @@ try {
   await teacher.getByText('0 of 2 answered',{exact:true}).waitFor();
   assert.deepEqual((await state(teacher)).roster.map(s => s.name),originalNames);
   await button(teacher,'End round').click();
-  await teacher.locator('dialog.class-confirm[open] .control--primary').click();
+  await teacher.locator('dialog.class-confirm[open] [data-confirm]').click();
   await a.getByRole('link',{name:'Practice my notes'}).waitFor();
   await button(teacher,'Change exercise').click();
   await button(teacher,'Challenge').click();
@@ -192,7 +192,7 @@ try {
   assert.equal((await state(projector)).roster,undefined);
   await shot(teacher,'rhythm-roster');
   await fillCounts(b,exercise);
-  await button(b,'Submit').tap();
+  await button(b,'Send changes').tap();
   await button(teacher,bName+' · ✓ Correct').waitFor();
   const before = (await state(a)).round;
   await button(teacher,'Generate preview').click();

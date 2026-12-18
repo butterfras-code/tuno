@@ -21,7 +21,7 @@ import QRCode from 'qrcode';
 import squirrelArt from '../../official/assets/eyes-up-squirrel.svg';
 import { activeRoom, createRoom, remember, namespace, participating, reportStudentStatus, type RhythmCraftResult, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
-import { confirmClassAction, joinActions, leaveClassButton } from './dialog.ts';
+import { confirmClassAction, endRoomButton, joinActions, leaveClassButton } from './dialog.ts';
 import { relayClick } from './relay-click.ts';
 import './suite.css';
 
@@ -222,8 +222,12 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
         detail = (id === 'challenge' ? describeRules(notes.rules) + ' · ' : '') +
           (collective && id === 'practice' || range.value === 'assigned' ? 'Your range · ' + notes.ranges[0]!.source.name + ' · ' + notes.ranges[0]!.source.range.join('–') : 'Each student’s range');
       } else if (id === 'rhythm-craft') detail = describeRhythmCraft(value as RhythmCraftActivity);
-      if (room.state?.classMode?.mode !== 'lobby') detail += ' This replaces the current student activity.';
-      if (!await confirmClassAction(collective ? 'Start live round?' : 'Send independent activity?', detail, collective ? 'Start round' : 'Send activity')) return;
+      const current = room.state?.classMode;
+      const replacing = current?.mode !== 'lobby';
+      if (replacing) detail += current?.collective || current?.mode === 'rhythm'
+        ? ' This ends the current round and clears its responses and results.'
+        : ' This replaces the current activity, including unfinished practice.';
+      if (!await confirmClassAction(collective ? 'Start live round?' : 'Send independent activity?', detail, collective ? 'Start round' : 'Send activity', replacing ? 'transition' : 'launch')) return;
       launching = true;
       action.disabled = true;
       await options.commit?.();
@@ -340,9 +344,7 @@ function teacherToolbar(
     }),
     copied,
     toggle,
-    button('End room', async () => {
-      if (await confirmClassAction('End this class?', 'Room responses will be deleted. Independent activities can continue.', 'End room')) room.send('end');
-    }),
+    endRoomButton(() => room.send('end')),
   );
   menu.append(summary, menuBody);
   menu.addEventListener('keydown', event => {
@@ -375,7 +377,10 @@ function teacherToolbar(
   prepare.title = 'Prepare privately. Students keep their current activity until you start with class.';
   const browseHint = el('span', 'teacher-browse-hint', 'Browse privately · your class keeps working');
   const endRound = button('End round', async () => {
-    if (await confirmClassAction('Return class to the waiting room?', 'This ends the round. Your room stays connected for the next activity.', 'End round')) room.send('endRound');
+    const round = room.state?.round;
+    if (await confirmClassAction('Return class to the waiting room?',
+      'This clears the round’s responses and results. Everyone stays connected in the waiting room.',
+      'End round', 'transition')) room.send('endRound', { round });
   });
   endRound.title = 'Return students to the waiting room';
   const joinInfo = button('Show join info', () => room.send('joinInfo', {visible: !room.state?.classMode?.showJoin}));
@@ -548,17 +553,18 @@ function teacherToolbar(
       if (relay.phase === 'ready') {
         const start = button('Start relay', () => room.send('relayStart', {round: s.round}), true);
         start.disabled = mode.paused || ready.length < 2;
-        notation.append(start);
+        notation.append(start, el('span', 'class-action-note', 'Only ready students enter this relay.'));
         answered.textContent = ready.length + ' ready · ' + s.roster!.filter(seat => seat.connected).length + ' joined';
       } else if (relay.phase === 'over') {
         answered.textContent = relay.remaining.length ? relay.remaining[0] + ' wins!' : 'Round finished';
         notation.append(button('Rematch', () => room.send('launch', {activity: 'hot-dog', collective: true,
-          round: s.round, settings: mode.arcade, rangePolicy: mode.rangePolicy})));
+          round: s.round, settings: mode.arcade, rangePolicy: mode.rangePolicy})),
+          el('span', 'class-action-note', 'Rematch replaces these results.'));
       } else {
         answered.textContent = relay.active + ` has ${brandNames.character} · ` + relay.remaining.length + ' still in';
         const skip = button('Skip ' + relay.active, () => room.send('relaySkip', {round: s.round, turn: relay.turn}));
         skip.disabled = mode.paused;
-        notation.append(el('h3', '', relay.active + ` has ${brandNames.character}`), skip, el('p', 'teacher-on-deck', 'On deck · ' + relay.next));
+        notation.append(el('h3', '', relay.active + ` has ${brandNames.character}`), skip, el('span', 'class-action-note', 'Skip takes this player out of the relay.'), el('p', 'teacher-on-deck', 'On deck · ' + relay.next));
       }
       if (relay.championship) notation.append(el('p', '', 'Final three · Championship phase · Doghouse reentry is closed'));
       if (relay.placements?.length) notation.append(el('p', '', relay.placements.slice(0,3).map((name,i) => (i+1) + '. ' + name).join(' · ')));
@@ -650,6 +656,7 @@ function teacherToolbar(
             el('h2', '', 'Shared range · ' + mode.notes!.ranges[0]!.source.name),
             staff,
             button('Next note', () => room.send('nextNote', { prompt: p.id, round: s.round })),
+            el('span', 'class-action-note', 'Next note clears these answers.'),
             button('Reveal answer', () => room.send('revealNote', { prompt: p.id, round: s.round })),
           );
         }
