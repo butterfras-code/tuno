@@ -42,6 +42,11 @@ dialog.arcade-dialog:not([open]) { display: none; }
   color: var(--color-ink);
 }
 .arcade-dialog h2 { margin: 0; }
+.arcade-dialog .game-confirm-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.game-confirm-actions .control { min-height: 48px; justify-content: center; overflow-wrap: anywhere; }
 
 .memory-stage { grid-template-columns: minmax(0, 1fr); }
 .memory-view:is([data-phase='response'], [data-phase='complete']) .memory-stage {

@@ -91,8 +91,8 @@ try {
     await page.getByRole('button', {name:'Play again'}).click();
     await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
     assert.equal(await page.locator('.memory-heading strong').textContent(), 'Sequence · 1');
-    await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
-    await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
+    await page.locator('.memory-play').getByRole('button', {name:'Return to setup'}).click();
+    await page.locator('dialog[open]').getByRole('button', {name:'Return to setup', exact:true}).click();
     // The game ended. Check for stale callbacks after the response deadline.
     await reachDeadline(page, 6000);
     assert.ok(await page.locator('.memory-setup').isVisible());
@@ -160,8 +160,8 @@ try {
     assert.deepEqual(await burst.evaluate(index => window.tones.slice(index), tonesBefore), heard);
     assert.deepEqual(await burst.locator('.memory-staff .queue-note').evaluateAll(notes => notes.map(note => note.dataset.pitch)), pattern.slice(0, n));
   }
-  await burst.locator('.memory-play').getByRole('button', {name:'End run'}).click();
-  await burst.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
+  await burst.locator('.memory-play').getByRole('button', {name:'Return to setup'}).click();
+  await burst.locator('dialog[open]').getByRole('button', {name:'Return to setup', exact:true}).click();
   await checkKeyboardAccidentals(burst);
   await burst.close();
   // Exercise an arbitrary subset and keep its record separate from the full range.
@@ -207,8 +207,8 @@ try {
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response', 'follow-up pointer clicks do not resubmit');
   await pianoE.click();
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
-  await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
-  await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
+  await page.locator('.memory-play').getByRole('button', {name:'Return to setup'}).click();
+  await page.locator('dialog[open]').getByRole('button', {name:'Return to setup', exact:true}).click();
   await openInput();
   await page.locator('.input-inst-option[data-instrument="trumpet-bb"]').click();
   await finishInput();
@@ -229,8 +229,8 @@ try {
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete', 'matching valves score on keydown');
   await page.keyboard.up('k'); await page.keyboard.up('j');
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
-  await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
-  await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
+  await page.locator('.memory-play').getByRole('button', {name:'Return to setup'}).click();
+  await page.locator('dialog[open]').getByRole('button', {name:'Return to setup', exact:true}).click();
 
   // Feed controlled audio frames through the real detector and hold policy.
   await page.evaluate(() => {
@@ -299,8 +299,8 @@ try {
     }
     assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
   }
-  await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
-  await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
+  await page.locator('.memory-play').getByRole('button', {name:'Return to setup'}).click();
+  await page.locator('dialog[open]').getByRole('button', {name:'Return to setup', exact:true}).click();
   assert.ok(await page.evaluate(() => window.captures.every(stream => stream.getTracks().every(track => track.readyState === 'ended'))));
   await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied', 'NotAllowedError'); }; });
   await page.getByRole('button', {name:/Start game/}).click();
@@ -334,8 +334,8 @@ async function checkKeyboardAccidentals(page) {
     if (await page.locator('.memory-result').isVisible()) {
       await page.locator('.memory-result').getByRole('button', {name:'Back to setup'}).click();
     } else {
-      await page.locator('.memory-play').getByRole('button', {name:'End run'}).click();
-      await page.locator('dialog[open]').getByRole('button', {name:'End run'}).click();
+      await page.locator('.memory-play').getByRole('button', {name:'Return to setup'}).click();
+      await page.locator('dialog[open]').getByRole('button', {name:'Return to setup'}).click();
     }
   }
   await begin('B4');

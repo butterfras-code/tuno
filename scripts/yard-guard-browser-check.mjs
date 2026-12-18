@@ -90,7 +90,7 @@ try {
   assert.equal(await inputPopover.locator('[data-input-tile="mic"]').isVisible(), false);
   await page.keyboard.press('Escape');
 
-  const timer = page.getByRole('group', { name: 'Run timer' });
+  const timer = page.getByRole('group', { name: 'Game timer' });
   const adaptive = page.getByRole('button', { name: 'Adaptive range' });
   const initialAdaptive = await adaptive.getAttribute('aria-pressed');
   await adaptive.press('Space');
@@ -221,8 +221,8 @@ try {
       await page.locator('.yard-pause-overlay').waitFor({ state: 'hidden' });
     }
 
-    await play.getByRole('button', { name: 'End run' }).click();
-    await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
+    await play.getByRole('button', { name: 'Return to setup' }).click();
+    await page.locator('dialog[open]').getByRole('button', {name:'Return to setup', exact:true}).click();
   }
 
   // Verify Fingering mode -> incompatible mid-game range warning + fallback, and upgrades via keyboard & click.
@@ -307,8 +307,8 @@ try {
   await page.setViewportSize(viewportProfiles[1].viewport);
   await play.getByRole('button', { name: 'Pause' }).click();
   await adjust.click();
-  await play.getByRole('button', { name: 'End run' }).click();
-  await page.getByRole('dialog', { name: 'End this run?' }).getByRole('button', { name: 'End run' }).click();
+  await play.getByRole('button', { name: 'Return to setup' }).click();
+  await page.getByRole('dialog', { name: 'Return to setup?' }).getByRole('button', { name: 'Return to setup' }).click();
   await startBtn.click();
   await tip.waitFor();
   await tip.getByRole('button',{name:'Don’t show again'}).click();
@@ -337,8 +337,8 @@ try {
   assert.match(await play.locator('[data-upgrade="fermata"] .yard-upgrade-detail').textContent(), /Frozen!/);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await play.getByRole('button', { name: 'End run' }).click();
-  await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
+  await play.getByRole('button', { name: 'Return to setup' }).click();
+  await page.locator('dialog[open]').getByRole('button', {name:'Return to setup', exact:true}).click();
   await startBtn.waitFor();
 
   assert.deepEqual(errors, []);

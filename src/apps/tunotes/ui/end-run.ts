@@ -1,32 +1,49 @@
 import { button, el } from '../../../shared/ui/components.ts';
 
-/** Keep the current run until the player chooses an exit destination. */
+const prompts = {
+  restart: { title: 'Start a new game?', confirm: 'Start new game' },
+  size: { title: 'Change board size?', confirm: 'Change size' },
+  difficulty: { title: 'Change difficulty?', confirm: 'Change difficulty' },
+  setup: { title: 'Return to setup?', confirm: 'Return to setup' },
+  leave: { title: 'Leave this game?', confirm: 'Leave game' },
+};
+export type GameAction = keyof typeof prompts;
+
+/** Keep the current game until the player confirms the requested action. */
 export function endRun(setup: () => void, hold: () => void, resume: () => void) {
   const dialog = el('dialog', 'arcade-dialog');
-  dialog.setAttribute('aria-label', 'End this run?');
+  const heading = el('h2');
+  const warning = el('p', '', 'Your current game will be lost.');
+  warning.id = 'game-progress-warning';
+  dialog.setAttribute('aria-describedby', warning.id);
   let destination: (() => void) | undefined;
-  const keep = button('Keep playing', () => dialog.close(), true);
-  const end = button('End run', () => {
+  const cancel = button('Cancel', () => dialog.close());
+  cancel.autofocus = true;
+  const confirm = button('', () => {
     const leave = destination;
     destination = undefined;
     dialog.close();
     leave?.();
   });
-  const actions = el('div', 'control-row');
-  actions.append(keep, end);
-  dialog.append(el('h2', '', 'End this run?'), el('p', '', 'You won’t be able to resume this run.'), actions);
-  function ask(leave: () => void) {
+  confirm.classList.add('control--destructive');
+  const actions = el('div', 'control-row game-confirm-actions');
+  actions.append(cancel, confirm);
+  dialog.append(heading, warning, actions);
+  function ask(leave: () => void, action: GameAction = 'leave') {
     if (dialog.open) return;
+    const prompt = prompts[action];
+    heading.textContent = prompt.title;
+    dialog.setAttribute('aria-label', prompt.title);
+    confirm.textContent = prompt.confirm;
     destination = leave;
     dialog.showModal();
-    keep.focus();
     hold();
   }
   dialog.addEventListener('close', () => {
     if (!dialog.open && destination) { destination = undefined; resume(); }
   });
   return {
-    dialog, button: button('End run', () => ask(setup)), ask,
+    dialog, button: button(prompts.setup.confirm, () => ask(setup, 'setup')), ask,
     dismiss() { destination = undefined; if (dialog.open) dialog.close(); },
   };
 }

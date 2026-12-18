@@ -3,7 +3,7 @@ import { button, el } from '../../../shared/ui/components.ts';
 import { restTray } from './double-whole-rests.ts';
 import { deployRest, restRanks, type RestRank, boardStatus, directions, move, noteNames, openingBoard, type BoardLayout, type Direction } from '../engine/double-whole.ts';
 import { doubleWholeSymbol } from './double-whole-symbol.ts';
-import { endRun } from './end-run.ts';
+import { endRun, type GameAction } from './end-run.ts';
 import './double-whole.css';
 
 const arrows = { left: '←', up: '↑', down: '↓', right: '→' } as const;
@@ -78,10 +78,10 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     beforeLeave(() => {
       layout = value;
       reset();
-    });
+    }, 'size');
   }));
   modes.append(...layoutButtons);
-  const restart = button('New Game', () => beforeLeave(reset), true);
+  const restart = button('New Game', () => beforeLeave(reset, 'restart'), true);
   restart.classList.add('dw-new-game');
   options.append(modes, restart);
   const rules = el('p');
@@ -188,9 +188,9 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     board.focus();
   }
 
-  function beforeLeave(leave: () => void) {
+  function beforeLeave(leave: () => void, action?: GameAction) {
     const status = boardStatus(cells, available);
-    if (moves && (status === 'playing' || status === 'needs-rest')) exit.ask(leave);
+    if (moves && (status === 'playing' || status === 'needs-rest')) exit.ask(leave, action);
     else leave();
   }
 
