@@ -55,8 +55,8 @@ try {
       });
       assert.equal(placement.overlaps, false);
       assert.equal(placement.contained, true);
-      assert.ok(placement.opacity <= 0.65);
-      assert.notEqual(placement.transform, previousPlacement);
+      assert.equal(placement.opacity,1);
+      if (previousPlacement) assert.equal(placement.transform, previousPlacement);
       previousPlacement = placement.transform;
       if (repeat === 0) {
         await mkdir('dist/validation', { recursive: true });

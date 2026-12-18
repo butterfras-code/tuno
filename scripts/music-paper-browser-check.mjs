@@ -93,6 +93,32 @@ try {
       assert.equal(await key.evaluate(button=>getComputedStyle(button).opacity),'1');
       assert.ok((luminance(fill)+.05)/(luminance(ink)+.05)>=4.5,'unavailable accidental');
     }
+    // A wrong answer advances immediately. Inspect the correction against
+    // the paper and notes that are actually behind it at each frame.
+    const note = page.locator('.practice-play .staff .notehead');
+    const y = Number(/translate\([^ ]+ ([^)]+)/.exec(await note.getAttribute('transform'))[1]);
+    const name = 'EFGABCDEF'[(140-y)/10];
+    await page.keyboard.press(name === 'A' ? 'b' : 'a');
+    const correction = page.locator('.practice-play .answer-feedback[data-correct=false]');
+    assert.equal(await correction.textContent(), 'That was '+name+'.');
+    const frames = await correction.evaluate(text => {
+      const staff = text.closest('svg'), animation = text.getAnimations()[0];
+      animation.pause();
+      return [60,350,850].map(ms => {
+        animation.currentTime = ms;
+        const style = getComputedStyle(text), box = text.getBoundingClientRect();
+        const clear = [...staff.children].filter(n => !n.classList.contains('answer-feedback-layer')).every(n => {
+          const mark = n.getBoundingClientRect();
+          return box.bottom+2 <= mark.top || box.top-2 >= mark.bottom || box.right+2 <= mark.left || box.left-2 >= mark.right;
+        });
+        return {clear, opacity:style.opacity, ink:style.fill, paper:getComputedStyle(staff).backgroundColor};
+      });
+    });
+    for (const frame of frames) {
+      assert.ok(frame.clear, theme+' correction clears all printed marks');
+      assert.equal(frame.opacity,'1');
+      assert.ok((luminance(frame.paper)+.05)/(luminance(frame.ink)+.05)>=4.5, theme+' correction contrast');
+    }
     await open('/rhythm/');
     await check('counts','.passage .notation:visible');
     if (theme==='wonderland'||theme==='classic') {

@@ -31,10 +31,16 @@ try {
         assert.ok(layout.height <= height,`${width}×${height}: results scroll (${layout.height})`);
         assert.deepEqual(layout.outside,[],`${width}: results remain visible`);
       }
-      assert.equal(await page.locator('.practice-results .practice-result-score-hint').textContent(),'Points × Accuracy');
-      const score = await page.locator('.practice-results .practice-result-stats .scoreboard-value').boundingBox();
-      const hint = await page.locator('.practice-results .practice-result-score-hint').boundingBox();
-      assert.ok(hint.y >= score.y + score.height - 1,'Formula sits under the score');
+      const results = page.locator('.practice-results');
+      assert.equal(await results.locator('.result-empty').isVisible(), !answered);
+      assert.equal(await results.locator('.practice-result-metrics').isVisible(), answered);
+      assert.equal(await results.locator('.practice-result-stats').isVisible(), answered);
+      if (answered) {
+        assert.equal(await results.locator('.practice-result-score-hint').textContent(),'Points × Accuracy');
+        const score = await results.locator('.scoreboard-value').boundingBox();
+        const hint = await results.locator('.practice-result-score-hint').boundingBox();
+        assert.ok(hint.y >= score.y + score.height - 1,'Formula sits under the score');
+      } else assert.doesNotMatch(await results.innerText(),/points|Accuracy|streak|treats/i);
       await page.getByText('Session details',{exact:true}).click();
       layout = await inspect();
       if (compact) {
@@ -87,7 +93,8 @@ try {
         assert.equal(await page.locator('.result-navigation [role="status"]').textContent(),`${count} of ${count}`);
         await page.getByRole('navigation',{name:'Player results'}).getByRole('button',{name:'Previous',exact:true}).click();await check();
       } else if(mode !== 'Multi Player') {
-        assert.equal(await page.locator('#challenge-result .practice-result-score-hint').textContent(),mode==='Goal' ? 'Time to goal' : 'Points × Accuracy');
+        assert.match(await page.locator('#challenge-result').innerText(),/No notes attempted/);
+        assert.equal(await page.locator('#challenge-result .practice-result-stats').isVisible(),false);
         await page.getByText('Round details',{exact:true}).click();await check();
       }
       await page.close();console.log(`${engine}: ${width}×${height} ${mode} results fit.`);

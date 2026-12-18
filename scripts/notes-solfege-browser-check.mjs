@@ -142,7 +142,7 @@ try {
       assert.ok(index >= 0 && enabled[target], 'the staff note has an available answer');
       if (hasTouch) await answers.nth(index).tap();
       else await page.keyboard.press(String(index+1));
-      if (!correct) assert.match(await play.locator('.answer-feedback-announcement').textContent(),new RegExp('That note is '+labels[target]));
+      if (!correct) assert.match(await play.locator('.answer-feedback-announcement').textContent(),new RegExp('That was '+labels[target]));
     }
     assert.ok((await play.locator('#practice-counts').textContent()).includes(poolSize+' correct / '+2*poolSize+' attempts'));
     await press(play.getByRole('button',{name:'Finish',exact:true}));

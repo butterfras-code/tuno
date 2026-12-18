@@ -394,7 +394,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       if (paused) reset();
       else hand.finishAdjustingInput();
       hand.sync();
-      statusText.textContent = paused ? 'Paused. Resume when you’re ready.' : '';
+      if (paused) dismiss.hidden = true;
     },
     focusedKey(event: KeyboardEvent, fresh: boolean) {
       if (method === 'mic' || method === 'keyboard' || supported && method === 'fingering') return false;
@@ -417,7 +417,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       else if (classroomPractice && !session.auto) {
         const name = answerLabel(session.last!.pitch);
         feedback.guide(session.continueAfter === 'correct' ? `Try ${name} again.` : `That was ${name}.`);
-      } else feedback.show(session.continueAfter === 'correct' ? 'Try again' : `That note is ${answerLabel(session.pitch)}.`, false);
+      } else feedback.show(session.continueAfter === 'correct' ? 'Try again' : `That was ${answerLabel(session.last!.pitch)}.`, false);
       // Toasts keep their own lifetime while zero-delay prompts advance immediately.
       if (!session.selfPaced) session.advance(session.token);
     },

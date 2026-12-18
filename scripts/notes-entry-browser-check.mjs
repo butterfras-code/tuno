@@ -54,7 +54,11 @@ try {
       }
       const css = selector => {
         const s = getComputedStyle(panel.querySelector(selector));
-        return Object.fromEntries(['fontFamily','fontSize','color','backgroundColor','borderRadius','minHeight','gridTemplateRows','gap'].map(k => [k,s[k]]));
+        // SVG units vary with the viewBox, clef and phrase. Compare the
+        // shared type and ink here and verify rendered height separately.
+        const properties = selector === '.answer-feedback' ? ['fontFamily','fontWeight','fill']
+          : ['fontFamily','fontSize','color','backgroundColor','borderRadius','minHeight','gridTemplateRows','gap'];
+        return Object.fromEntries(properties.map(k => [k,s[k]]));
       };
       return { outcomes, expected, backgrounds, styles: ['.answer-natural','.answer-sharp','.answer-flat','.answers','.answer-feedback','.answer-preview','.feedback'].map(css), summary: panel.querySelector('.counts, .muted').textContent };
     });
@@ -65,6 +69,8 @@ try {
       assert.equal(outcome.correct,String(index !== 1));
     }
     assert.match(result.summary,/2 correct.*3 attempts/);
+    const feedback = await scope.locator('.answer-feedback').boundingBox();
+    assert.ok(feedback.height >= 14, mode+' feedback remains legible');
     styles.push(result.styles);
     assert.equal(result.backgrounds[0], 'rgb(' + result.expected.slice(1).match(/../g).map(n => parseInt(n,16)).join(', ') + ')',mode);
     backgrounds.push(result.backgrounds);

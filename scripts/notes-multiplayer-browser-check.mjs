@@ -99,7 +99,8 @@ async function run(page,url,label) {
     const portraits = page.locator('img.result-uno[data-pose="rest"]')
       .and(page.getByRole('img',{name:buddy+' resting',exact:true}));
     assert.equal(await page.locator('.multiplayer-result-row').filter({has:portraits}).count(),size);
-    assert.equal(await page.locator('.multiplayer-result-row .result-treats').filter({hasText:'0 treats earned this session'}).count(),size);
+    assert.equal(await page.locator('.multiplayer-result-row .result-empty').filter({hasText:'No notes attempted'}).count(),size);
+    assert.equal(await page.locator('.multiplayer-result-row .practice-result-stats:visible').count(),0);
   }
   evidence.push(`${label}: all 1–8 turn rosters completed once in order with the selected resting buddy on each unranked row`);
 

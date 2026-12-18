@@ -1,6 +1,6 @@
 import { resultReward } from './result-reward.ts';
-import { scoreHint } from './results.ts';
-import { el } from '../../../shared/ui/components.ts';
+import { resultOverview, scoreHint } from './results.ts';
+import { actionButton, el } from '../../../shared/ui/components.ts';
 import { Challenge, describeRules } from '../engine/challenge.ts';
 import { clefForPitch } from '../domain/presets.ts';
 import { renderStaff } from './staff.ts';
@@ -22,7 +22,8 @@ export function challengeScene(actions: { ready: () => void; resume: () => void;
   const announcement = el('p','challenge-announcement'); announcement.setAttribute('role','status'); announcement.setAttribute('aria-live','polite'); announcement.setAttribute('aria-atomic','true');
   const cue = el('h2','challenge-cue'); cue.tabIndex = -1;
   const instruction = el('p','muted');
-  const ready = button('Ready',actions.ready,true), resume = button('Resume',actions.resume,true);
+  const ready = button('Ready',actions.ready,true), resume = actionButton('primary','Resume',actions.resume);
+  interlude.classList.add('ui-controls');
   interlude.append(cue,instruction,ready,resume);
   const dogSlot = el('div','challenge-dog');
   const treat = el('p','treat-progress'); treat.id = 'challenge-treat-progress';
@@ -33,7 +34,6 @@ export function challengeScene(actions: { ready: () => void; resume: () => void;
   const number = el('strong'), unit = el('span'); value.append(number,unit);
   const hint = el('p','practice-result-score-hint');
   const statsOverview = el('div','practice-result-stats'); statsOverview.append(value,hint);
-  const overview = el('div','practice-result-overview');
   const metrics = el('dl','scoreboard-metrics practice-result-metrics');
   const metric = (label: string, id: string) => {
     const group = el('div'), term = el('dt','',label), amount = el('dd'); amount.id = id;
@@ -45,14 +45,14 @@ export function challengeScene(actions: { ready: () => void; resume: () => void;
   const controls = el('div','control-row result-controls'); controls.append(button('Play again',actions.retry,true),button('Change setup',actions.edit));
   const details = el('details','round-details practice-result-details');
   const detailList = el('dl'); details.append(el('summary','','Round details'),detailList);
-  overview.append(statsOverview,reward.node);
-  board.append(title,overview,metrics,message,controls,details);
+  const overview = resultOverview(statsOverview,reward.node,metrics);
+  board.append(title,overview.node,metrics,message,controls,details);
   node.append(backdrop,hud,notation,interlude,dogSlot,board,announcement);
   let round = -1, lastPhase = '';
   const phase = (s: Challenge) => s.state === 'finished' ? 'finished' : s.state === 'paused' ? 'paused' : s.phase;
   return {
     node, notation, dogSlot, treat,
-    update(s: Challenge, remaining: number, showKeySignature = false) {
+    update(s: Challenge, remaining: number, showKeySignature = false, classHold = false) {
       const state = phase(s);
       if (round !== s.session) {
         round = s.session; lastPhase = ''; details.open = false;
@@ -64,28 +64,37 @@ export function challengeScene(actions: { ready: () => void; resume: () => void;
       board.hidden = state !== 'finished'; interlude.hidden = state === 'playing' || state === 'finished';
       hud.hidden = state === 'finished'; notation.hidden = state !== 'playing';
       backdrop.hidden = state === 'playing';
-      ready.hidden = state !== 'ready'; resume.hidden = state !== 'paused';
+      ready.hidden = state !== 'ready'; resume.hidden = state !== 'paused' || classHold;
       treat.hidden = state !== 'playing';
       status.textContent = state === 'ready' ? 'Ready' : state === 'countdown' ? 'Get ready' : state === 'paused' ? 'Paused' : `${(s.remainingMs / 1000).toFixed(1)} s remaining`;
       stats.textContent = state === 'playing' ? `${s.correct}${s.rules.goal === 'target' ? ` / ${s.rules.target}` : ''} correct · ${s.streak} in a row` : '';
       cue.textContent = state === 'countdown' ? String(s.countdown) : state === 'paused' ? 'Paused' : 'Ready?';
-      instruction.textContent = state === 'ready' ? describeRules(s.rules) : state === 'paused' ? 'Take your time. This round will be unranked.' : '';
+      instruction.textContent = state === 'ready' ? describeRules(s.rules) : state === 'paused' ? 'Clock stopped. This round is unranked.' : '';
       const speech = state === 'countdown' ? `Starting in ${s.countdown}` : state !== lastPhase ? state === 'playing' ? 'Go!' : state === 'paused' ? 'Paused' : state === 'ready' ? 'Ready when you are.' : '' : announcement.textContent;
       if (announcement.textContent !== speech) announcement.textContent = speech;
       if (state !== lastPhase && state === 'playing') notation.focus({preventScroll:true});
+      if (lastPhase === 'paused' && state === 'ready') ready.focus({preventScroll:true});
+      if (lastPhase === 'paused' && state === 'countdown') cue.focus({preventScroll:true});
       lastPhase = state;
       treat.textContent = `${remaining} more for a treat`;
     },
     finish(s: Challenge, treats = 0, name?: string) {
       this.update(s,0);
+      overview.update(s.attempts);
       reward.update(treats,s.qualified ? 'treat' : 'rest');
-      title.textContent = s.end === 'timeout' ? 'Time’s up!' : s.end === 'partial' ? 'Round finished' : 'Challenge complete';
+      title.textContent = s.end === 'timeout' ? 'Time’s up!' : s.end === 'partial' ? 'Round ended early' : 'Challenge complete';
       const timed = s.rules.goal === 'timed';
       number.textContent = timed ? s.score.toFixed(2) : (Math.floor(s.activeMs)/1000).toFixed(2);
       unit.textContent = timed ? 'points' : 'seconds';
-      hint.textContent = scoreHint(s.rules);
+      hint.textContent = !timed && s.end !== 'completed' ? 'Time played' : scoreHint(s.rules);
       correct.textContent = String(s.correct); accuracy.textContent = s.accuracy === null ? '—' : `${Math.round(s.accuracy*100)}%`; streak.textContent = String(s.bestStreak);
-      message.textContent = s.end === 'timeout' ? `Nice practice — try another round. ${s.correct} of ${s.rules.goal === 'target' ? s.rules.target : 0} notes read.` : s.end === 'partial' ? 'You ended this round early. Every note is practice.' : s.interrupted ? 'Nice practice! This round included a pause.' : !s.attempts ? 'Ready whenever you are. Try a note next time.' : !s.qualified ? 'Nice run! Improve your accuracy to make finals.' : 'Nicely read! Ready for another round?';
+      message.textContent = !s.attempts ? 'This round is unranked. Ready to try again?'
+        : s.end === 'timeout' && s.rules.goal === 'target' ? `${s.correct} of ${s.rules.target} notes correct. Goal not reached.`
+        : s.end === 'partial' ? 'These are your results so far. This round is unranked.'
+        : s.interrupted ? 'This round included a pause and is unranked.'
+        : !s.qualified && s.rules.goal === 'target' ? `Aim for ${s.rules.accuracyFloor}% accuracy to qualify.`
+        : !s.correct ? 'Try reading these notes in Practice.'
+        : 'Ready for another round?';
       detailList.replaceChildren();
       const row = (label: string, content: string) => { detailList.append(el('dt','',label),el('dd','',content)); };
       if (name) row('Player',name);
