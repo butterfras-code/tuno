@@ -23,7 +23,8 @@ html:not([data-theme=sunny]) #app .suite-header .tagline{color:#ffdc93}
 #app .practice-navigation .control[aria-current=page]{background:var(--color-accent);color:var(--color-on-accent);box-shadow:0 2px 0 var(--stroke)}
 #app .practice-navigation a{font-weight:850}
 #app .practice-view .control:not(.beat-number):not(.stop-all-button){
- border-color:var(--color-line);box-shadow:0 2px var(--color-line);font-weight:800
+ border-color:var(--color-line);font-weight:800;
+ &:not(.tempo-input){box-shadow:0 2px var(--color-line)}
 }
 #app .practice-view .control:active{translate:0 2px}
 #app .practice-view .control:hover:not(:disabled){border-color:var(--color-accent)}
