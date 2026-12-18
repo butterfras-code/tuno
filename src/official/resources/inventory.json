@@ -1,5 +1,5 @@
 {
-  "packetSha256": "23fbb7dc70a2d1b504c28a62a7d7837e1d7c9c77136aa0cd0995a978f16bf3ad",
+  "packetSha256": "72428d80fe991ba1fb759ec69a7088d2b177e3b56a977d16f15744e4e41f2aa4",
   "packet": "tUno-All-Coloring-Pages.pdf",
   "previewSize": [
     1700,
@@ -169,6 +169,33 @@
       "thumbnail": "thumbnails/stage-fright.webp",
       "pdfBytes": 333626,
       "sha256": "ece414ff94408fa532139e69769d2d828ee33f3fb5caba7f1f30036249ce5324"
+    },
+    {
+      "id": "meanwhile-upstairs",
+      "order": 7,
+      "title": "Meanwhile, Upstairs...",
+      "collection": "Classic",
+      "characters": [
+        "Squirrel"
+      ],
+      "tags": [
+        "Dynamics",
+        "Sforzando",
+        "sfz",
+        "Podcast",
+        "Down With Dogs"
+      ],
+      "season": "Year-round",
+      "detail": "Detailed",
+      "alt": "Two squirrels recording “Down With Dogs” react as loud notes and an sfz burst through the floor and an acorn bounces into the air.",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/meanwhile-upstairs.pdf",
+      "preview": "previews/meanwhile-upstairs.webp",
+      "thumbnail": "thumbnails/meanwhile-upstairs.webp",
+      "pdfBytes": 134806,
+      "sha256": "d69c5671133c8f96aca7089c80295f7787ad010c5159bc2837ea544c469aa4cc"
     }
   ]
 }
