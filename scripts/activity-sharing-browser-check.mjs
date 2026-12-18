@@ -113,6 +113,10 @@ try {
     const recipient = await browser.newPage();
     recipient.on('pageerror',e=>errors.push(e.message));
     await recipient.goto(url);
+    if (['memory','yard-guard','hot-dog'].includes(id)) {
+      await recipient.locator('.start-split-main.control--cta:not(.control--alternative)').waitFor();
+      assert.equal(await recipient.evaluate(() => localStorage.getItem('tunotes:class-personal-range')), null);
+    }
     assert.equal(await recipient.getByLabel('Leave shared activity').getAttribute('href'),'/notes/?game='+id);
     assert.deepEqual(await share(recipient,adapter),initial);
     if (id === 'yard-sweeper') assert.equal(await recipient.evaluate(()=>localStorage.getItem('tunotes:yard-sweeper-settings')),null);
@@ -175,6 +179,7 @@ try {
     assert.equal(value.preferences.generation.teachingPreset.scope,scope);
     assert.equal(value.preferences.generation.teachingPreset.customized,false);
     const received=await open(rhythmAdapter,value);
+    assert.ok(await received.page.locator('.rhythm-preset-trigger.control--alternative').isVisible());
     assert.ok((await received.page.locator('.shared-activity-notice').textContent()).includes(label));
     await received.page.getByRole('button',{name:'Choose rhythms',exact:true}).click();
     const recipientChooser=received.page.getByRole('dialog',{name:'Choose rhythms',exact:true});
@@ -205,6 +210,8 @@ try {
   for (const mode of ['practice','challenge']) {
     const value={mode,ranges:[range],pace:'correct',intro:false,rules:{...defaultTimed,seconds:45},format:'turns'};
     const {page,context}=await open(notesAdapter,value);
+    assert.ok(await page.locator('#activity-notes-tab.control--alternative').isVisible());
+    assert.ok(await page.locator('.start-split-main.control--cta:not(.control--alternative):visible').count());
     await page.getByRole('button',{name:mode==='practice'?'Start Practice':'Start Challenge',exact:true}).click();
     await page.locator('.practice-view[data-screen="playing"]').waitFor();
     assert.equal((await share(page,notesAdapter)).mode,mode);

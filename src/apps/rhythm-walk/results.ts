@@ -1,7 +1,7 @@
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import { buddyName, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { countingScore, correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
-import { actionButton, el, button } from '../../shared/ui/components.ts';
+import { recommendAction, actionButton, button, el } from '../../shared/ui/components.ts';
 import type { Assessment } from './assessment.ts';
 import type { AttemptRecord } from './capture.ts';
 import { rewardPolicy, type TreatBagState } from './rewards.ts';
@@ -50,16 +50,31 @@ export function musicalFeedback(record: AttemptRecord, a: Assessment) {
   const summary = success ?? (a.basis === 'target' ? 'We checked a few notes.' : 'Let’s try that rhythm again.');
   return {summary,suggestion};
 }
-export function createResults(record: AttemptRecord, retry: () => void, next: () => void, nextIssue: string | null) {
+// Follow the existing musical advice. An ungraded take cannot recommend advancing.
+export function successfulTake(record: AttemptRecord, assessment: Assessment) {
+  return record.status === 'completed' && assessment.basis !== 'unavailable'
+    && assessment.rhythm !== null && !musicalFeedback(record, assessment).suggestion;
+}
+export function createResults(record: AttemptRecord, assessment: Assessment, retry: () => void, next: () => void, nextIssue: string | null) {
   const panel = el('section', 'performance-results'); panel.setAttribute('aria-labelledby', 'performance-results-heading');
   const heading = el('h2', 'sr-only', record.status === 'completed' ? 'Performance results' : 'Interrupted attempt'); heading.id = 'performance-results-heading'; heading.tabIndex = -1;
   panel.append(heading);
   if (record.status === 'interrupted') panel.append(el('p', '', `${record.reason}. This attempt is not graded. Try again when ready.`));
-  const actions = el('div', 'result-actions');
-  const nextButton = button('Next exercise', next); nextButton.disabled = Boolean(nextIssue);
-  actions.append(button('Try again', retry), nextButton); panel.append(actions);
+  const actions = el('div', 'result-actions ui-controls');
+  const success = successfulTake(record, assessment);
+  const nextButton = success ? actionButton('cta', 'Next exercise', next) : button('Next exercise', next);
+  const again = actionButton('cta', 'Try again', retry);
+  actions.append(again, nextButton); panel.append(actions);
   const issue = el('p', 'note', nextIssue ?? ''); issue.hidden = !nextIssue; panel.append(issue);
-  return { panel, heading, sync: (message: string | null) => { nextButton.disabled = Boolean(message); issue.textContent = message ?? ''; issue.hidden = !message; } };
+  function sync(message: string | null) {
+    nextButton.disabled = Boolean(message);
+    if (success) recommendAction(nextButton, !message);
+    recommendAction(again, !success || !!message);
+    issue.textContent = message ?? '';
+    issue.hidden = !message;
+  }
+  sync(nextIssue);
+  return { panel, heading, sync };
 }
 
 /** A single accessible text rating; the five reusable SVG slots are decorative. */
@@ -90,10 +105,10 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     const message = el('div', 'feedback-guide');
     message.append(el('strong','feedback-headline',headline));
     if (hint) message.append(el('span','feedback-location',hint));
-    const action = first ? button(last ? 'Fix last count' : 'Fix next count', () => counting.navigate(first.id), true)
-      : !score || pending ? actionButton('primary', score ? 'Check Again' : 'Check counts', counting.check)
-      : actionButton('primary', 'Next exercise', counting.next);
-    if (!first) item.classList.add('ui-controls');
+    const action = first ? actionButton('cta', last ? 'Fix last count' : 'Fix next count', () => counting.navigate(first.id))
+      : !score || pending ? actionButton('cta', score ? 'Check Again' : 'Check counts', counting.check)
+      : actionButton('cta', 'Next exercise', counting.next);
+    item.classList.add('ui-controls');
     action.classList.add('feedback-action');
     if (score?.percent === 100 && !pending && !counting.nextIssue) action.setAttribute('aria-keyshortcuts', 'Enter');
     if (score && !pending && !first && counting.nextIssue) {
@@ -149,11 +164,20 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   if (!state.completed) {
     const prompt = el('p', 'treat-prompt', 'This attempt was interrupted. Try again in Perform.');
     if (!interrupted) {
-      const refresh = () => { prompt.textContent = `Play the rhythm in Perform to earn treats for ${buddyName()}.`; };
+      const message = el('span');
+      prompt.replaceChildren(message);
+      const refresh = () => { message.textContent = `Play the rhythm in Perform to earn treats for ${buddyName()}.`; };
       refresh();
       onUnmount(prompt, subscribeBuddy(refresh));
     }
     host.insertBefore(prompt, details);
+    if (counting?.showPerformance) {
+      const action = interrupted ? actionButton('cta', 'Try again', counting.retryPerformance)
+        : actionButton('cta', 'Go to pad', counting.showPerformance);
+      action.classList.add('feedback-action');
+      prompt.classList.add('ui-controls');
+      prompt.append(' ', action);
+    }
     return;
   }
   const { record, assessment, rewards } = state.completed;
@@ -214,7 +238,9 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     guide.append(grade);
   }
   if (counting) {
-    const retry = button('Try again', counting.retryPerformance, true);
+    guide.classList.add('ui-controls');
+    const advance = !state.previous && !interrupted && !counting.nextIssue && successfulTake(record, assessment);
+    const retry = actionButton(advance ? 'alternative' : 'cta', 'Try again', counting.retryPerformance);
     retry.classList.add('feedback-action');
     guide.append(retry);
   }

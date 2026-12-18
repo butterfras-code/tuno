@@ -1036,7 +1036,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   .practice-layout .activity-setup-toolbar { grid-template-columns: minmax(0,1fr) minmax(0,1.35fr); }
   .multiplayer-setup .practice-layout .activity-setup-toolbar { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
-.practice-layout .activity-setup-toolbar :is(.control, .multiplayer-start):not(:where(.input-config-popover .control)) { width: 100%; max-width: none; min-height: 48px; margin: 0; padding: 10px; justify-content: center; border-radius: var(--radius-control); }
+.practice-layout .activity-setup-toolbar :is(.control, .multiplayer-start, .control--cta):not(:where(.input-config-popover .control)) { width: 100%; max-width: none; min-height: 48px; margin: 0; padding: 10px; justify-content: center; border-radius: var(--radius-control); }
 .note-preview .preview-toolbar { grid-template-columns: minmax(0,180px) minmax(0,236px); }
 @media (max-width: 600px) {
   .note-preview .preview-toolbar { grid-template-columns: minmax(0,1fr) minmax(0,1.35fr); }
@@ -1652,6 +1652,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   min-height: 48px;
 }
 .start-split-main.control--cta { box-shadow: none; }
+.start-split-main.control--alternative:not(:focus-visible) { outline: 1px solid var(--color-alternative-line); outline-offset: -1px; }
 .start-split-main.control--cta:focus-visible { outline-offset: -3px; outline-color: currentColor; }
 .start-split-label { white-space: nowrap; }
 .start-split-meta { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font: 600 11px/1.15 var(--font-body); opacity: .92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1673,7 +1674,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 @media (max-width: 400px) {
   .practice-layout .activity-setup-toolbar,
   .note-preview .preview-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 6px; }
-  .practice-layout .activity-setup-toolbar :is(.control, .multiplayer-start):not(:where(.input-config-popover .control)) { font-size: 14px; padding-inline: 6px; white-space: nowrap; }
+  .practice-layout .activity-setup-toolbar :is(.control, .multiplayer-start, .control--cta):not(:where(.input-config-popover .control)) { font-size: 14px; padding-inline: 6px; white-space: nowrap; }
   .practice-layout .activity-setup-toolbar .start-split .start-split-main { padding-inline: 4px; font-size: 12px; }
   .practice-layout .activity-setup-toolbar .start-split .start-split-toggle { min-width: 44px; padding-inline: 4px; }
 }

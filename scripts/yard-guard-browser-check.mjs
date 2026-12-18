@@ -103,6 +103,7 @@ try {
     await reviewScreenshot(page, { path: `${out}/${profile.id}-${state}.png` });
   }
 
+  let rangeChanged = false;
   for (const profile of viewportProfiles) {
     await startBtn.waitFor();
     await page.setViewportSize(profile.viewport);
@@ -119,7 +120,7 @@ try {
     await page.evaluate(() => scrollTo(0, 0));
     await capture(profile, 'setup');
 
-    await page.getByRole('button', { name: 'Choose notes', exact: true }).click();
+    await page.getByRole('button', { name: rangeChanged ? 'Change notes' : 'Choose notes', exact: true }).click();
     const dialog = page.locator('dialog[open]');
     await dialog.waitFor();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -210,6 +211,7 @@ try {
       await midDialog.locator('[data-preset-id="treble-spaces"]').click();
       await midDialog.waitFor({ state: 'hidden' });
       await page.locator('.yard-pause-overlay').waitFor({ state: 'hidden' });
+      rangeChanged = true;
       const updatedNotes = await play.locator('.queue-note').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-pitch')));
       for (const label of updatedNotes) assert.ok(['F4', 'A4', 'C5', 'E5'].includes(label), 'Queue note revalidated: ' + label);
 
@@ -225,7 +227,7 @@ try {
 
   // Verify Fingering mode -> incompatible mid-game range warning + fallback, and upgrades via keyboard & click.
   await page.setViewportSize(viewportProfiles[1].viewport);
-  await page.getByRole('button', { name: 'Choose notes', exact: true }).click();
+  await page.getByRole('button', { name: rangeChanged ? 'Change notes' : 'Choose notes', exact: true }).click();
   const picker = page.locator('dialog[open]');
   await picker.getByRole('button', { name: 'Band instruments' }).click();
   await picker.getByRole('button', { name: 'B♭ Trumpet' }).click();

@@ -6,7 +6,7 @@ import { resolveSharedPreset } from '../sharing.ts';
 import { endRun } from './end-run.ts';
 import { createReferenceTone } from '../../../shared/audio/tone.ts';
 import { noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.ts';
-import { el } from '../../../shared/ui/components.ts';
+import { actionButton, el } from '../../../shared/ui/components.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { animatedUno } from './notes-uno.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
@@ -39,8 +39,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   picker.setupPresentation(true);
   picker.companion.append(createArcadeArtwork('memory'));
   picker.rangeContext(brandNames.memory);
-  picker.rangeTrigger.textContent = 'Choose notes';
-  const tools = el('div', 'activity-setup-toolbar');
+  const tools = el('div', 'activity-setup-toolbar ui-controls');
   const notice = el('p', 'muted'); notice.setAttribute('role', 'status');
   const play = el('section', 'memory-play');
   const heading = el('h2'); heading.tabIndex = -1; heading.setAttribute('role', 'status');
@@ -116,9 +115,10 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     },
     guidance: () => false, disableGuidance() {}, showKeySignature: () => store.data.configuration.showKeySignature });
   entry.hint('Repeat the notes in order.', 'Press ↓ for ♭ or ↑ for ♯, just before or after the letter.');
-  const startButton = button('Start game', start); startButton.classList.add('control--primary');
+  const startButton = actionButton('cta', 'Start game', start);
   const split = startInputControl(startButton, entry);
   tools.append(picker.rangeTrigger, split.node);
+  picker.bindStart(startButton, !!assigned);
   const pool = memoryPool(syncSetup,undefined,!assigned);
   const instructions = el('p', 'arcade-instructions',
     `Watch ${brandNames.character}’s notes, then repeat them in order. Each time you get the sequence right, ${brandNames.character} adds another note.`);
@@ -126,8 +126,10 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   function syncSetup() {
     const range = picker.selected();
     if (range) pool.load(range);
+    if (pool.chosen()) picker.establish();
     const preset = range && pool.selected();
     startButton.disabled = !preset;
+    picker.present();
     if (preset) entry.update(preset, {session: generation, prompt: 0}, true);
   }
   picker.onChange(syncSetup);
@@ -136,6 +138,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     const input = entry.getInputState().mode;
     pool.showInput(input);
     startButton.disabled = !playablePreset(pool.selected(), input) || entry.micState().requesting;
+    picker.present();
   });
   let heldAt = 0, classPaused = false;
   const exit = endRun(() => showSetup(), () => {

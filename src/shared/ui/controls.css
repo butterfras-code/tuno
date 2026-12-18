@@ -4,6 +4,10 @@
   --color-on-cta: #253128;
   --color-cta-line: #ca8e31;
   --color-cta-edge: #b57b29;
+  --color-alternative: color-mix(in srgb, var(--color-cta) 36%, white);
+  --color-on-alternative: var(--color-on-cta);
+  --color-alternative-line: color-mix(in srgb, var(--color-cta-line) 70%, var(--color-on-cta));
+  --color-alternative-edge: var(--color-cta-edge);
   --color-on-destructive: #fffdf7;
   --color-focus: var(--color-accent);
 }
@@ -51,6 +55,12 @@ button.ui-control { cursor: pointer; touch-action: manipulation; }
   color: var(--color-on-cta);
   border-color: var(--color-cta-line);
   box-shadow: 0 3px var(--color-cta-edge);
+}
+.ui-control.control--alternative {
+  background: var(--color-alternative);
+  color: var(--color-on-alternative);
+  border-color: var(--color-alternative-line);
+  box-shadow: 0 3px var(--color-alternative-edge);
 }
 .ui-control.control--destructive {
   background: var(--color-destructive);

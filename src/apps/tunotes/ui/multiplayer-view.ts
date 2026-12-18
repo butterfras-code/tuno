@@ -10,7 +10,7 @@ import { resultMetric, scoreHint } from './results.ts';
 import headToHeadIcon from '../../../official/assets/uno-head-to-head.svg';
 import sideBySideIcon from '../../../official/assets/uno-side-by-side.svg';
 import passAndPlayIcon from '../../../official/assets/uno-pass-and-play.svg';
-import { actionButton, el } from '../../../shared/ui/components.ts';
+import { recommendAction, actionButton, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
 import { defaultPreset, fingerprint, clefForPitch, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset } from '../domain/presets.ts';
@@ -267,6 +267,10 @@ export function multiplayerView(store: NotesStore) {
   function updateSetupSummary() {
     refreshInput();
     const remaining = players.filter(player => !player.notesChosen).length;
+    // Start round takes the player to the first missing range when necessary.
+    const currentChosen = players.find(player => player.id === selectedId)?.notesChosen;
+    recommendAction(presetUI.rangeTrigger, !!remaining && !currentChosen);
+    recommendAction(start, !remaining || !!currentChosen);
     start.dataset.notesRemaining = String(remaining);
     start.title = remaining ? `Choose notes for ${remaining} more ${remaining === 1 ? 'player' : 'players'} before starting.` : 'Start round';
     copyToAll.disabled = players.length < 2 || !players.find(player => player.id === selectedId)?.notesChosen;

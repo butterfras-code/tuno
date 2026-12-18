@@ -29,9 +29,10 @@ import { createDrummer } from '../../official/shared/ui/drummer.ts';
 import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
 import './appearance.css';
-import { actionButton, button, el, field, select } from '../../shared/ui/components.ts';
+import { recommendAction, actionButton, button, el, field, select } from '../../shared/ui/components.ts';
 import { createRhythmCraftView } from '../rhythm-craft/view.ts';
 import { Activity, presets as practiceFixtures, preferenceKey, fixtureAccess } from './activity.ts';
+import { correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
 import { createPerformance } from './performance.ts';
 import { createHelpPage } from './help.ts';
 import type { AttemptRecord } from './capture.ts';
@@ -184,18 +185,22 @@ countsButton.setAttribute('aria-controls', countPalette.id);
 const paletteEmpty = el('p', 'palette-empty', 'Select a count box above to enter counts or toggle Rest and Connect for its group.'); countPalette.append(paletteEmpty);
 const performanceSetup = el('div', 'performance-setup');
 
+const countingFeedback = (): CountingFeedbackContext => ({
+  plan: activity.countingPlan, answer: activity.countingAnswer, checked: activity.checkedCountingAnswer,
+  result: activity.countingResult, mode: preferences.mode,
+  navigate: focusProblem, check: evaluateAnswer, next: () => newExercise(), nextIssue: generationIssue(generation),
+  showPerformance: () => selectResponsePanel('perform'),
+  retryPerformance: () => {
+    selectResponsePanel('perform');
+    void performance.start();
+  },
+});
 const performance = createPerformance({
   microphone: !room && !preparing,
   strike: drummer?.strike,
   follow: (clock, duration) => clock ? workspace.startFollowing(clock, duration) : workspace.stopFollowing(),
   treatBag: feedbackSnapshot,
-  countingFeedback: () => ({ plan: activity.countingPlan, answer: activity.countingAnswer, checked: activity.checkedCountingAnswer, result: activity.countingResult, mode: preferences.mode,
-    navigate: focusProblem, check: evaluateAnswer, next: () => newExercise(), nextIssue: generationIssue(generation),
-    retryPerformance: () => {
-      selectResponsePanel('perform');
-      void performance.start();
-    },
-  }), exercise: () => activity.exercise, preferences, changed: persist,
+  countingFeedback, exercise: () => activity.exercise, preferences, changed: persist,
   busy: active => {
     performing = active; picker.disabled = next.disabled = active;
     settings.setLocked(active);
@@ -240,15 +245,35 @@ function refreshCounting() {
   editors.forEach(editor => editor.refresh());
   check.textContent = activity.countingResult ? 'Check Again' : 'Check';
   performance.refreshFeedback();
+  updateRecommendations();
 }
 const check = actionButton('cta', 'Check', evaluateAnswer);
 check.classList.add('count-check');
 const activeEditor = () => editors.find(editor => editor.card.classList.contains('active-count-measure'));
 bindCountingAction(check, () => activeEditor()?.refocus());
+// Navigating to another generated exercise establishes intent for this visit
+// only. It doesn't turn automatically saved defaults into a picker choice.
+let advanced = false;
+function updateRecommendations() {
+  if (room?.role === 'teacher') return;
+  const writing = responsePanel === 'counts' && !feedbackOpen;
+  const { counts, units } = activity.countingAnswer;
+  const started = activity.countingResult || Object.values(counts).some(Boolean)
+    || Object.values(units).some(unit => unit.restMarked || unit.durationIndicated);
+  const choose = writing && !started && !advanced && fixtureId === 'generated' && !preferenceSession.rhythmsChosen();
+  const guide = writing && activity.countingResult ? correctionGuide(countingFeedback()) : null;
+  const complete = guide?.score?.percent === 100 && !guide.pending;
+  recommendAction(settings.presetTrigger, choose);
+  recommendAction(check, writing && !choose && !complete);
+  // Feedback and Perform have their own local actions. The toolbar leads
+  // only when returning to completed counts or reviewing a successful take.
+  recommendAction(next, !next.disabled && (complete || (feedbackOpen && responsePanel === 'perform' && performance.successful())));
+}
 function newExercise() {
   migratedCounting = false;
   const issue = generationIssue(generation);
   if (issue) { summary.textContent = issue; return; }
+  advanced = true;
   performance.cancel('New exercise');
   fixtureId = 'generated'; picker.value = '';
   activity.preferences.generation = generation; activity.next();
@@ -283,6 +308,7 @@ const settings = createSettingsPage({
   back: () => setCountingStep(false),
   dismiss: () => dialogs.style.dismiss(),
   start: value => {
+    preferenceSession.confirmRhythms();
     settings.finishPresetSelection(true);
     preferences.counting = value;
     customDialog.close();
@@ -310,6 +336,7 @@ const settings = createSettingsPage({
   },
 });
 const { customDialog, setCountingStep } = exerciseDialog(settings, () => dialogs.style.dialog);
+if (room?.role !== 'teacher') settings.levelField.classList.add('ui-controls');
 settings.presetTrigger.append(rhythmDetail);
 settings.presetTrigger.setAttribute('aria-describedby', exerciseSummary.id);
 const exerciseRow = el('div', 'exercise-overview-row');
@@ -472,6 +499,7 @@ function selectResponsePanel(panel: 'counts' | 'perform') {
 }
 function updateResponseView() {
   performance.refreshFeedback();
+  updateRecommendations();
   const writing = responsePanel === 'counts' && !feedbackOpen;
   writeResponse.hidden = !writing || performing;
   const showPerformance = responsePanel === 'perform' && !feedbackOpen;

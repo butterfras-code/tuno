@@ -314,8 +314,8 @@ try {
 
 async function checkKeyboardAccidentals(page) {
   const board = page.locator('.memory-view');
-  async function selectInstrument(group, name, preset) {
-    await page.getByRole('button', {name:'Choose notes', exact:true}).click();
+  async function selectInstrument(group, name, preset, action) {
+    await page.getByRole('button', {name:action, exact:true}).click();
     const dialog = page.locator('.range-picker-dialog[open]');
     await dialog.getByRole('button', {name:group + ' instruments', exact:true}).click();
     await dialog.getByRole('button', {name, exact:true}).click();
@@ -358,7 +358,7 @@ async function checkKeyboardAccidentals(page) {
   assert.equal(await board.getAttribute('data-phase'), 'complete', 'keyboard and explicit button answers retain their order');
   await returnToSetup();
 
-  await selectInstrument('Band', 'Flute', 'flute-starter');
+  await selectInstrument('Band', 'Flute', 'flute-starter', 'Choose notes');
   for (const order of ['letter-first','arrow-first','natural','next-letter','blur']) {
     await begin('B♭4');
     if (order === 'arrow-first') {
@@ -383,7 +383,7 @@ async function checkKeyboardAccidentals(page) {
     } else if (order !== 'blur') assert.equal(await board.getAttribute('data-phase'), 'complete');
     await returnToSetup();
   }
-  await selectInstrument('Orchestra', 'Violin', 'violin-starter');
+  await selectInstrument('Orchestra', 'Violin', 'violin-starter', 'Change notes');
   await begin('F♯4');
   await page.keyboard.press('f'); await page.keyboard.press('ArrowUp');
   assert.equal(await board.getAttribute('data-phase'), 'complete');

@@ -36,7 +36,35 @@ The shared sheet owns type, minimum size, border, radius, elevation, hover, phys
 
 **B1 visual review** against `a33299f`. The glyph now follows the label, correcting dark-on-dark active artwork. Under uses on-teal (#15252a) for the active label in both editions. The shared 3px focus offset replaces 4px and Classic's 2px. Classic retains its theme ring color. The hidden mobile label no longer needs the old row's 12px font. The measured geometry, CTA fill and edge, hover border and 2px press travel are unchanged. Do not apply a transport role to all highlighted buttons. Preserve the lower tools and simultaneous audio. Keep musical notation and gameplay feedback independent.
 
+## Contextual recommendations
+
+In an opted-in group, use `actionButton('cta', ...)` for the recommended action and `actionButton('alternative', ...)` for a softer gold alternative. Call `recommendAction(button, recommended)` to change the emphasis in place. This also adopts an existing ordinary button such as a picker trigger. It preserves the element, listeners, focus, accessible name and availability. Use native `disabled` for unavailable actions. Reserve pressed or selected semantics for real state. Keep ordinary secondary controls neutral, current modes in their theme selection treatment, active audio teal and consequential actions in their safety treatment.
+
+[Shared controls](../../src/shared/ui/controls.css) own the opaque alternative fill, ink, boundary and edge. The fill mixes the current theme's CTA with white. The raised edge, underline, inset press, keyboard ring and disabled treatment are common to both variants. The split wrapper keeps the continuous edge, with a line inside the softer half. Input remains independent. The performance pad consumes the CTA tokens at rest and retains its own capture gestures and active paint.
+
+| Situation | Recommended action | Available alternative |
+| --- | --- | --- |
+| No confirmed range | Choose Notes | Start with defaults |
+| Accepted preset, custom range, saved non-default or supplied activity | Start Practice, Start Challenge or game start | Change notes where editable |
+| Restored explicit guest range in Practice | Continue | Change notes |
+| Hot Dog | Choose Notes for all, then Start Relay after either editor commits | Per-player editor stays available |
+| Multi Player | Choose for the current unconfigured player, then Start round | Start round opens the first remaining player's picker until everyone is configured |
+| Fresh Counts | Choose rhythms | Check or advance |
+| Writing, including Rest or Connect | Check, then Check Again after a submission | Next Exercise |
+| Counts feedback | Fix next/last count while unresolved, Check Again for pending corrections, Next exercise after success | Toolbar Next Exercise stays softer |
+| Correct counts reopened without edits | Toolbar Next Exercise | Check Again |
+| Perform | Ready pad, then Try again for interruptions, unavailable grades or a musical suggestion | Advance while idle |
+| Successful performance | Next exercise in results, toolbar Next Exercise in Feedback | Try again |
+
+[Note setup](../../src/apps/tunotes/ui/setup.ts) changes emphasis on commit. A draft, cancel, input change or automatically saved default is insufficient. A validated personal snapshot already records explicit guest choice, even for the default range. Continue keeps its existing preview shortcut. It does not restore a partial drill. [Profile defaults](../../src/apps/tunotes/persistence/class-range.ts) use a device-local confirmation list for the ambiguous factory preset. Temporary range choices do not replace a profile's own default. Forget choices clears that list. Uno Says also recognizes its saved subset. Hot Dog stores confirmation with its separate relay settings. Old non-default ranges and custom rosters retain start priority.
+
+[Rhythm preferences](../../src/apps/rhythm-walk/counting-session.ts) keep an optional local confirmation flag. Reloading an automatically saved default leaves setup first. Legacy non-default generation settings count as configured. A counting-style link alone supplies no exercise. Assignments and full activity links supply material without adopting it as a local choice. Advancing once bypasses setup for this visit. [The workspace](../../src/apps/rhythm-walk/main.ts) and [feedback](../../src/apps/rhythm-walk/results.ts) use the actual panel, answer, correction guide and completed assessment. Only a graded performance with no further musical suggestion recommends advancing. Next replaces both responses. Changing panels or retrying preserves the exercise.
+
+Use the action, counting corrections, note preferences, activity sharing and rhythm preset picker browser checks. Run `node scripts/feedback-review.mjs` for the synthetic performance scenarios. Keep the zero-pixel comparison, including the changed workspace visible behind the calibration backdrop.
+
 ## B2 production actions
+
+The table records the initial rollout. [Contextual recommendations](#contextual-recommendations) supersede the fixed emphasis on setup, counting and feedback actions.
 
 Use [`actionButton(role, label, onClick)`](../../src/shared/ui/components.ts) for new actions in an opted-in entry. It delegates to the native button factory and replaces the legacy marker. Pass the role explicitly. Scope `.ui-controls` to the containing group, then attach any layout hook and update accessible state in the view. Keep existing controls on the old factory until their interactions and reference images have been reviewed.
 

@@ -3,7 +3,7 @@ import type { DoSystem } from '../domain/solfege.ts';
 import { decodeInput, encodeInput } from '../domain/input.ts';
 import { gameNotes, type RelaySettings } from '../arcade-sharing.ts';
 import { resolveSharedPreset } from '../sharing.ts';
-import { button, el, field, numberInput, segmentedOption, select } from '../../../shared/ui/components.ts';
+import { actionButton, button, el, field, recommendAction, numberInput, segmentedOption, select } from '../../../shared/ui/components.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { selectedPitches, playablePreset, defaultPreset, catalogInstrumentId, instruments, instrumentPresets, normalizePreset } from '../domain/presets.ts';
 import { MAX_PLAYERS } from '../engine/multiplayer.ts';
@@ -47,6 +47,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     pool: memoryPool(syncDraft, 'tuno:relay-pool:' + i + ':', !assigned),
   }));
   type Seat = typeof slots[number];
+  let notesChosen = !!assigned;
   const storageKey = 'tuno:hot-dog-setup';
   if (assigned) {
     mode = assigned.seats.length === 1 ? 'Quick Play' : 'Custom Play';
@@ -103,6 +104,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
           seat.input = value.input; seat.name = value.name;
         }
       });
+      notesChosen = saved.notesChosen === true || mode === 'Custom Play' || slots[0]!.preset.id !== defaultPreset.id;
     }
   } catch { /* A fresh setup also works with unavailable storage. */ }
 
@@ -215,17 +217,20 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   how.append(el('summary','','How to play'),el('p','arcade-instructions',
     'You have four beats to read your note. Hand the device to the player named on the pass screen so they can start their turn. A round ends once everyone still in has had a turn. A wrong note or a timeout knocks you out. The last player left wins!'));
 
-  const choose = el('div','relay-note-actions');
-  for (const [label, seat] of [['for all',0],['per player',1]] as const) {
-    const choice = button('',() => openEditor(seat ? selectedSeat : 0));
+  const choose = el('div','relay-note-actions ui-controls');
+  function notesAction(label: string, seat: boolean) {
+    const choice = actionButton('alternative','',() => openEditor(seat ? selectedSeat : 0));
     choice.append(el('span','','Choose Notes'),el('small','relay-note-action-scope',label));
     choice.setAttribute('aria-haspopup','dialog');
     if (seat) choice.classList.add('teacher-local-settings');
     choose.append(choice);
+    return choice;
   }
-  const go = button('Start Relay',() => {
+  const allNotes = notesAction('for all', false);
+  notesAction('per player', true);
+  const go = actionButton('cta', 'Start Relay',() => {
     if (speed !== 'Custom' || Object.values(fields).every(input => input.reportValidity())) start();
-  },true);
+  });
   let sharedInput = entry.getInputState();
   const initialInput = decodeInput(slots[0]!.input);
   let sharedSystem: DoSystem = initialInput.mode === 'solfege' ? initialInput.system : 'movable';
@@ -260,7 +265,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   function save() {
     if (assigned) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({doghouse:doghouse.checked,mode, count:count.value, speed,
+      localStorage.setItem(storageKey, JSON.stringify({notesChosen,doghouse:doghouse.checked,mode, count:count.value, speed,
         fields:Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.value])),
         slots:slots.map(({name,input,preset,instrument}) => ({name,input,preset,instrument}))}));
     } catch { /* The configuration remains in memory. */ }
@@ -278,6 +283,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     if (!draft) return;
     for (const finish of draft.finishPools) finish(apply);
     if (apply) {
+      notesChosen = true;
       slots.splice(0,slots.length,...draft.seats);
       mode = index ? 'Custom Play' : 'Quick Play';
       if (index) selectedSeat = index;
@@ -416,6 +422,8 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     rangePreview.hidden = !range;
     if (range) renderRangeEndpoints(rangePreview,range,store.data.configuration.showKeySignature);
     go.disabled = mode === 'Quick Play' && !range;
+    recommendAction(go, notesChosen && !go.disabled);
+    recommendAction(allNotes, !notesChosen || go.disabled);
     const scope = mode === 'Quick Play' ? 'Shared notes' : 'Notes per player · ' + playerName(seat,selectedSeat);
     const size = range?.pool.length ?? 0;
     const subset = size === seat.preset.pool.length ? '' : size + (size === 1 ? ' note' : ' notes');

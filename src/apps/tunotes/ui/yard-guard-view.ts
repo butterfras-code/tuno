@@ -8,7 +8,7 @@ import { captureYardRange, type YardSettings } from '../yard-sharing.ts';
 import { movableReady } from '../domain/solfege.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import { endRun } from './end-run.ts';
-import { el } from '../../../shared/ui/components.ts';
+import { actionButton, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { noteFrequency, writtenToConcert } from '../../../music/pitch.ts';
@@ -182,7 +182,6 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   picker.setupPresentation(true);
   picker.companion.append(createArcadeArtwork('yard-guard'));
   picker.rangeContext(brandNames.guard);
-  picker.rangeTrigger.textContent = 'Choose notes';
 
   if (assigned) {
     store.data.configuration.showKeySignature = assigned.range.showKeySignature;
@@ -236,10 +235,9 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   );
   entry.hint('Answer the highlighted note in order. Spend Treats on upgrades.', 'Press 1–6 for upgrades & abilities.');
 
-  const startButton = button('Start game', start);
-  startButton.classList.add('control--primary');
+  const startButton = actionButton('cta', 'Start game', start);
   const split = startInputControl(startButton, entry);
-  const setupTools = el('div', 'activity-setup-toolbar');
+  const setupTools = el('div', 'activity-setup-toolbar ui-controls');
   const capture = (): YardSettings => {
     const preset = picker.selected();
     if (!preset) throw new Error('Choose a note range first.');
@@ -249,6 +247,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       range: captureYardRange(preset, input, adaptive, !!store.data.configuration.showKeySignature)};
   };
   setupTools.append(picker.rangeTrigger, split.node);
+  picker.bindStart(startButton, !!assigned);
 
   const setupOptions = el('div', 'yard-setup-options mode-pill-selector');
   const timer = segments<YardTimerMode>('Run timer',
@@ -288,6 +287,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     adaptiveDesc.textContent = adaptive ? 'On · Expands automatically' : 'Off · Keep chosen range';
     const preset = picker.selected();
     startButton.disabled = !preset;
+    picker.present();
     if (preset) {
       currentRunPreset = preset;
       if (!game) entry.update(preset, { session, prompt: 0 }, true);
@@ -297,6 +297,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   function updateRewardPreview() {
     const preset = playablePreset(picker.selected(), entry.getInputState().mode);
     startButton.disabled = !preset;
+    picker.present();
     if (!preset) { multiplierPreview.textContent = 'Choose a note range available for this input.'; return; }
     const mult = poolMultiplier(preset.pool.length);
     multiplierPreview.textContent = `${preset.pool.length} notes · ${mult}× Treats (${Math.round(YARD_CONFIG.baseReward * mult)} per note)`;
@@ -316,7 +317,6 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     syncSetupControls();
     persistSetup(picker.selected());
   });
-  picker.onRangeChoice(() => persistSetup(picker.selected()));
 
   // --- Play screen ---
   const play = el('section', 'yard-play');
@@ -621,6 +621,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       game.setRange(playable, entry.inputFingering, entry.getInputState().mode === 'names');
       setNotice(`Range updated · ${playable.pool.length} notes · ${game.multiplier}× Treats`, 'info');
     }
+    picker.establish();
     picker.loadRange(nextPreset);
     if (pausedByRange && game.phase === 'paused') {
       pausedByRange = false;

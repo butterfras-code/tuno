@@ -643,8 +643,8 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 .level-configuration > .level-customize { grid-column: 2; grid-row: 1; padding-inline: 12px; }
 .level-configuration > #pending-level { grid-column: 1 / -1; grid-row: 2; }
 .level-configuration > .setup-actions { grid-column: -2; grid-row: 1; margin: 0; align-items: stretch; }
-.rhythm-app .level-configuration :is(.control, .exercise-next) { width: 100%; min-height: 48px; margin: 0; padding: 10px; justify-content: center; text-align: center; }
-.rhythm-app .level-configuration .rhythm-preset-trigger { color: var(--color-accent); border-color: var(--color-accent); }
+.rhythm-app .level-configuration :is(.control, .exercise-next, .rhythm-preset-trigger) { width: 100%; min-height: 48px; margin: 0; padding: 10px; justify-content: center; text-align: center; }
+.rhythm-app .level-configuration .rhythm-preset-trigger.control { color: var(--color-accent); border-color: var(--color-accent); }
 .customize-icon { display: none; width: 20px; height: 20px; }
 @media (max-width: 1100px) {
   .level-customize .customize-label { display: none; }

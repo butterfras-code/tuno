@@ -54,7 +54,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   micInstructions: string;
   perPlayer: { active: () => boolean; open: () => void };
 }) {
-  const node = el('div', 'start-split');
+  const node = el('div', 'start-split ui-controls');
   const labelSpan = el('span', 'start-split-label', startButton.textContent ?? 'Start Practice');
   const metaSpan = el('span', 'start-split-meta');
   metaSpan.setAttribute('aria-hidden', 'true');

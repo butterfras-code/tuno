@@ -4,7 +4,7 @@ import { THEMES } from '../src/shared/theme/registry.ts';
 import { chromium, firefox } from './test-browsers.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 import { hostBuild } from './test-host.mjs';
-import { notesMode } from './notes-setup-helpers.mjs';
+import { notesMode, choosePreset, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import { checkPairs } from './controls/measure.mjs';
 import { checkControlDeployment } from './controls/deployment.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
@@ -24,7 +24,9 @@ async function exercise(page, theme, touch) {
     const node = page.locator(selector + ':visible');
     await node.waitFor();
     assert(await node.evaluate((el, role) => el.matches('button.ui-control.control--' + role + ':not(.control)'), role), selector);
-    const pair = role === 'primary' ? 'accent' : active ? 'teal' : 'cta';
+    const pair = role === 'alternative' ? role : role === 'primary' ? 'accent' : active ? 'teal' : 'cta';
+    assert.equal(await node.evaluate(el => el.classList.contains('control--alternative')), role === 'alternative');
+    assert.equal(await node.evaluate(el => getComputedStyle(el).opacity), '1');
     const check = async () => {
       const pairs = await page.evaluate(checkPairs, [[selector, pair]]);
       assert(pairs.length && pairs.every(p => p.paired && p.ratio >= 4.5), JSON.stringify({ selector, pairs }));
@@ -34,9 +36,9 @@ async function exercise(page, theme, touch) {
     const style = await page.addStyleTag({ content: probe.replace('#probe', '.ui-controls:has(' + selector + ')') });
     await check();
     assert.equal(await node.evaluate(el => getComputedStyle(el).backgroundColor), {
-      accent: 'rgb(0, 76, 82)', teal: 'rgb(50, 51, 116)', cta: 'rgb(69, 17, 120)',
+      alternative: 'rgb(255, 221, 251)', accent: 'rgb(0, 76, 82)', teal: 'rgb(50, 51, 116)', cta: 'rgb(69, 17, 120)',
     }[pair]);
-    if (pair === 'cta') {
+    if (pair === 'cta' || pair === 'alternative') {
       const [line, shadow] = await node.evaluate(el => {
         const split = el.closest('.start-split');
         return [getComputedStyle(el).borderTopColor, getComputedStyle(split ?? el).boxShadow];
@@ -88,7 +90,13 @@ async function exercise(page, theme, touch) {
     assert.equal(await play.getAttribute('aria-pressed'), 'false');
   }
   await open('notes');
-  const start = await inspect('.start-split-main', 'cta');
+  const choose = await inspect('#activity-notes-tab', 'cta');
+  await activate(choose);
+  await page.locator('.range-picker-dialog[open]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.range-picker-dialog[open]').waitFor({state:'hidden'});
+  await inspect('#activity-notes-tab', 'cta');
+  const start = await inspect('.start-split-main', 'alternative');
   const toggle = page.locator('.start-split-toggle:visible');
   const a = await start.boundingBox(), b = await toggle.boundingBox();
   assert(Math.abs(a.x + a.width - b.x) < .01);
@@ -105,22 +113,35 @@ async function exercise(page, theme, touch) {
   await activate(start);
   await inspect('.preview-start', 'cta');
   await page.locator('.preview-back').click();
+  await choosePreset(page, 'treble-lines-and-spaces');
+  assert.equal(await (await inspect('#activity-notes-tab', 'alternative')).innerText(), 'Change notes');
+  assert.equal(await (await inspect('.start-split-main', 'cta')).innerText(), 'Start Practice');
+  await page.reload();
+  assert.equal(await (await inspect('.start-split-main', 'cta')).innerText(), 'Continue');
   await notesMode(page, 'Challenge');
   await inspect('.start-split-main', 'cta');
   await notesMode(page, 'Multi Player');
+  await inspect('#multiplayer-notes-tab', 'cta');
+  await inspect('.multiplayer-start', 'alternative');
+  await configureMultiplayerNotes(page);
   await inspect('.multiplayer-start', 'cta');
 
   await open('rhythm');
-  const next = await inspect('.exercise-next', 'cta');
+  await inspect('.rhythm-preset-trigger', 'cta');
+  await inspect('.count-check', 'alternative');
+  await page.reload();
+  await inspect('.rhythm-preset-trigger', 'cta');
+  const next = await inspect('.exercise-next', 'alternative');
   await activate(next);
   await page.getByRole('button', { name: 'Feedback', exact: true }).click();
-  const feedback = await inspect('.feedback-action', 'primary');
+  const feedback = await inspect('.feedback-action', 'cta');
   await activate(feedback);
-  await page.getByRole('button', { name: /Fix .*count/ }).click();
+  await activate(await inspect('.feedback-action', 'cta'));
   const again = await inspect('.count-check', 'cta');
   assert.equal(await again.innerText(), 'Check Again');
   await activate(again);
   await page.getByRole('button', { name: /Fix .*count/ }).waitFor();
+  await inspect('.exercise-next', 'alternative');
   await activate(next);
   assert.equal(await (await inspect('.count-check', 'cta')).innerText(), 'Check');
 }
