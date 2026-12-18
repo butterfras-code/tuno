@@ -23,7 +23,7 @@ async function seat(delay=false){
  },delay);
  const page=await context.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));return page;
 }
-const confirm=p=>p.locator('dialog.class-confirm[open] .control--primary').click();
+const confirm=p=>p.locator('dialog.class-confirm[open] [data-confirm]').click();
 async function shot(p,name){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${output}/${name}.png`,fullPage:true});}
 async function layouts(p,name){
  for(const profile of viewportProfiles){

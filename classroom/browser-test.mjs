@@ -87,7 +87,7 @@ try {
   await codeField.press('Enter');
   assert(await dialog.isVisible() && await codeField.evaluate(input => !input.validity.valid));
   await codeField.press('Escape');
-  assert(await btn(joining, 'Class').evaluate(button => button === document.activeElement));
+  await wait(joining, () => document.activeElement?.matches('.shell-class'));
   await btn(joining, 'Class').press('Enter');
   await openJoin.press('Enter');
   for (const profile of viewportProfiles) {
@@ -129,8 +129,8 @@ try {
     await p.keyboard.press(value);
   }
   async function submit(p) {
-    await btn(p, 'Submit').click();
-    await p.getByText('Submission received.', { exact: true }).waitFor();
+    await p.getByRole('button', { name: /^(Submit|Send changes)$/ }).click();
+    await p.getByText('Received by teacher', { exact: true }).waitFor();
   }
   const seat = host.getByRole('button',{name:names[0]+' · Ready'});
   const originalSeat = await seat.elementHandle();
@@ -223,7 +223,8 @@ try {
   const late = await page();
   await late.goto(join);
   await wait(late, () => window.roomView?.open === false);
-  assert(await btn(late, 'Submit').isDisabled());
+  await late.getByText('Submissions closed · No answer received').waitFor();
+  assert(await btn(late, 'Submit').isHidden());
   const sameSeat = await a.context().newPage();
   await sameSeat.goto(join);
   await sameSeat.locator('.class-student-bar').filter({ hasText: names[0] }).waitFor();
@@ -235,6 +236,7 @@ try {
   await host.reload();
   await wait(host, () => window.roomView?.roster.length === 4);
   await btn(host, 'Start next round').click();
+  await btn(host.getByRole('dialog'), 'Start next round').click();
   for (const p of [host, ...students, projector])
     await wait(p, (id) => roomView.round !== id && roomView.open, first.round);
   assert.equal((await view(projector)).projected.kind, 'rhythm');
@@ -252,7 +254,7 @@ try {
   await enter(c, '2');
   await c.evaluate(() => { window.previousSocket = window.roomSocket; window.roomSocket.close(); });
   await wait(c, () => roomSocket !== window.previousSocket && roomSocket.readyState === WebSocket.OPEN);
-  await c.getByText('Unsent edits. These changes have not been accepted.', { exact: true }).waitFor();
+  await c.getByText('Changes not sent', { exact: true }).waitFor();
   await submit(c);
   await reject(c, { action: 'submit', revision: 0, answer: (await view(c)).accepted });
   await btn(host,names[2] + ' · × Incorrect').click();
@@ -276,6 +278,7 @@ try {
   await btn(host,'Reveal expected counts').click();
   await projector.locator('.count-slot').filter({hasText:/^te$/}).first().waitFor();
   await btn(host,'Start next round').click();
+  await btn(host.getByRole('dialog'), 'Start next round').click();
   await wait(a,id => roomView.round !== id && roomView.open,second.round);
   assert.equal((await view(a)).deadline,null);
   await host.locator('summary').filter({hasText:'Room '+code}).click();

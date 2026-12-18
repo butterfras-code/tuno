@@ -74,7 +74,7 @@ try {
   assert.equal(await teacher.evaluate(() => view.roster.length),1);
   const other = await student.context().newPage();
   await other.goto(join);
-  await other.getByText('Submission received.',{exact:true}).waitFor();
+  await other.getByText('Received by teacher',{exact:true}).waitFor();
   await leave(student);
   await other.waitForURL(base+'/');
   await teacher.waitForFunction(() => view.roster.length === 0);

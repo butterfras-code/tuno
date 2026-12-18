@@ -78,6 +78,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
   main.dataset.role = role;
   const studentActions = el('div', 'class-student-actions');
   if (role === 'student') {
+    notice.setAttribute('aria-atomic', 'true');
     studentActions.append(controls, notice);
     panel.append(studentActions);
     identity.classList.add('class-student-identity');
@@ -86,8 +87,17 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
   if (role !== 'student') panel.insertBefore(notice, scoreArea);
   let state: RoundView | undefined, connected = false;
   let score: ReturnType<typeof classroomScore> | undefined,
-    signature = '',
-    sending = false;
+    signature = '';
+  let pending: string | undefined;
+  let timeout: number | undefined;
+  let unconfirmed = false;
+  let previousDraft = false;
+  const fingerprint = (answer?: CountingAnswer | null) => JSON.stringify(canonical(answer ?? null));
+  function settle(failed = false) {
+    clearTimeout(timeout);
+    pending = undefined;
+    unconfirmed = failed;
+  }
   const draftKey = key + 'draft';
   const cursorKey = key + 'cursor';
   if (role === 'student') scoreArea.addEventListener('focusin', (event) => {
@@ -113,32 +123,55 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
   }
   const timer = setInterval(tick, 250);
   function receipt() {
-    if (!connected) return;
-    const changed =
-      draft() && JSON.stringify(canonical(score?.answer())) !== JSON.stringify(canonical(state?.accepted ?? null));
-    notice.textContent = sending
-      ? 'Submitting…'
-      : changed
-        ? 'Unsent edits. These changes have not been accepted.'
-        : state?.accepted
-          ? 'Submission received.'
-          : 'No submission received yet.';
+    if (!state || !score) return;
+    const current = fingerprint(score.answer());
+    const received = current === fingerprint(state.accepted);
+    let tone = 'ready', label = 'Submit', message = 'Ready to submit';
+    if (!connected) {
+      tone = 'retry';
+      message = 'Offline · Draft kept here. Reconnecting to check receipt…';
+    } else if (!state.open) {
+      tone = 'closed';
+      message = received ? 'Submissions closed · Teacher received this answer'
+        : state.accepted ? 'Submissions closed · Teacher received an earlier answer only'
+        : 'Submissions closed · No answer received';
+    } else if (pending) {
+      tone = 'sending';
+      label = 'Sending…';
+      message = current === pending ? 'Waiting for confirmation' : 'Sending earlier answer · New edits not sent';
+    } else if (unconfirmed) {
+      tone = 'retry';
+      label = 'Retry';
+      message = 'Receipt unconfirmed · Your work is here';
+    } else if (received) {
+      tone = 'received';
+      label = 'Sent';
+      message = 'Received by teacher';
+    } else if (state.accepted) {
+      tone = 'edited';
+      label = 'Send changes';
+      message = 'Changes not sent';
+    } else if (previousDraft) {
+      message = 'New round · Previous draft no longer available';
+    }
+    // Keep keyboard focus and Left Arrow available while suppressing repeat sends.
+    controls.hidden = !state.open;
+    submit.setAttribute('aria-disabled', String(!connected || !state.open || !!pending || tone === 'received'));
+    submit.classList.toggle('control--primary', tone !== 'received' && !pending);
+    if (submit.textContent !== label) submit.textContent = label;
+    studentActions.dataset.receipt = tone;
+    if (notice.textContent !== message) notice.textContent = message;
   }
-  const submit = button(
-    'Submit',
-    () => {
-      if (!connected) {
-        receipt();
-        return;
-      }
-      sessionStorage.setItem(draftKey, JSON.stringify({ round: state!.round, answer: score!.answer() }));
-      sending = true;
-      submit.disabled = true;
-      receipt();
-      send('submit', { answer: score!.answer(), revision: state!.revision });
-    },
-    true,
-  );
+  const submit = button('Submit', () => {
+    if (!state?.open || !score || !connected || submit.getAttribute('aria-disabled') === 'true') return;
+    const answer = score.answer();
+    sessionStorage.setItem(draftKey, JSON.stringify({ round: state.round, answer }));
+    previousDraft = false;
+    pending = fingerprint(answer);
+    if (!connection.send('submit', { answer, revision: state.revision })) settle(true);
+    else timeout = window.setTimeout(() => { settle(true); receipt(); }, 10000);
+    receipt();
+  });
   bindCountingAction(submit, () => score?.refocus());
   const prepared = el('section', 'class-prepared');
   const preparedScore = el('div');
@@ -159,11 +192,14 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
   }
   async function launchNext() {
     const round = state!.round;
-    if (state!.open && !await confirmClassAction('Start next round?', 'This clears the current responses and sends everyone the new rhythm.', 'Start next round')) return;
+    if ((state!.open || state!.roster?.some(seat => seat.submitted)) &&
+      !await confirmClassAction('Start next round?',
+        'Everyone gets the new rhythm. This clears all responses and previews from this round. Unsent edits cannot be submitted later.',
+        'Start next round', 'transition')) return;
     send('next', { round, exercise: staged ?? generateNext(), closeCurrent: true });
   }
   prepared.hidden = true;
-  prepared.append(el('h2', '', 'Next rhythm · Private preview'), preparedScore, button('Start with class', launchNext, true));
+  prepared.append(el('h2', '', 'Next rhythm · Private preview'), preparedScore, row(button('Start with class', launchNext, true), el('span', 'class-action-note', 'Starts a new round and clears current responses.')));
   let teacher: ReturnType<typeof teacherScreen> | undefined;
   function render(s: RoundView) {
     const previous = state;
@@ -175,21 +211,17 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
     if (role !== 'student') identity.textContent = 'Room ' + code;
     else if (s.classMode) identity.hidden = true;
     else if (!previous) identity.replaceChildren(s.name!, leaveClassButton(() => connection.send('leaveClass')));
-    let lost = false;
-    if (role === 'student' && draft() && draft()!.round !== s.round) {
-      lost =
-        !previous ||
-        JSON.stringify(canonical(previous.accepted ?? null)) !== JSON.stringify(canonical(draft()!.answer));
-      sessionStorage.removeItem(draftKey);
-    }
-    const currentDraft = role === 'student' ? draft() : null;
     const revisionChanged = previous && s.round === previous.round && s.revision !== previous.revision;
-    if (
-      revisionChanged &&
-      currentDraft &&
-      JSON.stringify(canonical(currentDraft.answer)) === JSON.stringify(canonical(previous.accepted))
-    ) {
-      sessionStorage.removeItem(draftKey);
+    if (role === 'student') {
+      // Timer and pause broadcasts carry the old revision while a send is outstanding.
+      if (previous?.round !== s.round || !s.open || revisionChanged) settle();
+      const local = draft();
+      // A draft matching the *previous* answer may be a new edit made during the send.
+      if (previous?.round !== s.round) previousDraft = !!local && local.round !== s.round;
+      if (local && (local.round !== s.round ||
+        ((!previous || revisionChanged) && fingerprint(local.answer) === fingerprint(s.accepted)))) {
+        sessionStorage.removeItem(draftKey);
+      }
     }
     const view = role === 'teacher' ? s.preview : s.projected;
     const nextSignature = role === 'teacher' ? s.round : JSON.stringify([s.round, s.open, view]);
@@ -208,6 +240,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
         role === 'student' && s.open,
         role === 'projector' && !answer,
         (value) => {
+          previousDraft = false;
           reportStudentStatus('working', s.round);
           sessionStorage.setItem(draftKey, JSON.stringify({ round: s.round, answer: value }));
           receipt();
@@ -264,13 +297,11 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
     if (s.classMode && role === 'student') home.hidden = true;
     if (role === 'student') {
       if (!controls.contains(submit)) controls.replaceChildren(submit);
-      submit.disabled = !s.open || sending;
       if (previous?.open !== s.open) {
         submit.nextElementSibling?.remove();
         if (s.open) controls.append(button('Erase', () => score?.erase()));
       }
       receipt();
-      if (lost) notice.textContent = 'New round. Receipt of the previous draft could not be confirmed.';
       return;
     }
     const joinLink = el('a','',location.host + (s.classMode ? '/join' : location.pathname));
@@ -280,7 +311,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
     notice.textContent = s.projected?.kind === 'expected' ? 'Expected counts' : '';
   }
   function finish() {
-
+    settle();
     teacher?.primary.remove();
     teacher?.header.replaceWith(title);
     clearInterval(timer);
@@ -298,18 +329,21 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
   }
   const unsubscribe = connection.subscribe((event) => {
     if (event.kind === 'ended') { finish(); return; }
-    sending = false;
+
     if (event.kind === 'state') {
       if (!isRhythmRound(event.state)) return;
+      if (!connected && event.state.accepted && fingerprint(score?.answer()) === fingerprint(event.state.accepted)) settle();
       connected = true;
       controls.inert = false;
       render(event.state);
     } else {
       connected = connection.connected;
       controls.inert = !connected;
-      submit.disabled = !state?.open;
-      notice.textContent = event.message;
+      if (role === 'student' && state) {
+        if (pending) settle(true);
+        receipt();
+      } else notice.textContent = event.message;
     }
   });
-  return () => { unsubscribe(); teacher?.primary.remove(); clearInterval(timer); stagedScore?.destroy(); score?.destroy(); main.remove(); };
+  return () => { settle(); unsubscribe(); teacher?.primary.remove(); clearInterval(timer); stagedScore?.destroy(); score?.destroy(); main.remove(); };
 }

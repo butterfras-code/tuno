@@ -6,7 +6,7 @@ import { viewportProfiles } from '../scripts/viewport-profiles.mjs';
 const origin = process.env.CLASSROOM_URL ?? 'http://localhost:8787';
 const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch();
 const button = (page, name) => page.getByRole('button', { name, exact: true });
-const confirm = page => page.locator('dialog.class-confirm[open] .control--primary').click();
+const confirm = page => page.locator('dialog.class-confirm[open] [data-confirm]').click();
 async function appearance(page, theme) {
   await page.locator('.suite-footer .theme-toggle').click();
   await page.locator(`[data-choice="${theme}"]`).click();
@@ -48,7 +48,7 @@ try {
   await capture(student, 'student-rhythm');
   await capture(teacher, 'teacher-rhythm');
   await button(student, 'Submit').click();
-  await student.getByText('Submission received.', { exact: true }).waitFor();
+  await student.getByText('Received by teacher', { exact: true }).waitFor();
   await button(teacher, 'Close submissions').click();
   await button(teacher, 'Start next round').waitFor();
   await teacher.locator('.shell-bar a[href="/arcade/"]').click();
