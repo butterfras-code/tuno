@@ -1,5 +1,5 @@
 {
-  "packetSha256": "da06f0aa730dcc0b32e7bde7388d064fb4ad2e9498cc377a5a3c1a2efb61e1d6",
+  "packetSha256": "23fbb7dc70a2d1b504c28a62a7d7837e1d7c9c77136aa0cd0995a978f16bf3ad",
   "packet": "tUno-All-Coloring-Pages.pdf",
   "previewSize": [
     1700,
@@ -142,6 +142,33 @@
       "thumbnail": "thumbnails/a-real-page-turner.webp",
       "pdfBytes": 1414111,
       "sha256": "c161540b10699bf6b1a5d6af86feb7b4ac04281a77cd24bd37109467764d3ce1"
+    },
+    {
+      "id": "stage-fright",
+      "order": 6,
+      "title": "Stage Fright",
+      "collection": "Classic",
+      "characters": [
+        "Trooper",
+        "Uno"
+      ],
+      "tags": [
+        "Stage",
+        "Performance",
+        "Nerves",
+        "Encouragement"
+      ],
+      "season": "Year-round",
+      "detail": "Simple",
+      "alt": "Backstage by a director’s chair and a board announcing tonight’s program, Uno rests a paw on a trembling Trooper’s shoulder and says, “You’ve got this, fur real.”",
+      "paper": "US Letter",
+      "orientation": "portrait",
+      "pages": 1,
+      "pdf": "pdf/stage-fright.pdf",
+      "preview": "previews/stage-fright.webp",
+      "thumbnail": "thumbnails/stage-fright.webp",
+      "pdfBytes": 333626,
+      "sha256": "ece414ff94408fa532139e69769d2d828ee33f3fb5caba7f1f30036249ce5324"
     }
   ]
 }

@@ -153,7 +153,7 @@ The maintainer specified the six scenes, the individual dogs' features, correcte
 
 The black contours were traced from those purpose-made illustrations with Potrace. Codex added editable SVG details for the snare score, valve tubing and harness and set the page furniture using the approved Letter layout and Nunito. The [previous collection](https://github.com/butterfras-code/tuno/tree/bf35a8af12cf3b5d229db456a9ce2436c1fc282e/src/official/resources) remains in Git history. The instrument designs are simplified illustrations and have not had independent musician or classroom review. Existing project and font terms continue to apply. Separate rights in AI-assisted revisions remain unverified.
 
-### Current five-page collection
+### Current six-page collection
 
 The maintainer supplied and approved `tUno-Revised-Coloring-Pages-v2.pdf` for the first two sheets, *Internalizing the Pulse* and *The Choir Sounds Better With All the Parts*. These PDF pages supersede the earlier SVG versions described below. Codex split the file and rebuilt the packet and previews with Poppler and Pillow. The revisions’ underlying sources, AI involvement, third-party references and separate permissions remain unverified. The existing project grant applies.
 
@@ -176,6 +176,10 @@ The maintainer supplied Dynamic-Differences-v2.pdf as the [finished page](../../
 #### A Real Page-Turner
 
 The maintainer supplied [A Real Page-Turner](../../src/official/resources/coloring/pdf/a-real-page-turner.pdf) as a finished PDF. Codex kept the original file unchanged, used the printed title for the gallery, rendered previews with Poppler and Pillow and added the page to the packet. The artwork’s origins, third-party references, AI involvement and separate reuse rights remain unverified. The existing project grant applies.
+
+#### Stage Fright
+
+The maintainer supplied `Stage-Fright-Wings.pdf` as the finished [Stage Fright page](../../src/official/resources/coloring/pdf/stage-fright.pdf). Codex replaced the rolling case with a director’s chair, added straight curtain ropes, a callboard, brick details and a floor line using OpenAI image generation and PDF drawing tools at the maintainer’s request, retained the original page outside the backstage edit, wrote the gallery description, rendered the preview and thumbnail with Poppler and Pillow, and appended the page to the packet with pdfunite. The artwork’s underlying sources, AI involvement and separate reuse rights remain unverified. The existing project grant applies.
 
 ## Worksheet prototype (#177)
 
