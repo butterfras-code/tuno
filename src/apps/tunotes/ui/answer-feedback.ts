@@ -43,48 +43,67 @@ export function answerFeedback() {
   let anchor: DOMMatrix | undefined;
   // Keep the activation's coordinates relative to the panel, even when the next
   // prompt has a different viewBox or the controls change the staff's height.
+  const printedMarks = (svg: SVGSVGElement) =>
+    [...svg.querySelectorAll<SVGGraphicsElement>(':scope > :not(.answer-feedback-layer)')];
   const restorePosition = () => {
     const matrix = staff?.getScreenCTM();
     const frame = staff?.parentElement?.getBoundingClientRect();
-    if (!matrix || !frame || !anchor) return;
+    if (!staff || !matrix || !frame || !anchor) return;
     const current = new DOMMatrix([matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f]);
     const fixed = current.inverse().multiply(new DOMMatrix().translate(frame.left, frame.top)).multiply(anchor);
     layer.setAttribute('transform', `matrix(${fixed.a} ${fixed.b} ${fixed.c} ${fixed.d} ${fixed.e} ${fixed.f})`);
+    // A new ledger note can occupy the old praise position. Keep the
+    // original anchor only while it is safe on the replacement staff.
+    const box = text.getBoundingClientRect();
+    const overlaps = printedMarks(staff).some(mark => {
+      const b = mark.getBoundingClientRect();
+      return box.left < b.right+2 && box.right > b.left-2 && box.top < b.bottom+2 && box.bottom > b.top-2;
+    });
+    if (overlaps) {
+      anchor = undefined;
+      layer.removeAttribute('transform');
+      place(staff);
+    }
   };
   const resize = new ResizeObserver(restorePosition);
   let previousPhrase = '';
-  let variation = { x: 0, y: 0, angle: 0 };
+  let variation = { x: 0, angle: 0 };
   const place = (staff: SVGSVGElement) => {
     const chart = staff.classList.contains('practice-staff');
-    const x = staff.viewBox.baseVal.width / 2 + (chart ? 0 : variation.x);
-    const angle = chart ? 0 : variation.angle;
-    text.setAttribute('x', String(x));
-    text.setAttribute('y', '0');
-    text.setAttribute('transform', `rotate(${angle} ${x} 0)`);
     if (!text.textContent) return;
-    const notes = [...staff.querySelectorAll<SVGGraphicsElement>('.notehead, .note-accidental, .ledger')].map(boundsOf);
-    const top = Math.min(...notes.map(note => note.top));
-    const bottom = Math.max(...notes.map(note => note.bottom));
     const view = staff.viewBox.baseVal;
-    const first = view.y + 6, last = view.y + view.height - 6;
-    const belowStart = Math.max(first, bottom + 10), aboveEnd = Math.min(last, top - 10);
-    const below = !chart && last - belowStart >= aboveEnd - first;
-    const bandTop = below ? belowStart : first, bandBottom = chart ? view.y + 41 : below ? last : aboveEnd;
     const lines = [...text.querySelectorAll('tspan')];
-    // Fit longer announcements inside the available band without covering notation.
-    let size = 28, bounds;
-    do {
-      text.style.fontSize = `${size}px`;
+    const angle = chart || text.dataset.correct === 'false' ? 0 : variation.angle;
+    const center = view.width / 2;
+    const marks = printedMarks(staff).map(boundsOf);
+    // Try the center first, then the space to the right of the clef. Measure
+    // the actual glyphs, including stems, key signatures and read-ahead.
+    for (let size = 30; size >= 10; size--) {
+      text.style.fontSize = size + 'px';
       lines.forEach((line, index) => {
-        line.setAttribute('x', String(x));
         line.setAttribute('dy', String(index === 0 ? -(lines.length - 1) * size * 0.6 : size * 1.2));
       });
-      bounds = boundsOf(text);
-      size--;
-    } while (size >= 10 && (bounds.bottom - bounds.top > bandBottom - bandTop || bounds.left < 8 || bounds.right > view.width - 8));
-    const y = Math.max(bandTop - bounds.top, Math.min((below ? 170 : 30) + variation.y, bandBottom - bounds.bottom));
-    text.setAttribute('y', String(y));
-    text.setAttribute('transform', `rotate(${angle} ${x} ${y})`);
+      for (const x of chart ? [center] : [center + variation.x, center + 48]) {
+        text.setAttribute('x', String(x));
+        lines.forEach(line => line.setAttribute('x', String(x)));
+        text.setAttribute('y', '0');
+        text.setAttribute('transform', `rotate(${angle} ${x} 0)`);
+        const bounds = boundsOf(text);
+        if (bounds.left < 6 || bounds.right > view.width - 6) continue;
+        const across = chart ? marks : marks.filter(m => m.left < bounds.right + 6 && m.right > bounds.left - 6);
+        const first = view.y + 4, last = view.y + view.height - 4;
+        const above = Math.min(60, ...across.map(m => m.top)) - 6;
+        const below = Math.max(140, ...across.map(m => m.bottom)) + 6;
+        const useTop = chart || above - first >= last - below;
+        const start = useTop ? first : below;
+        const end = useTop ? above : last;
+        if (bounds.bottom - bounds.top > end - start && size > 10) continue;
+        const y = (start + end - bounds.top - bounds.bottom) / 2;
+        text.setAttribute('y', String(y));
+        text.setAttribute('transform', `rotate(${angle} ${x} ${y})`);
+        return;
+      }
+    }
   };
   const clear = () => {
     animation?.cancel(); animation = undefined;
@@ -112,7 +131,7 @@ export function answerFeedback() {
     text.dataset.correct = String(correct);
     node.textContent = message;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    variation = { x: (Math.random() - 0.5) * 16, y: (Math.random() - 0.5) * 10, angle: reduced ? 0 : (Math.random() - 0.5) * 8 };
+    variation = { x: correct && !reduced ? (Math.random() - 0.5) * 16 : 0, angle: reduced || !correct ? 0 : (Math.random() - 0.5) * 8 };
     if (staff) {
       place(staff);
     }
@@ -120,15 +139,15 @@ export function answerFeedback() {
       text.style.opacity = '1';
       return;
     }
-    if (staff && !staff.classList.contains('practice-staff')) {
+    if (correct && staff && !staff.classList.contains('practice-staff')) {
       const matrix = staff.getScreenCTM(), frame = staff.parentElement!.getBoundingClientRect();
       if (matrix) anchor = new DOMMatrix().translate(-frame.left, -frame.top).multiply(matrix);
       resize.observe(staff);
     }
+    // Corrections stay at full ink strength until replaced or expired.
     animation = text.animate([
-      { opacity: reduced ? 0.65 : 0, offset: 0 },
-      { opacity: 0.65, offset: 0.12 },
-      { opacity: 0.65, offset: reduced ? 0.99 : 0.7 },
+      { opacity: 1, offset: 0 },
+      { opacity: 1, offset: correct && !reduced ? 0.88 : 1 },
       { opacity: 0, offset: 1 },
     ], { duration, fill: 'forwards' });
   };
@@ -139,7 +158,7 @@ export function answerFeedback() {
       staff = next;
       if (root.parentNode !== staff) {
         staff.append(root);
-        if (anchor) { restorePosition(); resize.disconnect(); resize.observe(staff); }
+        if (anchor) { resize.disconnect(); restorePosition(); if (anchor) resize.observe(staff); }
         else place(staff);
       }
     },

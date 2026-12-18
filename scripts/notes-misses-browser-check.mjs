@@ -28,7 +28,7 @@ try {
   const before = await pitch();
   await answer(true);
   assert.match(await stats(),/5 correct \/ 6 attempts.*Streak 0 \(best 5\)/);
-  assert.match(await page.locator('.answer-feedback-announcement').textContent(),/That note is/);
+  assert.match(await page.locator('.answer-feedback-announcement').textContent(),/That was/);
   await page.waitForTimeout(850); assert.notEqual(await pitch(),before);
   // Keyboard and assistive clicks ignore out-of-pool guesses.
   await page.keyboard.down('ArrowDown'); await page.keyboard.press('d'); await page.keyboard.up('ArrowDown');

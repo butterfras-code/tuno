@@ -58,7 +58,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 @keyframes answer-added { from { box-shadow: 0 0 0 5px var(--color-teal); } to { box-shadow: 0 0 0 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .answer-added { animation: none; } }
 .feedback { min-height: 3em; }
-.answer-feedback { opacity: 0; pointer-events: none; fill: var(--music-correct); stroke: none; font: 700 28px/1.2 var(--font-heading); }
+.answer-feedback { opacity: 0; pointer-events: none; fill: var(--music-correct); stroke: none; font: 800 28px/1.2 var(--font-heading); }
 .answer-feedback[data-correct='false'] { fill: var(--music-incorrect); }
 .answer-feedback-announcement { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pace-option { display: flex; gap: 10px; align-items: center; min-height: 48px; }
@@ -838,11 +838,10 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 #home .play-stage--short .answer-key-hints { display: none; }
 #home .play-stage--short .practice-play > .control-row { grid-column: 1 / -1; grid-row: 4; }
 /* A wrapped score changes the staff row's center. Keep the keys centered in
-   their own column, with pause feedback in the space vacated by the staff. */
+   their own column. */
 #home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom) .practice-play:has(> .note-entry[data-input-method='names']) {
   & > .note-entry { grid-row: 1 / -1; }
   & > .control-row { grid-column: 1; }
-  & > .staff-panel[hidden] + .feedback { grid-area: 3 / 1; align-self: center; }
 }
 #home .play-stage--short .challenge-scene { grid-column: 1; grid-row: 1 / 4; min-height: 0; }
 #home .play-stage--short .challenge-scene:is([data-phase='ready'],[data-phase='countdown'],[data-phase='paused']) .challenge-dog { top: 70px; width: 75px; }
@@ -1134,6 +1133,9 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   .practice-result-metrics :is(strong,dd) { font-size: 24px; }
   .practice-result-metrics :is(span,dt) { font-size: 12px; }
   .session-results :is(#recommendation,.result-message) { font-size: 14px; margin-bottom: 12px; }
+  .session-results > .no-attempts { margin-block: auto 12px; }
+  .session-results > .no-attempts ~ .result-controls { margin-top: 0; }
+  .session-results > .no-attempts ~ .practice-result-details { margin-bottom: auto; }
   .session-results .result-controls { margin-top: auto; grid-template-columns: repeat(2,minmax(0,1fr)); }
   .session-results .practice-result-details { position: relative; margin-top: 4px; font-size: 13px; }
   .practice-result-details summary { min-height: 44px; padding: 12px 0; }
@@ -1973,3 +1975,33 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   #home .play-stage--bottom.challenge-active { padding-block: 2px; }
   #home .play-stage--bottom.challenge-active .input-workspace { padding-block: 0; }
 }
+
+/* Keep the pause action on the reading surface, clear of the instrument dock. */
+.notes-pause {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.notes-pause .pause-label { margin: 0; font: 800 clamp(26px, 4vw, 40px)/1.1 var(--font-heading); }
+.notes-pause .ui-control { min-width: 132px; min-height: 48px; font-size: 18px; }
+.multiplayer-intro .notes-pause { padding-block: 8px; }
+.practice-play > .notes-pause {
+  flex: 1;
+  min-height: 72px;
+  border-radius: 18px;
+  background: var(--music-paper);
+  color: var(--music-ink);
+  box-shadow: inset 0 0 0 1px var(--music-paper-edge), var(--music-paper-shadow);
+}
+.music-stand .practice-play > .notes-pause { grid-area: paper; }
+.play-stage--short .practice-play > .notes-pause { grid-area: 3 / 1; }
+@media (max-height: 700px) {
+  .notes-pause { flex-direction: row; gap: 16px; }
+  .notes-pause .pause-label { font-size: 26px; }
+}
+
+.result-empty { font: 800 clamp(20px, 4vw, 34px)/1.15 var(--font-heading); }
+.multiplayer-result-row .result-empty { font-size: 20px; }
+:is(.no-attempts,.not-played) .result-treats { display: none; }

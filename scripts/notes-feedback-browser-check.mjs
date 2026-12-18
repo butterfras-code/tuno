@@ -56,8 +56,8 @@ try {
     const first = await placement();
     assert.equal(first.overlaps, false, 'Feedback clears the note, accidental and ledger lines');
     assert.equal(first.contained, true, 'Feedback fits inside the staff viewport');
-    assert.ok(Math.abs(first.x - first.center) <= 8, 'Feedback stays near the horizontal center');
-    assert.ok(first.opacity <= 0.65, 'Feedback is translucent');
+    assert.ok(Math.abs(first.x - first.center) <= 8 || first.x === first.center + 48, 'Feedback stays centered or beside the clef');
+    assert.ok(first.opacity === 1, 'Settled feedback is opaque');
     await mkdir('dist/validation', { recursive: true });
     await reviewScreenshot(page, { path: `dist/validation/notes-feedback-${name}-${width}-${pace}-${pitch.replace('#', 'sharp')}.png` });
     await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.answer-feedback')).opacity) === 0);
@@ -69,7 +69,7 @@ try {
     assert.notEqual(await page.locator('.answer-feedback').textContent(), firstPhrase, 'Positive phrases do not repeat consecutively');
     const second = await placement();
     assert.equal(second.overlaps, false);
-    assert.notEqual(second.x, first.x, 'Placement varies on each answer');
+    if (reducedMotion !== 'reduce' && second.x !== second.center + 48) assert.notEqual(second.x, first.x, 'Placement varies on each answer');
     if (reducedMotion !== 'reduce') assert.notEqual(second.angle, first.angle, 'Angle varies on each answer');
     else assert.equal(second.angle, 0, 'Reduced motion keeps the text level');
     assert.match(await page.locator('#practice-counts').textContent(), /2 correct \/ 2 attempts/);
@@ -96,7 +96,7 @@ try {
     assert.deepEqual(errors, []);
     await context.close();
   }
-  // A visible message must not follow the next pitch or its new staff scale.
+  // Keep the anchor through a pitch change unless a new mark needs that space.
   {
     const data = emptySnapshot();
     const preset = { id: 'moving-staff', name: 'Moving staff fixture', clef: 'treble', range: ['C4', 'C6'], content: 'lines-and-spaces', key: keySignature('C'), accidentals: 'key-only', exactRange: true };
@@ -124,7 +124,14 @@ try {
       await page.waitForFunction(previous => document.querySelector('.staff .notehead').getAttribute('transform') !== previous, transform);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       viewBoxes.add(await page.locator('.staff').getAttribute('viewBox'));
-      assertFixed(before, await bounds());
+      const settled = await bounds();
+      const clear = box => page.locator('.practice-play .staff').evaluate((svg,b) =>
+        [...svg.children].filter(n => !n.classList.contains('answer-feedback-layer')).every(n => {
+          const m = n.getBoundingClientRect();
+          return b.x+b.width+2 <= m.left || b.x-2 >= m.right || b.y+b.height+2 <= m.top || b.y-2 >= m.bottom;
+        }), box);
+      if (await clear(before)) assertFixed(before,settled);
+      assert.ok(await clear(settled), 'Praise clears the new notation, including ledger notes');
       const overlay = await page.locator('.answer-feedback').evaluate(text => {
         const root = text.closest('.answer-feedback-layer');
         return {
@@ -135,14 +142,14 @@ try {
       });
       assert.deepEqual(overlay, { topmost: true, masked: false, stroke: 'none' }, 'Changing notes cannot cut rectangular holes in feedback or paint a background outline');
       await page.waitForFunction(() => { const opacity = Number(getComputedStyle(document.querySelector('.answer-feedback')).opacity); return opacity > 0 && opacity < 0.4; });
-      assertFixed(before, await bounds());
+      assertFixed(settled, await bounds());
       await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.answer-feedback')).opacity) === 0);
     }
     assert.ok(viewBoxes.size > 1, 'Regression covers changing staff viewBoxes');
     assert.deepEqual(errors, []);
     await context.close();
   }
-  console.log(`${name}: translucent feedback varies its placement, clears notation and fades for one second across pacing modes, repeats, preserves layout, supports reduced motion and clears on pause.`);
+  console.log(`${name}: feedback stays clear of notation and expires after one second across pacing modes, repeats, preserves layout, supports reduced motion and clears on pause.`);
 } catch (error) {
   await captureFailure(browser, error);
   throw error;

@@ -7,8 +7,9 @@ import { activityClickSettings } from '../../../shared/audio/click-preferences.t
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { captureRange, resolveSharedPreset } from '../sharing.ts';
 import type { NotesActivity } from '../sharing.ts';
+import { pauseSurface } from './pause.ts';
 import { resultReward } from './result-reward.ts';
-import { resultMetric, scoreHint as resultScoreHint } from './results.ts';
+import { resultOverview, resultMetric, scoreHint as resultScoreHint } from './results.ts';
 import { activitySetup } from './activity-setup.ts';
 import { challengeScene } from './challenge-scene.ts';
 import { defaultTimed, Challenge } from '../engine/challenge.ts';
@@ -207,13 +208,13 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const scoreHint = el('p','practice-result-score-hint',resultScoreHint());
   scoreHint.id = 'practice-score-hint'; resultScore.setAttribute('aria-describedby',scoreHint.id);
   const resultStats = el('div','practice-result-stats'); resultStats.append(scoreValue,scoreHint);
-  const resultOverview = el('div','practice-result-overview');
   const resultTiming = el('p');
   const rewardSummary = resultReward();
+  const overview = resultOverview(resultStats,rewardSummary.node,resultSummary);
   let resultRecorded = false;
   const scene = challengeScene({
     ready: () => { if (session instanceof Challenge) { session.ready(); resetGestures(); render(); scene.focus(); } },
-    resume: () => { session?.resume(); resetGestures(); inputSince = performance.now(); render(); },
+    resume: () => pause.click(),
     retry: () => start(), edit: () => showSetup(),
   });
   let presentedState = '';
@@ -238,6 +239,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     node.dataset.screen = 'results';
     answerNotice.clear();
     syncAuto(); stopClick(); resultRecorded = true; session.finish(); store.record(profileId, session); store.flush(); dataUI.refresh(); resetInput(); play.hidden = true; result.hidden = false;
+    overview.update(session.attempts);
     resultScore.textContent = (session.correct * (session.accuracy ?? 0)).toFixed(2);
     resultSummary.replaceChildren(
       resultMetric(String(session.correct),` correct / ${session.attempts} attempts`),
@@ -246,7 +248,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     );
     const average = session.attempts ? `${(session.responseTotalMs / session.attempts / 1000).toFixed(1)} s` : '—';
     const timing = session.auto ? `${session.beats} ${session.beats === 1 ? 'beat' : 'beats'} per note at ${session.auto.bpm} BPM` : `Average response ${average}`;
-    resultTiming.textContent = `${(session.activeMs / 1000).toFixed(1)} s active practice · ${timing}. ${session.interrupted ? 'Pauses excluded. ' : ''}${session.attempts ? 'Every note is a step forward. Thanks for practicing!' : 'Ready whenever you are. Try a note next time.'}`;
+    resultTiming.textContent = `${(session.activeMs / 1000).toFixed(1)} s active practice. ${session.attempts ? timing + '.' : 'No answers recorded.'}${session.interrupted ? ' Pauses excluded.' : ''}`;
     resultHeading.textContent = 'Practice results';
     rewardSummary.update(progress.treats,session.attempts ? 'treat' : 'rest');
     if (session instanceof Challenge) {
@@ -255,18 +257,22 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       scene.finish(session,progress.treats,profileId ? store.data.profiles.find(p => p.id === profileId)?.name : undefined);
       answers.node.hidden = true; keyboardHelp.hidden = true; feedback.hidden = true; controls.hidden = true;
     }
-    coaching.textContent = session.attempts ? recommendation(session.attempts,session.correct,session.learning.notes,session.misses) : 'Ready when you are. Try a note next time.';
+    coaching.textContent = session.attempts ? recommendation(session.attempts,session.correct,session.learning.notes,session.misses) : 'Ready to try again?';
     dog.pose(progress.treats ? 'happy' : 'rest'); dog.look(false);
     if (!(session instanceof Challenge)) resultHeading.focus();
   };
+  const pausedTask = pauseSurface(() => pause.click());
   const pause = button('Pause', () => {
-    if (!session) return;
+    if (!session || classHold) return;
     resetInput();
     if (session.state === 'paused') { if (session.auto) enableAudio(); session.resume(); inputSince = performance.now(); } else { syncAuto(); stopClick(); session.pause(); }
     if (session.state === 'finished') finish();
     else {
       render();
-      if (session instanceof Challenge && session.state === 'paused') scene.focus();
+      if (session.state === 'paused') {
+        if (session instanceof Challenge) scene.focus();
+        else pausedTask.resume.focus({preventScroll:true});
+      } else if (!(session instanceof Challenge)) pause.focus({preventScroll:true});
     }
   });
   const continueButton = button('Continue', () => { if (session?.advance(session.token, true)) { render(); answers.focus(); } });
@@ -292,10 +298,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     counts.hidden = isChallenge; heading.hidden = isChallenge;
     answers.node.hidden = false; keyboardHelp.hidden = waiting || isChallenge && paused;
     answers.setSelectorDisabled(session instanceof Challenge && !paused && session.phase === 'countdown');
-    feedback.hidden = isChallenge && (waiting || paused);
-    controls.hidden = false; pause.hidden = isChallenge && paused;
+    feedback.hidden = paused || waiting;
+    controls.hidden = false; pause.hidden = paused;
+    pausedTask.node.hidden = isChallenge || !paused || classHold;
     if (session instanceof Challenge) {
-      scene.update(session,progress.remaining,store.data.configuration.showKeySignature);
+      scene.update(session,progress.remaining,store.data.configuration.showKeySignature, classHold);
       const state = `${session.session}:${paused ? 'paused' : session.phase}`;
       if (presentedState !== state) {
         presentedState = state;
@@ -304,7 +311,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         dog.look(false);
       }
     }
-    pause.textContent = paused ? 'Resume' : 'Pause';
     soundButton.hidden = !session.auto;
     soundButton.setAttribute('aria-label',auto.sound ? 'Metronome on' : 'Metronome off');
     soundButton.setAttribute('aria-pressed',String(auto.sound));
@@ -486,15 +492,14 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     controls.append(labels, createThemeControl());
   }
   controls.append(keyboardHelp);
-  play.append(playHeader, counts, scene.node, staff, feedback, answers.node, controls);
+  play.append(playHeader, counts, scene.node, pausedTask.node, staff, feedback, answers.node, controls);
   if (namesOnly) playHeader.after(controls);
   const resultControls = el('div', 'control-row result-controls');
   const retry = button('Retry',start); retry.classList.add('control--primary');
   resultControls.append(retry, button('Edit setup', showSetup));
   const resultDetails = el('details','practice-result-details');
   resultDetails.append(el('summary','','Session details'),resultTiming);
-  resultOverview.append(resultStats,rewardSummary.node);
-  result.append(resultHeading, resultOverview, resultSummary, coaching, resultControls, resultDetails);
+  result.append(resultHeading, overview.node, resultSummary, coaching, resultControls, resultDetails);
   stage.append(setup, play, result); node.append(stage, dogHome);
   presetsUI.companion.append(dog.node);
   const keydown = (event: KeyboardEvent) => {
@@ -567,9 +572,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     classHold = false;
     introduction?.resume();
     if (resumeAfterClass) {
-      session?.resume(); inputSince = performance.now(); render();
+      session?.resume(); inputSince = performance.now();
       resumeAfterClass = false;
     }
+    render();
   }
   function currentRange() {
     const preset = setup.hidden && session ? session.preset : selected();

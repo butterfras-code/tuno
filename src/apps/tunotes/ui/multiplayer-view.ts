@@ -5,8 +5,9 @@ import { rosterIcon } from './roster-icon.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { captureRange, resolveSharedPreset } from '../sharing.ts';
 import type { NotesActivity } from '../sharing.ts';
+import { pauseSurface } from './pause.ts';
 import { resultReward } from './result-reward.ts';
-import { resultMetric, scoreHint } from './results.ts';
+import { resultOverview, resultMetric, scoreHint } from './results.ts';
 import headToHeadIcon from '../../../official/assets/uno-head-to-head.svg';
 import sideBySideIcon from '../../../official/assets/uno-side-by-side.svg';
 import passAndPlayIcon from '../../../official/assets/uno-pass-and-play.svg';
@@ -162,11 +163,13 @@ export function multiplayerView(store: NotesStore) {
   const roundSummary = el('p','muted multiplayer-round-summary');
   const roundActions = el('div','control-row');
   const ready = button('Ready',() => { const startAt = performance.now(); active.forEach(l => l.session.ready(startAt)); ready.hidden = true; resetInput(); renderRound(); }); ready.classList.add('control--primary');
+  const pausedTurn = pauseSurface(() => pause.click());
   const pause = button('Pause',() => {
     if (active.some(l => l.session.state === 'paused')) {
       active.forEach(l => l.session.resume());
     } else active.forEach(l => l.session.pause());
     resetInput(); renderRound();
+    if (!round.hidden) (ready.hidden ? pausedTurn.node.hidden ? pause : pausedTurn.resume : ready).focus({preventScroll:true});
   });
   const end = button('End round',() => { finishRound(); });
   const fullscreen = button('Enter fullscreen',toggleFullscreen);
@@ -487,7 +490,7 @@ export function multiplayerView(store: NotesStore) {
     if (turns) {
       const lane = active[0]!;
       lane.node.append(ready);
-      lane.intro.append(el('span','turn-rules',roundSummary.textContent));
+      lane.intro.append(el('span','turn-rules',roundSummary.textContent),pausedTurn.node);
       if (heatIndex > 0) lane.heading.prepend(el('span','turn-pass','Pass to '));
     } else roundActions.prepend(ready);
     ready.hidden = false; pause.hidden = true; fitWarning.hidden = true;
@@ -525,20 +528,28 @@ export function multiplayerView(store: NotesStore) {
       const main = el('strong','multiplayer-result-value',rulesValue!.goal === 'timed' ? `${row.session.score.toFixed(2)} points` : `${seconds(row.session.activeMs)} seconds`);
       const detail = el('div','practice-result-metrics');
       detail.append(resultMetric(`${row.session.correct}/${row.session.attempts}`,' correct'),resultMetric(accuracy(row.session),'Accuracy ',true),resultMetric(String(row.session.bestStreak),'Best streak ',true));
-      const hint = el('p','practice-result-score-hint',scoreHint(rulesValue!));
-      const status = el('p','muted',row.session.qualified ? 'Qualified' : row.session.end === 'timeout' ? `Nice practice — try another round. ${row.session.correct}/${row.session.rules.goal === 'target' ? row.session.rules.target : 0} target · time out · unranked` : row.session.interrupted ? 'Interrupted · unranked' : row.session.end !== 'completed' ? 'Incomplete · unranked' : !row.session.attempts ? 'No attempts · unranked' : 'Nice run! Improve your accuracy to make finals. Unranked');
+      const hint = el('p','practice-result-score-hint',row.session.rules.goal === 'target' && row.session.end !== 'completed' ? 'Time played' : scoreHint(rulesValue!));
+      const status = el('p','muted',
+        !row.session.attempts ? 'No score · unranked'
+        : row.session.qualified ? 'Qualified'
+        : row.session.end === 'timeout' && row.session.rules.goal === 'target' ? `${row.session.correct}/${row.session.rules.target} correct · Time’s up · unranked`
+        : row.session.end === 'partial' ? 'Ended early · unranked'
+        : row.session.interrupted ? 'Paused · unranked'
+        : 'Below the accuracy goal · unranked');
       const reward = resultReward();
       reward.update(sessionTreats.get(row.player.id) ?? 0,!row.rank ? 'rest' : row.rank === 1 ? 'treat' : 'happy');
       item.classList.toggle('multiplayer-result-winner',row.rank === 1);
       if (row.rank === 1) status.textContent = 'Winner · Qualified';
       const stats = el('div','practice-result-stats'); stats.append(main,hint);
-      const overview = el('div','practice-result-overview'); overview.append(stats,reward.node);
-      item.append(heading,overview,detail,status); board.append(item);
+      const overview = resultOverview(stats,reward.node,detail);
+      overview.update(row.session.attempts);
+      item.append(heading,overview.node,detail,status); board.append(item);
     }
     for (const player of players.filter(p => !completed.has(p.id))) {
       const item = el('section','multiplayer-result-row');
       const reward = resultReward(); reward.update(0,'rest');
       item.append(el('h3','',named.get(player.id)!),reward.node,el('p','muted','Not played · unranked'));
+      item.classList.add('not-played');
       board.append(item);
     }
     selectResult(0);
@@ -552,7 +563,10 @@ export function multiplayerView(store: NotesStore) {
   function renderRound() {
     if (round.hidden) return;
     const paused = active.some(l => l.session.state === 'paused');
-    pause.hidden = active.every(l => l.session.phase === 'ready' || l.session.state === 'finished');
+    const pausedPass = selectedFormat === 'turns' && paused;
+    pausedTurn.node.hidden = !pausedPass;
+    pause.hidden = pausedPass || (!paused && active.every(l => l.session.phase === 'ready' || l.session.state === 'finished'));
+    pause.classList.toggle('control--primary',paused);
     pause.textContent = paused ? 'Resume' : 'Pause';
     fitWarning.hidden = selectedFormat !== 'pairs' || pairFits();
     ready.hidden = !active.every(l => l.session.phase === 'ready' && l.session.state === 'running');
@@ -561,7 +575,9 @@ export function multiplayerView(store: NotesStore) {
       const phase = s.state === 'finished' ? 'finished' : s.state === 'paused' ? 'paused' : s.phase;
       lane.node.dataset.phase = phase;
       const handoff = selectedFormat === 'turns' && phase === 'ready';
-      lane.stats.hidden = lane.cue.hidden = handoff;
+      lane.stats.hidden = handoff;
+      lane.cue.hidden = handoff || pausedPass;
+      lane.intro.querySelector('p')!.hidden = pausedPass;
       lane.status.hidden = handoff || (selectedFormat === 'turns' && phase === 'paused');
       lane.status.textContent = handoff ? '' : phase === 'ready' ? 'Ready' : phase === 'countdown' ? `Starting in ${s.countdown}` : phase === 'paused' ? 'Paused' : phase === 'finished' ? 'Finished' : `${(s.remainingMs/1000).toFixed(1)} s remaining`;
       lane.stats.textContent = `${s.correct}${s.rules.goal === 'target' ? ` / ${s.rules.target}` : ''} correct · ${s.attempts} attempts`;
@@ -586,7 +602,7 @@ export function multiplayerView(store: NotesStore) {
       lane.answers.update(s.activePreset,s.token,phase !== 'playing' || s.state !== 'running');
       lane.answers.shortcuts(indexModifiers(active.indexOf(lane)), active.indexOf(lane) === 0 ? leftLetters : rightLetters);
       showModifier(lane);
-      if (phase === 'finished') { lane.intro.querySelector('p')!.textContent = `${s.correct}/${s.attempts} correct · ${accuracy(s)} accuracy. Waiting for the other player.`; record(lane); }
+      if (phase === 'finished') { lane.intro.querySelector('p')!.textContent = !s.attempts ? 'No notes attempted. Waiting for the other player.' : `${s.correct}/${s.attempts} correct · ${accuracy(s)} accuracy. Waiting for the other player.`; record(lane); }
     }
     if (active.every(l => l.session.state === 'finished')) {
       if (heatIndex+1 < heats.length) { heatIndex++; prepareHeat(); }

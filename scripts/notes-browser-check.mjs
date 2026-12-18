@@ -66,7 +66,7 @@ async function loop(page, mode) {
   seen.add(await page.locator('.staff').getAttribute('aria-label'));
   const wrongFor = await expected(page); const wrong = wrongFor === 'A' ? 'B' : 'A';
   await page.getByRole('button', { name: wrong, exact: true }).first().click();
-  await count(page, 2); assert.match(await page.locator('.answer-feedback-announcement').textContent(), new RegExp(`That note is ${wrongFor}`));
+  await count(page, 2); assert.match(await page.locator('.answer-feedback-announcement').textContent(), new RegExp(`That was ${wrongFor}`));
   // Normal mode now advances misses immediately. Exercise locked input through
   // Pause; note-entry checks separately verify synchronous correct/miss advance.
   await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
@@ -80,7 +80,11 @@ async function loop(page, mode) {
   await page.evaluate(() => document.dispatchEvent(window.oldPress)); await count(page, 2); await page.keyboard.up('a');
   await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
   await page.keyboard.press('a'); await count(page, 2); assert.equal(await page.locator('.staff').isVisible(), false);
-  await page.getByRole('button', { name: 'Resume', exact: true }).first().click();
+  assert.equal(await page.locator('.notes-pause button:focus').textContent(),'Resume');
+  const pausedPitch = await page.locator('.staff').getAttribute('aria-label');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.practice-play button:focus').textContent(),'Pause');
+  assert.equal(await page.locator('.staff').getAttribute('aria-label'),pausedPitch);
   // Visibility event fixture: browser hidden state is injected; does not claim physical OS/tab acceptance.
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });
   assert.equal(await page.getByRole('button', { name: 'Resume', exact: true }).first().count(), 1);
@@ -119,7 +123,7 @@ async function loop(page, mode) {
   await startPractice(page);
   const bass = await expected(page); await page.keyboard.press(bass.toLowerCase()); await running(page);
   const bad = (await expected(page)) === 'A' ? 'C' : 'A'; await page.keyboard.press(bad.toLowerCase());
-  assert.match(await page.locator('.answer-feedback-announcement').textContent(), /That note is/);
+  assert.match(await page.locator('.answer-feedback-announcement').textContent(), /That was/);
   assert.equal(await page.locator('.answer:not(:disabled)').first().getAttribute('aria-disabled'), 'false', 'Normal-mode misses immediately enable the next note');
   await running(page); await count(page, 2);
   await page.getByRole('button', { name: 'A', exact: true }).first().focus(); await page.keyboard.press('Space'); await count(page, 3);

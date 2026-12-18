@@ -70,10 +70,19 @@ async function run(page,url,label) {
   assert.match(await page.locator('#challenge-result .result-treats').textContent(),/^0 treats earned this session$/);
   await save('scoreboard');await stableFrame();
   await button(page,'Play again').click();await page.locator('#challenge-status').filter({hasText:/Ready/}).waitFor();assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
-  await button(page,'Ready').click();await reachDeadline(page, 18050);assert.equal(await page.locator('#challenge-result .scoreboard-value strong').textContent(),'0.00');assert.match(await page.locator('.round-details').textContent(),/Unranked/);
+  await button(page,'Ready').click();await reachDeadline(page, 18050);assert.match(await page.locator('#challenge-result').innerText(),/No notes attempted/);
+  assert.equal(await page.locator('#challenge-result .scoreboard-value').isVisible(),false);assert.match(await page.locator('.round-details').textContent(),/Unranked/);
   const rest = page.locator('#challenge-result img.result-uno[data-pose="rest"]');
   assert.ok(await rest.and(page.getByRole('img',{name:'Uno resting',exact:true})).isVisible());
   const unoPortrait = await rest.getAttribute('src');
+  // Zero correct on a completed timed round is a measured and eligible score.
+  await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page,3050);
+  await page.keyboard.press(await answer() === 'a' ? 'b' : 'a');
+  await reachDeadline(page,15050);
+  assert.equal(await page.locator('#challenge-result .scoreboard-value strong').innerText(),'0.00');
+  assert.equal(await page.locator('#challenge-accuracy').innerText(),'0%');
+  assert.match(await page.locator('.round-details').textContent(),/Qualified/);
+  assert.equal(await page.locator('#challenge-result .result-empty').isVisible(),false);
   await button(page,'Change setup').click();
   await selectPracticeBuddy(page,'Daisy');
   await button(page,'Start Challenge').click();
@@ -106,8 +115,8 @@ async function run(page,url,label) {
   assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
   await save('paused');await reachDeadline(page, 20000);
   await button(page,'Resume').click();await page.keyboard.press(await answer());assert.match(await page.locator('#challenge-result').textContent(),/pause[\s\S]*Unranked.*Interrupted/);
-  await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 18050);assert.equal(await page.locator('#challenge-result').isVisible(),false);await page.clock.fastForward(105000);assert.match(await page.locator('#challenge-result').textContent(),/Nice practice.*0 of 1[\s\S]*Unranked/);
-  await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 3050);await button(page,'Finish').click();assert.match(await page.locator('#challenge-result').textContent(),/ended this round early[\s\S]*Unranked/);
+  await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 18050);assert.equal(await page.locator('#challenge-result').isVisible(),false);await page.clock.fastForward(105000);assert.match(await page.locator('#challenge-result').textContent(),/No notes attempted[\s\S]*Unranked/);
+  await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 3050);await button(page,'Finish').click();assert.match(await page.locator('#challenge-result').textContent(),/Round ended early[\s\S]*Unranked/);
   await button(page,'Change setup').click();await button(page,'Timed').click();await page.getByLabel('Duration (seconds)').fill('60');
   await button(page,'Start Challenge').click();await button(page,'Ready').click();await reachDeadline(page, 3050);
   await page.evaluate(()=>{
