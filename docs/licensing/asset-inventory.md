@@ -179,7 +179,7 @@ The maintainer supplied [A Real Page-Turner](../../src/official/resources/colori
 
 #### Stage Fright
 
-The maintainer supplied `Stage-Fright-Wings.pdf` as the finished [Stage Fright page](../../src/official/resources/coloring/pdf/stage-fright.pdf). Codex replaced the rolling case with a director’s chair and curtain ropes generated with OpenAI image generation at the maintainer’s request, retained the original page outside the backstage edit, wrote the gallery description, rendered the preview and thumbnail with Poppler and Pillow, and appended the page to the packet with pdfunite. The artwork’s underlying sources, AI involvement and separate reuse rights remain unverified. The existing project grant applies.
+The maintainer supplied `Stage-Fright-Wings.pdf` as the finished [Stage Fright page](../../src/official/resources/coloring/pdf/stage-fright.pdf). Codex replaced the rolling case with a director’s chair, added straight curtain ropes, a callboard, brick details and a floor line using OpenAI image generation and PDF drawing tools at the maintainer’s request, retained the original page outside the backstage edit, wrote the gallery description, rendered the preview and thumbnail with Poppler and Pillow, and appended the page to the packet with pdfunite. The artwork’s underlying sources, AI involvement and separate reuse rights remain unverified. The existing project grant applies.
 
 ## Worksheet prototype (#177)
 
