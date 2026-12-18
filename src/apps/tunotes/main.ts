@@ -19,6 +19,7 @@ import { addActivityShare } from '../../shared/ui/shell.ts';
 import { createAppHeader } from '../../shared/ui/app-header.ts';
 import '../../shared/ui/controls.css';
 import './styles.css';
+import './ui/pause.css';
 import './workspace.css';
 import './mode-selectors.css';
 import './multiplayer-toolbar.css';
