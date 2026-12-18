@@ -120,8 +120,8 @@ try {
     await capture(profile,'results');
     await page.getByRole('button',{name:'Play Again'}).click();
     await play.locator('.notehead').waitFor();
-    await play.getByRole('button',{name:'End run'}).click();
-    await page.locator('dialog[open]').getByRole('button', {name:'End run', exact:true}).click();
+    await play.getByRole('button',{name:'Return to setup'}).click();
+    await page.locator('dialog[open]').getByRole('button', {name:'Return to setup', exact:true}).click();
     assert.ok(await speed(presets[viewportProfiles.indexOf(profile) % presets.length]).isChecked());
     await speed('Classic').check();
   }
@@ -336,10 +336,10 @@ try {
     await touch.getByRole('button', {name:'Play Again'}).tap();
     await touch.locator('.relay-play .notehead').waitFor();
     await touch.getByRole('link', {name:'← ' + brand.arcade}).tap();
-    await touch.getByRole('button', {name:'Keep playing'}).tap();
+    await touch.getByRole('dialog', {name:'Leave this game?'}).getByRole('button', {name:'Cancel'}).tap();
     await touch.locator('.relay-play .notehead').waitFor();
     await touch.getByRole('link', {name:'← ' + brand.arcade}).tap();
-    await touch.locator('dialog[open]').getByRole('button', {name:'End run'}).tap();
+    await touch.getByRole('dialog', {name:'Leave this game?'}).getByRole('button', {name:'Leave game'}).tap();
     await touch.waitForURL('**/arcade/');
     await touch.close();
   }

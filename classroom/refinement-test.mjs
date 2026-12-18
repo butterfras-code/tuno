@@ -236,7 +236,7 @@ try {
   assert.equal(await a.locator('.class-student-bar').count(),0);
   await a.locator('.class-toast').waitFor({state:'detached',timeout:9000});
   await button(a,'New game').click();
-  const dialog = a.getByRole('dialog',{name:'End this run?'});
+  const dialog = a.getByRole('dialog',{name:'Start a new game?'});
   await dialog.waitFor();
   // The solo game retains its themed backdrop after the class ends.
   const backdrop = await dialog.evaluate(d => {
@@ -249,7 +249,7 @@ try {
   });
   assert.equal(backdrop.actual, backdrop.expected);
   await shot(a,'end-run');
-  await button(dialog,'Keep playing').click();
+  await button(dialog,'Cancel').click();
   for (let i=0;i<200 && !(await button(a,'Try another yard').isVisible());i++)
     await a.locator('.sweeper-cell[data-state=covered]').first().click();
   await button(a,'Try another yard').waitFor();

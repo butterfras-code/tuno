@@ -24,8 +24,8 @@ try {
   const cell = i => page.locator('[data-index="' + i + '"]');
   const key = page.getByRole('button', { name: 'Rhythm Key' });
   const reset = page.getByRole('button', { name: 'New game' });
-  const size = page.getByLabel('Board size');
-  const level = page.getByLabel('Difficulty');
+  const size = page.getByLabel('Board size', { exact: true });
+  const level = page.getByLabel('Difficulty', { exact: true });
   const status = page.locator('.sweeper-heading [role=status]');
   const helpBtn = page.getByRole('button', { name: 'How to play' });
   const helpDialog = page.getByRole('dialog', { name: 'How to play' });
@@ -96,10 +96,11 @@ try {
     await page.evaluate(() => window.scrollTo(0, 0));
     await reviewScreenshot(page, { path: out + '/' + profile.id + '-play.png' });
     await reset.click();
-    await page.getByRole('button', { name: 'Keep playing' }).click();
+    const restart = page.getByRole('dialog', { name: 'Start a new game?' });
+    await restart.getByRole('button', { name: 'Cancel' }).click();
     assert.equal(await cell(1).getAttribute('data-state'), 'cleared');
     await reset.click();
-    await page.getByRole('button', { name: 'End run' }).click();
+    await restart.getByRole('button', { name: 'Start new game' }).click();
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -145,10 +146,14 @@ try {
   await cell(heldIndex).dispatchEvent('click');
   assert.equal(await cell(heldIndex).getAttribute('data-state'), 'marked');
   await level.selectOption('Easy');
+  const difficulty = page.getByRole('dialog', { name: 'Change difficulty?' });
+  await difficulty.getByRole('button', { name: 'Change difficulty' }).waitFor();
   await page.keyboard.press('Escape');
+  await difficulty.waitFor({ state: 'hidden' });
+  assert.equal(await cell(heldIndex).getAttribute('data-state'), 'marked');
   assert.equal(await level.inputValue(), 'Hard');
   await size.selectOption('Small');
-  await page.getByRole('button', { name: 'End run' }).click();
+  await page.getByRole('dialog', { name: 'Change board size?' }).getByRole('button', { name: 'Change size' }).click();
   await level.selectOption('Easy');
 
   // Control only the source of randomness. Exercise actual click, win and loss paths.
@@ -182,7 +187,7 @@ try {
   await first.click();
   assert.equal(await first.getAttribute('data-state'), 'cleared');
   await page.getByRole('link', { name: 'Back to ' + brand.arcade }).click();
-  await page.getByRole('button', { name: 'End run' }).click();
+  await page.getByRole('dialog', { name: 'Leave this game?' }).getByRole('button', { name: 'Leave game' }).click();
   await page.getByRole('link', { name: 'Play ' + brand.sweeper }).waitFor();
   assert.deepEqual(errors, []);
   console.log(engine + ': Yard Sweeper passed across ' + viewportProfiles.length + ' viewport profiles, including offline play.');

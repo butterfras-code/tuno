@@ -3,7 +3,7 @@ import { activeRoom, reportStudentStatus } from '../../../shared/classroom/conne
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { button, el, field, select } from '../../../shared/ui/components.ts';
 import { YardSweeper, yards, type Difficulty, type Size } from '../engine/yard-sweeper.ts';
-import { endRun } from './end-run.ts';
+import { endRun, type GameAction } from './end-run.ts';
 import { clueNames, clueSymbol } from './yard-sweeper-notes.ts';
 import './yard-sweeper.css';
 
@@ -39,9 +39,9 @@ export function yardSweeperView(assigned?: ReturnType<typeof preferences>) {
   const heading = el('div', 'sweeper-heading');
   heading.append(art, status);
   const exit = endRun(() => reset(), () => {}, () => {});
-  function beforeLeave(action: () => void) {
-    if (!game.finished && (game.board || game.marks.size)) exit.ask(action);
-    else action();
+  function beforeLeave(leave: () => void, action?: GameAction) {
+    if (!game.finished && (game.board || game.marks.size)) exit.ask(leave, action);
+    else leave();
   }
   const size = select(Object.entries(yards).map(([value, config]) => ({ value, label: value + ' · ' + config.width + ' × ' + config.width })));
   const difficulty = select(['Easy', 'Normal', 'Hard'].map(value => ({ value, label: value })));
@@ -56,10 +56,10 @@ export function yardSweeperView(assigned?: ReturnType<typeof preferences>) {
       difficulty.value = prefs.difficulty = nextDifficulty;
       save();
       reset();
-    });
+    }, nextSize !== prefs.size ? 'size' : 'difficulty');
   }
   size.onchange = difficulty.onchange = change;
-  const restart = button('New game', () => beforeLeave(reset));
+  const restart = button('New game', () => beforeLeave(reset, 'restart'));
   controls.append(field('Board size', size), field('Difficulty', difficulty), restart);
   const helpDialog = el('dialog', 'arcade-dialog sweeper-help-dialog');
   helpDialog.setAttribute('aria-label', 'How to play');

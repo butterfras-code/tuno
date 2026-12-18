@@ -250,7 +250,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   picker.bindStart(startButton, !!assigned);
 
   const setupOptions = el('div', 'yard-setup-options mode-pill-selector');
-  const timer = segments<YardTimerMode>('Run timer',
+  const timer = segments<YardTimerMode>('Game timer',
     [['2m', '2 min'], ['5m', '5 min'], ['endless', 'Endless']], mode => {
       timerMode = mode;
       syncSetupControls();
