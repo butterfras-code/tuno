@@ -43,6 +43,9 @@ try {
         await page.evaluate(name=>{window.__assessmentScenario=name;},scenario);
         await page.exposeFunction('snapshot_'+scenario,async()=>{
           await shot(scenario);
+          const lead = await page.locator('.control--cta:not(.control--alternative):visible').allInnerTexts();
+          if (scenario === 'accepted') assert.deepEqual(lead, ['Next Exercise']);
+          if (['slower','faster','uneven','no-input'].includes(scenario)) assert.deepEqual(lead, ['Try again']);
           const feedback = page.locator('.feedback-snapshot');
           if (scenario==='no-input') assert.equal(await feedback.locator('.rhythm-grade,[data-metric],progress').count(),0);
           if (['slower','faster'].includes(scenario)) {

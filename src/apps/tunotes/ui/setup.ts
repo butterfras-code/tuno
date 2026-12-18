@@ -1,6 +1,6 @@
-import { clearNoteChoices, forgetNotes, personalChoice, rememberRange, restoredPreset } from '../persistence/class-range.ts';
+import { confirmProfileDefault, confirmedProfileDefault, clearNoteChoices, forgetNotes, personalChoice, rememberRange, restoredPreset } from '../persistence/class-range.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
-import { el } from '../../../shared/ui/components.ts';
+import { el, recommendAction } from '../../../shared/ui/components.ts';
 import { clefForPitch, modifiersFor, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset, PresetSource } from '../domain/presets.ts';
 import { pitchLabel, spelling, chromatic, diatonic } from '../domain/notation.ts';
@@ -28,7 +28,23 @@ export function renderRangeEndpoints(preview: HTMLElement, preset: Preset, showS
 export type RangeNotationPreference = { get: () => boolean; set: (value: boolean) => void };
 
 export function soloSetup(store: NotesStore, personal: boolean, game?: 'memory' | 'yard-guard') {
-  return presetSetup(store, game ? game + '-' : '', undefined, game !== 'memory', !!game, undefined, personal);
+  const setup = presetSetup(store, game ? game + '-' : '', undefined, game !== 'memory', !!game, undefined, personal);
+  const trigger = setup.rangeTrigger;
+  let start: HTMLButtonElement | undefined;
+  function present() {
+    if (!start) return;
+    const established = setup.established() || (personal && confirmedProfileDefault(store));
+    const ready = established && !start.disabled;
+    trigger.textContent = established ? 'Change notes' : game ? 'Choose notes' : 'Choose Notes';
+    recommendAction(trigger, !ready);
+    recommendAction(start, ready);
+  }
+  return { ...setup, present, bindStart(button: HTMLButtonElement, supplied: boolean) {
+    start = button;
+    if (supplied) setup.establish();
+    setup.onRangeChoice(present);
+    present();
+  }};
 }
 
 export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: CopyPlayers, allowAdaptive = true, allSpellings = false,
@@ -41,8 +57,10 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   let changed = () => {}, editing = false, draft: Preset | undefined, returnFocus: HTMLElement | undefined;
   let adaptiveChoice = (_enabled: boolean) => {};
   let rangeChoice = () => {};
+  let established = false;
   function commitChoice() {
     if (personal && current) rememberRange(store, current, showKeySignature());
+    if (current) established = true;
     rangeChoice();
   }
   const showKeySignature = () => notation?.get() ?? store.data.configuration.showKeySignature ?? false;
@@ -195,6 +213,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   let returning: Preset | undefined;
   function refresh() {
     returning = undefined;
+    established = false;
     const choice = personal ? personalChoice(store) : undefined;
     if (!choice) {
       const profile = personal ? store.profile() : undefined;
@@ -204,11 +223,15 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     store.data.configuration.showKeySignature = choice.range.showKeySignature;
     const preset = restoredPreset(store, choice);
     if (choice.explicit) returning = preset;
+    established = choice.explicit || preset.id !== defaultPreset.id;
     loadRange(preset);
     return choice.range;
   }
   const savedRange = refresh();
-  return { node,picker,savedRange,continuing: () => !!returning && current === returning,loadRange,rangeTrigger: rangePickerUI.trigger,rangeContext: rangePickerUI.forContext,refresh,refreshNotation: renderOverview,companion, setupPresentation: (enabled: boolean) => {
+  return { node,picker,savedRange,
+    established: () => established,
+    establish: () => { established = true; },
+    continuing: () => !!returning && current === returning,loadRange,rangeTrigger: rangePickerUI.trigger,rangeContext: rangePickerUI.forContext,refresh,refreshNotation: renderOverview,companion, setupPresentation: (enabled: boolean) => {
     pickerUI.separateName(enabled); companion.hidden = !enabled;
     adjustRange.textContent = enabled ? 'Customize…' : 'Adjust range';
     if (enabled) {
@@ -269,7 +292,7 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
   const nameLabel = el('label','setting','Name'); nameLabel.append(name);
   const profilePreset = presetPicker(() => store.data.customPresets,id => {
     const p = selectedProfile(); if (!p) return;
-    store.saveProfileDefault(p.id,id); refresh();
+    store.saveProfileDefault(p.id,id); confirmProfileDefault(store,id); refresh();
     showSaved();
   },'profile-',false,'Default preset');
   const status = el('p'); status.setAttribute('role','status'); status.id = 'storage-status';

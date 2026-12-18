@@ -10,6 +10,10 @@
   --color-cta: #451178;
   --color-on-cta: #ffefd0;
   --color-cta-line: #341053;
+  --color-alternative: #ffddfb;
+  --color-on-alternative: #441144;
+  --color-alternative-line: #341053;
+  --color-alternative-edge: #28063d;
   --color-cta-edge: #28063d;
   --color-destructive: #82204f;
   --color-on-destructive: #fffbef;

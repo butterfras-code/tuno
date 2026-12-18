@@ -6,7 +6,7 @@
 .notes-workspace > section { border-radius: 0 0 28px 28px; }
 .notes-workspace > .notes-options { max-width: none; padding: 20px; }
 .multiplayer-setup .practice-layout .activity-setup-toolbar { row-gap: 4px; }
-.multiplayer-setup .practice-layout .activity-setup-toolbar :is(.control, .multiplayer-start) { min-height: 36px; padding-block: 4px; }
+.multiplayer-setup .practice-layout .activity-setup-toolbar :is(.control, .multiplayer-start, .control--cta) { min-height: 36px; padding-block: 4px; }
 .multiplayer-setup #multiplayer-notes-tab { gap: 0; }
 .multiplayer-setup .multiplayer-notes-player { line-height: 1.1; }
 #home.is-playing > .notes-workspace { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }

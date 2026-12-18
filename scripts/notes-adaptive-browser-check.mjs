@@ -44,7 +44,7 @@ async function run(page,url,mode) {
   assert.match(await page.locator('.preview-caption').textContent(),/Start Practice/);
   await button(page,'Back to setup').click();
   assert.equal(await page.locator('.note-preview').count(),0);
-  assert.equal(await button(page,'Choose Notes').evaluate(node => node === document.activeElement),true);
+  assert.equal(await button(page,'Change notes').evaluate(node => node === document.activeElement),true);
   await page.clock.runFor(2000);
   assert.equal(await page.locator('.note-preview').count(),0);
   await button(page,'Start Practice').click();

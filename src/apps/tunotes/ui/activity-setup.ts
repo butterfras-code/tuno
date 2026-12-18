@@ -4,7 +4,7 @@ import { el } from '../../../shared/ui/components.ts';
 export function activitySetup(notes: HTMLElement, settings: HTMLElement, prefix = 'activity', notesTrigger?: HTMLButtonElement) {
   const node = el('section','practice-setup activity-setup');
   const toolbar = el('div','activity-setup-toolbar');
-  const tabs = el('div','practice-setup-tabs');
+  const tabs = el('div','practice-setup-tabs ui-controls');
   toolbar.append(tabs);
   tabs.setAttribute('role','tablist'); tabs.setAttribute('aria-label','Activity setup');
   const panels = el('div','practice-setup-panels'); panels.append(notes,settings);
@@ -49,7 +49,6 @@ export function activitySetup(notes: HTMLElement, settings: HTMLElement, prefix 
       buttons[0]!.setAttribute('aria-selected',String(!notes.hidden));
     }
   }, summary: (text: string) => { summary.textContent = text; },
-    notesLabel: (text: string) => { buttons[0]!.textContent = text; },
     settingsLabel: (text: string) => { buttons[1]!.textContent = text; },
     action: (button: HTMLElement) => toolbar.append(button) };
 }

@@ -19,8 +19,30 @@ export function recentRanges(): Preset[] {
   } catch { return []; }
 }
 
+// Profiles own a separate default. Confirming a temporary game range must
+// never replace it. Only the factory range needs extra evidence of intent.
+const confirmedDefaults = 'tunotes:confirmed-profile-defaults';
+function confirmedProfiles(): string[] {
+  try {
+    const ids = JSON.parse(localStorage.getItem(confirmedDefaults) ?? '[]');
+    return Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : [];
+  } catch { return []; }
+}
+export function confirmProfileDefault(store: NotesStore, id: string) {
+  const profile = store.profile();
+  if (!profile || profile.defaultPresetId !== id || id !== defaultPreset.id) return;
+  const ids = new Set(confirmedProfiles());
+  ids.add(profile.id);
+  try { localStorage.setItem(confirmedDefaults, JSON.stringify(store.data.profiles.filter(p => ids.has(p.id)).map(p => p.id))); }
+  catch { /* Session only. */ }
+}
+export function confirmedProfileDefault(store: NotesStore) {
+  const profile = store.profile();
+  return !!profile && confirmedProfiles().includes(profile.id);
+}
+
 export function rememberRange(store: NotesStore, preset: Preset, signature: boolean) {
-  if (store.profile()) return;
+  if (store.profile()) return confirmProfileDefault(store, preset.id);
   try {
     const range = captureRange(preset, false, signature);
     const recent = recentRanges().filter(p => p.instrument !== preset.instrument);
@@ -89,7 +111,7 @@ export function restoredPreset(store: NotesStore, {range, localId}: PersonalChoi
 }
 
 export function clearNoteChoices() {
-  for (const key of [personalKey, localIdKey, recentKey, 'tunotes:input-method', 'tunotes:input-instrument', 'tunotes:do-system', 'tunotes:mic-transposition'])
+  for (const key of [confirmedDefaults, personalKey, localIdKey, recentKey, 'tunotes:input-method', 'tunotes:input-instrument', 'tunotes:do-system', 'tunotes:mic-transposition'])
     localStorage.removeItem(key);
   const yard = localStorage.getItem(yardKey);
   if (yard) {

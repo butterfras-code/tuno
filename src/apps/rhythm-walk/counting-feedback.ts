@@ -42,6 +42,7 @@ export interface CountingFeedbackContext {
   check: () => void;
   next: () => void;
   nextIssue: string | null;
+  showPerformance?: () => void;
   retryPerformance: () => void;
 }
 

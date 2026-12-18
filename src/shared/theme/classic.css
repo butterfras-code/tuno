@@ -5,7 +5,7 @@ html[data-theme=classic] {
   }
   & body :is(#home,#app,#editor) .suite-header .tagline { color:var(--color-muted) }
   & body :is(#home,#app,#editor) .suite-header :is(.area-link,.suite-tools,.practice-utilities button),
-  & #editor .level-configuration :is(.rhythm-preset-trigger,.counting-style-trigger) {
+  & #editor .level-configuration :is(.rhythm-preset-trigger.control,.counting-style-trigger) {
     background:var(--color-surface); box-shadow:var(--lift); border:var(--rim); color:var(--color-ink);
   }
   & body #app .practice-surface, & body #editor .activity-surface,

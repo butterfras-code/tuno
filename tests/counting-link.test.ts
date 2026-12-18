@@ -86,3 +86,19 @@ test('share URL replaces duplicates, strips fixture access, retains unrelated pa
   assert.equal(countingPreferencesUrl(url.href, linked), url.href);
   assert.equal(new URL(countingPreferencesUrl('https://tuno.cc/developer/', linked)).pathname, '/prototypes/rhythm-walk/');
 });
+
+test('rhythm setup distinguishes automatic defaults, local confirmation and supplied material', () => {
+  const fresh = createPreferenceSession(null, '');
+  const saved = fresh.serialize();
+  assert.equal(createPreferenceSession(saved, '').rhythmsChosen(), false);
+  assert.equal(createPreferenceSession(saved, '?' + encode(linked)).rhythmsChosen(), false);
+  fresh.confirmRhythms();
+  assert.equal(createPreferenceSession(fresh.serialize(), '').rhythmsChosen(), true);
+  const legacy = defaultPreferences();
+  legacy.generation.measures = 1;
+  assert.equal(createPreferenceSession(JSON.stringify(legacy), '').rhythmsChosen(), true);
+  const shared = createPreferenceSession(saved, '', legacy);
+  assert.equal(shared.rhythmsChosen(), true);
+  shared.confirmRhythms();
+  assert.equal(createPreferenceSession(shared.serialize(), '').rhythmsChosen(), false);
+});

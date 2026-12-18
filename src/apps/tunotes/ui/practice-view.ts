@@ -451,17 +451,16 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   };
   const practiceLabel = () => continuing() ? 'Continue' : 'Start Practice';
   const startButton = actionButton('cta', practiceLabel(), start);
-  if (continuing()) setupUI.notesLabel('Change notes');
   const startControl = startInputControl(startButton, answers);
-  startControl.node.classList.add('ui-controls');
   startControl.setDisabled(!selected());
+  presetsUI.bindStart(startButton, shared);
   syncSetupInput();
   presetsUI.onChange(() => {
     if (personal) {
-      setupUI.notesLabel(continuing() ? 'Change notes' : 'Choose Notes');
       if (activity === 'practice') startControl.setLabel(practiceLabel());
     }
     startControl.setDisabled(!selected());
+    presetsUI.present();
     refreshPreferences(); refreshSettingsSummary(); syncSetupInput();
   });
   setupUI.action(startControl.node);

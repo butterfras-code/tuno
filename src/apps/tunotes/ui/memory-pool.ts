@@ -15,6 +15,7 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
   const selections = new Map<string, string[]>();
   let draft: Map<string, string[]> | undefined;
   let namesOnly = false;
+  let chosen = false;
   function updateLabel() {
     const available = preset?.pool.filter(p => !namesOnly || supportedAnswer(p)) ?? [];
     const count = available.filter(p => selected.has(pitchLabel(p))).length;
@@ -32,6 +33,7 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
     try { localStorage.setItem(selectionKey, JSON.stringify(values)); } catch { /* Retain the in-memory choice. */ }
   }
   function saveSelection() {
+    chosen = true;
     const values = [...selected];
     if (draft) draft.set(key, values);
     else persist(key, values);
@@ -68,6 +70,7 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
           saved = JSON.parse(localStorage.getItem(storagePrefix + JSON.stringify([next.instrument, olderLabels])) ?? 'null');
         } catch { /* Keep the full selection when storage is unavailable. */ }
       }
+      chosen = Array.isArray(saved) && saved.some(label => labels.includes(label));
       selected = new Set(Array.isArray(saved) ? labels.filter(p => saved.includes(p)) : labels);
       choices.replaceChildren();
       for (const name of labels) {
@@ -87,6 +90,7 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
       for (const child of choices.children) child.setAttribute('aria-pressed',String(selected.has(child.textContent ?? '')));
       saveSelection();
     },
+    chosen: () => chosen,
     selected() {
       if (!preset || !selected.size) return undefined;
       return {...preset, pool: preset.pool.filter(p => selected.has(pitchLabel(p)))};

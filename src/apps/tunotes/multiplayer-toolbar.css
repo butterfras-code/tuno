@@ -1,4 +1,4 @@
-.multiplayer-setup .practice-layout .activity-setup-toolbar :is(.control, .multiplayer-start) { padding: 2px 8px; }
+.multiplayer-setup .practice-layout .activity-setup-toolbar :is(.control, .multiplayer-start, .control--cta) { padding: 2px 8px; }
 .multiplayer-setup .practice-layout .activity-setup-toolbar .multiplayer-roster-section { display: block; grid-column: 1 / -1; grid-row: 1; min-width: 0; overflow: visible; }
 .multiplayer-setup .practice-layout .activity-setup-toolbar #multiplayer-notes-tab { grid-row: 2; }
 .multiplayer-setup .practice-layout .activity-setup-toolbar .multiplayer-copy-all { grid-row: 3; }

@@ -1,7 +1,7 @@
 import type { CountingFeedbackContext } from './counting-feedback.ts';
 import { assessAttempt } from './assessment.ts';
 import { TreatBagState } from './rewards.ts';
-import { createResults, renderTreatBag } from './results.ts';
+import { successfulTake, createResults, renderTreatBag } from './results.ts';
 import { createTimingPanel } from './calibration.ts';
 import { el, button, field, numberInput } from '../../shared/ui/components.ts';
 import { playOptions } from './play-policy.ts';
@@ -137,7 +137,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
   micMessage.hidden = true;
   const help = el('div', 'performance-help');
   help.append(instructions);
-  const surface = el('div', 'performance-surface'); surface.append(pad, actions);
+  const surface = el('div', 'performance-surface ui-controls'); surface.append(pad, actions);
   main.append(surface, micMessage, review, dialog);
 
   function selectMic(enabled: boolean) {
@@ -265,7 +265,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     const assessment = assessAttempt(record);
     treatBag.finish(record, assessment); renderFeedback(record.status === 'interrupted');
     results?.panel.remove();
-    results = createResults(record, () => { void begin(); }, options.next, options.nextIssue());
+    results = createResults(record, assessment, () => { void begin(); }, options.next, options.nextIssue());
     surface.hidden = true; surface.after(results.panel);
     if (record.microphone) results.panel.after(sensitivityLabel);
     // Focus a noninteractive heading. A finishing Space/pointer release cannot
@@ -438,7 +438,8 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     start: begin,
     record: () => result,
     syncResults: () => results?.sync(options.nextIssue()),
-    refreshFeedback: renderFeedback,
+    successful: () => !!treatBag.completed && result === treatBag.completed.record && successfulTake(result, treatBag.completed.assessment),
+    refreshFeedback: () => renderFeedback(result?.status === 'interrupted'),
     reset,
   };
 
