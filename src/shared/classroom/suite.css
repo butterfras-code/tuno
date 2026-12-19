@@ -499,6 +499,9 @@ body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - 3rem); }
 .teacher-mode .class-launch .control, .teacher-roster-filters .control { min-height: 44px; }
 .teacher-mode:not([data-teacher-delivery='demo']) :is(.practice-setup, .memory-setup, .relay-setup) .start-split-main,
 .teacher-mode[data-teacher-delivery='live'] .relay-setup .teacher-local-settings { display: none; }
+.teacher-mode:not([data-teacher-delivery='demo']) :is(.practice-setup, .memory-setup, .relay-setup) .start-split {
+  width: fit-content;
+}
 .teacher-mode .class-round-results { max-width: 68rem; }
 .teacher-mode .class-round-results ul { max-height: none; overflow: visible; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
 .teacher-seat { text-align: left; overflow-wrap: anywhere; }

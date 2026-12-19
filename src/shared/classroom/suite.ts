@@ -814,7 +814,8 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       mounted = true;
       const round = room.state?.round;
       void Promise.resolve(mount()).then(() => {
-        reportStudentStatus('ready', round);
+        // Live Uno234 binds a new editor per round without remounting the suite.
+        if (!onLive) reportStudentStatus('ready', round);
         if (role === 'projector' || params.has('embedded') || room.ended) return;
         const root = document.querySelector('#app, main')!;
         if (!root.querySelector('.suite-footer')) root.append(createAppFooter());
