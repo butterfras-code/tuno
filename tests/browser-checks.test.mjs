@@ -16,6 +16,13 @@ test('new, missing and duplicate check files fail classification', () => {
   }
 });
 
+test('new check families require classification, including nested audio checks', () => {
+  for (const file of ['nested/new-audio-check.mjs', 'new-editor-check.mjs', 'nested/release-check.mjs']) {
+    assert.throws(() => validateBrowserChecks([], [file]), /Unclassified/);
+  }
+  validateBrowserChecks([], ['release-check.mjs', 'notes-hand-checks.mjs', 'feedback-review.mjs', 'notes-auto-timing-scenarios.mjs']);
+});
+
 test('retirement and engine limitations require explanations', () => {
   const validate = entry => validateBrowserChecks([entry], [entry.file]);
   assert.throws(() => validate({ ...active, status: 'retired', engines: [] }), /reason/);
@@ -37,6 +44,7 @@ test('shared plan schedules active checks only on their supported engines', () =
     for (const name of ['viewport', 'activity-sharing', 'counting-corrections', 'rhythm-uil', 'rhythm-preset-picker', 'responsive-workspace', 'performance-follow', 'rhythm-source', 'notes-storage', 'notes-entry', 'notes-results']) {
       assert.ok(files.includes(`${name}-browser-check.mjs`), `${name} required in ${engine}`);
     }
+    assert.ok(files.includes('rhythm-craft-audio-check.mjs'), `Rhythm Craft audio required in ${engine}`);
     assert.equal(files.length, browserChecks.filter(entry => entry.status === 'active').length);
   }
 });

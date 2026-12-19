@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { chromium, firefox } from './test-browsers.mjs';
+import { captureFailure } from './verification-screenshots.mjs';
 import { hostBuild } from './test-host.mjs';
 
 const bundle = await build({ stdin: { resolveDir: process.cwd(), contents: `
@@ -82,4 +83,7 @@ try {
   const stopped = await page.evaluate(() => window.renderCraftClick('4/4', [1,1], true));
   assert.ok(stopped.beats.every(level => level === 0), 'Stop cancels queued clicks');
   console.log(`${engine}: balanced F3/F4 octaves, grouped beat clicks and cancellation passed; all ${results.length} tUno tones passed rendered Rhythm Craft dynamics, accent, staccato and silence checks.`);
+} catch (error) {
+  await captureFailure(browser, error);
+  throw error;
 } finally { await browser.close(); await host.close(); }
