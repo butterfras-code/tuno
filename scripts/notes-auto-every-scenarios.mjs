@@ -17,10 +17,18 @@ export async function checkAutoEvery(browser,host) {
   };
   try {
     await page.addInitScript(() => {
+      // M01: the first task can exceed the live scheduler's late-click guard.
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('.practice-view[data-screen=playing] .practice-play:not([hidden])')) return;
+        observer.disconnect();
+        const until = performance.now() + 170;
+        while (performance.now() < until) { /* slow opening render */ }
+      });
+      observer.observe(document,{subtree:true,attributes:true,childList:true});
       window.practiceClicks = [];
       const start = OscillatorNode.prototype.start;
       OscillatorNode.prototype.start = function(time) {
-        window.practiceClicks.push({frequency:this.frequency.value,time});
+        window.practiceClicks.push({frequency:this.frequency.value,time,scheduled:this.context.currentTime});
         return start.call(this,time);
       };
     });
@@ -38,7 +46,9 @@ export async function checkAutoEvery(browser,host) {
     await page.waitForFunction(() => window.practiceClicks.length >= 5);
     const clicks = await page.evaluate(() => window.practiceClicks.slice(0,5));
     assert.deepEqual(clicks.map(c => c.frequency),[2880,2160,2160,2880,2160]);
-    assert.ok(Math.abs(clicks[4].time - clicks[1].time - 2.25) < .08,'next group keeps tempo');
+    assert.ok(clicks[0].time > clicks[0].scheduled,'opening accent scheduled ahead');
+    for (const [i,click] of clicks.entries())
+      assert.ok(Math.abs(click.time - clicks[0].time - i * .75) < .001,'pulse ' + i + ' keeps tempo');
     await layouts('playing');
     await play.getByRole('button',{name:'Metronome on'}).click();
     await play.getByRole('button',{name:'Pause',exact:true}).click();

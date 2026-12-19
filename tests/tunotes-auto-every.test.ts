@@ -1,3 +1,4 @@
+import { AutoEveryClock } from '../src/apps/tunotes/ui/auto-every-clock.ts';
 import { NotesStore, validateSnapshot } from '../src/apps/tunotes/persistence/store.ts';
 import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
@@ -131,4 +132,35 @@ test('the early window scales with tempo and stays half a beat for every note va
       assert.equal(session.earlyNext,true);
     }
   }
+});
+
+test('preparation consumes no count-in or input time, including on visual-only resume', t => {
+  let wall = 0;
+  t.mock.method(performance,'now',() => wall);
+  const clock = new AutoEveryClock();
+  const session = new Practice(presets[0]!,false,clock.now,Math.random,{
+    continueAfter:'auto', auto:{...defaultAuto,value:autoValues[0],bpm:150,sound:false},
+  });
+  for (const delay of [0,50,100,170,250,500]) {
+    const before = session.activeMs;
+    wall += delay;
+    assert.equal(clock.ready,false);
+    assert.equal(session.activeMs,before);
+    clock.tick(session.beats,session.pulseMs,false);
+    assert.equal(clock.ready,true);
+    wall += 199;
+    assert.equal(session.inputOpen,false);
+    wall++;
+    assert.equal(session.inputOpen,true);
+    assert.equal(session.countingIn,true);
+    wall += 200;
+    assert.equal(session.countingIn,false);
+    clock.stop();
+    session.pause();
+    wall += 1000;
+    session.resume();
+    assert.equal(session.inputOpen,false);
+    assert.equal(session.countingIn,true);
+  }
+  assert.equal(session.attempts,0);
 });

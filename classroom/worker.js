@@ -596,9 +596,15 @@ export class Room {
             }
           } else {
             requireValue(!s.open || cmd.closeCurrent === true);
-            Object.assign(s, newRound(cmd.exercise));
+            // Starting a private rhythm preview must not dismiss Eyes up.
+            const next = newRound(cmd.exercise);
+            if (s.paused) Object.assign(next, { paused: true, pausedAt: next.startedAt });
+            Object.assign(s, next);
           }
-          if (s.open && s.timerSeconds) s.deadline = Date.now() + s.timerSeconds * 1000;
+          if (s.open && s.timerSeconds) {
+            if (s.paused) s.remainingMs = s.timerSeconds * 1000;
+            else s.deadline = Date.now() + s.timerSeconds * 1000;
+          }
           this.ctx.storage.transactionSync(() => {
             this.query('UPDATE seats SET answer=NULL,revision=0 WHERE answer IS NOT NULL OR revision<>0');
             this.save(s);
