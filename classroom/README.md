@@ -2,7 +2,7 @@
 
 Open **Class** and choose **Start class**. Wide Home screens show the two class actions directly. Home, tools, games and resources start a lobby. Uno234 starts with the current exercise. On smaller screens, open the activity name to switch tools. The footer offers **Appearance**, **Accessibility**, **Help** and **More**. See the [application shell](../docs/architecture/application-shell.md). Students can scan the room QR, follow the join link, or enter the code at `/join`. The room menu contains the QR, copy action and remembered lobby warm-up preference. The teacher can browse the suite while students practice notes for their instruments. The activity navigation stays above the panel in live and preparation views. Browsing is private: students keep their current activity until the teacher chooses **Start with class** or **Send to class**. When lobby practice is enabled, the illustrated **Choose my notes** card opens the instrument and range picker. With a saved range, the same card shows **Practice my notes** and the saved notes. **Change instrument or range** opens the picker. The teacher’s launch replaces warm-up automatically. If a range is missing, the tuNotes picker opens at the known instrument’s presets or asks for an instrument. Choosing a range starts practice immediately.
 
-With a class open, configure an activity on the teacher’s device. Its teaching panel offers **Live together**, **Independent practice**, and **Demo on my screen** where supported. The room strip identifies what students are doing, what the projector shows, and what the teacher is preparing. Unsupported views explain that they run locally while the room stays connected.
+With a class open, configure an activity on the teacher’s device. Its teaching panel offers **Live together**, **Independent practice**, and **Demo on my screen** where supported. The room strip identifies what students are doing, what the projector shows, and what the teacher is preparing. In tuNotes Practice, **Input** stands alone for live and independent delivery. Demo keeps the local Start button beside it. Unsupported views explain that they run locally while the room stays connected.
 
 **Live together** collects answers or scores. In Practice, everyone sees one note from the teacher’s selected range; the range policy selector is hidden because that range always applies. Challenge collects one final score per student using the selected challenge rules. Interim scores refresh at most every five seconds per active page. Timed rounds skip unchanged counts. Final scores send immediately. Uno234 collects written counts. Rhythm Craft sends the displayed puzzle, blueprint and pieces, and collects completion and accuracy scores; independent practice shares its puzzle settings. Hot Dog uses **Whole-class relay**. **Independent practice** opens the selected activity on student devices without collecting responses. Its **Send to class** action creates a fresh launch. Note activities can retain student ranges or use the range selected by the teacher. Independent Hot Dog preserves local pass-and-play configuration; those player controls are hidden for the whole-class relay.
 
@@ -29,6 +29,8 @@ Teacher Uno234 controls are grouped into **Responses**, **Projector**, and **Nex
 A new room starts untimed. Later Uno234 rounds reuse the duration selected in that room, including Off. Open **Timer · Off** to choose a duration. **+30 sec** extends a running or expired countdown. At zero, students can still submit until **Close submissions**. Use **Change exercise** to change the vocabulary or preset (**Configure next round** in older standalone rooms). **Generate preview** generates a private exercise while submissions remain open. **Start with class** sends that exercise to everyone. Starting a new rhythm closes submissions and clears responses, including the private and projected previews. Review answers before advancing. After explicit closure, **Start next round** also advances the class. The teacher roster grades each accepted answer using the same count, rest and duration rules as solo practice.
 
 ### Uno234 receipts and round changes
+
+In live Uno234, **Ready** means the current rhythm is open and the student can edit it. The editor reports each round after binding the score and controls, even when the page stays mounted. The first edit or a restored unsent draft shows **Working**. An accepted answer takes precedence in the roster. Another tab for the same seat cannot replace Working with Ready. During **Eyes up**, starting a generated preview keeps the class paused. **Resume class** releases the new rhythm and starts its full selected timer.
 
 **Received by teacher** means the current counts and markings match the answer stored for this seat in this round. An incorrect or partial answer gets the same receipt. Only the teacher sees the roster and can open the work. Select a student again to see a resubmission. Private previews and projected answers are separate snapshots and stay as selected until changed or cleared.
 
@@ -82,6 +84,8 @@ Keep Wrangler running in one terminal. In another, from the root:
 npx playwright install chromium
 node classroom/browser-test.mjs
 node classroom/receipt-browser-test.mjs --layouts
+node classroom/round-readiness-browser-test.mjs
+node classroom/teacher-input-browser-test.mjs
 node classroom/suite-browser-test.mjs
 node classroom/hot-dog-projector-browser-test.mjs
 node classroom/class-actions-test.mjs
@@ -101,10 +105,12 @@ node classroom/waiting-practice-browser-test.mjs
 node classroom/student-practice-browser-test.mjs
 ```
 
-The teacher UX, clarity and Back checks also support Firefox.
+The readiness, teacher Input, teacher UX, clarity and Back checks also support Firefox.
 
 ```sh
 npx playwright install firefox
+TUNO_BROWSER=firefox node classroom/round-readiness-browser-test.mjs
+TUNO_BROWSER=firefox node classroom/teacher-input-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-ux-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-clarity-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-back-browser-test.mjs
@@ -115,6 +121,8 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 
 | Rehearsal | Coverage | Screenshots |
 | --- | --- | --- |
+| `round-readiness-browser-test.mjs` | Local teacher, projector and seven independent editors. Empty, submitted, timed and paused rounds, private previews, stale readiness, draft recovery, reconnects and shared tabs. Set `TUNO_STUDENTS=40` for a larger local run. | None |
+| `teacher-input-browser-test.mjs` | Live, independent and demo split controls across four themes and 12 profiles, including keyboard and touch selection. | `dist/validation/teacher-input-<engine>/` or `TUNO_EVIDENCE_DIR` |
 | `receipt-browser-test.mjs` | Local only. Teacher, projector, seven students, held sends and replies, retry, closure, preview isolation, focus and cancellation. Add `--layouts` for four themes across the 12 profiles and enlarged text. Supports Firefox. | `dist/validation/receipts/` or `TUNO_EVIDENCE_DIR` |
 | `browser-test.mjs` | Uno234 rounds, permissions, stale/closed submissions, timer, projection, responsive layouts and offline solo practice | `dist/validation/classroom/` |
 | `suite-browser-test.mjs` | Suite launches, student ranges, Yard Guard, pause/resume, reconnects and live projection | `screenshots/class-mode/` |

@@ -302,6 +302,11 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
         if (s.open) controls.append(button('Erase', () => score?.erase()));
       }
       receipt();
+      // A paused round can already have a score behind the Eyes up dialog.
+      if (s.open && !s.classMode?.paused && !s.accepted &&
+          (previous?.round !== s.round || previous.classMode?.paused)) {
+        reportStudentStatus(draft() ? 'working' : 'ready', s.round);
+      }
       return;
     }
     const joinLink = el('a','',location.host + (s.classMode ? '/join' : location.pathname));
