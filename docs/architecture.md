@@ -48,6 +48,16 @@ The following records the Stage 1 foundation. Current presets, benchmarks and pe
 
 The staff’s accessible description identifies clef, C major and position without naming the target before feedback. This offers a positional alternative, not equivalent nonvisual music reading. Browser automation covers focus, 44-pixel controls, responsive layouts, 200% zoom and reduced motion; screen-reader and physical-device acceptance remain manual.
 
+### Auto Every count-in and tempo
+
+[AutoEveryClock](../src/apps/tunotes/ui/auto-every-clock.ts) supplies the clock only for Auto Every. The Start or Resume gesture requests audio activation. Practice can draw the pitch and count-in immediately, but time stays still and no beat is marked current until the opening pulse. The first scheduler tick after rendering checks for a running context. It queues the entire count-in and the entry accent starting 100 ms ahead on the Web Audio clock. This lead gives the browser time to render sound. Setup, a slow first task and time spent waiting for activation consume none of the count-in.
+
+While audible, elapsed practice time comes from `AudioContext.currentTime` relative to that first pulse. Each click uses the same origin plus an integer number of quarter-note periods. The 25 ms timer updates the display and queues the next beat up to one pulse ahead. It skips live clicks more than 100 ms late. A delayed display catches up to the current beat. Practice still owns missed notes, early answers and credit. For a dotted half at 80 BPM the count falls at 0, 750 and 1,500 ms, early input opens at 1,875 ms and the first prompt begins at 2,250 ms.
+
+Pausing, hiding, leaving or finishing cancels queued sound. Resume gives the current pitch a fresh count-in. An interrupted audio clock pauses play. Muting during play transfers elapsed time to `performance.now()` and unmuting rejoins the grid. With sound off or unavailable, the same visual count and response windows run on that clock. A rejected activation falls back immediately. A pending activation has a maximum wait of one pulse at the slowest supported tempo (2 seconds), after which late activation cannot join halfway through the count-in.
+
+The registered range-picker check includes the 170 ms opening regression. After an official build, run `TUNO_BROWSER=chromium node scripts/notes-auto-timing-scenarios.mjs` for the [extended timing scenarios](../scripts/notes-auto-timing-scenarios.mjs). Repeat with `firefox` and, where installed, `webkit`. The JSON lines record oscillator scheduling, DOM beat and input transitions, cancellation and recovery. DOM times describe updates before paint. Neither DOM nor scheduling measures speaker latency.
+
 ## tuNotes presets and local progress (Stage 2)
 
 `domain/presets.ts` expands explicit written positions, content, key and accidental policies into finite unique pools. Built-in clef presets and teacher-reviewed instrument Starters share this normalization with Custom. Instrument transposition metadata is independent of letter-answer spelling. `ui/staff.ts` uses original vector accidental glyphs and clef-specific signature placement tables; note accidentals cancel or alter the signature independently on every prompt.

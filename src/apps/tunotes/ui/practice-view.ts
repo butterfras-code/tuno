@@ -2,8 +2,7 @@ import { autoControls } from './auto-controls.ts';
 import { createThemeControl } from '../../../shared/theme/control.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { defaultAuto, quarterBeats } from '../engine/auto-every.ts';
-import { scheduleClick } from '../../../shared/audio/click.ts';
-import { activityClickSettings } from '../../../shared/audio/click-preferences.ts';
+import { AutoEveryClock } from './auto-every-clock.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { captureRange, resolveSharedPreset } from '../sharing.ts';
 import type { NotesActivity } from '../sharing.ts';
@@ -66,14 +65,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   options.append(el('h2', '', 'Options'));
   const savedPace = () => store.data.configuration.continueAfter === 'auto' ? 'auto' : store.data.configuration.continueAfter === 'correct' ? 'correct' : 'instant';
   let auto = store.data.configuration.auto ?? defaultAuto;
-  let audio: AudioContext | undefined;
-  const enableAudio = () => {
-    if (!auto.sound || !window.AudioContext) return;
-    audio ??= new AudioContext(); void audio.resume().catch(() => {});
-  };
-  let scheduledClick: ReturnType<typeof scheduleClick> | undefined;
-  let scheduledAt = -Infinity;
-  const stopClick = () => { scheduledClick?.stop(); scheduledClick = undefined; scheduledAt = -Infinity; };
+  const autoClock = new AutoEveryClock();
   const saveAuto = () => {
     if (!shared) store.update(data => { data.configuration.auto = auto; data.configuration.continueAfter = pace; data.configuration.selfPaced = false; });
   };
@@ -225,7 +217,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const showSetup = () => {
     answers.closeFingeringTip();
     const hadActive = Boolean(session || introduction);
-    stopClick(); setupUI.select('notes');
+    autoClock.stop(); setupUI.select('notes');
     closePreview(); answerNotice.clear(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     if (hadActive) resetInput(); else resetGestures();
     answers.paused(false); answers.lockForSetup(); answers.setSelectorDisabled(false); syncSetupInput();
@@ -238,7 +230,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (resultRecorded) return;
     node.dataset.screen = 'results';
     answerNotice.clear();
-    syncAuto(); stopClick(); resultRecorded = true; session.finish(); store.record(profileId, session); store.flush(); dataUI.refresh(); resetInput(); play.hidden = true; result.hidden = false;
+    syncAuto(); autoClock.stop(); resultRecorded = true; session.finish(); store.record(profileId, session); store.flush(); dataUI.refresh(); resetInput(); play.hidden = true; result.hidden = false;
     overview.update(session.attempts);
     resultScore.textContent = (session.correct * (session.accuracy ?? 0)).toFixed(2);
     resultSummary.replaceChildren(
@@ -265,7 +257,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const pause = button('Pause', () => {
     if (!session || classHold) return;
     resetInput();
-    if (session.state === 'paused') { if (session.auto) enableAudio(); session.resume(); inputSince = performance.now(); } else { syncAuto(); stopClick(); session.pause(); }
+    if (session.state === 'paused') { if (session.auto && auto.sound) autoClock.enable(); session.resume(); inputSince = performance.now(); } else { syncAuto(); autoClock.stop(); session.pause(); }
     if (session.state === 'finished') finish();
     else {
       render();
@@ -276,13 +268,14 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     }
   });
   const continueButton = button('Continue', () => { if (session?.advance(session.token, true)) { render(); answers.focus(); } });
+  let displayedBeat = '', inputWindow = '';
   const updateBeat = (s: Practice) => {
     beats.hidden = !s.auto;
     if (s.auto) {
       beats.dataset.countingIn = String(s.countingIn);
       beats.replaceChildren(el('span','practice-beats-label',s.countingIn ? 'Count in' : 'Beat'));
       for (let i = 0; i < s.beats; i++) {
-        const mark = el('b','',String(i+1)); mark.setAttribute('aria-current',String(i === s.beat));
+        const mark = el('b','',String(i+1)); mark.setAttribute('aria-current',String(autoClock.ready && i === s.beat));
         beats.append(mark);
       }
     }
@@ -315,6 +308,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     soundButton.setAttribute('aria-label',auto.sound ? 'Metronome on' : 'Metronome off');
     soundButton.setAttribute('aria-pressed',String(auto.sound));
     updateBeat(session);
+    if (paused) displayedBeat = '';
     stats.textContent = `${session.correct} correct / ${session.attempts} attempts · Accuracy ${accuracy(session)} · Streak ${session.streak} (best ${session.bestStreak})`;
     const identity = promptIdentity(session);
     if (redraw || renderedPrompt !== identity) {
@@ -406,7 +400,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       resetGestures(); inputSince = performance.now(); render();
       if (started instanceof Challenge) scene.focus(); else answers.focus();
     })) {
-      started.pause(); stopClick(); render();
+      started.pause(); autoClock.stop(); render();
     }
     tipSession = started;
   }
@@ -415,7 +409,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     startControl.close();
     if (activity === 'practice' && pace === 'auto') {
       if (!automatic.bpm.reportValidity()) { automatic.bpm.focus(); return; }
-      enableAudio();
+      if (auto.sound) autoClock.enable();
     }
     startControl.setDisabled(true);
     await store.refresh();
@@ -426,14 +420,15 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (activity === 'challenge' && !rules) return;
     if (!presetsUI.saveConfiguration(pace === 'click')) return;
     profileId = store.profile()?.id;
-    closePreview(); answerNotice.clear(); if (session) { session.finish(); store.endRound(session); } session = undefined;
+    closePreview(); answerNotice.clear(); autoClock.stop(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     const useAdaptive = useAdaptation;
     const context = store.profile()?.contexts.find(c => c.fingerprint === fingerprint(preset,useAdaptive,activity)) ?? (!profileId ? guestContexts.get(fingerprint(preset,useAdaptive,activity)) : undefined);
     const begin = (exposure: PreviewExposure) => {
       if (disposed) return;
       closePreview();
       resultRecorded = false;
-      session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
+      const clock = pace === 'auto' ? autoClock.now : () => performance.now();
+      session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', clock, Math.random, { inputFingering: () => answers.inputFingering, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
       store.beginRound(session, profileId);
       session.preview = exposure;
       progress = new NotesProgress(rules ? store.challengeBenchmark(preset,useAdaptive,rules) : store.benchmark(preset,useAdaptive)); resetGestures();
@@ -472,7 +467,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   setupUI.action(startControl.node);
   const soundButton = button('', () => {
     auto = {...auto,sound:!auto.sound}; saveAuto(); refreshPacing();
-    if (auto.sound) enableAudio(); else stopClick();
+    if (auto.sound) autoClock.enable();
+    if (session?.auto && session.state !== 'paused') autoClock.tick(session.beats, session.pulseMs, auto.sound);
     render();
   });
   soundButton.classList.add('practice-sound-toggle');
@@ -525,29 +521,20 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   // Key releases outside the page may never reach document; repeats remain gated.
   const resetGestures = () => { gate.reset(); arrows.clear(); answers.resetGestures(); answers.modifier(); };
   const resetInput = () => { gate.reset(); arrows.clear(); answers.reset(); answers.modifier(); };
-  const visibility = () => { if (document.hidden) { resetInput(); store.flush(); syncAuto(); stopClick(); session?.pause(); if (session?.state === 'finished') finish(); else render(); } };
+  const visibility = () => { if (document.hidden) { resetInput(); store.flush(); syncAuto(); autoClock.stop(); session?.pause(); if (session?.state === 'finished') finish(); else render(); } };
   window.addEventListener('blur', resetGestures);
   document.addEventListener('keydown', keydown); document.addEventListener('keyup', keyup); document.addEventListener('visibilitychange', visibility);
-  let displayedBeat = '', inputWindow = '';
   const tickAuto = (s: Practice) => {
+    if (autoClock.interrupted) { pause.click(); return; }
+    autoClock.tick(s.beats, s.pulseMs, auto.sound);
     syncAuto();
     const index = s.beatIndex;
     const window = [s.inputToken.session,s.inputToken.prompt,s.inputOpen].join('/');
-    const key = [s.session,s.prompt,index].join('/');
+    const key = [s.session,s.prompt,index,autoClock.ready].join('/');
     if (window !== inputWindow || renderedPrompt !== promptIdentity(s)) render();
     else if (key !== displayedBeat) updateBeat(s);
     inputWindow = window;
     displayedBeat = key;
-    if (!auto.sound || audio?.state !== 'running') return;
-    const start = s.deadline - s.beats * s.pulseMs;
-    const now = s.activeMs;
-    // Schedule the next pulse ahead on the audio clock. On start play the current pulse once.
-    const next = start + (index + 1) * s.pulseMs;
-    const target = next - now <= 100 ? next : start + index * s.pulseMs;
-    if (target <= scheduledAt + 0.1 || now - target > 100) return;
-    const beat = next === target ? (s.beat+1) % s.beats : s.beat;
-    scheduledAt = target;
-    scheduledClick = scheduleClick(audio,{time:audio.currentTime + Math.max(0,target-now)/1000,beat,part:0,downbeat:beat===0},activityClickSettings());
   };
   const timer = setInterval(() => {
     if (session?.state === 'finished') finish();
@@ -556,7 +543,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (session.advance(session.token) || session instanceof Challenge) { if ((session as Practice).state === 'finished') finish(); else render(); }
   }, 25);
   const dispose = () => {
-    if (disposed) return; disposed = true; stopClick(); if (audio) void audio.close(); answerNotice.clear(); closePreview(); startControl.dispose(); answers.dispose(); store.flush(); dataUI.dispose(); clearInterval(timer); stopWatching(); dog.dispose();
+    if (disposed) return; disposed = true; autoClock.dispose(); answerNotice.clear(); closePreview(); startControl.dispose(); answers.dispose(); store.flush(); dataUI.dispose(); clearInterval(timer); stopWatching(); dog.dispose();
     document.removeEventListener('keydown', keydown); document.removeEventListener('keyup', keyup); document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('blur', resetGestures);
   };
@@ -566,7 +553,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     classHold = true;
     resumeAfterClass ||= session?.state === 'running';
     introduction?.pause();
-    resetInput(); syncAuto(); stopClick(); session?.pause(); render();
+    resetInput(); syncAuto(); autoClock.stop(); session?.pause(); render();
   }
   function resumeClass() {
     classHold = false;
@@ -630,6 +617,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   }, leave: () => {
     startControl.close(); resetInput(); store.flush();
     if (introduction) showSetup();
-    syncAuto(); stopClick(); session?.pause(); if (session?.state === 'finished') finish(); else render();
+    syncAuto(); autoClock.stop(); session?.pause(); if (session?.state === 'finished') finish(); else render();
   } };
 }
