@@ -71,6 +71,7 @@ export const browserChecks = [
   { file: 'yard-guard-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'calibration-sweeper-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'yard-sweeper-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'rhythm-craft-audio-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'rhythm-craft-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-memory-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-entry-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
@@ -85,7 +86,8 @@ export const browserChecks = [
 ];
 
 export function validateBrowserChecks(entries = browserChecks, files = readdirSync(new URL('./', import.meta.url), { recursive: true }).map(file => file.replaceAll('\\', '/'))) {
-  const checks = files.filter(file => /(?:browser-check|offline-check|audio-render-check|performance-check)\.mjs$/.test(file));
+  // The root release integrity check runs once in verify.mjs before browsers.
+  const checks = files.filter(file => file.endsWith('-check.mjs') && file !== 'release-check.mjs');
   const seen = new Set();
   for (const entry of entries) {
     if (seen.has(entry.file)) throw Error(`Duplicate browser check: ${entry.file}`);
