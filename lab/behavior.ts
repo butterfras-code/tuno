@@ -1,3 +1,4 @@
+import type { Notice } from './switching.ts';
 import type { Profile } from './classroom.ts';
 import type { Config } from './config.ts';
 import { clamp } from './random.ts';
@@ -27,6 +28,10 @@ export class Student {
   longest = 0;
   lastTurn?: number;
   lastEnd?: number;
+  notice?: Notice;
+  firstTurn?: number;
+  firstSuccess?: number;
+  beforeOut?: number;
   turns = 0;
   missed = 0;
   slow = 0;
@@ -189,11 +194,14 @@ export class Student {
       activity: this.activity,
     });
   }
-  announce(now: number) {
+  announce(now: number, recognized?: boolean) {
     this.status = 'next';
-    this.attention += 0.4 * (1 - this.attention);
-    this.record(now, 'Announced next · partial attention recovery');
-    if (this.activity === 'away' && this.p.noticing() < this.p.awareness)
+    if (recognized !== false) this.attention += 0.4 * (1 - this.attention);
+    this.record(
+      now,
+      recognized === false ? 'Advance cue not noticed' : 'Announced next · partial attention recovery',
+    );
+    if (this.activity === 'away' && (recognized ?? this.p.noticing() < this.p.awareness))
       this.change(now, 'watch', 'Heard the advance cue');
   }
 }

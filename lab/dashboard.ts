@@ -1,8 +1,21 @@
+import { calibration } from './calibration.ts';
 import { groups, preset, sections, sizes, speeds, styles, sum, validate, type Config } from './config.ts';
 import { Simulation } from './engine.ts';
 import { results } from './metrics.ts';
-import { arrange, el, paint, report } from './view.ts';
+import { arrange, el, paint } from './view.ts';
 
+import { experiments, runReport } from './reports.ts';
+import { tasks } from './switching.ts';
+el('calibrate').onclick = () => {
+  pause();
+  calibration(download);
+  dialog('personal').showModal();
+};
+el('experiments').onclick = () => {
+  pause();
+  experiments(sim.config);
+  dialog('study').showModal();
+};
 let sim: Simulation,
   selected: Simulation['active'],
   following = true;
@@ -69,7 +82,7 @@ for (const id of ['turn', 'event', 'finish'])
   };
 el('review').onclick = () => {
   pause();
-  el('report').innerHTML = report(sim);
+  runReport(sim);
   dialog('details').showModal();
 };
 document
@@ -102,10 +115,20 @@ const blocks = [
     'Each weight row totals 100. Thresholds in seconds. Novelty is an unverified early boost.',
     'waiting patience thresholds novelty',
   ],
+  [
+    'Competitive timing',
+    'Prepared medians include reaction time in ms. SDs are log scale. Correlation applies within groups. Legacy restores the full Phase 1 behavior.',
+    'legacy medians personSD attemptSD correlation',
+  ],
+  [
+    'Switching',
+    'Min and max in ms. Scale 0 disables added delay, 1 is standard, 0.5 low, 2 high. Legacy ignores these values.',
+    'switchScale switchMin switchMax',
+  ],
   ['Fluency', 'Weights total 100. Low and high values are notes per minute.', 'fluency low high'],
   [
     'Musical responses',
-    'Latency multiplies the continuous interval. Reaction adds seconds. Remaining values are fractions from 0 to 1.',
+    'Only in legacy mode, latency multiplies the continuous interval. Reaction adds seconds. Remaining values are fractions from 0 to 1.',
     'latency reaction accuracy accuracySpread consistency familiarity edge accidental ledger pressure',
   ],
   [
@@ -166,8 +189,9 @@ function fields(c: Config) {
             const v = c[k as keyof Config];
             const label = labels[k] ?? (k[0]!.toUpperCase() + k.slice(1)).replace(/[A-Z]/g, ' $&').trim();
             if (Array.isArray(v)) {
-              const names =
-                k === 'counts'
+              const names = k.startsWith('switch')
+                ? tasks
+                : k === 'counts'
                   ? sections.map((s) => s[0])
                   : k === 'waiting'
                     ? styles

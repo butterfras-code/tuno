@@ -1,23 +1,9 @@
 import { groups, sum } from './config.ts';
 import type { Simulation } from './engine.ts';
 
-export function distribution(xs: number[]) {
-  const sorted = xs.toSorted((a, b) => a - b);
-  const q = (p: number) => {
-    const i = (xs.length - 1) * p,
-      a = sorted[Math.floor(i)]!,
-      b = sorted[Math.ceil(i)]!;
-    return xs.length ? a + (b - a) * (i - Math.floor(i)) : null;
-  };
-  return {
-    n: xs.length,
-    mean: xs.length ? sum(xs) / xs.length : null,
-    p10: q(0.1),
-    median: q(0.5),
-    p90: q(0.9),
-    max: q(1),
-  };
-}
+import { competitive, waitsAt, minutes as observationMinutes, combineMinutes } from './observation.ts';
+import { distribution } from './distribution.ts';
+export { distribution } from './distribution.ts';
 export function results(sim: Simulation) {
   const { now, seats, config, end, population, triggers, events } = sim;
   const students = seats.map((s) => {
@@ -26,6 +12,12 @@ export function results(sim: Simulation) {
     const scores = Object.values(s.scores);
     return {
       name: s.p.name,
+      firstTurn: s.firstTurn ?? null,
+      firstSuccess: s.firstSuccess ?? null,
+      beforeOut: s.beforeOut ?? null,
+      lastEnd: s.lastEnd ?? null,
+      lastTurn: s.lastTurn ?? null,
+      observed: now,
       instrument: s.p.instrument,
       style: s.p.style,
       patience: s.p.patience,
@@ -114,6 +106,10 @@ export function results(sim: Simulation) {
   };
   return {
     config,
+    competitive: competitive(students),
+    observation: observationMinutes(sim),
+    transitions: waitsAt(students, end === 'natural'),
+    handoffs: sim.handoffs,
     end,
     summary,
     play,
@@ -142,6 +138,21 @@ export function aggregate(rows: Result[]) {
   const values = (fn: (r: Result) => number | null) => distribution(rows.flatMap((r) => fn(r) ?? []));
   return {
     runs: rows.length,
+    competitive: competitive(students),
+    observation: combineMinutes(rows.map((r) => r.observation)),
+    transitions: Object.fromEntries(
+      Object.keys(rows[0]!.transitions).map((key) => {
+        const stages = rows.map((r) => r.transitions[key as keyof Result['transitions']]);
+        return [
+          key,
+          {
+            completed: distribution(stages.flatMap((x) => x.completed)),
+            outstanding: distribution(stages.flatMap((x) => x.outstanding.map((y) => y.elapsed))),
+            closed: distribution(stages.flatMap((x) => x.closed)),
+          },
+        ];
+      }),
+    ),
     statistics: Object.fromEntries(
       Object.keys(rows[0]!.summary).map((k) => [
         k,

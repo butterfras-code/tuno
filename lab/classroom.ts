@@ -1,7 +1,7 @@
 import { instrumentPresets, instrumentRangePresets } from '../src/apps/tunotes/domain/presets.ts';
 import { ledgerPositions, staffPosition } from '../src/apps/tunotes/domain/notation.ts';
 import { sections, sum, type Config } from './config.ts';
-import { choose, clamp, stream } from './random.ts';
+import { choose, clamp, stream, normal } from './random.ts';
 
 export function classroom(c: Config) {
   const order = stream(c.seed, 'ready');
@@ -12,7 +12,8 @@ export function classroom(c: Config) {
         const draw = stream(c.seed, key, 'traits');
         const vary = (level: number) => clamp(level + c.variation * (2 * draw() - 1));
         const group = choose(c.fluency, draw);
-        const npm = c.low[group]! + draw() * (c.high[group]! - c.low[group]!);
+        const rank = draw();
+        const npm = c.low[group]! + rank * (c.high[group]! - c.low[group]!);
         const accuracy = clamp(c.accuracy + (group - 1.85) * 0.018 + (2 * draw() - 1) * c.accuracySpread);
         const patience = c.thresholds[choose(c.patience, draw)]! * (0.8 + 0.4 * draw());
         const style = choose(c.waiting, draw);
@@ -31,6 +32,16 @@ export function classroom(c: Config) {
         const rng = (role: string) => stream(c.seed, c.trial, key, role);
         return {
           key,
+          // Within-group standardized uniform rank plus independent stable heterogeneity.
+          median:
+            c.medians[group]! *
+            Math.exp(
+              c.personSD *
+                (c.correlation * Math.sqrt(12) * (0.5 - rank) +
+                  Math.sqrt(1 - c.correlation ** 2) * normal(stream(c.seed, key, 'speed'))),
+            ),
+          timing: rng('timing'),
+          switching: rng('switch'),
           ready: order(),
           instrument,
           code,

@@ -15,3 +15,7 @@ export function choose(weights: number[], draw: Draw) {
   return weights.findIndex((w) => (x -= w) < 0);
 }
 export const clamp = (x: number) => Math.min(1, Math.max(0, x));
+
+export function normal(draw: Draw) {
+  return Math.sqrt(-2 * Math.log(1 - draw())) * Math.cos(2 * Math.PI * draw());
+}

@@ -119,6 +119,9 @@ function inspector(sim: Simulation, s: Student) {
     '</div>' +
     pairs({
       Reading: p.npm.toFixed(1) + ' / min · ' + groups[p.group],
+      'Prepared median': sim.config.legacy ? 'Phase 1' : Math.round(p.median) + ' ms',
+      'Relay successes': g.play.correct + ' / ' + s.turns + ' turns',
+      'First success': seconds(s.firstSuccess),
       'Base accuracy': percent(p.accuracy),
       Patience: seconds(p.patience * 1000),
       Waiting: styles[p.style],

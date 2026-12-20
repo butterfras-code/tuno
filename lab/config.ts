@@ -33,7 +33,15 @@ export function preset(size = 50) {
     counts[2] = 15;
   }
   return {
-    version: 1,
+    version: 2,
+    legacy: false,
+    medians: [2800, 2300, 1800, 1400, 1100],
+    personSD: 0.16,
+    attemptSD: 0.19,
+    correlation: 0.45,
+    switchScale: 1,
+    switchMin: [0, 0, 200, 250, 800],
+    switchMax: [150, 100, 700, 800, 3000],
     seed: 147,
     trial: 0,
     counts,
@@ -78,6 +86,7 @@ export function preset(size = 50) {
 export type Config = ReturnType<typeof preset>;
 export function validate(c: Config) {
   const base = preset();
+  if (c?.version === 1) c = { ...base, ...c, version: 2, legacy: true };
   const invalid = (key: string) => {
     throw Error('Check ' + key);
   };
@@ -88,20 +97,23 @@ export function validate(c: Config) {
       if (
         !Array.isArray(value) ||
         value.length !== v.length ||
-        value.some((x) => !Number.isFinite(x) || x < 0 || x > 3600)
+        value.some((x) => !Number.isFinite(x) || x < 0 || x > 15000)
       )
         invalid(k);
     } else if (typeof v !== typeof value || (typeof value === 'number' && !Number.isFinite(value)))
       invalid(k);
   }
-  if (c.version !== 1 || !speeds.includes(c.speed)) invalid('version or speed');
+  if (c.version !== 2 || !speeds.includes(c.speed)) invalid('version or speed');
   if (c.counts.some((x) => !Number.isInteger(x)) || sum(c.counts) < 2 || sum(c.counts) > 100)
     invalid('composition (2–100)');
   for (const a of [c.fluency, c.waiting, c.patience])
     if (Math.abs(sum(a) - 100) > 0.00001) invalid('weights (each group must total 100)');
   if (c.low.some((x, i) => x < 1 || x > c.high[i]! || c.high[i]! > 100) || c.thresholds.some((x) => x < 1))
     invalid('profile ranges');
+  if (c.medians.some((x) => x < 1) || c.switchMin.some((x, i) => x > c.switchMax[i]!))
+    invalid('latency ranges');
   const limits: Record<string, number[]> = {
+    version: [2, 2],
     seed: [0, 4294967295],
     trial: [0, 4294967295],
     pauseAfter: [1, 10000],
@@ -119,7 +131,7 @@ export function validate(c: Config) {
     if (
       bounds
         ? !Number.isInteger(x) || x < bounds[0]! || x > bounds[1]!
-        : x < 0 || x > (['latency', 'reaction'].includes(key) ? 5 : 1)
+        : x < 0 || x > (['latency', 'reaction', 'switchScale'].includes(key) ? 5 : 1)
     )
       invalid(key);
   }

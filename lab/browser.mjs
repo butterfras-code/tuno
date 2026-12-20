@@ -66,6 +66,14 @@ try {
   await click('finish');
   await click('review');
   await p.screenshot({ path: dir + '/results.png' });
+  for (const [tab, name] of [
+    ['Five minutes', 'five'],
+    ['Waits', 'queue'],
+    ['Full results', 'overall'],
+  ]) {
+    await p.getByRole('button', { name: tab, exact: true }).click();
+    await p.screenshot({ path: dir + '/' + name + '.png' });
+  }
   const sim = new Simulation(preset());
   sim.advance();
   const { history, ...data } = await save('export');
@@ -94,6 +102,50 @@ try {
   const large = new Simulation({ ...config, seed: 1234 });
   large.advance();
   assert.deepEqual((await save('export')).summary, results(large).summary);
+  await p.locator('#details .close').click();
+  await click('experiments');
+  await p.screenshot({ path: dir + '/latency.png' });
+  await click('compare');
+  await p.locator('#case').waitFor();
+  await p.screenshot({ path: dir + '/experiments.png' });
+  await p.locator('#study .close').click();
+  await click('calibrate');
+  await p.screenshot({ path: dir + '/setup.png' });
+  await p.fill('#count', '5');
+  await p.fill('#wait', '0.6');
+  await p.fill('#lead', '0.3');
+  await p.selectOption('#method', 'Keyboard');
+  await p.locator('#session button').click();
+  await p.locator('#prompt.competitive').waitFor();
+  await p.screenshot({ path: dir + '/prompt.png' });
+  await click('hold');
+  await click('hold');
+  for (let i = 0; i < 5; i++) {
+    await p.locator('#prompt.competitive').waitFor({ timeout: 5000 });
+    await p.keyboard.press('a');
+    await p.locator('#prompt.competitive').waitFor({ state: 'detached', timeout: 1500 });
+  }
+  const trials = await save('saveTrials');
+  assert.equal(trials.summary.invalid, 1);
+  assert.equal(new Set(trials.records.filter((t) => !t.invalid).map((t) => t.condition)).size, 5);
+  assert.ok(trials.records.slice(1).every((t) => t.latency >= 0 && !t.timeout));
+  await p.locator('#personal .close').click();
+  await click('calibrate');
+  await p.fill('#wait', '0.5');
+  await p.fill('#lead', '0.2');
+  await p.selectOption('#instrument', '10');
+  assert.equal(await p.inputValue('#clef'), 'bass');
+  await p.locator('#session button').click();
+  await p.locator('#prompt.competitive').waitFor({ timeout: 5000 });
+  await p.locator('#keys button').first().click();
+  await click('endSession');
+  const partial = await save('saveTrials');
+  assert.ok(partial.records[0].latency !== null && partial.records[0].method === 'Buttons');
+  await p.locator('#personal .close').click();
+  console.log('Button input, bass clef selection and early end passed.');
+  console.log(
+    'Minute, wait, comparison and personal trial screens passed. Manual pause excluded and replayed. No external requests.',
+  );
   assert.deepEqual(errors, []);
   console.log('64-seat import, playback and export passed');
 } finally {

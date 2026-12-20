@@ -9,7 +9,8 @@
   <body>
     <header>
       <strong><i>tUno</i> Classroom Lab</strong><small>LOCAL STUDY</small><span class="grow"></span
-      ><button id="new">New class</button><button id="settings">⚙ Configure</button>
+      ><button id="experiments">Experiments</button><button id="calibrate">Calibration</button
+      ><button id="new">New class</button><button id="settings">⚙ Model</button>
     </header>
     <main>
       <nav aria-label="Playback">
@@ -52,6 +53,20 @@
         <button id="review">Results ↗</button>
       </section>
     </main>
+    <dialog id="study">
+      <div class="heading">
+        <h2>Experiments</h2>
+        <button class="close">Close</button>
+      </div>
+      <div id="comparison"></div>
+    </dialog>
+    <dialog id="personal">
+      <div class="heading">
+        <h2>Personal calibration</h2>
+        <button class="close">Close</button>
+      </div>
+      <div id="exercise"></div>
+    </dialog>
     <dialog id="details">
       <div class="heading">
         <h2>Run results</h2>

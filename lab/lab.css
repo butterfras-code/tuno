@@ -589,3 +589,179 @@ article svg {
 input[hidden] {
   display: none;
 }
+#details,
+#study {
+  width: min(1040px, 96vw);
+}
+#comparison,
+#exercise {
+  padding: 16px 24px;
+  overflow: auto;
+}
+.tabs,
+.legend,
+.pipeline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 8px 0 16px;
+}
+.tabs {
+  position: sticky;
+  top: -16px;
+  background: white;
+  z-index: 1;
+  padding: 10px 0;
+}
+button[aria-pressed='true']:not(.seat) {
+  background: #153743;
+  color: white;
+}
+.legend b {
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.pipeline div {
+  flex: 1;
+  background: #e3f1ee;
+  border-radius: 12px;
+  padding: 14px;
+}
+.pipeline strong {
+  display: block;
+  font-size: 26px;
+}
+.band {
+  display: grid;
+  grid-template-columns: 150px minmax(65px, 1fr) 122px;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+  margin: 10px 0;
+}
+.stack,
+.hist {
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #edf2f1;
+  height: 25px;
+}
+.stack div {
+  font-size: 13px;
+  text-align: center;
+  line-height: 25px;
+  font-weight: bold;
+}
+.pop0 {
+  background: #525c74;
+  color: white;
+}
+.pop1 {
+  background: #c24837;
+  color: white;
+}
+.pop2 {
+  background: #ffcb54;
+  color: #43341b;
+}
+.pop3 {
+  background: #007363;
+  color: white;
+}
+.hist {
+  height: 52px;
+  align-items: flex-end;
+  position: relative;
+}
+.hist span {
+  flex: 1;
+  background: #178779;
+  border-right: 1px solid white;
+}
+.hist:after {
+  content: '';
+  position: absolute;
+  left: 65.04%;
+  height: 100%;
+  border-left: 2px dashed #a84132;
+}
+.scroll {
+  overflow: auto;
+  margin: 15px 0;
+}
+.scroll th {
+  background: #edf4f5;
+}
+.scroll td,
+.scroll th {
+  padding: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .band {
+    grid-template-columns: 90px minmax(45px, 1fr) 70px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .stack div {
+    font-size: 10px;
+  }
+  .tabs {
+    gap: 3px;
+  }
+  .tabs button {
+    font-size: 12px;
+    padding: 6px;
+  }
+}
+#exercise {
+  padding: 18px;
+}
+#session {
+  padding: 0;
+}
+#prompt {
+  display: grid;
+  align-items: center;
+  text-align: center;
+  min-height: 270px;
+  background: #e8f5f0;
+  border-radius: 16px;
+  margin: 16px 0;
+  padding: 8px;
+}
+#prompt.competitive {
+  background: #ffe394;
+}
+#notation svg {
+  height: 180px;
+  max-width: 100%;
+}
+.toolbar,
+#keys:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 14px auto;
+}
+#keys button {
+  font-size: 20px;
+  min-width: 56px;
+  opacity: 1;
+}
+#keys button:disabled {
+  background: #e5edef;
+}
+@media (max-height: 710px) {
+  #prompt {
+    min-height: 195px;
+    margin: 8px 0;
+  }
+  #notation svg {
+    height: 124px;
+  }
+}

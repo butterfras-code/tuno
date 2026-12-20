@@ -4,6 +4,8 @@ import { Student } from './behavior.ts';
 import { Clock } from './clock.ts';
 import { WorkerRelay } from './relay.ts';
 import { validate, type Config } from './config.ts';
+import { notice, transition, tasks } from './switching.ts';
+import { checkpoint } from './observation.ts';
 import { response } from './music.ts';
 
 export type Answer = { elapsed: number; correct: boolean; missed?: boolean };
@@ -22,6 +24,14 @@ export class Simulation {
   private script?: (turn: number, bpm: number) => Answer;
   end: 'natural' | 'horizon' | null = null;
   completed = 0;
+  checkpoints: ReturnType<typeof checkpoint>[] = [];
+  handoffs: (ReturnType<typeof transition> & {
+    name: string;
+    opens: number;
+    reading: number;
+    missed: boolean;
+    bpm: number;
+  })[] = [];
   five: number | null = null;
   triggers: { at: number; reason: string }[] = [];
   population: { at: number; count: number }[] = [];
@@ -63,11 +73,14 @@ export class Simulation {
           s.game = undefined;
         }
         if (s === active) {
+          if (!c.legacy && was !== 'next') s.notice = notice(s, now, c, false);
           s.status = 'active';
           s.game = undefined;
           if (s.activity !== 'away') s.change(now, 'watch', 'Receiving cue');
-        } else if (s === this.next) s.announce(now);
-        else s.status = 'ready';
+        } else if (s === this.next) {
+          if (!c.legacy) s.notice = notice(s, now, c, true);
+          s.announce(now, s.notice?.recognized);
+        } else s.status = 'ready';
       } else if (!c.doghouse || r.championship) {
         if ((was === 'eligible' || was === 'recovering') && s.cycle) s.cycle.closed = now;
         s.status = 'out';
@@ -96,17 +109,41 @@ export class Simulation {
     const { active: s, now, config: c, r } = this,
       p = s.p;
     this.opening = false;
+    s.firstTurn ??= now;
     s.turns++;
     if (s.lastEnd !== undefined) s.waits.push(now - s.lastEnd);
     s.lastTurn = now;
     if (s.cycle?.returned !== undefined) s.cycle.opened ??= now;
     const away = s.activity === 'away';
+    const handoff = c.legacy ? null : transition(s.notice!, now, away);
     const missed =
       p.noticing() < (away ? 0.95 : (1 - s.attention) * (1 - p.awareness) + 0.035 * (1 - p.awareness));
     const reading = response(p, c, this.index, r.bpm);
+    if (handoff) {
+      this.handoffs.push({
+        ...handoff,
+        name: p.name,
+        opens: now,
+        reading: reading.elapsed,
+        missed,
+        bpm: r.bpm,
+      });
+      s.record(
+        now,
+        tasks[handoff.task] +
+          ' · ' +
+          (handoff.recognized ? 'noticed' : 'no preparation') +
+          ' · ' +
+          handoff.credit +
+          ' ms used before opening · ' +
+          handoff.residual +
+          ' ms remaining',
+      );
+    }
     this.answer = this.script?.(r.turn, r.bpm) ?? {
       ...reading,
-      elapsed: reading.elapsed + Math.round((1 - s.attention) * 1000 + (away ? 900 : 0)),
+      elapsed:
+        reading.elapsed + (handoff?.residual ?? Math.round((1 - s.attention) * 1000 + (away ? 900 : 0))),
       missed,
     };
     if (!this.answer.missed) {
@@ -126,6 +163,8 @@ export class Simulation {
         : a.correct
           ? 'Correct'
           : 'Wrong note';
+    if (timeout || !a.correct) s.beforeOut ??= s.scores.play.correct;
+    else s.firstSuccess ??= now;
     if (a.missed) {
       s.missed++;
       this.triggers.push({ at: now, reason });
@@ -192,6 +231,7 @@ export class Simulation {
         if (this.now === 300000) this.five = 1 - away;
         if (away >= 0.1 && !this.alert) this.triggers.push({ at: this.now, reason: '10% away' });
         this.alert = away >= 0.1;
+        if (this.now <= 300000 && this.now % 60000 === 0) this.checkpoints.push(checkpoint(this));
       }
     }
   }
