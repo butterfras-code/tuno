@@ -27,6 +27,14 @@ export async function serve(port = 4178) {
     write: false,
     platform: 'browser',
   });
+  const studio = await build({
+    entryPoints: [fileURLToPath(new URL('studio.ts', root))],
+    bundle: true,
+    write: false,
+    platform: 'browser',
+    loader: { '.svg': 'dataurl' },
+    plugins: [localEyes],
+  });
   const student = await build({
     entryPoints: [fileURLToPath(new URL('student.ts', root))],
     bundle: true,
@@ -56,19 +64,23 @@ export async function serve(port = 4178) {
       },
     ],
   });
+  const device =
+    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relay seat</title><link rel="stylesheet" href="/student.css"><body><div id="app"><main class="notes-home"></main></div><script src="/student.js"></script></body></html>';
   const files = new Map([
+    ['/student', ['text/html', device]],
     [
-      '/student',
-      [
-        'text/html',
-        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relay seat</title><link rel="stylesheet" href="/student.css"><body><div id="app"><main class="notes-home"></main></div><script src="/student.js"></script></body></html>',
-      ],
+      '/stage',
+      ['text/html', device.replace('<body>', '<link rel="stylesheet" href="/studio-views.css"><body>')],
     ],
+    ['/studio-views.css', ['text/css', await readFile(new URL('studio-views.css', root))]],
     ...student.outputFiles.map((f) =>
       f.path.endsWith('.js')
         ? ['/student.js', ['text/javascript', f.contents]]
         : ['/student.css', ['text/css', f.contents]],
     ),
+    ['/studio', ['text/html', await readFile(new URL('studio.html', root))]],
+    ['/studio.js', ['text/javascript', studio.outputFiles[0].contents]],
+    ['/studio.css', ['text/css', await readFile(new URL('studio.css', root))]],
     ['/', ['text/html', await readFile(new URL('index.html', root))]],
     ['/lab.js', ['text/javascript', outputFiles[0].contents]],
     ['/lab.css', ['text/css', await readFile(new URL('lab.css', root))]],

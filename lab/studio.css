@@ -1,0 +1,159 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  background: #182634;
+  color: #fff6e1;
+  font: 600 14px system-ui;
+}
+header,
+footer,
+nav,
+label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+header,
+footer {
+  padding: 8px 12px;
+  flex-wrap: wrap;
+}
+nav {
+  margin: auto;
+  gap: 1px;
+}
+nav button {
+  border-radius: 0;
+}
+nav button:first-child {
+  border-radius: 9px 0 0 9px;
+}
+nav button:last-child {
+  border-radius: 0 9px 9px 0;
+}
+button,
+select,
+input {
+  color: inherit;
+  background: #2a4054;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+a {
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffcf71;
+  text-decoration: none;
+  margin-right: 9px;
+}
+a span {
+  color: white;
+}
+button:hover,
+select:hover {
+  background: #466075;
+}
+button[aria-pressed='true'],
+#play,
+#apply {
+  background: #ffcf71;
+  color: #162b39;
+}
+button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+input[type='checkbox'] {
+  accent-color: #ffcf71;
+  width: 18px;
+  height: 18px;
+}
+#canvas {
+  position: relative;
+  overflow: hidden;
+  background: #09101b;
+}
+iframe {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: center;
+  border: none;
+  background: #fff9df;
+}
+dialog {
+  color: #fff6e1;
+  background: #182634;
+  border: none;
+  border-radius: 18px;
+  width: min(560px, 98%);
+  padding: 24px;
+}
+dialog::backdrop {
+  background: #081529af;
+}
+h2 {
+  margin-top: 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+dialog label {
+  display: grid;
+}
+dialog select,
+dialog input {
+  width: 100%;
+  min-width: 0;
+}
+output {
+  font-size: 12px;
+  color: #ffda94;
+  margin-left: auto;
+}
+footer {
+  font-size: 13px;
+}
+[hidden] {
+  display: none !important;
+}
+button:focus-visible,
+select:focus-visible {
+  outline: 3px solid #5effc8;
+}
+@media (max-width: 800px), (max-height: 490px) {
+  header,
+  footer {
+    flex-wrap: nowrap;
+    overflow: auto;
+    padding: 3px;
+    white-space: nowrap;
+  }
+  button,
+  select,
+  a,
+  label,
+  output {
+    flex: none;
+    font-size: 12px;
+  }
+  #design {
+    max-width: 115px;
+  }
+  header a {
+    display: none;
+  }
+  nav {
+    order: -1;
+  }
+}

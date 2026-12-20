@@ -1,6 +1,4 @@
-import { portrait } from '../src/official/shared/ui/buddies.ts';
-import { createYardActors } from '../src/official/apps/tunotes/ui/yard-guard-actors.ts';
-import { buddies } from '../src/shared/theme/buddy.ts';
+import { artwork } from './emblems.ts';
 import { type ClickSound } from '../src/music/click-sounds.ts';
 import { identities, type Rules } from './formats.ts';
 import { Parallel, type Device } from './parallel.ts';
@@ -19,18 +17,6 @@ type Options = Settings & {
   volume: number;
 };
 const colors = ['#076854', '#824119', '#214f97', '#8a3565', '#534399', '#7b5a02'];
-let emblems: string[] = [];
-function artwork() {
-  if (emblems.length) return emblems;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 160;
-  const c = canvas.getContext('2d')!;
-  c.translate(85, 105);
-  c.scale(2, 2);
-  createYardActors().squirrel(c, 0, false);
-  emblems = [...buddies.map((id) => portrait(id, true)), canvas.toDataURL()];
-  return emblems;
-}
 export function arena(config: Config, options: Rules, device?: Device, prefs?: Options) {
   const m = new Parallel(config, options, device),
     d = document.createElement('dialog');

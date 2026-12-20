@@ -2,6 +2,10 @@
 
 A local Hot Dog Relay study for [#147](https://github.com/butterfras-code/tuno/issues/147). No student data or room connection. Phase 2 adds [playable competition formats](COMPETITION.md) and [matched classroom findings](PHASE2.md). Phase 1.6 adds [playable rehearsals and replay](REHEARSAL.md) under the current rules. See [calibration findings](EQUITY.md), [model reference](MODEL.md), [personal exercise](CALIBRATION.md) and [Phase 1 findings](FINDINGS.md).
 
+## Phase 3 · Playable design studio
+
+Run `node lab/serve.mjs` after installation and open [Design studio](http://127.0.0.1:4178/studio). Compare three student and projector designs on the same Team Relay or Hybrid turn. See [multi-window setup, scene shortcuts and review notes](STUDIO.md).
+
 ## Phase 2.5 · Would you play again tomorrow?
 
 Open **Formats**. The top three cards launch Team Relay, Team Survival and Hybrid. Use **Play** for the same chair or **Watch** for the projector. The reference controls below the cards still run the earlier experiments. See [winter rules and reproduction](WINTER.md) and [losing students, comebacks and repeat games](WINTER-FINDINGS.md).

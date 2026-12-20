@@ -129,3 +129,6 @@ Object.assign(window, { mount });
 
 import { mountGroup } from './group-student.ts';
 Object.assign(window, { mountGroup });
+
+import { mountStudio } from './studio-views.ts';
+Object.assign(window, { mountStudio });

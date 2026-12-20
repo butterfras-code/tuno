@@ -1296,3 +1296,8 @@ iframe[hidden] + #gallery {
     min-height: 0;
   }
 }
+header a[href="/studio"] {
+  color: #ffdc8a;
+  font-weight: 800;
+  text-underline-offset: 4px;
+}

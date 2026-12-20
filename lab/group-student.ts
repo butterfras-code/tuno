@@ -12,7 +12,13 @@ import type { Settings } from './student.ts';
 import { identities } from './formats.ts';
 import './group-student.css';
 
-export function mountGroup(m: Parallel, prefs: Settings, sync: () => boolean, refresh: () => void) {
+export function mountGroup(
+  m: Parallel,
+  prefs: Settings,
+  sync: () => boolean,
+  refresh: () => void,
+  study?: { watch: boolean; still: boolean; near: boolean },
+) {
   const s = m.human!,
     range = s.p.range,
     root = document.querySelector('main')!;
@@ -128,7 +134,8 @@ export function mountGroup(m: Parallel, prefs: Settings, sync: () => boolean, re
     }
     const recovery = s.status === 'recovering';
     const playing = !!a && !a.done;
-    const show = !!s.game && (!(out || earned || won) || optional);
+    const show =
+      !!s.game && !(study?.watch && s.status === 'ready') && (!(out || earned || won) || optional);
     const status = playing
       ? 'Your turn'
       : a?.done
@@ -243,8 +250,19 @@ export function mountGroup(m: Parallel, prefs: Settings, sync: () => boolean, re
           .join('   ·   '),
     );
     const celebrating =
-      (earned && now - s.cycle!.qualified! < 2200) || (feedback === 'Correct!' && until > now);
-    buddy.pose(playing ? 'beg' : celebrating ? 'happy' : recovery || s.status === 'next' ? 'wag' : 'sleep');
+      (earned && now - s.cycle!.qualified! < 2200) ||
+      (feedback === 'Correct!' && until > now) ||
+      (study && a?.done && a.correct && now - m.opportunities.findLast((t) => t.human)!.resolved! < 1000);
+    buddy.pose(
+      playing
+        ? 'beg'
+        : celebrating
+          ? 'happy'
+          : recovery || study?.near || s.status === 'next'
+            ? 'wag'
+            : 'sleep',
+      study?.still,
+    );
     text(
       'response',
       until > now
