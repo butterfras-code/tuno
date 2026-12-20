@@ -1236,3 +1236,63 @@ iframe[hidden] + #gallery {
     padding: 12px 20px;
   }
 }
+.winter .picks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.picks article {
+  padding: 14px;
+  border-radius: 14px;
+  background: #ecf5f2;
+  border-top: 4px solid #007563;
+}
+.picks article:nth-child(2) {
+  border-color: #be702d;
+  background: #fff5e6;
+}
+.picks article:last-child {
+  border-color: #5364ac;
+  background: #eef1fb;
+}
+.picks h3 {
+  margin: 0 0 6px;
+  font-size: 21px;
+}
+.picks p {
+  min-height: 2.5em;
+  font-size: 14px;
+  margin: 4px 0;
+}
+.picks button {
+  font-size: 14px;
+  padding: 6px 10px;
+}
+.winter details {
+  margin: 10px 0;
+}
+.reflection {
+  padding: 12px;
+  background: #edf6f4;
+  border-radius: 14px;
+}
+.reflection label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px;
+}
+.arena[data-showdown='true'] .lane[data-out='true'] {
+  opacity: 0.64;
+}
+.arena[data-showdown='true'] #stage {
+  color: #ffcd68;
+}
+@media (max-width: 760px) {
+  .winter .picks {
+    grid-template-columns: 1fr;
+  }
+  .picks p {
+    min-height: 0;
+  }
+}

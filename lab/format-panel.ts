@@ -1,3 +1,4 @@
+import { winterPanel } from './winter-panel.ts';
 import { formats, rules, checkRules } from './formats.ts';
 import { type Config, sum } from './config.ts';
 import { runCase } from './participation.ts';
@@ -40,6 +41,7 @@ export function formatPanel(c: Config, seat: number | undefined, original: () =>
  <div class="format-actions"><button class="primary" id="watchFormat">Watch</button><button id="playFormat">Take a seat</button><button id="compareFormats">Compare this seed</button><button id="saveFormat">Save setup</button></div>
  <p id="formatError" role="alert"></p><div id="paired"></div></form>`;
   document.body.append(d);
+  winterPanel(d, c, seat);
   const form = d.querySelector('form')!;
   const field = (key: string) => form.elements.namedItem(key) as HTMLInputElement;
   const description = () => {

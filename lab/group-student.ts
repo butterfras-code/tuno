@@ -27,6 +27,10 @@ export function mountGroup(m: Parallel, prefs: Settings, sync: () => boolean, re
  <div id="response" role="status"></div>
  <div id="options"><button id="optional">Practice</button><span id="cheers"><button>Bravo</button><button>Go team</button><button>Encore</button></span></div>`;
   const el = (id: string) => root.querySelector<HTMLElement>('#' + id)!;
+  const announcement = document.createElement('div');
+  announcement.setAttribute('role', 'status');
+  announcement.style.cssText = 'position:absolute;clip-path:inset(50%)';
+  root.append(announcement);
   const buddy = animatedUno('group-');
   el('pal').append(buddy.node);
   let frozen = false,
@@ -103,6 +107,8 @@ export function mountGroup(m: Parallel, prefs: Settings, sync: () => boolean, re
     const l = m.bySeat.get(s)!,
       a = active(),
       now = m.now;
+    if (m.rules.series && announcement.textContent !== m.stage + ' · ' + m.cue)
+      announcement.textContent = m.stage + ' · ' + m.cue;
     const beat = Math.floor((now - m.opens) / m.beat);
     const won = l.finished !== undefined && l.live.includes(s),
       out = s.status === 'out',
@@ -132,9 +138,9 @@ export function mountGroup(m: Parallel, prefs: Settings, sync: () => boolean, re
         : s.status === 'next'
           ? 'You’re next'
           : earned
-            ? 'Ten correct! You earned re-entry'
+            ? (m.target === 10 ? 'Ten' : 'Five') + ' correct! You earned re-entry'
             : recovery
-              ? 'Doghouse · ' + (s.game?.correct ?? 0) + ' / 10'
+              ? 'Doghouse · ' + (s.game?.correct ?? 0) + ' / ' + m.target
               : out
                 ? m.rules.sidelines
                   ? 'On the Sidelines'
@@ -145,11 +151,13 @@ export function mountGroup(m: Parallel, prefs: Settings, sync: () => boolean, re
                     ? 'Private practice'
                     : 'Follow the relay';
     const hint = earned
-      ? (m.rules.placement === 'Priority'
-          ? 'Priority queue · up to ' +
-            (l.queue.length + l.pending.indexOf(s) + 1) +
-            ' group turns to admission'
-          : 'Next rotation · ' + l.queue.length + ' group turns to admission') +
+      ? (m.rules.series?.promise
+          ? 'Guaranteed turn · admitted at next handoff'
+          : m.rules.placement === 'Priority'
+            ? 'Priority queue · up to ' +
+              (l.queue.length + l.pending.indexOf(s) + 1) +
+              ' group turns to admission'
+            : 'Next rotation · ' + l.queue.length + ' group turns to admission') +
         ' · Take a break or keep playing'
       : out
         ? m.rules.sidelines
@@ -158,7 +166,7 @@ export function mountGroup(m: Parallel, prefs: Settings, sync: () => boolean, re
             : 'Follow the other groups or take a break'
           : 'Follow the competition'
         : recovery
-          ? 'Earn ten correct to rejoin'
+          ? 'Earn ' + m.target + ' correct to rejoin'
           : playing
             ? 'Name the note before time runs out'
             : won
@@ -181,12 +189,28 @@ export function mountGroup(m: Parallel, prefs: Settings, sync: () => boolean, re
           (m.upcoming(following)?.p.name ?? '—')
         : '';
     const left = Math.ceil((m.stop - now) / 1000);
-    const timer = m.timed
+    const timer = Number.isFinite(m.stop)
       ? '  /  ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' left'
       : '';
-    text('teamName', (identities[l.id] ?? 'Championship') + '  /  ' + s.p.name + timer);
+    text(
+      'teamName',
+      (m.rules.series ? m.stage + ' · ' : '') +
+        (identities[l.id] ?? 'Championship') +
+        '  /  ' +
+        s.p.name +
+        timer,
+    );
     text('message', status);
-    text('order', [hint, who].filter(Boolean).join('  ·  '));
+    const local =
+      m.rules.series &&
+      !m.timed &&
+      ['Either', 'Final three'].includes(m.rules.closure) &&
+      now < m.cutoff &&
+      recovery &&
+      l.live.length === 4
+        ? 'Last chance · qualify before the next elimination'
+        : m.cue;
+    text('order', [local, hint, who].filter(Boolean).join('  ·  '));
     text(
       'pulse',
       m.grid.opens && beat >= 0 && beat < m.rules.beats ? String(m.rules.beats - beat) : 'Ready',
@@ -201,18 +225,20 @@ export function mountGroup(m: Parallel, prefs: Settings, sync: () => boolean, re
             (t) =>
               (identities[t.id]?.split(' ').at(-1) ?? 'Final') +
               ' ' +
-              (m.timed
-                ? t.points(m.rules) +
-                  (m.rules.scoring === 'Lives'
-                    ? ' + ' + t.lives + ' lives'
-                    : m.rules.scoring === 'Accuracy'
-                      ? '%'
-                      : '')
-                : t.finished !== undefined
-                  ? t.live.length
-                    ? '✓'
-                    : 'out'
-                  : t.live.length + ' in'),
+              (m.rules.series
+                ? m.display(t)
+                : m.timed
+                  ? t.points(m.rules) +
+                    (m.rules.scoring === 'Lives'
+                      ? ' + ' + t.lives + ' lives'
+                      : m.rules.scoring === 'Accuracy'
+                        ? '%'
+                        : '')
+                  : t.finished !== undefined
+                    ? t.live.length
+                      ? '✓'
+                      : 'out'
+                    : t.live.length + ' in'),
           )
           .join('   ·   '),
     );
@@ -226,7 +252,9 @@ export function mountGroup(m: Parallel, prefs: Settings, sync: () => boolean, re
         : out && now - lastCheer < 5000
           ? 'Cheer sent!'
           : earned
-            ? 'Your place is saved while re-entry stays open.'
+            ? m.rules.series?.promise
+              ? 'Your next turn is guaranteed.'
+              : 'Your place is saved while re-entry stays open.'
             : '',
     );
     el('optional').hidden = !s.game || !(out || earned || won);

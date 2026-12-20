@@ -1,3 +1,4 @@
+import { contest } from './dynamics.ts';
 import type { Parallel } from './parallel.ts';
 import { distribution } from './distribution.ts';
 import { clock, percent, seconds } from './view.ts';
@@ -62,6 +63,9 @@ export function groupData(m: Parallel) {
   }));
   return {
     recording: m.recording(),
+    // Unplayed windows cannot be used to infer a clinch from a partial session.
+    dynamics: m.rules.series && m.end === 'natural' ? contest(m) : undefined,
+    frames: m.rules.series && !m.end ? m.standings : undefined,
     skips: m.skips,
     integrity: m.integrity,
     personal: records,
@@ -100,7 +104,7 @@ export function groupReport(data: ReturnType<typeof groupData>, running: number)
     );
   }
   const practice = data.humanLog.filter((e) => e.text.startsWith('Practice'));
-  return `<h2>${data.outcome || 'Observation ended'} ${winner}</h2><p>${r.rules.format} · ${clock(r.until)} simulated · ${seconds(running)} running · ${seconds(data.skips.reduce((n, x) => n + x.to - x.from, 0))} skipped</p>
+  return `<h2>${data.outcome || 'Observation ended'} ${winner}</h2><p>${r.rules.series?.kind ?? r.rules.format} · ${clock(r.until)} simulated · ${seconds(running)} running · ${seconds(data.skips.reduce((n, x) => n + x.to - x.from, 0))} skipped</p>
  ${
    r.device
      ? `<h3>Your turns · ${valid.length} valid of ${p.length}</h3>

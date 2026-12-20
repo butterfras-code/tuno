@@ -42,7 +42,7 @@ export const rules = {
     recency: 60,
   },
 };
-export type Rules = typeof rules;
+export type Rules = typeof rules & { series?: import('./finalists.ts').Options };
 export function checkRules(o: Rules) {
   for (const [value, min, max] of [
     [o.teams, 2, 6],
@@ -73,6 +73,13 @@ export function assign(seats: Student[], seed: number, o: Rules, choice?: { inde
   const order = seats.map((s) => ({ s, k: draw() })).sort((a, b) => a.k - b.k);
   if (o.assignment === 'Section') order.sort((a, b) => seats.indexOf(a.s) - seats.indexOf(b.s));
   if (o.assignment === 'Proficiency') order.sort((a, b) => b.s.p.npm - a.s.p.npm);
+  // Rebalance repeated classes within ability bands, retaining all traits.
+  if (o.assignment === 'Proficiency' && o.series?.draw) {
+    for (let i = 0; i < order.length; i += n) {
+      const band = order.slice(i, i + n).sort((a, b) => a.k - b.k);
+      order.splice(i, band.length, ...band);
+    }
+  }
   order.forEach(({ s }, i) => {
     if (o.assignment === 'Proficiency') {
       groups[Math.floor(i / n) % 2 ? n - 1 - (i % n) : i % n]!.push(s);
@@ -111,6 +118,10 @@ export class Lane {
 
   priority?: Student;
   finished?: number;
+  shields = 0;
+  spent = 0;
+  credit = 0;
+  build = 0;
   score = 0;
   opportunities = 0;
   correct = 0;

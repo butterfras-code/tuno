@@ -6,7 +6,7 @@ const check = (path, data) => {
   assert.doesNotMatch(path, /\blab\/|classroom-lab/i);
   assert.doesNotMatch(
     Buffer.from(data).toString(),
-    /Classroom Lab|classroom-lab|lab\/(engine|dashboard|batch)\.ts|LOCAL STUDY|startRecovery|continuePractice|personal-calibration|switchScale|attemptSD|Competitive participation|Take my seat|local-practice-device|Relay rehearsal|Skip to my next turn|Join simulation|practiceGame\(|Unstoppable Uno|group-session|Competition formats|Team Relay · scoring|group-student/,
+    /Classroom Lab|classroom-lab|lab\/(engine|dashboard|batch)\.ts|LOCAL STUDY|startRecovery|continuePractice|personal-calibration|switchScale|attemptSD|Competitive participation|Take my seat|local-practice-device|Relay rehearsal|Skip to my next turn|Join simulation|practiceGame\(|Unstoppable Uno|group-session|Competition formats|Team Relay · scoring|group-student|Play again tomorrow|Team Survival|winter-panel|Guaranteed turn/,
   );
 };
 let archives = 0,

@@ -125,13 +125,15 @@ export function arena(config: Config, options: Rules, device?: Device, prefs?: O
     drawn = m.now;
     const stage = m.stage + ' · ' + m.bpm + ' BPM';
     get('stage').textContent = stage;
+    d.dataset.showdown = String(m.stage === 'Showdown');
     get('track').textContent =
       m.timed && m.rules.scoring === 'Cooperative'
         ? 'Class · ' + m.goalProgress + '%  /  Goal ' + options.goal + '%'
         : m.turn
           ? 'Window ' + m.turn + '  ·  Lap ' + (m.rotation + 1)
           : 'Get ready';
-    get('remainingTime').textContent = m.timed
+    if (m.cue) get('track').textContent = m.cue;
+    get('remainingTime').textContent = Number.isFinite(m.stop)
       ? clock(Math.max(0, m.stop - m.now) + 999) + ' left'
       : clock(m.now);
     const beat = m.grid.opens ? Math.floor((m.now - m.opens) / m.beat) : -1;
@@ -149,15 +151,17 @@ export function arena(config: Config, options: Rules, device?: Device, prefs?: O
         const color = colors[l.id] ?? '#133946';
         const finished = l.finished !== undefined;
         const next = m.upcoming(l);
-        const score = m.timed
-          ? l.points(options) +
-            (options.scoring === 'Accuracy'
-              ? '%'
-              : options.scoring === 'Lives'
-                ? ' + ' + l.lives + ' lives'
-                : ' pts')
-          : l.live.length + ' in';
-        return `<div class="lane" style="--team:${color}"><div><img src="${l.id}" alt=""><b>${identities[l.id] ?? 'Championship'}</b><strong>${score}</strong></div>
+        const score = options.series
+          ? m.display(l)
+          : m.timed
+            ? l.points(options) +
+              (options.scoring === 'Accuracy'
+                ? '%'
+                : options.scoring === 'Lives'
+                  ? ' + ' + l.lives + ' lives'
+                  : ' pts')
+            : l.live.length + ' in';
+        return `<div class="lane" data-out="${finished}" style="--team:${color}"><div><img src="${l.id}" alt=""><b>${identities[l.id] ?? 'Championship'}</b><strong>${score}</strong></div>
       <h3>${finished ? (l.live.length ? 'Finalist ready' : 'On the Sidelines') : (l.active?.p.name ?? 'Ready')}</h3>
       <p>${l.cheerUntil > m.now ? '👏 Cheers from the Sidelines' : finished ? '' : next ? 'Next · ' + next.p.name : 'Representing again'}</p>
       ${onBoard ? '' : '<small>' + l.opportunities + ' resolved · ' + (m.timed ? l.bonus + ' bonus' : l.pending.length + ' queued') + '</small>'}</div>`;
@@ -258,10 +262,41 @@ export function arena(config: Config, options: Rules, device?: Device, prefs?: O
     d.className = 'personalReport';
     d.innerHTML =
       '<div class="heading"><h2>Group report</h2><button id="roundJSON">Save JSON</button><button id="roundCSV">Save CSV</button><button id="again">Restart</button><button id="exitRound">Done</button></div><article>' +
+      (device && options.series
+        ? '<details class="reflection" open><summary>Optional reflection · stored only in your JSON</summary>' +
+          [
+            'Play again tomorrow?',
+            'Did your contributions matter?',
+            'Did you follow teammates?',
+            'Did you feel tension?',
+            'Did it feel fair?',
+            'Was the ending satisfying?',
+          ]
+            .map(
+              (q) =>
+                '<label>' +
+                q +
+                '<select data-question="' +
+                q +
+                '"><option value="">Skip</option><option>Yes</option><option>Unsure</option><option>No</option></select></label>',
+            )
+            .join('') +
+          '</details>'
+        : '') +
       groupReport(data, running) +
       '<label>Optional anonymous observation<input id="remark" maxlength="400"></label></article>';
     get('roundJSON').onclick = () =>
-      saveLocal('group-session', { ...data, prefs, running, annotation: get('remark').value });
+      saveLocal('group-session', {
+        ...data,
+        prefs,
+        running,
+        reflection: Object.fromEntries(
+          [...d.querySelectorAll<HTMLSelectElement>('[data-question]')]
+            .filter((node) => node.value)
+            .map((node) => [node.dataset.question, node.value]),
+        ),
+        annotation: get('remark').value,
+      });
     get('roundCSV').onclick = () =>
       saveLocal(
         'group-turns',

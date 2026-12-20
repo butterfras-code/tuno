@@ -11,6 +11,17 @@ import { ranges } from './controller.ts';
 import { Session } from './session.ts';
 import { play } from './play.ts';
 
+let saved:
+  | {
+      index: number;
+      range: string;
+      team: string;
+      instrument: string;
+      input: string;
+      buddy: string;
+      size: number;
+    }
+  | undefined;
 export function join(config: Config, selected?: number, experiment?: Rules) {
   const d = document.createElement('dialog');
   document.body.append(d);
@@ -67,6 +78,17 @@ export function join(config: Config, selected?: number, experiment?: Rules) {
     formats.map((f) => [f]),
     experiment?.format ?? 'Original',
   );
+  if (experiment?.series) {
+    get('competition').selectedOptions[0]!.textContent =
+      experiment.series.kind === 'Survival'
+        ? 'Team Survival'
+        : experiment.series.kind === 'Relay'
+          ? 'Team Relay'
+          : 'Hybrid';
+    get('competition').disabled = true;
+    get('dog').closest('label')!.hidden = true;
+    get('pace').closest('label')!.hidden = true;
+  }
   const current = () => {
     const size = get('size').value;
     if (size === 'current') return config;
@@ -78,7 +100,8 @@ export function join(config: Config, selected?: number, experiment?: Rules) {
   const groupCount = () =>
     Math.min(
       sum(current().counts),
-      experiment?.teams ?? Math.min(6, Math.max(2, Math.floor(sum(current().counts) / 3))),
+      (experiment?.series ? undefined : experiment?.teams) ??
+        Math.min(6, Math.max(2, Math.floor(sum(current().counts) / 3))),
     );
   function groupSettings() {
     const original = get('competition').value === 'Original';
@@ -172,6 +195,16 @@ export function join(config: Config, selected?: number, experiment?: Rules) {
   };
   get('range').onchange = methods;
   music();
+  if (experiment?.series && saved && saved.size === sum(config.counts)) {
+    get('chair').value = String(selected ?? saved.index);
+    get('instrument').value = saved.instrument;
+    music();
+    get('range').value = saved.range;
+    methods();
+    get('teamChoice').value = saved.team;
+    get('buddy').value = saved.buddy;
+    get('method').value = saved.input;
+  }
   const form = d.querySelector('form')!;
   get('quick').onclick = () => {
     get('size').value = '6';
@@ -197,6 +230,16 @@ export function join(config: Config, selected?: number, experiment?: Rules) {
       rapid: get('waiting').value === 'rapid',
       split: get('view').value === 'Split',
     };
+    if (experiment?.series)
+      saved = {
+        index,
+        range,
+        team: get('teamChoice').value,
+        instrument: get('instrument').value,
+        input: options.input,
+        buddy: options.buddy,
+        size: sum(c.counts),
+      };
     const format = get('competition').value as Rules['format'];
     if (format === 'Original') play(new Session(c, index, range), options);
     else

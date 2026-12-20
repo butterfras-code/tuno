@@ -10,6 +10,9 @@ import { assign, checkRules, Lane, type Rules } from './formats.ts';
 import { checkpoint } from './observation.ts';
 import { notice } from './switching.ts';
 
+import { phase, bonus, strength, type Frame } from './finalists.ts';
+import { stream } from './random.ts';
+
 export type Device = { index: number; range: string; team: number };
 export type Action =
   | { kind: 'answer'; turn: number; answer: string }
@@ -81,6 +84,102 @@ export class Parallel {
   finalAt?: number;
   winners: string[] = [];
   outcome = '';
+  phaseName = '';
+  showdownLap?: number;
+  standings: Frame[] = [];
+  private get protectedRound() {
+    return this.phaseName === 'Build' || this.phaseName === 'Protected';
+  }
+  get target() {
+    return this.rules.series?.goal ?? 10;
+  }
+  get cutoff() {
+    const p = this.rules.series;
+    if (this.timed) return Infinity;
+    const byTime = this.timeClosure || p?.kind === 'Hybrid' ? 240000 : Infinity;
+    return p?.promise
+      ? Math.min(
+          byTime,
+          this.stop -
+            Math.max(
+              30000,
+              ((Math.ceil(this.seats.length / this.rules.teams) + 2) * this.rules.beats * 60000) /
+                this.rules.start,
+            ),
+        )
+      : byTime;
+  }
+  get cue() {
+    const p = this.rules.series;
+    if (!p) return '';
+    if (this.timed) {
+      if (p.score.startsWith('Double'))
+        return this.phaseName === 'Double points'
+          ? 'Double points now!'
+          : 'Double points · final ' + p.score.slice(-2) + ' seconds';
+      return p.score === 'Streak'
+        ? 'Every five in a row adds one · max five'
+        : p.score === 'Practice'
+          ? 'Shared practice point'
+          : 'One point per correct turn';
+    }
+    if (this.protectedRound)
+      return p.carry === 'Shields'
+        ? 'Every ' + (p.kind === 'Hybrid' ? 15 : 6) + ' correct earns a shield · max two'
+        : p.carry === 'Tie credit'
+          ? 'Bank tie credits · max two'
+          : 'No elimination yet';
+    if (!this.rules.cap) return 'No recovery';
+    if (this.now >= this.cutoff)
+      return p.promise ? 'Recovery closed · earned turns honored' : 'Recovery closed';
+    if (this.cutoff - this.now <= 20000)
+      return 'Last chance to qualify · ' + Math.ceil((this.cutoff - this.now) / 1000) + ' s';
+    return p.promise ? 'Qualify for a guaranteed turn' : 'Last team standing';
+  }
+  display(l: Lane) {
+    if (this.timed) return l.score + ' pts';
+    if (this.protectedRound)
+      return (
+        l.build +
+        ' correct' +
+        (this.rules.series?.carry === 'Shields'
+          ? ' · ' + l.shields + ' shields'
+          : this.rules.series?.carry === 'Tie credit'
+            ? ' · ' + l.credit + ' credits'
+            : '')
+      );
+    return (
+      l.live.length +
+      ' in' +
+      (l.shields ? ' · ' + l.shields + ' safe' : '') +
+      (l.credit ? ' · ' + l.credit + ' credits' : '')
+    );
+  }
+  private snapshot() {
+    const p = this.rules.series;
+    if (!p) return;
+    this.standings.push({
+      at: this.now,
+      opening: this.attempts.length ? this.opens : undefined,
+      stage: this.phaseName,
+      bpm: this.bpm,
+      values: this.teams.map((l) => strength(l, p, this.phaseName)),
+      live: this.teams.map((l) => l.live.length),
+      shields: this.teams.map((l) => l.shields),
+    });
+  }
+  private promised(s: Student) {
+    return !!this.rules.series?.promise && s.cycle?.qualified !== undefined && s.cycle.opened === undefined;
+  }
+  private get obligations() {
+    return this.seats.some((s) => this.promised(s));
+  }
+  private limit() {
+    const values = this.lanes.map((l) => strength(l, this.rules.series!, this.phaseName));
+    this.winners = this.lanes.filter((l) => values[l.id] === Math.max(...values)).map((l) => String(l.id));
+    this.end = 'natural';
+    this.outcome = this.winners.length > 1 ? 'Shared lead at limit' : 'Leader at limit';
+  }
   constructor(config: Config, options: Rules, device?: Device) {
     this.rules = checkRules(options);
     if (options.format === 'Original') throw Error('Use the Worker control');
@@ -89,7 +188,15 @@ export class Parallel {
     this.bpm = options.start;
     const profiles = classroom(config);
     this.seats = profiles.map((p) => new Student(p));
-    const groups = assign(this.seats, config.seed, options, device);
+    const p = options.series;
+    const groups = assign(this.seats, config.seed + (p?.draw ?? 0), options, device);
+    if (p?.order)
+      for (const g of groups) {
+        const draw = stream(config.seed, p.order, 'representatives');
+        const ranks = new Map(g.map((s) => [s, draw()]));
+        g.sort((a, b) => ranks.get(a)! - ranks.get(b)!);
+      }
+    if (p) this.phaseName = phase(p, 0, 0, options.duration * 1000);
     if (device) {
       this.device = device;
       this.controller = new DeviceController(device.index, device.range);
@@ -97,6 +204,9 @@ export class Parallel {
     }
     this.teams = this.lanes = groups.map((members, i) => new Lane(i, members, options.lives));
     for (const l of this.lanes) for (const s of l.members) this.bySeat.set(s, l);
+    if (p?.small)
+      for (const l of this.teams) if (l.members.length < this.seats.length / this.teams.length) l.shields++;
+    this.snapshot();
     this.population.push({ at: 0, count: this.seats.length });
     this.checkWinners();
     this.prepare(60000 / this.bpm);
@@ -108,7 +218,7 @@ export class Parallel {
     return this.rules.format === 'Team Relay';
   }
   get stop() {
-    return this.timed ? this.rules.duration * 1000 : Infinity;
+    return this.timed || this.rules.series ? this.rules.duration * 1000 : Infinity;
   }
   get human() {
     return this.device ? this.seats[this.device.index] : undefined;
@@ -132,6 +242,7 @@ export class Parallel {
     return 60000 / this.bpm;
   }
   get stage() {
+    if (this.rules.series) return this.phaseName;
     return this.finalAt !== undefined ? 'Championship' : this.rules.format;
   }
   private log(s: Student, text: string) {
@@ -147,7 +258,7 @@ export class Parallel {
       this.rules.cap === 0 ||
       l.finished !== undefined ||
       !l.live.length ||
-      (this.timeClosure && this.now >= 240000) ||
+      this.now >= this.cutoff ||
       (['Either', 'Final three'].includes(this.rules.closure) && l.live.length <= 3)
     );
   }
@@ -164,8 +275,9 @@ export class Parallel {
   }
   private close(l: Lane) {
     if (!this.closed(l)) return;
-    for (const s of l.members) if (s.status === 'recovering' || s.status === 'eligible') this.sideline(s);
-    l.pending = [];
+    for (const s of l.members)
+      if ((s.status === 'recovering' || s.status === 'eligible') && !this.promised(s)) this.sideline(s);
+    l.pending = l.pending.filter((s) => this.promised(s));
   }
   private checkWinners() {
     if (this.timed) return;
@@ -195,6 +307,7 @@ export class Parallel {
       }
     } else {
       const alive = this.lanes.filter((l) => l.live.length);
+      if (this.rules.series?.promise && this.obligations) return;
       if (alive.length <= 1) {
         const winners = alive.length ? alive : this.lanes.filter((l) => l.finished === this.now);
         this.winners = winners.map((l) => String(l.id));
@@ -273,6 +386,10 @@ export class Parallel {
     this.opening = false;
     this.bpm = this.tempo();
     this.opens = now;
+    if (o.series) {
+      this.phaseName = phase(o.series, now, this.rotation, this.stop);
+      if (this.phaseName === 'Showdown') this.showdownLap ??= this.rotation;
+    }
     this.deadline = now + o.beats * this.beat;
     this.boundary = this.deadline + (o.handoff === 'Transition' ? this.beat : 0);
     this.turn++;
@@ -348,7 +465,8 @@ export class Parallel {
     Object.assign(op, { resolved: now, timeout, correct });
     if (human) this.invalid = [];
     if (correct) s.firstSuccess ??= now;
-    if (!correct && !this.timed) s.beforeOut ??= s.scores.play.correct;
+    if (!correct && !this.timed && !this.protectedRound && !l.shields)
+      s.beforeOut ??= s.scores.play.correct;
     if (timeout) {
       if (a.missed) {
         s.missed++;
@@ -363,6 +481,21 @@ export class Parallel {
     s.lastEnd = now;
     this.log(s, timeout ? 'Timeout' : correct ? 'Correct' : 'Wrong note');
     l.resolve(correct, this.rules);
+    const p = this.rules.series;
+    if (correct && p) {
+      if (this.timed) {
+        const extra = bonus(p, this.opens, this.stop, l.streak, l.bonus);
+        l.score += extra;
+        l.bonus += extra;
+      } else if (this.protectedRound) {
+        l.build++;
+        const unit = p.kind === 'Hybrid' ? 15 : 6;
+        if (l.build === unit || l.build === 2 * unit) {
+          if (p.carry === 'Shields') l.shields++;
+          if (p.carry === 'Tie credit') l.credit++;
+        }
+      }
+    }
     if (this.rules.handoff === 'Responsive' && this.attempts.every((t) => t.done)) {
       this.boundary = Math.min(
         this.deadline,
@@ -402,7 +535,22 @@ export class Parallel {
       s.status = 'ready';
       s.notice = undefined;
       s.practicing = false;
-      if (!this.timed && !a.correct) this.eliminate(l, s);
+      if (!this.timed && !a.correct && !this.protectedRound) {
+        if (l.shields) {
+          l.shields--;
+          l.spent++;
+          this.log(s, 'Shield used');
+        } else this.eliminate(l, s);
+      }
+      if (this.rules.series?.promise && l.pending.length) {
+        // Reserve the already announced seat. New claims follow older promises.
+        let index = Math.min(1, l.queue.length);
+        while (index < l.queue.length && this.promised(l.queue[index]!)) index++;
+        for (const claimant of l.pending.splice(0)) {
+          this.admit(l, claimant);
+          l.queue.splice(index++, 0, claimant);
+        }
+      }
       if (!l.live.length) l.finished = this.now;
       this.close(l);
       if (!l.live.length) continue;
@@ -437,7 +585,16 @@ export class Parallel {
         l.rewarded = false;
       }
     }
+    this.snapshot();
     this.checkWinners();
+    if (
+      !this.end &&
+      this.rules.series?.finish === 'Two laps' &&
+      this.showdownLap !== undefined &&
+      this.rotation >= this.showdownLap + 2 &&
+      !this.obligations
+    )
+      this.limit();
     const count = this.r.remaining.length;
     if (this.population.at(-1)?.count !== count) this.population.push({ at: this.now, count });
     this.attempts = [];
@@ -468,7 +625,9 @@ export class Parallel {
     if (s.status === 'eligible') s.cycle!.extra++;
     if (s.status === 'recovering') {
       s.cycle!.started ??= now;
-      if (g.correct >= 10 && !this.closed(l)) {
+      if (this.rules.series && !human)
+        this.events.push({ at: now, name: s.p.name, text: 'Recovery ' + (correct ? '✓' : '×') });
+      if (g.correct >= this.target && !this.closed(l)) {
         s.status = 'eligible';
         s.cycle!.qualified = now;
         l.pending.push(s);
@@ -478,6 +637,8 @@ export class Parallel {
     } else if (correct && this.timed && this.rules.bonus && s.status === 'ready' && l.contribute(s)) {
       this.bonusEvents.push({ at: now, team: l.id, names: [...l.contributors].map((t) => t.p.name) });
     }
+    if (this.rules.series && !human && !dog)
+      this.events.push({ at: now, name: s.p.name, text: 'Practice ' + (correct ? '✓' : '×') });
     if (!human) s.update(now, c, false);
     return correct;
   }
@@ -485,7 +646,7 @@ export class Parallel {
     this.clock.relay = Math.min(
       this.boundary,
       this.stop,
-      this.timeClosure && !this.closedTime ? 240000 : Infinity,
+      !this.closedTime ? this.cutoff : Infinity,
       ...this.attempts.filter((a) => !a.done).map((a) => a.at),
     );
   }
@@ -512,14 +673,19 @@ export class Parallel {
       if (now === 300000) this.five = 1 - away;
       if (now <= 300000 && now % 60000 === 0) this.checkpoints.push(checkpoint(this));
     } else {
-      if (this.timeClosure && now >= 240000 && !this.closedTime) {
+      if (now >= this.cutoff && !this.closedTime) {
         this.closedTime = true;
         for (const l of this.lanes) this.close(l);
         this.roles();
       }
       for (const a of this.attempts) if (!a.done && a.at <= now) this.resolve(a);
       if (now >= this.stop) {
-        this.timedEnd();
+        if (this.rules.series && this.attempts.length) this.handoff();
+        if (!this.end) {
+          if (this.timed) this.timedEnd();
+          else this.limit();
+          if (this.rules.series && this.standings.at(-1)?.at !== now) this.snapshot();
+        }
         if (now <= 300000 && now % 60000 === 0) {
           if (now === 300000)
             this.five = 1 - this.seats.filter((s) => s.activity === 'away').length / this.seats.length;
@@ -543,7 +709,7 @@ export class Parallel {
     const s = this.human;
     if (this.end) return 'Finished';
     if (!s || !this.controller?.enabled) return 'Observer';
-    if (s.status === 'recovering') return 'Earn ten correct first';
+    if (s.status === 'recovering') return 'Earn ' + this.target + ' correct first';
     if (s.status === 'out') return 'Sidelines';
     const lane = this.bySeat.get(s)!;
     if (
