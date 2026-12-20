@@ -3,10 +3,26 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+// Fix malformed eye-highlight radii in the local copy only. Keep the supplied
+// fill and make the ellipse circular using its horizontal radius.
+const localEyes = {
+  name: 'local-ollie',
+  setup(b) {
+    b.onLoad({ filter: /ollie-.*\.svg$/ }, async (args) => ({
+      contents: (await readFile(args.path, 'utf8')).replaceAll(
+        /rx="([0-9.]+)" ry="#fff" fill="undefined"/g,
+        'rx="$1" ry="$1" fill="#fff"',
+      ),
+      loader: args.with.type === 'text' ? 'text' : 'dataurl',
+    }));
+  },
+};
 export async function serve(port = 4178) {
   const root = new URL('./', import.meta.url);
   const { outputFiles } = await build({
     entryPoints: [fileURLToPath(new URL('dashboard.ts', root))],
+    loader: { '.svg': 'dataurl' },
+    plugins: [localEyes],
     bundle: true,
     write: false,
     platform: 'browser',
@@ -24,6 +40,7 @@ export async function serve(port = 4178) {
       '.webp': 'dataurl',
     },
     plugins: [
+      localEyes,
       {
         name: 'local-practice-device',
         setup(b) {

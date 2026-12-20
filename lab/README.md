@@ -1,6 +1,6 @@
 # tUno Classroom Lab
 
-A local Hot Dog Relay study for [#147](https://github.com/butterfras-code/tuno/issues/147). No student data or room connection. Phase 1.6 adds [playable rehearsals and replay](REHEARSAL.md) under the current rules. See [calibration findings](EQUITY.md), [model reference](MODEL.md), [personal exercise](CALIBRATION.md) and [Phase 1 findings](FINDINGS.md).
+A local Hot Dog Relay study for [#147](https://github.com/butterfras-code/tuno/issues/147). No student data or room connection. Phase 2 adds [playable competition formats](COMPETITION.md) and [matched classroom findings](PHASE2.md). Phase 1.6 adds [playable rehearsals and replay](REHEARSAL.md) under the current rules. See [calibration findings](EQUITY.md), [model reference](MODEL.md), [personal exercise](CALIBRATION.md) and [Phase 1 findings](FINDINGS.md).
 
 ## Run from the repository root
 
@@ -13,6 +13,7 @@ node lab/serve.mjs
 
 Open http://127.0.0.1:4178/ and choose **Join simulation** to play or **Start** to observe synthetic students. The default is 50 seats, Classic, ten minutes, seed 147. The ready roster is prepared automatically. The server bundles the dashboard in memory at startup, binds to loopback and serves the lab and its local student frame. Restart it after editing. No Wrangler, login, service worker, build directory, remote fonts or network data. Keep this folder out of production entry points, build inputs, archives, routes and navigation.
 
+- Choose **Formats → Compare this seed** for four matched rounds. Use **Watch** for a synthetic round or **Take a seat** to play. Try Team Relay with **Increase BPM** set to 5. The study default is 10. For a fair personal comparison, keep the same chair, seed and waiting mode.
 - Select a chair to pin its inspector. **Follow turn** returns to the active player. Letters identify sections. Hover or focus for the full accessible label. Symbols mark relay roles. A small note or eye on an eliminated seat indicates practice or watching.
 - **Event** advances a single scheduled action. Many actions belong to other students. **Turn** runs through the next competitive resolution. **Finish** stops at victory or the observation limit. **Pause** freezes virtual time. Use Model for a simulated teacher pause.
 - **Restart** replays the same class and events. **New class** changes the seed. Change only Trial to keep the roster, characteristics and order but redraw events. The preset selector changes composition and starter range, preserving other edits. Custom size is the sum of the section counts.
@@ -50,6 +51,8 @@ node classroom/relay-waits.mjs
 npx playwright install chromium
 node lab/browser.mjs
 node lab/play-browser.mjs
+node lab/competition-browser.mjs
+node lab/replay.ts lab/results/competition/sessions/*.json
 node lab/replay.ts lab/results/sessions/*.json
 npm run build:community && node lab/exclusion.mjs
 npm run check && node lab/exclusion.mjs
@@ -64,4 +67,4 @@ Browser checks launch an isolated ephemeral local server and write screenshots t
 - [config.ts](config.ts) defines the versioned JSON input and validation. [random.ts](random.ts) derives named streams. [classroom.ts](classroom.ts) builds traits and written ranges. [music.ts](music.ts) supplies a response for a specific pitch.
 - [behavior.ts](behavior.ts) owns student activity, voluntary decisions, histories and the production device-local mastery game. [relay.ts](relay.ts) adapts the production Worker. [engine.ts](engine.ts) coordinates virtual clients, cues and scoring. [clock.ts](clock.ts) selects the earliest absolute deadline, scanning at most 100 seats. Ties resolve relay first, then seats in layout order, then behavior sampling. Events on the horizon count.
 - [metrics.ts](metrics.ts) summarizes event logs and exposure. [dashboard.ts](dashboard.ts) requests progress from the same engine as the CLI. [view.ts](view.ts) reads state without drawing random values. Frame pacing only determines how many deadlines to process. The headless model consumes only simulated timestamps and seeded draws.
-- Add another activity alongside Simulation with its own controller, reusing the classroom, event clock and musical model. Map activity events to the appropriate student counters and add domain-specific metrics separately. For a different relay ruleset, replace the WorkerRelay adapter inside a separate controller or inject an adapter factory when the second implementation exists. Keep a single clock for simultaneous prompts, explicit group membership and a shared tempo source if testing teams later. Keep admission policy separate from willingness to recover and what the display communicates. Record rule IDs, paired seeds and independent parity fixtures before comparing versions. Future buddy displays and spectator options can consume activity and status independently. There is no experimental team or remediation policy in this baseline.
+- Add another activity alongside Simulation with its own controller, reusing the classroom, event clock and musical model. Map activity events to the appropriate student counters and add domain-specific metrics separately. For another simultaneous format, reuse the [group controller](parallel.ts) and keep enrollment, admission, the musical clock and participation measurement separate. Keep the Original control on the actual Worker adapter.

@@ -26,6 +26,14 @@ export class Simulation {
   private script?: (turn: number, bpm: number) => Answer;
   end: 'natural' | 'horizon' | null = null;
   completed = 0;
+  openings: {
+    name: string;
+    at: number;
+    bpm: number;
+    resolved?: number;
+    correct?: boolean;
+    timeout?: boolean;
+  }[] = [];
   checkpoints: ReturnType<typeof checkpoint>[] = [];
   handoffs: (ReturnType<typeof transition> & {
     name: string;
@@ -126,9 +134,9 @@ export class Simulation {
     }
   }
   private open() {
-    const { active: s, now, config: c, r } = this,
-      p = s.p;
+    const { active: s, now, config: c, r } = this;
     this.opening = false;
+    this.openings.push({ name: s.p.name, at: now, bpm: r.bpm });
     s.firstTurn ??= now;
     s.turns++;
     if (s.lastEnd !== undefined) s.waits.push(now - s.lastEnd);
@@ -140,38 +148,8 @@ export class Simulation {
       this.clock.relay = r.wake;
       return;
     }
-    const away = s.activity === 'away';
-    const handoff = c.legacy ? null : transition(s.notice!, now, away);
-    const missed =
-      p.noticing() < (away ? 0.95 : (1 - s.attention) * (1 - p.awareness) + 0.035 * (1 - p.awareness));
-    const reading = response(p, c, this.index, r.bpm);
-    if (handoff) {
-      this.handoffs.push({
-        ...handoff,
-        name: p.name,
-        opens: now,
-        reading: reading.elapsed,
-        missed,
-        bpm: r.bpm,
-      });
-      s.record(
-        now,
-        tasks[handoff.task] +
-          ' · ' +
-          (handoff.recognized ? 'noticed' : 'no preparation') +
-          ' · ' +
-          handoff.credit +
-          ' ms used before opening · ' +
-          handoff.residual +
-          ' ms remaining',
-      );
-    }
-    this.answer = this.script?.(r.turn, r.bpm) ?? {
-      ...reading,
-      elapsed:
-        reading.elapsed + (handoff?.residual ?? Math.round((1 - s.attention) * 1000 + (away ? 900 : 0))),
-      missed,
-    };
+    const modeled = syntheticAnswer(s, c, now, this.index, r.bpm, this.handoffs);
+    this.answer = this.script?.(r.turn, r.bpm) ?? modeled;
     if (!this.answer.missed) {
       s.change(now, 'play', 'Reading ' + pitchLabel(r.note.pitch));
       s.music(now);
@@ -230,6 +208,7 @@ export class Simulation {
   private finish(submission?: string) {
     const { active: s, now, answer: a, r } = this;
     const timeout = !!a.missed || a.elapsed >= 240000 / r.bpm;
+    Object.assign(this.openings.at(-1)!, { resolved: now, correct: !timeout && a.correct, timeout });
     const reason = a.missed
       ? 'Missed cue'
       : timeout
@@ -326,4 +305,47 @@ export class Simulation {
     const start = this.completed;
     while (!this.end && this.completed === start) this.step();
   }
+}
+
+export function syntheticAnswer(
+  s: Student,
+  c: Config,
+  now: number,
+  index: number,
+  bpm: number,
+  handoffs: Simulation['handoffs'],
+) {
+  const p = s.p;
+  const away = s.activity === 'away';
+  const handoff = c.legacy ? null : transition(s.notice!, now, away);
+  const missed =
+    p.noticing() < (away ? 0.95 : (1 - s.attention) * (1 - p.awareness) + 0.035 * (1 - p.awareness));
+  const reading = response(p, c, index, bpm);
+  if (handoff) {
+    handoffs.push({
+      ...handoff,
+      name: p.name,
+      opens: now,
+      reading: reading.elapsed,
+      missed,
+      bpm: bpm,
+    });
+    s.record(
+      now,
+      tasks[handoff.task] +
+        ' · ' +
+        (handoff.recognized ? 'noticed' : 'no preparation') +
+        ' · ' +
+        handoff.credit +
+        ' ms used before opening · ' +
+        handoff.residual +
+        ' ms remaining',
+    );
+  }
+  return {
+    ...reading,
+    elapsed:
+      reading.elapsed + (handoff?.residual ?? Math.round((1 - s.attention) * 1000 + (away ? 900 : 0))),
+    missed,
+  };
 }

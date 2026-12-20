@@ -4,7 +4,20 @@ import type { Simulation } from './engine.ts';
 import { competitive, waitsAt, minutes as observationMinutes, combineMinutes } from './observation.ts';
 import { distribution } from './distribution.ts';
 export { distribution } from './distribution.ts';
-export function results(sim: Simulation) {
+export type Run = Pick<
+  Simulation,
+  | 'config'
+  | 'seats'
+  | 'now'
+  | 'events'
+  | 'population'
+  | 'triggers'
+  | 'handoffs'
+  | 'end'
+  | 'checkpoints'
+  | 'five'
+> & { r: { remaining: string[]; pending: string[] } };
+export function results(sim: Run) {
   const { now, seats, config, end, population, triggers, events } = sim;
   const students = seats.map((s) => {
     const time = { ...s.time };

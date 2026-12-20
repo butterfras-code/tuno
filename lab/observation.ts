@@ -108,7 +108,10 @@ export function waitsAt(seats: Seat[], ended: boolean) {
   return stages;
 }
 
-export function checkpoint(sim: Simulation) {
+export type Snapshot = Pick<Simulation, 'now' | 'seats' | 'triggers'> & {
+  r: { remaining: string[]; pending: string[] };
+};
+export function checkpoint(sim: Snapshot) {
   const { now, seats, r } = sim;
   const count = (fn: (s: (typeof seats)[number]) => boolean) => seats.filter(fn).length;
   const work = (key: 'practice' | 'play' | 'doghouse') => ({
@@ -143,7 +146,7 @@ export function checkpoint(sim: Simulation) {
     gaps: distribution(triggers.slice(1).map((t, i) => t - triggers[i]!)),
   };
 }
-export function minutes(sim: Simulation) {
+export function minutes(sim: Pick<Simulation, 'checkpoints' | 'end'>) {
   return [1, 2, 3, 4, 5].map((minute) => {
     const data = sim.checkpoints[minute - 1] ?? null;
     return {

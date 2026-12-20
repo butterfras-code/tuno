@@ -34,7 +34,7 @@ const state = (s: Student) =>
       : s.activity === 'practice'
         ? 'practice'
         : 'watch';
-export function arrange(sim: Simulation, select: (s: Student) => void, element = el) {
+export function arrange(sim: Pick<Simulation, 'seats'>, select: (s: Student) => void, element = el) {
   const n = sim.seats.length;
   const narrow = element !== el || innerWidth < 600;
   const rows = Math.ceil(n / (narrow ? 10 : 16));

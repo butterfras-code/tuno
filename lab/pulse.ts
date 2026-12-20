@@ -1,6 +1,6 @@
 import { scheduleClick, type ClickSettings } from '../src/shared/audio/click.ts';
 
-// Projector semantics: four pulses at most, anchored to the Worker opening.
+// One pulse grid per opening. Original uses the four Worker beats.
 // Resample the mapping at each lookahead rather than accumulating tick deltas.
 export class Pulse {
   private token = -1;
@@ -15,7 +15,7 @@ export class Pulse {
   }
   update(
     now: number,
-    grid: { turn: number; opens: number; bpm: number },
+    grid: { turn: number; opens: number; bpm: number; beats?: number },
     emit: (beat: number, delay: number) => { stop(): void },
   ) {
     if (this.token !== grid.turn) {
@@ -24,7 +24,7 @@ export class Pulse {
       this.token = grid.turn;
     }
     if (!grid.opens) return;
-    for (let beat = 0; beat < 4; beat++) {
+    for (let beat = 0; beat < (grid.beats ?? 4); beat++) {
       const at = grid.opens + (beat * 60000) / grid.bpm,
         delay = at - now;
       if (delay > 90 || delay < -30 || this.scheduled.has(beat) || this.heard.has(beat)) continue;
@@ -50,7 +50,7 @@ export class Projector {
       status('unavailable');
     }
   }
-  tick(now: number, grid: { turn: number; opens: number; bpm: number }) {
+  tick(now: number, grid: { turn: number; opens: number; bpm: number; beats?: number }) {
     const ctx = this.audio;
     if (ctx?.state === 'running')
       this.pulse.update(now, grid, (beat, delay) =>

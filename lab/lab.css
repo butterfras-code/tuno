@@ -944,3 +944,295 @@ iframe[hidden] + #gallery {
     padding: 3px 6px;
   }
 }
+
+.format-panel {
+  width: min(980px, 96vw);
+}
+.format-panel form {
+  padding: 14px 24px 22px;
+}
+.format-panel .heading small {
+  color: var(--green);
+}
+.format-panel .inputs {
+  margin: 8px 0 14px;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+}
+.format-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+#brief {
+  background: #e5f6ed;
+  padding: 12px 14px;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+#formatError {
+  color: #a43d10;
+}
+#paired {
+  overflow: auto;
+}
+#paired .race {
+  display: grid;
+  grid-template-columns: 100px minmax(100px, 1fr) 85px;
+  gap: 14px;
+  margin: 6px 0;
+}
+#paired .race div {
+  background: #eaf0ee;
+  border-radius: 6px;
+  overflow: hidden;
+}
+#paired .race span {
+  background: var(--green);
+  display: block;
+  height: 100%;
+}
+#paceNote {
+  align-self: center;
+  font-size: 14px;
+}
+.arena .board {
+  flex: 1;
+  background: #edf3f2;
+  overflow: auto;
+  padding: clamp(10px, 2vw, 32px);
+}
+.arena[data-view='Student'] .board {
+  display: none;
+}
+.arena .leader,
+.lane > div,
+#beats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.arena .leader {
+  margin: 0 auto 16px;
+  max-width: 1600px;
+}
+.arena .leader small {
+  color: var(--green);
+}
+#remainingTime {
+  font-size: clamp(21px, 2.5vw, 38px);
+  font-variant-numeric: tabular-nums;
+}
+#beats span {
+  display: inline-grid;
+  place-items: center;
+  font-size: clamp(15px, 2vw, 32px);
+  font-weight: 850;
+  border-radius: 50%;
+  width: 1.8em;
+  aspect-ratio: 1;
+  background: white;
+}
+#beats .lit {
+  background: #ffca4d;
+  color: #332000;
+}
+#lanes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 1600px;
+  margin: auto;
+}
+.lane {
+  border-radius: 20px;
+  background: white;
+  padding: 14px 18px;
+  box-shadow: inset 0 5px var(--team);
+}
+.lane > div {
+  color: var(--team);
+}
+.lane > div b {
+  flex: 1;
+}
+.lane img {
+  width: clamp(38px, 3.6vw, 72px);
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.lane strong {
+  font-variant-numeric: tabular-nums;
+}
+.lane h3 {
+  font-size: clamp(18px, 1.6vw, 32px);
+  margin: 4px 0;
+}
+.lane p {
+  font-size: 16px;
+  margin: 0 0 4px;
+}
+.lab-hall {
+  background: white;
+  border-radius: 22px;
+  padding: 12px;
+  text-align: center;
+  margin: 16px auto;
+  max-width: 1200px;
+}
+.lab-hall .stage {
+  height: 42vh;
+  min-height: 310px;
+}
+#arenaSeats,
+#arenaRows {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+#arenaSeats .seat {
+  font-size: 12px;
+}
+#arenaKey {
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  font-size: 12px;
+}
+#arenaKey b {
+  background: var(--fill);
+  color: var(--text);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.arena[data-view='Projector'] .board {
+  display: flex;
+  flex-direction: column;
+  background: #102f3a;
+  color: white;
+}
+.arena[data-view='Projector'] .leader {
+  width: 100%;
+  max-width: none;
+}
+.arena[data-view='Projector'] .leader small {
+  color: #a9f8d9;
+  font-size: 2vw;
+}
+.arena[data-view='Projector'] .leader h2 {
+  font-size: 1.6vw;
+}
+.arena[data-view='Projector'] #lanes {
+  width: 100%;
+  max-width: none;
+  flex: 1;
+  grid-auto-rows: 1fr;
+}
+.arena[data-view='Projector'] .lane {
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: clamp(18px, 1.6vw, 36px);
+  padding: 1.6vw;
+  border-top: 8px solid var(--team);
+}
+.arena[data-view='Projector'] .lane h3 {
+  font-size: clamp(24px, 3.3vw, 80px);
+  line-height: 1.15;
+  margin: 1.4vw 0;
+}
+.arena[data-view='Projector'] .lane p {
+  font-size: clamp(19px, 1.7vw, 38px);
+}
+.arena[data-view='Projector'] #beats {
+  color: var(--ink);
+}
+.arena[data-view='Projector'] .lab-hall {
+  display: none;
+}
+.arena[data-view='Split'] .board {
+  min-width: 365px;
+  max-width: 36%;
+  padding: 12px;
+}
+.arena[data-view='Split'] #lanes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.arena[data-view='Split'] .lane {
+  padding: 10px;
+  font-size: 12px;
+  border-radius: 12px;
+}
+.arena[data-view='Split'] .lane img {
+  width: 28px;
+}
+.arena[data-view='Split'] .lane h3 {
+  font-size: 16px;
+}
+.arena[data-view='Split'] .lane p {
+  font-size: 13px;
+}
+.arena[data-view='Split'] .lane small {
+  display: none;
+}
+.arena[data-view='Split'] #beats {
+  display: none;
+}
+.arena[data-view='Split'] #arenaSeats .seat {
+  font-size: 9px;
+}
+.arena[data-view='Split'] .leader h2 {
+  font-size: 16px;
+}
+@media (max-width: 920px) {
+  #lanes,
+  .arena[data-view='Projector'] #lanes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arena .leader {
+    flex-wrap: wrap;
+  }
+  .lane {
+    padding: 10px;
+  }
+  .lane > div {
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+}
+@media (max-width: 540px) {
+  .arena .board {
+    min-width: 100%;
+  }
+  .lab-hall .seat {
+    font-size: 9px !important;
+  }
+  .lane img {
+    width: 28px;
+  }
+  .format-panel .inputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 960px) {
+  .arena[data-view='Observer'] .lab-hall .stage {
+    height: clamp(235px, calc(100dvh - 525px), 540px);
+    min-height: 235px;
+  }
+  .arena[data-view='Observer'] .lane {
+    padding: 9px 15px;
+  }
+  .arena[data-view='Observer'] .lane h3 {
+    margin: 0;
+  }
+  .arena[data-view='Observer'] .board {
+    padding: 12px 20px;
+  }
+}

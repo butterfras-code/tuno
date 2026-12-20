@@ -42,6 +42,7 @@ export class Student {
   since = 0;
   due = Infinity;
   back = Infinity;
+  sidelines?: boolean;
   practicing = false;
   correct = false;
   game?: Doghouse;
@@ -97,7 +98,7 @@ export class Student {
         this.practicing ||
         p.behavior() < clamp(c.startRecovery + (p.resilience - 0.6) * 0.25 - this.frustration * 0.25);
     } else if (this.status === 'eligible') practice = this.practicing;
-    else if (this.status === 'ready' || c.doghouse) {
+    else if (this.status === 'ready' || (this.sidelines ?? c.doghouse)) {
       practice =
         p.style === 0 ||
         (p.style === 1 && p.behavior() < clamp(p.motivation - 0.1 - this.frustration * 0.3));
@@ -111,9 +112,11 @@ export class Student {
       return;
     }
     const dog =
-      this.status === 'recovering' || this.status === 'eligible' || (this.status === 'out' && c.doghouse);
-    if (!dog && (this.status !== 'ready' || final)) this.game = undefined;
-    if (!this.practicing || (!dog && (this.status !== 'ready' || final))) {
+      this.status === 'recovering' ||
+      this.status === 'eligible' ||
+      (this.status === 'out' && !this.sidelines && c.doghouse);
+    if (!dog && ((this.status !== 'ready' && !this.sidelines) || final)) this.game = undefined;
+    if (!this.practicing || (!dog && ((this.status !== 'ready' && !this.sidelines) || final))) {
       this.change(
         now,
         'watch',

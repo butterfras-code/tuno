@@ -126,3 +126,6 @@ export function mount(session: Session, settings: Settings, sync: () => boolean,
   };
 }
 Object.assign(window, { mount });
+
+import { mountGroup } from './group-student.ts';
+Object.assign(window, { mountGroup });

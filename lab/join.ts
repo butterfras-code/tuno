@@ -1,3 +1,5 @@
+import { arena } from './arena.ts';
+import { identities, formats, rules, type Rules } from './formats.ts';
 import { instruments } from '../src/apps/tunotes/domain/presets.ts';
 import { inputInstruments, instrumentAvailability } from '../src/apps/tunotes/domain/input.ts';
 import { buddies, type Buddy } from '../src/shared/theme/buddy.ts';
@@ -9,7 +11,7 @@ import { ranges } from './controller.ts';
 import { Session } from './session.ts';
 import { play } from './play.ts';
 
-export function join(config: Config, selected?: number) {
+export function join(config: Config, selected?: number, experiment?: Rules) {
   const d = document.createElement('dialog');
   document.body.append(d);
   d.setAttribute('aria-label', 'Join simulation');
@@ -19,6 +21,8 @@ export function join(config: Config, selected?: number) {
   <div class="inputs"><label>Class<select id="size"></select></label><label hidden id="customLabel">Total seats<input id="total" type="number" min="2" max="100" value="12"></label>
   <label>Replace seat<select id="chair"></select></label><label>Tempo<select id="pace"></select></label>
   <label>Doghouse<select id="dog"><option value="on">Ten correct</option><option value="off">Off</option></select></label></div>
+  <div class="inputs"><label>Competition<select id="competition"></select></label><label id="prefer">Preferred group<select id="teamChoice"></select></label>
+    <p id="paceNote">Use Formats to change group rules.</p></div>
   <small>YOUR MUSIC</small>
   <div class="inputs"><label>Instrument<select id="instrument"></select></label><label>Clef<select id="clef"></select></label><label>Written range<select id="range"></select></label>
   <label>Private input<select id="method"></select></label></div>
@@ -58,6 +62,11 @@ export function join(config: Config, selected?: number) {
     ]),
     ['custom', 'Custom'],
   ]);
+  options(
+    'competition',
+    formats.map((f) => [f]),
+    experiment?.format ?? 'Original',
+  );
   const current = () => {
     const size = get('size').value;
     if (size === 'current') return config;
@@ -66,7 +75,28 @@ export function join(config: Config, selected?: number) {
     );
     return { ...config, counts, beginner };
   };
+  const groupCount = () =>
+    Math.min(
+      sum(current().counts),
+      experiment?.teams ?? Math.min(6, Math.max(2, Math.floor(sum(current().counts) / 3))),
+    );
+  function groupSettings() {
+    const original = get('competition').value === 'Original';
+    get('prefer').hidden = original;
+    get('pace').disabled = !original;
+    get('dog').disabled = get('competition').value === 'Team Relay';
+    get('paceNote').textContent = original
+      ? 'Original classroom rules'
+      : (experiment ?? rules).start + ' BPM · ' + groupCount() + ' groups · Edit in Formats';
+    options(
+      'teamChoice',
+      [['-1', 'As assigned'], ...identities.slice(0, groupCount()).map((n, i) => [String(i), n])],
+      get('teamChoice').value,
+    );
+  }
+  get('competition').onchange = groupSettings;
   function seats() {
+    groupSettings();
     const custom = get('size').value === 'custom';
     get('customLabel').hidden = !custom;
     get('total').disabled = !custom;
@@ -155,9 +185,9 @@ export function join(config: Config, selected?: number) {
       get('chair').value === 'random'
         ? Math.floor(Math.random() * sum(c.counts))
         : Number(get('chair').value);
-    const session = new Session(c, index, get('range').value);
+    const range = get('range').value;
     d.close();
-    play(session, {
+    const options = {
       input: get('method').value,
       buddy: get('buddy').value as Buddy,
       theme: get('theme').value as ThemeId,
@@ -166,7 +196,16 @@ export function join(config: Config, selected?: number) {
       audio: d.querySelector<HTMLInputElement>('#audio')!.checked,
       rapid: get('waiting').value === 'rapid',
       split: get('view').value === 'Split',
-    });
+    };
+    const format = get('competition').value as Rules['format'];
+    if (format === 'Original') play(new Session(c, index, range), options);
+    else
+      arena(
+        c,
+        { ...(experiment ?? rules), format, teams: groupCount() },
+        { index, range, team: Number(get('teamChoice').value) },
+        options,
+      );
   };
   d.showModal();
 }

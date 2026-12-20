@@ -1,3 +1,4 @@
+import { formatPanel } from './format-panel.ts';
 import { join } from './join.ts';
 import { calibration } from './calibration.ts';
 import { groups, preset, sections, sizes, speeds, styles, sum, validate, type Config } from './config.ts';
@@ -7,6 +8,13 @@ import { arrange, el, paint } from './view.ts';
 
 import { experiments, runReport } from './reports.ts';
 import { tasks } from './switching.ts';
+el('formats').onclick = () => {
+  pause();
+  formatPanel(sim.config, following ? undefined : sim.seats.indexOf(selected), () => {
+    reset(sim.config);
+    el('run').click();
+  });
+};
 el('join').onclick = () => {
   pause();
   join(sim.config, following ? undefined : sim.seats.indexOf(selected));
