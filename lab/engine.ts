@@ -1,4 +1,6 @@
-import { pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
+import type { ParticipantController } from './controller.ts';
+import type { NoteAnswer } from '../src/apps/tunotes/domain/fingering.ts';
+import { spelling, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { classroom } from './classroom.ts';
 import { Student } from './behavior.ts';
 import { Clock } from './clock.ts';
@@ -37,11 +39,18 @@ export class Simulation {
   population: { at: number; count: number }[] = [];
   events: { at: number; name: string; text: string }[] = [];
   private alert = false;
-  constructor(config: Config, script?: (turn: number, bpm: number) => Answer) {
+  private controller?: ParticipantController;
+  constructor(
+    config: Config,
+    script?: (turn: number, bpm: number) => Answer,
+    controller?: ParticipantController,
+  ) {
+    this.controller = controller;
     this.config = validate(structuredClone(config));
     this.script = script;
     this.clock = new Clock(config.horizon);
     const profiles = classroom(config);
+    controller?.replace(profiles);
     this.seats = profiles.map((p) => new Student(p));
     this.byName = new Map(this.seats.map((s) => [s.p.name, s]));
     this.relay = new WorkerRelay(config, profiles);
@@ -61,11 +70,12 @@ export class Simulation {
   private cue() {
     const { r, now, config: c } = this;
     const active = (this.active = this.byName.get(r.active!)!);
-    const { index, next } = this.relay.cue(active.p, now);
+    const { index, next } = this.relay.cue(active.p, now, this.controller?.controls(active));
     this.index = index;
     this.next = this.byName.get(next)!;
     for (const s of this.seats) {
-      const was = s.status;
+      const was = s.status,
+        device = this.controller?.controls(s);
       if (r.remaining.includes(s.p.name)) {
         if (was === 'eligible') {
           s.cycle!.returned = now;
@@ -73,18 +83,28 @@ export class Simulation {
           s.game = undefined;
         }
         if (s === active) {
-          if (!c.legacy && was !== 'next') s.notice = notice(s, now, c, false);
+          if (!device && !c.legacy && was !== 'next') s.notice = notice(s, now, c, false);
           s.status = 'active';
           s.game = undefined;
           if (s.activity !== 'away') s.change(now, 'watch', 'Receiving cue');
         } else if (s === this.next) {
-          if (!c.legacy) s.notice = notice(s, now, c, true);
-          s.announce(now, s.notice?.recognized);
+          if (device) s.status = 'next';
+          else {
+            if (!c.legacy) s.notice = notice(s, now, c, true);
+            s.announce(now, s.notice?.recognized);
+          }
         } else s.status = 'ready';
       } else if (!c.doghouse || r.championship) {
         if ((was === 'eligible' || was === 'recovering') && s.cycle) s.cycle.closed = now;
         s.status = 'out';
       } else s.status = r.pending.includes(s.p.name) ? 'eligible' : 'recovering';
+      if (device) {
+        this.controller!.waiting(
+          s,
+          (s.status === 'ready' && !r.championship) || r.practicing[s.p.name] !== undefined,
+        );
+        continue;
+      }
       if (now === 0 || (was !== s.status && s.status !== 'eligible')) {
         if (was === 'active') {
           s.practicing = false;
@@ -97,7 +117,7 @@ export class Simulation {
     if (r.remaining.length !== this.population.at(-1)!.count)
       this.population.push({ at: now, count: r.remaining.length });
     this.opening = true;
-    this.clock.relay = r.opens;
+    this.clock.relay = r.confirmed ? r.opens : r.wake;
     if (c.pauseSeconds && this.completed === c.pauseAfter) {
       this.paused = true;
       this.clock.relay = now + c.pauseSeconds * 1000;
@@ -114,6 +134,12 @@ export class Simulation {
     if (s.lastEnd !== undefined) s.waits.push(now - s.lastEnd);
     s.lastTurn = now;
     if (s.cycle?.returned !== undefined) s.cycle.opened ??= now;
+    if (this.controller?.controls(s)) {
+      s.change(now, 'play', 'Window open');
+      this.answer = { elapsed: Infinity, correct: false };
+      this.clock.relay = r.wake;
+      return;
+    }
     const away = s.activity === 'away';
     const handoff = c.legacy ? null : transition(s.notice!, now, away);
     const missed =
@@ -153,19 +179,74 @@ export class Simulation {
     this.clock.relay =
       this.answer.missed || this.answer.elapsed >= 240000 / r.bpm ? r.wake : now + this.answer.elapsed;
   }
-  private finish() {
+  // The same Worker validates device acknowledgements, answers and deadlines.
+  deviceCue(action: 'relayCue' | 'relaySeen', turn: number) {
+    const { r, now } = this;
+    if (
+      !this.controller?.controls(this.active) ||
+      this.end ||
+      this.paused ||
+      r.turn !== turn ||
+      r.confirmed ||
+      r.phase !== (action === 'relayCue' ? 'cue' : 'playing')
+    )
+      return false;
+    this.relay.acknowledge(now, action);
+    this.clock.relay = r.confirmed ? r.opens : r.wake;
+    return true;
+  }
+  deviceAnswer(turn: number, answer: string) {
+    const { r, now } = this;
+    if (
+      !this.controller?.controls(this.active) ||
+      this.end ||
+      this.paused ||
+      r.turn !== turn ||
+      !r.confirmed ||
+      this.opening ||
+      now - r.opens >= 240000 / r.bpm
+    )
+      return false;
+    this.answer = { elapsed: now - r.opens, correct: answer === spelling(r.note.pitch) };
+    this.finish(answer);
+    return true;
+  }
+  devicePractice(s: Student, answer: NoteAnswer) {
+    if (!this.controller?.controls(s) || this.end || this.paused || !s.game) return null;
+    const correct = s.game.answer(answer);
+    if (s.status === 'eligible') s.cycle!.extra++;
+    if (s.status === 'recovering') {
+      s.cycle!.started ??= this.now;
+      if (s.game.correct >= 10) this.qualify(s);
+    }
+    return correct;
+  }
+  private qualify(s: Student) {
+    this.relay.qualify(s.p.name, this.now);
+    s.status = 'eligible';
+    s.cycle!.qualified = this.now;
+    this.log(s, 'Ten correct · queued until rotation');
+  }
+  private finish(submission?: string) {
     const { active: s, now, answer: a, r } = this;
     const timeout = !!a.missed || a.elapsed >= 240000 / r.bpm;
     const reason = a.missed
       ? 'Missed cue'
       : timeout
-        ? 'Late response'
+        ? this.controller?.controls(s)
+          ? 'Timeout'
+          : 'Late response'
         : a.correct
           ? 'Correct'
           : 'Wrong note';
     if (timeout || !a.correct) s.beforeOut ??= s.scores.play.correct;
     else s.firstSuccess ??= now;
-    if (a.missed) {
+    if (this.controller?.controls(s)) {
+      if (!timeout) {
+        s.scores.play.attempts++;
+        if (a.correct) s.scores.play.correct++;
+      }
+    } else if (a.missed) {
       s.missed++;
       this.triggers.push({ at: now, reason });
     } else if (timeout) s.slow++;
@@ -174,7 +255,7 @@ export class Simulation {
     this.log(s, pitchLabel(r.note.pitch) + ' · ' + (timeout ? 'Expired · ' : '') + reason);
     s.lastEnd = now;
     this.completed++;
-    this.relay.finish(now, a.correct, timeout);
+    this.relay.finish(now, a.correct, timeout, submission);
     if (!r.active) {
       this.end = 'natural';
       s.status = 'out';
@@ -196,10 +277,7 @@ export class Simulation {
     s.due = Infinity;
     if (s.status === 'eligible') s.cycle!.extra++;
     if (s.status === 'recovering' && g.correct >= 10) {
-      this.relay.qualify(s.p.name, now);
-      s.status = 'eligible';
-      s.cycle!.qualified = now;
-      this.log(s, 'Ten correct · queued until rotation');
+      this.qualify(s);
       s.practicing = s.p.behavior() < c.continuePractice;
     }
     s.update(now, c, r.championship);
@@ -215,9 +293,13 @@ export class Simulation {
       case 'relay':
         if (this.paused) {
           this.paused = false;
-          this.relay.resume(this.now);
-          this.clock.relay = this.r.opens;
-          for (const s of this.seats) s.update(this.now, this.config, this.r.championship);
+          this.relay.resume(this.now, this.controller?.controls(this.active));
+          this.clock.relay = this.r.confirmed ? this.r.opens : this.r.wake;
+          for (const s of this.seats)
+            if (!this.controller?.controls(s)) s.update(this.now, this.config, this.r.championship);
+        } else if (!this.r.confirmed) {
+          this.relay.finish(this.now, false, true);
+          this.clock.relay = this.r.wake;
         } else if (this.opening) this.open();
         else this.finish();
         break;
@@ -226,7 +308,9 @@ export class Simulation {
         break;
       case 'sample': {
         this.clock.sample += 5000;
-        for (const s of this.seats) s.tick(this.now, this.config, this.r.championship, this.paused);
+        for (const s of this.seats)
+          if (!this.controller?.controls(s))
+            s.tick(this.now, this.config, this.r.championship, this.paused);
         const away = this.seats.filter((s) => s.activity === 'away').length / this.seats.length;
         if (this.now === 300000) this.five = 1 - away;
         if (away >= 0.1 && !this.alert) this.triggers.push({ at: this.now, reason: '10% away' });

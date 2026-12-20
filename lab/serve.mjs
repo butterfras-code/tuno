@@ -11,7 +11,47 @@ export async function serve(port = 4178) {
     write: false,
     platform: 'browser',
   });
+  const student = await build({
+    entryPoints: [fileURLToPath(new URL('student.ts', root))],
+    bundle: true,
+    write: false,
+    outdir: 'out',
+    loader: {
+      '.svg': 'dataurl',
+      '.ttf': 'dataurl',
+      '.woff2': 'dataurl',
+      '.png': 'dataurl',
+      '.webp': 'dataurl',
+    },
+    plugins: [
+      {
+        name: 'local-practice-device',
+        setup(b) {
+          b.onResolve({ filter: /engine\/doghouse\.ts$/ }, (args) =>
+            args.importer.replaceAll('\\', '/').endsWith('/ui/doghouse.ts')
+              ? { path: 'device', namespace: 'lab' }
+              : undefined,
+          );
+          b.onLoad({ filter: /^device$/, namespace: 'lab' }, () => ({
+            contents: 'export class Doghouse { constructor(){return window.practiceGame()} }',
+          }));
+        },
+      },
+    ],
+  });
   const files = new Map([
+    [
+      '/student',
+      [
+        'text/html',
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relay seat</title><link rel="stylesheet" href="/student.css"><body><div id="app"><main class="notes-home"></main></div><script src="/student.js"></script></body></html>',
+      ],
+    ],
+    ...student.outputFiles.map((f) =>
+      f.path.endsWith('.js')
+        ? ['/student.js', ['text/javascript', f.contents]]
+        : ['/student.css', ['text/css', f.contents]],
+    ),
     ['/', ['text/html', await readFile(new URL('index.html', root))]],
     ['/lab.js', ['text/javascript', outputFiles[0].contents]],
     ['/lab.css', ['text/css', await readFile(new URL('lab.css', root))]],
@@ -24,7 +64,7 @@ export async function serve(port = 4178) {
         'Content-Type': file[0] + '; charset=utf-8',
         'Cache-Control': 'no-store',
         'Content-Security-Policy':
-          "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; frame-ancestors 'none'",
+          "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; font-src 'self' data:; img-src 'self' data:; frame-ancestors 'self'; object-src 'none'; form-action 'none'",
       })
       .end(file[1]);
   });

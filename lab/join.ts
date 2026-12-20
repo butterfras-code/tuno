@@ -1,0 +1,172 @@
+import { instruments } from '../src/apps/tunotes/domain/presets.ts';
+import { inputInstruments, instrumentAvailability } from '../src/apps/tunotes/domain/input.ts';
+import { buddies, type Buddy } from '../src/shared/theme/buddy.ts';
+import { THEMES, type ThemeId } from '../src/shared/theme/registry.ts';
+import { CLICK_SOUNDS, type ClickSound } from '../src/music/click-sounds.ts';
+import { classroom } from './classroom.ts';
+import { preset, sizes, speeds, sum, type Config } from './config.ts';
+import { ranges } from './controller.ts';
+import { Session } from './session.ts';
+import { play } from './play.ts';
+
+export function join(config: Config, selected?: number) {
+  const d = document.createElement('dialog');
+  document.body.append(d);
+  d.setAttribute('aria-label', 'Join simulation');
+  d.innerHTML = `<div class="heading"><h2>Join Hot Dog Relay</h2><button id="dismiss">Cancel</button></div>
+  <form id="joinForm">
+  <small>CLASSROOM · SEED ${config.seed}</small>
+  <div class="inputs"><label>Class<select id="size"></select></label><label hidden id="customLabel">Total seats<input id="total" type="number" min="2" max="100" value="12"></label>
+  <label>Replace seat<select id="chair"></select></label><label>Tempo<select id="pace"></select></label>
+  <label>Doghouse<select id="dog"><option value="on">Ten correct</option><option value="off">Off</option></select></label></div>
+  <small>YOUR MUSIC</small>
+  <div class="inputs"><label>Instrument<select id="instrument"></select></label><label>Clef<select id="clef"></select></label><label>Written range<select id="range"></select></label>
+  <label>Private input<select id="method"></select></label></div>
+  <p>Competition and Doghouse use note names. Tap or type A–G with ↑ for sharp and ↓ for flat.</p>
+  <div class="inputs"><label>Buddy<select id="buddy"></select></label><label>Theme<select id="theme"></select></label>
+  <label>Projector click<select id="sound"></select></label><label>Volume<input type="range" min="0" max="100" value="48" id="volume"></label></div>
+  <small>PLAYBACK</small>
+  <div class="inputs"><label>Waiting<select id="waiting"><option value="live">Authentic · 1×</option><option value="rapid">Rapid rehearsal</option></select></label>
+  <label>View<select id="view"><option>Student</option><option>Split</option></select></label>
+  <label>Master audio<input id="audio" type="checkbox" checked></label></div>
+  <p>Rapid skips optional waits and slows before your turn. Your responses stay on this device. No microphone or room connection.</p>
+  <div class="actions"><button class="primary" id="begin">Take my seat</button><button id="quick" type="button">Quick rehearsal · 6</button></div>
+  </form>`;
+  const get = (id: string) => d.querySelector<HTMLSelectElement>('#' + id)!;
+  const options = (id: string, items: string[][], value?: string) => {
+    const node = get(id);
+    node.replaceChildren(...items.map(([v, label]) => new Option(label ?? v, v)));
+    if (value && items.some(([v]) => v === value)) node.value = value;
+  };
+  d.onclose = () => d.remove();
+  get('dismiss').onclick = () => d.close();
+  options('size', [
+    ['current', sum(config.counts) + ' · Current class'],
+    ...[6, ...sizes].map((n, i) => [
+      String(n),
+      n +
+        ' · ' +
+        [
+          'Quick rehearsal',
+          'Small group',
+          'Beginner sectional',
+          'Mixed ensemble',
+          'Large ensemble',
+          'Concert band',
+          'Stress test',
+        ][i],
+    ]),
+    ['custom', 'Custom'],
+  ]);
+  const current = () => {
+    const size = get('size').value;
+    if (size === 'current') return config;
+    const { counts, beginner } = preset(
+      size === 'custom' ? Math.min(100, Math.max(2, Number(get('total').value))) : Number(size),
+    );
+    return { ...config, counts, beginner };
+  };
+  function seats() {
+    const custom = get('size').value === 'custom';
+    get('customLabel').hidden = !custom;
+    get('total').disabled = !custom;
+    options(
+      'chair',
+      [
+        ['random', 'Random seat'],
+        ...classroom(current()).map((p, i) => [String(i), p.name + ' · ' + p.code]),
+      ],
+      get('size').value === 'current' ? selected?.toString() : undefined,
+    );
+  }
+  get('size').onchange = get('total').onchange = seats;
+  seats();
+  options(
+    'pace',
+    speeds.map((v) => [v, v === 'Custom' ? v + ' · ' + config.start + ' BPM' : v + ' · 60 BPM']),
+    config.speed,
+  );
+  get('dog').value = config.doghouse ? 'on' : 'off';
+  options(
+    'buddy',
+    buddies.map((v) => [v]),
+  );
+  options(
+    'theme',
+    THEMES.map((t) => [t.id, t.label]),
+  );
+  options('sound', [...CLICK_SOUNDS.map((c) => [c.value, c.label]), ['off', 'Off']], 'wood');
+  options(
+    'instrument',
+    instruments.map((i) => [i.id, i.name]),
+    'tuba',
+  );
+  options(
+    'clef',
+    [...new Set(instruments.map((i) => i.clef))].map((c) => [c]),
+  );
+  function methods() {
+    const r = ranges.find((r) => r.id === get('range').value)!;
+    options(
+      'method',
+      [
+        ['names', 'Note names'],
+        ['fixed-do', 'Fixed do'],
+        ['movable-do', 'Movable do'],
+        ...inputInstruments
+          .filter(
+            (i) =>
+              (!i.instrument || i.instrument === r.instrument) && !instrumentAvailability(i, r).disabled,
+          )
+          .map((i) => [i.value, i.label]),
+      ],
+      get('method').value,
+    );
+  }
+  function music() {
+    const id = get('instrument').value;
+    get('clef').value = instruments.find((i) => i.id === id)!.clef;
+    options(
+      'range',
+      ranges
+        .filter((r) => r.instrument === id)
+        .map((r) => [r.id, r.name.split(' — ').at(-1)! + ' · ' + r.range.join('–')]),
+      id + '-one-and-half-octaves',
+    );
+    methods();
+  }
+  get('instrument').onchange = music;
+  get('clef').onchange = () => {
+    get('instrument').value = instruments.find((i) => i.clef === get('clef').value)!.id;
+    music();
+  };
+  get('range').onchange = methods;
+  music();
+  const form = d.querySelector('form')!;
+  get('quick').onclick = () => {
+    get('size').value = '6';
+    seats();
+    form.requestSubmit();
+  };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const c = { ...current(), doghouse: get('dog').value === 'on', speed: get('pace').value };
+    const index =
+      get('chair').value === 'random'
+        ? Math.floor(Math.random() * sum(c.counts))
+        : Number(get('chair').value);
+    const session = new Session(c, index, get('range').value);
+    d.close();
+    play(session, {
+      input: get('method').value,
+      buddy: get('buddy').value as Buddy,
+      theme: get('theme').value as ThemeId,
+      sound: get('sound').value as ClickSound | 'off',
+      volume: Number(get('volume').value),
+      audio: d.querySelector<HTMLInputElement>('#audio')!.checked,
+      rapid: get('waiting').value === 'rapid',
+      split: get('view').value === 'Split',
+    });
+  };
+  d.showModal();
+}

@@ -1,3 +1,4 @@
+import { join } from './join.ts';
 import { calibration } from './calibration.ts';
 import { groups, preset, sections, sizes, speeds, styles, sum, validate, type Config } from './config.ts';
 import { Simulation } from './engine.ts';
@@ -6,6 +7,10 @@ import { arrange, el, paint } from './view.ts';
 
 import { experiments, runReport } from './reports.ts';
 import { tasks } from './switching.ts';
+el('join').onclick = () => {
+  pause();
+  join(sim.config, following ? undefined : sim.seats.indexOf(selected));
+};
 el('calibrate').onclick = () => {
   pause();
   calibration(download);

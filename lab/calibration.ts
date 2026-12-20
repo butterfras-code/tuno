@@ -1,3 +1,4 @@
+import { Projector } from './pulse.ts';
 import { renderStaff } from '../src/apps/tunotes/ui/staff.ts';
 import {
   instrumentPresets,
@@ -71,7 +72,7 @@ export function calibration(download: Download) {
  <label>Trials<input id="count" required type="number" min="5" max="100" value="35"></label>
  <label>Wait (seconds)<input id="wait" required type="number" min=".5" max="30" step=".1" value="2"></label>
  <label>Advance (seconds)<input id="lead" required type="number" min=".2" max="10" step=".1" value="1"></label>
- </div><p>Each block shuffles five conditions. Wait ready, follow simulated turns, or read private notes until the relay starts. Private trials have no warning, your selected warning or just 100 ms. The yellow relay prompt lasts four beats. Use the displayed letter keys or buttons. Accidentals follow the selected scale.</p>
+ <label>Audible beats<input type="checkbox" id="audible"></label></div><p>Each block shuffles five conditions. Wait ready, follow simulated turns, or read private notes until the relay starts. Private trials have no warning, your selected warning or just 100 ms. The yellow relay prompt lasts four beats. Use the displayed letter keys or buttons. Accidentals follow the selected scale.</p>
  <button class="primary">Begin trials</button><p id="warning" role="alert"></p></form>`;
   let ranges: Preset[] = [];
   function update() {
@@ -95,7 +96,14 @@ export function calibration(download: Download) {
       wait = number('wait') * 1000,
       lead = number('lead') * 1000;
     const plan = schedule(number('count'), number('bpm'), number('step'), Math.random);
+    const audible = input('audible').checked;
+    const click = new Projector({ accent: true, clickSound: 'wood', clickVolume: 48 });
+    if (audible)
+      click.enable((state) => {
+        if (state !== 'running') pause('Audio ' + state);
+      });
     const config = {
+      audible,
       instrument: sections[number('instrument')]![0],
       clef,
       range: range.id,
@@ -140,6 +148,7 @@ export function calibration(download: Download) {
       download('personal-calibration', { config, records, summary: trialSummary(records) });
     }
     function end() {
+      click.close(performance.now());
       done = true;
       cancelAnimationFrame(raf);
       message('Session complete');
@@ -149,6 +158,7 @@ export function calibration(download: Download) {
     }
     function record(now: number, answer: string | null, invalid: string | null = null) {
       if (!current) return;
+      click.cancel(now);
       const row = measure(current, now, answer, invalid);
       records.push(row);
       current = undefined;
@@ -224,6 +234,7 @@ export function calibration(download: Download) {
         const leadMs = t.condition === 'Advance' ? lead : t.condition === 'Minimal' ? 100 : 0;
         const elapsed = now - t.started;
         if (t.opened !== null) {
+          click.tick(now, { opens: t.opened, bpm: t.bpm, turn: records.length });
           if (now - t.opened >= 240000 / t.bpm) record(now, null);
           else
             feedback.textContent = 'Beat ' + (1 + Math.floor(((now - t.opened) * t.bpm) / 60000)) + ' of 4';
@@ -239,6 +250,7 @@ export function calibration(download: Download) {
           showPitch(competitive);
           feedback.textContent = 'Beat 1 of 4';
           t.opened = performance.now();
+          click.tick(t.opened, { opens: t.opened, bpm: t.bpm, turn: records.length });
         } else if (t.condition === 'Watching') {
           const i = Math.floor(Math.max(0, elapsed) / 850);
           if (i !== watch) {
@@ -306,6 +318,7 @@ export function calibration(download: Download) {
     dialog.addEventListener(
       'close',
       () => {
+        click.close(performance.now());
         done = true;
         cancelAnimationFrame(raf);
         events.abort();

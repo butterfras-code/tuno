@@ -34,14 +34,14 @@ const state = (s: Student) =>
       : s.activity === 'practice'
         ? 'practice'
         : 'watch';
-export function arrange(sim: Simulation, select: (s: Student) => void) {
+export function arrange(sim: Simulation, select: (s: Student) => void, element = el) {
   const n = sim.seats.length;
-  const narrow = innerWidth < 600;
+  const narrow = element !== el || innerWidth < 600;
   const rows = Math.ceil(n / (narrow ? 10 : 16));
-  const seats = el('seats');
+  const seats = element('seats');
   seats.replaceChildren();
   let start = 0;
-  el('rows').innerHTML = '';
+  element('rows').innerHTML = '';
   for (let i = 0; i < rows; i++) {
     const count = Math.round((n - start) / (rows - i) - (rows - i - 1) * 0.45);
     const y = 85 - ((i + 0.5) * 74) / rows;
@@ -52,7 +52,7 @@ export function arrange(sim: Simulation, select: (s: Student) => void) {
       const [x, y] = pos(j / 40 - 1);
       return x! * 10 + ',' + y! * 4.2;
     }).join(' ');
-    el('rows').innerHTML +=
+    element('rows').innerHTML +=
       '<polyline points="' + line + '" fill="none" stroke="#dae7e4" stroke-width="4"/>';
     for (let j = 0; j < count; j++) {
       const s = sim.seats[start++]!;
@@ -72,7 +72,7 @@ export function arrange(sim: Simulation, select: (s: Student) => void) {
       seats.append(b);
     }
   }
-  el('key').innerHTML = Object.entries(labels)
+  element('key').innerHTML = Object.entries(labels)
     .map(([k, [icon, name]]) => '<span><b class="' + k + '">' + icon + '</b> ' + name + '</span>')
     .join('');
 }
@@ -223,23 +223,7 @@ export function paint(sim: Simulation, selected: Student, following: boolean) {
     away = 0,
     correct = 0;
   seats.forEach((s, i) => {
-    const b = el('seats').children[i] as HTMLButtonElement;
-    const k = state(s),
-      [icon, label] = labels[k];
-    b.className = 'seat ' + k;
-    b.title = s.p.name + ' · ' + s.p.instrument + ' · ' + label + ' · ' + s.activity + ' · ' + s.status;
-    b.setAttribute('aria-label', b.title);
-    b.setAttribute('aria-pressed', String(s === selected));
-    const extra =
-      k === 'away' && s.status !== 'ready'
-        ? labels[s.status][0]
-        : ['eligible', 'out', 'recovering'].includes(k)
-          ? s.activity === 'doghouse'
-            ? '♪'
-            : '◉'
-          : '';
-    const html = '<span>' + icon + '</span>' + s.p.code + (extra ? '<em>' + extra + '</em>' : '');
-    if (b.innerHTML !== html) b.innerHTML = html;
+    paintSeat(el('seats').children[i] as HTMLButtonElement, s, selected);
     if (['practice', 'doghouse'].includes(s.activity)) practicing++;
     if (s.activity === 'away') away++;
     correct += s.scores.play.correct + s.scores.practice.correct + s.scores.doghouse.correct;
@@ -363,4 +347,23 @@ export function report(sim: Simulation) {
       x.students.map((s) => [s.name, s.turns, s.correct, seconds(s.longest), s.returns]),
     )
   );
+}
+
+export function paintSeat(b: HTMLButtonElement, s: Student, selected: Student) {
+  const k = state(s),
+    [icon, label] = labels[k];
+  b.className = 'seat ' + k;
+  b.title = s.p.name + ' · ' + s.p.instrument + ' · ' + label + ' · ' + s.activity + ' · ' + s.status;
+  b.setAttribute('aria-label', b.title);
+  b.setAttribute('aria-pressed', String(s === selected));
+  const extra =
+    k === 'away' && s.status !== 'ready'
+      ? labels[s.status][0]
+      : ['eligible', 'out', 'recovering'].includes(k)
+        ? s.activity === 'doghouse'
+          ? '♪'
+          : '◉'
+        : '';
+  const html = '<span>' + icon + '</span>' + s.p.code + (extra ? '<em>' + extra + '</em>' : '');
+  if (b.innerHTML !== html) b.innerHTML = html;
 }

@@ -5,6 +5,9 @@ import type { Profile } from './classroom.ts';
 import type { Config } from './config.ts';
 
 type Relay = {
+  confirmed: boolean;
+  phase: string;
+  queue: string[];
   active: string | null;
   remaining: string[];
   pending: string[];
@@ -20,6 +23,7 @@ type Relay = {
 export class WorkerRelay {
   r = newRelay() as unknown as Relay;
   online = new Set<string>();
+  secondUpcoming?: string;
   state;
   constructor(c: Config, roster: Profile[]) {
     const { start, increase, rounds, maximum, speed, doghouse } = c;
@@ -44,27 +48,34 @@ export class WorkerRelay {
       now,
     );
   }
-  cue(p: Profile, now: number) {
+  cue(p: Profile, now: number, device = false) {
     // Worker draws with Math.random. Replace the unused draw immediately, before
     // exposing the prompt. All personal ranges here are single-clef full pools.
     const index = Math.floor(p.pitches() * p.range.pool.length);
     this.r.note.pitch = p.range.pool[index]!;
-    this.send('relayCue', p.name, now);
-    this.send('relaySeen', p.name, now);
-    return { index, next: relayView(this.r, { role: 'projector' }).next as string };
+    if (!device) this.acknowledge(now);
+    const view = relayView(this.r, { role: 'projector' });
+    this.secondUpcoming = view.upcoming?.[1];
+    return { index, next: view.next as string };
   }
-  finish(now: number, correct: boolean, timeout: boolean) {
+  acknowledge(now: number, action?: 'relayCue' | 'relaySeen') {
+    if (!action || action === 'relayCue') this.send('relayCue', this.r.active!, now);
+    if (!action || action === 'relaySeen') this.send('relaySeen', this.r.active!, now);
+  }
+  student(name: string) {
+    return relayView(this.r, { role: 'student', name });
+  }
+  finish(now: number, correct: boolean, timeout: boolean, submission?: string) {
     if (timeout) return relayTimeout(this.state, this.online, now);
     const expected = spelling(this.r.note.pitch);
     this.send('relayAnswer', this.r.active!, now, {
       elapsed: now - this.r.opens,
-      answer: correct ? expected : expected === 'C' ? 'D' : 'C',
+      answer: submission ?? (correct ? expected : expected === 'C' ? 'D' : 'C'),
     });
   }
-  resume(now: number) {
+  resume(now: number, device = false) {
     resumeRelay(this.r, now);
-    this.send('relayCue', this.r.active!, now);
-    this.send('relaySeen', this.r.active!, now);
+    if (!device) this.acknowledge(now);
   }
   qualify(name: string, now: number) {
     this.send('relayReenter', name, now, { elimination: this.r.practicing[name] });

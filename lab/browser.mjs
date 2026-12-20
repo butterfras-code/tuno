@@ -111,6 +111,7 @@ try {
   await p.locator('#study .close').click();
   await click('calibrate');
   await p.screenshot({ path: dir + '/setup.png' });
+  await p.check('#audible');
   await p.fill('#count', '5');
   await p.fill('#wait', '0.6');
   await p.fill('#lead', '0.3');
@@ -126,6 +127,7 @@ try {
     await p.locator('#prompt.competitive').waitFor({ state: 'detached', timeout: 1500 });
   }
   const trials = await save('saveTrials');
+  assert.equal(trials.config.audible, true);
   assert.equal(trials.summary.invalid, 1);
   assert.equal(new Set(trials.records.filter((t) => !t.invalid).map((t) => t.condition)).size, 5);
   assert.ok(trials.records.slice(1).every((t) => t.latency >= 0 && !t.timeout));
