@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>tUno Classroom Lab</title>
+    <link rel="stylesheet" href="/lab.css" />
+  </head>
+  <body>
+    <header>
+      <strong><i>tUno</i> Classroom Lab</strong><small>LOCAL STUDY</small><span class="grow"></span
+      ><button id="new">New class</button><button id="settings">⚙ Configure</button>
+    </header>
+    <main>
+      <nav aria-label="Playback">
+        <button id="run" class="primary">▶ Start</button
+        ><button id="restart" title="Restart this seed">↺ Restart</button>
+        <button id="event">+ Event</button><button id="turn">+ Turn</button>
+        <select id="speed" aria-label="Playback speed">
+          <option value="1">1×</option>
+          <option value="5">5×</option>
+          <option value="20" selected>20×</option>
+        </select>
+        <button id="finish">Finish »</button>
+        <div id="clock"></div>
+      </nav>
+      <div class="layout">
+        <section class="room">
+          <div class="heading">
+            <div>
+              <small id="reference"></small>
+              <h1>Hot Dog Relay</h1>
+            </div>
+            <div id="phase"></div>
+          </div>
+          <div class="stage">
+            <svg viewBox="0 0 1000 420" preserveAspectRatio="none" aria-hidden="true" id="rows"></svg>
+            <div id="seats"></div>
+            <div class="stand">♬ <b>Conductor</b></div>
+          </div>
+          <div id="key"></div>
+        </section>
+        <aside>
+          <div class="heading">
+            <small>STUDENT INSPECTOR</small><button id="follow">Follow turn</button>
+          </div>
+          <article></article>
+        </aside>
+      </div>
+      <section class="overview">
+        <div id="metrics"></div>
+        <button id="review">Results ↗</button>
+      </section>
+    </main>
+    <dialog id="details">
+      <div class="heading">
+        <h2>Run results</h2>
+        <button id="export">Save results</button><button class="close">Close</button>
+      </div>
+      <div id="report"></div>
+    </dialog>
+    <dialog id="drawer">
+      <div class="heading">
+        <h2>Class & assumptions</h2>
+        <button class="close">Cancel</button>
+      </div>
+      <form>
+        <label>Class preset<select id="preset"></select></label>
+        <div id="fields"></div>
+        <footer>
+          <button class="primary">Apply & restart</button
+          ><button type="button" id="save">Save config</button
+          ><button type="button" id="load">Import</button><input type="file" accept=".json" hidden />
+        </footer>
+        <p id="error" role="alert"></p>
+      </form>
+    </dialog>
+    <script src="/lab.js"></script>
+  </body>
+</html>

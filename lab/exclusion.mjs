@@ -1,0 +1,32 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { unzipSync } from 'fflate';
+import assert from 'node:assert/strict';
+const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
+const check = (path, data) => {
+  assert.doesNotMatch(path, /\blab\/|classroom-lab/i);
+  assert.doesNotMatch(
+    Buffer.from(data).toString(),
+    /Classroom Lab|classroom-lab|lab\/(engine|dashboard|batch)\.ts|LOCAL STUDY|startRecovery|continuePractice/,
+  );
+};
+let archives = 0,
+  workers = 0;
+for (const file of files) {
+  const path = file.parentPath + '/' + file.name;
+  const data = readFileSync(path);
+  if (file.name === 'sw.js') workers++;
+  if (path.endsWith('.zip')) {
+    archives++;
+    for (const [entry, bytes] of Object.entries(unzipSync(data))) check(entry, bytes);
+  } else check(path, data);
+}
+assert.ok(workers);
+console.log(
+  'No lab entry points, markers or scripts in',
+  files.length,
+  'build files including',
+  workers,
+  'service workers and',
+  archives,
+  'expanded archives',
+);
