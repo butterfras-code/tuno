@@ -1,5 +1,7 @@
 import { getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { group } from '../../shared/ui/dog-artwork.ts';
+import { percyTail } from '../shared/ui/percy-tail.ts';
+import { percyIdle } from '../shared/ui/percy-pose.ts';
 import { buddyTail } from './buddy-tail.ts';
 import { welcome } from '../shared/ui/buddies.ts';
 import { classicDrawing } from '../shared/ui/classic.ts';
@@ -58,9 +60,15 @@ export function beatDog(){
  const pats:Animation[]=[];
  let buddy: ReturnType<typeof welcome> | undefined;
  let drawTail: ReturnType<typeof buddyTail> | undefined;
+ let percy:ReturnType<typeof percyTail>|undefined;
+ let lastBeat=0, settling=false;
+ let stopIdle:(()=>void)|undefined;
  let family = getTheme()==='classic';
  function select(){
    stopPat();
+   stopIdle?.();
+   stopIdle=percy=undefined;
+   settling=false;
    buddy?.root.remove();
    buddy=undefined;
    drawTail=undefined;
@@ -77,12 +85,26 @@ export function beatDog(){
    art.setAttribute('transform',`translate(160 287) scale(${scale}) `+
      (family?'translate(-150 -286)':'scale(.31) translate(-290 -1000)'));
    root.append(art);
-   drawTail=buddyTail(id,family,buddy);
+   if(!family && id==='Percy'){
+     root.setAttribute('viewBox','-174 -22 864 864');
+     art.removeAttribute('transform');
+     percy=percyTail(part('tail'));
+     const face=part('head');
+     stopIdle=percyIdle(part,root,reduced,(_,b,t)=>{
+       if(settling)percy?.(lastBeat,0,false,reduced.matches);
+       face.setAttribute('transform',`translate(0 ${-4*b}) rotate(${t} 203 220)`);
+     });
+   }else drawTail=buddyTail(id,family,buddy);
    const nod=document.createElementNS('http://www.w3.org/2000/svg','g');
    part('head').before(nod);
    nod.append(part('head'));
    nod.style.transformOrigin='center 80%';
    nod.style.transformBox='fill-box';
+   if(percy){
+     nod.setAttribute('data-pivot','203 220');
+     nod.style.transformBox='view-box';
+     nod.style.transformOrigin='203px 220px';
+   }
    parts.set('nod',nod);
    node.append(root);
  }
@@ -145,7 +167,7 @@ export function beatDog(){
    tail.style.transform='';
    if(buddy){
      buddy.part('nod').style.rotate='';
-     for(const key of ['eyes','near-eye','far-eye']){
+     for(const key of percy?['gaze-eye-left','gaze-eye-right']:['eyes','near-eye','far-eye']){
        const eye=buddy.parts.get(key);
        if(eye)eye.style.translate='';
      }
@@ -166,9 +188,9 @@ export function beatDog(){
      // Tempo drags only change the vertical gaze, never the neck position.
      if(buddy) {
        buddy.part('nod').style.rotate=active&&!reduced.matches?'6deg':'';
-       for(const key of ['eyes','near-eye','far-eye']){
+       for(const key of percy?['gaze-eye-left','gaze-eye-right']:['eyes','near-eye','far-eye']){
          const eye=buddy.parts.get(key);
-         if(eye) eye.style.translate=active&&!reduced.matches?'-4px '+(-angle*.14)+'px':'';
+         if(eye) eye.style.translate=active&&!reduced.matches?(percy?'4px ':'-4px ')+(-angle*.14)+'px':'';
        }
      }
      if(active)node.style.setProperty('--gaze-y',(-angle*.32)+'px');
@@ -176,7 +198,7 @@ export function beatDog(){
    accent(amount:number){
      const strength=reduced.matches?0:amount;
      if(buddy){
-       for(const key of ['ear-far','ear-near','ears']){
+       for(const key of percy?['ear-left','ear-right']:['ear-far','ear-near','ears']){
          const part=buddy.parts.get(key);
          if(part)part.style.translate=strength?'0 '+(strength*3)+'px':'';
        }
@@ -197,6 +219,11 @@ export function beatDog(){
      // behind the chest when its visible side changes.
      const swing=Math.cos(Math.PI*((index??0)%2+fraction));
      const sides=mode==='sides'&&playing;
+     if(percy){
+       settling=!playing||mode==='edges';
+       if(!settling)lastBeat=(index??0)+fraction;
+       return percy(lastBeat,Number(!settling),sides,settling&&reduced.matches);
+     }
      if(drawTail)return drawTail(playing,mode,fraction,swing);
      if(!playing || getTheme()==='classic'){
        // Fold the tip behind the haunch before changing sides. The lowest
@@ -215,6 +242,6 @@ export function beatDog(){
      const degrees=!playing||mode==='edges'?0:sides?-76+72*Math.abs(swing):-36+60*angle/25;
      tail.style.transform='rotate('+degrees+'deg)';
    },
-   dispose(){stopBuddy();stopTheme();reset();reduced.removeEventListener('change',reset)}
+   dispose(){stopIdle?.();stopBuddy();stopTheme();reset();reduced.removeEventListener('change',reset)}
  };
 }
