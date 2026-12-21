@@ -2,7 +2,8 @@ import { buddyName, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import type { AudioController } from '../../audio/controller.ts';
 import { animatedUno } from '../../official/shared/ui/expectant-uno.ts';
-import { createTunerFeedback, TUNER_FEEDBACK } from '../../practice/feedback.ts';
+import { tunerAnimation } from '../../practice/tuner-animation.ts';
+import { TUNER_FEEDBACK } from '../../practice/feedback.ts';
 import micAsset from '../../assets/mic.svg';
 import boneAsset from '../../official/assets/pitch-bone.svg';
 import wonderlandBoneAsset from '../../official/assets/pitch-bone-wonderland.svg';
@@ -10,7 +11,7 @@ import { pickAsset } from '../../shared/theme/assets.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
 
 const pitchBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as const;
-import { displayedHz, LIMITS, pitchReading, rawPitchReading, TRANSPOSITIONS, TUNER_ACCURACIES } from '../../practice/state.ts';
+import { displayedHz, LIMITS, pitchReading, TRANSPOSITIONS, TUNER_ACCURACIES } from '../../practice/state.ts';
 import type { PracticeStore, Settings } from '../../practice/state.ts';
 import { button, el, micStatusText, field, numberInput, pitchText, responsiveLabel, row, view, selectorPopover, volumePopover } from '../components.ts';
 
@@ -96,24 +97,8 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     const holdText = live ? `Hold a note to give ${buddyName()} a treat` : '';
     if (holdStatus.textContent !== holdText) holdStatus.textContent = holdText;
   };
-  const animation = createTunerFeedback();
-  let frame = 0;
-  let wasLive = false;
-  let calibrationKey = '';
-  function animate(now: number) {
-    frame = 0;
-    const state = store.get();
-    const reading = pitchReading(state);
-    const rawReading = rawPitchReading(state);
-    const live = ['listening', 'unreliable', 'no-signal'].includes(state.micStatus);
-    const fresh = now - state.pitchUpdatedAt < 250;
-    const reliable = live && fresh && state.micStatus === 'listening' && rawReading !== null;
-    const accuracy = TUNER_ACCURACIES.find((option) => option.value === state.tunerAccuracy)!;
-    const key = `${state.a4}:${state.transposition}:${state.tunerAccuracy}`;
-    if (live !== wasLive || key !== calibrationKey) animation.reset();
-    wasLive = live; calibrationKey = key;
-    const result = animation.update(now, reliable ? { note: rawReading.concertNote, cents: rawReading.cents } : null,
-      live && fresh && state.micStatus === 'no-signal', accuracy.scale);
+  const animation = tunerAnimation(store, (result, live, accuracy) => {
+    const reading = pitchReading(store.get());
     dog.pose(live ? result.pose : 'sleep');
     hold.value = live ? result.progress : 0;
     const encouragementText = reading && Math.abs(reading.cents) <= TUNER_FEEDBACK.leaveCents * accuracy.scale ? 'Hold steady.'
@@ -122,14 +107,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     syncHoldPrompt(live);
     marker.hidden = !reading;
     if (reading) marker.style.top = `${50 - reading.cents}%`;
-    if (!document.hidden && live) frame = requestAnimationFrame(animate);
-  }
-  const wake = () => { if (!frame && !document.hidden) frame = requestAnimationFrame(animate); };
-  const visibilityChanged = () => {
-    if (document.hidden) { cancelAnimationFrame(frame); frame = 0; animation.reset(); }
-    else wake();
-  };
-  document.addEventListener('visibilitychange', visibilityChanged);
+  });
   body.append(readout, lane, friend);
   node.append(body);
 
@@ -155,7 +133,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
 
   onUnmount(node, subscribeBuddy(() => {
     showUno.textContent = 'Show ' + buddyName();
-    syncHoldPrompt(wasLive);
+    syncHoldPrompt(animation.live);
     if (store.get().micStatus !== 'idle') caption.textContent = buddyName() + ' hears...';
   }));
   const unsubscribe = store.subscribe((state) => {
@@ -196,11 +174,10 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     body.classList.toggle('tuner-body--no-friend', !state.showUno);
     // Missing evidence clears immediately, without waiting for the next paint.
     if (!pitchReading(state)) marker.hidden = true;
-    wake();
+    animation.wake();
   });
   onUnmount(node, () => {
-    unsubscribe(); stopBoneTheme(); cancelAnimationFrame(frame); dog.dispose();
-    document.removeEventListener('visibilitychange', visibilityChanged);
+    unsubscribe(); stopBoneTheme(); animation.dispose(); dog.dispose();
   });
   return node;
 }

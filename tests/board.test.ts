@@ -1,3 +1,4 @@
+import { placement, ledgers, geometry } from '../src/board/stamps.ts';
 import { templates, starter, duplicate, imported, uniqueName } from '../src/board/library.ts';
 import { sheet } from '../src/board/paper.ts';
 import { magnets } from '../src/board/snap.ts';
@@ -302,5 +303,61 @@ test('whiteboard files admit fine pen widths and validate marked strokes', () =>
   ]) {
     Object.assign(data.strokes, { 0: { ...stroke, ...invalid } });
     assert.throws(() => validate(b));
+  }
+});
+
+test('engraved stamps share the logical sheet and tuNotes ledger positions', () => {
+  for (const spacing of [0.3, 0.48, 0.7]) {
+    const placeAt = (step: number) =>
+      placement('quarter', 4222, 5000 + step * 1250 * spacing, 1, true, spacing, 'auto');
+    for (let step = -12; step <= 12; step++) {
+      const s = placeAt(step);
+      assert.equal(s.down, step <= 0);
+      assert.equal(ledgers(s).length, Math.max(0, Math.floor(Math.abs(step) / 2) - 2));
+      for (const height of [230, 480, 2048]) {
+        const g = geometry(s, { x: 11, y: 20, w: 1000, h: height }, spacing);
+        assert.ok(Math.abs(g.y - 20 - height / 2 - step * 125 * g.scale) < 0.001);
+      }
+    }
+    for (const [key, step] of [
+      ['treble', 2],
+      ['bass', -2],
+    ] as const)
+      assert.equal(placement(key, 0, 0, 0, true, spacing, 'auto').step, step);
+    for (const n of [-4, -2, 0, 2, 4])
+      assert.equal(placement('c', 1, 5000 + n * spacing * 1250, 0, true, spacing, 'auto').step, n);
+  }
+  assert.equal(placement('half', 1, 5000, 0, true, 0.48, 'up').down, false);
+  assert.deepEqual(placement('bass', 32, 2456, 0, false, 0.48, 'auto').points, [32, 2456]);
+});
+test('board files accept only known stamp identities and buddy preferences', () => {
+  const board = sample();
+  for (const item of board.items) {
+    const d = item.data;
+    if (d.kind === 'tuner') d.buddy = 'Percy';
+    if (d.kind === 'whiteboard') d.strokes.push(placement('eighth', 2222, 5000, 0, true, 0.48, 'auto'));
+  }
+  assert.deepEqual(validate(portable(board, true)), board);
+  const backup = { format: 'tuno.boards', version: 1, boards: [{ name: 'Strings', board }] };
+  assert.deepEqual(imported(JSON.parse(JSON.stringify(backup)), 'backup.json')[0]!.board, board);
+  assert.deepEqual(duplicate(board, 'all'), board);
+  for (const item of board.items) {
+    const d = item.data;
+    if (d.kind === 'tuner')
+      assert.throws(() => validate({ ...board, items: [{ ...item, data: { ...d, buddy: 'Bob' } }] }));
+    if (d.kind === 'whiteboard')
+      for (const invalid of [
+        { stamp: '<svg>' },
+        { step: 55 },
+        { step: 1 },
+        { down: 1 },
+        { points: [1, 2, 3, 4] },
+      ])
+        assert.throws(() =>
+          validate({
+            ...board,
+            items: [{ ...item, data: { ...d, strokes: [{ ...d.strokes[0], ...invalid }] } }],
+          }),
+        );
   }
 });
