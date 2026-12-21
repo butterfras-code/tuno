@@ -152,6 +152,7 @@ async function start() {
     opener,
     group,
     add: (k) => space.add(k),
+    toggleTool: (k) => space.toggleTool(k),
     replace,
     offer: (time) => {
       if (Date.now() - time > gap) offer();
@@ -165,14 +166,16 @@ async function start() {
   starter.style.pointerEvents = 'auto';
   hint.append(starter);
   let friends = cast(layer, board, changed);
-  const space = windows(area, board, audio, changed, (rects, hidden, canUndo) => {
+  const space = windows(area, board, audio, changed, (rects, hidden, canUndo, enlarged) => {
+    const visible = board.items.filter((item) => !item.hidden);
+    workspace.reflectTools((enlarged ? [enlarged] : visible).map((item) => item.data.kind));
     if (!board.items.length) {
       // Leave the starter and its illustration clear of resting visitors.
       const w = hint.offsetWidth, h = hint.offsetHeight;
       rects.push({ x: hint.offsetLeft - w / 2, y: hint.offsetTop - h / 2, w, h });
     }
     friends.settle(rects, hidden);
-    tidy.hidden = board.items.length < 2;
+    tidy.hidden = visible.length < 2 && !canUndo;
     tidy.ariaLabel = canUndo ? 'Undo widget arrangement' : 'Arrange widgets';
     tidy.replaceChildren(icon(canUndo ? 'undo' : 'arrange'), el('span', '', canUndo ? 'Undo' : 'Arrange'));
   });
@@ -217,12 +220,13 @@ async function start() {
     space.undo();
   });
   function listTools() {
-    arrange.disabled = board.locked || !board.items.length;
+    const anyVisible = board.items.some((item) => !item.hidden);
+    arrange.disabled = board.locked || !anyVisible;
     undo.disabled = board.locked || !space.canUndo();
     undo.hidden = !space.canUndo();
     arrange.ariaDescription = undo.ariaDescription = board.locked
       ? 'Unlock the layout first'
-      : !board.items.length
+      : !anyVisible
         ? 'Add a tool first'
         : '';
 
@@ -235,7 +239,7 @@ async function start() {
         n = (counts.get(name) ?? 0) + 1;
       counts.set(name, n);
       stack.append(
-        btn(name + (n > 1 ? ' ' + n : ''), () => {
+        btn(name + (n > 1 ? ' ' + n : '') + (item.hidden ? ' · hidden' : ''), () => {
           menu.close();
           space.reveal(item);
         }),

@@ -189,6 +189,12 @@ button:disabled {
   color: inherit;
 }
 
+.dock .tools .symbol[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--color-accent) 13%, var(--color-surface));
+  color: var(--color-accent);
+  box-shadow: inset 0 -3px color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+
 .dock.collapsed {
   display: flex;
   gap: 6px;
@@ -358,7 +364,7 @@ button:disabled {
     .engaged,
     :has(:focus-visible, .widget-editor, .paper-nav:not([hidden]), .mix:not([hidden]))
   )
-  :is(.widget-head, .resize, .paper-view, .paper-tools) {
+  :is(.widget-head, .resize, .paper-view, .paper-tools, .stamp-toggle, .staff-tools) {
   opacity: 0;
   pointer-events: none;
 }
@@ -847,7 +853,7 @@ button:disabled {
 .pitch.tuned {
   color: var(--color-teal);
 }
-.pitch.tuned + .tune-track {
+.pitch-face:has(.tuned) + .tune-track {
   box-shadow: 0 0 0 3px var(--color-teal);
 }
 .tune-track {
@@ -1500,6 +1506,8 @@ button:disabled {
   }
 }
 
+.stamp-toggle,
+.staff-tools,
 .paper-view,
 .paper-tools,
 .paper-nav {
@@ -1534,7 +1542,7 @@ button:disabled {
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
-.paper:has(.paper-nav:not([hidden])) :is(.paper-view, .paper-tools) {
+.paper:has(.paper-nav:not([hidden])) :is(.paper-view, .paper-tools, .stamp-toggle, .staff-tools) {
   visibility: hidden;
 }
 .paper-nav .ui-control {
@@ -1600,5 +1608,178 @@ button:disabled {
   color: var(--color-ink);
 }
 @media (max-height: 540px) {
-  .welcome .display-art { display: none }
+  .welcome .display-art {
+    display: none;
+  }
+}
+
+.pitch-face {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  width: 100%;
+  min-height: 0;
+}
+.pitch-friend {
+  width: 40%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.pitch-friend .uno {
+  width: 100%;
+  height: 0;
+  flex: 1;
+  min-height: 0;
+}
+.pitch-friend progress {
+  width: 75%;
+  height: clamp(6px, 1.6cqh, 16px);
+  accent-color: var(--color-teal);
+}
+.pitch-friend:not([hidden]) + .pitch {
+  font-size: min(21cqw, 33cqh);
+}
+[data-kind='tuner'] .inline-controls {
+  min-width: 0;
+}
+[data-kind='tuner'] .quick {
+  padding-inline: 2px;
+}
+@container (width < 430px) {
+  [data-kind='tuner'] .move span {
+    display: none;
+  }
+  [data-kind='tuner'] select {
+    max-width: 18cqw;
+    font-size: 13px;
+    appearance: none;
+    text-align: center;
+  }
+  [data-kind='tuner'] .reference {
+    font-size: 0;
+  }
+  [data-kind='tuner'] .reference input {
+    font-size: 14px;
+    width: 3.25em;
+  }
+}
+@container (aspect-ratio < 4/5) {
+  .pitch-face {
+    flex-direction: column;
+  }
+  .pitch-friend {
+    width: 100%;
+    height: 59%;
+  }
+  .pitch-friend:not([hidden]) + .pitch {
+    font-size: min(30cqw, 19cqh);
+  }
+}
+.paper .staff-tools {
+  left: 136px;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.staff-tools .ui-control {
+  padding: 4px 8px;
+  min-height: 40px;
+}
+.staff-tools .quick {
+  width: 44px;
+  min-height: 40px;
+  padding: 2px;
+}
+.staff-tools button[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.paper .stamp-toggle {
+  left: 92px;
+}
+.stamp-toggle,
+.stamp-choice {
+  min-width: 40px;
+  min-height: 40px;
+  border: 0;
+  color: var(--color-ink);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+.stamp-choice {
+  background: transparent;
+}
+.stamp-toggle svg,
+.stamp-choice svg {
+  width: 26px;
+  height: 32px;
+  fill: currentColor;
+}
+.stamp-toggle[data-selected],
+.stamp-choice:hover {
+  background: var(--color-tint);
+}
+.stamp-strip {
+  scrollbar-width: thin;
+}
+.stamp-strip select {
+  flex: none;
+  max-width: 80px;
+}
+@container board (width > 2200px) {
+  @container (width > 1000px) and (height > 320px) {
+    .paper .staff-tools {
+      left: 208px;
+    }
+    .staff-tools .quick {
+      width: 64px;
+      min-height: 60px;
+      font-size: 22px;
+    }
+    .paper .stamp-toggle {
+      left: 140px;
+    }
+    .stamp-toggle svg,
+    .stamp-choice svg {
+      width: 44px;
+      height: 48px;
+    }
+  }
+}
+@container (width < 355px) {
+  [data-kind='tuner'] .inline-controls {
+    gap: 1px;
+  }
+  [data-kind='tuner'] select {
+    max-width: 15cqw;
+    font-size: 12px;
+  }
+  [data-kind='tuner'] .move {
+    min-width: 24px;
+    padding-inline: 0;
+  }
+  [data-kind='tuner'] .reference input {
+    width: 40px;
+  }
+}
+@container (width < 465px) {
+  .stamp-strip {
+    gap: 1px;
+    padding: 2px;
+  }
+  .paper .stamp-strip button {
+    min-width: 32px;
+    padding: 1px;
+  }
+  .stamp-strip select {
+    max-width: 58px;
+  }
+  .stamp-strip button:last-child {
+    position: sticky;
+    right: 0;
+    background: var(--color-surface);
+  }
 }

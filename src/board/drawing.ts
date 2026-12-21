@@ -1,5 +1,17 @@
+import { placement, renderStamp, labels as stampLabels, stampIcon } from './stamps.ts';
 import { extents, project } from './paper.ts';
-import { clamp, inks, marks, penWidths, maxStrokes, maxPoints, type Stroke, type Of } from './model.ts';
+import {
+  stamps,
+  type Stamp,
+  clamp,
+  inks,
+  marks,
+  penWidths,
+  maxStrokes,
+  maxPoints,
+  type Stroke,
+  type Of,
+} from './model.ts';
 import { btn, confirmAction, el, icon, notice, row, sym, type View } from './ui.ts';
 
 export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispose }: View) {
@@ -13,13 +25,20 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
   let preview: CanvasRenderingContext2D | undefined;
   let mark: Stroke['mark'];
   const highlights = ['#ffd000', '#ff546b', '#36b5ff', '#b267ff', '#ff9126'];
-  const redo: Stroke[] = [];
+  // Deletion keeps the original layer index for exact undo without erasing nearby ink.
+  type Edit = { stroke: Stroke; index: number; removed?: boolean };
+  const history: Edit[] = d.strokes.map((stroke, index) => ({ stroke, index }));
+  const redo: Edit[] = [];
   let active: Stroke | undefined,
     pointer = -1,
     points = d.strokes.reduce((n, s) => n + s.points.length / 2, 0);
   let bounds = extents([]),
     frame = project(bounds, 1, 1, 1);
   function draw(s: Stroke, from = 0, ctx = ink) {
+    if (s.stamp) {
+      renderStamp(ctx, s, frame, d.spacing ?? 0.48);
+      return;
+    }
     const { w, h } = frame;
     ctx.globalCompositeOperation = s.ink === -1 ? 'destination-out' : 'source-over';
     const scale = Math.min(w / 560, h / 230);
@@ -104,26 +123,23 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     preview.canvas.height = canvas.height;
     preview.setTransform(ink.getTransform());
   }
-  const back = sym('Undo', 'undo', () => {
-    const s = d.strokes.pop();
-    if (s) {
-      redo.push(s);
-      points -= s.points.length / 2;
-      paint();
-      sync();
-    }
-  });
-  const forward = sym('Redo', 'redo', () => {
-    const s = redo.pop();
-    if (s) {
-      d.strokes.push(s);
-      points += s.points.length / 2;
-      paint();
-      sync();
-    }
-  });
+  function replay(undo: boolean) {
+    const edit = (undo ? history : redo).pop();
+    if (!edit) return;
+    (undo ? redo : history).push(edit);
+    const insert = undo === !!edit.removed;
+    if (insert) d.strokes.splice(edit.index, 0, edit.stroke);
+    else d.strokes.splice(edit.index, 1);
+    points += ((insert ? 1 : -1) * edit.stroke.points.length) / 2;
+    paint();
+    sync();
+  }
+  const back = sym('Undo', 'undo', () => replay(true));
+  const forward = sym('Redo', 'redo', () => replay(false));
   const erase = sym('Eraser', 'erase', () => {
+    if (!strip.hidden) closeStrip();
     setPan(false);
+    stamping = false;
     mark = undefined;
     d.ink = d.ink === -1 ? 0 : -1;
     sync();
@@ -154,7 +170,7 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     confirmAction('Clear drawing?', 'Remove every stroke on this whiteboard.', 'Clear', () => {
       d.strokes = [];
       delete d.aspect;
-      redo.length = points = 0;
+      history.length = redo.length = points = 0;
       scale(1);
       paint();
       sync();
@@ -181,18 +197,17 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
   minus.ariaLabel = 'Zoom out';
   plus.ariaLabel = 'Zoom in';
   fit.ariaLabel = 'Fit drawing';
-  const spacing = btn('Staff size', () => {
-    if (d.strokes.length || redo.length) {
-      notice(
-        'Staff spacing stays fixed while there are strokes to undo or redo. Zoom to enlarge the music together.',
-      );
-      return;
-    }
-    d.staff = true;
-    d.spacing = d.spacing === 0.7 ? 0.3 : d.spacing === 0.3 ? 0.48 : 0.7;
+  const spacing = el('select', 'quick');
+  spacing.ariaLabel = 'Staff size';
+  for (const [label, value] of [['S', '0.3'], ['M', '0.48'], ['L', '0.7']] as const)
+    spacing.add(new Option(label, value));
+  spacing.onchange = () => {
+    d.spacing = Number(spacing.value);
     paint();
     sync();
-  });
+  };
+  const staffTools = row(staff, spacing);
+  staffTools.classList.add('staff-tools');
   const stylus = btn('Pen only', () => {
     stylus.ariaPressed = String(stylus.ariaPressed !== 'true');
     sync(false);
@@ -204,6 +219,7 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     zoom = clamp(value, 1, 6);
     offsetX = clamp(offsetX * factor, (1 - zoom) / 2, (zoom - 1) / 2);
     offsetY = clamp(offsetY * factor, (1 - zoom) / 2, (zoom - 1) / 2);
+    ghost.remove();
     if (zoom === 1) setPan(false);
     paint();
     sync(false);
@@ -214,7 +230,7 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     setPan(false);
     view.focus();
   }
-  bar.append(minus, fit, plus, pan, spacing, stylus, sym('Close drawing view', 'close', closeView));
+  bar.append(minus, fit, plus, pan, stylus, sym('Close drawing view', 'close', closeView));
   const tools = sym('Shapes and highlighter', 'shapes', () => {
     setPan(false);
     palette.hidden = false;
@@ -226,6 +242,7 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
   const labels = { rectangle: 'Rectangle', ellipse: 'Ellipse', arrow: 'Arrow', highlight: 'Highlighter' };
   const choices = ([undefined, ...marks] as const).map((kind) =>
     sym(kind ? labels[kind] : 'Pen', kind ?? 'whiteboard', () => {
+      stamping = false;
       mark = kind;
       if (d.ink === -1) d.ink = 0;
       sync();
@@ -239,7 +256,116 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
   const palette = row(...choices, sym('Close drawing tools', 'close', closePalette));
   palette.classList.add('paper-nav');
   palette.hidden = true;
-  paper.append(view, tools, bar, palette);
+  let selected: Stamp = 'quarter',
+    stamping = false,
+    contact = -1;
+  const music = btn('', () => {
+    setPan(false);
+    strip.hidden = false;
+    music.ariaExpanded = 'true';
+    chooseStamp(selected);
+    stampButtons[stamps.indexOf(selected)]!.focus();
+  });
+  music.className = 'stamp-toggle';
+  music.ariaLabel = 'Musical stamps';
+  music.ariaExpanded = 'false';
+  music.append(stampIcon('eighth'));
+  function chooseStamp(key: Stamp) {
+    selected = key;
+    stamping = true;
+    mark = undefined;
+    if (d.ink === -1) d.ink = 0;
+    sync();
+  }
+  const stampButtons = stamps.map((key) => {
+    const button = btn('', () => chooseStamp(key));
+    button.className = 'stamp-choice';
+    button.ariaLabel = button.dataset.hint = stampLabels[key];
+    button.append(stampIcon(key));
+    return button;
+  });
+  const stem = el('select', 'quick');
+  stem.ariaLabel = stem.dataset.hint = 'Stem direction';
+  for (const value of ['auto', 'up', 'down'])
+    stem.add(new Option(value === 'auto' ? 'Auto' : value === 'up' ? 'Up' : 'Down', value));
+  function closeStrip() {
+    strip.hidden = true;
+    music.ariaExpanded = 'false';
+    music.focus();
+  }
+  const pen = sym('Return to pen', 'whiteboard', () => {
+    stamping = false;
+    closeStrip();
+    sync(false);
+  });
+  const strip = row(...stampButtons, stem, pen, sym('Collapse stamps', 'close', closeStrip));
+  strip.classList.add('paper-nav', 'stamp-strip');
+  strip.hidden = true;
+  strip.onkeydown = (e) => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || e.target === stem) return;
+    const i = stampButtons.indexOf(e.target as HTMLButtonElement);
+    if (i < 0) return;
+    e.preventDefault();
+    stampButtons[(i + (e.key === 'ArrowLeft' ? -1 : 1) + stamps.length) % stamps.length]!.focus();
+  };
+  paper.append(view, tools, music, staffTools, bar, palette, strip);
+  const ghost = el('canvas');
+  ghost.style.pointerEvents = 'none';
+  ghost.ariaHidden = 'true';
+  ghost.style.opacity = '0.55';
+  function coords(e: PointerEvent) {
+    const r = canvas.getBoundingClientRect();
+    return [
+      ((e.clientX - r.left) * paper.clientWidth) / r.width,
+      ((e.clientY - r.top) * paper.clientHeight) / r.height,
+    ] as const;
+  }
+  function candidate(e: PointerEvent) {
+    const [x, y] = coords(e);
+    return placement(
+      selected,
+      ((x - frame.x) / frame.w) * 10000,
+      ((y - frame.y) / frame.h) * 10000,
+      d.ink,
+      d.staff,
+      d.spacing ?? 0.48,
+      stem.value,
+    );
+  }
+  function showPreview(e: PointerEvent) {
+    if (!ghost.isConnected) canvas.after(ghost);
+    if (ghost.width !== canvas.width || ghost.height !== canvas.height) {
+      ghost.width = canvas.width;
+      ghost.height = canvas.height;
+    }
+    const ctx = ghost.getContext('2d')!;
+    ctx.setTransform(ink.getTransform());
+    ctx.clearRect(0, 0, paper.clientWidth, paper.clientHeight);
+    const s = candidate(e);
+    renderStamp(ctx, s, frame, d.spacing ?? 0.48);
+    if (d.staff && contact !== -1) {
+      ctx.fillStyle = inks[d.ink]!;
+      ctx.fillRect(0, frame.y + (s.points[1]! * frame.h) / 10000 - 1, paper.clientWidth, 2);
+    }
+  }
+  function cancel() {
+    contact = -1;
+    ghost.remove();
+  }
+  canvas.onpointercancel = (e) => {
+    if (e.pointerId === contact) cancel();
+  };
+  canvas.onpointerleave = () => {
+    if (contact === -1) ghost.remove();
+  };
+  paper.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || (!stamping && strip.hidden) || !bar.hidden || !palette.hidden) return;
+    e.stopImmediatePropagation();
+    cancel();
+    stamping = false;
+    if (!strip.hidden) closeStrip();
+    sync(false);
+  });
   paper.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !palette.hidden) {
       e.stopPropagation();
@@ -256,18 +382,27 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
       scale(zoom);
     }
   });
-  controls.append(...colors, width, erase, back, forward, staff, clear);
+  controls.append(...colors, width, erase, back, forward, clear);
   body.append(paper);
   function sync(save = true) {
+    music.ariaPressed = String(stamping);
+    music.toggleAttribute('data-selected', stamping);
+    music.dataset.hint = stamping ? stampLabels[selected] + ' · musical stamps' : 'Musical stamps';
+    stampButtons.forEach((b, i) => (b.ariaPressed = String(stamping && stamps[i] === selected)));
+    stem.disabled = !['half', 'quarter', 'eighth'].includes(selected);
+    if (!stamping) ghost.remove();
     minus.disabled = pan.disabled = zoom === 1;
     plus.disabled = zoom === 6;
     fit.textContent = zoom === 1 ? 'Fit' : 'Fit · ' + Math.round(zoom * 100) + '%';
     pan.ariaDescription = zoom === 1 ? 'Zoom in to pan' : 'Drag the drawing or use arrow keys';
     view.dataset.hint =
-      stylus.ariaPressed === 'true' ? 'Drawing view · Pen only' : 'Zoom, pan and staff size';
-    spacing.textContent = 'Staff · ' + (d.spacing === 0.7 ? 'L' : d.spacing === 0.3 ? 'S' : 'M');
-    spacing.dataset.hint =
-      d.strokes.length || redo.length ? 'Spacing locked to notation · use zoom' : 'Change staff spacing';
+      stylus.ariaPressed === 'true' ? 'Drawing view · Pen only' : 'Zoom, pan and pen input';
+    spacing.hidden = !d.staff;
+    spacing.value = String(d.spacing ?? 0.48);
+    spacing.disabled = !!(history.length || redo.length);
+    spacing.ariaDescription = staffTools.dataset.hint = spacing.disabled && d.staff
+      ? 'Staff size locked to drawing · zoom to resize together'
+      : d.staff ? 'Staff size · small, medium or large' : 'Show staff';
     paper.classList.toggle('staff', d.staff);
     staff.ariaPressed = String(d.staff);
     const marker = mark === 'highlight';
@@ -277,13 +412,14 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
       const color = marker && i === 0 ? 'Yellow' : ['Black', 'Red', 'Blue', 'Purple', 'Orange'][i];
       b.ariaLabel = color + (marker ? ' highlighter' : ' pen');
     });
-    choices.forEach((b, i) => (b.ariaPressed = String(d.ink !== -1 && marks[i - 1] === mark)));
+    choices.forEach((b, i) => (b.ariaPressed = String(!stamping && d.ink !== -1 && marks[i - 1] === mark)));
     tools.replaceChildren(icon(mark ?? 'shapes'));
     tools.toggleAttribute('data-active', !!mark);
     tools.dataset.hint = mark ? labels[mark] + ' · change drawing tool' : 'Shapes and highlighter';
     erase.ariaPressed = String(d.ink === -1);
     width.style.setProperty('--size', Math.min(8, d.width) + 'px');
-    clear.disabled = back.disabled = !d.strokes.length;
+    back.disabled = !history.length;
+    clear.disabled = !history.length && !redo.length;
     forward.disabled = !redo.length;
     if (save) changed();
   }
@@ -318,8 +454,31 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     }
     draw(active, from, preview);
   }
+  // Erasing a symbol is one edit. If the gesture starts just outside
+  // it, discard the provisional rub so adjacent annotations stay intact.
+  function removeStamp(e: PointerEvent) {
+    const hit = [...coords(e)];
+    for (let index = d.strokes.length - 1; index >= 0; index--) {
+      const stroke = d.strokes[index]!;
+      if (!stroke.stamp || !renderStamp(ink, stroke, frame, d.spacing ?? 0.48, hit)) continue;
+      if (active) {
+        d.strokes.pop();
+        points -= active.points.length / 2;
+        active = undefined;
+        pointer = -1;
+      }
+      d.strokes.splice(index, 1);
+      history.push({ stroke, index, removed: true });
+      redo.length = 0;
+      points--;
+      paint();
+      sync();
+      return true;
+    }
+    return false;
+  }
   canvas.onpointerdown = (e) => {
-    if (active || drag || e.button !== 0 || !e.isPrimary) return;
+    if (contact !== -1 || active || drag || e.button !== 0 || !e.isPrimary) return;
     if (pan.ariaPressed === 'true') {
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       canvas.setPointerCapture(e.pointerId);
@@ -327,18 +486,26 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     }
     if (e.pointerType === 'touch' && stylus.ariaPressed === 'true') {
       if (!palette.hidden) closePalette();
+      if (!strip.hidden) closeStrip();
       bar.hidden = false;
       view.ariaExpanded = 'true';
       return;
     }
+    if (d.ink === -1 && removeStamp(e)) return;
     if (points + (mark && mark !== 'highlight' ? 2 : 1) > maxPoints || d.strokes.length >= maxStrokes) {
       notice('This drawing is full. Undo a stroke or start another whiteboard.');
       return;
     }
-    if (!d.strokes.length) d.aspect = clamp(paper.clientWidth / paper.clientHeight, 0.005, 200);
+    if (!history.length && !redo.length) d.aspect = clamp(paper.clientWidth / paper.clientHeight, 0.005, 200);
     if (repaint || !d.strokes.length) {
       clearTimeout(repaint);
       paint();
+    }
+    if (stamping) {
+      canvas.setPointerCapture((contact = e.pointerId));
+      canvas.focus({ preventScroll: true });
+      showPreview(e);
+      return;
     }
     canvas.setPointerCapture((pointer = e.pointerId));
     active = { ink: d.ink, width: d.width, points: [] };
@@ -358,7 +525,18 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     add(e);
   };
   let panFrame = 0;
+  canvas.tabIndex = -1;
   canvas.onpointermove = (e) => {
+    if (active?.ink === -1 && e.pointerId === pointer && removeStamp(e)) return;
+    if (
+      stamping &&
+      !drag &&
+      pan.ariaPressed !== 'true' &&
+      (e.pointerId === contact || (contact === -1 && e.pointerType !== 'touch'))
+    ) {
+      showPreview(e);
+      return;
+    }
     if (drag && e.pointerId === drag.id) {
       const r = canvas.getBoundingClientRect();
       offsetX += (e.clientX - drag.x) / r.width;
@@ -373,9 +551,26 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     } else add(e);
   };
   canvas.onpointerup = (e) => {
+    if (contact === e.pointerId) {
+      cancel();
+      const [x, y] = coords(e);
+      if (!stamping || x < 0 || x > paper.clientWidth || y < 0 || y > paper.clientHeight) return;
+      const stroke = candidate(e);
+      history.push({ stroke, index: d.strokes.length });
+      d.strokes.push(stroke);
+      redo.length = 0;
+      points++;
+      draw(stroke);
+      const last = extents([stroke]);
+      bounds.extentX = Math.max(last.extentX, bounds.extentX);
+      bounds.extentY = Math.max(last.extentY, bounds.extentY);
+      sync();
+      return;
+    }
     if (active?.mark && active.mark !== 'highlight') add(e);
   };
   canvas.onlostpointercapture = (e) => {
+    if (e.pointerId === contact) cancel();
     if (e.pointerId === drag?.id) drag = undefined;
     if (e.pointerId === pointer) {
       if (active) {
@@ -393,6 +588,7 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
           d.strokes.push(active);
           draw(active);
         }
+        history.push({ stroke: active, index: d.strokes.length - 1 });
         const last = extents([active]);
         bounds.extentX = Math.max(last.extentX, bounds.extentX);
         bounds.extentY = Math.max(last.extentY, bounds.extentY);

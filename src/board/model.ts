@@ -12,7 +12,19 @@ import { buddies, type Buddy } from '../shared/theme/buddy.ts';
 export const inks = ['#183530', '#b43146', '#1267bd', '#7b439c', '#d37609'];
 export const penWidths = [1, 2, 3, 5, 10, 18];
 export const marks = ['rectangle', 'ellipse', 'arrow', 'highlight'] as const;
-export type Stroke = { ink: number; width: number; points: number[]; mark?: (typeof marks)[number] };
+export const stamps = [
+  'treble', 'bass', 'c', 'whole', 'half', 'quarter', 'eighth', 'sharp', 'flat', 'natural',
+] as const;
+export type Stamp = (typeof stamps)[number];
+export type Stroke = {
+  stamp?: Stamp;
+  down?: boolean;
+  step?: number | null;
+  ink: number;
+  width: number;
+  points: number[];
+  mark?: (typeof marks)[number];
+};
 export type Content =
   | { kind: 'timer'; duration: number; elapsed: number; since: number; up: boolean; bell: boolean }
   | {
@@ -43,11 +55,11 @@ export type Content =
       clickVolume: number;
       accent: boolean;
     }
-  | { kind: 'tuner'; a4: number; transposition: number; accuracy: TunerAccuracy };
+  | { kind: 'tuner'; buddy?: Buddy | 'off'; a4: number; transposition: number; accuracy: TunerAccuracy };
 export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
 export type Rect = { x: number; y: number; w: number; h: number };
-export type Item = { box: Rect; data: Content; auto?: true };
+export type Item = { box: Rect; data: Content; hidden?: true; auto?: true };
 export type Board = { version: 1; locked: boolean; cast: Buddy[]; items: Item[] };
 export const fresh = (): Board => ({ version: 1, locked: false, cast: ['Uno', 'Percy'], items: [] });
 type Tool<K extends Kind> = {
@@ -214,6 +226,20 @@ function shape(obj: object, keys: string) {
     required.every((k) => Object.hasOwn(obj, k))
   );
 }
+// The logical sheet spans 10,000 units. Four spaces make eight steps.
+export const stepY = (step: number, spacing: number) => Math.round(5000 + step * spacing * 1250);
+
+function validStamp(s: Stroke, spacing: number) {
+  const { step, stamp } = s;
+  if (!stamp || !stamps.includes(stamp) || s.ink < 0 || s.points.length !== 2 || !bool(s.down)) return false;
+  if (step === null) return true; // Free placement on blank paper.
+  if (step === undefined || !integer(step, -16, 16) || s.points[1] !== stepY(step, spacing)) return false;
+  if (stamp === 'treble') return step === 2;
+  if (stamp === 'bass') return step === -2;
+  if (stamp === 'c') return Math.abs(step) <= 4 && step % 2 === 0;
+  return true;
+}
+
 function valid(d: Content) {
   if (
     !d ||
@@ -222,6 +248,7 @@ function valid(d: Content) {
     !shape(
       d,
       Object.keys(tools[d.kind].initial()).join(' ') +
+        (d.kind === 'tuner' && d.buddy !== undefined ? ' buddy' : '') +
         (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : '') +
         (d.kind === 'whiteboard' && d.spacing !== undefined ? ' spacing' : ''),
     )
@@ -260,6 +287,7 @@ function valid(d: Content) {
       return str(d.label, 80) && str(d.url, 512) && (!d.url || !!destination(d.url));
     case 'tuner':
       return (
+        (d.buddy === undefined || d.buddy === 'off' || buddies.includes(d.buddy)) &&
         range(d.a4, LIMITS.a4.min, LIMITS.a4.max) &&
         TUNER_ACCURACIES.some((t) => t.value === d.accuracy) &&
         TRANSPOSITIONS.some((t) => t.value === d.transposition)
@@ -286,9 +314,17 @@ function valid(d: Content) {
         d.strokes.length <= maxStrokes &&
         d.strokes.every(
           (s) =>
-            shape(s, s?.mark === undefined ? 'ink width points' : 'ink width points mark') &&
+            shape(
+              s,
+              s?.stamp !== undefined
+                ? 'ink width points stamp down step'
+                : s?.mark === undefined
+                  ? 'ink width points'
+                  : 'ink width points mark',
+            ) &&
             pen(s) &&
             Array.isArray(s.points) &&
+            (s.stamp === undefined || validStamp(s, d.spacing ?? 0.48)) &&
             (s.mark === undefined ||
               (marks.includes(s.mark) && s.ink >= 0 && (s.mark === 'highlight' || s.points.length === 4))) &&
             s.points.length >= 2 &&
@@ -320,7 +356,8 @@ export function validate(raw: unknown): Board {
   const seen = new Set();
   for (const item of b.items) {
     if (
-      !shape(item, item?.auto === true ? 'data box auto' : 'data box') ||
+      !shape(item, 'data box' + (item?.auto === true ? ' auto' : '') + (item?.hidden === true ? ' hidden' : '')) ||
+      (item.hidden && item.data?.kind === 'timer' && item.data.since !== 0) ||
       !shape(item.box, 'x y w h') ||
       !valid(item.data)
     )

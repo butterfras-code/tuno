@@ -1,3 +1,7 @@
+import { tunerAnimation } from '../practice/tuner-animation.ts';
+import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
+import { buddies, getBuddy } from '../shared/theme/buddy.ts';
+import { community, companionNames } from '../shared/brand/names.ts';
 import { createAudioController } from '../audio/controller.ts';
 import {
   createPracticeStore,
@@ -175,7 +179,47 @@ export function music() {
       track = el('div', 'tune-track');
     track.append(needle);
     const mic = actionButton('transport', 'Start mic', audio.toggleMic);
-    body.append(note, track, info, mic);
+    const face = el('div', 'pitch-face'),
+      friend = el('div', 'pitch-friend'),
+      hold = el('progress');
+    hold.max = 1;
+    hold.ariaLabel = 'Steady pitch hold';
+    face.append(friend, note);
+    body.append(face, track, info, mic);
+    const choices = (community ? (['Uno'] as const) : buddies).map((value) => ({
+      value,
+      label: companionNames[value],
+    }));
+    const buddy = quick('Tuner buddy', select([...choices, { value: 'off', label: 'Hide buddy' }]));
+    buddy.value = d.buddy === 'off' ? 'off' : community ? 'Uno' : (d.buddy ?? getBuddy());
+    let dog: ReturnType<typeof animatedUno> | undefined;
+    const animation = tunerAnimation(
+      store,
+      (result, live) => {
+        dog?.pose(live ? result.pose : 'sleep');
+        hold.hidden = !live;
+        hold.value = live ? result.progress : 0;
+      },
+      () => !!dog,
+    );
+    function choose() {
+      dog?.dispose();
+      dog = undefined;
+      friend.replaceChildren();
+      const id = choices.find((c) => c.value === buddy.value)?.value;
+      friend.hidden = !id;
+      if (id) {
+        dog = animatedUno('display-tuner-', false, id);
+        friend.append(dog.node, hold);
+        animation.wake();
+      }
+    }
+    choose();
+    buddy.onchange = () => {
+      d.buddy = buddy.value as NonNullable<typeof d.buddy>;
+      choose();
+      changed();
+    };
     function apply() {
       store.dispatch({ type: 'settings', value: { a4: d.a4, transposition: d.transposition, showUno: true } });
       store.dispatch({ type: 'tuner-accuracy', value: d.accuracy });
@@ -207,8 +251,9 @@ export function music() {
       changed();
     }
     a4.onchange = trans.onchange = accuracy.onchange = update;
-    controls.append(reference, trans, accuracy);
+    controls.append(reference, trans, accuracy, buddy);
     const unsub = store.subscribe((s) => {
+      if (dog) animation.wake();
       const pitch = pitchReading(s),
         on = !['idle', 'error', 'interrupted'].includes(s.micStatus);
       if (mic.ariaPressed !== String(on)) mic.ariaPressed = String(on);
@@ -237,6 +282,8 @@ export function music() {
     });
     dispose(() => {
       unsub();
+      animation.dispose();
+      dog?.dispose();
       audio.stopMic();
     });
   }
@@ -248,5 +295,5 @@ export function music() {
       last = active;
     });
   }
-  return { tuner, metronome, watchMic, stopMic: audio.stopMic, stop: audio.stopAll };
+  return { tuner, metronome, watchMic, stopMetronome: audio.stopMetronome, stopMic: audio.stopMic, stop: audio.stopAll };
 }

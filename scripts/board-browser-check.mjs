@@ -85,7 +85,8 @@ try {
   await click(p, 'Metronome');
   await click(widget(p, 'metronome'), 'Start');
   await button(p, 'Stop').waitFor();
-  await click(p, 'Metronome');
+  await click(p, 'More tools');
+  await click(p, 'Add Metronome');
   assert.equal(await widget(p, 'metronome').count(), 1);
   await click(p, 'Whiteboard');
   await widget(p, 'whiteboard').hover();
@@ -192,7 +193,8 @@ try {
   await click(p, 'Show tools');
   assert(await button(p, 'Timer').isVisible());
   await click(p, 'Unlock layout');
-  await click(p, 'Timer');
+  await click(p, 'More tools');
+  await click(p, 'Add Timer');
   assert.equal(await widget(p, 'timer').count(), 2);
   const clean = await download(p, false),
     full = await download(p, true);

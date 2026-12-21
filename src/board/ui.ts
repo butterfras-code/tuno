@@ -8,6 +8,7 @@ export type View = {
     label: string,
     ...fields: HTMLElement[]
   ) => { append: (...items: HTMLElement[]) => void; close: () => void };
+  onHide?: () => void;
   dispose: (fn: () => void) => void;
 };
 const paths = {

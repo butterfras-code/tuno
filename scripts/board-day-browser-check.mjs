@@ -229,6 +229,69 @@ async function prepare() {
   await shot('clarinet');
 }
 try {
+  await scenario('dock-toggle', async () => {
+    const white = widget('whiteboard');
+    const toggle = button('Whiteboard');
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    await toggle.tap();
+    await white.hover();
+    await click('Staff');
+    const size = label('Staff size');
+    await size.selectOption('0.7');
+    const staffHeight = () => white.locator('.paper').evaluate((n) => parseFloat(getComputedStyle(n, '::before').height));
+    const tall = await staffHeight();
+    await size.selectOption('0.3');
+    assert(tall > 2 * (await staffHeight()));
+    await draw();
+    assert(await size.isDisabled());
+    await click('Timer');
+    await click('Start', widget('timer'));
+    await click('More tools');
+    await click('Add Timer');
+    await white.hover();
+    await shot('dock-on');
+    await click('Lock layout');
+    await button('Timer').tap();
+    assert.equal(await p.locator('[data-kind=timer]:visible').count(), 0);
+    await button('Timer').tap();
+    assert.equal(await p.locator('[data-kind=timer]:visible').count(), 2);
+    await button('Resume').waitFor();
+    const original = await white.boundingBox();
+    await toggle.tap();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    assert(await white.isHidden());
+    await shot('dock-off');
+    await toggle.tap();
+    assert.deepEqual(await white.boundingBox(), original);
+    await white.hover();
+    assert(await button('Undo', white).isEnabled());
+    await toggle.tap();
+    await p.waitForTimeout(450);
+    await p.reload();
+    await ready();
+    assert(await white.isHidden());
+    await toggle.press('Enter');
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    await white.hover();
+    assert.equal(await size.inputValue(), '0.3');
+    assert(await size.isDisabled());
+    await click('Unlock layout');
+    await p.setViewportSize({ width: 360, height: 760 });
+    await white.hover();
+    await shot('staff-phone');
+    await verifySurface(p, 'staff palette');
+    await p.setViewportSize({ width: 1366, height: 768 });
+    await click('Metronome');
+    await click('Start', widget('metronome'));
+    await button('Stop').waitFor();
+    await button('Metronome').tap();
+    assert(await widget('metronome').isHidden());
+    await button('Metronome').tap();
+    await button('Start', widget('metronome')).waitFor();
+    await widget('metronome').hover();
+    await click('Remove Metronome');
+    assert.equal(await button('Metronome').getAttribute('aria-pressed'), 'false');
+  });
   await scenario('day', async () => {
     await prepare();
     const a = await download(true);
@@ -457,6 +520,311 @@ try {
     await switchBoard('Concert band');
     assert(!(await label('Announcement').inputValue()).startsWith('From home'));
   });
+  for (const standalone of [false, true])
+    await scenario(standalone ? 'practice-buddy' : 'display-buddy', async () => {
+      if (standalone) await p.goto(new URL('/tune/?theme=sunny', host.url).href);
+      else await click('Tuner');
+      await p.evaluate(() => {
+        navigator.mediaDevices.getUserMedia = async () => {
+          const ac = new AudioContext(),
+            osc = ac.createOscillator(),
+            gain = ac.createGain(),
+            dest = ac.createMediaStreamDestination();
+          osc.connect(gain).connect(dest);
+          osc.start();
+          gain.gain.value = 0;
+          await ac.resume();
+          window.tone = (hz) => {
+            gain.gain.value = hz ? 0.6 : 0;
+            if (hz) osc.frequency.value = hz;
+          };
+          window.track = dest.stream.getAudioTracks()[0];
+          return dest.stream;
+        };
+      });
+      const face = p.locator(standalone ? '.tuner-friend .pitch-dog' : '.pitch-friend .pitch-dog');
+      const snap = async (name) => shot((standalone ? 'practice-' : 'display-') + name);
+      if (standalone) await p.locator('.tuner-mic').click();
+      else await click('Start mic');
+      await p.waitForFunction(() => typeof window.tone === 'function');
+      const set = async (hz, delay = 850) => {
+        await p.evaluate((v) => window.tone(v), hz);
+        await p.waitForTimeout(delay);
+      };
+      await set(0);
+      await snap('waiting');
+      await set(432);
+      await snap('flat');
+      if (!standalone) {
+        await p.getByText(/¢ · Flat/).waitFor();
+        const resize = widget('tuner').locator('.resize');
+        await widget('tuner').hover();
+        for (let i = 0; i < 9; i++) await resize.press('ArrowLeft');
+        for (let i = 0; i < 4; i++) await resize.press('ArrowUp');
+        await snap('compact');
+        await verifySurface(p, 'compact tuner');
+        await click('Enlarge');
+      }
+      await set(448);
+      await snap('sharp');
+      for (const hz of [446, 444, 442, 441, 440]) await set(hz, 180);
+      await p.locator((standalone ? '.tuner-friend' : '.pitch-friend') + ' [data-pose=beg]').waitFor();
+      await snap('beg');
+      await p.locator((standalone ? '.tuner-friend' : '.pitch-friend') + ' [data-pose=happy]').waitFor();
+      await snap('happy');
+      await set(0, 1400);
+      await snap('lost');
+      await set(440, 900);
+      await snap('again');
+      if (!standalone) {
+        for (const [width, height] of [
+          [1920, 1080],
+          [768, 1024],
+          [768, 800],
+          [400, 650],
+          [360, 780],
+          [3840, 2160],
+          [1366, 768],
+        ]) {
+          await p.setViewportSize({ width, height });
+          await snap(width === 768 ? '768-' + height : String(width));
+        }
+        const buddy = label('Tuner buddy');
+        if ((await buddy.locator('option').count()) > 2) {
+          await buddy.selectOption('Percy');
+          await snap('percy');
+        }
+        await buddy.selectOption('off');
+        assert.equal(await face.count(), 0);
+        assert.equal(await p.evaluate(() => window.track.readyState), 'live');
+        await button('Tuner').tap();
+        assert(await widget('tuner').isHidden());
+        assert.equal(await p.evaluate(() => window.track.readyState), 'ended');
+        await button('Tuner').tap();
+        await button('Start mic').waitFor();
+        await p.reload();
+        await ready();
+        assert.equal(await buddy.inputValue(), 'off');
+      }
+    });
+  await scenario('accidentals', async () => {
+    await click('Whiteboard');
+    await widget('whiteboard').hover();
+    await click('Enlarge');
+    await click('Staff');
+    await click('Musical stamps');
+    const r = await p.locator('.paper').boundingBox();
+    const space = r.height * 0.12;
+    const at = (x, step) => [r.x + r.width * x, r.y + r.height / 2 + step * space / 2];
+    await click('Treble clef');
+    await p.mouse.click(...at(0.11, 0));
+    for (const [i, name] of ['Sharp', 'Flat', 'Natural'].entries()) {
+      const x = 0.29 + i * 0.26;
+      await click(name);
+      assert(await label('Stem direction').isDisabled());
+      await p.touchscreen.tap(...at(x, 2 - i));
+      await click('Quarter note');
+      await p.mouse.click(...at(x + 1.55 * space / r.width, 2 - i));
+    }
+    await click('Natural');
+    await shot('accidentals');
+    await click('Eraser');
+    await p.mouse.click(...at(0.55, 1));
+    const strokes = async () => JSON.parse((await download()).buffer).items[0].data.strokes.map((s) => s.stamp);
+    assert.deepEqual(await strokes(), ['treble', 'sharp', 'quarter', 'quarter', 'natural', 'quarter']);
+    await click('Undo');
+    await p.waitForTimeout(400);
+    await p.reload();
+    await ready();
+    assert.deepEqual(await strokes(), ['treble', 'sharp', 'quarter', 'flat', 'quarter', 'natural', 'quarter']);
+    await p.setViewportSize({ width: 360, height: 760 });
+    await widget('whiteboard').hover();
+    await click('Musical stamps');
+    await button('Natural').tap();
+    assert.equal(await button('Natural').getAttribute('aria-pressed'), 'true');
+    await shot('accidentals-phone');
+  });
+  await scenario(
+    'stamps',
+    async () => {
+      await click('Whiteboard');
+      await widget('whiteboard').hover();
+      await click('Enlarge');
+      await click('Staff');
+      await label('Staff size').selectOption('0.7');
+      await label('Staff size').selectOption('0.3');
+      const paper = p.locator('.paper');
+      const box = await paper.boundingBox(),
+        space = box.height * 0.075;
+      const at = (x, n) => [box.x + box.width * x, box.y + box.height / 2 + (n * space) / 2];
+      const tap = async (x, n) => {
+        await p.mouse.click(...at(x, n));
+        await pause(300);
+      };
+      const wipe = async () => {
+        await click('Clear drawing');
+        await click('Clear');
+      };
+      await click('Musical stamps');
+      await click('Treble clef');
+      await p.mouse.move(...at(0.09, 0));
+      await shot('preview');
+      await p.touchscreen.tap(...at(0.09, 0));
+      await click('Quarter note');
+      for (const [i, n] of [4, 3, 2, 1, 0, -1, -2, -3, -4].entries()) await tap(0.22 + i * 0.087, n);
+      await shot('scale');
+      await p.mouse.move(...at(0.8, 3));
+      await p.mouse.down();
+      await p.keyboard.press('Escape');
+      await p.mouse.up();
+      await click('Musical stamps');
+      await click('Return to pen');
+      await click('Shapes and highlighter');
+      await click('Highlighter');
+      await click('Yellow highlighter');
+      const [x, y] = at(0.394, 2);
+      await p.mouse.move(x + space, y);
+      await p.mouse.down();
+      for (let i = 1; i <= 32; i++)
+        await p.mouse.move(
+          x + space * Math.cos((i * Math.PI) / 16),
+          y + space * Math.sin((i * Math.PI) / 16),
+        );
+      await p.mouse.up();
+      await click('Pen');
+      await click('Red pen');
+      await p.mouse.move(...at(0.37, 6));
+      await p.mouse.down();
+      await p.mouse.move(...at(0.393, 5));
+      await p.mouse.move(...at(0.415, 6));
+      await p.mouse.up();
+      await click('Close drawing tools');
+      await click('Eraser');
+      await tap(0.394, 2);
+      await click('Undo');
+      await click('Redo');
+      await click('Musical stamps');
+      await click('Half note');
+      await tap(0.394, 2);
+      await shot('clarinet');
+      const annotated = await download();
+      const before = JSON.parse(annotated.buffer).items[0].data.strokes;
+      assert.equal(before.filter((s) => s.stamp).length, 10);
+      assert.equal(before.filter((s) => s.mark === 'highlight').length, 1);
+      await wipe();
+      await click('Bass clef');
+      await tap(0.1, 0);
+      await click('Quarter note');
+      for (const [i, n] of [-10, -8, -6, -5, 5, 6, 8, 10].entries()) await tap(0.23 + i * 0.093, n);
+      await shot('ledger');
+      await wipe();
+      await click('Treble clef');
+      await tap(0.1, 0);
+      await click('C clef');
+      for (let i = 0; i < 5; i++) await tap(0.23 + i * 0.13, 4 - 2 * i);
+      await click('Bass clef');
+      await tap(0.9, 0);
+      await shot('clefs');
+      await wipe();
+      for (const [i, name] of [
+        'Treble clef',
+        'Bass clef',
+        'C clef',
+        'Whole note',
+        'Half note',
+        'Quarter note',
+        'Eighth note',
+      ].entries()) {
+        await click(name);
+        await tap(0.09 + i * 0.125, i > 2 ? 2 : 0);
+      }
+      await shot('reference');
+      await wipe();
+      await click('Quarter note');
+      await tap(0.25, 2);
+      await tap(0.5, 2);
+      await click('Eighth note');
+      await tap(0.75, 2);
+      await tap(0.875, 2);
+      await click('Return to pen');
+      await click('Blue pen');
+      // Handwritten count for two quarter notes and a pair of eighths.
+      const write = async (x, strokes) => {
+        const [left, top] = at(x, 6);
+        for (const points of strokes) {
+          for (const [i, [dx, dy]] of points.entries()) {
+            await p.mouse.move(left + dx * space / 10, top + dy * space / 10);
+            if (!i) await p.mouse.down();
+          }
+          await p.mouse.up();
+        }
+      };
+      await write(0.25, [[[-3, 3], [0, 0], [0, 10]]]);
+      await write(0.5, [[[-3, 2], [-1, 0], [2, 0], [3, 2], [3, 4], [-3, 10], [4, 10]]]);
+      await write(0.75, [[[-3, 0], [3, 0], [-1, 5], [2, 5], [4, 7], [3, 9], [1, 10], [-3, 9]]]);
+      await write(0.875, [[[0, 2], [0, 8]], [[-3, 5], [3, 5]]]);
+      await click('Shapes and highlighter');
+      await click('Highlighter');
+      await click('Yellow highlighter');
+      await p.mouse.move(...at(0.715, 2));
+      await p.mouse.down();
+      await p.mouse.move(...at(0.91, 2));
+      await p.mouse.up();
+      await click('Close drawing tools');
+      await shot('counts');
+      await wipe();
+      await click('Musical stamps');
+      for (const direction of ['up', 'down']) {
+        await label('Stem direction').selectOption(direction);
+        for (const [i, name] of ['Whole note', 'Half note', 'Quarter note', 'Eighth note'].entries()) {
+          await click(name);
+          await tap(0.09 + i * 0.11 + (direction === 'down' ? 0.45 : 0), 0);
+        }
+      }
+      await shot('stems');
+      await click('Return to pen');
+      const file = await download(),
+        read = (f) => JSON.parse(f.buffer).items.find((i) => i.data.kind === 'whiteboard').data.strokes;
+      assert.equal(read(file).length, 8);
+      await load(file);
+      await p.reload();
+      await ready();
+      for (const [width, height] of [
+        [390, 844],
+        [400, 650],
+        [768, 800],
+        [1366, 650],
+        [3840, 2160],
+        [1920, 1080],
+      ]) {
+        await p.setViewportSize({ width, height });
+        await widget('whiteboard').hover();
+        await shot('paper-' + width);
+      }
+      await click('Drawing view');
+      await click('Zoom in');
+      await click('Pan');
+      await button('Pan').press('ArrowRight');
+      await shot('paper-pan');
+      await click('Fit drawing');
+      await click('Close drawing view');
+      assert.deepEqual(read(await download()), read(file));
+      await click('Timer');
+      for (const action of ['Arrange', 'Undo Arrange']) {
+        await menu();
+        await click(action);
+        await ready();
+        assert.deepEqual(read(await download()), read(file));
+      }
+      await load(annotated);
+      await ready();
+      assert.deepEqual(read(await download()), before);
+      await widget('whiteboard').hover();
+      await click('Enlarge');
+      await shot('restored');
+    },
+    'under',
+  );
   await scenario(
     'shapes',
     async () => {
@@ -527,10 +895,8 @@ try {
       await ready();
       const white = widget('whiteboard');
       await white.hover();
-      await click('Drawing view');
-      await click('Staff · M');
-      await click('Staff · L');
-      await click('Close drawing view');
+      await label('Staff size').selectOption('0.7');
+      await label('Staff size').selectOption('0.3');
       await draw();
       const original = await proportions();
       await shot('staff');
