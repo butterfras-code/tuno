@@ -1,3 +1,4 @@
+import { sheet } from '../src/board/paper.ts';
 import { magnets } from '../src/board/snap.ts';
 import { restingPlace } from '../src/board/yard.ts';
 import { arrange, intersects, layout, place } from '../src/board/geometry.ts';
@@ -135,7 +136,7 @@ test('fit, stack, fold and return preserve the intended order, overlaps and geom
 test('Arrange and adaptive projection keep dense boards usable, deterministic and valid', () => {
   const b = sample();
   while (b.items.length < 24) b.items.push(place(b.items, b.items.length % 2 ? 'whiteboard' : 'timer', 1320, 600));
-  for (const n of [1, 3, 6, 8, 12, 24])
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 24])
     for (const [W, H] of [
       [300, 285],
       [370, 548],
@@ -188,4 +189,58 @@ test('visitors have separate footprints, respect the dock and can retreat', () =
     objects.push(r);
   }
   assert.equal(restingPlace('Percy', 1320, 600, [{ x: 0, y: 0, w: 1320, h: 600 }]), undefined);
+});
+
+test('a short instruction leaves more height for the staff than long instructions', () => {
+  const items = [place([], 'announcement', 1400, 840), place([], 'whiteboard', 1400, 840)];
+  items[1]!.box.y = 0.5;
+  const first = items[0]!,
+    second = items[1]!;
+  if (first.data.kind !== 'announcement') throw Error();
+  first.data.text = 'Play together';
+  const brief = arrange(items, 1400, 840);
+  assert(brief.get(first)!.h < brief.get(second)!.h);
+  first.data.text = 'Each section rehearses its own part before joining the group. '.repeat(5);
+  assert(arrange(items, 1400, 840).get(first)!.h > brief.get(first)!.h);
+});
+
+test('a free space between two neighbors has an equal-gap snap', () => {
+  const snap = magnets(
+    { x: 0, y: 0, w: 150, h: 150 },
+    [
+      { x: 0, y: 0, w: 250, h: 100 },
+      { x: 650, y: 0, w: 200, h: 100 },
+    ],
+    1050,
+    500,
+    100,
+    100,
+    false,
+  );
+  assert.equal(snap({ x: 377, y: 0, w: 150, h: 150 }, 6).box.x, 375);
+});
+test('the logical sheet preserves circles, margins and staff positions without rewriting points', () => {
+  const strokes = [{ ink: 1, width: 5, points: [-1200, 0, 5000, 5000, 11200, 10000] }];
+  const original = structuredClone(strokes);
+  for (const [w, h] of [
+    [350, 800],
+    [1800, 220],
+    [1600, 900],
+    [350, 800],
+  ] as const) {
+    const r = sheet(strokes, 2, w, h);
+    assert.equal(r.w / r.h, 2);
+    assert(r.x - r.w * 0.12 >= -1e-5);
+    assert.equal(r.y + r.h / 2, h / 2);
+  }
+  assert.deepEqual(strokes, original);
+  const b = sample(),
+    d = b.items.find((i) => i.data.kind === 'whiteboard')!.data;
+  if (d.kind !== 'whiteboard') throw Error();
+  d.strokes = strokes;
+  assert.throws(() => validate(b));
+  d.aspect = 2;
+  assert.deepEqual(validate(JSON.parse(JSON.stringify(portable(b, false)))), b);
+  d.aspect = 0;
+  assert.throws(() => validate(b));
 });

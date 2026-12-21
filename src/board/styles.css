@@ -620,7 +620,8 @@ button:disabled {
 .picked {
   width: 100%;
   overflow-wrap: anywhere;
-  font-size: clamp(18px, min(30cqh, calc(155cqw / var(--length))), 180px);
+  text-wrap: balance;
+  font-size: clamp(16px, min(30cqh, calc(155cqw / var(--length))), 240px);
   overflow: auto;
 }
 .pick-status,
@@ -722,7 +723,9 @@ button:disabled {
 .paper.staff::before {
   content: '';
   position: absolute;
-  inset: 26% 3%;
+  inset: 50% 3% auto;
+  height: var(--staff-height, 48%);
+  transform: translateY(-50%);
   background: linear-gradient(#566361 0 2px, transparent 2px) 0 0/100% 25%;
   border-bottom: 2px solid #566361;
 }
@@ -800,6 +803,7 @@ button:disabled {
   letter-spacing: 0.12em;
 }
 .beats {
+  max-width: 96%;
   display: flex;
   gap: clamp(5px, 2cqw, 22px);
   margin-block: 2px 4px;
@@ -820,7 +824,7 @@ button:disabled {
   box-shadow: 0 0 0 3px var(--cta);
 }
 .pitch {
-  font-size: min(32cqw, 40cqh);
+  font-size: min(30cqw, 40cqh);
 }
 .pitch.tuned {
   color: var(--color-teal);

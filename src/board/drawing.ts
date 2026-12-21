@@ -1,3 +1,4 @@
+import { sheet } from './paper.ts';
 import { clamp, inks, maxStrokes, maxPoints, type Stroke, type Of } from './model.ts';
 import { btn, confirmAction, el, notice, sym, type View } from './ui.ts';
 
@@ -11,16 +12,17 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
   let active: Stroke | undefined,
     pointer = -1,
     points = d.strokes.reduce((n, s) => n + s.points.length / 2, 0);
+  let frame = sheet([], 1, 1, 1);
   function draw(s: Stroke, from = 0) {
-    const { width: w, height: h } = canvas;
+    const { w, h } = frame;
     ctx.globalCompositeOperation = s.ink === -1 ? 'destination-out' : 'source-over';
     ctx.lineWidth = (s.ink === -1 ? Math.max(24, s.width * 3) : s.width) * Math.min(w / 560, h / 230);
     ctx.strokeStyle = inks[s.ink] ?? '#000';
     ctx.lineJoin = ctx.lineCap = 'round';
     ctx.beginPath();
     for (let i = from; i < s.points.length; i += 2) {
-      const x = (s.points[i]! * w) / 10000,
-        y = (s.points[i + 1]! * h) / 10000;
+      const x = frame.x + (s.points[i]! * w) / 10000,
+        y = frame.y + (s.points[i + 1]! * h) / 10000;
       if (i === from) {
         ctx.moveTo(x, y);
         ctx.lineTo(x + 0.01, y);
@@ -29,11 +31,25 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     ctx.stroke();
   }
   function paint() {
+    repaint = 0;
     const w = paper.clientWidth,
       h = paper.clientHeight;
-    const ratio = Math.min(devicePixelRatio, Math.sqrt(4000000 / Math.max(1, w * h)));
-    canvas.width = w * ratio;
-    canvas.height = h * ratio;
+    if (!w || !h) return;
+    // Earlier board files stored normalized ink without a sheet ratio.
+    // Adopt their first visible rendering once and retain it on save.
+    if (d.strokes.length && !d.aspect) {
+      d.aspect = clamp(w / h, 0.005, 200);
+      changed();
+    }
+    frame = sheet(d.strokes, d.aspect ?? w / h, w, h);
+    paper.style.setProperty('--staff-height', frame.h * 0.48 + 'px');
+    const ratio = Math.min(
+      devicePixelRatio * (paper.getBoundingClientRect().width / w),
+      Math.sqrt(4000000 / Math.max(1, w * h)),
+    );
+    canvas.width = Math.max(1, Math.round(w * ratio));
+    canvas.height = Math.max(1, Math.round(h * ratio));
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     for (const s of d.strokes) draw(s);
   }
   const back = sym('Undo', 'undo', () => {
@@ -80,6 +96,7 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
   const clear = sym('Clear drawing', 'clear', () =>
     confirmAction('Clear drawing?', 'Remove every stroke on this whiteboard.', 'Clear', () => {
       d.strokes = [];
+      delete d.aspect;
       redo.length = points = 0;
       paint();
       sync();
@@ -107,8 +124,12 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     for (const pt of samples?.length ? samples : [e]) {
       if (points >= maxPoints) break;
       p.push(
-        Math.round(clamp((pt.clientX - box.left) / box.width, 0, 1) * 10000),
-        Math.round(clamp((pt.clientY - box.top) / box.height, 0, 1) * 10000),
+        Math.round(
+          ((clamp((pt.clientX - box.left) / box.width, 0, 1) * paper.clientWidth - frame.x) / frame.w) * 10000,
+        ),
+        Math.round(
+          ((clamp((pt.clientY - box.top) / box.height, 0, 1) * paper.clientHeight - frame.y) / frame.h) * 10000,
+        ),
       );
       points++;
     }
@@ -119,6 +140,11 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     if (points >= maxPoints || d.strokes.length >= maxStrokes) {
       notice('This drawing is full. Undo a stroke or start another whiteboard.');
       return;
+    }
+    if (!d.strokes.length) d.aspect = clamp(paper.clientWidth / paper.clientHeight, 0.005, 200);
+    if (repaint || !d.strokes.length) {
+      clearTimeout(repaint);
+      paint();
     }
     canvas.setPointerCapture((pointer = e.pointerId));
     redo.length = 0;

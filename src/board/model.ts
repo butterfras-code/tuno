@@ -23,7 +23,7 @@ export type Content =
     }
   | { kind: 'picker'; names: string[]; used: number[]; avoid: boolean }
   | { kind: 'qr'; label: string; url: string }
-  | { kind: 'whiteboard'; strokes: Stroke[]; staff: boolean; width: number; ink: number }
+  | { kind: 'whiteboard'; aspect?: number; strokes: Stroke[]; staff: boolean; width: number; ink: number }
   | {
       kind: 'metronome';
       tempo: number;
@@ -47,10 +47,15 @@ type Tool<K extends Kind> = {
   minW: number;
   minH: number;
   single?: boolean;
+  // Width per unit height and the value of extra area in an arranged board.
+  ratio: number;
+  grow: number;
   initial: () => Of<K>;
 };
 export const tools: { [K in Kind]: Tool<K> } = {
   announcement: {
+    ratio: 2.65,
+    grow: 1,
     name: 'Announcement',
     width: 0.42,
     height: 0.45,
@@ -59,6 +64,8 @@ export const tools: { [K in Kind]: Tool<K> } = {
     initial: () => ({ kind: 'announcement', text: '', align: 'center', size: 0, bold: true, italic: false }),
   },
   timer: {
+    ratio: 1.42,
+    grow: 1,
     name: 'Timer',
     width: 0.26,
     height: 0.45,
@@ -67,6 +74,8 @@ export const tools: { [K in Kind]: Tool<K> } = {
     initial: () => ({ kind: 'timer', duration: 120000, elapsed: 0, since: 0, up: false, bell: false }),
   },
   metronome: {
+    ratio: 1.62,
+    grow: 1.32,
     name: 'Metronome',
     width: 0.28,
     height: 0.45,
@@ -84,6 +93,8 @@ export const tools: { [K in Kind]: Tool<K> } = {
     }),
   },
   tuner: {
+    ratio: 1.36,
+    grow: 1.1,
     name: 'Tuner',
     width: 0.28,
     height: 0.46,
@@ -93,6 +104,8 @@ export const tools: { [K in Kind]: Tool<K> } = {
     initial: () => ({ kind: 'tuner', a4: 440, transposition: 0, accuracy: 'beginner' }),
   },
   whiteboard: {
+    ratio: 1.86,
+    grow: 1.95,
     name: 'Whiteboard',
     width: 0.44,
     height: 0.5,
@@ -101,6 +114,8 @@ export const tools: { [K in Kind]: Tool<K> } = {
     initial: () => ({ kind: 'whiteboard', staff: false, strokes: [], width: 5, ink: 0 }),
   },
   picker: {
+    ratio: 1.28,
+    grow: 1,
     name: 'Name picker',
     width: 0.26,
     height: 0.45,
@@ -109,6 +124,8 @@ export const tools: { [K in Kind]: Tool<K> } = {
     initial: () => ({ kind: 'picker', names: [], used: [], avoid: true }),
   },
   qr: {
+    ratio: 0.94,
+    grow: 0.82,
     name: 'Link & QR',
     width: 0.21,
     height: 0.49,
@@ -137,7 +154,10 @@ export function nextClass(board: Board) {
   for (const { data: d } of board.items) {
     if (d.kind === 'timer') d.since = d.elapsed = 0;
     if (d.kind === 'picker') d.used = [];
-    if (d.kind === 'whiteboard') d.strokes = [];
+    if (d.kind === 'whiteboard') {
+      d.strokes = [];
+      delete d.aspect;
+    }
   }
 }
 export function portable(board: Board, include: boolean): Board {
@@ -186,7 +206,11 @@ function valid(d: Content) {
     !d ||
     typeof d.kind !== 'string' ||
     !Object.hasOwn(tools, d.kind) ||
-    !shape(d, Object.keys(tools[d.kind].initial()).join(' '))
+    !shape(
+      d,
+      Object.keys(tools[d.kind].initial()).join(' ') +
+        (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : ''),
+    )
   )
     return false;
   switch (d.kind) {
@@ -240,6 +264,7 @@ function valid(d: Content) {
       const pen = (p: { ink: number; width: number }) =>
         integer(p.ink, -1, inks.length - 1) && [3, 5, 10, 18].includes(p.width);
       return (
+        (d.aspect === undefined || range(d.aspect, 0.005, 200)) &&
         bool(d.staff) &&
         pen(d) &&
         Array.isArray(d.strokes) &&
@@ -252,7 +277,9 @@ function valid(d: Content) {
             s.points.length >= 2 &&
             s.points.length % 2 === 0 &&
             (count += s.points.length / 2) <= maxPoints &&
-            s.points.every((n) => integer(n, 0, 10000)),
+            s.points.every((n) =>
+              d.aspect === undefined ? integer(n, 0, 10000) : integer(n, -10000000, 10000000),
+            ),
         )
       );
     }

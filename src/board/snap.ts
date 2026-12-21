@@ -38,6 +38,15 @@ function axis(
     add(a - gutter - span, a - gutter);
     center((a + b) / 2);
   }
+  // Offer the midpoint of an actual gap, ignoring intervals covered by
+  // another neighbor. Reuse the same release threshold as edge alignment.
+  if (!resize) {
+    let edge = 0;
+    for (const [a, b] of [...neighbors, [limit, limit] as [number, number]].sort(([a], [b]) => a - b)) {
+      if (a - edge >= size + gutter * 2) center((a + edge) / 2);
+      edge = Math.max(edge, b);
+    }
+  }
   let held: Target | undefined;
   return (value: number, tolerance: number) => {
     if (!tolerance) held = undefined;

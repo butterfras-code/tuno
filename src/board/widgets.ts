@@ -115,7 +115,9 @@ export function timer(t: Of<'timer'>, { body, changed, controls, edit, dispose }
       return;
     }
     const s = t.up ? Math.floor(ms / 1000) : Math.ceil(Math.max(0, t.duration - ms) / 1000);
-    const value = [Math.floor(s / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
+    const parts =
+      s >= 3600 ? [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60] : [Math.floor(s / 60), s % 60];
+    const value = parts.map((n) => String(n).padStart(2, '0')).join(':');
     if (face.textContent !== value) {
       face.ariaLabel = value + (t.up || t.since ? '' : ' · Edit duration');
       face.textContent = value;
@@ -235,10 +237,26 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
   update(false);
 }
 
-export function picker(d: Of<'picker'>, { body, controls, edit: editor, changed }: View) {
+export function picker(d: Of<'picker'>, { body, controls, edit: editor, dispose, changed }: View) {
   const name = el('strong', 'picked'),
     status = el('span', 'pick-status');
   name.role = 'status';
+  // Let a longer section name use multiple lines at the largest size that fits.
+  function fitName() {
+    if (!name.clientHeight) return;
+    let lo = 14,
+      hi = Math.min(name.clientHeight, 320);
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      name.style.fontSize = mid + 'px';
+      if (name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1) hi = mid;
+      else lo = mid;
+    }
+    name.style.fontSize = lo + 'px';
+  }
+  const observer = new ResizeObserver(fitName);
+  observer.observe(name);
+  dispose(() => observer.disconnect());
   function show() {
     repeat.ariaPressed = String(!d.avoid);
     repeat.dataset.hint = d.avoid ? 'No repeats · Allow repeats' : 'Repeats allowed · Avoid repeats';
@@ -267,6 +285,7 @@ export function picker(d: Of<'picker'>, { body, controls, edit: editor, changed 
           ]
         : [actionButton('primary', 'Add names', edit)]),
     );
+    fitName();
   }
   const pick = actionButton('primary', 'Pick a name', () => {
     if (!d.avoid || d.used.length === d.names.length) d.used = [];

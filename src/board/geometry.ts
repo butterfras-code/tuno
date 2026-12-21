@@ -95,7 +95,7 @@ export function layout(items: Item[], W: number, H: number) {
     boxes.clear();
     // On a wide, crowded board try a temporary fitted composition first.
     // Arrange can promote it to editable freeform coordinates.
-    const fitted = W >= minColumn * 2 && W >= H ? plan(sorted, W, H) : undefined;
+    const fitted = W >= minColumn * 2 && W >= H ? plan(sorted, W, H, false) : undefined;
     if (fitted) {
       for (const [item, b] of fitted) boxes.set(item, fit({ data: item.data, box: b }, W, H));
       return { boxes, stacked };
@@ -108,7 +108,7 @@ export function layout(items: Item[], W: number, H: number) {
       const height = Math.max(
         ...row.map((item) => {
           const t = tools[item.data.kind];
-          return clamp(w / ratios[item.data.kind], t.minH + 44, Math.max(t.minH + 44, Math.min(H, 460)));
+          return clamp(w / tools[item.data.kind].ratio, t.minH + 44, Math.max(t.minH + 44, Math.min(H, 460)));
         }),
       );
       for (const [i, item] of row.entries()) {
@@ -120,71 +120,117 @@ export function layout(items: Item[], W: number, H: number) {
   return { boxes, stacked };
 }
 
-// Desired width per unit of row height. Allocate more space for writing and
-// drawing than for a clock or a square code.
-const ratios: Record<Kind, number> = {
-  announcement: 2.25,
-  whiteboard: 1.95,
-  metronome: 1.48,
-  tuner: 1.38,
-  timer: 1.23,
-  qr: 0.94,
-  picker: 1.22,
-};
-function widths(row: Item[], available: number) {
-  const result = row.map((i) => tools[i.data.kind].minW);
-  const extra = available - result.reduce((a, b) => a + b, 0);
-  if (extra < 0) return;
-  const weight = row.reduce((s, i) => s + ratios[i.data.kind], 0);
-  return result.map((w, i) => w + (extra * ratios[row[i]!.data.kind]) / weight);
+// Content is considered only for a deliberate Arrange. A temporary projection
+// must stay put while someone types, draws or picks a name.
+function preference({ data }: Item, content: boolean) {
+  const { ratio, grow, minW, minH } = tools[data.kind];
+  if (content && data.kind === 'announcement') {
+    const lines = data.text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 44)), 0);
+    return {
+      minW,
+      minH,
+      ratio: clamp(4.4 / Math.sqrt(lines), 1.65, 4.4),
+      grow: clamp(0.6 + lines * 0.24, 0.8, 2.1),
+    };
+  }
+  if (content && data.kind === 'picker' && data.names.some((n) => n.length > 16))
+    return { minW, minH, ratio: 1.82, grow: 1.22 };
+  return { ratio, grow, minW, minH };
 }
-type Plan = { cost: number; rows: Item[][] };
-// Dynamic programming over contiguous runs in reading order. Compare feasible
-// row counts and penalize distortion, especially for QR cards.
-function plan(items: Item[], W: number, H: number) {
-  const order = readingOrder(items),
-    n = items.length;
+type Cell = ReturnType<typeof preference> & { item: Item };
+type Plan = { cost: number; rows: Cell[][] };
+function sum(row: Cell[], value: (c: Cell) => number) {
+  return row.reduce((n, c) => n + value(c), 0);
+}
+function widths(row: Cell[], W: number, h: number) {
+  const available = W - gutter * (row.length - 1),
+    extra = available - sum(row, (c) => c.minW);
+  if (extra < 0) return;
+  const weight = (c: Cell) => Math.sqrt(c.ratio * c.grow);
+  const total = sum(row, weight);
+  const ws = row.map((c) => c.minW + (extra * weight(c)) / total);
+  // A wider code cannot grow once its height is exhausted. Share the
+  // surplus with neighbors that can use another line or a larger staff.
+  const other = sum(row, (c) => (c.item.data.kind === 'qr' ? 0 : weight(c)));
+  if (other) {
+    let surplus = 0;
+    row.forEach((c, i) => {
+      if (c.item.data.kind !== 'qr') return;
+      const target = Math.min(ws[i]!, Math.max(c.minW, h));
+      surplus += ws[i]! - target;
+      ws[i] = target;
+    });
+    row.forEach((c, i) => {
+      if (c.item.data.kind !== 'qr') ws[i] = ws[i]! + (surplus * weight(c)) / other;
+    });
+  }
+  return ws;
+}
+function cost(row: Cell[], ws: number[], h: number, area: number) {
+  return row.reduce((v, c, i) => {
+    const w = ws[i]!;
+    return (
+      v +
+      Math.log(w / h / c.ratio) ** 2 * (c.item.data.kind === 'qr' ? 2 : 1) +
+      0.48 * Math.log((w * h) / (area * c.grow)) ** 2
+    );
+  }, 0);
+}
+// Compare contiguous reading-order rows. Keep the best partition per row
+// count, then distribute vertical headroom by area demand and aspect ratio.
+function plan(items: Item[], W: number, H: number, content = true) {
+  const order = readingOrder(items).map((item) => ({ item, ...preference(item, content) })),
+    n = order.length;
   const result = new Map<Item, Rect>();
   if (!n) return result;
-  let best: Plan | undefined;
+  const area = (W * H) / sum(order, (c) => c.grow);
+  let best = Infinity;
   for (let count = 1; count <= n; count++) {
-    const h = (H - (count - 1) * gutter) / count;
-    if (h < Math.min(...items.map((i) => tools[i.data.kind].minH))) break;
+    const usable = H - gutter * (count - 1),
+      average = usable / count;
+    if (average < Math.min(...order.map((c) => c.minH))) break;
     let plans = new Map<number, Plan>([[0, { cost: 0, rows: [] }]]);
     for (let k = 0; k < count; k++) {
       const next = new Map<number, Plan>();
-      for (const [start, plan] of plans) {
+      for (const [start, prev] of plans) {
         for (let end = start + 1; end <= n - (count - k - 1); end++) {
-          const row = order.slice(start, end);
-          if (row.some((i) => tools[i.data.kind].minH > h)) break;
-          const ws = widths(row, W - gutter * (row.length - 1));
+          const row = order.slice(start, end),
+            ws = widths(row, W, average);
           if (!ws) break;
-          const cost =
-            plan.cost +
-            row.reduce(
-              (v, i, j) => v + Math.log(ws[j]! / h / ratios[i.data.kind]) ** 2 * (i.data.kind === 'qr' ? 2 : 1),
-              0,
-            );
-          if (cost < (next.get(end)?.cost ?? Infinity)) next.set(end, { cost, rows: [...plan.rows, row] });
+          const score = prev.cost + cost(row, ws, average, area);
+          if (score < (next.get(end)?.cost ?? Infinity)) next.set(end, { cost: score, rows: [...prev.rows, row] });
         }
       }
       plans = next;
     }
-    const plan = plans.get(n);
-    if (plan && (!best || plan.cost < best.cost)) best = plan;
-  }
-  if (!best) return;
-  const h = (H - (best.rows.length - 1) * gutter) / best.rows.length;
-  best.rows.forEach((row, k) => {
-    const ws = widths(row, W - gutter * (row.length - 1))!;
-    let x = 0;
-    row.forEach((item, j) => {
-      const w = ws[j]!;
-      result.set(item, relative({ x, y: k * (h + gutter), w, h }, W, H));
-      x += w + gutter;
+    const rows = plans.get(n)?.rows;
+    if (!rows) continue;
+    const mins = rows.map((row) => Math.max(...row.map((c) => c.minH)));
+    const extra = usable - mins.reduce((n, h) => n + h, 0);
+    if (extra < 0) continue;
+    const weights = rows.map((row) => sum(row, (c) => c.grow) ** 0.7 / sum(row, (c) => c.ratio) ** 0.55);
+    const total = weights.reduce((a, b) => a + b, 0);
+    let score = 0,
+      y = 0;
+    const candidate = new Map<Item, Rect>();
+    rows.forEach((row, k) => {
+      const h = k === rows.length - 1 ? H - y : mins[k]! + (extra * weights[k]!) / total,
+        ws = widths(row, W, h)!;
+      score += cost(row, ws, h, area);
+      let x = 0;
+      row.forEach((c, j) => {
+        const w = j === row.length - 1 ? W - x : ws[j]!;
+        candidate.set(c.item, relative({ x, y, w, h }, W, H));
+        x += w + gutter;
+      });
+      y += h + gutter;
     });
-  });
-  return result;
+    if (score < best) {
+      best = score;
+      for (const [item, box] of candidate) result.set(item, box);
+    }
+  }
+  return result.size ? result : undefined;
 }
 
 // On a constrained display prepare a useful freeform arrangement for the

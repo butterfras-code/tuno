@@ -25,7 +25,17 @@ export function restingPlace(id: Buddy, W: number, H: number, occupied: Rect[], 
           y = 0.26 + row * 0.09;
         const r = { x: (W - w) * x, y: (H - w) * y, w, h: w };
         if (occupied.some((b) => intersects(b, r, 5)) || (elsewhere && intersects(elsewhere, r))) continue;
-        const cost = Math.hypot(u - x, v - y) + (1 - k) * 0.85;
+        // Prefer a little breathing room beyond the hard clearance,
+        // particularly beside other visitors or a tall tool.
+        let crowd = 0;
+        for (const b of occupied) {
+          const gap = Math.hypot(
+            Math.max(0, b.x - r.x - w, r.x - b.x - b.w),
+            Math.max(0, b.y - r.y - w, r.y - b.y - b.h),
+          );
+          crowd += Math.max(0, 0.22 - gap / w);
+        }
+        const cost = Math.hypot(u - x, v - y) + (1 - k) * 0.85 + crowd;
         if (cost < score) {
           best = r;
           score = cost;
