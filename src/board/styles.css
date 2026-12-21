@@ -589,6 +589,11 @@ button:disabled {
   min-height: 0;
 }
 .time {
+  color: inherit;
+  border: 0;
+  padding: 0;
+  touch-action: manipulation;
+  background: none;
   font-variant-numeric: tabular-nums;
   font-size: min(calc(146cqw / var(--digits)), 42cqh);
   line-height: 0.94;
@@ -633,10 +638,11 @@ button:disabled {
   flex: none;
 }
 [data-kind='qr'] canvas {
+  max-width: 100%;
   height: 0;
   flex: 1;
   min-height: 0;
-  width: 100%;
+  width: 100% !important; /* Override the encoder’s inline pixel size when enlarging. */
   object-fit: contain;
   image-rendering: pixelated;
 }
@@ -736,10 +742,35 @@ button:disabled {
   flex: 1;
   width: 100%;
 }
-.met-face .pulse-dog {
-  width: 30%;
+.tap-friend {
+  display: grid;
+  flex: 1;
   height: 100%;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  touch-action: manipulation;
 }
+.tap-friend .pulse-dog {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.tap-friend .pulse-dog > svg {
+  inset: -9% 0;
+  width: 100%;
+  height: 118%;
+}
+.met-face .tempo {
+  flex: none;
+}
+.met-face .tempo .ui-control {
+  min-width: clamp(40px, 10cqw, 100px);
+  min-height: clamp(43px, 10cqw, 100px);
+  font-size: clamp(24px, 6cqw, 64px);
+}
+
 .tempo {
   gap: 2px;
   flex-wrap: nowrap;
@@ -750,12 +781,12 @@ button:disabled {
   font-size: 26px;
 }
 .bpm input {
-  font: 950 min(16cqw, 27cqh)/1 var(--font-heading);
+  font: 950 min(17cqw, 26cqh)/1 var(--font-heading);
   letter-spacing: -0.05em;
   text-align: center;
   border: none;
   padding: 0;
-  width: 2em;
+  width: 1.96em;
   color: inherit;
   background: transparent;
   appearance: textfield;
@@ -770,25 +801,38 @@ button:disabled {
 }
 .beats {
   display: flex;
-  gap: 10px;
-  margin-bottom: 5px;
+  gap: clamp(5px, 2cqw, 22px);
+  margin-block: 2px 4px;
 }
 .beats i {
-  background: var(--color-line);
+  display: grid;
+  place-items: center;
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-line) 66%, transparent);
+  font: 900 clamp(13px, min(5cqw, 7cqh), 56px)/1 var(--font-heading);
   border-radius: 50%;
-  width: clamp(10px, 4cqw, 32px);
+  width: clamp(22px, min(9cqw, 12cqh), 96px);
   aspect-ratio: 1;
 }
 .beats i.active {
+  color: var(--color-on-accent);
   background: var(--color-accent);
   box-shadow: 0 0 0 3px var(--cta);
 }
 .pitch {
-  font-size: min(28cqw, 35cqh);
+  font-size: min(32cqw, 40cqh);
+}
+.pitch.tuned {
+  color: var(--color-teal);
+}
+.pitch.tuned + .tune-track {
+  box-shadow: 0 0 0 3px var(--color-teal);
 }
 .tune-track {
-  height: 10px;
-  width: 85%;
+  height: clamp(10px, 3cqh, 28px);
+  flex: none;
+  margin-bottom: 5px;
+  width: 90%;
   border-radius: 10px;
   background: linear-gradient(
     90deg,
@@ -802,13 +846,13 @@ button:disabled {
   position: absolute;
   top: 50%;
   translate: -50% -50%;
-  height: 22px;
-  width: 6px;
+  height: 220%;
+  width: clamp(6px, 1.5cqw, 16px);
   background: var(--color-ink);
   border-radius: 6px;
 }
 .reading {
-  font-size: clamp(15px, 5cqw, 42px);
+  font-size: clamp(15px, min(6cqw, 8cqh), 62px);
   font-weight: 800;
 }
 @container (width < 320px) {
@@ -820,9 +864,6 @@ button:disabled {
   }
   .widget-body {
     padding-inline: 8px;
-  }
-  .met-face .pulse-dog {
-    width: 22%;
   }
 }
 @container (height < 255px) {
@@ -1037,4 +1078,177 @@ button:disabled {
   .dock > .b-row .fold-tools span {
     display: none;
   }
+}
+
+/* A single scrollport keeps the dock outside the reading surface. */
+.board-area.stacked {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+.stacked .widget {
+  backdrop-filter: none;
+}
+@media (prefers-contrast: no-preference) and (not (prefers-reduced-transparency: reduce)) {
+  .stacked .widget {
+    background: color-mix(in srgb, var(--color-surface) 91%, transparent);
+  }
+}
+.stacked :is(.resize, .move svg) {
+  display: none;
+}
+.stacked .move {
+  cursor: default;
+  min-width: 0;
+  touch-action: pan-y;
+}
+.stacked .widget-head {
+  touch-action: pan-y;
+}
+.stacked .widget-body {
+  overscroll-behavior-x: contain;
+}
+.stacked [data-kind='whiteboard'] .widget-body {
+  padding-inline: 16px;
+}
+.manipulating:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-ink) 32%, transparent) 1px, transparent 1.5px)
+    0 0 / 24px 24px;
+  pointer-events: none;
+}
+.guide {
+  position: absolute;
+  z-index: 26;
+  pointer-events: none;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-surface);
+}
+.guide.vertical {
+  width: 2px;
+  top: 0;
+  bottom: 0;
+  translate: -1px 0;
+}
+.guide.horizontal {
+  height: 2px;
+  left: 0;
+  right: 0;
+  translate: 0 -1px;
+}
+
+@container (height > 400px) and (width < 480px) {
+  .met-face {
+    flex-direction: column;
+  }
+  .tap-friend {
+    width: 100%;
+    min-height: 0;
+  }
+  .bpm input {
+    font-size: min(21cqw, 16cqh);
+  }
+  .bpm small {
+    display: none;
+  }
+}
+@container (height < 250px) {
+  .bpm small {
+    display: none;
+  }
+  .beats i {
+    width: 22px;
+  }
+  .reading {
+    line-height: 1.1;
+  }
+}
+@container (width > 650px) and (height > 385px) {
+  .widget-body .ui-control,
+  .widget-editor .ui-control,
+  .widget .mix .ui-control {
+    font-size: clamp(22px, 3.7cqw, 42px);
+    min-height: clamp(58px, 8cqw, 102px);
+  }
+  .widget-editor :is(small, p),
+  .widget .field-label,
+  .widget .check,
+  .bpm small {
+    font-size: clamp(18px, 2.6cqw, 36px);
+  }
+  .widget-body > .b-row:last-child {
+    gap: 1.6cqw;
+  }
+  .widget-body {
+    padding-bottom: 4cqh;
+  }
+  [data-kind='timer'] .widget-body > .b-row:first-child button {
+    font-size: clamp(18px, 3cqw, 36px);
+    min-height: clamp(48px, 7cqw, 85px);
+  }
+}
+@container board (width > 2200px) {
+  .widget .resize {
+    min-width: 64px;
+    min-height: 64px;
+    padding: 10px;
+  }
+  .resize svg {
+    width: 36px;
+    height: 36px;
+  }
+  .board .dock .symbol {
+    min-height: 88px;
+    font-size: 26px;
+  }
+}
+
+@container board (width < 1200px) {
+  .board .dock .tidy {
+    display: none;
+  }
+}
+@container board (width < 1370px) {
+  .board .dock:has(.mic-active:not([hidden])) .tidy {
+    display: none;
+  }
+}
+
+@container (width < 420px) {
+  [data-kind='whiteboard'] .widget-head {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    row-gap: 2px;
+  }
+  [data-kind='whiteboard'] .inline-controls {
+    display: contents;
+  }
+  [data-kind='whiteboard'] .widget-head button {
+    min-width: 0;
+    min-height: 38px;
+  }
+  [data-kind='whiteboard'] .widget-head .ui-control::before {
+    content: none;
+  }
+  [data-kind='whiteboard'] .maximize span {
+    display: none;
+  }
+}
+.widget.resizing {
+  backdrop-filter: none;
+}
+
+/* If zoom leaves less space than the intrinsic labels, only the central
+   tool strip scrolls. Board actions and celebration remain in reach. */
+.dock > .b-row {
+  flex: none;
+}
+.tools {
+  min-width: 0;
+  overflow-x: auto;
+  justify-content: safe center;
 }

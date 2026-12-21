@@ -134,8 +134,18 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
       sync();
     }
   };
-  const observer = new ResizeObserver(paint);
+  // Keep using the scaled bitmap during a live resize. Replaying up to
+  // 100,000 points on every pointer frame would contend with input.
+  let repaint = 0;
+  const observer = new ResizeObserver(() => {
+    clearTimeout(repaint);
+    if (paper.closest('.resizing')) repaint = window.setTimeout(paint, 100);
+    else paint();
+  });
   observer.observe(paper);
-  dispose(() => observer.disconnect());
+  dispose(() => {
+    clearTimeout(repaint);
+    observer.disconnect();
+  });
   sync(false);
 }

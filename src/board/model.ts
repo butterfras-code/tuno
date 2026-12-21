@@ -37,7 +37,7 @@ export type Content =
 export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
 export type Rect = { x: number; y: number; w: number; h: number };
-export type Item = { box: Rect; data: Content };
+export type Item = { box: Rect; data: Content; auto?: true };
 export type Board = { version: 1; locked: boolean; cast: Buddy[]; items: Item[] };
 export const fresh = (): Board => ({ version: 1, locked: false, cast: ['Uno', 'Percy'], items: [] });
 type Tool<K extends Kind> = {
@@ -132,49 +132,6 @@ export const relative = ({ x, y, w, h }: Rect, W: number, H: number) => ({
   w: w / W,
   h: h / H,
 });
-// Preserve deliberate overlaps. Where a minimum size introduces a new one,
-// use adjacent free space if available. Never persist this temporary shift.
-export function layout(items: Item[], W: number, H: number) {
-  const result = new Map<Item, Rect>();
-  const sorted = items.slice().sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
-  for (const item of sorted) {
-    const r = fit(item, W, H);
-    for (const [other, p] of result) {
-      const a = other.box,
-        b = item.box;
-      if (r.x >= p.x + p.w || r.x + r.w <= p.x || r.y >= p.y + p.h || r.y + r.h <= p.y) continue;
-      if (a.x + a.w <= b.x && p.x + p.w + 8 + r.w <= W) r.x = p.x + p.w + 8;
-      else if (a.y + a.h <= b.y && p.y + p.h + 8 + r.h <= H) r.y = p.y + p.h + 8;
-    }
-    result.set(item, r);
-  }
-  return result;
-}
-export function place(items: Item[], kind: Kind, W: number, H: number): Item {
-  const t = tools[kind],
-    item = { data: t.initial(), box: { x: 0, y: 0, w: t.width, h: t.height } };
-  const { w, h } = fit(item, W, H),
-    others = items.map((i) => fit(i, W, H));
-  let best = Infinity;
-  for (const top of [0, ...others.map((r) => r.y + r.h + 12), H - h]) {
-    for (const left of [0, ...others.map((r) => r.x + r.w + 12), W - w]) {
-      const x = clamp(left, 0, W - w),
-        y = clamp(top, 0, H - h);
-      const overlap = others.reduce(
-        (total, r) =>
-          total +
-          Math.max(0, Math.min(x + w, r.x + r.w + 8) - Math.max(x, r.x - 8)) *
-            Math.max(0, Math.min(y + h, r.y + r.h + 8) - Math.max(y, r.y - 8)),
-        0,
-      );
-      if (overlap < best) {
-        best = overlap;
-        item.box = relative({ x, y, w, h }, W, H);
-      }
-    }
-  }
-  return item;
-}
 export const elapsed = (t: Of<'timer'>, now = Date.now()) => t.elapsed + (t.since ? Math.max(0, now - t.since) : 0);
 export function nextClass(board: Board) {
   for (const { data: d } of board.items) {
@@ -318,7 +275,12 @@ export function validate(raw: unknown): Board {
     throw error;
   const seen = new Set();
   for (const item of b.items) {
-    if (!shape(item, 'data box') || !shape(item.box, 'x y w h') || !valid(item.data)) throw error;
+    if (
+      !shape(item, item?.auto === true ? 'data box auto' : 'data box') ||
+      !shape(item.box, 'x y w h') ||
+      !valid(item.data)
+    )
+      throw error;
     const { x, y, w, h } = item.box;
     if (
       !range(x, 0, 1) ||

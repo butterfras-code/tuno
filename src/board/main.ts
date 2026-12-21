@@ -98,7 +98,14 @@ async function start() {
   fold.ariaExpanded = 'true';
   fold.setAttribute('aria-controls', group.id);
   fold.classList.add('fold-tools');
-  const left = row(opener, lock, fold),
+  const tidy = sym(
+    'Arrange widgets',
+    'arrange',
+    () => (space.canUndo() ? space.undo() : space.arrangeNow()),
+    'Arrange',
+  );
+  tidy.classList.add('tidy');
+  const left = row(opener, tidy, lock, fold),
     right = row(full, cheer);
   dock.append(left, group, right);
   right.prepend(mic);
@@ -123,9 +130,15 @@ async function start() {
     clearTimeout(pending);
     pending = window.setTimeout(flush, 220);
   }
-  const space = windows(area, board, audio, changed);
   let friends = cast(layer, board, changed);
+  const space = windows(area, board, audio, changed, (rects, hidden, canUndo) => {
+    friends.settle(rects, hidden);
+    tidy.hidden = board.items.length < 2;
+    tidy.ariaLabel = canUndo ? 'Undo widget arrangement' : 'Arrange widgets';
+    tidy.replaceChildren(icon(canUndo ? 'undo' : 'arrange'), el('span', '', canUndo ? 'Undo' : 'Arrange'));
+  });
   function updateLock() {
+    tidy.disabled = board.locked;
     lock.ariaLabel = board.locked ? 'Unlock layout' : 'Lock layout';
     lock.replaceChildren(icon(board.locked ? 'lock' : 'unlock'));
     lock.ariaPressed = String(board.locked);
@@ -135,8 +148,8 @@ async function start() {
     space.clear();
     friends.clear();
     Object.assign(board, next);
-    space.reload();
     friends = cast(layer, board, changed);
+    space.reload();
     updateLock();
     flush();
   }
@@ -222,7 +235,18 @@ async function start() {
     }
   };
   const stack = el('div', 'stack');
+  const arrange = actionButton('primary', 'Arrange', () => {
+    menu.close();
+    space.arrangeNow();
+  });
+  const undo = btn('Undo Arrange', () => {
+    menu.close();
+    space.undo();
+  });
   function listTools() {
+    arrange.disabled = board.locked || !board.items.length;
+    undo.disabled = board.locked || !space.canUndo();
+    undo.hidden = !space.canUndo();
     stack.replaceChildren();
     if (board.items.length) stack.append(el('h3', '', 'Bring forward'));
     const counts = new Map<string, number>();
@@ -243,6 +267,8 @@ async function start() {
       el('h2', '', names.board),
       sym('Close', 'close', () => menu.close()),
     ),
+    row(arrange, undo),
+    toggle('Snap to edges and centers', true, space.setSnap),
     row(
       btn('Download board', download),
       btn('Open file', () => file.click()),

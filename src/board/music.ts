@@ -25,10 +25,16 @@ export function music() {
     const dog = beatDog();
     const bpm = numberInput(LIMITS.tempo.min, LIMITS.tempo.max, d.tempo);
     bpm.dataset.hint = bpm.ariaLabel = 'Beats per minute';
-    const tap = btn('Tap tempo', () => {
+    const tapBeat = () => {
       audio.tapTempo();
       dog.nod();
-    });
+    };
+    const tap = btn('Tap tempo', tapBeat);
+    const friend = el('button', 'tap-friend');
+    friend.dataset.hint = friend.ariaLabel = 'Tap the beat to set tempo';
+    friend.append(dog.node);
+    friend.onclick = tapBeat;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const play = actionButton('transport', 'Start', audio.toggleMetronome);
     const beats = el('div', 'beats'),
       readout = el('div', 'bpm');
@@ -38,7 +44,19 @@ export function music() {
       store.dispatch({ type: 'tempo', value: clamp(v, LIMITS.tempo.min, LIMITS.tempo.max) });
       bpm.value = String(store.get().tempo);
     };
-    bpm.onchange = () => set(bpm.valueAsNumber);
+    bpm.onfocus = () => bpm.select();
+    bpm.onchange = () => {
+      if (Number.isFinite(bpm.valueAsNumber)) set(Math.round(bpm.valueAsNumber));
+      bpm.value = String(d.tempo);
+    };
+    bpm.onkeydown = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        bpm.value = String(d.tempo);
+        bpm.blur();
+      }
+      if (e.key === 'Enter') bpm.blur();
+    };
     const less = btn('−', () => set(d.tempo - 1)),
       more = btn('+', () => set(d.tempo + 1));
     less.dataset.hint = less.ariaLabel = 'Slower';
@@ -47,7 +65,7 @@ export function music() {
     const tempo = row(less, readout, more);
     tempo.classList.add('tempo');
     const face = el('div', 'met-face');
-    face.append(dog.node, tempo);
+    face.append(friend, tempo);
     body.append(face, beats, error, row(play, tap));
     function apply() {
       store.dispatch({ type: 'tempo', value: d.tempo });
@@ -56,7 +74,11 @@ export function music() {
       store.dispatch({ type: 'click-sound', value: d.clickSound });
       store.dispatch({ type: 'click-volume', value: d.clickVolume });
       store.dispatch({ type: 'accent', value: d.accent });
-      beats.replaceChildren(...Array.from({ length: meterInfo(store.get()).beats || 1 }, () => el('i')));
+      const count = meterInfo(store.get()).beats;
+      beats.replaceChildren(
+        ...Array.from({ length: count || 1 }, (_, i) => el('i', '', count ? String(i + 1) : '')),
+      );
+      delete beats.dataset.current;
     }
     apply();
     const meter = quick('Meter', select(METERS));
@@ -109,6 +131,11 @@ export function music() {
     });
     audioTools.ariaExpanded = 'false';
     controls.append(meter, parts, audioTools);
+    let visible = true;
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries[0]?.isIntersecting ?? false;
+    });
+    observer.observe(body);
     const unsub = store.subscribe((s) => {
       if (d.tempo !== s.tempo) {
         d.tempo = s.tempo;
@@ -124,8 +151,9 @@ export function music() {
         error.textContent = s.micStatus === 'error' || s.micStatus === 'interrupted' ? '' : s.audioError;
     });
     const unpulse = audio.onPulseFrame((angle, playing, index, accent, fraction) => {
-      dog.tail(angle, playing, index, 'bounce', fraction);
-      dog.accent(accent);
+      if (playing && (!visible || face.hidden)) return;
+      dog.tail(angle, playing, index, reduced.matches ? 'edges' : 'bounce', fraction);
+      dog.accent(reduced.matches ? 0 : accent);
       const target = index === null ? -1 : index % beats.childElementCount;
       if (beats.dataset.current !== String(target)) {
         beats.dataset.current = String(target);
@@ -134,6 +162,7 @@ export function music() {
     });
     dispose(() => {
       unsub();
+      observer.disconnect();
       unpulse();
       audio.stopMetronome();
       dog.dispose();
@@ -182,27 +211,29 @@ export function music() {
     const unsub = store.subscribe((s) => {
       const pitch = pitchReading(s),
         on = !['idle', 'error', 'interrupted'].includes(s.micStatus);
-      mic.ariaPressed = String(on);
-      mic.textContent = s.micStatus === 'requesting' ? 'Cancel' : on ? 'Stop mic' : 'Start mic';
-      note.textContent = pitch ? noteName(pitch.writtenNote) : '—';
-      needle.hidden = !pitch;
+      if (mic.ariaPressed !== String(on)) mic.ariaPressed = String(on);
+      const label = s.micStatus === 'requesting' ? 'Cancel' : on ? 'Stop mic' : 'Start mic';
+      if (mic.textContent !== label) mic.textContent = label;
+      const name = pitch ? noteName(pitch.writtenNote) : on ? '♪' : '—';
+      if (note.textContent !== name) note.textContent = name;
+      if (needle.hidden === !!pitch) needle.hidden = !pitch;
       const cents = Math.round(pitch?.cents ?? 0);
       const tolerance =
         TUNER_FEEDBACK.leaveCents * TUNER_ACCURACIES.find((a) => a.value === s.tunerAccuracy)!.scale;
       track.style.setProperty('--tolerance', tolerance + '%');
       needle.style.left = clamp(50 + cents, 1, 99) + '%';
-      info.textContent = pitch
-        ? (cents > 0 ? '+' : '') +
-          cents +
-          ' ¢ · ' +
-          (Math.abs(pitch.cents) <= tolerance ? 'In tune' : cents < 0 ? 'Flat' : 'Sharp')
+      const tuned = !!pitch && Math.abs(pitch.cents) <= tolerance;
+      note.classList.toggle('tuned', tuned);
+      const message = pitch
+        ? (cents > 0 ? '+' : '') + cents + ' ¢ · ' + (tuned ? 'In tune' : cents < 0 ? 'Flat' : 'Sharp')
         : s.micStatus === 'idle'
           ? 'Mic off · A4 = ' + s.a4 + ' Hz'
           : s.micStatus === 'requesting'
             ? 'Allow microphone access'
             : on
-              ? 'Listening…'
+              ? 'Listening · Play a note'
               : 'Mic off · ' + (s.audioError || 'Try again');
+      if (info.textContent !== message) info.textContent = message;
     });
     dispose(() => {
       unsub();

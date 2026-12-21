@@ -31,9 +31,12 @@ export function ring() {
 export function timer(t: Of<'timer'>, { body, changed, controls, edit, dispose }: View) {
   let audible = false,
     interval = 0;
-  const face = el('strong', 'time'),
+  const face = el('button', 'time'),
     note = el('span', 'timer-status');
   note.role = 'status';
+  face.type = 'button';
+  face.onclick = configure;
+  face.dataset.hint = 'Edit duration';
   const start = actionButton('transport', 'Start', () => {
     if (t.since) {
       t.elapsed = elapsed(t);
@@ -114,6 +117,7 @@ export function timer(t: Of<'timer'>, { body, changed, controls, edit, dispose }
     const s = t.up ? Math.floor(ms / 1000) : Math.ceil(Math.max(0, t.duration - ms) / 1000);
     const value = [Math.floor(s / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
     if (face.textContent !== value) {
+      face.ariaLabel = value + (t.up || t.since ? '' : ' · Edit duration');
       face.textContent = value;
       face.style.setProperty('--digits', String(value.length));
     }
@@ -134,6 +138,8 @@ export function timer(t: Of<'timer'>, { body, changed, controls, edit, dispose }
             ? 'Chime on'
             : 'Silent after restore'
           : '';
+    face.disabled = !!t.since || t.up;
+    face.ariaLabel = face.textContent + (face.disabled ? '' : ' · Edit duration');
     mode.value = t.up ? 'up' : 'down';
     bell.hidden = t.up;
     bell.ariaPressed = String(t.bell);

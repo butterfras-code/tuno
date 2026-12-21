@@ -37,6 +37,7 @@ const paths = {
   drag: 'M9 6h.5m5.5 0h.5 M9 12h.5m5.5 0h.5 M9 18h.5m5.5 0h.5',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
   unlock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0 M12 14v3',
+  arrange: 'M3 3h11v7H3z M17 3h4v7h-4z M3 13h6v8H3z M12 13h9v8h-9z',
   menu: 'M3 6h18 M3 12h18 M3 18h18',
   celebrate: 'M3 21 8 7l9 9z M6 13l5 5 M12 9l1-2q3-1 1-5 M16 12q4-5 6-2 M19 5l2-2 M6 3h.2 M21 16h.2 M11 4h.2',
   erase: 'M3 14 14 3l7 7-10 11H9z M9 8l7 7 M10 21h11',

@@ -1,3 +1,4 @@
+import { verifySurface } from './board-geometry.mjs';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import jsQR from 'jsqr';
@@ -151,6 +152,7 @@ try {
   await p.waitForTimeout(200);
   assert.equal(await announcement.locator('.widget-head').evaluate((n) => getComputedStyle(n).opacity), '0');
   await shot(p, 'rehearsal');
+  await verifySurface(p, 'six locked tools');
   const qr = widget(p, 'qr');
   await qr.hover();
   await click(qr, 'Enlarge');
@@ -254,6 +256,8 @@ try {
   await q.getByLabel('Transposition').selectOption('2');
   assert.equal(await q.locator('dialog[open]').count(), 0);
   await q.locator('.pitch').filter({ hasText: 'B4' }).waitFor();
+  await shot(q, 'listening');
+  await verifySurface(q, 'synthetic mic');
   await click(q, 'Stop mic');
   assert.equal(await q.evaluate(() => window.testTrack.readyState), 'ended');
   await click(q, 'Celebrate');
@@ -262,21 +266,12 @@ try {
   for (const { id, viewport } of [...viewportProfiles, { id: 'panel', viewport: { width: 3840, height: 2160 } }]) {
     await q.setViewportSize(viewport);
     await shot(q, id);
-    assert(
-      await q.evaluate(
-        () =>
-          document.documentElement.scrollWidth <= innerWidth + 1 &&
-          [...document.querySelectorAll('.widget')].every((n) => {
-            const r = n.getBoundingClientRect();
-            return r.x >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
-          }),
-      ),
-      id,
-    );
+    await verifySurface(q, id);
   }
   await q.setViewportSize({ width: 1366, height: 768 });
   await q.evaluate(() => (document.documentElement.style.zoom = '2'));
   await shot(q, 'zoom');
+  await verifySurface(q, 'zoom');
   await q.evaluate(() => (document.documentElement.style.zoom = '1'));
   await q.addInitScript(() => {
     const now = Date.now;
@@ -301,6 +296,8 @@ try {
   };
   const initial = await timer.boundingBox();
   await timer.locator('.time').tap();
+  await a.getByLabel('Seconds').waitFor();
+  await button(a, 'Cancel edit').tap();
   await button(timer, 'Chime at zero').tap();
   assert.equal(await button(timer, 'Chime at zero').getAttribute('aria-pressed'), 'true');
   await button(timer, 'Chime at zero').tap();
