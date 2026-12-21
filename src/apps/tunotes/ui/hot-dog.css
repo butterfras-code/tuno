@@ -210,9 +210,6 @@ body:has(.relay-play:not([hidden])) .app-header > .activity-share { display:none
   #home .relay-play .answer-input .answer:is(.answer-sharp,.answer-flat) { min-width: 0; max-width: 100%; padding-inline: 2px; }
 }
 
-.relay-live-pace { display: none; }
-.teacher-mode[data-teacher-delivery='live'] .relay-live-pace { display: inline; }
-
 /* Leave room for the shared navigation above the active relay. */
 @media (max-height:780px) {
   .relay .relay-play { padding-block:2px; gap:2px }

@@ -253,7 +253,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
   const buttons: { mode: Delivery; control: HTMLButtonElement }[] = [];
   function describeSelection() {
     try {
-      const value = capture!();
+      const value = capture!(id === 'hot-dog' && delivery === 'live' ? true : undefined);
       if (activity.kind === 'notes') {
         const notes = value as NotesActivity, selected = notes.ranges[0]!;
         selectionSummary.textContent = delivery !== 'demo' && !(delivery === 'live' && id === 'practice') && range.value === 'personal'

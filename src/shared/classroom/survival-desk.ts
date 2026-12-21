@@ -25,7 +25,7 @@ export function survivalDesk(
   const audio = relayClick(room);
   const returns = el('select');
   for (const n of [0, 1, 2, 3]) returns.add(new Option(String(n), String(n)));
-  returns.value = '3';
+  let readyRound: string | undefined;
   returns.ariaLabel = 'Doghouse returns';
   const allowance = field('Doghouse returns', returns);
   const rules = el(
@@ -65,6 +65,13 @@ export function survivalDesk(
       roster = s.roster!;
     const ready = relay.phase === 'ready',
       over = relay.phase === 'over';
+    // A version-one lesson can disable the Doghouse. Never overwrite a
+    // teacher's selection when more students arrive or become ready.
+    if (ready && readyRound !== s.round) {
+      readyRound = s.round;
+      const settings = mode.arcade as import('../../apps/tunotes/arcade-sharing.ts').RelaySettings;
+      returns.value = settings.doghouse === false ? '0' : '3';
+    }
     const connected = roster.filter((seat) => seat.connected);
     const n = connected.filter((seat) => relay.ready.includes(seat.name)).length;
     heading.textContent = ready && n > 1 ? 'Team Survival · ' + teamCount(n) + ' teams' : 'Team Survival';
