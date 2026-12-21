@@ -373,3 +373,21 @@ test('hidden tools round-trip without allowing a hidden running timer', () => {
   timer.data.since = 0;
   assert.throws(() => validate({ ...board, items: [{ ...timer, hidden: 'true' }] }));
 });
+
+test('accidentals share note anchors but never add ledger lines', () => {
+  const board = sample();
+  const paper = board.items.find((i) => i.data.kind === 'whiteboard')!.data;
+  if (paper.kind !== 'whiteboard') throw Error();
+  for (const key of ['sharp', 'flat', 'natural'] as const) {
+    for (const step of [-8, -3, 0, 1, 6]) {
+      const y = 5000 + step * 600 + 75;
+      const stamp = placement(key, 2800, y, 2, true, 0.48, 'down');
+      assert.equal(stamp.step, step);
+      assert.equal(stamp.points[1], placement('quarter', 3200, y, 2, true, 0.48, 'auto').points[1]);
+      assert.deepEqual(ledgers(stamp), []);
+      paper.strokes.push(stamp);
+    }
+    assert.deepEqual(placement(key, 1250, 3205, 1, false, 0.48, 'auto').points, [1250, 3205]);
+  }
+  assert.deepEqual(validate(JSON.parse(JSON.stringify(board))), board);
+});

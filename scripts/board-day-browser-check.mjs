@@ -607,6 +607,43 @@ try {
         assert.equal(await buddy.inputValue(), 'off');
       }
     });
+  await scenario('accidentals', async () => {
+    await click('Whiteboard');
+    await widget('whiteboard').hover();
+    await click('Enlarge');
+    await click('Staff');
+    await click('Musical stamps');
+    const r = await p.locator('.paper').boundingBox();
+    const space = r.height * 0.12;
+    const at = (x, step) => [r.x + r.width * x, r.y + r.height / 2 + step * space / 2];
+    await click('Treble clef');
+    await p.mouse.click(...at(0.11, 0));
+    for (const [i, name] of ['Sharp', 'Flat', 'Natural'].entries()) {
+      const x = 0.29 + i * 0.26;
+      await click(name);
+      assert(await label('Stem direction').isDisabled());
+      await p.touchscreen.tap(...at(x, 2 - i));
+      await click('Quarter note');
+      await p.mouse.click(...at(x + 1.55 * space / r.width, 2 - i));
+    }
+    await click('Natural');
+    await shot('accidentals');
+    await click('Eraser');
+    await p.mouse.click(...at(0.55, 1));
+    const strokes = async () => JSON.parse((await download()).buffer).items[0].data.strokes.map((s) => s.stamp);
+    assert.deepEqual(await strokes(), ['treble', 'sharp', 'quarter', 'quarter', 'natural', 'quarter']);
+    await click('Undo');
+    await p.waitForTimeout(400);
+    await p.reload();
+    await ready();
+    assert.deepEqual(await strokes(), ['treble', 'sharp', 'quarter', 'flat', 'quarter', 'natural', 'quarter']);
+    await p.setViewportSize({ width: 360, height: 760 });
+    await widget('whiteboard').hover();
+    await click('Musical stamps');
+    await button('Natural').tap();
+    assert.equal(await button('Natural').getAttribute('aria-pressed'), 'true');
+    await shot('accidentals-phone');
+  });
   await scenario(
     'stamps',
     async () => {

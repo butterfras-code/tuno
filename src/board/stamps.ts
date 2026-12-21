@@ -10,9 +10,15 @@ export const labels = {
   half: 'Half note',
   quarter: 'Quarter note',
   eighth: 'Eighth note',
+  sharp: 'Sharp',
+  flat: 'Flat',
+  natural: 'Natural',
 };
 // Horizontal anchors in font units. Flagged notes retain the head center.
-const centers = { treble: 336, bass: 340, c: 350, whole: 230, half: 170, quarter: 166, eighth: 166 };
+const centers: Record<Stamp, number> = {
+  treble: 336, bass: 340, c: 350, whole: 230, half: 170, quarter: 166, eighth: 166,
+  sharp: 124.5, flat: 113, natural: 84,
+};
 const paths = new Map<string, Path2D>();
 export function placement(
   stamp: Stamp,
@@ -44,7 +50,7 @@ export function placement(
   };
 }
 export function ledgers(s: Stroke) {
-  return s.step == null || !s.stamp || ['treble', 'bass', 'c'].includes(s.stamp)
+  return s.step == null || !s.stamp || !['whole', 'half', 'quarter', 'eighth'].includes(s.stamp)
     ? []
     : ledgerPositions(4 - s.step).map((p) => (4 - p - s.step!) * 125);
 }
@@ -116,6 +122,9 @@ export function stampIcon(key: Stamp) {
       half: '-220 -920 780 1120',
       quarter: '-220 -920 780 1120',
       eighth: '-120 -920 800 1120',
+      sharp: '-176 -400 600 800',
+      flat: '-187 -500 600 800',
+      natural: '-216 -400 600 800',
     }[key],
   );
   svg.setAttribute('aria-hidden', 'true');

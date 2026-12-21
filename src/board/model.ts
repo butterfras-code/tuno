@@ -12,7 +12,9 @@ import { buddies, type Buddy } from '../shared/theme/buddy.ts';
 export const inks = ['#183530', '#b43146', '#1267bd', '#7b439c', '#d37609'];
 export const penWidths = [1, 2, 3, 5, 10, 18];
 export const marks = ['rectangle', 'ellipse', 'arrow', 'highlight'] as const;
-export const stamps = ['treble', 'bass', 'c', 'whole', 'half', 'quarter', 'eighth'] as const;
+export const stamps = [
+  'treble', 'bass', 'c', 'whole', 'half', 'quarter', 'eighth', 'sharp', 'flat', 'natural',
+] as const;
 export type Stamp = (typeof stamps)[number];
 export type Stroke = {
   stamp?: Stamp;
