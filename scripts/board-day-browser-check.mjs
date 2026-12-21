@@ -1,0 +1,645 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile } from 'node:fs/promises';
+import { hostBuild } from './test-host.mjs';
+import { chromium, firefox } from './test-browsers.mjs';
+import { verifySurface } from './board-geometry.mjs';
+import jsQR from 'jsqr';
+
+const host = await hostBuild(),
+  engine = process.env.TUNO_BROWSER || 'chromium',
+  browser = await { chromium, firefox }[engine].launch();
+const out = process.env.BOARD_CAPTURE || 'dist/validation/day-' + engine,
+  video = !!process.env.BOARD_VIDEO;
+await mkdir(out, { recursive: true });
+const size = { width: 1366, height: 768 };
+let p;
+const button = (name, scope = p) => scope.getByRole('button', { name, exact: true });
+const label = (name) =>
+  name === 'Announcement' ? widget('announcement').locator('textarea') : p.getByLabel(name, { exact: true });
+const widget = (k) => p.locator('[data-kind="' + k + '"]');
+const pause = (ms) => p.waitForTimeout(video ? ms : 65);
+async function click(name, scope) {
+  await button(name, scope).click();
+  await pause(370);
+}
+const shot = async (id) => {
+  await p.evaluate(() => document.fonts.ready);
+  await p.waitForTimeout(220);
+  await p.screenshot({ path: out + '/' + id + '.png' });
+};
+const menu = () => click('Board menu');
+async function ready() {
+  await p.locator('dialog[open]').waitFor({ state: 'detached' });
+  await p.locator('main:not([inert]) .dock').waitFor();
+  await p.waitForTimeout(115);
+}
+async function scenario(id, run, theme = 'sunny', dpr = 1) {
+  if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) return;
+  const ctx = await browser.newContext({
+    viewport: size,
+    deviceScaleFactor: dpr,
+    hasTouch: true,
+    ...(video ? { recordVideo: { dir: out, size } } : {}),
+  });
+  p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.setDefaultTimeout(8000);
+  try {
+    await p.goto(new URL('/board/?theme=' + theme, host.url).href);
+    await ready();
+    await run();
+    assert.deepEqual(errors, []);
+    console.log(engine, id, 'passed');
+  } catch (e) {
+    await shot('failed-' + id);
+    throw e;
+  } finally {
+    await ctx.close();
+    if (video) {
+      await p.video().saveAs(out + '/' + id + '.webm');
+      await p.video().delete();
+    }
+  }
+}
+async function create(template, name, show = false) {
+  await menu();
+  await click('New board');
+  await click(template);
+  await label('Board name').fill(name);
+  if (show) {
+    await shot('starters');
+    await pause(900);
+  }
+  await click('Create board');
+  await ready();
+  await p.mouse.move(1, 1);
+  await verifySurface(p, template);
+}
+async function switchBoard(name) {
+  await menu();
+  await click('Switch to ' + name);
+  await ready();
+  assert.equal(await button('Board menu').textContent(), name);
+}
+async function copy(name, mode = 'anonymous') {
+  await menu();
+  await click('Duplicate');
+  await label('Board name').fill(name);
+  await label('Copy options').selectOption(mode);
+  await shot('copy-' + mode);
+  await pause(750);
+  await click('Create copy');
+  await ready();
+}
+async function download(include = false, all = false) {
+  await menu();
+  await click('Download board');
+  if (include) await label('Include name lists and picks').check();
+  if (all) await label('Back up all boards on this device').check();
+  const d = p.waitForEvent('download');
+  await click('Download');
+  const file = await d;
+  return {
+    name: file.suggestedFilename(),
+    mimeType: 'application/json',
+    buffer: await readFile(await file.path()),
+  };
+}
+async function load(file, all = false) {
+  await menu();
+  await p.locator('input[type=file]').setInputFiles(file);
+  await click(all ? 'Import boards' : 'Import board');
+  await ready();
+}
+async function names(values) {
+  await click('Add names');
+  await label('Names').fill(values);
+  await click('Save list');
+}
+async function tempo(value, meter) {
+  await label('Beats per minute').fill(String(value));
+  await label('Beats per minute').press('Enter');
+  await widget('metronome').hover();
+  await label('Meter').selectOption(meter);
+  await p.mouse.move(3, 3);
+}
+async function draw() {
+  const { x, y, width: w, height: h } = await p.locator('.paper canvas').boundingBox();
+  const unit = Math.min(w / 3, h);
+  async function path(pairs) {
+    for (const [i, [a, b]] of pairs.entries()) {
+      await p.mouse.move(x + w * 0.5 + a * unit, y + h * 0.5 + b * unit);
+      if (!i) await p.mouse.down();
+      if (video) await p.waitForTimeout(16);
+    }
+    await p.mouse.up();
+  }
+  for (const a of [-0.9, -0.55, -0.2, 0.15])
+    await path([
+      [a, 0.12],
+      [a + 0.04, 0.07],
+      [a + 0.1, 0.08],
+      [a + 0.11, 0.12],
+      [a + 0.06, 0.155],
+      [a, 0.15],
+      [a, 0.12],
+      [a + 0.11, 0.09],
+      [a + 0.11, -0.22],
+    ]);
+  await path([
+    [-0.44, -0.22],
+    [-0.09, -0.22],
+  ]);
+  await path([
+    [-0.14, 0.39],
+    [-0.08, 0.25],
+    [-0.02, 0.39],
+    [-0.07, 0.32],
+    [-0.11, 0.32],
+  ]);
+  await widget('whiteboard').hover();
+  await click('Red pen');
+  await path(
+    Array.from({ length: 49 }, (_, i) => [
+      0.78 + Math.cos((i * Math.PI) / 24) * 0.255,
+      Math.sin((i * Math.PI) / 24) * 0.255,
+    ]),
+  );
+  await p.mouse.move(2, 2);
+}
+async function proportions() {
+  await p.waitForTimeout(225);
+  const shape = await p.locator('.paper canvas').evaluate((canvas) => {
+    const { width: w, height: h } = canvas,
+      data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+    let l = w,
+      t = h,
+      r = 0,
+      b = 0;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (data[i] > 135 && data[i + 1] < 110 && data[i + 3] > 80) {
+          l = Math.min(l, x);
+          t = Math.min(t, y);
+          r = Math.max(r, x);
+          b = Math.max(b, y);
+        }
+      }
+    const staff = parseFloat(getComputedStyle(canvas.parentElement, '::before').height);
+    return [(r - l) / (b - t), ((b - t) * canvas.parentElement.clientHeight) / h / staff, (b + t) / h];
+  });
+  assert(Math.abs(shape[0] - 1) < 0.06, 'circle ' + shape);
+  assert(Math.abs(shape[2] - 1) < 0.04, 'center ' + shape);
+  return shape[1];
+}
+const geometry = () =>
+  p
+    .locator('.widget')
+    .evaluateAll((ns) => ns.map((n) => [n.offsetLeft, n.offsetTop, n.offsetWidth, n.offsetHeight]).sort());
+const clarinet = 'First period · Clarinet',
+  horn = 'Seventh period · Horn';
+const text = 'Clarinets • page 42\nStart on written C.';
+async function prepare() {
+  await create('Beginning Band', clarinet, true);
+  await label('Announcement').fill(text);
+  await tempo(88, '3/4');
+  await click('Name picker');
+  await names('Blue stands, Gold stands, Green stands');
+  await click('Tuner');
+  await menu();
+  await click('Arrange');
+  await ready();
+  await widget('tuner').hover();
+  await label('Transposition').selectOption('2');
+  await p.mouse.move(3, 3);
+  await shot('clarinet');
+}
+try {
+  await scenario('day', async () => {
+    await prepare();
+    const a = await download(true);
+    await copy(horn);
+    assert(await button('Add names').isVisible());
+    await label('Announcement').fill('Horns • page 18\nMatch the concert F.');
+    await tempo(116, '6/8');
+    await names('High horns, Low horns');
+    await widget('tuner').hover();
+    await label('Transposition').selectOption('7');
+    const b = await download(true);
+    assert(
+      a.buffer.includes('Gold stands') && !b.buffer.includes('Gold stands') && b.buffer.includes('High horns'),
+    );
+    await switchBoard(clarinet);
+    await click('Start', widget('timer'));
+    await click('Start', widget('metronome'));
+    await button('Stop').waitFor();
+    await draw();
+    await click('Pick a name');
+    await click('Pick a name');
+    const picked = await p.locator('.picked').innerText();
+    await p.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const ac = new AudioContext(),
+          osc = ac.createOscillator(),
+          dest = ac.createMediaStreamDestination();
+        osc.frequency.value = 440;
+        osc.connect(dest);
+        osc.start();
+        await ac.resume();
+        window.track = dest.stream.getAudioTracks()[0];
+        return dest.stream;
+      };
+    });
+    await click('Start mic');
+    await p.locator('.pitch').filter({ hasText: 'B4' }).waitFor();
+    await p.mouse.move(1, 1);
+    await shot('first-period');
+    await verifySurface(p, 'first period');
+    await click('Celebrate');
+    await pause(1200);
+    await click('Dismiss celebration');
+    await menu();
+    await shot('switch');
+    await pause(900);
+    await click('Switch to ' + horn);
+    await ready();
+    assert.equal(await p.evaluate(() => window.track.readyState), 'ended');
+    assert.equal(await button('Stop').count(), 0);
+    assert(await button('Start mic').isVisible());
+    assert.equal(await label('Beats per minute').inputValue(), '116');
+    assert.equal(await label('Meter').inputValue(), '6/8');
+    assert.equal(await label('Transposition').inputValue(), '7');
+    assert((await label('Announcement').inputValue()).startsWith('Horns'));
+    assert.equal(await p.locator('.pick-status').innerText(), '2 left');
+    await shot('horn');
+    await pause(900);
+    await switchBoard(clarinet);
+    assert.equal(await p.locator('.picked').innerText(), picked);
+    assert.equal(await label('Announcement').inputValue(), text);
+    assert.equal(await label('Beats per minute').inputValue(), '88');
+    assert.equal(await label('Transposition').inputValue(), '2');
+    await button('Resume').waitFor();
+    await proportions();
+    await shot('return');
+    await pause(1050);
+    await p.reload();
+    await ready();
+    assert.equal(await button('Board menu').textContent(), clarinet);
+    await button('Resume').waitFor();
+    await proportions();
+  });
+  await scenario(
+    'templates',
+    async () => {
+      for (const [i, name] of [
+        'Beginning Band',
+        'Full Rehearsal',
+        'Independent Practice',
+        'Sectionals',
+        'Blank board',
+      ].entries()) {
+        await create(name, name, i === 0);
+        await shot('template-' + i);
+        await pause(880);
+      }
+      await menu();
+      await label('Find a board').fill('full');
+      assert.equal(await p.locator('.recent button').count(), 1);
+      await click('Switch to Full Rehearsal');
+      await ready();
+      await click('More tools');
+      await label('Show Name picker in dock').uncheck();
+      await label('Show Link & QR in dock').uncheck();
+      await shot('library');
+      await pause(800);
+      await click('Done');
+      await button('Name picker').waitFor({ state: 'hidden' });
+      await shot('custom');
+      await pause(1100);
+      await click('More tools');
+      await click('Add Name picker');
+      await button('Add names').waitFor();
+      await p.reload();
+      await ready();
+      assert.equal(await button('Name picker').count(), 0);
+    },
+    'under',
+  );
+  await scenario(
+    'paper',
+    async () => {
+      await click('Whiteboard');
+      const white = widget('whiteboard');
+      await white.hover();
+      await click('Staff');
+      await draw();
+      const ratio = await proportions();
+      const check = async (id) => {
+        assert(Math.abs((await proportions()) - ratio) < 0.055, id + ' staff changed');
+        await shot(id);
+        await pause(980);
+      };
+      await check('original');
+      const resize = async (w, h) => {
+        await white.hover();
+        const handle = await white.locator('.resize').boundingBox(),
+          box = await white.boundingBox();
+        const x = handle.x + 12,
+          y = handle.y + 12;
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        await p.mouse.move(x + w - box.width, y + h - box.height, { steps: video ? 36 : 6 });
+        await p.mouse.up();
+        await p.mouse.move(1, 1);
+      };
+      await resize(1230, 244);
+      await check('wide');
+      const canvas = p.locator('.paper canvas');
+      const r = await canvas.boundingBox();
+      await white.hover();
+      await click('Blue pen');
+      await p.mouse.move(r.x + 42, r.y + 50);
+      await p.mouse.down();
+      await p.mouse.move(r.x + 86, r.y + 87, { steps: 8 });
+      await p.mouse.up();
+      await check('margin');
+      await resize(364, 510);
+      await check('tall');
+      await white.hover();
+      await click('Enlarge');
+      await p.mouse.move(2, 2);
+      await check('enlarged');
+      await click('Full screen');
+      await check('full');
+      await click('Exit full screen');
+      await white.hover();
+      await click('Restore size');
+      await click('Announcement');
+      await label('Announcement').fill('Count and clap');
+      await menu();
+      await click('Arrange');
+      await ready();
+      await check('arranged');
+      await menu();
+      await click('Undo Arrange');
+      await ready();
+      await check('undo');
+      const file = await download();
+      await p.reload();
+      await ready();
+      await check('reloaded');
+      await load(file);
+      await check('imported');
+      await p.evaluate(() => (document.documentElement.style.zoom = '1.5'));
+      await check('zoomed');
+    },
+    'sunny',
+    1.5,
+  );
+  await scenario('fold', async () => {
+    await create('Beginning Band', 'Concert band');
+    await draw();
+    const before = await geometry(),
+      ratio = await proportions();
+    const file = await download();
+    await p.setViewportSize({ width: 400, height: 650 });
+    await load(file);
+    await label('Announcement').fill('From home • concert B♭\nListen for a steady pulse.');
+    for (const [width, height, id] of [
+      [400, 650, 'cover'],
+      [768, 800, 'unfolded'],
+      [390, 844, 'home-phone'],
+      [1366, 768, 'back'],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(200);
+      await verifySurface(p, id);
+      await shot(id);
+      await pause(1200);
+      if (width === 400 || width === 390) {
+        await widget('whiteboard').scrollIntoViewIfNeeded();
+        await pause(1250);
+        assert(Math.abs((await proportions()) - ratio) < 0.065);
+        await p.reload();
+        await ready();
+      }
+    }
+    assert.deepEqual(await geometry(), before);
+    assert((await label('Announcement').inputValue()).startsWith('From home'));
+    assert(Math.abs((await proportions()) - ratio) < 0.055);
+    await switchBoard('Concert band');
+    assert(!(await label('Announcement').inputValue()).startsWith('From home'));
+  });
+  await scenario('recovery', async () => {
+    // Recreate the exact single-record database from Phase 2.
+    const old = {
+      version: 1,
+      locked: false,
+      cast: ['Percy'],
+      items: [
+        {
+          box: { x: 0, y: 0, w: 0.48, h: 0.55 },
+          data: {
+            kind: 'announcement',
+            text: 'Old rehearsal',
+            align: 'center',
+            bold: true,
+            italic: false,
+            size: 0,
+          },
+        },
+        {
+          box: { x: 0.5, y: 0, w: 0.5, h: 0.55 },
+          data: {
+            kind: 'whiteboard',
+            ink: 0,
+            width: 5,
+            staff: true,
+            strokes: [{ ink: 0, width: 5, points: [100, 600, 5400, 2200] }],
+          },
+        },
+      ],
+    };
+    await p.goto(new URL('/', host.url).href);
+    await p.evaluate(
+      (board) =>
+        new Promise((resolve, reject) => {
+          const req = indexedDB.open('tuno.board', 1);
+          req.onsuccess = () => {
+            const t = req.result.transaction('boards', 'readwrite'),
+              s = t.objectStore('boards');
+            s.clear();
+            s.put({ board, time: Date.now() }, 'current');
+            t.oncomplete = () => {
+              req.result.close();
+              resolve();
+            };
+            t.onabort = () => reject(t.error);
+          };
+        }),
+      old,
+    );
+    await p.goto(new URL('/board/', host.url).href);
+    await ready();
+    assert.equal(await label('Announcement').inputValue(), 'Old rehearsal');
+    const migrated = JSON.parse((await download()).buffer);
+    assert(migrated.items[1].data.aspect > 0);
+    assert.deepEqual(migrated.items[1].data.strokes, old.items[1].data.strokes);
+    await label('Announcement').fill('Unsaved rehearsal');
+    await p.reload();
+    await ready();
+    assert.equal(await label('Announcement').inputValue(), 'Unsaved rehearsal');
+    await load({
+      name: 'Legacy.board.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(old)),
+    });
+    await menu();
+    await click('Rename board');
+    await label('Board name').fill('Warm-ups');
+    await click('Rename');
+    await ready();
+    await click('Name picker');
+    await names('Example section, Other section');
+    await click('Pick a name');
+    await copy('Warm-ups', 'all');
+    assert.equal(await button('Board menu').textContent(), 'Warm-ups (2)');
+    assert.equal(await p.locator('.pick-status').innerText(), '1 left');
+    await copy('Scratch', 'clean');
+    assert(await button('Add names').isVisible());
+    assert(await button('Undo').isDisabled());
+    await menu();
+    await click('Delete current board');
+    await click('Cancel');
+    await p.keyboard.press('Escape');
+    assert.equal(await button('Board menu').textContent(), 'Scratch');
+    await menu();
+    await click('Delete current board');
+    await click('Delete board');
+    await ready();
+    assert.equal(await button('Board menu').textContent(), 'Warm-ups (2)');
+    const clean = await download(false, true),
+      full = await download(true, true);
+    assert(!clean.buffer.includes('Example section'));
+    assert(full.buffer.includes('Example section'));
+    const data = JSON.parse(full.buffer);
+    assert.equal(data.boards.length, 3);
+    data.boards[1].board.items[0].box.x = -1;
+    await menu();
+    await p.locator('input[type=file]').setInputFiles({ ...full, buffer: Buffer.from(JSON.stringify(data)) });
+    await p.getByText(/Cannot open/).waitFor();
+    await p.keyboard.press('Escape');
+    assert.equal(await p.locator('.recent button').count(), 2);
+    await p.keyboard.press('Escape');
+    await load(clean, true);
+    assert.equal(await button('Board menu').textContent(), 'Warm-ups (2) (2)');
+    await menu();
+    assert.equal(await p.locator('.recent button').count(), 5);
+    await p.keyboard.press('Escape');
+    // Throw during the catalog write after staging other writes. The entire
+    // transaction should roll back and leave the teaching surface intact.
+    await p.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (v, k) {
+        if (k === 'library') throw Error('simulated quota');
+        return put.call(this, v, k);
+      };
+    });
+    await menu();
+    await click('New board');
+    await click('Create board');
+    await p.getByText(/Could not save or open/).waitFor();
+    await p.reload();
+    await ready();
+    await menu();
+    assert.equal(await p.locator('.recent button').count(), 5);
+    await p.keyboard.press('Escape');
+  });
+  await scenario('damaged', async () => {
+    await create('Sectionals', 'Sectionals');
+    await create('Full Rehearsal', 'Afternoon');
+    await p.goto(new URL('/', host.url).href);
+    await p.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const req = indexedDB.open('tuno.board', 1);
+          req.onsuccess = () => {
+            const t = req.result.transaction('boards', 'readwrite'),
+              s = t.objectStore('boards');
+            const r = s.get('library');
+            r.onsuccess = () => s.put({ board: {}, time: Date.now() }, r.result.entries[0].id);
+            t.oncomplete = () => {
+              req.result.close();
+              resolve();
+            };
+            t.onabort = () => reject(t.error);
+          };
+        }),
+    );
+    await p.goto(new URL('/board/', host.url).href);
+    await ready();
+    assert.equal(await button('Board menu').textContent(), 'Sectionals');
+    assert.match(await p.locator('.storage-warning').textContent(), /Afternoon/);
+    await menu();
+    await button('Switch to Afternoon').waitFor();
+    await p.keyboard.press('Escape');
+  });
+  await scenario(
+    'content',
+    async () => {
+      await create('Independent Practice', 'Independent practice');
+      await click('Add link');
+      const url = 'https://example.org/practice?part=' + 'woodwind'.repeat(54);
+      await label('HTTPS link').fill(url);
+      await label('Label').fill('Practice • long tones');
+      await click('Create QR code');
+      const pixels = await widget('qr')
+        .locator('canvas')
+        .evaluate((c) => ({
+          data: [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data],
+          w: c.width,
+        }));
+      assert.equal(jsQR(new Uint8ClampedArray(pixels.data), pixels.w, pixels.w)?.data, url);
+      await widget('picker').hover();
+      await click('Edit names');
+      await label('Names').fill('Bass clarinets and contrabassoons');
+      await click('Save list');
+      await click('Pick a name');
+      await label('Announcement').fill(
+        'Take a deep breath and play the first four measures with a steady pulse. Listen for matching articulation and release together.',
+      );
+      await click('Custom');
+      await label('Minutes').fill('0');
+      await label('Seconds').fill('7');
+      await click('Apply');
+      assert.equal(await p.locator('.time').innerText(), '00:07');
+      await p.locator('.time').click();
+      await label('Minutes').fill('131');
+      await label('Seconds').fill('3');
+      await click('Apply');
+      assert.equal(await p.locator('.time').innerText(), '02:11:03');
+      await menu();
+      await click('Arrange');
+      await ready();
+      await verifySurface(p, 'long content');
+      await shot('long-content');
+      await click('Metronome');
+      await tempo(7, '7/4');
+      assert.equal(await label('Beats per minute').inputValue(), '30');
+      await tempo(224, '7/4');
+      await verifySurface(p, 'seven beats');
+      await shot('seven');
+      await p.setViewportSize({ width: 360, height: 640 });
+      await p.waitForTimeout(240);
+      await verifySurface(p, 'small content');
+      await widget('picker').scrollIntoViewIfNeeded();
+      await shot('long-name');
+    },
+    'under',
+  );
+} finally {
+  await browser.close();
+  await host.close();
+}
