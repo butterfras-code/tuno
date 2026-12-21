@@ -108,3 +108,18 @@
     transform: rotate(60deg);
   }
 }
+
+:is(.celebration, .ts-yard, .pet) .pitch-dog > img,
+:is(.celebration, .ts-yard, .pet) .pitch-dog .grin,
+:is(.celebration, .ts-yard, .pet) .pitch-dog[data-pose='sleep'] > svg {
+  display: none;
+}
+:is(.celebration, .ts-yard, .pet) .pitch-dog[data-pose='happy'] .grin {
+  display: inline;
+}
+:is(.celebration, .ts-yard, .pet) .pitch-dog[data-pose='sleep'] > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
