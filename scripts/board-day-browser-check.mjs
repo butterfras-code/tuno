@@ -458,6 +458,67 @@ try {
     assert(!(await label('Announcement').inputValue()).startsWith('From home'));
   });
   await scenario(
+    'shapes',
+    async () => {
+      await click('Whiteboard');
+      const white = widget('whiteboard');
+      await white.hover();
+      const canvas = white.locator('canvas').first();
+      const box = await canvas.boundingBox();
+      await click('Staff');
+      await click('Shapes and highlighter');
+      await click('Rectangle');
+      await click('Red pen');
+      const stroke = async (x, y, endX, endY) => {
+        await p.mouse.move(box.x + x * box.width, box.y + y * box.height);
+        await p.mouse.down();
+        await p.mouse.move(box.x + endX * box.width, box.y + endY * box.height, { steps: 12 });
+        await p.mouse.up();
+      };
+      await stroke(0.08, 0.17, 0.33, 0.6);
+      await button('Ellipse').tap();
+      await click('Blue pen');
+      await stroke(0.65, 0.62, 0.42, 0.2);
+      await click('Arrow');
+      await stroke(0.91, 0.15, 0.66, 0.4);
+      await click('Highlighter');
+      await click('Yellow highlighter');
+      await stroke(0.12, 0.45, 0.87, 0.45);
+      const opacity = () =>
+        canvas.evaluate((c) => c.getContext('2d').getImageData(c.width / 5, c.height * 0.45, 1, 1).data[3]);
+      assert(Math.abs((await opacity()) - 107) <= 1);
+      await click('Undo');
+      assert.equal(await opacity(), 0);
+      await click('Redo');
+      assert(Math.abs((await opacity()) - 107) <= 1);
+      await shot('shapes');
+      await click('Pen');
+      await click('Black pen');
+      await label('Stroke width').selectOption('1');
+      await stroke(0.7, 0.65, 0.9, 0.65);
+      await click('Close drawing tools');
+      await shot('fine');
+      const file = await download();
+      const strokes = JSON.parse(file.buffer).items[0].data.strokes;
+      assert.deepEqual(
+        strokes.map((s) => s.mark),
+        ['rectangle', 'ellipse', 'arrow', 'highlight', undefined],
+      );
+      assert.equal(strokes.at(-1).width, 1);
+      assert(strokes.slice(0, 3).every((s) => s.points.length === 4));
+      await load(file);
+      assert(Math.abs((await opacity()) - 107) <= 1);
+      await p.setViewportSize({ width: 360, height: 720 });
+      await white.hover();
+      await click('Shapes and highlighter');
+      await shot('compact-tools');
+      await p.keyboard.press('Escape');
+      assert.equal(await button('Shapes and highlighter').getAttribute('aria-expanded'), 'false');
+    },
+    'sunny',
+    1.5,
+  );
+  await scenario(
     'drawing',
     async () => {
       await click('Choose a starter');

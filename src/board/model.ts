@@ -10,7 +10,9 @@ import {
 import { buddies, type Buddy } from '../shared/theme/buddy.ts';
 
 export const inks = ['#183530', '#b43146', '#1267bd', '#7b439c', '#d37609'];
-export type Stroke = { ink: number; width: number; points: number[] };
+export const penWidths = [1, 2, 3, 5, 10, 18];
+export const marks = ['rectangle', 'ellipse', 'arrow', 'highlight'] as const;
+export type Stroke = { ink: number; width: number; points: number[]; mark?: (typeof marks)[number] };
 export type Content =
   | { kind: 'timer'; duration: number; elapsed: number; since: number; up: boolean; bell: boolean }
   | {
@@ -121,7 +123,7 @@ export const tools: { [K in Kind]: Tool<K> } = {
     height: 0.5,
     minW: 290,
     minH: 218,
-    initial: () => ({ kind: 'whiteboard', staff: false, strokes: [], width: 5, ink: 0 }),
+    initial: () => ({ kind: 'whiteboard', staff: false, strokes: [], width: 2, ink: 0 }),
   },
   picker: {
     ratio: 1.28,
@@ -274,7 +276,7 @@ function valid(d: Content) {
     case 'whiteboard': {
       let count = 0;
       const pen = (p: { ink: number; width: number }) =>
-        integer(p.ink, -1, inks.length - 1) && [3, 5, 10, 18].includes(p.width);
+        integer(p.ink, -1, inks.length - 1) && penWidths.includes(p.width);
       return (
         (d.aspect === undefined || range(d.aspect, 0.005, 200)) &&
         (d.spacing === undefined || [0.3, 0.48, 0.7].includes(d.spacing)) &&
@@ -284,9 +286,11 @@ function valid(d: Content) {
         d.strokes.length <= maxStrokes &&
         d.strokes.every(
           (s) =>
-            shape(s, 'ink width points') &&
+            shape(s, s?.mark === undefined ? 'ink width points' : 'ink width points mark') &&
             pen(s) &&
             Array.isArray(s.points) &&
+            (s.mark === undefined ||
+              (marks.includes(s.mark) && s.ink >= 0 && (s.mark === 'highlight' || s.points.length === 4))) &&
             s.points.length >= 2 &&
             s.points.length % 2 === 0 &&
             (count += s.points.length / 2) <= maxPoints &&

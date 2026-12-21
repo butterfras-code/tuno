@@ -1,26 +1,56 @@
 import { extents, project } from './paper.ts';
-import { clamp, inks, maxStrokes, maxPoints, type Stroke, type Of } from './model.ts';
-import { btn, confirmAction, el, notice, row, sym, type View } from './ui.ts';
+import { clamp, inks, marks, penWidths, maxStrokes, maxPoints, type Stroke, type Of } from './model.ts';
+import { btn, confirmAction, el, icon, notice, row, sym, type View } from './ui.ts';
 
 export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispose }: View) {
   const paper = el('div', 'paper'),
     canvas = el('canvas');
   canvas.ariaLabel = 'Drawing surface';
   paper.append(canvas);
-  const ctx = canvas.getContext('2d')!;
+  const ink = canvas.getContext('2d')!;
+  // While dragging, redraw only the temporary shape. A marker's opacity
+  // applies to the complete gesture, even where its path crosses itself.
+  let preview: CanvasRenderingContext2D | undefined;
+  let mark: Stroke['mark'];
+  const highlights = ['#ffd000', '#ff546b', '#36b5ff', '#b267ff', '#ff9126'];
   const redo: Stroke[] = [];
   let active: Stroke | undefined,
     pointer = -1,
     points = d.strokes.reduce((n, s) => n + s.points.length / 2, 0);
   let bounds = extents([]),
     frame = project(bounds, 1, 1, 1);
-  function draw(s: Stroke, from = 0) {
+  function draw(s: Stroke, from = 0, ctx = ink) {
     const { w, h } = frame;
     ctx.globalCompositeOperation = s.ink === -1 ? 'destination-out' : 'source-over';
-    ctx.lineWidth = (s.ink === -1 ? Math.max(24, s.width * 3) : s.width) * Math.min(w / 560, h / 230);
-    ctx.strokeStyle = inks[s.ink] ?? '#000';
+    const scale = Math.min(w / 560, h / 230);
+    const marker = s.mark === 'highlight';
+    ctx.globalAlpha = marker && ctx === ink ? 0.42 : 1;
+    ctx.lineWidth = (s.ink === -1 ? Math.max(24, s.width * 3) : marker ? 12 + s.width * 3 : s.width) * scale;
+    ctx.strokeStyle = (marker ? highlights : inks)[s.ink] ?? '#000';
     ctx.lineJoin = ctx.lineCap = 'round';
     ctx.beginPath();
+    if (s.mark && !marker) {
+      if (ctx === preview) ctx.clearRect(0, 0, paper.clientWidth, paper.clientHeight);
+      const x = frame.x + (s.points[0]! * w) / 10000,
+        y = frame.y + (s.points[1]! * h) / 10000,
+        dx = ((s.points[2]! - s.points[0]!) * w) / 10000,
+        dy = ((s.points[3]! - s.points[1]!) * h) / 10000;
+      if (s.mark === 'rectangle') ctx.rect(x, y, dx, dy);
+      else if (s.mark === 'ellipse') {
+        ctx.ellipse(x + dx / 2, y + dy / 2, Math.abs(dx / 2), Math.abs(dy / 2), 0, 0, 2 * Math.PI);
+      } else {
+        const angle = Math.atan2(dy, dx);
+        const head = Math.min(Math.hypot(dx, dy) * 0.45, Math.max(15 * scale, ctx.lineWidth * 3));
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + dx, y + dy);
+        for (const side of [-0.5, 0.5]) {
+          ctx.moveTo(x + dx, y + dy);
+          ctx.lineTo(x + dx - head * Math.cos(angle + side), y + dy - head * Math.sin(angle + side));
+        }
+      }
+      ctx.stroke();
+      return;
+    }
     for (let i = from; i < s.points.length; i += 2) {
       const x = frame.x + (s.points[i]! * w) / 10000,
         y = frame.y + (s.points[i + 1]! * h) / 10000;
@@ -61,8 +91,18 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     );
     canvas.width = Math.max(1, Math.round(w * ratio));
     canvas.height = Math.max(1, Math.round(h * ratio));
-    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    ink.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     for (const s of d.strokes) draw(s);
+    if (preview && active) {
+      resizePreview();
+      draw(active, 0, preview);
+    }
+  }
+  function resizePreview() {
+    if (!preview) return;
+    preview.canvas.width = canvas.width;
+    preview.canvas.height = canvas.height;
+    preview.setTransform(ink.getTransform());
   }
   const back = sym('Undo', 'undo', () => {
     const s = d.strokes.pop();
@@ -84,25 +124,28 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
   });
   const erase = sym('Eraser', 'erase', () => {
     setPan(false);
+    mark = undefined;
     d.ink = d.ink === -1 ? 0 : -1;
     sync();
   });
-  const colors = inks.map((c, i) => {
-    const b = btn(['Black', 'Red', 'Blue', 'Purple', 'Orange'][i]!, () => {
+  const colors = inks.map((_, i) => {
+    const b = btn('', () => {
       setPan(false);
       d.ink = i;
       sync();
     });
     b.className = 'ink';
-    b.style.setProperty('--ink', c);
-    b.ariaLabel = b.textContent + ' pen';
     return b;
   });
-  const width = btn('', () => {
-    d.width = ({ 3: 5, 5: 10, 10: 18, 18: 3 } as Record<number, number>)[d.width]!;
+  const width = el('select', 'quick thickness');
+  width.ariaLabel = 'Stroke width';
+  width.dataset.hint = 'Stroke width';
+  for (const size of penWidths) width.add(new Option(String(size), String(size)));
+  width.value = String(d.width);
+  width.onchange = () => {
+    d.width = Number(width.value);
     sync();
-  });
-  width.className = 'thickness';
+  };
   const staff = btn('Staff', () => {
     d.staff = !d.staff;
     sync();
@@ -172,8 +215,36 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     view.focus();
   }
   bar.append(minus, fit, plus, pan, spacing, stylus, sym('Close drawing view', 'close', closeView));
-  paper.append(view, bar);
+  const tools = sym('Shapes and highlighter', 'shapes', () => {
+    setPan(false);
+    palette.hidden = false;
+    tools.ariaExpanded = 'true';
+    choices.find((b) => b.ariaPressed === 'true')?.focus();
+  });
+  tools.classList.add('paper-tools');
+  tools.ariaExpanded = 'false';
+  const labels = { rectangle: 'Rectangle', ellipse: 'Ellipse', arrow: 'Arrow', highlight: 'Highlighter' };
+  const choices = ([undefined, ...marks] as const).map((kind) =>
+    sym(kind ? labels[kind] : 'Pen', kind ?? 'whiteboard', () => {
+      mark = kind;
+      if (d.ink === -1) d.ink = 0;
+      sync();
+    }),
+  );
+  function closePalette() {
+    palette.hidden = true;
+    tools.ariaExpanded = 'false';
+    tools.focus();
+  }
+  const palette = row(...choices, sym('Close drawing tools', 'close', closePalette));
+  palette.classList.add('paper-nav');
+  palette.hidden = true;
+  paper.append(view, tools, bar, palette);
   paper.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !palette.hidden) {
+      e.stopPropagation();
+      closePalette();
+    }
     if (e.key === 'Escape' && !bar.hidden) {
       e.stopPropagation();
       closeView();
@@ -192,16 +263,26 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     plus.disabled = zoom === 6;
     fit.textContent = zoom === 1 ? 'Fit' : 'Fit · ' + Math.round(zoom * 100) + '%';
     pan.ariaDescription = zoom === 1 ? 'Zoom in to pan' : 'Drag the drawing or use arrow keys';
-    view.dataset.hint = stylus.ariaPressed === 'true' ? 'Drawing view · Pen only' : 'Zoom, pan and staff size';
+    view.dataset.hint =
+      stylus.ariaPressed === 'true' ? 'Drawing view · Pen only' : 'Zoom, pan and staff size';
     spacing.textContent = 'Staff · ' + (d.spacing === 0.7 ? 'L' : d.spacing === 0.3 ? 'S' : 'M');
     spacing.dataset.hint =
       d.strokes.length || redo.length ? 'Spacing locked to notation · use zoom' : 'Change staff spacing';
     paper.classList.toggle('staff', d.staff);
     staff.ariaPressed = String(d.staff);
-    colors.forEach((b, i) => (b.ariaPressed = String(i === d.ink)));
+    const marker = mark === 'highlight';
+    colors.forEach((b, i) => {
+      b.ariaPressed = String(i === d.ink);
+      b.style.setProperty('--ink', (marker ? highlights : inks)[i]!);
+      const color = marker && i === 0 ? 'Yellow' : ['Black', 'Red', 'Blue', 'Purple', 'Orange'][i];
+      b.ariaLabel = color + (marker ? ' highlighter' : ' pen');
+    });
+    choices.forEach((b, i) => (b.ariaPressed = String(d.ink !== -1 && marks[i - 1] === mark)));
+    tools.replaceChildren(icon(mark ?? 'shapes'));
+    tools.toggleAttribute('data-active', !!mark);
+    tools.dataset.hint = mark ? labels[mark] + ' · change drawing tool' : 'Shapes and highlighter';
     erase.ariaPressed = String(d.ink === -1);
-    width.ariaLabel = 'Stroke width ' + d.width + ' · change width';
-    width.style.setProperty('--size', d.width + 'px');
+    width.style.setProperty('--size', Math.min(8, d.width) + 'px');
     clear.disabled = back.disabled = !d.strokes.length;
     forward.disabled = !redo.length;
     if (save) changed();
@@ -212,19 +293,30 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
       p = active.points,
       from = Math.max(0, p.length - 2);
     const samples = e.getCoalescedEvents?.();
-    for (const pt of samples?.length ? samples : [e]) {
+    const shape = active.mark && active.mark !== 'highlight';
+    if (shape && p.length) {
+      p.length = 2;
+      points--;
+    }
+    for (const pt of !shape && samples?.length ? samples : [e]) {
       if (points >= maxPoints) break;
       p.push(
         Math.round(
-          ((clamp((pt.clientX - box.left) / box.width, 0, 1) * paper.clientWidth - frame.x) / frame.w) * 10000,
+          ((clamp((pt.clientX - box.left) / box.width, 0, 1) * paper.clientWidth - frame.x) / frame.w) *
+            10000,
         ),
         Math.round(
-          ((clamp((pt.clientY - box.top) / box.height, 0, 1) * paper.clientHeight - frame.y) / frame.h) * 10000,
+          ((clamp((pt.clientY - box.top) / box.height, 0, 1) * paper.clientHeight - frame.y) / frame.h) *
+            10000,
         ),
       );
       points++;
     }
-    draw(active, from);
+    if (shape && p.length === 2) {
+      p.push(p[0]!, p[1]!);
+      points++;
+    }
+    draw(active, from, preview);
   }
   canvas.onpointerdown = (e) => {
     if (active || drag || e.button !== 0 || !e.isPrimary) return;
@@ -234,11 +326,12 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
       return;
     }
     if (e.pointerType === 'touch' && stylus.ariaPressed === 'true') {
+      if (!palette.hidden) closePalette();
       bar.hidden = false;
       view.ariaExpanded = 'true';
       return;
     }
-    if (points >= maxPoints || d.strokes.length >= maxStrokes) {
+    if (points + (mark && mark !== 'highlight' ? 2 : 1) > maxPoints || d.strokes.length >= maxStrokes) {
       notice('This drawing is full. Undo a stroke or start another whiteboard.');
       return;
     }
@@ -248,9 +341,20 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
       paint();
     }
     canvas.setPointerCapture((pointer = e.pointerId));
-    redo.length = 0;
     active = { ink: d.ink, width: d.width, points: [] };
-    d.strokes.push(active);
+    if (mark) {
+      active.mark = mark;
+      const layer = el('canvas');
+      layer.style.pointerEvents = 'none';
+      layer.ariaHidden = 'true';
+      if (mark === 'highlight') layer.style.opacity = '0.42';
+      canvas.after(layer);
+      preview = layer.getContext('2d')!;
+      resizePreview();
+    } else {
+      redo.length = 0;
+      d.strokes.push(active);
+    }
     add(e);
   };
   let panFrame = 0;
@@ -268,10 +372,27 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
         });
     } else add(e);
   };
+  canvas.onpointerup = (e) => {
+    if (active?.mark && active.mark !== 'highlight') add(e);
+  };
   canvas.onlostpointercapture = (e) => {
     if (e.pointerId === drag?.id) drag = undefined;
     if (e.pointerId === pointer) {
       if (active) {
+        if (preview) {
+          preview.canvas.remove();
+          preview = undefined;
+          const [x, y, endX, endY] = active.points;
+          if (active.mark !== 'highlight' && x === endX && y === endY) {
+            points -= 2;
+            active = undefined;
+            pointer = -1;
+            return;
+          }
+          redo.length = 0;
+          d.strokes.push(active);
+          draw(active);
+        }
         const last = extents([active]);
         bounds.extentX = Math.max(last.extentX, bounds.extentX);
         bounds.extentY = Math.max(last.extentY, bounds.extentY);

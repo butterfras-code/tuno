@@ -284,3 +284,23 @@ test('templates, duplicates and bundle imports give independent boards and pause
   assert.equal(imported(b, 'Band.board.json')[0]!.name, 'Band');
   assert.equal(uniqueName('Band', [{ id: '1', name: 'band' }]), 'Band (2)');
 });
+
+test('whiteboard files admit fine pen widths and validate marked strokes', () => {
+  const b = fresh();
+  b.items.push(place([], 'whiteboard', 1300, 600));
+  const data = b.items[0]!.data;
+  if (data.kind !== 'whiteboard') throw Error();
+  const stroke = { ink: 0, width: 1, points: [10, 20, 30, 40] };
+  data.strokes = [{ ...stroke, mark: 'arrow' }, { ...stroke, mark: 'highlight', points: [30, 40] }];
+  assert.deepEqual(validate(portable(b, false)), b);
+  for (const invalid of [
+    { mark: 'unknown' },
+    { mark: 'ellipse', points: [1, 2] },
+    { mark: 'rectangle', points: [1, 2, 3, 4, 5, 6] },
+    { mark: 'highlight', ink: -1 },
+    { width: 0 },
+  ]) {
+    Object.assign(data.strokes, { 0: { ...stroke, ...invalid } });
+    assert.throws(() => validate(b));
+  }
+});

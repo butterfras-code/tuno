@@ -358,7 +358,7 @@ button:disabled {
     .engaged,
     :has(:focus-visible, .widget-editor, .paper-nav:not([hidden]), .mix:not([hidden]))
   )
-  :is(.widget-head, .resize, .paper-view) {
+  :is(.widget-head, .resize, .paper-view, .paper-tools) {
   opacity: 0;
   pointer-events: none;
 }
@@ -691,30 +691,39 @@ button:disabled {
   min-height: 36px;
   font-size: 14px;
 }
-.ink,
-.thickness {
+.ink {
   border: none;
   background: none;
   display: grid;
   place-items: center;
   border-radius: 50%;
 }
-.widget .ink {
-  font-size: 0 !important;
+[data-kind='whiteboard'] .ink {
+  padding: 0;
+  aspect-ratio: 1;
+  position: relative;
+  cursor: pointer;
+  color: inherit;
 }
-.ink::before,
-.thickness::before {
+.ink::before {
   content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
   width: 24px;
   height: 24px;
   background: var(--ink);
   border-radius: 50%;
   border: 1px solid #ffffff8c;
 }
-.thickness::before {
-  background: currentColor;
-  width: var(--size);
-  height: var(--size);
+.quick.thickness {
+  padding: 0 2px 7px;
+  min-width: 40px;
+  background: linear-gradient(currentColor, currentColor) center bottom 4px / 55% var(--size) no-repeat;
+}
+.quick.thickness option {
+  background: var(--color-surface);
+  color: var(--color-ink);
 }
 .ink[aria-pressed='true'] {
   outline: 2px solid currentColor;
@@ -1034,6 +1043,9 @@ button:disabled {
       min-width: 60px;
       min-height: 60px;
       font-size: 22px;
+    }
+    .paper .paper-tools {
+      left: 72px;
     }
     .ink::before {
       width: 38px;
@@ -1489,6 +1501,7 @@ button:disabled {
 }
 
 .paper-view,
+.paper-tools,
 .paper-nav {
   position: absolute;
   left: 4px;
@@ -1514,7 +1527,14 @@ button:disabled {
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
-.paper:has(.paper-nav:not([hidden])) .paper-view {
+.paper-tools {
+  left: 48px;
+}
+.paper-tools[data-active] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.paper:has(.paper-nav:not([hidden])) :is(.paper-view, .paper-tools) {
   visibility: hidden;
 }
 .paper-nav .ui-control {
