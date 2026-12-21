@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
-import { chromium } from './test-browsers.mjs';
+import { chromium, firefox } from './test-browsers.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 const host = await hostBuild(),
-  browser = await chromium.launch();
+  engine = process.env.TUNO_BROWSER || 'chromium',
+  browser = await { chromium, firefox }[engine].launch();
 const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 }, hasTouch: true });
 const p = await ctx.newPage(),
-  out = process.env.BOARD_CAPTURE || 'dist/validation/resources';
+  out = process.env.BOARD_CAPTURE || 'dist/validation/resources-' + engine;
 const button = (name, root = p) => root.getByRole('button', { name, exact: true });
 const click = async (name, root) => button(name, root).click();
 const field = (name) => p.getByLabel(name, { exact: true }).last();
@@ -23,14 +24,16 @@ const errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
 p.setDefaultTimeout(6000);
 let requests = 0;
-await ctx.route('https://www.youtube-nocookie.com/**', (route) => {
+const provider = 'https://www.youtube-nocookie.com/**';
+const fixture = (route) => {
   requests++;
   return route.fulfill({
     contentType: 'text/html',
     headers: requests === 1 ? { 'X-Frame-Options': 'DENY' } : {},
     body: '<button>Play test clip</button><video muted></video><script>const c=document.createElement("canvas"),v=document.querySelector("video");v.srcObject=c.captureStream();setInterval(()=>c.getContext("2d").fillRect(0,0,100,100),50);document.querySelector("button").onclick=()=>v.play()</script>',
   });
-});
+};
+await ctx.route(provider, fixture);
 try {
   await goto('sunny');
   await click('Resources');
@@ -116,12 +119,14 @@ try {
   await field('HTTPS link').fill('https://youtu.be/abcdefghijk');
   await click('Save resources');
   assert.equal(requests, 0);
-  await Promise.all([p.waitForResponse((r) => r.url().includes('youtube-nocookie')), click('Load embed')]);
+  await Promise.all([p.waitForRequest((r) => r.url().includes('youtube-nocookie')), click('Load embed')]);
   await p.getByRole('link', { name: 'Open resource ↗' }).waitFor();
   await shot('blocked');
   await click('Unload');
   assert.equal(await p.locator('iframe').count(), 0);
   await p.waitForFunction(() => document.querySelector('#offline-status').textContent === 'Offline ready');
+  // Firefox's request interception can prevent navigation from the service worker cache.
+  await ctx.unroute(provider, fixture);
   await ctx.setOffline(true);
   await p.reload();
   await p.locator('.resource-offline').first().waitFor();
@@ -129,6 +134,8 @@ try {
   assert(await button('Load embed').isDisabled());
   await shot('offline');
   await ctx.setOffline(false);
+  await p.reload();
+  await ctx.route(provider, fixture);
   await button('Load embed').waitFor();
   await click('Load embed');
   await p.frameLocator('iframe').locator('video').waitFor({ state: 'attached' });
