@@ -1,5 +1,7 @@
 # tUno Classroom Lab
 
+The Original control still calls the [archived relay](original-relay.js) from before Phase 5. For the live Worker, see [Team Survival](../docs/doghouse.md). Use `node lab/team-size.ts` for the paired fairness study.
+
 A local Hot Dog Relay study for [#147](https://github.com/butterfras-code/tuno/issues/147). No student data or room connection. Phase 2 adds [playable competition formats](COMPETITION.md) and [matched classroom findings](PHASE2.md). Phase 1.6 adds [playable rehearsals and replay](REHEARSAL.md) under the current rules. See [calibration findings](EQUITY.md), [model reference](MODEL.md), [personal exercise](CALIBRATION.md) and [Phase 1 findings](FINDINGS.md).
 
 ## Phase 4 · Team Survival and the Doghouse
@@ -70,13 +72,13 @@ npm run build:community && node lab/exclusion.mjs
 npm run check && node lab/exclusion.mjs
 ```
 
-Browser checks launch an isolated ephemeral local server and write screenshots to lab/results/screens. The exclusion test scans both filenames and byte content including service workers and ZIP entries. The community archive only includes compiler inputs and explicit files. Lab checks are separate from the student suite. For the optional production client rehearsals, follow [Run locally](../classroom/README.md#run-locally) after the official build and run classroom/doghouse-browser-test.mjs, classroom/waiting-practice-browser-test.mjs and classroom/relay-groups.mjs against local Wrangler. No simulation uses Wrangler.
+Browser checks launch an isolated ephemeral local server and write screenshots to lab/results/screens. The exclusion test scans both filenames and byte content including service workers and ZIP entries. The community archive only includes compiler inputs and explicit files. Lab checks are separate from the student suite. For the optional production client rehearsals, follow [Run locally](../classroom/README.md#run-locally) after the official build and run classroom/hot-dog-browser-test.mjs, classroom/waiting-practice-browser-test.mjs and classroom/relay-groups.mjs against local Wrangler. No simulation uses Wrangler.
 
 ## Architecture and extension
 
 [Switching](switching.ts) captures the prior task at notification. [Observation](observation.ts) records minute checkpoints and classifies participation and incomplete transitions. [Experiments](experiments.ts) defines the paired matrix and deadline probes. [Reports](reports.ts) renders the same summaries in the dashboard and offline reader. The personal exercise has its own [trial measurements](trials.ts) and [browser controller](calibration.ts). Joined sessions use a separate [external input log](session.ts) and [local student adapter](student.ts).
 
 - [config.ts](config.ts) defines the versioned JSON input and validation. [random.ts](random.ts) derives named streams. [classroom.ts](classroom.ts) builds traits and written ranges. [music.ts](music.ts) supplies a response for a specific pitch.
-- [behavior.ts](behavior.ts) owns student activity, voluntary decisions, histories and the production device-local mastery game. [relay.ts](relay.ts) adapts the production Worker. [engine.ts](engine.ts) coordinates virtual clients, cues and scoring. [clock.ts](clock.ts) selects the earliest absolute deadline, scanning at most 100 seats. Ties resolve relay first, then seats in layout order, then behavior sampling. Events on the horizon count.
+- [behavior.ts](behavior.ts) owns student activity, voluntary decisions, histories and the production device-local mastery game. [relay.ts](relay.ts) adapts the archived Worker. [engine.ts](engine.ts) coordinates virtual clients, cues and scoring. [clock.ts](clock.ts) selects the earliest absolute deadline, scanning at most 100 seats. Ties resolve relay first, then seats in layout order, then behavior sampling. Events on the horizon count.
 - [metrics.ts](metrics.ts) summarizes event logs and exposure. [dashboard.ts](dashboard.ts) requests progress from the same engine as the CLI. [view.ts](view.ts) reads state without drawing random values. Frame pacing only determines how many deadlines to process. The headless model consumes only simulated timestamps and seeded draws.
 - Add another activity alongside Simulation with its own controller, reusing the classroom, event clock and musical model. Map activity events to the appropriate student counters and add domain-specific metrics separately. For another simultaneous format, reuse the [group controller](parallel.ts) and keep enrollment, admission, the musical clock and participation measurement separate. Keep the Original control on the actual Worker adapter.

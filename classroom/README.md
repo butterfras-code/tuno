@@ -87,7 +87,7 @@ node classroom/receipt-browser-test.mjs --layouts
 node classroom/round-readiness-browser-test.mjs
 node classroom/teacher-input-browser-test.mjs
 node classroom/suite-browser-test.mjs
-node classroom/hot-dog-projector-browser-test.mjs
+node classroom/hot-dog-browser-test.mjs --band
 node classroom/class-actions-test.mjs
 node classroom/refinement-test.mjs
 node classroom/entry-browser-test.mjs
@@ -101,7 +101,8 @@ node classroom/projector-lobby-browser-test.mjs
 node classroom/teacher-clarity-browser-test.mjs
 node classroom/teacher-back-browser-test.mjs
 node classroom/shared-shell-browser-test.mjs
-node classroom/doghouse-browser-test.mjs
+node classroom/survival-lifecycle-test.mjs
+node classroom/survival-bell-test.mjs
 node classroom/waiting-practice-browser-test.mjs
 node classroom/student-practice-browser-test.mjs
 ```
@@ -131,7 +132,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `entry-browser-test.mjs` | Static host without a classroom service, offline guidance, solo recovery and cached game | `dist/validation/class-entry/` |
 | `refinement-test.mjs` | Two-student flow, projector join, presence, private preparation, resubmission and finishing after class | `screenshots/class-refinements/` |
 | `hot-dog-browser-test.mjs` | Live Hot Dog relay, turn handoffs, projector, audio controls, pause and rematch | `dist/validation/class-hot-dog/` |
-| `hot-dog-projector-browser-test.mjs` | Nine independent students, exact projected notes, tempo, Doghouse practice/reentry, championship, podium and projector geometry | `dist/validation/hot-dog-projector/` |
+| `hot-dog-browser-test.mjs --band` | 50 seats, public standings, private practice, projector reconnect and pause | `dist/validation/class-hot-dog/` |
 | `rhythm-craft-browser-test.mjs` | Live and independent Rhythm Craft launches, assigned entry, scores and viewport profiles | `dist/validation/rhythm-craft-classroom/` |
 | `teacher-ux-browser-test.mjs` | Teaching intent, local/projector demos, permissions, pause, 24 seats and layouts | `screenshots/teacher-ux-<engine>/` |
 | `projector-lobby-browser-test.mjs` | Projector Appearance, room continuity, code clearance and all themes across 12 profiles | `dist/validation/projector-lobby-<engine>/` |
@@ -142,13 +143,13 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `leave-browser-test.mjs` | Student exit, shared tabs, fresh rejoin, relay handoff and Uno234 Submit focus in Holiday Max | `dist/validation/class-leave/` |
 | `student-practice-browser-test.mjs` | Student welcome, theme and buddy continuity, label toggle, pacing, teacher handoff, reconnect and independent completion after closure | `dist/validation/student-practice/` |
 | `waiting-practice-browser-test.mjs` | Lobby range selection, private relay practice, network isolation, on-deck handoff and final three | `dist/validation/waiting-practice/` |
-| `doghouse-browser-test.mjs` | Eliminated students' local practice, reentry queue, reconnect and championship closure | `dist/validation/doghouse/` |
+| `survival-lifecycle-test.mjs` and `survival-bell-test.mjs` | Reconnection, duplicate answers, recoveries, departures and hard stop | Terminal |
 
 The lobby greets the student with the room nickname. The existing room bar keeps it visible during activities. The lobby and independent practice open the shared Appearance picker. Theme and buddy choices stay on the device. A teacher launch still replaces the warm-up while the picker is open.
 
 Private note practice starts with **Note labels** on. Toggling the labels keeps the current prompt. Warm-up and Normal practice move on after a miss, so “That was …” describes the previous note. Correct Only and relay practice keep the same prompt and say “Try … again.” Auto Every offers a retry until the beat advances, then identifies the previous note. Challenge and live class scoring keep their existing rules. See the [student practice review sheet](../docs/evidence/student-practice/README.md).
 
-For isolated Doghouse layout and staff checks, run `node classroom/doghouse-layout-browser-test.mjs` (also supports `TUNO_BROWSER=firefox`) and `node classroom/doghouse-staff-browser-test.mjs`. They use the built notes CSS without a running Worker. Artifacts go to `dist/validation/doghouse-layout-<engine>/` and `dist/validation/doghouse/`. See [the Doghouse guide](../docs/doghouse.md) for the relay practice and reentry contract.
+For live layout, recovery and sleep checks run `node classroom/hot-dog-browser-test.mjs --devices`. For the five-clef reference charts run `node classroom/doghouse-staff-browser-test.mjs` after building. See [the Doghouse guide](../docs/doghouse.md).
 
 For another local port, start Wrangler with `npm --prefix classroom run dev -- --port 8788`, then prefix each rehearsal command with `CLASSROOM_URL=http://localhost:8788`. Keep participant pages on that origin too. The revision-checked `submission-smoke.mjs` command below is for deployed builds; the local dev command does not set `CLASSROOM_REVISION`.
 
@@ -169,7 +170,7 @@ For another local port, start Wrangler with `npm --prefix classroom run dev -- -
 - `src/apps/rhythm-walk/classroom*.ts`: rhythm classroom entry, teacher controls and score presentation.
 - `src/apps/rhythm-craft/entry.ts` and `sharing.ts`: Rhythm Craft entry/configuration and validated share/class payloads.
 - `src/shared/classroom/projector-demo.ts` and `teacher-roster.ts`: projector demo validation and teacher-only response/readiness summaries.
-- `src/apps/tunotes/ui/doghouse.ts` and `engine/doghouse.ts`: local eliminated-player practice; `classroom/hot-dog.js` owns competitive relay and reentry state.
+- `src/apps/tunotes/ui/doghouse.ts` and `engine/doghouse.ts`: practice preferences and local waiting practice. `classroom/hot-dog.js` owns competitive relay and reentry state.
 - `classroom/worker.js`: room protocol, role authorization, durable storage, alarms and live relay. `classroom/wrangler.jsonc`: local bindings, migrations and deployed environments.
 
 ## Cloudflare setup for the maintainer
@@ -205,26 +206,8 @@ Separate Wrangler checks recovered the roster, accepted answer and projected sna
 
 ### Class Hot Dog
 
-On the teacher’s Hot Dog setup, choose **Whole-class relay**, the pace, and either **Keep each student’s range** or **Use the range selected here**. The shared range uses the first player’s selected notes. Select **Open class relay**, then **Start round**. Students confirm readiness on their own devices. **Start relay** enrolls the connected, ready students in readiness order and requires at least two. Late arrivals watch until the next round.
-
-The active student has four visible beats to name a written note using touch or the keyboard. Hold Up for a sharp or Down for a flat. The on-deck student sees the same four beats while the active student answers. An early pass ends that count-in, and the new player gets a full answer window. The projector shows the active player, the next player and the surviving roster. For sound from the teacher’s device, select **Live class** and **Play click on this device**. The teacher and projector have separate mute controls. The projector click is on by default. If the browser requires a gesture, select **Tap to enable sound**. **Mute projector click** keeps it quiet for that room in the same tab. A wrong answer or timeout ends that player’s run. A device that misses its cue is marked unavailable. The teacher can skip a player, pause with **Eyes up**, end the round, or start a rematch.
-
-The room persists the turn and its deadline. Students acknowledge the cue before timeouts count. A late cue is issued again, and a turn ID prevents delayed answers from scoring twice. The same Durable Object alarm services the next turn deadline and the eight-hour room expiration. Run the rehearsal against local Wrangler with `node classroom/hot-dog-browser-test.mjs`. The deployment workflow also exercises a muted handoff and projector update with `--smoke`.
+Pick **Whole-class relay**, leave **Keep each student’s range** selected and choose **Open class relay**. Confirm, wait for ready players and choose **Start relay**. The teacher can allow zero to three returns, with three as the default. Students keep their own buddies. On the projector, enable sound once if prompted. Leave the teacher click off when the projector is audible. See [Team Survival rules, local band and architecture](../docs/doghouse.md).
 
 ### Teacher Mode review
 
 The teacher UX check uses separate teacher, student and projector sessions plus 22 additional socket seats (24 students total, including three disconnected). It checks local demo continuity, projector snapshot authorization and privacy, pause/resume, native Uno234 controls across application routes, retained preparation settings, and unsupported activities across all 12 viewport profiles. Screenshots and the JSON report go to `screenshots/teacher-ux-<engine>/`. The four primary profiles are captured for every reviewed state. Fold8 sizes remain provisional; physical devices and classroom viewing distance require separate observation.
-
-### Hot Dog projector scoreboard
-
-Whole-class Hot Dog uses the existing projector role and room link. It now shows
-exactly the active student's musical prompt, plus the active and next players,
-a synchronized four-beat visual countdown, tempo/round progression and competitor
-counts. Doghouse-enabled games show only aggregate practice counts and reentry
-availability. Final-three and reentry celebrations stay outside the note area;
-final results use the relay's existing first/second/third placements.
-
-The projector remains passive. It does not acknowledge prompts, submit answers,
-pause a turn or send practice responses. See the [implementation and validation
-evidence](../docs/evidence/hot-dog-projector/README.md), including the nine-client
-rehearsal and 4:3 projector screenshots.
