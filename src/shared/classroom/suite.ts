@@ -864,6 +864,7 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
         document.querySelector('#app, main')?.replaceChildren();
         notice.hidden = false;
         notice.replaceChildren(el('span', '', 'Room ended or expired.'), ' ', link(`Return to ${brandNames.tuno}`, '/'));
+        if (role === 'teacher') notice.append(' ', link(brandNames.board, '/board/'));
       }
       return;
     }

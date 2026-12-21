@@ -185,3 +185,4 @@ html body .shell-bar .brand .tagline { display:none }
 @media (prefers-reduced-motion:reduce) {
   html body .shell-bar :is(a,button,summary),.suite-footer .information-navigation { transition:none }
 }
+html body .shell-bar .area-navigation .shell-area[href="/board/"] { padding-inline:12px }

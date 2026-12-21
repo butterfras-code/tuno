@@ -19,7 +19,7 @@ const areaArt: Record<'tuno' | 'tunotes' | 'rhythm' | 'arcade', ThemedAssetVaria
   rhythm: { default: rhythmClassic, wonderland: rhythmWonderlandArtwork },
 };
 
-export function createAreaNavigation() {
+export function createAreaNavigation(includeBoard = true) {
   const game = new URLSearchParams(location.search).has('game');
   const current = game ? '/arcade/' : focusForPath(location.pathname) ? '/tune/' : location.pathname;
   const navigation = el('nav', 'area-navigation');
@@ -40,6 +40,12 @@ export function createAreaNavigation() {
     images.push({ image: graphic, variants });
     link.append(graphic, el('span', '', area.name));
     navigation.append(link);
+  }
+  if (includeBoard) {
+    const board = el('a', 'shell-area', brandNames.board);
+    board.href = '/board/';
+    if (current === '/board/') board.ariaCurrent = 'page';
+    navigation.append(board);
   }
   const unsubscribe = subscribeTheme((theme: ThemeId) => {
     for (const item of images) item.image.src = pickAsset(item.variants, theme);

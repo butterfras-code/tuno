@@ -69,7 +69,7 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
 
 const landing = await readFile(new URL('hosted/index.html', dist), 'utf8');
 assert.ok(landing.includes(`name="tuno-source" content="${source}"`));
-for (const path of ['launcher.js', ...Object.values(manifestRelease.apps).map(app => app.hostedDirectory + '/app.js')]) {
+for (const path of ['launcher.js', 'board/app.js', ...Object.values(manifestRelease.apps).map(app => app.hostedDirectory + '/app.js')]) {
   const bundle = await readFile(new URL('hosted/' + path, dist), 'utf8');
   assert.ok(bundle.includes(browserBanner.js), `Missing QR dependency notices in ${path}`);
 }

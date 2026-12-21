@@ -1,0 +1,140 @@
+import { clamp, inks, maxStrokes, maxPoints, type Stroke, type Of } from './model.ts';
+import { btn, confirmAction, el, notice, row, sym, type View } from './ui.ts';
+
+export function whiteboard(d: Of<'whiteboard'>, { body, changed, dispose }: View) {
+  const paper = el('div', 'paper'),
+    canvas = el('canvas');
+  canvas.ariaLabel = 'Drawing surface';
+  paper.append(canvas);
+  const ctx = canvas.getContext('2d')!;
+  const redo: Stroke[] = [];
+  let active: Stroke | undefined,
+    pointer = -1,
+    points = d.strokes.reduce((n, s) => n + s.points.length / 2, 0);
+  function draw(s: Stroke, from = 0) {
+    const { width: w, height: h } = canvas;
+    ctx.globalCompositeOperation = s.ink === -1 ? 'destination-out' : 'source-over';
+    ctx.lineWidth = (s.ink === -1 ? Math.max(24, s.width * 3) : s.width) * Math.min(w / 560, h / 230);
+    ctx.strokeStyle = inks[s.ink] ?? '#000';
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = from; i < s.points.length; i += 2) {
+      const x = (s.points[i]! * w) / 10000,
+        y = (s.points[i + 1]! * h) / 10000;
+      if (i === from) {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 0.01, y);
+      } else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  function paint() {
+    const w = paper.clientWidth,
+      h = paper.clientHeight;
+    const ratio = Math.min(devicePixelRatio, Math.sqrt(4000000 / Math.max(1, w * h)));
+    canvas.width = w * ratio;
+    canvas.height = h * ratio;
+    for (const s of d.strokes) draw(s);
+  }
+  const back = sym('Undo', 'undo', () => {
+    const s = d.strokes.pop();
+    if (s) {
+      redo.push(s);
+      points -= s.points.length / 2;
+      paint();
+      sync();
+    }
+  });
+  const forward = sym('Redo', 'redo', () => {
+    const s = redo.pop();
+    if (s) {
+      d.strokes.push(s);
+      points += s.points.length / 2;
+      paint();
+      sync();
+    }
+  });
+  const erase = sym('Eraser', 'erase', () => {
+    d.ink = d.ink === -1 ? 0 : -1;
+    sync();
+  });
+  const colors = inks.map((c, i) => {
+    const b = btn(['Black', 'Red', 'Blue', 'Purple', 'Orange'][i]!, () => {
+      d.ink = i;
+      sync();
+    });
+    b.className = 'ink';
+    b.style.setProperty('--ink', c);
+    b.title = b.textContent!;
+    return b;
+  });
+  const width = btn('', () => {
+    d.width = ({ 3: 5, 5: 10, 10: 18, 18: 3 } as Record<number, number>)[d.width]!;
+    sync();
+  });
+  width.className = 'thickness';
+  const staff = btn('Staff', () => {
+    d.staff = !d.staff;
+    sync();
+  });
+  const clear = sym('Clear drawing', 'clear', () =>
+    confirmAction('Clear drawing?', 'Remove every stroke on this whiteboard.', 'Clear', () => {
+      d.strokes = [];
+      redo.length = points = 0;
+      paint();
+      sync();
+    }),
+  );
+  body.append(row(...colors, width, erase, back, forward, staff, clear), paper);
+  function sync(save = true) {
+    paper.classList.toggle('staff', d.staff);
+    staff.ariaPressed = String(d.staff);
+    colors.forEach((b, i) => (b.ariaPressed = String(i === d.ink)));
+    erase.ariaPressed = String(d.ink === -1);
+    width.title = width.ariaLabel = 'Stroke width ' + d.width + ' · change width';
+    width.style.setProperty('--size', d.width + 'px');
+    clear.disabled = back.disabled = !d.strokes.length;
+    forward.disabled = !redo.length;
+    if (save) changed();
+  }
+  function add(e: PointerEvent) {
+    if (pointer !== e.pointerId || !active) return;
+    const box = canvas.getBoundingClientRect(),
+      p = active.points,
+      from = Math.max(0, p.length - 2);
+    const samples = e.getCoalescedEvents?.();
+    for (const pt of samples?.length ? samples : [e]) {
+      if (points >= maxPoints) break;
+      p.push(
+        Math.round(clamp((pt.clientX - box.left) / box.width, 0, 1) * 10000),
+        Math.round(clamp((pt.clientY - box.top) / box.height, 0, 1) * 10000),
+      );
+      points++;
+    }
+    draw(active, from);
+  }
+  canvas.onpointerdown = (e) => {
+    if (active || e.button !== 0) return;
+    if (points >= maxPoints || d.strokes.length >= maxStrokes) {
+      notice('This drawing is full. Undo a stroke or start another whiteboard.');
+      return;
+    }
+    canvas.setPointerCapture((pointer = e.pointerId));
+    redo.length = 0;
+    active = { ink: d.ink, width: d.width, points: [] };
+    d.strokes.push(active);
+    add(e);
+  };
+  canvas.onpointermove = add;
+  canvas.onlostpointercapture = (e) => {
+    if (e.pointerId === pointer) {
+      active = undefined;
+      pointer = -1;
+      sync();
+    }
+  };
+  const observer = new ResizeObserver(paint);
+  observer.observe(paper);
+  dispose(() => observer.disconnect());
+  sync(false);
+}
