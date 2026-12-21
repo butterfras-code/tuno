@@ -1,5 +1,5 @@
 import { arrange } from './geometry.ts';
-import { fresh, nextClass, portable, tools, validate, type Board, type Kind } from './model.ts';
+import { fresh, nextClass, portable, tools, restoreBoard, type Board, type Kind } from './model.ts';
 
 export type Entry = { id: string; name: string };
 export type Library = { entries: Entry[]; visible: Kind[]; revision: string };
@@ -90,7 +90,7 @@ export const backupLimit = 64 * 1024 * 1024;
 export function imported(raw: unknown, filename: string): Named[] {
   const input = raw as { format: string; version: number; boards: Named[] };
   const parse = (value: unknown) => {
-    const board = validate(value);
+    const board = restoreBoard(value);
     for (const { data } of board.items) if (data.kind === 'timer') data.since = 0;
     return board;
   };

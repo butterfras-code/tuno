@@ -1,3 +1,4 @@
+import { preparingLesson } from './shared/classroom/lesson-editor.ts';
 import { activeRoom } from './shared/classroom/connection.ts';
 import { startWithClass, setClassActivity } from './shared/classroom/suite.ts';
 import './styles.css';
@@ -22,7 +23,7 @@ try { keepPreferences(store, window.localStorage, link.kind !== 'loaded' && !ass
 if (link.kind === 'loaded') applyTools(store,link.value);
 if (assigned) applyTools(store,assigned);
 connectToolRoutes(store);
-if (room?.role === 'teacher') {
+if (room?.role === 'teacher' || preparingLesson) {
   let focus: string | undefined;
   store.subscribe(state => {
     if (focus === state.focus) return;

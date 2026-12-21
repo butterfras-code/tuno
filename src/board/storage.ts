@@ -1,5 +1,5 @@
 import { entry, checkLibrary, initialLibrary, type Library } from './library.ts';
-import { fresh, validate, type Board } from './model.ts';
+import { fresh, restoreBoard, type Board } from './model.ts';
 
 type Saved = { board: Board; time: number };
 type Writes = Map<string, Board>;
@@ -18,7 +18,7 @@ export type Storage = {
 const record = (board: Board): Saved => ({ board, time: Date.now() });
 function checked(saved: Saved) {
   if (!saved || !Number.isFinite(saved.time)) throw Error('Missing board');
-  validate(saved.board);
+  restoreBoard(saved.board);
   return saved;
 }
 function done(tx: IDBTransaction) {

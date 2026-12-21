@@ -29,7 +29,7 @@ Open **Show & Tail** from **Class** or **Teacher Resources**. Wide Home screens 
 
 ## Implementation
 
-[Suite build](../../scripts/suite-build.mjs) bundles an independent page and includes its HTML, JS and CSS in the root worker's integrity list alongside the existing metronome worklet. In a hosted build, open **Board → Board options** to check offline readiness. The board has no room connection, share adapter, or network storage. Following the link on a QR card opens the teacher's HTTPS destination in a separate tab.
+[Suite build](../../scripts/suite-build.mjs) bundles an independent page and includes its HTML, JS and CSS in the root worker's integrity list alongside the existing metronome worklet. In a hosted build, open **Board → Board options** to check offline readiness. Board content stays local. The [Classroom widget](board-classroom.md) uses the suite room connection and validates pinned activities with the existing sharing adapters. Following the link on a QR card opens the teacher's HTTPS destination in a separate tab.
 
 [Model](../../src/board/model.ts) retains the version 1 rectangle format and back-to-front item order. When no slot will fit even a minimum-size tool, the new item carries an optional `auto: true` flag. This version reads older files as written. The optional whiteboard `aspect` and `spacing` fields describe sheet proportions and staff size. Older strict importers may reject either extension. Open a new export with the current build. Roster privacy and file size limits are unchanged.
 

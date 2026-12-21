@@ -25,7 +25,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   const node = el('section', 'relay-setup memory-setup practice-layout');
   const doghouse = el('input'); doghouse.type = 'checkbox'; doghouse.checked = assigned?.doghouse !== false;
   const doghouseField = field('Doghouse – Practice your way back into the game!', doghouse);
-  doghouseField.hidden = activeRoom()?.role !== 'teacher';
+  doghouseField.hidden = activeRoom()?.role !== 'teacher' && !new URLSearchParams(location.search).has('lesson');
   doghouse.addEventListener('change', () => save());
   let mode: NoteAssignment = 'Quick Play';
   let selectedSeat = 1;

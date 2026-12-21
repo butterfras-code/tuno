@@ -33,6 +33,7 @@ async function start() {
     else confirmAction('Leave this board?', 'Your latest work may be lost. Cancel to download a copy first.', 'Leave for Class', leave);
   });
   startClass.title = 'Class Mode';
+  startClass.dataset.classSetup = '';
   classActions.append(startClass);
   initTheme();
   const status = el('div');

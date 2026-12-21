@@ -8,7 +8,7 @@ import { rhythmCraftAdapter } from '../../apps/rhythm-craft/sharing.ts';
 import { activityUrl, type ActivityAdapter } from '../sharing/activity-link.ts';
 
 export interface ProjectorDemo { id: string; activity: ClassActivity; settings: unknown }
-function adapterFor(activity: ClassActivity): ActivityAdapter<unknown> {
+export function adapterFor(activity: ClassActivity): ActivityAdapter<unknown> {
   const kind = classActivities[activity].kind;
   if (activity === 'rhythm-craft') return rhythmCraftAdapter as ActivityAdapter<unknown>;
   if (kind === 'notes') return notesAdapter as ActivityAdapter<unknown>;

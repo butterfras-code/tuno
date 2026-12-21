@@ -22,6 +22,7 @@ const paths = {
   tuner: 'M7 2v8a5 5 0 0 0 10 0V2 M12 15v7 M10 22h4 M5 3h4 M15 3h4',
   picker: 'M3 7h3c5 0 6 10 11 10h4l-3-3 M18 20l3-3 M3 17h3l3-2 M15 8l2-1h4l-3-3 M18 10l3-3',
   whiteboard: 'M4 19 5 14 17 2l5 5-12 12-6 1z M14 5l5 5 M13 21h9',
+  classroom: 'M3 4h18v12H3z M12 16v5 M7 21h10 M7 8h10 M7 12h6',
   qr: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h4v4 M14 19v2h2 M21 14h.1',
   close: 'M6 6l12 12 M6 18 18 6',
   resize: 'M7 20 20 7 M14 20l6-6',
