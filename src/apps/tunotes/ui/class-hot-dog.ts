@@ -262,7 +262,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
     panel.dataset.mode = current;
     panel.classList.toggle('ts-next', next || near);
     const ownTurn = next || own;
-    const representative = t?.active ? 'Now · ' + t.active : 'Follow the beat';
+    const representative = t?.active && t.active !== state.name ? 'Now · ' + t.active : 'Follow the beat';
     const following = t?.next ? 'Next · ' + t.next : '';
     let heading = 'Watch your team',
       instruction = representative;
@@ -305,8 +305,10 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       ? result(r)
       : ready
         ? 'Teams form when the teacher starts'
-        : out && t?.active
-          ? [representative, following].filter(Boolean).join(' / ')
+        : out
+          ? t?.alive
+            ? [representative, following].filter(Boolean).join(' / ')
+            : 'Watch the other teams'
           : following || 'Follow the teams';
     bar.hidden = dog || over;
     meter.hidden = !dog;
@@ -323,7 +325,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
     }
     notice.textContent =
       over && p
-        ? p.points + ' team points · ' + p.returns + ' returns · Thanks for playing!'
+        ? p.points + ' team points · ' + p.returns + ' returns · Watch for the next round'
         : dog
           ? (p?.feedback ?? 'No timer')
           : out

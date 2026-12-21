@@ -55,6 +55,8 @@ export function syncPulse(
   };
 }
 export function result(r: RelayView) {
+  if (!r.leaders.length) return 'Round complete';
+  if (r.leaders.length > 3) return 'Shared victory · ' + r.leaders.length + ' teams';
   return (r.leaders.length > 1 ? 'Shared win · ' : 'Winner · ') + r.leaders.map((i) => clubs[i]).join(' + ');
 }
 export function classHotDogProjector(home: HTMLElement, room: Room) {
