@@ -180,10 +180,17 @@ async function exercise(theme) {
     const arm = node.querySelector('.buddy-body').querySelector('[id$="-expectant-leg-left"], [id$="-raised-far-foreleg"]');
     const collar = node.querySelector('.buddy-body').querySelector('[id$="-expectant-collar"], [id$="-equipment"]');
     const upper = arm.querySelector('path');
-    const outside = upper.getBoundingClientRect().left < collar.getBoundingClientRect().left;
+    const chest = node.querySelector('[id$="-expectant-chest"] > path');
+    // The far arm overlaps the chest at its shoulder.
+    const attached = chest
+      ? chest.isPointInFill(upper.getPointAtLength(0).matrixTransform(upper.getScreenCTM()).matrixTransform(chest.getScreenCTM().inverse()))
+      : upper.getBoundingClientRect().left < collar.getBoundingClientRect().left;
     const shoulder = upper.getScreenCTM();
     const toes = arm.querySelector('.offered-paw path:last-child').getBoundingClientRect();
-    return { outside, shoulder:[shoulder.a,shoulder.b,shoulder.c,shoulder.d,shoulder.e,shoulder.f], toes:toes.bottom };
+    // The highlight begins on the upper arm. An elbow-only rotation would
+    // leave this point still even though the paw reached its destination.
+    const upperArm = chest && upper.nextElementSibling.getPointAtLength(0);
+    return { attached, upperArm:upperArm && [upperArm.x,upperArm.y], shoulder:[shoulder.a,shoulder.b,shoulder.c,shoulder.d,shoulder.e,shoulder.f], toes:toes.bottom };
   });
   for (const buddy of ['Percy','Trooper','Daisy','Ollie']) {
     await nextTreat(16); await tick(130);
@@ -215,8 +222,12 @@ async function exercise(theme) {
     }
     if (raised) {
       const lowered = await percyArm();
-      assert.ok(raised.outside && lowered.outside,'Percy’s far shoulder stays outside the collar');
+      assert.ok(raised.attached && lowered.attached,'Percy’s shoulder stays attached');
       assert.deepEqual(raised.shoulder,lowered.shoulder,'Percy keeps his shoulder seated');
+      if (raised.upperArm) {
+        assert.ok(raised.upperArm[0] < lowered.upperArm[0] && raised.upperArm[1] < lowered.upperArm[1],
+          'Storybook Percy carries his upper arm forward and up');
+      }
       assert.ok(raised.toes < lowered.toes,'Percy lowers his paw after the catch');
     }
     assert.notEqual(recovered.jaw,catching.jaw);
