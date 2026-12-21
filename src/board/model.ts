@@ -57,7 +57,7 @@ export type Content =
 export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
 export type Rect = { x: number; y: number; w: number; h: number };
-export type Item = { box: Rect; data: Content; auto?: true };
+export type Item = { box: Rect; data: Content; hidden?: true; auto?: true };
 export type Board = { version: 1; locked: boolean; cast: Buddy[]; items: Item[] };
 export const fresh = (): Board => ({ version: 1, locked: false, cast: ['Uno', 'Percy'], items: [] });
 type Tool<K extends Kind> = {
@@ -354,7 +354,8 @@ export function validate(raw: unknown): Board {
   const seen = new Set();
   for (const item of b.items) {
     if (
-      !shape(item, item?.auto === true ? 'data box auto' : 'data box') ||
+      !shape(item, 'data box' + (item?.auto === true ? ' auto' : '') + (item?.hidden === true ? ' hidden' : '')) ||
+      (item.hidden && item.data?.kind === 'timer' && item.data.since !== 0) ||
       !shape(item.box, 'x y w h') ||
       !valid(item.data)
     )

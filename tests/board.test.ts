@@ -361,3 +361,15 @@ test('board files accept only known stamp identities and buddy preferences', () 
         );
   }
 });
+
+test('hidden tools round-trip without allowing a hidden running timer', () => {
+  const board = sample();
+  for (const item of board.items) item.hidden = true;
+  assert.deepEqual(validate(JSON.parse(JSON.stringify(portable(board, true)))), board);
+  const timer = board.items.find((item) => item.data.kind === 'timer')!;
+  if (timer.data.kind !== 'timer') throw Error();
+  timer.data.since = Date.now();
+  assert.throws(() => validate(board));
+  timer.data.since = 0;
+  assert.throws(() => validate({ ...board, items: [{ ...timer, hidden: 'true' }] }));
+});

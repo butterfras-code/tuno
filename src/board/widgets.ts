@@ -28,7 +28,14 @@ export function ring() {
     note.stop(at + 0.56);
   });
 }
-export function timer(t: Of<'timer'>, { body, changed, controls, edit, dispose }: View) {
+export function timer(t: Of<'timer'>, view: View) {
+  const { body, changed, controls, edit, dispose } = view;
+  view.onHide = () => {
+    if (!t.since) return;
+    t.elapsed = elapsed(t);
+    t.since = 0;
+    update(false);
+  };
   let audible = false,
     interval = 0;
   const face = el('button', 'time'),

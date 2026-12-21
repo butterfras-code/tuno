@@ -295,5 +295,5 @@ export function music() {
       last = active;
     });
   }
-  return { tuner, metronome, watchMic, stopMic: audio.stopMic, stop: audio.stopAll };
+  return { tuner, metronome, watchMic, stopMetronome: audio.stopMetronome, stopMic: audio.stopMic, stop: audio.stopAll };
 }

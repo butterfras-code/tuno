@@ -197,18 +197,17 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
   minus.ariaLabel = 'Zoom out';
   plus.ariaLabel = 'Zoom in';
   fit.ariaLabel = 'Fit drawing';
-  const spacing = btn('Staff size', () => {
-    if (history.length || redo.length) {
-      notice(
-        'Staff spacing stays fixed while there are strokes to undo or redo. Zoom to enlarge the music together.',
-      );
-      return;
-    }
-    d.staff = true;
-    d.spacing = d.spacing === 0.7 ? 0.3 : d.spacing === 0.3 ? 0.48 : 0.7;
+  const spacing = el('select', 'quick');
+  spacing.ariaLabel = 'Staff size';
+  for (const [label, value] of [['S', '0.3'], ['M', '0.48'], ['L', '0.7']] as const)
+    spacing.add(new Option(label, value));
+  spacing.onchange = () => {
+    d.spacing = Number(spacing.value);
     paint();
     sync();
-  });
+  };
+  const staffTools = row(staff, spacing);
+  staffTools.classList.add('staff-tools');
   const stylus = btn('Pen only', () => {
     stylus.ariaPressed = String(stylus.ariaPressed !== 'true');
     sync(false);
@@ -231,7 +230,7 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     setPan(false);
     view.focus();
   }
-  bar.append(minus, fit, plus, pan, spacing, stylus, sym('Close drawing view', 'close', closeView));
+  bar.append(minus, fit, plus, pan, stylus, sym('Close drawing view', 'close', closeView));
   const tools = sym('Shapes and highlighter', 'shapes', () => {
     setPan(false);
     palette.hidden = false;
@@ -309,7 +308,7 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     e.preventDefault();
     stampButtons[(i + (e.key === 'ArrowLeft' ? -1 : 1) + stamps.length) % stamps.length]!.focus();
   };
-  paper.append(view, tools, music, bar, palette, strip);
+  paper.append(view, tools, music, staffTools, bar, palette, strip);
   const ghost = el('canvas');
   ghost.style.pointerEvents = 'none';
   ghost.ariaHidden = 'true';
@@ -383,7 +382,7 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
       scale(zoom);
     }
   });
-  controls.append(...colors, width, erase, back, forward, staff, clear);
+  controls.append(...colors, width, erase, back, forward, clear);
   body.append(paper);
   function sync(save = true) {
     music.ariaPressed = String(stamping);
@@ -397,10 +396,13 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
     fit.textContent = zoom === 1 ? 'Fit' : 'Fit · ' + Math.round(zoom * 100) + '%';
     pan.ariaDescription = zoom === 1 ? 'Zoom in to pan' : 'Drag the drawing or use arrow keys';
     view.dataset.hint =
-      stylus.ariaPressed === 'true' ? 'Drawing view · Pen only' : 'Zoom, pan and staff size';
-    spacing.textContent = 'Staff · ' + (d.spacing === 0.7 ? 'L' : d.spacing === 0.3 ? 'S' : 'M');
-    spacing.dataset.hint =
-      history.length || redo.length ? 'Spacing locked to notation · use zoom' : 'Change staff spacing';
+      stylus.ariaPressed === 'true' ? 'Drawing view · Pen only' : 'Zoom, pan and pen input';
+    spacing.hidden = !d.staff;
+    spacing.value = String(d.spacing ?? 0.48);
+    spacing.disabled = !!(history.length || redo.length);
+    spacing.ariaDescription = staffTools.dataset.hint = spacing.disabled && d.staff
+      ? 'Staff size locked to drawing · zoom to resize together'
+      : d.staff ? 'Staff size · small, medium or large' : 'Show staff';
     paper.classList.toggle('staff', d.staff);
     staff.ariaPressed = String(d.staff);
     const marker = mark === 'highlight';

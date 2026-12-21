@@ -271,7 +271,8 @@ try {
           );
           await wait(p, 340);
         }
-        await click(p, 'Metronome');
+        await click(p, 'More tools');
+        await click(p, 'Add Metronome');
         await button(p, 'Stop').tap();
         await button(widget(p, 'metronome'), 'Start').tap();
         await button(p, 'Stop').waitFor();
@@ -282,7 +283,8 @@ try {
     assert.deepEqual(await geometry(p), before);
     await button(p, 'Pause').waitFor();
     await button(p, 'Stop').waitFor();
-    await click(p, 'Timer');
+    await click(p, 'More tools');
+    await click(p, 'Add Timer');
     await click(p, 'Tuner');
     await verifySurface(p, 'overflow');
     await menu(p, 'Arrange');

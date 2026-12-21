@@ -11,7 +11,7 @@ export function windows(
   board: Board,
   audio: ReturnType<typeof music>,
   changed: () => void,
-  scene: (rects: Rect[], hidden: boolean, canUndo: boolean) => void,
+  scene: (rects: Rect[], hidden: boolean, canUndo: boolean, enlarged?: Item) => void,
 ) {
   // A first touch on a quiet frame reveals its tools without activating an
   // invisible button. Leave the teaching controls and drawing surface live.
@@ -29,7 +29,7 @@ export function windows(
     },
     true,
   );
-  const views = new Map<Item, { frame: HTMLElement; move: HTMLButtonElement; dispose: () => void }>();
+  const views = new Map<Item, { frame: HTMLElement; move: HTMLButtonElement; hide: () => void; dispose: () => void }>();
   let big: Item | undefined;
   let stacked = false,
     snap = true,
@@ -55,6 +55,7 @@ export function windows(
       height: h + 'px',
     });
   }
+  const visible = () => board.items.filter((item) => !item.hidden);
   function sync() {
     area.classList.toggle('locked', board.locked);
     area.classList.toggle('expanded', !!big);
@@ -62,23 +63,25 @@ export function windows(
     board.items.forEach((item, i) => {
       const { frame, move } = views.get(item)!;
       frame.style.zIndex = String(i + 1);
-      frame.hidden = !!big && item !== big;
+      frame.hidden = !!item.hidden || (!!big && item !== big);
       move.disabled = !!big || board.locked || stacked;
     });
   }
   function environment() {
-    scene([...shown.values()], !!big || stacked, !!previous);
+    scene([...shown.values()], !!big || stacked, !!previous, big);
   }
   function reflow() {
     cancelDrag?.();
     const width = area.offsetWidth,
       height = area.clientHeight;
-    const projection = layout(board.items, width, height);
+    const items = visible();
+    shown.clear();
+    const projection = layout(items, width, height);
     stacked = projection.stacked;
     area.classList.toggle('stacked', stacked && !big);
     const boxes =
       stacked && area.clientWidth !== width
-        ? layout(board.items, area.clientWidth, height).boxes
+        ? layout(items, area.clientWidth, height).boxes
         : projection.boxes;
     for (const [item, r] of boxes) position(item, r);
     sync();
@@ -86,11 +89,11 @@ export function windows(
     environment();
   }
   function arrangeNow() {
-    if (board.locked || !board.items.length) return;
+    if (board.locked || !visible().length) return;
     if (big) expand();
     cancelDrag?.();
-    previous = new Map(board.items.map((i) => [i, { box: i.box, auto: i.auto }]));
-    for (const [item, box] of arrange(board.items, area.offsetWidth, area.clientHeight)) {
+    previous = new Map(visible().map((i) => [i, { box: i.box, auto: i.auto }]));
+    for (const [item, box] of arrange(visible(), area.offsetWidth, area.clientHeight)) {
       item.box = box;
       delete item.auto;
     }
@@ -370,6 +373,7 @@ export function windows(
     views.set(item, {
       frame,
       move,
+      hide: () => view.onHide?.(),
       dispose: () => {
         for (const fn of cleanups) fn();
         frame.remove();
@@ -393,9 +397,11 @@ export function windows(
         picker(d, view);
         break;
       case 'metronome':
+        view.onHide = audio.stopMetronome;
         audio.metronome(d, view);
         break;
       case 'tuner':
+        view.onHide = audio.stopMic;
         audio.tuner(d, view);
         break;
     }
@@ -407,11 +413,33 @@ export function windows(
   }
   function reveal(item: Item) {
     if (big) expand();
+    if (item.hidden) {
+      delete item.hidden;
+      reflow();
+      changed();
+    }
     front(item);
     const { frame } = views.get(item)!;
     expose(frame);
     frame.tabIndex = -1;
     frame.focus({ preventScroll: true });
+  }
+  // Keep mounted editors and drawing history intact. Hide a whole tool family
+  // together so a second tap can restore it without changing its layer order.
+  function toggleTool(kind: Kind) {
+    const items = board.items.filter((item) => item.data.kind === kind);
+    if (!items.length) return add(kind);
+    const hide = items.some((item) => !views.get(item)!.frame.hidden);
+    if (big) expand();
+    for (const item of items) {
+      if (hide) {
+        views.get(item)!.hide();
+        item.hidden = true;
+      } else delete item.hidden;
+    }
+    reflow();
+    if (!hide) expose(views.get(items[0]!)!.frame);
+    changed();
   }
   function add(kind: Kind) {
     const t = tools[kind],
@@ -458,6 +486,7 @@ export function windows(
   reload();
   return {
     add,
+    toggleTool,
     clear,
     sync,
     reveal,
