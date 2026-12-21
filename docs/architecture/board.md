@@ -4,10 +4,10 @@ Open **tUno Board** on Home or visit [/board/](http://localhost:5173/board/) wit
 
 ## In rehearsal
 
-- Tap a tool to add it. Drag its title or bottom corner to move or resize. Keyboard users can focus either handle and use arrows, with Shift for one pixel. Tap the corners icon to enlarge a tool, then **Restore** to put it back. Use **Board → Bring forward** to reach covered tools.
-- The padlock fixes positions and sizes. **Full screen** hides the main navigation and tools. **Exit** brings them back even on browsers without the Fullscreen API.
-- Choose a timer duration or start the two-minute preset. **Custom** includes count up. The sliders on each window open its settings. Whiteboard colors select the pen, the dot cycles widths and **Staff** toggles five lines.
-- Paste comma-separated names or a column. Check the editable lines before saving. **Reset** clears picks. Remove a name picker to delete its list from the current board. Anyone using this browser profile can see stored lists.
+- Tap a tool to add it. Hover over a panel, tap its top edge or tab into it to reveal controls. Drag the dotted grip or bottom corner to move or resize. Keyboard users can focus either handle and use arrows, with Shift for one pixel. Tap the corners icon to enlarge a tool, then **Restore** to put it back. Use **Board → Bring forward** to reach covered tools.
+- The padlock fixes positions and sizes. Use **Tools** to collapse or reopen the dock independently of **Full screen**. Full screen keeps the navigation and all board controls available. Choose **Exit** to return.
+- Choose a timer duration or start the two-minute preset. Choose **Count up** in the timer header for a stopwatch. The bell controls the chime. The metronome speaker opens sound, volume and accent controls while playback continues. Change announcement style, tuning and meter directly in each panel. Whiteboard colors select the pen, the dot cycles widths and **Staff** toggles five lines.
+- Choose **Add names** or the list icon and paste comma-separated names or a column. The repeat arrows allow repeat picks when highlighted. Check the editable lines before saving. **Reset** clears picks. Remove a name picker to delete its list from the current board. Anyone using this browser profile can see stored lists.
 - **Board → Characters** selects visitors and optionally enables celebration sound for this visit. Tap an exposed companion or use **Celebrate**. Tap anywhere on a celebration to dismiss it.
 - **Board → Next class** asks before clearing strokes, picks and progress. It stops audio and keeps reusable content. After 50 minutes away, returning offers the same choice. Visible boards stay uninterrupted.
 - **Class** leaves the board for the existing class entry. After ending the room, teachers can reopen the board. Use [Wrangler](../../classroom/README.md#run-locally) for this flow.

@@ -1,7 +1,7 @@
 import { clamp, inks, maxStrokes, maxPoints, type Stroke, type Of } from './model.ts';
-import { btn, confirmAction, el, notice, row, sym, type View } from './ui.ts';
+import { btn, confirmAction, el, notice, sym, type View } from './ui.ts';
 
-export function whiteboard(d: Of<'whiteboard'>, { body, changed, dispose }: View) {
+export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispose }: View) {
   const paper = el('div', 'paper'),
     canvas = el('canvas');
   canvas.ariaLabel = 'Drawing surface';
@@ -65,7 +65,7 @@ export function whiteboard(d: Of<'whiteboard'>, { body, changed, dispose }: View
     });
     b.className = 'ink';
     b.style.setProperty('--ink', c);
-    b.title = b.textContent!;
+    b.ariaLabel = b.textContent + ' pen';
     return b;
   });
   const width = btn('', () => {
@@ -85,13 +85,14 @@ export function whiteboard(d: Of<'whiteboard'>, { body, changed, dispose }: View
       sync();
     }),
   );
-  body.append(row(...colors, width, erase, back, forward, staff, clear), paper);
+  controls.append(...colors, width, erase, back, forward, staff, clear);
+  body.append(paper);
   function sync(save = true) {
     paper.classList.toggle('staff', d.staff);
     staff.ariaPressed = String(d.staff);
     colors.forEach((b, i) => (b.ariaPressed = String(i === d.ink)));
     erase.ariaPressed = String(d.ink === -1);
-    width.title = width.ariaLabel = 'Stroke width ' + d.width + ' · change width';
+    width.ariaLabel = 'Stroke width ' + d.width + ' · change width';
     width.style.setProperty('--size', d.width + 'px');
     clear.disabled = back.disabled = !d.strokes.length;
     forward.disabled = !redo.length;

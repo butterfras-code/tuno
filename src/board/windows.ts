@@ -17,6 +17,18 @@ import { whiteboard } from './drawing.ts';
 import type { music } from './music.ts';
 
 export function windows(area: HTMLElement, board: Board, audio: ReturnType<typeof music>, changed: () => void) {
+  // A first touch on a quiet frame reveals its tools without activating an
+  // invisible button. Leave the teaching controls and drawing surface live.
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const tapped = (e.target as Element).closest('.widget');
+      for (const frame of area.querySelectorAll('.engaged'))
+        if (frame !== tapped || e.pointerType === 'mouse') frame.classList.remove('engaged');
+      if (e.pointerType !== 'mouse') tapped?.classList.add('engaged');
+    },
+    true,
+  );
   const views = new Map<Item, { frame: HTMLElement; move: HTMLButtonElement; dispose: () => void }>();
   let big: Item | undefined;
   const rect = (item: Item) => fit(item, area.clientWidth, area.clientHeight);
@@ -122,8 +134,13 @@ export function windows(area: HTMLElement, board: Board, audio: ReturnType<typeo
     frame.ariaLabel = t.name;
     const move = sym('Move ' + t.name + ' with arrow keys', 'drag', undefined, t.name);
     move.classList.add('move');
+    move.dataset.hint = 'Drag to move · arrow keys to nudge';
+    const controls = el('div', 'inline-controls');
+    controls.role = 'group';
+    controls.ariaLabel = t.name + ' controls';
     const resize = sym('Resize ' + t.name + ' with arrow keys', 'resize');
     resize.classList.add('resize');
+    resize.dataset.hint = 'Drag to resize · arrow keys to adjust';
     handle(move, item, false);
     handle(resize, item, true);
     const max = sym('Enlarge', 'expand', () => expand(item));
@@ -147,8 +164,19 @@ export function windows(area: HTMLElement, board: Board, audio: ReturnType<typeo
       else remove();
     });
     close.classList.add('remove');
-    head.append(move, max, close);
+    head.append(move, controls, max, close);
     frame.append(head, body, resize);
+    // Touch browsers hit-test again when synthesizing a click. A tap that
+    // landed on the bare frame must not activate a newly revealed control.
+    frame.addEventListener(
+      'touchend',
+      (e) => {
+        if (e.target === frame && e.cancelable) e.preventDefault();
+      },
+      { passive: false },
+    );
+    frame.onpointerenter = (e) => frame.classList.toggle('hovering', e.pointerType === 'mouse');
+    frame.onpointerleave = () => frame.classList.remove('hovering');
     frame.onpointerdown = () => front(item);
     frame.addEventListener('focusin', () => front(item));
     area.append(frame);
@@ -156,7 +184,34 @@ export function windows(area: HTMLElement, board: Board, audio: ReturnType<typeo
     const view: View = {
       body,
       changed,
-      settings: (label, open) => max.before(sym(label, 'options', open)),
+      controls,
+      edit(label, ...fields) {
+        const trigger = document.activeElement;
+        const editor = el('div', 'widget-editor');
+        editor.role = 'group';
+        editor.ariaLabel = label;
+        function closeEditor() {
+          editor.remove();
+          cancel.remove();
+          body.hidden = false;
+          controls.hidden = false;
+          close.hidden = false;
+          frame.onkeydown = null;
+          if (trigger instanceof HTMLElement && frame.contains(trigger)) trigger.focus({ preventScroll: true });
+        }
+        editor.append(...fields);
+        const cancel = sym('Cancel edit', 'close', closeEditor, 'Cancel');
+        controls.hidden = body.hidden = close.hidden = true;
+        frame.insertBefore(editor, resize);
+        head.append(cancel);
+        frame.onkeydown = (e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            closeEditor();
+          }
+        };
+        return { append: (...nodes) => editor.append(...nodes), close: closeEditor };
+      },
       dispose: (fn) => cleanups.push(fn),
     };
     views.set(item, {

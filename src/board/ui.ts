@@ -3,7 +3,11 @@ export { actionButton, el };
 export type View = {
   body: HTMLElement;
   changed: () => void;
-  settings: (label: string, open: () => void) => void;
+  controls: HTMLElement;
+  edit: (
+    label: string,
+    ...fields: HTMLElement[]
+  ) => { append: (...items: HTMLElement[]) => void; close: () => void };
   dispose: (fn: () => void) => void;
 };
 const paths = {
@@ -18,7 +22,18 @@ const paths = {
   resize: 'M7 20 20 7 M14 20l6-6',
   expand: 'M4 10V4h6 M14 4h6v6 M20 14v6h-6 M10 20H4v-6',
   shrink: 'M10 4v6H4 M20 10h-6V4 M14 20v-6h6 M4 14h6v6',
-  options: 'M3 7h5m4 0h9 M3 17h9m4 0h5 M8 4h4v6H8z M12 14h4v6h-4z',
+  down: 'M5 9l7 7 7-7',
+  up: 'M5 15l7-7 7 7',
+  bell: 'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 20q2 3 4 0 M12 2v1',
+  silent: 'M3 3l18 18 M7 7q-1 1-1 3v3l-2 4h13 M10 20q2 3 4 0 M10 4q8-2 8 6v3',
+  bold: 'M6 4h7a4 4 0 0 1 0 8H6z M6 12h8a4 4 0 0 1 0 8H6z',
+  italic: 'M10 4h9 M5 20h9 M9 20l6-16',
+  center: 'M3 5h18 M6 10h12 M3 15h18 M6 20h12',
+  left: 'M3 5h18 M3 10h12 M3 15h18 M3 20h12',
+  right: 'M3 5h18 M9 10h12 M3 15h18 M9 20h12',
+  sound: 'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 4q7 8 0 16',
+  list: 'M4 5h.5 M4 12h.5 M4 19h.5 M9 5h12 M9 12h12 M9 19h12',
+  repeat: 'M3 10V8q0-3 3-3h13l-3-3 M16 8l3-3 M21 14v2q0 3-3 3H5l3 3 M8 16l-3 3',
   drag: 'M9 6h.5m5.5 0h.5 M9 12h.5m5.5 0h.5 M9 18h.5m5.5 0h.5',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
   unlock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0 M12 14v3',
@@ -42,7 +57,7 @@ export function icon(key: Icon) {
 export function sym(label: string, key: Icon, run?: () => void, caption = '') {
   const b = button('', run);
   b.className = 'symbol';
-  b.title = b.ariaLabel = label;
+  b.ariaLabel = label;
   b.append(icon(key));
   if (caption) b.append(el('span', '', caption));
   return b;
@@ -65,6 +80,12 @@ export function input(label: string, value: string, maxLength: number) {
     autocomplete: 'off',
     spellcheck: false,
   });
+}
+export function quick<T extends HTMLInputElement | HTMLSelectElement>(label: string, node: T, hint = label) {
+  node.className = 'quick';
+  node.ariaLabel = label;
+  node.dataset.hint = hint;
+  return node;
 }
 export function labeled(label: string, node: HTMLInputElement | HTMLSelectElement) {
   node.className = 'ui-control';
@@ -109,4 +130,45 @@ export function confirmAction(title: string, detail: string, label: string, run:
 }
 export function notice(message: string) {
   dialog('Board', el('p', '', message));
+}
+
+// A single top-layer hint stays readable above adjacent windows and the dock.
+// Touch uses the visible labels and the active window's controls.
+export function hints(root: HTMLElement) {
+  const tip = el('div', 'board-hint');
+  tip.popover = 'manual';
+  tip.ariaHidden = 'true';
+  document.body.append(tip);
+  let timer = 0;
+  function hide() {
+    clearTimeout(timer);
+    if (tip.matches(':popover-open')) tip.hidePopover();
+  }
+  function offer(e: Event) {
+    hide();
+    const target = (e.target as Element).closest<HTMLElement>('.symbol,[data-hint],.ink,.thickness');
+    if (!target || target.matches(':disabled') || target.closest('dialog')) return;
+    timer = window.setTimeout(() => {
+      if (!target.isConnected || !target.checkVisibility() || !target.matches(':hover,:focus-visible')) return;
+      const label = target.dataset.hint || target.ariaLabel;
+      if (!label || (label === target.textContent && target.querySelector('span')?.offsetWidth)) return;
+      tip.textContent = label;
+      tip.showPopover();
+      const r = target.getBoundingClientRect();
+      const scale = tip.getBoundingClientRect().width / tip.offsetWidth;
+      const x = (r.left + r.width / 2) / scale - tip.offsetWidth / 2;
+      tip.style.left = Math.max(4, Math.min(x, innerWidth / scale - tip.offsetWidth - 4)) + 'px';
+      tip.style.top =
+        (r.top / scale > tip.offsetHeight + 8 ? r.top / scale - tip.offsetHeight - 6 : r.bottom / scale + 6) + 'px';
+    }, 350);
+  }
+  root.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'mouse') offer(e);
+  });
+  root.addEventListener('focusin', (e) => {
+    if ((e.target as HTMLElement).matches(':focus-visible')) offer(e);
+  });
+  for (const event of ['pointerout', 'pointerdown', 'focusout', 'keydown'])
+    root.addEventListener(event, hide, true);
+  window.addEventListener('resize', hide);
 }

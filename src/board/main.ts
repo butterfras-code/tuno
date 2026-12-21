@@ -9,7 +9,7 @@ import { cast, celebrate } from './cast.ts';
 import { fresh, maxBytes, nextClass, portable, tools, validate, type Board, type Kind } from './model.ts';
 import { music } from './music.ts';
 import { openBoard } from './storage.ts';
-import { actionButton, btn, confirmAction, dialog, el, icon, notice, row, sym, toggle } from './ui.ts';
+import { actionButton, btn, confirmAction, dialog, el, hints, icon, notice, row, sym, toggle } from './ui.ts';
 import { windows } from './windows.ts';
 
 async function start() {
@@ -60,42 +60,50 @@ async function start() {
     updateLock();
     changed();
   });
-  const full = sym('Full screen', 'expand', () => {
-    if (main.classList.contains('presenting')) {
-      presentation(false);
-      if (document.fullscreenElement) void document.exitFullscreen();
-    } else {
-      presentation(true);
-      void document.documentElement.requestFullscreen?.().catch(() => {
-        /* Keep the focused layout on tablets. */
-      });
+  const full = sym('Full screen', 'expand', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      notice('Full screen is unavailable here. Try the full screen command in your browser menu.');
     }
   });
-  function presentation(on: boolean) {
-    main.classList.toggle('presenting', on);
-    full.title = full.ariaLabel = on ? 'Exit full screen' : 'Full screen';
-    full.replaceChildren(icon(on ? 'shrink' : 'expand'));
-    if (on) full.append('Exit');
-  }
-  document.addEventListener('fullscreenchange', () => presentation(!!document.fullscreenElement));
-  document.addEventListener('keydown', (e) => {
-    if (
-      e.key === 'Escape' &&
-      !document.fullscreenElement &&
-      !document.querySelector('dialog[open],:popover-open,.expanded')
-    )
-      presentation(false);
+  document.addEventListener('fullscreenchange', () => {
+    const active = !!document.fullscreenElement;
+    full.ariaLabel = active ? 'Exit full screen' : 'Full screen';
+    full.replaceChildren(icon(active ? 'shrink' : 'expand'));
+    if (active) full.append('Exit');
   });
   const cheer = sym('Celebrate', 'celebrate', celebrate, 'Celebrate');
   cheer.classList.add('cheer');
   const group = el('div', 'tools');
   for (const k of Object.keys(tools) as Kind[])
     group.append(sym(tools[k].name, k, () => space.add(k), tools[k].name));
-  const left = row(opener, lock),
+  group.id = 'board-tools';
+  const fold = sym(
+    'Collapse tools',
+    'down',
+    () => {
+      group.hidden = !group.hidden;
+      dock.classList.toggle('collapsed', group.hidden);
+      fold.ariaExpanded = String(!group.hidden);
+      fold.ariaLabel = group.hidden ? 'Show tools' : 'Collapse tools';
+      fold.replaceChildren(icon(group.hidden ? 'up' : 'down'), el('span', '', 'Tools'));
+      hint.querySelector('p')!.textContent = group.hidden
+        ? 'Open Tools to get started.'
+        : 'Choose a tool below to get started.';
+    },
+    'Tools',
+  );
+  fold.ariaExpanded = 'true';
+  fold.setAttribute('aria-controls', group.id);
+  fold.classList.add('fold-tools');
+  const left = row(opener, lock, fold),
     right = row(full, cheer);
   dock.append(left, group, right);
   right.prepend(mic);
   main.append(header, warning, area, dock, menu);
+  hints(main);
   mountLandscape(header);
   main.inert = true;
   function failure() {
@@ -118,7 +126,7 @@ async function start() {
   const space = windows(area, board, audio, changed);
   let friends = cast(layer, board, changed);
   function updateLock() {
-    lock.ariaLabel = lock.title = board.locked ? 'Unlock layout' : 'Lock layout';
+    lock.ariaLabel = board.locked ? 'Unlock layout' : 'Lock layout';
     lock.replaceChildren(icon(board.locked ? 'lock' : 'unlock'));
     lock.ariaPressed = String(board.locked);
     space.sync();

@@ -188,22 +188,30 @@ button:disabled {
 .dock [aria-pressed='true'] svg {
   color: inherit;
 }
-.board.presenting header {
-  position: absolute;
-  visibility: hidden;
+
+.dock.collapsed {
+  display: flex;
+  gap: 6px;
+}
+.dock.collapsed .symbol {
+  flex-direction: row;
+  min-height: 44px;
+}
+.symbol :is(svg, span) {
   pointer-events: none;
 }
-.presenting {
-  padding-top: 10px;
-}
-.presenting .tools,
-.presenting .dock > .b-row:first-child {
-  display: none;
-}
-.presenting .dock .symbol {
-  flex-direction: row;
-  min-height: 42px;
-  padding-inline: 14px;
+.board-hint {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: calc(100vw - 10px);
+  border: none;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font: 750 clamp(14px, 1vw, 22px)/1.35 var(--font-body);
+  color: var(--color-surface);
+  background: var(--color-ink);
+  pointer-events: none;
 }
 .board-dialog {
   width: min(450px, 94vw);
@@ -261,12 +269,11 @@ button:disabled {
 }
 .widget {
   position: absolute;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  backdrop-filter: blur(clamp(7px, 0.6vw, 16px));
+  border: 1px solid color-mix(in srgb, var(--color-surface) 64%, transparent);
   border-radius: var(--radius-card);
-  box-shadow:
-    0 3px 0 color-mix(in srgb, var(--stroke) 75%, transparent),
-    0 9px 24px #191b1224;
+  box-shadow: 0 4px 14px #191b121c;
   display: flex;
   flex-direction: column;
   container-type: size;
@@ -281,7 +288,7 @@ button:disabled {
 .widget .move {
   flex: 1;
   justify-content: flex-start;
-  min-width: 0;
+  min-width: 36px;
   gap: 4px;
   white-space: nowrap;
   cursor: grab;
@@ -297,6 +304,7 @@ button:disabled {
 .move:active {
   cursor: grabbing;
 }
+
 .widget-head .symbol:not(.move) svg {
   width: 19px;
 }
@@ -326,6 +334,7 @@ button:disabled {
 }
 :is(.locked, .expanded) .move {
   cursor: default;
+  min-width: 0;
   padding-left: 12px;
 }
 .expanded .widget {
@@ -335,6 +344,183 @@ button:disabled {
 }
 .expanded .cast {
   display: none;
+}
+
+[data-theme='under'] .widget {
+  background: color-mix(in srgb, var(--color-surface) 86%, transparent);
+}
+
+/* Reserve the controls' space so drawing, typing and transport targets never
+   move as the pointer enters or leaves a panel. */
+.board-area:not(.expanded)
+  .widget:not(.hovering, .engaged, :has(:focus-visible, .widget-editor, .mix:not([hidden])))
+  :is(.widget-head, .resize) {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (hover: none) {
+  .board-area:not(.expanded)
+    .widget:not(.engaged, .hovering, :has(:focus-visible, .widget-editor, .mix:not([hidden])))::before {
+    content: '';
+    position: absolute;
+    width: 32px;
+    height: 4px;
+    left: calc(50% - 16px);
+    top: 10px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--color-muted) 36%, transparent);
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .widget-head,
+  .resize {
+    transition: opacity 0.12s ease-out;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .board .widget {
+    background: var(--color-surface);
+    backdrop-filter: none;
+  }
+}
+.inline-controls,
+.reference {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.inline-controls {
+  margin-inline: 2px;
+  color: var(--color-ink);
+}
+.inline-controls .symbol[aria-pressed='true'],
+.inline-controls .symbol[aria-expanded='true'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.quick,
+.reference {
+  font: 800 14px/1.2 var(--font-heading);
+}
+.quick {
+  color: inherit;
+  background: var(--color-surface);
+  border: none;
+  border-radius: 10px;
+  min-height: 36px;
+  padding-inline: 5px;
+  cursor: pointer;
+}
+.reference input {
+  appearance: textfield;
+  width: 3.6em;
+  cursor: text;
+}
+.reference input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.widget-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 6px;
+  padding: 0 14px 12px;
+  overflow: auto;
+}
+.widget-editor .ui-field,
+.mix .ui-field {
+  gap: 1px;
+  flex: 1;
+}
+.widget-editor > .ui-field {
+  flex: none;
+}
+.widget-editor :is(p, small) {
+  text-align: center;
+  font-size: 13px;
+}
+.widget-editor .ui-control,
+.widget .mix .ui-control {
+  min-width: 0;
+  min-height: 38px;
+  padding: 4px 8px;
+  font-size: 15px;
+}
+.widget-editor textarea {
+  resize: none;
+  flex: 1;
+  min-height: 60px;
+}
+.widget-editor .b-row > button {
+  flex: 1;
+  white-space: nowrap;
+}
+.widget .mix {
+  width: 100%;
+  gap: 8px;
+  align-items: stretch;
+}
+.mix input[type='range'] {
+  accent-color: var(--color-accent);
+  width: 100%;
+}
+.mix .check {
+  width: 100%;
+}
+.widget-editor button {
+  flex-shrink: 0;
+}
+@container (height < 215px) {
+  .widget-editor {
+    gap: 3px;
+    padding-bottom: 6px;
+  }
+  .widget-editor textarea {
+    min-height: 42px;
+  }
+  .widget-editor small {
+    display: none;
+  }
+}
+
+@container (width < 460px) {
+  .move span {
+    display: none;
+  }
+}
+@container (width < 330px) {
+  .widget .widget-head .symbol {
+    min-width: 32px;
+    padding: 3px;
+  }
+  .quick,
+  .reference {
+    font-size: 13px;
+  }
+  .quick {
+    padding-inline: 2px;
+  }
+  .widget-head .maximize span {
+    display: none;
+  }
+  .inline-controls {
+    gap: 1px;
+    margin-inline: 0;
+  }
+  .reference {
+    gap: 1px;
+  }
+}
+@container (width < 290px) {
+  .reference {
+    font-size: 0;
+  }
+  .widget .widget-head .symbol {
+    min-width: 29px;
+  }
 }
 .widget-body {
   display: flex;
@@ -414,11 +600,11 @@ button:disabled {
   font: 1000 clamp(18px, 6cqw, 48px)/1 var(--font-heading);
   color: var(--color-accent);
 }
-[data-kind='timer'] .b-row:first-child {
+[data-kind='timer'] .widget-body > .b-row:first-child {
   width: 100%;
   gap: 3px;
 }
-[data-kind='timer'] .b-row:first-child button {
+[data-kind='timer'] .widget-body > .b-row:first-child button {
   font-size: clamp(12px, 4cqw, 20px);
   padding: 3px;
   flex: 1;
@@ -458,9 +644,31 @@ button:disabled {
   padding: 0 6px 10px;
   gap: 6px;
 }
-[data-kind='whiteboard'] .b-row {
+[data-kind='whiteboard'] .inline-controls {
   gap: 2px;
-  max-width: 100%;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+[data-kind='whiteboard'] .widget-head {
+  flex-wrap: wrap;
+  padding-block: 3px;
+}
+@container (width < 710px) {
+  [data-kind='whiteboard'] .move span {
+    display: none;
+  }
+}
+@container (width < 555px) {
+  [data-kind='whiteboard'] .widget-head {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .widget[data-kind='whiteboard'] .move {
+    flex: none;
+  }
+  [data-kind='whiteboard'] .inline-controls {
+    flex: 1;
+  }
 }
 [data-kind='whiteboard'] button:not(.move) {
   padding: 3px;
@@ -501,7 +709,7 @@ button:disabled {
   width: 100%;
   position: relative;
   flex: 1;
-  background: #fffdf5;
+  background: #fffdf5df;
   border-radius: 10px;
   box-shadow: inset 0 0 0 1px #a2875840;
 }
@@ -648,10 +856,10 @@ button:disabled {
     min-width: 60px;
   }
 }
-@container board (max-width:800px) {
+@container board (max-width:880px) {
   .dock {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: auto auto;
     gap: 6px;
   }
   .tools {
@@ -678,9 +886,6 @@ button:disabled {
   .dock .tools .symbol {
     min-height: 46px;
     flex: 1 0 auto;
-  }
-  .presenting .dock {
-    display: flex;
   }
 }
 @container board (max-width:570px) {
@@ -737,28 +942,40 @@ button:disabled {
   }
 }
 @container board (width > 2200px) {
-  .widget-head .symbol,
   .dock .symbol {
     min-width: 72px;
     min-height: 70px;
     font-size: 24px;
   }
-  .widget-head .symbol:not(.move) svg,
-  .widget-head svg {
-    width: 32px;
-    height: 32px;
+  @container (width > 650px) and (height > 340px) {
+    .widget-head .symbol,
+    .quick,
+    .reference {
+      min-height: 64px;
+      font-size: 22px;
+    }
+    .widget-head .symbol {
+      min-width: 64px;
+    }
+    .widget-head .symbol:not(.move) svg,
+    .widget-head svg {
+      width: 32px;
+      height: 32px;
+    }
   }
   .widget .widget-body .ui-control {
     min-height: 68px;
   }
-  [data-kind='whiteboard'] button:not(.move) {
-    min-width: 60px;
-    min-height: 60px;
-    font-size: 22px;
-  }
-  .ink::before {
-    width: 38px;
-    height: 38px;
+  @container (width > 1000px) and (height > 320px) {
+    [data-kind='whiteboard'] button:not(.move) {
+      min-width: 60px;
+      min-height: 60px;
+      font-size: 22px;
+    }
+    .ink::before {
+      width: 38px;
+      height: 38px;
+    }
   }
   .pick-status,
   .timer-status {
@@ -802,5 +1019,22 @@ button:disabled {
     min-height: 42px;
     max-width: 60px;
     padding: 2px;
+  }
+}
+
+@container board (width < 430px) {
+  .dock > .b-row span {
+    display: none;
+  }
+  .dock > .b-row .fold-tools span {
+    display: inline;
+  }
+}
+@container board (width < 350px) {
+  .board .dock > .b-row .symbol {
+    min-width: 38px;
+  }
+  .dock > .b-row .fold-tools span {
+    display: none;
   }
 }

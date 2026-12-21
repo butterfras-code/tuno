@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import { numberInput, select } from '../shared/ui/components.ts';
 import { destination, elapsed, type Of } from './model.ts';
-import { actionButton, btn, dialog, el, input, labeled, row, toggle, type View } from './ui.ts';
+import { actionButton, btn, icon, el, input, labeled, quick, row, sym, type View } from './ui.ts';
 
 let chime: AudioContext | undefined;
 export function arm() {
@@ -28,7 +28,7 @@ export function ring() {
     note.stop(at + 0.56);
   });
 }
-export function timer(t: Of<'timer'>, { body, changed, settings, dispose }: View) {
+export function timer(t: Of<'timer'>, { body, changed, controls, edit, dispose }: View) {
   let audible = false,
     interval = 0;
   const face = el('strong', 'time'),
@@ -61,49 +61,46 @@ export function timer(t: Of<'timer'>, { body, changed, settings, dispose }: View
     btn('Custom', configure),
   );
   body.append(presets, face, note, row(start, btn('Reset', reset)));
+  const mode = quick(
+    'Direction',
+    select([
+      { label: 'Count down', value: 'down' },
+      { label: 'Count up', value: 'up' },
+    ]),
+    'Change direction and reset',
+  );
+  mode.onchange = () => {
+    t.up = mode.value === 'up';
+    reset();
+  };
+  const bell = sym('Chime at zero', 'bell', () => {
+    audible = t.bell = !t.bell;
+    if (audible) arm();
+    update();
+  });
+  controls.append(mode, bell);
   function configure() {
     const min = numberInput(0, 1439, Math.floor(t.duration / 60000)),
       sec = numberInput(0, 59, (t.duration / 1000) % 60);
-    const mode = select([
-      { label: 'Count down', value: 'down' },
-      { label: 'Count up', value: 'up' },
-    ]);
-    mode.value = t.up ? 'up' : 'down';
-    min.disabled = sec.disabled = t.up;
-    mode.onchange = () => {
-      min.disabled = sec.disabled = mode.value === 'up';
-    };
-    let bell = t.bell;
-    const d = dialog(
-      'Timer',
-      labeled('Direction', mode),
-      row(labeled('Minutes', min), labeled('Seconds', sec)),
-      toggle('Chime at zero', bell, (v) => (bell = v)),
-    );
+    const d = edit('Set duration', row(labeled('Minutes', min), labeled('Seconds', sec)));
     d.append(
       actionButton('primary', 'Apply', () => {
         const duration = (min.valueAsNumber * 60 + sec.valueAsNumber) * 1000;
-        if (mode.value === 'down' && (!min.reportValidity() || !sec.reportValidity() || !duration)) {
-          if (!duration) {
-            sec.setCustomValidity('Enter at least one second.');
-            sec.reportValidity();
-            sec.setCustomValidity('');
-          }
+        if (!min.reportValidity() || !sec.reportValidity()) return;
+        if (!duration) {
+          sec.setCustomValidity('Enter at least one second.');
+          sec.reportValidity();
+          sec.setCustomValidity('');
           return;
         }
-        const up = mode.value === 'up';
-        if (up !== t.up || (!up && duration !== t.duration)) t.elapsed = t.since = 0;
-        if (!up) t.duration = duration;
-        t.up = up;
-        t.bell = bell;
-        audible = bell;
-        if (bell) arm();
-        update();
+        t.duration = duration;
+        reset();
         d.close();
       }),
     );
+    min.focus();
+    min.select();
   }
-  settings('Timer settings', configure);
   function tick() {
     const ms = elapsed(t),
       done = !t.up && ms >= t.duration;
@@ -137,6 +134,11 @@ export function timer(t: Of<'timer'>, { body, changed, settings, dispose }: View
             ? 'Chime on'
             : 'Silent after restore'
           : '';
+    mode.value = t.up ? 'up' : 'down';
+    bell.hidden = t.up;
+    bell.ariaPressed = String(t.bell);
+    bell.dataset.hint = t.bell ? 'Turn off chime' : 'Chime at zero';
+    bell.replaceChildren(icon(t.bell ? 'bell' : 'silent'));
     presets.hidden = !!t.since || !!t.elapsed || t.up;
     if (t.since) interval = window.setInterval(tick, 150);
     if (save) changed();
@@ -152,7 +154,7 @@ export function timer(t: Of<'timer'>, { body, changed, settings, dispose }: View
   });
 }
 
-export function announcement(d: Of<'announcement'>, { body, changed, settings, dispose }: View) {
+export function announcement(d: Of<'announcement'>, { body, changed, controls, dispose }: View) {
   const text = el('textarea');
   text.ariaLabel = 'Announcement';
   text.placeholder = 'Write a message…';
@@ -188,47 +190,52 @@ export function announcement(d: Of<'announcement'>, { body, changed, settings, d
   observer.observe(body);
   dispose(() => observer.disconnect());
   void document.fonts.ready.then(fit);
-  settings('Format announcement', () => {
-    const align = select(
-      ['left', 'center', 'right'].map((value) => ({ label: value, value })),
-      (v) => {
-        d.align = v as typeof d.align;
-        update();
-      },
-    );
-    align.value = d.align;
-    const size = select(
-      [0, 24, 40, 64, 96].map((value) => ({ label: value ? value + ' px' : 'Auto', value })),
+  const bold = sym('Bold', 'bold', () => {
+    d.bold = !d.bold;
+    update();
+  });
+  const italic = sym('Italic', 'italic', () => {
+    d.italic = !d.italic;
+    update();
+  });
+  const align = sym('Alignment', d.align, () => {
+    d.align = nextAlignment();
+    update();
+  });
+  function nextAlignment() {
+    return d.align === 'left' ? 'center' : d.align === 'center' ? 'right' : 'left';
+  }
+  const size = quick(
+    'Text size',
+    select(
+      [0, 24, 40, 64, 96].map((value) => ({ label: value ? String(value) : 'Auto', value })),
       (v) => {
         d.size = Number(v);
         update();
       },
-    );
-    size.value = String(d.size);
-    function update() {
-      fit();
-      changed();
-    }
-    dialog(
-      'Format announcement',
-      row(labeled('Alignment', align), labeled('Text size', size)),
-      toggle('Bold', d.bold, (v) => {
-        d.bold = v;
-        update();
-      }),
-      toggle('Italic', d.italic, (v) => {
-        d.italic = v;
-        update();
-      }),
-    );
-  });
+    ),
+    'Text size · Auto fits the panel',
+  );
+  size.value = String(d.size);
+  function update(save = true) {
+    bold.ariaPressed = String(d.bold);
+    italic.ariaPressed = String(d.italic);
+    align.ariaLabel = 'Align ' + nextAlignment();
+    align.replaceChildren(icon(d.align));
+    fit();
+    if (save) changed();
+  }
+  controls.append(bold, italic, align, size);
+  update(false);
 }
 
-export function picker(d: Of<'picker'>, { body, settings, changed }: View) {
+export function picker(d: Of<'picker'>, { body, controls, edit: editor, changed }: View) {
   const name = el('strong', 'picked'),
     status = el('span', 'pick-status');
   name.role = 'status';
   function show() {
+    repeat.ariaPressed = String(!d.avoid);
+    repeat.dataset.hint = d.avoid ? 'No repeats · Allow repeats' : 'Repeats allowed · Avoid repeats';
     const last = d.used.at(-1);
     name.textContent = last === undefined ? 'Who’s next?' : d.names[last]!;
     name.style.setProperty('--length', String(Math.max(6, name.textContent.length)));
@@ -280,27 +287,21 @@ export function picker(d: Of<'picker'>, { body, settings, changed }: View) {
     list.value = d.names.join('\n');
     list.placeholder = 'Paste a column or comma-separated list';
     const preview = el('p');
-    let avoid = d.avoid;
+
     const parse = () =>
       list.value
         .split(/[\n,\t]+/)
         .map((s) => s.trim())
         .filter(Boolean);
-    const modal = dialog(
-      'Edit names',
-      el('p', '', 'One entry per line. Editing the list starts a new round.'),
-      list,
-      preview,
-      toggle('No repeats until everyone is picked', avoid, (v) => (avoid = v)),
-    );
+    const panel = editor('Edit names', el('small', '', 'One per line · Changes start a new round'), list, preview);
     const save = actionButton('primary', 'Save list', () => {
       const names = parse();
-      if (JSON.stringify(names) !== JSON.stringify(d.names) || avoid !== d.avoid) d.used = [];
+      if (JSON.stringify(names) !== JSON.stringify(d.names)) d.used = [];
       d.names = names;
-      d.avoid = avoid;
+
       show();
       changed();
-      modal.close();
+      panel.close();
     });
     function check() {
       const names = parse();
@@ -322,7 +323,7 @@ export function picker(d: Of<'picker'>, { body, settings, changed }: View) {
       );
       check();
     };
-    modal.append(
+    panel.append(
       row(
         btn('Preview lines', () => {
           list.value = parse().join('\n');
@@ -334,18 +335,25 @@ export function picker(d: Of<'picker'>, { body, settings, changed }: View) {
     check();
     list.focus();
   }
-  settings('Edit names', edit);
+  const repeat = sym('Allow repeats', 'repeat', () => {
+    d.avoid = !d.avoid;
+    d.used = [];
+    show();
+    changed();
+  });
+  const list = sym('Edit names', 'list', edit);
+  controls.append(repeat, list);
   show();
 }
 
-export function qr(d: Of<'qr'>, { body, settings, changed }: View) {
+export function qr(d: Of<'qr'>, { body, controls, edit: editor, changed }: View) {
   function edit() {
     const label = input('Label', d.label, 80),
       url = input('HTTPS link', d.url, 512);
     url.type = 'url';
     url.placeholder = 'https://…';
-    const modal = dialog('Link & QR', labeled('Label', label), labeled('HTTPS link', url));
-    modal.append(
+    const panel = editor('Link & QR', labeled('Label', label), labeled('HTTPS link', url));
+    panel.append(
       actionButton('primary', 'Create QR code', () => {
         const href = destination(url.value.trim());
         url.setCustomValidity(href ? '' : 'Enter an HTTPS address without a username or password.');
@@ -354,7 +362,7 @@ export function qr(d: Of<'qr'>, { body, settings, changed }: View) {
         d.url = href;
         show();
         changed();
-        modal.close();
+        panel.close();
       }),
     );
     url.oninput = () => url.setCustomValidity('');
@@ -376,6 +384,6 @@ export function qr(d: Of<'qr'>, { body, settings, changed }: View) {
     void QRCode.toCanvas(canvas, a.href, { margin: 4, scale: 10, errorCorrectionLevel: 'M' });
     body.replaceChildren(a, canvas);
   }
-  settings('Edit link', edit);
+  controls.append(sym('Edit link', 'whiteboard', edit));
   show();
 }
