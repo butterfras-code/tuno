@@ -11,6 +11,8 @@ export type View = {
   dispose: (fn: () => void) => void;
 };
 const paths = {
+  plus: 'M12 4v16M4 12h16',
+  boards: 'M3 4h18v16H3z M3 11h18 M11 11v9',
   announcement: 'M3 9h4l13-6v18L7 15H3z M7 9v6l2 6H6l-2-6',
   timer: 'M9 2h6 M12 2v3 M19 5l-2 2 M12 9v5l3 2 M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
   metronome: 'M3 21 9 3h5l6 18z M7 17h9 M11 17 21 4 M17 7l3 2',

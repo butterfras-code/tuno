@@ -214,7 +214,8 @@ try {
   await q.goto(base + '/board/?theme=under');
   for (const buffer of [clean, full]) {
     await upload(q, buffer);
-    await click(q, 'Replace board');
+    await click(q, 'Import board');
+    await q.locator('dialog[open]').waitFor({ state: 'detached' });
     assert.equal(await q.locator('.widget').count(), 7);
     assert.equal(await button(q, 'Add names').count(), Number(buffer === clean));
   }

@@ -6,9 +6,10 @@ import { initTheme } from '../shared/theme/state.ts';
 import { prepareSuiteOffline } from '../distribution/suite-offline.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { cast, celebrate } from './cast.ts';
-import { fresh, maxBytes, nextClass, portable, tools, validate, type Board, type Kind } from './model.ts';
+import { nextClass, tools, type Board } from './model.ts';
 import { music } from './music.ts';
-import { openBoard } from './storage.ts';
+import { workspaces } from './workspaces.ts';
+import { openBoard, temporary } from './storage.ts';
 import { actionButton, btn, confirmAction, dialog, el, hints, icon, notice, row, sym, toggle } from './ui.ts';
 import { windows } from './windows.ts';
 
@@ -50,6 +51,7 @@ async function start() {
     'Board menu',
     'menu',
     () => {
+      workspace.list();
       listTools();
       menu.showModal();
     },
@@ -77,8 +79,6 @@ async function start() {
   const cheer = sym('Celebrate', 'celebrate', celebrate, 'Celebrate');
   cheer.classList.add('cheer');
   const group = el('div', 'tools');
-  for (const k of Object.keys(tools) as Kind[])
-    group.append(sym(tools[k].name, k, () => space.add(k), tools[k].name));
   group.id = 'board-tools';
   const fold = sym(
     'Collapse tools',
@@ -118,18 +118,22 @@ async function start() {
   }
   const store = await openBoard().catch(() => {
     failure();
-    return undefined;
+    return temporary();
   });
-  const board = store?.saved?.board ?? fresh();
-  let pending = 0;
-  function flush() {
-    clearTimeout(pending);
-    store?.write(board, failure);
-  }
-  function changed() {
-    clearTimeout(pending);
-    pending = window.setTimeout(flush, 220);
-  }
+  const board = store.saved.board;
+  const workspace = workspaces(store, board, {
+    area,
+    menu,
+    opener,
+    group,
+    add: (k) => space.add(k),
+    replace,
+    offer: (time) => {
+      if (Date.now() - time > gap) offer();
+    },
+    failure,
+  });
+  const { flush, changed } = workspace;
   let friends = cast(layer, board, changed);
   const space = windows(area, board, audio, changed, (rects, hidden, canUndo) => {
     friends.settle(rects, hidden);
@@ -145,13 +149,14 @@ async function start() {
     space.sync();
   }
   function replace(next: Board) {
+    audio.stop();
     space.clear();
     friends.clear();
     Object.assign(board, next);
     friends = cast(layer, board, changed);
     space.reload();
     updateLock();
-    flush();
+    changed();
   }
   function reset() {
     confirmAction(
@@ -166,74 +171,6 @@ async function start() {
       },
     );
   }
-  function download() {
-    let include = false;
-    const d = dialog(
-      'Download board',
-      el('p', '', 'The file includes messages, links, drawings and layout. Timers travel paused.'),
-      toggle('Include name lists and picks', false, (v) => (include = v)),
-      el(
-        'p',
-        '',
-        'Leave unchecked to remove all name lists and picks from this copy. Anyone with the file can read its contents.',
-      ),
-    );
-    d.append(
-      actionButton('primary', 'Download', () => {
-        const blob = new Blob([JSON.stringify(portable(board, include))], { type: 'application/json' });
-        if (blob.size > maxBytes) {
-          notice('This file exceeds 8 MB. Reduce the drawing content before downloading.');
-          return;
-        }
-        const a = el('a');
-        a.download = 'rehearsal.board.json';
-        a.href = URL.createObjectURL(blob);
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-        d.close();
-        menu.close();
-      }),
-    );
-  }
-  const file = el('input');
-  file.type = 'file';
-  file.accept = '.json,application/json';
-  file.hidden = true;
-  file.onchange = async () => {
-    const f = file.files?.[0];
-    file.value = '';
-    if (!f) return;
-    if (f.size > maxBytes) {
-      notice('Choose a board file smaller than 8 MB.');
-      return;
-    }
-    try {
-      const next = validate(JSON.parse(await f.text()));
-      const counts = new Map<string, number>();
-      let roster = 0;
-      for (const { data } of next.items) {
-        const name = tools[data.kind].name;
-        counts.set(name, (counts.get(name) ?? 0) + 1);
-        if (data.kind === 'picker') roster += data.names.length;
-        if (data.kind === 'timer') data.since = 0;
-      }
-      const summary = [...counts].map(([name, n]) => n + ' × ' + name).join(', ') || 'Empty board';
-      confirmAction(
-        'Replace this board?',
-        summary +
-          '. ' +
-          roster +
-          ' name entries. Replacing deletes the current board from this device. Download a copy first to keep it.',
-        'Replace board',
-        () => {
-          menu.close();
-          replace(next);
-        },
-      );
-    } catch {
-      notice('Cannot open this file. Choose a valid version 1 board. Your board is unchanged.');
-    }
-  };
   const stack = el('div', 'stack');
   const arrange = actionButton('primary', 'Arrange', () => {
     menu.close();
@@ -263,17 +200,10 @@ async function start() {
     }
   }
   menu.append(
-    row(
-      el('h2', '', names.board),
-      sym('Close', 'close', () => menu.close()),
-    ),
+    workspace.panel,
     row(arrange, undo),
     toggle('Snap to edges and centers', true, space.setSnap),
-    row(
-      btn('Download board', download),
-      btn('Open file', () => file.click()),
-      file,
-    ),
+    workspace.files,
     row(
       btn('Characters', () => friends.choose()),
       btn('Next class', reset),
@@ -301,7 +231,7 @@ async function start() {
     );
   }
   const gap = 50 * 60000;
-  if (store?.saved && Date.now() - store.saved.time > gap) offer();
+  if (Date.now() - store.saved.time > gap) offer();
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hiddenAt = Date.now();

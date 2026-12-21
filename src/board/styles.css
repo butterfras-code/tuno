@@ -944,7 +944,11 @@ button:disabled {
     white-space: normal;
   }
   .tools .symbol:first-child {
-    grid-column: span 2;
+    overflow-wrap: anywhere;
+    font-size: 10px;
+  }
+  .tools:has(.symbol:last-child:nth-child(-n + 4)) {
+    grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
   }
   .dock > .b-row .symbol {
     padding-inline: 4px;
@@ -1255,4 +1259,99 @@ button:disabled {
   min-width: 0;
   overflow-x: auto;
   justify-content: safe center;
+}
+
+.dock .symbol[aria-label='Board menu'] span {
+  max-width: clamp(78px, 9vw, 220px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board-dialog {
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.board-dialog .ui-field,
+.board-dialog :is(select, input:not([type='checkbox'])) {
+  min-width: 0;
+  width: 100%;
+}
+.workspaces,
+.recent,
+.starters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.workspaces {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-line);
+}
+.workspaces h2 {
+  flex: 1;
+  min-width: 80px;
+  line-height: 1.12;
+}
+.recent {
+  overflow: auto;
+  max-height: min(210px, 31dvh);
+  gap: 4px;
+}
+.recent:empty {
+  display: none;
+}
+.recent .ui-control,
+.starters .ui-control {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 12px;
+  text-align: start;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.recent .ui-control {
+  border: 0;
+  box-shadow: none;
+  background: var(--color-tint);
+}
+.recent .ui-control:is(:hover, :focus-visible),
+.starters [aria-pressed='true'] {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+:is(.starters, .recent) svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.starters span {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.board-dialog .b-row:has(.check) .symbol {
+  margin-right: auto;
+  min-height: 44px;
+}
+.board-dialog .b-row:has(.check) .symbol span {
+  font-size: 16px;
+}
+@container board (min-width: 881px) and (max-width:1450px) {
+  .dock .symbol {
+    padding-inline: 6px;
+  }
+  .tools .symbol {
+    min-width: clamp(55px, 5.6vw, 86px);
+  }
+}
+@container board (max-width:570px) {
+  .board .dock .tools {
+    width: 100%;
+  }
 }

@@ -1,3 +1,4 @@
+import { templates, starter, duplicate, imported, uniqueName } from '../src/board/library.ts';
 import { sheet } from '../src/board/paper.ts';
 import { magnets } from '../src/board/snap.ts';
 import { restingPlace } from '../src/board/yard.ts';
@@ -243,4 +244,43 @@ test('the logical sheet preserves circles, margins and staff positions without r
   assert.deepEqual(validate(JSON.parse(JSON.stringify(portable(b, false)))), b);
   d.aspect = 0;
   assert.throws(() => validate(b));
+});
+
+test('templates, duplicates and bundle imports give independent boards and paused timers', () => {
+  for (const t of templates) assert.doesNotThrow(() => validate(starter(t, 350, 510)));
+  const b = sample();
+  for (const { data: d } of b.items) {
+    if (d.kind === 'timer') d.since = Date.now() - 1000;
+    if (d.kind === 'picker') {
+      d.names = ['Brass'];
+      d.used = [0];
+    }
+    if (d.kind === 'whiteboard') d.strokes.push({ width: 5, ink: 0, points: [1, 2] });
+  }
+  for (const mode of ['all', 'anonymous', 'clean'] as const) {
+    const copy = duplicate(b, mode);
+    validate(copy);
+    for (const { data: d } of copy.items) {
+      if (d.kind === 'timer') {
+        assert.equal(d.since, 0);
+        assert.equal(d.elapsed === 0, mode === 'clean');
+      }
+      if (d.kind === 'picker') assert.equal(d.used.length, mode === 'all' ? 1 : 0);
+      if (d.kind === 'whiteboard') assert.equal(d.strokes.length, mode === 'clean' ? 0 : 1);
+    }
+    copy.items.length = 0;
+    assert.equal(b.items.length, 7);
+  }
+  const raw = {
+    format: 'tuno.boards',
+    version: 1,
+    boards: [
+      { name: 'Band', board: b },
+      { name: 'Band', board: fresh() },
+    ],
+  };
+  assert.equal(imported(raw, 'backup.json').length, 2);
+  assert.throws(() => imported({ ...raw, boards: [...raw.boards, { name: 'Bad', board: {} }] }, 'backup.json'));
+  assert.equal(imported(b, 'Band.board.json')[0]!.name, 'Band');
+  assert.equal(uniqueName('Band', [{ id: '1', name: 'band' }]), 'Band (2)');
 });
