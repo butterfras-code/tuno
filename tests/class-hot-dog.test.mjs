@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leaveRelay, newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from '../classroom/hot-dog.js';
+import { leaveRelay, newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from '../lab/original-relay.js';
 import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { spelling } from '../src/apps/tunotes/domain/notation.ts';

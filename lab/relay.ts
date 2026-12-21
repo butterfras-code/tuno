@@ -1,4 +1,4 @@
-import { newRelay, resumeRelay, relayCommand, relayTimeout, relayView } from '../classroom/hot-dog.js';
+import { newRelay, resumeRelay, relayCommand, relayTimeout, relayView } from '../lab/original-relay.js';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { spelling } from '../src/apps/tunotes/domain/notation.ts';
 import type { Profile } from './classroom.ts';
