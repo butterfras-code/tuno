@@ -1,4 +1,5 @@
 import { community, names } from '../shared/brand/names.ts';
+import { displayArt, displayLink } from '../shared/ui/display-link.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { resourceArt } from '../official/site/scenes.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
@@ -51,7 +52,16 @@ const destinations = [
 
 function destinationLinks(compact: boolean) {
   const nav = el('nav', compact ? 'resource-shortcuts' : 'launcher-cards resource-grid');
-  nav.ariaLabel = 'Classroom printables';
+  nav.ariaLabel = 'Teaching tools and printables';
+  if (compact) nav.append(displayLink('resource-shortcut'));
+  else {
+    const display = link('/board/', '', 'launcher-card display-card');
+    const title = el('h2', '', names.board);
+    title.append(el('small', '', 'Classroom Display'));
+    display.append(displayArt(), title,
+      el('p', '', 'Put a tuner, metronome, timers and announcements on one screen. No class code needed.'));
+    nav.append(display);
+  }
   for (const { badge, title, description, href } of destinations) {
     const card = link(href, '', compact ? 'resource-shortcut' : 'launcher-card');
     card.append(createArcadeArtwork(badge), el(compact ? 'span' : 'h2', '', title));
@@ -76,7 +86,7 @@ export function resourceCard() {
 export function mountHub(main: HTMLElement) {
   const hero = el('header', 'launcher-brand resource-hero');
   hero.append(illustration(), el('h1', '', 'Teacher Resources'),
-    el('p', '', 'Printable activities for your classroom.'));
+    el('p', '', 'A classroom display and printable activities.'));
   main.append(hero, destinationLinks(false), createAppFooter());
   mountLandscape(hero);
 }

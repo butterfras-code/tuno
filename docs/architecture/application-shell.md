@@ -14,7 +14,7 @@ See [control styles and visual baselines](control-baselines.md) for the developm
 
 ## Navigation and layout
 
-The left region holds the branded Home link, contextual Back and any distinct game title. The fork illustration opens the tuner. The selected area is opaque and uses aria-current. A game marks Play Time as its parent. Solo Home already has its wordmark and four launcher cards. It offers direct class entry at 700 CSS pixels and above. Other solo activities offer Class, with full Start class and Join class labels inside.
+The left region holds the branded Home link, contextual Back and any distinct game title. The fork illustration opens the tuner. The selected area is opaque and uses aria-current. A game marks Play Time as its parent. Solo Home already has its wordmark and four launcher cards. It offers direct class entry at 700 CSS pixels and above. Other solo activities offer Class. Start class and Join class stay first. Show & Tail opens the independent [classroom display](board.md) without creating a room. Teacher Resources also links to the display. Keep the four practice destinations separate from this teacher shortcut.
 
 The grid has equal side tracks around the illustrated destinations. Its width is 94vw, centered with matching negative margins inside narrower workspaces. At 700px and below the side insets become 8px. A fixed fingering column reserves its physical edge. Below 1100px the same navigation becomes a native popover. The trigger uses the activity name and a chevron. A media-query listener handles transitions and keyboard focus. Short screens reduce padding. Activity layouts can wrap and scroll independently. Do not apply clipping or transforms to the page to fit the frame.
 

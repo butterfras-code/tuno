@@ -2,6 +2,7 @@ import { names } from '../brand/names.ts';
 import { createAreaNavigation } from './area-navigation.ts';
 import { button, el } from './components.ts';
 import { onUnmount } from './unmount.ts';
+import { displayLink } from './display-link.ts';
 import './shell.css';
 
 function link(label: string, href: string) {
@@ -27,11 +28,13 @@ function shortcuts(bar: HTMLElement, left: HTMLElement, title: HTMLElement, teac
   left.append(menu);
   bar.append(nav);
   const compact = matchMedia('(max-width: 1099px)');
+  const board = location.pathname === '/board/';
   const layout = () => {
     const focused = nav.contains(document.activeElement);
-    const restore = !compact.matches && document.activeElement === menu;
-    menu.hidden = !compact.matches;
-    if (compact.matches) {
+    const narrow = compact.matches || (board && bar.isConnected && bar.clientWidth < 1034);
+    const restore = !narrow && document.activeElement === menu;
+    menu.hidden = !narrow;
+    if (narrow) {
       nav.popover = 'auto';
       if (focused) menu.focus();
     } else {
@@ -41,8 +44,11 @@ function shortcuts(bar: HTMLElement, left: HTMLElement, title: HTMLElement, teac
     }
   };
   layout();
+  const size = board ? new ResizeObserver(layout) : undefined;
+  size?.observe(bar);
   compact.addEventListener('change', layout);
   onUnmount(bar, () => {
+    size?.disconnect();
     changes?.disconnect();
     compact.removeEventListener('change', layout);
   });
@@ -104,6 +110,7 @@ export function classMenu(entry: HTMLElement) {
     menu.hidden = true;
     return entry;
   }
+  choices.append(displayLink('shell-area'));
   const direct = matchMedia('(min-width: 700px)');
   const layout = () => {
     menu.hidden = location.pathname === '/' && direct.matches;

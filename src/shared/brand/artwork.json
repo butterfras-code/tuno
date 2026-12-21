@@ -1,6 +1,7 @@
 {
   "license": "GPL-3.0-only",
   "roles": {
+    "classroom.display": ["official/assets/character/show-tail.svg", "display.svg"],
     "worksheet.poses": ["official/assets/worksheet-poses.png", "pip.svg"],
     "feedback.motion": ["official/shared/ui/uno.css", "motion.css"],
     "practice.motion": ["official/ui/companion.css", "motion.css"],

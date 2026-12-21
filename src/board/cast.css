@@ -1,0 +1,30 @@
+@import '../shared/ui/celebration.css';
+.pitch-dog > img,
+.pitch-dog .grin,
+.pitch-dog[data-pose='sleep'] > svg {
+  display: none;
+}
+.pitch-dog[data-pose='happy'] .grin {
+  display: inline;
+}
+.pitch-dog[data-pose='sleep'] > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pet {
+  position: absolute;
+  border: 0;
+  background: none;
+  padding: 0;
+  aspect-ratio: 1;
+  touch-action: manipulation;
+  filter: drop-shadow(0 5px 4px #170e0b30);
+}
+.pet .uno {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}

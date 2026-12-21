@@ -191,6 +191,10 @@ The [header strip](../../src/official/assets/worksheet-poses.png) contains three
 
 [Worksheet layout](../../src/worksheets/layout.ts) selects the cell, draws the outlined paw and typesets the wordmark in the project’s Nunito. Regenerate all three cells together on white with clear gutters and preserve the 3:1 strip geometry. Community replaces the role with [Pip](../../src/shared/brand/community/pip.svg) and uses neutral copy.
 
+### Show & Tail classroom display
+
+The maintainer named the product and chose Uno looking out of a display. Codex adapted the face and folded ears from [Classic Play Time](../../src/official/assets/character/classic/play.svg) and drew a teal monitor, glass, shoulders, collar and paws as editable paths in the [official SVG](../../src/official/assets/character/show-tail.svg). The [community SVG](../../src/shared/brand/community/display.svg) uses the same new display frame and the existing neutral Pip design. The artwork is static. No outside illustration or new permission is involved. Existing character provenance and GPL terms remain unchanged. The unused seated concept stays outside the distributed assets.
+
 ### Teacher Resources shortcuts
 
 The maintainer requested four distinct badges and retention of the paper-delivery pose. Codex composed [editable SVG scenes](../../src/official/shared/ui/arcade-badges.ts) from the existing Arcade disc, welcome and Classic portraits. The note sheet, drum and sticks, manuscript and pencil, crayons and partly colored puppy are new code-drawn props. Both placements use the same theme-aware badge renderer. The hero reuses the existing delivery drawing unchanged. Community builds use neutral [launcher tiles](../../src/shared/brand/community/launcher.ts) for the three available worksheet modes. No new third-party references or permission grants. Existing project terms and uncertainties about AI-assisted contributions still apply.
@@ -214,3 +218,7 @@ Permission to use the photos as visual references is confirmed. Keep the photos 
 At the maintainer’s request, Codex adapted the supplied Ollie v4 horizontal wag to tuck the curled tip behind the torso during the side change. Codex also rounded the eye patch inside the existing [Moderato Mutt badge](../../src/official/assets/tempo-dogs/mutt.svg) to preserve a two-ear silhouette. No additional reference material was used. The existing provenance and permissions above still apply.
 
 After the maintainer identified a second mouth in Ollie’s happy pose, Codex revised the Storybook expectant and play vectors. The open mouth now meets the base of the nose and replaces the closed smile. The existing catch target and Classic artwork are unchanged. No new sources or permission changes.
+
+### Rehearsal board
+
+The maintainer requested the existing cast behind teaching tools and as the focus of a full-screen celebration. Codex assisted with the original line icons in [board controls](../../src/board/ui.ts), the CSS rays, notes and confetti in [celebration styles](../../src/board/cast.css), and [pose sequencing](../../src/board/cast.ts). These use local SVG path commands, type and CSS geometry. The existing welcome, rest, expectant and beat drawings and their joint and mouth anchors are unchanged. Community builds use the existing neutral feedback and pulse renderers. No external art, character reference, pig animation or new third-party permission was introduced. The current GPL-3.0-only grant and existing uncertainties about AI-assisted authorship remain unchanged.

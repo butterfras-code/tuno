@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" stroke-linecap="round" stroke-linejoin="round">
+  <title>Uno peeking out of a classroom display</title>
+  <ellipse cx="160" cy="288" rx="116" ry="10" fill="#48293a23"/>
+  <g id="display" stroke="#193738" stroke-width="5">
+    <path d="M137 238h46l7 35h29q11 0 11 12H90q0-12 11-12h29Z" fill="#43887e"/>
+    <path d="M139 246h42l2 15h-47Z" fill="#255354" stroke="none"/>
+    <rect x="10" y="31" width="300" height="218" rx="23" fill="#397f79"/>
+    <path d="M18 57q0-17 17-17h247" fill="none" stroke="#8fd1bd" stroke-width="4"/>
+    <rect x="26" y="49" width="268" height="169" rx="10" fill="#ffe1a0"/>
+    <path d="M29 174V60q0-8 8-8h114ZM67 215 230 52h44L111 215Z" fill="#fff1c9" stroke="none"/>
+    <path d="M18 232q4 10 17 10h248q15 0 19-10" fill="none" stroke="#285b5a" stroke-width="6"/>
+    <circle cx="279" cy="232" r="5" fill="#d5f496" stroke="none"/>
+  </g>
+  <g id="shoulders" stroke="#1d1921" stroke-width="4">
+    <path d="M69 217Q73 175 124 149H204Q245 178 250 217Z" fill="#302e32"/>
+    <path d="M109 184Q164 201 224 156L230 176Q175 219 111 203Z" fill="#df4732"/>
+    <path d="M199 192q14-4 15 9t-12 14q-14-1-13-12t10-11" fill="#ffce58"/>
+    <path d="M114 207l12 9h56l-10-14Z" fill="#ffe9cb" stroke="none"/>
+  </g>
+    <g id="head" transform="translate(160 124) rotate(-9) scale(1.2) translate(-160 -104)">
+      <path d="M95 90 C99 58 130 44 160 51 C195 44 225 65 225 101 L229 126 Q220 155 191 163 Q160 180 127 163 Q88 146 92 120Z" fill="#302e32" stroke="#1d1921" stroke-width="2.7" />
+      <path d="M109 76Q125 48 159 55Q186 50 202 69Q182 57 162 62Q137 56 109 76" fill="#413e43" />
+      <path d="M95 112Q107 147 145 153L176 153Q207 146 226 115Q219 158 160 170Q101 159 95 112" fill="#24212a" />
+      <g id="folded-ears">
+        <g id="left-ear" transform="rotate(1.479 111 75)">
+          <path d="M119 69 C102 47 86 57 70 75 Q60 83 66 100 C72 115 81 134 91 126 C102 118 106 86 119 69Z" fill="#24212a" stroke="#1d1921" stroke-width="2.7" />
+          <path d="M69 88Q83 53 105 65 Q90 63 89 105 Q79 80 69 88" fill="#413e43" />
+          <path d="M74 101Q78 117 86 120" fill="none" stroke="#514b55" stroke-width="2" />
+        </g>
+        <g transform="translate(320 0) scale(-1 1)">
+          <g id="right-ear" transform="rotate(-0.479 111 75)">
+            <path d="M119 69 C102 47 86 57 70 75 Q60 83 66 100 C72 115 81 134 91 126 C102 118 106 86 119 69Z" fill="#24212a" stroke="#1d1921" stroke-width="2.7" />
+            <path d="M69 88Q83 53 105 65 Q90 63 89 105 Q79 80 69 88" fill="#413e43" />
+            <path d="M74 101Q78 117 86 120" fill="none" stroke="#514b55" stroke-width="2" />
+          </g>
+        </g>
+      </g>
+      <g id="eyes">
+        <path d="M111 87Q119 77 134 78" fill="none" stroke="#806c60" stroke-width="5.8" />
+        <g id="left-eye" transform="translate(128 104) scale(1 1)">
+          <ellipse cx="0" cy="0" rx="13" ry="15" fill="#aa6330" stroke="#1d1921" stroke-width="3" />
+          <path d="M-11 4Q0 15 11 4Q2 22 -11 4" fill="#fbb751" />
+          <ellipse cx="2.4" cy="2" rx="8.9" ry="11" fill="#21181a" />
+          <ellipse cx="5.4" cy="-3" rx="3.5" ry="3.5" fill="#fff" />
+          <ellipse cx="-1.6" cy="6" rx="1.45" ry="1.45" fill="#fff6e4" />
+          <path d="M-14 -2Q-7 -21 10 -11" fill="none" stroke="#1d1921" stroke-width="3" />
+        </g>
+        <g transform="translate(320 0) scale(-1 1)">
+          <path d="M111 83 Q121 72 136 75" fill="none" stroke="#806c60" stroke-width="5.8" />
+          <g id="right-eye" transform="translate(128 104) scale(1 1)">
+            <ellipse cx="0" cy="0" rx="13" ry="15" fill="#aa6330" stroke="#1d1921" stroke-width="3" />
+            <path d="M-11 4Q0 15 11 4Q2 22 -11 4" fill="#fbb751" />
+            <ellipse cx="-0.399" cy="2" rx="8.9" ry="11" fill="#21181a" />
+            <ellipse cx="2.6" cy="-3" rx="3.5" ry="3.5" fill="#fff" />
+            <ellipse cx="-4.4" cy="6" rx="1.45" ry="1.45" fill="#fff6e4" />
+            <path d="M-14 -2Q-7 -21 10 -11" fill="none" stroke="#1d1921" stroke-width="3" />
+          </g>
+        </g>
+      </g>
+      <g id="jaw">
+        <path d="M132 141 Q160 196 188 141 Q157 134 132 141Z" fill="#26151e" stroke="#1d1921" stroke-width="2" />
+        <g id="tongue" transform="translate(165 150) scale(1 .75)">
+          <path d="M-13 8Q-10 3 0 6Q13 3 13 9 C13 30 -14 31 -13 8Z" fill="#f1847b" stroke="#1d1921" stroke-width="2" />
+          <path d="M0 7v6" fill="none" stroke="#ac4953" stroke-width="1.6" />
+        </g>
+      </g>
+      <g id="muzzle" transform="translate(0 0)">
+        <path d="M127 139 Q136 127 144 115 Q159 104 176 115 Q184 127 193 139 Q187 159 160 150 Q135 161 127 139Z" fill="#786b65" stroke="#1d1921" stroke-width="2.2" />
+        <path d="M140 125Q157 102 179 123Q155 117 140 125" fill="#95857a" />
+        <path d="M160 136v11 M133 142 Q143 158 160 147 Q178 158 187 142" fill="none" stroke="#1d1921" stroke-width="2.8" />
+        <path d="M142 125 C142 116 178 116 178 125 Q176 136 160 139 Q145 136 142 125" fill="#18161c" stroke="#1d1921" stroke-width="1" />
+        <path d="M150 123q6-2 13-1" fill="none" stroke="#716b72" stroke-width="2.7" />
+        <ellipse cx="141" cy="138" rx="1.45" ry="1.45" fill="#1d1921" />
+        <ellipse cx="147" cy="141" rx="1.35" ry="1.35" fill="#1d1921" />
+        <g transform="translate(320 0) scale(-1 1)">
+          <ellipse cx="141" cy="138" rx="1.45" ry="1.45" fill="#1d1921" />
+          <ellipse cx="147" cy="141" rx="1.35" ry="1.35" fill="#1d1921" />
+        </g>
+      </g>
+    </g>
+  <g id="paws" stroke="#1d1921" stroke-width="4" fill="#413e43">
+    <path d="M52 217C52 185 112 183 113 218Q115 240 94 239Q85 246 73 239Q51 242 52 217Z"/>
+    <path d="M69 237q-3-10 3-16m19 19q4-12-1-18" fill="none"/>
+    <path d="M64 211q6-9 18-9" fill="none" stroke="#6c666e"/>
+    <path d="M207 218C208 187 266 184 268 217Q270 241 250 239Q238 246 227 239Q205 241 207 218Z"/>
+    <path d="M226 238q-3-10 3-16m19 17q4-12-1-18" fill="none"/>
+    <path d="M219 211q6-9 18-9" fill="none" stroke="#6c666e"/>
+  </g>
+</svg>

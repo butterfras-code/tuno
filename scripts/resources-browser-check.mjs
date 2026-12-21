@@ -30,13 +30,13 @@ try {
   const links = ['notes', 'rhythm', 'staff'].map(type => '/resources/worksheets/?type=' + type);
   if (!community) links.push('/resources/coloring/');
   const targets = selector => page.locator(selector).evaluateAll(nodes => nodes.map(a => a.getAttribute('href')));
-  assert.deepEqual(await targets('.resource-shortcut'), links);
+  assert.deepEqual(await targets('.resource-shortcut'), ['/board/', ...links]);
   await page.locator('.resource-home').press('Enter');
   await page.waitForURL('**/resources/');
-  assert.deepEqual(await targets('.resource-grid a'), links);
+  assert.deepEqual(await targets('.resource-grid a'), ['/board/', ...links]);
   assert.ok(!requests.some(url => /packet\.js|worksheets\/app|\.pdf$/.test(url)));
   for (const [index, href] of links.entries()) {
-    await page.locator('.resource-grid a').nth(index).press('Enter');
+    await page.locator('.resource-grid a').nth(index + 1).press('Enter');
     await page.waitForURL(new URL(href, host.url).href);
     if (index < 3) await page.locator('#' + ['notes','rhythm','paper'][index]).waitFor();
     else await page.locator('.sheet-card').first().waitFor();
@@ -44,7 +44,7 @@ try {
     await page.waitForURL('**/resources/');
   }
   await page.locator('.shell-home').click();
-  await page.locator('.resource-shortcut').nth(2).click();
+  await page.locator('.resource-shortcut').nth(3).click();
   await page.locator('#paper').waitFor();
   await page.goBack();
   await page.waitForURL(new URL('/', host.url).href);

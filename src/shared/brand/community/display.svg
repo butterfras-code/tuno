@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" stroke-linecap="round" stroke-linejoin="round">
+  <title>Classroom display</title>
+  <ellipse cx="160" cy="288" rx="116" ry="10" fill="#48293a23"/>
+  <g id="frame" stroke="#193738" stroke-width="5">
+    <path d="M137 238h46l7 35h29q11 0 11 12H90q0-12 11-12h29Z" fill="#43887e"/>
+    <path d="M139 246h42l2 15h-47Z" fill="#255354" stroke="none"/>
+    <rect x="10" y="31" width="300" height="218" rx="23" fill="#397f79"/>
+    <path d="M18 57q0-17 17-17h247" fill="none" stroke="#8fd1bd" stroke-width="4"/>
+    <rect x="26" y="49" width="268" height="169" rx="10" fill="#ffe1a0"/>
+    <path d="M29 174V60q0-8 8-8h114ZM67 215 230 52h44L111 215Z" fill="#fff1c9" stroke="none"/>
+    <path d="M18 232q4 10 17 10h248q15 0 19-10" fill="none" stroke="#285b5a" stroke-width="6"/>
+    <circle cx="279" cy="232" r="5" fill="#d5f496" stroke="none"/>
+  </g>
+  <circle cx="160" cy="134" r="68" fill="#5ccbc1" stroke="#133951" stroke-width="6"/>
+  <path stroke="#133951" stroke-width="10" fill="none" d="M135 120v6m50-6v6m-54 24q29 21 58 0"/>
+</svg>

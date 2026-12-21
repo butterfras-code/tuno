@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+
+// Test actual layout boxes, including the scrollport under the fixed dock.
+// A stacked item can be below the fold but must be reachable by scrolling.
+export async function verifySurface(page, label) {
+  const defects = await page.evaluate(() => {
+    const area = document.querySelector('.board-area'),
+      dock = document.querySelector('.dock');
+    const stacked = area.classList.contains('stacked'),
+      issues = [];
+    if (document.documentElement.scrollWidth > innerWidth + 1 || area.scrollWidth > area.clientWidth + 1)
+      issues.push('horizontal page overflow');
+    if (
+      area.getBoundingClientRect().bottom > dock.getBoundingClientRect().top + 1 ||
+      dock.getBoundingClientRect().bottom > innerHeight + 1
+    )
+      issues.push('dock obstructed');
+    const boxes = [];
+    for (const widget of area.querySelectorAll('.widget:not([hidden])')) {
+      const kind = widget.dataset.kind;
+      if (
+        widget.offsetLeft < 0 ||
+        widget.offsetTop < 0 ||
+        widget.offsetLeft + widget.offsetWidth > area.clientWidth + 1 ||
+        widget.offsetTop + widget.offsetHeight > (stacked ? area.scrollHeight : area.clientHeight) + 1
+      )
+        issues.push(kind + ' outside board');
+      const r = widget.getBoundingClientRect();
+      if (
+        boxes.some(
+          (b) =>
+            Math.min(b.right, r.right) - Math.max(b.left, r.left) > 1 &&
+            Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 1,
+        )
+      )
+        issues.push(kind + ' overlap');
+      boxes.push(r);
+      for (const node of widget.querySelectorAll('.widget-head,.widget-body,.widget-editor,.inline-controls')) {
+        if (node.scrollWidth > node.clientWidth + 1)
+          issues.push(kind + ' ' + node.className + ' width ' + node.scrollWidth + '/' + node.clientWidth);
+      }
+      for (const node of widget.querySelectorAll(
+        '.widget-body .control--transport,.widget-body .control--primary,.paper,.time,.beats,.tap-friend,.pitch',
+      )) {
+        if (!node.checkVisibility()) continue;
+        const c = node.getBoundingClientRect();
+        if (c.top < r.top - 1 || c.bottom > r.bottom + 1 || c.width < 12 || c.height < 10)
+          issues.push(kind + ' ' + node.className + ' clipped');
+      }
+    }
+    return issues;
+  });
+  assert.deepEqual(defects, [], label + ': ' + defects.join(', '));
+}
