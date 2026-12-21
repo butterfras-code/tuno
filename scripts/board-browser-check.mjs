@@ -134,12 +134,13 @@ try {
   await click(p, 'Edit names');
   await p.keyboard.press('Escape');
   await click(p, 'Pick a name');
-  await click(p, 'Link & QR');
-  await click(p, 'Add link');
-  await p.getByLabel('Label', { exact: true }).fill('Today’s warm-up');
+  await click(p, 'Resources');
+  await click(p, 'Add resource');
+  await p.getByLabel('Presentation', { exact: true }).selectOption('QR code');
+  await p.getByLabel('Title', { exact: true }).fill('Today’s warm-up');
   const link = 'https://tuno.cc/notes/';
   await p.getByLabel('HTTPS link').fill(link);
-  await click(p, 'Create QR code');
+  await click(p, 'Save resources');
   await widget(p, 'metronome').hover();
   await p.getByLabel('Meter', { exact: true }).selectOption('3/4');
   await p.getByLabel('Clicks per beat').selectOption('2');

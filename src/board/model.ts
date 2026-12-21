@@ -1,4 +1,6 @@
 import { validFavorite, type Favorite } from '../shared/classroom/lessons.ts';
+import { actions, destination, maxResources, modes, resource, types, type Resources } from './resource.ts';
+export { destination } from './resource.ts';
 import { CLICK_SOUNDS, type ClickSound } from '../music/click-sounds.ts';
 import {
   METERS,
@@ -38,7 +40,7 @@ export type Content =
     }
   | { kind: 'picker'; names: string[]; used: number[]; avoid: boolean }
   | { kind: 'classroom'; pins: Favorite[]; needsSetup?: true }
-  | { kind: 'qr'; label: string; url: string }
+  | Resources
   | {
       kind: 'whiteboard';
       aspect?: number;
@@ -157,12 +159,12 @@ export const tools: { [K in Kind]: Tool<K> } = {
   qr: {
     ratio: 0.94,
     grow: 0.82,
-    name: 'Link & QR',
+    name: 'Resources',
     width: 0.21,
-    height: 0.49,
+    height: 0.56,
     minW: 205,
-    minH: 230,
-    initial: () => ({ kind: 'qr', url: '', label: '' }),
+    minH: 118,
+    initial: () => ({ kind: 'qr', mode: 'Link', heading: '', entries: [] }),
   },
 };
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -204,15 +206,6 @@ export function portable(board: Board, include: boolean): Board {
     }
   }
   return copy;
-}
-export function destination(value: string) {
-  if (value.length > 512 || !/^https:\/\/[^/]/i.test(value) || /[\s\\]/.test(value)) return '';
-  try {
-    const url = new URL(value);
-    return url.hostname && !url.username && !url.password && url.href.length <= 512 ? url.href : '';
-  } catch {
-    return '';
-  }
 }
 export const maxBytes = 8 * 1024 * 1024;
 export const maxItems = 24;
@@ -293,7 +286,18 @@ function valid(d: Content) {
     case 'classroom':
       return Array.isArray(d.pins) && d.pins.length <= 24 && d.pins.every(validFavorite);
     case 'qr':
-      return str(d.label, 80) && str(d.url, 512) && (!d.url || !!destination(d.url));
+      return (
+        modes.includes(d.mode) &&
+        str(d.heading, 80) &&
+        Array.isArray(d.entries) &&
+        d.entries.length <= maxResources &&
+        d.entries.every((r) =>
+          shape(r, 'title url description type action display showUrl') &&
+          str(r.title, 80) && str(r.description, 160) && str(r.display, 80) &&
+          types.includes(r.type) && actions.includes(r.action) && bool(r.showUrl) &&
+          str(r.url, 512) && !!destination(r.url)
+        )
+      );
     case 'tuner':
       return (
         (d.buddy === undefined || d.buddy === 'off' || buddies.includes(d.buddy)) &&
@@ -381,6 +385,13 @@ export function validate(raw: unknown): Board {
     throw error;
   const seen = new Set();
   for (const item of b.items) {
+    // IndexedDB and JSON imports share this boundary. Only upgrade the exact old shape.
+    const old = item?.data as unknown as { kind: string; label: string; url: string };
+    if (old?.kind === 'qr' && shape(old, 'kind label url')) {
+      if (!str(old.label, 80) || !str(old.url, 512) || (old.url && !destination(old.url))) throw error;
+      item.data = { kind: 'qr', mode: 'QR code', heading: '', entries:
+        old.url ? [resource(old.label, old.url)] : [] };
+    }
     if (
       !shape(item, 'data box' + (item?.auto === true ? ' auto' : '') + (item?.hidden === true ? ' hidden' : '')) ||
       (item.hidden && item.data?.kind === 'timer' && item.data.since !== 0) ||

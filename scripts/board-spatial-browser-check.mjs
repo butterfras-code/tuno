@@ -144,7 +144,7 @@ try {
       await p.mouse.move(4, 4);
       await shot(p, 'trio');
       await wait(p, 52000);
-      for (const k of ['Whiteboard', 'Name picker', 'Link & QR']) await click(p, k);
+      for (const k of ['Whiteboard', 'Name picker', 'Resources']) await click(p, k);
       await p.mouse.move(4, 4);
       assert((await footprints()).length < before.length);
       await verifySurface(p, 'crowded yard');
@@ -235,11 +235,12 @@ try {
   await scenario('responsive', async (p) => {
     await three(p);
     await rhythm(p);
-    await click(p, 'Link & QR');
-    await click(p, 'Add link');
-    await p.getByLabel('Label', { exact: true }).fill('Practice tracks');
+    await click(p, 'Resources');
+    await click(p, 'Add resource');
+    await p.getByLabel('Presentation', { exact: true }).selectOption('QR code');
+    await p.getByLabel('Title', { exact: true }).fill('Practice tracks');
     await p.getByLabel('HTTPS link').fill('https://tuno.cc/notes/');
-    await click(p, 'Create QR code');
+    await click(p, 'Save resources');
     await click(p, 'Name picker');
     await click(p, 'Add names');
     await p.getByLabel('Names', { exact: true }).fill('Flutes, Clarinets, Horns');

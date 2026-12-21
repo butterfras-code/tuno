@@ -399,7 +399,7 @@ try {
       await ready();
       await click('More tools');
       await label('Show Name picker in dock').uncheck();
-      await label('Show Link & QR in dock').uncheck();
+      await label('Show Resources in dock').uncheck();
       await shot('library');
       await pause(800);
       await click('Done');
@@ -1267,11 +1267,12 @@ try {
     'content',
     async () => {
       await create('Independent Practice', 'Independent practice');
-      await click('Add link');
+      await click('Add resource');
+      await label('Presentation').selectOption('QR code');
       const url = 'https://example.org/practice?part=' + 'woodwind'.repeat(54);
       await label('HTTPS link').fill(url);
-      await label('Label').fill('Practice • long tones');
-      await click('Create QR code');
+      await label('Title').fill('Practice • long tones');
+      await click('Save resources');
       const pixels = await widget('qr')
         .locator('canvas')
         .evaluate((c) => ({

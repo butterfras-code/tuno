@@ -1,7 +1,6 @@
-import QRCode from 'qrcode';
 import { numberInput, select } from '../shared/ui/components.ts';
-import { destination, elapsed, type Of } from './model.ts';
-import { actionButton, btn, icon, el, input, labeled, quick, row, sym, type View } from './ui.ts';
+import { elapsed, type Of } from './model.ts';
+import { actionButton, btn, icon, el, labeled, quick, row, sym, type View } from './ui.ts';
 
 let chime: AudioContext | undefined;
 export function arm() {
@@ -392,47 +391,5 @@ export function picker(d: Of<'picker'>, { body, controls, edit: editor, dispose,
   });
   const list = sym('Edit names', 'list', edit);
   controls.append(repeat, list);
-  show();
-}
-
-export function qr(d: Of<'qr'>, { body, controls, edit: editor, changed }: View) {
-  function edit() {
-    const label = input('Label', d.label, 80),
-      url = input('HTTPS link', d.url, 512);
-    url.type = 'url';
-    url.placeholder = 'https://…';
-    const panel = editor('Link & QR', labeled('Label', label), labeled('HTTPS link', url));
-    panel.append(
-      actionButton('primary', 'Create QR code', () => {
-        const href = destination(url.value.trim());
-        url.setCustomValidity(href ? '' : 'Enter an HTTPS address without a username or password.');
-        if (!url.reportValidity()) return;
-        d.label = label.value.trim();
-        d.url = href;
-        show();
-        changed();
-        panel.close();
-      }),
-    );
-    url.oninput = () => url.setCustomValidity('');
-    label.focus();
-  }
-  function show() {
-    if (!d.url) {
-      body.replaceChildren(actionButton('primary', 'Add link', edit));
-      return;
-    }
-    const a = el('a', 'qr-label', d.label || new URL(d.url).hostname);
-    a.href = destination(d.url);
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.title = 'Open ' + a.href + ' in a new tab';
-    const canvas = el('canvas');
-    canvas.ariaLabel = 'QR code for ' + a.textContent;
-    canvas.role = 'img';
-    void QRCode.toCanvas(canvas, a.href, { margin: 4, scale: 10, errorCorrectionLevel: 'M' });
-    body.replaceChildren(a, canvas);
-  }
-  controls.append(sym('Edit link', 'whiteboard', edit));
   show();
 }
