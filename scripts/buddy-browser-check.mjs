@@ -44,20 +44,28 @@ try {
     const shapes = new Set();
     for (const id of ids.slice(1)) {
       await pick(peer,id);
-      const path = await peer.locator('.buddy-tail').evaluate(async joint => {
+      const path = await peer.locator('.pulse-dog .buddy-tail').evaluate(async joint => {
         const outline = joint.querySelector('path');
-        const body = joint.ownerSVGElement.querySelector('[id$="-haunches"] > path, [id$="-chest-and-back"] > path');
-        const root = new DOMPoint(16,0);
+        const body = joint.ownerSVGElement.querySelector('[id$="-near-haunch"] > path') ?? joint.ownerSVGElement.querySelector('[id$="-haunches"] > path, [id$="-chest-and-back"] > path');
+        const articulated = joint.hasAttribute('data-pivot');
+        const contacts = articulated ? ['near-haunch','far-haunch','paw-left','paw-right','contact']
+          .map(key=>joint.ownerSVGElement.querySelector('[id$="-expectant-'+key+'"]')) : [];
+        const planted = () => JSON.stringify(contacts.map(node=>node.getBoundingClientRect()));
+        const reference = planted();
+        const root = articulated ? new DOMPoint(367,697) : new DOMPoint(16,0);
         if (!outline.isPointInFill(root)) throw Error('Tail has no solid base');
         const bounds = outline.getBBox();
         const tip = new DOMPoint(bounds.x + bounds.width,0);
         const tips = [];
         for (const start = performance.now(); performance.now()-start < 850;) {
           await new Promise(requestAnimationFrame);
+          if (articulated && planted()!==reference) throw Error('Percy shifted during the wag');
           const matrix = joint.getScreenCTM();
           const point = root.matrixTransform(matrix).matrixTransform(body.getScreenCTM().inverse());
           if (!body.isPointInFill(point)) throw Error('Tail root outside '+body.parentElement.id);
-          tips.push(tip.matrixTransform(matrix).y);
+          // Percy's outline bends in place. Sample its rounded cap after the 32 links.
+          const end = articulated ? outline.getPointAtLength(295) : tip;
+          tips.push(end.matrixTransform(matrix).y);
         }
         if (Math.max(...tips)-Math.min(...tips)<joint.ownerSVGElement.getBoundingClientRect().height*.12)
           throw Error('No visible beat excursion');
@@ -94,6 +102,24 @@ try {
     await bodyButton.press('Enter'); // Vertical wag
   }
   await pick(peer,'Percy');
+  await peer.locator('.theme-toggle').click();
+  await peer.locator('[data-choice=sunny]').click();
+  // Tune and UnoMet coexist. Paint and clip references must stay local to
+  // each instance, including the eyes of the hidden practice companion.
+  await peer.evaluate(()=>{
+    const roots = document.querySelectorAll('.buddy-beat,.pitch-dog > svg');
+    if(roots.length!==2)throw Error('Expected both Percy drawings');
+    const ids = new Set();
+    for(const svg of roots){
+      for(const node of svg.querySelectorAll('[id]')){
+        if(ids.has(node.id))throw Error('Duplicate SVG id '+node.id);
+        ids.add(node.id);
+      }
+      for(const [,id] of svg.outerHTML.matchAll(/url\(#([^)]+)\)/g)){
+        if(!svg.getElementById(id))throw Error('Missing local reference '+id);
+      }
+    }
+  });
   await choosePreset(page,'treble-lines-and-spaces');
   await startPractice(page);
   const dog = page.locator('.practice-companion .notes-dog');

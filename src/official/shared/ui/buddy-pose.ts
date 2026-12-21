@@ -1,3 +1,4 @@
+import { percyPose } from './percy-pose.ts';
 import { group } from '../../../shared/ui/dog-artwork.ts';
 import { daisyMarkings, drawing, welcome, type Friend } from './buddies.ts';
 import Percy from '../../assets/character/percy-expectant.svg' with {type:'text'};
@@ -25,7 +26,7 @@ export const resting = {
 const waiting = {Percy,Trooper,Daisy,Ollie};
 // Storybook contact points in the unrotated head, between upper lip and chin.
 // Classic has an additional portrait and muzzle transform, including the tilt.
-const lips = {Ollie:[-21,31], Percy:[-61,28], Trooper:[-53,36], Daisy:[-54,29]} as const;
+const lips = {Ollie:[-21,31], Percy:[320,184], Trooper:[-53,36], Daisy:[-54,29]} as const;
 
 function trackingEye(eye: SVGGElement, flat: boolean) {
   const pupil = group('buddy-gaze');
@@ -90,7 +91,7 @@ function catchJaw(id:Friend, flat:boolean, part:ReturnType<typeof drawing>['part
   lower.classList.add('buddy-jaw');
   const [x,y] = lips[id];
   const inside = group('buddy-bite');
-  const front = id==='Percy' ? -25 : -19;
+  const front = -19;
   inside.innerHTML = `<path fill="#602033" d="M${front} -12Q13 -9 49 1Q27 23 ${front+3} 11Q${front-1} 5 ${front} -12Z"/>
     <path fill="#e78984" d="M-11 10Q3 3 14 9L25 11Q7 16 -11 10Z"/>`;
   muzzle.before(inside);
@@ -103,34 +104,24 @@ function catchJaw(id:Friend, flat:boolean, part:ReturnType<typeof drawing>['part
 }
 
 // Keep the upper leg on the chest. Only the forearm swings about the elbow.
-function percyPaw(part:(key:string)=>SVGGElement, flat:boolean) {
-  if (flat) {
-    // Adapt the private Classic instance, preserving Yard Guard's two-paw pose.
-    part('far-foreleg').remove();
-    part('raised-paws').removeAttribute('display');
-    part('raised-near-foreleg').remove();
-    const arm = part('raised-far-foreleg');
-    // The shoulder shares the chest outline all the way to the elbow.
-    part('chest-and-back').querySelector('path')!.setAttribute('d',
-      'M105 109C113 145 62 136 67 181Q69 199 93 206Q99 225 117 241Q148 270 222 249C241 192 198 183 184 106Z');
-    arm.setAttribute('transform','translate(85 178)');
-    const paw = group('offered-paw');
-    paw.append(...arm.children);
-    arm.insertAdjacentHTML('beforeend',
-      '<path fill="#292832" d="M-7 -19Q-12 9 13 23Q-3 23 -7 13Z"/>');
-    arm.append(paw);
-    paw.querySelector('path')!.setAttribute('d',
-      'M11 27Q6 31 -4 28L-23 18Q-22 39 -40 34Q-53 33 -52 20Q-51 -7 -32 -6Q-14 0 -7 1');
-    return (t:number)=>paw.setAttribute('transform',`rotate(${24*t-10} 5 16)`);
-  }
-  const forearm = part('forearm'), wrist = group('offered-paw');
-  forearm.append(wrist);
-  wrist.append(part('paw-left'));
-  // Counter-rotate the toes slightly so they hang as the elbow bends.
-  return (t:number)=>{
-    forearm.setAttribute('transform',`rotate(${27*t-13} 94 254)`);
-    wrist.setAttribute('transform',`rotate(${6-10*t} 45 250)`);
-  };
+function classicPercyPaw(part:(key:string)=>SVGGElement) {
+  // Adapt the private Classic instance, preserving Yard Guard's two-paw pose.
+  part('far-foreleg').remove();
+  part('raised-paws').removeAttribute('display');
+  part('raised-near-foreleg').remove();
+  const arm = part('raised-far-foreleg');
+  // The shoulder shares the chest outline all the way to the elbow.
+  part('chest-and-back').querySelector('path')!.setAttribute('d',
+    'M105 109C113 145 62 136 67 181Q69 199 93 206Q99 225 117 241Q148 270 222 249C241 192 198 183 184 106Z');
+  arm.setAttribute('transform','translate(85 178)');
+  const paw = group('offered-paw');
+  paw.append(...arm.children);
+  arm.insertAdjacentHTML('beforeend',
+    '<path fill="#292832" d="M-7 -19Q-12 9 13 23Q-3 23 -7 13Z"/>');
+  arm.append(paw);
+  paw.querySelector('path')!.setAttribute('d',
+    'M11 27Q6 31 -4 28L-23 18Q-22 39 -40 34Q-53 33 -52 20Q-51 -7 -32 -6Q-14 0 -7 1');
+  return (t:number)=>paw.setAttribute('transform',`rotate(${24*t-10} 5 16)`);
 }
 
 function olliePaw(part:(key:string)=>SVGGElement, flat:boolean) {
@@ -147,28 +138,17 @@ function olliePaw(part:(key:string)=>SVGGElement, flat:boolean) {
   return (t:number)=>paw.setAttribute('transform',flat?`rotate(${9*t} 106 187)`:`rotate(${10*t} 101 215)`);
 }
 
-export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGElement, target:DOMPoint) {
+export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGElement, target:DOMPoint, reduced:MediaQueryList) {
   const {root,part} = flat ? welcome(id,true) : drawing(waiting[id]);
   const svg = head.ownerSVGElement!;
   const view = svg.getAttribute('viewBox')!;
   const face = part('head');
-  const local = flat
-    ? new DOMPoint(-4,21).matrixTransform(part('muzzle').transform.baseVal.consolidate()!.matrix)
-        .matrixTransform(part('portrait').transform.baseVal.consolidate()!.matrix)
-    : new DOMPoint(...lips[id]);
-  const lip = local.matrixTransform(face.transform.baseVal.consolidate()!.matrix);
-  const [dx,dy] = [target.x-lip.x,target.y-lip.y];
-  const origin = 'translate('+dx+' '+dy+')';
-  const size = flat ? (id==='Daisy'?364:340) : (id==='Daisy'?512:480);
-  svg.setAttribute('viewBox',[dx+(flat?150:140)-size/2,dy+(flat?317:416)-size,size,size].join(' '));
   const body = group('buddy-body'), portrait = group('buddy-face');
   const layer = treat.parentElement!;
   const hidden = [...head.parentElement!.children,...layer.children]
     .filter(child=>child!==head && child!==treat && child.localName!=='defs') as SVGElement[];
   const previous = hidden.map(child=>child.style.display);
   hidden.forEach(child=>child.style.display='none');
-  body.setAttribute('transform',origin);
-  portrait.setAttribute('transform',origin);
   portrait.append(face);
   const source = flat ? root : root.querySelector('g')!;
   body.append(...root.querySelectorAll('defs'), ...source.children);
@@ -178,6 +158,27 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
   const grip = bone.getAttribute('transform')!;
   const gripAngle = flat ? {Percy:6,Trooper:-4,Daisy:12,Ollie:15}[id] : 14;
   bone.setAttribute('transform',`translate(649 577) rotate(${gripAngle}) scale(${flat ? .61 : .83})`);
+  function remove() {
+    body.remove(); portrait.remove();
+    hidden.forEach((child,i)=>child.style.display=previous[i]!);
+    bone.setAttribute('transform',grip);
+    svg.setAttribute('viewBox',view);
+  }
+  if(!flat && id==='Percy'){
+    const percy=percyPose(part,head,treat,body,portrait,target,reduced);
+    return {id,flat,draw:percy.draw,remove(){percy.remove();remove()}};
+  }
+  const local = flat
+    ? new DOMPoint(-4,21).matrixTransform(part('muzzle').transform.baseVal.consolidate()!.matrix)
+        .matrixTransform(part('portrait').transform.baseVal.consolidate()!.matrix)
+    : new DOMPoint(...lips[id]);
+  const lip = local.matrixTransform(face.transform.baseVal.consolidate()!.matrix);
+  const [dx,dy] = [target.x-lip.x,target.y-lip.y];
+  const origin = 'translate('+dx+' '+dy+')';
+  const size = flat ? (id==='Daisy'?364:340) : (id==='Daisy'?512:480);
+  svg.setAttribute('viewBox',[dx+(flat?150:140)-size/2,dy+(flat?317:416)-size,size,size].join(' '));
+  body.setAttribute('transform',origin);
+  portrait.setAttribute('transform',origin);
   // A CSS origin on the source group would also shift its authored scale.
   const tail = group('buddy-wag');
   part('tail').before(tail);
@@ -193,7 +194,7 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
   }) : [];
   const eyes = (flat ? ['near-eye','far-eye'] : ['eye-left','eye-right'])
     .map(key=>trackingEye(part(key),flat));
-  const offer = id==='Percy' ? percyPaw(part,flat) : id==='Ollie' ? olliePaw(part,flat) : undefined;
+  const offer = id==='Percy' ? classicPercyPaw(part) : id==='Ollie' ? olliePaw(part,flat) : undefined;
   const jaw = catchJaw(id,flat,part);
   const joint = new DOMPoint(flat?144:10,flat?126:47).matrixTransform(face.transform.baseVal.getItem(0).matrix);
   function draw(t:number,angle:number,opening:number,smilePhase:number,gaze:number) {
@@ -205,12 +206,6 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
     });
     for(const eye of eyes) eye(t*(id==='Trooper'?3:1),gaze,opening);
     jaw(opening,smilePhase);
-  }
-  function remove() {
-    body.remove(); portrait.remove();
-    hidden.forEach((child,i)=>child.style.display=previous[i]!);
-    bone.setAttribute('transform',grip);
-    svg.setAttribute('viewBox',view);
   }
   return {draw,remove,id,flat};
 }
