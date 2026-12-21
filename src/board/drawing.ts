@@ -1,4 +1,4 @@
-import { sheet } from './paper.ts';
+import { extents, project } from './paper.ts';
 import { clamp, inks, maxStrokes, maxPoints, type Stroke, type Of } from './model.ts';
 import { btn, confirmAction, el, notice, sym, type View } from './ui.ts';
 
@@ -12,7 +12,8 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
   let active: Stroke | undefined,
     pointer = -1,
     points = d.strokes.reduce((n, s) => n + s.points.length / 2, 0);
-  let frame = sheet([], 1, 1, 1);
+  let bounds = extents([]),
+    frame = project(bounds, 1, 1, 1);
   function draw(s: Stroke, from = 0) {
     const { w, h } = frame;
     ctx.globalCompositeOperation = s.ink === -1 ? 'destination-out' : 'source-over';
@@ -41,7 +42,9 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
       d.aspect = clamp(w / h, 0.005, 200);
       changed();
     }
-    frame = sheet(d.strokes, d.aspect ?? w / h, w, h);
+    bounds = extents(d.strokes);
+    frame = project(bounds, d.aspect ?? w / h, w, h);
+    canvas.style.transform = '';
     paper.style.setProperty('--staff-height', frame.h * 0.48 + 'px');
     const ratio = Math.min(
       devicePixelRatio * (paper.getBoundingClientRect().width / w),
@@ -155,6 +158,11 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
   canvas.onpointermove = add;
   canvas.onlostpointercapture = (e) => {
     if (e.pointerId === pointer) {
+      if (active) {
+        const last = extents([active]);
+        bounds.extentX = Math.max(last.extentX, bounds.extentX);
+        bounds.extentY = Math.max(last.extentY, bounds.extentY);
+      }
       active = undefined;
       pointer = -1;
       sync();
@@ -165,8 +173,18 @@ export function whiteboard(d: Of<'whiteboard'>, { body, controls, changed, dispo
   let repaint = 0;
   const observer = new ResizeObserver(() => {
     clearTimeout(repaint);
-    if (paper.closest('.resizing')) repaint = window.setTimeout(paint, 100);
-    else paint();
+    if (paper.closest('.resizing') && d.aspect && paper.clientWidth && paper.clientHeight) {
+      const w = paper.clientWidth,
+        h = paper.clientHeight;
+      const next = project(bounds, d.aspect, w, h);
+      const scale = next.h / frame.h;
+      // Counter the independent CSS stretch on each axis until the next
+      // high-resolution paint. Keep the staff in the same coordinate space.
+      canvas.style.transform =
+        'scale(' + ((frame.w + frame.x * 2) * scale) / w + ',' + ((frame.h + frame.y * 2) * scale) / h + ')';
+      paper.style.setProperty('--staff-height', next.h * 0.48 + 'px');
+      repaint = window.setTimeout(paint, 100);
+    } else paint();
   });
   observer.observe(paper);
   dispose(() => {

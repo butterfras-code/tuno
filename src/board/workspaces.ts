@@ -64,6 +64,9 @@ export function workspaces(
     busy = true;
     clearTimeout(pending);
     menu.inert = true;
+    // During a tool preference write the menu is closed. Leave the board
+    // usable but defer another workspace operation until the write settles.
+    opener.disabled = true;
     try {
       await fn();
     } catch {
@@ -74,6 +77,7 @@ export function workspaces(
     } finally {
       busy = false;
       menu.inert = false;
+      opener.disabled = false;
       changed();
     }
   }
@@ -263,7 +267,12 @@ export function workspaces(
     opener.querySelector('span')!.textContent = current().name;
     opener.ariaDescription = opener.dataset.hint = 'Board menu · ' + current().name;
     group.replaceChildren();
-    for (const k of library.visible) group.append(sym(tools[k].name, k, () => add(k), tools[k].name));
+    for (const k of library.visible) {
+      const tool = tools[k];
+      const button = sym(tool.name, k, () => add(k), tool.name);
+      if (tool.short) button.dataset.short = tool.short;
+      group.append(button);
+    }
     group.append(sym('More tools', 'plus', libraryTools, 'More'));
   }
   reflect();
@@ -278,28 +287,36 @@ export function workspaces(
       el(
         'p',
         '',
-        'Leave unchecked to remove all name lists and picks from this copy. Anyone with the file can read its contents.',
+        'Leave unchecked to omit all lists and picks. Check board titles, messages and drawings for names too. Anyone with the file can read it.',
       ),
     );
     if (library.entries.length > 1) d.append(toggle('Back up all boards on this device', false, (v) => (all = v)));
     const go = actionButton('primary', 'Download', async () => {
       go.disabled = true;
-      const snapshot = portable(board, include);
+      const includeLists = include,
+        backup = all;
+      const snapshot = portable(board, includeLists);
+      const title = current().name;
+      const remaining = library.entries.slice(1);
+      for (const input of d.querySelectorAll('input')) input.disabled = true;
       try {
         let data: unknown = snapshot;
-        if (all) {
-          const boards: Named[] = [{ name: current().name, board: snapshot }];
-          for (const item of library.entries.slice(1))
-            boards.push({ name: item.name, board: portable((await store.read(item.id)).board, include) });
+        if (backup) {
+          const boards: Named[] = [{ name: title, board: snapshot }];
+          for (const item of remaining) {
+            if (!d.open) return;
+            boards.push({ name: item.name, board: portable((await store.read(item.id)).board, includeLists) });
+          }
+          if (!d.open) return;
           data = { format: 'tuno.boards', version: 1, boards };
         }
         const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-        if (blob.size > (all ? backupLimit : maxBytes)) {
+        if (blob.size > (backup ? backupLimit : maxBytes)) {
           notice('File too large. Download individual boards up to 8 MB or a backup up to 64 MB.');
           return;
         }
         const a = el('a');
-        a.download = all ? 'rehearsals.boards.json' : current().name.replace(/[\\/:*?"<>|]/g, '-') + '.board.json';
+        a.download = backup ? 'rehearsals.boards.json' : title.replace(/[\\/:*?"<>|]/g, '-') + '.board.json';
         a.href = URL.createObjectURL(blob);
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 30000);
@@ -308,6 +325,7 @@ export function workspaces(
       } catch {
         notice('Could not read every board. Try downloading the current board on its own.');
       } finally {
+        for (const input of d.querySelectorAll('input')) input.disabled = false;
         go.disabled = false;
       }
     });

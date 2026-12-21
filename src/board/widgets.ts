@@ -185,6 +185,23 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
       if (text.scrollHeight > height || text.scrollWidth > text.clientWidth) hi = mid;
       else lo = mid;
     }
+    // Honor a teacher's explicit short lines when a small reduction avoids
+    // an isolated final word or page number.
+    if (!d.size && d.text.includes('\n')) {
+      const lines = d.text.split('\n').length;
+      text.style.height = '1px';
+      // Textareas reserve a small descent below the final line.
+      let left = Math.max(16, Math.ceil(lo * 0.8)),
+        right = lo;
+      while (left <= right) {
+        const size = Math.floor((left + right) / 2);
+        text.style.fontSize = size + 'px';
+        if (text.scrollHeight <= Math.ceil((lines + 0.2) * size * 1.12)) {
+          lo = size;
+          left = size + 1;
+        } else right = size - 1;
+      }
+    }
     text.style.fontSize = (d.size || lo) + 'px';
     text.style.height = '1px';
     text.style.height = Math.min(height, text.scrollHeight + 1) + 'px';

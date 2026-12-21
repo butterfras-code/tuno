@@ -7,7 +7,12 @@ export type Named = { name: string; board: Board };
 export const kinds = Object.keys(tools) as Kind[];
 export const titleLimit = 80;
 export function uniqueName(value: string, entries: Entry[]) {
-  const base = value.trim().slice(0, titleLimit).trim() || 'My board';
+  const base =
+    value
+      .replace(/[\x00-\x1f]/g, ' ')
+      .trim()
+      .slice(0, titleLimit)
+      .trim() || 'My board';
   const taken = new Set(entries.map((e) => e.name.toLowerCase()));
   let name = base;
   for (let n = 2; taken.has(name.toLowerCase()); n++) {

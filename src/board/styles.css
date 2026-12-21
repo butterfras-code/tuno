@@ -713,6 +713,7 @@ button:disabled {
   outline-offset: -2px;
 }
 .paper {
+  overflow: hidden;
   width: 100%;
   position: relative;
   flex: 1;
@@ -943,9 +944,14 @@ button:disabled {
     min-width: 0;
     white-space: normal;
   }
-  .tools .symbol:first-child {
-    overflow-wrap: anywhere;
-    font-size: 10px;
+  .tools .symbol[data-short] span {
+    display: none;
+  }
+  .tools .symbol[data-short]::after {
+    content: attr(data-short);
+  }
+  .tools .symbol {
+    padding-inline: 1px;
   }
   .tools:has(.symbol:last-child:nth-child(-n + 4)) {
     grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
@@ -1262,7 +1268,7 @@ button:disabled {
 }
 
 .dock .symbol[aria-label='Board menu'] span {
-  max-width: clamp(78px, 9vw, 220px);
+  max-width: clamp(78px, 11vw, 260px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1353,5 +1359,41 @@ button:disabled {
 @container board (max-width:570px) {
   .board .dock .tools {
     width: 100%;
+  }
+}
+
+@container board (min-width:1200px) and (max-width:1550px) {
+  .dock .symbol[aria-label='Board menu'] span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+@container board (max-width:570px) {
+  .board .dock .tools .symbol {
+    padding-inline: 0;
+  }
+}
+@media (min-width: 2300px) {
+  .board-dialog {
+    width: 650px;
+    font-size: 23px;
+    gap: 20px;
+  }
+  .board-dialog h2 {
+    font-size: 36px;
+  }
+  .board-dialog :is(.ui-control, .symbol, .check) {
+    font-size: 22px;
+    min-height: 64px;
+  }
+  .board-dialog .recent {
+    max-height: 340px;
+  }
+  .board-dialog .b-row:has(.check) .symbol span {
+    font-size: 22px;
   }
 }

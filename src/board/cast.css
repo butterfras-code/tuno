@@ -95,9 +95,6 @@
   color: #347263;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pet {
-    transition: left 4s ease-in-out;
-  }
   .celebration[open] {
     animation: arrive 0.28s ease-out;
   }

@@ -6,6 +6,7 @@ type Writes = Map<string, Board>;
 export type Storage = {
   library: Library;
   saved: Saved;
+  skipped?: string;
   read: (id: string) => Promise<Saved>;
   save: (id: string, board: Board) => Promise<void>;
   change: (next: Library, writes: Writes, remove?: string) => Promise<void>;
@@ -101,7 +102,17 @@ export async function openBoard(): Promise<Storage> {
     await done(t);
     revision = next.revision;
   }
-  return { library: index, saved: await read(index.entries[0]!.id), save, read, change };
+  // A malformed active record should not make healthy classes unreachable.
+  // Retain the unreadable record and never overwrite it with a blank board.
+  for (const item of index.entries) {
+    const saved = await read(item.id).catch(() => undefined);
+    if (!saved) continue;
+    const skipped = item !== index.entries[0] ? index.entries[0]!.name : undefined;
+    if (skipped) index.entries = [item, ...index.entries.filter((e) => e !== item)];
+    return { library: index, saved, save, read, change, skipped };
+  }
+  db.close();
+  throw Error('No readable board');
 }
 // Keep the same workflow available for this tab when storage is blocked.
 // Never write a temporary library over an unreadable one.

@@ -120,6 +120,8 @@ async function start() {
     failure();
     return temporary();
   });
+  if (store.skipped)
+    warning.textContent = '“' + store.skipped + '” could not be opened. Its saved data is unchanged.';
   const board = store.saved.board;
   const workspace = workspaces(store, board, {
     area,

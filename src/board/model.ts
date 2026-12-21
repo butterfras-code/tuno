@@ -47,6 +47,7 @@ type Tool<K extends Kind> = {
   minW: number;
   minH: number;
   single?: boolean;
+  short?: string;
   // Width per unit height and the value of extra area in an arranged board.
   ratio: number;
   grow: number;
@@ -57,6 +58,7 @@ export const tools: { [K in Kind]: Tool<K> } = {
     ratio: 2.65,
     grow: 1,
     name: 'Announcement',
+    short: 'Message',
     width: 0.42,
     height: 0.45,
     minW: 240,
@@ -117,6 +119,7 @@ export const tools: { [K in Kind]: Tool<K> } = {
     ratio: 1.28,
     grow: 1,
     name: 'Name picker',
+    short: 'Picker',
     width: 0.26,
     height: 0.45,
     minW: 246,
