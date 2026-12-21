@@ -226,6 +226,19 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
         reward = showCelebration(getBuddy(), "You're back in!", button('Continue'), undefined, {
           secondary: 'You earned your way out of the Doghouse.',
           duration: 3000,
+          complete: () => {
+            // The fifth response removes the focused answer controls. Give
+            // keyboard users the current cue without stealing focus on exit.
+            if (
+              !events.signal.aborted &&
+              document.activeElement === document.body &&
+              !document.hidden &&
+              !document.querySelector('dialog[open]')
+            ) {
+              title.tabIndex = -1;
+              title.focus({ preventScroll: true });
+            }
+          },
         });
     }
     previous = p?.status ?? '';

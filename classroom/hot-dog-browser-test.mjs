@@ -286,9 +286,11 @@ try {
     await btn(a, 'Continue').waitFor({ timeout: 1800 });
     await a.waitForTimeout(520);
     await snap(a, devices ? 'reduced-reward' : 'reward');
+    assert.ok(await btn(a, 'Continue').evaluate((el) => el === document.activeElement));
     if (devices) {
       await a.keyboard.press('Escape');
       await a.locator('dialog.celebration').waitFor({ state: 'hidden' });
+      await a.locator('.ts-yard h1:focus').waitFor();
       await a.reload();
       await a.locator('.ts-yard').waitFor();
       assert.equal(await a.locator('.celebration').count(), 0);
