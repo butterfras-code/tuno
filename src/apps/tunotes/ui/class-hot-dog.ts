@@ -1,234 +1,387 @@
-import { names as brandNames } from '../../../shared/brand/names.ts';
-import { activeRoom } from '../../../shared/classroom/connection.ts';
+import { animatedUno } from '../../../official/shared/ui/expectant-uno.ts';
+import { getBuddy } from '../../../shared/theme/buddy.ts';
+import { showCelebration } from '../../../shared/ui/celebration.ts';
 import { button, el } from '../../../shared/ui/components.ts';
-import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
-import { relayClick } from '../../../shared/classroom/relay-click.ts';
-import { spelling, type Letter } from '../domain/notation.ts';
+import { clubs } from '../../../shared/classroom/teams.ts';
+import { ranking } from '../../../shared/classroom/survival.ts';
+import { spelling, type WrittenPitch } from '../domain/notation.ts';
 import { resolveSharedPreset } from '../sharing.ts';
-import { selectedPitches } from '../domain/presets.ts';
+import { selectedPitches, clefForPitch } from '../domain/presets.ts';
 import type { GameNotes } from '../arcade-sharing.ts';
-import { answerControls } from './answers.ts';
-import { doghousePractice, relayPractice, personalPracticeInput } from './doghouse.ts';
-import { activityFrame, visibleInViewport } from '../../../shared/ui/activity-frame.ts';
-import { classHotDogProjector } from './class-hot-dog-projector.ts';
+import type { NoteAnswer } from '../domain/fingering.ts';
+import { Doghouse } from '../engine/doghouse.ts';
+import { noteEntry } from './note-entry.ts';
+import { arcadeKeys } from './arcade-keys.ts';
+import { personalPracticeInput } from './doghouse.ts';
 import { renderStaff } from './staff.ts';
+import {
+  classHotDogProjector,
+  badge,
+  beatBar,
+  syncPulse,
+  result,
+  type Room,
+} from './class-hot-dog-projector.ts';
+import '../../../shared/ui/celebration.css';
+import './class-hot-dog.css';
 
-export function classHotDog(home: HTMLElement, room: NonNullable<ReturnType<typeof activeRoom>>, selection?: GameNotes) {
-  const round = room.state!.round;
-  const display = room.role === 'projector';
-  if (display) return classHotDogProjector(home, room);
-  const panel = el('section', 'card class-note-round class-relay');
-  const title = el('h1', '', `Class ${brandNames.relay}`), status = el('h2'), detail = el('p');
-  const beat = el('strong', 'class-relay-beats'), staff = el('div', 'class-staff');
-  panel.dataset.role = room.role;
-  const heading = el('header', 'class-relay-heading');
-  heading.append(createArcadeArtwork('hot-dog'), title);
-  status.setAttribute('role', 'status');
-  const pulses = el('div', 'class-relay-pulses');
-  pulses.setAttribute('aria-hidden', 'true');
-  const dots = Array.from({length: 4}, () => el('span'));
-  pulses.append(...dots);
-  const roster = el('ul', 'class-relay-roster');
-  const ready = button('I’m ready', () => room.send('relayReady', {round, range: selection}), true);
-  const sound = display ? relayClick(room) : undefined;
-  let practice: ReturnType<typeof relayPractice> | undefined, practiceKey = '', requested = false;
-  const practiceHost = el('div');
-  let sent = -1, acknowledged = '', drawn = -1, anchor = performance.now();
-  let displayNow = 0, unlocked = false;
-  let timedTurn = -1, cueSentAt = 0, paintFrame = 0;
-  const now = () => displayNow + performance.now() - anchor;
-  const controls = answerControls((answer, token) => {
-    const r = room.state?.classMode?.relay;
-    if (!r?.opens || !unlocked || sent === r.turn || token.prompt !== r.turn) return;
-    const elapsed = now() - r.opens;
-    if (elapsed >= 0 && elapsed < 240000 / r.bpm && room.send('relayAnswer', {round, turn: r.turn, elapsed, answer: spelling(answer)})) {
-      sent = r.turn;
-      controls.hint('Answer sent. Wait for your next turn.');
-      tick();
-    }
-  }, {submitOnPress: true});
+export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes) {
+  home.classList.add('ts-home');
+  if (room.role === 'projector') return classHotDogProjector(home, room);
+  const state = room.state!,
+    round = state.round,
+    signature = !!(state.classMode!.arcade as { showKeySignature: boolean }).showKeySignature;
+  const panel = el('section', 'ts-yard'),
+    identity = el('div', 'ts-identity'),
+    name = el('strong'),
+    score = el('div'),
+    alias = el('small', '', state.name),
+    time = el('span'),
+    tempo = el('span'),
+    pal = animatedUno('class-'),
+    feature = el('div', 'ts-feature'),
+    head = el('div'),
+    title = el('h1'),
+    hint = el('div'),
+    bar = beatBar(),
+    meter = el('div', 'ts-meter'),
+    task = el('div', 'ts-task'),
+    staff = el('div', 'ts-chart'),
+    watch = el('div', 'ts-watch'),
+    line = el('strong'),
+    standings = el('div', 'ts-standings'),
+    foot = el('div', 'ts-foot'),
+    notice = el('span'),
+    action = button('');
+  const flags = el('div', 'ts-flags');
+  for (let i = 0; i < 12; i++) {
+    const f = el('i');
+    f.dataset.team = String(i % 6);
+    flags.append(f);
+  }
+  identity.append(alias, name, score, time, tempo);
+  head.append(title, hint);
+  feature.append(head, bar, meter);
+  watch.append(line, standings);
+  foot.append(notice, action);
+  panel.append(flags, identity, pal.node, feature, task, watch, foot);
   home.replaceChildren(panel);
-  const frame = activityFrame(panel, {contextRail: !display});
-  status.tabIndex = -1;
-  const cue = el('div', 'class-relay-cue'); cue.append(beat, pulses);
-  const action = el('div', 'class-relay-action'); action.append(ready);
-  frame.context.append(heading, status, detail, action);
-  const placeholder = el('p', 'class-relay-placeholder', 'Your note appears here on your turn.');
-  frame.prompt.append(cue, staff, placeholder);
-  frame.response.append(controls.node);
-  const fitWarning = frame.notice;
-  frame.feedback.append(roster, practiceHost);
-  frame.secondary.append(el('p', '', 'Name the note within four beats. Tap an answer or use A–G; hold ↑ for sharp or ↓ for flat. Room information is in the class menu above.'));
-  const rangeDetail = el('p'); frame.secondary.append(rangeDetail);
-  if (sound) panel.append(sound.control);
-  const held = new Set<string>();
-  let controlsTurn = -1;
-  let preset: ReturnType<typeof resolveSharedPreset> | undefined;
-  let rangeKey = '';
-  let timer: number | undefined;
-  function promptVisible() {
-    const glyph = staff.querySelector<SVGElement>('.notehead');
-    const answers = controls.buttons.filter(b => !b.disabled);
-    // Narrow keyboards omit duplicate spellings; every available answer still
-    // needs at least one visible target, including when a whole row is hidden.
-    const visible = new Set(answers.filter(visibleInViewport).map(b => b.getAttribute('aria-label')));
-    return !staff.hidden && !!glyph && visibleInViewport(glyph) && answers.length > 0 &&
-      answers.every(b => visible.has(b.getAttribute('aria-label')));
-  }
-  function tick() {
-    clearTimeout(timer);
-    const s = room.state!, mode = s.classMode, r = mode?.relay;
-    if (!r || s.round !== round) return;
-    const own = !!s.name && r.active === s.name;
-    const onDeck = !!s.name && s.name === r.next;
-    const live = !mode!.paused && room.connected && !document.hidden;
-    const eliminated = s.name && r.doghouse && r.practicing?.[s.name] !== undefined && !r.remaining.includes(s.name);
-    const waiting = !!(s.name && r.active && !own && !onDeck && !r.championship &&
-      r.remaining.includes(s.name) && (r.phase === 'cue' || r.phase === 'playing'));
-    const range = r.range ?? selection;
-    if ((waiting || eliminated) && preset && range && s.name) {
-      const elimination = r.practicing[s.name];
-      const key = waiting ? 'waiting' : round + '/' + s.name + '/' + elimination;
-      if (practiceKey !== key) {
-        practice?.dispose();
-        practiceKey = key;
-        requested = false;
-        const signature = !!(mode?.arcade as {showKeySignature?: boolean})?.showKeySignature;
-        practice = waiting
-          ? relayPractice(preset, mode?.rangePolicy === 'personal' ? personalPracticeInput(preset) : range.input, signature)
-          : doghousePractice(preset, range.input, signature, 'tuno:doghouse:' + key, () => {
-              if (!requested && room.connected && !room.state?.classMode?.paused)
-                requested = room.send('relayReenter', {round, elimination});
-            });
-        practiceHost.replaceChildren(practice.node);
+  title.setAttribute('aria-live', 'polite');
+  title.setAttribute('aria-atomic', 'true');
+  notice.setAttribute('role', 'status');
+  const events = new AbortController();
+  const base = selection && resolveSharedPreset(selection.source, true);
+  const range = base && selection ? { ...base, pool: selectedPitches(base, selection.notes) } : undefined;
+  const input = range ? personalPracticeInput(range) : 'names';
+  let practice: Doghouse | undefined,
+    pitch: WrittenPitch | undefined,
+    mode = '',
+    token = 0,
+    locked = true,
+    last = '',
+    screen = '',
+    sent = -1,
+    submittedTurn = -1,
+    cheer = 0,
+    feedback = '',
+    reward: (() => void) | undefined,
+    claim = '',
+    previous = '',
+    team = -1;
+  const entry = noteEntry(
+    (answer, t) => {
+      if (t.prompt === token) submit(answer);
+    },
+    {
+      shared: true,
+      fingering: true,
+      allowMic: false,
+      submitOnPress: true,
+      guidance: () => false,
+      disableGuidance() {},
+      showKeySignature: () => signature,
+      currentPitch: () => pitch,
+    },
+  );
+  const enabled = () =>
+    !!mode &&
+    !locked &&
+    room.connected &&
+    !document.hidden &&
+    !room.state?.classMode?.paused &&
+    room.state?.round === round &&
+    !document.querySelector('dialog[open]');
+  const keys = arcadeKeys(entry, enabled, () => (mode === 'turn' ? 0 : Infinity), submit, events.signal);
+  task.append(staff, entry.node);
+  function submit(answer: NoteAnswer) {
+    if (!enabled()) return;
+    const r = room.state!.classMode!.relay!;
+    if (mode === 'practice' && practice) {
+      if (practice.answer(answer)) {
+        entry.feedback.clear();
+        feedback = 'Correct!';
+      } else {
+        feedback = 'Try ' + entry.answerLabel(practice.pitch) + ' again';
+        entry.feedback.guide(feedback);
       }
-      practice?.update(r, s.name, live);
-    } else if (practice) {
-      // Drop practice listeners and pending input before competitive controls unlock.
-      practice.dispose();
-      practice = undefined;
-      practiceHost.replaceChildren();
-      practiceKey = '';
-    }
-    practiceHost.hidden = !practice;
-    frame.secondary.hidden = waiting;
-    frame.context.hidden = !!practice;
-    frame.task.hidden = !!practice || display;
-    const ack = r.turn + '/' + r.phase;
-    const elapsed = now() - (r.opens ?? Infinity);
-    const left = Math.max(0, 4 - Math.floor(elapsed * r.bpm / 60000));
-    const playing = live && r.phase === 'playing' && elapsed >= 0 && left > 0;
-    // Wake only when the visible count changes. Room events handle early handoffs.
-    if (live && r.phase === 'playing' && r.opens && (own || onDeck || display) && left > 0) {
-      const nextBeat = elapsed < 0 ? r.opens : r.opens + (5 - left) * 60000 / r.bpm;
-      timer = window.setTimeout(tick, Math.max(1, Math.ceil(nextBeat - now())));
-    }
-    const enabled = own && playing && drawn === r.turn && r.confirmed && sent !== r.turn;
-    if (!enabled) held.clear();
-    if (!enabled && controls.node.contains(document.activeElement)) status.focus({preventScroll: true});
-    if (enabled !== unlocked || controlsTurn !== r.turn) {
-      if (controlsTurn !== r.turn) controls.hint();
-      controlsTurn = r.turn;
-      unlocked = enabled;
-      if (preset) controls.update(preset, {session: 1, prompt: r.turn}, !enabled);
-    }
-    beat.hidden = !(display || own || onDeck) || !['cue','playing'].includes(r.phase);
-    const label = beat.hidden ? '' : playing ? String(left) : elapsed < 0 ? 'Get ready' : onDeck ? 'Handoff' : 'Time';
-    if (beat.textContent !== label) beat.textContent = label;
-    pulses.hidden = beat.hidden;
-    dots.forEach((dot, i) => dot.classList.toggle('lit', i < left));
-    fitWarning.textContent = r.confirmed && r.phase === 'playing'
-      ? 'Small view: scroll to reach the note and answers. The turn clock keeps running.'
-      : 'Small view: scroll for all content. Your turn waits until the note and answers are visible together; zoom out or use a larger window to play.';
-    fitWarning.hidden = display || !!practice;
-    const showTask = own && !!r.note && ['cue','playing'].includes(r.phase) && !mode!.paused;
-    staff.hidden = !showTask;
-    controls.node.style.visibility = showTask ? '' : 'hidden';
-    controls.node.inert = !showTask;
-    placeholder.hidden = showTask;
-    const hint = r.phase === 'over' ? 'Relay finished' :
-      onDeck ? 'Wait for your note, then answer in four beats.' :
-      s.name && r.phase !== 'ready' && !r.remaining.includes(s.name) ? 'Watch the relay on the projector.' :
-      'Your note appears here on your turn.';
-    if (placeholder.textContent !== hint) placeholder.textContent = hint;
-    cue.style.visibility = beat.hidden ? 'hidden' : '';
-    frame.refresh();
-    if (!staff.hidden && r.note && drawn !== r.turn) {
-      const n = r.note;
-      staff.replaceChildren(renderStaff(n.pitch, n.clef, n.key, n.keyless, n.signature));
-      drawn = r.turn;
-    }
-    // Acknowledge only after the mounted prompt has had a paint opportunity.
-    // The server owns opens/deadline and re-cues late or missing acknowledgements.
-    if (!paintFrame && live && own && drawn === r.turn && acknowledged !== ack &&
-      (r.phase === 'cue' || r.phase === 'playing' && !r.confirmed)) {
-      paintFrame = requestAnimationFrame(() => {
-        paintFrame = requestAnimationFrame(() => {
-          paintFrame = 0;
-          const latest = room.state?.classMode?.relay;
-          if (latest?.turn !== r.turn || latest.phase !== r.phase || document.hidden || !room.connected) return;
-          if (!promptVisible() || room.state?.classMode?.paused) return;
-          if (room.send(r.phase === 'cue' ? 'relayCue' : 'relaySeen', {round, turn: r.turn})) {
-            acknowledged = ack;
-            if (r.phase === 'cue') cueSentAt = performance.now();
-          }
-        });
-      });
-    }
-  }
-  const off = room.subscribe(e => {
-    if (e.kind !== 'state') {
-      if (!room.connected) { acknowledged = ''; requested = false; }
-      tick();
+      screen = '';
       return;
     }
-    clearTimeout(timer);
-    const s = e.state, r = s.classMode?.relay;
-    if (!r || s.round !== round) return;
-    // Keep one monotonic timeline per turn, including across later room broadcasts.
-    if (r.phase === 'playing' && timedTurn !== r.turn) {
-      timedTurn = r.turn;
-      anchor = room.receivedAtMonotonic;
-      const transit = cueSentAt && s.name === r.active ? Math.max(0, (anchor - cueSentAt) / 2) : 0;
-      displayNow = s.now + Math.min(350, transit);
-      cueSentAt = 0;
+    if (
+      mode === 'turn' &&
+      'letter' in answer &&
+      r.self?.status === 'playing' &&
+      room.send('relayAnswer', { round, turn: r.turn, answer: spelling(answer) })
+    )
+      submittedTurn = r.turn;
+    else if (
+      mode === 'dog' &&
+      r.self?.status === 'recovering' &&
+      room.send('relayPractice', { round, prompt: r.self.prompt, answer })
+    )
+      sent = r.self.prompt;
+    else return;
+    locked = true;
+  }
+  action.onclick = () => {
+    const r = room.state!.classMode!.relay!;
+    if (r.phase === 'ready') {
+      if (room.send('relayReady', { round, range: selection })) action.disabled = true;
+    } else if (r.self?.status === 'out') {
+      cheer = performance.now() + 2200;
+      pal.pose('happy');
+    } else if (range) {
+      practice = practice ? undefined : new Doghouse(range);
+      feedback = '';
     }
-    const mine = r.range ?? selection;
-    if (mine && rangeKey !== JSON.stringify(mine)) {
-      rangeKey = JSON.stringify(mine);
-      const source = resolveSharedPreset(mine.source, true);
-      preset = {...source, pool: selectedPitches(source, mine.notes)};
-      controls.update(preset, {session: 1, prompt: r.turn}, true);
-      rangeDetail.textContent = mine.source.name;
+    screen = '';
+  };
+  const stop = syncPulse(room, bar, time, (r, now) => {
+    const p = r.self,
+      t = p && r.sides[p.team],
+      over = r.phase === 'over',
+      ready = r.phase === 'ready';
+    const live = room.connected && !room.state!.classMode!.paused && !document.hidden;
+    const dog = p?.status === 'recovering' && !over,
+      out = p?.status === 'out' && !over;
+    const own = p?.status === 'playing' && !!r.note && !over,
+      active = own && now >= r.opens && now < r.opens + 240000 / r.bpm;
+    const next =
+        t?.next === state.name &&
+        !own &&
+        (p?.status !== 'earned' || r.opens + 240000 / r.bpm - now <= 60000 / r.bpm),
+      near = p?.distance === 2;
+    const canPractice = p?.status === 'waiting' && !next && t?.active !== state.name && !over;
+    if (!canPractice) practice = undefined;
+    const current = dog ? 'dog' : active ? 'turn' : practice ? 'practice' : '';
+    const key = [current, p?.prompt, practice?.prompt, live, submittedTurn, sent].join('/');
+    if (key !== last) {
+      last = key;
+      keys.reset();
+      entry.resetGestures();
+      entry.feedback.clear();
+      locked = !live || !current || (dog && sent === p?.prompt) || (active && submittedTurn === r.turn);
+      mode = current;
+      pitch = practice?.pitch ?? r.note;
+      const focus = task.contains(document.activeElement);
+      task.hidden = !current;
+      watch.hidden = !!current;
+      if (focus && !current) {
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+      }
+      if (range && pitch && current) {
+        const id = { session: 1, prompt: ++token };
+        entry.update(range, id, true);
+        entry.setSelectorDisabled(true);
+        entry.applyInput(active ? 'names' : input);
+        entry.update(range, id, locked);
+        const chart = renderStaff(
+          pitch,
+          clefForPitch(range, pitch),
+          range.key,
+          range.keyless,
+          signature,
+          undefined,
+          undefined,
+          active ? 'turn' : { reference: range },
+        );
+        staff.replaceChildren(chart);
+        entry.feedback.mount(chart);
+        if (dog && p?.feedback?.startsWith('Try '))
+          entry.feedback.guide('Try ' + entry.answerLabel(pitch) + ' again');
+      }
     }
-    panel.dataset.phase = r.phase;
-    ready.hidden = display || r.phase !== 'ready' || !!r.range;
-    status.textContent = r.phase === 'ready' ? r.range ? 'You’re ready' : 'Getting ready' :
-      r.phase === 'over' ? (r.remaining.length ? r.remaining[0] + ' wins!' : 'Round finished') : s.name === r.active ? `You have ${brandNames.character}!` : s.name === r.next ? 'You’re next' : r.active + ` has ${brandNames.character}`;
-    detail.textContent = r.phase === 'ready' ? display ? r.ready.length + ' ready' :
-      (mine?.source.name ?? '') + ' · Four beats to name the note' :
-      [r.feedback ?? (s.name && !r.remaining.includes(s.name) ? 'Watching this round' : ''), r.phase !== 'over' && (s.name === r.next ? r.active + ` has ${brandNames.character}` : 'On deck · ' + r.next),
-        r.championship ? 'Final three' : r.remaining.length + ' still in'].filter(Boolean).join(' · ');
-    roster.hidden = !display;
-    if (display) roster.replaceChildren(...(r.phase === 'ready' ? r.ready : r.remaining).map(name => el('li', '', name)));
-    tick();
+    const earned = p?.status === 'earned' || p?.status === 'returning';
+    const interrupt = !live || next || near || !earned || over;
+    if (interrupt) {
+      reward?.();
+      reward = undefined;
+    }
+    if (p?.qualified && String(p.qualified) !== claim) {
+      claim = String(p.qualified);
+      // A transition must have happened on this mounted device. Refreshes
+      // and already-qualified reconnects never replay a consumed reward.
+      if (previous === 'recovering' && !interrupt && now - p.qualified < 1000)
+        reward = showCelebration(getBuddy(), "You're back in!", button('Continue'), undefined, {
+          secondary: 'You earned your way out of the Doghouse.',
+          duration: 3000,
+        });
+    }
+    previous = p?.status ?? '';
+    const cheering = cheer > performance.now();
+    const fresh = !!p && now - p.last < 1400;
+    const view = [
+      key,
+      r.turn,
+      r.phase,
+      !!r.range,
+      p?.status,
+      p?.feedback,
+      t?.points,
+      t?.eligible,
+      t?.active,
+      t?.next,
+      r.leaders.join(','),
+      r.sides.map((side) => side.points + '-' + side.eligible).join(','),
+      cheering,
+      fresh,
+      near,
+      next,
+    ].join('/');
+    if (view === screen) return;
+    screen = view;
+    if (p && team !== p.team) {
+      team = p.team;
+      identity.prepend(badge(team));
+      panel.dataset.team = String(team);
+    }
+    name.textContent = t ? clubs[t.id]! : 'Team Survival';
+    score.textContent = t ? t.eligible + '/' + t.size + ' in · ' + t.points + ' pts' : '';
+    tempo.textContent = ' · ' + r.bpm + ' BPM';
+    panel.dataset.mode = current;
+    panel.classList.toggle('ts-next', next || near);
+    const ownTurn = next || own;
+    const representative = t?.active ? 'Now · ' + t.active : 'Follow the beat';
+    const following = t?.next ? 'Next · ' + t.next : '';
+    let heading = 'Watch your team',
+      instruction = representative;
+    if (over) {
+      heading = r.leaders.includes(team)
+        ? r.leaders.length === 1
+          ? 'Your team wins!'
+          : 'Shared victory!'
+        : 'Round complete';
+      instruction = r.reason ?? '';
+    } else if (ready) {
+      heading = r.range ? 'Ready!' : 'Ready to play?';
+      instruction = 'Four beats · One point per note';
+    } else if (!p) {
+      heading = 'Watching';
+      instruction = 'Join the next round';
+    } else if (dog) {
+      heading = 'Doghouse';
+      instruction = 'Get 5 right · Return ' + (p.returns + 1) + ' of ' + r.cap;
+    } else if (out) {
+      heading = 'Sidelines';
+      instruction = 'Turns finished · ' + p.points + ' team points';
+    } else if (active) {
+      heading = '★ Your turn!';
+      instruction = 'Name the note';
+    } else if (ownTurn) {
+      heading = 'You’re next!';
+      instruction = 'Follow the beat';
+    } else if (earned) {
+      heading = p.status === 'earned' ? 'Return earned!' : 'Back in rotation';
+      instruction = 'Your place is saved';
+    } else if (practice) {
+      heading = '✎ Private practice';
+      instruction = near ? 'Almost your turn' : representative;
+    } else if (fresh && p.feedback?.startsWith('Correct')) heading = 'Correct!';
+    else if (near) heading = 'Almost your turn';
+    if (title.textContent !== heading) title.textContent = heading;
+    hint.textContent = instruction;
+    line.textContent = over
+      ? result(r)
+      : ready
+        ? 'Teams form when the teacher starts'
+        : out && t?.active
+          ? [representative, following].filter(Boolean).join(' / ')
+          : following || 'Follow the teams';
+    bar.hidden = dog || over;
+    meter.hidden = !dog;
+    if (dog) {
+      meter.replaceChildren(
+        ...Array.from({ length: 5 }, (_, i) =>
+          el('b', i < p!.progress ? 'done' : '', i < p!.progress ? '✓' : String(i + 1)),
+        ),
+      );
+      meter.setAttribute('role', 'progressbar');
+      meter.ariaLabel = 'Doghouse';
+      meter.setAttribute('aria-valuemax', '5');
+      meter.setAttribute('aria-valuenow', String(p!.progress));
+    }
+    notice.textContent =
+      over && p
+        ? p.points + ' team points · ' + p.returns + ' returns · Thanks for playing!'
+        : dog
+          ? (p?.feedback ?? 'No timer')
+          : out
+            ? cheering
+              ? 'Go team!'
+              : 'Cheer with your buddy'
+            : ready
+              ? 'Fewest missing wins · Points break ties'
+              : fresh && p?.feedback
+                ? p.feedback
+                : practice
+                  ? feedback || 'Just for you'
+                  : near
+                    ? 'Get ready'
+                    : '';
+    standings.replaceChildren(
+      ...(over ? [...r.sides].sort(ranking) : r.sides).map((side) => {
+        const card = el('div', team === side.id ? 'mine' : '');
+        card.dataset.team = String(side.id);
+        card.append(
+          badge(side.id),
+          el('b', '', clubs[side.id]!.split(' ').at(-1)),
+          el(
+            'span',
+            '',
+            (r.leaders.includes(side.id) ? '★ ' : '') +
+              side.eligible +
+              '/' +
+              side.size +
+              ' · ' +
+              side.points +
+              ' pts',
+          ),
+        );
+        return card;
+      }),
+    );
+    action.hidden = over || !(ready ? !r.range : out || canPractice);
+    action.disabled = !live || cheering;
+    action.textContent = ready ? 'I’m ready' : out ? 'Go team!' : practice ? 'Watch' : 'Practice';
+    pal.pose(
+      cheering || (fresh && p?.feedback?.startsWith('Correct')) || earned
+        ? 'happy'
+        : active
+          ? 'beg'
+          : next || near || dog
+            ? 'wag'
+            : out || over
+              ? 'rest'
+              : 'sleep',
+    );
   });
-  const events = new AbortController(), options = {signal: events.signal};
-  window.addEventListener('keydown', e => {
-    if (e.target instanceof Element && e.target.closest('summary, details, input, select, textarea')) return;
-    if (!unlocked || e.repeat || e.metaKey || e.altKey || e.ctrlKey) return;
-    if (e.key.startsWith('Arrow')) { e.preventDefault(); held.add(e.key); }
-    if (/^[a-g]$/i.test(e.key)) { e.preventDefault(); controls.letter(e.key.toUpperCase() as Letter, held.has('ArrowUp') ? 1 : held.has('ArrowDown') ? -1 : 0); }
-  }, options);
-  document.addEventListener('visibilitychange', () => {
-    const s = room.state, r = s?.classMode?.relay;
-    if (document.hidden && r?.phase === 'playing' && s && s.name === r.active && !s.classMode?.paused)
-      room.send('relayAway', {round, turn: r.turn});
-    tick();
-  }, options);
-  window.addEventListener('resize', () => { held.clear(); tick(); }, options);
-  window.addEventListener('scroll', tick, {...options, passive: true});
-  window.addEventListener('keyup', e => held.delete(e.key), options);
-  window.addEventListener('blur', () => held.clear(), options);
-  return () => { frame.dispose(); clearTimeout(timer); cancelAnimationFrame(paintFrame); off(); practice?.dispose(); events.abort(); sound?.dispose(); };
+  return () => {
+    stop();
+    events.abort();
+    keys.reset();
+    reward?.();
+    entry.dispose();
+    pal.dispose();
+  };
 }

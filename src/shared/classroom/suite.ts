@@ -22,7 +22,7 @@ import squirrelArt from '../../official/assets/eyes-up-squirrel.svg';
 import { activeRoom, createRoom, remember, namespace, participating, reportStudentStatus, type RhythmCraftResult, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
 import { confirmClassAction, endRoomButton, joinActions, leaveClassButton } from './dialog.ts';
-import { relayClick } from './relay-click.ts';
+import { survivalDesk } from './survival-desk.ts';
 import './suite.css';
 
 const params = new URLSearchParams(location.search);
@@ -216,7 +216,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
       let detail = description.textContent ?? '';
       if (collective && id === 'hot-dog') {
         const settings = value as RelaySettings;
-        detail = (range.value === 'personal' ? 'Each student’s range' : 'Shared range · ' + settings.seats[0]!.source.name) + ' · ' + settings.speed + ' pace. Ready devices fill the roster.';
+        detail = (range.value === 'personal' ? 'Each student’s range' : 'Shared range · ' + settings.seats[0]!.source.name) + ' · Team Survival · five minutes. Only ready players join.';
       } else if (activity.kind === 'notes') {
         const notes = value as NotesActivity;
         detail = (id === 'challenge' ? describeRules(notes.rules) + ' · ' : '') +
@@ -288,7 +288,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
         ? 'Everyone reads the same note from your selected range. Choose Next note to advance.'
         : id === 'challenge' ? 'Follow live correct and incorrect responses, then review final results.'
         : id === 'rhythm-craft' ? 'One shared puzzle. Collect student completion and accuracy scores.'
-        : id === 'hot-dog' ? 'One whole-class relay. Connected, ready students take turns; local player names and inputs do not apply.'
+        : id === 'hot-dog' ? 'Team Survival · Score one point per correct note. Miss? Get five right to return. Last team standing wins. At five minutes, fewest missing wins, then points.'
         : 'One exercise for the class. Collect student counts and review responses privately.'
       : activity.kind === 'tools' ? 'Open this tool on student devices with your settings.'
         : 'Students start when ready. Responses and scores stay on their devices.';
@@ -470,7 +470,7 @@ function teacherToolbar(
   }
   const badge = el('strong', 'class-answer');
   badge.setAttribute('role', 'status');
-  let click: ReturnType<typeof relayClick> | undefined;
+  let desk: ReturnType<typeof survivalDesk> | undefined;
   let promptKey = '';
   let init = false;
   let wasConnected = true;
@@ -494,7 +494,7 @@ function teacherToolbar(
   function update(s: View) {
     connectionChanged(true);
     const mode = s.classMode!;
-    if (!mode.relay && click) { click.dispose(); click = undefined; }
+    if (!mode.relay && desk) { desk.dispose(); desk = undefined; }
     if (mode.mode !== 'rhythm-craft' || !mode.collective) {
       craftPlayer.stop();
       craftPlayBtn = undefined;
@@ -545,33 +545,8 @@ function teacherToolbar(
 
     if (mode.relay) {
       summaryDetail.hidden = true;
-      click ??= relayClick(room);
-      const relay = mode.relay;
-      const ready = s.roster!.filter(seat => seat.connected && relay.ready.includes(seat.name));
-      notation.replaceChildren(el('h2', '', `Class ${brandNames.relay}`));
-      filters.node.hidden = true;
-      if (relay.phase === 'ready') {
-        const start = button('Start relay', () => room.send('relayStart', {round: s.round}), true);
-        start.disabled = mode.paused || ready.length < 2;
-        notation.append(start, el('span', 'class-action-note', 'Only ready students enter this relay.'));
-        answered.textContent = ready.length + ' ready · ' + s.roster!.filter(seat => seat.connected).length + ' joined';
-      } else if (relay.phase === 'over') {
-        answered.textContent = relay.remaining.length ? relay.remaining[0] + ' wins!' : 'Round finished';
-        notation.append(button('Rematch', () => room.send('launch', {activity: 'hot-dog', collective: true,
-          round: s.round, settings: mode.arcade, rangePolicy: mode.rangePolicy})),
-          el('span', 'class-action-note', 'Rematch replaces these results.'));
-      } else {
-        answered.textContent = relay.active + ` has ${brandNames.character} · ` + relay.remaining.length + ' still in';
-        const skip = button('Skip ' + relay.active, () => room.send('relaySkip', {round: s.round, turn: relay.turn}));
-        skip.disabled = mode.paused;
-        notation.append(el('h3', '', relay.active + ` has ${brandNames.character}`), skip, el('span', 'class-action-note', 'Skip takes this player out of the relay.'), el('p', 'teacher-on-deck', 'On deck · ' + relay.next));
-      }
-      if (relay.championship) notation.append(el('p', '', 'Final three · Championship phase · Doghouse reentry is closed'));
-      if (relay.placements?.length) notation.append(el('p', '', relay.placements.slice(0,3).map((name,i) => (i+1) + '. ' + name).join(' · ')));
-      if (relay.phase !== 'over') notation.append(click.control);
-      list.replaceChildren(...s.roster!.map(seat => rosterItem(seat, '', seat.name + ' · ' + (!seat.connected ? 'Disconnected' :
-        relay.phase === 'ready' ? relay.ready.includes(seat.name) ? 'Ready' : 'Getting ready' :
-        relay.remaining.includes(seat.name) ? 'Active' : relay.pending?.includes(seat.name) ? 'Awaiting reentry' : relay.practicing?.[seat.name] !== undefined ? relay.championship ? 'Practicing · reentry closed' : 'Doghouse practice' : 'Watching'))));
+      desk ??= survivalDesk(room, notation, answered, list);
+      desk.update(s);
     } else if (mode.collective && mode.mode === 'rhythm-craft' && mode.rhythmCraft?.puzzle) {
       summaryDetail.hidden = true;
       const roster = s.roster!;
@@ -711,7 +686,7 @@ function teacherToolbar(
   }
   function dispose() {
     disposeRhythm?.();
-    click?.dispose();
+    desk?.dispose();
     craftPlayer.stop();
     document.removeEventListener('visibilitychange', stopCraftWhenHidden);
     window.removeEventListener('pagehide', craftPlayer.stop);

@@ -23,7 +23,7 @@ export function relayClick(room: NonNullable<ReturnType<typeof activeRoom>>) {
     const state = room.state, relay = state?.classMode?.relay;
     if (!state || !relay?.opens || relay.phase !== 'playing' || state.classMode?.paused ||
       room.ended || !room.connected || document.hidden) return;
-    const token = state.round + '/' + relay.turn;
+    const token = state.round + '/' + relay.turn + '/' + relay.opens;
     if (token !== turn) {
       turn = token;
       opening = room.receivedAtMonotonic + relay.opens - state.now;

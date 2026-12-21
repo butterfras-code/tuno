@@ -1,0 +1,677 @@
+#home.ts-home {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+}
+.ts-home [hidden] {
+  display: none !important;
+}
+.ts-home [data-team='0'] {
+  --club: #006659;
+  --trim: #91efce;
+}
+.ts-home [data-team='1'] {
+  --club: #ac4017;
+  --trim: #ffbc72;
+}
+.ts-home [data-team='2'] {
+  --club: #214f9c;
+  --trim: #9cd8ff;
+}
+.ts-home [data-team='3'] {
+  --club: #aa2453;
+  --trim: #ffb4c9;
+}
+.ts-home [data-team='4'] {
+  --club: #68359c;
+  --trim: #d0b2ff;
+}
+.ts-home [data-team='5'] {
+  --club: #875408;
+  --trim: #ffdb62;
+}
+.ts-yard,
+.ts-wall {
+  font: 850 clamp(15px, 2.7vmin, 34px) / 1.16 var(--font-heading);
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.ts-yard {
+  --paper: #fff8dd;
+  display: grid;
+  height: calc(100dvh - 5rem);
+  grid-template-columns: 24% minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'id feature' 'pal task' 'foot foot';
+  gap: 1.8vh 3vw;
+  padding: 4vh 5vw 1vh;
+  color: #512e1b;
+}
+.ts-flags {
+  position: absolute;
+  inset: -0.2em 0 auto;
+  display: flex;
+  justify-content: space-evenly;
+  z-index: -1;
+  border-top: 0.27em solid #663319;
+}
+.ts-flags i {
+  width: 6vw;
+  height: 6vh;
+  background: var(--club);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.ts-identity,
+.ts-feature,
+.ts-watch,
+.ts-foot {
+  background: linear-gradient(#fffbea, #ffecbc);
+  border: 0.1em solid #89502e;
+  box-shadow:
+    0 0.17em #723b1e,
+    0 0.35em 0.45em #48261644;
+  border-radius: 1em;
+  padding: 0.5em 0.9em;
+}
+.ts-identity {
+  grid-area: id;
+  text-align: center;
+  font-size: 0.84em;
+  align-self: center;
+}
+.ts-badge {
+  width: 3.8em;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #ffefc7;
+  border: solid 0.12em var(--club, #704220);
+  border-radius: 50%;
+}
+.ts-identity img {
+  float: left;
+  margin-right: 0.45em;
+}
+.ts-identity strong {
+  display: block;
+  color: var(--club, #63301e);
+  font-size: 1.16em;
+}
+.ts-identity small {
+  font-size: 0.9em;
+}
+.ts-feature,
+.ts-foot,
+.ts-beats,
+.ts-meter {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+  justify-content: space-between;
+}
+.ts-feature {
+  grid-area: feature;
+}
+.ts-feature h1 {
+  font: 1000 1.78em/1.06 var(--font-heading);
+  margin: 0 0 0.1em;
+  letter-spacing: -0.035em;
+  color: inherit;
+}
+.ts-yard[data-mode='practice'] .ts-feature {
+  border-style: dashed;
+}
+.ts-yard[data-mode='turn'] .ts-feature,
+.ts-next .ts-feature {
+  background: #ffdd71;
+}
+.ts-yard[data-mode='dog'] h1:before {
+  content: '';
+  display: inline-block;
+  background: #a24423;
+  width: 1em;
+  height: 0.94em;
+  clip-path: polygon(
+    0 43%,
+    50% 0,
+    100% 43%,
+    90% 45%,
+    90% 100%,
+    63% 100%,
+    63% 61%,
+    37% 61%,
+    37% 100%,
+    10% 100%,
+    10% 45%
+  );
+  margin-right: 0.22em;
+}
+.ts-beats,
+.ts-meter {
+  gap: 0.26em;
+  font-size: 1.2em;
+}
+.ts-beats b,
+.ts-meter b {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 1.8em;
+  aspect-ratio: 1;
+  background: #fff9e5;
+  border: solid 0.11em #8c5831;
+  color: #482516;
+}
+.ts-beats b.hit,
+.ts-meter b.done {
+  background: #006354;
+  color: white;
+  outline: 2px solid currentColor;
+  box-shadow: 0 0 0 4px #09483d;
+  transform: scale(1.07);
+}
+.ts-yard > .pitch-dog {
+  grid-area: pal;
+  align-self: center;
+  justify-self: center;
+  position: relative;
+  width: min(100%, 33vh);
+  height: auto;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 0.5em 0.3em #48261644);
+}
+.ts-yard > .pitch-dog > :is(svg, img) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ts-watch,
+.ts-task {
+  grid-area: task;
+  min-width: 0;
+  min-height: 0;
+}
+.ts-watch {
+  display: grid;
+  align-content: center;
+  text-align: center;
+  gap: 3vh;
+}
+.ts-watch > strong {
+  font-size: 1.36em;
+}
+.ts-standings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.4vh 1vw;
+}
+.ts-standings > div {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  color: var(--club);
+  gap: 0.2em;
+  border-radius: 0.85em;
+  padding: 0.52em;
+  font-size: 0.88em;
+}
+.ts-standings .mine {
+  background: var(--club);
+  color: white;
+}
+.ts-standings img {
+  width: min(5em, 11vh);
+}
+.ts-standings span {
+  font-size: 0.92em;
+}
+.ts-foot {
+  grid-area: foot;
+  justify-self: center;
+  justify-content: center;
+  min-height: 2em;
+  border-radius: 4em;
+  font-size: 0.9em;
+  padding: 0.25em 0.9em;
+}
+.ts-foot:has(span:empty + button[hidden]) {
+  visibility: hidden;
+}
+.ts-foot button,
+.ts-wall button.control,
+.celebration:has(.celebration-message) button {
+  background: #ffda64;
+  color: #502812;
+  border: 2px solid #693120;
+  border-radius: 5em;
+  font-weight: 900;
+  padding: 0.42em 1em;
+  min-height: 40px;
+}
+.ts-task {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 45%);
+  gap: 1.3vh;
+}
+.ts-chart,
+.ts-task > .note-entry {
+  min-height: 0;
+  min-width: 0;
+  border-radius: 1em;
+  background: #fffbea;
+  color: #241b16;
+  box-shadow: 0 0.17em #93582d73;
+}
+.ts-chart svg.staff {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  display: block;
+  background: #fffbea;
+  color: #231e19;
+  border-radius: 1em;
+  border: none;
+  box-shadow: none;
+}
+.ts-chart .doghouse-pitch-label {
+  stroke: #fffbea;
+}
+.ts-task > .note-entry {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  overflow: hidden;
+}
+#home
+  .ts-task
+  :is(.input-workspace, .interaction-body, .answer-input, .answer-rows, .answer-scroll, .answers) {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+#home .ts-task .interaction-body {
+  padding: 5px;
+}
+.ts-task :is(.feedback, .answer-preview, .instrument-picker, .solfege-systems) {
+  display: none;
+}
+#home .ts-task .answers .answer {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0 2px;
+  max-width: none;
+}
+.ts-wall {
+  display: grid;
+  grid-template-columns: 1fr 30% 1fr;
+  grid-template-rows: repeat(3, 1fr);
+  height: calc(100dvh - 3.6rem);
+  gap: 2.5vh 2vw;
+  background: radial-gradient(ellipse at 50% 45%, #382e6e, #12132d 72%);
+  color: #fffbe0;
+  padding: 6vh 3vw 10vh;
+  font-size: min(2.2vw, 4.1vh);
+}
+.ts-wall:before {
+  position: absolute;
+  inset: 1.8vh 1vw;
+  content: '';
+  border-radius: 2vw;
+  border: 0.4vh dotted #ffdb8a;
+  pointer-events: none;
+}
+.ts-wall[data-count='2'] {
+  grid-template-rows: 1fr;
+}
+.ts-wall:is([data-count='3'], [data-count='4']) {
+  grid-template-rows: repeat(2, 1fr);
+}
+.ts-dial {
+  grid-row: 1/-1;
+  grid-column: 2;
+  align-self: center;
+  aspect-ratio: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.4em;
+  background: radial-gradient(circle at 50% 30%, #383275, #10102e);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 0.2vw #ffd476,
+    0 0 0 0.62vw #322551,
+    0 0 0 0.84vw #ffcc67,
+    0 0 4vw #ffc36942;
+  color: #ffd77a;
+}
+.ts-dial strong {
+  font-size: 2.6em;
+  color: #fff8d8;
+}
+.ts-dial span {
+  font-size: 1.1em;
+}
+.ts-dial > b {
+  font-size: 0.78em;
+}
+.ts-wall .ts-beats b {
+  background: #241d47;
+  color: #fffbe1;
+  border-color: currentColor;
+}
+.ts-wall .ts-beats b.hit {
+  background: #ffda66;
+  color: #352147;
+  box-shadow: 0 0 0 3px #ffd462;
+}
+.ts-team {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 0.5em;
+  padding: 0.43em 0.6em 0.43em 0;
+  border: 0.1em solid var(--trim);
+  background: linear-gradient(100deg, var(--club), #171633 88%);
+  border-radius: 4em 0.64em 0.64em 4em;
+  box-shadow: 0 0.2em #07071d;
+}
+.ts-team img {
+  grid-row: 1/5;
+  width: min(7vw, 12vh);
+  border-color: var(--trim);
+}
+.ts-team strong {
+  font-size: 0.86em;
+}
+.ts-team b {
+  color: #ffe098;
+  font-size: 1.36em;
+}
+.ts-team span {
+  font-size: 0.85em;
+}
+.ts-team small {
+  font-size: 0.69em;
+  white-space: pre-wrap;
+}
+.ts-team.leader:after {
+  content: '★';
+  position: absolute;
+  right: -0.3em;
+  top: -0.4em;
+  border-radius: 50%;
+  background: #ffdb72;
+  color: #412c2c;
+  padding: 0.15em 0.35em;
+}
+.ts-team.gone {
+  opacity: 0.52;
+}
+.ts-pips {
+  position: absolute;
+  right: 0.5em;
+  top: 39%;
+  display: flex;
+  gap: 0.11em;
+}
+.ts-pips i {
+  width: 0.42em;
+  height: 0.6em;
+  border-radius: 0.35em 0.35em 0.1em 0.1em;
+  background: #ffffff37;
+}
+.ts-pips .filled {
+  background: var(--trim);
+}
+.ts-lead {
+  position: absolute;
+  bottom: 3.8vh;
+  font-size: 0.86em;
+  text-align: center;
+  inset-inline: 16%;
+}
+.ts-wall button.control {
+  position: absolute;
+  left: 2vw;
+  bottom: 2.7vh;
+  font-size: 0.52em;
+}
+.ts-wall[data-count='0'] .ts-dial strong {
+  font-size: 1.4em;
+}
+.celebration-message {
+  position: relative;
+  z-index: 1;
+  font: 900 min(4.4vh, 5.5vw) / 1.1 var(--font-heading);
+  text-align: center;
+  margin: 0.1em 0.5em 0.4em;
+}
+.celebration:has(.celebration-message) :is(button, h2) {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+}
+.celebration:has(.celebration-message) .uno {
+  width: min(75vw, 51vh);
+  height: min(75vw, 51vh);
+}
+@media (max-aspect-ratio: 6/5) {
+  .ts-yard {
+    grid-template-areas: 'id id' 'pal feature' 'task task' 'foot foot';
+    grid-template-columns: 22% 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    padding: 3vh 2vw 1vh;
+    gap: 1.3vh 2vw;
+  }
+  .ts-identity {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2em 0.65em;
+    align-items: center;
+    justify-content: center;
+  }
+  .ts-identity img {
+    width: 2.4em;
+  }
+  .ts-yard > .pitch-dog {
+    width: min(14vh, 100%);
+  }
+  .ts-feature {
+    flex-direction: column;
+    text-align: center;
+    padding: 0.4em;
+    font-size: 0.89em;
+  }
+  .ts-feature h1 {
+    font-size: 1.42em;
+  }
+  .ts-watch {
+    font-size: 0.9em;
+    padding: 0.25em;
+  }
+  .ts-standings {
+    gap: 1vh 1vw;
+  }
+  .ts-standings > div {
+    padding: 0.25em;
+  }
+  .ts-standings img {
+    width: min(7vh, 15vw);
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .ts-yard {
+    grid-template-columns: 18% 1fr;
+    font-size: 13px;
+    gap: 1.8vh 1.6vw;
+    padding: 2vh 2vw 1vh;
+  }
+  .ts-feature {
+    padding: 0.4em 0.7em;
+  }
+  .ts-feature h1 {
+    font-size: 1.48em;
+  }
+  .ts-identity {
+    font-size: 0.88em;
+    padding: 0.4em;
+  }
+  .ts-identity img {
+    width: 2.6em;
+  }
+  .ts-yard > .pitch-dog {
+    width: min(23vh, 90%);
+  }
+  .ts-task {
+    grid-template-columns: 35% 1fr;
+    grid-template-rows: 1fr;
+    gap: 0.6em;
+  }
+  .ts-foot {
+    padding: 0.1em 0.6em;
+  }
+  .ts-watch {
+    gap: 0.3em;
+    padding: 0.3em;
+  }
+  .ts-standings > div {
+    grid-template-columns: auto 1fr;
+    gap: 0.1em;
+  }
+  .ts-standings img {
+    grid-row: 1/3;
+    width: 3em;
+  }
+}
+/* Respect the original grip axis, scale, spacing and hand editor. */
+.ts-yard:has(.ts-task:not([hidden])):has(
+    .note-entry[data-input-method='fingering']:is([data-grip-position='right'], [data-grip-position='left'])
+  ) {
+  --edge: min(32vw, 180px);
+  padding-right: calc(var(--edge) + 2vw);
+}
+.ts-yard:has(.ts-task:not([hidden])):has(
+    .note-entry[data-input-method='fingering'][data-grip-position='left']
+  ) {
+  padding-left: calc(var(--edge) + 2vw);
+  padding-right: 2vw;
+}
+.ts-yard:has(.ts-task:not([hidden])):has(
+    .note-entry[data-input-method='fingering']:is([data-grip-position='right'], [data-grip-position='left'])
+  )
+  .ts-task {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+.ts-yard
+  .ts-task
+  > .note-entry:is(
+    .note-entry[data-input-method='fingering']:is([data-grip-position='left'], [data-grip-position='right'])
+  ) {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--edge);
+  padding: 2px;
+}
+.ts-yard .ts-task > .note-entry:is(.note-entry[data-input-method='fingering'][data-grip-position='left']) {
+  right: auto;
+  left: 4px;
+}
+.ts-yard .note-entry:is([data-grip-position='left'], [data-grip-position='right']) .fingering-input {
+  height: min(calc(100dvh - 132px), 360px);
+}
+.ts-yard
+  .note-entry:is([data-grip-position='left'], [data-grip-position='right'])
+  :is(.fingering-actions, .fingering-layout-tools) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ts-yard .note-entry:is([data-grip-position='left'], [data-grip-position='right']) .control {
+  font-size: 12px;
+  padding: 4px;
+  min-height: 31px;
+}
+#home .ts-task .interaction-selector,
+#home .ts-task .answer-key-hints,
+#home .ts-task .answer[data-repeat='true'] {
+  display: none;
+}
+#home .ts-task .input-workspace {
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+}
+#home .ts-task .answer-rows {
+  display: block;
+}
+#home .ts-task .answers {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+#home .ts-task .answers .answer {
+  grid-column: var(--answer-compact-column) !important;
+  font-size: clamp(14px, 2.7vh, 24px);
+}
+#home .ts-task .fingering-input {
+  height: 100%;
+  min-height: 0;
+}
+#home .ts-task .fingering-actions {
+  margin: 0;
+  gap: 3px;
+}
+#home .ts-task .fingering-actions .control {
+  min-height: 30px;
+  padding: 4px;
+}
+#home
+  .ts-task
+  > .note-entry:is([data-grip-position='right'], [data-grip-position='left'])[data-input-method='fingering'] {
+  height: min(400px, 99%);
+  z-index: 2;
+}
+#home .ts-task > .note-entry[data-grip-position='bottom'] .fingering-input {
+  height: 100%;
+}
+@media (max-height: 460px) {
+  #home .ts-task .fingering-actions .control {
+    font-size: 12px;
+    padding: 2px;
+  }
+  #home .ts-task .interaction-body {
+    padding: 2px;
+  }
+  .ts-yard {
+    height: calc(100dvh - 54px);
+  }
+}
+#home .ts-task .fingering-panel:not([hidden]) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+}
+#home .ts-task .fingering-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+#home .ts-task .fingering-layout-tools {
+  flex-direction: row;
+}
+#home .ts-task .fingering-actions .control {
+  font-size: 12px;
+  padding: 2px;
+}
+#home .ts-task .fingering-input {
+  min-height: 0;
+  height: 100%;
+}
