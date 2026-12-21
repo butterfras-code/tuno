@@ -29,7 +29,7 @@ export async function writeCommunitySource(hostedRoot, inputs, apps, sourceUrl) 
     'src/shared/brand/community/icon-192.png', 'src/shared/brand/community/icon-512.png',
     'src/worksheets/index.html', 'src/site/index.html', 'src/site/404.html', 'src/site/sw.js', 'src/site/_headers',
     'src/site/_redirects', 'src/distribution/service-worker.js',
-    'classroom/worker.js', 'classroom/hot-dog.js', 'classroom/package.json',
+    'src/shared/classroom/survival.ts', 'classroom/worker.js', 'classroom/hot-dog.js', 'classroom/package.json',
     'classroom/package-lock.json', 'classroom/wrangler.community.jsonc', 'classroom/README.md',
     'docs/architecture/branding.md', 'docs/licensing/asset-inventory.md', 'docs/dependencies.md',
     ...apps.map(app => app.template),
