@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Storybook companions · tUno Workshop</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f4ed;color:#243932;font:15px/1.45 system-ui,sans-serif}
+main{max-width:1120px;width:94%;margin:3vh auto}
+header,nav,section,footer,label{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+header,footer{justify-content:space-between}
+h1{font:600 clamp(25px,4vw,40px)/1.25 Georgia,serif;letter-spacing:-.035em;margin:0}
+small,figcaption{font:bold 11px/1.5 system-ui;letter-spacing:.14em;text-transform:uppercase}
+small{color:#826040}
+button,select{font:inherit;font-weight:550;cursor:pointer;color:inherit;background:#fffdf8;border:1px solid #cdcfc5;border-radius:13px;padding:8px 12px;min-height:42px}
+button:hover,select:hover{border-color:#1d604f}
+:focus-visible{outline:3px solid #cc6417;outline-offset:2px}
+button[aria-pressed=true],#run{background:#19493f;color:white;border-color:#19493f}
+input{accent-color:#1a6251}
+nav{margin:20px 0 12px}
+#stage{display:flex;justify-content:center;align-items:center;position:relative;overflow:auto;border-radius:22px;height:clamp(300px,54vh,640px);background:radial-gradient(ellipse at 50% 40%,#fffdf1,#f8e6cd);border:1px solid #4b382322;container-type:size}
+#stage.dark{background:radial-gradient(ellipse at center,#736871,#36343c);color:#fff9eb}
+figure{margin:0;flex:none;width:min(var(--size,94cqh),var(--space,49cqw));text-align:center}
+figure.solo{--space:98cqw}
+figure.fixed{width:var(--size)}
+figure .uno{aspect-ratio:1}
+.uno>img,.uno .grin{display:none}
+.uno[data-pose=happy] .grin{display:inline}
+.uno>svg,#scene svg{display:block;width:100%;height:100%}
+#scene{width:min(var(--size,100%),100%);height:min(var(--size,100%),100%)}
+#scene.wide{width:min(calc(var(--size,100%) * 1.6),100%)}
+#stage:has(.fixed){justify-content:safe center;align-items:safe center}
+footer{margin:14px 0}
+label,output{font-size:14px;font-weight:600}
+output{min-width:68px;font-variant-numeric:tabular-nums}
+#tempo{width:108px}
+#run{min-width:76px}
+#status{color:#58675c;font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:700px){button,select{padding:6px 9px;font-size:13px}header,nav,section,footer{gap:6px}#stage{height:clamp(208px,75vw,390px)}nav{margin:12px 0}main{margin:12px auto}}
+</style>
+<main>
+<header><div><small>tUno &nbsp; / &nbsp; Design Workshop</small><h1>Storybook companions</h1></div>
+<section>
+<select id="cast" aria-label="Companions"><option value="both">Compare</option><option>Uno</option><option>Percy</option></select>
+<select id="size" aria-label="Stage size"><option value="">Inspect</option><option value="300">Classroom · 300 px</option><option value="195">Chromebook · 195 px</option><option value="200">Phone · 200 px</option><option value="182">Fold cover · 182 px</option><option value="130">Landscape · 130 px</option><option value="144">Small · 144 px</option></select>
+<button id="dark" aria-pressed="false">Dark</button>
+</section></header>
+<nav aria-label="Pose">
+<button data-pose="rest">Expectant</button><button data-pose="wag">Wag</button><button data-pose="beg">Anticipation</button><button data-pose="catch">Catch</button>
+<button data-pose="attention">Attention</button><button data-pose="play">Signature Play</button>
+</nav>
+<div id="stage">
+<figure id="uno"><figcaption>Uno</figcaption></figure>
+<figure id="percy"><figcaption>Percy</figcaption></figure>
+<div id="scene" hidden></div>
+</div>
+<footer>
+<section><button id="run">Pause</button><button id="step">+1 frame</button>
+<select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="1.5">1½×</option></select>
+<button id="repeat" aria-pressed="false">Repeat catch</button>
+</section>
+<section>
+<label>Wag <select id="mode"><option value="down">Down</option><option value="side">Side to side</option></select></label>
+<input id="tempo" aria-label="Tempo" type="range" min="30" max="240" value="120"><output id="bpm">120 BPM</output>
+</section>
+</footer>
+<section><button id="guide" aria-pressed="false">Planted reference</button><button id="reduce" aria-pressed="false">Reduced motion</button>
+<label>Percy <select id="version"><option value="b">B · Refined</option><option value="a">A · Previous</option></select></label>
+<button id="joints" aria-pressed="false">Joint overlay</button>
+<span id="key" hidden>Gold shoulder · Mint elbow · Blue wrist · Coral paw · White ground</span>
+<span id="status"></span></section>
+</main>
+<script type="module" src="panel.js"></script>
+</html>

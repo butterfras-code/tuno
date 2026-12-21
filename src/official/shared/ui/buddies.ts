@@ -3,7 +3,7 @@ import { buddyFamily } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
 import uno from '../../assets/character/uno-welcome.svg' with {type:'text'};
 import classicUno from '../../assets/character/classic/happy.svg' with {type:'text'};
-import percy from '../../assets/character/percy-welcome.svg' with {type:'text'};
+import percy from '../../assets/character/percy-expectant.svg' with {type:'text'};
 import daisy from '../../assets/character/daisy-welcome.svg' with {type:'text'};
 import trooper from '../../assets/character/trooper-welcome.svg' with {type:'text'};
 import classicPercy from '../../assets/yard-pack/percy-beg.svg' with {type:'text'};
@@ -29,7 +29,7 @@ export function drawing(source:string) {
     node.id = prefix+node.id;
   }
   root.removeAttribute('aria-labelledby');
-  for (const paint of ['fill','stroke']) {
+  for (const paint of ['fill','stroke','clip-path']) {
     for (const node of root.querySelectorAll(`[${paint}^="url(#"]`))
       node.setAttribute(paint,node.getAttribute(paint)!.replace('url(#','url(#'+prefix));
   }
@@ -71,7 +71,7 @@ export function portrait(id:Buddy, crop=false) {
     const flat = family==='classic';
     const {root} = welcome(id,flat);
     if (!flat && id==='Daisy' && !crop) root.setAttribute('viewBox','-264 -38 1088 1088');
-    if (crop) root.setAttribute('viewBox',flat ? (id==='Uno'?'52 3 216 216':'27 -6 222 222') : '-13 76 570 570');
+    if (crop) root.setAttribute('viewBox',flat ? (id==='Uno'?'52 3 216 216':'27 -6 222 222') : id==='Percy'?'0 -2 390 390':'-13 76 570 570');
     cache.set(key,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(root)));
   }
   return cache.get(key)!;
