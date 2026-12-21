@@ -1,3 +1,4 @@
+import { best, contending, owed, place } from './survival.ts';
 import { pitchLabel, spelling } from '../src/apps/tunotes/domain/notation.ts';
 import type { NoteAnswer } from '../src/apps/tunotes/domain/fingering.ts';
 import { Student } from './behavior.ts';
@@ -67,6 +68,7 @@ export class Parallel {
   inputs: (Action & { at: number })[] = [];
   skips: { from: number; to: number }[] = [];
   integrity: { at: number; reason: string }[] = [];
+  idleWindows = new Map<Lane, number>();
   private invalid: string[] = [];
   private lastCheer = -Infinity;
   private alert = false;
@@ -95,6 +97,7 @@ export class Parallel {
   }
   get cutoff() {
     const p = this.rules.series;
+    if (this.rules.survival) return Infinity;
     if (this.timed) return Infinity;
     const byTime = this.timeClosure || p?.kind === 'Hybrid' ? 240000 : Infinity;
     return p?.promise
@@ -111,6 +114,10 @@ export class Parallel {
   }
   get cue() {
     const p = this.rules.series;
+    if (this.rules.survival)
+      return this.rules.cap
+        ? 'One point per note · Five correct to return'
+        : 'One point per note · No returns';
     if (!p) return '';
     if (this.timed) {
       if (p.score.startsWith('Double'))
@@ -137,6 +144,7 @@ export class Parallel {
     return p.promise ? 'Qualify for a guaranteed turn' : 'Last team standing';
   }
   display(l: Lane) {
+    if (this.rules.survival) return l.live.length + l.pending.length + ' in · ' + l.score + ' pts';
     if (this.timed) return l.score + ' pts';
     if (this.protectedRound)
       return (
@@ -175,6 +183,12 @@ export class Parallel {
     return this.seats.some((s) => this.promised(s));
   }
   private limit() {
+    if (this.rules.survival) {
+      this.winners = best(this.teams, this.rules.survival.winner).map(String);
+      this.end = 'natural';
+      this.outcome = 'Time limit';
+      return;
+    }
     const values = this.lanes.map((l) => strength(l, this.rules.series!, this.phaseName));
     this.winners = this.lanes.filter((l) => values[l.id] === Math.max(...values)).map((l) => String(l.id));
     this.end = 'natural';
@@ -253,6 +267,7 @@ export class Parallel {
     return ['Either', 'Four minutes'].includes(this.rules.closure);
   }
   private closed(l: Lane) {
+    if (this.rules.survival) return !this.config.doghouse || !this.rules.cap;
     return (
       !this.config.doghouse ||
       this.rules.cap === 0 ||
@@ -281,6 +296,17 @@ export class Parallel {
   }
   private checkWinners() {
     if (this.timed) return;
+    if (this.rules.survival) {
+      const alive = this.teams.filter(contending);
+      if (alive.length <= 1) {
+        this.winners = (alive.length ? alive : this.teams.filter((l) => l.finished === this.now)).map((l) =>
+          String(l.id),
+        );
+        this.outcome = alive.length ? 'Last team' : 'Shared exit';
+        this.end = 'natural';
+      }
+      return;
+    }
     if (this.rules.format === 'Heats') {
       for (const l of this.lanes)
         if (l.live.length === 1 && l.finished === undefined) {
@@ -342,6 +368,17 @@ export class Parallel {
     this.schedule();
   }
   upcoming(l: Lane) {
+    if (this.rules.survival) {
+      if (this.deadline + (this.rules.beats * 60000) / this.rules.maximum > this.stop) return;
+      if (l.next) return l.next;
+      // A solo incumbent normally repeats. Do not announce a claimant
+      // in their place until a safe return has been reserved.
+      if (l.live.length) return;
+      const first = l.pending[0];
+      if (first && this.deadline - first.cycle!.qualified! >= this.beat) return first;
+      return;
+    }
+
     if (l.queue.length === 1 && this.rules.placement !== 'Tail' && l.pending.length) return l.pending[0];
     return l.next;
   }
@@ -371,12 +408,20 @@ export class Parallel {
       if (external) {
         this.controller!.waiting(
           s,
-          s.status === 'ready' || s.status === 'eligible' || s.status === 'recovering' || !!s.sidelines,
+          this.rules.survival
+            ? s.status === 'recovering' || (s.status === 'ready' && !owed(s))
+            : s.status === 'ready' || s.status === 'eligible' || s.status === 'recovering' || !!s.sidelines,
         );
         continue;
       }
       if ((s.status === 'ready' || s.sidelines) && this.prior.get(s) !== s.status) s.decide(now, c);
       this.prior.set(s, s.status);
+      if (this.rules.survival && (s.status === 'out' || owed(s))) {
+        s.practicing = false;
+        s.due = Infinity;
+        if (s.activity !== 'away') s.change(now, 'watch', 'Watching');
+        continue;
+      }
       if (s.status === 'out' && !s.sidelines) continue;
       s.update(now, c, false);
     }
@@ -396,6 +441,10 @@ export class Parallel {
     this.attempts = [];
     for (const lane of this.lanes) {
       if (lane.finished !== undefined) continue;
+      if (this.rules.survival && !lane.active) {
+        this.idleWindows.set(lane, (this.idleWindows.get(lane) ?? 0) + 1);
+        continue;
+      }
       const s = lane.active!;
       const human = !!this.controller?.controls(s);
       if (s.status !== 'next' && !human && !c.legacy) s.notice = notice(s, now, c, false);
@@ -481,6 +530,10 @@ export class Parallel {
     s.lastEnd = now;
     this.log(s, timeout ? 'Timeout' : correct ? 'Correct' : 'Wrong note');
     l.resolve(correct, this.rules);
+    if (this.rules.survival && !correct) {
+      this.eliminate(l, s);
+      this.roles();
+    }
     const p = this.rules.series;
     if (correct && p) {
       if (this.timed) {
@@ -526,7 +579,52 @@ export class Parallel {
     l.live.push(s);
     this.log(s, 'Readmitted');
   }
-  private handoff() {
+  private survivalHandoff() {
+    const spec = this.rules.survival!;
+    for (const l of this.teams) {
+      if (l.finished !== undefined) continue;
+      const a = this.attempts.find((t) => t.lane === l);
+      if (a) {
+        l.queue.shift();
+        if (a.correct) {
+          a.seat.status = 'ready';
+          a.seat.notice = undefined;
+          a.seat.practicing = false;
+        }
+        if (!l.queue.length) {
+          l.laps++;
+          l.queue = [...l.live];
+        }
+      }
+      // An empty lane has no announced incumbent. A claim made within
+      // one beat of the opening waits one more window for a safe cue.
+      while (l.pending.length) {
+        const s = l.pending[0]!;
+        if (!l.queue.length && this.now - s.cycle!.qualified! < this.beat) break;
+        l.pending.shift();
+        const vacant = !l.queue.length;
+        this.admit(l, s);
+        if (vacant)
+          this.onDeck.set(s, Math.max(s.cycle!.qualified!, this.now - this.beat * this.rules.beats));
+        place(
+          l,
+          s,
+          spec.placement,
+          Math.floor((this.stop - this.now + 1e-6) / (this.beat * this.rules.beats)),
+        );
+      }
+      if (!l.live.length && spec.stall) {
+        for (const s of l.members)
+          if (
+            s.status === 'recovering' &&
+            this.now - Math.max(s.cycle!.out, s.lastMusic) >= spec.stall * 1000
+          )
+            this.sideline(s);
+      }
+      if (!contending(l)) l.finished = this.now;
+    }
+  }
+  private legacyHandoff() {
     for (const a of this.attempts) {
       const { lane: l, seat: s } = a;
       l.queue.shift();
@@ -576,7 +674,13 @@ export class Parallel {
         l.priority = p;
       }
     }
-    const live = this.lanes.filter((l) => l.finished === undefined);
+  }
+  private handoff() {
+    if (this.rules.survival) this.survivalHandoff();
+    else this.legacyHandoff();
+    const live = this.lanes.filter(
+      (l) => l.finished === undefined && (!this.rules.survival || l.live.length),
+    );
     if (live.length && live.every((l) => l.laps > 0)) {
       this.rotation++;
       for (const l of live) {
@@ -616,6 +720,7 @@ export class Parallel {
     const correct = g.answer(answer);
     const dog = s.status === 'recovering' || s.status === 'eligible';
     if (human) {
+      if (this.rules.survival) s.lastMusic = now;
       const score = dog ? s.scores.doghouse : s.scores.practice;
       score.attempts++;
       score.correct += Number(correct);
@@ -631,7 +736,12 @@ export class Parallel {
         s.status = 'eligible';
         s.cycle!.qualified = now;
         l.pending.push(s);
-        if (!human) s.practicing = s.p.behavior() < c.continuePractice;
+        if (this.rules.survival) {
+          s.practicing = false;
+          s.game = undefined;
+          s.due = Infinity;
+          s.change(now, 'watch', 'Earned return');
+        } else if (!human) s.practicing = s.p.behavior() < c.continuePractice;
         this.log(s, 'Qualified');
       }
     } else if (correct && this.timed && this.rules.bonus && s.status === 'ready' && l.contribute(s)) {
@@ -666,7 +776,13 @@ export class Parallel {
     } else if (e.kind === 'sample') {
       this.clock.sample += 5000;
       for (const s of this.seats)
-        if (!this.controller?.controls(s)) s.tick(now, c, false, s.status === 'out' && !s.sidelines);
+        if (!this.controller?.controls(s))
+          s.tick(
+            now,
+            c,
+            false,
+            this.rules.survival ? s.status === 'out' || owed(s) : s.status === 'out' && !s.sidelines,
+          );
       const away = this.seats.filter((s) => s.activity === 'away').length / this.seats.length;
       if (away >= 0.1 && !this.alert) this.triggers.push({ at: now, reason: '10% away' });
       this.alert = away >= 0.1;
@@ -709,6 +825,7 @@ export class Parallel {
     const s = this.human;
     if (this.end) return 'Finished';
     if (!s || !this.controller?.enabled) return 'Observer';
+    if (this.rules.survival && owed(s)) return 'Return earned';
     if (s.status === 'recovering') return 'Earn ' + this.target + ' correct first';
     if (s.status === 'out') return 'Sidelines';
     const lane = this.bySeat.get(s)!;

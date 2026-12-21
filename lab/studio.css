@@ -157,3 +157,11 @@ select:focus-visible {
     order: -1;
   }
 }
+#research {
+  margin: 1em 0;
+}
+#research summary {
+  cursor: pointer;
+  color: #ffcf71;
+  margin-bottom: 0.7em;
+}

@@ -1,3 +1,4 @@
+import { clefForPitch } from '../src/apps/tunotes/domain/presets.ts';
 import { animatedUno } from '../src/official/shared/ui/expectant-uno.ts';
 import { mountLandscape } from '../src/official/site/landscape.ts';
 import { chooseBuddy } from '../src/shared/theme/buddy.ts';
@@ -63,6 +64,10 @@ export function mountGroup(
     } else if (mode === 'practice' && game && game === s.game) {
       const expected = entry.answerLabel(game.pitch);
       feedback = m.act({ kind: 'practice', answer }) ? 'Correct!' : 'Try ' + expected + ' again';
+      if (m.rules.survival) {
+        if (feedback === 'Correct!') entry.feedback.clear();
+        else if (s.status === 'recovering') entry.feedback.guide(feedback);
+      }
     } else return;
     until = m.now + 1000;
     queueMicrotask(refresh);
@@ -258,9 +263,13 @@ export function mountGroup(
         ? 'beg'
         : celebrating
           ? 'happy'
-          : recovery || study?.near || s.status === 'next'
-            ? 'wag'
-            : 'sleep',
+          : m.rules.survival && out
+            ? now - lastCheer < 1200
+              ? 'happy'
+              : 'rest'
+            : recovery || study?.near || s.status === 'next'
+              ? 'wag'
+              : 'sleep',
       study?.still,
     );
     text(
@@ -295,11 +304,21 @@ export function mountGroup(
     entry.update(range, t, true);
     if (!mode) return;
     const pitch = playing ? range.pool[a.index]! : game!.pitch;
-    entry.applyInput(playing || recovery || earned ? 'names' : prefs.input);
+    entry.applyInput(playing || (!m.rules.survival && (recovery || earned)) ? 'names' : prefs.input);
     entry.update(range, t, paused);
-    el('chart').append(
-      renderStaff(pitch, range.clef, range.key, range.keyless, false, undefined, undefined, 'turn'),
+    const scaffold = recovery && m.rules.survival;
+    const chart = renderStaff(
+      pitch,
+      scaffold ? clefForPitch(range, pitch) : range.clef,
+      range.key,
+      range.keyless,
+      false,
+      undefined,
+      undefined,
+      scaffold ? { reference: range } : 'turn',
     );
+    el('chart').append(chart);
+    if (scaffold) entry.feedback.mount(chart);
   }
   return {
     update,

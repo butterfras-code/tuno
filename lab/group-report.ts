@@ -57,6 +57,9 @@ export function groupData(m: Parallel) {
     name: identities[l.id],
     score: l.points(m.rules),
     lives: l.lives,
+    ...(m.rules.survival
+      ? { eligible: l.live.length + l.pending.length, idleWindows: m.idleWindows.get(l) ?? 0 }
+      : {}),
     correct: l.correct,
     opportunities: l.opportunities,
     bonus: l.bonus,
@@ -64,7 +67,7 @@ export function groupData(m: Parallel) {
   return {
     recording: m.recording(),
     // Unplayed windows cannot be used to infer a clinch from a partial session.
-    dynamics: m.rules.series && m.end === 'natural' ? contest(m) : undefined,
+    dynamics: !m.rules.survival && m.rules.series && m.end === 'natural' ? contest(m) : undefined,
     frames: m.rules.series && !m.end ? m.standings : undefined,
     skips: m.skips,
     integrity: m.integrity,

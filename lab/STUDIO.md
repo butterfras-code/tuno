@@ -1,5 +1,7 @@
 # Playable visual study • Phase 3
 
+The studio now opens with [Phase 4 Team Survival](SURVIVAL.md). Select Team Relay or Hybrid for the original Phase 3 study.
+
 Use Node 24.22.1 at the repository root. Run `npm ci` followed by `node lab/serve.mjs`, then open [Design studio](http://127.0.0.1:4178/studio). This is a local design rehearsal for [#147](https://github.com/butterfras-code/tuno/issues/147). No account, room, Wrangler or production changes. The [earlier studies](README.md) remain at the lab root.
 
 ## A first rehearsal

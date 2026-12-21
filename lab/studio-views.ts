@@ -1,3 +1,5 @@
+import { celebrate } from './celebration.ts';
+import { compare, contending, owed } from './survival.ts';
 import { mountLandscape } from '../src/official/site/landscape.ts';
 import { setTheme } from '../src/shared/theme/state.ts';
 import { artwork } from './emblems.ts';
@@ -123,13 +125,14 @@ function board(root: HTMLElement, m: Parallel) {
   let key = '';
   return () => {
     tick(m);
-    const live = m.teams.filter((l) => l.live.length).length;
+    const live = m.teams.filter((l) => (m.rules.survival ? contending(l) : l.live.length)).length;
     const id = [
       m.turn,
       m.now === 0,
       Math.ceil(m.now / 1000),
       m.end,
       ...m.teams.map((l) => score(m, l)),
+      ...m.teams.map((l) => l.score),
       ...m.teams.map((l) => l.cheerUntil > m.now),
     ].join();
     if (key === id) return;
@@ -146,7 +149,19 @@ function board(root: HTMLElement, m: Parallel) {
     const gap = spread[0]! - spread[1]!;
     const lead =
       won.length === 1
-        ? short(won[0]!) + ' ' + (m.end ? 'wins' : gap ? 'leads by ' + gap : 'leads on shields')
+        ? short(won[0]!) +
+          ' ' +
+          (m.end
+            ? 'wins'
+            : m.rules.survival
+              ? m.rules.survival.winner === 'Share'
+                ? 'leads by share / points'
+                : gap
+                  ? 'leads by ' + gap
+                  : 'leads on points'
+              : gap
+                ? 'leads by ' + gap
+                : 'leads on shields')
         : m.end
           ? won.map(short).join(' + ')
           : 'Tied for first';
@@ -170,7 +185,11 @@ function board(root: HTMLElement, m: Parallel) {
     for (const l of m.teams) {
       const lane = el('lane' + l.id);
       lane.classList.toggle('top', won.includes(l.id));
-      lane.classList.toggle('gone', (!l.live.length && !m.end) || (!!m.end && !won.includes(l.id)));
+      lane.classList.toggle(
+        'gone',
+        ((m.rules.survival ? !contending(l) : !l.live.length) && !m.end) ||
+          (!!m.end && !won.includes(l.id)),
+      );
       const num = lane.querySelector('strong')!,
         v = String(score(m, l));
       if (num.textContent !== v) {
@@ -186,11 +205,18 @@ function board(root: HTMLElement, m: Parallel) {
           : ''
         : show
           ? (l.active?.p.name ?? '')
-          : 'Sidelines';
+          : m.rules.survival && contending(l)
+            ? 'Still in'
+            : 'Sidelines';
       lane.querySelector('.cast span')!.textContent =
         show && m.upcoming(l) ? 'Next · ' + m.upcoming(l)!.p.name : '';
-      lane.querySelector('.reserve')!.innerHTML =
-        (m.timed ? '' : shield(l.shields)) + (l.cheerUntil > m.now ? ' Bravo!' : '');
+      lane.querySelector('.reserve')!.innerHTML = m.rules.survival
+        ? '<b>' +
+          l.score +
+          ' pts</b><div class="chairs" aria-hidden="true">' +
+          l.members.map((_, i) => '<i class="' + (i < score(m, l) ? 'filled' : '') + '"></i>').join('') +
+          '</div>'
+        : (m.timed ? '' : shield(l.shields)) + (l.cheerUntil > m.now ? ' Bravo!' : '');
     }
   };
 }
@@ -198,7 +224,7 @@ function desk(root: HTMLElement, m: Parallel, c: Commands) {
   root.classList.add('desk');
   let previous = '';
   root.innerHTML =
-    '<section><header><div><small>DIRECTOR  /  PRIVATE</small><h1 id="deskPhase"></h1></div><button id="go"></button><button id="finish">End round</button></header><div id="configure"><label>Game <select id="game"><option value="Relay">Team Relay</option><option>Hybrid</option></select></label><label>Teams <select id="count">' +
+    '<section><header><div><small>DIRECTOR  /  PRIVATE</small><h1 id="deskPhase"></h1></div><button id="go"></button><button id="finish">End round</button></header><div id="configure"><label>Game <select id="game"><option>Team Survival</option><option value="Relay">Team Relay</option><option>Hybrid</option></select></label><label>Teams <select id="count">' +
     [2, 3, 4, 5, 6].map((n) => '<option>' + n + '</option>').join('') +
     '</select></label><label>Assignment <select id="method"><option value="Random">Automatic</option><option value="Preference">Student choice</option><option value="Proficiency">Balanced by fluency</option></select></label><button id="shuffle">Shuffle</button><button id="balance">Rebalance</button></div><div id="overview"></div><div id="rosters">' +
     m.teams
@@ -232,7 +258,9 @@ function desk(root: HTMLElement, m: Parallel, c: Commands) {
     node.value = v;
     node.onchange = () => change(node.value);
   };
-  select('game', m.timed ? 'Relay' : 'Hybrid', (v) => c.change({ format: v as typeof setup.format }));
+  select('game', m.rules.survival ? 'Team Survival' : m.timed ? 'Relay' : 'Hybrid', (v) =>
+    c.change({ format: v as typeof setup.format }),
+  );
   select('count', String(m.teams.length), (v) => c.change({ teams: Number(v) }));
   select('method', m.rules.assignment, (v) => c.change({ assignment: v as typeof setup.assignment }));
   button('shuffle').onclick = () => c.change({ draw: m.rules.series!.draw + 1 });
@@ -267,7 +295,15 @@ function desk(root: HTMLElement, m: Parallel, c: Commands) {
         (t) => t.name === s.p.name && t.resolved !== undefined,
       )?.timeout;
       const wait = Math.floor((m.now - (s.lastEnd ?? 0)) / 1000);
-      const help = s.status === 'ready' && (wait >= 45 || missed);
+      const misses =
+        m.rules.survival && s.status === 'recovering'
+          ? m.events.filter((e) => e.name === s.p.name && e.at >= s.cycle!.out && e.text === 'Recovery ×')
+              .length
+          : 0;
+      const quiet = m.now - Math.max(s.lastMusic, s.lastEnd ?? 0) >= 45000;
+      const help = m.rules.survival
+        ? ['ready', 'recovering'].includes(s.status) && (quiet || misses >= 3)
+        : s.status === 'ready' && (wait >= 45 || missed);
       if (help) check++;
       if (s.turns) turns++;
       if (s.status === 'recovering') recovering++;
@@ -277,27 +313,51 @@ function desk(root: HTMLElement, m: Parallel, c: Commands) {
         node.id,
         ready
           ? s.p.instrument
-          : s.status === 'out'
-            ? 'Sidelines'
-            : s.status === 'eligible'
-              ? 'Earned return'
-              : s.status === 'recovering'
-                ? 'Recovery ' + (s.game?.correct ?? 0) + ' / 5'
-                : s.status === 'next'
-                  ? 'Next'
-                  : s.status === 'active'
-                    ? 'Playing'
-                    : (help ? 'Check · ' : 'Wait ') + wait + 's',
+          : m.rules.survival && help
+            ? misses >= 3
+              ? 'Check · ' + misses + ' retries'
+              : 'Check · 45s quiet'
+            : m.rules.survival && s.status === 'ready' && owed(s)
+              ? 'Back in line'
+              : s.status === 'out'
+                ? 'Sidelines'
+                : s.status === 'eligible'
+                  ? 'Earned return'
+                  : s.status === 'recovering'
+                    ? 'Recovery ' + (s.game?.correct ?? 0) + ' / 5'
+                    : s.status === 'next'
+                      ? 'Next'
+                      : s.status === 'active'
+                        ? 'Playing'
+                        : (help ? 'Check · ' : 'Wait ') + wait + 's',
       );
     });
-    for (const l of m.teams) text('count' + l.id, l.live.length + ' / ' + l.members.length);
+    for (const l of m.teams)
+      text('count' + l.id, (m.rules.survival ? score(m, l) : l.live.length) + ' / ' + l.members.length);
     text(
       'overview',
       ready
         ? total +
             ' musicians   ·   60 BPM   ·   +5 each rotation   ·   ' +
-            (m.timed ? '5 minutes' : 'Build → Survive → Showdown')
-        : turns +
+            (m.rules.survival
+              ? '5 minutes · ' +
+                m.rules.cap +
+                (m.rules.cap === 1 ? ' return · ' : ' returns · ') +
+                (m.rules.survival.winner === 'Count' ? 'Most left' : 'Largest share') +
+                ', then points'
+              : m.timed
+                ? '5 minutes'
+                : 'Build → Survive → Showdown')
+        : m.rules.survival
+          ? [
+              m.seats.filter((s) => s.status === 'active').length + ' playing',
+              recovering + ' recovering',
+              m.seats.filter(owed).length + ' earned, waiting',
+              m.seats.filter((s) => s.status === 'out').length + ' sidelines',
+              check + ' to check',
+              turns + '/' + total + ' had a turn',
+            ].join('   •   ')
+          : turns +
             ' / ' +
             total +
             ' had a turn   •   ' +
@@ -320,13 +380,13 @@ function results(root: HTMLElement, m: Parallel, c: Commands, role: Role) {
   const build = personal.filter((t) => t.at < 120000).length;
   const tally = [
     personal.length
-      ? m.timed
+      ? m.timed || m.rules.survival
         ? points + (points === 1 ? ' team point' : ' team points')
         : personal.length + (personal.length === 1 ? ' correct turn' : ' correct turns')
       : s.turns
         ? s.turns + (s.turns === 1 ? ' turn' : ' turns')
         : '',
-    !m.timed && build ? build + ' in Build' : '',
+    !m.timed && !m.rules.survival && build ? build + ' in Build' : '',
     s.cycles.some((x) => x.opened !== undefined) ? 'Returned to play' : '',
     s.scores.practice.correct ? s.scores.practice.correct + ' practice notes' : '',
   ]
@@ -349,7 +409,7 @@ function results(root: HTMLElement, m: Parallel, c: Commands, role: Role) {
       .sort(
         (a, b) =>
           Number(wins.includes(b.id)) - Number(wins.includes(a.id)) ||
-          score(m, b) - score(m, a) ||
+          (m.rules.survival ? compare(b, a, m.rules.survival.winner) : score(m, b) - score(m, a)) ||
           (b.finished ?? Infinity) - (a.finished ?? Infinity),
       )
       .map(
@@ -363,8 +423,9 @@ function results(root: HTMLElement, m: Parallel, c: Commands, role: Role) {
           short(t.id) +
           '<b>' +
           score(m, t) +
-          ' ' +
-          indicator(m, t) +
+          (m.rules.survival
+            ? ' / ' + t.members.length + ' in · ' + t.score + ' pts'
+            : ' ' + indicator(m, t)) +
           '</b></div>',
       )
       .join('') +
@@ -398,6 +459,15 @@ function player(root: HTMLElement, m: Parallel, p: Look, c: Commands) {
   main.className = 'feature';
   main.innerHTML =
     '<div class="headline"><div id="prompt" role="status"></div><div id="hint"></div></div>' + pulse();
+  if (m.rules.survival)
+    main.insertAdjacentHTML(
+      'beforeend',
+      '<div id="journey" hidden><div id="steps" role="img">' +
+        '<b></b>'.repeat(5) +
+        '</div><span id="chances"></span></div>',
+    );
+  let reward: ReturnType<typeof celebrate> | undefined,
+    seen = -1;
   const watch = document.createElement('div');
   watch.className = 'watch';
   watch.innerHTML =
@@ -440,7 +510,7 @@ function player(root: HTMLElement, m: Parallel, p: Look, c: Commands) {
     state.watch = c.watch;
     state.near = gap === 2;
     group.update(paused);
-    const a = m.attempts.find((t) => t.human),
+    const a = m.attempts.find((t) => t.human && (!m.rules.survival || s.status === 'active')),
       playing = a && !a.done;
     const start = !m.now,
       practice = !el('choices').hidden;
@@ -455,6 +525,29 @@ function player(root: HTMLElement, m: Parallel, p: Look, c: Commands) {
         l.shields > last || (p.scene === 'Shield earned' && !token) ? 'Shield earned!' : 'Shield used';
       until = m.now + 1900;
       last = l.shields;
+    }
+    const spec = m.rules.survival;
+    const claim = s.cycle?.qualified;
+    const cue = earned && !l.live.length && m.upcoming(l) === s && m.deadline - m.now <= m.beat;
+    if (spec && claim !== undefined && owed(s) && !m.end) {
+      const interrupt = next || cue || state.near;
+      if (seen !== claim && m.now - claim < 3000 && !interrupt) {
+        seen = claim;
+        reward = celebrate({
+          buddy: p.buddy,
+          message: "You're back in!",
+          secondary: 'You earned your way out of the Doghouse.',
+          duration: 3000,
+          still: p.still,
+          complete() {
+            reward = undefined;
+          },
+        });
+      }
+      reward?.update(m.now - claim, interrupt);
+    } else {
+      reward?.dispose();
+      reward = undefined;
     }
     const title = start
       ? m.rules.assignment === 'Preference'
@@ -512,7 +605,9 @@ function player(root: HTMLElement, m: Parallel, p: Look, c: Commands) {
                   : ready && !practice
                     ? 'Playing for ' + short(l.id)
                     : 'Now · ' + (l.active?.p.name ?? '—');
-    const status = start ? 'Ready when you are' : stage(m) + '  ·  ' + time(m) + '   /   ' + m.bpm + ' BPM';
+    const status = start
+      ? 'Ready when you are'
+      : (spec ? 'Survival' : stage(m)) + '  ·  ' + time(m) + '   /   ' + m.bpm + ' BPM';
     tick(m);
     const k = [
       title,
@@ -533,9 +628,8 @@ function player(root: HTMLElement, m: Parallel, p: Look, c: Commands) {
     root.classList.toggle('lobby', start);
     text('gameTime', status);
     text('mine', score(m, l) + ' ' + indicator(m, l));
-    el('resources').innerHTML = m.timed ? '' : shield(l.shields);
-    text('prompt', title);
-    text('hint', tip);
+    if (!spec) el('resources').innerHTML = m.timed ? '' : shield(l.shields);
+    else text('resources', l.score + (l.score === 1 ? ' pt' : ' pts'));
     text(
       'rally',
       start
@@ -552,6 +646,11 @@ function player(root: HTMLElement, m: Parallel, p: Look, c: Commands) {
               ? 'Next  ·  ' + m.upcoming(l)!.p.name
               : '',
     );
+    if (spec && start)
+      text(
+        'rally',
+        'Stay in · Earn points · ' + (spec.winner === 'Count' ? 'Most left wins' : 'Largest share wins'),
+      );
     const top = leaders(m);
     for (const t of m.teams) {
       const b = button('pick' + t.id);
@@ -564,7 +663,7 @@ function player(root: HTMLElement, m: Parallel, p: Look, c: Commands) {
           : ''
         : (top.includes(t.id) ? '★ ' : '') + score(m, t);
     }
-    button('toggle').hidden = !start && !ready;
+    button('toggle').hidden = !start && (!ready || (!!spec && returning));
     text('toggle', start ? 'Start round' : practice ? 'Watch' : 'Practice');
     const timeout = m.opportunities.findLast((t) => t.human && t.resolved !== undefined);
     const expired = timeout?.timeout && m.now - timeout.resolved! < 1600;
@@ -578,23 +677,91 @@ function player(root: HTMLElement, m: Parallel, p: Look, c: Commands) {
     const stageChange = m.turn && m.now - m.opens < 2200 && m.standings.at(-1)?.stage !== m.stage;
     root.classList.toggle('transitioning', !!stageChange);
     root.classList.toggle('finale', m.stage === 'Showdown' || m.stage === 'Double points');
-    text(
-      'notify',
+    let note =
       event ||
-        (stageChange && !playing
-          ? m.stage + ' begins'
-          : !m.timed && m.stage === 'Build' && !playing
-            ? l.shields < 2
-              ? 15 - (l.build % 15) + ' more for a shield'
-              : 'Both shields ready'
-            : state.near
-              ? 'Get ready'
-              : !start && ready
-                ? gap + ' turns away'
-                : ''),
-    );
+      (stageChange && !playing
+        ? m.stage + ' begins'
+        : !m.timed && m.stage === 'Build' && !playing
+          ? l.shields < 2
+            ? 15 - (l.build % 15) + ' more for a shield'
+            : 'Both shields ready'
+          : state.near
+            ? 'Get ready'
+            : !start && ready
+              ? gap + ' turns away'
+              : '');
+    let heading = title,
+      detail = tip;
+    if (spec) {
+      root.classList.toggle('kennel', dog);
+      root.classList.toggle('solo', practice && !playing && !dog);
+      el('journey').hidden = !dog;
+      if (dog) {
+        const n = s.game!.correct;
+        heading = 'Doghouse';
+        detail = (timeout?.timeout ? 'Time expired' : 'Wrong note') + ' · Get 5 right';
+        el('steps').setAttribute('aria-label', n + ' of 5 correct');
+        el('steps')
+          .querySelectorAll('b')
+          .forEach((b, i) => {
+            b.textContent = i < n ? '✓' : String(i + 1);
+            b.classList.toggle('done', i < n);
+          });
+        text(
+          'chances',
+          s.cycles.length === spec.returns
+            ? 'Last return'
+            : 'Return ' + s.cycles.length + ' of ' + spec.returns,
+        );
+        note =
+          (response.textContent && !expired ? response.textContent : 'No timer') +
+          ' · ' +
+          (5 - n) +
+          ' to go';
+      } else if (earned || returning) {
+        heading = next || cue ? 'You’re next!' : earned ? 'Return earned!' : 'Back in line';
+        if (next || cue) text('rally', (earned ? 'Return earned · ' : 'Back in rotation · ') + short(l.id));
+        detail =
+          next || cue ? 'Get ready to play' : earned ? '5 correct · Take a breath' : 'Your place is saved';
+        note =
+          m.deadline >= m.stop
+            ? 'Final window'
+            : next || cue
+              ? 'Follow the beat'
+              : earned
+                ? 'Joining at the handoff'
+                : gap + ' turns away';
+      } else if (out) {
+        const points = s.scores.play.correct;
+        detail =
+          'Turns finished · ' +
+          (points
+            ? points + (points === 1 ? ' point' : ' points')
+            : s.cycles.some((x) => x.opened !== undefined)
+              ? 'Earned a return'
+              : 'Watch the finish');
+        text(
+          'rally',
+          (contending(l) ? short(l.id) + ' still in!' : 'Watch the finish') +
+            (l.active && l.active !== s ? '   •   Now · ' + l.active.p.name : '') +
+            (m.upcoming(l) ? '   •   Next · ' + m.upcoming(l)!.p.name : ''),
+        );
+        note = response.textContent === 'Cheer sent!' ? 'Bravo!' : 'Cheer for your team';
+      } else if (a?.correct && a.done) detail = '+1 team point';
+      else if (!start && practice && !playing) heading = '✎ Practice';
+      else if (playing) heading = '★ Your turn!';
+    }
+    text('prompt', heading);
+    text('hint', detail);
+    text('notify', note);
   }
-  return { update, dispose: group.dispose };
+  return {
+    update,
+    dispose() {
+      reward?.dispose();
+      group.dispose();
+    },
+  };
 }
 export function mountStudio(m: Parallel, p: Look, c: Commands) {
   const root = document.querySelector('main')!;
@@ -608,6 +775,7 @@ export function mountStudio(m: Parallel, p: Look, c: Commands) {
   root.classList.add('studio-stage', p.design);
   root.style.setProperty('--count', String(m.teams.length));
   root.classList.toggle('still', p.still);
+  root.classList.toggle('survival', !!m.rules.survival);
   const draw =
     p.role === 'Teacher' ? desk(root, m, c) : p.role === 'Projector' ? board(root, m) : seat!.update;
   let done = false;

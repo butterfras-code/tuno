@@ -1,3 +1,4 @@
+import { defaults, survival, best as survivalLeaders, remaining } from './survival.ts';
 import { spelling } from '../src/apps/tunotes/domain/notation.ts';
 import { preset } from './config.ts';
 import { finalist, strength } from './finalists.ts';
@@ -29,8 +30,20 @@ export const hybridScenes = [
   'Sidelines',
   'Showdown',
 ];
+export const survivalScenes = [
+  'Doghouse entry',
+  'Partial recovery',
+  'Final question',
+  'Celebration',
+  'Guaranteed return',
+  'Final recovery',
+  'Sidelines',
+  'Last teammate',
+  'Time limit',
+];
 export const setup = {
-  format: 'Relay' as 'Relay' | 'Hybrid',
+  ...defaults,
+  format: 'Relay' as 'Relay' | 'Hybrid' | 'Team Survival',
   size: 50,
   teams: 6,
   seed: 147,
@@ -43,10 +56,14 @@ export const setup = {
   range: 'tuba-one-and-half-octaves',
 };
 export function round(o: typeof setup) {
-  const rules = finalist(o.format, o.size, {
-    draw: o.draw,
-    score: o.format === 'Relay' && o.double ? 'Double 30' : 'Point',
-  });
+  const rules =
+    o.format === 'Team Survival'
+      ? survival(o.size, { returns: o.returns, winner: o.winner, placement: o.placement })
+      : finalist(o.format, o.size, {
+          draw: o.draw,
+          score: o.format === 'Relay' && o.double ? 'Double 30' : 'Point',
+        });
+  rules.series!.draw = o.draw;
   rules.teams = o.teams;
   rules.assignment = o.assignment;
   return new Parallel({ ...preset(o.size), seed: o.seed, trial: o.trial }, rules, {
@@ -66,6 +83,7 @@ export function distance(m: Parallel) {
 }
 export function leaders(m: Parallel) {
   if (m.end) return m.winners.map(Number);
+  if (m.rules.survival) return survivalLeaders(m.teams, m.rules.survival.winner);
   const scores = m.teams.map((t) => strength(t, m.rules.series!, m.stage)),
     best = Math.max(...scores);
   return scores.every((n) => n === best)
@@ -73,7 +91,13 @@ export function leaders(m: Parallel) {
     : m.teams.filter((l) => scores[l.id] === best).map((l) => l.id);
 }
 export function score(m: Parallel, l: Lane) {
-  return m.timed ? l.score : m.stage === 'Build' ? l.build : l.live.length;
+  return m.rules.survival
+    ? remaining(l)
+    : m.timed
+      ? l.score
+      : m.stage === 'Build'
+        ? l.build
+        : l.live.length;
 }
 export function rotationProgress(m: Parallel) {
   return Math.min(
@@ -86,9 +110,34 @@ export function seek(m: Parallel, scene: string) {
   if (scene === 'Join') return true;
   const s = m.human!,
     l = m.bySeat.get(s)!;
-  const recovery = ['Doghouse', 'Recovery earned', 'Returning', 'Sidelines'].includes(scene);
+  const experiment = !!m.rules.survival;
+  const recovery = [
+    'Doghouse',
+    'Recovery earned',
+    'Returning',
+    'Sidelines',
+    ...survivalScenes.slice(0, 6),
+  ].includes(scene);
   while (!m.end) {
     const a = m.attempts.find((t) => t.human && !t.done);
+    if (experiment) {
+      if (scene === 'Last teammate' && l.live.length === 1 && l.live.includes(s)) return true;
+      if (scene === 'Guaranteed return' && s.status === 'next' && s.cycle?.returned !== undefined)
+        return true;
+      if (s.status === 'recovering' && s.game) {
+        if (scene === 'Doghouse entry' || (scene === 'Final recovery' && s.cycles.length === m.rules.cap))
+          return true;
+        const n = scene === 'Partial recovery' ? 2 : scene === 'Final question' ? 4 : 5;
+        const g = s.game;
+        // Let time pass between fixture inputs so the return can cross windows.
+        m.advance(m.now + 1810);
+        if (m.end) break;
+        if (s.game === g) m.act({ kind: 'practice', answer: g.pitch });
+        if (g.correct === n && ['Partial recovery', 'Final question', 'Celebration'].includes(scene))
+          return true;
+        continue;
+      }
+    }
     if (
       (scene === 'In play' && m.now >= 90000) ||
       (scene === 'Final minute' && m.opens >= m.stop - 30000) ||
@@ -106,7 +155,7 @@ export function seek(m: Parallel, scene: string) {
       (scene === 'Returning' && s.cycle?.returned !== undefined && s.cycle.opened === undefined)
     )
       return true;
-    if (s.game && s.status === 'recovering' && scene !== 'Sidelines') {
+    if (!experiment && s.game && s.status === 'recovering' && scene !== 'Sidelines') {
       const n = scene === 'Doghouse' ? 2 : m.target;
       while (s.game.correct < n) m.act({ kind: 'practice', answer: s.game.pitch });
       if (scene === 'Doghouse' || scene === 'Recovery earned') return true;
@@ -121,6 +170,7 @@ export function seek(m: Parallel, scene: string) {
       const answer = spelling(s.p.range.pool[a.index]!);
       const miss =
         scene === 'Wrong note' ||
+        (experiment && recovery) ||
         (scene === 'Loss' && s.turns > 3) ||
         (m.stage === 'Survive' && (recovery || scene === 'Shield used'));
       m.act({ kind: 'answer', turn: m.turn, answer: miss ? (answer === 'A' ? 'B' : 'A') : answer });
@@ -128,5 +178,6 @@ export function seek(m: Parallel, scene: string) {
     }
     m.step();
   }
+  if (scene === 'Time limit') return m.outcome === 'Time limit';
   return (scene === 'Win' || scene === 'Loss') && m.winners.includes(String(l.id)) === (scene === 'Win');
 }

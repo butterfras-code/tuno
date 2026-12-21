@@ -2,6 +2,10 @@
 
 A local Hot Dog Relay study for [#147](https://github.com/butterfras-code/tuno/issues/147). No student data or room connection. Phase 2 adds [playable competition formats](COMPETITION.md) and [matched classroom findings](PHASE2.md). Phase 1.6 adds [playable rehearsals and replay](REHEARSAL.md) under the current rules. See [calibration findings](EQUITY.md), [model reference](MODEL.md), [personal exercise](CALIBRATION.md) and [Phase 1 findings](FINDINGS.md).
 
+## Phase 4 · Team Survival and the Doghouse
+
+Run `npm ci` then `node lab/serve.mjs` and open [Studio](http://127.0.0.1:4178/studio). Team Survival opens with your tuba and 49 synthetic players. [Playtest, rules, evidence and reproduction](SURVIVAL.md).
+
 ## Phase 3 · Playable design studio
 
 Run `node lab/serve.mjs` after installation and open [Design studio](http://127.0.0.1:4178/studio). Compare three student and projector designs on the same Team Relay or Hybrid turn. See [multi-window setup, scene shortcuts and review notes](STUDIO.md).

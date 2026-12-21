@@ -42,7 +42,10 @@ export const rules = {
     recency: 60,
   },
 };
-export type Rules = typeof rules & { series?: import('./finalists.ts').Options };
+export type Rules = typeof rules & {
+  survival?: import('./survival.ts').Survival;
+  series?: import('./finalists.ts').Options;
+};
 export function checkRules(o: Rules) {
   for (const [value, min, max] of [
     [o.teams, 2, 6],

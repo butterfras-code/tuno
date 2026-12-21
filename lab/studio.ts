@@ -5,14 +5,14 @@ import { ranges } from './controller.ts';
 import { Projector } from './pulse.ts';
 import { identities } from './formats.ts';
 import { groupData, saveLocal } from './group-report.ts';
-import { setup, round, scenes, hybridScenes, seek } from './scenes.ts';
+import { setup, round, scenes, hybridScenes, survivalScenes, seek } from './scenes.ts';
 import type { mountStudio, Role, Commands } from './studio-views.ts';
 import type { Settings } from './student.ts';
 
 const get = <T extends HTMLElement = HTMLSelectElement>(id: string) => document.getElementById(id) as T;
 const box = (id: string) => get<HTMLInputElement>(id);
 const prefs: Settings = { input: 'names', buddy: 'Daisy', theme: 'sunny' };
-const o = { ...setup };
+const o: typeof setup = { ...setup, format: 'Team Survival' };
 const frame = document.querySelector('iframe')!,
   dialog = document.querySelector('dialog')!;
 const displays = new Map<Window, { role: Role; view?: ReturnType<typeof mountStudio> }>();
@@ -117,8 +117,8 @@ function reset(to = 'Join') {
   m = round(o);
   if (to !== 'Join') {
     let found = seek(m, to);
-    if (to === 'Win' || to === 'Loss')
-      for (let trial = 1; !found && trial <= 10; trial++) {
+    if (['Win', 'Loss', 'Last teammate', 'Time limit'].includes(to))
+      for (let trial = 1; !found && trial <= (to === 'Last teammate' ? 50 : 10); trial++) {
         m = round({ ...o, trial: o.trial + trial });
         found = seek(m, to);
       }
@@ -132,7 +132,7 @@ function reset(to = 'Join') {
   get('scene').replaceChildren(
     ...[
       ...scenes.filter((s) => s !== 'Final minute' || o.format === 'Relay'),
-      ...(o.format === 'Hybrid' ? hybridScenes : []),
+      ...(o.format === 'Hybrid' ? hybridScenes : o.format === 'Team Survival' ? survivalScenes : []),
     ].map((s) => new Option(s)),
   );
   commands.watch = scene !== 'Practice';
@@ -299,6 +299,7 @@ get('setup').onclick = () => {
     if (get(key) && !['double', 'input'].includes(key)) get(key).value = String(v);
   box('seat').max = String(o.size);
   get('double').selectedIndex = Number(o.double);
+  get('research').hidden = o.format !== 'Team Survival';
   get('bonus').hidden = o.format !== 'Relay';
   methods();
   get('input').value = prefs.input;
@@ -313,6 +314,9 @@ document.querySelector('form')!.onsubmit = () => {
   if (size !== o.size) o.teams = Math.max(2, Math.min(6, Math.floor(size / 3), size));
   commands.change({
     size,
+    returns: +get('returns').value,
+    placement: get('placement').value as typeof o.placement,
+    winner: get('winner').value as typeof o.winner,
     seed: +get('seed').value,
     seat: +get('seat').value - 1,
     team,

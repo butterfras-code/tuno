@@ -1838,3 +1838,259 @@
     font-size: 1.5em;
   }
 }
+
+/* A steady row of seats. No public marks for misses or recovery. */
+.survival.wall.C #phase {
+  font-size: 1.12em;
+}
+.survival.wall.C .reserve {
+  text-align: right;
+  font-size: 0.72em;
+  bottom: 0.7em;
+}
+.survival.wall.C .cast {
+  font-size: 0.73em;
+  margin-left: 2.45em;
+}
+.survival.wall .chairs {
+  display: flex;
+  gap: 0.16em;
+  justify-content: end;
+  max-width: 8em;
+  flex-wrap: wrap;
+  margin-top: 0.22em;
+}
+.survival.wall .chairs i {
+  width: 0.6em;
+  height: 0.74em;
+  border-radius: 0.3em 0.3em 0.1em 0.1em;
+  background: #ffffff30;
+}
+.survival.wall .chairs .filled {
+  background: var(--light);
+}
+.survival.team-device .feature {
+  transition: background 0.18s;
+}
+.survival.onair #prompt {
+  color: #07584e;
+}
+.survival.solo .feature {
+  border-style: dashed;
+}
+.survival.kennel .feature {
+  background: #ffedbf;
+  color: #552d1b;
+  border-color: #984525;
+}
+.survival.kennel .beatstrip {
+  display: none;
+}
+.survival.kennel #prompt::before {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  background: radial-gradient(ellipse 25% 45% at 50% 99%, #ffedbf 97%, transparent 100%), #a43f20;
+  clip-path: polygon(0 42%, 50% 0, 100% 42%, 100% 51%, 90% 51%, 90% 100%, 10% 100%, 10% 51%, 0 51%);
+  margin-right: 0.2em;
+  vertical-align: -0.06em;
+}
+#journey {
+  flex: none;
+  text-align: center;
+  font-weight: 1000;
+}
+#chances {
+  font-size: 0.79em;
+}
+#steps {
+  display: flex;
+  gap: 0.22em;
+  margin-bottom: 0.13em;
+}
+#steps b {
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0.11em solid #a85a27;
+  background: #fffaf0;
+  font-weight: 1000;
+  color: #754420;
+}
+#steps .done {
+  background: #007060;
+  color: white;
+  border-color: #05443f;
+}
+@media (max-width: 580px), (max-height: 520px) {
+  #journey {
+    font-size: 0.79em;
+  }
+  .kennel .feature {
+    gap: 0.28em;
+    padding: 0.48em;
+  }
+  .survival.kennel #hint {
+    font-size: 0.8em;
+  }
+}
+.bonus-stage[open] {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  margin: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse at center, #fffcec 0%, #fff0b095 44%, #ff94341a 76%),
+    repeating-conic-gradient(from -5deg, #ffdc5e 0deg 10deg, #ffc03b 10deg 20deg);
+  color: #532613;
+  text-align: center;
+  font-weight: 1000;
+  padding: 2vh 3vw;
+  gap: 2vh;
+}
+.bonus-stage .hero {
+  width: min(48vh, 76vw);
+  position: relative;
+  filter: drop-shadow(0 1.5vh 1vh #8b460938);
+}
+.bonus-stage .pitch-dog {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+}
+.bonus-stage .pitch-dog > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.bonus-stage .pitch-dog > img {
+  display: none;
+}
+.bonus-stage h1,
+.bonus-stage p,
+.bonus-stage button {
+  position: relative;
+  margin: 0;
+  font-weight: 1000;
+  line-height: 1.08;
+}
+.bonus-stage h1 {
+  font-size: min(12.5vh, 12vw);
+  letter-spacing: -0.05em;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.105em #fff8d9;
+  text-shadow: 0 0.09em #e79726;
+  rotate: -3deg;
+}
+.bonus-stage p {
+  font-size: min(4.5vh, 5.4vw);
+  max-width: 23em;
+}
+.bonus-stage button {
+  font-size: max(16px, min(3vh, 4vw));
+  background: #005e50;
+  color: #fff;
+  border: 0.13em solid #fff4c0;
+  border-radius: 3em;
+  padding: 0.55em 1.75em;
+  box-shadow: 0 0.15em #743b20;
+  cursor: pointer;
+}
+.bonus-stage button:focus-visible {
+  outline: 3px solid #412211;
+  outline-offset: 4px;
+}
+.sprinkles i {
+  position: absolute;
+  font: bold min(9vh, 9vw)/1 sans-serif;
+}
+.sprinkles i:empty {
+  width: min(1.8vw, 1.8vh);
+  height: min(4vh, 4vw);
+  background: currentColor;
+  border-radius: 0.04em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bonus-stage:not(.still) i {
+    animation: drift 2.6s ease-in-out infinite alternate;
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateY(-3vh) rotate(-12deg);
+  }
+  to {
+    transform: translateY(3vh) rotate(16deg);
+  }
+}
+
+.survival.wall.C .chairs {
+  font-size: 0.84em;
+}
+.survival.wall.C .reserve {
+  right: 0.5em;
+}
+.survival.wall.C .cast span {
+  font-size: 0.88em;
+}
+.bonus-stage .hero {
+  transform: translateY(-6.5vh) scale(1.09);
+}
+.survival.A #gameTime {
+  font-size: 0.68em;
+}
+.survival #resources {
+  font-size: 0.88em;
+}
+.survival #chart .doghouse-pitch-label {
+  paint-order: stroke;
+  stroke: #fffbea;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.survival #chart .answer-feedback {
+  fill: #843211;
+  font-weight: 900;
+}
+@media (max-aspect-ratio: 6/5) {
+  .bonus-stage .hero {
+    transform: translateY(-5vw);
+  }
+}
+@media (min-aspect-ratio: 6/5) {
+  .survival
+    .note-entry:is([data-grip-position='right'], [data-grip-position='left'])
+    .control.fingering-open {
+    min-height: 42px;
+  }
+  .survival .note-entry:is([data-grip-position='right'], [data-grip-position='left']) .fingering-input {
+    height: min(calc(100dvh - 143px), 360px);
+  }
+}
+
+.survival.A.onair #prompt {
+  color: #07584e;
+}
+.survival.still .feature {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .survival .feature {
+    transition: none;
+  }
+}
