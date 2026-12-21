@@ -35,6 +35,7 @@ type Host = {
   menu: HTMLDialogElement;
   opener: HTMLButtonElement;
   group: HTMLElement;
+  toggleTool: (k: Kind) => void;
   add: (k: Kind) => void;
   replace: (board: Board) => void;
   offer: (time: number) => void;
@@ -45,7 +46,7 @@ type Host = {
 export function workspaces(
   store: Storage,
   board: Board,
-  { area, menu, opener, group, add, replace, offer, failure, reset, warning }: Host,
+  { area, menu, opener, group, add, toggleTool, replace, offer, failure, reset, warning }: Host,
 ) {
   let library = store.library,
     busy = false,
@@ -300,7 +301,7 @@ export function workspaces(
     menu.scrollTop = 0;
   }
   function libraryTools() {
-    const d = dialog('More tools', el('p', '', 'Add a tool or choose which ones stay in the dock on this device.'));
+    const d = dialog('More tools', el('p', '', 'Add another copy or choose which tools stay in the dock on this device.'));
     const visible = new Set(library.visible);
     for (const k of kinds) {
       const addTool = sym(
@@ -326,16 +327,33 @@ export function workspaces(
         void run(() => commit(library.entries, new Map(), undefined, selected));
     });
   }
+  const buttons = new Map<Kind, HTMLButtonElement>();
+  // A dock customization can rebuild the buttons while one widget is enlarged.
+  let displayed: Kind[] = [];
+  function reflectTools(visible: Kind[]) {
+    displayed = visible;
+    for (const [kind, button] of buttons) {
+      const on = visible.includes(kind);
+      const count = board.items.filter((item) => item.data.kind === kind).length;
+      button.ariaPressed = String(on);
+      const verb = on ? 'Hide' : count ? 'Show' : 'Add';
+      button.dataset.hint = button.ariaDescription =
+        verb + ' ' + tools[kind].name + (count > 1 ? ' (' + count + ')' : '');
+    }
+  }
   function reflect() {
     opener.querySelector('span')!.textContent = current().name;
     opener.ariaDescription = opener.dataset.hint = 'Board menu · ' + current().name;
     group.replaceChildren();
+    buttons.clear();
     for (const k of library.visible) {
       const tool = tools[k];
-      const button = sym(tool.name, k, () => add(k), tool.name);
+      const button = sym(tool.name, k, () => toggleTool(k), tool.name);
+      buttons.set(k, button);
       if (tool.short) button.dataset.short = tool.short;
       group.append(button);
     }
+    reflectTools(displayed);
     group.append(sym('More tools', 'plus', libraryTools, 'More'));
   }
   reflect();
@@ -487,5 +505,5 @@ export function workspaces(
         failure(error);
       }
   }
-  return { depart, create, panel, files, list, changed, flush };
+  return { depart, reflectTools, create, panel, files, list, changed, flush };
 }

@@ -10,6 +10,7 @@ import { tuno } from '../../distribution/identity.ts';
 import { createUpdateControls } from '../../distribution/updates.ts';
 import nunitoLicense from '../../assets/fonts/nunito-OFL.txt';
 import sansLicense from '../../assets/fonts/nunito-sans-OFL.txt';
+import notationLicense from '../../assets/fonts/notation-OFL.txt';
 
 /** Native dialogs contain focus, handle Escape, and restore focus to the opener. */
 export function createInformationControls(app: AppIdentity = tuno) {
@@ -43,7 +44,7 @@ export function createInformationControls(app: AppIdentity = tuno) {
     };
   };
   const licenses = el('details', 'licenses');
-  licenses.append(el('summary', '', 'Font licenses'), el('pre', 'license-text', [nunitoLicense, sansLicense].join('\n\n')));
+  licenses.append(el('summary', '', 'Font licenses'), el('pre', 'license-text', [nunitoLicense, sansLicense, notationLicense].join('\n\n')));
   const fontSources = el('p', '', 'Font source and license: ');
   for (const [index, [name, path]] of [['Nunito', 'nunito'], ['Nunito Sans', 'nunitosans']].entries()) {
     if (index) fontSources.append(' · ');
