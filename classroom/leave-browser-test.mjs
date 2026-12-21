@@ -103,11 +103,11 @@ try {
   await host.getByText('3 ready · 3 joined').waitFor();
   await student.setViewportSize({width:1366,height:650});
   await button(host,'Start relay').click();
-  await student.waitForFunction(() => view.classMode.relay.active === view.name);
+  await student.waitForFunction(() => view.classMode.relay.self?.status === "playing");
   await student.screenshot({path:output+'/relay.png'});
   await leave(student);
-  await host.waitForFunction(() => view.roster.length === 2 && view.classMode.relay.remaining.length === 2);
-  await players[1].waitForFunction(() => view.classMode.relay.active === view.name);
+  await host.waitForFunction(() => view.roster.length === 2 && Object.keys(view.classMode.relay.roster).length === 2);
+  await players[1].waitForFunction(() => view.classMode.relay.self?.status === "playing");
   await leave(players[2]);
   await host.waitForFunction(() => view.classMode.relay.phase === 'over' && view.roster.length === 1);
   await button(host,'Rematch').click();
@@ -116,12 +116,12 @@ try {
   await host.getByText('3 ready · 3 joined').waitFor();
   const active = await student.evaluate(() => view.name);
   await button(host,'Start relay').click();
-  await host.waitForFunction(name => view.classMode.relay.active === name, active);
+  await host.waitForFunction(name => view.classMode.relay.roster[name]?.status === "playing", active);
   await button(host,'Remove ' + active).click();
   await button(host.getByRole('dialog'),'Remove').click();
   await student.getByText(/Your spot is no longer active/).waitFor();
-  await host.waitForFunction(() => view.roster.length === 2 && view.classMode.relay.remaining.length === 2);
-  await players[1].waitForFunction(() => view.classMode.relay.active === view.name);
+  await host.waitForFunction(() => view.roster.length === 2 && Object.keys(view.classMode.relay.roster).length === 2);
+  await players[1].waitForFunction(() => view.classMode.relay.self?.status === "playing");
   console.log('Live relay departure, handoff, finish and teacher removal passed.');
   console.log('Submit focus, revision, cancellation, shared tabs, roster, rejoin, draft and lobby exit passed.');
 } finally { await browser.close(); }

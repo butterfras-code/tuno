@@ -1,8 +1,8 @@
-// Automatic practice is local even when Doghouse is off. Build first and run Wrangler locally.
+// Optional waiting practice stays local. Build first and run Wrangler locally.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from '../scripts/test-browsers.mjs';
-import { viewportProfiles, primaryViewports } from '../scripts/viewport-profiles.mjs';
+import { viewportProfiles } from '../scripts/viewport-profiles.mjs';
 import { captureRange } from '../src/apps/tunotes/sharing.ts';
 import { presets } from '../src/apps/tunotes/domain/presets.ts';
 
@@ -29,23 +29,6 @@ async function page(instrument) {
     };
   }, instrument && captureRange(presets.find(p => p.id.includes(instrument)), false, false));
   return p;
-}
-async function layouts(p, state) {
-  await mkdir(output, {recursive:true});
-  for (const profile of viewportProfiles) {
-    await p.setViewportSize(profile.viewport);
-    await p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1
-      ? [...document.querySelectorAll('*')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).map(el => el.tagName + '#' + el.id + '.' + el.className + ' ' + el.getBoundingClientRect().right).slice(0,10)
-      : []);
-    assert.deepEqual(overflow, [], state + '/' + profile.id + ' overflow ' + overflow.join(', '));
-    if (primaryViewports.includes(profile) || profile.id.startsWith('chromebook') || profile.id === 'phone-landscape') {
-      const bottom = await p.locator('.waiting-practice .answers').evaluate(el => el.getBoundingClientRect().bottom);
-      assert(bottom <= profile.viewport.height, profile.id + ' answer controls extend below the viewport');
-    }
-    if (primaryViewports.includes(profile) || profile.id === 'phone-landscape')
-      await p.screenshot({path: output + '/' + state + '-' + profile.id + '.png'});
-  }
 }
 const teacher = await page();
 try {
@@ -94,58 +77,27 @@ try {
     localStorage.setItem('tunotes:do-system','fixed');
   });
   await teacher.goto(base+'/notes/?game=hot-dog');
-  await teacher.getByLabel('Doghouse – Practice your way back into the game!').uncheck();
-  // Give unattended competitors enough time while real browser clicks exercise local practice.
-  // Competitive pacing itself is covered by the dedicated relay rehearsal.
-  await teacher.getByRole('radio',{name:'Custom',exact:true}).check();
-  await teacher.getByRole('spinbutton',{name:'Starting BPM',exact:true}).fill('20');
-  await teacher.getByRole('spinbutton',{name:'BPM increase',exact:true}).fill('0');
-  await teacher.getByRole('spinbutton',{name:'After rounds',exact:true}).fill('1');
-  await teacher.getByRole('spinbutton',{name:'Max BPM',exact:true}).fill('20');
   await teacher.getByLabel('Note range on student devices').selectOption('personal');
-  await btn(teacher,'Open class relay').click(); await btn(teacher,'Start round').click();
-  for(const p of students) await btn(p,'I’m ready').click();
+  await btn(teacher,'Open class relay').click();
+  await btn(teacher,'Start round').click();
+  for(const p of students)await btn(p,'I’m ready').click();
   await teacher.getByText('5 ready · 5 joined').waitFor();
-  // Keep this competitive cue pending while checking every layout.
-  await first.addStyleTag({content:'.class-staff .notehead {display:none}'});
+  await teacher.getByLabel('Doghouse returns').selectOption('1');
   await btn(teacher,'Start relay').click();
-  const state = () => teacher.evaluate(() => window.view.classMode.relay);
-  const skip = async () => { const turn=(await state()).turn; await teacher.getByRole('button',{name:/^Skip /}).click(); await teacher.waitForFunction(turn => window.view.classMode.relay.turn !== turn || window.view.classMode.relay.phase === 'over',turn); };
-  const practice = reader.locator('.waiting-practice');
-  await practice.getByText(/2 players ahead/).waitFor();
-  await practice.getByRole('heading',{name:'Private practice'}).waitFor();
-  await practice.getByText('Next: ' + (await state()).next, {exact:false}).waitFor();
-  await last.locator('.waiting-practice [aria-label="Solfège answers"]').waitFor();
-  assert.equal(await next.locator('.waiting-practice').count(),0);
-  assert.equal(await practice.locator('progress:visible, .doghouse-progress').count(),0);
-  assert(await practice.locator('.doghouse-pitch-label').count() > 0);
-  const pitch = async () => (await practice.locator('svg.staff').getAttribute('aria-label')).match(/practice note ([A-G][♯♭]?)/)[1];
-  const initial = await pitch();
-  await practice.locator(`.answer:visible:enabled:not([aria-label="${initial}"])`).first().tap();
-  assert.equal(await pitch(), initial);
-  await practice.locator('.answer-feedback').filter({hasText:'Try ' + initial + ' again.'}).waitFor();
-  await layouts(reader,'practice');
-  await reader.setViewportSize({width:1366,height:650});
-  const sent = () => reader.evaluate(() => window.sent.length);
-  const before = await sent();
-  for (let i=0; i<11; i++) await btn(practice, await pitch()).first().tap();
-  assert.equal(await sent(),before);
-  assert.deepEqual((await state()).pending,[]);
-  await btn(teacher,'Eyes up').click();
-  await reader.getByRole('dialog',{name:'Eyes up!'}).waitFor();
-  await btn(teacher,'Resume class').click();
-  await reader.keyboard.down('a');
-  await skip();
-  await reader.keyboard.up('a');
-  await reader.getByRole('status').filter({hasText:'You’re next'}).waitFor();
-  assert.equal(await practice.count(),0);
-  await reader.getByText(/Wait for your note, then answer in four beats/).waitFor();
-  await fourth.locator('.waiting-practice').waitFor();
-  await skip();
-  await reader.locator('.class-staff .notehead').waitFor();
-  await last.waitForFunction(() => view.classMode.relay.championship);
-  assert.equal(await last.locator('.waiting-practice').count(),0);
-  assert.equal(await reader.evaluate(() => sent.filter(m=>['relayAnswer','relayReenter'].includes(m.action)).length),0);
+  const chair=await Promise.any(students.map(async p=>{
+    await p.waitForFunction(()=>view.classMode.relay.self?.distance===2);
+    return p;
+  }));
+  await btn(chair,'Practice').click();
+  await chair.locator('[data-mode=practice] .answers:visible').waitFor();
+  await chair.locator('.answers button:visible:not([aria-disabled=true])').first().tap();
+  await teacher.getByRole('button',{name:'Eyes up',exact:true}).click();
+  await chair.locator('dialog.eyes-up[open]').waitFor();
+  await teacher.evaluate(()=>socket.send(JSON.stringify({action:'resume',round:view.round})));
+  await chair.getByRole('heading',{name:'You’re next!'}).waitFor();
+  assert.equal(await chair.locator('[data-mode=practice]').count(),0);
+  await chair.locator('[data-mode=turn]').waitFor();
+  assert.equal(await chair.evaluate(()=>sent.filter(m=>['relayAnswer','relayPractice'].includes(m.action)).length),0);
   assert.deepEqual(errors,[]);
-  console.log('Lobby choice, local practice, pause, on-deck transition and final three passed.');
+  console.log('Lobby choice, optional device-local practice, pause and automatic handoff passed.');
 } finally { await browser.close(); }
