@@ -26,8 +26,32 @@ export type Stroke = {
   points: number[];
   mark?: (typeof marks)[number];
 };
+export const alarmSounds = ['Chime', 'Bells', 'Beep'] as const;
+export type AlarmSound = (typeof alarmSounds)[number];
+
+// Anchor to a local calendar day, including days that are not 24 hours long.
+export function nextAlarm(time: string, now: number) {
+  const hours = Number(time.slice(0, 2)), minutes = Number(time.slice(3));
+  const target = new Date(now);
+  target.setHours(hours, minutes, 0, 0);
+  if (target.getTime() <= now) {
+    target.setDate(target.getDate() + 1);
+    target.setHours(hours, minutes, 0, 0);
+  }
+  return target;
+}
+
 export type Content =
-  | { kind: 'timer'; duration: number; elapsed: number; since: number; up: boolean; bell: boolean }
+  | {
+      kind: 'timer';
+      duration: number;
+      elapsed: number;
+      since: number;
+      up: boolean;
+      bell: boolean;
+      sound?: AlarmSound;
+      alarm?: string;
+    }
   | {
       kind: 'announcement';
       text: string;
@@ -199,7 +223,7 @@ export function portable(board: Board, include: boolean): Board {
       d.used = [];
     }
     if (d.kind === 'timer') {
-      d.elapsed = elapsed(d);
+      d.elapsed = d.alarm ? 0 : elapsed(d);
       d.since = 0;
     }
   }
@@ -254,6 +278,8 @@ function valid(d: Content) {
     !shape(
       d,
       Object.keys(tools[d.kind].initial()).join(' ') +
+        (d.kind === 'timer' && d.sound !== undefined ? ' sound' : '') +
+        (d.kind === 'timer' && d.alarm !== undefined ? ' alarm' : '') +
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
         (d.kind === 'tuner' && d.buddy !== undefined ? ' buddy' : '') +
         (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : '') +
@@ -277,7 +303,10 @@ function valid(d: Content) {
         integer(d.elapsed, 0, 1e14) &&
         integer(d.since, 0, Date.now() + 86400000) &&
         bool(d.up) &&
-        bool(d.bell)
+        bool(d.bell) &&
+        (d.sound === undefined || alarmSounds.includes(d.sound)) &&
+        (d.alarm === undefined ||
+          (!d.up && d.elapsed === 0 && typeof d.alarm === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(d.alarm)))
       );
     case 'picker':
       return (

@@ -229,6 +229,68 @@ async function prepare() {
   await shot('clarinet');
 }
 try {
+  await scenario('alarm', async () => {
+    await p.evaluate(() => {
+      window.now = new Date(2026, 8, 8, 10, 23, 0).getTime();
+      Date.now = () => window.now;
+      window.notes = 0;
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        window.notes++;
+        return start.apply(this, args);
+      };
+    });
+    await click('Timer');
+    const timer = widget('timer');
+    await timer.hover();
+    const sound = label('Alarm sound');
+    assert.equal(await sound.inputValue(), 'Silent');
+    await label('Timer mode').selectOption('alarm');
+    await label('Alarm time').fill('09:10');
+    await p.getByText('Tomorrow · Silent').waitFor();
+    await label('Alarm time').fill('10:25');
+    await sound.selectOption('Bells');
+    await p.waitForFunction(() => window.notes === 4);
+    await shot('set');
+    await click('Set alarm');
+    await p.getByText('02:00', { exact: true }).waitFor();
+    await shot('armed');
+    for (let i = 0; i < 8; i++) await timer.locator('.resize').press('ArrowLeft');
+    await shot('compact-alarm');
+    await verifySurface(p, 'compact alarm');
+    await p.evaluate(() => (window.now += 120000));
+    await p.getByText('Alarm!', { exact: true }).waitFor();
+    await shot('done');
+    assert.equal(await p.evaluate(() => window.notes), 8);
+    await click('Set alarm');
+    await click('Cancel alarm');
+    await timer.hover();
+    await sound.selectOption('Silent');
+    await click('Set alarm');
+    await p.evaluate(() => (window.now += 86400000));
+    await p.getByText('Alarm!', { exact: true }).waitFor();
+    assert.equal(await p.evaluate(() => window.notes), 8);
+    await timer.hover();
+    await sound.selectOption('Beep');
+    await click('Set alarm');
+    await click('Timer');
+    await click('Timer');
+    await button('Set alarm').waitFor();
+    await p.setViewportSize({ width: 360, height: 740 });
+    await timer.hover();
+    await shot('phone');
+    await verifySurface(p, 'clock alarm');
+    await click('Set alarm');
+    await p.waitForTimeout(450);
+    await p.addInitScript((now) => { Date.now = () => now; }, await p.evaluate(() => window.now));
+    await p.reload();
+    await ready();
+    await timer.hover();
+    await p.getByText(/Silent after restore/).waitFor();
+    assert.equal(await sound.inputValue(), 'Beep');
+    await click('Cancel alarm');
+    assert.equal(await label('Alarm time').inputValue(), '10:25');
+  });
   await scenario('dock-toggle', async () => {
     const white = widget('whiteboard');
     const toggle = button('Whiteboard');
