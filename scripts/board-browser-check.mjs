@@ -53,8 +53,10 @@ try {
   });
   const p = await page(ctx);
   await p.goto(base + '/?theme=sunny');
-  await p.getByRole('link', { name: names.board, exact: true }).click();
+  const shortcut = p.locator('.shell-choices').getByRole('link', { name: names.board + ' · Classroom Display' });
+  await shortcut.press('Enter');
   await p.waitForURL('**/board/');
+  assert.equal(await p.title(), names.board + ' — Classroom Display');
   await p.goto(url);
   await p.locator('.welcome').waitFor();
   await shot(p, 'empty');

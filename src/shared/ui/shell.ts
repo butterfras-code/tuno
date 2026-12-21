@@ -2,6 +2,7 @@ import { names } from '../brand/names.ts';
 import { createAreaNavigation } from './area-navigation.ts';
 import { button, el } from './components.ts';
 import { onUnmount } from './unmount.ts';
+import { displayLink } from './display-link.ts';
 import './shell.css';
 
 function link(label: string, href: string) {
@@ -12,7 +13,7 @@ function link(label: string, href: string) {
 
 // One set of destinations. Changing layouts must neither remount the activity nor lose keyboard focus.
 function shortcuts(bar: HTMLElement, left: HTMLElement, title: HTMLElement, teacher: boolean) {
-  const nav = createAreaNavigation(!teacher);
+  const nav = createAreaNavigation();
   if (teacher) nav.classList.add('teacher-area-navigation');
   const menu = button('');
   menu.classList.add('shell-menu');
@@ -75,11 +76,6 @@ export function shellBar(title: string | HTMLElement, actions: HTMLElement, role
       left.append(back);
     }
   }
-  if (landing) {
-    const board = link(names.board, '/board/');
-    board.classList.add('shell-area');
-    left.append(board);
-  }
   if (!landing) {
     const identity = typeof title === 'string' ? el('strong', 'shell-title', title) : title;
     left.append(identity);
@@ -114,6 +110,7 @@ export function classMenu(entry: HTMLElement) {
     menu.hidden = true;
     return entry;
   }
+  choices.append(displayLink('shell-area'));
   const direct = matchMedia('(min-width: 700px)');
   const layout = () => {
     menu.hidden = location.pathname === '/' && direct.matches;

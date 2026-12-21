@@ -97,6 +97,8 @@ The shared presentation boundary is `src/shared/ui/`: Uno renderer/poses, fonts,
 
 ## Teacher Resources
 
+Open [Show & Tail](https://tuno.cc/board/), the **Classroom Display**, from **Class** or **Teacher Resources**. Mix a tuner, metronome, timers, announcements, name pickers, QR cards and a staff whiteboard. No room or account is required. Boards stay in this browser profile. [Using and backing up boards](docs/architecture/board.md).
+
 Open [Teacher Resources](https://tuno.cc/resources/) from the homepage or shared footer. Wide screens also have direct shortcuts to [Note Worksheets](https://tuno.cc/resources/worksheets/?type=notes), [Rhythm Worksheets](https://tuno.cc/resources/worksheets/?type=rhythm), [Staff Paper](https://tuno.cc/resources/worksheets/?type=staff) and [Coloring Pages](https://tuno.cc/resources/coloring/). Bookmark any of these links. Community builds include the three worksheet modes with neutral artwork.
 
 On Coloring Pages, choose **Download all pages** for the complete packet, select a picture to preview it, or use **Print** or **PDF** on a single coloring page. Check the corner of each page you want and choose **Print selected** or **Download selected**. A custom PDF keeps gallery order. It is assembled in the browser without uploading selections. The worksheets are black and white on US Letter. No sign-in is required. Coloring pages need a connection and are excluded from offline practice downloads and community builds. See [catalog and print checks](docs/architecture/branding.md#teacher-resources).

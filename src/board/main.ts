@@ -1,4 +1,5 @@
 import './styles.css';
+import { displayArt } from '../shared/ui/display-link.ts';
 import { names } from '../shared/brand/names.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
 import { shellBar } from '../shared/ui/shell.ts';
@@ -21,10 +22,15 @@ async function start() {
   mic.classList.add('mic-active');
   audio.watchMic((on) => (mic.hidden = !on));
   const classActions = el('div');
-  const startClass = btn('Class', () => {
+  const startClass = btn('Class', async () => {
     audio.stop();
-    flush();
-    location.assign('/class/');
+    // Navigation can detach the document before IndexedDB checks the revision.
+    startClass.disabled = true;
+    const saved = await flush();
+    startClass.disabled = false;
+    const leave = () => location.assign('/class/');
+    if (saved) leave();
+    else confirmAction('Leave this board?', 'Your latest work may be lost. Cancel to download a copy first.', 'Leave for Class', leave);
   });
   startClass.title = 'Class Mode';
   classActions.append(startClass);
@@ -38,7 +44,9 @@ async function start() {
   const area = el('div', 'board-area'),
     layer = el('div', 'cast'),
     hint = el('div', 'welcome');
-  hint.append(el('h2', '', names.board), el('p', '', 'Choose a tool below to get started.'));
+  const heading = el('h2', '', names.board);
+  heading.append(el('small', '', 'Classroom Display'));
+  hint.append(displayArt(), heading, el('p', '', 'Choose a tool below to get started.'));
   area.append(layer, hint);
   const warning = el('div', 'storage-warning');
   warning.role = 'alert';
@@ -158,6 +166,11 @@ async function start() {
   hint.append(starter);
   let friends = cast(layer, board, changed);
   const space = windows(area, board, audio, changed, (rects, hidden, canUndo) => {
+    if (!board.items.length) {
+      // Leave the starter and its illustration clear of resting visitors.
+      const w = hint.offsetWidth, h = hint.offsetHeight;
+      rects.push({ x: hint.offsetLeft - w / 2, y: hint.offsetTop - h / 2, w, h });
+    }
     friends.settle(rects, hidden);
     tidy.hidden = board.items.length < 2;
     tidy.ariaLabel = canUndo ? 'Undo widget arrangement' : 'Arrange widgets';

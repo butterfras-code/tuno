@@ -50,6 +50,8 @@ async function checkContrast(page) {
     },0);
     let minimum = 21;
     for (const node of document.querySelectorAll('.shell-area,.shell-class,.shell-back,.information-navigation')) {
+      // A closed Class popover has no painted pixels to sample.
+      if (!node.getClientRects().length) continue;
       const label = node.querySelector('button') ?? node;
       const style = getComputedStyle(node);
       const {x,y,width,height} = node.getBoundingClientRect();
@@ -88,7 +90,10 @@ try {
       assert.equal(await bar.count(), 1);
       assert.equal(await page.locator('footer.suite-footer').count(), 1);
       assert.equal(await page.locator('.activity-share-button:visible').count(), ['tune','tone','tempo','notes','rhythm','merge'].includes(route) ? 1 : 0);
+      assert.equal(await bar.locator('.shell-choices a[href="/board/"]').count(), 1);
       if (route !== 'home') {
+        assert.deepEqual(await bar.locator('.area-navigation a').evaluateAll(links => links.map(a => a.pathname)),
+          ['/tune/', '/notes/', '/rhythm/', '/arcade/']);
         const logo = bar.getByRole('link',{name:names.tuno+' home',exact:true});
         assert.equal(await logo.getAttribute('href'), '/');
         const menu = bar.locator('.shell-menu');
@@ -114,6 +119,10 @@ try {
     await desktop.mouse.move(305,25);
     assert.equal(await alpha(tune),rest);
     await capture(desktop,theme+'-rest');
+    await desktop.locator('.shell-class').click();
+    await desktop.locator('.shell-choices .display-link').waitFor();
+    await checkContrast(desktop);
+    await desktop.keyboard.press('Escape');
     await tune.hover();
     assert.equal(await alpha(tune),100);
     await capture(desktop,theme+'-hover');
@@ -150,6 +159,30 @@ try {
   await phone.locator('.shell-menu').tap();
   await phone.locator('.shell-area[href="/tune/"]').tap();
   await phone.waitForURL('**/tune/');
+  // Both routes use the existing browser library, with no Class connection.
+  await visit(phone, 'home', 'under');
+  await phone.setViewportSize({width:390,height:844});
+  await phone.locator('.shell-class').tap();
+  await phone.getByRole('button', {name:'Join class',exact:true}).tap();
+  await phone.getByLabel('Room code').waitFor();
+  await phone.keyboard.press('Escape');
+  const shortcut = phone.locator('.shell-choices .display-link');
+  if (!await shortcut.isVisible()) await phone.locator('.shell-class').tap();
+  assert.equal(await shortcut.getAttribute('aria-label'), names.board + ' · Classroom Display');
+  await shortcut.tap();
+  await phone.waitForURL('**/board/');
+  await phone.getByRole('button',{name:'Announcement',exact:true}).tap();
+  const announcement = phone.locator('.widget textarea');
+  const message = 'Brass · warm up on concert F';
+  await announcement.fill(message);
+  await phone.waitForTimeout(350);
+  await visit(phone,'resources','sunny');
+  await phone.locator('.display-card').press('Enter');
+  await phone.waitForURL('**/board/');
+  assert.equal(await announcement.inputValue(), message);
+  await phone.reload();
+  assert.equal(await announcement.inputValue(), message);
+  assert.equal(await phone.evaluate(() => sessionStorage.getItem('tuno.class.seat')), null);
   console.log(engine+': shared anchors, alpha, press, focus, touch, rotation and zoom passed.');
 } catch (error) {
   await captureFailure(browser, error);

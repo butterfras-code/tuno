@@ -191,6 +191,10 @@ The [header strip](../../src/official/assets/worksheet-poses.png) contains three
 
 [Worksheet layout](../../src/worksheets/layout.ts) selects the cell, draws the outlined paw and typesets the wordmark in the project’s Nunito. Regenerate all three cells together on white with clear gutters and preserve the 3:1 strip geometry. Community replaces the role with [Pip](../../src/shared/brand/community/pip.svg) and uses neutral copy.
 
+### Show & Tail classroom display
+
+The maintainer named the product and chose Uno looking out of a display. Codex adapted the face and folded ears from [Classic Play Time](../../src/official/assets/character/classic/play.svg) and drew a teal monitor, glass, shoulders, collar and paws as editable paths in the [official SVG](../../src/official/assets/character/show-tail.svg). The [community SVG](../../src/shared/brand/community/display.svg) uses the same new display frame and the existing neutral Pip design. The artwork is static. No outside illustration or new permission is involved. Existing character provenance and GPL terms remain unchanged. The unused seated concept stays outside the distributed assets.
+
 ### Teacher Resources shortcuts
 
 The maintainer requested four distinct badges and retention of the paper-delivery pose. Codex composed [editable SVG scenes](../../src/official/shared/ui/arcade-badges.ts) from the existing Arcade disc, welcome and Classic portraits. The note sheet, drum and sticks, manuscript and pencil, crayons and partly colored puppy are new code-drawn props. Both placements use the same theme-aware badge renderer. The hero reuses the existing delivery drawing unchanged. Community builds use neutral [launcher tiles](../../src/shared/brand/community/launcher.ts) for the three available worksheet modes. No new third-party references or permission grants. Existing project terms and uncertainties about AI-assisted contributions still apply.

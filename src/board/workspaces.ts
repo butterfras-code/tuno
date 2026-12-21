@@ -59,22 +59,22 @@ export function workspaces(
   function report() {
     status.textContent = warning.textContent || (dirty ? 'Saving…' : 'Saved in this browser on this device');
   }
-  function flush() {
+  async function flush() {
     clearTimeout(pending);
-    if (busy || !dirty) return;
+    if (busy || !dirty) return !busy && !store.temporary;
     const version = generation;
-    void store.save(current().id, board).then(
-      () => {
-        if (version !== generation) return;
-        dirty = false;
-        if (!store.temporary && !store.skipped && !store.damagedDraft) warning.textContent = '';
-        report();
-      },
-      (error) => {
-        failure(error);
-        report();
-      },
-    );
+    try {
+      await store.save(current().id, board);
+      if (version !== generation) return false;
+      dirty = false;
+      if (!store.temporary && !store.skipped && !store.damagedDraft) warning.textContent = '';
+      report();
+      return !store.temporary;
+    } catch (error) {
+      failure(error);
+      report();
+      return false;
+    }
   }
   function changed() {
     clearTimeout(pending);

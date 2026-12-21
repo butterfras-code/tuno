@@ -1,6 +1,6 @@
-# Rehearsal board
+# Show & Tail — Classroom Display
 
-Open **tUno Board** on Home or visit [/board/](http://localhost:5173/board/) with `npm run dev:official`. The community edition calls it **Studio Board**. A board belongs to one browser profile and origin. Use **Board → Board actions → Download board** before changing machines, browser profiles or local ports. Files are readable JSON. Names and picks are excluded by default. Announcements and drawings are always included, so review those for names too.
+Open **Show & Tail** from **Class** or **Teacher Resources**. Wide Home screens show the shortcut beside **Join class**. Visit [/board/](http://localhost:5173/board/) with `npm run dev:official`. The community edition calls it **Studio Board**. A board belongs to one browser profile and origin. Use **Board → Board actions → Download board** before changing machines, browser profiles or local ports. Files are readable JSON. Names and picks are excluded by default. Announcements and drawings are always included, so review those for names too.
 
 ## Between classes
 

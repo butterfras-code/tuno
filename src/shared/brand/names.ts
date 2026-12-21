@@ -2,7 +2,7 @@ declare const COMMUNITY_BUILD: boolean;
 export const community = typeof COMMUNITY_BUILD !== 'undefined' && COMMUNITY_BUILD;
 
 export const officialNames = {
-  board: 'tUno Board', tuno: 'tUno', tunotes: 'tuNotes', rhythm: 'Uno234', metronome: 'UnoMet',
+  board: 'Show & Tail', tuno: 'tUno', tunotes: 'tuNotes', rhythm: 'Uno234', metronome: 'UnoMet',
   arcade: 'Play Time', character: 'Uno', suite: "Uno's Practice Tools",
   memory: 'Uno Says', relay: 'Hot Dog', merge: 'Mutt Merge', sweeper: 'Yard Sweeper',
   guard: 'Yard Guard', craft: 'Rhythm Craft',

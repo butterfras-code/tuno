@@ -72,7 +72,7 @@ Live views subscribe to both preferences and replace only the illustration insid
 
 ## Teacher Resources
 
-The [suite build](../../scripts/suite-build.mjs) writes the Teacher Resources hub at `/resources/` for both editions. The [destination list](../../src/site/resources.ts) supplies the wide homepage shortcuts and hub cards. Link each worksheet mode by its [type parameter](../worksheets.md) and keep generator code in the worksheet bundle. Phones use one hub link. Normal anchors preserve browser navigation.
+The [suite build](../../scripts/suite-build.mjs) writes the Teacher Resources hub at `/resources/` for both editions. The [destination list](../../src/site/resources.ts) supplies the wide homepage shortcuts and hub cards. Link each worksheet mode by its [type parameter](../worksheets.md) and keep generator code in the worksheet bundle. Phones use one hub link. The classroom display appears first in the hub and the wide shortcut bar. The registered classroom.display role supplies the illustration on those links, in Class and on an empty board. Normal anchors preserve browser navigation.
 
 The official build embeds the printable catalog in the online-only `/resources/coloring/` entry and copies the packet, PDFs, previews and thumbnails listed in `inventory.json` from `src/official/resources/coloring/`. Keep masters and private references outside that directory. Removing a sheet from the inventory and rebuilding the packet excludes it from the next official build. Community omits the coloring route, its links, assets and PDF assembly module. The existing launcher artwork role supplies the sheet-carrying pose and a neutral music tile. Do not put print files in a service worker integrity map. The release check verifies the PDF hashes separately.
 
