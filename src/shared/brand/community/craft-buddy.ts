@@ -1,7 +1,7 @@
 import type { Buddy } from '../../theme/buddy.ts';
 import type { CraftPathId } from '../../../apps/rhythm-craft/crafting.ts';
 
-export type BuddyMood = 'idle' | 'happy' | 'excited' | 'celebrate';
+export type BuddyMood = 'idle' | 'focused' | 'anticipate' | 'encourage' | 'happy' | 'excited' | 'celebrate';
 
 /** Neutral geometric builder emblem for the community edition. */
 export function renderConstructionBuddy(
