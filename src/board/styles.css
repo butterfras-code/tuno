@@ -353,14 +353,22 @@ button:disabled {
 /* Reserve the controls' space so drawing, typing and transport targets never
    move as the pointer enters or leaves a panel. */
 .board-area:not(.expanded)
-  .widget:not(.hovering, .engaged, :has(:focus-visible, .widget-editor, .mix:not([hidden])))
-  :is(.widget-head, .resize) {
+  .widget:not(
+    .hovering,
+    .engaged,
+    :has(:focus-visible, .widget-editor, .paper-nav:not([hidden]), .mix:not([hidden]))
+  )
+  :is(.widget-head, .resize, .paper-view) {
   opacity: 0;
   pointer-events: none;
 }
 @media (hover: none) {
   .board-area:not(.expanded)
-    .widget:not(.engaged, .hovering, :has(:focus-visible, .widget-editor, .mix:not([hidden])))::before {
+    .widget:not(
+      .engaged,
+      .hovering,
+      :has(:focus-visible, .widget-editor, .paper-nav:not([hidden]), .mix:not([hidden]))
+    )::before {
     content: '';
     position: absolute;
     width: 32px;
@@ -724,7 +732,7 @@ button:disabled {
 .paper.staff::before {
   content: '';
   position: absolute;
-  inset: 50% 3% auto;
+  inset: var(--staff-center, 50%) 3% auto;
   height: var(--staff-height, 48%);
   transform: translateY(-50%);
   background: linear-gradient(#566361 0 2px, transparent 2px) 0 0/100% 25%;
@@ -1395,5 +1403,168 @@ button:disabled {
   }
   .board-dialog .b-row:has(.check) .symbol span {
     font-size: 22px;
+  }
+}
+.welcome .ui-control {
+  margin-top: 14px;
+}
+.board-dialog summary {
+  cursor: pointer;
+  min-height: 40px;
+  padding: 8px;
+  font-weight: 800;
+}
+.board-dialog details {
+  min-width: 0;
+}
+.file-actions {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--color-line);
+  padding-top: 12px;
+  text-align: center;
+}
+.file-actions small {
+  font-size: 14px;
+}
+.file-actions small:empty {
+  display: none;
+}
+.board-dialog.new-board {
+  width: min(610px, 96vw);
+}
+.starters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.starters .ui-control {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px;
+  font-size: clamp(14px, 2vw, 18px);
+  text-align: center;
+}
+.starters .ui-control:first-child {
+  grid-column: 1/-1;
+  flex-direction: row-reverse;
+}
+.starters [aria-pressed='true']::before {
+  display: none;
+}
+.starters .mini-layout {
+  width: min(100%, 192px);
+  aspect-ratio: 2.3;
+  position: relative;
+  margin: 0;
+}
+.starters .ui-control:first-child .mini-layout {
+  width: auto;
+  aspect-ratio: auto;
+}
+.mini-layout i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 5px;
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+}
+.mini-layout i svg {
+  width: min(80%, 25px);
+  height: 80%;
+  max-height: 25px;
+}
+@media (max-width: 480px) {
+  .board-dialog.new-board {
+    padding: 12px;
+  }
+  .starters .ui-control {
+    padding: 7px 4px;
+  }
+  .board-dialog .b-row > .ui-control {
+    min-width: 98px;
+  }
+}
+
+.paper-view,
+.paper-nav {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-radius: 14px;
+  box-shadow: var(--lift);
+}
+.paper-nav {
+  max-width: calc(100% - 8px);
+  flex-wrap: nowrap;
+  justify-content: start;
+  overflow: auto;
+  gap: 3px;
+  padding: 3px;
+}
+.paper-nav button {
+  flex: none;
+  white-space: nowrap;
+}
+.paper-nav button[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.paper:has(.paper-nav:not([hidden])) .paper-view {
+  visibility: hidden;
+}
+.paper-nav .ui-control {
+  min-height: 40px;
+  padding: 5px 9px;
+}
+
+.board-dialog:has(.workspaces input:not([hidden])) {
+  margin-block-start: 4dvh;
+}
+.board-dialog .long-title {
+  font-size: clamp(17px, 3vw, 24px);
+  text-wrap: balance;
+}
+@media (max-width: 480px) {
+  .board-dialog:has(.workspaces) {
+    padding: 14px;
+    gap: 9px;
+  }
+  .workspaces .b-row:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: start;
+  }
+  .workspaces h2 {
+    font-size: 20px;
+  }
+  .workspaces .long-title {
+    font-size: 17px;
+  }
+}
+@media (min-width: 2300px) {
+  .board-dialog.new-board {
+    width: 840px;
+  }
+  .starters .mini-layout {
+    width: 300px;
+  }
+  .starters .ui-control {
+    font-size: 24px;
+  }
+  .file-actions small,
+  .board-dialog summary {
+    font-size: 22px;
+  }
+  .board-dialog summary {
+    min-height: 56px;
+  }
+  .mini-layout i svg {
+    max-height: 41px;
+    width: 41px;
   }
 }

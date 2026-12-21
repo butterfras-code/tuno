@@ -44,6 +44,16 @@ async function scenario(id, run, theme = 'sunny', dpr = 1) {
   p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
+  p.on('request', (req) => {
+    const u = new URL(req.url());
+    if (
+      u.protocol.startsWith('http') &&
+      (u.origin !== new URL(host.url).origin ||
+        req.method() !== 'GET' ||
+        /Blue stands|Clarinets •|Gold stands/.test(decodeURIComponent(req.url())))
+    )
+      errors.push('Unexpected request ' + u.pathname);
+  });
   p.setDefaultTimeout(8000);
   try {
     await p.goto(new URL('/board/?theme=' + theme, host.url).href);
@@ -84,6 +94,7 @@ async function switchBoard(name) {
 }
 async function copy(name, mode = 'anonymous') {
   await menu();
+  await click('Board actions');
   await click('Duplicate');
   await label('Board name').fill(name);
   await label('Copy options').selectOption(mode);
@@ -94,6 +105,7 @@ async function copy(name, mode = 'anonymous') {
 }
 async function download(include = false, all = false) {
   await menu();
+  await click('Board actions');
   await click('Download board');
   if (include) await label('Include name lists and picks').check();
   if (all) await label('Back up all boards on this device').check();
@@ -257,9 +269,22 @@ try {
     await p.mouse.move(1, 1);
     await shot('first-period');
     await verifySurface(p, 'first period');
-    await click('Celebrate');
+    await button('Lock layout').tap();
+    await button('Collapse tools').tap();
+    await button('Full screen').tap();
+    await button('Exit full screen').waitFor();
+    await button('Celebrate').tap();
+    await button('Celebrate').evaluate((b) => b.click());
+    assert.equal(await p.locator('.celebration').count(), 1);
+    await shot('celebration');
     await pause(1200);
     await click('Dismiss celebration');
+    await button('Pause').waitFor();
+    await button('Stop').waitFor();
+    assert.equal(await p.evaluate(() => window.track.readyState), 'live');
+    await button('Exit full screen').tap();
+    await button('Show tools').tap();
+    await button('Unlock layout').tap();
     await menu();
     await shot('switch');
     await pause(900);
@@ -432,6 +457,226 @@ try {
     await switchBoard('Concert band');
     assert(!(await label('Announcement').inputValue()).startsWith('From home'));
   });
+  await scenario(
+    'drawing',
+    async () => {
+      await click('Choose a starter');
+      await click('Beginning Band');
+      await click('Create board');
+      await ready();
+      const white = widget('whiteboard');
+      await white.hover();
+      await click('Drawing view');
+      await click('Staff · M');
+      await click('Staff · L');
+      await click('Close drawing view');
+      await draw();
+      const original = await proportions();
+      await shot('staff');
+      await white.hover();
+      await click('Drawing view');
+      await click('Zoom in');
+      await click('Zoom in');
+      await click('Pan');
+      await shot('zoom');
+      const c = p.locator('.paper canvas'),
+        r = await c.boundingBox();
+      await p.mouse.move(r.x + r.width * 0.75, r.y + r.height * 0.4);
+      await p.mouse.down();
+      await p.mouse.move(r.x + r.width * 0.43, r.y + r.height * 0.55, { steps: 18 });
+      await p.mouse.up();
+      await shot('panned');
+      await pause(800);
+      await click('Blue pen');
+      await c.tap();
+      await click('Undo');
+      await click('Redo');
+      await click('Undo');
+      await click('Pen only');
+      await c.tap();
+      assert(await button('Redo').isEnabled());
+      await click('Fit drawing');
+      await click('Close drawing view');
+      assert(Math.abs((await proportions()) - original) < 0.05);
+      const file = await download();
+      await load(file);
+      assert(Math.abs((await proportions()) - original) < 0.05);
+      await shot('fitted');
+    },
+    'sunny',
+    1.5,
+  );
+  await scenario(
+    'collection',
+    async () => {
+      const titles = [
+        'First period · Clarinets',
+        'Second period · Brass',
+        'Seventh period · Beginning Horn',
+        'Concert day',
+        'Jazz ensemble',
+        'Symphonic Band',
+        'Eighth period · Saxophones and Double Reeds',
+        'After-school sectionals',
+        'Warm-ups',
+        'Practice room',
+        'Substitute teacher',
+        'Percussion',
+        'Flute choir',
+        'Woodwinds',
+        'Honor Band',
+        'Chamber group',
+        'Festival rehearsal',
+        'Sight reading',
+        'Marching band',
+        'Winter concert',
+      ];
+      const data = {
+        format: 'tuno.boards',
+        version: 1,
+        boards: titles.map((name) => ({
+          name,
+          board: {
+            version: 1,
+            locked: false,
+            cast: [],
+            items: [
+              {
+                box: { x: 0, y: 0, w: 0.5, h: 0.5 },
+                data: { kind: 'announcement', text: name, align: 'center', bold: true, italic: false, size: 0 },
+              },
+            ],
+          },
+        })),
+      };
+      await load(
+        { name: 'classes.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) },
+        true,
+      );
+      await menu();
+      await shot('collection');
+      await label('Find a board').fill('Horn');
+      await shot('search');
+      await click('Switch to ' + titles[2]);
+      await ready();
+      await click('Name picker');
+      await names('First horns,Second horns');
+      await click('Pick a name');
+      await copy('Horn practice');
+      assert(await button('Add names').isVisible());
+      await menu();
+      await click('Next class');
+      await click('Reset for next class');
+      await ready();
+      const count = Number(process.env.BOARD_CYCLES || 8);
+      const probe = engine === 'chromium' && process.env.BOARD_CYCLES ? await p.context().newCDPSession(p) : null;
+      if (probe) await probe.send('Performance.enable');
+      await p.evaluate(() => {
+        const start = window.setInterval,
+          stop = window.clearInterval;
+        const live = new Set();
+        window.setInterval = (...args) => {
+          const id = start(...args);
+          live.add(id);
+          return id;
+        };
+        window.clearInterval = (id) => {
+          live.delete(id);
+          stop(id);
+        };
+        window.intervalCount = () => live.size;
+      });
+      for (let i = 0; i < count; i++) {
+        const title = titles[i % titles.length];
+        await switchBoard(title);
+        assert.equal(await label('Announcement').inputValue(), title);
+        await click('Timer');
+        await click('Start', widget('timer'));
+        await widget('timer').hover();
+        await click('Remove Timer');
+        assert.equal(await p.locator('.widget').count(), title === titles[2] ? 2 : 1);
+        assert.equal(await p.evaluate(() => window.intervalCount()), 0);
+        if (probe && (i % 20 === 19 || i === count - 1)) {
+          await probe.send('HeapProfiler.collectGarbage');
+          const { metrics } = await probe.send('Performance.getMetrics');
+          console.log(
+            'Cycle',
+            i + 1,
+            Object.fromEntries(
+              metrics
+                .filter((m) => ['JSHeapUsedSize', 'Nodes', 'JSEventListeners'].includes(m.name))
+                .map((m) => [m.name, m.value]),
+            ),
+          );
+        }
+      }
+      await menu();
+      await click('Back up all boards');
+      await shot('backup');
+      const file = p.waitForEvent('download');
+      await click('Download');
+      await file;
+      await menu();
+      await shot('requested');
+      await p.keyboard.press('Escape');
+    },
+    'under',
+  );
+  await scenario('conflict', async () => {
+    await click('Announcement');
+    await label('Announcement').fill('Initial');
+    await p.waitForTimeout(450);
+    const second = await p.context().newPage();
+    await second.goto(p.url());
+    const other = second.locator('textarea');
+    await other.waitFor();
+    await other.fill('Keep this newer edit');
+    await second.waitForTimeout(500);
+    await label('Announcement').fill('Separate tab copy');
+    await p.locator('.storage-warning').filter({ hasText: 'Another tab' }).waitFor();
+    await shot('conflict');
+    await p.reload();
+    await p.getByText(/edits were recovered/).waitFor();
+    await p.keyboard.press('Escape');
+    assert.equal(await label('Announcement').inputValue(), 'Keep this newer edit');
+    await switchBoard('Recovered · My board');
+    assert.equal(await label('Announcement').inputValue(), 'Separate tab copy');
+    await second.close();
+  });
+  await scenario('quota', async () => {
+    await click('Timer');
+    await p.waitForTimeout(400);
+    await p.evaluate(() => {
+      const original = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value, key) {
+        if (key === 'library') throw new DOMException('Full', 'QuotaExceededError');
+        return original.call(this, value, key);
+      };
+    });
+    await click('Start');
+    await p.locator('.storage-warning').filter({ hasText: 'Storage is full' }).waitFor();
+    await menu();
+    await shot('quota');
+    await p.keyboard.press('Escape');
+    await download();
+  });
+  await scenario('unavailable', async () => {
+    await p.addInitScript(() =>
+      Object.defineProperty(window, 'indexedDB', {
+        get() {
+          throw Error('blocked');
+        },
+      }),
+    );
+    await p.reload();
+    await ready();
+    await click('Timer');
+    await menu();
+    await shot('temporary');
+    await p.keyboard.press('Escape');
+    const file = await download();
+    assert(JSON.parse(file.buffer).items.length === 1);
+  });
   await scenario('recovery', async () => {
     // Recreate the exact single-record database from Phase 2.
     const old = {
@@ -497,6 +742,7 @@ try {
       buffer: Buffer.from(JSON.stringify(old)),
     });
     await menu();
+    await click('Board actions');
     await click('Rename board');
     await label('Board name').fill('Warm-ups');
     await click('Rename');
@@ -511,11 +757,13 @@ try {
     assert(await button('Add names').isVisible());
     assert(await button('Undo').isDisabled());
     await menu();
+    await click('Board actions');
     await click('Delete current board');
     await click('Cancel');
     await p.keyboard.press('Escape');
     assert.equal(await button('Board menu').textContent(), 'Scratch');
     await menu();
+    await click('Board actions');
     await click('Delete current board');
     await click('Delete board');
     await ready();
@@ -551,6 +799,7 @@ try {
     await click('New board');
     await click('Create board');
     await p.getByText(/Could not save or open/).waitFor();
+    await shot('interrupted');
     await p.reload();
     await ready();
     await menu();
@@ -582,6 +831,7 @@ try {
     await ready();
     assert.equal(await button('Board menu').textContent(), 'Sectionals');
     assert.match(await p.locator('.storage-warning').textContent(), /Afternoon/);
+    await shot('damaged');
     await menu();
     await button('Switch to Afternoon').waitFor();
     await p.keyboard.press('Escape');

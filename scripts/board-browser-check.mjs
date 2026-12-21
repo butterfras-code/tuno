@@ -33,6 +33,7 @@ async function page(context) {
 }
 async function download(p, include) {
   await click(p, 'Board menu');
+  await click(p, 'Board actions');
   await click(p, 'Download board');
   if (include) await p.getByText('Include name lists and picks').check();
   const result = p.waitForEvent('download');

@@ -20,8 +20,12 @@ export function windows(
     (e) => {
       const tapped = (e.target as Element).closest('.widget');
       for (const frame of area.querySelectorAll('.engaged'))
-        if (frame !== tapped || e.pointerType === 'mouse') frame.classList.remove('engaged');
+        if (frame !== tapped) frame.classList.remove('engaged');
       if (e.pointerType !== 'mouse') tapped?.classList.add('engaged');
+      else {
+        tapped?.classList.add('hovering');
+        tapped?.classList.remove('engaged');
+      }
     },
     true,
   );

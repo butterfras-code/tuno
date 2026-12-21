@@ -23,7 +23,15 @@ export type Content =
     }
   | { kind: 'picker'; names: string[]; used: number[]; avoid: boolean }
   | { kind: 'qr'; label: string; url: string }
-  | { kind: 'whiteboard'; aspect?: number; strokes: Stroke[]; staff: boolean; width: number; ink: number }
+  | {
+      kind: 'whiteboard';
+      aspect?: number;
+      spacing?: number;
+      strokes: Stroke[];
+      staff: boolean;
+      width: number;
+      ink: number;
+    }
   | {
       kind: 'metronome';
       tempo: number;
@@ -212,7 +220,8 @@ function valid(d: Content) {
     !shape(
       d,
       Object.keys(tools[d.kind].initial()).join(' ') +
-        (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : ''),
+        (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : '') +
+        (d.kind === 'whiteboard' && d.spacing !== undefined ? ' spacing' : ''),
     )
   )
     return false;
@@ -268,6 +277,7 @@ function valid(d: Content) {
         integer(p.ink, -1, inks.length - 1) && [3, 5, 10, 18].includes(p.width);
       return (
         (d.aspect === undefined || range(d.aspect, 0.005, 200)) &&
+        (d.spacing === undefined || [0.3, 0.48, 0.7].includes(d.spacing)) &&
         bool(d.staff) &&
         pen(d) &&
         Array.isArray(d.strokes) &&

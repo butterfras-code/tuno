@@ -38,24 +38,50 @@ type Host = {
   add: (k: Kind) => void;
   replace: (board: Board) => void;
   offer: (time: number) => void;
-  failure: () => void;
+  failure: (e: unknown) => string;
+  reset: () => void;
+  warning: HTMLElement;
 };
 export function workspaces(
   store: Storage,
   board: Board,
-  { area, menu, opener, group, add, replace, offer, failure }: Host,
+  { area, menu, opener, group, add, replace, offer, failure, reset, warning }: Host,
 ) {
   let library = store.library,
     busy = false,
     pending = 0;
   const current = () => library.entries[0]!;
+  const status = el('small', 'save-state'),
+    history = el('small', 'backup-time');
+  status.role = 'status';
+  let generation = 0,
+    dirty = false;
+  function report() {
+    status.textContent = warning.textContent || (dirty ? 'Saving…' : 'Saved in this browser on this device');
+  }
   function flush() {
     clearTimeout(pending);
-    if (!busy) void store.save(current().id, board).catch(failure);
+    if (busy || !dirty) return;
+    const version = generation;
+    void store.save(current().id, board).then(
+      () => {
+        if (version !== generation) return;
+        dirty = false;
+        if (!store.temporary && !store.skipped && !store.damagedDraft) warning.textContent = '';
+        report();
+      },
+      (error) => {
+        failure(error);
+        report();
+      },
+    );
   }
   function changed() {
     clearTimeout(pending);
-    pending = window.setTimeout(flush, 220);
+    generation++;
+    dirty = true;
+    report();
+    pending = window.setTimeout(flush, 180);
   }
   // Keep the old board live until the destination has been validated and the
   // whole transaction commits. A failed switch must never discard edits.
@@ -69,8 +95,9 @@ export function workspaces(
     opener.disabled = true;
     try {
       await fn();
-    } catch {
-      failure();
+    } catch (error) {
+      if ((error instanceof Error && error.message === 'conflict') || error instanceof DOMException) failure(error);
+      report();
       notice(
         'Could not save or open that board. Your current board is still here. Download a copy before reloading.',
       );
@@ -78,7 +105,8 @@ export function workspaces(
       busy = false;
       menu.inert = false;
       opener.disabled = false;
-      changed();
+      if (dirty) pending = window.setTimeout(flush, 180);
+      if (!menu.open) opener.focus({ preventScroll: true });
     }
   }
   async function commit(entries: Entry[], writes: Map<string, Board>, remove?: string, visible = library.visible) {
@@ -99,9 +127,12 @@ export function workspaces(
         writes.set(metadata.id, item.board);
       }
       const saved = target ? await store.read(target.id) : { board: create[0]!.board, time: Date.now() };
+      if (target) writes.set(target.id, saved.board);
       const entries = target ? [target, ...others] : [...additions, ...others];
       await commit(entries, writes, remove ? current().id : undefined);
       menu.close();
+      dirty = false;
+      generation++;
       replace(saved.board);
       area.scrollTop = 0;
       offer(saved.time);
@@ -125,8 +156,13 @@ export function workspaces(
       if (e.key === 'Enter' && !e.isComposing) save.click();
     };
     d.append(save);
-    field.focus();
-    field.select();
+    // Keep the template previews above the software keyboard on touch screens.
+    if (d.classList.contains('new-board') && matchMedia('(pointer: coarse)').matches)
+      d.querySelector<HTMLButtonElement>('.starters button')?.focus();
+    else {
+      field.focus();
+      field.select();
+    }
   }
   function rename() {
     const field = title(current().name);
@@ -151,6 +187,7 @@ export function workspaces(
     const cards = el('div', 'starters');
     let chosen: (typeof templates)[number] = templates[0];
     const d = dialog('New board', cards, labeled('Board name', field));
+    d.classList.add('new-board');
     let customized = false;
     field.addEventListener('input', () => (customized = true));
     for (const template of templates) {
@@ -161,9 +198,19 @@ export function workspaces(
           field.value = uniqueName(template.kinds.length ? template.name : 'My board', library.entries);
       });
       b.ariaPressed = String(template === chosen);
-      const icons = el('span');
+      const icons = el('span', 'mini-layout');
       if (!template.kinds.length) icons.append(icon('plus'));
-      for (const k of template.kinds) icons.append(icon(k));
+      for (const { data, box } of starter(template, area.clientWidth, area.clientHeight).items) {
+        const cell = el('i');
+        Object.assign(cell.style, {
+          left: box.x * 100 + '%',
+          top: box.y * 100 + '%',
+          width: box.w * 100 + '%',
+          height: box.h * 100 + '%',
+        });
+        cell.append(icon(data.kind));
+        icons.append(cell);
+      }
       b.ariaDescription = template.kinds.map((k) => tools[k].name).join(', ') || 'Start with an empty board';
       b.append(icons);
       cards.append(b);
@@ -206,12 +253,31 @@ export function workspaces(
   const panel = el('div', 'workspaces');
   function list() {
     const heading = el('h2', '', current().name);
+    heading.ariaDescription = 'Current board';
+    heading.classList.toggle('long-title', current().name.length > 32);
     const titleRow = row(
       heading,
-      sym('Rename board', 'whiteboard', rename),
+      sym('Board actions', 'more', () => {
+        const actions = dialog(current().name);
+        for (const [label, fn] of [
+          ['Rename board', rename],
+          ['Duplicate', copy],
+          ['Download board', () => download()],
+          ['Delete current board', remove],
+        ] as const) {
+          const b = btn(label, () => {
+            actions.close();
+            fn();
+          });
+          if (fn === remove) b.classList.add('control--destructive');
+          actions.append(b);
+        }
+      }),
       sym('Close', 'close', () => menu.close()),
     );
     const recent = el('div', 'recent');
+    recent.role = 'group';
+    recent.ariaLabel = 'Recent boards';
     const search = input('Find a board', '', titleLimit);
     search.placeholder = 'Find a board';
     search.hidden = library.entries.length < 6;
@@ -228,12 +294,9 @@ export function workspaces(
     };
     search.oninput = filter;
     filter();
-    const actions = row(
-      actionButton('primary', 'New board', create),
-      btn('Duplicate', copy),
-      sym('Delete current board', 'clear', remove),
-    );
-    panel.replaceChildren(titleRow, search, recent, actions);
+    const actions = row(actionButton('primary', 'New board', create), btn('Next class', reset));
+    panel.replaceChildren(titleRow, actions, search, recent);
+    report();
     menu.scrollTop = 0;
   }
   function libraryTools() {
@@ -277,9 +340,8 @@ export function workspaces(
   }
   reflect();
 
-  function download() {
-    let include = false,
-      all = false;
+  function download(all = false) {
+    let include = false;
     const d = dialog(
       'Download board',
       el('p', '', 'Files include messages, links, drawings and layout. Timers travel paused.'),
@@ -287,27 +349,41 @@ export function workspaces(
       el(
         'p',
         '',
-        'Leave unchecked to omit all lists and picks. Check board titles, messages and drawings for names too. Anyone with the file can read it.',
+        'Clearing browser data or changing profiles can hide or remove boards. Leave unchecked to omit all lists and picks. Check board titles, messages and drawings for names too. Anyone with the file can read it.',
       ),
     );
-    if (library.entries.length > 1) d.append(toggle('Back up all boards on this device', false, (v) => (all = v)));
+    d.append(toggle('Back up all boards on this device', all, (v) => (all = v)));
     const go = actionButton('primary', 'Download', async () => {
       go.disabled = true;
       const includeLists = include,
         backup = all;
       const snapshot = portable(board, includeLists);
       const title = current().name;
+      let partial = false;
       const remaining = library.entries.slice(1);
       for (const input of d.querySelectorAll('input')) input.disabled = true;
       try {
         let data: unknown = snapshot;
         if (backup) {
           const boards: Named[] = [{ name: title, board: snapshot }];
+          const missing: string[] = [];
           for (const item of remaining) {
             if (!d.open) return;
-            boards.push({ name: item.name, board: portable((await store.read(item.id)).board, includeLists) });
+            try {
+              boards.push({ name: item.name, board: portable((await store.read(item.id)).board, includeLists) });
+            } catch {
+              missing.push(item.name);
+            }
           }
           if (!d.open) return;
+          if (
+            missing.length &&
+            !window.confirm(
+              'Cannot read ' + missing.join(', ') + '. Download only the ' + boards.length + ' readable boards?',
+            )
+          )
+            return;
+          partial = !!missing.length;
           data = { format: 'tuno.boards', version: 1, boards };
         }
         const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
@@ -316,9 +392,19 @@ export function workspaces(
           return;
         }
         const a = el('a');
-        a.download = backup ? 'rehearsals.boards.json' : title.replace(/[\\/:*?"<>|]/g, '-') + '.board.json';
+        a.download = backup
+          ? partial
+            ? 'readable-boards-only.boards.json'
+            : 'rehearsals.boards.json'
+          : title.replace(/[\\/:*?"<>|]/g, '-') + '.board.json';
         a.href = URL.createObjectURL(blob);
         a.click();
+        if (backup && !partial) {
+          history.textContent = 'Backup requested ' + new Date().toLocaleString() + '. Check Downloads.';
+          try {
+            localStorage.setItem('tuno.board.backup', history.textContent);
+          } catch {}
+        }
         setTimeout(() => URL.revokeObjectURL(a.href), 30000);
         d.close();
         menu.close();
@@ -379,10 +465,27 @@ export function workspaces(
       );
     }
   };
-  const files = row(
-    btn('Download board', download),
-    btn('Open file', () => file.click()),
-    file,
+  try {
+    history.textContent = localStorage.getItem('tuno.board.backup') ?? '';
+  } catch {}
+  const files = el('div', 'file-actions');
+  files.append(
+    status,
+    row(
+      btn('Back up all boards', () => download(true)),
+      btn('Open file', () => file.click()),
+      file,
+    ),
+    history,
   );
-  return { panel, files, list, changed, flush };
+  function depart() {
+    clearTimeout(pending);
+    if (dirty && store.recover)
+      try {
+        store.recover(current().id, board);
+      } catch (error) {
+        failure(error);
+      }
+  }
+  return { depart, create, panel, files, list, changed, flush };
 }

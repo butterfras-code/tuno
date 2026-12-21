@@ -170,6 +170,7 @@ try {
     assert(Math.abs((await timer.boundingBox()).width - (await metro.boundingBox()).width) < 1);
     assert.equal(await p.locator('.guide:visible').count(), 0);
     await click(p, 'Board menu');
+    await p.getByText('Board options', { exact: true }).click();
     await p.getByLabel('Snap to edges and centers').uncheck();
     await p.keyboard.press('Escape');
     await timer.hover();
@@ -189,6 +190,7 @@ try {
     await drag(p, metro.locator('.move'), -300, 140);
     assert.equal(await metro.evaluate((n) => n.style.zIndex), '4');
     await click(p, 'Board menu');
+    await p.getByText('Bring forward', { exact: true }).click();
     await click(p.locator('.stack'), 'Timer');
     assert.equal(await timer.evaluate((n) => n.style.zIndex), '4');
     await p.mouse.move(4, 4);

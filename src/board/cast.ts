@@ -1,3 +1,4 @@
+import { showCelebration } from '../shared/ui/celebration.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { community, companionNames } from '../shared/brand/names.ts';
@@ -169,39 +170,12 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
 const messages = ['You did it!', 'Bravo!', 'What a sound!', 'Beautiful playing!', 'That’s teamwork!'];
 let turn = 0;
 export function celebrate() {
-  const id = available[(turn + 1) % available.length]!,
-    hero = actor(id);
-  const stage = el('dialog', 'celebration'),
-    title = el('h2', '', messages[turn++ % messages.length]);
-  stage.ariaLabel = title.textContent;
-  stage.append(
-    title,
-    hero.node,
-    sym('Dismiss celebration', 'close', () => stage.close()),
+  if (document.querySelector('.celebration')) return;
+  const id = available[(turn + 1) % available.length]!;
+  showCelebration(
+    id,
+    messages[turn++ % messages.length]!,
+    sym('Dismiss celebration', 'close'),
+    sound ? ring : undefined,
   );
-  for (let i = 0; i < 30; i++) {
-    const fleck = el('i', '', i % 4 ? '' : '♪');
-    fleck.ariaHidden = 'true';
-    fleck.style.left = ((i * 37) % 100) + '%';
-    fleck.style.top = ((i * 57) % 100) + '%';
-    fleck.style.setProperty('--tilt', ((i * 47) % 100) - 50 + 'deg');
-    fleck.style.animationDelay = (i % 7) * 0.06 + 's';
-    stage.append(fleck);
-  }
-  document.body.append(stage);
-  stage.showModal();
-  stage.onclick = () => stage.close();
-  hero.pose('rest', true);
-  hero.pose('catch');
-  if (sound) ring();
-  const grin = setTimeout(() => hero.pose('happy'), 1650);
-  const exit = setTimeout(() => stage.classList.add('leaving'), 3300);
-  const end = setTimeout(() => stage.close(), 3600);
-  stage.onclose = () => {
-    clearTimeout(grin);
-    clearTimeout(exit);
-    clearTimeout(end);
-    hero.dispose();
-    stage.remove();
-  };
 }

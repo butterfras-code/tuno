@@ -54,13 +54,14 @@ async function start() {
       workspace.list();
       listTools();
       menu.showModal();
+      menu.scrollTop = 0;
     },
     'Board',
   );
   const lock = sym('Lock layout', 'unlock', () => {
     board.locked = !board.locked;
-    updateLock();
     changed();
+    updateLock();
   });
   const full = sym('Full screen', 'expand', async () => {
     try {
@@ -113,13 +114,27 @@ async function start() {
   hints(main);
   mountLandscape(header);
   main.inert = true;
-  function failure() {
-    warning.textContent = 'Local saving unavailable. Download a copy before leaving.';
+  function failure(error: unknown) {
+    warning.textContent =
+      error instanceof Error && error.message === 'conflict'
+        ? 'Another tab changed your boards. Download this copy before reloading.'
+        : error instanceof DOMException && error.name === 'QuotaExceededError'
+          ? 'Storage is full. Download your work before leaving.'
+          : 'Save interrupted. Download your work before leaving.';
+    return warning.textContent;
   }
-  const store = await openBoard().catch(() => {
-    failure();
+  const store = await openBoard().catch((error) => {
+    warning.textContent =
+      error instanceof Error && error.message === 'No readable board'
+        ? 'Saved boards unreadable. Originals kept. Temporary session only. Download before leaving.'
+        : error instanceof DOMException && error.name === 'QuotaExceededError'
+          ? 'Storage is full. Temporary session only. Download before leaving.'
+          : 'Local saving unavailable. Temporary session only. Download before leaving.';
     return temporary();
   });
+  if (store.damagedDraft)
+    warning.textContent = 'An interrupted edit could not be read. Its original data was kept.';
+  if (store.recovered) notice('Your edits were recovered as a separate board. Open the board menu to review them.');
   if (store.skipped)
     warning.textContent = '“' + store.skipped + '” could not be opened. Its saved data is unchanged.';
   const board = store.saved.board;
@@ -134,8 +149,13 @@ async function start() {
       if (Date.now() - time > gap) offer();
     },
     failure,
+    reset,
+    warning,
   });
   const { flush, changed } = workspace;
+  const starter = btn('Choose a starter', workspace.create);
+  starter.style.pointerEvents = 'auto';
+  hint.append(starter);
   let friends = cast(layer, board, changed);
   const space = windows(area, board, audio, changed, (rects, hidden, canUndo) => {
     friends.settle(rects, hidden);
@@ -145,6 +165,7 @@ async function start() {
   });
   function updateLock() {
     tidy.disabled = board.locked;
+    tidy.ariaDescription = board.locked ? 'Unlock to change the arrangement' : '';
     lock.ariaLabel = board.locked ? 'Unlock layout' : 'Lock layout';
     lock.replaceChildren(icon(board.locked ? 'lock' : 'unlock'));
     lock.ariaPressed = String(board.locked);
@@ -158,7 +179,6 @@ async function start() {
     friends = cast(layer, board, changed);
     space.reload();
     updateLock();
-    changed();
   }
   function reset() {
     confirmAction(
@@ -170,6 +190,7 @@ async function start() {
         const next = structuredClone(board);
         nextClass(next);
         replace(next);
+        changed();
       },
     );
   }
@@ -186,8 +207,15 @@ async function start() {
     arrange.disabled = board.locked || !board.items.length;
     undo.disabled = board.locked || !space.canUndo();
     undo.hidden = !space.canUndo();
+    arrange.ariaDescription = undo.ariaDescription = board.locked
+      ? 'Unlock the layout first'
+      : !board.items.length
+        ? 'Add a tool first'
+        : '';
+
     stack.replaceChildren();
-    if (board.items.length) stack.append(el('h3', '', 'Bring forward'));
+    layers.hidden = !board.items.length;
+    layers.open = settings.open = false;
     const counts = new Map<string, number>();
     for (const item of board.items) {
       const name = tools[item.data.kind].name,
@@ -201,17 +229,24 @@ async function start() {
       );
     }
   }
+  const layers = el('details'),
+    settings = el('details');
+  layers.append(el('summary', '', 'Bring forward'), stack);
+  settings.append(
+    el('summary', '', 'Board options'),
+    toggle('Snap to edges and centers', true, space.setSnap),
+    footer,
+  );
   menu.append(
     workspace.panel,
-    row(arrange, undo),
-    toggle('Snap to edges and centers', true, space.setSnap),
-    workspace.files,
     row(
+      arrange,
+      undo,
       btn('Characters', () => friends.choose()),
-      btn('Next class', reset),
     ),
-    stack,
-    footer,
+    layers,
+    settings,
+    workspace.files,
   );
   updateLock();
   main.inert = false;
@@ -237,12 +272,12 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hiddenAt = Date.now();
-      flush();
+      window.setTimeout(flush, 100);
     } else if (hiddenAt && Date.now() - hiddenAt > gap) offer();
   });
   window.addEventListener('pagehide', () => {
     audio.stop();
-    flush();
+    workspace.depart();
   });
 }
 void start();
