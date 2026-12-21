@@ -10,6 +10,8 @@ import type { CountingPreferences } from '../../music/counting/preferences.ts';
 import { countingPreferencesUrl } from '../../music/counting/link.ts';
 import { readActivityLink } from '../../shared/sharing/activity-link.ts';
 import { shareControl, sharedActivityNotice } from '../../shared/sharing/share-control.ts';
+import { rhythmCraftAdapter } from '../rhythm-craft/sharing.ts';
+import { preparingLesson } from '../../shared/classroom/lesson-editor.ts';
 import { captureRhythm, hasPendingGeneration, rhythmAdapter } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
 import { prepareOffline } from '../../distribution/offline.ts';
@@ -65,6 +67,8 @@ if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
   const offlineStatus = el('p', 'small');
   offlineStatus.id = 'offline-status';
   prepareOffline(offlineStatus, { id: 'rhythm', name: brandNames.rhythm }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
+  const draft = !room && preparingLesson ? await readActivityLink(location.href, rhythmCraftAdapter) : undefined;
+  if (draft?.kind === 'error') { app.append(sharedActivityNotice(draft, rhythmCraftAdapter)); return; }
   const game = createRhythmCraftView(
     room
       ? {
@@ -75,8 +79,9 @@ if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
           },
         }
       : undefined,
+    draft?.kind === 'loaded' ? draft.value : undefined,
   );
-  if (room?.role === 'teacher') setClassActivity('rhythm-craft', game.capture, { host: main });
+  setClassActivity('rhythm-craft', game.capture, { host: main });
   const footer = createAppFooter({ app: { id: 'rhythm', name: brandNames.rhythm }, status: offlineStatus });
   main.append(header, game.node, footer);
   app.append(main);

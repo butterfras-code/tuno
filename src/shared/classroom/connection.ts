@@ -1,3 +1,4 @@
+import { recordLesson } from './lessons.ts';
 import type { GameNotes } from '../../apps/tunotes/arcade-sharing.ts';
 import type { ClassActivity } from './activities.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
@@ -189,6 +190,7 @@ type Event = { kind: 'state'; state: View } | { kind: 'ended'; left: boolean; re
 const membership = 'tuno.class.seat';
 export function remember(code: string, role: Role) {
   sessionStorage.setItem(membership, JSON.stringify({ code, role }));
+  if (singleton?.ended) singleton = undefined;
 }
 
 class Connection {
@@ -285,6 +287,7 @@ class Connection {
         this.retry = 500;
         this.receivedAt = Date.now();
         this.receivedAtMonotonic = performance.now();
+        if (this.role === 'teacher' && this.state?.round !== data.round) recordLesson(data);
         this.state = data;
         if (this.role === 'student' && data.classMode?.supportsStudentStatus) {
           if (this.readiness?.round !== data.round) this.readiness = undefined;

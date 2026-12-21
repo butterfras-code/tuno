@@ -362,12 +362,12 @@ export function workspaces(
     let include = false;
     const d = dialog(
       'Download board',
-      el('p', '', 'Files include messages, links, drawings and layout. Timers travel paused.'),
+      el('p', '', 'Files include messages, links, drawings, pinned activities and layout. Timers travel paused.'),
       toggle('Include name lists and picks', false, (v) => (include = v)),
       el(
         'p',
         '',
-        'Clearing browser data or changing profiles can hide or remove boards. Leave unchecked to omit all lists and picks. Check board titles, messages and drawings for names too. Anyone with the file can read it.',
+        'Clearing browser data or changing profiles can hide or remove boards. Leave unchecked to omit all lists and picks. Check board titles, activity names, messages and drawings for names too. Anyone with the file can read it.',
       ),
     );
     d.append(toggle('Back up all boards on this device', all, (v) => (all = v)));

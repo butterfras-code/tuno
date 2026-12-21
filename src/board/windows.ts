@@ -1,3 +1,4 @@
+import { classroom } from './classroom.ts';
 import { arrange, layout, place } from './geometry.ts';
 import { magnets } from './snap.ts';
 import { clamp, maxItems, relative, tools, type Board, type Item, type Kind, type Rect } from './model.ts';
@@ -278,6 +279,7 @@ export function windows(
         (d.kind === 'picker' && d.names.length) ||
         (d.kind === 'announcement' && d.text) ||
         (d.kind === 'whiteboard' && d.strokes.length) ||
+        (d.kind === 'classroom' && d.pins.length) ||
         (d.kind === 'qr' && d.url)
       )
         confirmAction('Remove ' + t.name + '?', 'Its contents will be deleted from this board.', 'Remove', remove);
@@ -389,6 +391,9 @@ export function windows(
         break;
       case 'whiteboard':
         whiteboard(d, view);
+        break;
+      case 'classroom':
+        classroom(d, view);
         break;
       case 'qr':
         qr(d, view);
