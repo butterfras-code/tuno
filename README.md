@@ -10,6 +10,8 @@ The app provides a responsive tuner, reference-note keyboard, and metronome with
 
 ## Project documents and info
 
+- [Rehearsal board](docs/architecture/board.md) at `/board/` combines timers, music tools, messages, drawing, name picking and QR cards on one local surface.
+
 - [Rhythm Walk: current direction](docs/rhythm/README.md) and [shared activity contract](docs/rhythm/unified-activity.md): one exercise with Write Counts, Tap Rhythms and Both modes.
 - [Class Mode and local Wrangler emulation](classroom/README.md): teacher/student/projector workflows, local setup, integration rehearsals and Worker deployment.
 - [tuNotes specification](docs/tuNotes_spec.md) and [staged build plan](docs/tuNotes_build-plan.md): note-reading design and implementation history. Current entry points include Practice, Challenge, local multiplayer and the games below.
@@ -94,6 +96,8 @@ The shared presentation boundary is `src/shared/ui/`: Uno renderer/poses, fonts,
 `tuno.cc/` is the Practice Tools launcher. `/tune/`, `/tone/` and `/tempo/` share the tUno application. `/notes/` serves tuNotes with its own manifest, worker, and offline cache. `/rhythm/` serves Uno234 with its own PWA installation. The Arcade is at `/arcade/`; Class Mode starts at `/class/` and students/projectors enter at `/join/`. See [hosting and migration](docs/hosting.md) for installed tUno migration and staging checks.
 
 ## Teacher Resources
+
+Open [Show & Tail](https://tuno.cc/board/), the **Classroom Display**, from **Class** or **Teacher Resources**. Mix a tuner, metronome, timers, announcements, name pickers, QR cards and a staff whiteboard. No room or account is required. Boards stay in this browser profile. [Using and backing up boards](docs/architecture/board.md).
 
 Open [Teacher Resources](https://tuno.cc/resources/) from the homepage or shared footer. Wide screens also have direct shortcuts to [Note Worksheets](https://tuno.cc/resources/worksheets/?type=notes), [Rhythm Worksheets](https://tuno.cc/resources/worksheets/?type=rhythm), [Staff Paper](https://tuno.cc/resources/worksheets/?type=staff) and [Coloring Pages](https://tuno.cc/resources/coloring/). Bookmark any of these links. Community builds include the three worksheet modes with neutral artwork.
 

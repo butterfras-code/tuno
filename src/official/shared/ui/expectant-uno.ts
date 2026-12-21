@@ -23,7 +23,7 @@ export function restPortrait(id: Buddy) {
  return classic ? resting[id] : portrait(id);
 }
 
-export function animatedUno(prefix = '', personal = true){
+export function animatedUno(prefix = '', personal = true, fixed?: Buddy){
  const stage=document.createElement('div');
  stage.className='uno uno-animated pitch-dog';
  stage.setAttribute('aria-hidden','true');
@@ -67,13 +67,13 @@ export function animatedUno(prefix = '', personal = true){
  const changed=()=>animate.play(current,true);
  let classic=getTheme()==='classic';
  function refresh(){
-   const id=personal?getBuddy():'Uno';
+   const id=fixed ?? (personal?getBuddy():'Uno');
    stage.dataset.buddy=id;
    nap.src=restPortrait(id);
    animate.redraw();
  }
- const stopBuddy=personal?subscribeBuddy(refresh):()=>{};
- if(classic || (personal && getBuddy()!=='Uno'))refresh();
+ const stopBuddy=personal && !fixed?subscribeBuddy(refresh):()=>{};
+ if(fixed || classic || (personal && getBuddy()!=='Uno'))refresh();
  else stage.dataset.buddy='Uno';
  const unsubscribe=subscribeTheme(theme=>{
    if(classic===(theme==='classic'))return;

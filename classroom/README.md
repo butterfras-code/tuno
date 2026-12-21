@@ -91,6 +91,7 @@ node classroom/hot-dog-projector-browser-test.mjs
 node classroom/class-actions-test.mjs
 node classroom/refinement-test.mjs
 node classroom/entry-browser-test.mjs
+node classroom/board-browser-test.mjs
 node classroom/leave-browser-test.mjs
 node classroom/roster-browser-test.mjs
 node classroom/hot-dog-browser-test.mjs

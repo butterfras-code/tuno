@@ -1,0 +1,193 @@
+import { entry, checkLibrary, initialLibrary, type Library } from './library.ts';
+import { fresh, validate, type Board } from './model.ts';
+
+type Saved = { board: Board; time: number };
+type Writes = Map<string, Board>;
+export type Storage = {
+  library: Library;
+  saved: Saved;
+  skipped?: string;
+  temporary?: boolean;
+  recover?: (id: string, board: Board) => void;
+  recovered?: boolean;
+  damagedDraft?: boolean;
+  read: (id: string) => Promise<Saved>;
+  save: (id: string, board: Board) => Promise<void>;
+  change: (next: Library, writes: Writes, remove?: string) => Promise<void>;
+};
+const record = (board: Board): Saved => ({ board, time: Date.now() });
+function checked(saved: Saved) {
+  if (!saved || !Number.isFinite(saved.time)) throw Error('Missing board');
+  validate(saved.board);
+  return saved;
+}
+function done(tx: IDBTransaction) {
+  return new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? Error('Storage unavailable'));
+  });
+}
+export async function openBoard(): Promise<Storage> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('tuno.board', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('boards');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = request.onblocked = () => reject(new Error('Storage unavailable'));
+  });
+  db.onversionchange = () => db.close();
+  function transaction() {
+    return db.transaction('boards', 'readwrite');
+  }
+  // The catalog is ordered by last use. Move the old record and write its
+  // index atomically. On abort even the original 'current' key is intact.
+  const tx = transaction(),
+    table = tx.objectStore('boards');
+  const catalog = table.get('library');
+  let library: Library,
+    recovered = false,
+    damagedDraft = false;
+  // The final edit may arrive just before the document is detached. Fold
+  // pending snapshots into the catalog in this same startup transaction.
+  // A stale revision becomes a separate copy, never a destructive overwrite.
+  function drafts() {
+    const cursor = table.openCursor(IDBKeyRange.bound('draft:', 'draft;'));
+    cursor.onsuccess = () => {
+      const c = cursor.result;
+      if (!c) return;
+      const v = c.value;
+      try {
+        checked(v);
+      } catch {
+        // Leave unknown or newer draft formats untouched for recovery.
+        damagedDraft = true;
+        c.continue();
+        return;
+      }
+      const original = library.entries.find((i) => i.id === v.id);
+      if (original && library.revision === v.revision) {
+        table.put(v, original.id);
+      } else {
+        const copy = entry('Recovered · ' + (original?.name ?? 'Board'), library.entries);
+        library.entries.push(copy);
+        table.put(v, copy.id);
+        recovered = true;
+      }
+      library.revision = crypto.randomUUID();
+      table.put(library, 'library');
+      c.delete();
+      c.continue();
+    };
+  }
+  catalog.onsuccess = () => {
+    if (catalog.result !== undefined) {
+      try {
+        library = checkLibrary(catalog.result);
+      } catch {
+        tx.abort();
+        return;
+      }
+      drafts();
+      return;
+    }
+    const legacy = table.get('current');
+    legacy.onsuccess = () => {
+      try {
+        const saved = legacy.result === undefined ? record(fresh()) : checked(legacy.result);
+        library = initialLibrary();
+        table.put(saved, library.entries[0]!.id);
+        table.put(library, 'library');
+        table.delete('current');
+      } catch {
+        tx.abort();
+      }
+    };
+  };
+  await done(tx);
+  const index = checkLibrary(library!);
+  let revision = index.revision;
+  const draftKey = 'draft:' + crypto.randomUUID();
+  function recover(id: string, board: Board) {
+    const t = transaction();
+    t.objectStore('boards').put({ ...record(board), id, revision }, draftKey);
+    t.commit();
+  }
+  function read(id: string) {
+    return new Promise<Saved>((resolve, reject) => {
+      const r = db.transaction('boards').objectStore('boards').get(id);
+      r.onerror = () => reject(r.error);
+      r.onsuccess = () => {
+        try {
+          resolve(checked(r.result));
+        } catch (e) {
+          reject(e);
+        }
+      };
+    });
+  }
+  // A single optimistic writer per library. Serialize the revision check and
+  // writes inside the same transaction, including ordinary content autosaves.
+  function save(id: string, board: Board) {
+    return change(undefined, new Map([[id, board]]));
+  }
+  async function change(next: Library | undefined, writes: Writes, remove?: string) {
+    const t = transaction(),
+      store = t.objectStore('boards');
+    const r = store.get('library'),
+      token = crypto.randomUUID();
+    let reason: unknown;
+    r.onsuccess = () => {
+      if (r.result?.revision !== revision) {
+        reason = new Error('conflict');
+        t.abort();
+        return;
+      }
+      try {
+        for (const [id, board] of writes) store.put(record(board), id);
+        if (remove) store.delete(remove);
+        store.delete(draftKey);
+        store.put({ ...(next ?? r.result), revision: token }, 'library');
+      } catch (error) {
+        reason = error;
+        t.abort();
+      }
+    };
+    try {
+      await done(t);
+    } catch (error) {
+      throw reason ?? error;
+    }
+    revision = token;
+  }
+  // A malformed active record should not make healthy classes unreachable.
+  // Retain the unreadable record and never overwrite it with a blank board.
+  for (const item of index.entries) {
+    const saved = await read(item.id).catch(() => undefined);
+    if (!saved) continue;
+    const skipped = item !== index.entries[0] ? index.entries[0]!.name : undefined;
+    if (skipped) index.entries = [item, ...index.entries.filter((e) => e !== item)];
+    return { library: index, saved, save, read, change, skipped, recover, recovered, damagedDraft };
+  }
+  db.close();
+  throw Error('No readable board');
+}
+// Keep the same workflow available for this tab when storage is blocked.
+// Never write a temporary library over an unreadable one.
+export function temporary(): Storage {
+  const library = initialLibrary(),
+    saved = record(fresh());
+  const boards = new Map([[library.entries[0]!.id, saved]]);
+  async function save(id: string, board: Board) {
+    boards.set(id, record(structuredClone(board)));
+  }
+  return {
+    temporary: true,
+    library,
+    saved,
+    save,
+    read: async (id) => structuredClone(checked(boards.get(id)!)),
+    change: async (_, writes, remove) => {
+      for (const [id, b] of writes) await save(id, b);
+      if (remove) boards.delete(remove);
+    },
+  };
+}

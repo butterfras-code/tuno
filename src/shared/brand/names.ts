@@ -2,14 +2,14 @@ declare const COMMUNITY_BUILD: boolean;
 export const community = typeof COMMUNITY_BUILD !== 'undefined' && COMMUNITY_BUILD;
 
 export const officialNames = {
-  tuno: 'tUno', tunotes: 'tuNotes', rhythm: 'Uno234', metronome: 'UnoMet',
+  board: 'Show & Tail', tuno: 'tUno', tunotes: 'tuNotes', rhythm: 'Uno234', metronome: 'UnoMet',
   arcade: 'Play Time', character: 'Uno', suite: "Uno's Practice Tools",
   memory: 'Uno Says', relay: 'Hot Dog', merge: 'Mutt Merge', sweeper: 'Yard Sweeper',
   guard: 'Yard Guard', craft: 'Rhythm Craft',
   classic: 'tUno Classic', sunny: 'Sunny Yard', under: 'Under the Shed', wonderland: 'Uno’s Christmas Blanket',
 };
 export const communityNames: typeof officialNames = {
-  tuno: 'Studio', tunotes: 'Notes', rhythm: 'Rhythm', metronome: 'Tempo',
+  board: 'Studio Board', tuno: 'Studio', tunotes: 'Notes', rhythm: 'Rhythm', metronome: 'Tempo',
   arcade: 'Games', character: 'Pip', suite: 'Music Practice',
   memory: 'Echo', relay: 'Pass the Beat', merge: 'Note Merge', sweeper: 'Rhythm Hunt',
   guard: 'Note Defense', craft: 'Beat Builder',
