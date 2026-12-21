@@ -210,12 +210,12 @@ function readCraftDraft(key: string, roundId: string): CraftRoundDraft | null {
   }
 }
 
-export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
+export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, draft?: RhythmCraftActivity) {
   const room = classroom?.room;
   const classRole = room?.role;
   const initialMode = classroom?.mode ?? room?.state?.classMode;
-  const initialCraft = initialMode?.mode === 'rhythm-craft' ? initialMode.rhythmCraft : undefined;
-  const persistConfig = !room || classRole === 'teacher';
+  const initialCraft = initialMode?.mode === 'rhythm-craft' ? initialMode.rhythmCraft : draft;
+  const persistConfig = !draft && (!room || classRole === 'teacher');
   const hideRewards = classRole === 'teacher' || classRole === 'projector';
   const craftStorageKey = room ? namespace(room.code) + 'craft' : null;
   const roundId = room?.state?.round ?? '';
@@ -291,14 +291,14 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions) {
   }
 
   function getEffectiveConfig() {
-    if (hideRewards || synchronizedRound) {
+    if (draft || hideRewards || synchronizedRound) {
       return { config, addedMaterials: [] as const, addedFeatures: [] as const };
     }
     return effectiveConfigForBuildGoal(config, progress, activeGoalPath);
   }
 
   let puzzle: CraftPuzzle =
-    synchronizedRound && initialCraft?.puzzle
+    (draft || synchronizedRound) && initialCraft?.puzzle
       ? hydrateCraftPuzzle('rc-round-' + roundId, config, initialCraft.puzzle)
       : generateCraftPuzzle(getEffectiveConfig().config);
   let puzzleConfigDigest = JSON.stringify(puzzle.config);

@@ -1783,3 +1783,32 @@ button:disabled {
     background: var(--color-surface);
   }
 }
+
+[data-kind='classroom'] .join-code {
+  display: block;
+  font: 800 clamp(2.2rem, min(17cqw, 21cqh), 10rem)/1 var(--font-heading);
+  letter-spacing: .035em;
+}
+[data-kind='classroom'] .current-lesson {
+  font: 750 clamp(1.25rem, 7cqw, 4rem)/1.12 var(--font-heading);
+}
+[data-kind='classroom'] :is(.class-count,.join-at) { font-size: clamp(1rem, 4cqw, 2rem); }
+.board-join { display: flex; align-items: center; justify-content: center; gap: 2cqw; }
+.board-join:has(canvas) .join-code { font-size: min(11.5cqw, 20cqh); }
+.board-join:has(canvas) .join-at { font-size: clamp(14px, 3.2cqw, 32px); }
+.board-join canvas {
+  /* qrcode sets inline pixel sizes for its backing bitmap. */
+  width: min(32cqw, 39cqh, 320px) !important;
+  height: auto !important;
+}
+[data-kind='classroom'] .widget-body .ui-control { font-size: clamp(15px, 3.5cqw, 22px); padding: 5px 10px; }
+[data-kind='classroom'] .widget-body .class-links .ui-control { font-size: clamp(14px, 3cqw, 18px); }
+[data-kind='classroom'] .widget-body > * { flex: none; max-width: 100%; }
+@container (width < 355px) {
+  .board-join { flex-direction: column; }
+  .board-join canvas { width: min(54cqw, 180px) !important; }
+  .board-join:has(canvas) .join-code { font-size: 15cqw; }
+}
+[data-kind='classroom'] .ui-control, .lesson-list .ui-control { white-space: normal; overflow-wrap: anywhere; height: auto; min-height: 42px; }
+.lesson-list { display: grid; gap: .75rem; }
+.lesson-list article { display: grid; gap: .55rem; padding-block: .75rem; border-bottom: 1px solid var(--color-line); overflow-wrap: anywhere; }

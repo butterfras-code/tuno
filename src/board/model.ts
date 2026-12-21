@@ -1,3 +1,4 @@
+import { validFavorite, type Favorite } from '../shared/classroom/lessons.ts';
 import { CLICK_SOUNDS, type ClickSound } from '../music/click-sounds.ts';
 import {
   METERS,
@@ -36,6 +37,7 @@ export type Content =
       size: number;
     }
   | { kind: 'picker'; names: string[]; used: number[]; avoid: boolean }
+  | { kind: 'classroom'; pins: Favorite[]; needsSetup?: true }
   | { kind: 'qr'; label: string; url: string }
   | {
       kind: 'whiteboard';
@@ -148,6 +150,10 @@ export const tools: { [K in Kind]: Tool<K> } = {
     minH: 184,
     initial: () => ({ kind: 'picker', names: [], used: [], avoid: true }),
   },
+  classroom: {
+    ratio: 1.25, grow: 1.2, name: 'Classroom', width: 0.4, height: 0.72, minW: 260, minH: 200,
+    initial: () => ({ kind: 'classroom', pins: [] }),
+  },
   qr: {
     ratio: 0.94,
     grow: 0.82,
@@ -248,6 +254,7 @@ function valid(d: Content) {
     !shape(
       d,
       Object.keys(tools[d.kind].initial()).join(' ') +
+        (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
         (d.kind === 'tuner' && d.buddy !== undefined ? ' buddy' : '') +
         (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : '') +
         (d.kind === 'whiteboard' && d.spacing !== undefined ? ' spacing' : ''),
@@ -283,6 +290,8 @@ function valid(d: Content) {
         d.used.every((i) => integer(i, 0, d.names.length - 1)) &&
         new Set(d.used).size === d.used.length
       );
+    case 'classroom':
+      return Array.isArray(d.pins) && d.pins.length <= 24 && d.pins.every(validFavorite);
     case 'qr':
       return str(d.label, 80) && str(d.url, 512) && (!d.url || !!destination(d.url));
     case 'tuner':
@@ -337,6 +346,23 @@ function valid(d: Content) {
       );
     }
   }
+}
+// A retired activity must not make an otherwise readable board inaccessible.
+// Never carry unsupported payloads into subsequent downloads or class commands.
+export function restoreBoard(raw: unknown): Board {
+  const items = (raw as Board)?.items;
+  if (Array.isArray(items) && items.length <= maxItems) {
+    for (const item of items) {
+      const d = item?.data;
+      if (d?.kind !== 'classroom' || !Array.isArray(d.pins) || d.pins.length > 24) continue;
+      const supported = d.pins.filter(validFavorite);
+      if (supported.length !== d.pins.length) {
+        d.pins = supported;
+        d.needsSetup = true;
+      }
+    }
+  }
+  return validate(raw);
 }
 export function validate(raw: unknown): Board {
   const b = raw as Board;

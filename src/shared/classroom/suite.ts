@@ -1,3 +1,5 @@
+import { canCollect } from './lessons.ts';
+import { preparingLesson, lessonEditor } from './lesson-editor.ts';
 import { names as brandNames } from '../brand/names.ts';
 import { connectNotesStore } from '../../apps/tunotes/persistence/session.ts';
 import { personalRange } from '../../apps/tunotes/persistence/class-range.ts';
@@ -162,6 +164,7 @@ export interface TeacherActivityOptions {
 }
 export function setClassActivity(id: ClassActivity | null, capture?: (collective?: boolean) => unknown, options: TeacherActivityOptions = {}) {
   const room = activeRoom();
+  if (!room && preparingLesson) return lessonEditor(id,capture);
   if (!launchSlot || room?.role !== 'teacher') return;
   const slot = launchSlot;
   stopLaunchSummary?.(); stopLaunchSummary = undefined;
@@ -188,7 +191,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
     return;
   }
   const activity = classActivities[id], live = activity.kind === 'live';
-  const both = live || activity.kind === 'notes' || id === 'rhythm-craft' || id === 'hot-dog' && room.state?.classMode?.supportsRelay;
+  const both = canCollect(id) && (id !== 'hot-dog' || room.state?.classMode?.supportsRelay);
   type Delivery = 'live' | 'independent' | 'demo';
   let delivery: Delivery = both ? 'live' : 'independent';
   const heading = el('h2', '', 'Teach ' + activity.name);
@@ -500,7 +503,7 @@ function teacherToolbar(
       craftPlayBtn = undefined;
     }
     if (!init) {
-      showingLive = onLive || location.pathname === '/' && mode.mode === 'lobby';
+      showingLive = onLive || location.pathname === '/' && (mode.mode === 'lobby' && !params.has('choose') || params.has('controls'));
       try {
         const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
         const savedView = sessionStorage.getItem(viewKey);

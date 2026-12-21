@@ -697,7 +697,22 @@ body.teacher-mode .suite-toolbar > button[aria-pressed] {
 html body .shell-bar .shell-actions > button.round-action { gap:2px }
 .round-action small { font:700 13px/1.15 var(--font-body); overflow-wrap:anywhere }
 .class-action-note { display:inline-block; padding:.35rem; font-size:.95rem; font-weight:700 }
-body.teacher-mode[data-teacher-delivery='live'] .relay-setup .relay-pace { display:none }
+body.teacher-mode[data-teacher-delivery='live'] .relay-setup .relay-pace,
+body:has(.lesson-editor[data-survival]) .relay-setup :is(.relay-pace, .teacher-local-settings, .start-split) { display:none }
 .survival-summary {display:flex;flex-wrap:wrap;gap:.4rem;justify-content:center}
 .survival-summary strong {background:var(--color-tint);color:var(--color-ink);border-radius:var(--radius-control);padding:.45rem}
 li.survival-check {border-inline-start:5px solid #de8d21}
+
+.lesson-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+  justify-content: center;
+  padding: .6rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  position: relative;
+  z-index: 2;
+}
+.lesson-editor .control { max-width: 100%; min-height: 44px; }

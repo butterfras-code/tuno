@@ -23,7 +23,7 @@ function sample() {
   for (const k of Object.keys(tools) as Kind[]) b.items.push(place(b.items, k, 1300, 600));
   return b;
 }
-test('board import validates all seven kinds and rejects unsupported content', () => {
+test('board import validates all registered kinds and rejects unsupported content', () => {
   const b = sample();
   assert.deepEqual(validate(JSON.parse(JSON.stringify(b))), b);
   for (const data of [
@@ -270,7 +270,7 @@ test('templates, duplicates and bundle imports give independent boards and pause
       if (d.kind === 'whiteboard') assert.equal(d.strokes.length, mode === 'clean' ? 0 : 1);
     }
     copy.items.length = 0;
-    assert.equal(b.items.length, 7);
+    assert.equal(b.items.length, Object.keys(tools).length);
   }
   const raw = {
     format: 'tuno.boards',
@@ -390,4 +390,16 @@ test('accidentals share note anchors but never add ledger lines', () => {
     assert.deepEqual(placement(key, 1250, 3205, 1, false, 0.48, 'auto').points, [1250, 3205]);
   }
   assert.deepEqual(validate(JSON.parse(JSON.stringify(board))), board);
+});
+
+test('obsolete classroom pins cannot strand a board or export unvalidated data', () => {
+  const b = fresh();
+  b.items.push(place([], 'classroom', 1300, 600));
+  const data = b.items[0]!.data;
+  if (data.kind !== 'classroom') throw Error();
+  Object.assign(data, { pins: [{ lesson: { version: 99, token: 'private' } }] });
+  assert.throws(() => validate(b));
+  const recovered = imported(b, 'Band.json')[0]!.board;
+  assert.deepEqual(recovered.items[0]!.data, { kind: 'classroom', pins: [], needsSetup: true });
+  assert(!JSON.stringify(portable(recovered, true)).includes('private'));
 });
