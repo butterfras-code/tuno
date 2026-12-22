@@ -11,6 +11,7 @@ import {
   elapsed,
   fit,
   fresh,
+  nextAlarm,
   nextClass,
   portable,
   tools,
@@ -402,4 +403,33 @@ test('obsolete classroom pins cannot strand a board or export unvalidated data',
   const recovered = imported(b, 'Band.json')[0]!.board;
   assert.deepEqual(recovered.items[0]!.data, { kind: 'classroom', pins: [], needsSetup: true });
   assert(!JSON.stringify(portable(recovered, true)).includes('private'));
+});
+
+test('clock alarms use the next local minute and roll over at midnight', () => {
+  const now = new Date(2026, 11, 31, 14, 30).getTime();
+  assert.deepEqual(nextAlarm('14:31', now), new Date(2026, 11, 31, 14, 31));
+  assert.deepEqual(nextAlarm('00:00', now), new Date(2027, 0, 1, 0, 0));
+  assert.deepEqual(nextAlarm('14:30', now), new Date(2027, 0, 1, 14, 30));
+});
+
+test('alarm files retain preferences without arming or accepting arbitrary sounds', () => {
+  const board = fresh();
+  const item = place([], 'timer', 1200, 600);
+  board.items.push(item);
+  const data = item.data;
+  if (data.kind !== 'timer') throw Error();
+  data.bell = true;
+  validate(board); // Earlier files only stored the bell switch.
+  data.alarm = '09:42';
+  data.sound = 'Bells';
+  data.since = Date.now() - 60000;
+  const saved = validate(portable(board, true));
+  assert.deepEqual(saved.items[0]!.data, { ...data, since: 0 });
+  for (const invalid of [
+    { alarm: '24:00' }, { alarm: '10:60' }, { alarm: 7 }, { sound: 'unknown' }, { up: true }, { elapsed: 1 },
+  ]) {
+    assert.throws(() => validate({ ...board, items: [{ ...item, data: { ...data, ...invalid } }] }));
+  }
+  nextClass(board);
+  assert.deepEqual(board, saved);
 });

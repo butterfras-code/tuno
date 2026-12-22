@@ -1812,3 +1812,21 @@ button:disabled {
 [data-kind='classroom'] .ui-control, .lesson-list .ui-control { white-space: normal; overflow-wrap: anywhere; height: auto; min-height: 42px; }
 .lesson-list { display: grid; gap: .75rem; }
 .lesson-list article { display: grid; gap: .55rem; padding-block: .75rem; border-bottom: 1px solid var(--color-line); overflow-wrap: anywhere; }
+
+.alarm-clock {
+  font: 900 min(13cqw, 28cqh)/1.2 var(--font-heading);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border-radius: 12px;
+  border: 0;
+  padding: 4px;
+  max-width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+@container (width < 340px) {
+  [data-kind='timer'] .quick {
+    font-size: 13px;
+    padding-inline: 1px;
+  }
+}

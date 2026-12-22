@@ -305,9 +305,9 @@ try {
   await timer.locator('.time').tap();
   await a.getByLabel('Seconds').waitFor();
   await button(a, 'Cancel edit').tap();
-  await button(timer, 'Chime at zero').tap();
-  assert.equal(await button(timer, 'Chime at zero').getAttribute('aria-pressed'), 'true');
-  await button(timer, 'Chime at zero').tap();
+  await timer.getByLabel('Alarm sound').selectOption('Chime');
+  assert.equal(await timer.getByLabel('Alarm sound').inputValue(), 'Chime');
+  await timer.getByLabel('Alarm sound').selectOption('Silent');
   await drag(move, 130, 70);
   await drag(resize, 75, 50);
   const moved = await timer.boundingBox();
@@ -334,7 +334,7 @@ try {
   await click(a, 'Start');
   await a.getByText('Time’s up!').waitFor();
   await timer.hover();
-  await a.getByLabel('Direction').selectOption('up');
+  await a.getByLabel('Timer mode').selectOption('up');
   await click(a, 'Start');
   await a.getByText('00:01', { exact: true }).waitFor();
   await click(a, 'Pause');
@@ -344,7 +344,7 @@ try {
   await a.keyboard.press('Tab');
   await move.focus();
   await a.keyboard.press('Tab');
-  assert.equal(await a.getByLabel('Direction').evaluate((n) => n === document.activeElement), true);
+  assert.equal(await a.getByLabel('Timer mode').evaluate((n) => n === document.activeElement), true);
   await a.waitForFunction(() => getComputedStyle(document.querySelector('.widget-head')).opacity === '1');
   await timer.hover();
   await click(a, 'Remove Timer');
