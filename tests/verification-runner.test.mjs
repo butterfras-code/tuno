@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { runJobs, VerificationPool, TASK_RUNNERS, GLOBAL_RUNNERS, requireLocks } from '../scripts/verification-runner.mjs';
+import { browserChecks } from '../scripts/browser-checks.mjs';
 import { selectedBrowserPlan, browserJobs, releaseBrowserJobs } from '../scripts/verification-browser.mjs';
 
 requireLocks();
@@ -151,7 +152,12 @@ test('same-checkout guard refuses a second verification before it writes artifac
 });
 
 test('focused selection is explicit, validates typos, and keeps sensitive checks isolated', () => {
-  assert.equal(selectedBrowserPlan([], {}).plan.length, 156);
+  const expected = browserChecks.filter(check => check.status === 'active')
+    .flatMap(({ file, engines }) => engines.map(engine => `${engine}: ${file}`));
+  const { plan, focused } = selectedBrowserPlan([], {});
+  assert.equal(focused, false);
+  assert.deepEqual(plan.map(({ engine, file }) => `${engine}: ${file}`).sort(), expected.sort());
+  assert.deepEqual(selectedBrowserPlan(['--check', 'ollie-browser-check.mjs'], {}).plan.map(job => job.engine), ['chromium', 'firefox']);
   assert.deepEqual(selectedBrowserPlan(['--check', 'board-browser-check.mjs'], {}).plan.map(job => job.engine), ['chromium', 'firefox']);
   assert.deepEqual(selectedBrowserPlan(['--check', 'board-day-browser-check.mjs'], {}).plan.map(job => job.engine), ['chromium', 'firefox']);
   assert.deepEqual(selectedBrowserPlan(['--check', 'board-spatial-browser-check.mjs'], {}).plan.map(job => job.engine), ['chromium', 'firefox']);

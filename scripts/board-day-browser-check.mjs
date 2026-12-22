@@ -246,13 +246,14 @@ try {
     assert.equal(await picked.innerText(), 'Flutes');
     await click('Lock layout');
     await click('Full screen');
+    await button('Exit full screen').waitFor();
     await button('Celebrate Flutes').tap();
     const title = p.locator('.celebration h2');
     await title.waitFor();
     assert.match(await title.innerText(), /, Flutes!$/);
     await p.waitForTimeout(670);
     await shot('named-celebration');
-    await p.keyboard.press('Escape');
+    await click('Dismiss celebration');
     await click('Exit full screen');
     await click('Unlock layout');
     await click('Picker options');
