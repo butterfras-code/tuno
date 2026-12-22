@@ -1,9 +1,12 @@
+import { editResources } from './resource-editor.ts';
 import { classroom } from './classroom.ts';
+import { resources } from './resources.ts';
 import { arrange, layout, place } from './geometry.ts';
 import { magnets } from './snap.ts';
 import { clamp, maxItems, relative, tools, type Board, type Item, type Kind, type Rect } from './model.ts';
 import { confirmAction, el, notice, sym, type View } from './ui.ts';
-import { announcement, picker, qr, timer } from './widgets.ts';
+import { picker } from './picker.ts';
+import { announcement, timer } from './widgets.ts';
 import { whiteboard } from './drawing.ts';
 import type { music } from './music.ts';
 
@@ -280,7 +283,7 @@ export function windows(
         (d.kind === 'announcement' && d.text) ||
         (d.kind === 'whiteboard' && d.strokes.length) ||
         (d.kind === 'classroom' && d.pins.length) ||
-        (d.kind === 'qr' && d.url)
+        (d.kind === 'qr' && d.entries.length)
       )
         confirmAction('Remove ' + t.name + '?', 'Its contents will be deleted from this board.', 'Remove', remove);
       else remove();
@@ -396,7 +399,7 @@ export function windows(
         classroom(d, view);
         break;
       case 'qr':
-        qr(d, view);
+        resources(d, view);
         break;
       case 'picker':
         picker(d, view);
@@ -464,17 +467,21 @@ export function windows(
     if (big) expand();
     previous = undefined;
     const item = place(board.items, kind, area.offsetWidth, area.clientHeight);
-    board.items.push(item);
-    mount(item);
-    reflow();
-    expose(views.get(item)!.frame);
-    changed();
-    views
-      .get(item)!
-      .frame.querySelector<HTMLElement>(
-        'textarea,.widget-body button.control--transport,.widget-body button.control--primary',
-      )
-      ?.focus({ preventScroll: true });
+    if (item.data.kind === 'qr') editResources(item.data, finish);
+    else finish();
+    function finish() {
+      board.items.push(item);
+      mount(item);
+      reflow();
+      expose(views.get(item)!.frame);
+      changed();
+      views
+        .get(item)!
+        .frame.querySelector<HTMLElement>(
+          'textarea,.widget-body button.control--transport,.widget-body button.control--primary',
+        )
+        ?.focus({ preventScroll: true });
+    }
   }
   function clear() {
     cancelDrag?.();

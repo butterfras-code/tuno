@@ -4,6 +4,7 @@ import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { verifySurface } from './board-geometry.mjs';
 import jsQR from 'jsqr';
+import { viewportProfiles } from './viewport-profiles.mjs';
 
 const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium',
@@ -229,6 +230,146 @@ async function prepare() {
   await shot('clarinet');
 }
 try {
+  await scenario('picker', async () => {
+    await click('Name picker');
+    await names('Flutes, Horns, Brass');
+    const picked = p.locator('.picked');
+    await click('Picker options');
+    await click('Attendance');
+    await label('Find a name').fill('horn');
+    await label('Horns').uncheck();
+    await label('Find a name').fill('');
+    await label('Brass').uncheck();
+    await shot('attendance');
+    await click('Done');
+    await click('Pick a name');
+    assert.equal(await picked.innerText(), 'Flutes');
+    await click('Lock layout');
+    await click('Full screen');
+    await button('Celebrate Flutes').tap();
+    const title = p.locator('.celebration h2');
+    await title.waitFor();
+    assert.match(await title.innerText(), /, Flutes!$/);
+    await p.waitForTimeout(670);
+    await shot('named-celebration');
+    await p.keyboard.press('Escape');
+    await click('Exit full screen');
+    await click('Unlock layout');
+    await click('Picker options');
+    await click('Undo pick');
+    assert.equal(await picked.innerText(), 'Who’s next?');
+    await click('Pick a name');
+    await click('Picker options');
+    await click('Sit out');
+    assert(await button('Pick a name').isDisabled());
+    await click('Picker options');
+    await click('Attendance');
+    await click('All present');
+    await click('Done');
+    await click('Pick a name');
+    const first = await picked.innerText();
+    await widget('picker').hover();
+    await click('Edit names');
+    await label('Names').fill('Percussion, Brass, Horns, Flutes');
+    await click('Save list');
+    assert.equal(await picked.innerText(), first);
+    await click('Pick a name');
+    assert.notEqual(await picked.innerText(), first);
+    await shot('picker');
+    for (const { id, viewport } of viewportProfiles) {
+      await p.setViewportSize(viewport);
+      await widget('picker').scrollIntoViewIfNeeded();
+      await shot('picker-' + id);
+      assert(await picked.evaluate(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getClientRects().length === 1;
+      }), 'Short names should fit on one line at ' + id);
+      assert(await widget('picker').locator('.picker-actions').evaluate(
+        node => [node, ...node.children].every(el => el.scrollWidth <= el.clientWidth + 1)
+      ), id);
+    }
+    await p.setViewportSize(size);
+    await click('Picker options');
+    await shot('picker-options');
+    await click('Reset round');
+    assert.equal(await p.locator('.pick-status').innerText(), '4 left');
+    await widget('picker').hover();
+    await click('Edit names');
+    const long = 'A'.repeat(100);
+    await label('Names').fill(long);
+    await click('Save list');
+    await click('Pick a name');
+    await click('Celebrate ' + long);
+    await p.waitForTimeout(720);
+    for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }, size]) {
+      await p.setViewportSize(viewport);
+      const box = await title.boundingBox();
+      assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height);
+    }
+  });
+  await scenario('alarm', async () => {
+    await p.evaluate(() => {
+      window.now = new Date(2026, 8, 8, 10, 23, 0).getTime();
+      Date.now = () => window.now;
+      window.notes = 0;
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        window.notes++;
+        return start.apply(this, args);
+      };
+    });
+    await click('Timer');
+    const timer = widget('timer');
+    await timer.hover();
+    const sound = label('Alarm sound');
+    assert.equal(await sound.inputValue(), 'Silent');
+    await label('Timer mode').selectOption('alarm');
+    await label('Alarm time').fill('09:10');
+    await p.getByText('Tomorrow · Silent').waitFor();
+    await label('Alarm time').fill('10:25');
+    await sound.selectOption('Bells');
+    await p.waitForFunction(() => window.notes === 4);
+    await shot('set');
+    await click('Set alarm');
+    await p.getByText('02:00', { exact: true }).waitFor();
+    await shot('armed');
+    for (let i = 0; i < 8; i++) await timer.locator('.resize').press('ArrowLeft');
+    await shot('compact-alarm');
+    await verifySurface(p, 'compact alarm');
+    await p.evaluate(() => (window.now += 120000));
+    await p.getByText('Alarm!', { exact: true }).waitFor();
+    await shot('done');
+    assert.equal(await p.evaluate(() => window.notes), 8);
+    await click('Set alarm');
+    await click('Cancel alarm');
+    await timer.hover();
+    await sound.selectOption('Silent');
+    await click('Set alarm');
+    await p.evaluate(() => (window.now += 86400000));
+    await p.getByText('Alarm!', { exact: true }).waitFor();
+    assert.equal(await p.evaluate(() => window.notes), 8);
+    await timer.hover();
+    await sound.selectOption('Beep');
+    await click('Set alarm');
+    await click('Timer');
+    await click('Timer');
+    await button('Set alarm').waitFor();
+    await p.setViewportSize({ width: 360, height: 740 });
+    await timer.hover();
+    await shot('phone');
+    await verifySurface(p, 'clock alarm');
+    await click('Set alarm');
+    await p.waitForTimeout(450);
+    await p.addInitScript((now) => { Date.now = () => now; }, await p.evaluate(() => window.now));
+    await p.reload();
+    await ready();
+    await timer.hover();
+    await p.getByText(/Silent after restore/).waitFor();
+    assert.equal(await sound.inputValue(), 'Beep');
+    await click('Cancel alarm');
+    assert.equal(await label('Alarm time').inputValue(), '10:25');
+  });
   await scenario('dock-toggle', async () => {
     const white = widget('whiteboard');
     const toggle = button('Whiteboard');
@@ -399,7 +540,7 @@ try {
       await ready();
       await click('More tools');
       await label('Show Name picker in dock').uncheck();
-      await label('Show Link & QR in dock').uncheck();
+      await label('Show Resources in dock').uncheck();
       await shot('library');
       await pause(800);
       await click('Done');
@@ -1267,11 +1408,12 @@ try {
     'content',
     async () => {
       await create('Independent Practice', 'Independent practice');
-      await click('Add link');
+      await click('Add resource');
+      await click('QR code');
       const url = 'https://example.org/practice?part=' + 'woodwind'.repeat(54);
       await label('HTTPS link').fill(url);
-      await label('Label').fill('Practice • long tones');
-      await click('Create QR code');
+      await label('Title').fill('Practice • long tones');
+      await click('Done');
       const pixels = await widget('qr')
         .locator('canvas')
         .evaluate((c) => ({

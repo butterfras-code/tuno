@@ -1,4 +1,6 @@
 import { validFavorite, type Favorite } from '../shared/classroom/lessons.ts';
+import { actions, destination, maxResources, modes, resource, types, type Resources } from './resource.ts';
+export { destination } from './resource.ts';
 import { CLICK_SOUNDS, type ClickSound } from '../music/click-sounds.ts';
 import {
   METERS,
@@ -26,8 +28,32 @@ export type Stroke = {
   points: number[];
   mark?: (typeof marks)[number];
 };
+export const alarmSounds = ['Chime', 'Bells', 'Beep'] as const;
+export type AlarmSound = (typeof alarmSounds)[number];
+
+// Anchor to a local calendar day, including days that are not 24 hours long.
+export function nextAlarm(time: string, now: number) {
+  const hours = Number(time.slice(0, 2)), minutes = Number(time.slice(3));
+  const target = new Date(now);
+  target.setHours(hours, minutes, 0, 0);
+  if (target.getTime() <= now) {
+    target.setDate(target.getDate() + 1);
+    target.setHours(hours, minutes, 0, 0);
+  }
+  return target;
+}
+
 export type Content =
-  | { kind: 'timer'; duration: number; elapsed: number; since: number; up: boolean; bell: boolean }
+  | {
+      kind: 'timer';
+      duration: number;
+      elapsed: number;
+      since: number;
+      up: boolean;
+      bell: boolean;
+      sound?: AlarmSound;
+      alarm?: string;
+    }
   | {
       kind: 'announcement';
       text: string;
@@ -36,9 +62,9 @@ export type Content =
       align: 'left' | 'center' | 'right';
       size: number;
     }
-  | { kind: 'picker'; names: string[]; used: number[]; avoid: boolean }
+  | { kind: 'picker'; names: string[]; used: number[]; avoid: boolean; out?: number[] }
   | { kind: 'classroom'; pins: Favorite[]; needsSetup?: true }
-  | { kind: 'qr'; label: string; url: string }
+  | Resources
   | {
       kind: 'whiteboard';
       aspect?: number;
@@ -157,12 +183,12 @@ export const tools: { [K in Kind]: Tool<K> } = {
   qr: {
     ratio: 0.94,
     grow: 0.82,
-    name: 'Link & QR',
+    name: 'Resources',
     width: 0.21,
-    height: 0.49,
+    height: 0.56,
     minW: 205,
-    minH: 230,
-    initial: () => ({ kind: 'qr', url: '', label: '' }),
+    minH: 118,
+    initial: () => ({ kind: 'qr', mode: 'Link', heading: '', entries: [] }),
   },
 };
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -184,7 +210,10 @@ export const elapsed = (t: Of<'timer'>, now = Date.now()) => t.elapsed + (t.sinc
 export function nextClass(board: Board) {
   for (const { data: d } of board.items) {
     if (d.kind === 'timer') d.since = d.elapsed = 0;
-    if (d.kind === 'picker') d.used = [];
+    if (d.kind === 'picker') {
+      d.used = [];
+      delete d.out;
+    }
     if (d.kind === 'whiteboard') {
       d.strokes = [];
       delete d.aspect;
@@ -196,23 +225,15 @@ export function portable(board: Board, include: boolean): Board {
   for (const { data: d } of copy.items) {
     if (d.kind === 'picker' && !include) {
       d.names = [];
+      delete d.out;
       d.used = [];
     }
     if (d.kind === 'timer') {
-      d.elapsed = elapsed(d);
+      d.elapsed = d.alarm ? 0 : elapsed(d);
       d.since = 0;
     }
   }
   return copy;
-}
-export function destination(value: string) {
-  if (value.length > 512 || !/^https:\/\/[^/]/i.test(value) || /[\s\\]/.test(value)) return '';
-  try {
-    const url = new URL(value);
-    return url.hostname && !url.username && !url.password && url.href.length <= 512 ? url.href : '';
-  } catch {
-    return '';
-  }
 }
 export const maxBytes = 8 * 1024 * 1024;
 export const maxItems = 24;
@@ -254,6 +275,9 @@ function valid(d: Content) {
     !shape(
       d,
       Object.keys(tools[d.kind].initial()).join(' ') +
+        (d.kind === 'picker' && d.out !== undefined ? ' out' : '') +
+        (d.kind === 'timer' && d.sound !== undefined ? ' sound' : '') +
+        (d.kind === 'timer' && d.alarm !== undefined ? ' alarm' : '') +
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
         (d.kind === 'tuner' && d.buddy !== undefined ? ' buddy' : '') +
         (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : '') +
@@ -277,7 +301,10 @@ function valid(d: Content) {
         integer(d.elapsed, 0, 1e14) &&
         integer(d.since, 0, Date.now() + 86400000) &&
         bool(d.up) &&
-        bool(d.bell)
+        bool(d.bell) &&
+        (d.sound === undefined || alarmSounds.includes(d.sound)) &&
+        (d.alarm === undefined ||
+          (!d.up && d.elapsed === 0 && typeof d.alarm === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(d.alarm)))
       );
     case 'picker':
       return (
@@ -288,12 +315,28 @@ function valid(d: Content) {
         Array.isArray(d.used) &&
         d.used.length <= d.names.length &&
         d.used.every((i) => integer(i, 0, d.names.length - 1)) &&
-        new Set(d.used).size === d.used.length
+        new Set(d.used).size === d.used.length &&
+        (d.out === undefined ||
+          (Array.isArray(d.out) &&
+            d.out.length <= d.names.length &&
+            d.out.every((i) => integer(i, 0, d.names.length - 1) && !d.used.includes(i)) &&
+            new Set(d.out).size === d.out.length))
       );
     case 'classroom':
       return Array.isArray(d.pins) && d.pins.length <= 24 && d.pins.every(validFavorite);
     case 'qr':
-      return str(d.label, 80) && str(d.url, 512) && (!d.url || !!destination(d.url));
+      return (
+        modes.includes(d.mode) &&
+        str(d.heading, 80) &&
+        Array.isArray(d.entries) &&
+        d.entries.length <= maxResources &&
+        d.entries.every((r) =>
+          shape(r, 'title url description type action display showUrl') &&
+          str(r.title, 80) && str(r.description, 160) && str(r.display, 80) &&
+          types.includes(r.type) && actions.includes(r.action) && bool(r.showUrl) &&
+          str(r.url, 512) && !!destination(r.url)
+        )
+      );
     case 'tuner':
       return (
         (d.buddy === undefined || d.buddy === 'off' || buddies.includes(d.buddy)) &&
@@ -381,6 +424,13 @@ export function validate(raw: unknown): Board {
     throw error;
   const seen = new Set();
   for (const item of b.items) {
+    // IndexedDB and JSON imports share this boundary. Only upgrade the exact old shape.
+    const old = item?.data as unknown as { kind: string; label: string; url: string };
+    if (old?.kind === 'qr' && shape(old, 'kind label url')) {
+      if (!str(old.label, 80) || !str(old.url, 512) || (old.url && !destination(old.url))) throw error;
+      item.data = { kind: 'qr', mode: 'QR code', heading: '', entries:
+        old.url ? [resource(old.label, old.url)] : [] };
+    }
     if (
       !shape(item, 'data box' + (item?.auto === true ? ' auto' : '') + (item?.hidden === true ? ' hidden' : '')) ||
       (item.hidden && item.data?.kind === 'timer' && item.data.since !== 0) ||

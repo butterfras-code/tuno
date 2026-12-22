@@ -169,13 +169,19 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
 }
 const messages = ['You did it!', 'Bravo!', 'What a sound!', 'Beautiful playing!', 'That’s teamwork!'];
 let turn = 0;
-export function celebrate() {
+export function celebrate(name?: string) {
   if (document.querySelector('.celebration')) return;
   const id = available[(turn + 1) % available.length]!;
+  const message = messages[turn++ % messages.length]!;
   showCelebration(
     id,
-    messages[turn++ % messages.length]!,
+    name ? message.slice(0, -1) + ', ' + name + '!' : message,
     sym('Dismiss celebration', 'close'),
     sound ? ring : undefined,
   );
+  if (name) {
+    const title = document.querySelector<HTMLElement>('.celebration h2')!;
+    title.classList.add('named-cheer');
+    if (title.textContent.length > 30) title.classList.add('long-cheer');
+  }
 }

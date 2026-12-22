@@ -117,7 +117,8 @@ button:disabled {
   font: 850 15px/1.2 var(--font-heading);
   touch-action: manipulation;
 }
-.symbol svg {
+.symbol svg,
+.picker-actions .ui-control svg {
   width: 22px;
   height: 22px;
   flex: none;
@@ -1812,3 +1813,65 @@ button:disabled {
 [data-kind='classroom'] .ui-control, .lesson-list .ui-control { white-space: normal; overflow-wrap: anywhere; height: auto; min-height: 42px; }
 .lesson-list { display: grid; gap: .75rem; }
 .lesson-list article { display: grid; gap: .55rem; padding-block: .75rem; border-bottom: 1px solid var(--color-line); overflow-wrap: anywhere; }
+
+.alarm-clock {
+  font: 900 min(13cqw, 28cqh)/1.2 var(--font-heading);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border-radius: 12px;
+  border: 0;
+  padding: 4px;
+  max-width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+@container (width < 340px) {
+  [data-kind='timer'] .quick {
+    font-size: 13px;
+    padding-inline: 1px;
+  }
+}
+
+.widget-body > .picker-actions:last-child {
+  width: 100%;
+  padding: 0;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.picker-actions .ui-control {
+  padding-inline: 3px;
+  font-size: clamp(13px, 4.7cqw, 26px);
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.picker-actions svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+@container (width < 340px) {
+  .picker-actions .ui-control svg {
+    display: none;
+  }
+}
+.picker-roster {
+  max-height: 42dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 6px;
+}
+.board-dialog .picker-roster .check {
+  justify-content: flex-start;
+}
+.celebration h2.named-cheer {
+  width: 86vw;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  font-size: min(10vw, 10dvh);
+}
+.celebration h2.long-cheer {
+  width: 78vw;
+  font-size: min(6vw, 5.8dvh);
+  transform: none;
+}
