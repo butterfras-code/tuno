@@ -32,12 +32,11 @@ async function exercise(theme) {
   const state = () => dog.evaluate(node => {
     const attr = selector => node.querySelector(selector).getAttribute('transform');
     const classic = document.documentElement.dataset.theme === 'classic';
-    return {pose:node.dataset.pose,head:attr('[id$="-expectant-head"]'),
-      paw:attr(classic ? '[data-part=left-paw]' : '.near-paw'),
-      jaw:attr(classic ? '[data-part=muzzle]' : '.chin'),
-      gaze:classic ? attr('[data-part=left-gaze]') : null,
-      tongue:classic ? attr('[data-part=tongue]') : null,
-      open:classic ? attr('[data-part=muzzle]') !== 'translate(0 0)' : node.querySelector('.bite').style.display !== 'none',
+    const jaw=node.querySelector(classic?'[id$="-mouth"] > path':'[id$="-oral-cavity"] > path');
+    return {pose:node.dataset.pose,head:attr(classic?'[id$="-head"]':'[id$="-head-motion"]'),
+      paw:attr('[id$="-near-wrist"]'),jaw:jaw.getAttribute('d'),
+      gaze:attr('[id$="-near-pupil"]'),tongue:attr('[id$="-tongue"]'),
+      open:jaw.getBBox().height>(classic?26:24),
       treat:node.querySelector('.treat').style.display === 'none' ? null : attr('.treat')};
   });
   await tick(500);
@@ -91,7 +90,7 @@ async function exercise(theme) {
   const change = async id => {
     await peer.evaluate(value => localStorage.setItem('tuno.theme.v1',value),id);
     await page.locator('html[data-theme='+id+']').waitFor({state:'attached'});
-    assert.equal(await dog.locator('svg').getAttribute('viewBox'),id==='classic'?'489 427 320 320':'505 427 540 540');
+    assert.equal(await dog.locator('svg').getAttribute('viewBox'),id==='classic'?'-5 -10 500 500':'481 427 540 540');
   };
   const bone = () => dog.locator('.treat > g').evaluate(n => {
     const {x,y} = new DOMPoint(0,0).matrixTransform(n.getScreenCTM());
@@ -110,16 +109,17 @@ async function exercise(theme) {
   assert.notEqual((await state()).paw,seated.paw,'preserve partial lift during recovery');
   await tick(500);
   assert.equal((await state()).paw,seated.paw);
+  const smile = await state();
   assert.ok(await dog.evaluate((node,original) => node === original,mounted));
   await nextTreat(); await tick(180);
   await change(other); await tick(180);
   const contact = await state();
   assert.ok(contact.open);
-  const target = id => id === 'classic' ? 'translate(0 0)' : 'translate(0 8)';
-  const mouth = await dog.locator('.notes-gesture').evaluate((gesture,id) => {
-    const {x,y} = new DOMPoint(649,id === 'classic' ? 577 : 585).matrixTransform(gesture.getScreenCTM());
+  const contactOrigin = 'translate(0 0)';
+  const mouth = await dog.locator('[id$="-bite-point"]').evaluate(gesture => {
+    const {x,y} = new DOMPoint().matrixTransform(gesture.getScreenCTM());
     return {x,y};
-  },other);
+  });
   // Hit-test the visible jaw path, independently of the renderer's shared
   // destination. A correct transform on the bone alone can hide a misplaced face.
   async function atMouth() {
@@ -127,7 +127,7 @@ async function exercise(theme) {
       const classic = document.documentElement.dataset.theme === 'classic';
       const uno = node.dataset.buddy === 'Uno';
       const jaw = node.querySelector(uno
-        ? classic ? '[data-part=jaw] > path' : '.bite .inside'
+        ? classic ? '[id$="-mouth"] > path' : '[id$="-oral-cavity"] > path'
         : node.dataset.buddy==='Ollie' ? '[id$="-Muzzle-and-jaw-Mouth"]'
         : classic ? '.buddy-jaw > path' : '.buddy-bite > path');
       const center = new DOMPoint().matrixTransform(node.querySelector('.treat > g').getScreenCTM());
@@ -142,11 +142,17 @@ async function exercise(theme) {
   await tick(91);
   assert.equal((await state()).pose,'happy');
   await tick(500);
-  assert.equal((await state()).open,false);
+  const recovered=await state();
+  assert.equal(recovered.treat,null);
+  // The happy mouth is open. Compare the exact recovered smile after
+  // a full catch to the same pose after a cancelled reward.
+  assert.notEqual(recovered.jaw,contact.jaw);
   await change(theme);
+  const restored=await state();
+  for (const part of ['jaw','tongue','paw','gaze']) assert.equal(restored[part],smile[part],part);
   await nextTreat(); await tick(100);
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.waitForFunction(endpoint => document.querySelector('.practice-companion .treat').getAttribute('transform').startsWith(endpoint),target(theme),{polling:20,timeout:1500});
+  await page.waitForFunction(endpoint => document.querySelector('.practice-companion .treat').getAttribute('transform').startsWith(endpoint),contactOrigin,{polling:20,timeout:1500});
   const still = await state();
   await tick(200); assert.deepEqual(await state(),still);
   await tick(200); assert.equal((await state()).pose,'happy');

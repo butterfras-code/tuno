@@ -11,7 +11,7 @@ import type { Board, Rect } from './model.ts';
 const available: readonly Buddy[] = community ? ['Uno'] : buddies;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let sequence = 0;
-const actor = (id: Buddy) => animatedUno('board-' + sequence++ + '-', false, id);
+const actor = (id: Buddy) => animatedUno('board-' + sequence++ + '-', false, id, 'board');
 let sound = false;
 export function cast(layer: HTMLElement, board: Board, changed: () => void) {
   type Visitor = { place: (region?: Rect) => void; dispose: () => void };
@@ -88,7 +88,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         if (busy || document.hidden || b.hidden || !b.checkVisibility()) return;
         busy = true;
         fade?.cancel();
-        pet.pose('rest', true);
+        if (id !== 'Uno') pet.pose('rest', true);
         pet.pose(tapped ? 'catch' : id === 'Uno' || id === 'Trooper' ? 'wag' : 'beg');
         play = window.setTimeout(() => pet.pose('happy'), tapped ? 1450 : 960);
         rest = window.setTimeout(

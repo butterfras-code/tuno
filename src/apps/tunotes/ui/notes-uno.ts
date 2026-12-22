@@ -13,26 +13,30 @@ let sequence = 0;
 
 const rewardMs = 450;
 
-export function animatedUno(personal = true) {
-  const dog = poseDog('notes-' + sequence++ + '-',personal);
-  const { node, head, tail } = dog;
+export function animatedUno(personal = true, guard = false) {
+  const dog = poseDog('notes-' + sequence++ + '-',personal,undefined,guard ? 'guard' : 'practice');
+  const { node } = dog;
+  const gesture = group('notes-gesture');
   node.classList.add('notes-dog');
   if (personal && !community) {
     node.removeAttribute('aria-hidden');
     node.append(createThemeControl(true));
   }
   const refresh = () => {
+    const {head,tail,svg}=dog;
+    if (!head.contains(gesture)) {
+      gesture.replaceChildren(...head.children);
+      head.append(gesture);
+      const family = svg.getAttribute('data-uno');
+      gesture.style.transformOrigin = family === 'classic' ? '0px 70px' : '';
+      if (!family) tail?.classList.add('uno-tail');
+    }
     const id = personal ? getBuddy() : 'Uno';
     node.querySelector('img')!.src = id !== 'Uno' ? portrait(id) : getTheme()==='classic' ? classicSit : resting;
   };
   const stopBuddy = personal ? subscribeBuddy(refresh) : () => {};
   refresh();
   const unsubscribe = subscribeTheme(refresh);
-  tail?.classList.add('uno-tail');
-  // A CSS pivot on the head itself would also move the tuner's SVG rotation.
-  const gesture = group('notes-gesture');
-  gesture.append(...head.children);
-  head.append(gesture);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let nod: Animation | undefined;
   let recovery: ReturnType<typeof setTimeout> | undefined;
@@ -93,7 +97,7 @@ export function resultPortrait(pose: 'rest' | 'treat' | 'happy') {
     const svg = dog.svg;
     svg.setAttribute('width','540');
     svg.setAttribute('height','540');
-    if (value !== 'happy') svg.querySelector('.grin')!.remove();
+    if (value !== 'happy') svg.querySelector('.grin')?.remove();
     image = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
     dog.dispose();
     portraits.set(key,image);

@@ -47,7 +47,10 @@ async function run(page,url,label) {
   await save('ready');
   await button(page,'Ready').click();await page.clock.runFor(1050);assert.equal(await page.locator('.challenge-cue').textContent(),'2');
   assert.equal(await page.locator('.challenge-dog .uno').getAttribute('data-pose'),'wag');
-  assert.equal(await page.locator('.challenge-dog .uno').evaluate(n=>getComputedStyle(n.querySelector('.uno-tail')).animationName),'uno-wag');
+  const tail=()=>page.locator('.challenge-dog [id$="-tail"]').evaluate(n=>n.outerHTML);
+  const countIn=await tail();
+  await page.clock.runFor(60);
+  assert.notEqual(await tail(),countIn,'tail moves during count-in');
   const dog=await page.locator('.challenge-dog').boundingBox();assert.ok(Math.abs(dog.x+dog.width/2-frame.x-frame.width/2)<1);
   await stableFrame();await save('countdown');
   await page.keyboard.press('a');assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
@@ -168,7 +171,9 @@ async function run(page,url,label) {
   await modes.getByRole('button',{name:'Correct Only',exact:true}).click();
   await page.emulateMedia({reducedMotion:'reduce'});
   await button(page,'Start Challenge').click();await button(page,'Ready').click();
-  assert.equal(await page.locator('.challenge-dog .uno-tail').evaluate(n=>getComputedStyle(n).animationName),'none');
+  const still=await tail();
+  await page.clock.runFor(60);
+  assert.equal(await tail(),still,'no wag under reduced motion');
   await reachDeadline(page, 3100);await button(page,'Finish').click();await button(page,'Change setup').click();
   await page.emulateMedia({reducedMotion:'no-preference'});
   await notesMode(page,'Practice');assert.equal(await button(page,'Start Practice').isVisible(),true);assert.equal(await page.locator('.challenge-settings').isVisible(),false);

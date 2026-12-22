@@ -17,7 +17,7 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
   const scene = el('div','preview-scene');
   const viewport = el('div','preview-staff-viewport');
   const stage = el('div','preview-staff-stage'); viewport.append(stage);
-  const dog = animatedUno(); dog.pose('happy');
+  const dog = animatedUno();
   const toy = el('span','preview-toy'); toy.setAttribute('aria-hidden','true');
   toy.append(el('span','toy-ball'),el('span','toy-streamer one'),el('span','toy-streamer two'),el('span','toy-streamer three'));
   scene.append(viewport,dog.node);
@@ -82,7 +82,7 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
   controls.append(start);
   const caught = () => {
     if (disposed) return;
-    toy.hidden = true; dog.pose('happy'); node.classList.remove('preview-introducing');
+    toy.hidden = true; node.classList.remove('preview-introducing'); dog.pose('happy');
     introducing = false; completed = true; skipHint.hidden = true; again.disabled = false; again.hidden = false; navigation.hidden = total < 2; actions.hidden = false;
     caption.textContent = 'You’ve met your notes — review them, or press Start Practice.';
     status.textContent = 'You’ve met your notes. Start when you’re ready, or replay.';
