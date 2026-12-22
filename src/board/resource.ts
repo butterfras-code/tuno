@@ -62,3 +62,25 @@ export function embedUrl(value: string) {
   }
   return '';
 }
+
+// Local hints only. Recognizing a file extension never grants permission to embed.
+export function suggestResource(value: string): Pick<Resource, 'type' | 'action'> {
+  const href = destination(value);
+  if (!href) return { type: 'Website', action: 'New tab' };
+  const player = embedUrl(href);
+  const path = new URL(href).pathname;
+  const action = player ? 'Embed' : 'New tab';
+  if (player.startsWith('https://www.youtube-nocookie.com/') || /\.(mp4|webm|mov)$/i.test(path))
+    return { type: 'Video', action };
+  if (player.startsWith('https://docs.google.com/presentation/') || /\.pptx?$/i.test(path))
+    return { type: 'Slides', action };
+  if (/\.pdf$/i.test(path)) return { type: 'PDF', action };
+  if (/\.(mp3|wav|m4a|ogg|flac|mid|midi)$/i.test(path)) return { type: 'Music', action };
+  return { type: player || /\.(docx?|xlsx?)$/i.test(path) ? 'Document' : 'Website', action };
+}
+
+export function presentation(entries: Resource[]): Resources['mode'] {
+  if (entries.length > 1) return 'Collection';
+  const action = entries[0]?.action;
+  return action === 'QR code' || action === 'Embed' ? action : 'Link';
+}

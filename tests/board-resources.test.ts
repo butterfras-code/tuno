@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fresh, validate, portable } from '../src/board/model.ts';
 import { duplicate, imported } from '../src/board/library.ts';
-import { resource, embedUrl, type Resources } from '../src/board/resource.ts';
+import { resource, embedUrl, presentation, suggestResource, type Resources } from '../src/board/resource.ts';
 
 const box = { x: 0, y: 0, w: 0.4, h: 0.5 };
 const url = 'https://example.org/score.pdf';
@@ -70,4 +70,33 @@ test('embed allowlist reconstructs only known paths and IDs', () => {
     'https://youtu.be/tooShort',
   ])
     assert.equal(embedUrl(href), '');
+});
+
+test('local presentation hints require recognized player URLs', () => {
+  assert.deepEqual(suggestResource('https://youtu.be/abcdefghijk'), { type: 'Video', action: 'Embed' });
+  assert.deepEqual(suggestResource('https://docs.google.com/presentation/d/demo/edit'), {
+    type: 'Slides',
+    action: 'Embed',
+  });
+  assert.deepEqual(suggestResource('https://youtu.be.example.org/abcdefghijk'), {
+    type: 'Website',
+    action: 'New tab',
+  });
+  assert.deepEqual(suggestResource('https://school.example/Concert.PDF?file=video.mp4'), {
+    type: 'PDF',
+    action: 'New tab',
+  });
+  assert.deepEqual(suggestResource('https://school.example/rehearsal.mp3'), {
+    type: 'Music',
+    action: 'New tab',
+  });
+});
+
+test('collection view follows count and retains the remaining presentation', () => {
+  const item = resource('Concert', url);
+  for (const action of ['New tab', 'QR code', 'Embed', 'Present'] as const) {
+    item.action = action;
+    assert.equal(presentation([item, resource()]), 'Collection');
+    assert.equal(presentation([item]), action === 'New tab' || action === 'Present' ? 'Link' : action);
+  }
 });

@@ -1,3 +1,4 @@
+import { editResources } from './resource-editor.ts';
 import { classroom } from './classroom.ts';
 import { resources } from './resources.ts';
 import { arrange, layout, place } from './geometry.ts';
@@ -465,17 +466,21 @@ export function windows(
     if (big) expand();
     previous = undefined;
     const item = place(board.items, kind, area.offsetWidth, area.clientHeight);
-    board.items.push(item);
-    mount(item);
-    reflow();
-    expose(views.get(item)!.frame);
-    changed();
-    views
-      .get(item)!
-      .frame.querySelector<HTMLElement>(
-        'textarea,.widget-body button.control--transport,.widget-body button.control--primary',
-      )
-      ?.focus({ preventScroll: true });
+    if (item.data.kind === 'qr') editResources(item.data, finish);
+    else finish();
+    function finish() {
+      board.items.push(item);
+      mount(item);
+      reflow();
+      expose(views.get(item)!.frame);
+      changed();
+      views
+        .get(item)!
+        .frame.querySelector<HTMLElement>(
+          'textarea,.widget-body button.control--transport,.widget-body button.control--primary',
+        )
+        ?.focus({ preventScroll: true });
+    }
   }
   function clear() {
     cancelDrag?.();

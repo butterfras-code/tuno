@@ -1,8 +1,10 @@
 # Show & Tail resources
 
-Choose **Resources → Add resource** at `/board/`. Select **More tools → Add Resources** for another independent widget. Use the pencil to edit. Move and resize from the frame. The layout lock leaves resource actions available.
+Choose **Resources**, paste an HTTPS link and select **Done**. Recognized YouTube and Google share links default to **Embed**. Other links open in a new tab. Choose **Link** or **QR code** to override the suggestion. The title defaults to the domain. **Options** contains the description, icon and optional URL or short caption. Suggestions use the address locally. An embed waits for **Load embed**.
 
-Link, QR code and Embed use the first entry. Collection keeps up to 24 entries, including when you change views. Move a different entry to the top to feature it. Expand an entry in the editor to change its preferred action. Use the arrows to reorder, then save. The diagonal arrow opens the original link, the corners present it, and the QR icon shows a temporary code. Close the dialog or press Escape to return. Enlarge a small widget before projecting a dense code or operating a player.
+Paste multiple links separated by spaces or newlines, or choose **Add another**. Two or more entries make a collection automatically, up to 24 links. Select an entry to edit, move, duplicate or remove it. Returning to one entry restores its presentation. Existing boards keep their saved view until edited. Saving a multi-entry widget shows all its entries.
+
+Each row opens with the chosen action. Use its three dots to open the original, present, show a temporary QR code or edit. Close the dialog or press Escape to return. Use **More tools → Add Resources** for another independent widget. The layout lock leaves resource actions available. Enlarge a small widget before projecting a dense code or operating a player.
 
 ## Provider compatibility
 
@@ -39,7 +41,7 @@ npm run check
 node scripts/board-resources-browser-check.mjs
 node scripts/board-browser-check.mjs
 node scripts/board-spatial-browser-check.mjs
-node scripts/board-day-browser-check.mjs content templates
+node scripts/board-day-browser-check.mjs alarm content templates dock-toggle
 npm run build:community
 node scripts/board-resources-browser-check.mjs
 ```

@@ -1330,11 +1330,11 @@ try {
     async () => {
       await create('Independent Practice', 'Independent practice');
       await click('Add resource');
-      await label('Presentation').selectOption('QR code');
+      await click('QR code');
       const url = 'https://example.org/practice?part=' + 'woodwind'.repeat(54);
       await label('HTTPS link').fill(url);
       await label('Title').fill('Practice • long tones');
-      await click('Save resources');
+      await click('Done');
       const pixels = await widget('qr')
         .locator('canvas')
         .evaluate((c) => ({

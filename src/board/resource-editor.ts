@@ -1,168 +1,184 @@
 import { select } from '../shared/ui/components.ts';
 import {
-  actions,
   destination,
   embedUrl,
   maxResources,
-  modes,
+  presentation,
   resource,
+  suggestResource,
   types,
+  type Resource,
   type Resources,
 } from './resource.ts';
 import { actionButton, btn, dialog, el, input, labeled, row, sym, toggle } from './ui.ts';
 
-function choice<T extends string>(options: readonly T[], current: T, update: (value: T) => void) {
-  const field = select(
-    options.map((value) => ({ value, label: value })),
-    (value) => update(value as T),
-  );
-  field.value = current;
-  return field;
-}
-
-export function editResources(data: Resources, save: () => void) {
-  const draft = structuredClone(data);
-  const entries = draft.entries;
+export function editResources(data: Resources, save: () => void, index = 0) {
+  const entries = structuredClone(data.entries);
   if (!entries.length) entries.push(resource());
-  const mode = choice(modes, draft.mode, (value) => {
-    draft.mode = value;
-    refresh();
-  });
-  const heading = input('Collection title', draft.heading, 80);
+  const first = entries[0]!;
+  // Older single views stored presentation separately from the collection action.
+  if (data.mode !== 'Collection') first.action = data.mode === 'Link' ? 'New tab' : data.mode;
+  const chosen = new Set(entries.filter((r) => r.url));
+  const customIcon = new Set(entries.filter((r) => r.url && r.type !== suggestResource(r.url).type));
+  const heading = input('Collection title', data.heading, 80);
   const headingField = labeled('Collection title', heading);
   const list = el('div', 'resource-fields');
-  const panel = dialog('Resources', labeled('Presentation', mode), headingField, list);
+  const panel = dialog('Resources', headingField, list);
   panel.classList.add('resource-editor');
-  const note = el('small', '', 'Single views use the first resource. Switch to Collection to see the rest.');
-  const add = btn('Add resource', () => {
+  function valid() {
+    const invalid = entries.findIndex((r) => !destination(r.url));
+    if (invalid < 0) return true;
+    if (invalid !== index) refresh(invalid);
+    list.querySelector('input')?.reportValidity();
+    return false;
+  }
+  const add = btn('Add another', () => {
+    if (!valid()) return;
     entries.push(resource());
     refresh(entries.length - 1);
   });
-  const submit = actionButton('primary', 'Save resources', () => {
-    if (draft.mode !== 'Collection' && entries.slice(1).some((r) => !destination(r.url))) {
-      mode.value = draft.mode = 'Collection';
-      refresh();
-    }
-    for (const field of list.querySelectorAll('input[type=url]')) {
-      const url = field as HTMLInputElement;
-      if (!url.validity.valid) {
-        const details = url.closest('details');
-        if (details) details.open = true;
-        url.reportValidity();
-        return;
-      }
-    }
-    draft.heading = heading.value.trim();
-    for (const r of entries) r.url = destination(r.url.trim());
-    Object.assign(data, draft);
+  const submit = actionButton('primary', 'Done', () => {
+    if (!valid()) return;
+    for (const r of entries) r.url = destination(r.url);
+    Object.assign(data, { entries, heading: heading.value.trim(), mode: presentation(entries) });
     panel.close();
     save();
   });
-  submit.classList.add('resource-save');
-  panel.append(
-    note,
-    add,
-    el('small', '', 'Use share links without passwords or access tokens. Exports include the full address.'),
-    submit,
-  );
-  function refresh(focus?: number) {
-    const many = draft.mode === 'Collection';
-    headingField.hidden = add.hidden = !many;
-    note.hidden = many || entries.length < 2;
+  const footer = row(add, submit);
+  footer.classList.add('resource-save');
+  panel.append(footer);
+
+  function refresh(active: number) {
+    index = active;
+    const many = entries.length > 1;
+    headingField.hidden = !many;
     add.disabled = entries.length >= maxResources;
     list.replaceChildren();
-    entries.forEach((r, i) => {
-      if (!many && i > 0) return;
-      const card = el('div', 'resource-fields');
-      const title = input('Title', r.title, 80),
-        url = input('HTTPS link', r.url, 512),
-        description = input('Description', r.description, 160),
-        display = input('Short text', r.display, 80);
-      url.type = 'url';
-      url.placeholder = 'https://…';
-      const summary = el('summary');
-      function updateTitle() {
-        r.title = title.value;
-        summary.textContent = i + 1 + '. ' + (r.title || 'Untitled resource');
-      }
-      title.oninput = updateTitle;
-      updateTitle();
-      description.oninput = () => (r.description = description.value);
-      display.oninput = () => (r.display = display.value);
-      const hint = el('small');
-      function check() {
-        r.url = url.value.trim();
+    const r = entries[index]!;
+    if (!many && r.action === 'Present') r.action = 'New tab';
+    const url = input('HTTPS link', r.url, 512);
+    url.type = 'url';
+    url.placeholder = 'Paste one or more links';
+    const title = input('Title', r.title, 80);
+    title.oninput = () => (r.title = title.value);
+    const card = el('div', 'resource-fields');
+    const options = el('details');
+    const description = input('Description', r.description, 160);
+    description.oninput = () => (r.description = description.value);
+    const display = input('Short text', r.display, 80);
+    display.oninput = () => (r.display = display.value);
+    const short = labeled('Short text', display);
+    short.hidden = !r.showUrl;
+    const icon = select(
+      types.map((value) => ({ value, label: value })),
+      (value) => {
+        customIcon.add(r);
+        r.type = value as Resource['type'];
+      },
+    );
+    const choices = row();
+    choices.classList.add('resource-choices');
+    choices.role = 'group';
+    choices.ariaLabel = 'Presentation';
+    function choice(label: string, action: Resource['action']) {
+      const control = btn(label, () => {
+        chosen.add(r);
+        r.action = action;
+        sync();
+      });
+      control.value = action;
+      choices.append(control);
+      return control;
+    }
+    choice('Link', 'New tab');
+    choice('QR code', 'QR code');
+    const embed = choice('Embed', 'Embed');
+    if (many) choice('Present', 'Present');
+    function sync() {
+      url.setCustomValidity(
+        destination(r.url) ? '' : 'Enter an HTTPS address without a username or password.',
+      );
+      title.placeholder = destination(r.url) ? new URL(r.url).hostname : 'Optional';
+      icon.value = r.type;
+      embed.disabled = !embedUrl(r.url);
+      embed.title = embed.disabled
+        ? 'Use a YouTube, Google Slides, Docs, Sheets or Drive share link'
+        : 'Show a player on request';
+      for (const control of choices.querySelectorAll('button'))
+        control.ariaPressed = String(r.action === control.value);
+    }
+    url.oninput = () => {
+      r.url = url.value.trim();
+      const suggestion = suggestResource(r.url);
+      if (!customIcon.has(r)) r.type = suggestion.type;
+      if (r.action === 'Embed' && !embedUrl(r.url)) chosen.delete(r);
+      if (!chosen.has(r)) r.action = suggestion.action;
+      sync();
+    };
+    url.onpaste = (event) => {
+      const text = event.clipboardData?.getData('text/plain').trim();
+      if (!text) return;
+      const links = text.split(/\s+/);
+      if (links.length === 1 && text.length <= 512) return;
+      event.preventDefault();
+      if (links.some((v) => !destination(v)) || entries.length + links.length - 1 > maxResources) {
         url.setCustomValidity(
-          destination(r.url) ? '' : 'Enter an HTTPS address without a username or password.',
+          'Paste valid HTTPS links of up to 512 characters each. A widget holds 24 links.',
         );
-        hint.textContent =
-          (many ? r.action === 'Embed' : draft.mode === 'Embed') && !embedUrl(r.url)
-            ? 'Use a YouTube, Google Slides, Docs, Sheets or Drive share link. Other sites open in a new tab.'
-            : '';
+        url.reportValidity();
+        return;
       }
-      url.oninput = check;
-      check();
-      if (many) {
-        const move = (to: number) => {
-          entries.splice(i, 1);
-          entries.splice(to, 0, r);
-          refresh(to);
-        };
-        const up = sym('Move up', 'up', () => move(i - 1)),
-          down = sym('Move down', 'down', () => move(i + 1));
-        up.disabled = !i;
-        down.disabled = i === entries.length - 1;
-        const copy = btn('Duplicate', () => {
-          entries.splice(i + 1, 0, { ...r });
-          refresh(i + 1);
-        });
-        copy.disabled = add.disabled;
-        const remove = btn('Remove', () => {
-          entries.splice(i, 1);
-          refresh(Math.min(i, entries.length - 1));
-        });
-        const tools = row(up, down, copy, remove);
-        tools.classList.add('resource-tools');
-        const group = el('div', 'resource-group');
-        const details = el('details');
-        details.open = i === focus || entries.length === 1 || !r.url;
-        details.append(summary, card);
-        group.append(details, tools);
-        list.append(group);
+      url.value = links[0]!;
+      url.dispatchEvent(new Event('input'));
+      entries.splice(
+        index + 1,
+        0,
+        ...links.slice(1).map((v) => ({ ...resource('', v), ...suggestResource(v) })),
+      );
+      refresh(index);
+    };
+    sync();
+    options.append(
+      el('summary', '', 'Options'),
+      labeled('Description', description),
+      labeled('Icon', icon),
+      toggle('Show URL or short text', r.showUrl, (v) => {
+        r.showUrl = v;
+        short.hidden = !v;
+      }),
+      short,
+      el('small', '', 'Exports include the full link. Use share links without passwords or access tokens.'),
+    );
+    card.append(labeled('HTTPS link', url), choices, labeled('Title', title), options);
+    if (many) {
+      function move(to: number) {
+        entries.splice(index, 1);
+        entries.splice(to, 0, r);
+        refresh(to);
       }
-      card.append(
-        labeled('Title', title),
-        labeled('HTTPS link', url),
-        hint,
-        labeled('Description', description),
-        labeled(
-          'Type',
-          choice(types, r.type, (v) => (r.type = v)),
-        ),
-      );
-      if (many)
-        card.append(
-          labeled(
-            'Open with',
-            choice(actions, r.action, (v) => {
-              r.action = v;
-              check();
-            }),
-          ),
-        );
-      const short = labeled('Short text', display);
-      short.hidden = !r.showUrl;
-      card.append(
-        toggle('Show URL or short text', r.showUrl, (v) => {
-          r.showUrl = v;
-          short.hidden = !v;
-        }),
-        short,
-      );
-      if (!many && i === 0) list.append(card);
-      if (i === focus) title.focus();
+      const up = sym('Move up', 'up', () => move(index - 1));
+      const down = sym('Move down', 'down', () => move(index + 1));
+      up.disabled = !index;
+      down.disabled = index === entries.length - 1;
+      const copy = btn('Duplicate', () => {
+        entries.splice(index + 1, 0, { ...r });
+        refresh(index + 1);
+      });
+      copy.disabled = add.disabled;
+      const remove = btn('Remove', () => {
+        entries.splice(index, 1);
+        refresh(Math.min(index, entries.length - 1));
+      });
+      card.append(row(up, down, copy, remove));
+    }
+    entries.forEach((entry, i) => {
+      const label =
+        entry.title.trim() || (destination(entry.url) ? new URL(entry.url).hostname : 'New resource');
+      list.append(i === index ? card : btn(i + 1 + '. ' + label, () => refresh(i)));
     });
+    url.focus();
+    if (!index) panel.scrollTop = 0;
+    url.select();
   }
-  refresh();
-  mode.focus();
+  refresh(index);
 }

@@ -81,17 +81,21 @@ export function resources(data: Resources, view: View) {
     });
     render(host, r, mode);
   }
-  function edit() {
+  function edit(index = 0) {
     stop();
-    editResources(data, () => {
-      show();
-      changed();
-    });
+    editResources(
+      data,
+      () => {
+        show();
+        changed();
+      },
+      index,
+    );
   }
   function show() {
     body.replaceChildren();
     if (!data.entries.length) {
-      body.append(actionButton('primary', 'Add resource', edit));
+      body.append(actionButton('primary', 'Add resource', () => edit()));
       return;
     }
     if (data.mode !== 'Collection') {
@@ -113,16 +117,23 @@ export function resources(data: Resources, view: View) {
       open.prepend(el('span', 'resource-mark', glyph[r.type]));
       if (r.description) open.append(el('small', '', r.description));
       if (caption(r)) open.append(el('small', '', caption(r)));
-      const enlarge = sym('Present ' + name(r), 'expand', () =>
-        present(r, r.action === 'Embed' ? 'Embed' : 'Link'),
-      );
-      const qr = sym('QR code for ' + name(r), 'qr', () => present(r, 'QR code'));
-      item.append(open, enlarge, qr);
-      if (r.action !== 'New tab') {
-        const direct = link(r, '↗');
-        direct.ariaLabel = 'Open ' + name(r) + ' in a new tab';
-        item.append(direct);
-      }
+      const more = sym('More for ' + name(r), 'more', () => {
+        const direct = link(r, 'Open in new tab ↗');
+        const menu = dialog(name(r), direct);
+        modal = menu;
+        const option = (label: string, run: () => void) =>
+          btn(label, () => {
+            menu.close();
+            run();
+          });
+        menu.append(
+          option('Present', () => present(r, embedUrl(r.url) ? 'Embed' : 'Link')),
+          option('QR code', () => present(r, 'QR code')),
+          option('Edit resource', () => edit(data.entries.indexOf(r))),
+        );
+      });
+      more.title = more.ariaLabel!;
+      item.append(open, more);
       list.append(item);
     }
     body.append(list);
@@ -144,7 +155,7 @@ export function resources(data: Resources, view: View) {
     window.removeEventListener('online', offline);
     window.removeEventListener('offline', offline);
   });
-  controls.append(sym('Edit resources', 'whiteboard', edit));
+  controls.append(sym('Edit resources', 'whiteboard', () => edit()));
   show();
   body.classList.toggle('resource-offline', !navigator.onLine);
 }
