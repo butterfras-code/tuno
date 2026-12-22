@@ -73,6 +73,7 @@ export function validFavorite(f: Favorite) {
 export function summary(l: Lesson) {
   const { activity, settings, collective, policy } = checked(l);
   let description = adapterFor(activity).describe(settings);
+  if (activity === 'hot-dog' && collective) description = names.relay + ' · Team Survival';
   if (classActivities[activity].kind === 'notes') {
     const range = (settings as NotesActivity).ranges[0]!;
     description =

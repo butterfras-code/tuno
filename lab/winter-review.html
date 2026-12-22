@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+  />
+  <title>Play again tomorrow? • tUno Classroom Lab</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1180px;
+      padding: 24px 3%;
+      background: #f2f6f5;
+      color: #123946;
+      font: 15px/1.5 system-ui;
+    }
+    h1 {
+      font-size: clamp(26px, 4vw, 42px);
+      letter-spacing: -0.035em;
+      margin: 4px 0;
+    }
+    h2 {
+      font-size: 21px;
+      margin: 0 0 10px;
+    }
+    p {
+      margin: 8px 0;
+      color: #445f65;
+    }
+    small {
+      font-weight: 750;
+      letter-spacing: 0.08em;
+      color: #056c60;
+    }
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      font-weight: 650;
+      background: white;
+      border: 1px solid #afc4c2;
+      border-radius: 9px;
+      padding: 7px 10px;
+      cursor: pointer;
+    }
+    button[aria-pressed='true'] {
+      background: #08695c;
+      color: white;
+    }
+    nav,
+    .line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin: 18px 0;
+    }
+    article {
+      margin: 14px 0;
+      padding: 20px;
+      background: white;
+      border: 1px solid #d7e4e1;
+      border-radius: 15px;
+      overflow: auto;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-variant-numeric: tabular-nums;
+    }
+    td,
+    th {
+      padding: 9px;
+      text-align: right;
+      border-bottom: 1px solid #e4eded;
+      white-space: nowrap;
+    }
+    th {
+      font-size: 13px;
+      background: #edf6f3;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    tr:hover {
+      background: #f2f7ef;
+    }
+    input {
+      width: 100%;
+      accent-color: #007668;
+    }
+    svg {
+      width: 100%;
+      display: block;
+      min-width: 570px;
+    }
+    b {
+      color: #05695f;
+    }
+    .tag {
+      display: inline-block;
+      border-left: 6px solid;
+      padding-left: 6px;
+      margin-right: 14px;
+      font-size: 14px;
+    }
+    #log {
+      max-height: 410px;
+      overflow: auto;
+    }
+    #log th {
+      position: sticky;
+      top: 0;
+    }
+    select {
+      max-width: 100%;
+    }
+    .chips {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    }
+    .chips div {
+      background: #143b46;
+      border-radius: 12px;
+      color: white;
+      padding: 14px;
+    }
+    .chips strong {
+      font-size: 26px;
+      display: block;
+      color: #ffdb89;
+    }
+    .bar {
+      background: linear-gradient(to right, #d6efe7 var(--x), transparent var(--x));
+      padding: 4px;
+    }
+    .muted {
+      font-size: 13px;
+      color: #496567;
+    }
+  </style>
+  <small>tUno / CLASSROOM LAB • WINTER REVIEW</small>
+  <h1>Would you play again tomorrow?</h1>
+  <p>
+    Follow one musician through three endings. These are opportunities to contribute in a simulation. Only
+    players can tell us how it felt.
+  </p>
+  <nav id="tabs"></nav>
+  <div class="line" id="picker">
+    <label
+      >Class seed
+      <select id="seed"></select></label
+    ><label
+      >Format
+      <select id="format"></select
+    ></label>
+  </div>
+  <main></main>
+  <script>
+    const data = WINTER_PAYLOAD;
+    const $ = (id) => document.getElementById(id),
+      main = document.querySelector('main'),
+      names = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels'],
+      colors = ['#027b67', '#b45807', '#2156bd', '#b73375', '#7540a7', '#817000'],
+      bands = ['Struggling', 'Developing', 'Proficient', 'Strong', 'Underchallenged'],
+      keys = ['Relay', 'Survival', 'Hybrid'];
+    const labels = ['Holdout', 'One classroom', 'One student', 'Who lost?', 'Play again', 'Rule changes'];
+    let tab = 0,
+      student = 0,
+      step = 0,
+      metric = 0,
+      cohort = 'all';
+    const opt = (x, v = x) => '<option value="' + v + '">' + x + '</option>',
+      fmt = (x, n = 1) => (x == null ? '—' : x.toFixed(n)),
+      pct = (x) => (x == null ? '—' : fmt(x) + '%'),
+      time = (x) =>
+        x == null ? '—' : Math.floor(x / 60000) + ':' + String(Math.floor(x / 1000) % 60).padStart(2, '0');
+    const bar = (x) => '<div class="bar" style="--x:' + x + '%">' + pct(x) + '</div>';
+    const table = (heads, rows) =>
+      '<table><thead><tr>' +
+      heads
+        .split('|')
+        .map((x) => '<th>' + x + '</th>')
+        .join('') +
+      '</tr></thead><tbody>' +
+      rows.map((r) => '<tr>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>').join('') +
+      '</tbody></table>';
+    const block = (title, body) => '<article><h2>' + title + '</h2>' + body + '</article>',
+      cards = (xs) =>
+        '<div class="chips">' +
+        xs.map(([v, k]) => '<div><strong>' + v + '</strong>' + k + '</div>').join('') +
+        '</div>';
+    const tname = (i) => '<span class="tag" style="border-color:' + colors[i] + '">' + names[i] + '</span>';
+    const game = () => data.examples[$('format').value][+$('seed').value];
+    const hold = (k) => data.summary[k + '-holdout'];
+    $('seed').innerHTML = data.examples.Relay.map((r, i) => opt(r.seed, i)).join('');
+    $('format').innerHTML = keys.map((k) => opt(k)).join('');
+    $('tabs').innerHTML = labels
+      .map((v, i) => '<button onclick="tab=' + i + ';render()">' + v + '</button>')
+      .join('');
+    function overview() {
+      main.innerHTML =
+        block(
+          '50 seats · 500 held-out bands per finalist',
+          table(
+            'Format|Median wait|Success by 3 min|Median end|Notes/min|Flags|Shared wins',
+            keys.map((k) => {
+              const s = hold(k);
+              return [
+                k,
+                fmt(s.wait[1]) + ' s',
+                pct(100 * s.success3),
+                time(s.duration[1] * 1000),
+                fmt(s.attemptRate),
+                fmt(s.triggers),
+                pct(s.tied),
+              ];
+            }),
+          ) +
+            '<p>Completed waits and all musical attempts through five minutes or finish. Flags count modeled missed cues and new crossings of 10% away. They are teaching workload proxies.</p>',
+        ) +
+        block(
+          'Struggling readers on teams that lost',
+          table(
+            'Format|Seats|3+ correct|Last-minute turn|Last-minute success|Mean longest gap',
+            keys.map((k) => {
+              const g = hold(k).weak.lost;
+              return [k, g.n, bar(g.atLeast3), bar(g.finalTurn), bar(g.finalSuccess), time(g.gap)];
+            }),
+          ) +
+            '<p>Last minute means the final 60 seconds of each actual game. Gap includes initial and trailing time. Each co-winning team counts as a winner.</p>',
+        ) +
+        block(
+          'How open was the ending?',
+          table(
+            'Format|Winners trailing halfway|Trailing with 1 min left|Late lead change¹|Median margin|8-seat win|9-seat win',
+            keys.map((k) => {
+              const s = hold(k);
+              return [
+                k,
+                pct(s.behindHalf),
+                pct(s.behindMinute),
+                pct(s.lateChange),
+                fmt(s.margin[1]),
+                pct(s.size[8]),
+                pct(s.size[9]),
+              ];
+            }),
+          ) +
+            '<p>¹ Games with a change of outright leader during the last minute. Each winner contributes once to trailing shares. Margins are points in Relay and surviving players with resource tiebreaks otherwise.</p>',
+        ) +
+        block(
+          'Reference · first 100 bands per format',
+          table(
+            'Format|9 seats|15 seats|24 seats|35 seats|50 seats|64 seats',
+            ['Original', ...keys].map((k) => [
+              k,
+              ...[9, 15, 24, 35, 50, 64].map((n) => {
+                const s = data.summary[k + '-main' + n];
+                return (s.wait ? fmt(s.wait[1]) + ' s' : '—') + ' / ' + pct(s.success3 * 100);
+              }),
+            ]),
+          ) +
+            '<p>Median completed wait / at least one competitive success by minute three. Use One classroom to follow the same seed across the three finalists.</p>',
+        );
+    }
+    function classroom() {
+      const g = game(),
+        rows = g.d.rows;
+      step = Math.min(step, rows.length - 1);
+      const series = rows.map((f) =>
+        names.map((_, i) =>
+          metric
+            ? g.turns.filter(
+                (t) => t[3] <= f.at && g.students[t[1]].team === i && (metric === 2 || t[5] === 1),
+              ).length
+            : f.values[i],
+        ),
+      );
+      const max = Math.max(1, ...series.flat()),
+        x = (t) => 42 + (900 * t) / g.until,
+        y = (v) => 208 - (v * 192) / max;
+      const line = (a, b, c, d, color) =>
+        '<line x1="' + a + '" x2="' + c + '" y1="' + b + '" y2="' + d + '" stroke="' + color + '"/>';
+      let svg = '<svg viewBox="0 0 960 242" role="img" aria-label="Six teams across elapsed time">';
+      for (let i = 0; i <= 4; i++)
+        svg +=
+          line(42, y((max * i) / 4), 942, y((max * i) / 4), '#d7e4e1') +
+          '<text x="2" y="' +
+          (y((max * i) / 4) + 4) +
+          '">' +
+          Math.round((max * i) / 4) +
+          '</text>';
+      for (let i = 0; i <= g.until; i += 60000)
+        svg += '<text x="' + (x(i) - 16) + '" y="233">' + time(i) + '</text>';
+      names.forEach(
+        (_, j) =>
+          (svg +=
+            '<polyline fill="none" stroke-width="2.7" stroke="' +
+            colors[j] +
+            '" points="' +
+            rows.map((r, i) => x(r.at) + ',' + y(series[i][j])).join(' ') +
+            '"/>'),
+      );
+      for (const t of g.d.changes) svg += '<circle cx="' + x(t) + '" cy="8" r="3.2" fill="#ab6605"/>';
+      main.innerHTML =
+        cards([
+          [g.winners.map((i) => names[i]).join(' + '), 'Winner at ' + time(g.until)],
+          [g.d.changes.length, 'Outright changes'],
+          [time(g.d.finalLead), 'Final solo lead began'],
+          [time(g.d.certainty), 'Sole possible winner'],
+        ]) +
+        block(
+          'Scrub through the handoffs',
+          '<select id="metric">' +
+            ['Standing', 'Cumulative correct', 'Cumulative opportunities']
+              .map((v, i) => opt(v, i))
+              .join('') +
+            '</select> ' +
+            names.map((_, i) => tname(i)).join('') +
+            svg +
+            '<path id="mark" stroke="#122f38" stroke-dasharray="4 2"/></svg><input aria-label="Window" type="range" id="window" min="0" max="' +
+            (rows.length - 1) +
+            '" value="' +
+            step +
+            '"><div id="now"></div><p>Gold dots mark solo lead changes. Hybrid moves from Build points to remaining players plus resource tiebreaks. The drop at that transition is a change of units. In survival play, alive counts teams with players. In Relay it counts teams that can still tie or win given remaining windows.</p>',
+        ) +
+        block(
+          'Lead history',
+          'Changes · ' +
+            (g.d.changes.map(time).join(' / ') || 'None') +
+            '<p>Ties entered · ' +
+            (g.d.ties.map(time).join(' / ') || 'None') +
+            '</p>',
+        );
+      $('metric').value = metric;
+      $('metric').onchange = (e) => {
+        metric = +e.target.value;
+        classroom();
+      };
+      function show() {
+        const f = rows[step];
+        $('mark').setAttribute('d', 'M' + x(f.at) + ' 10v200');
+        $('now').innerHTML =
+          '<b>' +
+          time(f.at) +
+          ' · ' +
+          f.stage +
+          ' · ' +
+          f.bpm +
+          ' BPM · ' +
+          f.alive +
+          ' alive · Leading ' +
+          f.top.map((i) => names[i]).join(' + ') +
+          '</b>' +
+          table(
+            'Team|Standing|Turns|Correct|Qualified|Admitted|Back|Total solo lead',
+            names.map((_, i) => {
+              const q = g.students.filter((s) => s.team === i).flatMap((s) => s.cycles),
+                t = g.turns.filter((t) => t[3] <= f.at && g.students[t[1]].team === i);
+              return [
+                tname(i),
+                fmt(f.values[i], 2),
+                t.length,
+                t.filter((x) => x[5] === 1).length,
+                ...['qualified', 'returned', 'opened'].map((k) => q.filter((c) => c[k] <= f.at).length),
+                time(g.d.teams[i].leadMs),
+              ];
+            }),
+          );
+      }
+      $('window').oninput = (e) => {
+        step = +e.target.value;
+        show();
+      };
+      show();
+    }
+    function person() {
+      const g = game(),
+        s = g.students[student],
+        r = g.d.rows,
+        examples = [
+          ['Struggling · win', (a) => !a.group && a.win],
+          ['Struggling · loss', (a) => !a.group && !a.win],
+          ['Strong · loss', (a) => a.group === 3 && !a.win],
+          ['Early exit', (a) => a.out != null && a.out < 180000],
+          ['Comeback', (a) => a.win && g.d.teams[a.team].behindHalf],
+          ['No success', (a) => !a.correct],
+          ['Returned', (a) => a.cycles.some((c) => c.opened)],
+        ];
+      const events = s.events.map((e) => [...e]);
+      for (const t of g.turns.filter((t) => t[1] === student)) events.push([t[3], 'Waiting begins']);
+      for (const f of r.slice(1))
+        if (g.d.changes.includes(f.at)) events.push([f.at, 'New leader · ' + names[f.top[0]]]);
+      events.push([g.until, s.win ? 'Won or shared' : 'Lost']);
+      main.innerHTML =
+        block(
+          'Follow the same chair',
+          '<select id="seat">' +
+            g.students.map((a) => opt(a.name + ' · ' + bands[a.group], a.index)).join('') +
+            '</select><div class="line">' +
+            examples
+              .map(([label, test]) => {
+                const a = g.students.find(test);
+                return (
+                  '<button ' +
+                  (a ? 'onclick="student=' + a.index + ';person()"' : 'disabled') +
+                  '>' +
+                  label +
+                  (a ? '' : ' · absent') +
+                  '</button>'
+                );
+              })
+              .join('') +
+            '</div>' +
+            table(
+              'Format|Team|Result|Turns|Right|First|Last|Longest gap|Miss streak',
+              keys.map((k) => {
+                const a = data.examples[k][+$('seed').value].students[student];
+                return [
+                  k,
+                  tname(a.team),
+                  a.win ? 'Won' : 'Lost',
+                  a.turns,
+                  a.correct,
+                  time(a.first),
+                  time(a.last),
+                  time(a.gap),
+                  a.streak,
+                ];
+              }),
+            ),
+        ) +
+        block(
+          s.name + ' · ' + names[s.team] + ' · ' + (s.win ? 'Winner' : 'Nonwinner'),
+          '<p>Private and recovery inputs are synthetic. Waiting intervals may contain practice. Choose a different seed if an example is absent.</p><div id="log">' +
+            table(
+              'Time|Activity|Stage|Team standing|Leader',
+              events
+                .sort((a, b) => a[0] - b[0])
+                .map(([at, label]) => {
+                  const f = r.findLast((f) => Math.round(f.at) <= Math.round(at)) || r[0];
+                  return [
+                    time(at),
+                    label,
+                    f.stage,
+                    fmt(f.values[s.team], 2),
+                    f.top.map((i) => names[i]).join(' + '),
+                  ];
+                }),
+            ) +
+            '</div>',
+        );
+      $('seat').value = student;
+      $('seat').onchange = (e) => {
+        student = +e.target.value;
+        person();
+      };
+    }
+    function losers() {
+      const groups = {
+        all: 'All students',
+        weak: 'Struggling',
+        developing: 'Developing',
+        lowPatience: 'Low patience',
+        earlyExit: 'Out before 3 min',
+        returner: 'Played again',
+        stranded: 'An unfulfilled qualification',
+      };
+      main.innerHTML =
+        '<label>500 holdout classes · <select id="segment">' +
+        Object.entries(groups)
+          .map(([k, v]) => opt(v, k))
+          .join('') +
+        '</select></label>';
+      const pool = keys.flatMap((k) => ['lost', 'won'].map((v) => [k + ' · ' + v, hold(k)[cohort][v]]));
+      main.innerHTML +=
+        block(
+          'Did their contributions matter to the result?',
+          table(
+            'Group|N|3+ right|Helped lead|Success in later half|Qualified|Played again',
+            pool.map(([k, g]) => [
+              k,
+              g.n,
+              g.three + ' · ' + pct(g.atLeast3),
+              g.counts.helped + ' · ' + pct(g.helped),
+              g.counts.late + ' · ' + pct(g.late),
+              g.qualified,
+              g.returned,
+            ]),
+          ) +
+            '<p>Helped means a correct turn when the team joined the lead or broke a tie in its favor. It does not prove the answer caused that change. Recovery counts unique students.</p>',
+        ) +
+        block(
+          'Mean experience per seat',
+          table(
+            'Group|Turns|Right|First|Last|Gap|Miss streak|Out at|Time out|Final turn|Final right',
+            pool.map(([k, g]) => [
+              k,
+              fmt(g.turns),
+              fmt(g.correct),
+              time(g.first),
+              time(g.last),
+              time(g.gap),
+              fmt(g.streak),
+              time(g.out),
+              time(g.spectator),
+              pct(g.finalTurn),
+              pct(g.finalSuccess),
+            ]),
+          ) +
+            '<p>First, last and out times condition on reaching the event. Time out includes optional Sidelines practice. Missing groups show dashes.</p>',
+        );
+      $('segment').value = cohort;
+      $('segment').onchange = (e) => {
+        cohort = e.target.value;
+        losers();
+      };
+    }
+    function repeated() {
+      const rows = Object.entries(data.repeated);
+      main.innerHTML =
+        block(
+          'Ten rounds · 50 stable bands per condition',
+          table(
+            'Format and policy|Win in 3|Win again|Last again|Top wins¹|Weak turn range',
+            rows.map(([k, g]) => [
+              k.replace('-repeat', ' · '),
+              bar(g.win3),
+              pct(g.studentRepeat),
+              pct(g.studentLast),
+              fmt(g.topWins),
+              fmt(g.weakerRange),
+            ]),
+          ) +
+            '<p>Fixed keeps roster and order. Rotate changes starting order. Balanced reassigns within proficiency bands. Redraw randomizes teammates and order. Win again and Last again follow students after a win or last place. ¹ Mean highest number of wins for one team label over ten rounds. Labels can change members.</p>',
+        ) +
+        block(
+          'Wins per musician · counts including shared wins',
+          table(
+            'Policy|Rounds|0|1|2|3|4|5|6|7|8|9|10',
+            rows.flatMap(([k, g]) =>
+              [5, 10].map((n) => [
+                k.replace('-repeat', ' · '),
+                n,
+                ...Array.from({ length: 11 }, (_, i) => (i > n ? '—' : g.wins[n][i] || 0)),
+              ]),
+            ),
+          ),
+        );
+    }
+    function variants() {
+      main.innerHTML =
+        block(
+          'Paired comparisons · 100 bands of 50',
+          table(
+            'Condition|Method|Winner sets changed|More right|Fewer right|Struggling Δ',
+            Object.entries(data.pairs).map(([k, v]) => [
+              k,
+              v.mode,
+              v.changed,
+              pct(v.more),
+              pct(v.fewer),
+              fmt(v.weakDelta, 2),
+            ]),
+          ) +
+            '<p>Changes in team labels after reassignment do not imply the same students won. Each comparison holds chair identities constant.</p>',
+        ) +
+        block(
+          'Single changes from each default',
+          table(
+            'Condition|End|Back by 5¹|3+ right²|Final right²|Trailing at −60|Shared wins|Bonus share',
+            Object.entries(data.summary)
+              .filter(
+                ([k]) =>
+                  !k.includes('Original') &&
+                  (!k.includes('main') || k.endsWith('main50')) &&
+                  !k.includes('holdout'),
+              )
+              .map(([k, v]) => [
+                k,
+                time(v.duration[1] * 1000),
+                v.back == null ? '—' : pct(100 * v.back),
+                pct(v.weak.lost.atLeast3),
+                pct(v.weak.lost.finalSuccess),
+                pct(v.behindMinute),
+                pct(v.tied),
+                pct(v.bonus * 100),
+              ]),
+          ) +
+            '<p>¹ First out by three minutes, competing again by five. ² Struggling readers on losing teams. Hybrid-promise switches the default guarantee off.</p>',
+        );
+    }
+    function render() {
+      [...$('tabs').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === tab)));
+      $('picker').style.display = tab === 1 || tab === 2 ? 'flex' : 'none';
+      [overview, classroom, person, losers, repeated, variants][tab]();
+    }
+    $('seed').onchange = $('format').onchange = () => {
+      step = 0;
+      render();
+    };
+    render();
+  </script>
+</html>

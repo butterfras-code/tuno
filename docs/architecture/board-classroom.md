@@ -32,7 +32,7 @@ The envelope stores schema and adapter versions, activity ID, collective deliver
 | practice | Live assigned, independent either policy | Instrument, clef, bounds, pitch pool, accidentals, key and signature, adaptive expansion, solfège, pace, automatic timing and introduction |
 | challenge | Live and independent, either policy | Note setup plus goal, duration or target, timeout, accuracy and correct-only rules as supported |
 | memory | Independent, either policy | Note selection, input, signature and microphone transposition |
-| hot-dog | Live and independent, either policy | Validated relay setup including pace, signature, Doghouse option and generic player slots with instructional ranges and inputs |
+| hot-dog | Live and independent, either policy | Live Team Survival uses the range policy, first instructional range and key signature. Independent play keeps its local roster, inputs and pace. |
 | mutt-merge | Independent | Grid layout |
 | yard-sweeper | Independent | Size, difficulty and key option |
 | yard-guard | Independent, either policy | Timer mode, input, mute, range and expansion model |
@@ -42,7 +42,7 @@ The envelope stores schema and adapter versions, activity ID, collective deliver
 
 ## Integration and rehearsal
 
-The Resources work can register its own widget beside Classroom. Reconcile adjacent additions in model, windows, icons and dock tests. Keep resource URLs separate from class launches. No student resource transport is added. For PR #213, verify the relay adapter version, saved defaults, validation and migration of older settings. Reconcile the Doghouse field visibility in the setup view. Test legacy and team launches with fresh teams and no carried progress. No participant, scoring or elimination logic is duplicated here.
+The Resources work can register its own widget beside Classroom. Reconcile adjacent additions in model, windows, icons and dock tests. Keep resource URLs separate from class launches. No student resource transport is added. Live Hot Dog favorites, pins and recent lessons use the existing version 1 adapter. New live captures store one reference range with the adapter’s minimum placeholder roster. The room always creates fresh teams from the ready roster and controls tempo. Older lessons with Doghouse disabled initially select zero returns. Otherwise the default is three. Teachers can change it before starting each round. No progress, teams, per-round overrides or student data travel with a lesson. See [Team Survival](../doghouse.md).
 
 Follow [Run locally](../../classroom/README.md#run-locally) with Node 24.22.1. Stop other builders before running these commands from the root.
 
@@ -58,6 +58,7 @@ Open <http://localhost:8787/board/>. Join from two independent browser profiles 
 ```sh
 node classroom/lesson-browser-test.mjs
 node classroom/lesson-matrix-test.mjs
+node classroom/lesson-survival-test.mjs
 node classroom/board-browser-test.mjs
 node classroom/suite-browser-test.mjs
 node classroom/teacher-ux-browser-test.mjs

@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "allowJs": true, "lib": ["ES2023", "DOM", "DOM.Iterable"] },
+  "include": ["*.ts", "../src/assets.d.ts"]
+}

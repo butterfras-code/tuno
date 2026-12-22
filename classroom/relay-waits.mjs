@@ -1,7 +1,7 @@
 // Repeatable pacing experiment with the Worker relay's injected clock.
 // No missed notes, disconnects or teacher pauses. Wait = answer to next opening.
 import assert from 'node:assert/strict';
-import { newRelay, relayCommand, relayView } from './hot-dog.js';
+import { newRelay, relayCommand, relayView } from '../lab/original-relay.js';
 import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { spelling } from '../src/apps/tunotes/domain/notation.ts';

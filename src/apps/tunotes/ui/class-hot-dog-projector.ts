@@ -1,144 +1,123 @@
-import { names as brandNames } from '../../../shared/brand/names.ts';
-import type { activeRoom, RelayView } from '../../../shared/classroom/connection.ts';
+import { portrait } from '../../../official/shared/ui/buddies.ts';
+import squirrel from '../../../official/assets/character/squirrel-badge.svg';
+import { buddies } from '../../../shared/theme/buddy.ts';
+import { clubs, clockText } from '../../../shared/classroom/teams.ts';
 import { relayClick } from '../../../shared/classroom/relay-click.ts';
+import type { activeRoom, RelayView } from '../../../shared/classroom/connection.ts';
 import { el } from '../../../shared/ui/components.ts';
-import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
-import { renderStaff } from './staff.ts';
-import './class-hot-dog-projector.css';
-
-/** Passive presentation adapter for the universal classroom projector session. */
-export function classHotDogProjector(home: HTMLElement, room: NonNullable<ReturnType<typeof activeRoom>>) {
-  const round = room.state!.round;
-  const node = el('section', 'relay-scoreboard');
-  node.setAttribute('aria-label', `${brandNames.relay} Relay scoreboard`);
-  const header = el('header', 'relay-board-heading');
-  const title = el('h1', '', `${brandNames.relay} Relay`), phase = el('strong', 'relay-board-phase');
-  header.append(createArcadeArtwork('hot-dog'), title, phase);
-  const player = el('h2', 'relay-board-player');
-  const cue = el('strong', 'relay-board-cue');
-  const meter = el('div', 'relay-board-meter');
-  meter.setAttribute('role', 'progressbar'); meter.setAttribute('aria-label', 'Turn time remaining');
-  meter.setAttribute('aria-valuemin', '0'); meter.setAttribute('aria-valuemax', '4');
-  const bar = el('div'); meter.append(bar);
-  const staff = el('div', 'relay-board-staff');
-  const waiting = el('div', 'relay-board-waiting');
-  const podium = el('ol', 'relay-board-podium'); podium.setAttribute('aria-label', 'Final podium');
-  const stage = el('div', 'relay-board-stage'); stage.append(staff, waiting, podium);
-  const upcoming = el('ol', 'relay-board-next'); upcoming.setAttribute('aria-label', 'Upcoming players');
-  const tempo = el('strong'), progression = el('span'), competitors = el('strong'), doghouse = el('span');
-  const stats = el('div', 'relay-board-stats'); stats.append(tempo, progression, competitors, doghouse);
-  const notice = el('p', 'relay-board-announcement'); notice.setAttribute('role', 'status');
-  const sound = relayClick(room);
-  const footer = el('footer', 'relay-board-footer'); footer.append(notice, sound.control);
-  node.append(header, player, cue, meter, stage, upcoming, stats, footer);
-  // Keep the suite-owned controls and listeners, but let the scoreboard
-  // lay them out alongside its sound control and notation.
-  const toggle = document.querySelector<HTMLButtonElement>('.projector-toggle');
-  const join = document.querySelector<HTMLElement>('.projector-join');
-  if (toggle) footer.append(toggle);
-  home.replaceChildren(node);
-  if (join) home.append(join);
-  let previous: RelayView | undefined, drawn = '', timeline = -1, opening = 0;
-  let animation = 0, announcementTimer: number | undefined, disposed = false, lastCount = '';
-  const live = () => room.connected && !room.state?.classMode?.paused && !document.hidden;
-  function announce(text: string) {
-    clearTimeout(announcementTimer);
-    notice.textContent = text;
-    node.classList.remove('relay-board-celebrate');
-    void node.offsetWidth;
-    node.classList.add('relay-board-celebrate');
-    announcementTimer = window.setTimeout(() => { notice.textContent = ''; node.classList.remove('relay-board-celebrate'); }, 3500);
-  }
-  function tick() {
-    animation = 0;
-    const r = room.state?.classMode?.relay;
-    if (disposed || !r || room.state?.round !== round) return;
-    const elapsed = performance.now() - opening;
-    const duration = 60000 / r.bpm;
-    const running = live() && r.phase === 'playing' && !!r.opens;
-    const left = running ? Math.max(0, Math.min(4, 4 - Math.floor(elapsed / duration))) : 4;
-    const label = !room.connected ? 'Reconnecting' : room.state?.classMode?.paused ? 'Eyes up' :
-      r.phase === 'ready' ? 'Waiting for the class' : r.phase === 'over' ? 'Podium' :
-      !running || elapsed < 0 ? 'Get ready' : left > 0 ? String(left) : 'Handoff';
-    if (label !== lastCount) {
-      lastCount = label; cue.textContent = label;
-      meter.setAttribute('aria-valuenow', String(left));
-      meter.setAttribute('aria-valuetext', `${left} beats remaining`);
-    }
-    bar.style.transform = `scaleX(${running ? Math.max(0, Math.min(1, 1 - elapsed / (4 * duration))) : 1})`;
-    meter.hidden = !['cue', 'playing'].includes(r.phase);
-    // Clear the visual at the deadline, during disconnect and when pausing. Only
-    // authoritative state can install the next prompt; the display never cues it.
-    staff.hidden = !live() || !r.note || !['cue', 'playing'].includes(r.phase) || running && elapsed >= 4 * duration;
-    if (running && elapsed < 4 * duration) animation = requestAnimationFrame(tick);
-  }
-  function update() {
-    cancelAnimationFrame(animation); animation = 0;
-    const s = room.state, r = s?.classMode?.relay;
-    if (!s || !r || s.round !== round) return;
-    node.dataset.phase = r.phase;
-    node.dataset.championship = String(r.championship && r.phase !== 'ready');
-    if (r.phase === 'playing' && r.opens && timeline !== r.turn) {
-      timeline = r.turn;
-      opening = room.receivedAtMonotonic + r.opens - s.now;
-    }
-    phase.textContent = r.phase === 'ready' ? 'Class relay' : r.phase === 'over' ? 'Final results' :
-      r.championship ? `Championship · Round ${r.cycle}` : `Round ${r.cycle}`;
-    player.textContent = r.phase === 'ready' ? `${r.ready.length} ready to play` : r.phase === 'over' ?
-      r.remaining[0] ? `${r.remaining[0]} wins!` : 'Round finished' : `${r.active ?? 'Next player'} has ${brandNames.character}`;
-    player.title = player.textContent;
-    const key = `${r.turn}/${r.phase === 'over' || r.phase === 'ready' ? r.phase : 'prompt'}`;
-    if (key !== drawn) {
-      drawn = key; staff.replaceChildren();
-      if (r.note && ['cue', 'playing'].includes(r.phase)) {
-        const n = r.note;
-        staff.append(renderStaff(n.pitch, n.clef, n.key, n.keyless, n.signature));
-        staff.dataset.turn = String(r.turn);
-      } else delete staff.dataset.turn;
-    }
-    waiting.hidden = r.phase !== 'ready';
-    if (!waiting.hidden) {
-      waiting.replaceChildren(createArcadeArtwork('hot-dog'), el('p', '', `Four beats. One note. Keep ${brandNames.character} moving!`));
-      const names = el('p', 'relay-board-ready-names', r.ready.slice(0, 9).join(' · ') + (r.ready.length > 9 ? ` · +${r.ready.length - 9} more` : ''));
-      waiting.append(names);
-    }
-    podium.hidden = r.phase !== 'over';
-    if (!podium.hidden) {
-      const placed: (string | undefined)[] = r.remaining.length ? r.placements : [undefined, ...r.placements];
-      podium.replaceChildren(...[0, 1, 2].map(i => {
-        const item = el('li'); item.dataset.place = String(i + 1);
-        item.append(el('strong', '', ['1st', '2nd', '3rd'][i]), el('span', '', placed[i] ?? '—'));
-        return item;
-      }));
-    }
-    upcoming.hidden = !['cue', 'playing'].includes(r.phase);
-    upcoming.replaceChildren(...(r.upcoming ?? [r.next].filter((name): name is string => !!name)).map((name, i) => {
-      const item = el('li'); item.append(el('span', '', i === 0 ? 'Up next' : `Then ${i + 1}`), el('strong', '', name));
-      item.title = name; return item;
-    }));
-    tempo.textContent = r.phase === 'ready' ? 'Ready, class?' : `${r.bpm} BPM`;
-    progression.textContent = r.phase === 'ready' || r.phase === 'over' ? '' : r.tempoIn == null ? 'Tempo holds' :
-      `Faster in ${r.tempoIn} ${r.tempoIn === 1 ? 'round' : 'rounds'}`;
-    competitors.textContent = r.phase === 'over' ? `${r.ready.length} players` : `${r.phase === 'ready' ? r.ready.length : r.remaining.length} competing`;
-    doghouse.hidden = !r.doghouse || r.phase === 'ready';
-    doghouse.textContent = `Doghouse ${r.doghouseCount ?? 0} · Reentry ${r.championship || r.phase === 'over' ? 'closed' : 'open'}`;
-    if (previous && previous.phase !== 'ready' && r.phase !== 'ready') {
-      const returned = r.remaining.filter(name => !previous!.remaining.includes(name));
-      if (r.phase === 'over' && previous.phase !== 'over') announce('Pawsome playing, everyone!');
-      else if (r.championship && !previous.championship) announce('Final three! Championship time!');
-      else if (returned.length) announce(`Back in the relay: ${returned.slice(0, 2).join(' · ') + (returned.length > 2 ? ` +${returned.length - 2} classmates` : '')}${r.bpm > previous.bpm ? ` · ${r.bpm} BPM` : ''}`);
-      else if (r.bpm > previous.bpm) announce(`Tempo up! ${r.bpm} BPM`);
-    }
-    previous = r;
-    tick();
-  }
-  const off = room.subscribe(update);
-  document.addEventListener('visibilitychange', update);
-  update();
+export type Room = NonNullable<ReturnType<typeof activeRoom>>;
+export function badge(i: number) {
+  const badge = el('img', 'ts-badge');
+  badge.alt = '';
+  badge.src = i === 5 ? squirrel : portrait(buddies[i]!, true);
+  return badge;
+}
+export function beatBar() {
+  const bar = el('div', 'ts-beats');
+  bar.ariaLabel = 'Four beats';
+  for (let n = 1; n <= 4; n++) bar.append(el('b', '', String(n)));
+  return bar;
+}
+export function syncPulse(
+  room: Room,
+  bar: HTMLElement,
+  time: HTMLElement,
+  update: (r: RelayView, now: number) => void,
+) {
+  const refresh = () => {
+    const state = room.state,
+      r = state?.classMode?.relay;
+    if (!r || !state) return;
+    const live = room.connected && !state.classMode?.paused && !document.hidden;
+    const now = state.now + (live ? performance.now() - room.receivedAtMonotonic : 0);
+    const beat =
+      live && r.phase === 'playing' && r.opens ? Math.floor(((now - r.opens) * r.bpm) / 60000) : -1;
+    Array.from(bar.children).forEach((b, i) => b.classList.toggle('hit', i === beat));
+    const value = !room.connected
+      ? 'Reconnecting…'
+      : state.classMode?.paused
+        ? 'Paused'
+        : r.phase === 'ready'
+          ? 'Team Survival'
+          : r.phase === 'over'
+            ? 'Final'
+            : clockText(r.stop - now);
+    if (time.textContent !== value) time.textContent = value;
+    update(r, now);
+  };
+  const off = room.subscribe(refresh);
+  const timer = setInterval(refresh, 40);
+  document.addEventListener('visibilitychange', refresh);
   return () => {
-    if (join?.parentElement === home) document.body.append(join);
-    if (toggle?.parentElement === footer) document.body.append(toggle);
-    disposed = true; off(); sound.dispose(); cancelAnimationFrame(animation); clearTimeout(announcementTimer);
-    document.removeEventListener('visibilitychange', update);
+    clearInterval(timer);
+    off();
+    document.removeEventListener('visibilitychange', refresh);
+  };
+}
+export function result(r: RelayView) {
+  if (!r.leaders.length) return 'Round complete';
+  if (r.leaders.length > 3) return 'Shared victory · ' + r.leaders.length + ' teams';
+  return (r.leaders.length > 1 ? 'Shared win · ' : 'Winner · ') + r.leaders.map((i) => clubs[i]).join(' + ');
+}
+export function classHotDogProjector(home: HTMLElement, room: Room) {
+  const wall = el('section', 'ts-wall'),
+    clock = el('div', 'ts-dial'),
+    time = el('strong'),
+    bar = beatBar(),
+    tempo = el('b'),
+    title = el('span'),
+    lead = el('div', 'ts-lead'),
+    audio = relayClick(room);
+  clock.append(title, time, bar, tempo);
+  wall.append(clock, lead, audio.control);
+  title.setAttribute('role', 'status');
+  home.replaceChildren(wall);
+  let previous: RelayView | undefined;
+  const stop = syncPulse(room, bar, time, (r) => {
+    if (r === previous) return;
+    previous = r;
+    const over = r.phase === 'over',
+      ready = r.phase === 'ready';
+    title.textContent = ready ? 'Get ready' : over ? 'Round complete' : 'Team Survival';
+    tempo.textContent = r.bpm + ' BPM' + (r.bpm < 180 ? '  ·  +5 / lap' : '');
+    lead.textContent = ready
+      ? 'Teams form when the teacher starts'
+      : over
+        ? result(r) + ' · ' + r.reason
+        : (r.leaders.length === 1 ? clubs[r.leaders[0]!] + ' leads' : 'Tied for first') +
+          ' · Fewest missing, then points';
+    const count = r.sides.length;
+    wall.dataset.count = String(count);
+    for (const [i, t] of r.sides.entries()) {
+      let tile = wall.querySelector<HTMLElement>('.ts-team[data-team="' + i + '"]');
+      if (!tile) {
+        tile = el('article', 'ts-team');
+        tile.dataset.team = String(i);
+        const half = Math.ceil(count / 2);
+        tile.style.gridColumn = i < half ? '1' : '3';
+        tile.style.gridRow = String((i % half) + 1);
+        tile.append(
+          badge(i),
+          el('strong', '', clubs[i]),
+          el('b'),
+          el('span'),
+          el('small'),
+          el('div', 'ts-pips'),
+        );
+        wall.append(tile);
+      }
+      tile.classList.toggle('leader', r.leaders.includes(i));
+      tile.classList.toggle('gone', !t.alive);
+      tile.children[2]!.textContent = t.eligible + '/' + t.size + ' in';
+      tile.children[3]!.textContent = over || !t.alive ? '' : (t.active ?? 'Still in');
+      tile.children[4]!.textContent = (t.next ? 'Next · ' + t.next + ' · ' : '') + t.points + ' pts';
+      tile.children[5]!.replaceChildren(
+        ...Array.from({ length: t.size }, (_, j) => el('i', j < t.eligible ? 'filled' : '')),
+      );
+    }
+  });
+  return () => {
+    stop();
+    audio.dispose();
   };
 }

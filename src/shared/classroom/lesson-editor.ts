@@ -23,7 +23,11 @@ export function lessonEditor(id: ClassActivity | null, capture?: (collective?: b
   ]);
   range.ariaLabel = 'Class range';
   range.value = prior?.lesson.policy ?? 'personal';
+  const survival = el('span', '', 'Team Survival · Choose Doghouse returns in Teacher controls before starting.');
   function sync() {
+    const liveRelay = id === 'hot-dog' && delivery.value === 'live';
+    bar.toggleAttribute('data-survival', liveRelay);
+    survival.hidden = !liveRelay;
     range.hidden = !classActivities[id!].personalRanges || (id === 'practice' && delivery.value === 'live');
   }
   sync();
@@ -59,6 +63,6 @@ export function lessonEditor(id: ClassActivity | null, capture?: (collective?: b
       status.textContent = (error as Error).message;
     }
   });
-  bar.append(el('strong', '', 'Prepare · ' + classActivities[id].name), delivery, range, name, save, status);
+  bar.append(el('strong', '', 'Prepare · ' + classActivities[id].name), delivery, range, name, save, survival, status);
   document.body.prepend(bar);
 }

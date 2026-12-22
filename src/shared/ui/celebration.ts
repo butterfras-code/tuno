@@ -2,13 +2,23 @@ import { animatedUno } from '../../official/shared/ui/expectant-uno.ts';
 import type { Buddy } from '../theme/buddy.ts';
 import { el } from './components.ts';
 // The caller supplies its own accessible dismiss control and optional sound.
-export function showCelebration(id: Buddy, message: string, dismiss: HTMLButtonElement, sound?: () => void) {
+export function showCelebration(
+  id: Buddy,
+  message: string,
+  dismiss: HTMLButtonElement,
+  sound?: () => void,
+  options: { secondary?: string; duration?: number; manual?: boolean; complete?: () => void } = {},
+) {
   if (document.querySelector('.celebration')) return;
   const hero = animatedUno('celebration-', false, id);
   const stage = el('dialog', 'celebration'),
     title = el('h2', '', message);
   stage.ariaLabel = title.textContent;
-  stage.append(title, hero.node, dismiss);
+  const duration = options.duration ?? 3600;
+  stage.append(title, hero.node);
+  if (options.secondary) stage.append(el('p', 'celebration-message', options.secondary));
+  if (options.manual !== false) stage.append(dismiss);
+  else stage.oncancel = (e) => e.preventDefault();
   for (let i = 0; i < 30; i++) {
     const fleck = el('i', '', i % 4 ? '' : '♪');
     fleck.ariaHidden = 'true';
@@ -20,18 +30,20 @@ export function showCelebration(id: Buddy, message: string, dismiss: HTMLButtonE
   }
   document.body.append(stage);
   stage.showModal();
-  stage.onclick = () => stage.close();
+  if (options.manual !== false) stage.onclick = () => stage.close();
   hero.pose('rest', true);
   hero.pose('catch');
   sound?.();
   const grin = setTimeout(() => hero.pose('happy'), 1650);
-  const exit = setTimeout(() => stage.classList.add('leaving'), 3300);
-  const end = setTimeout(() => stage.close(), 3600);
+  const exit = setTimeout(() => stage.classList.add('leaving'), Math.max(0, duration - 300));
+  const end = setTimeout(() => stage.close(), duration);
   stage.onclose = () => {
     clearTimeout(grin);
     clearTimeout(exit);
     clearTimeout(end);
     hero.dispose();
     stage.remove();
+    options.complete?.();
   };
+  return () => stage.close();
 }

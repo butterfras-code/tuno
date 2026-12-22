@@ -1,5 +1,4 @@
 import { recordLesson } from './lessons.ts';
-import type { GameNotes } from '../../apps/tunotes/arcade-sharing.ts';
 import type { ClassActivity } from './activities.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import type { ToolActivity } from '../sharing/tools.ts';
@@ -24,30 +23,7 @@ export interface RhythmCraftResult {
   attempts: number;
   activeMs: number;
 }
-export interface RelayView {
-  /** Presentation metadata supplied only to the existing projector role. */
-  upcoming?: string[];
-  tempoIn?: number | null;
-  doghouseCount?: number;
-  doghouse: boolean;
-  championship: boolean;
-  practicing: Record<string, number>;
-  pending: string[];
-  placements: string[];
-  cycle: number;
-  phase: 'ready' | 'cue' | 'playing' | 'over';
-  ready: string[];
-  remaining: string[];
-  active?: string;
-  next?: string;
-  turn: number;
-  bpm: number;
-  opens?: number;
-  confirmed: boolean;
-  note?: Omit<ReturnType<typeof nextClassPrompt>, 'answer' | 'id'>;
-  range?: GameNotes;
-  feedback?: string;
-}
+export type RelayView = import("./survival.ts").SurvivalView;
 export interface View {
   classMode?: {
     mode: 'lobby' | ClassActivity;

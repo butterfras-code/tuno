@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>tUno • Visual workbench</title
+  ><meta name="viewport" content="width=device-width, initial-scale=1" /><link
+    rel="stylesheet"
+    href="/studio.css"
+  />
+  <body>
+    <header>
+      <a href="/">tUno <span>Lab</span></a>
+      <select aria-label="Design" id="design">
+        <option value="A">A · Backyard Championship</option>
+        <option value="B">B · Pep Rally</option>
+        <option value="C">C · Musical Game Show</option>
+        <option value="mix" selected>A + C · Yard + Show wall</option>
+      </select>
+      <select aria-label="Format" id="format">
+        <option>Team Survival</option>
+        <option value="Relay">Team Relay</option>
+        <option>Hybrid</option>
+      </select>
+      <nav aria-label="View">
+        <button>Student</button><button>Teacher</button><button>Projector</button>
+      </nav>
+      <button id="setup">My seat</button><button id="popup">Open view ↗</button
+      ><button id="full">Full screen</button>
+    </header>
+    <div id="canvas"><iframe title="Play surface" src="/stage"></iframe></div>
+    <footer>
+      <button id="play">Start</button><button id="reset">Restart</button><button id="skip">Skip wait</button
+      ><label><input type="checkbox" id="click" checked />Click</label>
+      <label
+        >Scene
+        <select id="scene"></select></label
+      ><select aria-label="Theme" id="theme"></select>
+      <select aria-label="Viewport" id="viewport">
+        <option>Fit</option>
+      </select>
+      <label><input type="checkbox" id="reduce" />Still</label><button id="save">Export</button
+      ><output id="notice" role="status"></output>
+    </footer>
+    <dialog>
+      <form method="dialog">
+        <h2>My seat</h2>
+        <div class="fields">
+          <label>Band size<select id="size"></select></label
+          ><label>Class seed<input type="number" min="0" max="4294967295" id="seed" required /></label>
+          <label>Seat number<input id="seat" type="number" required min="1" /></label
+          ><label>Personal buddy<select id="buddy"></select></label>
+          <label>Team<select id="team"></select></label
+          ><label id="bonus"
+            >Last 30 seconds<select id="double">
+              <option>One point</option>
+              <option>Double points</option>
+            </select></label
+          >
+          <label>Instrument and range<select id="range"></select></label
+          ><label>Practice &amp; recovery input<select id="input"></select></label>
+        </div>
+        <details id="research">
+          <summary>Survival study</summary>
+          <div class="fields">
+            <label
+              >Returns<select id="returns">
+                <option>0</option>
+                <option>1</option>
+                <option>2</option>
+                <option>3</option>
+              </select></label
+            >
+            <label
+              >Return order<select id="placement">
+                <option>Alternate</option>
+                <option>Priority</option>
+                <option>Line</option>
+              </select></label
+            >
+            <label
+              >At the bell<select id="winner">
+                <option value="Count">Players left</option>
+                <option value="Share">Share remaining</option>
+              </select></label
+            >
+          </div>
+        </details>
+        <p>Competition uses note names. Team Survival uses your practice input in the Doghouse.</p>
+        <button id="apply">Join a new round</button> <button type="button" id="cancel">Cancel</button>
+      </form>
+    </dialog>
+    <script src="/studio.js"></script>
+  </body>
+</html>

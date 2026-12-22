@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220">
+<title>Speedy Squirrels</title>
+<defs>
+ <linearGradient id="fur" x2=".22" y2="1"><stop stop-color="#ffbe66"/><stop offset=".52" stop-color="#e88034"/><stop offset="1" stop-color="#ab4725"/></linearGradient>
+ <linearGradient id="cream" x2="0" y2="1"><stop stop-color="#ffefc3"/><stop offset="1" stop-color="#ffc581"/></linearGradient>
+ <radialGradient id="iris"><stop offset=".65" stop-color="#20161c"/><stop offset="1" stop-color="#7b4021"/></radialGradient>
+</defs>
+<g stroke="#48261f" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">
+<path fill="url(#fur)" d="M123 199C211 225 216 130 205 94l9 6c-1-22-7-39-21-52l11 4C182 1 125 7 111 35c-15 31 11 61 34 48 18-10 2-35-9-18 15-4 28 36 19 61l-31 21Z"/>
+<path fill="#ffda93" stroke="none" d="M120 34q32-37 69 5l-13-4q24 19 26 44l-9-9q14 56-6 76 11-43-16-85l11 6q-22-43-62-33"/>
+<path fill="#953d27" stroke="none" d="M144 84q30-10 23 38l9-18q10 58-36 67l14-38q11-34-10-49"/>
+<path fill="url(#fur)" d="M51 209q-6-63 49-69 61-4 65 63-52 26-114 6Z"/>
+<path fill="url(#cream)" stroke="none" d="M78 210q-2-38 26-54 28 8 33 53-32 9-59 1"/>
+<g transform="rotate(-9 99 109)">
+<path fill="url(#fur)" d="M47 89Q10 59 40 18l2 11 7-16q23 15 31 49l30 1q14-41 43-42l-2 8 10-6q11 43-14 73Z"/>
+<path fill="#833a29" stroke-width="2" d="M49 77q-16-13-4-42 19 13 22 33m54-3q9-24 28-29 2 26-11 40"/>
+<path fill="url(#fur)" d="M43 91q8-30 36-36l-6-10q14 0 21 5l5-12 8 13q40 5 45 44l9-5-2 14q23 20 4 41l9-1q-15 27-65 28-58 0-75-32l9 3q-13-18 0-37l-3-11 12 5Z"/>
+<path stroke="none" fill="url(#cream)" d="M34 119q20-17 36 0 22 6 26-31 10 28 23 34 20-23 38-5 14 18-6 27l8 1q-16 23-61 23-41-1-63-23l10 3q-17-15-11-29"/>
+<path fill="#fff7df" d="M53 102c0-41 39-34 35 1-1 23-34 24-35-1Zm53 0c-3-35 39-39 37 1-1 19-36 23-37-1Z" stroke-width="2.7"/>
+<g fill="url(#iris)" stroke-width="2.5"><ellipse cx="74" cy="101" rx="13" ry="17"/><ellipse cx="121" cy="101" rx="13" ry="17"/></g>
+<g fill="white" stroke="none"><circle cx="69" cy="94" r="5"/><circle cx="116" cy="94" r="5"/><circle cx="79" cy="106" r="2.5"/><circle cx="126" cy="106" r="2.5"/></g>
+<path fill="none" d="M52 76q11-12 22-9m38-3q16-6 25 6"/>
+<path fill="#431e20" d="M72 132q23 8 53-5-12 37-36 26Z"/>
+<path fill="#f8877a" stroke="none" d="M90 151q12-11 22-4-9 11-22 4"/>
+<path fill="#fffdeb" stroke-width="2" d="m88 133 1 10 10 1v-11 11l10-2 1-13"/>
+<path fill="#fff0c9" stroke-width="2.6" d="M66 130q11-19 31-11 17-13 31 6-8 14-30 6-14 11-32-1Z"/>
+<path fill="#462322" stroke-width="2" d="M86 116q9-8 22-2 3 5-10 12-12-3-12-10Z"/>
+<path fill="none" stroke="#ffeccd" stroke-width="2" d="m91 116 6-1"/>
+</g>
+<path fill="url(#fur)" d="M56 200q-16-16 1-28 15-10 27 7l-5 1q16 12-3 22Z"/>
+<path fill="none" stroke-width="3" d="m67 179 10 4m-12 5 13 4"/>
+</g></svg>

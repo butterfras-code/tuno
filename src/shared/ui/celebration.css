@@ -108,3 +108,18 @@
     transform: rotate(60deg);
   }
 }
+
+:where(.celebration, .ts-yard, .pet, .pitch-friend) .pitch-dog > img,
+:where(.celebration, .ts-yard, .pet, .pitch-friend) .pitch-dog .grin,
+:where(.celebration, .ts-yard, .pet, .pitch-friend) .pitch-dog[data-pose='sleep'] > svg {
+  display: none;
+}
+:where(.celebration, .ts-yard, .pet, .pitch-friend) .pitch-dog[data-pose='happy'] .grin {
+  display: inline;
+}
+:where(.celebration, .ts-yard, .pet, .pitch-friend) .pitch-dog[data-pose='sleep'] > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

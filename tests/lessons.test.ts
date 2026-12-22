@@ -6,10 +6,12 @@ import {
   fromTeacher,
   lessonFor,
   nextRecent,
+  summary,
   validFavorite,
   type Lesson,
 } from '../src/shared/classroom/lessons.ts';
 import type { View } from '../src/shared/classroom/connection.ts';
+import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { captureRange } from '../src/apps/tunotes/sharing.ts';
 import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
@@ -79,4 +81,36 @@ test('history is bounded and ignores generated material while retaining exact re
   assert('settings' in fresh);
   assert.deepEqual(lessonFor('rhythm-craft', fresh.settings, true).activity, 'rhythm-craft');
   assert.equal(list.filter((l) => (l.settings as { bpm: number }).bpm === 88).length, 1);
+});
+
+test('a legacy Hot Dog favorite reopens live without copying team or student progress', () => {
+  const settings = {
+    players: 4,
+    speed: 'Classic',
+    doghouse: false,
+    seats: [{ ...gameNotes(defaultPreset, 'names'), instrument: '' }],
+    showKeySignature: true,
+  };
+  const lesson = checked(lessonFor('hot-dog', settings, true, 'assigned'));
+  assert.equal(lesson.adapter, 1);
+  assert.match(summary(lesson), /Team Survival/);
+  assert.doesNotMatch(summary(lesson), /Classic|4 players/);
+  assert.match(summary({ ...lesson, collective: false }), /4 players · Classic/);
+  const state = {
+    role: 'teacher',
+    classMode: {
+      mode: 'hot-dog',
+      arcade: settings,
+      collective: true,
+      rangePolicy: 'assigned',
+      relay: { cap: 2, roster: { private: { points: 4 } } },
+    },
+  } as unknown as View;
+  assert.deepEqual(fromTeacher(state), lesson);
+  assert.deepEqual(command(lesson), {
+    activity: 'hot-dog',
+    settings,
+    collective: true,
+    rangePolicy: 'assigned',
+  });
 });

@@ -231,6 +231,10 @@ After the maintainer identified a second mouth in Ollie’s happy pose, Codex re
 
 The maintainer requested the existing cast behind teaching tools and as the focus of a full-screen celebration. Codex assisted with the original line icons in [board controls](../../src/board/ui.ts), the CSS rays, notes and confetti in [celebration styles](../../src/board/cast.css), and [pose sequencing](../../src/board/cast.ts). These use local SVG path commands, type and CSS geometry. The existing welcome, rest, expectant and beat drawings and their joint and mouth anchors are unchanged. Community builds use the existing neutral feedback and pulse renderers. No external art, character reference, pig animation or new third-party permission was introduced. The current GPL-3.0-only grant and existing uncertainties about AI-assisted authorship remain unchanged.
 
+### Speedy Squirrels classroom emblem
+
+`src/official/assets/character/squirrel-badge.svg` is a new, editable SVG composed with Codex assistance for the approved classroom team identity. The existing Yard Guard squirrel supplied the warm coat, profile tail and palette reference. The owner requested clearer eyes and a larger, friendly silhouette alongside the five unchanged buddy portraits. New curves, teeth and ear shapes were authored directly in SVG. No external asset, font or photograph is embedded. The community role uses the existing Pip symbol. Same project GPL grant, pending final maintainer art review.
+
 ## Show & Tail musical stamps
 
 The teacher requested engraved notation for both editions. Codex extracted thirteen unmodified outlines from Steinberg Media Technologies GmbH’s [Bravura OpenType font](https://github.com/steinbergmedia/bravura/blob/master/redist/otf/Bravura.otf) (SHA-256 `cdf0f893ee1fdb64b7f6713d71ee0dcfc349c0ac01429a8e451b01a9e79f5f3b`). The outlines in [stamp-paths.ts](../../src/board/stamp-paths.ts) retain the [SIL OFL 1.1 and copyright notice](../../src/assets/fonts/notation-OFL.txt), also available in the app. Bravura is a reserved font name. No replacement font is distributed. The character artwork and its existing grant are unchanged.

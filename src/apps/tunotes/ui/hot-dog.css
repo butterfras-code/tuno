@@ -210,35 +210,6 @@ body:has(.relay-play:not([hidden])) .app-header > .activity-share { display:none
   #home .relay-play .answer-input .answer:is(.answer-sharp,.answer-flat) { min-width: 0; max-width: 100%; padding-inline: 2px; }
 }
 
-.relay-live-pace { display: none; }
-.teacher-mode[data-teacher-delivery='live'] .relay-live-pace { display: inline; }
-
-/* Once ready, give long names the space reserved for the ready button.
-   Keep the count-in and answer rows together below the status. */
-@media (max-width: 63.99rem) {
-  .class-relay[data-role=student] .activity-context:has(.class-relay-action button[hidden]) {
-    grid-template-columns: minmax(0, 1fr);
-    & .class-relay-action { display: none; }
-    & > h2 { min-height: 1.2em; }
-    & > p { padding-inline: 0; }
-  }
-}
-@media (min-width: 740px) and (max-width: 63.99rem) and (max-height: 500px) {
-  .class-relay[data-role=student] .activity-context:has(.class-relay-action button[hidden]) {
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr);
-    align-items: center;
-    gap: .5rem;
-    & > :is(.class-relay-heading, h2, p) { grid-column: auto; }
-  }
-  .class-relay[data-role=student] .relay-practice {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-    align-items: center;
-    & .note-entry { grid-area: 1 / 2 / span 6; }
-    & .doghouse-chart { min-height: 7rem; }
-  }
-  .class-relay[data-role=student]:has(.doghouse) .activity-secondary { order: 4; }
-}
-
 /* Leave room for the shared navigation above the active relay. */
 @media (max-height:780px) {
   .relay .relay-play { padding-block:2px; gap:2px }
@@ -286,28 +257,4 @@ body:has(.relay-play:not([hidden])) .app-header > .activity-share { display:none
     padding-top: 0;
   }
   .relay-setup dl.relay-pace-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-/* Protect student messages over the scene without moving the timed task.
-   Borrow padding from the surrounding space, including in the short rail. */
-.class-relay[data-role=student] {
-  & :is(.activity-context, .activity-secondary, .activity-overflow-warning,
-        .class-relay-cue, .class-relay-placeholder, .doghouse-heading,
-        .relay-practice > p, .doghouse-progress) {
-    background: color-mix(in srgb, var(--color-surface) 88%, transparent);
-    color: var(--color-ink);
-    border-radius: var(--radius-control);
-    overflow-wrap: anywhere;
-    padding-inline: .5rem;
-    margin-inline: -.5rem;
-  }
-  & :is(.class-relay-cue, .class-relay-placeholder, .doghouse-heading,
-        .relay-practice > p, .doghouse-progress) {
-    justify-self: center;
-    max-width: 100%;
-  }
-  & :is(.class-relay-placeholder, .doghouse-heading, .relay-practice > p, .doghouse-progress) {
-    padding-block: .2rem;
-    margin-block: 0;
-  }
 }

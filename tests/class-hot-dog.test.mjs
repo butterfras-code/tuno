@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leaveRelay, newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from '../classroom/hot-dog.js';
+import { leaveRelay, newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from '../lab/original-relay.js';
 import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { spelling } from '../src/apps/tunotes/domain/notation.ts';
@@ -81,7 +81,10 @@ test('skips require a teacher and a wrong note ends only the active seat’s run
 
 test('the room alarm advances the relay and preserves the room until its own expiry', async () => {
   const {Room} = await import('../classroom/worker.js');
-  const {s} = setup();
+  const production = await import('../classroom/hot-dog.js');
+  const s = {relay:production.newRelay(),settings:{seats:[gameNotes(defaultPreset,'names')]}};
+  for(const name of online)production.relayCommand(s,seat(name),{action:'relayReady'});
+  production.relayCommand(s,teacher,{action:'relayStart',cap:3},online);
   const scheduled = [];
   let erased = false;
   const room = Object.assign(Object.create(Room.prototype), {
@@ -92,8 +95,8 @@ test('the room alarm advances the relay and preserves the room until its own exp
   s.relay.wake = Date.now() - 1000;
   await room.alarm();
   assert.equal(erased, false);
-  assert.equal(s.relay.active, 'B');
-  assert.equal(scheduled.at(-1), s.relay.wake);
+  assert.equal(s.relay.turn, 2);
+  assert.equal(scheduled.at(-1), Math.ceil(s.relay.wake)+500);
   s.paused = true;
   await room.alarm();
   assert.equal(scheduled.at(-1), s.expires);

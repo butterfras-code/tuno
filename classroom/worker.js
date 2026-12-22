@@ -301,6 +301,13 @@ export class Room {
         a = ws.deserializeAttachment();
       if (a.role === 'left') return;
       requireValue(s && Date.now() < s.expires);
+      const received = Date.now();
+      // Drain overdue windows before accepting any action (including pause).
+      if (s.relay && relayTimeout(s, null, received)) {
+        this.save(s);
+        this.broadcast(s, () => true);
+        this.schedule(s);
+      }
       const removing = cmd.action === 'removeStudent';
       if (removing || cmd.action === 'leaveClass') {
         requireValue(removing ? a.role === 'teacher' && cmd.round === s.round && typeof cmd.id === 'string' : a.role === 'student');
@@ -345,10 +352,12 @@ export class Room {
         return;
       }
       if (cmd.action?.startsWith('relay')) {
-        relayCommand(s, a, cmd, this.onlineStudents());
+        const start = cmd.action === 'relayStart';
+        relayCommand(s, a, cmd, start ? this.onlineStudents() : null, received);
         this.save(s);
-        await this.schedule(s);
-        this.broadcast(s, () => true);
+        // Private acknowledgements. Other devices see standings at handoff.
+        this.broadcast(s, actor => start || actor.role === 'teacher' || actor.name === a.name);
+        if (start) await this.schedule(s);
         return;
       }
       if (a.role === 'student' && ['noteAnswer','challengeResult','challengeProgress'].includes(cmd.action)) {
@@ -468,13 +477,13 @@ export class Room {
               s.remainingMs = s.deadline === null ? null : Math.max(0, s.deadline - Date.now());
               s.deadline = null;
             } else {
+              resumeRelay(s.relay, Date.now(), s.pausedAt);
               s.pauseTotal += Date.now() - s.pausedAt;
               s.pausedAt = null;
               s.deadline = s.remainingMs === null ? null : Date.now() + s.remainingMs;
               s.remainingMs = null;
             }
             s.paused = pause;
-            if (!pause) resumeRelay(s.relay, Date.now());
           }
           audience = () => true;
           break;
@@ -619,13 +628,14 @@ export class Room {
           throw new Error();
       }
       this.save(s);
-      if (s.relay) await this.schedule(s);
+      if (s.relay || this.handoff) await this.schedule(s);
       this.broadcast(s, audience);
     } catch {
       ws.send(JSON.stringify({ error: 'Request was not accepted. Check the current round and try again.' }));
     }
   }
   async erase() {
+    clearTimeout(this.handoff);
     await this.ctx.blockConcurrencyWhile(async () => {
       for (const ws of this.ctx.getWebSockets()) ws.close(4001, 'Room ended');
       await this.ctx.storage.deleteAlarm();
@@ -637,15 +647,20 @@ export class Room {
       .map(ws => ws.deserializeAttachment()).filter(actor => actor.role === 'student').map(actor => actor.name));
   }
   schedule(s) {
-    return this.ctx.storage.setAlarm(Math.min(s.expires, (!s.paused && s.relay?.wake) || s.expires));
+    clearTimeout(this.handoff);
+    const due = !s.paused && s.relay?.teams && s.relay.wake;
+    // Use a warm timer for low jitter, with a persisted alarm for eviction.
+    if (due) this.handoff = setTimeout(() => this.alarm(), Math.max(1, Math.ceil(due-Date.now())));
+    return this.ctx.storage.setAlarm(Math.min(s.expires, due ? Math.ceil(due)+500 : s.expires));
   }
   async alarm() {
     const s = this.load();
     if (!s || Date.now() >= s.expires) return this.erase();
-    relayTimeout(s, this.onlineStudents(), Date.now());
-    this.save(s);
+    if (relayTimeout(s, null, Date.now())) {
+      this.save(s);
+      this.broadcast(s, () => true);
+    }
     await this.schedule(s);
-    this.broadcast(s, () => true);
   }
   webSocketClose(ws) {
     ws.close(1000);
