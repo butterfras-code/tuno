@@ -280,6 +280,11 @@ try {
       await p.setViewportSize(viewport);
       await widget('picker').scrollIntoViewIfNeeded();
       await shot('picker-' + id);
+      assert(await picked.evaluate(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getClientRects().length === 1;
+      }), 'Short names should fit on one line at ' + id);
       assert(await widget('picker').locator('.picker-actions').evaluate(
         node => [node, ...node.children].every(el => el.scrollWidth <= el.clientWidth + 1)
       ), id);
