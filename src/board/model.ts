@@ -62,7 +62,7 @@ export type Content =
       align: 'left' | 'center' | 'right';
       size: number;
     }
-  | { kind: 'picker'; names: string[]; used: number[]; avoid: boolean }
+  | { kind: 'picker'; names: string[]; used: number[]; avoid: boolean; out?: number[] }
   | { kind: 'classroom'; pins: Favorite[]; needsSetup?: true }
   | Resources
   | {
@@ -210,7 +210,10 @@ export const elapsed = (t: Of<'timer'>, now = Date.now()) => t.elapsed + (t.sinc
 export function nextClass(board: Board) {
   for (const { data: d } of board.items) {
     if (d.kind === 'timer') d.since = d.elapsed = 0;
-    if (d.kind === 'picker') d.used = [];
+    if (d.kind === 'picker') {
+      d.used = [];
+      delete d.out;
+    }
     if (d.kind === 'whiteboard') {
       d.strokes = [];
       delete d.aspect;
@@ -222,6 +225,7 @@ export function portable(board: Board, include: boolean): Board {
   for (const { data: d } of copy.items) {
     if (d.kind === 'picker' && !include) {
       d.names = [];
+      delete d.out;
       d.used = [];
     }
     if (d.kind === 'timer') {
@@ -271,6 +275,7 @@ function valid(d: Content) {
     !shape(
       d,
       Object.keys(tools[d.kind].initial()).join(' ') +
+        (d.kind === 'picker' && d.out !== undefined ? ' out' : '') +
         (d.kind === 'timer' && d.sound !== undefined ? ' sound' : '') +
         (d.kind === 'timer' && d.alarm !== undefined ? ' alarm' : '') +
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
@@ -310,7 +315,12 @@ function valid(d: Content) {
         Array.isArray(d.used) &&
         d.used.length <= d.names.length &&
         d.used.every((i) => integer(i, 0, d.names.length - 1)) &&
-        new Set(d.used).size === d.used.length
+        new Set(d.used).size === d.used.length &&
+        (d.out === undefined ||
+          (Array.isArray(d.out) &&
+            d.out.length <= d.names.length &&
+            d.out.every((i) => integer(i, 0, d.names.length - 1) && !d.used.includes(i)) &&
+            new Set(d.out).size === d.out.length))
       );
     case 'classroom':
       return Array.isArray(d.pins) && d.pins.length <= 24 && d.pins.every(validFavorite);

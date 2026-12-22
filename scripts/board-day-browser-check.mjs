@@ -4,6 +4,7 @@ import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { verifySurface } from './board-geometry.mjs';
 import jsQR from 'jsqr';
+import { viewportProfiles } from './viewport-profiles.mjs';
 
 const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium',
@@ -229,6 +230,79 @@ async function prepare() {
   await shot('clarinet');
 }
 try {
+  await scenario('picker', async () => {
+    await click('Name picker');
+    await names('Flutes, Horns, Brass');
+    const picked = p.locator('.picked');
+    await click('Picker options');
+    await click('Attendance');
+    await label('Find a name').fill('horn');
+    await label('Horns').uncheck();
+    await label('Find a name').fill('');
+    await label('Brass').uncheck();
+    await shot('attendance');
+    await click('Done');
+    await click('Pick a name');
+    assert.equal(await picked.innerText(), 'Flutes');
+    await click('Lock layout');
+    await click('Full screen');
+    await button('Celebrate Flutes').tap();
+    const title = p.locator('.celebration h2');
+    await title.waitFor();
+    assert.match(await title.innerText(), /, Flutes!$/);
+    await p.waitForTimeout(670);
+    await shot('named-celebration');
+    await p.keyboard.press('Escape');
+    await click('Exit full screen');
+    await click('Unlock layout');
+    await click('Picker options');
+    await click('Undo pick');
+    assert.equal(await picked.innerText(), 'Who’s next?');
+    await click('Pick a name');
+    await click('Picker options');
+    await click('Sit out');
+    assert(await button('Pick a name').isDisabled());
+    await click('Picker options');
+    await click('Attendance');
+    await click('All present');
+    await click('Done');
+    await click('Pick a name');
+    const first = await picked.innerText();
+    await widget('picker').hover();
+    await click('Edit names');
+    await label('Names').fill('Percussion, Brass, Horns, Flutes');
+    await click('Save list');
+    assert.equal(await picked.innerText(), first);
+    await click('Pick a name');
+    assert.notEqual(await picked.innerText(), first);
+    await shot('picker');
+    for (const { id, viewport } of viewportProfiles) {
+      await p.setViewportSize(viewport);
+      await widget('picker').scrollIntoViewIfNeeded();
+      await shot('picker-' + id);
+      assert(await widget('picker').locator('.picker-actions').evaluate(
+        node => [node, ...node.children].every(el => el.scrollWidth <= el.clientWidth + 1)
+      ), id);
+    }
+    await p.setViewportSize(size);
+    await click('Picker options');
+    await shot('picker-options');
+    await click('Reset round');
+    assert.equal(await p.locator('.pick-status').innerText(), '4 left');
+    await widget('picker').hover();
+    await click('Edit names');
+    const long = 'A'.repeat(100);
+    await label('Names').fill(long);
+    await click('Save list');
+    await click('Pick a name');
+    await click('Celebrate ' + long);
+    await p.waitForTimeout(720);
+    for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }, size]) {
+      await p.setViewportSize(viewport);
+      const box = await title.boundingBox();
+      assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height);
+    }
+  });
   await scenario('alarm', async () => {
     await p.evaluate(() => {
       window.now = new Date(2026, 8, 8, 10, 23, 0).getTime();

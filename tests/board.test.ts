@@ -433,3 +433,22 @@ test('alarm files retain preferences without arming or accepting arbitrary sound
   nextClass(board);
   assert.deepEqual(board, saved);
 });
+
+test('picker attendance is validated, omitted with names and reset for next class', () => {
+  const b = fresh();
+  const item = place([], 'picker', 1300, 600);
+  b.items.push(item);
+  const picker = item.data;
+  assert(picker.kind === 'picker');
+  picker.names = ['Woodwinds', 'Brass'];
+  picker.used = [0];
+  picker.out = [1];
+  assert.deepEqual(validate(portable(b, true)), b);
+  assert.deepEqual(validate(portable(b, false)).items[0]?.data, tools.picker.initial());
+  for (const out of [[1, 1], [0], [2], [-1], ['1'], 'all']) {
+    assert.throws(() => validate({ ...b, items: [{ ...item, data: { ...picker, out } }] }));
+  }
+  nextClass(b);
+  assert.deepEqual(picker.used, []);
+  assert.equal(picker.out, undefined);
+});

@@ -5,7 +5,8 @@ import { arrange, layout, place } from './geometry.ts';
 import { magnets } from './snap.ts';
 import { clamp, maxItems, relative, tools, type Board, type Item, type Kind, type Rect } from './model.ts';
 import { confirmAction, el, notice, sym, type View } from './ui.ts';
-import { announcement, picker, timer } from './widgets.ts';
+import { picker } from './picker.ts';
+import { announcement, timer } from './widgets.ts';
 import { whiteboard } from './drawing.ts';
 import type { music } from './music.ts';
 

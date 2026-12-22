@@ -86,7 +86,7 @@ async function start() {
     full.replaceChildren(icon(active ? 'shrink' : 'expand'));
     if (active) full.append('Exit');
   });
-  const cheer = sym('Celebrate', 'celebrate', celebrate, 'Celebrate');
+  const cheer = sym('Celebrate', 'celebrate', () => celebrate(), 'Celebrate');
   cheer.classList.add('cheer');
   const group = el('div', 'tools');
   group.id = 'board-tools';
