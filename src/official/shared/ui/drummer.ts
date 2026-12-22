@@ -99,20 +99,25 @@ export function createDrummer() {
     const {root,parts}=buddyDrawing(id,flat);
     for(const key of ['tail','haunches','forelegs','raised-paws','near-haunch','far-haunch','leg-left','leg-right','paw-left','paw-right','contact'])
       parts.get(key)?.remove();
+    if(id==='Ollie'){
+      parts.get('far-foreleg')?.remove();
+      root.querySelector('path[id$="-Tail"]')?.remove();
+      root.querySelector('[id$="-Torso"]')?.remove();
+    }
     root.querySelectorAll('g > ellipse[fill$="-shade)"]').forEach(shadow=>shadow.remove());
     const [coat,toes,light]=fur[id];
     const art=group('drummer-buddy');
     art.append(...root.children);
     replacement=art;
     if(flat){
-      art.setAttribute('transform',id==='Ollie'?'translate(28 25) scale(.94)':'translate(15 13)');
+      art.setAttribute('transform',id==='Ollie'?'translate(49 18) scale(.62)':'translate(15 13)');
       classic.part('snare').before(art);
       for(const side of ['left','right']){
         paint(classic.part(side+'-arm').firstElementChild!,coat);
         paint(classic.part(side+'-paw').firstElementChild!,toes);
       }
     }else{
-      art.setAttribute('transform',id==='Percy'?'translate(102 -5) scale(.28)':id==='Ollie'?'translate(110 -16) scale(.22)':'translate(97 -16) scale(.22)');
+      art.setAttribute('transform',id==='Percy'?'translate(102 -5) scale(.28)':id==='Ollie'?'translate(67 -6) scale(.54)':'translate(97 -16) scale(.22)');
       original.after(art);
       paint(arms.firstElementChild!,coat);
       paint(arms.lastElementChild!,light);

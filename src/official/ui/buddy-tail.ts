@@ -4,12 +4,7 @@ import type { Friend, welcome } from '../shared/ui/buddies.ts';
 // Local origin behind the pelvis. The broad root stays under the seated body
 // throughout the sweep. Keep the highlight and underside on the same joint.
 const tails = {
-  Ollie: {
-    outline: 'M0 -13C50 -16 109 28 122 -15C126 -34 106 -34 107 -47C109 -70 156 -48 149 -12C139 49 59 14 0 13Z',
-    shadow: 'M7 4Q118 33 143 3Q124 33 66 20L7 11Z',
-    light: 'M20 -8Q70 -3 99 3Q72 4 20 -8Z',
-    down: 14,
-  },
+
   Percy: {
     outline: 'M0 -14 C55 -13 75 27 139 5 C146 3 147 9 141 14 C100 47 49 16 0 13Z',
     shadow: 'M12 2 C68 7 89 37 140 12 C100 44 54 14 12 12Z',
@@ -30,7 +25,7 @@ const tails = {
   },
 };
 
-export function buddyTail(id: Friend, classic: boolean, drawing: ReturnType<typeof welcome>) {
+export function buddyTail(id: Exclude<Friend,"Ollie">, classic: boolean, drawing: ReturnType<typeof welcome>) {
   const { part, parts } = drawing;
   const shape = tails[id];
   const source = classic ? part('tail') : part('haunches');
@@ -44,10 +39,7 @@ export function buddyTail(id: Friend, classic: boolean, drawing: ReturnType<type
       <path d="${shape.shadow}" fill="url(#${part('fold').id})"/>
       <path d="${shape.light}" fill="#fff4dc" opacity=".2"/>`);
   }
-  if (id==='Ollie') {
-    joint.insertAdjacentHTML('beforeend',
-      '<path fill="#563120" d="M109 -45Q111 -59 132 -46Q123 -40 122 -28Q109 -38 109 -45Z M122 -7Q135 0 147 -12L142 2Q130 10 116 0Z M93 5L91 21L77 20L80 3Z M49 -4L45 15L33 13L36 -7Z"/>');
-  }
+
   if (id==='Daisy') {
     joint.insertAdjacentHTML('beforeend',
       '<path class="white-tip" fill="#fffaf0" d="M95 -1Q100 -5 103 -15Q108 -5 101 7L98 3L96 5Z"/>');
@@ -62,10 +54,7 @@ export function buddyTail(id: Friend, classic: boolean, drawing: ReturnType<type
     const hip = (classic ? 42 : 24) * (sides ? Math.abs(swing) : 1);
     const angle = !playing || mode === 'edges' ? -14
       : shape.down - lift * (sides ? shape.down + 90 : 54);
-    // Ollie's curled tip reaches past the cheek at the crossover. Foreshorten
-    // the tail behind the torso, keeping the full silhouette on each beat.
-    const reach = id === 'Ollie' && sides ? 1 - .6 * lift ** 2 : 1;
-    joint.setAttribute('transform',`translate(160 ${classic ? 230 : 222}) scale(${sides && swing > 0 ? -reach : reach} ${reach}) rotate(${angle} ${hip} 0)`);
+    joint.setAttribute('transform',`translate(160 ${classic ? 230 : 222}) scale(${sides && swing > 0 ? -1 : 1} 1) rotate(${angle} ${hip} 0)`);
   }
   pose(false,'bounce',0,0);
   return pose;

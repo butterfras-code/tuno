@@ -8,7 +8,7 @@ import percyRest from '../../assets/yard-pack/percy-rest.svg';
 import trooperRest from '../../assets/yard-pack/trooper-rest.svg';
 import daisyRest from '../../assets/yard-pack/daisy-rest.svg' with {type:'text'};
 
-import Ollie from '../../assets/character/ollie-expectant.svg' with {type:'text'};
+import { ollie } from './ollie/index.js';
 import ollieRest from '../../assets/yard-pack/ollie-rest.svg';
 
 let restingDaisy: string;
@@ -23,10 +23,10 @@ export const resting = {
     return restingDaisy;
   }
 };
-const waiting = {Percy,Trooper,Daisy,Ollie};
+const waiting = {Percy,Trooper,Daisy};
 // Storybook contact points in the unrotated head, between upper lip and chin.
 // Classic has an additional portrait and muzzle transform, including the tilt.
-const lips = {Ollie:[-21,31], Percy:[320,184], Trooper:[-53,36], Daisy:[-54,29]} as const;
+const lips = {Percy:[320,184], Trooper:[-53,36], Daisy:[-54,29]} as const;
 
 function trackingEye(eye: SVGGElement, flat: boolean) {
   const pupil = group('buddy-gaze');
@@ -49,11 +49,11 @@ function trackingEye(eye: SVGGElement, flat: boolean) {
 }
 
 // Only the lower jaw opens. The upper lip rises slightly ahead of contact.
-function catchJaw(id:Friend, flat:boolean, part:ReturnType<typeof drawing>['part']) {
+function catchJaw(id:Exclude<Friend,"Ollie">, flat:boolean, part:ReturnType<typeof drawing>['part']) {
   const muzzle = part('muzzle');
   if (flat) {
     const quiet = muzzle.querySelector<SVGGElement>('.pack-quiet-jaw')!;
-    const hinged = id==='Daisy' || id==='Ollie';
+    const hinged = id==='Daisy';
     const lower = hinged ? part('bark') : quiet;
     const upper = group('buddy-upper');
     upper.append(...Array.from(muzzle.children).filter(n=>n!==quiet && n!==part('bark')));
@@ -68,23 +68,6 @@ function catchJaw(id:Friend, flat:boolean, part:ReturnType<typeof drawing>['part
       }
       const stretch = hinged ? open : 1+open*(id==='Percy' ? .08 : .25);
       lower.setAttribute('transform',`translate(0 13) scale(1 ${stretch}) translate(0 -13)`);
-    };
-  }
-  if (id==='Ollie') {
-    // Both pieces have an authored horizontal offset. Keep it during the catch.
-    const chin = part('mouth');
-    chin.classList.add('buddy-jaw');
-    const quiet = part('quiet'), inside = part('open');
-    inside.classList.add('buddy-bite');
-    const [x] = lips.Ollie;
-    return (opening:number, smile:number) => {
-      const open = Math.max(opening,smile*.48);
-      chin.setAttribute('transform',`translate(${x} ${10*open})`);
-      muzzle.setAttribute('transform',`translate(${x} ${-5*open})`);
-      // Both expressions share the base of the nose in muzzle coordinates.
-      quiet.style.display = open > 0 ? 'none' : '';
-      inside.style.display = open > 0 ? 'inline' : 'none';
-      inside.setAttribute('transform',`translate(0 27) scale(1 ${open}) translate(0 -27)`);
     };
   }
   const lower = part('mouth');
@@ -124,39 +107,44 @@ function classicPercyPaw(part:(key:string)=>SVGGElement) {
   return (t:number)=>paw.setAttribute('transform',`rotate(${24*t-10} 5 16)`);
 }
 
-function olliePaw(part:(key:string)=>SVGGElement, flat:boolean) {
-  const paw = group('offered-paw');
-  if (flat) {
-    part('far-foreleg').remove();
-    part('raised-paws').removeAttribute('display');
-    part('raised-paws').before(paw);
-    paw.append(part('raised-paws'));
-  } else {
-    part('leg-left').before(paw);
-    paw.append(part('leg-left'),part('paw-left'));
-  }
-  return (t:number)=>paw.setAttribute('transform',flat?`rotate(${9*t} 106 187)`:`rotate(${10*t} 101 215)`);
-}
-
 export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGElement, target:DOMPoint, reduced:MediaQueryList) {
-  const {root,part} = flat ? welcome(id,true) : drawing(waiting[id]);
+
   const svg = head.ownerSVGElement!;
   const view = svg.getAttribute('viewBox')!;
-  const face = part('head');
+
   const body = group('buddy-body'), portrait = group('buddy-face');
   const layer = treat.parentElement!;
   const hidden = [...head.parentElement!.children,...layer.children]
     .filter(child=>child!==head && child!==treat && child.localName!=='defs') as SVGElement[];
   const previous = hidden.map(child=>child.style.display);
   hidden.forEach(child=>child.style.display='none');
+  const bone = treat.firstElementChild!;
+  const grip = bone.getAttribute('transform')!;
+  if(id==='Ollie'){
+    const cat=ollie(flat);
+    svg.setAttribute('viewBox','-30 0 500 500');
+    body.append(...cat.root.children);
+    head.before(body);
+    portrait.append(cat.part('head'));
+    treat.before(portrait);
+    bone.setAttribute('transform','translate(649 577) rotate(10) scale(.72)');
+    const stage=svg.parentElement!;
+    const controller=cat.animate(stage,reduced,({x,y})=>{
+      // Keep the reward pivot at the current mouth, cancelling that translation
+      // only for the illustration inside the existing gesture wrapper.
+      head.setAttribute('transform','translate('+(x-target.x)+' '+(y-target.y)+')');
+      portrait.setAttribute('transform','translate('+(target.x-x)+' '+(target.y-y)+')');
+    });
+    return {id,flat,draw:controller.draw,remove(){controller.stop();remove()}};
+  }
+  const {root,part} = flat ? welcome(id,true) : drawing(waiting[id]);
+  const face = part('head');
   portrait.append(face);
   const source = flat ? root : root.querySelector('g')!;
   body.append(...root.querySelectorAll('defs'), ...source.children);
   head.before(body);
   treat.before(portrait);
-  const bone = treat.firstElementChild!;
-  const grip = bone.getAttribute('transform')!;
-  const gripAngle = flat ? {Percy:6,Trooper:-4,Daisy:12,Ollie:15}[id] : 14;
+  const gripAngle = flat ? {Percy:6,Trooper:-4,Daisy:12}[id] : 14;
   bone.setAttribute('transform',`translate(649 577) rotate(${gripAngle}) scale(${flat ? .61 : .83})`);
   function remove() {
     body.remove(); portrait.remove();
@@ -185,7 +173,7 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
   tail.append(part('tail'));
   tail.style.transformOrigin = flat?'210px 247px':id==='Daisy'?'180px 343px':'195px 340px';
   const ears = flat ? [part('ear-far'),part('ear-near')] : [part('ear-left'),part('ear-right')];
-  const earJoints = id==='Daisy' || id==='Ollie' ? ears.map((ear,i)=>{
+  const earJoints = id==='Daisy' ? ears.map((ear,i)=>{
     const joint = group('listening-ear');
     ear.before(joint);
     joint.append(ear);
@@ -194,7 +182,7 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
   }) : [];
   const eyes = (flat ? ['near-eye','far-eye'] : ['eye-left','eye-right'])
     .map(key=>trackingEye(part(key),flat));
-  const offer = id==='Percy' ? classicPercyPaw(part) : id==='Ollie' ? olliePaw(part,flat) : undefined;
+  const offer = id==='Percy' ? classicPercyPaw(part) : undefined;
   const jaw = catchJaw(id,flat,part);
   const joint = new DOMPoint(flat?144:10,flat?126:47).matrixTransform(face.transform.baseVal.getItem(0).matrix);
   function draw(t:number,angle:number,opening:number,smilePhase:number,gaze:number) {
@@ -202,7 +190,7 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
     head.setAttribute('transform',`translate(0 ${-t*(id==='Daisy'?7:3)}) rotate(${tilt*angle} ${joint.x+dx} ${joint.y+dy})`);
     offer?.(t);
     earJoints.forEach((ear,i)=>{
-      ear.style.rotate=(i?1:-1)*t*(id==='Ollie'?6:12)+'deg';
+      ear.style.rotate=(i?1:-1)*t*12+'deg';
     });
     for(const eye of eyes) eye(t*(id==='Trooper'?3:1),gaze,opening);
     jaw(opening,smilePhase);

@@ -83,6 +83,7 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
  const eyes=[...part('near-eye').querySelectorAll('ellipse'), ...part('far-eye').querySelectorAll('ellipse')];
  let paintedGaze=0;
  let source: DOMPoint | undefined;
+ let previewContact: DOMPoint | undefined;
  let lift=0, pitch=-9, opening=0, gaze=0, smile=0, frame=0, previous=-1;
  function draw(t:number,angle:number,opening:number,flight:number,screen?:DOMPoint){
    treatPhase=flight;
@@ -90,12 +91,13 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
    const id = stage.dataset.buddy;
    if(friend && (id!==friend.id || classic!==friend.flat)){
      friend.remove();
+     previewContact=undefined;
      friend=undefined;
    }
    if (id==='Percy'||id==='Trooper'||id==='Daisy'||id==='Ollie') {
      rig?.select(false);
      friend ??= buddyPose(id,classic,head,treat,mouth(),reduced);
-     friend.draw(t,angle,opening,smile,gaze);
+     friend.draw(t,angle,opening,smile,gaze,flight);
    } else if (classic) {
      rig ??= classicPose(head,treat);
      rig.select(true);
@@ -148,7 +150,9 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
  }
  function play(value:UnoPose,instant=false,reward?:NoteReward){
    cancelAnimationFrame(frame);
-   const to=Number(value==='beg'||value==='catch'), catching=value==='catch';
+   const listening=value==='wag' && stage.dataset.buddy==='Ollie';
+   const catching=value==='catch';
+   const to=listening ? .52 : Number(value==='beg'||catching);
    const from=lift,startPitch=pitch,startJaw=opening,startGaze=gaze,startSmile=smile;
    const endPitch=to?9:value==='wag'?-4:value==='happy'?-13:-9;
    const duration=reward?reward.duration*.62:Math.max(150,Math.abs(from-to)*(to?460:390));
@@ -160,7 +164,13 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
      const box=reward.marker.getBoundingClientRect();
      if(matrix && box.width) source=new DOMPoint(box.left+box.width/2,box.top+box.height/2).matrixTransform(matrix.inverse());
    }
-   // Preview holds the measured muzzle steady until its toy arrives.
+   // The external preview toy measures its endpoint only once. Evaluate the
+   // moving cat at interception, then restore the launch frame before paint.
+   previewContact=undefined;
+   if(catching && reward && !reward.marker && friend?.id==='Ollie'){
+     friend.draw(1,9,1,0,1,1);
+     previewContact=mouth().matrixTransform((head as SVGGraphicsElement).transform.baseVal.getItem(0).matrix);
+   }
    // Practice leaves the final 117 ms for the bite and follow-through.
    const contact=reward ? reward.duration*(reward.marker ? .74 : 1) : 450;
    const start=performance.now();
@@ -198,6 +208,9 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
      ? (treat as SVGGraphicsElement).getScreenCTM() : null;
    draw(lift,pitch,opening,f,matrix ? new DOMPoint(649,577).matrixTransform(matrix) : undefined);
  }
- function mouth() { return new DOMPoint(649,577+biteOffset(getTheme()==='classic')); }
+ function mouth() {
+   if(previewContact) return previewContact.matrixTransform((head as SVGGraphicsElement).transform.baseVal.getItem(0).matrix.inverse());
+   return new DOMPoint(649,577+biteOffset(getTheme()==='classic'));
+ }
  return {play, redraw, mouth, dispose(){cancelAnimationFrame(frame);friend?.remove()}};
 }

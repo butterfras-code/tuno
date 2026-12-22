@@ -1,3 +1,4 @@
+import { ollie } from '../shared/ui/ollie/index.js';
 import { getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { group } from '../../shared/ui/dog-artwork.ts';
 import { percyTail } from '../shared/ui/percy-tail.ts';
@@ -58,6 +59,7 @@ export function beatDog(){
  snout.append(smile,head.querySelector('#muzzle')!);
  const gaze=eyes.querySelectorAll<SVGCircleElement>('circle');
  const pats:Animation[]=[];
+ let cat: ReturnType<ReturnType<typeof ollie>['animate']> | undefined;
  let buddy: ReturnType<typeof welcome> | undefined;
  let drawTail: ReturnType<typeof buddyTail> | undefined;
  let percy:ReturnType<typeof percyTail>|undefined;
@@ -67,7 +69,7 @@ export function beatDog(){
  function select(){
    stopPat();
    stopIdle?.();
-   stopIdle=percy=undefined;
+   stopIdle=percy=cat=undefined;
    settling=false;
    buddy?.root.remove();
    buddy=undefined;
@@ -75,6 +77,17 @@ export function beatDog(){
    const id=getBuddy();
    node.dataset.buddy=id;
    if(id==='Uno')return;
+   if(id==='Ollie'){
+     const art=ollie(family);
+     buddy=art;
+     art.root.classList.add('buddy-beat');
+     art.part('tail').classList.add('buddy-tail');
+     art.root.setAttribute('viewBox','-41 -5 522 522');
+     node.append(art.root);
+     cat=art.animate(node,reduced);
+     stopIdle=cat.stop;
+     return;
+   }
    buddy=welcome(id,family);
    const {root,part,parts}=buddy;
    root.classList.add('buddy-beat');
@@ -120,6 +133,7 @@ export function beatDog(){
  }
  function dip(){
    if(reduced.matches)return;
+   if(cat)return cat.tap();
    if(buddy){
      const nod=buddy.part('nod');
      const translate=getComputedStyle(nod).translate;
@@ -165,6 +179,7 @@ export function beatDog(){
    stopPat();
    node.classList.remove('uno-looking');
    tail.style.transform='';
+   if(cat)return cat.look(0);
    if(buddy){
      buddy.part('nod').style.rotate='';
      for(const key of percy?['gaze-eye-left','gaze-eye-right']:['eyes','near-eye','far-eye']){
@@ -186,6 +201,7 @@ export function beatDog(){
    look(active:boolean,angle=0){
      node.classList.toggle('uno-looking',active&&!reduced.matches);
      // Tempo drags only change the vertical gaze, never the neck position.
+     if(cat)return cat.look(active&&!reduced.matches?-angle*.03:0);
      if(buddy) {
        buddy.part('nod').style.rotate=active&&!reduced.matches?'6deg':'';
        for(const key of percy?['gaze-eye-left','gaze-eye-right']:['eyes','near-eye','far-eye']){
@@ -197,6 +213,7 @@ export function beatDog(){
    },
    accent(amount:number){
      const strength=reduced.matches?0:amount;
+     if(cat)return cat.accent(strength);
      if(buddy){
        for(const key of percy?['ear-left','ear-right']:['ear-far','ear-near','ears']){
          const part=buddy.parts.get(key);
@@ -219,6 +236,7 @@ export function beatDog(){
      // behind the chest when its visible side changes.
      const swing=Math.cos(Math.PI*((index??0)%2+fraction));
      const sides=mode==='sides'&&playing;
+     if(cat)return cat.pulse(playing,mode,index??0,fraction);
      if(percy){
        settling=!playing||mode==='edges';
        if(!settling)lastBeat=(index??0)+fraction;
