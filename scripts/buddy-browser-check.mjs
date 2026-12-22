@@ -41,10 +41,28 @@ try {
   for (const theme of ['sunny','classic']) {
     await peer.locator('.theme-toggle').click();
     await peer.locator('[data-choice='+theme+']').click();
+    const catMotion = async joint=>{
+      const root=joint.ownerSVGElement;
+      const tip=joint.querySelector('[id$="-Tip"]');
+      const contacts=[...root.querySelectorAll('[id$="-Paw"],[id$="-haunch"]')];
+      if(contacts.length!==4)throw Error('Missing grounded contacts');
+      const planted=()=>contacts.map(n=>JSON.stringify(n.getBBox())+n.getAttribute('transform')).join();
+      const ref=planted(),coords=[];
+      for(const start=performance.now();performance.now()-start<1200;){
+        await new Promise(requestAnimationFrame);
+        const b=tip.getBBox();
+        if(b.y<250 || b.y+b.height>475 || b.x+b.width>460)throw Error('Tail escaped seated region');
+        if(ref!==planted())throw Error('Feet or pelvis shifted on beat');
+        coords.push([b.x,b.y]);
+      }
+      const ranges=[0,1].map(i=>Math.max(...coords.map(p=>p[i]))-Math.min(...coords.map(p=>p[i])));
+      if(Math.max(...ranges)<10)throw Error('No visible Ollie beat '+ranges);
+      return tip.getAttribute('d');
+    };
     const shapes = new Set();
     for (const id of ids.slice(1)) {
       await pick(peer,id);
-      const path = await peer.locator('.pulse-dog .buddy-tail').evaluate(async joint => {
+      const path = await peer.locator('.pulse-dog .buddy-tail').evaluate(id==='Ollie'?catMotion:async joint => {
         const outline = joint.querySelector('path');
         const body = joint.ownerSVGElement.querySelector('[id$="-near-haunch"] > path') ?? joint.ownerSVGElement.querySelector('[id$="-haunches"] > path, [id$="-chest-and-back"] > path');
         const articulated = joint.hasAttribute('data-pivot');
@@ -75,29 +93,10 @@ try {
     }
     assert.equal(shapes.size,ids.length-1,'Each buddy has its own tail silhouette');
 
-    // Ollie's curled tip used to emerge beside the cheek as the tail flipped.
-    // Check the whole outline in the 344-unit metronome view on both swings.
-    assert.equal(await peer.locator('.pulse-dog').getAttribute('data-buddy'),'Ollie');
+    // Alternate the curl on the seated side. Mirroring would cross the paws.
     const bodyButton = peer.locator('.pet-body');
     await bodyButton.press('Enter');
-    await peer.locator('.pet-tempo[data-tail-motion=sides] .buddy-tail').evaluate(async joint => {
-      const path = joint.querySelector('path');
-      const length = path.getTotalLength();
-      const outline = Array.from({length:100}, (_,i)=>path.getPointAtLength(length*i/100));
-      const sides = new Set();
-      let crossed = false;
-      for (const start = performance.now(); performance.now()-start < 2500;) {
-        await new Promise(requestAnimationFrame);
-        const matrix = joint.ownerSVGElement.getScreenCTM().inverse().multiply(joint.getScreenCTM());
-        const points = outline.map(point=>point.matrixTransform(matrix));
-        if (points.some(p=>p.y<100)) throw Error('Ollie tail reaches head height');
-        if (points.some(p=>p.x<60)) sides.add('left');
-        if (points.some(p=>p.x>260)) sides.add('right');
-        if (points.every(p=>p.x>120 && p.x<200)) crossed = true;
-        if (crossed && sides.size===2) return;
-      }
-      throw Error('Expected a full horizontal wag with a tucked crossover');
-    });
+    await peer.locator('.pet-tempo[data-tail-motion=sides] .buddy-tail').evaluate(catMotion);
     await bodyButton.press('Enter'); // Green edges
     await bodyButton.press('Enter'); // Vertical wag
   }

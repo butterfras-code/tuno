@@ -128,6 +128,7 @@ async function exercise(theme) {
       const uno = node.dataset.buddy === 'Uno';
       const jaw = node.querySelector(uno
         ? classic ? '[data-part=jaw] > path' : '.bite .inside'
+        : node.dataset.buddy==='Ollie' ? '[id$="-Muzzle-and-jaw-Mouth"]'
         : classic ? '.buddy-jaw > path' : '.buddy-bite > path');
       const center = new DOMPoint().matrixTransform(node.querySelector('.treat > g').getScreenCTM());
       const p = center.matrixTransform(jaw.getScreenCTM().inverse());
@@ -163,18 +164,17 @@ async function exercise(theme) {
     await peer.evaluate(id => localStorage.setItem('tuno.buddy.v1',id),buddy);
     await page.locator('.practice-companion [data-buddy='+buddy+']').waitFor({state:'attached'});
   };
-  const expression = () => dog.evaluate(node => ({
+  const expression = () => dog.evaluate(node => node.dataset.buddy==='Ollie' ? {
+    jaw:node.querySelector('[id$="-Muzzle-and-jaw-Mouth"]').getAttribute('d'),
+    gaze:[...node.querySelectorAll('[id$="-pupil"]')].map(eye=>eye.getAttribute('d')),
+  } : ({
     jaw:node.querySelector('.buddy-jaw').getAttribute('transform'),
     gaze:[...node.querySelectorAll('.buddy-gaze')].map(eye=>eye.getAttribute('transform')),
   }));
   const checkOllieMouth = async open => {
-    const visible = await dog.evaluate(node => {
-      const face = node.querySelector('.buddy-face');
-      const quiet = face.querySelector('[id$="-quiet"]');
-      const bite = face.querySelector('.buddy-bite, .pack-bark-jaw');
-      return [quiet,bite].map(layer=>getComputedStyle(layer).display!=='none');
-    });
-    assert.deepEqual(visible,[!open,open],theme+' Ollie shows exactly one mouth');
+    const mouths=dog.locator('.buddy-face [id$="-Muzzle-and-jaw-Mouth"]');
+    assert.equal(await mouths.count(),1);
+    assert.equal((await mouths.getAttribute('d')).endsWith('Z'),open,theme+' jaw aperture');
   };
   const percyArm = () => dog.evaluate(node => {
     const arm = node.querySelector('.buddy-body').querySelector('[id$="-expectant-leg-left"], [id$="-raised-far-foreleg"]');
@@ -231,7 +231,8 @@ async function exercise(theme) {
       assert.ok(raised.toes < lowered.toes,'Percy lowers his paw after the catch');
     }
     assert.notEqual(recovered.jaw,catching.jaw);
-    assert.deepEqual(recovered.gaze,['translate(0 0)','translate(0 0)']);
+    if (buddy==='Ollie') assert.notDeepEqual(recovered.gaze,catching.gaze);
+    else assert.deepEqual(recovered.gaze,['translate(0 0)','translate(0 0)']);
     assert.equal(await dog.locator('.treat').isVisible(),false);
     await choose('Uno');
   }

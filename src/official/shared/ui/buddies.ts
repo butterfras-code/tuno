@@ -10,12 +10,11 @@ import classicPercy from '../../assets/yard-pack/percy-beg.svg' with {type:'text
 import classicDaisy from '../../assets/yard-pack/daisy-beg.svg' with {type:'text'};
 import classicTrooper from '../../assets/yard-pack/trooper-beg.svg' with {type:'text'};
 
-import ollie from '../../assets/character/ollie-welcome.svg' with {type:'text'};
-import classicOllie from '../../assets/yard-pack/ollie-beg.svg' with {type:'text'};
+import { ollie } from './ollie/index.js';
 
 export type Friend = Exclude<Buddy,'Uno'>;
-const storybook = { Uno:uno, Percy:percy, Daisy:daisy, Trooper:trooper, Ollie:ollie };
-const classic = { Uno:classicUno, Percy:classicPercy, Daisy:classicDaisy, Trooper:classicTrooper, Ollie:classicOllie };
+const storybook = { Uno:uno, Percy:percy, Daisy:daisy, Trooper:trooper };
+const classic = { Uno:classicUno, Percy:classicPercy, Daisy:classicDaisy, Trooper:classicTrooper };
 const cache = new Map<string,string>();
 
 // Only modify a private instance. The Yard Guard sources retain their game poses.
@@ -51,9 +50,8 @@ export function daisyMarkings(art:ReturnType<typeof drawing>) {
 }
 
 export function welcome(id:Buddy, flat:boolean) {
+  if (id === 'Ollie') return ollie(flat);
   const art = drawing((flat ? classic : storybook)[id]);
-  // Ollie offers one paw in the standalone illustration. Ground it for portraits.
-  if (flat && id === 'Ollie') art.part('far-foreleg').removeAttribute('display');
   if (flat && id === 'Daisy') {
     daisyMarkings(art);
     // Follow the back contour on the grounded companion, leaving Yard Guard intact.
@@ -71,7 +69,8 @@ export function portrait(id:Buddy, crop=false) {
     const flat = family==='classic';
     const {root} = welcome(id,flat);
     if (!flat && id==='Daisy' && !crop) root.setAttribute('viewBox','-264 -38 1088 1088');
-    if (crop) root.setAttribute('viewBox',flat ? (id==='Uno'?'52 3 216 216':'27 -6 222 222') : id==='Percy'?'0 -2 390 390':'-13 76 570 570');
+    if (crop && id==='Ollie') root.setAttribute('viewBox',flat?'25 20 310 310':'25 -7 285 285');
+    else if (crop) root.setAttribute('viewBox',flat ? (id==='Uno'?'52 3 216 216':'27 -6 222 222') : id==='Percy'?'0 -2 390 390':'-13 76 570 570');
     cache.set(key,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(root)));
   }
   return cache.get(key)!;

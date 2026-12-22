@@ -1,0 +1,33 @@
+# Ollie in the suite
+
+[Official sources](../../src/official/shared/ui/ollie/) contain the two neutral drawings, rig code and an application adapter. All dimensions are in the original 440 × 500 drawing space. The existing practice, metronome, drummer and construction roles select these assets in the official build. Their community replacements remain unchanged. The suite bundles the SVG strings and JavaScript locally through the existing PWA build.
+
+## Surfaces
+
+| Surface | Drawing and motion |
+| --- | --- |
+| Appearance, Tone, welcome, practice selectors and result portraits | Static, cropped or full, from the corrected neutral rig. Each live instance prefixes its paint servers and clips. |
+| Tune, tuNotes preview, practice, Challenge, Pass and Play and student practice | The expectant controller retains reward artwork, evidence thresholds and timing. The first wag cue brings Ollie's eyes and ears forward. Beg brings him into Hunting. The shoulders shift above fixed front feet. |
+| Show & Tail visitors, board music and applicable classroom displays | Existing fixed or personal buddy selections use the same expectant and beat controllers. No new classroom identity, persistence or protocol. |
+| UnoMet | Audio supplies phase. Both visualizations return to the low endpoint on the beat. Side mode alternates the reach of the curl on its own side so the foreground tail stays in front of the paws. Edge mode leaves the tail at rest. The sideways Unimpressed glance is confined to metronome idle. |
+| Uno234 Perform | The seated head and bib fit behind the existing drum and moving grips. Strike timing and wrist paths stay in the drummer. |
+| Rhythm Craft | The seated illustration faces the work area. Hat, eyelids and tool remain local to the head. Other construction crew art is fixed. |
+| Launcher, logos, arcade badges, Yard Guard, fixed game casts and coloring sheets | No selectable seated Ollie at those sites. Yard Guard's pack has Uno, Percy, Daisy and Trooper. The old Yard Pack Ollie illustration no longer supplies a live buddy. |
+
+## Moving contact
+
+The head rotates around its calibrated neck. The reward adapter applies the muzzle's local translation, jaw aperture and head transform to the grip. The existing reward group travels with that point. The portrait cancels the extra translation inside the gesture wrapper so the torso stays put. The external preview toy samples the end of this same curve at launch. Existing markers rebase their remaining flight on buddy and style changes.
+
+Generated idle schedules are seeded per mount and renewed each minute. The active beat controller owns tail phase and does not run a second idle loop. Reduced motion suppresses ambient movement. Visibility observers, animation callbacks and listeners are released by the host's normal disposal path.
+
+## Bringing in the next approved rig
+
+1. Approve the working version in the private Studio. Incorporate chosen manual adjustments into the model and calibration first. Private snapshots, original photos, Penpot files and review movies stay outside Git.
+2. From the repository root run `node scripts/import-ollie.mjs /absolute/path/to/buddy-studio`. The importer reads local sources only. It copies deterministic neutral construction SVGs, keeps pivot entries, inlines model data and extracts the generated idle schedule. The corrected ear shell and upright Classic curl come from the anatomy and renderer modules. A neutral SVG alone cannot reproduce the working design.
+3. Review the generated diff, especially the SVG path names, source coordinates, ear overlap, tail return and jaw origin. The importer targets the Pass G module structure. Review it when Studio changes its source layout. Keep suite behavior in the handwritten index adapter and its declaration. Repeating the transfer should produce an identical diff.
+4. Run `npm run check`, then `node scripts/ollie-browser-check.mjs` and repeat with `TUNO_BROWSER=firefox`. Set `TUNO_EVIDENCE_DIR` outside the repo to preserve evidence across builds. Set `OLLIE_FRAMES=1` for a sequence sampled at approximately 25 fps. Check contact, ears, planted paws, the two tail silhouettes and small-size contrast visually. Run the buddy, notes-motion, animation, drummer, board, viewport and Rhythm Craft browser checks. Rehearse student practice against the local classroom Worker.
+5. Check the community build separately. Log new references, permissions, assistance and artistic decisions in the [asset inventory](../licensing/asset-inventory.md).
+
+## Pass I
+
+The two families retain their original rest drawings for sleep. Play and box drawings are separate legacy assets. The old Storybook welcome and expectant drawings and Classic beg drawing remain historical source references only. Author distinct rest, sleep, play and box rigs before replacing those postures. Review the tail against dark backgrounds at 48–64 px and check sustained playback alongside audio on a classroom Chromebook.
