@@ -79,7 +79,27 @@ try {
   const startBtn = page.getByRole('button', { name: 'Start game' });
   await startBtn.waitFor();
 
-  assert(await page.locator('.yard-result .notes-dog > img').evaluate(img => img.complete && img.naturalWidth > 0));
+  const resultDog = page.locator('.yard-result .notes-dog');
+  if (community) {
+    assert(await resultDog.locator(':scope > img').evaluate(img => img.complete && img.naturalWidth > 0));
+  } else {
+    // The result uses the shared rig. The separate sleep image belongs to
+    // the guard sprite. Verify the actual result can decode and paint.
+    const resultArt = resultDog.locator(':scope > svg[data-uno]');
+    assert.equal(await resultArt.count(), 1);
+    assert.equal(await resultDog.locator(':scope > img').count(), 0);
+    const painted = await resultArt.evaluate(async svg => {
+      const image = new Image();
+      image.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0, 128, 128);
+      return ctx.getImageData(0, 0, 128, 128).data.filter((v, i) => i % 4 === 3 && v > 127).length;
+    });
+    assert.ok(painted > 1000, 'Yard results must paint the Uno illustration');
+  }
 
   // Verify Mic is hidden in input configuration popover.
   await page.getByRole('button', { name: /Input method:/ }).click();

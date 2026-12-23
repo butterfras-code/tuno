@@ -1,3 +1,4 @@
+import { portraitUno } from './uno/index.js';
 import type { Buddy } from '../../../shared/theme/buddy.ts';
 import { buddyFamily } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
@@ -67,10 +68,13 @@ export function portrait(id:Buddy, crop=false) {
   const key = family+id+crop;
   if (!cache.has(key)) {
     const flat = family==='classic';
+    if(id==='Uno'){
+      const image=portraitUno(flat,crop); cache.set(key,image); return image;
+    }
     const {root} = welcome(id,flat);
     if (!flat && id==='Daisy' && !crop) root.setAttribute('viewBox','-264 -38 1088 1088');
     if (crop && id==='Ollie') root.setAttribute('viewBox',flat?'25 20 310 310':'25 -7 285 285');
-    else if (crop) root.setAttribute('viewBox',flat ? (id==='Uno'?'52 3 216 216':'27 -6 222 222') : id==='Percy'?'0 -2 390 390':'-13 76 570 570');
+    else if (crop) root.setAttribute('viewBox',flat ? '27 -6 222 222' : id==='Percy'?'0 -2 390 390':'-13 76 570 570');
     cache.set(key,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(root)));
   }
   return cache.get(key)!;

@@ -51,7 +51,7 @@ export function challengeScene(actions: { ready: () => void; resume: () => void;
   let round = -1, lastPhase = '';
   const phase = (s: Challenge) => s.state === 'finished' ? 'finished' : s.state === 'paused' ? 'paused' : s.phase;
   return {
-    node, notation, dogSlot, treat,
+    node, notation, dogSlot, treat, hud,
     update(s: Challenge, remaining: number, showKeySignature = false, classHold = false) {
       const state = phase(s);
       if (round !== s.session) {

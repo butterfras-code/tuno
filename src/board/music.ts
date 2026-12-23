@@ -209,7 +209,7 @@ export function music() {
       const id = choices.find((c) => c.value === buddy.value)?.value;
       friend.hidden = !id;
       if (id) {
-        dog = animatedUno('display-tuner-', false, id);
+        dog = animatedUno('display-tuner-', false, id, 'tuner');
         friend.append(dog.node, hold);
         animation.wake();
       }
