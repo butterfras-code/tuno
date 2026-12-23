@@ -6,6 +6,7 @@ import { expansionPlan, outwardSteps } from './adaptive.ts';
 
 /** Outward diatonic expansion steps for both catalog presets and custom ranges. */
 export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration, namesOnly = !chart): readonly (readonly WrittenPitch[])[] {
+  if (preset.collection) return []; // Explicit selections have no approved expansion envelope.
   const existing = new Set(preset.pool.map(pitchLabel));
   const chartFilter = (pitch: WrittenPitch) => !chart || Boolean(chart.pitches[chromatic(pitch)]?.length);
   const catalog = expansionPlan(preset);

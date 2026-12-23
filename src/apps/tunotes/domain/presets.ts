@@ -1,3 +1,4 @@
+import {collectionRule,EmptyCollection,collectionPool,type Collection} from './collection.ts';
 import { canonical } from '../../../shared/canonical.ts';
 import { supportedAnswer } from './answer-layout.ts';
 import { diatonic, parsePitch, pitchAt, staffPosition, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
@@ -6,6 +7,7 @@ export type Content = 'lines' | 'spaces' | 'lines-and-spaces';
 export type Policy = 'key-only' | 'sharps' | 'flats' | 'both';
 export type Modifier = 'key' | 'flat' | 'natural' | 'sharp';
 export interface PresetSource {
+  readonly collection?: Collection;
   readonly editorVersion?: 2; readonly modifiers?: readonly Modifier[]; readonly availableClefs?: readonly Clef[]; readonly endpointClefs?: readonly [Clef, Clef];
   readonly id: string; readonly name: string; readonly clef: Clef; readonly range: readonly [string, string]; readonly content: Content;
   readonly key?: KeySignature; readonly keyless?: boolean; readonly exactRange?: boolean; readonly accidentals?: Policy; readonly ledgerBelow?: number; readonly ledgerAbove?: number;
@@ -14,7 +16,7 @@ export interface PresetSource {
 export interface Preset extends PresetSource { readonly version: 1; readonly key: KeySignature; readonly pool: readonly WrittenPitch[] }
 /** A configured spelling may be playable by pitch or fingering even without a name button. */
 export function playablePreset(preset: Preset | undefined, input: string): Preset | undefined {
-  if (!preset || input !== 'names') return preset;
+  if (!preset || preset.collection || input !== 'names') return preset;
   const pool = preset.pool.filter(supportedAnswer);
   if (!pool.length) return undefined;
   return pool.length === preset.pool.length ? preset : { ...preset, pool };
@@ -46,7 +48,7 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
   if (!['lines', 'spaces', 'lines-and-spaces'].includes(source.content)) throw new Error('Choose lines, spaces or both.');
   const low = parsePitch(source.range[0]), high = parsePitch(source.range[1]);
   if (diatonic(low) > diatonic(high) || chromatic(low) > chromatic(high)) throw new Error('Lowest note must not be above highest note.');
-  if (source.editorVersion === undefined && !source.exactRange && !source.keyless && (low.accidental || high.accidental)) throw new Error('Use ascending natural range boundaries.');
+  if (!source.collection && source.editorVersion === undefined && !source.exactRange && !source.keyless && (low.accidental || high.accidental)) throw new Error('Use ascending natural range boundaries.');
   if (source.keyless !== undefined && typeof source.keyless !== 'boolean') throw new Error('Invalid key signature choice.');
   if (source.exactRange !== undefined && typeof source.exactRange !== 'boolean') throw new Error('Invalid exact range choice.');
   if (source.editorVersion !== undefined && source.editorVersion !== 2) throw new Error('Unsupported custom editor version.');
@@ -64,9 +66,15 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
   if (source.keyless && source.modifiers?.includes('key')) throw new Error('An exercise without a key signature cannot enable the key modifier.');
   const key = source.editorVersion === 2 && !source.modifiers!.includes('key') ? keySignature('C') : selectedKey, policy = source.accidentals ?? 'key-only';
   if (!Number.isInteger(selectedKey.fifths) || Math.abs(selectedKey.fifths) > 7 || selectedKey.mode !== 'major' || keySignature(keyName(selectedKey)).tonic.letter !== selectedKey.tonic.letter || keySignature(keyName(selectedKey)).tonic.accidental !== selectedKey.tonic.accidental) throw new Error('Invalid major key.');
-  if (!options.legacySpellings && key.fifths === -7) throw new Error('C♭ major is unavailable in this answer layout. Choose another key.');
+  if (!source.collection && !options.legacySpellings && key.fifths === -7) throw new Error('C♭ major is unavailable in this answer layout. Choose another key.');
   if (!['key-only','sharps','flats','both'].includes(policy)) throw new Error('Invalid accidental policy.');
   for (const limit of [source.ledgerBelow, source.ledgerAbove]) if (limit !== undefined && (!Number.isInteger(limit) || limit < 0 || limit > 4)) throw new Error('Ledger limits must be 0–4.');
+  if(source.collection!==undefined){
+    const collection=collectionRule(source.collection);
+    const pool=collectionPool(source,key,collection);
+    if(!pool.length)throw new EmptyCollection();
+    return Object.freeze({...source,collection,version:1 as const,key,accidentals:policy,range:Object.freeze([source.range[0],source.range[1]] as const),pool:Object.freeze(pool)});
+  }
   const pool: WrittenPitch[] = [];
   for (let p = staffPosition(low, source.clef); p <= staffPosition(high, source.clef); p++) {
     if (source.ledgerBelow !== undefined && p < -2 * source.ledgerBelow - 1 || source.ledgerAbove !== undefined && p > 9 + 2 * source.ledgerAbove) continue;

@@ -243,7 +243,7 @@ To regenerate, load the matching OTF with Python fontTools TTFont. For each code
 
 ### Chromatic Tug local study
 
-The maintainer supplied the Chromatic Tug reference (snapshot 8f6287c) with editable Percy geometry. The requested placement on the left, braced stance, jaw anchor and layered rope informed the official tug pose. The drawing faces right after mirroring. Codex adapted the supplied rig, scoped its IDs, and connected the scene to range controls. Community uses the existing Pip asset. No reference fonts, yard or third-party illustrations were imported. Original authorship, earlier AI assistance, reference permissions and separate licensing clearance remain unverified. Review before publishing. The existing GPL grant is unchanged.
+The maintainer supplied the Chromatic Tug reference (snapshot 8f6287c) with editable Percy geometry. The requested placement on the left, braced stance, jaw anchor and layered rope informed the official tug pose. The drawing faces right after mirroring. Codex adapted the supplied rig, scoped its IDs, and connected the scene to range controls. The revision restores the supplied idle and reaction choreography and adds procedurally drawn highlights, twists and six colored strands following the jaw-to-handle curve. Codex implemented these details from the maintainer’s direction and reference. [The preview notes](../architecture/chromatic-tug.md) cover pose and integration boundaries. Community uses the existing Pip asset. No reference fonts, yard or third-party illustrations were imported. Original authorship, earlier AI assistance, reference permissions and separate licensing clearance remain unverified. Review before publishing. The existing GPL grant is unchanged.
 
 ### Ollie seated revision · Pass H
 

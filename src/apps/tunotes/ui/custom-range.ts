@@ -1,5 +1,5 @@
 import { el } from '../../../shared/ui/components.ts';
-import { C_MAJOR, chromatic, diatonic, pitchAt, pitchLabel, staffPosition } from '../domain/notation.ts';
+import { C_MAJOR, chromatic, diatonic, keyAccidental, pitchAt, pitchLabel, staffPosition } from '../domain/notation.ts';
 import type { Clef } from '../domain/notation.ts';
 import { clefs, clefForPitch, defaultPreset, generatedPresetName, normalizePreset } from '../domain/presets.ts';
 import type { PresetSource } from '../domain/presets.ts';
@@ -43,6 +43,16 @@ export function customRange(apply: (source: PresetSource, showSignature: boolean
       clef:available[0]!,availableClefs:[...available],modifiers:keyControl.modifiers,
       endpointClefs:endpoints.map(e => e.clef) as [Clef,Clef],
       range:endpoints.map(e => pitchLabel(e.pitch).replace('♯','#').replace('♭','b')) as [string,string]};
+    // The graphical editor cannot express per-letter overrides. Keep the
+    // collection when editing bounds, and require consent before replacing it.
+    if(base.collection && draft.content==='lines-and-spaces' && available.length===1 &&
+       (draft.range[1]===base.range[1] || endpoints[1].pitch.accidental===(endpoints[0].pitch.letter===endpoints[1].pitch.letter ? endpoints[0].pitch.accidental:keyAccidental(endpoints[1].pitch.letter,base.key!))) &&
+       draft.modifiers?.length===1 && draft.modifiers[0]==='key' && draft.key?.fifths===base.key?.fifths){
+      const next:PresetSource={id:'custom-current',name:base.name,content:draft.content,key:base.key!,accidentals:'key-only',
+        ...(base.instrument?{instrument:base.instrument}:{}),clef:draft.clef,range:draft.range,
+        collection:{...base.collection,linked:base.collection.linked&&draft.range[0]===base.range[0]}};
+      return {...next,name:generatedPresetName(next)};
+    }
     return {...draft,name:generatedPresetName(draft)};
   }
   function refresh() {
@@ -66,6 +76,7 @@ export function customRange(apply: (source: PresetSource, showSignature: boolean
   const commit = (save: boolean) => {
     try {
       const draft = source();
+      if(base.collection && !draft.collection && !window.confirm('Replace your individual spellings with these Custom settings?'))return;
       if (save && !name.value.trim()) { nameError.textContent = 'Enter a preset name.'; name.focus(); return; }
       apply(save ? {...draft,id:`custom-${crypto.randomUUID()}`,name:name.value.trim()} : draft,keyControl.showSignature,save);
       nameDialog.close();
@@ -135,7 +146,7 @@ export function customRange(apply: (source: PresetSource, showSignature: boolean
     lines = p.content !== 'spaces'; spaces = p.content !== 'lines';
     keyControl.load(p,showSignature);
     let bounds = p.range;
-    if (p.editorVersion !== 2) {
+    if (p.editorVersion !== 2 && !p.collection) {
       const pool = [...normalizePreset(p,{legacySpellings:true}).pool].sort((a,b) => diatonic(a)-diatonic(b) || a.accidental-b.accidental);
       bounds = [pitchLabel(pool[0]!),pitchLabel(pool.at(-1)!)];
     }

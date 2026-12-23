@@ -1,3 +1,4 @@
+import {collectionRule,type Collection} from '../domain/collection.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { syllables, acceptsSolfege } from '../domain/solfege.ts';
 import type { Letter } from '../domain/notation.ts';
@@ -37,12 +38,13 @@ function array(v: unknown, max: number): unknown[] { if (!Array.isArray(v) || v.
 function id(v: unknown) { const s = string(v,80); if (!/^[a-zA-Z0-9_-]+$/.test(s)) fail('Invalid ID.'); return s; }
 function unique(values: string[]) { if (new Set(values).size !== values.length) fail('Duplicate IDs or contexts.'); }
 function source(v: unknown): PresetSource {
-  const o = object(v,['id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','instrument']);
+  const o = object(v,['id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','collection','instrument']);
   const range = array(o.range,2); if (range.length !== 2) fail('A range needs two boundaries.');
   const key = object(o.key,['tonic','fifths','mode']); const tonic = object(key.tonic,['letter','accidental','octave']);
   const canonical = keySignature(keyName({ fifths: integer(key.fifths,-7,7), tonic: { letter: 'C', accidental: 0 }, mode: 'major' }));
   if (key.mode !== 'major' || tonic.letter !== canonical.tonic.letter || tonic.accidental !== canonical.tonic.accidental || tonic.octave !== undefined && tonic.octave !== 4) fail('Invalid key signature.');
   const result: PresetSource = { id: id(o.id), name: string(o.name,80), clef: string(o.clef) as PresetSource['clef'], range: [string(range[0],3),string(range[1],3)], content: string(o.content) as PresetSource['content'], key: canonical, accidentals: string(o.accidentals) as PresetSource['accidentals'], ledgerBelow: o.ledgerBelow === undefined ? undefined : integer(o.ledgerBelow,0,4), ledgerAbove: o.ledgerAbove === undefined ? undefined : integer(o.ledgerAbove,0,4) };
+  if (o.collection !== undefined) Object.assign(result,{collection:collectionRule(o.collection as Collection)});
   if (o.instrument !== undefined) {
     const instrument = id(o.instrument);
     if (!presets.some(p => p.instrument === instrument)) fail('Unknown range instrument.');

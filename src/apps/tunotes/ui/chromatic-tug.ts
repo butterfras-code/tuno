@@ -1,460 +1,590 @@
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
-import { spellingGrid } from './tug-spellings.ts';
-import { tugScene } from './tug-scene.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { control, titleCase } from './preset-picker.ts';
+import { spellingGrid } from './tug-spellings.ts';
+import { tugScore, miniature } from './tug-score.ts';
+import { tugScene, stops } from './tug-scene.ts';
 import type { soloSetup } from './setup.ts';
 import type { noteEntry } from './note-entry.ts';
 import {
   defaultPreset,
   clefs,
-  clefForPitch,
   instruments,
   vocalRanges,
   normalizePreset,
   type PresetSource,
+  type Preset,
 } from '../domain/presets.ts';
 import {
   keySignature,
   keyNames,
   keyName,
-  keyAccidental,
-  letters,
-  diatonic,
   chromatic,
+  parsePitch,
   spelling,
   pitchLabel,
   type WrittenPitch,
 } from '../domain/notation.ts';
-import { movableReady } from '../domain/solfege.ts';
-import { renderStaffQueue } from './staff.ts';
+import {
+  alias,
+  availableMethods,
+  bounds,
+  changeKey,
+  defaultMethod,
+  editable,
+  move,
+  pitchCode,
+  rangeSource,
+  shift,
+  startingPreset,
+  starts,
+  type Span,
+} from '../domain/tug-range.ts';
+import { blank, EmptyCollection } from '../domain/collection.ts';
+import { encodeInput } from '../domain/input.ts';
+import { expansionPlan } from '../engine/adaptive.ts';
 import './chromatic-tug.css';
 
-const keys = keyNames.slice(1);
 const parts = {
-  sing: vocalRanges.map((v) => ({ id: 'vocal-' + v.name.toLowerCase(), name: v.name, clef: v.clef })),
+  sing: vocalRanges.map((v) => ({ id: 'vocal-' + v.name.toLowerCase(), name: v.name })),
   play: instruments,
-  read: clefs.map((clef) => ({ id: clef, name: titleCase(clef) + ' clef', clef })),
+  read: clefs.map((id) => ({ id, name: titleCase(id) + ' clef' })),
 };
-const label = (p: WrittenPitch) => pitchLabel(p).replace('♭', 'b').replace('♯', '#');
-const pitches = Array.from({ length: 63 }, (_, i) => ({
-  letter: letters[i % 7]!,
-  octave: Math.floor(i / 7),
-  accidental: 0 as const,
-}));
-const starts = pitches
-  .flatMap((p) =>
-    keys
-      .map(keySignature)
-      .filter((k) => k.tonic.letter === p.letter)
-      .map((k) => ({ ...p, accidental: k.tonic.accidental })),
-  )
-  .sort((a, b) => chromatic(a) - chromatic(b));
-function select(name: string) {
-  const field = el('select', 'control');
-  field.setAttribute('aria-label', name);
-  return field;
+const row = (name: string, ...children: (Node | string)[]) => {
+  const r = el('div', 'tug-' + name);
+  r.append(...children);
+  return r;
+};
+function select(label: string) {
+  const s = el('select', 'control');
+  s.setAttribute('aria-label', label);
+  return s;
 }
-function wheel(node: Element, step: (direction: number) => void) {
-  node.addEventListener(
-    'wheel',
-    (event) => {
-      if (!(event instanceof WheelEvent) || event.ctrlKey || event.metaKey || !event.deltaY) return;
-      event.preventDefault();
-      step(-Math.sign(event.deltaY));
-    },
-    { passive: false },
-  );
+function icon(d: string) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML =
+    '<path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="' +
+    d +
+    '"/>';
+  return s;
 }
-function stepper(field: HTMLElement, name: string, step: (delta: number) => void) {
-  const box = el('span', 'tug-step'),
-    arrows = el('span');
+type Target = 'pitch' | 'key' | 'size';
+function stepper(field: HTMLElement, name: Target, step: (d: number) => void) {
+  const arrows = row('arrows');
   for (const d of [1, -1]) {
-    const b = control(d > 0 ? '⌃' : '⌄', () => step(d));
+    const b = control('', () => step(d));
+    b.append(icon(d === 1 ? 'M5 16l7-7 7 7' : 'M5 8l7 7 7-7'));
     b.setAttribute('aria-label', (d > 0 ? 'Increase ' : 'Decrease ') + name);
     arrows.append(b);
   }
-  box.append(field, arrows);
-  wheel(box, step);
+  const box = row('step', field, arrows);
+  box.dataset.wheel = name;
+  field.onkeydown = (e) => {
+    if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
+      e.preventDefault();
+      step(e.key === 'ArrowUp' ? 1 : -1);
+    }
+  };
   return box;
 }
-
+type Draft = { source: PresetSource; signature: boolean; method: string; save: boolean; adaptive?: boolean };
 export function chromaticTug(
   setup: ReturnType<typeof soloSetup>,
   answers: ReturnType<typeof noteEntry>,
   start: () => void,
   available: () => boolean,
+  adapt: () => boolean,
 ) {
   const dialog = el('dialog', 'chromatic-tug');
   dialog.setAttribute('aria-label', 'Choose Notes · Chromatic Tug');
-  const row = (...items: (Node | string)[]) => {
-    const r = el('div', 'tug-row');
-    r.append(...items);
-    return r;
+  const fresh = (): Draft => ({
+    source: startingPreset('vocal-soprano'),
+    method: 'movable-do',
+    signature: true,
+    save: false,
+  });
+  let draft = fresh(),
+    opening = draft,
+    span = bounds(normalizePreset(draft.source)),
+    simple = true,
+    labels = true;
+  const history: Draft[] = [];
+  const remember = () => {
+    history.push(draft);
+    if (history.length > 60) history.shift();
   };
+  function load(next: Draft, record = true) {
+    const p = normalizePreset(next.source);
+    closeMenus();
+    if (record) remember();
+    draft = next;
+    span = bounds(p);
+    simple = editable(p);
+    render();
+  }
+  const undo = control('↶ Undo', () => {
+    const prior = history.pop();
+    if (prior) loadDraft(prior);
+  });
+  function loadDraft(prior: Draft) {
+    // A deliberately empty draft is editable but may never leave this dialog.
+    if (prior.source.collection) {
+      const { source } = prior;
+      const p = normalizePreset({ ...source, collection: { ...source.collection!, include: [], exclude: [] } });
+      span = bounds(p);
+      span.rule = source.collection!;
+      draft = prior;
+      simple = true;
+      render();
+    } else load(prior, false);
+  }
+  const last = control('Last range', () => load(opening)),
+    reset = control('↻ Reset', () => load(fresh()));
   const mode = select('Activity'),
     part = select('Part'),
     method = select('Answer method');
   for (const id of ['play', 'sing', 'read']) mode.add(new Option(id, id));
-  for (const [id, name] of [
-    ['movable', 'Movable do'],
-    ['fixed', 'Fixed do'],
-    ['names', 'Note names'],
-    ['instrument', 'Instrument'],
-    ['mic', 'Mic'],
-  ] as const)
-    method.add(new Option(name, id));
-  const pitch = select('Starting pitch'),
-    key = select('Major key'),
-    size = el('input', 'control');
-  size.type = 'number';
-  size.min = '3';
-  size.max = '63';
-  size.setAttribute('aria-label', 'Range size');
-  for (const p of starts) pitch.add(new Option(pitchLabel(p), label(p)));
-  for (const k of keys) key.add(new Option(spelling(keySignature(k).tonic) + ' major', k));
-  let preferredMethod = 'movable';
-  method.onchange = () => {
-    preferredMethod = method.value;
-  };
-  const initial: PresetSource = {
-    id: 'custom-current',
-    name: 'Soprano · F major',
-    instrument: 'vocal-soprano',
-    clef: 'treble',
-    key: keySignature('F'),
-    range: ['F4', 'C5'],
-    content: 'lines-and-spaces',
-  };
-  let source = initial,
-    signature = true,
-    linked = true,
-    save = false,
-    adaptive: boolean | undefined;
-  let low: WrittenPitch,
-    count = 5;
   const context = () => parts[mode.value as keyof typeof parts];
-  function load(next: PresetSource, show: boolean, persist = false, adapt?: boolean) {
-    const p = normalizePreset(next);
-    notice.textContent = '';
-    source = next;
-    signature = show;
-    save = persist;
-    adaptive = adapt;
-    mode.value = p.instrument?.startsWith('vocal-') ? 'sing' : p.instrument ? 'play' : 'read';
-    part.replaceChildren(...context().map((v) => new Option(v.name, v.id)));
-    part.value = p.instrument ?? p.clef;
-    linked = !p.keyless && spelling(p.pool[0]!) === spelling(p.key.tonic);
+  const subject = (id: string) => {
+    if (opening.source.instrument === id && !last.disabled) {
+      load(opening);
+      return;
+    }
+    const source = startingPreset(id);
+    load({ source, signature: true, method: defaultMethod(source), save: false });
+  };
+  mode.onchange = () => subject(context()[0]!.id);
+  part.onchange = () => subject(part.value);
+  method.onchange = () => {
+    remember();
+    draft = { ...draft, method: method.value };
     render();
-  }
-  function browse(all: boolean) {
-    setup.browse(
-      all ? catalog : presets,
-      {
-        source,
-        signature,
-        choose: (next, show, persist, adapt) => {
-          const retain =
-            next.editorVersion === 2 &&
-            !next.instrument &&
-            next.clef === source.clef &&
-            (persist || next.id === 'custom-current');
-          load(retain && source.instrument ? { ...next, instrument: source.instrument } : next, show, persist, adapt);
-        },
+  };
+  const toolbox = control('', () => {
+    scene.stop();
+    setup.browse(toolbox, {
+      source: current ? draft.source : { ...draft.source, collection: blank(span.rule.linked) },
+      signature: draft.signature,
+      choose: (source, signature, save, adaptive) => {
+        const custom = save || source.id === 'custom-current';
+        if (custom && draft.source.instrument && source.clef === draft.source.clef)
+          source = { ...source, instrument: draft.source.instrument };
+        const p = normalizePreset(source);
+        load({
+          source,
+          signature,
+          save,
+          adaptive: adaptive ?? draft.adaptive,
+          method: !custom && source.instrument !== draft.source.instrument ? defaultMethod(p) : draft.method,
+        });
       },
-      all,
-    );
-  }
-  const presets = control('☷ Presets\nCustom', () => browse(false)),
-    catalog = control('All ranges', () => browse(true));
-  presets.classList.add('tug-presets');
-  const link = control('in 🔗', () => {
-    linked = !linked;
-    if (linked) change(low, count);
-    else render();
+    });
   });
+  toolbox.classList.add('tug-presets');
+  toolbox.setAttribute('aria-label', 'Presets and Custom');
+  toolbox.setAttribute('aria-haspopup', 'dialog');
+  toolbox.append(
+    icon(
+      'M2 5h4m5 0h11M2 12h11m5 0h4M2 19h6m5 0h9M11 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M13 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+    ),
+    el('span', '', 'Presets\nCustom'),
+  );
+  toolbox.onfocus = () => {
+    if (dialog.open) paint();
+  };
+  const pitch = select('Starting pitch');
+  for (const p of starts.filter(
+    (p) => p.octave !== 8 || 'CDEF'.includes(p.letter) || (p.letter === 'G' && p.accidental !== 1),
+  ))
+    pitch.add(new Option(pitchLabel(p), pitchCode(p)));
+  const key = control('', () => toggle(keys));
+  key.setAttribute('aria-label', 'Major key');
+  const keys = row('keys'),
+    sizes = row('sizes');
+  const size = el('input', 'control');
+  size.inputMode = 'numeric';
+  size.maxLength = 2;
+  size.setAttribute('aria-label', 'Range size');
+  size.autocomplete = 'off';
+  function closeMenus() {
+    keys.hidden = sizes.hidden = true;
+    key.setAttribute('aria-expanded', 'false');
+    size.setAttribute('aria-expanded', 'false');
+  }
+  function toggle(menu: HTMLElement) {
+    const open = menu.hidden;
+    closeMenus();
+    menu.hidden = !open;
+    (menu === keys ? key : size).setAttribute('aria-expanded', String(open));
+  }
+  function update(next: Span, effect?: 'alias', record = true) {
+    if (record) remember();
+    closeMenus();
+    simple = true;
+    span = next;
+    draft = { ...draft, source: rangeSource(draft.source, span), save: false };
+    render(effect);
+  }
+  function setPitch(p: WrittenPitch) {
+    update(move(span, p), chromatic(p) === chromatic(span.first) ? 'alias' : undefined);
+  }
+  pitch.onchange = () => setPitch(parsePitch(pitch.value));
+  const respell = control('', () => {
+    const other = alias(span.first);
+    if (other) setPitch(other);
+  });
+  const link = control('', () =>
+    update(move({ ...span, rule: { ...span.rule, linked: !span.rule.linked } }, span.first)),
+  );
   link.setAttribute('aria-label', 'Link starting pitch and key');
-  const grid = spellingGrid((next) => load(next, signature, false, adaptive));
-  grid.node.hidden = true;
+  function setKey(i: number, center?: number) {
+    const next = changeKey(span, keySignature(keyNames[i]!), center);
+    update(next, chromatic(next.first) === chromatic(span.first) ? 'alias' : undefined);
+  }
+  let keyAt = -Infinity,
+    center = 0;
+  function stepKey(d: number) {
+    const now = performance.now();
+    if (now - keyAt > 1400) center = chromatic(span.first);
+    keyAt = now;
+    setKey(Math.min(14, Math.max(1, span.key.fifths + 7 + d)), center);
+  }
+  const resize = (n: number) => update(move(span, span.first, n));
+  const steps = {
+    key: stepKey,
+    pitch: (d: number) => update(shift(span, d)),
+    size: (d: number) => resize(span.size + d),
+  };
+  const sizeBox = stepper(size, 'size', steps.size);
+  sizeBox.append(sizes);
+  for (const n of stops)
+    sizes.append(
+      control(String(n), () => {
+        resize(n);
+        size.focus();
+        closeMenus();
+      }),
+    );
+  sizes.onpointerdown = (e) => e.preventDefault();
+  size.onclick = size.onfocus = () => {
+    if (sizes.hidden) toggle(sizes);
+    size.select();
+  };
+  size.oninput = () => {
+    size.value = size.value.replace(/\D/g, '');
+    closeMenus();
+  };
+  const commitSize = () => {
+    if (size.value && Number(size.value) !== span.size) resize(Number(size.value));
+    else size.value = String(span.size);
+    closeMenus();
+  };
+  size.onblur = (e) => {
+    if (!sizes.contains(e.relatedTarget as Node)) commitSize();
+  };
+  size.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitSize();
+      size.select();
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      size.value = String(span.size);
+      closeMenus();
+      size.blur();
+    }
+  });
+  dialog.addEventListener('cancel', (e) => {
+    if (!keys.hidden || !sizes.hidden) {
+      e.preventDefault();
+      closeMenus();
+      key.focus();
+    }
+  });
+  dialog.addEventListener('pointerdown', (e) => {
+    const n = e.target as Node;
+    if (!keys.contains(n) && !sizeBox.contains(n) && !key.contains(n)) closeMenus();
+  });
+  const phrase = row(
+    'phrase',
+    row('words', 'Start on', stepper(pitch, 'pitch', steps.pitch)),
+    row('words', link, stepper(key, 'key', stepKey)),
+    row('words', 'and go up', sizeBox, 'notes.'),
+  );
+  const regular = control('Replace custom selection with a scale', () => {
+    const p = normalizePreset(draft.source);
+    const first = p.pool[0]!;
+    update(move({ ...span, rule: { ...span.rule, linked: true } }, first));
+  });
+  const score = tugScore();
+  const swap = (signature: boolean) => {
+    if (signature !== draft.signature) {
+      remember();
+      draft = { ...draft, signature };
+      render('swap');
+    }
+  };
+  const sign = control('Key signature', () => swap(true)),
+    inline = control('On notes', () => swap(false));
+  const labelToggle = control('Labels', () => {
+    labels = !labels;
+    render();
+  });
+  const summary = el('strong');
+  summary.setAttribute('aria-live', 'polite');
+  const grid = spellingGrid((rule) => update({ ...span, rule }));
   const edit = control('Edit notes', () => {
     grid.node.hidden = !grid.node.hidden;
+    edit.textContent = grid.node.hidden ? 'Edit notes' : 'Done';
     edit.setAttribute('aria-expanded', String(!grid.node.hidden));
-    render();
   });
-  const score = el('div', 'tug-score'),
-    summary = el('strong'),
-    yard = el('div', 'tug-yard');
-  summary.setAttribute('aria-live', 'polite');
-  const sign = control('Key signature', () => {
-      signature = true;
-      render();
-    }),
-    inline = control('On notes', () => {
-      signature = false;
-      render();
-    });
-  const handle = control('', () => size.focus());
-  handle.classList.add('tug-handle', 'control--primary');
-  handle.setAttribute('aria-label', 'Tug range. Left and right change size, up and down transpose.');
-  yard.append(handle);
-  const paint = tugScene(yard, handle);
-  function change(first: WrittenPitch, n: number, k = key.value) {
-    if (linked) k = label(first).slice(0, -1);
-    if (!keys.some((v) => v === k)) return render();
-    const major = keySignature(k);
-
-    if (n > 63 - diatonic(first)) {
-      notice.textContent = 'This range extends past B8. Choose a lower starting note.';
-      return render();
-    }
-    n = Math.max(3, n);
-    const last = pitches[diatonic(first) + n - 1];
-    if (!last) return render();
-    const current = context().find((v) => v.id === part.value) ?? context()[0]!;
-    const next: PresetSource = {
-      id: 'custom-current',
-      name: current.name + ' · ' + spelling(major.tonic) + ' major',
-      clef: current.clef,
-      ...(mode.value === 'read' ? {} : { instrument: current.id }),
-      content: 'lines-and-spaces',
-      key: major,
-      range: [first.letter + first.octave, last.letter + last.octave],
-    };
-    const normalized = normalizePreset(next);
-    if (normalized.pool.length !== n || (!linked && label(normalized.pool[0]!) !== label(first))) {
-      notice.textContent = 'This spelling is unavailable in that key. Link the key or choose another note.';
-      return render();
-    }
-    notice.textContent = '';
-
-    if (
-      source.range[0] === next.range[0] &&
-      source.range[1] === next.range[1] &&
-      source.clef === next.clef &&
-      source.instrument === next.instrument &&
-      source.key?.fifths === major.fifths &&
-      regular.hidden &&
-      drag
-    )
-      return;
-    source = next;
-    save = false;
-    render();
-  }
-  function shift(p: WrittenPitch, d: number) {
-    if (!d) return p;
-    if (!linked) {
-      const major = keySignature(key.value);
-      return (
-        starts.find((v) => chromatic(v) === chromatic(p) + d && keyAccidental(v.letter, major) === v.accidental) ?? p
-      );
-    }
-    return starts.find((v) => chromatic(v) === chromatic(p) + d && v.accidental !== (d > 0 ? -1 : 1)) ?? p;
-  }
-  function chooseKey(k: string) {
-    change(linked ? { ...keySignature(k).tonic, octave: low.octave } : low, count, k);
-  }
-  const more = (d: number) => change(low, count + d);
-  const transpose = (d: number) => change(shift(low, d), count);
-  const notice = el('small');
-  notice.setAttribute('role', 'status');
-  const phrase = row(
-    'Start on',
-    stepper(pitch, 'pitch', transpose),
-    link,
-    stepper(key, 'key', (d) => chooseKey(keys[(key.selectedIndex + d + keys.length) % keys.length]!)),
-    'and go up',
-    stepper(size, 'size', more),
-    'notes.',
+  const prompt = el('small', 'tug-hint'),
+    message = el('small', 'tug-message');
+  message.setAttribute('role', 'status');
+  const scene = tugScene(resize),
+    { handle, yard } = scene;
+  handle.dataset.wheel = 'size';
+  const apply = control('Apply', () => finish(false)),
+    practice = control('Practice →', () => finish(true));
+  practice.classList.add('control--primary');
+  const cancel = control('Cancel', () => dialog.close());
+  dialog.append(
+    row('top', el('strong', '', 'Choose Notes'), last, undo, reset),
+    row('who', row('subject', 'I', mode, part, '.'), row('method', 'I’ll answer with', method, '.'), toolbox),
+    phrase,
+    regular,
+    keys,
+    row('paper', row('notation', row('switch', sign, inline), respell, labelToggle), score.node),
+    row('stats', summary, edit),
+    grid.node,
+    prompt,
+    yard,
+    row('actions', cancel, message, apply, practice),
   );
-  const marks = row(...[5, 8, 12, 15, 22].map((n) => control(String(n), () => change(low, n))));
-  const regular = control('Replace with a regular range', () => {
-    if (!part.value) part.selectedIndex = 0;
-    linked = true;
-    const first = starts.find((v) => chromatic(v) === chromatic(low)) ?? low;
-    change(first, count);
-  });
-  mode.onchange = () => {
-    part.replaceChildren(...context().map((v) => new Option(v.name, v.id)));
-    part.onchange!(new Event('change'));
-  };
-  part.onchange = () => change(low, count);
-  pitch.onchange = () => change(starts.find((p) => label(p) === pitch.value)!, count);
-  key.onchange = () => chooseKey(key.value);
-  size.onchange = () => (Number.isInteger(size.valueAsNumber) ? change(low, size.valueAsNumber) : render());
-  handle.onkeydown = (e) => {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-    e.preventDefault();
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') transpose(e.key === 'ArrowUp' ? 1 : -1);
-    else more(e.key === 'ArrowRight' ? 1 : -1);
-  };
-  let drag: { x: number; y: number; n: number; p: WrittenPitch } | undefined;
+  setup.node.append(dialog);
+  let drag: { id: number; x: number; y: number; step: number; origin: Span; prior: Draft } | undefined;
   handle.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0) return;
     handle.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, y: e.clientY, n: count, p: low };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, step: scene.step(), origin: span, prior: draft };
+    paint();
   };
   handle.onpointermove = (e) => {
-    if (!drag || !handle.hasPointerCapture(e.pointerId)) return;
-    change(
-      shift(drag.p, Math.round((drag.y - e.clientY) / 18)),
-      drag.n + Math.round(((e.clientX - drag.x) * 19) / (yard.clientWidth * 0.53)),
+    if (!drag || drag.id !== e.pointerId) return;
+    const dy = drag.y - e.clientY;
+    const count = Math.max(
+      3,
+      Math.min(drag.origin.size > 22 ? 63 : 22, drag.origin.size + Math.round((e.clientX - drag.x) / drag.step)),
     );
+    const next = shift(drag.origin, Math.sign(dy) * Math.floor((Math.abs(dy) + 6) / 18), count);
+    if (next.size !== span.size || chromatic(next.first) !== chromatic(span.first)) update(next, undefined, false);
   };
-  handle.onlostpointercapture = () => {
+  function release(e: PointerEvent) {
+    if (!drag || drag.id !== e.pointerId) return;
+    const { prior } = drag;
     drag = undefined;
-    render();
+    if (e.type === 'pointercancel') loadDraft(prior);
+    else if (prior !== draft) history.push(prior);
+    paint();
+  }
+  handle.onpointercancel = handle.onpointerup = handle.onlostpointercapture = release;
+  handle.onkeydown = (e) => {
+    const d = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: 1, ArrowDown: -1 } as Record<string, number>)[e.key];
+    if (d) {
+      e.preventDefault();
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') steps.pitch(d);
+      else steps.size(d);
+    }
   };
-  wheel(handle, more);
-  // Retain the original wheel target across staff reflow until the pointer moves.
-  let wheelTarget: ((d: number) => void) | undefined;
-  score.onpointermove = score.onpointerleave = () => {
-    wheelTarget = undefined;
-  };
-  score.addEventListener(
+  let wheelTarget: Target | undefined,
+    wx = 0,
+    wy = 0,
+    time = 0,
+    sum = 0;
+  dialog.addEventListener(
     'wheel',
     (e) => {
-      if (!regular.hidden || e.ctrlKey || e.metaKey || !e.deltaY) return;
-      const target = e.target instanceof Element ? e.target.closest('.queue-note') : null;
-      if (!wheelTarget && target) {
-        const notes = score.querySelectorAll('.queue-note');
-        if (target === notes[0]) wheelTarget = transpose;
-        if (target === notes[notes.length - 1]) wheelTarget = more;
-      }
-      if (!wheelTarget) return;
+      if (
+        !simple ||
+        drag ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.shiftKey ||
+        !e.deltaY ||
+        Math.abs(e.deltaX) > Math.abs(e.deltaY)
+      )
+        return;
+      const target = e.target as Element;
+      let id = target.closest<HTMLElement>('[data-wheel]')?.dataset.wheel as Target | undefined;
+      if (wheelTarget && Math.hypot(e.clientX - wx, e.clientY - wy) < 5 && score.node.contains(target))
+        id = wheelTarget;
+      if (!id) return;
       e.preventDefault();
-      wheelTarget(-Math.sign(e.deltaY));
+      if (id !== wheelTarget || e.timeStamp - time > 450 || sum * e.deltaY < 0) sum = 0;
+      wx = e.clientX;
+      wy = e.clientY;
+      wheelTarget = id;
+      time = e.timeStamp;
+      sum += e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 100 : 1);
+      if (Math.abs(sum) >= 40) {
+        steps[id](-Math.sign(sum));
+        sum = 0;
+      }
     },
     { passive: false },
   );
-  function render() {
-    const p = normalizePreset(source),
-      pool = p.pool;
-    low = pool[0]!;
-    const high = pool.at(-1)!;
-    count = diatonic(high) - diatonic(low) + 1;
-    const editable =
-      !p.keyless &&
-      p.content === 'lines-and-spaces' &&
-      (p.availableClefs?.length ?? 1) === 1 &&
-      p.ledgerAbove === undefined &&
-      p.ledgerBelow === undefined &&
-      !p.expansion &&
-      count >= 3;
-    const simple = editable && pool.length === count && movableReady(p) && !!part.value;
-    edit.hidden = !editable || p.clef === 'treble-8';
-    if (edit.hidden) grid.node.hidden = true;
-    if (!grid.node.hidden) grid.update(p);
-    phrase.hidden = marks.hidden = !simple;
-    yard.hidden = !editable;
-    handle.disabled = !simple;
-    regular.hidden = simple;
-    mode.disabled = part.disabled = !simple;
-    pitch.value = label(low);
-    key.value = keyName(p.key);
-    size.value = String(count);
-    link.setAttribute('aria-pressed', String(linked));
-    sign.setAttribute('aria-pressed', String(signature));
-    inline.setAttribute('aria-pressed', String(!signature));
-    method.options[0]!.disabled = !movableReady(p);
-    method.value = preferredMethod === 'movable' && !movableReady(p) ? 'fixed' : preferredMethod;
-    summary.textContent =
-      (simple ? '' : 'Custom · ') +
-      pitchLabel(low) +
-      ' – ' +
-      pitchLabel(high) +
-      ' · ' +
-      new Set(pool.map(chromatic)).size +
-      ' sounds · ' +
-      pool.length +
-      ' spellings';
-    const compact = pool.length > 15 || (pool.length > 9 && score.clientWidth < 600);
-    const shown = compact ? [...pool.slice(0, 8), high] : pool;
-    const svg = renderStaffQueue(
-      shown.map((pitch) => ({ pitch, clef: clefForPitch(p, pitch) })),
-      p.key,
-      p.keyless,
-      signature,
-    );
-    svg.setAttribute('aria-label', pool.map(pitchLabel).join(' '));
-    svg.querySelectorAll('.queue-active-halo,.staff-barline:not(.queue-clef-barline)').forEach((v) => v.remove());
-    if (compact) {
-      const dots = document.createElementNS(svg.namespaceURI, 'text');
-      dots.setAttribute('x', String(svg.viewBox.baseVal.width - 135));
-      dots.setAttribute('y', '105');
-      dots.setAttribute('font-size', '32');
-      dots.setAttribute('fill', 'currentColor');
-      dots.textContent = '…';
-      svg.append(dots);
+  dialog.onpointermove = (e) => {
+    if (Math.hypot(e.clientX - wx, e.clientY - wy) > 5) wheelTarget = undefined;
+  };
+  function paint() {
+    if (!simple || !dialog.open) {
+      scene.stop();
+      return;
     }
-    const groups = ['.note-accidental,.key-accidental', '.notehead'];
-    const boxes = groups.map((selector) =>
-      Array.from(score.querySelectorAll(selector), (n) => n.getBoundingClientRect()),
+    scene.update(
+      span.size,
+      chromatic(span.first),
+      !!drag,
+      !!(span.rule.include.length || span.rule.exclude.length),
+      move(span, span.first, 63).size,
     );
-    score.replaceChildren(svg);
-    const scale = svg.getScreenCTM()?.a;
-    if (scale && !matchMedia('(prefers-reduced-motion: reduce)').matches && !drag) {
-      groups.forEach((selector, index) =>
-        svg.querySelectorAll(selector).forEach((n, i) => {
-          const old = boxes[index]?.[i],
-            box = n.getBoundingClientRect();
-          if (old && box.width)
-            n.animate(
-              [{ translate: (old.x - box.x) / scale + 'px ' + (old.y - box.y) / scale + 'px' }, { translate: '0 0' }],
-              { duration: 190, easing: 'ease-out' },
-            );
-        }),
+  }
+  let current: Preset | undefined;
+  function render(effect?: 'alias' | 'swap') {
+    const { source, signature } = draft;
+    try {
+      current = normalizePreset(source);
+    } catch (e) {
+      if (!(e instanceof EmptyCollection)) throw e;
+      current = undefined;
+    }
+    const p = current;
+    const id = source.instrument ?? source.clef;
+    const kind = source.instrument?.startsWith('vocal-') ? 'sing' : source.instrument ? 'play' : 'read';
+    if (part.dataset.kind !== kind) {
+      part.dataset.kind = kind;
+      mode.value = kind;
+      part.replaceChildren(
+        ...context().map(
+          (v) => new Option(v.name.replace(' (bass clef)', '').replace('Alto saxophone', 'Alto sax'), v.id),
+        ),
       );
     }
-    handle.textContent = String(simple ? count : pool.length);
-    handle.title = 'Pull right for more notes. Lift to transpose.';
-    paint(count, chromatic(low), !!drag, !simple);
-    for (const b of marks.children) b.setAttribute('aria-pressed', String(Number(b.textContent) === count));
+    part.value = id;
+    const methods = p
+      ? availableMethods(p, (draft.adaptive ?? adapt()) ? expansionPlan(p) : [])
+      : new Map<string, string>();
+    const allowed = methods.has(draft.method);
+    if (!allowed)
+      methods.set(
+        draft.method,
+        draft.method === 'movable-do'
+          ? 'Movable do'
+          : draft.method === 'fixed-do'
+            ? 'Fixed do'
+            : draft.method === 'names'
+              ? 'Note names'
+              : 'Fingerings',
+      );
+    method.replaceChildren(...Array.from(methods, ([id, label]) => new Option(label, id)));
+    method.value = draft.method;
+    apply.disabled = practice.disabled = !allowed;
+    message.textContent = !p
+      ? 'Choose at least one note in this range.'
+      : allowed
+        ? ''
+        : draft.method === 'movable-do'
+          ? 'Movable do needs notes in the key. Restore them or choose another answer method.'
+          : 'These fingerings don’t cover every note. Choose another answer method.';
+    message.hidden = !message.textContent;
+    undo.disabled = !history.length;
+    regular.hidden = simple;
+    phrase.hidden = yard.hidden = prompt.hidden = edit.hidden = !simple;
+    if (!simple) {
+      grid.node.hidden = true;
+      edit.textContent = 'Edit notes';
+      edit.setAttribute('aria-expanded', 'false');
+    }
+    pitch.value = pitchCode(span.first);
+    size.value = String(span.size);
+
+    key.textContent = spelling(span.key.tonic) + ' major';
+    link.replaceChildren(
+      'in',
+      icon('M9 7H7a5 5 0 0 0 0 10h2m6 0h2a5 5 0 0 0 0-10h-2' + (span.rule.linked ? 'M7 12h10' : 'M14 3l-4 18')),
+    );
+    link.setAttribute('aria-pressed', String(span.rule.linked));
+    const other = alias(span.first);
+    respell.disabled = !!other && move(span, other).first !== other;
+    respell.style.visibility = other && simple ? 'visible' : 'hidden';
+    respell.textContent = other ? '⇄ ' + spelling(other) : '';
+    respell.title = 'Respell starting pitch';
+    sign.setAttribute('aria-pressed', String(signature));
+    inline.setAttribute('aria-pressed', String(!signature));
+    labelToggle.setAttribute('aria-pressed', String(labels));
+    sign.disabled = inline.disabled = !!p?.keyless || !span.key.fifths;
+    const pool = p?.pool ?? [],
+      sounds = new Set(pool.map(chromatic)).size;
+    const edited = span.rule.include.length || span.rule.exclude.length;
+    summary.textContent =
+      (simple ? (edited ? 'Edited · ' : '') : 'Custom · ') +
+      (sounds === pool.length
+        ? pool.length + ' note' + (pool.length === 1 ? '' : 's')
+        : pool.length + ' spellings · ' + sounds + ' sounds');
+    if (simple) grid.update(span);
+    if (keys.dataset.clef !== source.clef) {
+      keys.dataset.clef = source.clef;
+      keys.replaceChildren();
+      for (const i of [7, 6, 8, 5, 9, 4, 10, 3, 11, 2, 12, 1, 13, 14]) {
+        const k = keySignature(keyNames[i]!);
+        const b = control(spelling(k.tonic) + ' major', () => {
+          setKey(i);
+          key.focus();
+        });
+        b.dataset.key = keyName(k);
+        b.append(miniature(source.clef, k));
+        keys.append(b);
+      }
+    }
+    keys
+      .querySelectorAll('button')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === keyName(span.key))));
+    const compact = p ? score.update(p, signature, labels, span.size, effect) : false;
+    if (!p) score.clear();
+
+    prompt.textContent = compact
+      ? 'Dotted line to the highest note. Pull right for more, up to transpose.'
+      : 'Pull right for more notes. Lift to transpose by semitones.';
+    paint();
   }
-  function apply(play: boolean) {
-    const { pool, version, ...draft } = normalizePreset(source);
+  function finish(play: boolean) {
+    if (!current || apply.disabled) return;
+    const { pool, version, ...source } = current;
     try {
-      setup.applyRange(draft, signature, save, adaptive);
+      setup.applyRange(source, draft.signature, draft.save, draft.adaptive);
     } catch (error) {
-      notice.textContent = (error as Error).message;
+      message.hidden = false;
+      message.textContent = (error as Error).message;
       return;
     }
     answers.syncPreset(setup.selected()!);
-    const value = method.value;
-    if (value === 'movable' || value === 'fixed') {
-      answers.setMethod('solfege');
-      answers.solfege.setSystem(value);
-    } else if (value === 'names' || value === 'instrument' || value === 'mic') answers.setMethod(value);
+    answers.applyInput(draft.method);
     dialog.close();
     if (play) start();
   }
-  const practice = control('Practice', () => apply(true));
-  practice.classList.add('control--primary');
-  dialog.append(
-    row(el('strong', '', 'Choose Notes · Chromatic Tug'), catalog),
-    row('I', mode, part, presets, row('I’ll answer with', method)),
-    phrase,
-    notice,
-    regular,
-    row(sign, inline),
-    score,
-    row(summary, edit),
-    grid.node,
-    marks,
-    yard,
-    row(
-      control('Cancel', () => dialog.close()),
-      control('Apply', () => apply(false)),
-      practice,
-    ),
-  );
-  setup.node.append(dialog);
   let unsubscribe = () => {};
-  const observer = new ResizeObserver(() => {
-    if (dialog.open) render();
+  const observer = new ResizeObserver((entries) => {
+    if (dialog.open && entries[0]?.contentRect.width) render();
   });
   const dispose = () => {
+    scene.stop();
+    score.clear();
     observer.disconnect();
     unsubscribe();
   };
@@ -465,18 +595,29 @@ export function chromaticTug(
   };
   setup.rangeEntry(() => {
     if (!available()) return false;
+    const p = setup.selected();
+    const existing = setup.established() || p?.id !== defaultPreset.id ? p : undefined;
+    const input = answers.getInputState();
+    opening = existing
+      ? {
+          source: existing,
+          method: encodeInput(input.mode, input.selectedInstrument.value, answers.solfege.preferredSystem),
+          signature: setup.showKeySignature(),
+          save: false,
+        }
+      : fresh();
+    last.disabled = !existing;
+    history.length = 0;
+    drag = undefined;
     wheelTarget = undefined;
-    const existing = setup.selected();
-    const previous = setup.established() || existing?.id !== defaultPreset.id ? existing : undefined;
-    const input = answers.getInputState().mode;
-    preferredMethod = previous ? (input === 'solfege' ? answers.solfege.system : input) : 'movable';
     grid.node.hidden = true;
+    edit.textContent = 'Edit notes';
     edit.setAttribute('aria-expanded', 'false');
-    notice.textContent = '';
+    closeMenus();
     dialog.showModal();
     dialog.scrollTop = 0;
-    load(previous ?? initial, previous ? setup.showKeySignature() : true);
-    observer.observe(dialog);
+    load(opening, false);
+    observer.observe(score.node);
     unsubscribe = subscribeTheme(() => {
       if (dialog.open) render();
     });

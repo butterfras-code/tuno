@@ -1,89 +1,64 @@
 import { el } from '../../../shared/ui/components.ts';
-import { supportedAnswer } from '../domain/answer-layout.ts';
-import { letters, chromatic, keyAccidental, spelling, pitchLabel, diatonic } from '../domain/notation.ts';
-import { normalizePreset, type Preset, type PresetSource, type Modifier } from '../domain/presets.ts';
 import { control } from './preset-picker.ts';
+import { defaultAccidental, included, blank, type Collection } from '../domain/collection.ts';
+import { letters, keyAccidental, spelling, type AnswerSpelling } from '../domain/notation.ts';
+import type { Span } from '../domain/tug-range.ts';
 
-// Only offer edits whose complete written pool can be recreated by the shared
-// range decoder. This also handles individual additions in short ranges.
-export function spellingGrid(apply: (source: PresetSource) => void) {
-  const node = el('div', 'tug-grid');
-  const message = el('small', '', 'One tap changes every octave. Dimmed edits can’t be saved in this range.');
-  const buttons: HTMLButtonElement[] = [];
-  for (let i = 0; i < 24; i++) {
-    const button = control('', () => {});
-    node.append(button);
-    buttons.push(button);
-  }
-  node.append(message);
-  function update(p: Preset) {
-    const first = p.pool[0]!,
-      last = p.pool.at(-1)!;
-    const candidates = new Map<string, PresetSource>();
-    const identity = (labels: string[]) => labels.sort().join(' ');
-    const bound = (pitch: typeof first) => pitchLabel(pitch).replace('♯', '#').replace('♭', 'b');
-    for (let mask = 0; mask < 8; mask++) {
-      const modifiers: Modifier[] = ['key'];
-      if (mask & 1) modifiers.push('sharp');
-      if (mask & 2) modifiers.push('natural');
-      if (mask & 4) modifiers.push('flat');
-      const source: PresetSource = {
-        id: 'custom-current',
-        name: 'Custom',
-        editorVersion: 2,
-        clef: p.clef,
-        ...(p.instrument ? { instrument: p.instrument } : {}),
-        availableClefs: [p.clef],
-        endpointClefs: [p.clef, p.clef],
-        key: p.key,
-        modifiers,
-        content: 'lines-and-spaces',
-        range: [bound(first), bound(last)],
-      };
-      const id = identity(normalizePreset(source).pool.map(pitchLabel));
-      if (!candidates.has(id)) candidates.set(id, source);
+export function spellingGrid(apply: (rule: Collection) => void) {
+  const node = el('section', 'tug-grid');
+  let span: Span;
+  const reset = control('Use notes in key', () => apply(blank(span.rule.linked)));
+  node.append(el('strong', '', 'Choose spellings'), reset);
+  function base(n: AnswerSpelling) {
+    // With a sharp tonic in an enharmonic flat key, the seventh and
+    // the tonic share a letter. Both are selected by default.
+    if (span.rule.linked && span.first.letter !== span.key.tonic.letter) {
+      if (n.letter === span.key.tonic.letter) return undefined;
+      if (n.letter === span.first.letter && n.accidental === span.first.accidental) return n.accidental;
+      return keyAccidental(n.letter, span.key);
     }
-    const values = new Set(p.pool.map(pitchLabel));
-    let i = 0;
-    for (const accidental of [1, 0, -1] as const) {
-      const row = buttons[i++]!,
-        all: string[] = [];
-      function bind(button: HTMLButtonElement, labels: string[]) {
-        const selected = labels.length > 0 && labels.every((v) => values.has(v));
-        const next = new Set(values);
-        for (const v of labels)
-          if (selected) next.delete(v);
-          else next.add(v);
-        const source = candidates.get(identity([...next]));
-        button.setAttribute('aria-pressed', String(selected));
-        button.disabled = !labels.length || !source;
-        button.onclick = () => {
-          if (source) apply(source);
-        };
-      }
-      row.textContent = accidental === 1 ? '♯' : accidental === 0 ? '♮' : '♭';
-      row.setAttribute('aria-label', accidental === 1 ? 'All sharps' : accidental === 0 ? 'All naturals' : 'All flats');
-      for (const letter of letters) {
-        const button = buttons[i++]!,
-          note = { letter, accidental };
-        button.textContent = spelling(note) + (accidental === 0 && keyAccidental(letter, p.key) !== 0 ? '♮' : '');
-        const labels: string[] = [];
-        if (supportedAnswer(note))
-          for (let octave = first.octave; octave <= last.octave; octave++) {
-            const pitch = { ...note, octave };
-            if (
-              diatonic(pitch) >= diatonic(first) &&
-              diatonic(pitch) <= diatonic(last) &&
-              chromatic(pitch) >= chromatic(first) &&
-              chromatic(pitch) <= chromatic(last)
-            )
-              labels.push(pitchLabel(pitch));
-          }
-        bind(button, labels);
-        if (accidental !== keyAccidental(letter, p.key)) all.push(...labels);
-      }
-      bind(row, all);
+    return defaultAccidental(n, span.first, span.key);
+  }
+  function toggle(notes: AnswerSpelling[]) {
+    const include = new Set(span.rule.include),
+      exclude = new Set(span.rule.exclude);
+    const on = !notes.every((n) => included(span.rule, n, base(n)));
+    for (const n of notes) {
+      const id = spelling(n);
+      include.delete(id);
+      exclude.delete(id);
+      if (on !== (base(n) === n.accidental)) (on ? include : exclude).add(id);
+    }
+    apply({ ...span.rule, include: [...include], exclude: [...exclude] });
+  }
+  const updates: (() => void)[] = [];
+  for (const accidental of [1, 0, -1] as const) {
+    const notes = letters.map((letter) => ({ letter, accidental }));
+    const row = control(['♭', '♮', '♯'][accidental + 1]!, () => toggle(notes));
+    row.setAttribute('aria-label', ['All flats', 'All naturals', 'All sharps'][accidental + 1]!);
+    node.append(row);
+    updates.push(() => row.setAttribute('aria-pressed', String(notes.every((n) => included(span.rule, n, base(n))))));
+    for (const n of notes) {
+      const b = control('', () => toggle([n]));
+      node.append(b);
+      updates.push(() => {
+        const selected = included(span.rule, n, base(n)),
+          inKey = keyAccidental(n.letter, span.key);
+        b.textContent = spelling(n) + (accidental === 0 && inKey ? '♮' : '');
+        b.setAttribute('aria-label', b.textContent);
+        b.classList.toggle('in-key', inKey === accidental);
+        b.classList.toggle('added', selected && base(n) !== accidental);
+        b.setAttribute('aria-pressed', String(selected));
+        b.title = (selected ? 'Remove ' : 'Add ') + b.textContent + ' in every octave';
+      });
     }
   }
-  return { node, update };
+  node.append(el('small', '', 'One tap changes every octave. Underlined notes are in key. + marks additions.'));
+  return {
+    node,
+    update(s: Span) {
+      span = s;
+      updates.forEach((f) => f());
+    },
+  };
 }

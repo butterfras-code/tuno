@@ -20,7 +20,7 @@ export interface NotesActivity {
   rules: ChallengeRules;
   format: Format;
 }
-const sourceKeys = ['id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','instrument','expansion'];
+const sourceKeys = ['id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','collection','instrument','expansion'];
 /** One resolved value for built-ins, custom selections, and incoming links. */
 export function resolveSharedPreset(source: PresetSource, legacySpellings = false): Preset {
   const normalized = normalizePreset(source,{legacySpellings});

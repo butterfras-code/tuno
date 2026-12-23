@@ -1,10 +1,15 @@
 import pip from './pip.svg';
-import { artwork } from '../../ui/dog-artwork.ts';
-
+import { artwork, group } from '../../ui/dog-artwork.ts';
 export const tugName = 'Pip';
-const face = artwork(pip).innerHTML;
-export function tugPose(_prefix: string, tension: number, tilt: number, _moving: boolean) {
-  const x = 124 + 40 * tension,
-    y = 90 + tilt * 40;
-  return { defs: '', body: `<g transform="translate(${x + 250} ${y - 310}) scale(-5 5)">${face}</g>`, head: '', x, y };
+export const animated = false;
+export function tugPose(_defs: SVGDefsElement, body: SVGGElement, _head: SVGGElement) {
+  const face = group('pip');
+  face.innerHTML = artwork(pip).innerHTML;
+  body.append(face);
+  return (_t: number, tension: number, tilt: number, _phase: number, _active: number) => {
+    const x = 124 + 40 * tension,
+      y = 90 + tilt * 40;
+    face.setAttribute('transform', `translate(${x + 250} ${y - 310}) scale(-5 5)`);
+    return { x, y };
+  };
 }
