@@ -4,6 +4,7 @@ export interface PromptToken { readonly session: number; readonly prompt: number
 export const FINGERING_SETTLE_MS = 350;
 export interface FingeringTiming {
   matches: (code: FingeringCode) => boolean;
+  cancelOnRelease?: (code: FingeringCode) => boolean;
   settleMs: number;
   boundFromFirstPress?: boolean;
 }
@@ -51,10 +52,10 @@ export class FingeringPolicy {
     if (this.timing?.boundFromFirstPress && addedFinger) this.attackStart ??= performance.now();
     if (this.timing && addedFinger) this.formingChord = true;
     if (isOpenFingering(code) && !releasedOpen) {
-      // Releasing a quick, unfinished chord commits it. Lifting an already scored chord is silent.
+      // Quick taps count unless the activity recognizes an abandoned partial chord.
       const unfinished = this.formingChord;
       this.formingChord = false;
-      if (unfinished) this.submit(previousCode, this.token);
+      if (unfinished && !this.timing?.cancelOnRelease?.(previousCode)) this.submit(previousCode, this.token);
       this.attackStart = undefined;
       return;
     }

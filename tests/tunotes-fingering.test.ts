@@ -1,7 +1,7 @@
 import { parseFingering, fingerPositions } from '../src/shared/input/fingering-code.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptsFingering, trumpetFingering, OPEN_FINGERING, validFingering } from '../src/apps/tunotes/domain/fingering.ts';
+import { acceptsFingering, isPartialFingering, trumpetFingering, OPEN_FINGERING, validFingering } from '../src/apps/tunotes/domain/fingering.ts';
 import { chromatic, parsePitch } from '../src/apps/tunotes/domain/notation.ts';
 import { presets, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { expansionPlan } from '../src/apps/tunotes/engine/adaptive.ts';
@@ -526,4 +526,46 @@ test('immediate fingering accepts a formed chord once and settles an incorrect a
   policy.change(two); t.mock.timers.tick(120);
   policy.change(OPEN_FINGERING);
   assert.deepEqual(seen, [both, one, two], 'a held incorrect chord counts once');
+});
+
+test('Uno Says forgives only released partial shapes and preserves shared fingers and Open', async t => {
+  const { fingeringFor } = await import('../src/apps/tunotes/domain/fingering.ts');
+  t.mock.timers.enable({apis:['setTimeout']});
+  for (const [instrument, notes, one, both, wrong] of [
+    ['trumpet-bb', ['F4','E4','C4'], '00000|01000', '00000|01100', '00000|01010'],
+    ['violin', ['E4','F#4','D4'], '00010|00000', '00110|00000', '01000|00000'],
+  ] as const) {
+    const chart = fingeringFor(instrument)!;
+    const seen: string[] = [];
+    let pitch = parsePitch(notes[1]);
+    const policy = new FingeringPolicy(code => seen.push(code), {
+      matches: code => acceptsFingering(chart, pitch, code),
+      cancelOnRelease: code => isPartialFingering(chart, pitch, code),
+      settleMs: 120,
+    });
+    policy.update({session:1, prompt:1}, false);
+    policy.change(one); t.mock.timers.tick(119); policy.change(OPEN_FINGERING);
+    t.mock.timers.tick(150);
+    assert.deepEqual(seen, []);
+    policy.change(wrong); policy.change(OPEN_FINGERING);
+    assert.deepEqual(seen, [wrong]);
+    policy.change(one); t.mock.timers.tick(120); policy.change(OPEN_FINGERING);
+    assert.deepEqual(seen, [wrong, one]);
+
+    pitch = parsePitch(notes[0]);
+    policy.update({session:1, prompt:2}, false);
+    policy.change(one);
+    pitch = parsePitch(notes[1]);
+    policy.update({session:1, prompt:3}, false);
+    policy.change(both);
+    pitch = parsePitch(notes[2]);
+    policy.update({session:1, prompt:4}, false, true);
+    policy.change(one); policy.change(OPEN_FINGERING);
+    t.mock.timers.tick(150);
+    assert.deepEqual(seen, [wrong, one, one, both, OPEN_FINGERING]);
+    policy.update({session:1, prompt:5}, false, true);
+    policy.open();
+    assert.equal(seen.length, 6);
+    assert.equal(seen.at(-1), OPEN_FINGERING);
+  }
 });

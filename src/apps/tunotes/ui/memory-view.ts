@@ -12,7 +12,7 @@ import { animatedUno } from './notes-uno.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
 import { chromatic, pitchLabel, spelling, type WrittenPitch } from '../domain/notation.ts';
 import { selectedPitches, playablePreset, clefForPitch, instruments } from '../domain/presets.ts';
-import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
+import { acceptsFingering, isPartialFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { NoteMemory, memoryTiming } from '../engine/memory.ts';
 import {
@@ -108,6 +108,10 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     },
     fingeringTiming: {
       settleMs: memoryTiming.fingeringSettle,
+      cancelOnRelease(code) {
+        const chart = entry.inputFingering;
+        return !!chart && game?.phase === 'response' && isPartialFingering(chart, game.pitch, code);
+      },
       matches(code): boolean {
         const chart = entry.inputFingering;
         return !!chart && game?.phase === 'response' && acceptsFingering(chart, game.pitch, code);

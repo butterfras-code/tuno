@@ -225,6 +225,11 @@ try {
   await fingerTip.getByRole('button',{name:'Play',exact:true}).click();
   await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
   await page.clock.runFor(1600);
+  await page.keyboard.down('j');
+  await page.clock.runFor(45);
+  await page.keyboard.up('j');
+  await page.clock.runFor(150);
+  assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response', 'lifting a partial E4 leaves time to retry');
   await page.keyboard.down('j'); await page.keyboard.down('k'); // Written E4 uses valves 1 and 2.
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete', 'matching valves score on keydown');
   await page.keyboard.up('k'); await page.keyboard.up('j');

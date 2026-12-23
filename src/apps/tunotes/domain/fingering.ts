@@ -4,7 +4,7 @@ import type { HandChart } from '../../../shared/input/fingering-layout.ts';
 import { chromatic, sameAnswer } from './notation.ts';
 import type { AnswerSpelling, WrittenPitch } from './notation.ts';
 
-import { OPEN_FINGERING, parseFingering, handCode, validFingering } from '../../../shared/input/fingering-code.ts';
+import { OPEN_FINGERING, fingerPositions, parseFingering, handCode, validFingering } from '../../../shared/input/fingering-code.ts';
 import type { FingeringCode, FingerName } from '../../../shared/input/fingering-code.ts';
 export { OPEN_FINGERING, validFingering } from '../../../shared/input/fingering-code.ts';
 export type { FingeringCode } from '../../../shared/input/fingering-code.ts';
@@ -41,6 +41,18 @@ export function acceptsFingering(config: FingeringConfiguration, pitch: WrittenP
     && (requiredString === undefined || parseFingering(choice).string === requiredString)
     && handCode(choice) === handCode(code)));
 }
+/** Can this nonmatching hand reach a valid answer by adding controls only? */
+export function isPartialFingering(config: FingeringConfiguration, pitch: WrittenPitch, code: FingeringCode) {
+  if (handCode(code) === OPEN_FINGERING || acceptsFingering(config, pitch, code)) return false;
+  const held = parseFingering(code);
+  return !!config.pitches[chromatic(pitch)]?.some(choice => {
+    const target = parseFingering(choice);
+    return validInstrumentFingering(config, choice)
+      && (held.string === undefined || held.string === target.string)
+      && fingerPositions.every(name => held.fingers[name].every(id => target.fingers[name].includes(id)));
+  });
+}
+
 const codes: Record<string, FingeringCode> = {
   '0': OPEN_FINGERING, '1': '00000|01000', '2': '00000|00100', '3': '00000|00010',
   '12': '00000|01100', '13': '00000|01010', '23': '00000|00110', '123': '00000|01110',
