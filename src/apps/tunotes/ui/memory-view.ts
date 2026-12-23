@@ -108,7 +108,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     },
     fingeringTiming: {
       settleMs: memoryTiming.fingeringSettle,
-      cancelOnRelease(code) {
+      isPartial(code) {
         const chart = entry.inputFingering;
         return !!chart && game?.phase === 'response' && isPartialFingering(chart, game.pitch, code);
       },
