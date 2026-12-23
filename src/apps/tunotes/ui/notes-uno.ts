@@ -32,7 +32,9 @@ export function animatedUno(personal = true, guard = false) {
       if (!family) tail?.classList.add('uno-tail');
     }
     const id = personal ? getBuddy() : 'Uno';
-    node.querySelector('img')!.src = id !== 'Uno' ? portrait(id) : getTheme()==='classic' ? classicSit : resting;
+    // Only legacy actors and Yard Guard mount a separate resting image.
+    const sleep = node.querySelector<HTMLImageElement>(':scope > img');
+    if (sleep) sleep.src = id !== 'Uno' ? portrait(id) : getTheme()==='classic' ? classicSit : resting;
   };
   const stopBuddy = personal ? subscribeBuddy(refresh) : () => {};
   refresh();

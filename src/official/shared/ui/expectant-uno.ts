@@ -69,7 +69,6 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const nap=new Image();
  nap.alt='';
- stage.append(nap);
  let current:UnoPose='sleep', classic=getTheme()==='classic';
  let uno:ReturnType<typeof performer>|undefined, friend:ReturnType<typeof pack>|undefined;
  const active=()=>uno??friend!;
@@ -85,6 +84,8 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    stage.dataset.buddy=id;
    stage.dataset.pose=current;
    if(id==='Uno' && scene!=='guard'){
+     // This rig draws sleep in its SVG. Only the pack needs a separate image.
+     nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
      if(!uno){
        uno=performer(stage,flat,reduced,scene==='board',scene==='tuner');
@@ -93,6 +94,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    }else{
      uno?.dispose(); uno=undefined;
      nap.src=restPortrait(id);
+     if(!nap.parentNode)stage.append(nap);
      if(!friend){
        friend=pack(stage,prefix||'pack-'+(++sequence)+'-',reduced);
        friend.play(current,!transfer,rewardInFlight,elapsed,point);

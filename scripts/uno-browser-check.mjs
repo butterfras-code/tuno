@@ -244,18 +244,24 @@ try {
 async function checkTempoTargets(browser) {
   const host = await hostBuild();
   const page = await browser.newPage({ hasTouch: true });
+  // The tall 320px layout leaves only 8px between the head and view control.
+  const profiles = [...viewportProfiles, { id: 'narrow-tall', viewport: { width: 320, height: 900 } }];
   try {
     for (const theme of ['sunny', 'classic']) {
       await page.goto(new URL('/tempo/?theme=' + theme, host.url).href);
       const pet = page.locator('.pet-tempo');
       await pet.locator('svg[data-uno]').waitFor();
-      for (const { id, viewport } of viewportProfiles) {
+      for (const { id, viewport } of profiles) {
         await page.setViewportSize(viewport);
         await pet.scrollIntoViewIfNeeded();
         const result = await pet.evaluate(async (panel) => {
           const svg = panel.querySelector('svg[data-uno]');
           const node = panel.querySelector('.uno-head');
           const hit = panel.querySelector('.pet-head');
+          const button = hit.getBoundingClientRect();
+          const view = document.querySelector('.beat-mode').getBoundingClientRect();
+          if (view.right > button.left && button.right > view.left && view.bottom > button.top)
+            return { miss: 'Tap area crosses view control' };
           const copy = svg.cloneNode(false);
           copy.append(
             ...Array.from(svg.querySelectorAll(':scope > defs'), (d) => d.cloneNode(true)),
@@ -295,7 +301,7 @@ async function checkTempoTargets(browser) {
       }
     }
     console.log(
-      'Painted crown, muzzle and ear taps passed at ' + viewportProfiles.length + ' viewports per family',
+      'Painted crown, muzzle and ear taps passed at ' + profiles.length + ' viewports per family',
     );
   } finally {
     await page.close();
