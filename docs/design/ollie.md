@@ -7,6 +7,7 @@
 | Surface | Drawing and motion |
 | --- | --- |
 | Appearance, Tone, welcome, practice selectors and result portraits | Static, cropped or full, from the corrected neutral rig. Each live instance prefixes its paint servers and clips. |
+| Tune with the microphone off, board sleep and resting result portraits | The [sleeping body](../../src/official/shared/ui/ollie/sleep.js) supports the seated rig's head in a held slow blink. The [adapter](../../src/official/shared/ui/ollie/index.js) caches one isolated SVG image per family. Waking returns to the seated rig, even during silence. |
 | Tune, tuNotes preview, practice, Challenge, Pass and Play and student practice | The expectant controller retains reward artwork, evidence thresholds and timing. The first wag cue brings Ollie's eyes and ears forward. Beg brings him into Hunting. The shoulders shift above fixed front feet. |
 | Show & Tail visitors, board music and applicable classroom displays | Existing fixed or personal buddy selections use the same expectant and beat controllers. No new classroom identity, persistence or protocol. |
 | UnoMet | Audio supplies phase. Both visualizations return to the low endpoint on the beat. Side mode alternates the reach of the curl on its own side so the foreground tail stays in front of the paws. Edge mode leaves the tail at rest. The sideways Unimpressed glance is confined to metronome idle. |
@@ -28,6 +29,8 @@ Generated idle schedules are seeded per mount and renewed each minute. The activ
 4. Run `npm run check`, then `node scripts/ollie-browser-check.mjs` and repeat with `TUNO_BROWSER=firefox`. Set `TUNO_EVIDENCE_DIR` outside the repo to preserve evidence across builds. Set `OLLIE_FRAMES=1` for a sequence sampled at approximately 25 fps. Check contact, ears, planted paws, the two tail silhouettes and small-size contrast visually. Run the buddy, notes-motion, animation, drummer, board, viewport and Rhythm Craft browser checks. Rehearse student practice against the local classroom Worker.
 5. Check the community build separately. Log new references, permissions, assistance and artistic decisions in the [asset inventory](../licensing/asset-inventory.md).
 
-## Pass I
+## Rest and remaining poses
 
-The two families retain their original rest drawings for sleep. Play and box drawings are separate legacy assets. The old Storybook welcome and expectant drawings and Classic beg drawing remain historical source references only. Author distinct rest, sleep, play and box rigs before replacing those postures. Review the tail against dark backgrounds at 48–64 px and check sustained playback alongside audio on a classroom Chromebook.
+The two old `ollie-rest.svg` drawings are historical references. Keep the curled sleep drawing separate from the seated metronome idle so the head stays under the tap target. When refreshing Studio geometry, check the chin against the paws and verify that Storybook coat gradient IDs still resolve. Run `node scripts/buddy-browser-check.mjs` in both browsers to check sleep, wake, return to sleep, metronome stop and offline reload.
+
+Play and box drawings are separate legacy assets. The old Storybook welcome and expectant drawings and Classic beg drawing remain historical source references only. A continuous transition between sleeping and sitting would require articulated intermediate drawings.

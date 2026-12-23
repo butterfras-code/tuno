@@ -1,0 +1,65 @@
+// Sleeping is a separate drawing, in the seated rig's local units. The cheek
+// rests on the front paws. Keep the face, ear correction and paints on the rig.
+const classic = `
+  <ellipse cx="227" cy="357" rx="203" ry="17" fill="#8d4e27" opacity=".19"/>
+  <g id="Back" stroke="#462217" stroke-width="6" fill="#e79850">
+    <path d="M138 318C118 242 181 173 276 171C366 169 411 226 398 296Q388 352 291 353L160 346Z"/>
+    <path stroke="none" fill="#914320" d="M236 179Q257 195 250 229Q269 204 256 175ZM277 174Q305 194 298 222Q319 204 298 175ZM321 180Q348 198 346 223Q365 212 347 191Z"/>
+    <path stroke="none" fill="#c97438" d="M195 221Q294 208 323 261L266 335L183 337Z"/>
+  </g>
+  <g id="Haunch">
+    <path fill="#e79850" d="M265 343C234 278 278 216 345 223Q409 231 396 300L362 346Z"/>
+    <path fill="#914320" d="M392 242Q367 266 319 266Q354 282 397 263ZM397 285Q373 302 337 303Q360 316 392 307Z"/>
+    <path fill="#702c1b" opacity=".21" d="M366 208Q414 308 300 336L356 334Q431 286 366 208Z"/>
+    <path fill="#462217" d="M259 297C255 247 298 213 348 226Q282 224 259 297Z"/>
+    <path fill="#ffc477" d="M276 269Q287 238 325 235Q294 244 276 269Z"/>
+  </g>
+  <g id="Paws" stroke="#462217" stroke-width="5" fill="#e79850">
+    <path d="M155 307L76 304C36 304 27 348 64 350H145Z"/>
+    <path d="M251 284Q258 330 211 348L126 357C88 363 83 320 124 316L190 302"/>
+    <path fill="#914320" stroke="none" d="M175 309Q196 324 191 350L207 347Q211 319 188 306ZM213 296Q232 312 226 339Q243 329 241 317L229 295Z"/>
+    <path stroke="none" fill="#ffc477" d="M48 331Q50 313 72 313Q57 317 48 331ZM101 339Q105 321 129 323Q112 326 101 339Z"/>
+    <path stroke-width="3.7" fill="none" d="M66 328Q57 338 64 349M83 329Q77 342 84 350M116 337Q107 348 117 357M136 336Q129 348 137 355"/>
+  </g>
+  <g id="Tail" stroke="#462217" stroke-width="6">
+    <path fill="#c97438" d="M384 281C403 256 387 237 400 229C427 212 456 299 409 340C373 372 299 370 243 364C196 359 203 319 237 316C282 312 365 329 384 281Z"/>
+    <path fill="#914320" stroke="none" d="M287 320Q309 333 296 364H319Q332 340 309 320ZM335 316Q355 327 351 360L373 355Q378 325 354 311ZM378 297Q401 296 416 325L426 304Q409 279 388 281ZM397 269Q418 263 431 275L427 255Q413 245 398 252Z"/>
+    <path fill="#6d321d" stroke="none" d="M259 319C279 327 283 350 267 363Q213 364 213 341Q211 316 259 319Z"/>
+  </g>
+  <g id="Chin-rest" transform="translate(-29 71) rotate(-6 160 265) scale(.95)"/>`;
+
+const storybook = `
+  <ellipse cx="229" cy="357" rx="200" ry="16" fill="#8d4e27" opacity=".2"/>
+  <g id="Back">
+    <path fill="url(#color-Storybook-Torso-Mantle)" stroke="#43251f" stroke-width="2.4" d="M106 315C123 258 159 208 223 195C267 186 294 164 352 183C410 202 431 278 395 323Q368 363 232 349Z"/>
+    <path fill="url(#color-Storybook-Torso-Rib-stripes)" opacity=".83" d="M216 198Q238 215 238 242L243 232L248 246Q252 209 232 194ZM251 188Q275 201 279 230L284 217L290 228Q289 198 269 182ZM291 178Q317 186 324 213L326 203L333 212Q329 187 315 178ZM336 181Q359 191 366 215L367 206L376 220Q373 201 357 190Z"/>
+    <path fill="#ffdda5" opacity=".73" d="M248 194Q293 172 333 184Q297 179 248 194Z"/>
+    <path fill="#613329" opacity=".32" d="M127 294Q178 190 227 206Q278 277 225 339L144 340Z"/>
+  </g>
+  <g id="Haunch">
+    <path fill="url(#color-Storybook-Near-haunch-Hip-and-hock)" d="M256 315C243 247 315 192 382 218Q433 237 395 322Q336 353 256 337Z"/>
+    <path fill="#573324" d="M253 303C250 252 294 201 366 214C303 210 263 246 253 303Z"/>
+    <path fill="url(#color-Storybook-Near-haunch-Flank)" opacity=".87" d="M404 239Q386 218 362 223L367 225Q341 222 320 239L330 237L316 247Q357 228 374 239L371 234Q395 240 409 261ZM410 276Q379 247 338 264L345 265Q325 271 313 285Q332 274 357 275L352 272Q391 269 408 297ZM403 308Q376 284 334 297L343 299Q322 302 309 316Q353 296 394 323Z"/>
+    <path fill="#562c20" opacity=".24" d="M358 190C405 221 407 308 325 332L388 329Q443 242 358 190Z"/>
+    <path fill="none" stroke="#ffd69f" stroke-width="1.6" d="M271 272Q289 233 321 226M278 269L289 253M308 265L328 255M291 294Q300 285 314 282"/>
+  </g>
+  <g id="Paws" stroke="#43251f" stroke-width="2.4">
+    <path fill="url(#color-Storybook-Far-foreleg-Leg)" d="M154 300L83 304C39 299 30 344 63 346L140 345Z"/>
+    <path fill="url(#color-Storybook-Near-foreleg-Leg)" d="M241 258Q265 321 210 341Q185 353 126 357C87 358 84 322 117 319Q179 314 197 283"/>
+    <path fill="url(#color-Storybook-Near-foreleg-Bracelets)" stroke="none" d="M153 306Q183 321 173 351L186 348Q198 325 178 312L182 320L170 301ZM191 289Q220 301 213 338L225 331Q237 307 214 294L220 302L209 286Z"/>
+    <path stroke="none" fill="#703420" opacity=".26" d="M68 310L209 266L233 276Q206 344 111 331Z"/>
+    <path stroke="none" fill="#ffe6b6" d="M45 331Q49 309 72 310Q54 315 45 331ZM98 342Q99 322 127 323Q108 325 98 342ZM112 342Q112 327 130 327Z"/>
+    <path fill="none" stroke-width="1.9" d="M62 326Q52 336 61 345M77 327Q69 339 78 346M114 336Q104 348 116 356M131 336Q123 348 134 356"/>
+  </g>
+  <g id="Tail">
+    <path fill="url(#color-Storybook-Tail-curl-Middle)" stroke="#43251f" stroke-width="2.4" d="M391 295C396 280 403 267 418 273C451 288 430 342 382 357C341 370 255 368 200 361C156 354 186 321 230 321C285 321 365 341 391 295Z"/>
+    <path fill="#663a29" d="M257 323Q277 335 268 365L285 365Q292 354 288 344L292 350Q289 331 276 325ZM299 327Q319 340 310 366L329 365Q337 350 331 338L331 344Q327 331 319 328ZM342 326Q364 336 359 362L378 357Q382 329 360 322ZM379 312Q399 308 417 336L428 319Q411 297 391 301ZM398 287Q419 282 432 308Q433 295 426 284Q414 274 398 287Z"/>
+    <path fill="url(#color-Storybook-Tail-curl-Tip)" d="M232 322Q254 325 256 343L251 338Q254 354 243 364C204 361 176 362 182 344Q193 323 232 322Z"/>
+    <path fill="#47231e" opacity=".33" d="M181 350C225 359 341 365 384 347Q425 331 432 296Q432 349 363 360Q282 372 197 359Q184 357 181 350Z"/>
+    <path fill="none" stroke="#f5ce96" stroke-width="1.4" d="M191 336Q208 323 229 324M247 326L265 328M290 330L309 331M362 325L372 321"/>
+  </g>
+  <g id="Chin-rest" transform="translate(-35 116) rotate(-7 147 206)"/>`;
+
+export function sleepingBody(flat) {
+  return flat ? classic : storybook;
+}

@@ -3,11 +3,12 @@ import story from './Storybook.svg' with { type: 'text' };
 import { mount, rig, glintWidth } from './renderer.js';
 import { calibrate, preset, mix } from './model.js';
 import { perform, schedule } from './score.js';
+import { sleepingBody } from './sleep.js';
 import { joint } from './anatomy.js';
 import { smooth, clamp } from './engine.js';
 
 let serial = 0;
-export function ollie(flat) {
+function drawing(flat) {
   const style = flat ? 'Classic' : 'Storybook',
     prefix = 'ollie-' + ++serial + '-';
   const root = mount(
@@ -19,8 +20,30 @@ export function ollie(flat) {
   root.removeAttribute('height');
   root.setAttribute('viewBox', '-30 0 500 500');
   root.dataset.ollie = style;
-  const { render, id } = rig(root, style, prefix),
-    p = calibrate(style);
+  return { root, style, prefix, ...rig(root, style, prefix) };
+}
+
+const sleepers = new Map();
+export function sleepingOllie(flat) {
+  if (!sleepers.has(flat)) {
+    const { root, style, prefix, render, id, idRoot } = drawing(flat);
+    // Hold the slow blink, including the relaxed ears and whiskers. This is
+    // serialized once per family for an isolated <img>, with no idle clock.
+    render(preset(style, 4), calibrate(style));
+    const head = id('Head');
+    idRoot.innerHTML = sleepingBody(flat).replaceAll('url(#', 'url(#' + prefix);
+    idRoot.querySelector('#Chin-rest').append(head);
+    root.dataset.pose = 'sleep';
+    root.setAttribute('viewBox', '-14 10 480 480');
+    sleepers.set(flat, 'data:image/svg+xml;charset=utf-8,' +
+      encodeURIComponent(new XMLSerializer().serializeToString(root)));
+  }
+  return sleepers.get(flat);
+}
+
+export function ollie(flat) {
+  const { root, style, render, id } = drawing(flat);
+  const p = calibrate(style);
   const poses = Array.from({ length: 6 }, (_, i) => preset(style, i));
   const [neutral, unimpressed, interested, hunting, blink, surprise] = poses;
   const data = { poses: { [style]: neutral }, motion: { channels: [] } };
