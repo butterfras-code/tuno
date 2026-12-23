@@ -81,13 +81,15 @@ test('contract: sound, fingering and microphone rules compare sounds, so F𝄪 a
   assert.deepEqual(disjointFingeringNeighbors(pool, trumpetFingering).get(pool[0]!), [pool[2]]);
 });
 
-// ── Known defects of a widened type. Unreachable through today's validated data. ──
-test('known defect, slice 2: a double accidental that bypasses the types silently becomes another note', () => {
-  assert.equal(pitchLabel(double('F', 2)), 'F4');
-  assert.equal(spelling(double('B', -2)), 'B');
-  assert.equal(missingAccidentalHint('F', double('F', 2), presets[2]!), 'Use → + F for F');
-  // G♯ major needs F𝄪. The signature stops at one sharp.
-  assert.equal(keyAccidental('F', { ...C_MAJOR, fifths: 8 }), 1);
+test('contract: a double accidental that bypasses the types is refused, never renamed', () => {
+  // Before the spelling module these returned F4, B, "Use → + F for F" and one sharp.
+  const refusal = { name: 'UnsupportedSpelling', message: 'Unsupported spelling: F𝄪 needs a double accidental.' };
+  assert.throws(() => pitchLabel(double('F', 2)), refusal);
+  assert.throws(() => spelling(double('B', -2)), { name: 'UnsupportedSpelling' });
+  assert.throws(() => missingAccidentalHint('F', double('F', 2), presets[2]!), refusal);
+  // G♯ major needs F𝄪. Its other letters still take one sharp.
+  assert.throws(() => keyAccidental('F', { ...C_MAJOR, fifths: 8 }), refusal);
+  assert.equal(keyAccidental('C', { ...C_MAJOR, fifths: 8 }), 1);
 });
 
 // ── Drawing. A tiny DOM is enough because these functions only create and append nodes. ──

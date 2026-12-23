@@ -6,13 +6,35 @@ tUno teaches written notes. F♯ and G♭ sound the same and are different notes
 
 | Layer | Question | Owner |
 |---|---|---|
-| 1. Vocabulary | What note is written? | `src/apps/tunotes/domain/notation.ts` |
+| 1. Vocabulary | What note is written? | `src/music/spelling.ts`, adapted by `src/apps/tunotes/domain/notation.ts` |
 | 2. Input eligibility | Can this input answer that note? | `answer-layout.ts`, `playablePreset()`, `instrumentAvailability()`, `movableReady()` |
 | 3. Sequencing | May this note follow that one? | `engine/memory.ts`, `practice.ts`, `yard-guard.ts`, each with its own rule |
 | 4. Activity rules | Timing, retries, scoring, teaching order | Each engine |
 | 5. Answer equality | Is this answer right? | `acceptsNote()` |
 
 Keep them separate. Vocabulary never chooses the next note. An input may hide a note it cannot answer, and it may never rename one.
+
+## The spelling module
+
+`src/music/spelling.ts` is the one place that calculates spelling. It is pure and imports nothing.
+
+- **Written and sounding stay apart.** A written note is a letter, an accidental and an octave. Its sound is calculated: `chromatic()` uses MIDI numbers, with C4 as 60. The octave belongs to the letter, so B♯3 sounds like C4 and C♭4 sounds like B3.
+- **Two sharps or two flats is the limit.** Anything further throws `UnsupportedSpelling`. Nothing clamps or drops an accidental.
+- **Keys sit on the line of fifths.** `majorScale()` gives seven different letters. `majorRun()` continues by letter from any scale degree, and refuses a starting note outside the key.
+- **An interval is two numbers.** `transpose()` needs staff steps and semitones. Up two semitones from F♯ is G♯ by one step, or A♭ by two.
+- **A sound is named from its context.** `spellSound()` uses the exercise's own notes, then the key. Without a match it returns nothing, and the caller decides.
+- **A respelling is visible.** `conventionalTonic()` turns G♯ major into A♭ major. A screen that uses it must say so.
+
+| Request | Result |
+|---|---|
+| `majorRun` from G♯4 in G♯ major | G♯4 A♯4 B♯4 C♯5 D♯5 E♯5 F𝄪5 G♯5 |
+| `transpose` E♯4 up a major second | F𝄪4 |
+| `transpose` B𝄪4 up a major second | Refused: it needs a triple sharp |
+| `spellSound(61)` in D♭ major, then in A major | D♭4, then C♯4 |
+
+`notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental that reaches it is refused.
+
+Not included yet: double accidentals on screen or in saved data, minor scales, spelled instrument intervals in the catalog, and shared rules for printing accidentals.
 
 ## Input-aware rules
 
@@ -46,6 +68,8 @@ When a range cannot make a valid sequence, Uno Says refuses to start and explain
 
 Every current screen, saved range, history record, link and class message holds at most one sharp or flat. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change.
 
+`tests/musical-spelling.test.ts` lists every file that may use the spelling module directly. Add a file there only with the change that opens that screen or format. Readers come first: a released version must be able to keep an unfamiliar range safely before any version writes one.
+
 ## Safety net
 
 | Tests | Protect |
@@ -53,5 +77,6 @@ Every current screen, saved range, history record, link and class message holds 
 | `tests/musical-model-recordings.test.ts` | Notes, history IDs, expansion, eligibility and seeded sequences for every card. All keys and policies. A saved backup and links |
 | `tests/musical-model-rules.test.ts` | R1–R19, impossible ranges, transposition and octaves |
 | `tests/musical-model-boundaries.test.ts` | The one-accidental contract, and known defects labelled as defects |
+| `tests/musical-spelling.test.ts` | All 35 spellings in nine octaves, 21 major scales, transposition, naming and refusals. Agreement between module and adapter |
 
 The [fixture guide](../../tests/fixtures/musical-model/README.md) explains when a recording may change.

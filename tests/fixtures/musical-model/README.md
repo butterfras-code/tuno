@@ -4,7 +4,7 @@ These fixtures protect how tUno spells, sounds, stores and sequences notes while
 
 | File | Source | May it change? |
 |---|---|---|
-| `reference.json` | Entered by hand by reading music, not code | Only to correct or add a musical fact |
+| `reference.json`, `spelling.json` | Entered by hand by reading music, not code | Only to correct or add a musical fact |
 | `recorded.json` | Recorded from `dev` `2382cd8` before the spelling module existed | Only with an intended behavior change, in the same commit |
 | `saved-work-v7.json` | A backup in the current format, written once by `dev` `2382cd8` | Never. Add a new file for a new format |
 | `links-v1.json` | Links created once by `dev` `2382cd8` | Never. Links already sent to students cannot be updated |

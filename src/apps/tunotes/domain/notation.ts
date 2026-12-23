@@ -1,6 +1,16 @@
-export const letters = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
-export type Letter = typeof letters[number];
+import { diatonic, fifths, label, letters, parsePitch as parseSpelledPitch, sameSpelling, signatureAccidental, UnsupportedSpelling } from '../../../music/spelling.ts';
+import type { Alteration, Letter } from '../../../music/spelling.ts';
+export { chromatic, diatonic, letters } from '../../../music/spelling.ts';
+export type { Letter } from '../../../music/spelling.ts';
+
+// This file adapts the spelling module to today's screens and data formats, which hold one sharp or flat.
+/** Do not widen. Saved ranges, history, links and class messages depend on this limit: docs/architecture/musical-model.md. */
 export type Accidental = -1 | 0 | 1;
+/** A double accidental that reaches an existing format is refused. It must never become another note. */
+function single(value: Alteration, letter: Letter): Accidental {
+  if (value === -2 || value === 2) throw new UnsupportedSpelling(`${label({ letter, accidental: value })} needs a double accidental`);
+  return value;
+}
 export interface AnswerSpelling { readonly letter: Letter; readonly accidental: Accidental }
 export interface WrittenPitch extends AnswerSpelling { readonly octave: number }
 export type Clef = 'treble' | 'bass' | 'alto' | 'tenor' | 'treble-8';
@@ -12,20 +22,19 @@ export const anchors: Readonly<Record<Clef, WrittenPitch>> = {
   alto: { letter: 'F', accidental: 0, octave: 3 }, tenor: { letter: 'D', accidental: 0, octave: 3 },
 };
 export function parsePitch(source: string): WrittenPitch {
-  const match = /^([A-G])([b#]?)([0-8])$/.exec(source);
-  if (!match) throw new Error(`Invalid written pitch: ${source}; use C4, Bb3 or F#4 (octaves 0–8).`);
-  return Object.freeze({ letter: match[1] as Letter, accidental: match[2] === '#' ? 1 : match[2] === 'b' ? -1 : 0, octave: Number(match[3]) });
+  if (!/^[A-G][b#]?[0-8]$/.test(source)) throw new Error(`Invalid written pitch: ${source}; use C4, Bb3 or F#4 (octaves 0–8).`);
+  const { letter, accidental, octave } = parseSpelledPitch(source);
+  return Object.freeze({ letter, accidental: single(accidental, letter), octave });
 }
-export function diatonic(pitch: WrittenPitch) { return pitch.octave * 7 + letters.indexOf(pitch.letter); }
 export function staffPosition(pitch: WrittenPitch, clef: Clef) { return diatonic(pitch) - diatonic(anchors[clef]); }
 export function pitchAt(position: number, clef: Clef): WrittenPitch {
   const value = diatonic(anchors[clef]) + position;
   if (!Number.isInteger(position) || value < 0 || value > 62) throw new Error('Staff position must resolve to octave 0–8.');
   return Object.freeze({ letter: letters[value % 7]!, accidental: 0, octave: Math.floor(value / 7) });
 }
-export function spelling(pitch: AnswerSpelling) { return pitch.letter + (pitch.accidental === 1 ? '♯' : pitch.accidental === -1 ? '♭' : ''); }
+export function spelling(pitch: AnswerSpelling) { return label({ letter: pitch.letter, accidental: single(pitch.accidental, pitch.letter) }); }
 export function pitchLabel(pitch: WrittenPitch) { return spelling(pitch) + pitch.octave; }
-export function sameAnswer(a: AnswerSpelling, b: AnswerSpelling) { return a.letter === b.letter && a.accidental === b.accidental; }
+export function sameAnswer(a: AnswerSpelling, b: AnswerSpelling) { return sameSpelling(a, b); }
 export function ledgerPositions(position: number) {
   const result: number[] = [];
   for (let p = -2; p >= position; p -= 2) result.push(p);
@@ -39,16 +48,14 @@ export function positionDescription(position: number) {
 
 export const keyNames = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'] as const;
 export function keySignature(name: string): KeySignature {
-  const index = (keyNames as readonly string[]).indexOf(name);
-  if (index < 0) throw new Error('Choose a supported major key.');
-  return Object.freeze({ tonic: parsePitch(`${name}4`), fifths: index - 7, mode: 'major' });
+  if (!(keyNames as readonly string[]).includes(name)) throw new Error('Choose a supported major key.');
+  const tonic = parsePitch(`${name}4`);
+  return Object.freeze({ tonic, fifths: fifths(tonic), mode: 'major' });
 }
 export function keyName(key: KeySignature) { return keyNames[key.fifths + 7]!; }
 export function keyAccidental(letter: Letter, key: KeySignature): Accidental {
-  const order = key.fifths > 0 ? 'FCGDAEB' : 'BEADGCF';
-  return order.slice(0, Math.abs(key.fifths)).includes(letter) ? key.fifths > 0 ? 1 : -1 : 0;
+  return single(signatureAccidental(letter, key.fifths), letter);
 }
-export function chromatic(p: WrittenPitch) { return (p.octave + 1) * 12 + [0, 2, 4, 5, 7, 9, 11][letters.indexOf(p.letter)]! + p.accidental; }
 // Standard engraving placements, in half-spaces from each clef's bottom line.
 export const keyPositions: Record<Clef, { sharp: readonly number[]; flat: readonly number[] }> = {
   'treble-8': { sharp: [8,5,9,6,3,7,4], flat: [4,7,3,6,2,5,1] },
