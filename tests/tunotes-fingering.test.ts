@@ -1,7 +1,7 @@
 import { parseFingering, fingerPositions } from '../src/shared/input/fingering-code.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptsFingering, trumpetFingering, OPEN_FINGERING, validFingering } from '../src/apps/tunotes/domain/fingering.ts';
+import { acceptsFingering, isPartialFingering, trumpetFingering, OPEN_FINGERING, validFingering } from '../src/apps/tunotes/domain/fingering.ts';
 import { chromatic, parsePitch } from '../src/apps/tunotes/domain/notation.ts';
 import { presets, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { expansionPlan } from '../src/apps/tunotes/engine/adaptive.ts';
@@ -526,4 +526,167 @@ test('immediate fingering accepts a formed chord once and settles an incorrect a
   policy.change(two); t.mock.timers.tick(120);
   policy.change(OPEN_FINGERING);
   assert.deepEqual(seen, [both, one, two], 'a held incorrect chord counts once');
+});
+
+test('Uno Says forgives only released partial shapes and preserves shared fingers and Open', async t => {
+  const { fingeringFor } = await import('../src/apps/tunotes/domain/fingering.ts');
+  t.mock.timers.enable({apis:['setTimeout']});
+  for (const [instrument, notes, one, both, wrong] of [
+    ['trumpet-bb', ['F4','E4','C4'], '00000|01000', '00000|01100', '00000|01010'],
+    ['violin', ['E4','F#4','D4'], '00010|00000', '00110|00000', '01000|00000'],
+  ] as const) {
+    const chart = fingeringFor(instrument)!;
+    const seen: string[] = [];
+    let pitch = parsePitch(notes[1]);
+    const policy = new FingeringPolicy(code => seen.push(code), {
+      matches: code => acceptsFingering(chart, pitch, code),
+      isPartial: code => isPartialFingering(chart, pitch, code),
+      settleMs: 120,
+    });
+    policy.update({session:1, prompt:1}, false);
+    policy.change(one); t.mock.timers.tick(119); policy.change(OPEN_FINGERING);
+    t.mock.timers.tick(150);
+    assert.deepEqual(seen, []);
+    policy.change(wrong); policy.change(OPEN_FINGERING);
+    assert.deepEqual(seen, [wrong]);
+    policy.change(one); t.mock.timers.tick(120); policy.change(OPEN_FINGERING);
+    assert.deepEqual(seen, [wrong, one]);
+
+    pitch = parsePitch(notes[0]);
+    policy.update({session:1, prompt:2}, false);
+    policy.change(one);
+    pitch = parsePitch(notes[1]);
+    policy.update({session:1, prompt:3}, false);
+    policy.change(both);
+    pitch = parsePitch(notes[2]);
+    policy.update({session:1, prompt:4}, false, true);
+    policy.change(one); policy.change(OPEN_FINGERING);
+    t.mock.timers.tick(150);
+    assert.deepEqual(seen, [wrong, one, one, both, OPEN_FINGERING]);
+    policy.update({session:1, prompt:5}, false, true);
+    policy.open();
+    assert.equal(seen.length, 6);
+    assert.equal(seen.at(-1), OPEN_FINGERING);
+  }
+});
+
+function memoryAttempt(chart: typeof trumpetFingering, note: string) {
+  const pitch = parsePitch(note);
+  const seen: string[] = [];
+  const policy = new FingeringPolicy(code => seen.push(code), {
+    matches: code => acceptsFingering(chart, pitch, code),
+    isPartial: code => isPartialFingering(chart, pitch, code),
+    settleMs: 120,
+  });
+  policy.update({session:1, prompt:1}, false);
+  return { policy, seen };
+}
+
+for (const remaining of ['00000|01000', '00000|00010']) {
+  test('Uno Says scores trumpet 1+3 against E4 regardless of last valve ' + remaining, t => {
+    t.mock.timers.enable({apis:['setTimeout']});
+    const {policy, seen} = memoryAttempt(trumpetFingering, 'E4');
+    for (const code of ['00000|01000', '00000|01010', remaining, OPEN_FINGERING]) {
+      policy.change(code);
+      t.mock.timers.tick(15);
+    }
+    t.mock.timers.tick(150);
+    assert.deepEqual(seen, ['00000|01010']);
+  });
+}
+
+function releaseOrders(keys: string): string[] {
+  if (!keys) return [''];
+  return [...keys].flatMap(key => releaseOrders(keys.replace(key, '')).map(rest => key + rest));
+}
+
+test('Uno Says scores abandoned chords consistently across three- and four-finger releases', async t => {
+  const { fingeringFor } = await import('../src/apps/tunotes/domain/fingering.ts');
+  const { binaryFingering } = await import('../src/shared/input/fingering-code.ts');
+  t.mock.timers.enable({apis:['setTimeout']});
+  // B2 accepts 123 or 24. Violin A4 accepts Open or fourth finger with optional lower fingers.
+  for (const [instrument, note, attack, forgive] of [
+    ['euphonium', 'B2', '143', false],
+    ['euphonium', 'B2', '1432', false],
+    ['violin', 'A4', '123', true],
+    ['violin', 'B4', '432', false],
+  ] as const) {
+    const chart = fingeringFor(instrument, 4)!;
+    const code = (held: string) => binaryFingering(chart.fingers.filter((_, i) => held.includes(String(i+1))).map(f => f.position));
+    for (const order of releaseOrders(attack)) {
+      const {policy, seen} = memoryAttempt(chart, note);
+      let held = '';
+      for (const key of attack) {
+        held += key;
+        policy.change(code(held)); t.mock.timers.tick(15);
+      }
+      assert.deepEqual(seen, []);
+      for (const key of order) {
+        held = held.replace(key, '');
+        policy.change(code(held));
+        t.mock.timers.tick(15);
+      }
+      t.mock.timers.tick(150);
+      assert.deepEqual(seen, forgive ? [] : [code(attack)], instrument + ' release ' + order);
+    }
+  }
+});
+
+test('Uno Says clears incompatible history on correction, interruption or prompt change', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const one = '00000|01000', both = '00000|01100', wrong = '00000|01010';
+  for (const reset of ['correct','cancel','focus loss','prompt','session','lock','settle','open']) {
+    const {policy, seen} = memoryAttempt(trumpetFingering, 'E4');
+    policy.change(wrong); t.mock.timers.tick(15);
+    switch (reset) {
+      case 'correct':
+        policy.change(one); t.mock.timers.tick(15); policy.change(both);
+        assert.deepEqual(seen, [both]); break;
+      case 'cancel': policy.cancel(); break;
+      case 'focus loss': policy.change(OPEN_FINGERING, false); break;
+      case 'prompt': policy.update({session:1, prompt:2}, false); break;
+      case 'session': policy.update({session:2, prompt:1}, false); break;
+      case 'lock':
+        policy.update({session:1, prompt:1}, true);
+        policy.update({session:1, prompt:1}, false); break;
+      case 'settle': t.mock.timers.tick(105); assert.deepEqual(seen, [wrong]); break;
+      case 'open': policy.open(); assert.deepEqual(seen, [OPEN_FINGERING]); break;
+    }
+    policy.change(OPEN_FINGERING);
+    policy.change(one); t.mock.timers.tick(45); policy.change(OPEN_FINGERING);
+    t.mock.timers.tick(150);
+    assert.equal(seen.length, ['correct','settle','open'].includes(reset) ? 1 : 0, reset);
+  }
+});
+
+test('E4 alternate scores immediately on attack and after settling when exposed by an incompatible lift', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const third = '00000|00010';
+  const {policy, seen} = memoryAttempt(trumpetFingering, 'E4');
+  policy.change(third);
+  assert.deepEqual(seen, [third]);
+  policy.change(OPEN_FINGERING);
+  policy.change('00000|01010'); t.mock.timers.tick(15);
+  policy.change(third); t.mock.timers.tick(119);
+  assert.deepEqual(seen, [third]);
+  t.mock.timers.tick(1);
+  assert.deepEqual(seen, [third, third]);
+});
+
+test('Uno Says scores a shared-finger lift immediately on the next prompt', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const both = '00000|01100', one = '00000|01000';
+  let pitch = parsePitch('E4');
+  const seen: string[] = [];
+  const policy = new FingeringPolicy(code => seen.push(code), {
+    matches: code => acceptsFingering(trumpetFingering, pitch, code),
+    isPartial: code => isPartialFingering(trumpetFingering, pitch, code),
+    settleMs: 120,
+  });
+  policy.update({session:1, prompt:1}, false);
+  policy.change(both);
+  pitch = parsePitch('F4');
+  policy.update({session:1, prompt:2}, false);
+  policy.change(one);
+  assert.deepEqual(seen, [both, one]);
 });

@@ -225,6 +225,27 @@ try {
   await fingerTip.getByRole('button',{name:'Play',exact:true}).click();
   await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
   await page.clock.runFor(1600);
+  for (const order of ['jl', 'lj']) {
+    for (const key of 'jl') {
+      await page.keyboard.down(key);
+      await page.clock.runFor(15);
+    }
+    for (const key of order) {
+      await page.keyboard.up(key);
+      await page.clock.runFor(15);
+    }
+    assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'over', 'wrong valves released ' + order);
+    assert.match(await page.locator('.memory-result').textContent(), /fingering 1 \+ 3.*Expected E4/);
+    await page.getByRole('button', {name:'Play again'}).click();
+    await fingerTip.getByRole('button',{name:'Play',exact:true}).click();
+    await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
+    await page.clock.runFor(1600);
+  }
+  await page.keyboard.down('j');
+  await page.clock.runFor(45);
+  await page.keyboard.up('j');
+  await page.clock.runFor(150);
+  assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'response', 'lifting a partial E4 leaves time to retry');
   await page.keyboard.down('j'); await page.keyboard.down('k'); // Written E4 uses valves 1 and 2.
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete', 'matching valves score on keydown');
   await page.keyboard.up('k'); await page.keyboard.up('j');
