@@ -66,12 +66,19 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .play-stage.practice-view {
       padding: 4px; gap: 3px 6px;
       grid-template-columns: minmax(0,1fr) 68px;
-      &:has(> .practice-companion .change-buddy) { grid-template-columns: minmax(0,1fr) 100px; }
+      /* Keep the one-line score and staff height on a 390px phone. */
+      &:has(> .practice-companion .change-buddy) {
+        grid-template-columns: minmax(0,1fr) 88px; column-gap: 2px;
+        .counts { letter-spacing: -.015em; }
+      }
       grid-template-areas: 'title friend' 'counts friend' 'paper paper' 'feedback feedback' 'actions actions' 'entry entry';
       grid-template-rows: auto auto minmax(76px,1fr) auto auto auto;
     }
     .play-stage > .practice-companion { width: 64px; }
-    .play-stage > .practice-companion:has(.change-buddy) { width: 100px; }
+    .play-stage > .practice-companion:has(.change-buddy) {
+      width: 88px; grid-template-columns: minmax(0,1fr);
+      .treat-progress { width: calc(100cqw + 44px); justify-self: start; text-align: center; }
+    }
     .practice-companion .treat-progress { font-size: 10px; margin: 0; }
     .counts { font-size: 12px; text-align: left; }
     .control-row .control { min-width: 0; font-size: 14px; }
