@@ -63,6 +63,10 @@ async function run(page,url,label) {
   };
   await page.keyboard.press(await answer());assert.match(await page.locator('#practice-counts').textContent(),/1 correct \/ 1 attempts/);
   assert.match(await page.locator('#challenge-stats').textContent(),/1 correct/);await stableFrame();await save('playing');
+  const shortcut=page.locator('.challenge-hud .change-buddy');
+  assert.ok(await shortcut.isVisible());
+  const hit=await shortcut.boundingBox(), face=await page.locator('.challenge-dog .uno').boundingBox();
+  assert.ok(hit.width>=44 && hit.height>=44 && hit.y+hit.height<=face.y,'Picker stays above the live face');
   await reachDeadline(page, 15000);
   assert.equal(await page.locator('#challenge-result .scoreboard-value strong').textContent(),'1.00');
   assert.equal(await page.locator('#challenge-correct').textContent(),'1');assert.equal(await page.locator('#challenge-accuracy').textContent(),'100%');

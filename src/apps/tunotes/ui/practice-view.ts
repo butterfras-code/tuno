@@ -211,6 +211,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   });
   let presentedState = '';
   const treatProgress = el('p','treat-progress'); treatProgress.hidden = true;
+  const pickerShortcut = dog.node.querySelector<HTMLButtonElement>('.change-buddy');
   const dogHome = el('div','practice-companion'); dogHome.append(dog.node,treatProgress);
   const coaching = el('p'); coaching.id = 'recommendation';
   const accuracy = (s: Practice) => s.accuracy === null ? '—' : `${Math.round(s.accuracy * 100)}%`;
@@ -221,6 +222,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     closePreview(); answerNotice.clear(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     if (hadActive) resetInput(); else resetGestures();
     answers.paused(false); answers.lockForSetup(); answers.setSelectorDisabled(false); syncSetupInput();
+    if (pickerShortcut) dog.node.append(pickerShortcut);
     presetsUI.companion.prepend(dog.node); play.insertBefore(staff,feedback); scene.node.hidden = true; node.classList.remove('challenge-active'); treatProgress.hidden = true;
     node.dataset.screen = 'setup';
     setup.hidden = false; play.hidden = true; result.hidden = true; dog.pose('rest'); dog.look(false); if (!node.hidden) picker.focus();
@@ -433,6 +435,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       session.preview = exposure;
       progress = new NotesProgress(rules ? store.challengeBenchmark(preset,useAdaptive,rules) : store.benchmark(preset,useAdaptive)); resetGestures();
       node.classList.toggle('challenge-active', Boolean(rules));
+      if (pickerShortcut) (rules ? scene.hud : dog.node).append(pickerShortcut);
       if (rules) { scene.notation.append(staff); scene.dogSlot.prepend(dog.node); }
       else { play.insertBefore(staff,feedback); dogHome.prepend(dog.node); }
       treatProgress.hidden = Boolean(rules); treatProgress.textContent = `${progress.remaining} to a treat`;

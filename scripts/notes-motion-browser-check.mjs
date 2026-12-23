@@ -90,12 +90,24 @@ async function exercise(theme) {
   const change = async id => {
     await peer.evaluate(value => localStorage.setItem('tuno.theme.v1',value),id);
     await page.locator('html[data-theme='+id+']').waitFor({state:'attached'});
-    assert.equal(await dog.locator('svg').getAttribute('viewBox'),id==='classic'?'-5 -10 500 500':'481 427 540 540');
+    assert.equal(await dog.locator('svg').getAttribute('viewBox'),id==='classic'?'-12 -10 500 500':'481 427 540 540');
   };
   const bone = () => dog.locator('.treat > g').evaluate(n => {
     const {x,y} = new DOMPoint(0,0).matrixTransform(n.getScreenCTM());
     return {x,y};
   });
+  // The mobile shortcut keeps a full touch target outside the character.
+  for (const [width,height] of [[390,844],[400,650],[844,390],[768,800]]) {
+    await page.setViewportSize({width,height});
+    await tick(240);
+    const picker = dog.getByRole('button',{name:/Change practice buddy/});
+    const target = await picker.boundingBox();
+    const art = await dog.locator('svg').first().boundingBox();
+    assert.ok(target.width>=44 && target.height>=44 && target.x+target.width<=width);
+    assert.ok(target.x>=art.x+art.width-0.5, 'Keep picker beyond the moving dog at '+width);
+  }
+  await page.setViewportSize({width:1366,height:650});
+  await tick(240);
   const mounted = await dog.elementHandle();
   await nextTreat(); await tick(160);
   const a = await bone();

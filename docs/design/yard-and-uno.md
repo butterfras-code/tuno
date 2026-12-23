@@ -125,7 +125,7 @@ In the official edition, open **Appearance → Choose your practice buddy**. Eac
 | Uno234 | Complete in existing drummer slots | The Perform drummer keeps alternating strokes, drum contact and the existing feedback timing. Treat text follows the selection. |
 | Arcade and branding | Intentionally excluded | Uno Says, Hot Dog, Yard Guard recruitment and results, Rhythm Craft's fixed crew, logos, hero scenes and environmental cameos keep their cast. No new mascot in games or class views without a companion slot. |
 
-See [Uno’s drawing, role map and validation](uno.md) for the U8A migration and specialized exceptions.
+See [Uno’s drawing, role map and validation](uno.md) for the U9C integration and specialized exceptions.
 
 Use the existing anticipation cue for Uno's sit-pretty, Percy's paw, Trooper's upward gaze, Daisy's listening tilt and Ollie’s grounded [attention sequence](ollie.md). Do not interpolate between illustration families. The next artwork pass could add dedicated Storybook sleeping poses, then separate relaxed-to-attentive limb drawings if needed. Supply their local pivots and mouth anchors to the existing motion controller. Coordinate transitions and interruption work with #153 and #170.
 

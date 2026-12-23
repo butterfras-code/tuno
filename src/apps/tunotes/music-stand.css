@@ -66,10 +66,12 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .play-stage.practice-view {
       padding: 4px; gap: 3px 6px;
       grid-template-columns: minmax(0,1fr) 68px;
+      &:has(> .practice-companion .change-buddy) { grid-template-columns: minmax(0,1fr) 100px; }
       grid-template-areas: 'title friend' 'counts friend' 'paper paper' 'feedback feedback' 'actions actions' 'entry entry';
       grid-template-rows: auto auto minmax(76px,1fr) auto auto auto;
     }
     .play-stage > .practice-companion { width: 64px; }
+    .play-stage > .practice-companion:has(.change-buddy) { width: 100px; }
     .practice-companion .treat-progress { font-size: 10px; margin: 0; }
     .counts { font-size: 12px; text-align: left; }
     .control-row .control { min-width: 0; font-size: 14px; }
@@ -90,8 +92,10 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .practice-play-header h2 { font-size: 15px; }
     &:not([data-hand]) .play-stage > .practice-companion {
       display: grid; position: absolute; grid-area: auto; inset: 0 auto auto 0; justify-self: start; width: 52px; height: 52px;
+      &:has(.change-buddy) { width: 96px; }
     }
     &:not([data-hand]) .practice-play-header { padding-left: 54px; }
+    &:not([data-hand]):has(.practice-companion .change-buddy) .practice-play-header { padding-left: 96px; }
     .practice-companion .treat-progress { display: none; }
     .practice-companion .uno { width: 48px; }
     .answer-key-hints { display: none; }
@@ -141,10 +145,15 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px 2px; }
   .answer { min-width: min(44px,100%); padding-inline: 0; grid-column: var(--answer-compact-column) !important; }
   .answer[data-repeat=true] { display: none; }
-  .practice-companion .change-buddy { right: -28px; }
   .practice-play-header { margin: 0; }
 }
-#home.music-stand[data-compact] .practice-companion .change-buddy { right: -8px; }
+/* A dedicated 44px lane keeps the picker outside both the face and
+   the incoming reward. Constrain only the small companion, never the staff. */
+#home.is-playing.music-stand:is([data-compact],[data-short],[data-fold]) {
+  .practice-companion:has(.change-buddy) { padding-right: 44px; box-sizing: border-box; }
+  .practice-companion .uno:has(.change-buddy) { max-width: 52px; }
+  .practice-companion .notes-dog .change-buddy { left: 100%; right: auto; top: 0; }
+}
 /* Preserve live connection and save errors when routine utilities are folded. */
 #home.music-stand:not([data-tools]) footer.suite-footer:has(> [role=status]:not(:empty)) {
   display: grid;

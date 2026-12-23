@@ -82,7 +82,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   hold.max = 1;
   hold.value = 0;
   hold.setAttribute('aria-label', 'Steady pitch hold');
-  const dog = animatedUno();
+  const dog = animatedUno('', true, undefined, 'tuner');
   dog.pose('sleep');
   dog.node.addEventListener('click', () => {
     if (!['requesting', 'listening', 'no-signal', 'unreliable'].includes(store.get().micStatus)) audio.toggleMic();

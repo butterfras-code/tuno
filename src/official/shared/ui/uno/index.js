@@ -5,7 +5,7 @@ import { present, expression, floorPose, smooth, blend, catchPose } from './moti
 
 let sequence = 0;
 const frame = (flat, onBed) =>
-  onBed ? (flat ? '-85 -64 620 620' : '397 384 640 640') : flat ? '-5 -10 500 500' : '481 427 540 540';
+  onBed ? (flat ? '-85 -64 620 620' : '397 384 640 640') : flat ? '-12 -10 500 500' : '481 427 540 540';
 function drawing(flat, m, prefix, onBed = false, area = frame(flat, onBed)) {
   const pose = { ...m, area, wake: onBed };
   return flat ? classic(pose, prefix) : practice(pose, prefix, bed);
@@ -101,9 +101,38 @@ export function rig(flat, onBed = false, initial = present, area) {
   return { root, head, tail, part, draw, wag, reward, matrix, treat, bite };
 }
 
-export function performer(stage, flat, reduced, onBed) {
+export function performer(stage, flat, reduced, onBed, tuner = false) {
+  // Keep the same camera throughout a session. In Tune the stationary
+  // cushion recedes as weight comes off it. Visitors retain their bed.
+  function mount(classic, m) {
+    if (!tuner) return rig(classic, onBed, m);
+    const area = classic ? frame(true, false) : '454 433 540 540';
+    const actor = rig(classic, true, m, area);
+    const cushion = actor.part(classic ? 'destination' : 'stage');
+    // Fit the upholstery to the existing figure scale, with a clear rim
+    // below the planted toes. The board retains its deeper bolster.
+    cushion.setAttribute(
+      'transform',
+      classic ? 'translate(-12 50) scale(1.03 .88)' : 'translate(451 555) scale(1.12 .83)',
+    );
+    const pressure = actor.part('cushion-load');
+    function shade(pose) {
+      const opacity = String(smooth(pose.prone / 0.75));
+      if (cushion.style.opacity === opacity) return;
+      cushion.style.opacity = opacity;
+      pressure.style.opacity = opacity;
+    }
+    shade(m);
+    return {
+      ...actor,
+      draw(next) {
+        actor.draw(next);
+        shade(next);
+      },
+    };
+  }
   let pose = expression('sleep'),
-    art = rig(flat, onBed, pose);
+    art = mount(flat, pose);
   stage.prepend(art.root);
   let raf = 0,
     action,
@@ -122,7 +151,7 @@ export function performer(stage, flat, reduced, onBed) {
   }
   function theme(classic) {
     const matrix = flight >= 0 && flight < 1 ? art.treat.getScreenCTM() : null;
-    const next = rig(classic, onBed, pose);
+    const next = mount(classic, pose);
     art.root.replaceWith(next.root);
     flat = classic;
     art = next;

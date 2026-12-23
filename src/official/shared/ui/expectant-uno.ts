@@ -62,7 +62,7 @@ function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
 }
 
 let sequence=0;
-export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'practice'|'board'|'guard'='practice'){
+export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'practice'|'tuner'|'board'|'guard'='practice'){
  const stage=document.createElement('div');
  stage.className='uno uno-animated pitch-dog';
  stage.setAttribute('aria-hidden','true');
@@ -87,7 +87,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    if(id==='Uno' && scene!=='guard'){
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
      if(!uno){
-       uno=performer(stage,flat,reduced,scene==='board');
+       uno=performer(stage,flat,reduced,scene==='board',scene==='tuner');
        uno.play(current,!transfer,rewardInFlight,elapsed,point);
      }else if(classic!==flat)uno.theme(flat);
    }else{

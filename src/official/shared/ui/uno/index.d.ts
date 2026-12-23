@@ -17,6 +17,7 @@ export function performer(
   flat: boolean,
   reduced: MediaQueryList,
   onBed: boolean,
+  tuner?: boolean,
 ): {
   art: ReturnType<typeof rig>;
   play(value: UnoPose, instant?: boolean, reward?: NoteReward, elapsed?: number, point?: DOMPoint): void;

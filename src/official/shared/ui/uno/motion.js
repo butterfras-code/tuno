@@ -21,6 +21,7 @@ export const present = {
   interest: 0,
   jaw: 0,
   grip: 0,
+  receive: 0,
   tongue: 1,
   smile: 0,
   nearLift: 0,
@@ -131,6 +132,9 @@ export function catchPose(flight, after, raised) {
     dy: -28 * raised + 11 * lean - 32 * up + 13 * absorb,
     jaw: win(0.276, 0.425, 0.454, 0.588),
     grip: ramp(0.48, 0.55),
+    // Leave space for the ordinary biscuit through contact. The score's
+    // marker duration and the Classic jaw curve remain independent.
+    receive: win(0.295, 0.35, 0.567, 0.636),
     tongue: 1 - ramp(0.16, 0.3),
     angle: 3.5 * up - 2.7 * seek,
     earL: -7 * joy + up * 9 - 7 * absorb,

@@ -1,8 +1,10 @@
 // Official Uno. Render the two previously failing poses, including occlusion,
-// in the browser's SVG painter. No editor, snapshots or network required.
+// in the browser's SVG painter. Test tap geometry on the local official build.
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
 
 const bundle = await build({
   stdin: {
@@ -22,6 +24,7 @@ const bundle = await build({
 });
 const browser = await { chromium, firefox }[process.env.TUNO_BROWSER || 'chromium'].launch();
 try {
+  await checkTempoTargets(browser);
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -102,6 +105,11 @@ try {
       const seated = await blaze();
       for (const front of [face.front, ...Array.from({ length: 31 }, (_, i) => i / 30)]) {
         actor.draw({ ...face, front, jaw: front });
+        const fold = actor.part('near-ear-rim').firstElementChild;
+        const flap = actor.part('ear').firstElementChild;
+        if (fold.getAttribute('d') !== flap.getAttribute('d') || !actor.part('facial-depth')) {
+          throw Error('Ear or facial planes lost during the turn');
+        }
         const rim = actor.part('continuous-profile').firstElementChild.getAttribute('d');
         const skull = actor.part('cranium').firstElementChild.getAttribute('d');
         if (!skull.includes(rim.slice(rim.indexOf('Q')))) throw Error('Independent facial contour ' + front);
@@ -137,8 +145,38 @@ try {
     assert.ok(seated.strap > 350 && prone.strap < seated.strap * 0.18, JSON.stringify(result));
   }
   console.log('Occlusion in floor and bed poses', JSON.stringify(result));
+  // Each transition uses the same bed and camera, including an interrupted rise.
   await page.clock.install({ time: 100000 });
   await page.clock.pauseAt(101000);
+  for (const theme of ['classic', 'sunny']) {
+    await page.evaluate((theme) => {
+      setTheme(theme, false);
+      window.nap = animatedUno('', false, 'Uno', 'tuner');
+      document.body.append(nap.node);
+      window.bolster = nap.svg.querySelector('[id$="-bolster"]');
+      window.position = bolster.getScreenCTM().toString();
+    }, theme);
+    for (const [pose, ms, expected] of [
+      ['sleep', 0, 1],
+      ['rest', 470, null],
+      ['sleep', 900, 1],
+      ['beg', 820, 0],
+    ]) {
+      await page.evaluate((pose) => nap.pose(pose), pose);
+      await page.clock.runFor(ms);
+      const opacity = await page.evaluate(() => {
+        if (!nap.svg.contains(bolster) || bolster.getScreenCTM().toString() !== window.position)
+          throw Error('Bed moved');
+        return +getComputedStyle(bolster.parentNode).opacity;
+      });
+      if (expected !== null) assert.equal(opacity, expected);
+      else assert.ok(opacity > 0 && opacity < 1, 'Cushion fades during the rise');
+    }
+    await page.evaluate(() => {
+      nap.dispose();
+      nap.node.remove();
+    });
+  }
   await page.evaluate(() => {
     window.dogs = Array.from({ length: 4 }, (_, i) =>
       animatedUno('', false, 'Uno', i % 2 ? 'board' : 'practice'),
@@ -194,7 +232,73 @@ try {
   await page.clock.runFor(1800);
   assert.ok(await page.evaluate(() => disposed === document.body.innerHTML));
   assert.deepEqual(errors, []);
-  console.log('Both families, face sweep, limb topology, local paints, switching, visibility and disposal passed');
+  console.log(
+    'Both families, face sweep, limb topology, local paints, switching, visibility and disposal passed',
+  );
 } finally {
   await browser.close();
+}
+
+// Paint just the mounted head at display size. Check the first and last
+// painted pixel of every scanline against the actual pointer targets.
+async function checkTempoTargets(browser) {
+  const host = await hostBuild();
+  const page = await browser.newPage({ hasTouch: true });
+  try {
+    for (const theme of ['sunny', 'classic']) {
+      await page.goto(new URL('/tempo/?theme=' + theme, host.url).href);
+      const pet = page.locator('.pet-tempo');
+      await pet.locator('svg[data-uno]').waitFor();
+      for (const { id, viewport } of viewportProfiles) {
+        await page.setViewportSize(viewport);
+        await pet.scrollIntoViewIfNeeded();
+        const result = await pet.evaluate(async (panel) => {
+          const svg = panel.querySelector('svg[data-uno]');
+          const node = panel.querySelector('.uno-head');
+          const hit = panel.querySelector('.pet-head');
+          const copy = svg.cloneNode(false);
+          copy.append(
+            ...Array.from(svg.querySelectorAll(':scope > defs'), (d) => d.cloneNode(true)),
+            node.cloneNode(true),
+          );
+          const bounds = svg.getBoundingClientRect();
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(bounds.width);
+          canvas.height = Math.ceil(bounds.height);
+          const ctx = canvas.getContext('2d');
+          const im = new Image();
+          im.src = 'data:image/svg+xml,' + encodeURIComponent(copy.outerHTML);
+          await im.decode();
+          ctx.drawImage(im, 0, 0, canvas.width, canvas.height);
+          const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          let rows = 0;
+          for (let y = 0; y < canvas.height; y++) {
+            let start = -1,
+              end = -1;
+            for (let x = 0; x < canvas.width; x++) {
+              if (rgba[(y * canvas.width + x) * 4 + 3] < 100) continue;
+              if (start < 0) start = x;
+              end = x;
+            }
+            if (start < 0) continue;
+            rows++;
+            for (const x of [start, (start + end) / 2, end]) {
+              const px = bounds.left + ((x + 0.5) * bounds.width) / canvas.width;
+              const py = bounds.top + ((y + 0.5) * bounds.height) / canvas.height;
+              const target = document.elementFromPoint(px, py);
+              if (target !== hit) return { miss: [px, py, target?.className?.toString()], rows };
+            }
+          }
+          return { rows };
+        });
+        assert.ok(!result.miss && result.rows > 25, theme + ' ' + id + ' ' + JSON.stringify(result));
+      }
+    }
+    console.log(
+      'Painted crown, muzzle and ear taps passed at ' + viewportProfiles.length + ' viewports per family',
+    );
+  } finally {
+    await page.close();
+    await host.close();
+  }
 }

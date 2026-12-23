@@ -5,7 +5,10 @@ import { group } from '../../../../shared/ui/dog-artwork.ts';
 // A wider sweep for the musical instrument. The rotation origin is buried
 // in the pelvis, the tip folds behind the ribs before changing sides.
 export function beatUno(flat) {
-  const pose = { ...present, front: 1, smile: 0.45 };
+  // Slight turn toward the player. Dragging shifts the gaze back toward the dial.
+  const facing = flat ? 1 : 2 / 3;
+  const gaze = 6 * facing * (1 - facing);
+  const pose = { ...present, front: facing, gaze, smile: flat ? 0.45 : 0 };
   const { root, head, part, tail, draw } = rig(
     flat,
     false,
@@ -52,13 +55,13 @@ export function beatUno(flat) {
   }
   function look(active, offset = 0) {
     const a = active ? offset : 0;
-    if (angle === a && active === (pose.front !== 1)) return;
+    if (angle === a && active === (pose.front !== facing)) return;
     angle = a;
     Object.assign(pose, {
-      front: active ? 0.54 : 1,
-      yaw: active ? -0.28 : 0,
+      front: active ? (flat ? 0.54 : facing - 0.2) : facing,
+      yaw: flat && active ? -0.28 : 0,
       angle: active ? 4 : 0,
-      gaze: active ? -3 : 0,
+      gaze: active ? gaze - 3 : gaze,
       gy: -a * 0.11,
     });
     draw(pose);

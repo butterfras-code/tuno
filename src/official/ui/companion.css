@@ -1,3 +1,9 @@
 @media(prefers-reduced-motion:no-preference){
  .buddy-beat [data-pivot]{transition:rotate 140ms ease-out}
 }
+
+/* The enlarged instrument extends above the tap box on tall layouts.
+   Keep the head/body boundary at 48% and the neighboring tempo dial clear. */
+.pet-tempo > .pulse-dog[data-buddy="Uno"] + .pet-head {
+  top: -6%; height: 54%; left: 16%; width: 66%;
+}

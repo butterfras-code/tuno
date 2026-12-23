@@ -6,7 +6,7 @@ export function restPortrait(_id: Buddy) { return resting; }
 export const sleepingInBed = resting;
 
 // Keep the score-to-reward anchor in the same coordinate space as notes-uno.
-export function animatedUno(_prefix = '', _personal = true, _fixed?: Buddy, _scene?: 'practice'|'guard'|'board') {
+export function animatedUno(_prefix = '', _personal = true, _fixed?: Buddy, _scene?: 'practice'|'tuner'|'guard'|'board') {
   const node = document.createElement('div');
   node.className = 'uno uno-animated pitch-dog';
   node.setAttribute('aria-hidden', 'true');
