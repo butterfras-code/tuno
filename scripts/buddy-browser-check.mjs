@@ -99,6 +99,14 @@ try {
     await peer.locator('.pet-tempo[data-tail-motion=sides] .buddy-tail').evaluate(catMotion);
     await bodyButton.press('Enter'); // Green edges
     await bodyButton.press('Enter'); // Vertical wag
+    // Stopping must leave the same seated rig in place for tap tempo.
+    const idleCat = peer.locator('.pulse-dog > svg[data-ollie='+(theme==='classic'?'Classic':'Storybook')+']');
+    const playingCat = await idleCat.elementHandle();
+    await peer.getByRole('button',{name:'Stop metronome',exact:true}).first().click();
+    await peer.locator('.pulse-dog:not(.uno-playing) > svg[data-ollie]').waitFor();
+    assert(await playingCat.evaluate(svg=>svg.isConnected && !!svg.querySelector('.buddy-tail')));
+    await peer.getByRole('button',{name:'Start metronome',exact:true}).first().click();
+    await peer.locator('.pulse-dog.uno-playing > svg[data-ollie]').waitFor();
   }
   await pick(peer,'Percy');
   await peer.locator('.theme-toggle').click();
@@ -178,9 +186,46 @@ try {
     await page.getByRole('button',{name:'Wake '+id+'!'}).waitFor();
   }
   await pick(page,'Ollie');
+  // Exercise the visible sleeper, not the seated SVG hidden behind it.
+  const nap = page.locator('.pitch-dog[data-buddy=Ollie][data-pose=sleep] > img');
+  const checkNap = async family => {
+    await nap.waitFor();
+    await nap.evaluate(async (img,family)=>{
+      await img.decode();
+      const source = decodeURIComponent(img.src.slice(img.src.indexOf(',')+1));
+      const svg = new DOMParser().parseFromString(source,'image/svg+xml');
+      if(svg.documentElement.dataset.ollie!==family || !svg.querySelector('#Chin-rest [id$="-Head-Skull-Face"]'))
+        throw Error('Wrong Ollie sleeping portrait for '+family);
+      const pupils = svg.querySelectorAll('[id$="-pupil"]');
+      if(pupils.length!==2 || [...pupils].some(p=>p.getAttribute('opacity')!=='0'))
+        throw Error('Ollie should have both eyes closed');
+      for(const [,id] of svg.documentElement.outerHTML.matchAll(/url\(#([^)]+)\)/g))
+        if(!svg.getElementById(id))throw Error('Missing sleep paint '+id);
+    },family);
+  };
+  // A fresh silent stream on each wake keeps the tuner listening without
+  // depending on microphone permissions or triggering a reward.
+  await page.evaluate(()=>{
+    const audio = new AudioContext();
+    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{
+      configurable:true, value:async()=>{await audio.resume();return audio.createMediaStreamDestination().stream}
+    });
+  });
+  for(const theme of ['sunny','classic']){
+    await toggle.click();
+    await page.locator('[data-choice='+theme+']').click();
+    const family = theme==='classic'?'Classic':'Storybook';
+    await checkNap(family);
+    await reviewScreenshot(page,{path:out+'/ollie-sleep-'+theme+'.png'});
+    await page.getByRole('button',{name:'Wake Ollie!'}).click();
+    await page.locator('.pitch-dog[data-pose=rest] .buddy-face [id$="-'+family+'-Head"]').waitFor();
+    await page.getByRole('button',{name:'Stop listening',exact:true}).first().click();
+    await checkNap(family);
+  }
   await prepareOfflineContext(context,host.url);
   await page.reload();
   await page.getByRole('button',{name:'Wake Ollie!'}).waitFor({state:'attached'});
+  await checkNap('Classic');
   await pick(page,'Daisy');
   assert.equal(await page.locator('.pitch-dog').getAttribute('data-buddy'),'Daisy');
   await context.setOffline(false);

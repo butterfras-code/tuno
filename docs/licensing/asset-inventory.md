@@ -245,6 +245,10 @@ To regenerate, load the matching OTF with Python fontTools TTFont. For each code
 
 Justin selected the two Buddy Studio interpretations and approved the later Storybook ear overlap and exposed dark Classic tail tip. The [official seated rig](../design/ollie.md) derives from the earlier Ollie studies above. Codex assisted with the editable vector construction, procedural anatomy, expression interpolation, local transfer and suite choreography. The existing tUno bone, drum, hat and tools are reused. No additional third-party art or private reference files were imported. The earlier paw-offering and fixed Storybook contact notes describe the legacy drawings. The new contact follows the evaluated mouth. Existing GPL terms and the recorded reference permissions remain unchanged. Separate licensing was not assessed.
 
+### Ollie at rest
+
+Justin requested current-family artwork for inactive practice tools. Codex drew the [curled bodies, folded paws and ringed tails](../../src/official/shared/ui/ollie/sleep.js) using the project's Pass H tabby markings, colors and contour weights. The head, whiskers, closed eyelids and Storybook paint definitions come from the existing rig. Stopped UnoMet retains the seated drawing for tap tempo. No additional photographs, third-party assets or license changes. The new sleeping compositions await visual review.
+
 ## Uno Practice and Classic B · U8A
 
 The owner approved the U7.2 private study for integration and directed a production review before any merge. The official [editable geometry and motion](../../src/official/shared/ui/uno/) derive from the project's existing Uno Practice artwork, owner-directed private vector studies and the existing practice reward. The owner chose the three-quarter likeness and Balanced Classic proportions and directed corrections to the profile, chest, collar, wrists and tail marking. Codex assisted with SVG construction, expressive motion, production adaptation, comparison renders and tests. The [role map](../design/uno.md) identifies retained illustrations and adaptations.

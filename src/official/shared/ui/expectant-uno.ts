@@ -2,7 +2,7 @@ import { getBuddy, subscribeBuddy, type Buddy } from '../../../shared/theme/budd
 import { portrait } from './buddies.ts';
 import { resting } from './buddy-pose.ts';
 import {getTheme,subscribeTheme} from '../../../shared/theme/state.ts';
-import ollieRest from '../../assets/character/ollie-rest.svg';
+import { sleepingOllie } from './ollie/index.js';
 import { performer, portraitUno } from './uno/index.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
@@ -19,7 +19,7 @@ export const sleepingInBed = 'data:image/svg+xml;charset=utf-8,' + encodeURIComp
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
  if (id==='Uno') return portraitUno(classic,false,true);
- if (!classic && id==='Ollie') return ollieRest;
+ if (id==='Ollie') return sleepingOllie(classic);
  return classic ? resting[id] : portrait(id);
 }
 
