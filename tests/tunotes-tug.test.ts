@@ -77,6 +77,39 @@ test('all ordinary spellings preserve size and major intervals for each clef and
     }
   }
 });
+test('sharp tonics without a standard signature respell the entire linked range on the notes', () => {
+  for (const [flat, expected] of [
+    ['Ab3', 'G♯3 A♯3 C4 C♯4 D♯4 F4 G4 G♯4 A♯4 C5 C♯5 D♯5 F5'],
+    ['Eb4', 'D♯4 F4 G4 G♯4 A♯4 C5 D5 D♯5'],
+    ['Bb3', 'A♯3 C4 D4 D♯4 F4 G4 A4 A♯4'],
+  ] as const) {
+    const original = move(initial, parsePitch(flat), expected.split(' ').length);
+    const sharp = move(original, alias(original.first)!);
+    const p = resolve(sharp);
+    assert.equal(p.pool.map(pitchLabel).join(' '), expected);
+    assert.deepEqual(p.pool.map(chromatic), resolve(original).pool.map(chromatic));
+    assert.deepEqual(bounds(p), sharp);
+    assert.deepEqual(resolve(move(sharp, original.first)).pool, resolve(original).pool);
+    const saved = validateRange(captureRange(p, false, true));
+    assert.deepEqual(normalizePreset(saved.source).pool, p.pool);
+  }
+});
+test('linked respelling keeps edits at both ends and restores them on a round trip', () => {
+  for (const flat of ['Db3', 'Eb3', 'Gb3', 'Ab3', 'Bb3']) {
+    for (const size of [5, 8, 12, 13, 15, 22]) {
+      const original = move(initial, parsePitch(flat), size);
+      const other = alias(original.first)!;
+      const remove = spelling(resolve(original).pool[1]!);
+      const rule = { ...original.rule, include: [spelling(other), 'D', 'B♯'], exclude: [remove] };
+      const edited = { ...original, rule };
+      const sharp = move(edited, other);
+      const before = resolve(edited).pool;
+      assert.deepEqual(resolve(sharp).pool.map(chromatic), before.map(chromatic));
+      assert.deepEqual(move(sharp, original.first).rule, rule);
+      assert.deepEqual(resolve(changeKey(sharp, original.key)).pool, before);
+    }
+  }
+});
 test('no interior traps over two octaves in both directions, including B/C', () => {
   for (const linked of [true, false])
     for (const size of [5, 8, 12, 15, 22]) {

@@ -10,7 +10,7 @@ import {
   type WrittenPitch,
   type KeySignature,
 } from './notation.ts';
-import { blank, naturalAt, type Collection } from './collection.ts';
+import { blank, inlineSharps, naturalAt, scalePitch, type Collection } from './collection.ts';
 import {
   instrumentPresets,
   vocalPresets,
@@ -65,13 +65,28 @@ export function editable(p: Preset) {
     p.pool.every((n, i) => diatonic(n) === diatonic(p.pool[0]!) + i && n.accidental === keyAccidental(n.letter, p.key))
   );
 }
+function respelledRule(span: Span, first: WrittenPitch, key: KeySignature) {
+  const { rule } = span;
+  if (!rule.linked || (!rule.include.length && !rule.exclude.length) ||
+      chromatic(first) !== chromatic(span.first) || first.letter === span.first.letter) return rule;
+  // Exchange both names, so an explicitly added second spelling survives the round trip.
+  const pairs = new Map<string, string>();
+  for (let i = 0; i < 7; i++) {
+    const from = spelling(scalePitch(span.first, span.key, true, i));
+    const to = spelling(scalePitch(first, key, true, i));
+    pairs.set(from, to);
+    pairs.set(to, from);
+  }
+  const swap = (id: string) => pairs.get(id) ?? id;
+  return { ...rule, include: rule.include.map(swap), exclude: rule.exclude.map(swap) };
+}
 export function move(span: Span, first: WrittenPitch, size = span.size): Span {
   const key = span.rule.linked ? tonic(first) : span.key;
-  const extra = span.rule.linked && key.tonic.letter !== first.letter ? 1 : 0;
+  const extra = inlineSharps(first, key, span.rule.linked);
   const limit = 63 - diatonic(first);
   const safe = extra && (limit - 1) % 7 !== 0 ? limit - 1 : limit;
   if (safe < 3) return span;
-  return { ...span, first, key, size: Math.min(safe, Math.max(3, size)) };
+  return { first, key, rule: respelledRule(span, first, key), size: Math.min(safe, Math.max(3, size)) };
 }
 export function shift(span: Span, steps: number, size = span.size): Span {
   if (!steps) return move(span, span.first, size);
@@ -90,7 +105,7 @@ export function changeKey(span: Span, key: KeySignature, center = chromatic(span
   const first = Array.from({ length: 9 }, (_, octave) => ({ ...key.tonic, octave }))
     .filter((n) => diatonic(n) + span.size <= 63)
     .sort((a, b) => Math.abs(chromatic(a) - center) - Math.abs(chromatic(b) - center))[0];
-  return first ? { ...span, first, key } : span;
+  return first ? { ...span, first, key, rule: respelledRule(span, first, key) } : span;
 }
 export function rangeSource(base: PresetSource, span: Span): PresetSource {
   const { first, size, key, rule } = span;
@@ -99,11 +114,10 @@ export function rangeSource(base: PresetSource, span: Span): PresetSource {
     (size - 1) % 7
       ? { ...last, accidental: keyAccidental(last.letter, key) }
       : { ...last, accidental: first.accidental };
-  const end = rule.linked && first.letter !== key.tonic.letter && (size - 1) % 7 ? naturalAt(diatonic(last) + 1) : high;
-  const writtenEnd = end === high ? high : { ...end, accidental: keyAccidental(end.letter, key) };
+  const writtenEnd = scalePitch(first, key, rule.linked, size - 1);
   return {
     id: 'custom-current',
-    name: pitchLabel(first) + '–' + pitchLabel(writtenEnd) + ' · ' + spelling(key.tonic) + ' major',
+    name: pitchLabel(first) + '–' + pitchLabel(writtenEnd) + ' · ' + spelling(rule.linked ? first : key.tonic) + ' major',
     clef: base.clef,
     ...(base.instrument ? { instrument: base.instrument } : {}),
     content: 'lines-and-spaces',

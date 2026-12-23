@@ -33,7 +33,7 @@ import type { ContinueAfter, PromptToken } from '../engine/practice.ts';
 import { NotesProgress } from '../engine/progress.ts';
 import { noteEntry, keyboardGuidanceKey } from './note-entry.ts';
 import { startInputControl } from './start-input-control.ts';
-import { renderStaff } from './staff.ts';
+import { staffKey, renderStaff } from './staff.ts';
 function button(text: string, action: () => void) {
   const node = el('button', 'control', text); node.type = 'button'; node.addEventListener('click', action); return node;
 }
@@ -318,10 +318,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const upcoming = session.upcomingEvent && !session.countingIn ? session.upcomingEvent : undefined;
       const upcomingClef = upcoming ? clefForPitch(session.preset, upcoming.pitch) : undefined;
       const sameClefUpcoming = upcoming && upcomingClef === clef ? { pitch: upcoming.pitch, clef: upcomingClef, value: upcoming.written } : undefined;
-      staff.replaceChildren(renderStaff(session.pitch, clef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, session.currentEvent?.written, sameClefUpcoming,
+      staff.replaceChildren(renderStaff(session.pitch, clef, staffKey(session.preset), session.preset.keyless, store.data.configuration.showKeySignature, session.currentEvent?.written, sameClefUpcoming,
         studentPractice && !isChallenge ? { reference: session.activePreset, hideLabels: !labeled } : 'normal'));
       if (upcoming && upcomingClef && upcomingClef !== clef) {
-        const preview = renderStaff(upcoming.pitch, upcomingClef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, upcoming.written);
+        const preview = renderStaff(upcoming.pitch, upcomingClef, staffKey(session.preset), session.preset.keyless, store.data.configuration.showKeySignature, upcoming.written);
         preview.classList.add('upcoming-note'); preview.setAttribute('aria-label','Next note, ' + preview.getAttribute('aria-label'));
         staff.append(preview);
       }

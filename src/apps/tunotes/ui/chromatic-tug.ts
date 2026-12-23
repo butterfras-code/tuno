@@ -41,7 +41,7 @@ import {
   starts,
   type Span,
 } from '../domain/tug-range.ts';
-import { blank, EmptyCollection } from '../domain/collection.ts';
+import { blank, EmptyCollection, inlineSharps } from '../domain/collection.ts';
 import { encodeInput } from '../domain/input.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import './chromatic-tug.css';
@@ -111,6 +111,7 @@ export function chromaticTug(
     span = bounds(normalizePreset(draft.source)),
     simple = true,
     labels = true;
+  const sharpTonic = () => simple && inlineSharps(span.first, span.key, span.rule.linked);
   const history: Draft[] = [];
   const remember = () => {
     history.push(draft);
@@ -214,10 +215,29 @@ export function chromaticTug(
     key.setAttribute('aria-expanded', 'false');
     size.setAttribute('aria-expanded', 'false');
   }
+  function placeKeys() {
+    if (keys.hidden) return;
+    const anchor = key.getBoundingClientRect();
+    const box = dialog.getBoundingClientRect();
+    const below = box.bottom - anchor.bottom - 8;
+    const above = anchor.top - box.top - 8;
+    const up = above > below;
+    keys.style.maxHeight = Math.max(0, up ? above : below) + 'px';
+    keys.style.left = Math.max(5, Math.min(dialog.clientWidth - keys.offsetWidth - 5,
+      anchor.left + anchor.width / 2 - box.left - keys.offsetWidth / 2)) + 'px';
+    const edge = up ? anchor.top - keys.offsetHeight - 4 : anchor.bottom + 4;
+    keys.style.top = dialog.scrollTop + edge - box.top - dialog.clientTop + 'px';
+  }
   function toggle(menu: HTMLElement) {
     const open = menu.hidden;
     closeMenus();
     menu.hidden = !open;
+    if (open && menu === keys) {
+      placeKeys();
+      const selected = keys.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? keys.querySelector('button')!;
+      keys.scrollTop = selected.offsetTop - (keys.clientHeight - selected.offsetHeight) / 2;
+      if (key.matches(':focus-visible')) selected.focus({ preventScroll: true });
+    }
     (menu === keys ? key : size).setAttribute('aria-expanded', String(open));
   }
   function update(next: Span, effect?: 'alias', record = true) {
@@ -239,6 +259,7 @@ export function chromaticTug(
   const link = control('', () =>
     update(move({ ...span, rule: { ...span.rule, linked: !span.rule.linked } }, span.first)),
   );
+  link.classList.add('tug-link');
   link.setAttribute('aria-label', 'Link starting pitch and key');
   function setKey(i: number, center?: number) {
     const next = changeKey(span, keySignature(keyNames[i]!), center);
@@ -299,12 +320,22 @@ export function chromaticTug(
       size.blur();
     }
   });
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || keys.hidden) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeMenus();
+    key.focus({ preventScroll: true });
+  });
   dialog.addEventListener('cancel', (e) => {
     if (!keys.hidden || !sizes.hidden) {
       e.preventDefault();
       closeMenus();
-      key.focus();
+      key.focus({ preventScroll: true });
     }
+  });
+  dialog.addEventListener('focusin', (e) => {
+    if (!keys.hidden && e.target !== key && !keys.contains(e.target as Node)) closeMenus();
   });
   dialog.addEventListener('pointerdown', (e) => {
     const n = e.target as Node;
@@ -312,9 +343,9 @@ export function chromaticTug(
   });
   const phrase = row(
     'phrase',
-    row('words', 'Start on', stepper(pitch, 'pitch', steps.pitch)),
+    row('words', el('span', '', 'Start on'), stepper(pitch, 'pitch', steps.pitch)),
     row('words', link, stepper(key, 'key', stepKey)),
-    row('words', 'and go up', sizeBox, 'notes.'),
+    row('words', el('span', 'tug-wide', 'and go up'), el('span', 'tug-narrow', 'Size'), sizeBox, el('span', 'tug-wide', 'notes.')),
   );
   const regular = control('Replace custom selection with a scale', () => {
     const p = normalizePreset(draft.source);
@@ -343,8 +374,14 @@ export function chromaticTug(
     edit.textContent = grid.node.hidden ? 'Edit notes' : 'Done';
     edit.setAttribute('aria-expanded', String(!grid.node.hidden));
   });
-  const prompt = el('small', 'tug-hint'),
+  const continuation = el('small', '', 'Dots lead to the highest note'),
+    prompt = row('hint'),
     message = el('small', 'tug-message');
+  prompt.append(
+    el('strong', '', 'Pull'),
+    row('direction', icon('M2 12h20M8 6l-6 6 6 6M16 6l6 6-6 6'), 'Left/right to adjust the range size'),
+    row('direction', icon('M12 2v20M6 8l6-6 6 6M6 16l6 6 6-6'), 'Up/down to move the starting pitch'),
+  );
   message.setAttribute('role', 'status');
   const scene = tugScene(resize),
     { handle, yard } = scene;
@@ -360,27 +397,36 @@ export function chromaticTug(
     regular,
     keys,
     row('paper', row('notation', row('switch', sign, inline), respell, labelToggle), score.node),
-    row('stats', summary, edit),
+    row('stats', summary, continuation, edit),
     grid.node,
     prompt,
     yard,
     row('actions', cancel, message, apply, practice),
   );
   setup.node.append(dialog);
-  let drag: { id: number; x: number; y: number; step: number; origin: Span; prior: Draft } | undefined;
+  let drag:
+    | { id: number; x: number; y: number; step: number; origin: Span; prior: Draft; grip: { x: number; y: number } }
+    | undefined;
   handle.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0) return;
     handle.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, step: scene.step(), origin: span, prior: draft };
+    drag = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      step: scene.step(),
+      origin: span,
+      prior: draft,
+      grip: scene.position(),
+    };
     paint();
   };
   handle.onpointermove = (e) => {
     if (!drag || drag.id !== e.pointerId) return;
-    const dy = drag.y - e.clientY;
-    const count = Math.max(
-      3,
-      Math.min(drag.origin.size > 22 ? 63 : 22, drag.origin.size + Math.round((e.clientX - drag.x) / drag.step)),
-    );
+    const dx = e.clientX - drag.x,
+      dy = drag.y - e.clientY;
+    scene.pull({ x: drag.grip.x + dx, y: drag.grip.y - dy });
+    const count = Math.max(3, Math.min(drag.origin.size > 22 ? 63 : 22, drag.origin.size + Math.round(dx / drag.step)));
     const next = shift(drag.origin, Math.sign(dy) * Math.floor((Math.abs(dy) + 6) / 18), count);
     if (next.size !== span.size || chromatic(next.first) !== chromatic(span.first)) update(next, undefined, false);
   };
@@ -514,17 +560,20 @@ export function chromaticTug(
     pitch.value = pitchCode(span.first);
     size.value = String(span.size);
 
-    key.textContent = spelling(span.key.tonic) + ' major';
+    key.textContent = spelling(sharpTonic() ? span.first : span.key.tonic) + ' major';
     link.replaceChildren(
-      'in',
+      el('span', 'tug-wide', 'in'),
+      el('span', 'tug-narrow', 'Key'),
       icon('M9 7H7a5 5 0 0 0 0 10h2m6 0h2a5 5 0 0 0 0-10h-2' + (span.rule.linked ? 'M7 12h10' : 'M14 3l-4 18')),
     );
     link.setAttribute('aria-pressed', String(span.rule.linked));
+    link.title = span.rule.linked ? 'Unlink the key from the starting pitch' : 'Link the key to the starting pitch';
     const other = alias(span.first);
-    respell.disabled = !!other && move(span, other).first !== other;
+    const alternate = other && move(span, other);
+    respell.disabled = !!alternate && (alternate.first !== other || alternate.size !== span.size);
     respell.style.visibility = other && simple ? 'visible' : 'hidden';
     respell.textContent = other ? '⇄ ' + spelling(other) : '';
-    respell.title = 'Respell starting pitch';
+    respell.title = span.rule.linked ? 'Respell the range' : 'Respell starting pitch';
     sign.setAttribute('aria-pressed', String(signature));
     inline.setAttribute('aria-pressed', String(!signature));
     labelToggle.setAttribute('aria-pressed', String(labels));
@@ -537,7 +586,7 @@ export function chromaticTug(
       (sounds === pool.length
         ? pool.length + ' note' + (pool.length === 1 ? '' : 's')
         : pool.length + ' spellings · ' + sounds + ' sounds');
-    if (simple) grid.update(span);
+    if (simple) grid.update(span, signature);
     if (keys.dataset.clef !== source.clef) {
       keys.dataset.clef = source.clef;
       keys.replaceChildren();
@@ -545,7 +594,7 @@ export function chromaticTug(
         const k = keySignature(keyNames[i]!);
         const b = control(spelling(k.tonic) + ' major', () => {
           setKey(i);
-          key.focus();
+          key.focus({ preventScroll: true });
         });
         b.dataset.key = keyName(k);
         b.append(miniature(source.clef, k));
@@ -554,13 +603,12 @@ export function chromaticTug(
     }
     keys
       .querySelectorAll('button')
-      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === keyName(span.key))));
+      .forEach((b) => b.setAttribute('aria-pressed', String(!sharpTonic() && b.dataset.key === keyName(span.key))));
     const compact = p ? score.update(p, signature, labels, span.size, effect) : false;
     if (!p) score.clear();
 
-    prompt.textContent = compact
-      ? 'Dotted line to the highest note. Pull right for more, up to transpose.'
-      : 'Pull right for more notes. Lift to transpose by semitones.';
+    continuation.hidden = !compact;
+    placeKeys();
     paint();
   }
   function finish(play: boolean) {

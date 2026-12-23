@@ -14,6 +14,7 @@ import type { FingeringTiming } from '../../../shared/input/fingering-policy.ts'
 import { el } from '../../../shared/ui/components.ts';
 import { missingAccidentalHint } from '../domain/keyboard-guidance.ts';
 import { spelling } from '../domain/notation.ts';
+import { staffKey } from './staff.ts';
 import type { Accidental, Letter, WrittenPitch } from '../domain/notation.ts';
 import type { Practice, PromptToken } from '../engine/practice.ts';
 import { answerControls } from './answers.ts';
@@ -325,7 +326,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       get system() { return effectiveSystem(); },
       get movableAvailable() { return canMove(); },
       get context() {
-        const key = currentPreset && !currentPreset.keyless ? spelling(currentPreset.key.tonic) + ' major' : 'No key signature';
+        const key = currentPreset && !currentPreset.keyless ? spelling(staffKey(currentPreset).tonic) + ' major' : 'No key signature';
         return key + ' · ' + (effectiveSystem() === 'fixed' ? 'Fixed Do' : 'Movable Do');
       },
       setSystem,

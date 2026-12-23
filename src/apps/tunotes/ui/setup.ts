@@ -8,7 +8,7 @@ import { titleCase, presetPicker } from './preset-picker.ts';
 import { customConfigurator } from './custom-configurator.ts';
 import { rangePicker } from './range-picker.ts';
 import type { CopyPlayers } from './range-picker.ts';
-import { renderStaff } from './staff.ts';
+import { staffKey, renderStaff } from './staff.ts';
 import { MAX_BYTES, NotesStore, parseBackup } from '../persistence/store.ts';
 import type { Snapshot } from '../persistence/store.ts';
 export function button(text: string, action: () => void) { const b = el('button','control',text); b.type = 'button'; b.addEventListener('click',action); return b; }
@@ -21,7 +21,7 @@ export function renderRangeEndpoints(preview: HTMLElement, preset: Preset, showS
   const ordered = [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
   for (const [label,pitch] of [['Low note',ordered[0]!],['High note',ordered.at(-1)!]] as const) {
     const endpoint = el('div','range-endpoint');
-    const staff = renderStaff(pitch,clefForPitch(preset,pitch),preset.key,preset.keyless,showSignature); staff.classList.replace('staff','endpoint-staff');
+    const staff = renderStaff(pitch,clefForPitch(preset,pitch),staffKey(preset),preset.keyless,showSignature); staff.classList.replace('staff','endpoint-staff');
     endpoint.append(el('h4','',label),el('output','',pitchLabel(pitch)),staff); preview.append(endpoint);
   }
 }
@@ -170,7 +170,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     const modifiers = modifiersFor(preset);
     const additions = modifiers.filter(m => m !== 'key').map(m => ({flat:'flats',natural:'naturals',sharp:'sharps'}[m])).join(', ');
     const clefs = (preset.availableClefs ?? [preset.clef]).map(titleCase).join(' / ');
-    return `${modifiers.includes('key') ? `${spelling(preset.key.tonic)} Major` : 'No key signature'} · ${pitchLabel(low)}–${pitchLabel(high)} · ${preset.content === 'lines-and-spaces' ? 'Lines and Spaces' : titleCase(preset.content)}${additions ? ` (${additions})` : ''} · ${clefs} ${preset.availableClefs && preset.availableClefs.length > 1 ? 'clefs' : 'clef'}`;
+    return `${modifiers.includes('key') ? `${spelling(staffKey(preset).tonic)} Major` : 'No key signature'} · ${pitchLabel(low)}–${pitchLabel(high)} · ${preset.content === 'lines-and-spaces' ? 'Lines and Spaces' : titleCase(preset.content)}${additions ? ` (${additions})` : ''} · ${clefs} ${preset.availableClefs && preset.availableClefs.length > 1 ? 'clefs' : 'clef'}`;
   }
   function summarizeDraft() {
     message.textContent = '';

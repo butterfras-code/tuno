@@ -4,7 +4,7 @@ import { animatedUno } from './notes-uno.ts';
 import { spelling } from '../domain/notation.ts';
 import { clefForPitch } from '../domain/presets.ts';
 import type { Preset } from '../domain/presets.ts';
-import { renderPreviewStaff } from './staff.ts';
+import { staffKey, renderPreviewStaff } from './staff.ts';
 import { button } from './setup.ts';
 export interface PreviewExposure { shown: boolean; skipped: boolean; completed: boolean }
 /** Own all callbacks; finishing a preview can never start play without a user action. */
@@ -33,7 +33,7 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
   function showNote(index: number, labeled = false) {
     noteIndex = Math.max(0,Math.min(total-1,index));
     const pitch = pitches[noteIndex]!;
-    const svg = renderPreviewStaff(pitch,clefForPitch(preset,pitch),preset.key,preset.keyless,showKeySignature);
+    const svg = renderPreviewStaff(pitch,clefForPitch(preset,pitch),staffKey(preset),preset.keyless,showKeySignature);
     svg.querySelector('.preview-note')!.classList.toggle('revealed',labeled);
     svg.querySelector('.preview-note-status')!.textContent = `${noteIndex+1} of ${total}`;
     stage.replaceChildren(svg);

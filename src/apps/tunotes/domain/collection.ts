@@ -9,6 +9,7 @@ import {
   type KeySignature,
   type AnswerSpelling,
 } from './notation.ts';
+import { supportedAnswer } from './answer-layout.ts';
 import type { PresetSource } from './presets.ts';
 
 /** Octave-wide overrides. Boundaries stay independent of the first/last included pitch. */
@@ -49,12 +50,21 @@ export const naturalAt = (i: number): WrittenPitch => ({
   octave: Math.floor(i / 7),
   accidental: 0,
 });
-export function defaultAccidental(note: AnswerSpelling, first: WrittenPitch, key: KeySignature) {
-  return first.letter === note.letter ? first.accidental : keyAccidental(note.letter, key);
+// D♯, G♯ and A♯ major have no supported signature. Use the equivalent
+// flat key for intervals, then write its black keys as sharps on the notes.
+export function inlineSharps(first: WrittenPitch, key: KeySignature, linked: boolean) {
+  return linked && first.letter !== key.tonic.letter;
 }
-export function included(rule: Collection, note: AnswerSpelling, base: number | undefined) {
+export function scalePitch(first: WrittenPitch, key: KeySignature, linked: boolean, degree: number): WrittenPitch {
+  const sharp = inlineSharps(first, key, linked);
+  const n = naturalAt(diatonic(first) + degree + Number(sharp));
+  const accidental = !linked && n.letter === first.letter ? first.accidental : keyAccidental(n.letter, key);
+  if (sharp && accidental === -1) return { ...naturalAt(diatonic(n) - 1), accidental: 1 };
+  return { ...n, accidental };
+}
+export function included(rule: Collection, note: AnswerSpelling, byDefault: boolean) {
   const id = spelling(note);
-  return rule.include.includes(id) || (!rule.exclude.includes(id) && note.accidental === base);
+  return rule.include.includes(id) || (!rule.exclude.includes(id) && byDefault);
 }
 export function collectionPool(source: PresetSource, key: KeySignature, rule: Collection) {
   const first = parsePitch(source.range[0]),
@@ -73,26 +83,30 @@ export function collectionPool(source: PresetSource, key: KeySignature, rule: Co
     throw Error('Conflicting range settings.');
   if (rule.linked && chromatic(first) % 12 !== chromatic({ ...key.tonic, octave: 4 }) % 12)
     throw Error('Starting note must match the linked tonic.');
-  // D♯, G♯ and A♯ use their conventional flat major signatures. Spell the
-  // requested root explicitly, then take the remaining degrees from that key.
   const offset = rule.linked ? letters.indexOf(key.tonic.letter) - letters.indexOf(first.letter) : 0;
   if (offset !== 0 && !(offset === 1 && first.accidental === 1 && ['D', 'G', 'A'].includes(first.letter)))
     throw Error('Unsupported tonic spelling.');
   const unique = new Map<string, WrittenPitch>();
-  for (let i = diatonic(first); i <= diatonic(last); i++) {
-    const root = (i - diatonic(first)) % 7 === 0;
-    const pos = i + (root ? 0 : offset);
-    if (pos < 0 || pos > 62) throw Error('Outside the written range.');
-    const natural = naturalAt(pos);
-    const base = root ? first.accidental : keyAccidental(natural.letter, key);
-    for (const accidental of [-1, 0, 1] as const) {
-      const note = { ...natural, accidental };
-      if (offset && root) {
-        const flatRoot = { ...naturalAt(i + 1), accidental };
-        if (included(rule, flatRoot, undefined))
-          unique.set(spelling(flatRoot) + flatRoot.octave, Object.freeze(flatRoot));
-      }
-      if (included(rule, note, base)) unique.set(spelling(note) + note.octave, Object.freeze(note));
+  function add(note: WrittenPitch) {
+    unique.set(spelling(note) + note.octave, Object.freeze(note));
+  }
+  const size = diatonic(last) - diatonic(first) + 1;
+  for (let i = 0; i < size; i++) {
+    const base = scalePitch(first, key, rule.linked, i);
+    if (base.octave > 8) throw Error('Outside the written range.');
+    if (!rule.exclude.includes(spelling(base))) add(base);
+  }
+  // Common enharmonic tonics share a sounding span, even across B/C.
+  // Keep added spellings in that same span when the staff positions shift.
+  const bySound = rule.linked && first.accidental !== 0 && supportedAnswer(first);
+  const next = scalePitch(first, key, rule.linked, size);
+  const position = bySound ? chromatic : diatonic;
+  const low = position(first), stop = bySound ? chromatic(next) : diatonic(last) + 1;
+  for (const id of rule.include) {
+    const extra = parsePitch(id.replace('♯', '#').replace('♭', 'b') + '0');
+    for (let octave = 0; octave <= 8; octave++) {
+      const note = { ...extra, octave };
+      if (low <= position(note) && position(note) < stop) add(note);
     }
   }
   return [...unique.values()].sort((a, b) => chromatic(a) - chromatic(b) || diatonic(a) - diatonic(b));

@@ -16,8 +16,18 @@ try {
   const picker = page.locator('.range-picker-dialog[open]');
   const button = (name) => tug.getByRole('button', { name, exact: true });
   const notes = () => tug.locator('.staff').getAttribute('aria-label');
+  const buddy = tug.getByRole('button', { name: /^(Percy|Pip), / });
   const five = 'F4 G4 A4 B♭4 C5';
   assert.equal(await notes(), five);
+  const link = button('Link starting pitch and key');
+  assert.ok(
+    await link.evaluate((button) => {
+      const text = document.createRange();
+      text.selectNodeContents(button.firstChild);
+      return text.getBoundingClientRect().bottom <= button.querySelector('svg').getBoundingClientRect().top + 2;
+    }),
+    'The link icon sits below “in”.',
+  );
   for (const cancel of [true, false]) {
     await tug.locator('.tug-presets').click();
     await picker.getByText('Soprano presets', { exact: true }).waitFor();
@@ -39,14 +49,14 @@ try {
   assert.equal(await tug.getByLabel('Starting pitch', { exact: true }).inputValue(), 'Gb4');
   await tug.getByLabel('Starting pitch', { exact: true }).selectOption('F4');
   await button('5').click();
-  await button('Link starting pitch and key').click();
+  await link.click();
   await button('Major key').click();
   await tug.locator('[data-key=Db]').click();
   assert.equal(await tug.getByLabel('Starting pitch', { exact: true }).inputValue(), 'F4');
   await button('Edit notes').click();
   await tug.locator('.tug-grid').getByText('D♮', { exact: true }).waitFor();
   await button('Done').click();
-  await button('Link starting pitch and key').click();
+  await link.click();
   const handle = tug.locator('.tug-handle');
   await button('Edit notes').click();
   for (const row of ['All sharps', 'All flats', 'All naturals']) {
@@ -62,7 +72,21 @@ try {
   await button('F♯').click();
   assert.equal(await handle.isEnabled(), true);
   assert.ok(await tug.locator('.tug-yard.edited').isVisible());
+  const band = tug.locator('.tug-spectrum path').first();
+  const start = await band.evaluate((path) => getComputedStyle(path).strokeDashoffset);
+  await page.waitForFunction(
+    (initial) => getComputedStyle(document.querySelector('.tug-spectrum path')).strokeDashoffset !== initial,
+    start,
+  );
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await band.evaluate((path) => path.getAnimations().length), 0);
+  assert.equal(await tug.locator('.tug-spectrum').evaluate((g) => getComputedStyle(g).opacity), '1');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   assert.ok(await button('Practice →').isDisabled());
+  await buddy.click();
+  assert.equal(await notes(), 'F4 F♯4 G4 A4 B♭4 C5 D5 E5 F5 F♯5');
+  await button('↶ Undo').click();
+  assert.equal(await notes(), 'F4 F♯4 G4 A4 B♭4 C5');
   await handle.press('ArrowRight');
   assert.match(await notes(), /F♯4/);
   await handle.press('ArrowLeft');
@@ -89,13 +113,30 @@ try {
   await button('5').click();
   const size = tug.getByLabel('Range size'),
     pitch = tug.getByLabel('Starting pitch', { exact: true });
+  // Tapping the buddy advances through the visible stops. No wrapping at the end.
+  for (const next of [8, 12, 15, 22, 22]) {
+    await buddy.click();
+    assert.equal(await size.inputValue(), String(next));
+    assert.equal(await pitch.inputValue(), 'F4');
+  }
+  await button('↶ Undo').click();
+  assert.equal(await size.inputValue(), '15');
+  await size.fill('9');
+  await size.press('Enter');
+  await buddy.press('Enter');
+  assert.equal(await size.inputValue(), '12');
+  await buddy.press('Space');
+  assert.equal(await size.inputValue(), '15');
+  await button('5').click();
   await size.click();
   await tug.locator('.tug-sizes').getByText('12', { exact: true }).click();
   assert.equal(await size.inputValue(), '12');
   await size.fill('29');
   await size.press('Enter');
-  assert.equal(await handle.textContent(), '29');
+  assert.equal(await handle.locator('text').textContent(), '29');
   assert.equal(await tug.locator('.tug-marks button').last().textContent(), '32');
+  await buddy.click();
+  assert.equal(await size.inputValue(), '32');
   await size.fill('14');
   await size.press('Enter');
   assert.equal(await size.inputValue(), '14');
@@ -145,20 +186,58 @@ try {
   await button('↻ Reset').click();
   assert.equal(await notes(), five);
   const rope = tug.locator('.rope > path').first();
+  const checkKnot = async () => {
+    const distance = await tug.locator('.tug-yard').evaluate((yard) => {
+      const path = yard.querySelector('.rope > path'),
+        grip = yard.querySelector('.tug-handle svg > g');
+      const end = path.getPointAtLength(0).matrixTransform(path.getScreenCTM());
+      const knot = new DOMPoint(-28, 0).matrixTransform(grip.getScreenCTM());
+      return Math.hypot(end.x - knot.x, end.y - knot.y);
+    });
+    assert.ok(distance < 1, 'The braid must meet the knot throughout a pull.');
+  };
+  // The hand should move between musical steps, even with reduced motion.
+  const rest = await handle.boundingBox();
+  const grabX = rest.x + rest.width / 2,
+    grabY = rest.y + rest.height / 2;
+  await page.mouse.move(grabX, grabY);
+  await page.mouse.down();
+  await page.mouse.move(grabX + 8, grabY - 9);
+  const held = await handle.boundingBox();
+  assert.ok(Math.abs(held.x - rest.x - 8) < 1 && Math.abs(held.y - rest.y + 9) < 1);
+  assert.equal(await notes(), five);
+  await checkKnot();
+  await page.mouse.move(grabX + 95, grabY - 60);
+  assert.ok((await handle.boundingBox()).y < rest.y - 48);
+  await checkKnot();
+  await page.mouse.move(grabX, grabY);
+  await page.mouse.up();
+  assert.equal(await notes(), five);
   const official = await tug.getByRole('img', { name: 'Percy pulling the rope' }).count();
   if (official) {
     for (const count of [3, 22]) {
       await size.fill(String(count));
       await size.press('Enter');
       // Compare the painted endpoint to the bite in the independently transformed portrait.
-      const distance = await tug.locator('.tug-yard').evaluate((yard) => {
+      const distances = await tug.locator('.tug-yard').evaluate((yard) => {
         const path = yard.querySelector('.rope > path'),
-          portrait = yard.querySelector('.head > g');
+          portrait = yard.querySelector('.head > g'),
+          collar = portrait.querySelector('[id$="-collar"]');
         const end = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
         const bite = new DOMPoint(328, 189).matrixTransform(portrait.getScreenCTM());
-        return Math.hypot(end.x - bite.x, end.y - bite.y);
+        const throat = new DOMPoint(208, 254).matrixTransform(portrait.getScreenCTM());
+        const band = new DOMPoint(0, 0).matrixTransform(collar.getScreenCTM());
+        return {
+          bite: Math.hypot(end.x - bite.x, end.y - bite.y),
+          throat: Math.hypot(throat.x - band.x, throat.y - band.y),
+          // In portrait coordinates the near ear meets the neck at x ≈ 96.
+          rearEdge: 208 + collar.getBBox().x,
+        };
       });
-      assert.ok(distance < 2, 'The rope must reach Percy’s jaw at size ' + count);
+      assert.ok(distances.bite < 2, 'The rope must reach Percy’s jaw at size ' + count);
+      assert.ok(distances.rearEdge >= 90, 'The collar must stay off Percy’s back');
+      assert.ok(distances.throat < 0.1, 'The collar must follow Percy’s throat at size ' + count);
+      await checkKnot();
       const fixed = await rope.getAttribute('d');
       await page.waitForTimeout(130);
       assert.equal(await rope.getAttribute('d'), fixed);
@@ -169,9 +248,12 @@ try {
   const tail = tug.locator('[id$="-tail"]');
   if (official) {
     assert.equal(await tail.count(), 1);
+    const idle = await handle.locator('svg').getAttribute('style');
     const transform = await tail.getAttribute('transform');
     await page.waitForTimeout(250);
     assert.notEqual(await tail.getAttribute('transform'), transform);
+    assert.notEqual(await handle.locator('svg').getAttribute('style'), idle);
+    await checkKnot();
   }
   const gesture = async (dx, dy, cancel = false) => {
     await page.waitForTimeout(300);
@@ -280,9 +362,16 @@ try {
   await button('5').click();
   await page.setViewportSize({ width: 360, height: 740 });
   await page.waitForTimeout(400);
+  const client = await page.context().newCDPSession(page);
+  const dogBox = await buddy.boundingBox();
+  const dogPoint = { x: dogBox.x + dogBox.width * 0.8, y: dogBox.y + dogBox.height / 2 };
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [dogPoint] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(await size.inputValue(), '8');
+  await button('5').click();
+  await page.waitForTimeout(400);
   const touchBox = await handle.boundingBox();
   const point = { x: touchBox.x + touchBox.width / 2, y: touchBox.y + touchBox.height / 2 };
-  const client = await page.context().newCDPSession(page);
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
   await client.send('Input.dispatchTouchEvent', {
     type: 'touchMove',
@@ -296,6 +385,71 @@ try {
   await openRange(page);
   assert.equal(await size.inputValue(), '8');
   await page.keyboard.press('Escape');
+  await tug.waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openRange(page);
+  await activity.selectOption('play');
+  await part.selectOption('trumpet-bb');
+  await pitch.selectOption('Ab3');
+  await size.fill('13');
+  await size.press('Enter');
+  const flat = 'A♭3 B♭3 C4 D♭4 E♭4 F4 G4 A♭4 B♭4 C5 D♭5 E♭5 F5';
+  const sharp = 'G♯3 A♯3 C4 C♯4 D♯4 F4 G4 G♯4 A♯4 C5 C♯5 D♯5 F5';
+  assert.equal(await notes(), flat);
+  await button('⇄ G♯').click();
+  assert.equal(await notes(), sharp);
+  assert.equal(await button('Major key').textContent(), 'G♯ major');
+  assert.equal(await button('Key signature').getAttribute('aria-pressed'), 'true');
+  assert.equal(await tug.locator('.staff .key-accidental').count(), 7);
+  assert.equal(await tug.locator('.staff .key-accidental').first().getAttribute('data-symbol'), 'F𝄪');
+  await button('On notes').click();
+  await button('⇄ A♭').click();
+  assert.equal(await button('On notes').getAttribute('aria-pressed'), 'true');
+  assert.equal(await tug.locator('.staff .key-accidental').count(), 0);
+  await button('⇄ G♯').click();
+  await button('Key signature').click();
+  const layout = () => tug.evaluate((node) => [
+    node.scrollTop, node.scrollHeight, node.querySelector('.tug-yard').getBoundingClientRect().top,
+  ]);
+  const prior = await layout();
+  await button('Major key').click();
+  await tug.locator('.tug-keys').waitFor();
+  assert.deepEqual(await layout(), prior);
+  await page.keyboard.press('Escape');
+  await tug.locator('.tug-keys').waitFor({ state: 'hidden' });
+  assert.deepEqual(await layout(), prior);
+  assert.equal(await link.innerText(), 'Key');
+  const steps = await tug.locator('.tug-step').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().top));
+  assert.equal(new Set(steps).size, 1);
+  assert.ok(await tug.evaluate((node) => node.scrollWidth === node.clientWidth && node.scrollHeight === node.clientHeight));
+  await button('Edit notes').click();
+  for (const id of ['G♯', 'A♯', 'C♮', 'C♯', 'D♯', 'F♮', 'G♮'])
+    assert.equal(await button(id).getAttribute('aria-pressed'), 'true');
+  await button('A♯').click();
+  await button('⇄ A♭').click();
+  assert.equal(await notes(), flat.replaceAll(/B♭\d /g, ''));
+  await button('Use notes in key').click();
+  await button('Done').click();
+  await button('⇄ G♯').click();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await tug.locator('.tug-handle').waitFor();
+  assert.ok(await tug.evaluate((node) => {
+    const staff = node.querySelector('.tug-paper').getBoundingClientRect();
+    const yard = node.querySelector('.tug-yard').getBoundingClientRect();
+    return staff.right <= yard.left + 1 && yard.bottom <= innerHeight && node.scrollHeight === node.clientHeight;
+  }));
+  await button('Apply').click();
+  await page.getByText(/G♯ Major · G♯3–F5/).first().waitFor();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')));
+  assert.equal(saved.source.name, 'G♯3–F5 · G♯ major');
+  assert.equal(saved.showKeySignature, true);
+  assert.equal(saved.pool.join(' '), sharp);
+  await page.reload();
+  await notesMode(page, 'Practice');
+  await openRange(page);
+  assert.equal(await notes(), sharp);
+  assert.equal(await method.inputValue(), 'trumpet-bb');
+  await button('Cancel').click();
   await tug.waitFor({ state: 'hidden' });
   const closedRope = page.locator('.chromatic-tug .rope > path').first();
   const stopped = await closedRope.getAttribute('d');

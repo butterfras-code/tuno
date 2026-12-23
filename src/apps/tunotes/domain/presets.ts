@@ -1,4 +1,4 @@
-import {collectionRule,EmptyCollection,collectionPool,type Collection} from './collection.ts';
+import {collectionRule,EmptyCollection,collectionPool,inlineSharps,scalePitch,type Collection} from './collection.ts';
 import { canonical } from '../../../shared/canonical.ts';
 import { supportedAnswer } from './answer-layout.ts';
 import { diatonic, parsePitch, pitchAt, staffPosition, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
@@ -126,6 +126,13 @@ export function modifiersFor(source: PresetSource): readonly Modifier[] {
 }
 /** Stable default label; modifier order follows the configurator, not click order. */
 export function generatedPresetName(source: PresetSource): string {
+  if (source.collection?.linked && source.key) {
+    const first = parsePitch(source.range[0]);
+    if (inlineSharps(first,source.key,true)) {
+      const high = scalePitch(first,source.key,true,diatonic(parsePitch(source.range[1]))-diatonic(first));
+      return `${pitchLabel(first)}–${pitchLabel(high)} · ${spelling(first)} major`;
+    }
+  }
   const range = source.range.map(p => pitchLabel(parsePitch(p))).join('–');
   const content = source.content === 'lines' ? 'Line' : source.content === 'spaces' ? 'Space' : 'Both';
   const modifiers = modifiersFor(source);

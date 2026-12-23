@@ -291,8 +291,8 @@ export const rig = (() => {
     const swing = sin(phase) * (0.38 + 0.43 * pull + 0.19 * active);
     const tail = tag(
       'tail',
-      coat('M516 14 Q611 -1 655 -72 C706 -152 700 -187 723 -169 Q744 -135 691 -40 Q630 55 529 75Z', '@silk') +
-        shine('M597 0Q699 -70 713 -157Q701 -63 597 0Z'),
+      coat('M516 14 Q611 -1 650 -68 C692 -134 682 -176 704 -154 Q725 -120 682 -34 Q630 55 529 75Z', '@silk') +
+        shine('M597 0Q677 -63 694 -142Q684 -59 597 0Z'),
       R(24 * swing, 530, 30),
     );
     const leg = (sx, sy, px, py, far) =>
@@ -302,13 +302,16 @@ export const rig = (() => {
       ) + toes(px, py, 0.91);
     const s = 227 + x * 0.76,
       h = 52 + y * 0.79;
+    const withers = s + 48,
+      crest = -75 + 0.22 * y;
+    const belly = `Q464 129 412 134 C342 135 ${s - 134} ${h + 217} ${s - 108} ${h - 77}`;
     const torso =
       coat(
-        `M${s - 108} ${h - 77} C${s - 39} ${h - 134} 342 -79 446 -100 Q586 -140 604 19 Q620 124 548 176 Q464 129 412 134 C342 135 ${s - 111} ${h + 212} ${s - 108} ${h - 77}Z`,
+        `M${s - 108} ${h - 77} Q${s - 64} ${crest + 8} ${withers} ${crest} Q361 ${crest - 6} 446 -100 Q586 -140 604 19 Q620 124 548 176 ${belly}Z`,
         '@satin',
       ) +
-      shine(`M${s + 40} ${h - 104} Q398 -74 467 -94 Q523 -108 564 -66 Q487 -102 407 -66Z`, 0.48) +
-      deep('M300 136Q413 78 523 112L526 145Q459 129 412 138L310 165Z', 0.51);
+      shine(`M${withers + 14} ${crest + 6} Q398 -74 467 -94 Q523 -108 564 -66 Q487 -102 407 -66Z`, 0.48) +
+      deep(`M548 176 ${belly} Q${s - 86} ${h + 94} 364 109 Q488 83 548 176Z`, 0.51);
     const rear =
       coat(
         'M457 7C474 -55 556 -67 593 -4Q611 32 591 110L634 230Q655 251 633 273H570Q542 254 566 229L502 141Q434 103 457 7',
@@ -323,22 +326,39 @@ export const rig = (() => {
       ) +
       toes(166, 263) +
       shine(`M${s - 14} ${h + 31} Q${s - 20} ${h + 81} 166 230 Q${s - 2} ${h + 87} ${s - 14} ${h + 31}`);
-    const collar = g(
-      T(x * 0.8, y * 0.8) + R(-12, 216, 12),
-      coat('M126 -57 Q224 30 285 -66 L301 -32 Q234 56 125 -20Z', '@orange', 6) + e(168, 14, 19, 21, '#ffbd49', dark, 4),
+    // The upper band disappears into the ruff behind the ear. Draw only
+    // the underside, in portrait coordinates, tucked closer as Percy braces.
+    const tuck = 1 - 0.14 * pull;
+    const collar = tag(
+      'collar',
+      g(
+        S(1, tuck),
+        coat('M-96 -81 Q-60 -4 22 -8 Q26 19 18 33 C-45 42 -100 4 -111 -53Z', '@orange', 6) +
+          q('M-104 -42 Q-87 6 -34 21 Q-85 13 -104 -42Z', '#ffda74'),
+      ) +
+        tag(
+          'collar-tag',
+          e(0, 0, 7, 12, none, dark, 7) +
+            e(0, 0, 7, 12, none, '#ffdb87', 3) +
+            e(0, 25, 17, 18, '#ffb538', dark, 5) +
+            q('M12 26 Q10 8 -7 14 Q4 13 12 26', '#fff0b1'),
+          T(-26, 29 * tuck) + R(a * 0.8),
+        ),
+      T(208, 254),
     );
     const blink = max(0, 1 - abs(((t + 0.4) % 4.1) - 2.2) * 10);
     const head = g(
       T(x, y) + R(a) + S(-1, 1) + T(-320, -188),
-      portrait({
-        blink,
-        look: 0.94,
-        down: 0.6 + tilt,
-        open: 0.43,
-        ear: 4 + pull * 8 + 2 * sin(phase),
-        joy: 0,
-        prop: rope('M285 205L332 186'),
-      }),
+      collar +
+        portrait({
+          blink,
+          look: 0.94,
+          down: 0.6 + tilt + pull * 0.3,
+          open: 0.43,
+          ear: 4 + pull * 8 + 2 * sin(phase),
+          joy: 0,
+          prop: rope('M285 205L332 186'),
+        }),
     );
     return {
       x: x - 8,
@@ -350,8 +370,7 @@ export const rig = (() => {
         leg(473, 60, 429, 235, true) +
         torso +
         rear +
-        fore +
-        collar,
+        fore,
       head,
     };
   }
