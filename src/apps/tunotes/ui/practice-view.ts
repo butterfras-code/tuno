@@ -451,7 +451,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (classHold) pauseClass();
   };
   const practiceLabel = () => continuing() ? 'Continue' : 'Start Practice';
-  if (!HOSTED_OFFLINE_ENABLED && personal && !namesOnly && new URLSearchParams(location.search).has('tug')) {
+  if ((CHROMATIC_TUG_PREVIEW || (!HOSTED_OFFLINE_ENABLED && new URLSearchParams(location.search).has('tug'))) && personal && !namesOnly) {
     void import('./chromatic-tug.ts').then(({chromaticTug}) => chromaticTug(presetsUI,answers,start,()=>activity==='practice'&&!activeRoom(),()=>useAdaptation));
   }
   const startButton = actionButton('cta', practiceLabel(), start);

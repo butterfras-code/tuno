@@ -12,6 +12,7 @@ import path from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dev = process.argv.includes('--dev');
+const tugPreview = process.env.CF_PAGES === '1' && process.env.CF_PAGES_BRANCH === 'feature/tunotes-chromatic-tug';
 console.log('Building ' + (community ? 'community' : 'official') + ' edition');
 const hostedRoot = path.join(root, 'dist/hosted');
 await rm(path.join(root, 'dist'), { recursive: true, force: true });
@@ -45,7 +46,7 @@ async function buildApp(app) {
     entryPoints: [app.entry],
     bundle: true,
     loader: { '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' },
-    define: { ...brandDefines, HOSTED_OFFLINE_ENABLED: String(!dev), FONT_LICENSES: JSON.stringify((await Promise.all([
+    define: { ...brandDefines, CHROMATIC_TUG_PREVIEW: String(tugPreview), HOSTED_OFFLINE_ENABLED: String(!dev), FONT_LICENSES: JSON.stringify((await Promise.all([
       readFile(path.join(root, 'src/assets/fonts/nunito-OFL.txt'), 'utf8'),
       readFile(path.join(root, 'src/assets/fonts/nunito-sans-OFL.txt'), 'utf8'),
     ])).join('\n\n')) },

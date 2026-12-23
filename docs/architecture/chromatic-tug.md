@@ -1,6 +1,6 @@
 # Chromatic Tug preview
 
-Run `npm run dev:official`, open [the local preview](http://127.0.0.1:5173/notes/?tug&theme=sunny), then use Practice → Choose Notes. Run `node scripts/chromatic-tug-dev-rehearsal.mjs` against that server. The conditional import in [practice-view.ts](../../src/apps/tunotes/ui/practice-view.ts) is limited to local development and personal Practice outside a room. The existing configurator remains available through Presets / Custom. Changes stay in the dialog until Apply or Practice.
+Run `npm run dev:official`, open [the local preview](http://127.0.0.1:5173/notes/?tug&theme=sunny), then use Practice → Choose Notes. Run `node scripts/chromatic-tug-dev-rehearsal.mjs` against that server. The conditional import in [practice-view.ts](../../src/apps/tunotes/ui/practice-view.ts) is limited to personal Practice outside a room. The Cloudflare Pages preview for `feature/tunotes-chromatic-tug` enables it by default at `/notes/`. Other hosted branches, including production, keep the standard chooser. The existing configurator remains available through Presets / Custom. Changes stay in the dialog until Apply or Practice.
 
 ## Written span and collection
 
