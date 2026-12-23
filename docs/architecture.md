@@ -38,6 +38,8 @@ Check artifact checksums and manifest identities/icons; assert that no standalon
 
 ## tuNotes Practice foundation
 
+Written pitch, deliberate input-aware rules and the tests that protect them are described in the [musical model](architecture/musical-model.md).
+
 The following records the Stage 1 foundation. Current presets, benchmarks and persistence are described below; current setup and answer pacing are defined by the [product specification](tuNotes_spec.md).
 
 `src/apps/tunotes/domain/` owns explicitly spelled pitches, diatonic staff coordinates, clefs, C-major key identity and finite preset normalization. It does not use the tuner’s preferred chromatic names. Six frozen pools cover treble/bass staff Lines, Spaces and Lines + Spaces; all four planned clefs have tested natural-position anchors. Original vector clefs and whole-note geometry are bundled directly by `ui/staff.ts`, with exterior ledger geometry derived from diatonic position. Rendering never decides an answer.
