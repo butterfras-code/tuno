@@ -12,6 +12,7 @@
     "game.badges": ["official/shared/ui/arcade-badges.ts", "launcher.ts"],
     "feedback.character": ["official/shared/ui/expectant-uno.ts", "feedback.ts"],
     "practice.buddies": ["official/shared/ui/buddies.ts", "buddies.ts"],
+    "practice.tug": ["official/shared/ui/tug-pose.ts", "tug-pose.ts"],
     "rhythm.drummer": ["official/shared/ui/drummer.ts", "pulse.ts"],
     "metronome.character": ["official/ui/beat-dog.ts", "pulse.ts"],
     "game.guard.actors": ["official/apps/tunotes/ui/yard-guard-actors.ts", "actors.ts"],

@@ -241,6 +241,10 @@ The teacher requested engraved notation for both editions. Codex extracted thirt
 
 To regenerate, load the matching OTF with Python fontTools TTFont. For each codepoint in order (U+E050, U+E062, U+E05C, U+E1D2 through U+E1D8, then U+E262, U+E260 and U+E261), create a fresh SVGPathPen with the font glyph set, draw the glyph identified by getBestCmap() into it and use getCommands() as the corresponding path. Keep the original y-up coordinates and 250 units per staff space. Codex implemented anchoring, ledger placement and the palette separately.
 
+### Chromatic Tug local study
+
+The maintainer supplied the Chromatic Tug reference (snapshot 8f6287c) with editable Percy geometry. The requested placement on the left, braced stance, jaw anchor and layered rope informed the official tug pose. The drawing faces right after mirroring. Codex adapted the supplied rig, scoped its IDs, and connected the scene to range controls. Community uses the existing Pip asset. No reference fonts, yard or third-party illustrations were imported. Original authorship, earlier AI assistance, reference permissions and separate licensing clearance remain unverified. Review before publishing. The existing GPL grant is unchanged.
+
 ### Ollie seated revision · Pass H
 
 Justin selected the two Buddy Studio interpretations and approved the later Storybook ear overlap and exposed dark Classic tail tip. The [official seated rig](../design/ollie.md) derives from the earlier Ollie studies above. Codex assisted with the editable vector construction, procedural anatomy, expression interpolation, local transfer and suite choreography. The existing tUno bone, drum, hat and tools are reused. No additional third-party art or private reference files were imported. The earlier paw-offering and fixed Storybook contact notes describe the legacy drawings. The new contact follows the evaluated mouth. Existing GPL terms and the recorded reference permissions remain unchanged. Separate licensing was not assessed.

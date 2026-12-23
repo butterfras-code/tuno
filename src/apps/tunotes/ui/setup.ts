@@ -133,18 +133,33 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   const footer = el('div','custom-editor-footer'); footer.append(summary,savePanel,message,actions);
   frame.append(heading,editor.node,footer);
   const adjustRange = button('Adjust range',() => { if (currentSource) openEditor(current ?? currentSource); }); adjustRange.classList.add('adjust-range');
+  let draftPicker: {
+    source: PresetSource; signature: boolean;
+    choose: (source: PresetSource, signature: boolean, save: boolean, adaptive?: boolean) => void;
+  } | undefined;
+  function applyRange(source: PresetSource, signature: boolean, save: boolean, adaptive?: boolean) {
+    const normalized = normalize(source);
+    applyNotation(signature,save ? source : undefined);
+    currentSource = source; current = normalized; selectionError = ''; closeEditor(false);
+    if (adaptive !== undefined) adaptiveChoice(adaptive);
+    commitChoice();
+  }
   const rangePickerUI = rangePicker(idPrefix,(id,enabled,showKeySignature) => {
+    if (draftPicker) {
+      const source = findPresetSource(id, store.data.customPresets, 'custom');
+      if (source) draftPicker.choose(source,showKeySignature,false,enabled);
+      return;
+    }
     applyNotation(showKeySignature);
     selectPreset(id); adaptiveChoice(enabled); commitChoice();
   },{
-    current: () => currentSource ?? defaultPreset,
+    current: () => draftPicker?.source ?? currentSource ?? defaultPreset,
     saved: () => store.data.customPresets,
     apply: (source,showKeySignature,save) => {
-      const normalized = normalize(source);
-      applyNotation(showKeySignature,save ? source : undefined);
-      currentSource = source; current = normalized; selectionError = ''; closeEditor(false); commitChoice();
+      if (draftPicker) draftPicker.choose(source,showKeySignature,save);
+      else applyRange(source,showKeySignature,save);
     },
-    showKeySignature,
+    showKeySignature: () => draftPicker?.signature ?? showKeySignature(),
   },copyPlayers,allowAdaptive, personal ? { recent: true, forget: () => forgetNotes(store) } : undefined);
   picker.after(rangePickerUI.trigger);
   overview.append(pickerUI.node,previewScene,summary,adjustRange); node.append(overview,frame,rangePickerUI.dialog);
@@ -228,7 +243,13 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     return choice.range;
   }
   const savedRange = refresh();
+  rangePickerUI.dialog.addEventListener('close', () => { draftPicker = undefined; });
   return { node,picker,savedRange,
+    rangeEntry: rangePickerUI.setEntry, showKeySignature, applyRange,
+    browse(from: HTMLElement, draft: NonNullable<typeof draftPicker>, all = false) {
+      draftPicker = draft;
+      rangePickerUI.browse(from, all ? undefined : draft.source);
+    },
     established: () => established,
     establish: () => { established = true; },
     continuing: () => !!returning && current === returning,loadRange,rangeTrigger: rangePickerUI.trigger,rangeContext: rangePickerUI.forContext,refresh,refreshNotation: renderOverview,companion, setupPresentation: (enabled: boolean) => {
