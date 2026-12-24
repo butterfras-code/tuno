@@ -67,7 +67,7 @@ const status = (p, value) => p.waitForFunction(
   (value) => view.classMode.relay?.self?.status === value, value, { polling: 30, timeout: 40000 });
 const heading = (p, name) => p.getByRole('heading', { name, exact: true }).waitFor();
 const practising = (p) => p.locator('[data-mode=practice]').count();
-const feedback = (p) => p.locator('.ts-foot span').textContent();
+const feedback = (p) => p.locator('.ts-foot [role=status]').textContent();
 
 /** A real room with ordinary scripted classmates who always answer. They keep every team in the round. */
 async function classroom(port, mates) {
@@ -273,7 +273,7 @@ async function sole(port) {
     assert.equal(await feedback(p).then((x) => /Correct|Get ready/.test(x)), true);
     assert.equal(await btn(p, 'Practice').isVisible(), false);
     await p.screenshot({ path: output + '/any-moment.png' });
-    await mode(p, 'turn', { timeout: 6000 });
+    await p.waitForFunction(() => window.openAtOnce !== undefined, undefined, { polling: 30, timeout: 6000 });
     const { trail, openAtOnce } = await p.evaluate(() => ({ trail, openAtOnce }));
     assert.ok(trail.some((x) => x[1] === 'earned'));
     assert.ok(!trail.some((x) => x[0] === 'practice'), 'practice opened just before an unannounced turn');
@@ -613,12 +613,21 @@ async function lessons(port) {
     await (byPartner ? partner(note) : type(p, note));
     await says(byPartner ? taught(note) : plain);
   };
+  /** Answers while the class's result is held back for a moment, so the page has time to say something too soon. */
+  const quietly = async (answer) => {
+    const before = await feedback(p);
+    await p.evaluate(() => { window.stalled = []; });
+    await answer();
+    await delay(200);
+    assert.equal(await feedback(p), before, 'a result was shown before the class sent it');
+    await p.evaluate(() => { const held = stalled; window.stalled = undefined; for (const data of held) live.dispatchEvent(new MessageEvent('message', { data })); });
+  };
   /** Every line shown from now until the student's status changes, with the status at that moment. */
   const watch = () => p.evaluate(() => {
     window.lines = [];
     const node = document.querySelector('.ts-foot span');
     window.watcher?.disconnect();
-    window.watcher = new MutationObserver(() => lines.push([node.textContent, view.classMode.relay.self.status, view.classMode.relay.self.progress]));
+    window.watcher = new MutationObserver(() => lines.push([node.textContent, view.classMode.relay.self.status]));
     watcher.observe(node, { childList: true, characterData: true, subtree: true });
   });
   try {
@@ -635,7 +644,7 @@ async function lessons(port) {
     await watch();
     const { note } = await relayOf(p);
     assert.equal(/sounds like/.test(await feedback(p)), false);
-    await partner(note);
+    await quietly(() => partner(note));
     await says(taught(note) + ' +1 point');
     const lines = await p.evaluate(() => lines);
     assert.ok(lines.filter(([text]) => /sounds like/.test(text)).every(([text, status]) => status === 'waiting' && text === taught(note) + ' +1 point'), JSON.stringify(lines));
@@ -650,7 +659,7 @@ async function lessons(port) {
     const inDoghouse = async (byPartner) => {
       const { self, note } = await relayOf(p);
       await p.waitForFunction(() => !document.querySelector('.answers button:not(:disabled)[aria-disabled=true]'), undefined, { polling: 20 });
-      await (byPartner ? partner(note) : type(p, note));
+      await quietly(() => (byPartner ? partner(note) : type(p, note)));
       await p.waitForFunction((n) => view.classMode.relay.self.progress === n || view.classMode.relay.self.status === 'earned', self.progress + 1, { polling: 20 });
       await says(byPartner ? taught(note) : plain);
       return note;
