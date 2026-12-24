@@ -107,6 +107,7 @@ node classroom/waiting-practice-browser-test.mjs
 node classroom/student-practice-browser-test.mjs
 node classroom/collection-range-browser-test.mjs
 node classroom/uncommon-range-browser-test.mjs
+node classroom/update-recovery-browser-test.mjs
 ```
 
 The readiness, teacher Input, teacher UX, clarity and Back checks also support Firefox.
@@ -126,6 +127,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | Rehearsal | Coverage | Screenshots |
 | --- | --- | --- |
 | `round-readiness-browser-test.mjs` | Local teacher, projector and seven independent editors. Empty, submitted, timed and paused rounds, private previews, stale readiness, draft recovery, reconnects and shared tabs. Set `TUNO_STUDENTS=40` for a larger local run. | None |
+| `update-recovery-browser-test.mjs` | Pages too old for the activity. One automatic load, rejoining with the same seat, practice while waiting, projector, teacher status and a second teacher tab. Four primary viewports. Supports Firefox. See [class formats](../docs/architecture/class-formats.md). | `dist/validation/update-recovery/` |
 | `teacher-input-browser-test.mjs` | Live, independent and demo split controls across four themes and 12 profiles, including keyboard and touch selection. | `dist/validation/teacher-input-<engine>/` or `TUNO_EVIDENCE_DIR` |
 | `receipt-browser-test.mjs` | Local only. Teacher, projector, seven students, held sends and replies, retry, closure, preview isolation, focus and cancellation. Add `--layouts` for four themes across the 12 profiles and enlarged text. Supports Firefox. | `dist/validation/receipts/` or `TUNO_EVIDENCE_DIR` |
 | `browser-test.mjs` | Uno234 rounds, permissions, stale/closed submissions, timer, projection, responsive layouts and offline solo practice | `dist/validation/classroom/` |

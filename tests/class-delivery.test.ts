@@ -1,4 +1,6 @@
 /** The class server's promise: a page never receives music in a format that it did not say it reads. */
+import { participating } from '../src/shared/classroom/connection.ts';
+import { responseStatus, updatingNote, updatingStatus } from '../src/shared/classroom/teacher-roster.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -260,4 +262,54 @@ test('the relay passes over a student while their page updates, until it reports
   for (let i = 0; state().teams[0].active !== name; i++) { assert.ok(i < 6, 'gets a turn again'); await next(); }
   assert.equal(state().phase === 'playing' && state().players[name].status, 'playing');
   await next(); assert.equal(state().players[name].status, 'out', 'an updated page follows the ordinary rules');
+});
+
+test('a student who refreshes a page that could not open the relay loses no turn while it loads', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_800_000_000_000 });
+  const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats), students = await Promise.all([0, 1, 2, 3].map(() => c.connect('student', undefined, classFormats)));
+  await teacher.send('launch', { activity: 'hot-dog', rangePolicy: 'personal', collective: true, settings: relay(defaultPreset) });
+  for (const page of students) await page.send('relayReady', { range: gameNotes(defaultPreset, 'names') });
+  await teacher.send('relayStart', { cap: 0 });
+  const state = () => c.room.load().relay, name = state().teams[0].active, page = students.find(p => p.view.name === name)!;
+  await page.send('studentStatus', { status: 'cannot-open' }); page.close(); // They pressed Refresh.
+  const next = async () => {
+    t.mock.timers.setTime(state().opens + 100);
+    for (const p of students.filter(p => p !== page)) if (p.view.classMode.relay?.note) await p.send('relayAnswer', { turn: state().turn, answer: spelling(p.view.classMode.relay.note) });
+    t.mock.timers.setTime(state().wake + 1); await c.room.alarm();
+  };
+  await next(); assert.equal(state().players[name].status, 'waiting');
+  // Leaving is not an escape: after half a minute the ordinary rules apply.
+  for (let i = 0; i < 12; i++) await next();
+  assert.equal(state().players[name].status, 'out');
+});
+test('a page that cannot open the relay is passed over like one that is updating', async () => {
+  const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats);
+  const students = await Promise.all([0, 1, 2, 3].map(() => c.connect('student', undefined, classFormats)));
+  await teacher.send('launch', { activity: 'hot-dog', rangePolicy: 'personal', collective: true, settings: relay(defaultPreset) });
+  for (const student of students) await student.send('relayReady', { range: gameNotes(defaultPreset, 'names') });
+  await students[0]!.send('studentStatus', { status: 'cannot-open' });
+  await teacher.send('relayStart', { cap: 1 });
+  const sides = teacher.view.classMode.relay.sides, seat = teacher.view.roster.find((seat: Frame) => seat.name === students[0]!.view.name);
+  assert.equal(sides.some((side: Frame) => side.active === seat.name), false);
+  assert.equal(teacher.view.classMode.relay.roster[seat.name].status, 'waiting');
+  assert.equal(seat.readiness, 'cannot-open'); assert.equal(participating(seat), false);
+  await students[0]!.send('studentStatus', { status: 'ready' });
+  assert.equal(teacher.view.roster.find((item: Frame) => item.name === seat.name).readiness, 'ready');
+  await teacher.send('end');
+});
+test('the teacher reads the truth about pages, not about students', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
+  const seats: any[] = [{ name: 'A', connected: true, submitted: 0, readiness: 'ready' }, { name: 'B', connected: true, submitted: 0, held: true, readiness: 'loading' }, { name: 'C', connected: true, submitted: 0, held: true, readiness: 'loading' }];
+  const state: any = { role: 'teacher', round: 'one', roster: seats, classMode: { mode: 'practice', collective: true } };
+  let asked = 0; const refresh = () => { asked++; };
+  assert.equal(updatingNote(state, refresh), '2 students are updating. Everyone else can play.');
+  assert.deepEqual(seats.map(seat => updatingStatus(seat, state)), [undefined, 'Updating page', 'Updating page']);
+  assert.deepEqual(seats.map(seat => responseStatus(seat, state)), ['ready', 'updating', 'updating']);
+  assert.equal(seats.filter(participating).length, 1, 'nobody waits for a page that has no question');
+  delete seats[1].held; t.mock.timers.tick(5100); assert.equal(asked, 1);
+  assert.equal(updatingNote(state, refresh), '1 student needs to refresh the page. Everyone else can play.');
+  assert.equal(updatingStatus(seats[2], state), 'Needs a refresh');
+  assert.equal(updatingNote({ ...state, classMode: { mode: 'hot-dog', relay: { phase: 'ready' } } }, refresh), '1 student needs to refresh the page. If you start now, they join the next relay.');
+  assert.equal(updatingNote({ ...state, round: 'two' }, refresh), '1 student is updating. Everyone else can play.', 'a new round starts over');
+  t.mock.timers.tick(6000);
 });

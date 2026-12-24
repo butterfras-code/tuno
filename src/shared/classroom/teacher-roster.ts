@@ -19,8 +19,34 @@ export function addSeatRemoval(row: HTMLElement, seat: Seat) {
   row.append(remove);
 }
 
-export function responseStatus(seat: Seat, state: View): 'correct' | 'review' | 'working' | 'offline' | 'received' | 'getting-ready' | 'ready' {
+const patience = 5000;
+let round = '', noticed = new Map<string, number>(), later: ReturnType<typeof setTimeout> | undefined;
+const updates = (seat: Seat) => seat.connected !== false && !seat.submitted && !!seat.held;
+/** Why this seat is not playing yet, when the reason is its page. A page normally updates itself in a moment. */
+export function updatingStatus(seat: Seat, state: View) {
+  if (seat.submitted || seat.connected === false) return;
+  if (seat.readiness === 'cannot-open') return 'Couldn’t open it';
+  if (!seat.held) return;
+  return state.round === round && Date.now() - (noticed.get(seat.name) ?? Date.now()) >= patience ? 'Needs a refresh' : 'Updating page';
+}
+/** One line for the teacher about pages that are not ready. Call it before updatingStatus. It asks for one more update when the wording is due to change. */
+export function updatingNote(state: View, refresh: () => void) {
+  if (state.round !== round) { round = state.round; noticed = new Map(); }
+  const seats = (state.roster ?? []).filter(seat => updates(seat));
+  for (const seat of seats) if (!noticed.has(seat.name)) noticed.set(seat.name, Date.now());
+  clearTimeout(later);
+  if (!seats.length || state.classMode?.held) return '';
+  const slow = seats.filter(seat => updatingStatus(seat, state) === 'Needs a refresh').length;
+  if (slow < seats.length) later = setTimeout(refresh, patience + 50);
+  const people = (count: number) => count === 1 ? '1 student' : count + ' students';
+  const relay = state.classMode?.relay;
+  return (slow ? people(slow) + (slow === 1 ? ' needs' : ' need') + ' to refresh the page. ' : people(seats.length) + (seats.length === 1 ? ' is' : ' are') + ' updating. ') +
+    (relay?.phase === 'ready' ? 'If you start now, they join the next relay.' : relay?.phase === 'playing' ? 'Teammates take their turns.' : 'Everyone else can play.');
+}
+
+export function responseStatus(seat: Seat, state: View): 'updating' | 'correct' | 'review' | 'working' | 'offline' | 'received' | 'getting-ready' | 'ready' {
   if (seat.connected === false) return 'offline';
+  if (!seat.submitted && (seat.held || seat.readiness === 'cannot-open')) return 'updating';
   if (!seat.submitted) return seat.readiness === 'loading' || seat.readiness === 'choosing-range' ? 'getting-ready' : seat.readiness === 'ready' ? 'ready' : 'working';
   if (state.classMode?.mode === 'rhythm-craft') return typeof seat.response === 'object' && 'solved' in seat.response && seat.response.solved ? 'correct' : 'review';
   if (state.classMode?.mode === 'challenge') return 'received';
@@ -33,7 +59,7 @@ export function teacherRosterFilters(changed: () => void) {
   let selected = 'all';
   let current: View;
   const controls = new Map<string, HTMLButtonElement>();
-  for (const [key, label] of [['all', 'All'], ['review', 'Needs review'], ['getting-ready', 'Getting ready'], ['ready', 'Ready'], ['working', 'Working'], ['offline', 'Offline'], ['correct', 'Correct'], ['received', 'Received']]) {
+  for (const [key, label] of [['all', 'All'], ['review', 'Needs review'], ['getting-ready', 'Getting ready'], ['updating', 'Updating'], ['ready', 'Ready'], ['working', 'Working'], ['offline', 'Offline'], ['correct', 'Correct'], ['received', 'Received']]) {
     const control = button(label!, () => { selected = key!; update(current); changed(); });
     controls.set(key!, control); node.append(control);
   }
@@ -44,7 +70,7 @@ export function teacherRosterFilters(changed: () => void) {
     if (selected !== 'all' && !statuses.includes(selected as ReturnType<typeof responseStatus>)) selected = 'all';
     for (const [key, control] of controls) {
       const total = key === 'all' ? seats.length : statuses.filter(status => status === key).length;
-      const label = {all:'All',correct:'Correct',review:'Needs review',received:'Received',working:'Working',offline:'Offline','getting-ready':'Getting ready',ready:'Ready'}[key];
+      const label = {all:'All',correct:'Correct',review:'Needs review',received:'Received',working:'Working',offline:'Offline','getting-ready':'Getting ready',updating:'Updating',ready:'Ready'}[key];
       control.textContent = label + ' · ' + total;
       const irrelevant = key === 'received' ? state.classMode?.mode !== 'challenge' : ['correct','review'].includes(key) && state.classMode?.mode === 'challenge';
       control.hidden = irrelevant || key !== 'all' && total === 0;

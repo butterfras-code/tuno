@@ -160,13 +160,17 @@ export class Room {
       canRead(actor.reads, requiredFormats(actor.role === 'student' && s.relay?.ranges?.[actor.name],
         actor.role === 'projector' && s.projectorDemo?.settings));
   }
-  /** Students the relay passes over: every open page of theirs is held, or their held page just left to update. */
+  /** Whether this page can take part in the activity: it reads the formats and did not refuse the data. */
+  plays(s, actor) {
+    return this.reads(s, actor) && !(actor.readiness?.round === s.round && actor.readiness.status === 'cannot-open');
+  }
+  /** Students the relay passes over: every open page of theirs is held or could not open it, or their held page just left to update. */
   held(s) {
     if (!s.relay) return;
     const held = new Set(), reading = new Set();
     for (const ws of this.ctx.getWebSockets()) {
       const actor = ws.deserializeAttachment();
-      if (actor.role === 'student' && ws.readyState === WebSocket.OPEN) (this.reads(s, actor) ? reading : held).add(actor.name);
+      if (actor.role === 'student' && ws.readyState === WebSocket.OPEN) (this.plays(s, actor) ? reading : held).add(actor.name);
     }
     for (const name of reading) held.delete(name);
     for (const [name, until] of this.updating ?? []) if (until > Date.now()) held.add(name); else this.updating.delete(name);
@@ -174,7 +178,7 @@ export class Room {
   }
   roster(s) {
     const online = new Map(), reading = new Set();
-    const stages = ['loading', 'choosing-range', 'ready', 'working'];
+    const stages = ['loading', 'cannot-open', 'choosing-range', 'ready', 'working'];
     for (const ws of this.ctx.getWebSockets().filter(ws => ws.readyState === WebSocket.OPEN)) {
       const actor = ws.deserializeAttachment();
       if (actor.role !== 'student') continue;
@@ -405,14 +409,14 @@ export class Room {
       }
       requireValue(cmd.round === s.round);
       if (a.role === 'student' && cmd.action === 'studentStatus') {
-        requireValue(['loading', 'choosing-range', 'ready', 'working'].includes(cmd.status));
+        requireValue(['loading', 'cannot-open', 'choosing-range', 'ready', 'working'].includes(cmd.status));
         // Readiness belongs to this socket and round, and survives DO hibernation.
         // It cannot change a range, exercise, response, or another student's status.
         if (a.readiness?.round !== s.round || a.readiness.status !== cmd.status) {
           a.readiness = { round: s.round, status: cmd.status };
           ws.serializeAttachment(a);
           // The updated page can play, so the relay counts on this student again.
-          if (cmd.status !== 'loading' && this.reads(s, a)) this.updating?.delete(a.name);
+          if (!['loading', 'cannot-open'].includes(cmd.status) && this.reads(s, a)) this.updating?.delete(a.name);
           this.broadcast(s, other => other.role === 'teacher');
         }
         return;
@@ -740,9 +744,9 @@ export class Room {
     if (actor?.role === 'student') {
       const state = this.load();
       // A relay keeps this object awake, so memory is enough and nothing is written.
-      if (state?.relay?.players?.[actor.name] && !this.reads(state, actor) && !this.ctx.getWebSockets().some(peer => {
+      if (state?.relay?.players?.[actor.name] && !this.plays(state, actor) && !this.ctx.getWebSockets().some(peer => {
         const other = peer.deserializeAttachment();
-        return peer !== ws && peer.readyState === WebSocket.OPEN && other.role === 'student' && other.name === actor.name && this.reads(state, other);
+        return peer !== ws && peer.readyState === WebSocket.OPEN && other.role === 'student' && other.name === actor.name && this.plays(state, other);
       })) (this.updating ??= new Map()).set(actor.name, Date.now() + updateGrace);
       if (state) this.broadcast(state, a => a.role !== 'student');
     }
