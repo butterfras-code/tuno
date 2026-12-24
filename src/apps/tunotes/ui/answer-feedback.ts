@@ -1,7 +1,14 @@
 import { buddyName } from '../../../shared/theme/buddy.ts';
+import type { Reinforcement } from '../domain/enharmonic.ts';
 import { el } from '../../../shared/ui/components.ts';
 
 export const positivePhrases = ['Correct!', 'Great!', 'Yes!', 'Way to go!', 'You got it!', "That’s right!", "That’s a W!"];
+
+/** One line for a game's own status text. Speech software gets the words. */
+export function reinforcementLine({ text, spoken }: Reinforcement) {
+  const seen = el('span', '', text); seen.setAttribute('aria-hidden', 'true');
+  return [seen, el('span', 'answer-feedback-announcement', spoken)];
+}
 
 export function celebrationMessage(reward: { treat: boolean; text: string }, announcement: string, ordinary: string) {
   const messages = [...(reward.treat ? [`A treat for ${buddyName()}!`] : []), ...(announcement ? [announcement] : [])];
@@ -111,8 +118,8 @@ export function answerFeedback() {
     text.style.removeProperty('opacity');
     text.textContent = ''; node.textContent = '';
   };
-  const show = (message: string, correct: boolean, duration: number | null = 1000) => {
-    if (duration === null && node.textContent === message && text.style.opacity === '1') return;
+  const show = (message: string, correct: boolean, duration: number | null = 1000, spoken = message) => {
+    if (duration === null && node.textContent === spoken && text.style.opacity === '1') return;
     clear();
     const lines: string[] = [];
     for (const paragraph of message.split('\n')) {
@@ -129,7 +136,7 @@ export function answerFeedback() {
       text.append(span);
     });
     text.dataset.correct = String(correct);
-    node.textContent = message;
+    node.textContent = spoken;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     variation = { x: correct && !reduced ? (Math.random() - 0.5) * 16 : 0, angle: reduced || !correct ? 0 : (Math.random() - 0.5) * 8 };
     if (staff) {
@@ -162,7 +169,14 @@ export function answerFeedback() {
         else place(staff);
       }
     },
-    celebrate(reward: { treat: boolean; text: string }, announcement = '') {
+    /** `taught` names the sound of an uncommon spelling. It comes first and stays a little longer. */
+    celebrate(reward: { treat: boolean; text: string }, announcement = '', taught?: Reinforcement) {
+      if (taught) {
+        const rest = celebrationMessage(reward.text ? { ...reward, text: '' } : reward, announcement, '');
+        const lines = (first: string) => rest ? `${first}\n${rest}` : first;
+        show(lines(taught.text.replace('! ', '!\n')), true, rest ? 2800 : 2200, lines(taught.spoken));
+        return;
+      }
       if (!reward.text && !reward.treat && !announcement) {
         const choices = positivePhrases.filter(phrase => phrase !== previousPhrase);
         previousPhrase = choices[Math.floor(Math.random() * choices.length)]!;

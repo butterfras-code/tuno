@@ -45,6 +45,7 @@ Every student on a team can play notes from their own range, with their own cont
 - Practice sends nothing and stores nothing. The server does not know who is practicing, so no teacher, teammate or projector view can show it.
 - Changing between practice, the Doghouse and a turn clears pending letters, held keys and held fingerings. An announced turn opens on time. If the last teammate still in could miss, a student with an earned return can be on without being named next. Practice waits until that handoff, one turn at most, and the page says **Your turn could come at any moment**. If a turn still replaces practice without its cue, for example after a stalled connection, answers stay closed for the first 0.6 seconds so a press meant for the practice note cannot be scored. Repeated keys, open fingerings and the other [input rules](pedagogy.md) are unchanged.
 - Out students keep their team name, live score, standings, who is playing now and next, and **Go team!** While practicing they keep the team line, the current player and **Go team!** The wording says they are still on the team and never suggests that practice earns another return.
+- An everyday name for an uncommon note, such as F for E♯, teaches the link ([B08](pedagogy.md)). Practice shows the lesson for its own note at once. A turn or the Doghouse shows it only with the class's result. Neither shows the other's.
 - No microphone. Someone who joins after the round starts has no team or range yet and waits for the next round.
 
 ## Later: a relay dashboard

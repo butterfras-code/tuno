@@ -26,7 +26,7 @@ export function beatDog(){
    stopIdle?.();
    stopIdle=percy=cat=undefined;
    settling=false;
-   uno?.root.remove();uno=undefined;
+   uno?.dispose?.();uno?.root.remove();uno=undefined;
    buddy?.root.remove();
    buddy=undefined;
    drawTail=undefined;
@@ -97,7 +97,8 @@ export function beatDog(){
      pats.push(nod.animate([{translate},{translate:'0 10px',offset:.4},{translate:'0 0'}],{duration:280,easing:'ease-in-out'}));
      return;
    }
-   if(uno){
+   if(uno?.tap)return uno.tap();
+   if(uno?.nod){
      stopPat();
      pats.push(uno.nod.animate([{transform:'none'},{transform:'translateY(11px) scale(1.035)',offset:.4},{transform:'none'}],{duration:280,easing:'ease-in-out'}));
    }
@@ -160,6 +161,6 @@ export function beatDog(){
      if(drawTail)return drawTail(playing,mode,fraction,swing);
      uno?.pulse(angle,playing,index,mode,fraction);
    },
-   dispose(){stopIdle?.();stopBuddy();stopTheme();reset();reduced.removeEventListener('change',reset)}
+   dispose(){stopIdle?.();stopBuddy();stopTheme();reset();uno?.dispose?.();reduced.removeEventListener('change',reset)}
  };
 }

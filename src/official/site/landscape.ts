@@ -1,13 +1,13 @@
 import './landscape.css';
-import sunny from '../assets/character/uno-basking.svg';
-import under from '../assets/character/uno-resting.svg';
-import wonderland from '../assets/character/uno-sleeping.svg';
 import trooperPose from '../assets/character/trooper-yard.svg';
 import { getTheme, subscribeTheme } from '../../shared/theme/state.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import { yard } from './yard.ts';
 import { underShed } from './under.ts';
 import { blanket } from './blanket.ts';
+import { basking, underShed as resting, asleep } from '../shared/ui/uno/story/stills.js';
+
+const poses = { sunny: basking, under: resting, wonderland: asleep };
 
 export function mountLandscape(header: HTMLElement) {
   const sky = document.createElement('canvas');
@@ -56,7 +56,7 @@ export function mountLandscape(header: HTMLElement) {
       return;
     }
     const showDogs = landing && !header.classList.contains('resource-hero');
-    if (showDogs) { lastPaint = ''; uno.src = {sunny,under,wonderland}[theme]; }
+    if (showDogs) { lastPaint = ''; uno.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(poses[theme]()); }
     if (showDogs && theme === 'sunny' && !trooper.src) trooper.src = trooperPose;
     paint();
   };

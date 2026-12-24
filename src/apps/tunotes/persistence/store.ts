@@ -15,7 +15,7 @@ import { Challenge, validateRules } from '../engine/challenge.ts';
 import type { ChallengeRules, ChallengeEnd } from '../engine/challenge.ts';
 import { ALGORITHM_VERSION, activePool, expansionPlan } from '../engine/adaptive.ts';
 import type { Learning } from '../engine/adaptive.ts';
-import { catalogInstrumentId, normalizePreset, presets, earlierFingerprint, fingerprint } from '../domain/presets.ts';
+import { fitsStorage, catalogInstrumentId, normalizePreset, presets, earlierFingerprint, fingerprint } from '../domain/presets.ts';
 import type { PresetSource, Preset } from '../domain/presets.ts';
 import { chromatic, keySignature, keyName, parsePitch, pitchLabel, letters } from '../domain/notation.ts';
 import type { ContinueAfter, Observation, Practice } from '../engine/practice.ts';
@@ -463,7 +463,7 @@ export class NotesStore {
     return Math.max(10,...(this.data.profiles.find(p => p.id === profileId)?.results.filter(r => ids.includes(r.context) && r.challenge?.end === 'completed' && !r.interrupted && r.attempts > 0 && JSON.stringify(r.challenge.rules) === JSON.stringify(rules)).slice(-5).map(r => r.correct) ?? []));
   }
   observe(profileId: string | undefined, preset: Preset, observation: Observation, adaptive = false, learning?: Learning, round?: Practice) {
-    if (!profileId || round && this.roundGenerations.has(round) && this.roundGenerations.get(round) !== this.generation) return;
+    if (!profileId || !fitsStorage(preset) || round && this.roundGenerations.has(round) && this.roundGenerations.get(round) !== this.generation) return;
     const p = this.data.profiles.find(p => p.id === profileId); if (!p) return;
     const earlier = earlierFingerprint(preset,adaptive,observation.activity);
     const mutation: Extract<Mutation, { kind: 'observation' }> = {
@@ -490,7 +490,7 @@ export class NotesStore {
     void this.flush();
   }
   private captureResult(profileId: string | undefined, session: Practice, final: boolean) {
-    if (this.roundGenerations.has(session) && this.roundGenerations.get(session) !== this.generation) return;
+    if (!fitsStorage(session.preset) || this.roundGenerations.has(session) && this.roundGenerations.get(session) !== this.generation) return;
     const p = this.data.profiles.find(p => p.id === profileId); if (!p) return;
     const result: Result = { version: 1, context: fingerprint(session.preset,session.adaptive,session.activity), attempts: session.attempts, correct: session.correct, first20: session.first20Correct, interrupted: !final || session.interrupted, at: this.roundResults.get(session)?.at ?? Date.now(), activeMs: session instanceof Challenge ? Math.floor(session.activeMs) : session.activeMs, ...(session instanceof Challenge ? { challenge: { rules: session.rules, end: session.end ?? 'partial', bestStreak: session.bestStreak } } : {}), preview: session.preview };
     const previous = this.roundResults.get(session);

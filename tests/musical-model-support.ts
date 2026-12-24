@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fingeringFor, type FingeringConfiguration } from '../src/apps/tunotes/domain/fingering.ts';
 import { inputInstruments, instrumentAvailability } from '../src/apps/tunotes/domain/input.ts';
-import { chromatic, diatonic, keyNames, keySignature, parsePitch, pitchLabel, spelling, staffPosition, type Clef, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
+import { chromatic, diatonic, keyNames, keySignature, parsePitch, pitchLabel, spelling, staffPosition, type Clef, type SpelledPitch, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
 import { fingerprint, normalizePreset, playablePreset, presets, type Preset, type PresetSource } from '../src/apps/tunotes/domain/presets.ts';
 import { movableReady } from '../src/apps/tunotes/domain/solfege.ts';
 import { expansionPlan } from '../src/apps/tunotes/engine/adaptive.ts';
@@ -29,7 +29,7 @@ export const reference = fixture<Reference>('reference.json');
 
 /** ASCII fixture text to the display text used in pools, history and links. */
 export const display = (code: string) => code.replace('#', '♯').replace(/(?<=[A-G])b/, '♭');
-export const labels = (pool: readonly WrittenPitch[]) => pool.map(pitchLabel).join(' ');
+export const labels = (pool: readonly SpelledPitch[]) => pool.map(pitchLabel).join(' ');
 export const digest = (value: unknown) => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex').slice(0, 16);
 
 /** Park–Miller. A recording depends on the order of draws, so an added or reordered draw is visible too. */

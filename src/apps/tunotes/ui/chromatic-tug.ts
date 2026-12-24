@@ -26,6 +26,7 @@ import {
   parsePitch,
   spelling,
   pitchLabel,
+  storable,
   type WrittenPitch,
 } from '../domain/notation.ts';
 import {
@@ -353,7 +354,7 @@ export function chromaticTug(
   );
   const regular = control('Replace custom selection with a scale', () => {
     const p = normalizePreset(draft.source);
-    const first = p.pool[0]!;
+    const first = storable(p.pool[0]!);
     update(move({ ...span, rule: { ...span.rule, linked: true } }, first));
   });
   const score = tugScore();

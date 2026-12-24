@@ -1,8 +1,9 @@
 import { acceptsSolfege, type SolfegeAnswer } from './solfege.ts';
 import { stringFingerings } from './string-fingering.ts';
 import type { HandChart } from '../../../shared/input/fingering-layout.ts';
-import { chromatic, sameAnswer } from './notation.ts';
-import type { AnswerSpelling, WrittenPitch } from './notation.ts';
+import { acceptsSpelling } from './enharmonic.ts';
+import { chromatic } from './notation.ts';
+import type { Spelling, SpelledPitch } from './notation.ts';
 
 import { OPEN_FINGERING, fingerPositions, parseFingering, handCode, validFingering } from '../../../shared/input/fingering-code.ts';
 import type { FingeringCode, FingerName } from '../../../shared/input/fingering-code.ts';
@@ -18,7 +19,7 @@ export interface FingeringConfiguration extends HandChart {
 }
 export interface FingeringAnswer { readonly kind: 'fingering'; readonly code: FingeringCode; readonly instrument?: string }
 export interface KeyboardAnswer { readonly kind: 'keyboard'; readonly note: number; readonly matchOctave?: boolean }
-export type NoteAnswer = SolfegeAnswer | AnswerSpelling | FingeringAnswer | KeyboardAnswer;
+export type NoteAnswer = SolfegeAnswer | Spelling | FingeringAnswer | KeyboardAnswer;
 /** Instrument validation is separate from syntax and pitch acceptance. */
 export function validInstrumentFingering(config: FingeringConfiguration, code: FingeringCode): boolean {
   try {
@@ -32,7 +33,7 @@ export function validInstrumentFingering(config: FingeringConfiguration, code: F
     });
   } catch { return false; }
 }
-export function acceptsFingering(config: FingeringConfiguration, pitch: WrittenPitch, code: FingeringCode, string?: string) {
+export function acceptsFingering(config: FingeringConfiguration, pitch: SpelledPitch, code: FingeringCode, string?: string) {
   if (!validInstrumentFingering(config, code)) return false;
   const input = parseFingering(code);
   if (string !== undefined && input.string !== undefined && input.string !== string) return false;
@@ -42,7 +43,7 @@ export function acceptsFingering(config: FingeringConfiguration, pitch: WrittenP
     && handCode(choice) === handCode(code)));
 }
 /** Can this nonmatching hand reach a valid answer by adding controls only? */
-export function isPartialFingering(config: FingeringConfiguration, pitch: WrittenPitch, code: FingeringCode) {
+export function isPartialFingering(config: FingeringConfiguration, pitch: SpelledPitch, code: FingeringCode) {
   if (handCode(code) === OPEN_FINGERING || acceptsFingering(config, pitch, code)) return false;
   const held = parseFingering(code);
   return !!config.pitches[chromatic(pitch)]?.some(choice => {
@@ -137,12 +138,12 @@ export const hornFingering: FingeringConfiguration = {
 };
 
 /** Keyboard answers use written pitch class unless octave matching is requested. */
-export function acceptsKeyboard(pitch: WrittenPitch, answer: KeyboardAnswer): boolean {
+export function acceptsKeyboard(pitch: SpelledPitch, answer: KeyboardAnswer): boolean {
   return answer.matchOctave ? chromatic(pitch) === answer.note : chromatic(pitch) % 12 === answer.note % 12;
 }
 
-export function acceptsNote(pitch: WrittenPitch, answer: NoteAnswer, instrument?: string) {
-  if (!('kind' in answer)) return sameAnswer(pitch,answer);
+export function acceptsNote(pitch: SpelledPitch, answer: NoteAnswer, instrument?: string) {
+  if (!('kind' in answer)) return acceptsSpelling(pitch,answer);
   if (answer.kind === 'solfege') return acceptsSolfege(pitch,answer);
   if (answer.kind === 'keyboard') return Number.isInteger(answer.note) && answer.note >= 12 && answer.note <= 119 && acceptsKeyboard(pitch,answer);
   const config = fingeringFor(answer.instrument ?? instrument,4);
@@ -150,10 +151,10 @@ export function acceptsNote(pitch: WrittenPitch, answer: NoteAnswer, instrument?
 }
 
 /** Map each pitch in the pool to pitches whose accepted hand shapes never overlap it. */
-export function disjointFingeringNeighbors(pool: readonly WrittenPitch[], chart: FingeringConfiguration): Map<WrittenPitch, WrittenPitch[]> {
+export function disjointFingeringNeighbors(pool: readonly SpelledPitch[], chart: FingeringConfiguration): Map<SpelledPitch, SpelledPitch[]> {
   const fingerings = pool.map(note => ({note, shapes: (chart.pitches[chromatic(note)] ?? []).map(handCode)}))
     .filter(candidate => candidate.shapes.length > 0);
-  const following = new Map<WrittenPitch, WrittenPitch[]>();
+  const following = new Map<SpelledPitch, SpelledPitch[]>();
   for (const {note, shapes} of fingerings) {
     following.set(note, fingerings.filter(other => shapes.every(code => !other.shapes.includes(code))).map(other => other.note));
   }

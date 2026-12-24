@@ -1,13 +1,16 @@
 import { syllableFor } from '../domain/solfege.ts';
-import { answerLayout, commonName } from '../domain/answer-layout.ts';
+import { answerLayout, boardTonic } from '../domain/answer-layout.ts';
+import { contextualNames } from '../domain/enharmonic.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { keyAccidental, letters, spelling, spokenSpelling } from '../domain/notation.ts';
-import type { Accidental, AnswerSpelling, Letter } from '../domain/notation.ts';
+import type { Letter, Spelling } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 import type { PromptToken } from '../engine/practice.ts';
 
 /** One spelling model for tap targets and keyboard answers. */
-export function answerControls(accept: (answer: AnswerSpelling, token: PromptToken) => void, options: { concurrentPointers?: boolean; submitOnPress?: boolean; doLetter?: () => Letter | undefined } = {}) {
+export function answerControls(accept: (answer: Spelling, token: PromptToken) => void, options: { concurrentPointers?: boolean; submitOnPress?: boolean; doLetter?: () => Letter | undefined;
+  /** The written notes the student is being asked now. An uncommon name shows its whole family on the board (B08). */
+  question?: () => readonly Spelling[] } = {}) {
   const node = el('div', 'answer-input');
   const rows = el('div', 'answer-rows');
   const hints = el('div', 'answer-key-hints');
@@ -21,7 +24,7 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
   const grid = el('div', 'answers'); grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Answer spelling');
   const preview = el('p', 'answer-preview', 'Tap a note to answer.');
   const buttons: HTMLButtonElement[] = [];
-  const values = new Map<HTMLButtonElement, AnswerSpelling>();
+  const values = new Map<HTMLButtonElement, Spelling>();
   let available = new Set<string>();
   let preset: Preset | undefined;
   let token: PromptToken | undefined;
@@ -29,7 +32,8 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
   let since = 0;
   let gesture: { id: number; origin: HTMLButtonElement; token: PromptToken } | undefined;
   let pending: HTMLButtonElement | undefined;
-  const enabled = (b: HTMLButtonElement) => !locked && !b.disabled && values.has(b);
+  const active = (b: HTMLButtonElement) => values.has(b) && allowsSpelling(values.get(b)!);
+  const enabled = (b: HTMLButtonElement) => !locked && active(b);
   const highlight = (b?: HTMLButtonElement) => {
     pending?.classList.remove('answer-pending'); pending = b;
     pending?.classList.add('answer-pending');
@@ -44,25 +48,44 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
   };
   let doLetter: Letter | undefined;
   let board = '';
-  const allowsSpelling = (answer: AnswerSpelling) => available.has(spelling(answer));
-  const submit = (answer: AnswerSpelling, captured = token) => {
+  let also: ReturnType<typeof contextualNames> = new Map();
+  let shown = '';
+  /** Notes in the exercise, and every name on the board while a question shows second names. */
+  const allowsSpelling = (answer: Spelling) => {
+    const name = spelling(answer);
+    return available.has(name) || also.has(name) || [...also.values()].some(names => names.some(p => spelling(p) === name));
+  };
+  const submit = (answer: Spelling, captured = token) => {
     if (!locked && captured && allowsSpelling(answer)) accept(answer, captured);
   };
+  const name = (value: Spelling): (Node | string)[] => doLetter ? [syllableFor(value.letter,doLetter)]
+    : value.accidental ? [value.letter, el('span', 'answer-accidental', spelling(value).slice(1))] : [value.letter];
+  /** One button, one answer: the second name is part of its label. Nothing moves or changes size. */
+  const label = (b: HTMLButtonElement) => {
+    const value = values.get(b)!, names = also.get(spelling(value)) ?? [], bone = b.querySelector('svg')!;
+    b.classList.toggle('answer-paired', !!names.length);
+    if (!names.length) b.replaceChildren(bone, ...name(value));
+    else {
+      const own = el('span', 'answer-name'); own.append(...name(value));
+      const second = el('span', 'answer-also'); second.append(...names.flatMap((p, i) => i ? [' ', ...name(p)] : name(p)));
+      b.replaceChildren(bone, own, second);
+    }
+    b.setAttribute('aria-label', [value, ...names].map(spokenSpelling).join(' or '));
+  };
   const build = (next: Preset) => {
-    reset(); grid.replaceChildren(); buttons.length = 0; values.clear();
+    reset(); grid.replaceChildren(); buttons.length = 0; values.clear(); shown = '';
     const layout = doLetter ? letters.map((_,i) => ({
       answer:{letter:letters[(letters.indexOf(doLetter!) + i) % 7]!, accidental:0 as const},
       column:i*2+1,row:2,repeat:false,
-    })) : answerLayout(next.key, next.pool);
+    })) : answerLayout(next.key);
     hints.hidden = !!doLetter;
     grid.setAttribute('aria-label',doLetter ? 'Solfège answers' : 'Answer spelling');
     for (const target of layout) {
       const value = target.answer;
       const { letter, accidental } = value;
-      const b = el('button', `control answer answer-${accidental === 1 ? 'sharp' : accidental === -1 ? 'flat' : 'natural'}`, spelling(value));
-      if (doLetter) b.textContent = syllableFor(letter,doLetter);
+      const b = el('button', `control answer answer-${accidental === 1 ? 'sharp' : accidental === -1 ? 'flat' : 'natural'}`);
+      b.append(...name(value));
       b.setAttribute('aria-label', doLetter ? b.textContent! : spokenSpelling(value));
-      if (accidental) b.replaceChildren(document.createTextNode(letter), el('span', 'answer-accidental', accidental === 1 ? '♯' : '♭'));
       const bone = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       bone.setAttribute('viewBox', '0 0 100 52'); bone.setAttribute('preserveAspectRatio', 'none');
       bone.setAttribute('class', 'answer-bone'); bone.setAttribute('aria-hidden', 'true'); bone.setAttribute('focusable', 'false');
@@ -73,10 +96,12 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
       outline.setAttribute('vector-effect', 'non-scaling-stroke'); bone.append(outline); b.prepend(bone);
       b.style.gridColumn = `${target.column} / span 2`; b.style.gridRow = String(target.row);
       // Compact layouts stack spellings by letter, starting at the same tonic.
-      b.style.setProperty('--answer-compact-column', String((letters.indexOf(letter) - letters.indexOf(doLetter ?? next.key.tonic.letter) + letters.length) % letters.length + 1));
+      b.style.setProperty('--answer-compact-column', String((letters.indexOf(letter) - letters.indexOf(doLetter ?? boardTonic(next.key).letter) + letters.length) % letters.length + 1));
       b.dataset.repeat = String(target.repeat);
       b.type = 'button'; b.dataset.letter = letter; b.dataset.accidental = String(accidental);
       values.set(b, value); buttons.push(b); grid.append(b);
+      // A question can end while its button has focus. Keep the place until the student leaves it.
+      b.addEventListener('blur', () => { b.disabled = !active(b); });
       // A scored touch can replace the board before release. Suppress its synthetic click.
       b.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
       b.addEventListener('pointerdown', event => {
@@ -122,13 +147,16 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
         button.setAttribute('aria-keyshortcuts',notes[index]!);
       });
     },
-    modifier(accidental?: Accidental) {
-      for (const b of buttons) b.classList.toggle('answer-modifier', values.get(b)!.accidental === accidental);
-      for (const cap of keycaps) cap.classList.toggle('keycap-held', cap.dataset.accidental === String(accidental));
+    /** Whether Shift can ask for a double sharp or flat here. */
+    doubles() { return [...available, ...[...also.values()].flat().map(spelling)].some(name => /[𝄪𝄫]/u.test(name)); },
+    modifier(accidental?: Spelling['accidental']) {
+      const matches = (b: HTMLButtonElement) => [values.get(b)!, ...also.get(spelling(values.get(b)!)) ?? []].some(p => p.accidental === accidental);
+      for (const b of buttons) b.classList.toggle('answer-modifier', matches(b));
+      for (const cap of keycaps) cap.classList.toggle('keycap-held', accidental !== undefined && cap.dataset.accidental === String(Math.sign(accidental)));
     },
     update(next: Preset, nextToken: PromptToken, nextLocked: boolean, overlap = false) {
       const nextDo = options.doLetter?.();
-      const nextBoard = JSON.stringify([nextDo, next.key.fifths, [...new Set(next.pool.filter(p => !commonName(p)).map(spelling))].sort()]);
+      const nextBoard = JSON.stringify([nextDo, next.key.fifths]);
       if (board !== nextBoard) {
         board = nextBoard; doLetter = nextDo; build(next);
       }
@@ -137,24 +165,30 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
       if (changed || locked && !nextLocked) since = performance.now();
       const nextAvailable = new Set(next.pool.map(p => doLetter ? p.letter : spelling(p)));
       const sameSession = token?.session === nextToken.session;
-      preset = next; token = nextToken; locked = nextLocked;
+      const previous = available;
+      preset = next; token = nextToken; locked = nextLocked; available = nextAvailable;
+      also = doLetter ? new Map() : contextualNames(options.question?.() ?? []);
+      const nextShown = JSON.stringify([...also]);
+      if (shown !== nextShown) {
+        for (const b of buttons) if (b.classList.contains('answer-paired') || also.has(spelling(values.get(b)!))) label(b);
+        shown = nextShown;
+      }
       for (const b of buttons) {
         const value = values.get(b)!;
-        const active = nextAvailable.has(spelling(value));
-        if (sameSession && active && !available.has(spelling(value))) {
+        const usable = active(b);
+        if (sameSession && nextAvailable.has(spelling(value)) && !previous.has(spelling(value))) {
           b.classList.remove('answer-added'); void b.offsetWidth; b.classList.add('answer-added');
         } else if (!sameSession) b.classList.remove('answer-added');
-        b.classList.toggle('answer-unavailable', !active);
+        b.classList.toggle('answer-unavailable', !usable);
         b.classList.toggle('answer-default', value.accidental === keyAccidental(value.letter, next.key));
-        b.disabled = !active;
-        b.setAttribute('aria-disabled', String(locked || !active));
-        b.tabIndex = locked || !active ? -1 : 0;
+        b.disabled = !usable && b !== document.activeElement;
+        b.setAttribute('aria-disabled', String(locked || !usable));
+        b.tabIndex = locked || !usable ? -1 : 0;
         if (value.accidental === 0) b.setAttribute('aria-keyshortcuts', doLetter ? String((letters.indexOf(value.letter)-letters.indexOf(doLetter)+7)%7+1) : value.letter);
         else b.removeAttribute('aria-keyshortcuts');
       }
-      available = nextAvailable;
     },
-    letter(letter: Letter, accidental: Accidental = 0) {
+    letter(letter: Letter, accidental: Spelling['accidental'] = 0) {
       if (preset) submit({ letter, accidental });
     },
     hint(text = 'Tap a note to answer.', keyboardTip?: string) {

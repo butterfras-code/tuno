@@ -11,10 +11,11 @@ const bundle = await build({
     resolveDir: process.cwd(),
     contents: `
     import {rig} from './src/official/shared/ui/uno/index.js';
-    import {present, floorPose, catchPose} from './src/official/shared/ui/uno/motion.js';
+    import {floorPose, catchPose} from './src/official/shared/ui/uno/motion.js';
+    import {picture, state, asleep, FRAME} from './src/official/shared/ui/uno/story/acting.js';
     import {animatedUno} from './src/official/shared/ui/expectant-uno.ts';
     import {setTheme} from './src/shared/theme/state.ts';
-    Object.assign(window,{rig,present,floorPose,catchPose,animatedUno,setTheme});
+    Object.assign(window,{rig,floorPose,catchPose,picture,state,asleep,FRAME,animatedUno,setTheme});
   `,
   },
   bundle: true,
@@ -34,91 +35,32 @@ try {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 400;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    async function visible(actor, view, css) {
+    // Paint one part of a Storybook pose in a color nothing else uses, then count what shows.
+    async function visible(pose, part) {
       const image = new Image();
-      const copy = actor.root.cloneNode(true);
-      copy.setAttribute('viewBox', view);
-      copy.setAttribute('width', '400');
-      copy.setAttribute('height', '400');
-      copy.insertAdjacentHTML('beforeend', '<style>' + css + '</style>');
-      image.src = 'data:image/svg+xml,' + encodeURIComponent(copy.outerHTML);
+      const svg = picture(pose, FRAME.bed)
+        .replace('<svg ', '<svg width="400" height="400" ')
+        .replace('</svg>', `<style>[id="uno-${part}"] *{fill:lime;stroke:none}</style></svg>`);
+      image.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
       await image.decode();
       ctx.clearRect(0, 0, 400, 400);
       ctx.drawImage(image, 0, 0);
-      let strap = 0,
-        tag = 0,
-        xMax = -1;
       const data = ctx.getImageData(0, 0, 400, 400).data;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 3] < 200 || data[i] > 30 || data[i + 1] < 220) continue;
-        if (data[i + 2] > 220) tag++;
-        else if (data[i + 2] < 30) {
-          strap++;
-          xMax = Math.max(xMax, (i / 4) % 400);
-        }
-      }
-      return { strap, tag, xMax };
+      let shown = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i + 3] > 200 && data[i] < 30 && data[i + 1] > 220 && data[i + 2] < 30) shown++;
+      return shown;
     }
-    const audit = [];
-    for (const bed of [false, true]) {
-      const actor = rig(false, bed);
-      document.body.append(actor.root);
-      // U7.2 deep flexion at 33.48 s. Hide nothing. Change only ink colors
-      // so the shoulder and cranium must occlude the rear strap and tag.
-      actor.draw({
-        ...present,
-        prone: 1,
-        chin: 0.7855026964848792,
-        nearStep: 1,
-        farStep: 1,
-        gy: 1.162544,
-        tag: 0.013256,
-        dy: -0.03547,
-        breath: 0.063061,
-      });
-      const collar = await visible(
-        actor,
-        '490 492 400 400',
-        '[id$="-collar"]>path{fill:lime;stroke:none}[id$="-pendant"] *{fill:cyan;stroke:cyan}',
-      );
-      const blaze = async () =>
-        visible(actor, '480 560 400 400', '[id$="-blaze"] path{fill:lime;stroke:none}');
-      const prone = await blaze();
-      // Check-in at 18.64 s. A shared rim must terminate at the skull
-      // silhouette for all intermediate views, even on an open mouth.
-      const face = {
-        ...present,
-        front: 0.17998181764,
-        joy: 0.34996465,
-        gaze: 0.829916,
-        gy: -1.15988,
-        angle: 0.979901,
-        earL: -3.18968,
-        earR: 1.74,
-        tag: 2.8434,
-        wag: 0.096697,
-        dy: -4.954,
-        smile: 0.539945,
-        breath: 0.81706,
-      };
-      actor.draw(face);
-      const seated = await blaze();
-      for (const front of [face.front, ...Array.from({ length: 31 }, (_, i) => i / 30)]) {
-        actor.draw({ ...face, front, jaw: front });
-        const fold = actor.part('near-ear-rim').firstElementChild;
-        const flap = actor.part('ear').firstElementChild;
-        if (fold.getAttribute('d') !== flap.getAttribute('d') || !actor.part('facial-depth')) {
-          throw Error('Ear or facial planes lost during the turn');
-        }
-        const rim = actor.part('continuous-profile').firstElementChild.getAttribute('d');
-        const skull = actor.part('cranium').firstElementChild.getAttribute('d');
-        if (!skull.includes(rim.slice(rim.indexOf('Q')))) throw Error('Independent facial contour ' + front);
-      }
-      audit.push({ bed, collar, prone, seated });
-      actor.root.remove();
+    const audit = {};
+    for (const [name, pose] of Object.entries({
+      seated: state('rest'), facing: state('happy'), begging: state('beg'), asleep,
+    })) {
+      audit[name] = {};
+      for (const part of ['collar', 'tag', 'blaze', 'skull', 'nose', 'near-wrist', 'haunch-left', 'haunch-right'])
+        audit[name][part] = await visible(pose, part);
     }
-    for (const flat of [true, false]) {
-      const actor = rig(flat, true);
+    {
+      const actor = rig(true);
       document.body.append(actor.root);
       const root = actor.part('torso'),
         paw = actor.part('near-wrist');
@@ -140,11 +82,16 @@ try {
     }
     return audit;
   });
-  for (const { collar, prone, seated } of result) {
-    assert.ok(collar.strap > 20 && collar.xMax < 185 && collar.tag === 0, JSON.stringify(result));
-    assert.ok(seated.strap > 350 && prone.strap < seated.strap * 0.18, JSON.stringify(result));
+  for (const name of ['seated', 'facing', 'begging']) {
+    const parts = result[name];
+    assert.ok(parts.collar > 1000 && parts.tag > 60 && parts.blaze > 250, name + ' ' + JSON.stringify(parts));
+    // Both hind legs are always there when he is upright.
+    assert.ok(parts['haunch-left'] > 300 && parts['haunch-right'] > 300, name + ' ' + JSON.stringify(parts));
   }
-  console.log('Occlusion in floor and bed poses', JSON.stringify(result));
+  // Curled up, his chin covers the collar, tag and blaze, and his body hides the far haunch.
+  assert.deepEqual([result.asleep.collar, result.asleep.tag, result.asleep.blaze, result.asleep['haunch-left']], [0, 0, 0, 0]);
+  assert.ok(result.asleep['haunch-right'] > 800 && result.asleep.skull > 3000, JSON.stringify(result.asleep));
+  console.log('Painted parts', JSON.stringify(result));
   // Each transition uses the same bed and camera, including an interrupted rise.
   await page.clock.install({ time: 100000 });
   await page.clock.pauseAt(101000);
@@ -178,6 +125,8 @@ try {
     });
   }
   await page.evaluate(() => {
+    // Blinks come at random moments. Put them off so that "nothing moved" can be tested exactly.
+    Math.random = () => 1000;
     window.dogs = Array.from({ length: 4 }, (_, i) =>
       animatedUno('', false, 'Uno', i % 2 ? 'board' : 'practice'),
     );
@@ -199,8 +148,8 @@ try {
         }
       }
       if (
-        dogs[1].svg.querySelector('.treat').style.display === 'none' ||
-        dogs[0].svg.querySelector('.treat').style.display !== 'none'
+        getComputedStyle(dogs[1].svg.querySelector('.treat')).display === 'none' ||
+        getComputedStyle(dogs[0].svg.querySelector('.treat')).display !== 'none'
       )
         throw Error('Wrong reward state');
     }, theme);
@@ -212,7 +161,8 @@ try {
     document.dispatchEvent(new Event('visibilitychange'));
     window.hiddenMarkup = document.body.innerHTML;
   });
-  await page.clock.runFor(1600);
+  // Longer than the whole board catch, from the biscuit's flight to the last crumb.
+  await page.clock.runFor(12000);
   await page.evaluate(() => {
     if (hiddenMarkup !== document.body.innerHTML) throw Error('Hidden drawing kept ticking');
     delete document.hidden;

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classNotes as askedInClass, display, practiceNotes, range, reference, yardNotes } from './musical-model-support.ts';
 import { answerLayout, commonName } from '../src/apps/tunotes/domain/answer-layout.ts';
+import { familiarName } from '../src/apps/tunotes/domain/enharmonic.ts';
 import { chromatic, keyNames, parsePitch, pitchLabel, sameSound, spelling } from '../src/apps/tunotes/domain/notation.ts';
 import { commonNotes, earlierFingerprint, fingerprint, hasNameButton, normalizePreset, playablePreset, presets, type Preset } from '../src/apps/tunotes/domain/presets.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
@@ -35,9 +36,9 @@ test('Practice, games and worksheets agree on the notes of a key', () => {
     assert.deepEqual(resolveSharedPreset(source).pool, resolveSharedPreset(source, true).pool, name);
   }
 });
-test('every note asked has a button, and only its own name answers it', () => {
+test('every note asked has exactly one button that answers it', () => {
   for (const name of keyNames) for (const accidentals of ['key-only', 'both'] as const) {
-    const preset = inKey(name, { accidentals }), buttons = answerLayout(preset.key, preset.pool).map(target => target.answer);
+    const preset = inKey(name, { accidentals }), buttons = answerLayout(preset.key).map(target => target.answer);
     for (const pitch of preset.pool) {
       const right = buttons.filter(answer => {
         const round = new Practice({ ...preset, pool: [pitch] }, true);
@@ -45,11 +46,11 @@ test('every note asked has a button, and only its own name answers it', () => {
         return round.last!.correct;
       });
       // The tonic has two buttons, first and last.
-      assert.ok(right.length >= 1 && right.every(answer => spelling(answer) === spelling(pitch)), `${pitchLabel(pitch)} in ${name}`);
+      assert.ok(right.length >= 1 && right.every(answer => spelling(answer) === spelling(familiarName(pitch) ?? pitch)), `${pitchLabel(pitch)} in ${name}`);
     }
   }
 });
-test('Note Names has a button for a note chosen by itself, and none for one that only comes with added sharps', () => {
+test('Note Names asks for a note chosen by itself, and not for one that only comes with added sharps', () => {
   const chosen = normalizePreset(range('C', { range: ['C4', 'C5'], collection: { version: 1, linked: true, include: ['E♯'], exclude: [] } }));
   assert.ok(chosen.pool.every(pitch => hasNameButton(chosen, pitch)));
   assert.equal(playablePreset(chosen, 'names'), chosen);

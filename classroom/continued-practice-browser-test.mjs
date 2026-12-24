@@ -1,5 +1,5 @@
 // Practice through a whole Hot Dog round, including after a student's last miss. Build first and run Wrangler.
-// node classroom/continued-practice-browser-test.mjs [turns] [recovery] [sole] [out] [ending] [inputs] [hands] [handoff] [held] [traffic]
+// node classroom/continued-practice-browser-test.mjs [turns] [recovery] [sole] [out] [ending] [inputs] [hands] [handoff] [held] [lessons] [traffic]
 // `traffic` starts its own metered server. The others use CLASSROOM_URL. No arguments run every part.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -12,8 +12,9 @@ import { fileURLToPath } from 'node:url';
 import * as browsers from '../scripts/test-browsers.mjs';
 import { viewportProfiles } from '../scripts/viewport-profiles.mjs';
 import { captureRange } from '../src/apps/tunotes/sharing.ts';
-import { presets } from '../src/apps/tunotes/domain/presets.ts';
-import { chromatic, spelling } from '../src/apps/tunotes/domain/notation.ts';
+import { normalizePreset, presets } from '../src/apps/tunotes/domain/presets.ts';
+import { chromatic, keySignature, spelling } from '../src/apps/tunotes/domain/notation.ts';
+import { familiarName, reinforcement } from '../src/apps/tunotes/domain/enharmonic.ts';
 import { fingeringFor, acceptsFingering } from '../src/apps/tunotes/domain/fingering.ts';
 import { parseFingering } from '../src/shared/input/fingering-code.ts';
 import { room, settings, until } from './team-rehearsal.mjs';
@@ -95,8 +96,9 @@ async function classroom(port, mates) {
   return {
     ...f, seats, code, url: 'http://localhost:' + port + '/class/?room=' + code,
     hush: (value) => { quiet = value; },
-    async start(pages, cap) {
-      f.teacher.send('launch', { activity: 'hot-dog', rangePolicy: 'personal', settings, collective: true });
+    /** Students bring their own ranges, unless the teacher gives everyone `assigned`. */
+    async start(pages, cap, assigned) {
+      f.teacher.send('launch', { activity: 'hot-dog', collective: true, rangePolicy: assigned ? 'assigned' : 'personal', settings: assigned ? { ...settings, seats: [assigned] } : settings });
       await until(() => seats.every((c) => c.r?.phase === 'ready' && !c.r.range));
       const range = settings.seats[0];
       for (const c of seats) c.send('relayReady', { range: { ...range, instrument: undefined } });
@@ -596,6 +598,81 @@ async function held(port) {
   } finally { await c.close(); await p.context().close(); }
 }
 
+/** F for E♯ is right and earns its lesson, C for B♯ another. Practice, turns and the Doghouse each show only their own. */
+async function lessons(port) {
+  const scale = captureRange(normalizePreset({ id: 'custom-sharp', name: 'C♯ scale', clef: 'treble', range: ['C4', 'C5'],
+    content: 'lines-and-spaces', key: keySignature('C#'), accidentals: 'key-only' }), false, false);
+  const notes = scale.pool.filter((x) => /^[EB]♯/.test(x));
+  assert.equal(notes.length, 2);
+  const c = await classroom(port, 7), p = await open(c.url);
+  const plain = 'Correct!', taught = (note) => { const x = reinforcement(note, familiarName(note)); return x.text + x.spoken; };
+  const partner = (note) => p.locator(`.answers button[data-letter="${familiarName(note).letter}"][data-accidental="0"]:visible`).first().tap();
+  const says = (text) => p.waitForFunction((x) => document.querySelector('.ts-foot span').textContent === x, text, { polling: 20, timeout: 3000 });
+  const inPractice = async (byPartner) => {
+    const note = await practiceNote(p);
+    await (byPartner ? partner(note) : type(p, note));
+    await says(byPartner ? taught(note) : plain);
+  };
+  /** Every line shown from now until the student's status changes, with the status at that moment. */
+  const watch = () => p.evaluate(() => {
+    window.lines = [];
+    const node = document.querySelector('.ts-foot span');
+    window.watcher?.disconnect();
+    window.watcher = new MutationObserver(() => lines.push([node.textContent, view.classMode.relay.self.status, view.classMode.relay.self.progress]));
+    watcher.observe(node, { childList: true, characterData: true, subtree: true });
+  });
+  try {
+    await c.start([p], 3, { source: scale.source, notes, input: 'names', instrument: '' });
+    await free(p);
+    await btn(p, 'Practice').press('Enter');
+    await mode(p, 'practice');
+    await inPractice(true);
+    await inPractice(false);
+    await inPractice(true);
+
+    // A turn right after a practice lesson. Its own lesson comes only with the class's result.
+    await mode(p, 'turn', { timeout: 30000 });
+    await watch();
+    const { note } = await relayOf(p);
+    assert.equal(/sounds like/.test(await feedback(p)), false);
+    await partner(note);
+    await says(taught(note) + ' +1 point');
+    const lines = await p.evaluate(() => lines);
+    assert.ok(lines.filter(([text]) => /sounds like/.test(text)).every(([text, status]) => status === 'waiting' && text === taught(note) + ' +1 point'), JSON.stringify(lines));
+    await p.screenshot({ path: output + '/lesson-turn.png' });
+    await mode(p, 'practice', { timeout: 12000 });
+    assert.equal(await feedback(p), 'Just for you');
+    await inPractice(false);
+
+    // The Doghouse, ending on a lesson.
+    await turn(p, false);
+    await mode(p, 'dog');
+    const inDoghouse = async (byPartner) => {
+      const { self, note } = await relayOf(p);
+      await p.waitForFunction(() => !document.querySelector('.answers button:not(:disabled)[aria-disabled=true]'), undefined, { polling: 20 });
+      await (byPartner ? partner(note) : type(p, note));
+      await p.waitForFunction((n) => view.classMode.relay.self.progress === n || view.classMode.relay.self.status === 'earned', self.progress + 1, { polling: 20 });
+      await says(byPartner ? taught(note) : plain);
+      return note;
+    };
+    for (const byPartner of [true, false, true, true]) await inDoghouse(byPartner);
+    // Start the last one early in someone else's four beats, so the return leaves time to practice.
+    const at = c.teacher.r.turn;
+    await until(() => c.teacher.r.turn > at);
+    await inDoghouse(true);
+    await btn(p, 'Continue').click();
+    await btn(p, 'Practice').click();
+    await mode(p, 'practice');
+    assert.equal((await relayOf(p)).self.feedback, plain, 'the class last said exactly what practice is about to say');
+    await inPractice(false);
+    assert.equal(await feedback(p), plain, 'the last Doghouse lesson appeared under a practice note');
+    await p.screenshot({ path: output + '/lesson-practice.png' });
+    await inPractice(true);
+    await inPractice(false);
+    console.log('PASS lessons: practice, a turn and the Doghouse each taught only their own note, after the result');
+  } finally { await c.close(); await p.context().close(); }
+}
+
 /** Rows and frames counted by the server itself, with and without busy practice. */
 async function traffic() {
   const here = fileURLToPath(new URL('.', import.meta.url)), state = await mkdtemp(join(tmpdir(), 'tuno-practice-'));
@@ -664,6 +741,7 @@ try {
   }
   if (wants('handoff')) await handoff(port);
   if (wants('held')) await held(port);
+  if (wants('lessons')) await lessons(port);
   if (wants('traffic')) await traffic();
   assert.deepEqual(errors, []);
 } finally { await browser.close(); }

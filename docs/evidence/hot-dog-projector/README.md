@@ -76,7 +76,7 @@ it never displays incorrect answers or individual practice progress.
 Node 24.22.1; `npm ci` in root and classroom.
 
 - `npm run check`: typecheck, 708 unit tests and hosted build passed.
-- `node classroom/hot-dog-projector-browser-test.mjs`: nine independent browser
+- `node classroom/hot-dog-projector-browser-test.mjs` (removed in #213): nine independent browser
   student contexts, teacher and existing projector session. Passed a full correct
   lap with exact SVG/prompt comparisons and synchronized count/open/BPM values;
   tempo increase; pause/resume; genuine timeout; ten real Doghouse button answers;

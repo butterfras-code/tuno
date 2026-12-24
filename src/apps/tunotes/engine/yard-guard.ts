@@ -1,5 +1,5 @@
 import { disjointFingeringNeighbors, acceptsNote, type FingeringConfiguration, type NoteAnswer } from '../domain/fingering.ts';
-import { pitchLabel, spelling, type WrittenPitch } from '../domain/notation.ts';
+import { pitchLabel, spelling, type SpelledPitch } from '../domain/notation.ts';
 import { clefForPitch, type Preset } from '../domain/presets.ts';
 import { observe, weight, type NoteHistory } from './adaptive.ts';
 import { yardExpansionPlan } from './yard-expansion.ts';
@@ -145,7 +145,7 @@ export interface YardEvent {
     | 'victory'
     | 'over';
   treatsDelta?: number;
-  addedNotes?: readonly WrittenPitch[];
+  addedNotes?: readonly SpelledPitch[];
   multiplier?: number;
   slot?: number;
   x?: number;
@@ -153,7 +153,7 @@ export interface YardEvent {
   kind?: ThreatKind;
   mega?: boolean;
   upgrade?: UpgradeId;
-  pitch?: WrittenPitch;
+  pitch?: SpelledPitch;
 }
 
 export interface UpgradeStatus {
@@ -197,7 +197,7 @@ export class YardGuard {
   readonly timerMode: YardTimerMode;
   readonly adaptive: boolean;
   private readonly random: () => number;
-  private plan: readonly (readonly WrittenPitch[])[] = [];
+  private plan: readonly (readonly SpelledPitch[])[] = [];
   private expansionCount = 0;
   private noteHistory: NoteHistory = {};
   private recent: Observation[] = [];
@@ -232,7 +232,7 @@ export class YardGuard {
   readonly flyers: YardFlyer[] = [];
   readonly threats: YardThreat[] = [];
   readonly projectiles: YardProjectile[] = [];
-  readonly queue: WrittenPitch[] = [];
+  readonly queue: SpelledPitch[] = [];
 
   constructor(options: YardGuardOptions) {
     this.preset = options.preset;
@@ -316,7 +316,7 @@ export class YardGuard {
     return gapFill + maxOverdrive + lateOverdrive;
   }
 
-  get activePool(): readonly WrittenPitch[] {
+  get activePool(): readonly SpelledPitch[] {
     if (!this.adaptive || !this.expansionCount) return this.preset.pool;
     const seen = new Set(this.preset.pool.map(pitchLabel));
     const result = [...this.preset.pool];
@@ -340,7 +340,7 @@ export class YardGuard {
     return Math.round(YARD_CONFIG.baseReward * this.multiplier);
   }
 
-  get currentPitch(): WrittenPitch {
+  get currentPitch(): SpelledPitch {
     return this.queue[0]!;
   }
 
@@ -348,7 +348,7 @@ export class YardGuard {
     return this.attempts ? this.correct / this.attempts : null;
   }
 
-  get queueEntries(): { pitch: WrittenPitch; clef: ReturnType<typeof clefForPitch> }[] {
+  get queueEntries(): { pitch: SpelledPitch; clef: ReturnType<typeof clefForPitch> }[] {
     return this.queue.map(pitch => ({ pitch, clef: clefForPitch(this.preset, pitch) }));
   }
 
@@ -373,9 +373,9 @@ export class YardGuard {
     return Math.floor(sample * length);
   }
 
-  private drawPitch(previous?: WrittenPitch): WrittenPitch {
+  private drawPitch(previous?: SpelledPitch): SpelledPitch {
     const pool = this.activePool;
-    let candidates: readonly WrittenPitch[] = pool;
+    let candidates: readonly SpelledPitch[] = pool;
     if (previous && pool.length > 1) {
       const prevLabel = pitchLabel(previous);
       const nonRepeat = pool.filter(p => pitchLabel(p) !== prevLabel);
@@ -1046,7 +1046,7 @@ export class YardGuard {
   }
 }
 
-export function formatExpandedAnnouncement(added: readonly WrittenPitch[]): string {
+export function formatExpandedAnnouncement(added: readonly SpelledPitch[]): string {
   const names = added.map(pitch => spelling(pitch));
   return `Range expanded! Added ${names.join(' and ')}.`;
 }

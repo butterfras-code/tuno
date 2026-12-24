@@ -10,7 +10,7 @@ tUno teaches written notes. F♯ and G♭ sound the same and are different notes
 | 2. Input eligibility | Can this input answer that note? | `answer-layout.ts`, `playablePreset()`, `instrumentAvailability()`, `movableReady()` |
 | 3. Sequencing | May this note follow that one? | `engine/memory.ts`, `practice.ts`, `yard-guard.ts`, each with its own rule |
 | 4. Activity rules | Timing, retries, scoring, teaching order | Each engine |
-| 5. Answer equality | Is this answer right? | `acceptsNote()` |
+| 5. Answer equality | Is this answer right? | `acceptsNote()`, with `enharmonic.ts` for names |
 
 Keep them separate. Vocabulary never chooses the next note. An input may hide a note it cannot answer, and it may never rename one.
 
@@ -34,7 +34,7 @@ Keep them separate. Vocabulary never chooses the next note. An input may hide a 
 
 `notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental that reaches it is refused.
 
-Not included yet: double accidentals in exercises, answers or saved data, minor scales, and spelled instrument intervals in the catalog.
+Not included yet: double accidentals in saved data, minor scales, and spelled instrument intervals in the catalog.
 
 ## Printed signs
 
@@ -51,7 +51,7 @@ A place is a letter and an octave: F♯4 does not change F5. A row of prompts re
 
 ### Double sharps and double flats
 
-Every staff can draw and describe 𝄪 and 𝄫: prompts, previews, queues, range cards, Chromatic Tug's staff and worksheets, in all five clefs. **Nothing can choose, answer, save or send one yet.** The drawing functions take the spelling module's wider `SpelledPitch`. A `Preset`, an answer and every stored format still take `WrittenPitch`, which ends at one sharp or flat.
+Every staff can draw and describe 𝄪 and 𝄫: prompts, previews, queues, range cards, Chromatic Tug's staff and worksheets, in all five clefs. The answer board and every engine can ask and accept one. **Nothing in the app can choose, save or send one yet.** Every stored format takes `WrittenPitch`, which ends at one sharp or flat.
 
 - **One new sign replaces the old one.** After F𝄪, F♯ prints ♯ and F prints ♮. The older ♮♯ and ♮♮ are not used.
 - **Clear space.** `signRoom()` moves the note right to make room for the wider sign. A double sign keeps the space that single signs have. Drawings without one did not change.
@@ -87,7 +87,8 @@ Input methods influence exercises on purpose. **R1, R4 and R5 are three delibera
 | R12 | Yard Guard has no microphone | 2 | Speaker bleed and delay | Deliberate |
 | R13 | An instrument input is offered only when its chart covers every note | 2 | No unanswerable prompt | Deliberate |
 | R14 | Movable do is offered only when every note belongs to the key | 2 | Seven syllables have no chromatic names | Deliberate |
-| R15 | Note Names shows 17 everyday names. E♯, B♯, C♭ and F♭ get a button only when the key or range uses them | 2 | A clear board for beginners, and complete scales in every key | Changed at the owner’s request, December 2026. Before that the four were always left out |
+| R15 | Note Names always shows the same 17 everyday buttons. While a question contains an uncommon name, the buttons of that family show a second name | 2 | A clear board that never moves, and complete scales in every key. Teaching reason: [B08](../pedagogy.md#behavior-catalog) | Owner decision, December 2026. For a short time E♯, B♯, C♭ and F♭ had their own buttons in keys that use them |
+| R20 | In Note Names, an uncommon name is also right by its everyday partner: G for F𝄪, E for F♭, F♯ for E𝄪. Everyday names accept only themselves | 5 | [B02 and B08](../pedagogy.md#behavior-catalog) | Owner decision, December 2026 |
 | R16 | Games keep a sharp or flat that a player added outside the key, such as E♯ in C major, for piano, fingering and microphone. Only Note Names removes it | 2 | A note can be playable without a name button | Deliberate |
 | R17 | In Practice and Class Mode, adding sharps or flats adds only everyday names, for every input. The key’s own notes are always complete | 1 and 2 | “Add sharps” in C major should not surprise a beginner with E♯ | Key notes changed at the owner’s request, December 2026. The rule for added notes is **owner review** |
 | R18 | Piano answers ignore the octave. Microphone answers do not | 5 | The screen piano is short. A played note has a real octave | Deliberate |
@@ -100,8 +101,8 @@ When a range cannot make a valid sequence, Uno Says refuses to start and explain
 F♯ major needs E♯. C♯ major needs E♯ and B♯. G♭ major needs C♭. C♭ major needs C♭ and F♭. No other major key uses them.
 
 - **`namedInKey(pitch, key)` is the one rule** for Practice, Challenge, Class Mode, Yard Guard and Note Names in games: every note of the key, and everyday names as added notes. Worksheets and other game inputs keep every configured note.
-- **`answerLayout(key, pool)` puts the extra buttons into gaps** that the board already had. No other button moves, and the other eleven keys look as before. The board still starts and ends on the tonic.
-- **F and E♯ stay different answers.** When a range has both, a wrong choice says “Same sound! It’s written E♯.”
+- **They have no button of their own.** [Contextual answers](#contextual-answers) put them on C, F, E and B while a question needs them.
+- **An everyday name still accepts only itself.** For a written F, E♯ is wrong: “Same sound! It’s written F.”
 - **The Custom editor offers E♯ as an endpoint only in keys that use it.** When the key changes, such an endpoint returns to its plain letter.
 - **C♭ major can be practised.** It could be saved before, but not started.
 
@@ -116,9 +117,23 @@ What was made earlier keeps working:
 
 **Class Mode still sends the everyday names only.** An open page from before this change refuses a range with E♯. `classNotes()` in `sharing.ts` leaves the four notes out, the teacher sees “Class Mode leaves out E♯ for now.”, and the class server applies the same rule. C♭ major is refused with a reason, as before. Joined pages now [say which notes they read](class-formats.md). The function stays until the maintainer approves sending complete keys. A student’s own range stays on the student’s device and is complete.
 
+## Contextual answers
+
+`src/apps/tunotes/domain/enharmonic.ts` holds the whole rule. Every activity and the class server use it through `acceptsNote()`.
+
+- **`familiarName()` gives the everyday partner** one letter away: E♯ → F, B♯ → C, C♭ → B, F♭ → E, F𝄪 → G, E𝄪 → F♯, C𝄫 → B♭. The 17 everyday names have no partner, so F♯ and G♭ never stand in for each other. For E𝄪, F♯ is right and G♭ is “Same sound!”
+- **`contextualNames()` gives the second names for the board**, a whole family at a time: the four uncommon single accidentals, the seven double sharps or the seven double flats. All buttons of the family can be pressed, also those outside the range. So neither the names nor the active buttons point at the answer.
+- **The question decides, not the range.** `noteEntry()` asks for the notes in the question now. Practice adds the next note while Auto Every already accepts it. Uno Says gives the whole reply, because a change from note to note would show which hidden note is the uncommon one.
+- **Buttons never move, resize or get replaced.** Only the label changes. A button that loses its place in the question while it has focus stays focused and answers nothing.
+- **Records keep the written name.** `Practice` stores F𝄪 as the answer when the student gave G, because version 1 history refuses a correct answer with another name. `lastEquivalent` remembers G for the feedback line only. A page also sends a class the written name, so an older class server understands it.
+- **Feedback.** An answer by partner says “Correct! F𝄪 sounds like G.” The exact spelling, a piano key, a fingering and a sung note get ordinary praise.
+- **Keyboard.** Up or Down with a letter works as before. With Shift as well it means 𝄪 or 𝄫, and only where the exercise has one. Shift is read from each key event, so the order does not matter and a release outside the page cannot leave it on. Some keyboards do not report three keys at once. The partner’s ordinary keys always work.
+- **Solfège is unchanged.** Fixed Do and movable Do follow the letter. F𝄪 is Fa in fixed Do, and Sol is wrong, because the syllable follows the written letter. The owner took this as the default in December 2026. A solfège teacher’s view could reopen it.
+- **In a class, nothing tells before the class does.** The relay and the Doghouse show “E♯ sounds like F” beside the server’s own “Correct!”. In teacher-led notes it waits until the teacher reveals the answer. Until then the receipt names the button, “F / E♯”, because the written name alone would tell a student who pressed F that the answer was right (`boardName()`).
+
 ## One accidental at a time
 
-Every current screen, saved range, history record, link and class message holds at most one sharp or flat. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change. Drawing has had its change. Exercises, answers and storage have not.
+Every saved range, history record, link and class message holds at most one sharp or flat. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change. Drawing and running exercises have had theirs: a `Preset` pool, a question and an answer use the wider `Spelling`. Storage has not. `storable()` and `fitsStorage()` stand between them: a range with 𝄪 or 𝄫 can be played in memory, and is never saved, recorded or sent.
 
 `tests/musical-spelling.test.ts` lists every file that may use the spelling module directly. Add a file there only with the change that opens that screen or format. Readers come first: a released version must be able to keep an unfamiliar range safely before any version writes one. Saved ranges, results and history now meet that rule: an unfamiliar row is [set aside, kept unchanged and never simplified](../architecture.md#tunotes-writer-ownership). Links and class messages do not. They refuse it.
 
@@ -129,13 +144,15 @@ Every current screen, saved range, history record, link and class message holds 
 | Tests | Protect |
 |---|---|
 | `tests/musical-model-recordings.test.ts` | Notes, history IDs, expansion, eligibility and seeded sequences for every card. All keys and policies. A saved backup and links |
-| `tests/musical-model-rules.test.ts` | R1–R19, impossible ranges, transposition and octaves |
+| `tests/musical-model-rules.test.ts` | R1–R20, impossible ranges, transposition and octaves |
 | `tests/musical-model-boundaries.test.ts` | The one-accidental contract, staff descriptions, exercise names, and known defects labelled as defects |
 | `tests/tunotes-unread.test.ts` | Saved work this version cannot read survives play, save, reload, export, import and a second tab |
 | `tests/tunotes-collections.test.ts` | Ranges with individual note choices: exact notes, safe refusal, no growth, nothing sent |
 | `scripts/notes-double-accidentals-browser-check.mjs` | 𝄪 and 𝄫: clear space in every clef and key, speech, text, 12 screen sizes, print and download |
 | `tests/accidentals.test.ts` | Printed signs in both contexts, checked by reading every line back |
 | `tests/uncommon-accidentals.test.ts` | E♯, B♯, C♭ and F♭: complete keys, buttons, answers, earlier links and history, and what a class receives |
+| `tests/contextual-answers.test.ts` | R20: all 35 × 35 name pairs, families, records, every engine, Shift, and refusal to store a double accidental |
+| `scripts/notes-contextual-answers-browser-check.mjs` | The board in place at seven sizes, speech, taps, keys, focus, piano, solfège and Uno Says |
 | `tests/musical-spelling.test.ts` | All 35 spellings in nine octaves, 21 major scales, transposition, naming and refusals. Agreement between module and adapter |
 
 The [fixture guide](../../tests/fixtures/musical-model/README.md) explains when a recording may change.

@@ -6,9 +6,11 @@
 
 Practice, Challenge and each multiplayer lane keep one [notes companion](../../src/apps/tunotes/ui/notes-uno.ts) for the active exercise. Moving between setup and play reuses it. Replacing a lane disposes it. A new answer supersedes the flight even when the underlying milestone is unchanged. The old Practice loop suppressed later poses until a deadline, while multiplayer could hold catch until the next event. Both now use a single cancellable 450 ms recovery per dog. Pause, another pose and disposal clear it. A treat takes precedence over a simultaneous streak nod. The staff, announcements, scoring and input use their own clocks.
 
-The seated SVG stays visible at rest. The separate resting image is still available for Yard Guard's stun, and the tuner keeps its sleeping illustration when listening stops. Uno Says and Hot Dog share the seated transitions and coalesce overlapping nods. Yard Guard owns its bark transform and measures the live muzzle. Its recruits and the Uno234 drummer have separate motion systems. Keep wrist contact in the drummer's attack handler.
+The seated SVG stays visible at rest. Yard Guard's Classic Uno and recruits still swap to a resting image when stunned. Storybook Uno stays one live drawing there and in the tuner. Uno Says and Hot Dog share the seated transitions and coalesce overlapping nods. Yard Guard owns its bark transform and measures the live muzzle. Its recruits and the Uno234 drummer have separate motion systems. Keep wrist contact in the drummer's attack handler.
 
 ## Drawing and timing
+
+This section covers Classic and the other buddies. Storybook Uno follows the same pose, reward and interruption rules through [his own figure](uno.md#the-storybook-figure).
 
 The existing `pose(value, instant = false)` accepts an optional third [NoteReward](../../src/shared/ui/uno-pose.ts) argument for catch. Its duration is visual time in milliseconds. A marker identifies the score element. With no marker the note preview supplies its own toy and raises the paws before measuring the muzzle. With no reward argument the tuner follows its detector and longer catch. Instant poses remain useful for serialized result portraits. The community renderer can display its static star.
 

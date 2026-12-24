@@ -12,7 +12,7 @@ The app provides a responsive tuner, reference-note keyboard, and metronome with
 
 - [Rehearsal board](docs/architecture/board.md) at `/board/` combines timers, music tools, messages, drawing, name picking and QR cards on one local surface.
 
-- [Rhythm Walk: current direction](docs/rhythm/README.md) and [shared activity contract](docs/rhythm/unified-activity.md): one exercise with Write Counts, Tap Rhythms and Both modes.
+- [Uno234: current direction](docs/rhythm/README.md) and [shared activity contract](docs/rhythm/unified-activity.md): one exercise with Counts and Perform panels.
 - [Class Mode and local Wrangler emulation](classroom/README.md): teacher/student/projector workflows, local setup, integration rehearsals and Worker deployment.
 - [tuNotes specification](docs/tuNotes_spec.md) and [staged build plan](docs/tuNotes_build-plan.md): note-reading design and implementation history. Current entry points include Practice, Challenge, local multiplayer and the games below.
 

@@ -1,5 +1,7 @@
 # Implementation prompt: UIL Levels I–VI rhythm presets
 
+> Historical record: this prompt has been carried out for Levels I–IV; Levels V–VI are deferred. See [UIL levels](../uil-presets.md) for current behavior.
+
 Implement source-verified, editable UIL Band Sight-Reading Level I–VI preset definitions and their supported application path in Uno234. Read the [shared coordination contract](README.md) first; it is part of this prompt. Work independently of the triplet engine slice.
 
 ## Verify the actual criteria

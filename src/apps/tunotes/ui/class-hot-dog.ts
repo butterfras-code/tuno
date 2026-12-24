@@ -1,10 +1,12 @@
+import { asWritten, reinforcement, type Reinforcement } from '../domain/enharmonic.ts';
+import { reinforcementLine } from './answer-feedback.ts';
 import { animatedUno } from '../../../official/shared/ui/expectant-uno.ts';
 import { getBuddy } from '../../../shared/theme/buddy.ts';
 import { showCelebration } from '../../../shared/ui/celebration.ts';
 import { button, el } from '../../../shared/ui/components.ts';
 import { clubs } from '../../../shared/classroom/teams.ts';
 import { ranking } from '../../../shared/classroom/survival.ts';
-import { spelling, type WrittenPitch } from '../domain/notation.ts';
+import { spelling, type SpelledPitch } from '../domain/notation.ts';
 import { resolveSharedPreset } from '../sharing.ts';
 import { selectedPitches, clefForPitch } from '../domain/presets.ts';
 import type { GameNotes } from '../arcade-sharing.ts';
@@ -25,6 +27,9 @@ import {
 } from './class-hot-dog-projector.ts';
 import '../../../shared/ui/celebration.css';
 import './class-hot-dog.css';
+
+/** What the footer says. A lesson such as “E♯ sounds like F” stays with the answer it is about. */
+type Line = { text: string; lesson?: Reinforcement };
 
 export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes) {
   home.classList.add('ts-home');
@@ -78,7 +83,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
   // Both last as long as this mounted round. A rematch mounts a new page and asks again.
   const waiting = range && new WaitingPractice(range);
   let practice: Doghouse | undefined,
-    pitch: WrittenPitch | undefined,
+    pitch: SpelledPitch | undefined,
     mode = '',
     token = 0,
     locked = true,
@@ -87,7 +92,12 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
     sent = -1,
     submittedTurn = -1,
     cheer = 0,
-    feedback = '',
+    // What private practice last said. The class never sees it, and its lessons stay apart from the class's.
+    remark: Line | undefined,
+    // What an answer would teach, until the class says whether it was right. Then the lesson to show with “Correct!”.
+    asking: { mode: string; prompt: number; praise?: Reinforcement } | undefined,
+    lesson: Reinforcement | undefined,
+    shown: Reinforcement | undefined,
     reward: (() => void) | undefined,
     claim = '',
     previous = '',
@@ -122,13 +132,15 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
   function submit(answer: NoteAnswer) {
     if (!enabled()) return;
     const r = room.state!.classMode!.relay!;
+    const praise = pitch && !('kind' in answer) ? reinforcement(pitch, answer) : undefined;
+    if (pitch && !('kind' in answer)) answer = asWritten(pitch, answer);
     if (mode === 'practice' && practice) {
       if (practice.answer(answer)) {
         entry.feedback.clear();
-        feedback = 'Correct!';
+        remark = { text: 'Correct!', lesson: praise };
       } else {
-        feedback = 'Try ' + entry.answerLabel(practice.pitch) + ' again';
-        entry.feedback.guide(feedback);
+        remark = { text: 'Try ' + entry.answerLabel(practice.pitch) + ' again' };
+        entry.feedback.guide(remark.text);
       }
       screen = '';
       return;
@@ -147,7 +159,14 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
     )
       sent = r.self.prompt;
     else return;
+    asking = { mode, prompt: r.self!.prompt, praise };
     locked = true;
+  }
+  /** Shows a line, with the lesson that belongs to it. */
+  function tell({ text, lesson }: Line) {
+    if (!lesson) notice.textContent = text;
+    else if (shown !== lesson) notice.replaceChildren(...reinforcementLine(lesson), text.replace('Correct!', ''));
+    shown = lesson;
   }
   action.onclick = (event) => {
     if (room.state!.classMode!.relay!.phase === 'ready') {
@@ -157,7 +176,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       waiting.choose(!waiting.question);
       practice = waiting.question;
       greet = !!practice;
-      feedback = '';
+      remark = undefined;
     }
     screen = '';
   };
@@ -187,7 +206,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
     waiting?.follow(available, !fresh && !reward, performance.now());
     if (!waiting?.question) {
       greet = false;
-      if (practice) feedback = '';
+      remark = undefined;
     }
     practice = waiting?.question;
     const handoff = (dog || active) && !!waiting?.handingOff(performance.now());
@@ -266,6 +285,11 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
         });
     }
     previous = p?.status ?? '';
+    if (asking && p && (asking.mode === 'turn' ? p.status !== 'playing' : p.prompt !== asking.prompt || p.status !== 'recovering')) {
+      lesson = asking.praise;
+      asking = undefined;
+    }
+    if (!p?.feedback?.startsWith('Correct')) lesson = undefined;
     const cheering = cheer > performance.now();
     const view = [
       key,
@@ -366,28 +390,34 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       meter.setAttribute('aria-valuemax', '5');
       meter.setAttribute('aria-valuenow', String(p!.progress));
     }
-    notice.textContent =
-      over && p
-        ? p.points + ' team points · ' + p.returns + ' returns · Watch for the next round'
-        : dog
-          ? (p?.feedback ?? 'No timer')
-          : ready
-            ? 'Fewest missing wins · Points break ties'
-            : cheering
-              ? 'Go team!'
-              : fresh && p?.feedback
-                ? p.feedback
-                : practice
-                  ? feedback || 'Just for you'
-                  : available && !waiting?.choice
-                    ? out
-                      ? 'Keep playing your notes, just for you'
-                      : 'Play your notes while you wait'
-                    : near || soon
-                      ? 'Get ready'
-                      : out
-                        ? 'Cheer with your buddy'
-                        : '';
+    // The class's own result comes with its lesson. A practice answer has its own, even when both say “Correct!”.
+    const verdict = p?.feedback ? { text: p.feedback, lesson } : undefined;
+    const said =
+      over || ready ? undefined : dog ? verdict : cheering ? undefined : (remark ?? (fresh ? verdict : undefined));
+    tell(
+      said ?? {
+        text:
+          over && p
+            ? p.points + ' team points · ' + p.returns + ' returns · Watch for the next round'
+            : dog
+              ? 'No timer'
+              : ready
+                ? 'Fewest missing wins · Points break ties'
+                : cheering
+                  ? 'Go team!'
+                  : practice
+                    ? 'Just for you'
+                    : available && !waiting?.choice
+                      ? out
+                        ? 'Keep playing your notes, just for you'
+                        : 'Play your notes while you wait'
+                      : near || soon
+                        ? 'Get ready'
+                        : out
+                          ? 'Cheer with your buddy'
+                          : '',
+      },
+    );
     standings.replaceChildren(
       ...(over ? [...r.sides].sort(ranking) : r.sides).map((side) => {
         const card = el('div', team === side.id ? 'mine' : '');

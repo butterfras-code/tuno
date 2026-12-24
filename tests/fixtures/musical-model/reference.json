@@ -19,10 +19,11 @@
   },
   "microphoneOffsets": [0, 2, 7, 9, 12, 14, 21],
   "answers": [
-    ["F#4", "F#4", "names", true], ["F#4", "Gb4", "names", false], ["F#4", "F#5", "names", true], ["F#4", "F4", "names", false], ["B#3", "C4", "names", false],
-    ["F#4", "Gb4", "piano", true], ["F#4", "F#5", "piano", true], ["E#4", "F4", "piano", true], ["F#4", "F4", "piano", false],
-    ["F#4", "Gb4", "mic", true], ["B#3", "C4", "mic", true], ["Cb4", "B3", "mic", true], ["F#4", "F#5", "mic", false], ["B#3", "B#4", "mic", false],
-    ["F#4", "Gb4", "fingering", true], ["Cb4", "B3", "fingering", true], ["E#4", "F4", "fingering", true], ["F#4", "F4", "fingering", false],
-    ["F#4", "F4", "fixed-do", true], ["F#4", "Gb4", "fixed-do", false], ["E#4", "F4", "fixed-do", false], ["F#4", "F#5", "fixed-do", true]
+    ["F#4", "F#4", "names", true], ["F#4", "Gb4", "names", false], ["F#4", "F#5", "names", true], ["F#4", "F4", "names", false], ["B#3", "C4", "names", true], ["C4", "B#3", "names", false], ["Fb4", "E4", "names", true], ["Fb4", "F4", "names", false], ["Bb4", "B4", "names", false],
+    ["F##4", "G4", "names", true], ["F##4", "F#4", "names", false], ["G4", "F#4", "names", false], ["Bbb4", "A4", "names", true], ["E##4", "F#4", "names", true], ["E##4", "Gb4", "names", false],
+    ["F#4", "Gb4", "piano", true], ["F#4", "F#5", "piano", true], ["E#4", "F4", "piano", true], ["F##4", "G4", "piano", true], ["F##4", "F#4", "piano", false], ["F#4", "F4", "piano", false],
+    ["F#4", "Gb4", "mic", true], ["B#3", "C4", "mic", true], ["Cb4", "B3", "mic", true], ["F##4", "G4", "mic", true], ["F##4", "G5", "mic", false], ["F#4", "F#5", "mic", false], ["B#3", "B#4", "mic", false],
+    ["F#4", "Gb4", "fingering", true], ["Cb4", "B3", "fingering", true], ["E#4", "F4", "fingering", true], ["F##4", "G4", "fingering", true], ["F#4", "F4", "fingering", false],
+    ["F#4", "F4", "fixed-do", true], ["F#4", "Gb4", "fixed-do", false], ["E#4", "F4", "fixed-do", false], ["F##4", "G4", "fixed-do", false], ["F##4", "F4", "fixed-do", true], ["F#4", "F#5", "fixed-do", true]
   ]
 }

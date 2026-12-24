@@ -1,6 +1,8 @@
 # Configurable counting schemes and inferred notation groups
 
-Status: foundational core, coordinated editor/settings migration and URL/session preferences implemented locally; musical-source ownership migration is implemented locally. Written 2026-10-14 from the owner's design decisions. This document specifies a replacement for the current count-entry and evaluation architecture; it is not a description of shipped behavior or authorization to publish.
+> Current behavior: the editor and settings described here are in use. Decision 14 and the pending-until-New-exercise acceptance item were superseded on 2026-10-28: **Save changes** applies counting choices to the current passage. See [settings](settings.md).
+
+Status when written: foundational core, coordinated editor/settings migration and URL/session preferences implemented locally; musical-source ownership migration is implemented locally. Written 2026-10-14 from the owner's design decisions. This document specifies a replacement for the current count-entry and evaluation architecture; it is not a description of shipped behavior or authorization to publish.
 
 ## Purpose and authority
 

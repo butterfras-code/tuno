@@ -5,7 +5,7 @@ import { welcome as buddyDrawing, fur } from './buddies.ts';
 import drum from '../../assets/character/classic/drum.svg' with {type:'text'};
 import { classicDrawing } from './classic.ts';
 import { getTheme, subscribeTheme } from '../../../shared/theme/state.ts';
-import welcome from '../../assets/character/uno-welcome.svg' with {type:'text'};
+import { drumming } from './uno/story/drumming.js';
 
 // The launcher and Uno234 share a 320 × 204 drawing stage.
 export function dog(source:string,x:number,y:number,width:number,height:number){
@@ -13,8 +13,6 @@ export function dog(source:string,x:number,y:number,width:number,height:number){
 }
 export const repeat=(length:number,fn:(i:number)=>string)=>Array.from({length},(_,i)=>fn(i)).join('');
 export const ink='#342528';
-export const drumming=welcome.replace('id="forelegs"','id="forelegs" display="none"')
- .replace('id="haunches"','id="haunches" display="none"').replace('rotate(-10)','rotate(11)');
 const snare=`<g transform="translate(160 156) rotate(-3)" stroke="${ink}" stroke-width="3">
  <path d="M-61-25V29C-54 53 56 53 61 29V-25Z" fill="#a32b27"/>
  <path d="M-45-12V30Q-11 45 32 34V-8Z" stroke="none" fill="#e84e37"/>
@@ -39,36 +37,35 @@ const beat=(x:number,y:number,angle:number)=>`<g transform="translate(${x} ${y})
 </g>`;
 // The row of toes follows the shaft as the wrist turns.
 const grip=(x:number,y:number,angle:number)=>beat(x,y,angle)+paw(x,y,angle);
-const drawingAt = (left:number, right:number, live=false)=>`${arms}${snare}
+// Arms, sticks and snare for the other Storybook buddies. Uno brings his own.
+const coat = `<defs><linearGradient id="coat" x2=".4" y2="1"><stop stop-color="#3c373c"/><stop offset=".56" stop-color="#262228"/><stop offset="1" stop-color="#211c1c"/></linearGradient></defs>`;
+const drawingAt = (left:number, right:number)=>`${coat}${arms}${snare}
  <g class="stick-up">${grip(91,97,left)}</g>
  <g class="stick-down">${grip(228,106,right)}</g>
  <g class="drum-strike" fill="none" stroke="#fff9c3" stroke-width="4">
- <path d="M157 124L153 117M183 125L189 119M171 119L172 111${live ? "" : "M52 82Q40 63 44 50M42 88Q33 79 33 70"}"/>
+ <path d="M157 124L153 117M183 125L189 119M171 119L172 111"/>
  </g>
  <path fill="#46345e" d="M243 29L271 22V52a8 6-20 1 1-4-4V33L247 38V59a8 6-20 1 1-4-4Z"/>
 `;
-
-// Preserve the launcher's single illustrated beat. On the pad both wrists
-// start raised so the tips can strike opposite sides of the drumhead.
-export const drummer = drawingAt(-120,154);
 
 /** Decorative only. Pad input and count-in remain owned by the performance view. */
 export function createDrummer() {
   const holder = document.createElement('span');
   holder.className = 'rhythm-drummer';
   holder.setAttribute('aria-hidden','true');
-  const drawing = dog(drumming,50,2,220,220) + drawingAt(-92,266,true);
+  // Both wrists start raised so the tips can strike opposite sides of the drumhead.
   holder.innerHTML = '<svg viewBox="0 0 256 218" stroke-linejoin="round" stroke-linecap="round"><g transform="translate(-29 4)">' +
-    drawing.replaceAll('id="','id="drum-').replaceAll('url(#','url(#drum-').replace('aria-labelledby="welcome-title"', 'aria-labelledby="drum-welcome-title"') + '</g></svg>';
+    drawingAt(-92,266).replaceAll('id="','id="drum-').replaceAll('url(#','url(#drum-') + '</g></svg>';
   const classic = classicDrawing(drum);
   classic.root.classList.add('classic-drum');
   classic.root.setAttribute('viewBox','0 25 320 272.5');
   holder.append(classic.root);
   // Keep both wrist nodes in place through a preference change. A strike
   // already in progress continues on the same timeline and the same hand.
-  const story = holder.querySelector('svg > g')!;
-  const original = story.querySelector('svg')!;
-  const arms = original.nextElementSibling!;
+  const friends = holder.querySelector('svg')!;
+  const story = friends.querySelector('g')!;
+  const arms = story.querySelector('defs')!.nextElementSibling!;
+  let uno: ReturnType<typeof drumming> | undefined;
   const seated = ['head','neck','chest','haunches','tail'].map(classic.part);
   let replacement: SVGElement | undefined;
   const paints = new Map<Element,string>();
@@ -93,7 +90,10 @@ export function createDrummer() {
     replacement?.remove();
     for (const [node,color] of paints) node.setAttribute('fill',color);
     paints.clear();
-    original.style.display=id==='Uno'?'':'none';
+    friends.classList.toggle('drum-friends',id==='Uno');
+    if(id==='Uno' && !flat){
+      if(!uno){uno=drumming();holder.append(uno.root)}
+    }else{uno?.dispose();uno=undefined}
     for(const part of seated)part.style.display=id==='Uno'?'':'none';
     if(id==='Uno')return;
     const {root,parts}=buddyDrawing(id,flat);
@@ -118,7 +118,7 @@ export function createDrummer() {
       }
     }else{
       art.setAttribute('transform',id==='Percy'?'translate(102 -5) scale(.28)':id==='Ollie'?'translate(67 -6) scale(.54)':'translate(97 -16) scale(.22)');
-      original.after(art);
+      arms.before(art);
       paint(arms.firstElementChild!,coat);
       paint(arms.lastElementChild!,light);
       for(const shaft of story.querySelectorAll('.shaft')) {
@@ -142,9 +142,20 @@ export function createDrummer() {
   function cancel() {
     holder.getAnimations({subtree:true}).forEach(animation => animation.cancel());
     index = 0;
+    uno?.cancel();
   }
+  // Holding a rhythm in the palette rests both sticks on the header's drum. The others use CSS.
+  const press = (event: Event) => uno?.hold(event.type==='pointerdown' && !!holder.closest('.brand') &&
+    event.target instanceof Element && !!event.target.closest('.plan-token-palette button'));
+  const presses = ['pointerdown','pointerup','pointercancel'];
+  for (const type of presses) document.addEventListener(type,press);
+  onUnmount(holder,() => {
+    for (const type of presses) document.removeEventListener(type,press);
+    uno?.dispose();
+  });
   function strike() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || !holder.isConnected) return;
+    if (uno) return uno.strike();
     if (getTheme()==='classic') {
       const hand = classic.part(index ? 'right-wrist' : 'left-wrist');
       index = 1 - index;

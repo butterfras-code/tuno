@@ -1,5 +1,7 @@
 # Canonical rhythm music model
 
+> Current navigation: **Counts** and **Perform** replace the Write Counts, Tap Rhythms and Both modes named below. See [current rhythm direction](README.md).
+
 Current integration: [one Uno234 activity](unified-activity.md) shares written events and exact derived time across Write Counts, Tap Rhythms and Both. Their answer and performance evaluations remain separate. Tap / Tap + Hold is a performance preference, never a response mode or an alternative musical model.
 
 Implemented 2026-10-10 at the owner's request. This is the shared source contract for Uno234. It replaces the prototype's stored eighth-note starts and fixed 4/4 music model. It does not expand the currently reviewed UI repertoire or settle counting conventions.

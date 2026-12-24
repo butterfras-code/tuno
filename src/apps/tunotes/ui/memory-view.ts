@@ -1,3 +1,5 @@
+import { reinforcement, type Reinforcement } from '../domain/enharmonic.ts';
+import { reinforcementLine } from './answer-feedback.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { encodeInput } from '../domain/input.ts';
@@ -10,7 +12,7 @@ import { actionButton, el } from '../../../shared/ui/components.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { animatedUno } from './notes-uno.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
-import { chromatic, pitchLabel, soundLabel, spelling, type WrittenPitch } from '../domain/notation.ts';
+import { chromatic, pitchLabel, soundLabel, spelling, type SpelledPitch } from '../domain/notation.ts';
 import { selectedPitches, playablePreset, clefForPitch, instruments } from '../domain/presets.ts';
 import { acceptsFingering, isPartialFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { arcadeKeys } from './arcade-keys.ts';
@@ -76,18 +78,26 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   function scoreAnswer(answer: NoteAnswer, onset?: number) {
     if (classPaused || exit.dialog.open || game?.phase !== 'response') return;
     const pitch = game.pitch, previousIndex = game.index;
+    const praise = 'kind' in answer ? undefined : reinforcement(pitch, answer);
     game.answer(answer, performance.now(), onset);
     const accepted = game.index > previousIndex;
     if (game.phase === 'response') dog.nod();
     if (game.phase === 'response' && game.input === 'direct') {
       // Keep one input window for the whole burst, including presses already in the browser queue.
-      feedback.textContent = 'Correct!  ' + game.index + ' / ' + game.sequence.length;
+      showProgress(praise);
       renderResponseStaff();
       updateClock(performance.now());
     } else {
       render();
     }
+    if (accepted && praise && game.index === game.sequence.length) showProgress(praise);
     if (accepted && !useMic) playTone(pitch, 200);
+  }
+  function showProgress(praise?: Reinforcement) {
+    const { phase, index, sequence, score } = game!, total = sequence.length;
+    const count = phase === 'complete' ? '✓  ' + score + ' / ' + total : phase === 'response' ? index + ' / ' + total : '';
+    if (praise) feedback.replaceChildren(...reinforcementLine(praise), '  ' + count);
+    else feedback.textContent = (phase === 'response' && index ? 'Correct!  ' : '') + count;
   }
   const entry = noteEntry((answer, captured) => {
     if (captured.session !== generation || captured.prompt !== prompt) return;
@@ -95,6 +105,8 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     scoreAnswer(answer, useMic ? entry.micAttackStart : undefined);
   }, { shared: !!assigned, fingering: true, submitOnPress: true,
     currentPitch: () => game?.phase === 'response' ? game.pitch : undefined,
+    // The whole reply, so the board never shows which of the hidden notes is the uncommon one.
+    question: () => game?.phase === 'response' ? game.sequence : [],
     showMicPitch: () => !game || game.phase === 'response',
     micPolicy: {
       openingLeadMs: 500,
@@ -202,7 +214,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     if (high > previous) try { localStorage.setItem(scoreKey, String(high)); } catch { /* Keep the session best. */ }
     return high;
   }
-  function playTone(pitch: WrittenPitch, duration: number) {
+  function playTone(pitch: SpelledPitch, duration: number) {
     if (!audio) return;
     stopTone();
     const tone = createReferenceTone(audio, noteFrequency(writtenToConcert(chromatic(pitch), offset)), 'sweet');
@@ -249,7 +261,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     }
     heading.textContent = {setup: '', watch: 'Watch', gap: 'Watch', prepare: 'Get ready', response: 'Your turn', complete: 'Round complete!'}[phase];
     length.textContent = 'Sequence · ' + sequence.length;
-    feedback.textContent = responding ? (index ? 'Correct!  ' : '') + index + ' / ' + sequence.length : phase === 'complete' ? '✓  ' + game.score + ' / ' + sequence.length : '';
+    showProgress();
     dog.pose(phase === 'complete' ? 'wag' : responding ? 'beg' : 'happy');
     if (responding || phase === 'complete') renderResponseStaff();
     if (phase === 'complete') record();

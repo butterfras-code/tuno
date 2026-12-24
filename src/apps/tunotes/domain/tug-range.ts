@@ -7,6 +7,8 @@ import {
   parsePitch,
   pitchLabel,
   spelling,
+  storable,
+  type SpelledPitch,
   type WrittenPitch,
   type KeySignature,
 } from './notation.ts';
@@ -44,8 +46,8 @@ export interface Span {
   rule: Collection;
 }
 export function bounds(p: Preset): Span {
-  const first = p.collection ? parsePitch(p.range[0]) : p.pool[0]!;
-  const last = p.collection ? parsePitch(p.range[1]) : p.pool.at(-1)!;
+  const first = p.collection ? parsePitch(p.range[0]) : storable(p.pool[0]!);
+  const last = p.collection ? parsePitch(p.range[1]) : storable(p.pool.at(-1)!);
   return {
     first,
     size: diatonic(last) - diatonic(first) + 1,
@@ -142,7 +144,7 @@ export function startingPreset(id: string) {
   }
   return catalog;
 }
-export function availableMethods(p: Preset, expansion: readonly (readonly WrittenPitch[])[] = []) {
+export function availableMethods(p: Preset, expansion: readonly (readonly SpelledPitch[])[] = []) {
   const methods = new Map<string, string>();
   if (movableReady(p, expansion)) methods.set('movable-do', 'Movable do');
   methods.set('names', 'Note names');

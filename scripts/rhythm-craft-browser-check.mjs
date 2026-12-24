@@ -1046,6 +1046,14 @@ try {
         const hats = [...(svg?.querySelectorAll('.rcb-hat-mount') ?? [])];
         const tool = svg?.querySelector('.rcb-tool');
         if (!svg || !head || !eyes.length || !hats.length || !tool) return null;
+        // Storybook Uno tilts his head, so his brim is level with one eye. Test the paint, not the boxes.
+        const live = svg.closest('[data-live]');
+        const brim = [...svg.querySelectorAll('.rcb-hardhat path')];
+        const covered = live && [...svg.querySelectorAll('[id*="-gaze-"] > circle:first-child')].some(iris =>
+          [[0, 0], [0, -16], [-16, 0], [16, 0]].some(([x, y]) => {
+            const point = new DOMPoint(x, y).matrixTransform(iris.getScreenCTM());
+            return brim.some(path => path.isPointInFill(point.matrixTransform(path.getScreenCTM().inverse())));
+          }));
         const union = (els) => {
           const rs = els.map(e => e.getBoundingClientRect());
           const left = Math.min(...rs.map(r => r.left));
@@ -1064,6 +1072,7 @@ try {
           head: { left: hr.left, top: hr.top, right: hr.right, bottom: hr.bottom, width: hr.width, height: hr.height },
           eyeSpread: eyes.length === 2 ? Math.abs(eyes[0].getBoundingClientRect().x - eyes[1].getBoundingClientRect().x) : null,
           eyes: er,
+          live: Boolean(live), covered,
           hat: hatr,
           tool: { left: tr.left, top: tr.top, right: tr.right, bottom: tr.bottom, width: tr.width, height: tr.height },
         };
@@ -1095,7 +1104,7 @@ try {
       const hatCy = (geom.hat.top + geom.hat.bottom) / 2;
       const eyesCy = (geom.eyes.top + geom.eyes.bottom) / 2;
       assert.ok(
-        hatCy < geom.eyes.top + 4 && geom.hat.bottom < eyesCy,
+        hatCy < geom.eyes.top + 4 && (geom.live ? !geom.covered : geom.hat.bottom < eyesCy),
         `${theme}/${buddy}: hard hat must sit above eyes, never obscuring them`,
       );
       // 3. Tool must be inside SVG frame and positioned in the mouth/muzzle band below eyes
