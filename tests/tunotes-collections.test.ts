@@ -47,6 +47,15 @@ test('note choices follow the music', () => {
   assert.equal(labels(withRule({ linked: false }, { range: ['Bb3', 'Bb4'] }).pool), 'B♭3 C4 D4 E4 F4 G4 A4 B♭4');
   assert.equal(labels(withRule({}, { range: ['Eb4', 'Eb5'], key: keySignature('Eb') }).pool), 'E♭4 F4 G4 A♭4 B♭4 C5 D5 E♭5');
 });
+test('added notes on a black-key start follow sound only when the start is the tonic', () => {
+  const flat = { range: ['Db4', 'Db5'] as const };
+  assert.equal(labels(withRule({ include: ['C♯'] }, { ...flat, key: keySignature('Db') }).pool), 'C♯4 D♭4 E♭4 F4 G♭4 A♭4 B♭4 C5 C♯5 D♭5');
+  assert.equal(labels(withRule({ include: ['C♯'], linked: false }, flat).pool), 'D♭4 E4 F4 G4 A4 B4 C5 C♯5 D♭5');
+});
+test('notes are ordered by sound, then by staff position', () => {
+  const rule = collectionRule({ version: 1, linked: true, include: ['E♯', 'F♭'], exclude: ['C', 'D', 'G', 'A', 'B'] });
+  assert.equal(labels(collectionPool(base, base.key!, rule)), 'E4 F♭4 E♯4 F4');
+});
 test('a removed spelling wins over every way of adding it', () => {
   const rule = collectionRule({ version: 1, linked: true, bulk: [1], include: [], exclude: ['F♯', 'E♯', 'B♯', 'C'] });
   assert.equal(labels(collectionPool(base, base.key!, rule)), 'C♯4 D4 D♯4 E4 F4 G4 G♯4 A4 A♯4 B4 C♯5');
