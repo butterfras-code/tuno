@@ -137,9 +137,11 @@ Preserve the teaching intent when changing the implementation. Use the IDs in re
 
 **Do** — Show the family on every button it belongs to, in the button’s usual place and size. Treat a pair as one answer. Keep the written name in the question, feedback and history. Accept a piano key, fingering or sung pitch by its sound, because those inputs cannot express a spelling.
 
-**Avoid** — Showing only the correct button’s second name. Leaving extra names on the ordinary board. Stopping play to explain. Accepting F for F♯, or G♭ for F♯. Counting a spelling error from an input that cannot spell.
+**Avoid** — Showing only the correct button’s second name. Leaving extra names on the ordinary board. Stopping play to explain. Accepting F for F♯, or G♭ for F♯. Counting a spelling error from an input that cannot spell. Showing in a class that an answer was right before the class or the teacher does.
 
-**Solfège is separate.** The same sound does not make the same syllable or scale function. Solfège answers did not change.
+**Limits the owner chose** — E♯, B♯, C♭ and F♭ have no buttons of their own. E𝄪 accepts F♯, but not G♭: “Same sound!”
+
+**Solfège is separate.** The same sound does not make the same syllable or scale function. Solfège answers did not change. In fixed Do, F𝄪 is Fa, not Sol.
 
 This decision draws on [P01](#p01--preserve-productive-struggle), [P03](#p03--foster-discovery), [P04](#p04--make-failure-recoverable), [P10](#p10--design-for-musical-transfer), [P11](#p11--build-bridges-between-skills) and [P12](#p12--diagnose-with-humility). The owner approved it in December 2026.
 

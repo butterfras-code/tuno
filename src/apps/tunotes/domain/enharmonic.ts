@@ -39,6 +39,13 @@ export function asWritten(written: Spelling, answer: Spelling): Spelling {
   return acceptsSpelling(written, answer) ? { letter: written.letter, accidental: written.accidental } : answer;
 }
 
+/** The button an answer belongs to, as the board shows it during this question: “F / E♯”. Right and wrong answers
+ * get the same label, so a receipt never tells which it was. */
+export function boardName(question: readonly Spelling[], answer: Spelling) {
+  const host = spelling(familiarName(answer) ?? answer);
+  return [host, ...(contextualNames(question).get(host) ?? []).map(spelling)].join(' / ');
+}
+
 export interface Reinforcement { readonly text: string; readonly spoken: string }
 /** “F𝄪 sounds like G.” after a student answers an uncommon name with its everyday one. */
 export function reinforcement(written: Spelling, answer: Spelling | undefined): Reinforcement | undefined {

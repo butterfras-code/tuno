@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { labels, practiceNotes, range, seeded, selection } from './musical-model-support.ts';
-import { asWritten, commonName, contextualNames, familiarName, reinforcement } from '../src/apps/tunotes/domain/enharmonic.ts';
+import { asWritten, boardName, commonName, contextualNames, familiarName, reinforcement } from '../src/apps/tunotes/domain/enharmonic.ts';
 import { acceptsNote, type NoteAnswer } from '../src/apps/tunotes/domain/fingering.ts';
 import { missingAccidentalHint, typedAccidental } from '../src/apps/tunotes/domain/keyboard-guidance.ts';
 import { chromatic, letters, spelling, storable, type Spelling } from '../src/apps/tunotes/domain/notation.ts';
@@ -57,6 +57,12 @@ test('the owner’s examples', () => {
   assert.deepEqual(asWritten(s('E#'), s('F')), s('E#'));
   assert.deepEqual(asWritten(s('E#'), s('E')), s('E'));
   assert.deepEqual(asWritten(s('F#'), s('Gb')), s('Gb'));
+});
+test('a receipt names the button, the same way for a right and a wrong answer', () => {
+  for (const [asked, given, name] of [['E#', 'F', 'F / E♯'], ['E#', 'E#', 'F / E♯'], ['Cb', 'F', 'F / E♯'], ['Cb', 'E#', 'F / E♯'], ['E#', 'D', 'D'], ['F#', 'F#', 'F♯'], ['F#', 'F', 'F'], ['F##', 'G', 'G / F𝄪'], ['F##', 'F#', 'F♯ / E𝄪']] as const)
+    assert.equal(boardName([s(asked)], s(given)), name, `${asked}, ${given}`);
+  // What travels to a class is the written name. The receipt must not differ from any other question of the family.
+  assert.equal(boardName([s('E#')], asWritten(s('E#'), s('F'))), boardName([s('Cb')], asWritten(s('Cb'), s('F'))));
 });
 test('the board shows a whole family, so it never points at the answer', () => {
   const shown = (question: string) => Object.fromEntries([...contextualNames(question.split(' ').map(s))].map(([host, names]) => [host, names.map(spelling).join(' ')]));

@@ -33,11 +33,12 @@ try {
     const page = await (await browser.newContext({ viewport, hasTouch, reducedMotion: 'reduce' })).newPage();
     page.setDefaultTimeout(8000); page.on('pageerror', error => errors.push(error.message));
     await page.goto(new URL('/notes/?theme=sunny', host.url).href);
+    // The app mounts after it has read saved work, which can be after the page has loaded. Its screen gives the fixture
+    // its styles. Taking its place too early leaves two screens and two announcements.
+    await page.locator('#home .practice-stage').first().waitFor({ state: 'attached' });
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
-    // The app's own practice screen, so its styles apply.
     await page.evaluate(() => {
-      const home = document.querySelector('#home') ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'home' }));
-      home.replaceChildren(); home.style.cssText = 'display:block;height:auto;min-height:0;overflow:visible';
+      const home = document.querySelector('#home'); home.replaceChildren(); home.style.cssText = 'display:block;height:auto;min-height:0;overflow:visible';
       const stage = document.createElement('div'); stage.className = `play-stage practice-stage${innerWidth <= 760 ? ' play-stage--compact' : ''}`; stage.style.cssText = 'display:block';
       home.append(stage); window.stage = stage;
       window.begin = exercise => { window.round?.dispose(); window.round = context.mount(stage, exercise); };
@@ -58,7 +59,9 @@ try {
   const shot = async (page, name) => { if (folder) { await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: join(folder, `${engine}-${name}.png`) }); } };
 
   // ── The board at every size ──
-  await Promise.all(sizes.map(async size => {
+  // One page at a time. With several pages in one busy browser, Firefox sometimes delivers no event for a press, even on a page
+  // without any script of ours. The check would then read the previous answer's outcome and praise.
+  for (const size of sizes) {
     const page = await open(size), press = button => size.hasTouch ? button.tap() : button.click();
     await page.evaluate(() => begin({ notes: 'F#4 E#4 F#4 F##4 G#4 Bbb4 G#4 Cb5 A4', key: 'E', ordered: true, pace: 'instant' }));
     await page.evaluate(() => document.fonts.ready);
@@ -66,7 +69,13 @@ try {
     assert.deepEqual([...new Set(ordinary.map(b => b.name))].sort(), everyday, size.id);
     assert.ok(ordinary.every(b => !b.also)); await shot(page, `${size.id}-1-ordinary`);
     const plainUsable = ordinary.filter(b => b.usable).map(b => b.name);
-    const answer = async name => press(page.locator('.answer:visible').and(page.getByRole('button', { name, exact: true })).first());
+    const answered = () => page.evaluate(() => round.log.length);
+    /** Presses a button. Exactly one new answer must be on record, so an earlier outcome can never stand in for this one. */
+    const answer = async name => {
+      const before = await answered();
+      await press(page.locator('.answer:visible').and(page.getByRole('button', { name, exact: true })).first());
+      assert.equal(await answered(), before + 1, `${size.id}: pressing ${name} records one answer`);
+    };
     const steps = [['F♯4', 'F sharp'], ['E♯4', 'F or E sharp', 'single', 'Correct! E sharp sounds like F.'], ['F♯4', 'F sharp'], ['F𝄪4', 'G or F double sharp', 'sharps', 'Correct! F double sharp sounds like G.'],
       ['G♯4', 'G sharp'], ['B𝄫4', 'A or B double flat', 'flats', 'Correct! B double flat sounds like A.'], ['G♯4', 'G sharp'], ['C♭5', 'B or C flat', 'single', 'Correct! C flat sounds like B.'], ['A4', 'A']];
     for (const [i, [note, button, family, praise]] of steps.entries()) {
@@ -97,7 +106,7 @@ try {
     await answer('A or G double sharp');
     assert.equal((await last(page)).correct, false); assert.equal(await said(page), 'That was F𝄪.'); await shot(page, `${size.id}-4-wrong`);
     await page.context().close();
-  }));
+  }
 
   // ── Keyboard and focus ──
   const page = await open(sizes[1]), keys = page.keyboard;
@@ -155,28 +164,29 @@ try {
   // ── Uno Says: the board shows a family for the whole reply, never for one hidden note ──
   const range = resolveSharedPreset({ id: 'custom-shared', name: 'x', clef: 'treble', range: ['E#4', 'F#4'], content: 'lines-and-spaces', key: keySignature('F#'), accidentals: 'key-only', exactRange: true });
   const says = await (await browser.newContext({ viewport: sizes[1].viewport, reducedMotion: 'reduce' })).newPage(); says.on('pageerror', error => errors.push(error.message));
+  // The game draws F♯ first and then E♯, so one reply holds both.
+  await says.addInitScript(() => { const random = Math.random; window.draw = undefined; Math.random = () => window.draw ?? random(); });
   await says.goto(await activityUrl(host.url, memoryAdapter, { range: gameNotes(range, 'names'), showKeySignature: true, micOffset: '0' }));
+  await says.evaluate(() => { window.draw = 0.9; });
   await says.getByRole('button', { name: 'Start game', exact: true }).click();
-  let reinforced = false;
-  for (let length = 1; length <= 6 && !reinforced; length++) {
-    await says.locator('.memory-view[data-phase="watch"]').waitFor(); const seen = [];
+  for (const reply of [['F♯'], ['F♯', 'E♯']]) {
     // Read each note as it is shown, as a student would.
     await says.waitForFunction(length => {
       const root = document.querySelector('.memory-view'), staff = root.querySelector('.staff'); window.heard ??= [];
       if (root.dataset.phase === 'watch' && staff && window.heardStaff !== staff) { window.heardStaff = staff; window.heard.push(staff.getAttribute('aria-label')); }
       return root.dataset.phase === 'response' && window.heard.length >= length;
-    }, length, { polling: 30, timeout: 30000 });
-    seen.push(...await says.evaluate(() => window.heard.splice(0)));
-    const uncommon = seen.map(label => /first line/.test(label)), any = uncommon.some(Boolean);
-    assert.equal(await says.locator('.answer-paired:visible').count() > 0, any, seen.join(' | '));
-    for (const [i, isE] of uncommon.entries()) {
-      await says.locator('.answers:visible').getByRole('button', { name: isE ? 'F or E sharp' : 'F sharp', exact: true }).first().click();
-      if (isE) { assert.match(await says.locator('.memory-feedback').textContent(), /^Correct! E♯ sounds like F\.Correct! E sharp sounds like F\./); reinforced = true; }
-      if (i < uncommon.length - 1) assert.equal(await says.locator('.answer-paired:visible').count() > 0, any, 'the same board for the whole reply');
+    }, reply.length, { polling: 30, timeout: 30000 });
+    // E♯4 is on the first line and F♯4 in the first space.
+    assert.deepEqual((await says.evaluate(() => window.heard.splice(0))).map(label => /first line/.test(label) ? 'E♯' : 'F♯'), reply);
+    const paired = async () => await says.locator('.answer-paired:visible').count() > 0, any = reply.includes('E♯');
+    await says.evaluate(() => { window.draw = 0.1; });
+    for (const [i, note] of reply.entries()) {
+      assert.equal(await paired(), any, `the same board for the whole reply: ${reply.join(' ')}, note ${i + 1}`);
+      await says.locator('.answers:visible').getByRole('button', { name: note === 'E♯' ? 'F or E sharp' : 'F sharp', exact: true }).first().click();
     }
-    if (reinforced) await shot(says, 'uno-says');
   }
-  assert.ok(reinforced, 'E♯ was asked');
+  await says.locator('.memory-feedback').filter({ hasText: /^Correct! E♯ sounds like F\.Correct! E sharp sounds like F\./ }).waitFor();
+  await shot(says, 'uno-says');
   assert.deepEqual(errors, []);
   console.log(`${engine}: contextual names appear by family in place at ${sizes.length} sizes; taps, keys, Shift, focus, speech, piano, solfège and Uno Says follow the rule`);
 } catch (error) { await captureFailure(browser, error); throw error; }

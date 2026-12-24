@@ -42,7 +42,8 @@ async function checkBoard(page, answers, where) {
   }
 }
 try {
-  await Promise.all(primaryViewports.map(async ({ id, viewport, hasTouch }) => {
+  // One page at a time: with several in one busy browser, Firefox sometimes delivers no event for a press.
+  for (const { id, viewport, hasTouch } of primaryViewports) {
     const context = await browser.newContext({ viewport, hasTouch, reducedMotion: 'reduce' }), page = await context.newPage();
     const press = target => hasTouch ? target.tap() : target.click();
     page.on('pageerror', error => errors.push(error.message));
@@ -137,7 +138,8 @@ try {
     await page.goto(await activityUrl(host.url, yardAdapter, { expansionModel: 'yard-v1', input: 'names', timerMode: 'endless', muted: true, range: captureYardRange(link('Cb'), 'names', false, true) }));
     await page.getByRole('button', { name: 'Start game', exact: true }).click();
     const front = page.locator('.staff-queue [data-index="0"]'), yard = new Set(); await front.waitFor();
-    for (let i = 0; i < 30 && !(yard.has('C♭') && yard.has('F♭')); i++) {
+    // The queue is random, and 30 notes sometimes hold no F♭.
+    for (let i = 0; i < 150 && !(yard.has('C♭') && yard.has('F♭')); i++) {
       const pitch = await front.getAttribute('data-pitch'), first = shared[pitch.slice(0, -1)] && !yard.has(pitch.slice(0, -1)); yard.add(pitch.slice(0, -1));
       await page.locator('.answers:visible').getByRole('button', { name: named(pitch.slice(0, -1)) }).first().click();
       if (first) { await page.getByText(/^Correct! [CF]♭ sounds like [BE]\.$/).first().waitFor(); await shot('7-yard-reinforced'); }
@@ -145,7 +147,7 @@ try {
     }
     assert.ok(yard.has('C♭') && yard.has('F♭')); await shot('7-yard');
     await context.close();
-  }));
+  }
   assert.deepEqual(errors, []);
   console.log(`${engine}: E♯, B♯, C♭ and F♭ can be chosen, previewed, asked, answered and corrected at ${primaryViewports.length} sizes; ordinary keys keep their board`);
 } catch (error) {

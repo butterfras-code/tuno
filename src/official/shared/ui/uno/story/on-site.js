@@ -1,0 +1,64 @@
+// The live foreman. Rhythm Craft names the mood; he turns to it from wherever he is.
+import { actor, blinks, ticker } from './actor.js';
+import { attitude, foreman, lively } from './foreman.js';
+import { smooth } from './figure.js';
+
+const TURN = 260;
+const BOUNCE = 1676; // two full sways
+const mix = (a, b, t) => (Array.isArray(b) ? b.map((v, i) => a[i] + (v - a[i]) * t) : a + (b - a) * t);
+const between = (a, b, t) => Object.fromEntries(Object.keys(b).map((key) => [key, mix(a[key], b[key], t)]));
+
+export function onSite(tool, helmet) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let from = attitude('idle'),
+    to = from,
+    mood = 'idle',
+    began = -Infinity;
+  const pose = (time) => {
+    const now = between(from, to, smooth(Math.min(1, time / TURN)));
+    // A celebration ends with his eyes open again.
+    if (mood !== 'celebrate') return now;
+    return between(now, attitude('happy'), smooth(Math.max(0, Math.min(1, (time - BOUNCE) / TURN))));
+  };
+  const art = actor(foreman({ tool, helmet }));
+  for (const name of ['head', 'eyes']) art.part(name)?.classList.add('rcb-' + name);
+  for (const name of ['hat', 'tool']) art.part(name).classList.add('rcb-' + name + '-mount');
+  function draw(now) {
+    const time = reduced.matches ? Infinity : now - began;
+    const bouncing = lively(mood) && time < BOUNCE;
+    art.draw(
+      foreman({
+        tool,
+        helmet,
+        pose: pose(time),
+        bounce: bouncing ? lively(mood) : 0,
+        time: bouncing ? time : 0,
+        blink: reduced.matches ? 0 : lids.value(now),
+      }),
+    );
+    return time < TURN || bouncing || (mood === 'celebrate' && time < BOUNCE + TURN) || lids.moving(now);
+  }
+  const clock = ticker(art.root, draw);
+  const lids = blinks(() => {
+    if (!reduced.matches) clock.request();
+  });
+  const redraw = () => draw(performance.now());
+  reduced.addEventListener('change', redraw);
+  return {
+    root: art.root,
+    mood(next) {
+      if (next === mood) return;
+      from = pose(performance.now() - began);
+      to = attitude(next);
+      mood = next;
+      began = performance.now();
+      if (reduced.matches) redraw();
+      else clock.request();
+    },
+    dispose() {
+      reduced.removeEventListener('change', redraw);
+      lids.dispose();
+      clock.dispose();
+    },
+  };
+}

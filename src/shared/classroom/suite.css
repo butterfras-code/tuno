@@ -413,6 +413,8 @@ body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - 3rem); }
   padding: .3em .6em; background: var(--color-teal); color: var(--color-surface);
   font: 700 clamp(1.1rem, 2.8vw, 2rem)/1.2 var(--font-heading);
 }
+/* Why another name was right, in the space the badge already takes on a phone. */
+.class-answer small { display: block; max-width: 12em; font-size: .9375rem; }
 .class-notes-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem,100%), 1fr)); gap: .4rem;
 }

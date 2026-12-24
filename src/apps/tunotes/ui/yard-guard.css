@@ -258,6 +258,12 @@ body:has(#home.yard-guard-playing) .theme-garland {
   filter: saturate(0.7);
 }
 
+/* Storybook Uno draws every state himself, including the one where he is dizzy. */
+.yard-pack-dog[data-pose] > svg[data-uno]:first-child { display: block; }
+/* He trots home on his own feet. Only his bone meter fades. */
+.is-walking-home .yard-patience-bone,
+.is-walking-home .yard-stun-stars { opacity: 0; transition: opacity 300ms; }
+
 .yard-dog-slot.is-retreating {
   transform: translateX(260%) scale(0.82);
   opacity: 0;

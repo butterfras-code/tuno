@@ -156,9 +156,13 @@ try {
     await play.locator('.queue-note--active').waitFor();
     await page.evaluate(() => scrollTo(0, 0));
 
-    const unoRest = play.locator('.yard-pack-dog[data-member="Uno"] .yard-pack-rest');
-    assert.equal(await unoRest.count(), 1);
-    assert.equal(await unoRest.locator('.uno-window-sky').count(), 0, 'bonked Uno rests outdoors');
+    // Storybook Uno is one live drawing here. He shakes a bonk off on his feet instead of becoming a picture.
+    const guard = play.locator('.yard-pack-dog[data-member="Uno"]');
+    if (community) assert.equal(await guard.locator('.yard-pack-rest').count(), 1);
+    else {
+      assert.equal(await guard.locator(':scope > svg[data-uno=storybook]').count(), 1);
+      assert.equal(await guard.locator('.yard-pack-rest').count(), 0);
+    }
 
     const queueCount = await play.locator('.queue-note').count();
     assert.ok(queueCount >= 4, `${profile.id} queue should show >=4 notes (saw ${queueCount})`);

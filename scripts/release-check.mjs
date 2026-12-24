@@ -82,9 +82,9 @@ if (community) {
   for (const file of [
     'src/official/site/yard.ts', 'src/official/shared/ui/expectant-uno.ts',
     'src/official/ui/beat-dog.ts', 'src/official/shared/ui/drummer.ts',
-    'src/official/shared/ui/uno/head.js', 'src/official/shared/ui/uno/planes.js', 'src/official/shared/ui/uno/ear.js',
-    'src/official/shared/ui/uno/practice.js', 'src/official/shared/ui/uno/classic.js',
-    'src/official/shared/ui/uno/neck.js', 'src/official/shared/ui/uno/sternum.js',
+    'src/official/shared/ui/uno/classic.js', 'src/official/shared/ui/uno/neck.js', 'src/official/shared/ui/uno/sternum.js',
+    ...['figure', 'actor', 'acting', 'minute', 'metronome', 'watch', 'drumming', 'on-site', 'stills'].map(
+      name => `src/official/shared/ui/uno/story/${name}.js`),
     'src/official/shared/ui/uno.css', 'src/official/ui/companion.css', 'src/official/shared/ui/drummer.css',
   ]) {
     assert.ok(inputs.includes(file), `Missing official artwork: ${file}`);
