@@ -29,6 +29,16 @@ async function tapAlong(page, input, pad) {
    window.recordTap ??= event => window.tapTimes.push(window.audioClock.currentTime - (performance.now() - event.timeStamp) / 1000);
    node.addEventListener(type, window.recordTap);
   }, input === 'keyboard' ? 'keydown' : 'pointerdown');
+  // Touch / mouse also covers a stalled audio clock: the clicks fall 300 ms behind real
+  // time after the sixth measured beat, and taps that stay with the clicks must still count.
+  if (input === 'pointer') await page.evaluate(() => {
+   const clock = window.audioClock, slipAt = window.calibrationStarts[9] + 0.4;
+   const native = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'currentTime').get;
+   Object.defineProperty(clock, 'currentTime', { configurable: true, get() {
+    const time = native.call(this);
+    return time < slipAt ? time : Math.max(slipAt, time - 0.3);
+   } });
+  });
 
   // Use the scheduled audio beats so pointer capture and keyboard focus go through the browser.
   // Four warm-up clicks precede the twelve measured taps.

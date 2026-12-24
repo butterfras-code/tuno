@@ -6,6 +6,7 @@ import { exercises } from '../src/apps/rhythm-walk/fixtures.ts';
 import { evaluateAttempt } from '../src/apps/rhythm-walk/evaluation.ts';
 import { estimateOffset, estimateTapOffset, readOffset } from '../src/apps/rhythm-walk/offset.ts';
 import type { TimingOffset } from '../src/apps/rhythm-walk/offset.ts';
+import { followAudioClock, inputAudioTime } from '../src/apps/rhythm-walk/timing.ts';
 const profile: TimingOffset = { version: 1, seconds: .25, input: 'keyboard', method: 'estimated', samples: 8, spread: .02 };
 function performance(downs: number[], timing?: TimingOffset, source = 'keyboard') {
   const c = new Capture(exercises[0]!, 80, true, undefined, timing);
@@ -76,6 +77,23 @@ test('manual taps ignore warmup, reject duplicates/misses/noise, and support sig
   const duplicates = Array.from({ length: 16 }, (_, i) => [i * .75, i * .75 + .1]).flat();
   assert.equal(estimateTapOffset(duplicates, 'keyboard').ok, false);
   assert.equal(estimateTapOffset(Array.from({ length: 16 }, (_, i) => i * .75 + (i % 2 ? .2 : -.2)), 'keyboard').ok, false);
+});
+test('steady taps survive an audio stall, and clock read jitter leaves the pairing alone', () => {
+  // Audio falls 300 ms behind performance time after beat 9; the student stays with the clicks.
+  const click = (beat: number) => beat * .75, wall = (audio: number) => 1000 + (audio + (audio > 7 ? .3 : 0)) * 1000;
+  const start = { performanceMs: wall(0), audioSeconds: 0 };
+  let anchor = start;
+  const fixed: number[] = [], followed: number[] = [];
+  for (let beat = 4; beat < 16; beat++) {
+    const audioSeconds = click(beat) + .13, performanceMs = wall(audioSeconds);
+    fixed.push(inputAudioTime(performanceMs, start));
+    anchor = followAudioClock(anchor, { performanceMs, audioSeconds });
+    followed.push(inputAudioTime(performanceMs, anchor));
+  }
+  assert.equal(estimateTapOffset(fixed, 'pointer').ok, false, 'one pairing for the whole run refuses good taps');
+  const result = estimateTapOffset(followed, 'pointer');
+  assert.equal(result.ok, true); if (result.ok) { assert.ok(Math.abs(result.offset.seconds - .13) < 1e-9); assert.equal(result.offset.samples, 12); }
+  assert.equal(followAudioClock(start, { performanceMs: 2000, audioSeconds: .98 }), start);
 });
 test('session profiles are validated and captured by value', () => {
   assert.deepEqual(readOffset(JSON.stringify(profile)), profile);

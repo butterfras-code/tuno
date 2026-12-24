@@ -45,3 +45,8 @@ export type Plan = ReturnType<typeof planPassage>;
 export function inputAudioTime(timestampMs: number, anchor: { performanceMs: number; audioSeconds: number }): number {
   return anchor.audioSeconds + (timestampMs - anchor.performanceMs) / 1000;
 }
+/** A busy device can stall audio while performance time runs on, so the clicks fall behind the
+ * original pairing. Pair the clocks again only for a real slip; smaller gaps are read jitter. */
+export function followAudioClock<T extends { performanceMs: number; audioSeconds: number }>(anchor: T, now: T): T {
+  return Math.abs(inputAudioTime(now.performanceMs, anchor) - now.audioSeconds) > 0.04 ? now : anchor;
+}
