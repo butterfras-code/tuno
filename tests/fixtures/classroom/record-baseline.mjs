@@ -1,13 +1,15 @@
-// Records what a released version of tUno accepts in a class: one set of example settings and every field and choice.
+// Records what a released version of tUno accepts in a class: example settings, every field and choice, and every message field.
 // Usage: node tests/fixtures/classroom/record-baseline.mjs <folder with that release checked out> <its commit> > baseline-<commit>.json
 // The baseline is frozen. Record a new one only to retire old format names. See docs/architecture/class-formats.md.
 import path from 'node:path';
+import { ordinaryClass } from '../../class-room.ts';
 import { vocabulary } from '../../class-vocabulary.ts';
 const [root, commit] = process.argv.slice(2);
 const load = file => import(path.resolve(root, file));
 let state = 7;
 Math.random = () => (state = state * 16807 % 2147483647) / 2147483647;
 const { validateProjectorDemo } = await load('src/shared/classroom/projector-demo.ts');
+const { Room } = await load('classroom/worker.js');
 const { classActivities } = await load('src/shared/classroom/activities.ts');
 const { presets, normalizePreset, defaultPreset } = await load('src/apps/tunotes/domain/presets.ts');
 const { keySignature } = await load('src/apps/tunotes/domain/notation.ts');
@@ -58,4 +60,4 @@ for (const id of Object.keys(classActivities)) {
 }
 const line = value => JSON.stringify(value);
 console.log(`{"commit":${line(commit)},"activities":{\n` + Object.entries(activities).map(([id, { examples, accepts }]) =>
-  `${line(id)}:{"examples":[\n${examples.map(line).join(',\n')}\n],"accepts":{\n${Object.entries(accepts).map(([path, names]) => line(path) + ':' + line(names)).join(',\n')}\n}}`).join(',\n') + '\n}}');
+  `${line(id)}:{"examples":[\n${examples.map(line).join(',\n')}\n],"accepts":{\n${Object.entries(accepts).map(([path, names]) => line(path) + ':' + line(names)).join(',\n')}\n}}`).join(',\n') + `\n},"messages":{\n${Object.entries(await ordinaryClass(Room, activities)).map(([role, names]) => line(role) + ':' + line(names)).join(',\n')}\n}}`);
