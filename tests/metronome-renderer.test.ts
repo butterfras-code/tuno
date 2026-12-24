@@ -63,7 +63,26 @@ test('a brief render gap plays one late pulse and keeps subsequent subdivisions 
 
 test('a pulse more than one render quantum late still interrupts playback', () => {
   const engine = new MetronomeRenderer(48000, 0, samples, defaults);
-  assert.throws(() => engine.render(new Float32Array(128), 129 / 48000), /timeline was interrupted/);
+  engine.render(new Float32Array(7872), 0); // The first click has played; the next is due at 8000.
+  assert.throws(() => engine.render(new Float32Array(128), 8129 / 48000), /timeline was interrupted/);
+});
+
+test('an audio-clock jump before the first click starts the beat again instead of stopping', () => {
+  const rate = 48000, block = 128;
+  // Jumps measured in Chromium with the CPU busy: the second block lands 77-365 ms late.
+  for (const jump of [0.077, 0.184, 0.365]) {
+    const engine = new MetronomeRenderer(rate, 0.05, samples, defaults);
+    engine.render(new Float32Array(block), 0);
+    const onsets: number[] = [], levels: number[] = [];
+    for (let frame = Math.round(jump * rate); frame < (jump + 1) * rate; frame += block) {
+      const output = new Float32Array(block);
+      engine.render(output, frame / rate);
+      output.forEach((sample, index) => { if (sample) { onsets.push((frame + index) / rate); levels.push(sample); } });
+    }
+    assert.deepEqual(levels.slice(0, 4), [0.75, 0.25, 0.25, 0.5], 'the bar starts on its first beat');
+    onsets.forEach((time, index) => assert.ok(Math.abs(time - (jump + 0.05 + index / 6)) <= 1.01 / rate, 'even from the first click'));
+    assert.equal(engine.snapshot()[0]!.index, 0);
+  }
 });
 
 test('an actual audio-clock discontinuity cannot replay missed clicks in a burst', () => {

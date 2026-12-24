@@ -7,6 +7,9 @@ export type MetronomeSettings = Rhythm & Readonly<{ clickSound: ClickSound; clic
 export type ClickSamples = Record<ClickSound, Readonly<{ accent: Float32Array; beat: Float32Array; part: Float32Array }>>;
 export type VisualPulse = Pulse & Readonly<{ duration: number; index: number; accented: boolean }>;
 
+/** Seconds of quiet before the first click, so the audio clock can settle. */
+export const METRONOME_LEAD = 0.05;
+
 /** The audio thread owns time. UI messages only change future settings or read a bounded history. */
 export class MetronomeRenderer {
   private timeline: ReturnType<typeof createTimeline>;
@@ -30,7 +33,12 @@ export class MetronomeRenderer {
     // the first available sample without moving the next beat. Cap recovery
     // well below the shortest subdivision so missed clicks never bunch up.
     const grace = Math.min(128 / this.rate, 0.004);
-    if (start > this.timeline.time + grace) throw Error('Metronome audio timeline was interrupted.');
+    if (start > this.timeline.time + grace) {
+      // On a busy computer the clock can jump as playback starts. Until the
+      // first click there is no beat to protect, so start again from here.
+      if (this.history.length === 0) this.timeline = createTimeline(start + METRONOME_LEAD);
+      else throw Error('Metronome audio timeline was interrupted.');
+    }
     for (let frame = 0; frame < output.length; frame++) {
       const now = start + frame / this.rate;
       if (this.timeline.time <= now + 0.5 / this.rate) {
