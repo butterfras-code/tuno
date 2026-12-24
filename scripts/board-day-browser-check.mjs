@@ -510,6 +510,61 @@ try {
     const picker = widget('picker');
     const stored = () => p.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
     const kept = await stored();
+    // Both levels show an icon and a whole name, whatever room they have.
+    const named = async (within, where) =>
+      assert.deepEqual(
+        await within.evaluate((node) =>
+          [...node.querySelectorAll('button')].flatMap((b) => {
+            const text = b.innerText.trim();
+            if (!/^(Celebrate|Super)$/.test(text)) return [];
+            const box = b.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(b);
+            const inside = [range.getBoundingClientRect(), b.querySelector('svg').getBoundingClientRect()].every(
+              (r) => r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom,
+            );
+            return [text + (inside ? '' : ' is clipped')];
+          }),
+        ),
+        ['Celebrate', 'Super'],
+        where,
+      );
+    await p.setViewportSize({ width: 1366, height: 650 });
+    for (const [width, height] of [[246, 184], [300, 250], [410, 190], [440, 300], [565, 330], [700, 420]]) {
+      const was = await picker.evaluate((node, [w, h]) => {
+        const style = node.getAttribute('style');
+        node.style.width = w + 'px';
+        node.style.height = h + 'px';
+        return style;
+      }, [width, height]);
+      await p.waitForTimeout(100);
+      const where = `picker ${width} by ${height}`;
+      await named(picker.locator('.picker-actions'), where);
+      assert(
+        await picker.evaluate((node) => {
+          const edge = node.getBoundingClientRect();
+          return [...node.querySelectorAll('.picker-actions > *')].every((el) => {
+            const box = el.getBoundingClientRect();
+            return el.scrollWidth <= el.clientWidth + 1 && box.right <= edge.right && box.bottom <= edge.bottom;
+          });
+        }),
+        where + ' controls fit',
+      );
+      await picker.evaluate((node, style) => node.setAttribute('style', style), was);
+    }
+    // The microphone button takes dock room on a phone without pushing either name out.
+    const mic = (on) => p.locator('.mic-active').evaluate((node, show) => (node.hidden = !show), on);
+    await mic(true);
+    for (const [width, height] of [[400, 650], [390, 844], [320, 568]]) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(100);
+      await named(p.locator('.dock'), `microphone dock ${width}`);
+      const edges = await p.locator('.dock > .b-row').evaluateAll((rows) =>
+        rows.map((row) => row.getBoundingClientRect()).map((box) => [box.left, box.right]),
+      );
+      assert(edges.every(([left, right]) => left >= 0 && right <= width), `microphone dock ${width} ${edges}`);
+    }
+    await mic(false);
     for (const { id, viewport } of viewportProfiles) {
       await p.setViewportSize(viewport);
       await picker.scrollIntoViewIfNeeded();
@@ -524,6 +579,8 @@ try {
         ),
         id + ' picker labels fit',
       );
+      await named(picker.locator('.picker-actions'), id + ' picker');
+      await named(p.locator('.dock'), id + ' dock');
       await shot('levels-' + id);
       for (const [level, control] of Object.entries({ standard: both[0], super: both[1] })) {
         await control.click();

@@ -89,6 +89,7 @@ async function start() {
   const cheer = sym('Celebrate', 'celebrate', () => celebrate(), 'Celebrate');
   cheer.classList.add('cheer');
   const superCheer = sym('Super celebration', 'super', () => celebrate('super'), 'Super');
+  superCheer.classList.add('cheer', 'super');
   const group = el('div', 'tools');
   group.id = 'board-tools';
   const fold = sym(
