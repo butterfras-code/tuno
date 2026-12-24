@@ -148,7 +148,7 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
      treat.setAttribute('transform','translate('+(-232*u*(1+flight*.7))+' '+(height-22*smooth((flight-.78)/.22))+') rotate('+(-26*u)+' 649 577)');
    }
  }
- function play(value:UnoPose,instant=false,reward?:NoteReward){
+ function play(value:UnoPose,instant=false,reward?:NoteReward,elapsed=0,handoff?:DOMPoint){
    cancelAnimationFrame(frame);
    const listening=value==='wag' && stage.dataset.buddy==='Ollie';
    const catching=value==='catch';
@@ -173,7 +173,7 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
    }
    // Practice leaves the final 117 ms for the bite and follow-through.
    const contact=reward ? reward.duration*(reward.marker ? .74 : 1) : 450;
-   const start=performance.now();
+   const start=performance.now()-elapsed;
    function animate(now:number){
      const time=reduced.matches||instant?end:Math.min(end,Math.max(0,now-start));
      const p=time/duration;
@@ -195,10 +195,11 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
        opening=mix(opening,1,smooth((approach-.25)/.58))-.77*close;
        flight=Math.min(1,approach);
      }
-     draw(lift,pitch,opening,flight);
+     draw(lift,pitch,opening,flight,handoff);
+     handoff=undefined;
      if(time<end)frame=requestAnimationFrame(animate);
    }
-   animate(start);
+   animate(start+elapsed);
  }
  function redraw(){
    // The two viewBoxes have different scales. Rebase the remaining arc

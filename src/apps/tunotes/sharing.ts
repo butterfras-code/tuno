@@ -54,7 +54,8 @@ export function validateRange(input: unknown, legacySpellings = false, plan: Ran
   const expansionPools = list(raw.expansionPools,64).map(pool => list(pool,189).map(v => text(v,5)));
   if (JSON.stringify(expansionPools) !== JSON.stringify(plan(preset, adaptive).map(pool => pool.map(pitchLabel)))) throw new Error('This adaptive range is no longer supported with the same expansion.');
   const source = restoreInstrument(structuredClone(raw.source) as PresetSource);
-  if (preset.collection && source.id === 'custom-shared') Object.assign(source, { name: preset.name });
+  // A label in a link is only text. Show the notes the range really has.
+  if (preset.collection && source.id === 'custom-shared') Object.assign(source,{name:preset.name});
   return {expansionPools,source,pool,adaptive,showKeySignature:bool(raw.showKeySignature)};
 }
 export const notesAdapter: ActivityAdapter<NotesActivity> = {

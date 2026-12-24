@@ -10,7 +10,8 @@ import {
   type WrittenPitch,
   type KeySignature,
 } from './notation.ts';
-import { blank, inlineSharps, naturalAt, scalePitch, type Collection } from './collection.ts';
+import { step, type Collection } from './collection.ts';
+import { blank, naturalAt } from './tug-edits.ts';
 import {
   instrumentPresets,
   vocalPresets,
@@ -30,7 +31,8 @@ export const starts = Array.from({ length: 63 }, (_, i) => naturalAt(i))
 const preferred = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 function tonic(first: WrittenPitch) {
   const name = pitchCode(first).slice(0, -1);
-  return keySignature(keyNames.find((k) => k === name) ?? preferred[chromatic(first) % 12]!);
+  const conventional = keyNames.find(k => k === name);
+  return conventional && keySignature(conventional);
 }
 export function alias(p: WrittenPitch) {
   return starts.find((n) => chromatic(n) === chromatic(p) && spelling(n) !== spelling(p));
@@ -67,13 +69,13 @@ export function editable(p: Preset) {
 }
 function respelledRule(span: Span, first: WrittenPitch, key: KeySignature) {
   const { rule } = span;
-  if (!rule.linked || (!rule.include.length && !rule.exclude.length) ||
+  if (spelling(first) !== spelling(key.tonic) || spelling(span.first) !== spelling(span.key.tonic) || !rule.linked || (!rule.include.length && !rule.exclude.length) ||
       chromatic(first) !== chromatic(span.first) || first.letter === span.first.letter) return rule;
   // Exchange both names, so an explicitly added second spelling survives the round trip.
   const pairs = new Map<string, string>();
   for (let i = 0; i < 7; i++) {
-    const from = spelling(scalePitch(span.first, span.key, true, i));
-    const to = spelling(scalePitch(first, key, true, i));
+    const from = spelling(step(span.first, span.key, i));
+    const to = spelling(step(first, key, i));
     pairs.set(from, to);
     pairs.set(to, from);
   }
@@ -81,10 +83,10 @@ function respelledRule(span: Span, first: WrittenPitch, key: KeySignature) {
   return { ...rule, include: rule.include.map(swap), exclude: rule.exclude.map(swap) };
 }
 export function move(span: Span, first: WrittenPitch, size = span.size): Span {
-  const key = span.rule.linked ? tonic(first) : span.key;
-  const extra = inlineSharps(first, key, span.rule.linked);
-  const limit = 63 - diatonic(first);
-  const safe = extra && (limit - 1) % 7 !== 0 ? limit - 1 : limit;
+  // An unrepresentable linked tonic leaves the last signature in the draft.
+  // The mismatch cannot pass the v1 reader and must never be engraved as a scale.
+  const key = span.rule.linked ? tonic(first) ?? span.key : span.key;
+  const safe = 63 - diatonic(first);
   if (safe < 3) return span;
   return { first, key, rule: respelledRule(span, first, key), size: Math.min(safe, Math.max(3, size)) };
 }

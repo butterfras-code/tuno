@@ -1,3 +1,4 @@
+export function sleepingOllie(flat: boolean): string;
 export function ollie(flat: boolean): {
   root: SVGSVGElement;
   parts: Map<string, SVGGElement>;

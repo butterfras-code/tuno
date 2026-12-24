@@ -39,18 +39,19 @@ await runHostedModes(async (host, url, mode) => {
     const head = pet.locator('.pet-head');
     const body = pet.locator('.pet-body');
     const tempo = page.getByLabel('Tempo (BPM)', { exact: true });
-    const resting = await pet.locator('#beat-nod').boundingBox();
+    const resting = await pet.locator('.uno-head').boundingBox();
     await head.press('Enter');
     assert.equal(await page.evaluate(() => window.nods), 1, 'keyboard head taps nod');
-    const dip = await pet.locator('#beat-nod').evaluate(node => {
+    const dip = await pet.locator('.uno-head').evaluate(node => {
       const nod = node.getAnimations()[0];
       nod.pause();
       nod.currentTime = nod.effect.getTiming().duration * .4;
       const { y, width, height } = node.getBoundingClientRect();
-      return { y, width, height };
+      return { y, width, height, matrix:getComputedStyle(node).transform };
     });
     assert.ok(dip.y > resting.y && dip.width > resting.width, 'Uno leans down and toward the hand');
-    assert.ok(Math.abs(dip.width / resting.width - dip.height / resting.height) < .001, 'the dip preserves head proportions');
+    const [sx,xy,yx,sy]=dip.matrix.slice(7,-1).split(',').map(Number);
+    assert.ok(sx>1 && sx===sy && !xy && !yx, 'the dip scales the two skull axes equally without skew');
     const headBox = await head.boundingBox();
     await page.mouse.move(headBox.x + headBox.width / 2, headBox.y + headBox.height / 2);
     await page.mouse.down();
@@ -85,7 +86,7 @@ await runHostedModes(async (host, url, mode) => {
       await page.waitForTimeout(180);
       const turn = await pet.evaluate(node => {
         const box = id => node.querySelector(id).getBoundingClientRect();
-        const head = box('#beat-nod'), collar = box('#collar'), nose = box('#nose');
+        const head = box('.uno-head'), collar = box('[id$="-collar"]'), nose = box('[id$="-nose-plane"]');
         return {overlap:head.bottom - collar.top, offset:(nose.left + nose.width/2 - collar.left)/collar.width};
       });
       assert.ok(turn.overlap > 0 && turn.offset < .48, 'Uno looks toward the tempo with his chin still over his collar');
@@ -159,11 +160,11 @@ await runHostedModes(async (host, url, mode) => {
         const tail = document.querySelector('.pet-tempo .uno-tail-side');
         const angle = document.querySelector('.pet-tempo .uno-tail').style.transform;
         const svg = document.querySelector('.pet-tempo .uno-animated > svg');
-        const origin = new DOMPoint(-310, -45).matrixTransform(svg.getScreenCTM());
-        const corner = new DOMPoint(890, 1155).matrixTransform(svg.getScreenCTM());
+        const origin = new DOMPoint(466, 424).matrixTransform(svg.getScreenCTM());
+        const corner = new DOMPoint(1028, 986).matrixTransform(svg.getScreenCTM());
         const dog = { left: origin.x, top: origin.y, width: corner.x - origin.x, height: corner.y - origin.y };
         const bounds = tail.getBoundingClientRect();
-        const tip = new DOMPoint(650, 616).matrixTransform(tail.querySelector('path').getScreenCTM());
+        const tip = new DOMPoint(219, -65).matrixTransform(tail.querySelector('path').getScreenCTM());
         samples.push({ beat: document.querySelector('.pet-tempo').dataset.beat, transform: tail.style.transform,
           angle, tipY: (tip.y - dog.top) / dog.height, tipX: (tip.x - dog.left) / dog.width, center: bounds.left + bounds.width / 2 - dog.left - dog.width / 2 });
         if (performance.now() - start > 1100) done(samples);
@@ -176,7 +177,11 @@ await runHostedModes(async (host, url, mode) => {
     assert.ok(sides.every(sample => ['', 'scaleX(-1)'].includes(sample.transform)), 'tail mirrors across Uno rather than rotating in place');
     assert.ok(sides.every(sample => /^rotate\(-/.test(sample.angle)), 'tail stays up on both sides');
     assert.ok(sides.some(sample => sample.center < 0) && sides.some(sample => sample.center > 0), 'tail crosses Uno centerline');
-    assert.ok(sides.some(sample => sample.tipY < 0.34) && sides.some(sample => sample.tipY > 0.50), 'tail sweeps up behind the chest between beats');
+    // The new arc is centred on the pelvis at (747, 851) in a 562-unit
+    // square. Its 228-unit radius puts the tip at y=0.354 at full lift.
+    const levels = sides.map(s => s.tipY);
+    assert.ok(Math.min(...levels) < 0.36 && Math.max(...levels) > 0.63, 'full lift and drop behind the chest between beats');
+    assert.ok(sides.every(s => Math.abs(Math.hypot(s.tipX - .5, s.tipY - 427/562) - Math.hypot(219,65)/562) < .004), 'tail tip maintains its radius around the pelvis');
     assert.ok(sides.some(sample => sample.tipX < 0.25) && sides.some(sample => sample.tipX > 0.75), 'tail tip stays distinct from the torso on each side');
     await reviewScreenshot(page, { path: `dist/validation/animations/${engine.name()}-${mode}-tail-sides.png` });
     await body.dblclick();
@@ -184,7 +189,7 @@ await runHostedModes(async (host, url, mode) => {
     await page.waitForTimeout(60);
     assert.notEqual(await pet.evaluate(node => getComputedStyle(node).boxShadow), 'none', 'edges work without reduced motion');
     assert.equal(await pet.locator('.uno-tail').evaluate(node => node.style.transform), 'rotate(0deg)');
-    assert.ok(await pet.locator('#brows, #ears').evaluateAll(nodes => nodes.length === 2 && nodes.every(node => !node.style.transform && !node.style.rotate)), 'edges leave the face still');
+    assert.ok(await pet.locator('[id$="-near-brow"], [id$="-far-ear"]').evaluateAll(nodes => nodes.length === 2 && nodes.every(node => !node.style.translate)), 'edges leave the face still');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForTimeout(60);
     assert.match(await pet.getAttribute('data-beat'), /left|right/);
@@ -233,9 +238,9 @@ await runHostedModes(async (host, url, mode) => {
       const start = performance.now();
       const sample = () => {
         const dog = document.querySelector('.pet-tempo');
-        const brows = dog.querySelector('#brows'), ears = dog.querySelector('#ears');
+        const brows = dog.querySelector('[id$="-near-brow"]'), ears = dog.querySelector('[id$="-far-ear"]');
         frames.push({ beat: [...document.querySelectorAll('.beat')].findIndex(node => node.getAttribute('aria-current') === 'true'),
-          brow: brows.style.transform ? new DOMMatrix(getComputedStyle(brows).transform).m42 + 12 : 0, ear: parseFloat(ears.style.rotate) || 0 });
+          brow: parseFloat(brows.style.translate.split(' ')[1]) || 0, ear: parseFloat(ears.style.translate.split(' ')[1]) || 0 });
         if (performance.now() - start > 1600) done(frames);
         else requestAnimationFrame(sample);
       };
@@ -248,35 +253,44 @@ await runHostedModes(async (host, url, mode) => {
     assert.ok(accents.filter(frame => frame.beat === 1 || frame.beat === 3).every(frame => frame.brow === 0 && frame.ear === 0), 'unaccented beats and their subdivisions leave the face at rest');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForTimeout(300);
-    assert.ok(await pet.locator('#brows, #ears').evaluateAll(nodes => nodes.length === 2 && nodes.every(node => !node.style.transform && !node.style.rotate)), 'reduced motion clears accent animation');
+    assert.ok(await pet.locator('[id$="-near-brow"], [id$="-far-ear"]').evaluateAll(nodes => nodes.length === 2 && nodes.every(node => !node.style.translate)), 'reduced motion clears accent animation');
     await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().click();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    assert.ok(await pet.locator('#brows, #ears').evaluateAll(nodes => nodes.length === 2 && nodes.every(node => !node.style.transform && !node.style.rotate)), 'stop resets the face');
+    assert.ok(await pet.locator('[id$="-near-brow"], [id$="-far-ear"]').evaluateAll(nodes => nodes.length === 2 && nodes.every(node => !node.style.translate)), 'stop resets the face');
     // Keep the live transport and its keyboard gestures when switching rigs.
     const choose = async id => {
       await page.locator('.theme-toggle').click();
       await page.locator('[data-choice='+id+']').click();
     };
     await page.getByRole('button', {name:'Start metronome',exact:true}).first().click();
+    assert.equal(await pet.getAttribute('data-tail-motion'),'sides');
+    await body.press('Enter'); await body.press('Enter');
+    assert.equal(await pet.getAttribute('data-tail-motion'),'bounce');
     await choose('classic');
-    const classic = pet.locator('.classic-beat');
-    assert(await classic.isVisible() && !await pet.locator('#beat-dog').isVisible());
+    const classic = pet.locator('[data-uno=classic]');
+    assert(await classic.isVisible() && !await pet.locator('[data-uno=storybook]').isVisible());
     assert.equal(await tempo.inputValue(),'240');
-    await page.waitForFunction(()=>Number(document.querySelector('.classic-beat [data-part=tail] ellipse').getAttribute('cy'))>245);
-    await page.waitForFunction(()=>Number(document.querySelector('.classic-beat [data-part=tail] ellipse').getAttribute('cy'))<190);
-    // Check the actual painted head against the collar in screen space.
+    // Inspect the visible tip in the instrument's own viewBox.
+    for(const down of [true,false])await page.waitForFunction(down=>{
+      const svg=document.querySelector('.pulse-dog [data-uno=classic]');
+      const tail=svg.querySelector('.beat-brush');
+      const y=new DOMPoint(219,-65).matrixTransform(tail.getScreenCTM()).matrixTransform(svg.getScreenCTM().inverse()).y;
+      return down?y>385:y<230;
+    },down);
     const connected = () => classic.evaluate(svg => {
-      const skull = svg.querySelector('[data-part=head] > path');
-      const collar = svg.querySelector('[data-part=collar] > path');
-      const toHead = skull.getScreenCTM().inverse().multiply(collar.getScreenCTM());
-      return [155, 160, 165].every(x => {
-        const point = new DOMPoint(x, 165);
-        return collar.isPointInFill(point) && skull.isPointInFill(point.matrixTransform(toHead));
+      const skull = svg.querySelector('[id$="-skull"] > path');
+      const neck = svg.querySelector('[id$="-torso"] > path');
+      const toHead = skull.getScreenCTM().inverse().multiply(neck.getScreenCTM());
+      const collar=svg.querySelector('[id$="-collar"]');
+      const toNeck=neck.getScreenCTM().inverse().multiply(collar.getScreenCTM());
+      return [-8,0,8].every(x => {
+        const point = new DOMPoint(x, -7).matrixTransform(toNeck);
+        return neck.isPointInFill(point) && skull.isPointInFill(point.matrixTransform(toHead));
       });
     });
     assert(await connected(), 'Classic Uno overlaps the collar at rest');
     await head.press('Enter');
-    assert(await classic.locator('.classic-nod').evaluate(n=>n.getAnimations().length>0));
+    assert(await classic.locator('.uno-head').evaluate(n=>n.getAnimations().length>0));
     assert(await connected(), 'Classic Uno stays attached during a tap');
     const drag = await page.locator('.tempo-drag-area').boundingBox();
     const x = drag.x + drag.width / 2, y = drag.y + drag.height / 2;
@@ -288,7 +302,7 @@ await runHostedModes(async (host, url, mode) => {
     assert(await connected(), 'Classic Uno stays attached while tracking tempo');
     await page.mouse.up();
     await choose('sunny');
-    assert(await pet.locator('#beat-dog').isVisible() && !await classic.isVisible());
+    assert(await pet.locator('[data-uno=storybook]').isVisible() && !await classic.isVisible());
     await page.getByRole('button', {name:'Stop metronome',exact:true}).first().click();
     // Exercise each pose drawing through the same detector, including offline.
     if(mode==='hosted-offline') await choose('classic');
@@ -309,20 +323,28 @@ await runHostedModes(async (host, url, mode) => {
     const hint = page.locator('.hold-caption');
     assert.equal(await hint.textContent(), 'Wake Uno!');
     assert.equal(await hint.evaluate(node => node.previousElementSibling?.classList.contains('hold-progress')), true);
-    assert.equal(await page.locator('.tuner-friend .pitch-dog > img').isVisible(), true);
-    assert.equal(await page.locator('.tuner-friend .pitch-dog > svg').isVisible(), false);
+    assert.equal(await page.locator('.tuner-friend .pitch-dog > img').isVisible(), false);
+    assert.equal(await page.locator('.tuner-friend .pitch-dog > svg[data-uno]').isVisible(), true);
     await page.getByRole('button', { name: 'Wake Uno!', exact: true }).click();
     const pose = value => page.waitForFunction(value => document.querySelector('.tuner-friend .uno').dataset.pose === value, value);
     await pose('wag'); await pose('beg'); await page.waitForTimeout(320);
     await reviewScreenshot(page, { path: `dist/validation/animations/${engine.name()}-${mode}-beg.png` });
     await pose('catch');
-    if(mode==='hosted-offline') {
-      for(const side of ['left','right']){
-        const paw = await page.locator('.pitch-dog [data-part='+side+'-paw]').boundingBox();
-        const tag = await page.locator('.pitch-dog [data-part=tag]').boundingBox();
-        assert(paw && tag && paw.y < tag.y, 'Classic lifts both paws');
-      }
-    }
+    // This collar is above the shoulders and the tag is free to swing.
+    // Check both carpi and the visible toes against the fixed drawing frame.
+    const reach=await page.locator('.tuner-friend svg[data-uno]').evaluate(svg=>{
+      const bounds=svg.getBoundingClientRect();
+      return ['near','far'].map(side=>{
+        const wrist=svg.querySelector('[id$="-'+side+'-wrist"]');
+        const joint=new DOMPoint().matrixTransform(wrist.getScreenCTM());
+        const toes=wrist.querySelector('path:nth-child(2)').getBoundingClientRect();
+        const seatedY=svg.dataset.uno==='classic'?(side==='near'?430:423):(side==='near'?898:889);
+        const seated=new DOMPoint(0,seatedY).matrixTransform(svg.getScreenCTM());
+        const palm=wrist.firstElementChild.getScreenCTM();
+        return {lift:(seated.y-joint.y)/bounds.height,hang:toes.bottom-joint.y,flex:Math.atan2(palm.b,palm.a)};
+      });
+    });
+    assert.ok(reach.every(w=>w.lift>.35 && w.hang>0 && w.flex<-.4),'two flexed, lifted paws '+JSON.stringify(reach));
     assert.equal(await page.locator('.pitch-marker').isVisible(), true);
     await page.waitForTimeout(500);
     await reviewScreenshot(page, { path: `dist/validation/animations/${engine.name()}-${mode}-catch.png` });
@@ -353,9 +375,11 @@ await runHostedModes(async (host, url, mode) => {
     }
     await page.getByRole('button', { name: 'Stop listening', exact: true }).first().click();
     await pose('sleep');
+    await page.waitForTimeout(950);
+    assert.ok(await page.locator('.tuner-friend [id$="-near-aperture"] path').evaluate(p=>p.getBBox().height<5),'closed eyelid after settling');
     assert.equal(await hint.textContent(), 'Wake Uno!');
-    assert.equal(await page.locator('.tuner-friend .pitch-dog > img').isVisible(), true, 'stopping the microphone closes Uno’s eye');
-    assert.equal(await page.locator('.tuner-friend .pitch-dog > svg').isVisible(), false);
+    assert.equal(await page.locator('.tuner-friend .pitch-dog > img').isVisible(), false, 'stopping the microphone closes Uno’s eye');
+    assert.equal(await page.locator('.tuner-friend .pitch-dog > svg[data-uno]').isVisible(), true);
     await page.evaluate(() => window.signal.ac.close());
     assert.deepEqual(errors, []);
     await context.close();

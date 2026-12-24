@@ -2,8 +2,8 @@ import { getBuddy, subscribeBuddy, type Buddy } from '../../../shared/theme/budd
 import { portrait } from './buddies.ts';
 import { resting } from './buddy-pose.ts';
 import {getTheme,subscribeTheme} from '../../../shared/theme/state.ts';
-import ollieRest from '../../assets/character/ollie-rest.svg';
-import classicRest from '../../assets/character/classic/rest.svg';
+import { sleepingOllie } from './ollie/index.js';
+import { performer, portraitUno } from './uno/index.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
@@ -18,15 +18,13 @@ export const sleepingInBed = 'data:image/svg+xml;charset=utf-8,' + encodeURIComp
 
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
- if (id==='Uno') return classic ? classicRest : sleepingInBed;
- if (!classic && id==='Ollie') return ollieRest;
+ if (id==='Uno') return portraitUno(classic,false,true);
+ if (id==='Ollie') return sleepingOllie(classic);
  return classic ? resting[id] : portrait(id);
 }
 
-export function animatedUno(prefix = '', personal = true, fixed?: Buddy){
- const stage=document.createElement('div');
- stage.className='uno uno-animated pitch-dog';
- stage.setAttribute('aria-hidden','true');
+// Other buddies and the specialized Yard Guard bark still use this coordinate space.
+function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
  const svg=new DOMParser().parseFromString(sitting,'image/svg+xml').documentElement;
  svg.setAttribute('viewBox','505 427 540 540');
  svg.setAttribute('aria-hidden','true');
@@ -50,8 +48,8 @@ export function animatedUno(prefix = '', personal = true, fixed?: Buddy){
  <path fill="#dd7c72" stroke="#29151b" stroke-width="2" d="M651 581Q661 582 681 595C664 609 667 618 651 614Q639 611 646 597Z"/>
  <path d="M661 591L654 605" stroke="#99473f" stroke-width="2"/>
  </g>`);
- stage.append(svg);
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ stage.prepend(svg);
+
  const animate=expectantMotion(part,stage,reduced);
  // Several tuNotes lanes can coexist. Keep each drawing's paint servers local.
  if(prefix){
@@ -60,35 +58,68 @@ export function animatedUno(prefix = '', personal = true, fixed?: Buddy){
      item.setAttribute('fill',item.getAttribute('fill')!.replace('url(#','url(#'+prefix));
    svg.removeAttribute('aria-labelledby');
  }
- const nap=new Image();nap.alt='';nap.src=sleepingInBed;stage.append(nap);
+ return {head,tail,root:svg,...animate};
+}
 
- let current:UnoPose='sleep';
- stage.dataset.pose=current;
- const changed=()=>animate.play(current,true);
- let classic=getTheme()==='classic';
+let sequence=0;
+export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'practice'|'tuner'|'board'|'guard'='practice'){
+ const stage=document.createElement('div');
+ stage.className='uno uno-animated pitch-dog';
+ stage.setAttribute('aria-hidden','true');
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const nap=new Image();
+ nap.alt='';
+ let current:UnoPose='sleep', classic=getTheme()==='classic';
+ let uno:ReturnType<typeof performer>|undefined, friend:ReturnType<typeof pack>|undefined;
+ const active=()=>uno??friend!;
+ const parts=()=>uno?.art??friend!;
+ let launch=0, rewardInFlight:NoteReward|undefined;
  function refresh(){
-   const id=fixed ?? (personal?getBuddy():'Uno');
+   const id=fixed??(personal?getBuddy():'Uno');
+   const flat=getTheme()==='classic';
+   const elapsed=performance.now()-launch;
+   const transfer=current==='catch' && rewardInFlight && elapsed<rewardInFlight.duration;
+   const center=transfer ? stage.querySelector<SVGGElement>('.treat > g')?.getScreenCTM() : null;
+   const point=center ? new DOMPoint().matrixTransform(center) : undefined;
    stage.dataset.buddy=id;
-   nap.src=restPortrait(id);
-   animate.redraw();
+   stage.dataset.pose=current;
+   if(id==='Uno' && scene!=='guard'){
+     // This rig draws sleep in its SVG. Only the pack needs a separate image.
+     nap.remove();
+     if(friend){friend.dispose();friend.root.remove();friend=undefined}
+     if(!uno){
+       uno=performer(stage,flat,reduced,scene==='board',scene==='tuner');
+       uno.play(current,!transfer,rewardInFlight,elapsed,point);
+     }else if(classic!==flat)uno.theme(flat);
+   }else{
+     uno?.dispose(); uno=undefined;
+     nap.src=restPortrait(id);
+     if(!nap.parentNode)stage.append(nap);
+     if(!friend){
+       friend=pack(stage,prefix||'pack-'+(++sequence)+'-',reduced);
+       friend.play(current,!transfer,rewardInFlight,elapsed,point);
+     }else friend.redraw();
+   }
+   classic=flat;
  }
- const stopBuddy=personal && !fixed?subscribeBuddy(refresh):()=>{};
- if(fixed || classic || (personal && getBuddy()!=='Uno'))refresh();
- else stage.dataset.buddy='Uno';
- const unsubscribe=subscribeTheme(theme=>{
-   if(classic===(theme==='classic'))return;
-   classic=theme==='classic';
-   refresh();
- });
+ refresh();
+ const changed=()=>active().play(current,true);
+ const stopBuddy=personal&&!fixed?subscribeBuddy(refresh):()=>{};
+ const unsubscribe=subscribeTheme(theme=>{if(classic!==(theme==='classic'))refresh()});
  reduced.addEventListener('change',changed);
  return {
-   node:stage, head, tail, svg, mouth:animate.mouth,
+   node:stage,
+   get head(){return parts().head},
+   get tail(){return parts().tail},
+   get svg(){return parts().root},
+   mouth:()=>active().mouth(),
    pose(value:UnoPose, instant=false, reward?:NoteReward){
      if(value===current && !reward)return;
+     launch=performance.now();rewardInFlight=reward;
      current=value;
      stage.dataset.pose=value;
-     animate.play(value,instant||value==='sleep',reward);
+     active().play(value,instant||(!uno && value==='sleep'),reward);
    },
-   dispose(){stopBuddy();unsubscribe();reduced.removeEventListener('change',changed);animate.dispose()}
+   dispose(){stopBuddy();unsubscribe();reduced.removeEventListener('change',changed);active().dispose()}
  };
 }

@@ -9,11 +9,10 @@ import trooperRest from '../../assets/yard-pack/trooper-rest.svg';
 import daisyRest from '../../assets/yard-pack/daisy-rest.svg' with {type:'text'};
 
 import { ollie } from './ollie/index.js';
-import ollieRest from '../../assets/yard-pack/ollie-rest.svg';
 
 let restingDaisy: string;
 export const resting = {
-  Ollie:ollieRest, Percy:percyRest, Trooper:trooperRest,
+  Percy:percyRest, Trooper:trooperRest,
   get Daisy() {
     if (!restingDaisy) {
       const art = drawing(daisyRest);

@@ -112,7 +112,8 @@ test('profile weights, adaptive toggles, benchmarks, expanded contexts and previ
   assert.deepEqual(snapshot.profiles[0]!.results[0]!.preview,game.preview);
   store.update(d=>{d.configuration.profileId='b';});assert.equal(store.benchmark(defaultPreset,true),10);
   const before=store.export();store.observe(undefined,defaultPreset,observation());assert.equal(store.export(),before);
-  const corrupt=structuredClone(snapshot);corrupt.profiles[0]!.contexts[0]!.learning!.expansionCount=999;assert.throws(()=>parseBackup(JSON.stringify(corrupt)));
+  const corrupt=structuredClone(snapshot);corrupt.profiles[0]!.contexts[0]!.learning!.expansionCount=999;
+  const aside=parseBackup(JSON.stringify(corrupt)).profiles[0]!;assert.deepEqual(aside.contexts,snapshot.profiles[0]!.contexts.slice(1));assert.deepEqual(aside.unread!.contexts.map(entry=>entry.raw),corrupt.profiles[0]!.contexts.slice(0,1));
   const legacy=structuredClone(snapshot);delete legacy.profiles[0]!.results[0]!.preview;assert.equal(parseBackup(JSON.stringify(legacy)).profiles[0]!.results[0]!.preview,undefined);
   assert.notEqual(fingerprint(defaultPreset),fingerprint(defaultPreset,true));
 });

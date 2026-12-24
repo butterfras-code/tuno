@@ -57,26 +57,30 @@ async function run(page,url,mode) {
   assert.equal(await button(page,'Back to setup').isVisible(),true);
   assert.equal(await button(page,'Replay').isVisible(),false);
   assert.equal(await page.locator('.preview-staff .notehead').count(),1);
-  assert.equal(await page.locator('.note-preview .uno-tail').evaluate(n=>getComputedStyle(n).animationName),'none');
+  await page.locator('.note-preview [id$="-ivory"]').evaluate(tip=>{
+    window.tailSamples=new Set();
+    new MutationObserver(()=>window.tailSamples.add(tip.parentNode.outerHTML)).observe(tip.parentNode,{attributes:true,subtree:true});
+  });
   const frames=await page.locator('.preview-toy').evaluate(n=>n.getAnimations()[0].effect.getKeyframes().map(f=>f.transform));
   assert.match(frames[0],/^translate\([0-9]/); assert.match(frames[2],/^translate\(-/);
   assert.match(frames[4],/^translate\(0/); assert.match(frames.at(-1),/^translate\([0-9]/);
   assert.match(frames[3],/-105px/);
   await page.clock.runFor(750);
+  assert.equal(await page.evaluate(()=>window.tailSamples.size),0,'no wag during the preview');
   assert.equal(await page.locator('.preview-note.revealed').count(),1);
   assert.equal(await page.locator('.preview-note-label').textContent(),'E');
   assert.equal(await page.locator('.preview-note-status').textContent(),'1 of 9');
   await page.clock.runFor(1500);
   assert.equal(await page.locator('.preview-note-label').textContent(),'F');
   await page.keyboard.press('a'); await page.clock.runFor(15000);
-  assert.equal(await page.locator('.note-preview .uno-tail').evaluate(n=>getComputedStyle(n).animationName),'uno-wag');
+  assert.ok(await page.evaluate(()=>window.tailSamples.size)>2,'animated wag at the end of the preview');
   assert.equal(await button(page,'Start Practice').isEnabled(),true);
   assert.equal(await page.locator('.preview-skip-hint').isVisible(),false);
   assert.equal(await button(page,'Replay').isVisible(),true);
   assert.match(await page.locator('.preview-caption').textContent(),/press Start Practice/);
   assert.equal(await page.locator('.note-preview .uno').getAttribute('data-pose'),'happy');
   assert(await page.locator('.note-preview .notes-gesture').evaluate(face => {
-    const collar = face.ownerSVGElement.querySelector('[id$="-expectant-collar"]').getBoundingClientRect();
+    const collar = face.ownerSVGElement.querySelector('[id$="-collar"]').getBoundingClientRect();
     const head = face.getBoundingClientRect();
     return head.bottom >= collar.top && head.top < collar.top && head.right > collar.left && head.left < collar.right;
   }), 'the seated head meets the collar');
@@ -109,7 +113,10 @@ async function run(page,url,mode) {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.evaluate(()=>{document.documentElement.style.zoom='';});
   await button(page,'Replay').click();
-  assert.equal(await page.locator('.note-preview .uno-tail').evaluate(n=>getComputedStyle(n).animationName),'none');
+  const stillTail=page.locator('.note-preview [id$="-tail"]');
+  const stopped=await stillTail.evaluate(n=>n.outerHTML);
+  await page.clock.runFor(100);
+  assert.equal(await stillTail.evaluate(n=>n.outerHTML),stopped);
   await page.clock.runFor(3000);
   assert.equal(await page.locator('.preview-skip-hint').isVisible(),true);
   await button(page,'Start Practice').click();

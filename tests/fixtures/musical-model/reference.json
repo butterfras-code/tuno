@@ -1,0 +1,28 @@
+{
+  "about": "Entered by hand. Never regenerate from the code under test. # and b are ASCII accidentals. Numbers follow MIDI, so C4 is 60.",
+  "conventionalMajorScales": {
+    "Cb": "Cb Db Eb Fb Gb Ab Bb", "Gb": "Gb Ab Bb Cb Db Eb F", "Db": "Db Eb F Gb Ab Bb C",
+    "Ab": "Ab Bb C Db Eb F G", "Eb": "Eb F G Ab Bb C D", "Bb": "Bb C D Eb F G A", "F": "F G A Bb C D E",
+    "C": "C D E F G A B", "G": "G A B C D E F#", "D": "D E F# G A B C#", "A": "A B C# D E F# G#",
+    "E": "E F# G# A B C# D#", "B": "B C# D# E F# G# A#", "F#": "F# G# A# B C# D# E#", "C#": "C# D# E# F# G# A# B#"
+  },
+  "soundingNumbers": {
+    "C4": 60, "B#3": 60, "Cb4": 59, "B3": 59, "E#4": 65, "F4": 65, "Fb4": 64, "E4": 64, "F#4": 66, "Gb4": 66,
+    "G#4": 68, "Ab4": 68, "A4": 69, "C0": 12, "B8": 119, "Bb1": 34, "F#5": 78, "Gb3": 54
+  },
+  "staffPlaces": [
+    ["F4", "F#4", true], ["F#4", "Gb4", false], ["B#3", "C4", false], ["B#3", "B3", true], ["Cb4", "C4", true], ["Cb4", "B3", false], ["E#4", "F4", false]
+  ],
+  "writtenC4Sounds": {
+    "flute": 60, "oboe": 60, "bassoon": 60, "keyboards": 60, "clarinet-bb": 58, "alto-sax": 51, "trumpet-bb": 58, "horn-f": 53,
+    "trombone": 60, "euphonium": 60, "tuba": 60, "violin": 60, "viola": 60, "cello": 60, "double-bass": 48
+  },
+  "microphoneOffsets": [0, 2, 7, 9, 12, 14, 21],
+  "answers": [
+    ["F#4", "F#4", "names", true], ["F#4", "Gb4", "names", false], ["F#4", "F#5", "names", true], ["F#4", "F4", "names", false], ["B#3", "C4", "names", false],
+    ["F#4", "Gb4", "piano", true], ["F#4", "F#5", "piano", true], ["E#4", "F4", "piano", true], ["F#4", "F4", "piano", false],
+    ["F#4", "Gb4", "mic", true], ["B#3", "C4", "mic", true], ["Cb4", "B3", "mic", true], ["F#4", "F#5", "mic", false], ["B#3", "B#4", "mic", false],
+    ["F#4", "Gb4", "fingering", true], ["Cb4", "B3", "fingering", true], ["E#4", "F4", "fingering", true], ["F#4", "F4", "fingering", false],
+    ["F#4", "F4", "fixed-do", true], ["F#4", "Gb4", "fixed-do", false], ["E#4", "F4", "fixed-do", false], ["F#4", "F#5", "fixed-do", true]
+  ]
+}

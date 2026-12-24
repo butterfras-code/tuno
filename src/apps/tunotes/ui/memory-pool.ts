@@ -17,13 +17,13 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
   let namesOnly = false;
   let chosen = false;
   function updateLabel() {
-    const available = preset?.pool.filter(p => !namesOnly || !!preset?.collection || supportedAnswer(p)) ?? [];
+    const available = preset?.pool.filter(p => !namesOnly || supportedAnswer(p)) ?? [];
     const count = available.filter(p => selected.has(pitchLabel(p))).length;
     summary.textContent = 'Notes in play · ' + count + ' of ' + available.length;
   }
   function showChoices() {
     preset?.pool.forEach((p, i) => {
-      (choices.children[i] as HTMLButtonElement).hidden = namesOnly && !preset?.collection && !supportedAnswer(p);
+      (choices.children[i] as HTMLButtonElement).hidden = namesOnly && !supportedAnswer(p);
     });
     updateLabel();
   }

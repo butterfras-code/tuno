@@ -12,7 +12,7 @@ import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
 import { craftPuzzleTotal, rhythmCraftAdapter } from '../src/apps/rhythm-craft/sharing.ts';
 import { evaluateAnswer } from '../src/music/counting/answer.ts';
 import { buildCountingPlan } from '../src/music/counting/plan.ts';
-import { record } from '../src/shared/sharing/activity-link.ts';
+import { record, requireSendable } from '../src/shared/sharing/activity-link.ts';
 import { measurePalette } from '../src/apps/count-writing/palette.ts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -551,6 +551,7 @@ export class Room {
           } else if (cmd.action === 'launch') {
             requireValue(s.suite && (!s.open || cmd.closeCurrent === true));
             requireValue(Object.hasOwn(classActivities, cmd.activity));
+            requireSendable(cmd.settings);
             const activity = classActivities[cmd.activity];
             if (activity.personalRanges) requireValue(['personal','assigned'].includes(cmd.rangePolicy));
             switch (activity.kind) {

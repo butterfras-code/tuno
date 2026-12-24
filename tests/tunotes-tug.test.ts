@@ -1,3 +1,5 @@
+import { collectionPool } from '../src/apps/tunotes/domain/collection.ts';
+import { supportedAnswer } from '../src/apps/tunotes/domain/answer-layout.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -12,7 +14,7 @@ import { normalizePreset, clefs, playablePreset, presets } from '../src/apps/tun
 import { emptySnapshot, parseBackup } from '../src/apps/tunotes/persistence/store.ts';
 import { captureRange, validateRange, notesAdapter, type NotesActivity } from '../src/apps/tunotes/sharing.ts';
 
-import { activityUrl, readActivityLink } from '../src/shared/sharing/activity-link.ts';
+import { activityUrl } from '../src/shared/sharing/activity-link.ts';
 import {
   starts,
   bounds,
@@ -28,7 +30,7 @@ import {
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { expansionPlan } from '../src/apps/tunotes/engine/adaptive.ts';
 import { ShuffledBag } from '../src/apps/tunotes/engine/practice.ts';
-import { blank, toggleModifier, toggleSpelling } from '../src/apps/tunotes/domain/collection.ts';
+import { blank, toggleModifier, toggleSpelling } from '../src/apps/tunotes/domain/tug-edits.ts';
 
 test('custom practice retains a real voice or instrument in backups and existing portable ranges', () => {
   for (const instrument of ['vocal-soprano', 'trumpet-bb']) {
@@ -48,19 +50,29 @@ test('custom practice retains a real voice or instrument in backups and existing
     const preset = normalizePreset(saved);
     assert.deepEqual(preset.pool.map(pitchLabel), ['F4', 'G4', 'A4', 'B♭4', 'C5']);
     assert.equal(validateRange(captureRange(preset, false, true)).source.instrument, instrument);
-    assert.throws(() => parseBackup(backup('unknown-instrument')), /Unknown range instrument/);
+    assert.equal(parseBackup(backup('unknown-instrument')).unread?.[0]?.newer, true);
   }
 });
 
 const soprano = startingPreset('vocal-soprano'),
   initial = bounds(soprano);
 const resolve = (s: typeof initial) => normalizePreset(rangeSource(soprano, s));
+const written = (s: typeof initial) => collectionPool(rangeSource(soprano, s), s.key, s.rule);
 test('all ordinary spellings preserve size and major intervals for each clef and legal span', () => {
   for (const clef of [...clefs, 'treble-8'] as const) {
     for (const size of [5, 8, 12, 15, 22]) {
       for (const pitch of starts) {
         if (diatonic(pitch) + size > 63) continue;
         const source = rangeSource({ ...soprano, clef }, move(initial, pitch, size));
+        if (spelling(pitch) !== spelling(source.key!.tonic)) {
+          assert.throws(() => normalizePreset(source), /must match/);
+          continue;
+        }
+        const pool = collectionPool(source, source.key!, source.collection!);
+        if (!pool.every(supportedAnswer)) {
+          assert.throws(() => normalizePreset(source), /newer version/);
+          continue;
+        }
         const p = normalizePreset(source);
         assert.equal(p.clef, clef);
         assert.equal(p.pool.length, size);
@@ -73,42 +85,35 @@ test('all ordinary spellings preserve size and major intervals for each clef and
         );
         assert.equal(spelling(p.pool[0]!), spelling(pitch));
         const other = alias(pitch);
-        if (other && diatonic(other) + size <= 63)
-          assert.deepEqual(resolve(move(initial, other, size)).pool.map(chromatic), p.pool.map(chromatic));
+        if (other && diatonic(other) + size <= 63) {
+          const alt = move(initial, other, size);
+          if (spelling(other) === spelling(alt.key.tonic)) assert.deepEqual(written(alt).map(chromatic), p.pool.map(chromatic));
+        }
       }
     }
   }
 });
-test('sharp tonics without a standard signature respell the entire linked range on the notes', () => {
-  for (const [flat, expected] of [
-    ['Ab3', 'G♯3 A♯3 C4 C♯4 D♯4 F4 G4 G♯4 A♯4 C5 C♯5 D♯5 F5'],
-    ['Eb4', 'D♯4 F4 G4 G♯4 A♯4 C5 D5 D♯5'],
-    ['Bb3', 'A♯3 C4 D4 D♯4 F4 G4 A4 A♯4'],
-  ] as const) {
-    const original = move(initial, parsePitch(flat), expected.split(' ').length);
+test('an unsupported sharp tonic never becomes a borrowed-key exercise', () => {
+  for (const flat of ['Ab3','Eb4','Bb3']) {
+    const original = move(initial, parsePitch(flat), 8);
     const sharp = move(original, alias(original.first)!);
-    const p = resolve(sharp);
-    assert.equal(p.pool.map(pitchLabel).join(' '), expected);
-    assert.deepEqual(p.pool.map(chromatic), resolve(original).pool.map(chromatic));
-    assert.deepEqual(bounds(p), sharp);
+    assert.throws(() => resolve(sharp), /must match/);
     assert.deepEqual(resolve(move(sharp, original.first)).pool, resolve(original).pool);
-    const saved = validateRange(captureRange(p, false, true));
-    assert.deepEqual(normalizePreset(saved.source).pool, p.pool);
   }
 });
 test('linked respelling keeps edits at both ends and restores them on a round trip', () => {
-  for (const flat of ['Db3', 'Eb3', 'Gb3', 'Ab3', 'Bb3']) {
+  for (const flat of ['Db3', 'Gb3']) {
     for (const size of [5, 8, 12, 13, 15, 22]) {
       const original = move(initial, parsePitch(flat), size);
       const other = alias(original.first)!;
-      const remove = spelling(resolve(original).pool[1]!);
+      const remove = spelling(written(original)[1]!);
       const rule = { ...original.rule, include: [spelling(other), 'D', 'B♯'], exclude: [remove] };
       const edited = { ...original, rule };
       const sharp = move(edited, other);
-      const before = resolve(edited).pool;
-      assert.deepEqual(resolve(sharp).pool.map(chromatic), before.map(chromatic));
+      const before = written(edited);
+      assert.deepEqual(written(sharp).map(chromatic), before.map(chromatic));
       assert.deepEqual(move(sharp, original.first).rule, rule);
-      assert.deepEqual(resolve(changeKey(sharp, original.key)).pool, before);
+      assert.deepEqual(written(changeKey(sharp, original.key)), before);
     }
   }
 });
@@ -121,7 +126,7 @@ test('no interior traps over two octaves in both directions, including B/C', () 
           const prior = s;
           s = shift(s, d);
           assert.equal(chromatic(s.first), chromatic(prior.first) + d);
-          assert.equal(resolve(s).pool.length, size);
+          assert.equal(written(s).length, size);
           if (!linked) assert.equal(s.key.fifths, -1);
         }
     }
@@ -141,7 +146,7 @@ test('spelling overrides survive growing, shrinking, backups and portable assign
   assert.equal(resolve(move(s, s.first, 15)).pool.filter((n) => spelling(n) === 'F♯').length, 3);
   assert.deepEqual(resolve(move(s, s.first, 5)).pool, p.pool);
   assert.deepEqual(expansionPlan(p), []);
-  for (const range of [p, resolve(move(initial, parsePitch('Gb4'), 8)), resolve(move(initial, parsePitch('F#4'), 8))]) {
+  for (const range of [p, resolve(move(initial, parsePitch('Gb4'), 3)), resolve(move(initial, parsePitch('F#4'), 3))]) {
     const capture = captureRange(range, true, true);
     assert.deepEqual(normalizePreset(validateRange(JSON.parse(JSON.stringify(capture))).source).pool, range.pool);
     const restore = parseBackup(JSON.stringify({ ...emptySnapshot(), customPresets: [capture.source] }));
@@ -165,7 +170,7 @@ test('use existing instrument starters and compatible input', () => {
   assert.equal(startingPreset('vocal-tenor').clef, 'treble-8');
 });
 
-test('Practice and Challenge links keep octave-wide edits and reject altered pools', async () => {
+test('Practice and Challenge links refuse octave-wide edits and reject altered pools', async () => {
   const edited = resolve({ ...initial, size: 22, rule: { ...initial.rule, include: ['F♯', 'B'], exclude: ['G'] } });
   const range = captureRange(edited, true, true);
   for (const mode of ['practice', 'challenge'] as const) {
@@ -177,8 +182,7 @@ test('Practice and Challenge links keep octave-wide edits and reject altered poo
       rules: defaultTimed,
       format: 'turns',
     };
-    const url = await activityUrl('https://tuno.cc/notes/', notesAdapter, value);
-    assert.deepEqual(await readActivityLink(url, notesAdapter), { kind: 'loaded', value });
+    await assert.rejects(activityUrl('https://tuno.cc/notes/', notesAdapter, value), /can’t be sent/);
     assert.throws(() => notesAdapter.validate({ ...value, ranges: [{ ...range, pool: range.pool.slice(1) }] }));
   }
 });
@@ -211,7 +215,7 @@ test('bulk choices layer over key, additions and exclusions through edits and re
     let rule = span.rule;
     for (let i = 0; i < 3; i++) {
       rule = toggleModifier(rule, accidental);
-      const expanded = resolve({ ...span, rule });
+      const expanded = { pool: written({ ...span, rule }) };
       assert.ok(expanded.pool.length > original.pool.length);
       if (accidental === -1) assert.equal(expanded.pool.length, 9);
       rule = toggleModifier(rule, accidental);
@@ -222,7 +226,8 @@ test('bulk choices layer over key, additions and exclusions through edits and re
   const manual = toggleSpelling(toggleSpelling(blank(), parsePitch('F#4'), false), parsePitch('Bb4'), true);
   const both = toggleModifier(toggleModifier(manual, 1), -1);
   const edited = toggleSpelling(both, parsePitch('G#4'), false);
-  const p = resolve({ ...initial, rule: edited });
+  assert.throws(() => resolve({ ...initial, rule: edited }), /newer version/);
+  const p = resolve({ ...initial, rule: { ...edited, exclude: [...edited.exclude, 'C♭','F♭','B♯','E♯'] } });
   assert.deepEqual(p.pool.filter(n => ['G♯','B♭'].includes(spelling(n))), []);
   const backup = parseBackup(JSON.stringify({ ...emptySnapshot(), customPresets: [captureRange(p, false, true).source] }));
   const restored = bounds(normalizePreset(backup.customPresets[0]!));

@@ -33,7 +33,7 @@ const instrumentIcons: Readonly<Record<typeof instruments[number]['id'],string>>
 export type CopyPlayers = () => readonly { id: string; name: string; preset: PresetSource }[];
 
 /** Guided visual range and exercise chooser. */
-export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true, preferences?: { recent: true; forget?: () => Promise<void> }) {
+export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; unread?: () => readonly string[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true, preferences?: { recent: true; forget?: () => Promise<void> }) {
   let screen: 'home' | 'Clef' | 'Instrument' | 'Custom' | 'Presets' | 'Adaptive' | 'Players' | 'Vocal' = 'home';
   let instrumentOnly = false;
   let contextName: string | undefined;
@@ -42,6 +42,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   let selectedInstrument: { id: string; name: string } | undefined;
   let pendingPreset: string | undefined;
   let showSignature = false;
+  const hasSaved = () => custom.saved().length > 0 || !!custom.unread?.().length;
   const dialog = el('dialog','range-picker-dialog'); dialog.id = `${idPrefix}range-picker-dialog`;
   const heading = el('h3','','Select range'); heading.id = `${idPrefix}range-picker-title`; heading.tabIndex = -1;
   dialog.setAttribute('aria-labelledby',heading.id);
@@ -51,7 +52,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   function open() {
     instrumentOnly = false;
     pendingPreset = undefined;
-    savedChoice.hidden = !custom.saved().length;
+    savedChoice.hidden = !hasSaved();
     showSignature = custom.showKeySignature();
     show('home',false);
     dialog.showModal();
@@ -103,7 +104,8 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   }
   notation.append(el('h4','','Accidentals'),notationChoices);
   const emptyPresets = el('p','muted'); emptyPresets.hidden = true;
-  presetPanel.append(notation,presetChoices,emptyPresets);
+  const unreadPresets = el('ul','range-picker-unread'); unreadPresets.setAttribute('aria-label','Saved ranges that can’t be used here'); unreadPresets.hidden = true;
+  presetPanel.append(notation,presetChoices,emptyPresets,unreadPresets);
   const adaptivePanel = el('div','range-picker-panel');
   const pendingName = el('p','range-picker-selected-preset');
   const adaptiveDescription = el('p','muted',`${buddyName()} adds notes when you’re ready and gives extra practice on notes you miss.`);
@@ -123,7 +125,9 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     notation.hidden = !!vocal || !available.some(p => !p.keyless && p.key.fifths !== 0);
     updateNotation();
     if (!myPresets && selectedInstrument && stringIds.has(selectedInstrument.id)) available.sort((a,b) => diatonic(a.pool[0]!)-diatonic(b.pool[0]!));
-    emptyPresets.hidden = available.length > 0;
+    const unread = myPresets ? custom.unread?.() ?? [] : [];
+    unreadPresets.replaceChildren(...unread.map(message => el('li','',message))); unreadPresets.hidden = !unread.length;
+    emptyPresets.hidden = available.length > 0 || unread.length > 0;
     emptyPresets.textContent = available.length ? '' : myPresets ? 'No saved presets yet.' : `Range presets for ${selectedInstrument!.name} are coming soon.`;
     let lastLevel = '';
     for (const preset of available) {
@@ -278,7 +282,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     tile.append(el('strong','',name)); choices.append(tile);
   }
   const savedChoice = control('',() => { myPresets = true; renderPresets(); show('Presets'); });
-  savedChoice.classList.add('range-picker-choice','my-presets-choice'); savedChoice.hidden = !custom.saved().length;
+  savedChoice.classList.add('range-picker-choice','my-presets-choice'); savedChoice.hidden = !hasSaved();
   const savedIcon = document.createElementNS('http://www.w3.org/2000/svg','svg');
   savedIcon.setAttribute('viewBox','0 0 64 64'); savedIcon.setAttribute('aria-hidden','true');
   const savedPath = document.createElementNS(savedIcon.namespaceURI,'path');

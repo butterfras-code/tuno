@@ -1,6 +1,8 @@
-import { accidentalGlyph, appendNote, clefGlyph, signatureAccidental, signatureMarks, staffKey, staffGeometry, staffY } from './staff.ts';
+import { accidentalGlyph, appendNote, clefGlyph, staffGeometry, staffY } from './staff.ts';
 import {
   chromatic,
+  keyAccidental,
+  keyPositions,
   diatonic,
   pitchLabel,
   parsePitch,
@@ -32,9 +34,11 @@ function lines(root: SVGElement, width: number) {
     );
 }
 function signature(root: SVGElement, clef: Clef, key: KeySignature) {
-  signatureMarks(clef, key).forEach(({ pos, value, letter }, i) => {
+  const sharp = key.fifths > 0;
+  keyPositions[clef][sharp ? 'sharp' : 'flat'].slice(0, Math.abs(key.fifths)).forEach((pos, i) => {
+    const value = sharp ? 1 : -1, letter = (sharp ? 'FCGDAEB' : 'BEADGCF')[i]!;
     const mark = accidentalGlyph(value, 82 + 20 * i, staffY(pos), 'key-accidental');
-    mark.dataset.symbol = letter + (value === 2 ? '𝄪' : value === 1 ? '♯' : '♭');
+    mark.dataset.symbol = letter + (value === 1 ? '♯' : '♭');
     root.append(mark);
   });
 }
@@ -50,10 +54,10 @@ export function tugScore() {
   let previous: WrittenPitch[] = [],
     lastSwap = -Infinity;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  function update(p: Preset, show: boolean, labels: boolean, span: number, effect?: 'swap' | 'alias') {
+  function update(p: Preset, show: boolean, labels: boolean, span: number, effect?: 'swap' | 'alias' | 'pitch' | 'key' | 'notes') {
     const pool = [...p.pool],
       width = node.clientWidth || 800;
-    const key = staffKey(p);
+    const key = p.key;
     const sig = show && !p.keyless ? Math.min(7, Math.abs(key.fifths)) : 0;
     const first = pool[0]!,
       high = pool.at(-1)!;
@@ -62,7 +66,7 @@ export function tugScore() {
     const seen = new Set<number>();
     const explicit = new Set<WrittenPitch>();
     for (const n of pool) {
-      if (seen.has(diatonic(n)) || n.accidental !== (sig ? signatureAccidental(n.letter, key) : 0)) explicit.add(n);
+      if (seen.has(diatonic(n)) || n.accidental !== (sig ? keyAccidental(n.letter, key) : 0)) explicit.add(n);
       seen.add(diatonic(n));
     }
     const needs = (n: WrittenPitch) => explicit.has(n);
@@ -131,7 +135,7 @@ export function tugScore() {
       }
       if (needs(n)) {
         const mark = accidentalGlyph(n.accidental, x - 31, y, 'note-accidental');
-        if (n.accidental === signatureAccidental(n.letter, key)) mark.dataset.symbol = spelling(n);
+        if (n.accidental === keyAccidental(n.letter, key)) mark.dataset.symbol = spelling(n);
         g.append(mark);
       }
       for (const l of ledgers)
@@ -221,6 +225,22 @@ export function tugScore() {
       s.querySelectorAll('text,.key-accidental,.note-accidental').forEach((n) =>
         n.animate([{ opacity: 0 }, { opacity: 1 }], 650),
       );
+    }
+    // Movement follows staff position. Only a true respelling uses the longer same-sound flight.
+    if (canAnimate && effect === 'pitch') {
+      const heads = from.filter(m => m.head);
+      marks(s).filter(m => m.head).forEach((m, i) => {
+        const prior = heads[i];
+        if (prior) m.node.animate([{ translate: '0 ' + (prior.y - m.y) + 'px' }, { translate: '0 0' }], 180);
+      });
+    } else if (canAnimate && effect === 'key') {
+      s.querySelectorAll('.key-accidental,.note-accidental').forEach(mark =>
+        mark.animate([{ opacity: 0 }, { opacity: 1 }], 300));
+    } else if (canAnimate && effect === 'notes') {
+      const known = new Set(previous.map(pitchLabel));
+      s.querySelectorAll<SVGGElement>('.queue-note').forEach(note => {
+        if (!known.has(note.dataset.pitch!)) note.animate([{ opacity: 0 }, { opacity: 1 }], 220);
+      });
     }
     previous = pool;
     return gap;

@@ -58,3 +58,6 @@ html[data-theme=classic] .notes-dog .notes-gesture { transform-origin:649px 572p
  .pitch-dog:is([data-pose=wag],[data-pose=beg],[data-pose=happy],[data-pose=catch]) .buddy-wag{animation:buddy-wag .25s ease-in-out 6 alternate}
 }
 @keyframes buddy-wag{from{rotate:0deg}to{rotate:-20deg}}
+/* The continuous floor pose shares one drawing with the waking actor. */
+.pitch-dog[data-pose='sleep'] > svg[data-uno] { display:block }
+.pitch-dog[data-pose='sleep']:has(>svg[data-uno]) > img { display:none }

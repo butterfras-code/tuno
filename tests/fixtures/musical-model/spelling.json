@@ -1,0 +1,46 @@
+{
+  "about": "Entered by hand. Never regenerate from the code under test. # and b are ASCII accidentals; ## and bb are doubles. Numbers follow MIDI, so C4 is 60.",
+  "theoreticalMajorScales": {
+    "G#": "G# A# B# C# D# E# F##", "D#": "D# E# F## G# A# B# C##", "A#": "A# B# C## D# E# F## G##",
+    "E#": "E# F## G## A# B# C## D##", "B#": "B# C## D## E# F## G## A##", "Fb": "Fb Gb Ab Bbb Cb Db Eb"
+  },
+  "soundingNumbers": {
+    "C4": 60, "B#3": 60, "Dbb4": 60, "Cb4": 59, "B3": 59, "A##3": 59, "B##3": 61, "C#4": 61, "Cbb4": 58, "Bb3": 58,
+    "E#4": 65, "Fb4": 64, "F##4": 67, "Abb4": 67, "Bbb4": 69, "G##4": 69, "E##4": 66, "C##5": 74, "Cbb0": 10, "B##8": 121
+  },
+  "staffPlaces": [["F4", "F##4", true], ["F##4", "G4", false], ["B##3", "C#4", false], ["Cbb4", "C4", true], ["Bbb4", "A4", false]],
+  "runs": {
+    "G#4 in G#": "G#4 A#4 B#4 C#5 D#5 E#5 F##5 G#5", "D#4 in D#": "D#4 E#4 F##4 G#4 A#4 B#4 C##5 D#5", "A#4 in A#": "A#4 B#4 C##5 D#5 E#5 F##5 G##5 A#5",
+    "F#4 in F#": "F#4 G#4 A#4 B4 C#5 D#5 E#5 F#5", "C#4 in C#": "C#4 D#4 E#4 F#4 G#4 A#4 B#4 C#5", "Cb4 in Cb": "Cb4 Db4 Eb4 Fb4 Gb4 Ab4 Bb4 Cb5",
+    "Bb3 in Bb": "Bb3 C4 D4 Eb4 F4 G4 A4 Bb4", "G#4 in A": "G#4 A4 B4 C#5 D5 E5 F#5 G#5", "F##4 in G#": "F##4 G#4 A#4 B#4 C#5 D#5 E#5 F##5",
+    "Fb4 in Fb": "Fb4 Gb4 Ab4 Bbb4 Cb5 Db5 Eb5 Fb5"
+  },
+  "conventionalTonics": { "G#": "Ab", "D#": "Eb", "A#": "Bb", "E#": "F", "B#": "C", "Fb": "E", "C#": "C#", "F#": "F#", "Cb": "Cb", "Gb": "Gb", "C": "C" },
+  "writtenIntervals": {
+    "about": "Concert to written, as staff steps and semitones. Keys are the app's concert-to-written semitone offsets.",
+    "0": { "steps": 0, "semitones": 0 }, "2": { "steps": 1, "semitones": 2 }, "7": { "steps": 4, "semitones": 7 }, "9": { "steps": 5, "semitones": 9 },
+    "12": { "steps": 7, "semitones": 12 }, "14": { "steps": 8, "semitones": 14 }, "21": { "steps": 12, "semitones": 21 }
+  },
+  "transpositions": [
+    ["Bb3", "2", "C4", "Clarinet and trumpet: concert B-flat is written C"],
+    ["F#4", "2", "G#4", "One letter up. Never A-flat"],
+    ["E#4", "2", "F##4", "Ordinary transposition reaches a double sharp"],
+    ["Bb3", "9", "G4", "Alto saxophone"],
+    ["B3", "9", "G#4", "Concert B major is literally G-sharp major for alto"],
+    ["C#4", "7", "G#4", "Horn: four letters up"],
+    ["Eb3", "7", "Bb3", "Horn"],
+    ["D2", "12", "D3", "Double bass is written an octave higher"],
+    ["Bb2", "14", "C4", "Bass clarinet and tenor saxophone"],
+    ["Eb2", "21", "C4", "Baritone saxophone"],
+    ["B3", "2", "C#4", "Across the octave line"],
+    ["Fb4", "2", "Gb4", "Flats stay flats"],
+    ["Bbb3", "2", "Cb4", "A double flat becomes a single flat"]
+  ],
+  "refusedTranspositions": [["B##4", "2"], ["E##4", "2"], ["B8", "2"], ["A##4", "9"]],
+  "spoken": { "F##4": "F double sharp 4", "Bbb3": "B double flat 3", "F#4": "F sharp 4", "Ab4": "A flat 4", "C4": "C 4" },
+  "sounds": [
+    [61, "", "Db", "Db4"], [61, "", "A", "C#4"], [61, "C#4 Db4", "Ab", "Db4"], [61, "C#4 Db4", "D", "C#4"], [61, "C#4 Db4", "", "C#4"],
+    [67, "F##4 G#4", "G#", "F##4"], [79, "F##4 G#4", "", "F##5"], [60, "B#4 C#5", "C#", "B#3"], [59, "Cb5", "Gb", "Cb4"],
+    [67, "Ab4", "G#", "F##4"], [66, "C4 G4", "C", null], [66, "", "", null]
+  ]
+}

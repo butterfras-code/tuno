@@ -163,21 +163,21 @@ html[data-theme=wonderland] :is(#home, #notes-practice) .answer-input .answer.an
 }
 html[data-theme=wonderland] .answer-input .answer-unavailable .answer-bone path { stroke-dasharray:3 3 }
 
-.notes-dog .change-buddy{
+:is(.notes-dog,.challenge-hud) .change-buddy{
  position:absolute;top:0;right:0;display:grid;place-items:center;min-width:44px;min-height:44px;
  background:transparent;color:var(--color-accent);border:0;padding:0;cursor:pointer;
  font:800 20px/1 var(--font-body);border-radius:50%;isolation:isolate
 }
-.notes-dog .change-buddy::before{
+:is(.notes-dog,.challenge-hud) .change-buddy::before{
  content:"";position:absolute;inset:7px;background:var(--color-surface);border-radius:50%;
  border:1px solid var(--color-line);z-index:-1
 }
-.notes-dog .change-buddy:focus-visible{outline:3px solid var(--color-accent)}
-.notes-dog .change-buddy:hover::before{background:var(--color-tint)}
+:is(.notes-dog,.challenge-hud) .change-buddy:focus-visible{outline:3px solid var(--color-accent)}
+:is(.notes-dog,.challenge-hud) .change-buddy:hover::before{background:var(--color-tint)}
 .note-preview .change-buddy,.challenge-scene:not([data-phase=playing]) .change-buddy{display:none}
 @media(max-width:760px){
- .notes-dog .change-buddy{top:-10px;right:-8px;font-size:16px}
- .notes-dog .change-buddy::before{inset:10px}
+ :is(.notes-dog,.challenge-hud) .change-buddy{top:-10px;right:-8px;font-size:16px}
+ :is(.notes-dog,.challenge-hud) .change-buddy::before{inset:10px}
 }
 
 /* Reserve room beside the title without reducing staff or answer height. */
@@ -188,7 +188,14 @@ html[data-theme=wonderland] .answer-input .answer-unavailable .answer-bone path 
 #home .play-stage--short .practice-companion .change-buddy{top:0;right:-31px}
 #home .play-stage--short .practice-companion .treat-progress{display:none}
 #home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom):has(.change-buddy) .practice-play > :is(h2,.counts){padding-right:90px}
-.challenge-dog .notes-dog .change-buddy,.multiplayer-panel .notes-dog .change-buddy{top:0;right:0}
+/* Keep the live Challenge shortcut with the score, outside the flight path. */
+#home .play-stage .challenge-scene[data-phase=playing] .challenge-hud:has(.change-buddy){padding-right:48px}
+.challenge-scene .challenge-hud .change-buddy{top:0;right:0;z-index:1}
+@media(max-width:600px){
+ .preset-preview-companion:has(.change-buddy){padding-right:32px}
+ #home .activity-setup .preset-preview-companion .uno:has(.change-buddy){width:68px;height:80px}
+ .preset-preview-companion .notes-dog .change-buddy{top:0;right:-36px}
+}
 @media(max-height:450px){
  #home .play-stage--short:has(.change-buddy) .practice-play > .counts{font-size:12px;line-height:1.2}
  #home .play-stage--short:has(.change-buddy) .practice-play > h2{font-size:16px}

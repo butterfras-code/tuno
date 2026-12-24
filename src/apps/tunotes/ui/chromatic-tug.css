@@ -935,3 +935,19 @@
     outline-offset: 1px;
   }
 }
+
+/* Keep the reader-first sending guard visible in the personal Practice UI. */
+#app:has(.practice-view.has-note-collection:not([hidden])) .activity-share {
+  display: none;
+}
+
+.tug-unavailable {
+  display: grid;
+  place-items: center;
+  max-width: 38em;
+  margin: auto;
+  height: 100%;
+  text-align: center;
+  color: var(--music-ink);
+  font-size: .92em;
+}

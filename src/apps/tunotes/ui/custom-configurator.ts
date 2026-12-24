@@ -1,4 +1,5 @@
 import { el } from '../../../shared/ui/components.ts';
+import { editorNotice } from '../domain/collection.ts';
 import { clefs, clefForPitch, modifiersFor, normalizePreset } from '../domain/presets.ts';
 import type { Content, Modifier, PresetSource } from '../domain/presets.ts';
 import { chromatic, diatonic, keyName, keySignature, ledgerPositions, pitchLabel, spelling, staffPosition } from '../domain/notation.ts';
@@ -132,7 +133,7 @@ export function customConfigurator(changed: () => void, idPrefix = '') {
     endpoints[0].set(bounds[0],p.endpointClefs?.[0] ?? editableClef); endpoints[1].set(bounds[1],p.endpointClefs?.[1] ?? editableClef);
     const name = keyName(p.key ?? keySignature('C'));
     if (![...key.options].some(o => o.value === name)) { const option = el('option','',`${spelling(keySignature(name).tonic)} major (saved)`); option.value = name; key.append(option); }
-    key.value = name; notice.textContent = ''; syncLimits(); update();
+    key.value = name; notice.textContent = p.collection ? editorNotice : ''; syncLimits(); update();
   };
   // Initialize visual state without notifying the parent before construction completes.
   modifierSegments.update(modifiers); keyEnabled.update(['on']); availableSegments.update(available); decorateClefs(); contentSegments.update([content]);

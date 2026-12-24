@@ -64,7 +64,7 @@ npm run verify
 
 Build outputs are ignored by Git. The build script owns and replaces `dist/`; stop the development server before running a production build or browser checks. Its ES2022 output target is a tooling choice, not a minimum-browser support claim.
 
-Musical calculations live in `src/music/pitch.ts`; `src/main.ts` mounts the application. The build pipeline is in `scripts/build.mjs`. Runtime packages are bundled and assets are local; no remote assets are required for solo practice. See [dependency provenance](docs/dependencies.md) before adding upstream code or assets.
+Musical calculations live in `src/music/pitch.ts` and written spelling in `src/music/spelling.ts` ([musical model](docs/architecture/musical-model.md)); `src/main.ts` mounts the application. The build pipeline is in `scripts/build.mjs`. Runtime packages are bundled and assets are local; no remote assets are required for solo practice. See [dependency provenance](docs/dependencies.md) before adding upstream code or assets.
 
 See [responsive design standards](docs/responsive-design.md) for classroom, Chromebook, phone, and Galaxy Z Fold8 targets. Run `npm run test:responsive` for the shared viewport smoke check.
 

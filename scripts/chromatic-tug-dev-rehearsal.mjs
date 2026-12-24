@@ -19,6 +19,13 @@ try {
   const buddy = tug.getByRole('button', { name: /^(Percy|Pip), / });
   const five = 'F4 G4 A4 B♭4 C5';
   assert.equal(await notes(), five);
+  await button('Major key').click();
+  await tug.locator('[data-key=Cb]').click();
+  assert.match(await tug.getByLabel('Starting pitch', { exact: true }).inputValue(), /^Cb/);
+  assert.match(await tug.locator('.tug-unavailable').innerText(), /C♭ major/);
+  assert.ok(await button('Practice →').isDisabled());
+  await button('↶ Undo').click();
+  assert.equal(await notes(), five);
   const link = button('Link starting pitch and key');
   assert.ok(
     await link.evaluate((button) => {
@@ -43,9 +50,16 @@ try {
   assert.equal(await notes(), five + ' D5 E5 F5');
   await button('Increase pitch').click();
   assert.equal(await tug.getByLabel('Starting pitch', { exact: true }).inputValue(), 'F#4');
-  assert.equal(await notes(), 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 E♯5 F♯5');
+  assert.match(await tug.locator('.tug-unavailable').innerText(), /E♯/);
   await button('⇄ G♭').click();
-  assert.equal(await notes(), 'G♭4 A♭4 B♭4 C♭5 D♭5 E♭5 F5 G♭5');
+  assert.match(await tug.locator('.tug-unavailable').innerText(), /C♭/);
+  assert.ok(await button('Apply').isDisabled());
+  await tug.getByLabel('Range size').fill('3');
+  await tug.getByLabel('Range size').press('Enter');
+  assert.equal(await notes(), 'G♭4 A♭4 B♭4');
+  await button('⇄ F♯').click();
+  assert.equal(await notes(), 'F♯4 G♯4 A♯4');
+  await button('⇄ G♭').click();
   assert.equal(await tug.getByLabel('Starting pitch', { exact: true }).inputValue(), 'Gb4');
   await tug.getByLabel('Starting pitch', { exact: true }).selectOption('F4');
   await button('5').click();
@@ -61,7 +75,8 @@ try {
   await button('Edit notes').click();
   for (const row of ['All sharps', 'All flats', 'All naturals']) {
     await button(row).click();
-    assert.notEqual(await notes(), five);
+    if (row === 'All naturals') assert.notEqual(await notes(), five);
+    else assert.ok(await button('Apply').isDisabled());
     await button(row).click();
     assert.equal(await button(row).getAttribute('aria-pressed'), 'false');
     assert.equal(await notes(), five);
@@ -73,8 +88,7 @@ try {
   await button('All flats').click();
   await button('All sharps').click();
   assert.equal(await button('All flats').getAttribute('aria-pressed'), 'true');
-  assert.equal((await notes()).split(' ').length, 9);
-  assert.equal(await tug.locator('.queue-note:has(circle)').getAttribute('data-pitch'), 'F4');
+  assert.match(await tug.locator('.tug-unavailable').innerText(), /F♭/);
   await button('↶ Undo').click();
   assert.equal(await button('All sharps').getAttribute('aria-pressed'), 'true');
   await button('↻ Reset').click();
@@ -190,7 +204,10 @@ try {
   assert.equal(await size.inputValue(), '14');
   await wheel(pitch, -90);
   assert.equal(await pitch.inputValue(), 'F#4');
+  await wheel(pitch, 90);
   await wheel(tug.locator('.queue-note[data-wheel=pitch]'), 90);
+  assert.equal(await pitch.inputValue(), 'E4');
+  await wheel(pitch, -90);
   assert.equal(await pitch.inputValue(), 'F4');
   await wheel(button('Major key'), -90);
   assert.equal(await pitch.inputValue(), 'C4');
@@ -344,8 +361,8 @@ try {
   assert.equal(await notes(), 'F4 F♯4 G4 A4 B♭4 C5');
   assert.ok(await tug.locator('.tug-yard.edited').isVisible());
   for (const [start, answer] of [
-    ['Gb4', 'C♭'],
-    ['F#4', 'E♯'],
+    ['Ab4', 'B♭'],
+    ['D4', 'F♯'],
   ]) {
     await button('↻ Reset').click();
     await button('8').click();
@@ -407,19 +424,15 @@ try {
   await size.fill('13');
   await size.press('Enter');
   const flat = 'A♭3 B♭3 C4 D♭4 E♭4 F4 G4 A♭4 B♭4 C5 D♭5 E♭5 F5';
-  const sharp = 'G♯3 A♯3 C4 C♯4 D♯4 F4 G4 G♯4 A♯4 C5 C♯5 D♯5 F5';
   assert.equal(await notes(), flat);
   await button('⇄ G♯').click();
-  assert.equal(await notes(), sharp);
-  assert.equal(await button('Major key').textContent(), 'G♯ major');
-  assert.equal(await button('Key signature').getAttribute('aria-pressed'), 'true');
-  assert.equal(await tug.locator('.staff .key-accidental').count(), 7);
-  assert.equal(await tug.locator('.staff .key-accidental').first().getAttribute('data-symbol'), 'F𝄪');
-  await button('On notes').click();
+  assert.match(await tug.locator('.tug-unavailable').innerText(), /double accidentals/);
+  assert.equal(await tug.locator('.staff').count(), 0);
+  assert.ok(await button('Practice →').isDisabled());
   await button('⇄ A♭').click();
-  assert.equal(await button('On notes').getAttribute('aria-pressed'), 'true');
+  assert.equal(await notes(), flat);
+  await button('On notes').click();
   assert.equal(await tug.locator('.staff .key-accidental').count(), 0);
-  await button('⇄ G♯').click();
   await button('Key signature').click();
   const layout = () => tug.evaluate((node) => [
     node.scrollTop, node.scrollHeight, node.querySelector('.tug-yard').getBoundingClientRect().top,
@@ -436,14 +449,10 @@ try {
   assert.equal(new Set(steps).size, 1);
   assert.ok(await tug.evaluate((node) => node.scrollWidth === node.clientWidth && node.scrollHeight === node.clientHeight));
   await button('Edit notes').click();
-  for (const id of ['G♯', 'A♯', 'C♮', 'C♯', 'D♯', 'F♮', 'G♮'])
-    assert.equal(await button(id).getAttribute('aria-pressed'), 'true');
-  await button('A♯').click();
-  await button('⇄ A♭').click();
+  await button('B♭').click();
   assert.equal(await notes(), flat.replaceAll(/B♭\d /g, ''));
   await button('Use notes in key').click();
   await button('Done').click();
-  await button('⇄ G♯').click();
   await page.setViewportSize({ width: 844, height: 390 });
   await tug.locator('.tug-handle').waitFor();
   assert.ok(await tug.evaluate((node) => {
@@ -452,15 +461,15 @@ try {
     return staff.right <= yard.left + 1 && yard.bottom <= innerHeight && node.scrollHeight === node.clientHeight;
   }));
   await button('Apply').click();
-  await page.getByText(/G♯ Major · G♯3–F5/).first().waitFor();
+  await page.getByText(/A♭ Major · A♭3–F5/).first().waitFor();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')));
-  assert.equal(saved.source.name, 'G♯3–F5 · G♯ major');
+  assert.equal(saved.source.name, 'A♭3–F5 · A♭ major');
   assert.equal(saved.showKeySignature, true);
-  assert.equal(saved.pool.join(' '), sharp);
+  assert.equal(saved.pool.join(' '), flat);
   await page.reload();
   await notesMode(page, 'Practice');
   await openRange(page);
-  assert.equal(await notes(), sharp);
+  assert.equal(await notes(), flat);
   assert.equal(await method.inputValue(), 'trumpet-bb');
   await button('Cancel').click();
   await tug.waitFor({ state: 'hidden' });
@@ -497,14 +506,14 @@ try {
   assert.equal(await notes(), edited);
   assert.equal(await size.inputValue(), '8');
   await button('Edit notes').click();
-  await button('All flats').click();
+  await button('All naturals').click();
   await button('Apply').click();
   await page.reload();
   await notesMode(page, 'Practice');
   await openRange(page);
   await button('Edit notes').click();
-  assert.equal(await button('All flats').getAttribute('aria-pressed'), 'true');
-  await button('All flats').click();
+  assert.equal(await button('All naturals').getAttribute('aria-pressed'), 'true');
+  await button('All naturals').click();
   assert.equal(await notes(), edited);
   await gesture(74, -36);
   assert.equal(await size.inputValue(), '11');

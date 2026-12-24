@@ -18,7 +18,7 @@ import { activePool, expansionPlan, recommendation } from '../engine/adaptive.ts
 import { notePreview } from './note-preview.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
-import { fingerprint, practiceBounds } from '../domain/presets.ts';
+import { fingerprint } from '../domain/presets.ts';
 import type { Context } from '../persistence/store.ts';
 import { actionButton, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
@@ -26,13 +26,14 @@ import { onUnmount } from '../../../shared/ui/unmount.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { soloSetup, localData } from './setup.ts';
 import { clefForPitch } from '../domain/presets.ts';
+import { pitchLabel } from '../domain/notation.ts';
 import type { Letter } from '../domain/notation.ts';
 import { Practice, PressGate } from '../engine/practice.ts';
 import type { ContinueAfter, PromptToken } from '../engine/practice.ts';
 import { NotesProgress } from '../engine/progress.ts';
 import { noteEntry, keyboardGuidanceKey } from './note-entry.ts';
 import { startInputControl } from './start-input-control.ts';
-import { staffKey, renderStaff } from './staff.ts';
+import { renderStaff } from './staff.ts';
 function button(text: string, action: () => void) {
   const node = el('button', 'control', text); node.type = 'button'; node.addEventListener('click', action); return node;
 }
@@ -129,7 +130,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   function refreshSettingsSummary() {
     const pacingLabel = { instant: 'Instant', delay: 'Delay', click: 'Click/Tap', correct: 'Until correct', auto: `Every ${quarterBeats(auto.value)} beats at ${auto.bpm} BPM` }[pace];
     const preset = selected();
-    setupUI.summary([...(preset ? [practiceBounds(preset.pool).label] : []), ...(activity === 'challenge' ? [rulesUI.summary()] : [pacingLabel, showIntro ? 'Intro on' : 'Intro off']), ...(useAdaptation ? ['Adaptive'] : [])].join(' · '));
+    node.classList.toggle('has-note-collection', !!preset?.collection);
+    setupUI.summary([...(preset ? [`${pitchLabel(preset.pool[0]!)}–${pitchLabel(preset.pool.at(-1)!)}`] : []), ...(activity === 'challenge' ? [rulesUI.summary()] : [pacingLabel, showIntro ? 'Intro on' : 'Intro off']), ...(useAdaptation ? ['Adaptive'] : [])].join(' · '));
   }
   refreshPreferences(); refreshSettingsSummary();
   let shownProfile = store.profile()?.id;
@@ -210,6 +212,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   });
   let presentedState = '';
   const treatProgress = el('p','treat-progress'); treatProgress.hidden = true;
+  const pickerShortcut = dog.node.querySelector<HTMLButtonElement>('.change-buddy');
   const dogHome = el('div','practice-companion'); dogHome.append(dog.node,treatProgress);
   const coaching = el('p'); coaching.id = 'recommendation';
   const accuracy = (s: Practice) => s.accuracy === null ? '—' : `${Math.round(s.accuracy * 100)}%`;
@@ -220,6 +223,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     closePreview(); answerNotice.clear(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     if (hadActive) resetInput(); else resetGestures();
     answers.paused(false); answers.lockForSetup(); answers.setSelectorDisabled(false); syncSetupInput();
+    if (pickerShortcut) dog.node.append(pickerShortcut);
     presetsUI.companion.prepend(dog.node); play.insertBefore(staff,feedback); scene.node.hidden = true; node.classList.remove('challenge-active'); treatProgress.hidden = true;
     node.dataset.screen = 'setup';
     setup.hidden = false; play.hidden = true; result.hidden = true; dog.pose('rest'); dog.look(false); if (!node.hidden) picker.focus();
@@ -317,10 +321,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const upcoming = session.upcomingEvent && !session.countingIn ? session.upcomingEvent : undefined;
       const upcomingClef = upcoming ? clefForPitch(session.preset, upcoming.pitch) : undefined;
       const sameClefUpcoming = upcoming && upcomingClef === clef ? { pitch: upcoming.pitch, clef: upcomingClef, value: upcoming.written } : undefined;
-      staff.replaceChildren(renderStaff(session.pitch, clef, staffKey(session.preset), session.preset.keyless, store.data.configuration.showKeySignature, session.currentEvent?.written, sameClefUpcoming,
+      staff.replaceChildren(renderStaff(session.pitch, clef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, session.currentEvent?.written, sameClefUpcoming,
         studentPractice && !isChallenge ? { reference: session.activePreset, hideLabels: !labeled } : 'normal'));
       if (upcoming && upcomingClef && upcomingClef !== clef) {
-        const preview = renderStaff(upcoming.pitch, upcomingClef, staffKey(session.preset), session.preset.keyless, store.data.configuration.showKeySignature, upcoming.written);
+        const preview = renderStaff(upcoming.pitch, upcomingClef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, upcoming.written);
         preview.classList.add('upcoming-note'); preview.setAttribute('aria-label','Next note, ' + preview.getAttribute('aria-label'));
         staff.append(preview);
       }
@@ -432,6 +436,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       session.preview = exposure;
       progress = new NotesProgress(rules ? store.challengeBenchmark(preset,useAdaptive,rules) : store.benchmark(preset,useAdaptive)); resetGestures();
       node.classList.toggle('challenge-active', Boolean(rules));
+      if (pickerShortcut) (rules ? scene.hud : dog.node).append(pickerShortcut);
       if (rules) { scene.notation.append(staff); scene.dogSlot.prepend(dog.node); }
       else { play.insertBefore(staff,feedback); dogHome.prepend(dog.node); }
       treatProgress.hidden = Boolean(rules); treatProgress.textContent = `${progress.remaining} to a treat`;

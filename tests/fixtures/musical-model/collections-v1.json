@@ -1,0 +1,878 @@
+{
+ "writtenBy": "feature/tunotes-chromatic-tug 8232147",
+ "collectionVersion": 1,
+ "rows": [
+  {
+   "id": "soprano-start",
+   "about": "Soprano opening range",
+   "opens": true,
+   "source": {
+    "id": "custom-soprano-start",
+    "name": "Soprano opening range",
+    "clef": "treble",
+    "range": [
+     "F4",
+     "C5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "F",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": -1,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    },
+    "instrument": "vocal-soprano"
+   },
+   "notes": "F4 G4 A4 B♭4 C5"
+  },
+  {
+   "id": "two-octaves",
+   "about": "Two octaves in D",
+   "opens": true,
+   "source": {
+    "id": "custom-two-octaves",
+    "name": "Two octaves in D",
+    "clef": "treble",
+    "range": [
+     "D4",
+     "D6"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "D",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 2,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "D4 E4 F♯4 G4 A4 B4 C♯5 D5 E5 F♯5 G5 A5 B5 C♯6 D6"
+  },
+  {
+   "id": "flat-start",
+   "about": "B-flat for trumpet",
+   "opens": true,
+   "source": {
+    "id": "custom-flat-start",
+    "name": "B-flat for trumpet",
+    "clef": "treble",
+    "range": [
+     "Bb3",
+     "Bb4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "B",
+      "accidental": -1,
+      "octave": 4
+     },
+     "fifths": -2,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    },
+    "instrument": "trumpet-bb"
+   },
+   "notes": "B♭3 C4 D4 E♭4 F4 G4 A4 B♭4"
+  },
+  {
+   "id": "removed",
+   "about": "C without F and B",
+   "opens": true,
+   "source": {
+    "id": "custom-removed",
+    "name": "C without F and B",
+    "clef": "treble",
+    "range": [
+     "C4",
+     "C5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": [
+      "F",
+      "B"
+     ]
+    }
+   },
+   "notes": "C4 D4 E4 G4 A4 C5"
+  },
+  {
+   "id": "added",
+   "about": "C with F-sharp and B-flat",
+   "opens": true,
+   "source": {
+    "id": "custom-added",
+    "name": "C with F-sharp and B-flat",
+    "clef": "treble",
+    "range": [
+     "C4",
+     "C5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [
+      "F♯",
+      "B♭"
+     ],
+     "exclude": []
+    }
+   },
+   "notes": "C4 D4 E4 F4 F♯4 G4 A4 B♭4 B4 C5"
+  },
+  {
+   "id": "both-names",
+   "about": "F-sharp and G-flat together",
+   "opens": true,
+   "source": {
+    "id": "custom-both-names",
+    "name": "F-sharp and G-flat together",
+    "clef": "treble",
+    "range": [
+     "C4",
+     "C5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [
+      "F♯",
+      "G♭"
+     ],
+     "exclude": []
+    }
+   },
+   "notes": "C4 D4 E4 F4 F♯4 G♭4 G4 A4 B4 C5"
+  },
+  {
+   "id": "all-sharps",
+   "about": "Every sharp but E and B",
+   "opens": true,
+   "source": {
+    "id": "custom-all-sharps",
+    "name": "Every sharp but E and B",
+    "clef": "bass",
+    "range": [
+     "C3",
+     "C4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "bulk": [
+      1
+     ],
+     "include": [],
+     "exclude": [
+      "E♯",
+      "B♯"
+     ]
+    }
+   },
+   "notes": "C3 C♯3 D3 D♯3 E3 F3 F♯3 G3 G♯3 A3 A♯3 B3 C4 C♯4"
+  },
+  {
+   "id": "chromatic",
+   "about": "All spellings with a name button",
+   "opens": true,
+   "source": {
+    "id": "custom-chromatic",
+    "name": "All spellings with a name button",
+    "clef": "treble",
+    "range": [
+     "C4",
+     "C6"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "bulk": [
+      -1,
+      0,
+      1
+     ],
+     "include": [],
+     "exclude": [
+      "E♯",
+      "B♯",
+      "C♭",
+      "F♭"
+     ]
+    }
+   },
+   "notes": "C4 C♯4 D♭4 D4 D♯4 E♭4 E4 F4 F♯4 G♭4 G4 G♯4 A♭4 A4 A♯4 B♭4 B4 C5 C♯5 D♭5 D5 D♯5 E♭5 E5 F5 F♯5 G♭5 G5 G♯5 A♭5 A5 A♯5 B♭5 B5 C6 C♯6"
+  },
+  {
+   "id": "naturals",
+   "about": "E-flat with naturals",
+   "opens": true,
+   "source": {
+    "id": "custom-naturals",
+    "name": "E-flat with naturals",
+    "clef": "treble",
+    "range": [
+     "Eb4",
+     "Eb5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "E",
+      "accidental": -1,
+      "octave": 4
+     },
+     "fifths": -3,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "bulk": [
+      0
+     ],
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "E♭4 E4 F4 G4 A♭4 A4 B♭4 B4 C5 D5 E♭5 E5"
+  },
+  {
+   "id": "black-key-extra",
+   "about": "D-flat with an added D-natural",
+   "opens": true,
+   "source": {
+    "id": "custom-black-key-extra",
+    "name": "D-flat with an added D-natural",
+    "clef": "treble",
+    "range": [
+     "Db4",
+     "Db5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "D",
+      "accidental": -1,
+      "octave": 4
+     },
+     "fifths": -5,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [
+      "D"
+     ],
+     "exclude": []
+    }
+   },
+   "notes": "D♭4 D4 E♭4 F4 G♭4 A♭4 B♭4 C5 D♭5 D5"
+  },
+  {
+   "id": "unlinked",
+   "about": "Starts on E in C",
+   "opens": true,
+   "source": {
+    "id": "custom-unlinked",
+    "name": "Starts on E in C",
+    "clef": "treble",
+    "range": [
+     "E4",
+     "B4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": false,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "E4 F4 G4 A4 B4"
+  },
+  {
+   "id": "unlinked-chromatic",
+   "about": "Starts on F-sharp in C",
+   "opens": true,
+   "source": {
+    "id": "custom-unlinked-chromatic",
+    "name": "Starts on F-sharp in C",
+    "clef": "treble",
+    "range": [
+     "F#4",
+     "F#5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": false,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "F♯4 G4 A4 B4 C5 D5 E5 F♯5"
+  },
+  {
+   "id": "unlinked-key",
+   "about": "Starts on A in D",
+   "opens": true,
+   "source": {
+    "id": "custom-unlinked-key",
+    "name": "Starts on A in D",
+    "clef": "alto",
+    "range": [
+     "A3",
+     "E5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "D",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 2,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": false,
+     "include": [
+      "C"
+     ],
+     "exclude": []
+    }
+   },
+   "notes": "A3 B3 C4 C♯4 D4 E4 F♯4 G4 A4 B4 C5 C♯5 D5 E5"
+  },
+  {
+   "id": "tenor-voice",
+   "about": "Tenor voice",
+   "opens": true,
+   "source": {
+    "id": "custom-tenor-voice",
+    "name": "Tenor voice",
+    "clef": "treble-8",
+    "range": [
+     "F3",
+     "F4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "F",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": -1,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    },
+    "instrument": "vocal-tenor"
+   },
+   "notes": "F3 G3 A3 B♭3 C4 D4 E4 F4"
+  },
+  {
+   "id": "one-note",
+   "about": "Only G",
+   "opens": true,
+   "source": {
+    "id": "custom-one-note",
+    "name": "Only G",
+    "clef": "treble",
+    "range": [
+     "G4",
+     "B4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "G",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 1,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": [
+      "A",
+      "B"
+     ]
+    }
+   },
+   "notes": "G4"
+  },
+  {
+   "id": "low-end",
+   "about": "Lowest octave",
+   "opens": true,
+   "source": {
+    "id": "custom-low-end",
+    "name": "Lowest octave",
+    "clef": "bass",
+    "range": [
+     "C0",
+     "C1"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "C0 D0 E0 F0 G0 A0 B0 C1"
+  },
+  {
+   "id": "f-sharp-major",
+   "about": "F-sharp major has E-sharp",
+   "opens": "newer",
+   "source": {
+    "id": "custom-f-sharp-major",
+    "name": "F-sharp major has E-sharp",
+    "clef": "treble",
+    "range": [
+     "F#4",
+     "F#5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "F",
+      "accidental": 1,
+      "octave": 4
+     },
+     "fifths": 6,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "F♯4 G♯4 A♯4 B4 C♯5 D♯5 E♯5 F♯5"
+  },
+  {
+   "id": "g-flat-major",
+   "about": "G-flat major has C-flat",
+   "opens": "newer",
+   "source": {
+    "id": "custom-g-flat-major",
+    "name": "G-flat major has C-flat",
+    "clef": "treble",
+    "range": [
+     "Gb4",
+     "Gb5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "G",
+      "accidental": -1,
+      "octave": 4
+     },
+     "fifths": -6,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "G♭4 A♭4 B♭4 C♭5 D♭5 E♭5 F5 G♭5"
+  },
+  {
+   "id": "c-sharp-major",
+   "about": "C-sharp major has E-sharp and B-sharp",
+   "opens": "newer",
+   "source": {
+    "id": "custom-c-sharp-major",
+    "name": "C-sharp major has E-sharp and B-sharp",
+    "clef": "treble",
+    "range": [
+     "C#4",
+     "C#5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 1,
+      "octave": 4
+     },
+     "fifths": 7,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "C♯4 D♯4 E♯4 F♯4 G♯4 A♯4 B♯4 C♯5"
+  },
+  {
+   "id": "g-flat-trimmed",
+   "about": "G-flat major without C-flat",
+   "opens": true,
+   "source": {
+    "id": "custom-g-flat-trimmed",
+    "name": "G-flat major without C-flat",
+    "clef": "treble",
+    "range": [
+     "Gb4",
+     "Gb5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "G",
+      "accidental": -1,
+      "octave": 4
+     },
+     "fifths": -6,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": [
+      "C♭"
+     ]
+    }
+   },
+   "notes": "G♭4 A♭4 B♭4 D♭5 E♭5 F5 G♭5"
+  },
+  {
+   "id": "added-e-sharp",
+   "about": "C with E-sharp",
+   "opens": "newer",
+   "source": {
+    "id": "custom-added-e-sharp",
+    "name": "C with E-sharp",
+    "clef": "treble",
+    "range": [
+     "C4",
+     "C5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [
+      "E♯"
+     ],
+     "exclude": []
+    }
+   },
+   "notes": "C4 D4 E4 E♯4 F4 G4 A4 B4 C5"
+  },
+  {
+   "id": "d-sharp-start",
+   "about": "D-sharp major borrowed from E-flat",
+   "opens": "damaged",
+   "source": {
+    "id": "custom-d-sharp-start",
+    "name": "D-sharp major borrowed from E-flat",
+    "clef": "treble",
+    "range": [
+     "D#4",
+     "D#5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "E",
+      "accidental": -1,
+      "octave": 4
+     },
+     "fifths": -3,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "D♯4 F4 G4 G♯4 A♯4 C5 D5 D♯5"
+  },
+  {
+   "id": "g-sharp-start",
+   "about": "G-sharp major borrowed from A-flat",
+   "opens": "damaged",
+   "source": {
+    "id": "custom-g-sharp-start",
+    "name": "G-sharp major borrowed from A-flat",
+    "clef": "treble",
+    "range": [
+     "G#3",
+     "G#4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "A",
+      "accidental": -1,
+      "octave": 4
+     },
+     "fifths": -4,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "G♯3 A♯3 C4 C♯4 D♯4 F4 G4 G♯4"
+  },
+  {
+   "id": "a-sharp-start",
+   "about": "A-sharp major borrowed from B-flat",
+   "opens": "damaged",
+   "source": {
+    "id": "custom-a-sharp-start",
+    "name": "A-sharp major borrowed from B-flat",
+    "clef": "treble",
+    "range": [
+     "A#3",
+     "A#4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "B",
+      "accidental": -1,
+      "octave": 4
+     },
+     "fifths": -2,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 1,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "A♯3 C4 D4 D♯4 F4 G4 A4 A♯4"
+  }
+ ],
+ "links": [
+  {
+   "range": "chromatic",
+   "app": "tunotes",
+   "url": "https://tuno.cc/notes/?activity=1z.eJxVk7GOGjEQhl_l9NdGAgko3AHhrkgTKSWi8HkN-PCOV_YsCUJIeYdU9xCIMn0ehSeJxpiLrvFoPnv9z4z_PcFY9gfPR-gTNjG1hqHBfaIMBU-cIvTGhOwU2tg4aHRJvrEOCp2xQjxlNsRQSIa2LkOvTjCN6dgfHDSn3im4n52h7CN9izHIkbVCF2OAXmExhsLi9n6V-OX2fimxJgUuK1zK8lyWuvNSd15qUuCswllNCpxXOC9qkyo5qZIl1qTAZYVLWZ4nVXJSJUusSYGzCmc1KXBe4byoTavkFGuFvIs_vrrjd78lw336mFOOfZKpnmCs9Y0jNjIu7N1xECkcoWCD28grJfca5BlsDMFZ9pHks9c-7KFXg5EaqtFaBm9DLy-3kpau96qu91Iu964uUpCnx7m1QvC0d82jpoNLudw-OosasSOxSfDk8sBQM8jihOKYBhq2zxzbQd6Z5BooKb3Yy294l6GHH1ZqzVtMUOBI3n5uuRwLjtklaCygEC0bsdP4fFYg08oFi_Ht1-8y0qe_f54WT48Liw__O2uK9fm8Vkh9EHeesI2iAPZtKTDbmDxtoWGatz7zHTobqcnQ06Eomq4rfwZFLp1yMpS7mBh69GlC_wClNh0x"
+  },
+  {
+   "range": "chromatic",
+   "app": "memory",
+   "url": "https://tuno.cc/notes/?game=memory&activity=1z.eJxVUL1OwzAQfpXqmy9SK0UMHklhYWBgrDK4zqU1dezIvhSqqhLvwNSHqDqy8yh5EuRAB6ZPPt93388R2ojdWzlAHdFZ89y2iQUKcxCi9hvOH9b3Qx563XECwQfhBLVCVYJQjedrxuV4vkxYoiakMEQzsbUxtmEv2iUo7PhQBO8OIBjHLRQk8tpxfgfn2IgNPtPWg9tBrYoFzWlRE_jduKHhLPswnq8g3P9CNZ4vIDxmqAnW3_ZqgrN-xw2UxIEJe45pur44ZTUv7HMsZz2nQvumSL02U0LbQMEMSUJXpK2O3ICy9Wysta1sE9Sc0IUshE6_hgiCBG_N_8jTmmMRjlCoQAhG9J6hytOJpkbzvBw_Ppfl7PtrVs1u1_7qv7V8hzoz0ja8PfHhxW68liHyb7YTQfd9tsJdiLlcidqnPkSBWvxL_gOpWacg"
+  },
+  {
+   "range": "chromatic",
+   "app": "yard-guard",
+   "url": "https://tuno.cc/notes/?game=yard-guard&activity=1z.eJxVUjGO2zAQ_IoxNQWcAtsFO9vRXREcEOBKQwWPWtuMKVIgKV-Eg4H8IZUfYbhMn6f4JQEp6oJruJhZcmd3Oe8QMqiTCgP4O-hnJ4xX1jzbhjQ4BuGa4lSCQZmuD-AwoiUPhrYP1IAH1xODE2ZPsYBoRBfUiabER8Hv1moPvq0ZOms1-BabORg298stxq_3yzXFDBJZZbKKx2M6cuYpZ54ySOQqk6sMErnO5DqpLbLkIkummEEiq0xW8XhcZMlFlkwxg0SuMrnKIJHrTK6T2jJLLlEz-IN9-0bDi9obEXr3sSdveyfHDUqpGjJBxHXhSENhjR7AIDXtwBEcvWqK2GpNMihr4rPXXh_Bt0XJHlhZx8VL3TcU91zdL7exq9vYynWc6hobUma6VzNoZY7_P_VEzqfq5TmqmUAmGkArQ74Qpil8J2TygmrAIXsfbFv4g3DUgMXWY2M7tQsHD_7A0NoohFb8sA4MwRolP4-crmkKgRw4NmCwMohop_n5zJL3Ij-___qdVjr7-2e2mU0FswsnZy1Rx0dBteSeR-kvLc4Mousma-974WKzwQnjO-sCePlp8n_zsAuV"
+  },
+  {
+   "range": "flat-start",
+   "app": "tunotes",
+   "url": "https://tuno.cc/notes/?activity=1z.eJxVkj2OGzEMha9ivFoDxImRQl2cvyJNgJQLFxoNbWtXQw4kjrOGMUDukGoPsXX6HMUnCajFLrINR0OIfHwfdUGImk5Jz_AX7KWMQeGhc-EKh8RaBH4fciWHUQaCx1SsJhIcphAtk7hqYIVDCXygCn9zQRjCpOlE8FpmcqD7KXBNwt9Fsl3ZOUwiGf4G2-vD4zs4fNzA4ZOFz9eHR_t-sfDVwgcL25beOdSj_PxG5x_pwEHn8qJSZS420wUhxjQQazAx3NG5E85nOMRMe_NYqM9mIkrOFDUJWxndxzybT5sv8X8_OfEdDc9CJyq1lawXa8FKbORyYqpd4KGrBqdBHOAR56oydvUYCg2NbNUyj09FdppIu76Hs0nbLtJejxW-e_sCfgy3UuCgwim-tgjfrR0yqVKBxxYOEjUY_c2yOHAYrUPjfP31u2Fc_f2zssPquW9bXltHb8vY9hvslmXnUOZsS73gICYFTWMzUaOUxAd4hOF2rvqUpCg8VPj3b0w5TFN7UCzaaGgJXCcpCr9-RfEfpKvcAw"
+  },
+  {
+   "range": "flat-start",
+   "app": "memory",
+   "url": "https://tuno.cc/notes/?game=memory&activity=1z.eJxVkDFOAzEQRa8S_dorEUjlMkBFQUEZpfB6ZxMT73hlzwaiKBJ3oMohUtNzlJwEZgMSNJbnW3_0_PZwXsI2yA52jy74x7YtJLC4gkF2vCJ9CNwPGrLrqMCAk1CBXWB-Pp5uYHA7g8GdHvfn42mGpUFJQ_Zj23kfGmJxscBiQ7sqcdzBwEdqYSGZ6kg6pxjJS0isNXr1cWgIdrE0CPxniIE31MBKHshgS7mMlelBV7AQK2sMTKVy3FSld37EDg0s_FAkdVVZu0yNhlwkD92lpLeepKprGCVVjja0si6w1bVBl5QBnXtOGQaSOPj_X4StpgaRRCjDYg6D5MVtCXZ2OJhRoeYq7vz2PuqafH5MNJj87v0R_-23Vrvzeoallss6vTzQ7ims2MmQ6aLgYOD6XrGoS1nFSnZc-pQFdvpP0Be-sqiI"
+  },
+  {
+   "range": "flat-start",
+   "app": "yard-guard",
+   "url": "https://tuno.cc/notes/?game=yard-guard&activity=1z.eJxVUrtuGzEQ_BVhal4hWxW7KLFTBAYCpDRU8MiVxJhHEuRSycEQkH9I5Y9wnT6foi-x987yoxlyl9jd2Rnew1j2B88j9D3odzax-hRvkqMAjdEU1x2WUPAxN4ZGNANVKAyNyUFzaaRQTNyRNDDOZPYHOj-8NvyeUqjQtxuFnFKAvsX69PB4CYXPKyh8Ebg6PTzKeS3wVeCTwHpKbxTqPv36RuMPv4uGW3mdUlMrdp5vrXcU2cgw3NHYpRhGKNhAW2hwoT6QxCkEsuxTnPe2oTma-fn4Lgg-3r3teaBSp5LlUVpEpiiaBB-pdia6rmZjJ3m8g4ZtldPQ1b0p5CYNK5c2zEVyy8Rd30MJU-Gx9VveV-juQmFIwgGD-ZkKFDhFbz-uCN0tFQIxU4HGGgrJshH1V8ejmqySvOh8-vN3knHx_99CLotz3xfrnu3oxYx1v8JGitkPVG5mDhcDjgom5_OP2DVTZCEuJtacCkMvP6jzBCMMymc"
+  },
+  {
+   "range": "unlinked-chromatic",
+   "app": "tunotes",
+   "url": "https://tuno.cc/notes/?activity=1z.eJxVkr1uU0EQhV_FOmnXUiLFFNuBSShokCgjF8Pesb3J3pmr3bkmlmWJd6DiKSjpeZQ8CZpFWKQ50o7m73yzJ1CyfMh2RDxhq3UkQ4TNVRoCslhVxC2VxgGjDoyIqXpNYgRMlDySpRmJIaCS7LghPpxAA02WD4xodeYAfp5IWlb5pFo8ZRMwqRbEB9y__Ph5i4APLm9d3rmsVwh473Ln4lkrbALaXr9-5OPnvBOyuV5GNJ2rL3QCpZQHFiOfhCc-LlXKEQGp8NYNVv5S3EHSUjhZVvEyfk5ldpO-XJb_HiXLEw8XFAeurdfcnL2HGItzK1m4LUmGZXM0HeGAiDQ303HZ9lR5QPCFOu-8tX1DvL6wHelRKwJMJafXRnpaYTOuiFgjQJOR8709nwOERm_QSb58-95ZLX7_WqwX_3r223TaVw73_mqFzfm8Cahz8ZudsFMfA8tj37IlrVl2iKDhcW72N8hJZWiIb659LE1T_y-i1u1aJWmTVkO8eYXpD_CgzgE"
+  },
+  {
+   "range": "unlinked-chromatic",
+   "app": "memory",
+   "url": "https://tuno.cc/notes/?game=memory&activity=1z.eJxVkD1OA0EMha8SvbSzUiKFZjoSKRQUFJRRimHWmwzMelYz3kAUrcQdqDgFJT1HyUmQF5BIY8k_z37-TnBewiHIEfaENvi7pikksJjBIDvekTYCd70W2bVUYMBJqMBusD6_fyxgcKPhWsNyga1BSX32o9R5H2picbHA4omOVeJ4hIGP1MBCMj1E0jzFSF5CYpXRi499TbCbrUHgf0kM_EQ1bONiIYMD5TJq5oPuYCFWpzEwlcpxXZXO-dF0qGHh-yKprcreZaph1JCea0Ij-wI7M2iTXkLrHlOGgSQO_vKRcSySCGVYrGCQvLgDwS6GwYyQYH_QnF_flovJ1-dkNflb-At1g_VUea2nV9iqrOzT8y0d78OOnfSZYCX3NBi4rlM_1Kas3CQ7Ll3KAju_eP8bIGOYTA"
+  },
+  {
+   "range": "unlinked-chromatic",
+   "app": "yard-guard",
+   "url": "https://tuno.cc/notes/?game=yard-guard&activity=1z.eJxVUUFOG0EQ_IpVXGelOMKXuREH5xAhReJo-dDMtO2B2ZnVTK9hhSzxB068IsfceQovQb0bI7iU1Oruqq7qR5CTcAgywD6CHzpKNeR0lT1HWAxUfHOYwyCkrhdYJGq5wqDthT2slJ4NCqUdKwF56iQc-NT4IPyTc6yw641Bl3OEXWP19vL3HAa_FC4UfigsFzD4qXCpoFMLbAzqPt__5uE67BJJXz4kau6Lm8SdC56TkCrhjocmpzjAwEXewkIK30TWOsfITkJOk2kXe8_TcSF9KmJId2pyS7GywYFLHXfmR-VIwkkTiSFxbSj5pnbkxnCCh4Xrq-S2qXsq7GH0IJXbhq3sK-w3gzarElq6zQUGklNwX42MY5FFuMBiCYPshDTf8-PRjM-AnZJ8e3oes5q9_pstZyfO_59ZY3Wm4a7OFtjopoSWy9Wk_73F0YC67vTwXU9FL5ZCqXa5COz8i_13HfO8ZQ"
+  },
+  {
+   "range": "f-sharp-major",
+   "app": "tunotes",
+   "url": "https://tuno.cc/notes/?activity=1z.eJxVkj1uGzEQha9iPLcUEAN2Cnb5U4o0AVIaKibckUSbO7MgZxULgoDcIZVP4TJ9jqKTBMPIhtPsWxKceW8-8gBKlnfZ9ogHrLWOZIiwuUpDQBaririm0jhg1IERMVWvSYyAiZLvZGlGYgioJBtuiLcH0ECT5R0jWp05gB8mkpZVvqoWP7IKmFQL4i2Wp8enawR8Puu7s773z4fT49MNAj6e9dNZl11XAW2rP77w_lveCNlcXxybztXzHUAp5YHFyI1xz_uFStkjIBVe-7yVvxcfKGkpnCyreBk_pDL7zJ41y6tFyXLPw7PRjmvrJVdHbyHG4hRLFm4LkmHRHFQHOiAizc10XLQtVR4QPE-nn9e2bYhvX0iPdKcVAaaS0_9zIF4FFDbjioglAjQZOe3r4zFAaPQGnevp56-O6uLP7wv_uXhu2y-r4790zsvLG6yOx1VAnYtf4gEbdSdYHnvQlrRm2SCChru52b9NTiqD537jzjRN_QGJWp_YKkmbtFpP_IrUX0Ek2r8"
+  },
+  {
+   "range": "f-sharp-major",
+   "app": "memory",
+   "url": "https://tuno.cc/notes/?game=memory&activity=1z.eJxVkDFOA0EMRa8S_bQTiUiBYjpSLAUFBWWUYpj1JkNmPasZbyCKVuIOVJyCkp6j5CTIS5BCZX1b3_5-RzgvYR_kAHtEG_xD0xQSWFzBIDvekA4Cd7022bVUYMBJqMCuUJ0-PhcwuDvX23NdLrA2KKnPflzgvA81sbhYYLGjwyxxPMDAR2pgIZmeIqlOMZKXkFht9OpjXxPsam0Q-ELEwDuqYSX3ZLCnXEbLfNAVLMQaNwamMnNcz0rn_Jg81LDwfZHUzsrWZaphNI9ea0Ij2wJ7Y9AmPYTWPacMA0kc_P8_YOcGkUQow6KCQfLi9gS7GAYzktK-8ji9vS8Xk--viarJ384z3BWqqRKrptdYq7Ns08s9HR7Dhp30mX5_HAxc12kkalNWcpIdly5lGZNcEPgBCR2ejA"
+  },
+  {
+   "range": "f-sharp-major",
+   "app": "yard-guard",
+   "url": "https://tuno.cc/notes/?game=yard-guard&activity=1z.eJxVUrtuGzEQ_BVh3PIKBbYLdnldisCAAZeCCoZcSYx5uwdyT_bBEOB_SOWvcJk-n6IvCXg6OU7D4ZLgzOwsn-C8xn3UEfYJ9Ng7LlH4RgIlWIwuh2a_hEHkflBYsOuowKAblAKs5oEMsuMtVQIXXK9xT-eLN8JbkVRgV2uDXiTBrtAeX14vYfBtxo8zfqrL5-PL6xUMvsz4dcZ2wrVB2cnDdxrv4padDvlNsciQ_cmL9zEQq6vCuKexEU4jDHyiDSw0049EtZaUyGsUPmXg0xDo5DXyuyJFvv_X855ymZ4sD5WClbjmkyJTaRyHpvTOT1HFAAs_FJWuKTuXKcBUP1VtEze6K7DXBp1UIXTup2QYqHD0__cBuzRIpEoZFi0MxKuraV8eDmYaTT2vOR6ff01RLf78XtTN4kw7j2qF9qLm3F5cYV0fa-wo35wsfOhwMHB9f_4B28Hlalqz49JL1snJuwT-Ai91ySM"
+  }
+ ]
+}

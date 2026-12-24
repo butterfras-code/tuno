@@ -5,7 +5,7 @@ import { classDoLetter } from '../class-prompt.ts';
 import { syllableFor } from '../domain/solfege.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { Challenge, describeRules } from '../engine/challenge.ts';
-import { clefForPitch } from '../domain/presets.ts';
+import { clefForPitch, rangeSpan } from '../domain/presets.ts';
 import { letters, spelling, type Letter } from '../domain/notation.ts';
 import { resolveSharedPreset, type RangeSelection } from '../sharing.ts';
 import { answerControls } from './answers.ts';
@@ -55,7 +55,7 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
       ' · ' +
       range.source.name +
       ' · ' +
-      range.source.range.join('–')
+      rangeSpan(range.source, range.pool)
     : '';
   const caption = el('p', '', source);
   const staff = el('div', 'class-staff'),
@@ -128,7 +128,7 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
       if (challenge.end || attempt.result || state.response) {
         if (!attempt.result && !state.response) {
           attempt.result = {
-            range: range.source.name + ' · ' + range.source.range.join('–'),
+            range: range.source.name + ' · ' + rangeSpan(range.source, range.pool),
             correct: challenge.correct,
             attempts: challenge.attempts,
             score: challenge.score,
@@ -159,7 +159,7 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
       const changed = challenge.attempts !== reportedAttempts || mode.notes!.rules.goal === 'target';
       if (!current.paused && changed && performance.now() - lastProgress >= 5000) {
         if (room.send('challengeProgress', { round, result: {
-          range: range.source.name + ' · ' + range.source.range.join('–'),
+          range: range.source.name + ' · ' + rangeSpan(range.source, range.pool),
           correct: challenge.correct, attempts: challenge.attempts, score: challenge.score,
           qualified: false, end: 'working', activeMs: challenge.activeMs,
         } })) {

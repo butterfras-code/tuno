@@ -1,0 +1,520 @@
+{
+ "appId": "tunotes",
+ "schemaVersion": 7,
+ "profiles": [
+  {
+   "id": "seat-1",
+   "name": "Seat 1",
+   "results": [
+    {
+     "version": 1,
+     "context": "[\"custom-warmup\",1,\"treble\",\"F\",\"key-only\",[\"C4\",\"D4\",\"E4\",\"F4\",\"G4\",\"A4\",\"B♭4\",\"C5\",\"D5\",\"E5\",\"F5\",\"G5\"],\"practice\",false,\"letters\"]",
+     "attempts": 12,
+     "correct": 9,
+     "first20": 9,
+     "interrupted": false,
+     "at": 1700000000000,
+     "activeMs": 30000,
+     "preview": {
+      "shown": true,
+      "skipped": false,
+      "completed": true
+     }
+    },
+    {
+     "challenge": {
+      "rules": {
+       "goal": "timed",
+       "seconds": 60,
+       "scoring": "adjusted"
+      },
+      "end": "completed",
+      "bestStreak": 11
+     },
+     "version": 1,
+     "context": "[\"custom-editor\",1,\"bass\",\"Bb\",\"key-only\",[\"B♭2\",\"C3\",\"C♯3\",\"D3\",\"D♯3\",\"E♭3\",\"F3\",\"F♯3\",\"G3\",\"G♯3\",\"A3\",\"A♯3\",\"B♭3\",\"C4\",\"C♯4\",\"D4\",\"D♯4\",\"E♭4\",\"F4\",\"F♯4\",\"G4\",\"G♯4\",\"A4\",\"A♯4\",\"B♭4\",\"C5\",\"C♯5\",\"D5\",\"D♯5\",\"E♭5\",\"F5\",\"F♯5\"],\"challenge\",false,\"letters\",{\"version\":2,\"clefs\":[\"treble\",\"bass\"],\"modifiers\":[\"key\",\"sharp\"]}]",
+     "attempts": 20,
+     "correct": 18,
+     "first20": 18,
+     "interrupted": false,
+     "at": 1700000100000,
+     "activeMs": 60000
+    }
+   ],
+   "contexts": [
+    {
+     "fingerprint": "[\"custom-warmup\",1,\"treble\",\"F\",\"key-only\",[\"C4\",\"D4\",\"E4\",\"F4\",\"G4\",\"A4\",\"B♭4\",\"C5\",\"D5\",\"E5\",\"F5\",\"G5\"],\"practice\",false,\"letters\"]",
+     "version": 1,
+     "updated": 1000,
+     "notes": {
+      "B♭4": [
+       {
+        "pitch": {
+         "letter": "B",
+         "accidental": -1,
+         "octave": 4
+        },
+        "answer": {
+         "letter": "B",
+         "accidental": -1
+        },
+        "correct": true,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-warmup"
+       },
+       {
+        "pitch": {
+         "letter": "B",
+         "accidental": -1,
+         "octave": 4
+        },
+        "answer": {
+         "letter": "B",
+         "accidental": 0
+        },
+        "correct": false,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-warmup"
+       }
+      ],
+      "F4": [
+       {
+        "pitch": {
+         "letter": "F",
+         "accidental": 0,
+         "octave": 4
+        },
+        "answer": {
+         "kind": "unanswered"
+        },
+        "correct": false,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-warmup"
+       },
+       {
+        "pitch": {
+         "letter": "F",
+         "accidental": 0,
+         "octave": 4
+        },
+        "answer": {
+         "kind": "solfege",
+         "syllable": "Fa",
+         "doLetter": "C"
+        },
+        "correct": true,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-warmup"
+       }
+      ]
+     }
+    },
+    {
+     "fingerprint": "[\"custom-f-sharp\",1,\"treble\",\"F#\",\"key-only\",[\"F♯4\",\"G♯4\",\"A♯4\",\"B4\",\"C♯5\",\"D♯5\",\"E♯5\",\"F♯5\"],\"practice\",false,\"letters\"]",
+     "version": 1,
+     "updated": 2000,
+     "notes": {
+      "E♯5": [
+       {
+        "pitch": {
+         "letter": "E",
+         "accidental": 1,
+         "octave": 5
+        },
+        "answer": {
+         "letter": "E",
+         "accidental": 1
+        },
+        "correct": true,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-f-sharp"
+       },
+       {
+        "pitch": {
+         "letter": "E",
+         "accidental": 1,
+         "octave": 5
+        },
+        "answer": {
+         "kind": "keyboard",
+         "note": 77,
+         "matchOctave": true
+        },
+        "correct": true,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-f-sharp"
+       }
+      ],
+      "A♯4": [
+       {
+        "pitch": {
+         "letter": "A",
+         "accidental": 1,
+         "octave": 4
+        },
+        "answer": {
+         "letter": "B",
+         "accidental": -1
+        },
+        "correct": false,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-f-sharp"
+       }
+      ]
+     }
+    },
+    {
+     "fingerprint": "[\"custom-f-sharp\",1,\"treble\",\"F#\",\"key-only\",[\"F♯4\",\"G♯4\",\"A♯4\",\"B4\",\"C♯5\",\"D♯5\",\"F♯5\"],\"practice\",false,\"letters\"]",
+     "version": 1,
+     "updated": 3000,
+     "notes": {
+      "F♯4": [
+       {
+        "pitch": {
+         "letter": "F",
+         "accidental": 1,
+         "octave": 4
+        },
+        "answer": {
+         "kind": "keyboard",
+         "note": 78,
+         "matchOctave": false
+        },
+        "correct": true,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-f-sharp"
+       },
+       {
+        "pitch": {
+         "letter": "F",
+         "accidental": 1,
+         "octave": 4
+        },
+        "answer": {
+         "letter": "G",
+         "accidental": -1
+        },
+        "correct": false,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-f-sharp"
+       }
+      ]
+     }
+    },
+    {
+     "fingerprint": "[\"custom-c-flat\",1,\"treble\",\"Cb\",\"key-only\",[\"C♭4\",\"D♭4\",\"E♭4\",\"F♭4\",\"G♭4\",\"A♭4\",\"B♭4\",\"C♭5\"],\"practice\",false,\"letters\"]",
+     "version": 1,
+     "updated": 4000,
+     "notes": {
+      "C♭4": [
+       {
+        "pitch": {
+         "letter": "C",
+         "accidental": -1,
+         "octave": 4
+        },
+        "answer": {
+         "kind": "keyboard",
+         "note": 59,
+         "matchOctave": true
+        },
+        "correct": true,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-c-flat"
+       }
+      ],
+      "F♭4": [
+       {
+        "pitch": {
+         "letter": "F",
+         "accidental": -1,
+         "octave": 4
+        },
+        "answer": {
+         "letter": "E",
+         "accidental": 0
+        },
+        "correct": false,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-c-flat"
+       }
+      ]
+     }
+    },
+    {
+     "fingerprint": "[\"custom-chromatic\",1,\"treble\",\"none\",\"both\",[\"B♭3\",\"B3\",\"C4\",\"C♯4\",\"D♭4\",\"D4\",\"D♯4\",\"E♭4\",\"E4\",\"F4\",\"F♯4\"],\"practice\",false,\"letters\"]",
+     "version": 1,
+     "updated": 5000,
+     "notes": {
+      "C♯4": [
+       {
+        "pitch": {
+         "letter": "C",
+         "accidental": 1,
+         "octave": 4
+        },
+        "answer": {
+         "letter": "C",
+         "accidental": 1
+        },
+        "correct": true,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-chromatic"
+       }
+      ],
+      "D♭4": [
+       {
+        "pitch": {
+         "letter": "D",
+         "accidental": -1,
+         "octave": 4
+        },
+        "answer": {
+         "letter": "C",
+         "accidental": 1
+        },
+        "correct": false,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "custom-chromatic"
+       }
+      ]
+     }
+    },
+    {
+     "fingerprint": "[\"custom-editor\",1,\"bass\",\"Bb\",\"key-only\",[\"B♭2\",\"C3\",\"C♯3\",\"D3\",\"D♯3\",\"E♭3\",\"F3\",\"F♯3\",\"G3\",\"G♯3\",\"A3\",\"A♯3\",\"B♭3\",\"C4\",\"C♯4\",\"D4\",\"D♯4\",\"E♭4\",\"F4\",\"F♯4\",\"G4\",\"G♯4\",\"A4\",\"A♯4\",\"B♭4\",\"C5\",\"C♯5\",\"D5\",\"D♯5\",\"E♭5\",\"F5\",\"F♯5\"],\"challenge\",false,\"letters\",{\"version\":2,\"clefs\":[\"treble\",\"bass\"],\"modifiers\":[\"key\",\"sharp\"]}]",
+     "version": 1,
+     "updated": 6000,
+     "notes": {
+      "E♭3": [
+       {
+        "pitch": {
+         "letter": "E",
+         "accidental": -1,
+         "octave": 3
+        },
+        "answer": {
+         "letter": "E",
+         "accidental": -1
+        },
+        "correct": true,
+        "responseMs": 900,
+        "activity": "challenge",
+        "preset": "custom-editor"
+       }
+      ]
+     }
+    },
+    {
+     "fingerprint": "[\"trumpet-bb-starter\",1,\"treble\",\"C\",\"key-only\",[\"C4\",\"D4\",\"E4\",\"F4\",\"G4\"],\"practice\",true,\"letters\"]",
+     "version": 1,
+     "updated": 7000,
+     "notes": {
+      "D4": [
+       {
+        "pitch": {
+         "letter": "D",
+         "accidental": 0,
+         "octave": 4
+        },
+        "answer": {
+         "kind": "fingering",
+         "code": "00000|01010"
+        },
+        "correct": true,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "trumpet-bb-starter"
+       }
+      ],
+      "G4": [
+       {
+        "pitch": {
+         "letter": "G",
+         "accidental": 0,
+         "octave": 4
+        },
+        "answer": {
+         "kind": "fingering",
+         "code": "00000|01010"
+        },
+        "correct": true,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "trumpet-bb-starter"
+       }
+      ],
+      "B3": [
+       {
+        "pitch": {
+         "letter": "B",
+         "accidental": 0,
+         "octave": 3
+        },
+        "answer": {
+         "letter": "B",
+         "accidental": 0
+        },
+        "correct": true,
+        "responseMs": 900,
+        "activity": "practice",
+        "preset": "trumpet-bb-starter"
+       }
+      ]
+     },
+     "learning": {
+      "algorithmVersion": 1,
+      "expansionCount": 2
+     }
+    }
+   ],
+   "defaultPresetId": "custom-warmup",
+   "adaptive": true,
+   "preview": false
+  },
+  {
+   "id": "seat-2",
+   "name": "Seat 2",
+   "results": [],
+   "contexts": [],
+   "defaultPresetId": "horn-f-two-octaves"
+  }
+ ],
+ "customPresets": [
+  {
+   "id": "custom-warmup",
+   "name": "Warmup in F",
+   "clef": "treble",
+   "range": [
+    "C4",
+    "G5"
+   ],
+   "content": "lines-and-spaces",
+   "key": {
+    "tonic": {
+     "letter": "F",
+     "accidental": 0,
+     "octave": 4
+    },
+    "fifths": -1,
+    "mode": "major"
+   },
+   "accidentals": "key-only"
+  },
+  {
+   "id": "custom-f-sharp",
+   "name": "F sharp major",
+   "clef": "treble",
+   "range": [
+    "F4",
+    "F5"
+   ],
+   "content": "lines-and-spaces",
+   "key": {
+    "tonic": {
+     "letter": "F",
+     "accidental": 1,
+     "octave": 4
+    },
+    "fifths": 6,
+    "mode": "major"
+   },
+   "accidentals": "key-only"
+  },
+  {
+   "id": "custom-c-flat",
+   "name": "Older C flat major",
+   "clef": "treble",
+   "range": [
+    "C4",
+    "C5"
+   ],
+   "content": "lines-and-spaces",
+   "key": {
+    "tonic": {
+     "letter": "C",
+     "accidental": -1,
+     "octave": 4
+    },
+    "fifths": -7,
+    "mode": "major"
+   },
+   "accidentals": "key-only"
+  },
+  {
+   "id": "custom-chromatic",
+   "name": "Chromatic",
+   "clef": "treble",
+   "range": [
+    "Bb3",
+    "F#4"
+   ],
+   "content": "lines-and-spaces",
+   "key": {
+    "tonic": {
+     "letter": "C",
+     "accidental": 0,
+     "octave": 4
+    },
+    "fifths": 0,
+    "mode": "major"
+   },
+   "accidentals": "both",
+   "keyless": true,
+   "exactRange": true
+  },
+  {
+   "id": "custom-editor",
+   "name": "Two clefs",
+   "clef": "bass",
+   "range": [
+    "Bb2",
+    "F#5"
+   ],
+   "content": "lines-and-spaces",
+   "key": {
+    "tonic": {
+     "letter": "B",
+     "accidental": -1,
+     "octave": 4
+    },
+    "fifths": -2,
+    "mode": "major"
+   },
+   "accidentals": "key-only",
+   "editorVersion": 2,
+   "modifiers": [
+    "key",
+    "sharp"
+   ],
+   "availableClefs": [
+    "treble",
+    "bass"
+   ],
+   "endpointClefs": [
+    "bass",
+    "treble"
+   ]
+  }
+ ],
+ "configuration": {
+  "remember": true,
+  "profileId": "seat-1",
+  "presetId": "custom-f-sharp",
+  "selfPaced": false,
+  "showKeySignature": true,
+  "continueAfter": "correct"
+ }
+}

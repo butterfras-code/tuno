@@ -2,6 +2,7 @@ import { canonical } from '../../../shared/canonical.ts';
 import { defaultPreset, findPresetSource, normalizePreset, presets, type Preset } from '../domain/presets.ts';
 import { captureRange, portableSource, validateRange, type RangeSelection } from '../sharing.ts';
 import type { NotesStore } from './store.ts';
+import { unreadPreset } from './unread.ts';
 
 // Keep the existing classroom snapshot readable by previously installed clients.
 export const personalKey = 'tunotes:class-personal-range';
@@ -80,6 +81,7 @@ export function personalChoice(store: NotesStore): PersonalChoice | undefined {
   const ids = profile ? [profile.defaultPresetId] : [store.data.configuration.presetId, yard.presetId];
   for (const id of ids) {
     if (!id || (!profile && id === defaultPreset.id && id !== yard.presetId)) continue;
+    if (unreadPreset(store.data, id)) return undefined; // The setup screen explains this choice. Do not pass it over for another.
     const preset = findPresetSource(id, store.data.customPresets, 'catalog') ??
       (id === yard.presetId ? yard.customSource : undefined);
     if (preset) try {
