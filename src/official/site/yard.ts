@@ -147,10 +147,13 @@ export function yard(c: CanvasRenderingContext2D,width: number,height: number,un
         fleck(-88-span*.48,-16,span*.49,span*.054,'#3c3926a5',.012);
         c.drawImage(trooper,-88-span,-12-span*151/312,span,span*151/312);
       }
-      fleck(11,-6,91,8,'#40332285',.01);
-      fleck(-8,-6,68,5,'#2827229c',0);
+      // On a phone, keep his hips clear of the title panel.
+      if(compact){c.translate(-11,0);c.scale(.88,.88);}
+      fleck(14,-1,108,9,'#40332285',.01);
+      fleck(26,1,72,6,'#2827229c',0);
+      fleck(-49,-8,42,4,'#2827229c',0);
       c.shadowColor='#ffed91';c.shadowBlur=3;c.shadowOffsetY=-1;
-      c.drawImage(uno,-92,-126,192,131.4);c.restore();
+      c.drawImage(uno,-95,-102,226.2,111.8);c.restore();
     }
     // A few shoots overlap the paws at the edge of the sunny patch.
     for(let i=0;i<19;i++){

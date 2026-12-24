@@ -283,4 +283,6 @@ The maintainer accepted a redrawn Storybook Uno on December 24, 2026 and asked f
 - **References.** The maintainer supplied private photographs and two private videos of Uno for proportion and gait. They were studied by eye and by measurement. None of them, and no crop, overlay or tracing file, is in this repository. General public material on canine posture and gait informed anatomy and was not copied.
 - **Permissions.** The code is distributed under the existing GPL grant. No font, external illustration or runtime dependency was added. Authorship of the earlier Uno face carries the uncertainty recorded above. Separate licensing of the character or choreography still needs an explicit maintainer decision.
 
+On the same day the maintainer asked for the three home page poses to be redrawn because his body still looked tubular. `lounge.js` was rebuilt against private photographs of him lying down, compared by overlay outside the repository. The velvet pillow is new project artwork, prompted by a private photograph of him asleep with his chin propped up. Claude wrote the path code. The photographs stay private.
+
 This removed `uno-basking.svg`, `uno-resting.svg`, `uno-sleeping.svg` and the U9C path modules. `uno-welcome.svg` stays as the source of the install icons. `uno-expectant.svg` still supplies the coordinate space for the other buddies.

@@ -130,21 +130,20 @@ export const badge = {
 };
 export const picker = () =>
   uno({ turn: 1, throat, gaze: [-7, -4], mouth: 0.35, earR: -5, browR: 5 }, 'Uno', '-70 -45 700 700');
-// home page backgrounds. Sun catches his back; under the shed it is lamplight; at Christmas he sleeps by his ball
+// home page backgrounds. Sun catches his back; under the shed it is lamplight; at Christmas he sleeps with his ball in reach
 const gild = (s, m) => {
   for (const [a, b] of Object.entries(m)) s = s.replaceAll(a, b);
   return s;
 };
 export const basking = () =>
-  gild(lounge({ up: 15, blink: 1, mouth: 0.36, ear: -4, light: '#8a6a35' }), {
-    '#514a51': '#b98d40',
-    '#51484a': '#9c7738',
+  gild(lounge({ up: 13, blink: 1, mouth: 0.36, ear: -4, light: '#8d6d38' }), {
+    '#514a51': '#a8823d',
+    '#51484a': '#94713a',
     '#484146': '#7c6137',
-    '#3d383f': '#8a6a35',
   });
 export const underShed = () =>
-  gild(lounge({ up: 3, mouth: 0.2, light: '#5d5044' }), { '#514a51': '#7a6448', '#51484a': '#6b5947' });
-export const ball =
-  '<g id="uno-ball" transform="translate(196 948)"><circle r="54" fill="#d9d13f" stroke="#140f11" stroke-width="9"/><path d="M-30-38A54 54 0 0 1 40-32C20-44-10-46-30-38Z" fill="#f4ef8a"/><path d="M-44-24C-14-10-8 22-22 48M44-28C18-8 14 22 28 44" fill="none" stroke="#fffbe0" stroke-width="8"/></g>';
+  gild(lounge({ up: 3, mouth: 0.3, light: '#5d5044' }), { '#514a51': '#7a6448', '#51484a': '#6b5947' });
+const ball =
+  '<g id="uno-ball" transform="translate(74 742)"><circle r="50" fill="#d9d13f" stroke="#140f11" stroke-width="10"/><path d="M-28-35A50 50 0 0 1 37-30C19-41-9-43-28-35Z" fill="#f4ef8a"/><path d="M-41-22C-13-9 7 20-20 44M41-26C17-7 13 20 26 41" fill="none" stroke="#fffbe0" stroke-width="8"/></g>';
 export const asleep = () =>
-  gild(lounge({ chin: 1, blink: 1, mouth: 0, light: '#57494a', extra: ball, box: '-190 325 1500 735' }), {});
+  lounge({ chin: true, blink: 1, mouth: 0, light: '#57494a', extra: ball, box: '0 150 1740 760' });

@@ -121,28 +121,28 @@ export function blanket(c: CanvasRenderingContext2D,width:number,height:number,u
   throwFabric(c,w,total/u);
   if(uno.naturalWidth){
     c.save();c.translate(x,202);c.scale(size,size);
-    c.fillStyle='#310f17aa';c.beginPath();c.ellipse(0,-12,125,15,0,0,Math.PI*2);c.fill();
+    c.fillStyle='#310f17aa';c.beginPath();c.ellipse(4,-7,128,13,0,0,Math.PI*2);c.fill();
     c.save();c.shadowColor='#fbc475';c.shadowBlur=3;c.shadowOffsetY=-1;
-    c.drawImage(uno,-126,-118,252,123.48);c.restore();
+    c.drawImage(uno,-135,-112,269.7,117.8);c.restore();
     // The plaid rolls over his spine. Only the near hem has binding and
     // stitches. The far hem falls out of sight behind the sleeping pose.
-    const hem=new Path2D('M-22 -73 Q-5 -60 0 -38 Q8 -27 30 -27 Q56 -28 86 -11');
+    const hem=new Path2D('M-7 -84 Q8 -70 10 -48 Q17 -33 37 -30 Q64 -29 91 -12');
     const quilt=new Path2D(hem);
-    quilt.bezierCurveTo(90,-34,82,-62,60,-76);
-    quilt.bezierCurveTo(44,-87,22,-87,4,-82);
-    quilt.bezierCurveTo(-6,-79,-14,-82,-22,-73);
+    quilt.bezierCurveTo(93,-32,84,-57,62,-67);
+    quilt.bezierCurveTo(47,-74,30,-77,16,-81);
+    quilt.bezierCurveTo(8,-84,0,-87,-7,-84);
     quilt.closePath();
     c.save();c.clip(quilt);
     c.save();c.rotate(-.13);knit(-72,-130,150,18);c.restore();
-    shape('#ffe9b02b','M-24 -72Q-8 -77 8 -75C26 -73 44 -82 74 -60L88 -100H-30Z');
-    shape('#1d141f73','M0 -46 Q4 -30 40 -34Q56 -38 66 -56 Q62 -18 110 -4V22H0Z');
+    shape('#ffe9b02b','M-9 -82Q8 -78 22 -74C40 -69 60 -64 76 -46L98 -100H-14Z');
+    shape('#1d141f73','M8 -56 Q12 -36 44 -38Q60 -42 70 -56 Q66 -20 112 -6V22H8Z');
     c.restore();
     c.lineJoin='round';
     c.strokeStyle='#301c23';c.lineWidth=2.5;c.stroke(quilt);
     c.strokeStyle='#4e2426';c.lineWidth=6;c.stroke(hem);
     c.strokeStyle='#ffc87d';c.lineWidth=2.7;c.stroke(hem);
     c.setLineDash([4,3]);c.lineWidth=1.5;
-    c.stroke(new Path2D('M-18 -76Q0 -62 4 -41 Q12 -32 31 -32 Q56 -33 83 -17'));
+    c.stroke(new Path2D('M-2 -84Q12 -70 14 -50 Q21 -38 39 -35 Q64 -34 89 -18'));
     c.restore();
   }
   c.restore();
