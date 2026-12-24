@@ -105,6 +105,7 @@ node classroom/survival-lifecycle-test.mjs
 node classroom/survival-bell-test.mjs
 node classroom/waiting-practice-browser-test.mjs
 node classroom/student-practice-browser-test.mjs
+node classroom/collection-range-browser-test.mjs
 ```
 
 The readiness, teacher Input, teacher UX, clarity and Back checks also support Firefox.
@@ -142,6 +143,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `roster-browser-test.mjs` | Teacher removal, cancellation, shared tabs, offline recovery, stale credentials, projection privacy and rejoin | `dist/validation/class-roster/` |
 | `leave-browser-test.mjs` | Student exit, shared tabs, fresh rejoin, relay handoff and Uno234 Submit focus in Holiday Max | `dist/validation/class-leave/` |
 | `student-practice-browser-test.mjs` | Student welcome, theme and buddy continuity, label toggle, pacing, teacher handoff, reconnect and independent completion after closure | `dist/validation/student-practice/` |
+| `collection-range-browser-test.mjs` | Ranges with individual note choices: refused by the teacher screen and the server, explained on a page that cannot read one, exact on a page that can | `dist/validation/collection-ranges/` |
 | `waiting-practice-browser-test.mjs` | Lobby range selection, private relay practice, network isolation, on-deck handoff and final three | `dist/validation/waiting-practice/` |
 | `survival-lifecycle-test.mjs` and `survival-bell-test.mjs` | Reconnection, duplicate answers, recoveries, departures and hard stop | Terminal |
 

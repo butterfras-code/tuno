@@ -70,6 +70,8 @@ Every current screen, saved range, history record, link and class message holds 
 
 `tests/musical-spelling.test.ts` lists every file that may use the spelling module directly. Add a file there only with the change that opens that screen or format. Readers come first: a released version must be able to keep an unfamiliar range safely before any version writes one. Saved ranges, results and history now meet that rule: an unfamiliar row is [set aside, kept unchanged and never simplified](../architecture.md#tunotes-writer-ownership). Links and class messages do not. They refuse it.
 
+[Ranges with individual note choices](range-collections.md) are the first new format. This version reads them. Nothing writes or sends them.
+
 ## Safety net
 
 | Tests | Protect |
@@ -78,6 +80,7 @@ Every current screen, saved range, history record, link and class message holds 
 | `tests/musical-model-rules.test.ts` | R1–R19, impossible ranges, transposition and octaves |
 | `tests/musical-model-boundaries.test.ts` | The one-accidental contract, and known defects labelled as defects |
 | `tests/tunotes-unread.test.ts` | Saved work this version cannot read survives play, save, reload, export, import and a second tab |
+| `tests/tunotes-collections.test.ts` | Ranges with individual note choices: exact notes, safe refusal, no growth, nothing sent |
 | `tests/musical-spelling.test.ts` | All 35 spellings in nine octaves, 21 major scales, transposition, naming and refusals. Agreement between module and adapter |
 
 The [fixture guide](../../tests/fixtures/musical-model/README.md) explains when a recording may change.

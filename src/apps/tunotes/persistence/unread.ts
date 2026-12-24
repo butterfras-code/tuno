@@ -2,6 +2,7 @@
  * They stay out of every screen and calculation, and go back into storage and backups exactly as found.
  * `Snapshot.unread` and `Profile.unread` exist in memory only. `stored()` never writes those names.
  */
+import { UnknownFormat } from '../domain/unknown-format.ts';
 import type { Profile, Snapshot } from './store.ts';
 
 export interface Unread {
@@ -14,8 +15,6 @@ export interface Unread {
   /** Same ID or context as a row that was read first. It must stay after that row, or the two would trade places. */
   readonly repeat?: true;
 }
-/** The row uses something a later version may understand. */
-export class UnknownFormat extends Error {}
 class Repeated extends Error {}
 
 const field = (raw: unknown, key: string): unknown => raw && typeof raw === 'object' ? (raw as Record<string, unknown>)[key] : undefined;
