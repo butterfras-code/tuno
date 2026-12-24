@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from '../scripts/test-browsers.mjs';
-import { printedNote } from '../scripts/notes-setup-helpers.mjs';
+import { answerName, printedNote } from '../scripts/notes-setup-helpers.mjs';
 import { keySignature, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
@@ -18,7 +18,7 @@ const own = captureRange(normalizePreset(sharp), false, false);
 const settings = (mode, range) => ({ mode, ranges: [range], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' });
 const browser = await ({ chromium, firefox })[process.env.TUNO_BROWSER || 'chromium'].launch(), errors = [];
 const btn = (page, name) => page.getByRole('button', { name, exact: true });
-const answer = (page, note) => page.locator('.answers:visible').getByRole('button', { name: new RegExp(`^${note[0]}(${{ '♯': '♯| sharp', '♭': '♭| flat' }[note[1]] ?? ''})$`) }).first();
+const answer = (page, note) => page.locator('.answers:visible').getByRole('button', { name: answerName(note), exact: true }).first();
 async function seat(local = {}) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 650 }, hasTouch: true });
   await context.addInitScript(local => {

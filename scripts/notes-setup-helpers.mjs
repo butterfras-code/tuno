@@ -162,5 +162,8 @@ export async function printedNote(page, staff = '.practice-play .staff') {
   const accidental = seen.mark ? seen.mark.startsWith('M -4 -17') ? 1 : seen.mark.startsWith('M -5 -22') ? -1 : 0 : signature ? keyAccidental(natural.letter, signature) : 0;
   return pitchLabel({ ...natural, accidental });
 }
-/** An answer button's accessible name: F♯5 is on the button called F sharp. */
-export const answerName = label => label.replace(/\d$/, '').replace('♯', ' sharp').replace('♭', ' flat');
+/** The accessible name of the button that answers a note: F♯5 is on “F sharp”, and E♯5 shares “F or E sharp”. */
+export const answerName = label => {
+  const name = label.replace(/\d$/, ''), partner = { 'E♯': 'F or ', 'B♯': 'C or ', 'C♭': 'B or ', 'F♭': 'E or ' }[name] ?? '';
+  return partner + name.replace('♯', ' sharp').replace('♭', ' flat');
+};
