@@ -108,6 +108,8 @@ Pages from before this form refuse it in a link or a class. In saved settings th
 Classes use the [format name](../architecture/class-formats.md) `level-meter-1`. Release the pages and the class
 server that read this form to production before anything sends it.
 
+In Uno234 this is the [Time signature row](settings.md) on the selected level. I and II have no row and stay in 4/4.
+
 ## Implementation and persistence
 
 [figures.ts](../../src/apps/rhythm-walk/shared/figures.ts) represents each figure as

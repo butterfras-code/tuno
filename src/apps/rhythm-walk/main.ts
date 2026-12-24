@@ -4,7 +4,7 @@ import { practiceDialogs } from './practice-dialogs.ts';
 import { names as brandNames } from '../../shared/brand/names.ts';
 import { initTheme } from '../../shared/theme/state.ts';
 import { activeRoom, namespace } from '../../shared/classroom/connection.ts';
-import { startWithClass, setClassActivity } from '../../shared/classroom/suite.ts';
+import { startWithClass, refreshClassLaunch, setClassActivity } from '../../shared/classroom/suite.ts';
 import { captureCountingPreferences } from '../../music/counting/preferences.ts';
 import type { CountingPreferences } from '../../music/counting/preferences.ts';
 import { countingPreferencesUrl } from '../../music/counting/link.ts';
@@ -47,7 +47,7 @@ import { createSettingsPage } from './shared/settings.ts';
 import { defaultGeneration, generateExercise, generationIssue } from './shared/generation.ts';
 import type { RhythmMeasure } from '../../music/measure.ts';
 import { renderPassageTies } from './shared/notation.ts';
-import { teachingPresetLabel } from './shared/teaching-presets.ts';
+import { chosenMeter, levelLabel, shortLevelLabel } from './shared/teaching-presets.ts';
 import { createWritingWorkspace } from './writing-workspace.ts';
 import { keepCountingDockClear } from './counting-dock.ts';
 
@@ -285,6 +285,7 @@ function newExercise() {
   loadExercise(activity.exercise.score, true, false);
   if (customDialog.open) customDialog.close();
   practiceView.dataset.phase = 'input';
+  refreshClassLaunch();
 }
 const next = actionButton('cta', 'Next Exercise', () => newExercise());
 next.classList.add('exercise-next');
@@ -309,7 +310,7 @@ playArea.append(passage, interaction);
 keepCountingDockClear(playArea, passage, interaction);
 practiceView.append(playArea, writeResponse);
 const settings = createSettingsPage({
-  initialGeneration: generation,
+  initialGeneration: generation, levelMeters: true,
   back: () => setCountingStep(false),
   dismiss: () => dialogs.style.dismiss(),
   start: value => {
@@ -434,14 +435,15 @@ function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPe
   if (focus && responsePanel === 'counts') focusCounts();
 }
 function updateExerciseSummary() {
-  const source = activity.exerciseGeneration.teachingPreset;
-  const label = teachingPresetLabel(source);
+  const source = activity.exerciseGeneration, chosen = fixtureId === 'generated' && chosenMeter(source);
+  const label = levelLabel(source);
   const bars = currentMeasures.length;
   const meter = [...new Set(currentMeasures.map(m => m.meter.join('/')))].join(' / ');
-  const shortName = fixtureId !== 'generated' ? 'Fixture' : source?.customized ? 'Custom' : label.split(' · ')[0];
-  const lengthAndMeter = `${bars} ${bars === 1 ? 'bar' : 'bars'} · ${meter}`;
-  rhythmDetail.textContent = `${shortName} · ${lengthAndMeter}`;
-  settings.presetTrigger.dataset.compact = lengthAndMeter;
+  const shortName = fixtureId !== 'generated' ? 'Fixture' : shortLevelLabel(source);
+  const length = `${bars} ${bars === 1 ? 'bar' : 'bars'}`;
+  // A chosen time signature is part of the level's name. Otherwise it describes only this exercise.
+  rhythmDetail.textContent = chosen ? `${shortName} · ${length}` : `${shortName} · ${length} · ${meter}`;
+  settings.presetTrigger.dataset.compact = chosen ? shortName : `${length} · ${meter}`;
   const counting = activity.countingPlan.preferences;
   styleDetail.textContent = countingSummary(activity.countingPlan);
   exerciseSummary.textContent = `Current exercise: ${fixtureId === 'generated' ? label : `Testing fixture · ${activity.exercise.label}`} · ${currentMeasures.length} ${currentMeasures.length === 1 ? 'measure' : 'measures'} · ${meter}.`;

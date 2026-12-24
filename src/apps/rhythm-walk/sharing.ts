@@ -8,7 +8,7 @@ import { buildCountingPlan } from '../../music/counting/plan.ts';
 import { defaultPreferences, readPreferences } from './activity.ts';
 import type { Activity, Preferences } from './activity.ts';
 import { generationIssue, selectedSixteenthPatterns } from './shared/generation.ts';
-import { teachingPresetLabel } from './shared/teaching-presets.ts';
+import { levelLabel } from './shared/teaching-presets.ts';
 
 const fields = ['mode','generation','counting','bpm','metronome','showCounts','wrapped','playStyle'] as const;
 export type SharedRhythmPreferences = Pick<Preferences,typeof fields[number]>;
@@ -53,5 +53,5 @@ export const rhythmAdapter: ActivityAdapter<RhythmActivity> = {
     const preferences = Object.fromEntries(fields.map(k => [k,restored[k]])) as unknown as SharedRhythmPreferences;
     return {score,preferences};
   },
-  describe:value => `${brandNames.rhythm} · ${teachingPresetLabel(value.preferences.generation.teachingPreset)} · ${value.preferences.mode === 'tap' ? 'Perform' : 'Counts'} · ${value.score.measures.length} measures · ${value.preferences.bpm} BPM`,
+  describe:value => `${brandNames.rhythm} · ${levelLabel(value.preferences.generation)} · ${value.preferences.mode === 'tap' ? 'Perform' : 'Counts'} · ${value.score.measures.length} measures · ${value.preferences.bpm} BPM`,
 };
