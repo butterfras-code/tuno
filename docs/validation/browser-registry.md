@@ -23,7 +23,7 @@ Enabling the mobile runner exposed a real 320px navigation overflow: the fullscr
 - Direct 320px setup/play inspection in both engines confirmed no navigation overflow and every mode target at least 44×44px. Both final play screenshots were visually reviewed.
 - An intentional `TUNO_BROWSER=typo node scripts/browser-suite.mjs` invocation failed before launching a browser and wrote a failed preflight report. Unit tests also reject newly unclassified files, including nested paths.
 
-Generated evidence: [matrix and final reruns](../../dist/validation/browser-registry.json), [initial stopped verification](../../dist/validation/browser-registry-initial-verify.json), and [intentional preflight failure](../../dist/validation/browser-registry-preflight.json). Final layout/storage reports and `narrow-navigation-{chromium,firefox}-{setup,playing}.png` are under `dist/validation/`. Rebuilding replaces these artifacts.
+Generated evidence: matrix and final reruns (`browser-registry.json`), initial stopped verification (`browser-registry-initial-verify.json`), and intentional preflight failure (`browser-registry-preflight.json`). Final layout/storage reports and `narrow-navigation-{chromium,firefox}-{setup,playing}.png` are under `dist/validation/`. Rebuilding replaces these artifacts.
 
 Physical device, real audio-route, screen-reader and production acceptance remain separate from this automation work.
 

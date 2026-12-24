@@ -2,6 +2,8 @@
 
 # Tap Rhythms performance contract
 
+> Current navigation: **Counts** and **Perform** replace the Write Counts, Tap Rhythms and Both modes named below. Uno234 is now a suite app at `/rhythm/` with its own offline worker, so the prototype-only delivery statements are historical. See [current rhythm direction](README.md).
+
 Current numerical feedback and completion behavior: see the [current musical assessment](assessment.md). Its versioned policy and results lifecycle supersede historical evidence-only descriptions below; target-relative review remains available.
 
 Current behavior, reconciled 2026-10-11 with the selectable-performance slice. Read alongside the [unified Uno234 contract](unified-activity.md). Validation sections explicitly marked historical describe the original slice.
@@ -56,7 +58,7 @@ The [original handoff](reference/RHYTHM_GAME_HANDOFF.md), especially sections 3�
 
 ## Original performance fixtures
 
-[Fixtures](../../src/apps/rhythm-walk/fixtures.ts) are curated and implementation-reviewed for exact bar totals, engraving, attack/hold boundaries, silence, and tie membership. They are not owner-approved difficulty presets or UIL templates. These three retained presets use two complete 4/4 bars; they no longer limit the performance repertoire. The [shared catalogue](../../src/apps/rhythm-walk/activity.ts) includes every writing fixture and generated passage. At 80 quarter-note BPM the count-in is 3 seconds, the exercise is 6 seconds, and uncalibrated capture closes at 6.75 seconds after its start. A positive saved offset extends that capture deadline.
+[Fixtures](../../src/apps/rhythm-walk/fixtures.ts) are curated and implementation-reviewed for exact bar totals, engraving, attack/hold boundaries, silence, and tie membership. They are not owner-approved difficulty presets or UIL templates. These three retained presets use two complete 4/4 bars; they no longer limit the performance repertoire. The [shared catalogue](../../src/apps/rhythm-walk/activity.ts) includes every writing fixture and generated passage. At 80 quarter-note BPM the count-in is 3 seconds, the exercise is 6 seconds, and uncalibrated capture closes at 6.3 seconds after its start. A positive saved offset extends that capture deadline.
 
 | Exercise | Written measures | Expected holds in quarter-note units from exercise start |
 | --- | --- | --- |
@@ -88,7 +90,7 @@ All figures below are provisional engineering choices, not approved teaching thr
 | Scheduling | Exercise start = current audio time + 120 ms lead + exact first-bar duration. Count-in has one bar of scheduled meter-appropriate pulses; exercise clicks follow the snapshot toggle. Downbeats are accented. |
 | Count-in window | `[-countIn, 0)`. Scheduling lead before that is outside capture. Accepted count-in presses/releases are retained separately from exercise attacks. |
 | Exercise window | `[0, duration)`. An onset exactly at zero belongs to the exercise. |
-| Final tail | `[duration, duration + 0.75)`. New presses here are extra-attack candidates, not a new final note. Releases can finish an earlier hold. At the exclusive deadline, capture completes even if still held. No synthetic release is invented; review says “no release observed.” |
+| Final tail | `[duration, duration + 0.3)`, extended by any positive fixed calibration offset. New presses here are extra-attack candidates, not a new final note. Releases can finish an earlier hold. At the exclusive deadline, capture completes even if still held. No synthetic release is invented; review says “no release observed.” |
 | Held across start | Keep the same physical hold and owner; do not invent an exercise onset. Its count-in attack is excluded from matching. It may overlap a written rest. Release before a subsequent press can create a new attack. |
 | Repeat/duplicates | Record and reject key repeats, a down while already held, and an up from a nonowner. A rejected second input is not queued or promoted when the owner releases. |
 | Multiple sources | First accepted keyboard or pointer owns the monophonic hold until its release. Other pointer IDs or keyboard presses cannot add attacks or release it. The pad captures the owning pointer so release outside the pad still reaches capture. Nonprimary mouse buttons are ignored. |

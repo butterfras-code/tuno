@@ -1,5 +1,7 @@
 # Figma implementation review
 
+> Historical record: this comparison is from September 2026. Navigation, artwork and download options have changed since; see [Yard themes and Uno](design/yard-and-uno.md) and [distribution architecture](architecture.md).
+
 Compared the supplied 18-page **tUno — Practice with a friend** PDF against screenshots of the running app at the original 1120×820 desktop and 390×844 mobile frame sizes. Each comparison below shows the PDF on the left and live code on the right. No screenshot pixels were repositioned or masked.
 
 | View | Desktop | Mobile |

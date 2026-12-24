@@ -1,4 +1,4 @@
-> Current input navigation: Counts and Perform are the only response selector. The selected panel controls score annotations and feedback; both responses remain independent and preserved. Show written counts is a read-only option inside Perform. The legacy Write/Tap/Both selector described below is superseded by [current rhythm direction](README.md).
+> Current input navigation: Counts and Perform are the only response selector. The selected panel controls score annotations and feedback; both responses remain independent and preserved. Show written counts is a read-only option inside Perform. The legacy Write/Tap/Both selector described below is superseded by [current rhythm direction](README.md). Uno234 is also a suite app at `/rhythm/` with its own offline worker; the prototype-only delivery statements below are historical.
 
 # One Uno234 activity
 

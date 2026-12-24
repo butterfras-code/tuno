@@ -1,5 +1,7 @@
 # Parallel Uno234 slices: triplets and UIL presets
 
+> Historical record: both slices are implemented (UIL Levels I–IV; V–VI are deferred). Read [triplets](../triplets.md) and [UIL levels](../uil-presets.md) for current behavior. Do not run these prompts again.
+
 Prepared 2026-10-12 against rhythm handoff commit `6878465`. These are implementation prompts, not claims that the features already exist.
 
 - [Triplets and 1 la li counting](triplets.md)
