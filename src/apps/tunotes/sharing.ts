@@ -4,7 +4,7 @@ import type { ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { commonNotes, restoreInstrument, matchingCatalogPreset, normalizePreset, generatedPresetName, presets, selectedPitches } from './domain/presets.ts';
 import type { Preset, PresetSource } from './domain/presets.ts';
 import { expansionPlan } from './engine/adaptive.ts';
-import { pitchLabel, parsePitch, spelling } from './domain/notation.ts';
+import { pitchLabel, parsePitch, spelling, storable } from './domain/notation.ts';
 import { defaultTimed, validateRules } from './engine/challenge.ts';
 import type { ChallengeRules } from './engine/challenge.ts';
 import type { Format } from './engine/multiplayer.ts';
@@ -29,11 +29,11 @@ export function resolveSharedPreset(source: PresetSource, legacySpellings = fals
 export function portableSource(preset: Preset): PresetSource {
   const source = Object.fromEntries(sourceKeys.filter(k => preset[k as keyof Preset] !== undefined).map(k => [k,structuredClone(preset[k as keyof Preset])])) as unknown as PresetSource;
   const builtin = presets.find(p => p.id === preset.id);
-  return builtin ? source : {...source,id:'custom-shared',name:generatedPresetName(source,preset.pool)};
+  return builtin ? source : {...source,id:'custom-shared',name:generatedPresetName(source,preset.pool.map(storable))};
 }
 type RangePlan = (preset: Preset, adaptive: boolean) => ReturnType<typeof expansionPlan>;
 export function captureRange(preset: Preset, adaptive: boolean, showKeySignature: boolean, legacySpellings = false, plan: RangePlan = expansionPlan): RangeSelection {
-  return validateRange({source:portableSource(preset),pool:preset.pool.map(pitchLabel),expansionPools:plan(preset, adaptive).map(pool => pool.map(pitchLabel)),adaptive,showKeySignature},legacySpellings,plan);
+  return validateRange({source:portableSource(preset),pool:preset.pool.map(p => pitchLabel(storable(p))),expansionPools:plan(preset, adaptive).map(pool => pool.map(pitchLabel)),adaptive,showKeySignature},legacySpellings,plan);
 }
 export function validateRangeSource(source: unknown, legacySpellings = false): Preset {
   const s = record(source,sourceKeys); text(s.id,80); text(s.name,80);

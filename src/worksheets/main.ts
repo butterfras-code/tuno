@@ -7,7 +7,7 @@ import { mountLandscape } from '../official/site/landscape.ts';
 import { initialRhythms, noteChooser, rhythmChooser, rhythmSummary } from './pickers.ts';
 import './style.css';
 import { clefs, defaultPreset } from '../apps/tunotes/domain/presets.ts';
-import { keyNames, spelling, type WrittenPitch } from '../apps/tunotes/domain/notation.ts';
+import { keyNames, spelling, type SpelledPitch } from '../apps/tunotes/domain/notation.ts';
 import { ShuffledBag } from '../apps/tunotes/engine/practice.ts';
 import { generateExercise, type GenerationSettings } from '../apps/rhythm-walk/shared/generation.ts';
 import { meters } from '../apps/rhythm-walk/shared/meter.ts';
@@ -77,7 +77,7 @@ configure.onclick=()=>{
   configure.setAttribute('aria-expanded',String(expanded));
   configure.textContent=expanded?'Show preview':'Worksheet settings';
 };
-let pitches: WrittenPitch[] = [], scores: RhythmScore[] = [];
+let pitches: SpelledPitch[] = [], scores: RhythmScore[] = [];
 const page = element('page');
 const print = element('print') as HTMLButtonElement;
 const pdf = element('pdf') as HTMLButtonElement;

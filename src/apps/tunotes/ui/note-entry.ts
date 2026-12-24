@@ -12,9 +12,10 @@ import type { Preset } from '../domain/presets.ts';
 import { createFingeringPanel } from '../../../shared/input/fingering-panel.ts';
 import type { FingeringTiming } from '../../../shared/input/fingering-policy.ts';
 import { el } from '../../../shared/ui/components.ts';
+import { reinforcement } from '../domain/enharmonic.ts';
 import { missingAccidentalHint } from '../domain/keyboard-guidance.ts';
 import { spelling } from '../domain/notation.ts';
-import type { Accidental, Letter, WrittenPitch } from '../domain/notation.ts';
+import type { Alteration, Letter, SpelledPitch } from '../domain/notation.ts';
 import type { Practice, PromptToken } from '../engine/practice.ts';
 import { answerControls } from './answers.ts';
 import { answerFeedback } from './answer-feedback.ts';
@@ -50,7 +51,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   micPolicy?: MicrophoneHoldOptions;
   shared?: boolean;
   timedPrompts?: () => boolean;
-  currentPitch?: () => WrittenPitch | undefined;
+  currentPitch?: () => SpelledPitch | undefined;
+  /** What the student is asked now, when that differs from `currentPitch`. Uncommon names here open the contextual answer board (B08). */
+  question?: () => readonly SpelledPitch[];
   beforeFit?: () => () => void;
   onMethodChange?: () => void;
   guidance: () => boolean;
@@ -66,7 +69,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const allowsMovable = options.movableDoAllowed ?? movableReady;
   const canMove = () => !!currentPreset && allowsMovable(currentPreset);
   const effectiveSystem = () => canMove() ? system : 'fixed';
-  function answerLabel(pitch: WrittenPitch) {
+  function answerLabel(pitch: SpelledPitch) {
     const tonic = doLetter();
     return tonic ? syllableFor(pitch.letter, tonic) : spelling(pitch);
   }
@@ -78,10 +81,15 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     return again ? 'Try again' : `That was ${answerLabel(pitch)}.`;
   }
   const doLetter = () => method === 'solfege' ? effectiveSystem() === 'fixed' ? 'C' : currentPreset?.key.tonic.letter : undefined;
+  const question = () => {
+    if (options.question) return options.question();
+    const pitch = options.currentPitch?.();
+    return pitch ? [pitch] : [];
+  };
   const answers = answerControls((value,token) => {
     const tonic = doLetter();
     accept(tonic ? {kind:'solfege',syllable:syllableFor(value.letter,tonic),doLetter:tonic} : value,token);
-  }, {...options,doLetter});
+  }, {...options,doLetter,question});
   const feedback = answerFeedback();
   const status = el('p', 'feedback'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const statusText = el('span');
@@ -410,7 +418,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       if (fresh) answers.focused(event.target as HTMLButtonElement);
       return true;
     },
-    keyboard(letter: Letter, accidental: Accidental, explicit: boolean, session: Practice, shortcut?: (hint: string) => string) {
+    keyboard(letter: Letter, accidental: Alteration, explicit: boolean, session: Practice, shortcut?: (hint: string) => string) {
       if (method === 'solfege' || instrumentPicker.matches(':popover-open') || method === 'mic' || method === 'keyboard' || supported && method === 'fingering') return;
       const hint = !explicit && options.guidance() && session.state === 'running' && !session.earlyNext
         ? missingAccidentalHint(letter, session.pitch, session.preset, options.showKeySignature()) : undefined;
@@ -420,7 +428,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       } else answers.letter(letter, accidental);
     },
     respond(session: Practice, reward: { treat: boolean; text: string }, previousAnnouncement?: string, classroomPractice = false) {
-      if (session.last!.correct) feedback.celebrate(reward, session.announcement !== previousAnnouncement ? session.announcement : '');
+      if (session.last!.correct) feedback.celebrate(reward, session.announcement !== previousAnnouncement ? session.announcement : '', reinforcement(session.last!.pitch, session.lastEquivalent));
       else if (classroomPractice && !session.auto) {
         const name = answerLabel(session.last!.pitch);
         feedback.guide(session.continueAfter === 'correct' ? `Try ${name} again.` : `That was ${name}.`);

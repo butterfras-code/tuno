@@ -125,12 +125,23 @@ Preserve the teaching intent when changing the implementation. Use the IDs in re
 | ID | Intentional behavior | Teaching reason |
 | --- | --- | --- |
 | B01 | Place sharps above naturals and flats below them in note-name input. | The layout shows that sharps raise pitch and flats lower it. A piano layout would lose that cue. |
-| B02 | Require explicit keyboard accidentals. Hold Down and press B for B♭. B alone means B natural. | The student must identify the accidental even when the key signature makes it predictable. |
+| B02 | Require explicit keyboard accidentals. Hold Down and press B for B♭. B alone means B natural. For B♭, B is wrong. For F♯, G♭ is wrong in Note Names. The only exception is B08. | The student must identify the accidental even when the key signature makes it predictable. |
 | B03 | Keep lifting fingers from a held fingering as the primary way to enter Open. Keep the Open button and Space shortcut available. | Students practice the physical transition to Open. Explicit Open lets a student answer when there are no fingers to lift. |
 | B04 | Preserve instrument-specific orientation. Brass valves run 1–2–3 from nearest to farthest. For strings, finger 1 is farthest away under the index finger. | The layout follows the playing hand. A uniform number order could train the wrong movement. |
 | B05 | Preserve restrictions on which fingerings can follow one another. | The order shapes the physical transitions students practice. Confirm the exact instrument rules before changing generation. |
 | B06 | Keep the rope interaction in Chromatic Tug. | A playful pull can make setup itself a musical experience worth repeating. |
 | B07 | In Rhythm Craft, let students listen, consult help indicators and move accents themselves. | A hint can direct attention while the student still makes the musical decision. |
+| B08 | Make enharmonic relationships visible when they become relevant. While a question contains E♯, B♯, C♭, F♭ or a double accidental, the answer board shows the second names of that whole family, such as F / E♯. Accept the written name or its everyday partner, and reinforce the link: “Correct! F𝄪 sounds like G.” | An unfamiliar spelling is a chance to connect notation with a pitch the student already knows. The whole family appears, so the student must still identify the note. |
+
+### B08 in detail
+
+**Do** — Show the family on every button it belongs to, in the button’s usual place and size. Treat a pair as one answer. Keep the written name in the question, feedback and history. Accept a piano key, fingering or sung pitch by its sound, because those inputs cannot express a spelling.
+
+**Avoid** — Showing only the correct button’s second name. Leaving extra names on the ordinary board. Stopping play to explain. Accepting F for F♯, or G♭ for F♯. Counting a spelling error from an input that cannot spell.
+
+**Solfège is separate.** The same sound does not make the same syllable or scale function. Solfège answers did not change.
+
+This decision draws on [P01](#p01--preserve-productive-struggle), [P03](#p03--foster-discovery), [P04](#p04--make-failure-recoverable), [P10](#p10--design-for-musical-transfer), [P11](#p11--build-bridges-between-skills) and [P12](#p12--diagnose-with-humility). The owner approved it in December 2026.
 
 ## Maintaining the canon
 

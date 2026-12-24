@@ -464,7 +464,7 @@ export function multiplayerView(store: NotesStore) {
     const lane = { player, session, progress, node: panel, heading, status, stats, announcement, staff, feedback: undefined as unknown as ReturnType<typeof noteEntry>['feedback'], note, intro, cue, dog, answers: undefined as unknown as ReturnType<typeof noteEntry>, keyHelp: el('p','muted keyboard-help'), recorded: false, prompt: '', phase: '', inputSince: 0, tenSeconds: false };
     const movable = supportsMovable(player.preset);
     lane.answers = noteEntry((answer,token) => submit(lane,answer,token), {
-      movableDoAllowed: () => movable, shared: true, concurrentPointers: true, guidance: () => { try { return localStorage.getItem(keyboardGuidanceKey) !== 'false'; } catch { return keyboardGuidance; } },
+      movableDoAllowed: () => movable, shared: true, question: () => [session.pitch], concurrentPointers: true, guidance: () => { try { return localStorage.getItem(keyboardGuidanceKey) !== 'false'; } catch { return keyboardGuidance; } },
       showKeySignature: () => store.data.configuration.showKeySignature,
       disableGuidance: () => { keyboardGuidance = false; try { localStorage.setItem(keyboardGuidanceKey,'false'); } catch { /* Session stays usable without storage. */ } },
     });

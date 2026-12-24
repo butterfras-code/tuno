@@ -1,4 +1,4 @@
-/** E♯, B♯, C♭ and F♭: chosen with a key, shown in the preview, asked, answered by tap and keyboard, and corrected.
+/** E♯, B♯, C♭ and F♭: chosen with a key, shown in the preview, asked, answered by tap and keyboard, reinforced and corrected.
  * UNCOMMON_SCREENSHOTS=<folder> also saves the screens for review. */
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -22,7 +22,9 @@ const scales = {
   Cb: ['Cb4', 'Cb5', 'C♭4 D♭4 E♭4 F♭4 G♭4 A♭4 B♭4 C♭5', ['C♭', 'F♭']],
 };
 const words = { '♯': ' sharp', '♭': ' flat' };
-const named = label => new RegExp(`^${label[0]}${label[1] ? `(${label[1]}|${words[label[1]]})` : ''}$`);
+/** The button that answers a note. An uncommon name shares the button of the everyday name for its sound. */
+const shared = { 'E♯': 'F or E sharp', 'B♯': 'C or B sharp', 'C♭': 'B or C flat', 'F♭': 'E or F flat' };
+const named = label => new RegExp(`^${shared[label] ?? label[0] + (words[label[1]] ?? '')}$`);
 const sorted = values => [...new Set(values)].sort();
 const link = (key, extra = {}) => { const [low, high] = scales[key]; return resolveSharedPreset({ id: 'custom-shared', name: 'x', clef: 'treble', range: [low, high], content: 'lines-and-spaces', key: keySignature(key), accidentals: 'key-only', exactRange: true, ...extra }); };
 const practice = (preset, pace = 'instant', intro = false) => activityUrl(host.url, notesAdapter, { mode: 'practice', ranges: [captureRange(preset, false, true)], pace, intro, rules: { goal: 'timed', seconds: 60, scoring: 'adjusted' }, format: 'turns' });
@@ -102,11 +104,18 @@ try {
     }
     // F and E♯ in one exercise: the other name is close, but it is not what the staff shows.
     const pair = link('F#', { exactRange: undefined, editorVersion: 2, modifiers: ['key', 'natural'], availableClefs: ['treble'], endpointClefs: ['treble', 'treble'], range: ['E#4', 'F4'] });
-    for (const [pace, message] of [['instant', /^Same sound! It’s written (E♯|F)\.$/], ['correct', /^Same sound! Read its written name\.$/]]) {
+    for (const [pace, message] of [['instant', /^Same sound! It’s written F\.$/], ['correct', /^Same sound! Read its written name\.$/]]) {
       await page.goto(await practice(pair, pace));
       await page.getByRole('button', { name: 'Start Practice', exact: true }).click(); await readyForAnswer(page);
       const note = (await printedNote(page)).slice(0, -1);
-      await press(answers.getByRole('button', { name: named(note === 'F' ? 'E♯' : 'F') }));
+      if (note === 'E♯') {
+        await press(answers.getByRole('button', { name: named(note) }));
+        assert.equal(await said.textContent(), 'Correct! E sharp sounds like F.'); await shot(`5-reinforced-${pace}`);
+        await page.waitForFunction(() => document.querySelector('.practice-play .staff .notehead') && document.querySelector('.practice-play .answer-paired') === null);
+        await readyForAnswer(page);
+      }
+      // F is an everyday name, so E♯ is not an answer to it.
+      await page.keyboard.down('ArrowUp'); await page.keyboard.press('e'); await page.keyboard.up('ArrowUp');
       assert.match(await said.textContent(), message); await shot(`5-same-sound-${pace}`);
     }
 
@@ -121,7 +130,7 @@ try {
     // An ordinary key keeps its 17 buttons.
     await page.goto(await practice(resolveSharedPreset({ ...link('F#'), range: ['C4', 'C5'], key: keySignature('C') })));
     await page.getByRole('button', { name: 'Start Practice', exact: true }).click(); await answers.waitFor();
-    assert.equal(await answers.getByRole('button', { name: /^(E♯|B♯|C♭|F♭|E sharp|B sharp|C flat|F flat)$/ }).count(), 0);
+    assert.equal(await answers.locator('.answer-paired').count(), 0);
     await checkBoard(page, answers, `${id} C`); await shot('6-board-C');
 
     // Yard Guard by note name asks them too.
@@ -129,8 +138,9 @@ try {
     await page.getByRole('button', { name: 'Start game', exact: true }).click();
     const front = page.locator('.staff-queue [data-index="0"]'), yard = new Set(); await front.waitFor();
     for (let i = 0; i < 30 && !(yard.has('C♭') && yard.has('F♭')); i++) {
-      const pitch = await front.getAttribute('data-pitch'); yard.add(pitch.slice(0, -1));
+      const pitch = await front.getAttribute('data-pitch'), first = shared[pitch.slice(0, -1)] && !yard.has(pitch.slice(0, -1)); yard.add(pitch.slice(0, -1));
       await page.locator('.answers:visible').getByRole('button', { name: named(pitch.slice(0, -1)) }).first().click();
+      if (first) { await page.getByText(/^Correct! [CF]♭ sounds like [BE]\.$/).first().waitFor(); await shot('7-yard-reinforced'); }
       await page.waitForFunction(was => document.querySelector('.staff-queue [data-index="0"]')?.getAttribute('data-pitch') !== was, pitch, { timeout: 5000 }).catch(() => {});
     }
     assert.ok(yard.has('C♭') && yard.has('F♭')); await shot('7-yard');

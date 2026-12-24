@@ -9,6 +9,7 @@ import { clefForPitch, rangeSpan } from '../domain/presets.ts';
 import { letters, spelling, type Letter } from '../domain/notation.ts';
 import { rangePreset, type RangeSelection } from '../sharing.ts';
 import { answerControls } from './answers.ts';
+import { asWritten, reinforcement } from '../domain/enharmonic.ts';
 import { classNoteReference } from './class-note-reference.ts';
 import { renderStaff } from './staff.ts';
 
@@ -104,10 +105,17 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
         room.send('noteAnswer', {
           round,
           prompt: token.prompt,
-          answer: tonic ? syllableFor(value.letter, tonic) : spelling(value),
+          // The class compares written names, so an everyday partner travels as the written name.
+          answer: tonic ? syllableFor(value.letter, tonic) : spelling(asWritten(room.state.classMode!.prompt?.pitch ?? value, value)),
         });
     },
-    { doLetter: () => tonic },
+    {
+      doLetter: () => tonic,
+      question: () => {
+        const pitch = challenge?.pitch ?? room.state?.classMode?.prompt?.pitch;
+        return pitch ? [pitch] : [];
+      },
+    },
   );
   if (preset) {
     panel.append(controls.node);
@@ -168,7 +176,8 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
         }
       }
       status.textContent = challenge.last
-        ? (challenge.last.correct ? 'Correct' : 'Missed') +
+        ? (reinforcement(challenge.last.pitch, challenge.lastEquivalent)?.text ??
+            (challenge.last.correct ? 'Correct' : 'Missed')) +
           ' · ' +
           challenge.correct +
           ' of ' +

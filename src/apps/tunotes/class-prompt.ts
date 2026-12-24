@@ -1,5 +1,5 @@
 import { clefForPitch, type Preset } from './domain/presets.ts';
-import { spelling, pitchLabel, type WrittenPitch } from './domain/notation.ts';
+import { spelling, pitchLabel, storable, type WrittenPitch } from './domain/notation.ts';
 import { movableReady, syllableFor, type DoSystem } from './domain/solfege.ts';
 import { rangePreset, type RangeSelection } from './sharing.ts';
 
@@ -15,7 +15,7 @@ export function nextClassPrompt(
   const preset = rangePreset(range);
   const last = previous && pitchLabel(previous.pitch);
   const pool = preset.pool.filter((p) => preset.pool.length === 1 || pitchLabel(p) !== last);
-  const pitch = pool[Math.floor(Math.random() * pool.length)]!;
+  const pitch = storable(pool[Math.floor(Math.random() * pool.length)]!);
   const tonic = classDoLetter(system, preset);
   return {
     id: (previous?.id ?? 0) + 1,

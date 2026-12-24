@@ -186,11 +186,11 @@ test('the app adapter agrees with the module for every note it accepts', () => {
   const wide: Notation.WrittenPitch = narrow;
   assert.equal(wide, narrow);
 });
-test('existing sound-based answers already accept F𝄪 as G when the note arrives', () => {
+test('sound-based answers accept F𝄪 as G when the note arrives', () => {
   const doubleSharp = parsePitch('F##4') as Notation.WrittenPitch, g = { kind: 'keyboard', note: 67 } as const;
   assert.ok(acceptsNote(doubleSharp, { ...g, matchOctave: true }));
   assert.ok(acceptsNote(doubleSharp, { kind: 'fingering', code: trumpetFingering.pitches[67]![0]! }, 'trumpet-bb'));
-  assert.ok(!acceptsNote(doubleSharp, { letter: 'G', accidental: 0 }), 'reading still needs the written name');
+  assert.ok(acceptsNote(doubleSharp, { letter: 'G', accidental: 0 }), 'B08: the everyday partner'); assert.ok(!acceptsNote(doubleSharp, { letter: 'F', accidental: 1 }));
 });
 
 test('the module stays independent, and only the shared accidental rule, the notation adapter and the staff drawings use it', () => {

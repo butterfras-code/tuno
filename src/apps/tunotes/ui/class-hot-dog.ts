@@ -1,10 +1,11 @@
+import { asWritten, reinforcement } from '../domain/enharmonic.ts';
 import { animatedUno } from '../../../official/shared/ui/expectant-uno.ts';
 import { getBuddy } from '../../../shared/theme/buddy.ts';
 import { showCelebration } from '../../../shared/ui/celebration.ts';
 import { button, el } from '../../../shared/ui/components.ts';
 import { clubs } from '../../../shared/classroom/teams.ts';
 import { ranking } from '../../../shared/classroom/survival.ts';
-import { spelling, type WrittenPitch } from '../domain/notation.ts';
+import { spelling, type SpelledPitch } from '../domain/notation.ts';
 import { resolveSharedPreset } from '../sharing.ts';
 import { selectedPitches, clefForPitch } from '../domain/presets.ts';
 import type { GameNotes } from '../arcade-sharing.ts';
@@ -74,7 +75,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
   const range = base && selection ? { ...base, pool: selectedPitches(base, selection.notes) } : undefined;
   const input = range ? personalPracticeInput(range) : 'names';
   let practice: Doghouse | undefined,
-    pitch: WrittenPitch | undefined,
+    pitch: SpelledPitch | undefined,
     mode = '',
     token = 0,
     locked = true,
@@ -116,10 +117,12 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
   function submit(answer: NoteAnswer) {
     if (!enabled()) return;
     const r = room.state!.classMode!.relay!;
+    const praise = pitch && !('kind' in answer) ? reinforcement(pitch, answer) : undefined;
+    if (pitch && !('kind' in answer)) answer = asWritten(pitch, answer);
     if (mode === 'practice' && practice) {
       if (practice.answer(answer)) {
         entry.feedback.clear();
-        feedback = 'Correct!';
+        feedback = praise?.text ?? 'Correct!';
       } else {
         feedback = 'Try ' + entry.answerLabel(practice.pitch) + ' again';
         entry.feedback.guide(feedback);

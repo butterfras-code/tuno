@@ -1,4 +1,4 @@
-/** Input-aware rules R1–R19. The reasons are in docs/architecture/musical-model.md.
+/** Input-aware rules R1–R20. The reasons are in docs/architecture/musical-model.md.
  * These rules differ between activities on purpose. Do not merge them.
  * "Owner review" marks current behavior whose intent is still an open question.
  */
@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 import { chartsFor, classNotes, display, labels, practiceNotes, range, reference, seeded, selection, unoSaysNotes, withRandom, yardNotes } from './musical-model-support.ts';
 import { acceptsNote, disjointFingeringNeighbors, fingeringFor, isPartialFingering, trumpetFingering, type FingeringConfiguration, type NoteAnswer } from '../src/apps/tunotes/domain/fingering.ts';
 import { answerLayout, commonName, namedInKey } from '../src/apps/tunotes/domain/answer-layout.ts';
+import { parsePitch as parseWritten } from '../src/music/spelling.ts';
 import { inputInstruments, instrumentAvailability, nonMicInputs } from '../src/apps/tunotes/domain/input.ts';
-import { chromatic, diatonic, keySignature, letters, parsePitch, pitchLabel, spelling, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
+import { chromatic, diatonic, keySignature, letters, parsePitch, pitchLabel, spelling, type SpelledPitch } from '../src/apps/tunotes/domain/notation.ts';
 import { bandInstruments, instruments, normalizePreset, playablePreset, presets, writtenToConcert, type Preset } from '../src/apps/tunotes/domain/presets.ts';
 import { movableReady, syllableFor } from '../src/apps/tunotes/domain/solfege.ts';
 import { expansionPlan, initialAdaptive, selectAdaptive } from '../src/apps/tunotes/engine/adaptive.ts';
@@ -22,8 +23,8 @@ import { handCode, isOpenFingering, OPEN_FINGERING } from '../src/shared/input/f
 
 // The Worker is untyped JavaScript.
 const { newRelay, relayCommand } = await import('../classroom/hot-dog.js' as string);
-const shapes = (chart: FingeringConfiguration, note: WrittenPitch) => chart.pitches[chromatic(note)]!.map(handCode);
-const pairs = (notes: readonly WrittenPitch[]) => notes.slice(1).map((note, i) => [notes[i]!, note] as const);
+const shapes = (chart: FingeringConfiguration, note: SpelledPitch) => chart.pitches[chromatic(note)]!.map(handCode);
+const pairs = (notes: readonly SpelledPitch[]) => notes.slice(1).map((note, i) => [notes[i]!, note] as const);
 const card = (id: string) => presets.find(p => p.id === id)!;
 const fingered = presets.flatMap(preset => chartsFor(preset).map(({ input, chart }) => ({ preset, chart, name: `${preset.id} / ${input}` })));
 
@@ -45,7 +46,7 @@ test('R3: Uno Says microphone never repeats a sound, on every card and across en
   assert.ok(pairs(unoSaysNotes(selection('F#4 F#5'), 6, 'mic')).every(([a, b]) => Math.abs(chromatic(a) - chromatic(b)) === 12));
 });
 test('R4: Practice changes the preferred fingering when the range allows it, and still plays when it does not', () => {
-  const first = (chart: FingeringConfiguration, note: WrittenPitch) => chart.pitches[chromatic(note)]?.[0];
+  const first = (chart: FingeringConfiguration, note: SpelledPitch) => chart.pitches[chromatic(note)]?.[0];
   for (const { preset, chart, name } of fingered) for (const adaptive of [false, true])
     for (const [before, after] of pairs(practiceNotes(preset, 120, { chart, adaptive })))
       assert.ok(first(chart, before) === undefined || first(chart, before) !== first(chart, after), `${name}: ${labels([before, after])}`);
@@ -130,14 +131,15 @@ test('R14: Movable do needs every note inside the key', () => {
   assert.ok(!movableReady(normalizePreset(range('C', { keyless: true }))));
 });
 const everyName = letters.flatMap(letter => ([-1, 0, 1] as const).map(accidental => ({ letter, accidental })));
-test('R15: Note Names has E♯, B♯, C♭ and F♭ only in keys that use them', () => {
+test('R15: Note Names asks E♯, B♯, C♭ and F♭ only in keys that use them, and always has the 17 everyday buttons', () => {
   assert.deepEqual(everyName.filter(p => !commonName(p)).map(spelling), ['C♭', 'E♯', 'F♭', 'B♯']);
   // Entered by reading the signatures. The other eleven major keys have none.
   const uncommon: Record<string, string[]> = { 'F#': ['E♯'], 'C#': ['E♯', 'B♯'], Gb: ['C♭'], Cb: ['C♭', 'F♭'] };
   for (const name of Object.keys(reference.conventionalMajorScales)) {
     const key = keySignature(name);
     assert.deepEqual(everyName.filter(p => !commonName(p) && namedInKey(p, key)).map(spelling), uncommon[name] ?? [], name);
-    assert.deepEqual([...new Set(answerLayout(key).filter(t => !commonName(t.answer)).map(t => spelling(t.answer)))].sort(), (uncommon[name] ?? []).sort(), name);
+    assert.equal(new Set(answerLayout(key).filter(t => commonName(t.answer)).map(t => spelling(t.answer))).size, 17, name);
+    assert.ok(answerLayout(key).every(t => commonName(t.answer)), name);
   }
 });
 test('R15, R16 and R17: F♯ major is complete in every activity and input', () => {
@@ -160,8 +162,8 @@ test('R15, R16 and R17: a sharp added to C major by hand', () => {
   assert.equal(labels(normalizePreset(source).pool), named);
   assert.equal(playablePreset(selection('E#4 B#4'), 'names'), undefined, 'nothing left to name');
 });
-test('R18: each answer method keeps its own meaning of "correct"', () => {
-  const answer: Record<string, (given: WrittenPitch) => NoteAnswer> = {
+test('R18 and R20: each answer method keeps its own meaning of "correct"', () => {
+  const answer: Record<string, (given: SpelledPitch) => NoteAnswer> = {
     names: given => ({ letter: given.letter, accidental: given.accidental }),
     piano: given => ({ kind: 'keyboard', note: chromatic(given), matchOctave: false }),
     mic: given => ({ kind: 'keyboard', note: chromatic(given), matchOctave: true }),
@@ -169,7 +171,7 @@ test('R18: each answer method keeps its own meaning of "correct"', () => {
     'fixed-do': given => ({ kind: 'solfege', syllable: syllableFor(given.letter, 'C'), doLetter: 'C' }),
   };
   for (const [asked, given, method, expected] of reference.answers)
-    assert.equal(acceptsNote(parsePitch(asked), answer[method]!(parsePitch(given)), 'trumpet-bb'), expected, `${asked}, ${given}, ${method}`);
+    assert.equal(acceptsNote(parseWritten(asked), answer[method]!(parsePitch(given)), 'trumpet-bb'), expected, `${asked}, ${given}, ${method}`);
 });
 test('R19: adaptive practice repeats contrasts without asking the same written note twice in a row', () => {
   const pool = 'E4 F4 F#4 Gb4 G4'.split(' ').map(parsePitch), random = seeded();

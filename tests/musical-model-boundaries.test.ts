@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { fixture, range, reference, seeded, selection } from './musical-model-support.ts';
 import { disjointFingeringNeighbors, hornFingering, trumpetFingering } from '../src/apps/tunotes/domain/fingering.ts';
 import { missingAccidentalHint } from '../src/apps/tunotes/domain/keyboard-guidance.ts';
-import { C_MAJOR, chromatic, keyAccidental, keyNames, keySignature, letters, parsePitch, pitchLabel, soundLabel, spelling, type Accidental, type AnswerSpelling, type Clef, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
+import { C_MAJOR, chromatic, keyAccidental, keyNames, keySignature, letters, parsePitch, pitchLabel, soundLabel, spelling, storable, type Accidental, type AnswerSpelling, type Clef, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
 import { normalizePreset, presets, type Preset } from '../src/apps/tunotes/domain/presets.ts';
 import { NoteMemory } from '../src/apps/tunotes/engine/memory.ts';
 import type { Observation } from '../src/apps/tunotes/engine/practice.ts';
@@ -15,15 +15,17 @@ import { parseBackup, serialize, type Snapshot } from '../src/apps/tunotes/persi
 import { gameNotes, memoryAdapter, validateGameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { captureRange, validateRange } from '../src/apps/tunotes/sharing.ts';
 import { accidentalGlyph, renderStaff, renderStaffQueue, type StaffKey } from '../src/apps/tunotes/ui/staff.ts';
-import { parsePitch as parseWritten, parseSpelling, type SpelledPitch } from '../src/music/spelling.ts';
+import { parsePitch as parseWritten, parseSpelling, type Alteration, type SpelledPitch } from '../src/music/spelling.ts';
 import { canonical } from '../src/shared/canonical.ts';
 import { noteName } from '../src/music/pitch.ts';
 
 /** Compile-time contract, checked by `npm run typecheck`. Widening `Accidental` alone gave one compiler error
  * and no failing test, while F𝄪 was labelled, stored and drawn as F. If this line fails, read musical-model.md. */
 type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
-const oneAccidental: [Same<Accidental, -1 | 0 | 1>, Same<AnswerSpelling['accidental'], -1 | 0 | 1>, Same<Preset['pool'][number]['accidental'], -1 | 0 | 1>, Same<Observation['pitch']['accidental'], -1 | 0 | 1>]
-  = [true, true, true, true];
+const oneAccidental: [Same<Accidental, -1 | 0 | 1>, Same<AnswerSpelling['accidental'], -1 | 0 | 1>, Same<WrittenPitch['accidental'], -1 | 0 | 1>]
+  = [true, true, true];
+/** A running exercise may hold a double accidental. `storable()` and `fitsStorage()` stand between it and every stored or sent format. */
+const exercise: [Same<Preset['pool'][number]['accidental'], Alteration>, Same<Observation['pitch']['accidental'], Alteration>] = [true, true];
 
 /** Values that the current types forbid, but untyped JSON or a widened type could deliver. */
 const double = (letter: string, accidental: number, octave = 4) => ({ letter, accidental, octave }) as unknown as WrittenPitch;
@@ -37,7 +39,7 @@ const setsAside = (change: (data: ReturnType<typeof saved>) => unknown) => {
 };
 
 test('contract: current app data allows at most one sharp or flat', () => {
-  assert.ok(oneAccidental.every(Boolean));
+  assert.ok(oneAccidental.every(Boolean) && exercise.every(Boolean));
   for (const source of ['F##4', 'Bbb4', 'F𝄪4', 'B𝄫4', 'F♯4', 'F#9', 'H4', 'f4', 'F4 ', ''])
     assert.throws(() => parsePitch(source), { message: `Invalid written pitch: ${source}; use C4, Bb3 or F#4 (octaves 0–8).` });
   for (const name of ['G#', 'D#', 'A#', 'E#', 'B#', 'Fb', 'c', '']) assert.throws(() => keySignature(name), { message: 'Choose a supported major key.' });
@@ -86,12 +88,13 @@ test('contract: sound, fingering and microphone rules compare sounds, so F𝄪 a
   assert.deepEqual(disjointFingeringNeighbors(pool, trumpetFingering).get(pool[0]!), [pool[2]]);
 });
 
-test('contract: a double accidental that bypasses the types is refused, never renamed', () => {
-  // Before the spelling module these returned F4, B, "Use → + F for F" and one sharp.
+test('contract: a double accidental is named in full on screen, and refused by every one-accidental format', () => {
   const refusal = { name: 'UnsupportedSpelling', message: 'Unsupported spelling: F𝄪 needs a double accidental.' };
-  assert.throws(() => pitchLabel(double('F', 2)), refusal);
-  assert.throws(() => spelling(double('B', -2)), { name: 'UnsupportedSpelling' });
-  assert.throws(() => missingAccidentalHint('F', double('F', 2), presets[2]!), refusal);
+  assert.equal(pitchLabel(double('F', 2)), 'F𝄪4');
+  assert.equal(spelling(double('B', -2)), 'B𝄫');
+  assert.equal(missingAccidentalHint('F', double('F', 2), presets[2]!), 'Use Shift + ↑ + F for F𝄪');
+  assert.throws(() => storable(double('F', 2)), refusal);
+  assert.throws(() => captureRange({ ...presets[2]!, pool: [double('F', 2)] }, false, true), refusal);
   // G♯ major needs F𝄪. Its other letters still take one sharp.
   assert.throws(() => keyAccidental('F', { ...C_MAJOR, fifths: 8 }), refusal);
   assert.equal(keyAccidental('C', { ...C_MAJOR, fifths: 8 }), 1);

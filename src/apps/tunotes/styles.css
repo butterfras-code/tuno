@@ -1411,6 +1411,10 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .answer-bone { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); z-index: -1; pointer-events: none; overflow: visible; }
 .answer-bone path { fill: var(--bone-fill); stroke: var(--bone-stroke); stroke-width: 1px; }
 .answer-input .answer-accidental { font-size: 1.2em; font-weight: 800; line-height: 1; }
+/* The second name sits outside the flow, so no button changes size or place when it appears. */
+.answer-input .answer-name { position: relative; top: -8px; display: inline-flex; align-items: center; font-size: 16px; line-height: 1; }
+.answer-input .answer-also { position: absolute; inset-inline: 0; top: calc(50% + 1px); font-size: 13px; line-height: 1; text-align: center; white-space: nowrap; }
+.answer-input .answer-also .answer-accidental { line-height: 0; }
 .answer-input .answer:is(:hover, :focus-visible), #home .answer-input .answer:is(:hover, :focus-visible) {
   --bone-stroke: var(--color-accent);
   --bone-fill: color-mix(in srgb, var(--color-tint) 50%, var(--color-surface));
