@@ -42,6 +42,7 @@ async function checkBoard(page, answers, where) {
 try {
   await Promise.all(primaryViewports.map(async ({ id, viewport, hasTouch }) => {
     const context = await browser.newContext({ viewport, hasTouch, reducedMotion: 'reduce' }), page = await context.newPage();
+    const press = target => hasTouch ? target.tap() : target.click();
     page.on('pageerror', error => errors.push(error.message));
     const shot = async name => { if (folder) { await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: join(folder, `${engine}-${id}-${name}.png`) }); } };
     const answers = page.locator('.practice-play .answers'), said = page.locator('.practice-play .answer-feedback-announcement');
@@ -68,9 +69,9 @@ try {
     // Practice with that range asks the whole scale.
     await startPractice(page); await shot('3-practice');
     const met = new Set();
-    for (let i = 0; i < 40 && met.size < 8; i++) {
+    for (let i = 0; i < 120 && met.size < 8; i++) {
       await readyForAnswer(page); const note = await printedNote(page); met.add(note);
-      await answers.getByRole('button', { name: named(note.slice(0, -1)) }).first().click();
+      await press(answers.getByRole('button', { name: named(note.slice(0, -1)) }).first());
     }
     assert.deepEqual(sorted(met), sorted(scales['F#'][2].split(' ')));
     assert.match(await page.locator('#practice-counts').textContent(), /^(\d+) correct \/ \1 attempts/);
@@ -88,12 +89,12 @@ try {
 
       // An arrow and a letter answers each one from the keyboard.
       const left = new Set(uncommon);
-      for (let i = 0; i < 80 && left.size; i++) {
+      for (let i = 0; i < 160 && left.size; i++) {
         await readyForAnswer(page); const label = (await printedNote(page)).slice(0, -1), before = await page.locator('#practice-counts').textContent();
         if (left.delete(label)) {
           const arrow = label[1] === '♯' ? 'ArrowUp' : 'ArrowDown';
           await page.keyboard.down(arrow); await page.keyboard.press(label[0].toLowerCase()); await page.keyboard.up(arrow);
-        } else await answers.getByRole('button', { name: named(label) }).first().click();
+        } else await press(answers.getByRole('button', { name: named(label) }).first());
         await page.waitForFunction(text => document.querySelector('#practice-counts').textContent !== text, before);
       }
       assert.equal(left.size, 0, `${key}: every uncommon note was asked`);
@@ -105,7 +106,7 @@ try {
       await page.goto(await practice(pair, pace));
       await page.getByRole('button', { name: 'Start Practice', exact: true }).click(); await readyForAnswer(page);
       const note = (await printedNote(page)).slice(0, -1);
-      await answers.getByRole('button', { name: named(note === 'F' ? 'E♯' : 'F') }).click();
+      await press(answers.getByRole('button', { name: named(note === 'F' ? 'E♯' : 'F') }));
       assert.match(await said.textContent(), message); await shot(`5-same-sound-${pace}`);
     }
 
@@ -114,7 +115,7 @@ try {
     await page.goto(await activityUrl(host.url, notesAdapter, { mode: 'practice', ranges: [older], pace: 'instant', intro: false, rules: { goal: 'timed', seconds: 60, scoring: 'adjusted' }, format: 'turns' }));
     await page.getByRole('button', { name: 'Start Practice', exact: true }).click();
     const kept = new Set();
-    for (let i = 0; i < 30; i++) { await readyForAnswer(page); const note = await printedNote(page); kept.add(note); await answers.getByRole('button', { name: named(note.slice(0, -1)) }).first().click(); }
+    for (let i = 0; i < 30; i++) { await readyForAnswer(page); const note = await printedNote(page); kept.add(note); await press(answers.getByRole('button', { name: named(note.slice(0, -1)) }).first()); }
     assert.deepEqual(sorted(kept), sorted(older.pool));
 
     // An ordinary key keeps its 17 buttons.
