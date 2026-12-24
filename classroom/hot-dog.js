@@ -37,19 +37,25 @@ function draw(r, name, review = false) {
   p.note = i < 0 ? pool[Math.floor(Math.random() * pool.length)] : p.reviews.splice(i, 1)[0].note;
   p.prompt++;
 }
+// `held` names students whose page cannot show the relay yet, for example while it updates. It comes with each
+// call and is never stored. Their turn passes to a teammate. It costs no miss, no return and no point for the team.
+const playable = (held) => (name) => !held?.has(name);
 function alive(r, t) {
   return t.members.some((n) => r.players[n].status !== 'out');
 }
-function side(r, t) {
+function side(r, t, held) {
+  const free = (n) => n !== t.active && playable(held)(n);
   const next =
-    t.queue[t.active ? 1 : 0] ??
-    (t.live[0] !== t.active ? t.live[0] : t.live[1]) ??
-    (!t.live.length ? t.pending[0] : undefined);
+    t.queue.slice(t.active ? 1 : 0).find(free) ??
+    t.live.find(free) ??
+    (!t.live.length ? t.pending.find(free) : undefined);
+  // A recovering student who cannot practice right now is not counted as missing.
+  const excused = held?.size ? t.members.filter((n) => held.has(n) && r.players[n].status === 'recovering').length : 0;
   return {
     id: t.id,
     size: t.size,
     points: t.points,
-    eligible: t.live.length + t.pending.length,
+    eligible: t.live.length + t.pending.length + excused,
     alive: !!alive(r, t),
     active: t.active,
     next: r.phase === 'playing' && r.wake + 240000 / Math.min(180, r.bpm + 5) <= r.stop ? next : undefined,
@@ -72,8 +78,8 @@ function decide(r) {
   );
   return true;
 }
-function bell(r) {
-  const order = r.teams.map((t) => side(r, t)).sort(ranking);
+function bell(r, held) {
+  const order = r.teams.map((t) => side(r, t, held)).sort(ranking);
   const winners = order.filter((t) => ranking(t, order[0]) === 0);
   finish(
     r,
@@ -85,14 +91,29 @@ function bell(r) {
     winners.map((t) => t.id),
   );
 }
-function open(r, at) {
+/** Held students keep their place in line. The next one who can play goes first, as `side` announced: a teammate of
+ * the student who just played, if there is one. */
+function forward(t, held, played) {
+  if (held?.size && t.queue.length && !t.queue.some(playable(held))) {
+    // Only held students are left in this lap, so the team starts its next one without them.
+    t.lap = true;
+    t.queue = [...t.live];
+  }
+  const can = playable(held),
+    other = held?.size ? t.queue.findIndex((n) => can(n) && n !== played) : 0,
+    turn = other < 0 ? t.queue.findIndex(can) : other;
+  if (turn > 0) t.queue.unshift(...t.queue.splice(turn, 1));
+  return turn >= 0;
+}
+function open(r, at, held) {
   r.opens = at;
   r.turn++;
   r.wake = at + 240000 / r.bpm;
   for (const t of r.teams) {
-    t.active = t.queue[0];
+    t.active = forward(t, held) ? t.queue[0] : undefined;
     if (!t.active) continue;
     const p = r.players[t.active];
+    p.before = p.status;
     if (p.status === 'returning') p.returns++;
     p.status = 'playing';
     p.feedback = '';
@@ -114,8 +135,18 @@ function miss(r, name, reason, now) {
   p.status = p.returns < r.cap ? 'recovering' : 'out';
   if (p.status === 'recovering') draw(r, name, true);
 }
-function handoff(r, at) {
+/** The page went away in the middle of its turn. Put the student back as if the turn had not begun. */
+function excuse(r, t) {
+  const p = r.players[t.active];
+  if (p.before === 'returning') p.returns--;
+  p.status = p.before;
+  p.note = undefined;
+  t.active = undefined;
+}
+function handoff(r, at, held) {
   for (const t of r.teams) {
+    const played = t.active;
+    if (t.active && held?.has(t.active) && r.players[t.active].status === 'playing') excuse(r, t);
     if (t.active) {
       const p = r.players[t.active];
       if (p.status === 'playing') miss(r, t.active, 'Time expired', at);
@@ -126,10 +157,11 @@ function handoff(r, at) {
         t.queue = [...t.live];
       }
     }
+    forward(t, held, played);
     while (t.pending.length) {
       const name = t.pending[0],
         p = r.players[name];
-      if (!t.queue.length && at - p.qualified < 60000 / r.bpm) break;
+      if (!t.queue.some(playable(held)) && at - p.qualified < 60000 / r.bpm) break;
       t.pending.shift();
       t.live.push(name);
       p.status = 'returning';
@@ -144,24 +176,24 @@ function handoff(r, at) {
     if (!alive(r, t)) t.last ??= r.turn;
   }
   if (decide(r)) return;
-  const moving = r.teams.filter((t) => t.live.length);
+  const moving = r.teams.filter((t) => t.live.some(playable(held)));
   if (moving.length && moving.every((t) => t.lap)) {
     r.bpm = Math.min(180, r.bpm + 5);
     r.cycle++;
     for (const t of moving) t.lap = false;
   }
-  if (at >= r.stop - 1e-6) return bell(r);
+  if (at >= r.stop - 1e-6) return bell(r, held);
   if (at + 240000 / r.bpm > r.stop + 1e-6) {
     r.wake = r.stop;
     r.opens = 0;
     return;
   }
-  open(r, at);
+  open(r, at, held);
 }
-export function relayTimeout(s, online, now) {
+export function relayTimeout(s, held, now) {
   const r = s.relay;
   if (s.paused || !r?.teams || !r.wake || r.wake > now) return false;
-  while (r.wake && r.wake <= now) handoff(r, r.wake);
+  while (r.wake && r.wake <= now) handoff(r, r.wake, held);
   return true;
 }
 export function resumeRelay(r, now, pausedAt) {
@@ -194,7 +226,7 @@ export function leaveRelay(s, name, online, now = Date.now()) {
   if (!alive(r, t)) t.last = -1;
   decide(r);
 }
-export function relayCommand(s, actor, cmd, online, now = Date.now(), random = Math.random) {
+export function relayCommand(s, actor, cmd, online, now = Date.now(), random = Math.random, held = undefined) {
   const r = s.relay,
     name = actor.name;
   check(r?.teams && !s.paused);
@@ -240,7 +272,7 @@ export function relayCommand(s, actor, cmd, online, now = Date.now(), random = M
         last: now,
       };
     });
-    open(r, now + 1000);
+    open(r, now + 1000, held);
     return;
   }
   const p = r.players[name];
@@ -305,10 +337,10 @@ export function relayCommand(s, actor, cmd, online, now = Date.now(), random = M
     }
   }
 }
-export function relayView(r, actor) {
+export function relayView(r, actor, held) {
   if (!r.teams)
     return { ...newRelay(), phase: 'over', ready: [], leaders: [], sides: [], reason: 'Start a new round' };
-  const sides = r.teams.map((t) => side(r, t)),
+  const sides = r.teams.map((t) => side(r, t, held)),
     first = sides.filter((t) => t.alive).sort(ranking)[0];
   const view = {
     phase: r.phase,

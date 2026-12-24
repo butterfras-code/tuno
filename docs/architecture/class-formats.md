@@ -21,6 +21,30 @@ So each page says what it can read. It names **formats**, not a version number.
 
 The declaration is not stored in the room. It disappears with the connection. It says which data formats a page reads and nothing about the student, the device or the browser. There is no counting or reporting.
 
+## What the class server does with it
+
+`Room.view()` builds every message to a page: launches, late joins, reconnects, pauses, reveals, projector demos and relay standings. It compares the page's names with what that message would contain. There is one rule and no other path.
+
+- **The page can read all of it:** it gets the normal message.
+- **It cannot:** it gets a *held* message with `classMode.held` and no music, scores or standings. Never a shortened activity. The seat, nickname and connection stay.
+
+| Who is held | What happens |
+|---|---|
+| Student | Stays in the class and can warm up. The teacher's roster marks the seat `held`, and nobody waits for its answer |
+| Projector | Shows join information |
+| Second teacher tab | Keeps the roster, the controls and the activity's name. It still asks before replacing the activity |
+| Teacher who launches | The launch is refused and the class carries on. That page could not have run the activity |
+
+Released pages do not know `held`. They get messages they already understand. At the launch they get the activity's name, so they open its address and load the newest version from the site. If that did not help, they get the waiting room and one sentence: "Refresh this page to join in. Your place is saved."
+
+**Hot Dog Relay passes over held students.** Their turn goes to a teammate with no miss, no used return and no lost point. This starts and stops by itself, and lasts up to 30 seconds after a held page leaves to update. The relay keeps this in memory and stores nothing. A student who arrives after the start waits for the next round, as before.
+
+The gate decides who can read a format. It does not decide whether tUno sends it. `requireSendable()` and `classNotes()` still refuse to put ranges with individual note choices, or E♯, B♯, C♭ and F♭ in tuNotes, into a class.
+
+### Rolling back
+
+Once a class can send a new format, undo the *sending* only. Never put a class server without this gate back while rooms from the last 8 hours can still be open: it would send the stored round to every page.
+
 ## Adding a format
 
 You need one when released pages would refuse the new data, misread it or drop part of it. A test fails when a class can send a new field, choice or activity that the baseline does not have. It cannot see a new *meaning* for data that already existed, such as E♯ in a list of notes. Think about that case yourself.

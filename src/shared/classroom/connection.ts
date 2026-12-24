@@ -34,6 +34,8 @@ export interface View {
     supportsStudentStatus?: boolean;
     /** Formats that this class server knows. Missing on servers from before pages declared theirs. */
     reads?: string[];
+    /** The class is doing something this page cannot show. This message has no activity in it. */
+    held?: { mode: ClassActivity; /** For the teacher: ending this round clears responses. */ collective?: true };
     relay?: RelayView;
     activeMs: number;
     revealed?: boolean;
@@ -67,7 +69,7 @@ export interface View {
   projected?: { kind: 'rhythm' | 'expected' | 'answer'; answer?: CountingAnswer };
   response?: string | ChallengeResult | RhythmCraftResult;
   connected?: number;
-  roster?: { id?: string; name: string; connected?: boolean; readiness?: StudentStatus; progress?: ChallengeResult; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
+  roster?: { id?: string; /** No open page of this student can show the activity. */ held?: true; name: string; connected?: boolean; readiness?: StudentStatus; progress?: ChallengeResult; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
 }
 export type StudentStatus = 'loading' | 'choosing-range' | 'ready' | 'working';
 
@@ -84,7 +86,8 @@ export function reportStudentStatus(status: StudentStatus, round?: string) {
 
 export function participating(seat: NonNullable<View['roster']>[number]) {
   // An accepted submission stays in the total if its author disconnects.
-  return seat.connected !== false || !!seat.submitted;
+  // A held page never received the question, so nobody waits for its answer.
+  return seat.connected !== false && !seat.held || !!seat.submitted;
 }
 export type RoundView = View & { exercise: RhythmActivity };
 export function isRhythmRound(view: View): view is RoundView {
