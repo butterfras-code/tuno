@@ -65,6 +65,17 @@ The gate decides who can read a format. It does not decide whether tUno sends it
 
 Once a class can send a new format, undo the *sending* only. Never put a class server without this gate back while rooms from the last 8 hours can still be open: it would send the stored round to every page.
 
+## Next: complete keys in class
+
+tuNotes Practice and Challenge still leave E♯, B♯, C♭ and F♭ out of a class, and refuse C♭ major. The gate makes it possible to send them whole. The order matters.
+
+1. **Release this gate** and let it run. From then on every page in a class says what it reads.
+2. **Decide to send complete keys.** Then `classNotes()` returns the range unchanged and the line about left-out notes goes away. `uncommon-names-1` already finds these notes in tuNotes ranges, so nothing else changes. Older pages follow the path above.
+3. **Double accidentals get their own name** and the same steps. A page that reads E♯ does not read F𝄪.
+4. **Ranges with individual note choices** need `requireSendable()` to accept them in classes. Share links are a separate decision, because nobody can ask a link's future reader what it can read.
+
+Each step is its own release and its own approval. `tests/class-delivery.test.ts` already puts rounds with this data in a room, past the safeguards, and checks every path.
+
 ## Adding a format
 
 You need one when released pages would refuse the new data, misread it or drop part of it. A test fails when a class can send a new field, choice or activity that the baseline does not have. It cannot see a new *meaning* for data that already existed, such as E♯ in a list of notes. Think about that case yourself.

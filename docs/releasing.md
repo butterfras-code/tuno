@@ -22,6 +22,23 @@ Each app shows its build identifier and the common release version in its instal
 
 `npm run build:official` builds the official site locally. Ordinary local `npm run build` selects the community edition. Either command replaces `dist/`, including its previous validation reports. Stop the development server before a release build. Save the candidate's reports with its artifacts before building again. `npm run release:check` rechecks an existing build without replacing it. The source revision is captured at build time; use a clean committed tree for a distributable candidate, or retain the explicit dirty flag when reviewing work in progress.
 
+## Classes with mixed releases
+
+A class can have pages from the last release and this one in the same room. Before a release that changes Class Mode or any setting a class can send, run:
+
+```sh
+npm ci --prefix classroom
+npm run test:class-releases
+TUNO_BROWSER=firefox node classroom/mixed-version-rehearsal.mjs
+node classroom/mixed-version-rehearsal.mjs --previous origin/main
+```
+
+The [rehearsal](../classroom/mixed-version-rehearsal.mjs) builds the real previous release in the system's temporary folder and puts its pages and class server next to the candidate's. The first two commands use the oldest supported release, the [baseline](architecture/class-formats.md). The last one uses what is live now. Each run takes about a quarter of a minute after the first build. It is not part of `npm run verify`, because it needs Wrangler and the Git history. Results are in `dist/validation/mixed-version/`.
+
+It covers ordinary activities, Team Survival, C♭ major by note names, late arrivals, reconnects, projectors, an old teacher page, a page left open since before the release, a new site with the old class server, and the class server changing in the middle of a round.
+
+**Going back.** A site rollback is safe at any time. The class server is different. Once a release can send a new format, its rooms can hold that data for eight hours, and a class server from before the format check would send it to every page. So go back by turning the *sending* off in a new commit and keep `format-needs.ts` and `Room.view()` as they are. Do not redeploy an older class server. The deployment workflow deploys the class server with every push, so reverting the branch to an old commit counts as redeploying one.
+
 ## Deployment handoff
 
 Local build and verification commands prepare artifacts without publishing them. Cloudflare Pages automatically builds and deploys pushes to `main` at https://tuno.cc; see [hosting setup](hosting.md) for project settings and the feature-branch/PR workflow. Before public distribution, complete the required physical validation. The project uses GPLv3; retain the embedded license, copyright, and font notices. Publish from a clean committed revision and make that revision publicly available in the source repository before distributing its build. About links to that exact source revision, which includes the TypeScript/SVG sources, lockfile, build scripts, and build instructions. When redistributing elsewhere, keep corresponding source available alongside the download or through an equivalent clearly identified source location; do not rely on an unpublished commit or a moving branch.
