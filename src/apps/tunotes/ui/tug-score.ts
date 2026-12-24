@@ -1,9 +1,8 @@
 import { printedAccidentals } from '../../../music/accidentals.ts';
-import { accidentalGlyph, appendNote, clefGlyph, signatureCount, signRoom, staffGeometry, staffY, type StaffKey, type StaffPitch, type StaffRange } from './staff.ts';
+import { accidentalGlyph, appendNote, clefGlyph, printedSignature, signRoom, staffGeometry, staffY, type StaffKey, type StaffPitch, type StaffRange } from './staff.ts';
 import { label, pitchLabel, signatureAccidental, spokenPitch } from '../../../music/spelling.ts';
 import {
   chromatic,
-  keyPositions,
   diatonic,
   parsePitch,
   staffPosition,
@@ -31,13 +30,11 @@ function lines(root: SVGElement, width: number) {
     );
 }
 function signature(root: SVGElement, clef: Clef, key: StaffKey) {
-  const sharp = key.fifths > 0;
-  keyPositions[clef][sharp ? 'sharp' : 'flat'].slice(0, signatureCount(key)).forEach((pos, i) => {
-    const value = sharp ? 1 : -1, letter = (sharp ? 'FCGDAEB' : 'BEADGCF')[i]!;
-    const mark = accidentalGlyph(value, 82 + 20 * i, staffY(pos), 'key-accidental');
-    mark.dataset.symbol = letter + (value === 1 ? '♯' : '♭');
+  for (const { value, name, position, x } of printedSignature(key, clef, true, 20).signs) {
+    const mark = accidentalGlyph(value, 82 + x, staffY(position), 'key-accidental');
+    mark.dataset.symbol = name;
     root.append(mark);
-  });
+  }
 }
 export function miniature(clef: Clef, key: StaffKey) {
   const s = svg('svg', { viewBox: '0 10 238 185', 'aria-hidden': 'true' });
@@ -57,17 +54,17 @@ export function tugScore() {
     const pool = [...p.pool],
       width = node.clientWidth || 800;
     const key = p.key;
-    const sig = signatureCount(key, show && !p.keyless);
     const first = pool[0]!,
       high = pool.at(-1)!;
+    const sig = printedSignature(key, clefForPitch(p, first), show && !p.keyless, 20).width;
     const signs = printedAccidentals(pool, show && !p.keyless ? key.fifths : 0, 'measure');
     const explicit = new Set(pool.filter((_, i) => signs[i] !== undefined));
     const needs = (n: StaffPitch) => explicit.has(n);
     const room = (n: StaffPitch) => explicit.has(n) ? signRoom(n.accidental) : 0;
-    const compact = span > 15 || pool.reduce((sum, n) => sum + (needs(n) ? 47 : 36) + room(n), 65 + sig * 10) > width;
+    const compact = span > 15 || pool.reduce((sum, n) => sum + (needs(n) ? 47 : 36) + room(n), 65 + sig / 2) > width;
     // A densely edited octave can itself overflow a phone. Keep the endpoint
     // and continuation visible while the accessible name describes every note.
-    const capacity = Math.max(4, Math.floor((width - 74 - sig * 10) / 30));
+    const capacity = Math.max(4, Math.floor((width - 74 - sig / 2) / 30));
     const octave = pool.filter((n) => diatonic(n) <= diatonic(first) + 7).slice(0, capacity - 1);
     const start = p.collection ? pitchLabel(parsePitch(p.range[0])) : pitchLabel(first);
     const gap = compact && octave.length + 1 < pool.length;
@@ -80,9 +77,9 @@ export function tugScore() {
     const rooms = shown.map((_, i) => shown.slice(0, i + 1).reduce((sum, n) => sum + room(n), 0)), wide = rooms.at(-1)!;
     const labelH = labels ? 35 : 0,
       h = bottom - top + labelH,
-      scale = Math.min(node.clientHeight / h, width / (125 + sig * 20 + shown.length * 58 + wide + (gap ? 48 : 0)));
+      scale = Math.min(node.clientHeight / h, width / (125 + sig + shown.length * 58 + wide + (gap ? 48 : 0)));
     const zoom = Math.max(0.37, scale),
-      w = Math.max(width / zoom, 125 + sig * 20 + shown.length * 58 + wide + (gap ? 48 : 0));
+      w = Math.max(width / zoom, 125 + sig + shown.length * 58 + wide + (gap ? 48 : 0));
     const s = svg('svg', {
       viewBox: `0 ${top} ${w} ${h}`,
       role: 'img',
@@ -95,7 +92,7 @@ export function tugScore() {
     const clef = entries[0]!.clef;
     s.append(clefGlyph(clef, 'translate(-28 0)'));
     if (sig) signature(s, clef, key);
-    const left = 118 + sig * 20 + (needs(first) ? 15 : 0),
+    const left = 118 + sig + (needs(first) ? 15 : 0),
       right = w - 36;
     const step = (right - left - wide) / Math.max(1, shown.length - 1 + (gap ? 0.85 : 0));
     let lastX = 0,

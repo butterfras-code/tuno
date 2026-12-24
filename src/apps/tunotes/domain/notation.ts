@@ -1,7 +1,8 @@
 import { noteName } from '../../../music/pitch.ts';
-import { chromatic, diatonic, fifths, label, letters, parsePitch as parseSpelledPitch, sameSpelling, signatureAccidental, spellSound, spoken, UnsupportedSpelling } from '../../../music/spelling.ts';
+import { chromatic, code, conventionalTonic, diatonic, fifths, label, letters, parsePitch as parseSpelledPitch, sameSpelling, signatureAccidental, spellSound, spoken, UnsupportedSpelling } from '../../../music/spelling.ts';
 import type { Alteration, Letter, SpelledPitch, Spelling } from '../../../music/spelling.ts';
-export { chromatic, diatonic, letters, parseSpelling } from '../../../music/spelling.ts';
+/** `parseSpelledPitch` also reads doubles. Stored ranges keep `parsePitch`. */
+export { chromatic, diatonic, letters, parsePitch as parseSpelledPitch, parseSpelling, pitchCode } from '../../../music/spelling.ts';
 /** `Spelling` and `SpelledPitch` allow a double sharp or flat. A running exercise uses them. Stored and sent formats keep `AnswerSpelling` and `WrittenPitch`. */
 export type { Alteration, Letter, SpelledPitch, Spelling } from '../../../music/spelling.ts';
 
@@ -71,10 +72,20 @@ export function keySignature(name: string): KeySignature {
   const tonic = parsePitch(`${name}4`);
   return Object.freeze({ tonic, fifths: fifths(tonic), mode: 'major' });
 }
-export function keyName(key: KeySignature) { return keyNames[key.fifths + 7]!; }
-export function keyAccidental(letter: Letter, key: KeySignature): Accidental {
-  return single(signatureAccidental(letter, key.fifths), letter);
+/** Major keys past seven signs, such as G♯. A running exercise can use one. No saved or sent format holds one. */
+export function theoretical(key: KeySignature) { return Math.abs(key.fifths) > 7; }
+/** The major key on any note with at most one sharp or flat, with that spelling. G♯ stays G♯. */
+export function majorKey({ letter, accidental }: AnswerSpelling): KeySignature {
+  const name = code({ letter, accidental });
+  if ((keyNames as readonly string[]).includes(name)) return keySignature(name);
+  return Object.freeze({ tonic: Object.freeze({ letter, accidental }), fifths: fifths({ letter, accidental }), mode: 'major' });
 }
+/** The key signature of the same sounds with at most seven signs. Say so on screen when using it. */
+export function conventionalKey(key: KeySignature): KeySignature { return theoretical(key) ? keySignature(code(conventionalTonic(key.tonic))) : key; }
+/** By signature, so that a stored tonic can be checked against it. */
+export function keyName(key: KeySignature): string { return keyNames[key.fifths + 7] ?? code(key.tonic); }
+/** What the signature gives a letter. G♯ major gives F𝄪. */
+export function keyAccidental(letter: Letter, key: KeySignature): Alteration { return signatureAccidental(letter, key.fifths); }
 // Standard engraving placements, in half-spaces from each clef's bottom line.
 export const keyPositions: Record<Clef, { sharp: readonly number[]; flat: readonly number[] }> = {
   'treble-8': { sharp: [8,5,9,6,3,7,4], flat: [4,7,3,6,2,5,1] },

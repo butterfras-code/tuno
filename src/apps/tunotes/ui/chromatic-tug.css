@@ -322,6 +322,16 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+.tug-double {
+  align-self: center;
+  text-align: center;
+}
+.tug-grid [hidden] {
+  display: none;
+}
+#app .chromatic-tug .tug-grid .tug-unused {
+  visibility: hidden;
+}
 #app .chromatic-tug .tug-grid .added {
   background: var(--color-teal);
   color: var(--color-on-teal);
@@ -890,6 +900,17 @@
   }
   .chromatic-tug:has(.tug-grid:not([hidden])) .tug-yard {
     height: clamp(126px, 32dvh - 120px, 220px);
+  }
+}
+/* The scene gives its spare height to a row of double sharps or flats. */
+@media (min-height: 501px) {
+  .chromatic-tug:has(.tug-grid:not([hidden]) .tug-double:not([hidden])) .tug-yard {
+    height: clamp(126px, 36dvh - 148px, 220px);
+  }
+}
+@media (max-width: 850px) and (min-height: 501px) {
+  .chromatic-tug:has(.tug-grid:not([hidden]) .tug-double:not([hidden])) .tug-yard {
+    height: clamp(126px, 32dvh - 160px, 220px);
   }
 }
 @media (min-width: 851px) and (max-height: 680px) {

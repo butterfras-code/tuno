@@ -12,7 +12,8 @@ import {
   clefs,
   instruments,
   vocalRanges,
-  normalizePreset,
+  fitsStorage,
+  runningPreset,
   type PresetSource,
   type Preset,
 } from '../domain/presets.ts';
@@ -24,9 +25,11 @@ import {
   chromatic,
   diatonic,
   parsePitch,
+  parseSpelledPitch,
   spelling,
   pitchLabel,
   storable,
+  type KeySignature,
   type WrittenPitch,
 } from '../domain/notation.ts';
 import {
@@ -40,6 +43,7 @@ import {
   pitchCode,
   rangeSource,
   shift,
+  stepKey as nextKey,
   startingPreset,
   starts,
   type Span,
@@ -112,17 +116,16 @@ export function chromaticTug(
   });
   let draft = fresh(),
     opening = draft,
-    span = bounds(normalizePreset(draft.source)),
+    span = bounds(runningPreset(draft.source)),
     simple = true,
     labels = true;
-  const missingSignature = () => simple && span.rule.linked && spelling(span.first) !== spelling(span.key.tonic);
   const history: Draft[] = [];
   const remember = (prior = draft) => {
     history.push(prior);
     if (history.length > 60) history.shift();
   };
   function load(next: Draft, record = true) {
-    const p = normalizePreset(next.source);
+    const p = runningPreset(next.source);
     closeMenus();
     if (record) remember();
     draft = next;
@@ -139,7 +142,7 @@ export function chromaticTug(
     if (prior.source.collection) {
       const { range, key, collection } = prior.source;
       const first = parsePitch(range[0]);
-      span = { first, size: diatonic(parsePitch(range[1])) - diatonic(first) + 1, key: key!, rule: collection };
+      span = { first, size: diatonic(parseSpelledPitch(range[1])) - diatonic(first) + 1, key: key!, rule: collection };
       draft = prior;
       simple = true;
       render();
@@ -176,7 +179,7 @@ export function chromaticTug(
         const custom = save || source.id === 'custom-current';
         if (custom && draft.source.instrument && source.clef === draft.source.clef)
           source = { ...source, instrument: draft.source.instrument };
-        const p = normalizePreset(source);
+        const p = runningPreset(source);
         load({
           source,
           signature,
@@ -266,8 +269,8 @@ export function chromaticTug(
   );
   link.classList.add('tug-link');
   link.setAttribute('aria-label', 'Link starting pitch and key');
-  function setKey(i: number, center?: number) {
-    const next = changeKey(span, keySignature(keyNames[i]!), center);
+  function setKey(to: KeySignature, center?: number) {
+    const next = changeKey(span, to, center);
     update(next, span.rule.linked && chromatic(next.first) === chromatic(span.first) ? 'alias' : undefined);
   }
   let keyAt = -Infinity,
@@ -276,7 +279,8 @@ export function chromaticTug(
     const now = performance.now();
     if (now - keyAt > 1400) center = chromatic(span.first);
     keyAt = now;
-    setKey(Math.min(14, Math.max(0, span.key.fifths + 7 + d)), center);
+    const next = nextKey(span.key, d);
+    if (next !== span.key) setKey(next, center);
   }
   const resize = (n: number) => update(move(span, span.first, n));
   const steps = {
@@ -353,7 +357,7 @@ export function chromaticTug(
     row('words', el('span', 'tug-wide', 'and go up'), el('span', 'tug-narrow', 'Size'), sizeBox, el('span', 'tug-wide', 'notes.')),
   );
   const regular = control('Replace custom selection with a scale', () => {
-    const p = normalizePreset(draft.source);
+    const p = runningPreset(draft.source);
     const first = storable(p.pool[0]!);
     update(move({ ...span, rule: { ...span.rule, linked: true } }, first));
   });
@@ -518,10 +522,7 @@ export function chromaticTug(
     const { source, signature } = draft;
     let reason = '';
     try {
-      if (missingSignature()) {
-        reason = spelling(span.first) + ' major needs double accidentals. Try Undo or unlink the key.';
-        current = undefined;
-      } else current = normalizePreset(source);
+      current = runningPreset(source);
     } catch (e) {
       if (!(e instanceof EmptyCollection || e instanceof UnknownFormat)) throw e;
       reason = e instanceof UnknownFormat ? e.message + ' Undo or change your selection.' : e.message;
@@ -560,8 +561,8 @@ export function chromaticTug(
     method.replaceChildren(...Array.from(methods, ([id, label]) => new Option(label, id)));
     method.value = draft.method;
     apply.disabled = practice.disabled = !allowed;
-    message.textContent = !p || allowed
-        ? ''
+    message.textContent = !p ? ''
+        : allowed ? fitsStorage(p) ? '' : 'You can practice this range now. It can’t be saved or shared yet.'
         : draft.method === 'movable-do'
           ? 'Movable do needs notes in the key. Restore them or choose another answer method.'
           : 'These fingerings don’t cover every note. Choose another answer method.';
@@ -569,7 +570,7 @@ export function chromaticTug(
     undo.disabled = !history.length;
     regular.hidden = simple;
     phrase.hidden = yard.hidden = prompt.hidden = !simple;
-    edit.hidden = !simple || missingSignature();
+    edit.hidden = !simple;
     if (edit.hidden) {
       grid.node.hidden = true;
       edit.textContent = 'Edit notes';
@@ -585,7 +586,7 @@ export function chromaticTug(
     }
     size.value = String(span.size);
 
-    key.textContent = spelling(missingSignature() ? span.first : span.key.tonic) + ' major';
+    key.textContent = spelling(span.key.tonic) + ' major';
     link.replaceChildren(
       el('span', 'tug-wide', 'in'),
       el('span', 'tug-narrow', 'Key'),
@@ -612,14 +613,14 @@ export function chromaticTug(
       (sounds === pool.length
         ? pool.length + ' note' + (pool.length === 1 ? '' : 's') + (simple && edited ? ' selected' : '')
         : pool.length + ' spellings · ' + sounds + ' sounds');
-    if (simple && !missingSignature()) grid.update(span);
+    if (simple) grid.update(span);
     if (keys.dataset.clef !== source.clef) {
       keys.dataset.clef = source.clef;
       keys.replaceChildren();
       for (const i of [7, 6, 8, 5, 9, 4, 10, 3, 11, 2, 12, 1, 13, 0, 14]) {
         const k = keySignature(keyNames[i]!);
         const b = control(spelling(k.tonic) + ' major', () => {
-          setKey(i);
+          setKey(k);
           key.focus({ preventScroll: true });
         });
         b.dataset.key = keyName(k);
@@ -629,7 +630,7 @@ export function chromaticTug(
     }
     keys
       .querySelectorAll('button')
-      .forEach((b) => b.setAttribute('aria-pressed', String(!missingSignature() && b.dataset.key === keyName(span.key))));
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === keyName(span.key))));
     const compact = p ? score.update(p, signature, labels, span.size, effect) : false;
     if (!p) {
       score.clear();
@@ -646,7 +647,8 @@ export function chromaticTug(
     if (!current || apply.disabled) return;
     const { pool, version, ...source } = current;
     try {
-      setup.applyRange(source, draft.signature, draft.save, draft.adaptive);
+      if (fitsStorage(current)) setup.applyRange(source, draft.signature, draft.save, draft.adaptive);
+      else setup.tryRange(source, draft.signature, draft.adaptive);
     } catch (error) {
       message.hidden = false;
       message.textContent = (error as Error).message;

@@ -1,9 +1,9 @@
-/** Draws double accidentals with the app's own functions. Used only by notes-double-accidentals-browser-check.mjs:
- * no student, teacher or link can reach these notes yet. See docs/architecture/musical-model.md. */
+/** Draws double accidentals with the app's own functions. Used only by notes-double-accidentals-browser-check.mjs and
+ * notes-theoretical-keys-browser-check.mjs. No teacher or link can reach these notes yet, and Chromatic Tug is a preview. See docs/architecture/musical-model.md. */
 import { renderPreviewStaff, renderRangeStaff, renderStaff, renderStaffQueue, type StaffKey, type StaffPitch } from '../src/apps/tunotes/ui/staff.ts';
 import { tugScore } from '../src/apps/tunotes/ui/tug-score.ts';
 import { keyNames, type Clef } from '../src/apps/tunotes/domain/notation.ts';
-import { fifths, letters, parsePitch, parseSpelling, pitchCode, type Alteration } from '../src/music/spelling.ts';
+import { fifths, letters, majorRun, parsePitch, parseSpelling, pitchCode, type Alteration } from '../src/music/spelling.ts';
 import { notes, type NoteOptions } from '../src/worksheets/engraving.ts';
 import { sheet } from '../src/worksheets/layout.ts';
 import { download } from '../src/worksheets/pdf.ts';
@@ -67,6 +67,35 @@ export function clearSpace(only: string) {
     }
   }
   return { singles, doubles, drawn, close };
+}
+
+/** Every clef and every major key, conventional and theoretical, on each kind of staff. Returns the smallest sideways gap beside a
+ * signature's signs in each, so that a double sign can be held to the clear space of ordinary signatures. */
+export function signatureSpace() {
+  const drawings: Record<string, (clef: Clef, key: StaffKey, first: StaffPitch) => SVGSVGElement> = {
+    prompt: (c, k, p) => renderStaff(p, c, k, false, true),
+    turn: (c, k, p) => renderStaff(p, c, k, false, true, undefined, undefined, 'turn'),
+    queue: (c, k, p) => renderStaffQueue([{ pitch: p, clef: c }, { pitch: p, clef: c }], k, false, true),
+    range: (c, k, p) => renderRangeStaff(p, { ...p, octave: p.octave + 1 }, c, k, false, true),
+    preview: (c, k, p) => renderPreviewStaff(p, c, k, false, true),
+    reference: (c, k, p) => renderStaff(p, c, k, false, true, undefined, undefined, { reference: { clef: c, key: k, pool: [p, { ...p, octave: p.octave + 1 }] } }),
+    worksheet: (c, k, p) => worksheet(Array.from({ length: 10 }, () => pitchCode(p)).join(' '), pitchCode(p).slice(0, -1), c),
+    tug: (c, k, p) => { const box = tug(majorRun(p, k.tonic, 8).map(pitchCode).join(' '), pitchCode(p).slice(0, -1), c, true, true, 900, 190), svg = box.querySelector<SVGSVGElement>('svg.staff')!; box.remove(); return svg; },
+  };
+  const result: { drawing: string; clef: Clef; key: string; signs: string[]; noteSigns: number; gap: number }[] = [];
+  for (const [drawing, draw] of Object.entries(drawings)) for (const clef of all) for (const letter of letters) for (const accidental of [-1, 0, 1] as const) {
+    const tonic = { letter, accidental, octave: clef === 'treble' ? 4 : clef === 'bass' ? 2 : 3 }, own = { tonic, fifths: fifths(tonic) };
+    const svg = draw(clef, own, tonic);
+    holder.replaceChildren(svg); document.body.append(holder);
+    const signs = [...svg.querySelectorAll<SVGGraphicsElement>(drawing === 'worksheet' ? '.staff-start:first-of-type .key-accidental' : '.key-accidental')], boxes = signs.map(sign => ink(svg, sign));
+    const rest = [...svg.querySelectorAll<SVGGraphicsElement>('.notehead, .note-accidental, .ledger, .doghouse-pitch-label')].map(node => ink(svg, node));
+    const scale = drawing === 'worksheet' ? boxes[0] && signs[0]!.getBBox().width / (boxes[0].right - boxes[0].left) : 1;
+    const beside = boxes.flatMap((box, i) => [...boxes.slice(i + 1), ...rest].filter(other => other.top < box.bottom && other.bottom > box.top).map(other => (other.left - box.right) * (scale || 1)));
+    result.push({ drawing, clef, key: pitchCode(tonic).slice(0, -1), noteSigns: svg.querySelectorAll('.note-accidental').length, gap: beside.length ? Math.min(...beside) : 99,
+      signs: signs.map(sign => sign.getAttribute('d')!) });
+    holder.remove();
+  }
+  return result;
 }
 
 // ── Pictures of ordinary music that uses double accidentals ──

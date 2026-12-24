@@ -95,8 +95,7 @@ test('contract: a double accidental is named in full on screen, and refused by e
   assert.equal(missingAccidentalHint('F', double('F', 2), presets[2]!), 'Use Shift + ↑ + F for F𝄪');
   assert.throws(() => storable(double('F', 2)), refusal);
   assert.throws(() => captureRange({ ...presets[2]!, pool: [double('F', 2)] }, false, true), refusal);
-  // G♯ major needs F𝄪. Its other letters still take one sharp.
-  assert.throws(() => keyAccidental('F', { ...C_MAJOR, fifths: 8 }), refusal);
+  assert.equal(keyAccidental('F', { ...C_MAJOR, fifths: 8 }), 2, 'G♯ major needs F𝄪. Its other letters still take one sharp');
   assert.equal(keyAccidental('C', { ...C_MAJOR, fifths: 8 }), 1);
 });
 
@@ -155,7 +154,7 @@ test('the note queue prints every sign, and a natural after F♯', () => {
   assert.deepEqual(accidentals(next), [glyph(1), glyph(0)], 'the next note shown in Practice');
   assert.match(next.find('upcoming-note')[0]!.attributes['aria-label']!, /natural before the note$/);
 });
-test('a staff draws and describes a double sign, and refuses a signature that it cannot print', () => {
+test('a staff draws and describes a double sign', () => {
   const g = { tonic: parseSpelling('G#'), fifths: 8 };
   const staff = (note: string, key: StaffKey, signature = true, clef: Clef = 'treble') => draw(() => renderStaff(parseWritten(note), clef, key, false, signature));
   for (const [note, key, sign, words] of [
@@ -168,8 +167,7 @@ test('a staff draws and describes a double sign, and refuses a signature that it
   }
   assert.deepEqual(accidentals(staff('F##4', g, false)), [glyph(2)]);
   assert.match(staff('F##4', g, false).attributes['aria-label']!, /^treble clef, G sharp major, accidentals on notes, first space from bottom, double sharp before the note$/);
-  // Seven signs and a missing eighth would be a different key.
-  assert.throws(() => staff('F##4', g), { name: 'UnsupportedSpelling', message: 'Unsupported spelling: a printed signature for G♯ major.' });
+  assert.deepEqual(accidentals(staff('F##4', g)), [], 'the signature already says F𝄪');
   const queue = (notes: string, key: string) => accidentals(draw(() => renderStaffQueue(notes.split(' ').map(note => ({ pitch: parseWritten(note), clef: 'treble' as const })), keySignature(key), false, true)));
   assert.deepEqual(queue('F##4 F#4 F4', 'C'), [2, 1, 0].map(glyph), 'one sharp or one natural is enough');
   assert.deepEqual(queue('F##4 F#4 F#4', 'G'), [2, 1].map(glyph), 'a reminder of the signature, once');

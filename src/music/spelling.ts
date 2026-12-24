@@ -81,6 +81,14 @@ export function signatureAccidental(letter: Letter, signature: number): Alterati
   if (!Number.isInteger(signature)) throw new UnsupportedSpelling(`a signature of ${signature}`);
   return alteration(Math.floor((signature - fifthOrder.indexOf(letter) - 1) / 7) + 1, `${letter} in a signature of ${signature}`);
 }
+/** A signature's signs in the order that a staff prints them. Each letter has one sign. Past seven, the first
+ * letters of the circle need a double sign. Those follow the single signs: C♯ G♯ D♯ A♯ E♯ B♯ F𝄪. */
+export function signatureOrder(signature: number): readonly Spelling[] {
+  const circle = [...signature < 0 ? [...fifthOrder].reverse() : fifthOrder] as Letter[], count = Math.abs(signature);
+  const signs = circle.map(letter => ({ letter, accidental: signatureAccidental(letter, signature) }));
+  const doubles = Math.max(0, count - 7);
+  return Object.freeze([...signs.slice(doubles, count), ...signs.slice(0, doubles)]);
+}
 /** Seven notes with seven different letters. */
 export function majorScale(tonic: Spelling): readonly Spelling[] {
   return Object.freeze([0, 2, 4, -1, 1, 3, 5].map(offset => atFifths(fifths(tonic) + offset)));
