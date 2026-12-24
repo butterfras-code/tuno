@@ -220,6 +220,8 @@ export function tugScene(resize: (n: number) => void) {
     visible = false;
     hand = release = undefined;
     cancelAnimationFrame(frame);
+    // update() schedules the first paint only when no frame is pending.
+    frame = 0;
     document.removeEventListener('visibilitychange', restart);
     reduced.removeEventListener('change', restart);
   }
@@ -230,12 +232,15 @@ export function tugScene(resize: (n: number) => void) {
     }
     const width = yard.clientWidth,
       height = yard.clientHeight;
-    if (!visible || w !== width || h !== height || theme !== document.documentElement.dataset.theme) {
+    const scale = handle.offsetWidth / 80;
+    const layout = !visible || w !== width || h !== height || gripScale !== scale ||
+      theme !== (document.documentElement.dataset.theme ?? '');
+    if (layout) {
       theme = document.documentElement.dataset.theme ?? '';
       w = width;
       h = height;
       x = 0;
-      gripScale = handle.offsetWidth / 80;
+      gripScale = scale;
       release = undefined;
       z = Math.min((w * 0.32) / 774, (w * 0.38 - 3 - 50 * gripScale) / 772, (h - 42) / 510);
       left = w - z * 772 - 3;
@@ -298,7 +303,7 @@ export function tugScene(resize: (n: number) => void) {
       (b as HTMLElement).style.left = at(value) + 'px';
       b.setAttribute('aria-pressed', String(value === n));
     });
-    if (!frame || reduced.matches) restart();
+    if (layout || !frame || reduced.matches) restart();
   }
   function pull(point: Point) {
     hand = point;

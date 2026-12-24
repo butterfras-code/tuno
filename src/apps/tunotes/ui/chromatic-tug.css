@@ -815,6 +815,16 @@
   .tug-marks:before { top: 18px; }
 }
 
+/* Keep the bottom row in view on 360px landscape screens without shrinking targets. */
+@media (min-width: 700px) and (max-height: 380px) {
+  .chromatic-tug[open]:has(.tug-phrase:not([hidden])):has(.tug-grid[hidden]) {
+    max-height: 100dvh;
+    & :is(.tug-top, .tug-who, .tug-phrase, .tug-paper, .tug-stats, .tug-actions) {
+      padding-block: 0;
+    }
+  }
+}
+
 @media (max-height: 630px) {
   .tug-keys {
     grid-template-columns: repeat(4, 1fr);

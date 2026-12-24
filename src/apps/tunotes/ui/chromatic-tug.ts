@@ -17,6 +17,7 @@ import {
   type Preset,
 } from '../domain/presets.ts';
 import {
+  keyAccidental,
   keySignature,
   keyNames,
   keyName,
@@ -43,7 +44,7 @@ import {
   type Span,
 } from '../domain/tug-range.ts';
 import { UnknownFormat } from '../domain/unknown-format.ts';
-import { customized, EmptyCollection } from '../domain/collection.ts';
+import { collectionPool, customized, EmptyCollection } from '../domain/collection.ts';
 import { encodeInput } from '../domain/input.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import './chromatic-tug.css';
@@ -115,8 +116,8 @@ export function chromaticTug(
     labels = true;
   const missingSignature = () => simple && span.rule.linked && spelling(span.first) !== spelling(span.key.tonic);
   const history: Draft[] = [];
-  const remember = () => {
-    history.push(draft);
+  const remember = (prior = draft) => {
+    history.push(prior);
     if (history.length > 60) history.shift();
   };
   function load(next: Draft, record = true) {
@@ -440,7 +441,10 @@ export function chromaticTug(
     const { prior } = drag;
     drag = undefined;
     if (e.type === 'pointercancel') loadDraft(prior);
-    else if (prior !== draft) history.push(prior);
+    else if (prior !== draft) {
+      remember(prior);
+      undo.disabled = false;
+    }
     paint();
   }
   handle.onpointercancel = handle.onpointerup = handle.onlostpointercapture = release;
@@ -502,10 +506,11 @@ export function chromaticTug(
       span.size,
       chromatic(span.first),
       !!drag,
-      customized(span.rule),
+      rainbow,
       move(span, span.first, 63).size,
     );
   }
+  let rainbow = false;
   let current: Preset | undefined;
   function render(effect?: 'alias' | 'swap' | 'pitch' | 'key' | 'notes') {
     const { source, signature } = draft;
@@ -598,6 +603,12 @@ export function chromaticTug(
     sign.disabled = inline.disabled = !p || !!p.keyless || !span.key.fifths;
     const pool = p?.pool ?? [],
       sounds = new Set(pool.map(chromatic)).size;
+    // A retained edit may now be in key or outside the span. For an unanswerable
+    // draft use the shared written pool only for color, never for playback or saving.
+    const written = !p && source.collection && !missingSignature()
+      ? collectionPool(source, span.key, source.collection)
+      : pool;
+    rainbow = written.some(note => note.accidental !== keyAccidental(note.letter, span.key));
     const edited = customized(span.rule);
     summary.textContent = reason ? 'Preview unavailable' :
       (simple ? '' : 'Custom · ') +
@@ -651,9 +662,13 @@ export function chromaticTug(
   }
   let unsubscribe = () => {};
   const observer = new ResizeObserver((entries) => {
-    if (dialog.open && entries[0]?.contentRect.width) render();
+    if (!dialog.open) return;
+    if (entries.some(entry => entry.target === score.node && entry.contentRect.width)) render();
+    else paint();
   });
   const dispose = () => {
+    if (drag && handle.hasPointerCapture(drag.id)) handle.releasePointerCapture(drag.id);
+    drag = undefined;
     scene.stop();
     score.clear();
     observer.disconnect();
@@ -661,6 +676,7 @@ export function chromaticTug(
   };
   onUnmount(dialog, dispose);
   dialog.onclose = () => {
+    if (dialog.open) return; // A queued close may belong to the previous opening.
     dispose();
     if (!setup.rangeTrigger.closest('[hidden]')) setup.rangeTrigger.focus();
   };
@@ -689,6 +705,8 @@ export function chromaticTug(
     dialog.scrollTop = 0;
     load(opening, false);
     observer.observe(score.node);
+    observer.observe(yard);
+    unsubscribe();
     unsubscribe = subscribeTheme(() => {
       if (dialog.open) render();
     });
