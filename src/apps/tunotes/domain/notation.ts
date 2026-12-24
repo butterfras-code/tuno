@@ -1,5 +1,5 @@
 import { noteName } from '../../../music/pitch.ts';
-import { diatonic, fifths, label, letters, parsePitch as parseSpelledPitch, sameSpelling, signatureAccidental, spellSound, spoken, UnsupportedSpelling } from '../../../music/spelling.ts';
+import { chromatic, diatonic, fifths, label, letters, parsePitch as parseSpelledPitch, sameSpelling, signatureAccidental, spellSound, spoken, UnsupportedSpelling } from '../../../music/spelling.ts';
 import type { Alteration, Letter } from '../../../music/spelling.ts';
 export { chromatic, diatonic, letters } from '../../../music/spelling.ts';
 export type { Letter } from '../../../music/spelling.ts';
@@ -50,6 +50,8 @@ export function soundLabel(sound: number, exercise?: Parameters<typeof nameSound
   return named ? pitchLabel(named) : noteName(sound);
 }
 export function sameAnswer(a: AnswerSpelling, b: AnswerSpelling) { return sameSpelling(a, b); }
+/** F♯ and G♭, or B♯ and C: different names for one sound, in any octave. */
+export function sameSound(a: AnswerSpelling, b: AnswerSpelling) { return (chromatic({ ...a, octave: 4 }) - chromatic({ ...b, octave: 4 })) % 12 === 0; }
 export function ledgerPositions(position: number) {
   const result: number[] = [];
   for (let p = -2; p >= position; p -= 2) result.push(p);

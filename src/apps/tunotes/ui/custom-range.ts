@@ -106,7 +106,8 @@ export function customRange(apply: (source: PresetSource, showSignature: boolean
   });
   const contentPanel = el('section','visual-content-section');
   contentPanel.append(el('p','muted','Select note positions to include'),content);
-  const keyControl = keySignatureControl(refresh,() => {
+  const usedKey = () => keyControl.enabled ? keyControl.signature : C_MAJOR;
+  const keyControl = keySignatureControl(() => { endpoints.forEach(e => e.setKey(usedKey())); refresh(); },() => {
     const middle = pitchAt(Math.floor((staffPosition(endpoints[0].pitch,'treble')+staffPosition(endpoints[1].pitch,'treble'))/2),'treble');
     return clefForPitch({...base,clef:endpoints[0].clef,availableClefs:[...new Set(endpoints.map(e => e.clef))]},middle);
   });
@@ -140,6 +141,7 @@ export function customRange(apply: (source: PresetSource, showSignature: boolean
       const pool = [...normalizePreset(p,{legacySpellings:true}).pool].sort((a,b) => diatonic(a)-diatonic(b) || a.accidental-b.accidental);
       bounds = [pitchLabel(pool[0]!),pitchLabel(pool.at(-1)!)];
     }
+    endpoints.forEach(endpoint => endpoint.setKey(usedKey(),true));
     endpoints.forEach((endpoint,i) => endpoint.set(bounds[i]!,p.endpointClefs?.[i] ?? (p.clef === 'treble-8' ? 'bass' : p.clef)));
     available = explicitClefs ? [...p.availableClefs ?? [p.clef]] : clefs.filter(c => endpoints.some(e => e.clef === c));
     notice.textContent = p.collection ? editorNotice : ''; refresh();

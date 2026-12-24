@@ -6,9 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chartsFor, classNotes, display, labels, practiceNotes, range, reference, seeded, selection, unoSaysNotes, withRandom, yardNotes } from './musical-model-support.ts';
 import { acceptsNote, disjointFingeringNeighbors, fingeringFor, isPartialFingering, trumpetFingering, type FingeringConfiguration, type NoteAnswer } from '../src/apps/tunotes/domain/fingering.ts';
-import { supportedAnswer } from '../src/apps/tunotes/domain/answer-layout.ts';
+import { answerLayout, commonName, namedInKey } from '../src/apps/tunotes/domain/answer-layout.ts';
 import { inputInstruments, instrumentAvailability, nonMicInputs } from '../src/apps/tunotes/domain/input.ts';
-import { chromatic, diatonic, letters, parsePitch, pitchLabel, spelling, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
+import { chromatic, diatonic, keySignature, letters, parsePitch, pitchLabel, spelling, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
 import { bandInstruments, instruments, normalizePreset, playablePreset, presets, writtenToConcert, type Preset } from '../src/apps/tunotes/domain/presets.ts';
 import { movableReady, syllableFor } from '../src/apps/tunotes/domain/solfege.ts';
 import { expansionPlan, initialAdaptive, selectAdaptive } from '../src/apps/tunotes/engine/adaptive.ts';
@@ -129,20 +129,35 @@ test('R14: Movable do needs every note inside the key', () => {
   assert.ok(!movableReady(selection('C#4 Db4 E4', { keyless: false })), 'two names for one sound');
   assert.ok(!movableReady(normalizePreset(range('C', { keyless: true }))));
 });
-test('R15: Note Names leaves out E♯, B♯, C♭ and F♭', () => {
-  const omitted = letters.flatMap(letter => ([-1, 0, 1] as const).map(accidental => ({ letter, accidental }))).filter(p => !supportedAnswer(p));
-  assert.deepEqual(omitted.map(spelling), ['C♭', 'E♯', 'F♭', 'B♯']);
+const everyName = letters.flatMap(letter => ([-1, 0, 1] as const).map(accidental => ({ letter, accidental })));
+test('R15: Note Names has E♯, B♯, C♭ and F♭ only in keys that use them', () => {
+  assert.deepEqual(everyName.filter(p => !commonName(p)).map(spelling), ['C♭', 'E♯', 'F♭', 'B♯']);
+  // Entered by reading the signatures. The other eleven major keys have none.
+  const uncommon: Record<string, string[]> = { 'F#': ['E♯'], 'C#': ['E♯', 'B♯'], Gb: ['C♭'], Cb: ['C♭', 'F♭'] };
+  for (const name of Object.keys(reference.conventionalMajorScales)) {
+    const key = keySignature(name);
+    assert.deepEqual(everyName.filter(p => !commonName(p) && namedInKey(p, key)).map(spelling), uncommon[name] ?? [], name);
+    assert.deepEqual([...new Set(answerLayout(key).filter(t => !commonName(t.answer)).map(t => spelling(t.answer)))].sort(), (uncommon[name] ?? []).sort(), name);
+  }
 });
-test('R15, R16 and R17: F♯ major by activity and input', () => {
+test('R15, R16 and R17: F♯ major is complete in every activity and input', () => {
   const source = range('F#', { range: ['F4', 'F5'] });
-  const complete = 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 E♯5 F♯5', named = 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 F♯5';
+  const complete = 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 E♯5 F♯5';
   const game = resolveSharedPreset(source, true);
   assert.equal(labels(game.pool), complete);
   for (const input of ['names', 'piano', 'trumpet-bb', 'mic', 'fixed-do'])
-    assert.equal(labels(playablePreset(game, input)!.pool), input === 'names' ? named : complete, `game, ${input}`);
-  // R17, owner review: Practice and Class Mode leave E♯ out for every input, not only Note Names.
+    assert.equal(labels(playablePreset(game, input)!.pool), complete, `game, ${input}`);
+  assert.equal(labels(normalizePreset(source).pool), complete);
+  assert.ok(classNotes(normalizePreset(source), 60).some(pitch => pitchLabel(pitch) === 'E♯5'));
+});
+test('R15, R16 and R17: a sharp added to C major by hand', () => {
+  const source = range('C', { range: ['C4', 'C5'], accidentals: 'sharps' });
+  const named = 'C4 C♯4 D4 D♯4 E4 F4 F♯4 G4 G♯4 A4 A♯4 B4 C5 C♯5';
+  const game = resolveSharedPreset(source, true);
+  for (const input of ['piano', 'trumpet-bb', 'mic']) assert.ok(labels(playablePreset(game, input)!.pool).includes('E♯4'), input);
+  assert.equal(labels(playablePreset(game, 'names')!.pool), named);
+  // R17, owner review: Practice adds the five everyday sharps for every input, not only Note Names.
   assert.equal(labels(normalizePreset(source).pool), named);
-  assert.ok(classNotes(normalizePreset(source), 60).every(pitch => pitchLabel(pitch) !== 'E♯5'));
   assert.equal(playablePreset(selection('E#4 B#4'), 'names'), undefined, 'nothing left to name');
 });
 test('R18: each answer method keeps its own meaning of "correct"', () => {

@@ -1,6 +1,6 @@
 import { canonical } from '../../../shared/canonical.ts';
 import { defaultPreset, findPresetSource, normalizePreset, presets, type Preset } from '../domain/presets.ts';
-import { captureRange, portableSource, validateRange, type RangeSelection } from '../sharing.ts';
+import { captureRange, commonRange, completeRange, portableSource, validateRange, type RangeSelection } from '../sharing.ts';
 import type { NotesStore } from './store.ts';
 import { unreadPreset } from './unread.ts';
 
@@ -45,7 +45,8 @@ export function confirmedProfileDefault(store: NotesStore) {
 export function rememberRange(store: NotesStore, preset: Preset, signature: boolean) {
   if (store.profile()) return confirmProfileDefault(store, preset.id);
   try {
-    const range = captureRange(preset, false, signature);
+    // Written as older pages read it, and completed when read back.
+    const selected = captureRange(preset, false, signature), range = commonRange(selected).range ?? selected;
     const recent = recentRanges().filter(p => p.instrument !== preset.instrument);
     if (preset.instrument) recent.unshift(preset);
     localStorage.removeItem(localIdKey);
@@ -67,7 +68,7 @@ export function personalChoice(store: NotesStore): PersonalChoice | undefined {
     try {
       const saved = localStorage.getItem(personalKey);
       if (saved) return {
-        range: validateRange(JSON.parse(saved)),
+        range: completeRange(validateRange(JSON.parse(saved))),
         localId: localStorage.getItem(localIdKey) ?? undefined,
         explicit: true,
       };

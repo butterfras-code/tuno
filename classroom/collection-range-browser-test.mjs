@@ -19,7 +19,7 @@ await mkdir(output, { recursive: true });
 const { rows } = JSON.parse(readFileSync(new URL('../tests/fixtures/musical-model/collections-v1.json', import.meta.url), 'utf8'));
 const row = id => rows.find(item => item.id === id);
 const selection = id => captureRange(normalizePreset(row(id).source), false, false);
-const unsupported = { source: { ...row('f-sharp-major').source, id: 'custom-shared' }, pool: row('f-sharp-major').notes.split(' '), expansionPools: [], adaptive: false, showKeySignature: false };
+const unsupported = { source: { ...row('f-sharp-major').source, id: 'custom-shared', collection: { ...row('f-sharp-major').source.collection, version: 2 } }, pool: row('f-sharp-major').notes.split(' '), expansionPools: [], adaptive: false, showKeySignature: false };
 const settings = (mode, range = captureRange(defaultPreset, false, false)) => ({ mode, ranges: [range], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' });
 const refusal = 'Ranges with individual note choices can’t be sent yet. Choose another range.';
 

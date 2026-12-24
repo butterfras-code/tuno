@@ -5,7 +5,7 @@ import { classActivities } from '../src/shared/classroom/activities.ts';
 import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
 import { nextClassPrompt } from '../src/apps/tunotes/class-prompt.ts';
 import { syllables } from '../src/apps/tunotes/domain/solfege.ts';
-import { notesAdapter } from '../src/apps/tunotes/sharing.ts';
+import { classNotes, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { toolAdapter } from '../src/shared/sharing/tools.ts';
 import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
@@ -574,7 +574,7 @@ export class Room {
                 break;
               }
               case 'notes': {
-                const settings = notesAdapter.validate(cmd.settings);
+                const settings = classNotes(notesAdapter.validate(cmd.settings));
                 requireValue(settings.mode === cmd.activity);
                 Object.assign(s, newRound(null, cmd.activity), { settings, rangePolicy: cmd.rangePolicy });
                 if (cmd.collective === true) {

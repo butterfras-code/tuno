@@ -18,7 +18,7 @@ import { initTheme } from '../theme/state.ts';
 import { createThemeControl } from '../theme/control.ts';
 import { describeRules } from '../../apps/tunotes/engine/challenge.ts';
 import { rangeSpan } from '../../apps/tunotes/domain/presets.ts';
-import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
+import { classNotes, classNotesLeftOut, type NotesActivity } from '../../apps/tunotes/sharing.ts';
 import { requireSendable } from '../sharing/activity-link.ts';
 import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
 import QRCode from 'qrcode';
@@ -196,7 +196,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
   const both = canCollect(id) && (id !== 'hot-dog' || room.state?.classMode?.supportsRelay);
   type Delivery = 'live' | 'independent' | 'demo';
   let delivery: Delivery = both ? 'live' : 'independent';
-  const sendable = (collective?: boolean) => { const value = capture(collective); requireSendable(value); return value; };
+  const sendable = (collective?: boolean) => { const value = capture(collective); requireSendable(value); return activity.kind === 'notes' ? classNotes(value as NotesActivity) : value; };
   const heading = el('h2', '', 'Teach ' + activity.name);
   const choices = el('div', 'teacher-delivery');
   choices.setAttribute('aria-label', 'How students participate');
@@ -261,7 +261,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
         const notes = value as NotesActivity, selected = notes.ranges[0]!;
         selectionSummary.textContent = delivery !== 'demo' && !(delivery === 'live' && id === 'practice') && range.value === 'personal'
           ? 'Each student chooses their own range.'
-          : 'Range · ' + selected.source.name + ' · ' + rangeSpan(selected.source, selected.pool);
+          : ['Range · ' + selected.source.name + ' · ' + rangeSpan(selected.source, selected.pool), classNotesLeftOut(capture!() as NotesActivity)].filter(Boolean).join(' · ');
       } else selectionSummary.textContent = '';
       action.disabled = launching || !!pendingLaunch || !room?.connected;
     } catch (error) {

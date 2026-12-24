@@ -77,13 +77,34 @@ Input methods influence exercises on purpose. **R1, R4 and R5 are three delibera
 | R12 | Yard Guard has no microphone | 2 | Speaker bleed and delay | Deliberate |
 | R13 | An instrument input is offered only when its chart covers every note | 2 | No unanswerable prompt | Deliberate |
 | R14 | Movable do is offered only when every note belongs to the key | 2 | Seven syllables have no chromatic names | Deliberate |
-| R15 | Note Names leaves out E♯, B♯, C♭ and F♭ | 2 | Clear board without false respelling. See the [product specification](../tuNotes_spec.md) | Deliberate teacher decision |
-| R16 | Games keep E♯ for piano, fingering and microphone. Only Note Names removes it | 2 | A note can be playable without a name button | Deliberate |
-| R17 | Practice and Class Practice leave out E♯, B♯, C♭ and F♭ for every input | 1 and 2 | Written before R16 | **Owner review** |
+| R15 | Note Names shows 17 everyday names. E♯, B♯, C♭ and F♭ get a button only when the key or range uses them | 2 | A clear board for beginners, and complete scales in every key | Changed at the owner’s request, December 2026. Before that the four were always left out |
+| R16 | Games keep a sharp or flat that a player added outside the key, such as E♯ in C major, for piano, fingering and microphone. Only Note Names removes it | 2 | A note can be playable without a name button | Deliberate |
+| R17 | In Practice and Class Mode, adding sharps or flats adds only everyday names, for every input. The key’s own notes are always complete | 1 and 2 | “Add sharps” in C major should not surprise a beginner with E♯ | Key notes changed at the owner’s request, December 2026. The rule for added notes is **owner review** |
 | R18 | Piano answers ignore the octave. Microphone answers do not | 5 | The screen piano is short. A played note has a real octave | Deliberate |
 | R19 | Adaptive practice repeats contrasts, but never the same written note twice in a row | 4 | Teaches confused pairs | Deliberate |
 
 When a range cannot make a valid sequence, Uno Says refuses to start and explains why. Practice and Yard Guard keep playing. No activity changes the range, the input or the rule by itself.
+
+## E♯, B♯, C♭ and F♭
+
+F♯ major needs E♯. C♯ major needs E♯ and B♯. G♭ major needs C♭. C♭ major needs C♭ and F♭. No other major key uses them.
+
+- **`namedInKey(pitch, key)` is the one rule** for Practice, Challenge, Class Mode, Yard Guard and Note Names in games: every note of the key, and everyday names as added notes. Worksheets and other game inputs keep every configured note.
+- **`answerLayout(key, pool)` puts the extra buttons into gaps** that the board already had. No other button moves, and the other eleven keys look as before. The board still starts and ends on the tonic.
+- **F and E♯ stay different answers.** When a range has both, a wrong choice says “Same sound! It’s written E♯.”
+- **The Custom editor offers E♯ as an endpoint only in keys that use it.** When the key changes, such an endpoint returns to its plain letter.
+- **C♭ major can be practised.** It could be saved before, but not started.
+
+What was made earlier keeps working:
+
+| Earlier work | Now |
+|---|---|
+| A saved range in one of these keys | Gains its missing notes. The stored range does not change |
+| Its practice history | Continues. The new notes give the exercise a new history ID, which starts from the old history. Best scores count for both. The old history stays |
+| A link or QR code | Opens with exactly the notes it was sent with |
+| A Yard Guard link | Same format and growth steps. The game adds the key’s own notes when it plays |
+
+**Class Mode still sends the everyday names only.** An open page from before this change refuses a range with E♯. `classNotes()` in `sharing.ts` leaves the four notes out, the teacher sees “Class Mode leaves out E♯ for now.”, and the class server applies the same rule. C♭ major is refused with a reason, as before. When joined pages can say which notes they read, remove that one function. A student’s own range stays on the student’s device and is complete.
 
 ## One accidental at a time
 
@@ -103,6 +124,7 @@ Every current screen, saved range, history record, link and class message holds 
 | `tests/tunotes-unread.test.ts` | Saved work this version cannot read survives play, save, reload, export, import and a second tab |
 | `tests/tunotes-collections.test.ts` | Ranges with individual note choices: exact notes, safe refusal, no growth, nothing sent |
 | `tests/accidentals.test.ts` | Printed signs in both contexts, checked by reading every line back |
+| `tests/uncommon-accidentals.test.ts` | E♯, B♯, C♭ and F♭: complete keys, buttons, answers, earlier links and history, and what a class receives |
 | `tests/musical-spelling.test.ts` | All 35 spellings in nine octaves, 21 major scales, transposition, naming and refusals. Agreement between module and adapter |
 
 The [fixture guide](../../tests/fixtures/musical-model/README.md) explains when a recording may change.

@@ -39,11 +39,10 @@ A collection never grows. Adaptive practice and Yard Guard add no notes to it. I
 | Range | Saved work | Link or class message |
 |---|---|---|
 | A later version, an unknown field or an unknown instrument | Kept, “needs a newer version” | Refused with a reason |
-| Resolved notes contain E♯, B♯, C♭ or F♭, or the key is C♭ major | Kept, “needs a newer version” | Refused with a reason |
 | Contradictory or impossible values | Kept, “can’t be opened” | Refused |
 | A G♯, D♯ or A♯ major start stored with the A♭, E♭ or B♭ signature | Kept, “can’t be opened” | Refused |
 
-E♯, B♯, C♭ and F♭ wait because Note Names has no button for them (R15) and Practice leaves them out (R17). Removing them silently would change the exercise. F♯, G♭ and C♯ major are therefore not readable yet. The check runs on the resolved notes, so G♭ major without its C♭ opens.
+Ranges with E♯, B♯, C♭ or F♭, and C♭ major, were refused until those notes [could be answered](musical-model.md#e-b-c-and-f). They open now with the same notes that Chromatic Tug recorded. A page from before that change still keeps such a saved range and says it needs a newer version. Version 1 did not change.
 
 The last row spells B♯ as C and F𝄪 as G. Real G♯ major needs double accidentals.
 
@@ -58,7 +57,7 @@ Before removing it, every page that can receive a range has to refuse what it ca
 ## Order of release
 
 1. Keep unreadable rows safe. Done in slice 3a.
-2. Read version 1. This change.
+2. Read version 1. Done in slice 3b.
 3. Turn on writing, after both are released and students have had time to update.
 
 ## Protection

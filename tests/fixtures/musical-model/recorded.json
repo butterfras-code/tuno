@@ -26,12 +26,12 @@
   "Cb": {
    "practice": "refused",
    "gamesAndWorksheets": "C♭4 D♭4 E♭4 F♭4 G♭4 A♭4 B♭4 C♭5",
-   "gamesByName": "D♭4 E♭4 G♭4 A♭4 B♭4"
+   "gamesByName": "C♭4 D♭4 E♭4 F♭4 G♭4 A♭4 B♭4 C♭5"
   },
   "Gb": {
-   "practice": "D♭4 E♭4 F4 G♭4 A♭4 B♭4",
+   "practice": "C♭4 D♭4 E♭4 F4 G♭4 A♭4 B♭4 C♭5",
    "gamesAndWorksheets": "C♭4 D♭4 E♭4 F4 G♭4 A♭4 B♭4 C♭5",
-   "gamesByName": "D♭4 E♭4 F4 G♭4 A♭4 B♭4"
+   "gamesByName": "C♭4 D♭4 E♭4 F4 G♭4 A♭4 B♭4 C♭5"
   },
   "Db": {
    "practice": "C4 D♭4 E♭4 F4 G♭4 A♭4 B♭4 C5",
@@ -89,19 +89,19 @@
    "gamesByName": "C♯4 D♯4 E4 F♯4 G♯4 A♯4 B4 C♯5"
   },
   "F#": {
-   "practice": "C♯4 D♯4 F♯4 G♯4 A♯4 B4 C♯5",
+   "practice": "C♯4 D♯4 E♯4 F♯4 G♯4 A♯4 B4 C♯5",
    "gamesAndWorksheets": "C♯4 D♯4 E♯4 F♯4 G♯4 A♯4 B4 C♯5",
-   "gamesByName": "C♯4 D♯4 F♯4 G♯4 A♯4 B4 C♯5"
+   "gamesByName": "C♯4 D♯4 E♯4 F♯4 G♯4 A♯4 B4 C♯5"
   },
   "C#": {
-   "practice": "C♯4 D♯4 F♯4 G♯4 A♯4 C♯5",
+   "practice": "C♯4 D♯4 E♯4 F♯4 G♯4 A♯4 B♯4 C♯5",
    "gamesAndWorksheets": "C♯4 D♯4 E♯4 F♯4 G♯4 A♯4 B♯4 C♯5",
-   "gamesByName": "C♯4 D♯4 F♯4 G♯4 A♯4 C♯5"
+   "gamesByName": "C♯4 D♯4 E♯4 F♯4 G♯4 A♯4 B♯4 C♯5"
   }
  },
  "policies": {
-  "Cb": "ed4db37b2686a2e0",
-  "Gb": "3590fc7e12b4277f",
+  "Cb": "b8f23ff08e79bc0d",
+  "Gb": "8924e4828928784c",
   "Db": "3754a84fb37408bb",
   "Ab": "e8e10765d44fecdd",
   "Eb": "bca6ce3294ad3a7a",
@@ -113,8 +113,8 @@
   "A": "a2cfbd5d66b455fe",
   "E": "c8f5b1430e2a9d3a",
   "B": "ce0a3ae66c4e2f5d",
-  "F#": "b52cd01cf917c3f6",
-  "C#": "41c330673a0a2396"
+  "F#": "c48e14112a4db2bb",
+  "C#": "210a6ed7e8d1b18b"
  },
  "charts": {
   "violin": "99b4970d4e6b186a",

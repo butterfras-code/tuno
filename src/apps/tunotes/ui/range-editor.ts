@@ -1,7 +1,7 @@
 import { el } from '../../../shared/ui/components.ts';
 import { C_MAJOR, diatonic, parsePitch, pitchAt, pitchLabel, spokenPitch, staffPosition } from '../domain/notation.ts';
-import type { Accidental, Clef, WrittenPitch } from '../domain/notation.ts';
-import { supportedAnswer } from '../domain/answer-layout.ts';
+import type { Accidental, Clef, KeySignature, WrittenPitch } from '../domain/notation.ts';
+import { namedInKey } from '../domain/answer-layout.ts';
 import { clefs } from '../domain/presets.ts';
 import { renderStaff } from './staff.ts';
 import { control, titleCase } from './preset-picker.ts';
@@ -14,6 +14,9 @@ export function segments<T extends string>(label: string, values: readonly (read
   return { node, buttons, update(selected: readonly T[]) { buttons.forEach((b,i) => { const active = selected.includes(values[i]![0]); b.setAttribute('aria-pressed',String(active)); b.textContent = `${multiple ? active ? '✓ ' : '＋ ' : ''}${values[i]![1]}`; }); } };
 }
 export function rangeEditor(label: string, initial: string, changed: () => void, changeClef: (clef: Clef) => void, visual = false) {
+  // E♯, B♯, C♭ and F♭ are offered only where the key uses them.
+  let key: KeySignature = C_MAJOR;
+  const allowed = (pitch: WrittenPitch) => namedInKey(pitch,key);
   let pitch = parsePitch(initial), clef: Clef = 'treble';
   const node = el('div','range-endpoint');
   const heading = el('h4','',label);
@@ -32,7 +35,7 @@ export function rangeEditor(label: string, initial: string, changed: () => void,
     const start = values.indexOf(pitch.accidental);
     for (let step = 1; step <= values.length; step++) {
       const next = {...pitch,accidental:values[(start+step)%values.length]!};
-      if (supportedAnswer(next)) { pitch = next; update(); changed(); break; }
+      if (allowed(next)) { pitch = next; update(); changed(); break; }
     }
   });
   accidentalCycle.classList.add('range-accidental-cycle');
@@ -40,7 +43,7 @@ export function rangeEditor(label: string, initial: string, changed: () => void,
   const setPosition = (position: number) => {
     const safe = Math.max(0,Math.min(62,position));
     const natural = parsePitch(`${'CDEFGAB'[safe%7]}${Math.floor(safe/7)}`);
-    pitch = {...natural,accidental:supportedAnswer({...natural,accidental:pitch.accidental}) ? pitch.accidental : 0};
+    pitch = {...natural,accidental:allowed({...natural,accidental:pitch.accidental}) ? pitch.accidental : 0};
     update(); changed();
   };
   staff.addEventListener('keydown',event => {
@@ -80,7 +83,7 @@ export function rangeEditor(label: string, initial: string, changed: () => void,
     accidentalCycle.textContent = ['♭','♮','♯'][pitch.accidental+1]!;
     accidentalCycle.setAttribute('aria-label',`${label} accidental: ${accidentalName}. Change accidental`);
     accidentalCycle.title = `${accidentalName} — click to change`;
-    accidental.buttons.forEach((b,i) => { b.disabled = !supportedAnswer({...pitch,accidental:(i-1) as Accidental}); });
+    accidental.buttons.forEach((b,i) => { b.disabled = !allowed({...pitch,accidental:(i-1) as Accidental}); });
   }
   stage.append(staff);
   const identity = el('div','endpoint-identity'); identity.append(heading,readout);
@@ -99,5 +102,7 @@ export function rangeEditor(label: string, initial: string, changed: () => void,
     node.append(header,row);
   } else node.append(header,stage,accidental.node);
   update();
-  return {node,setLimits(low: number, high: number) { staff.setAttribute('aria-valuemin',String(low)); staff.setAttribute('aria-valuemax',String(high)); },get pitch() { return pitch; },get clef() { return clef; },set(value: string, nextClef: Clef) { pitch = parsePitch(value.replace('♯','#').replace('♭','b')); clef = nextClef; update(); },setClef(value: Clef) { clef = value; update(); }};
+  return {node,setLimits(low: number, high: number) { staff.setAttribute('aria-valuemin',String(low)); staff.setAttribute('aria-valuemax',String(high)); },get pitch() { return pitch; },get clef() { return clef; },set(value: string, nextClef: Clef) { pitch = parsePitch(value.replace('♯','#').replace('♭','b')); clef = nextClef; update(); },setClef(value: Clef) { clef = value; update(); },
+    /** After the player picks another key, a note it does not use returns to the plain letter. An opened range keeps its own notes. */
+    setKey(next: KeySignature, opened = false) { key = next; if (!opened && !allowed(pitch)) pitch = {...pitch,accidental:0}; update(); }};
 }
