@@ -22,6 +22,10 @@ import { keySignature } from '../src/apps/tunotes/domain/notation.ts';
 import { defaultPreset, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { captureRange } from '../src/apps/tunotes/sharing.ts';
+import { Activity, defaultPreferences } from '../src/apps/rhythm-walk/activity.ts';
+import { generateExercise, defaultGeneration } from '../src/apps/rhythm-walk/shared/generation.ts';
+import { applyTeachingPreset, teachingPresets } from '../src/apps/rhythm-walk/shared/teaching-presets.ts';
+import { captureRhythm } from '../src/apps/rhythm-walk/sharing.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const baseline = JSON.parse(readFileSync(path.join(root, 'tests/fixtures/classroom/baseline-82e9a5a.json'), 'utf8'));
@@ -95,6 +99,8 @@ const settings = mode => ({ mode, ranges: [range], pace: 'instant', intro: false
 const practice = { activity: 'practice', rangePolicy: 'assigned', settings: settings('practice') };
 const survival = { activity: 'hot-dog', rangePolicy: 'personal', collective: true, settings: { players: 2, seats: [{ ...gameNotes(defaultPreset, 'names'), instrument: '' }], showKeySignature: false, speed: 'Steady' } };
 const saysCFlat = { activity: 'memory', rangePolicy: 'assigned', settings: { range: gameNotes(cFlat, 'names'), showKeySignature: false, micOffset: '0' } };
+const uil3 = { ...applyTeachingPreset(defaultGeneration(), teachingPresets[2]).settings, meters: ['3/4'] };
+const threeFour = () => captureRhythm(new Activity({ ...defaultPreferences(), generation: uil3 }, generateExercise(uil3)));
 const btn = (page, name) => page.getByRole('button', { name, exact: true });
 
 function people(host) {
@@ -204,6 +210,18 @@ const cases = {
     await Promise.all([join(old), join(current)]); await launch(teacher, saysCFlat);
     await waitsKindly(old); await current.waitForFunction(() => location.search.includes('game=memory') && view.classMode?.arcade?.range.notes.includes('C♭4') && document.querySelector('[class*=memory]'));
     return [teacher, old, current];
+  },
+  async 'UIL III in 3/4: an old page waits kindly, and every round stays in 3/4'({ room, person }) {
+    const { teacher, join, wall } = await room('candidate'), [old, current, display] = await Promise.all([person('previous'), person('candidate'), person('previous')]);
+    const [name] = await Promise.all([join(old), join(current), wall(display)]);
+    const plays = page => page.waitForFunction(() => location.pathname === '/rhythm/' && document.querySelectorAll('.count-slot').length && view.exercise?.score.measures.every(bar => bar.meter.join('/') === '3/4'));
+    assert.equal(await launch(teacher, { activity: 'rhythm', exercise: threeFour() }), undefined); await Promise.all([plays(current), waitsKindly(old)]);
+    await launch(teacher, { activity: 'rhythm', exercise: threeFour() }); await Promise.all([plays(current), waitsKindly(old)]);
+    assert.equal(await old.evaluate(() => JSON.stringify(view).includes('figureProfile')), false);
+    await old.gets('candidate'); await old.reload(); await plays(old); assert.equal(await old.evaluate(() => view.name), name);
+    await display.waitForFunction(() => /Refresh this page to show the class activity/.test(document.body.innerText));
+    await launch(teacher, { activity: 'rhythm', exercise: baseline.activities.rhythm.examples[0] }); await display.waitForFunction(() => window.view?.exercise);
+    return [teacher, old, current, display];
   },
   async 'an old teacher page keeps its class and is told what to do'({ room, person }) {
     const { teacher, join } = await room('previous'), student = await person('candidate'); await join(student);

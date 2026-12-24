@@ -12,6 +12,8 @@ export const classFormats = [
   'uncommon-names-1',
   /** Hot Dog Relay as Team Survival. It replaced the relay messages that baseline pages read. */
   'team-survival-1',
+  /** A UIL rhythm level in one chosen time signature, with its figure and rest rules on. */
+  'level-meter-1',
 ] as const;
 export type ClassFormat = typeof classFormats[number];
 

@@ -97,6 +97,17 @@ Tie permissions remain unresolved. Opening Custom changes nothing. Editing music
 the preset customized and uses the Custom generator; reapplying restores the
 level's figure and rest policy.
 
+## One time signature
+
+UIL III and IV can be stored with one of their own meters, such as `["3/4"]`. The level keeps `customized: false`
+and its `figureProfile`, so its figures and rests follow the same rules. Saved settings, activity links and the class
+server read this form. Any other change to `meters` still customizes the level. Uno levels have no figure profile and
+keep their existing form, `customized: true` with changed `meters`.
+
+Pages from before this form refuse it in a link or a class. In saved settings they keep the meter and customize the level.
+Classes use the [format name](../architecture/class-formats.md) `level-meter-1`. Release the pages and the class
+server that read this form to production before anything sends it.
+
 ## Implementation and persistence
 
 [figures.ts](../../src/apps/rhythm-walk/shared/figures.ts) represents each figure as
