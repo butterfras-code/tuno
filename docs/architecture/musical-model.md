@@ -1,0 +1,82 @@
+# Musical model: spelling, sound and input-aware rules
+
+tUno teaches written notes. F♯ and G♭ sound the same and are different notes to a reader. This page records which rules are deliberate, where each one lives and which tests protect it. Rhythm has [its own model](../rhythm/music-model.md).
+
+## Five layers
+
+| Layer | Question | Owner |
+|---|---|---|
+| 1. Vocabulary | What note is written? | `src/music/spelling.ts`, adapted by `src/apps/tunotes/domain/notation.ts` |
+| 2. Input eligibility | Can this input answer that note? | `answer-layout.ts`, `playablePreset()`, `instrumentAvailability()`, `movableReady()` |
+| 3. Sequencing | May this note follow that one? | `engine/memory.ts`, `practice.ts`, `yard-guard.ts`, each with its own rule |
+| 4. Activity rules | Timing, retries, scoring, teaching order | Each engine |
+| 5. Answer equality | Is this answer right? | `acceptsNote()` |
+
+Keep them separate. Vocabulary never chooses the next note. An input may hide a note it cannot answer, and it may never rename one.
+
+## The spelling module
+
+`src/music/spelling.ts` is the one place that calculates spelling. It is pure and imports nothing.
+
+- **Written and sounding stay apart.** A written note is a letter, an accidental and an octave. Its sound is calculated: `chromatic()` uses MIDI numbers, with C4 as 60. The octave belongs to the letter, so B♯3 sounds like C4 and C♭4 sounds like B3.
+- **Two sharps or two flats is the limit.** Anything further throws `UnsupportedSpelling`. Nothing clamps or drops an accidental.
+- **Keys sit on the line of fifths.** `majorScale()` gives seven different letters. `majorRun()` continues by letter from any scale degree, and refuses a starting note outside the key.
+- **An interval is two numbers.** `transpose()` needs staff steps and semitones. Up two semitones from F♯ is G♯ by one step, or A♭ by two.
+- **A sound is named from its context.** `spellSound()` uses the exercise's own notes, then the key. Without a match it returns nothing, and the caller decides.
+- **A respelling is visible.** `conventionalTonic()` turns G♯ major into A♭ major. A screen that uses it must say so.
+
+| Request | Result |
+|---|---|
+| `majorRun` from G♯4 in G♯ major | G♯4 A♯4 B♯4 C♯5 D♯5 E♯5 F𝄪5 G♯5 |
+| `transpose` E♯4 up a major second | F𝄪4 |
+| `transpose` B𝄪4 up a major second | Refused: it needs a triple sharp |
+| `spellSound(61)` in D♭ major, then in A major | D♭4, then C♯4 |
+
+`notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental that reaches it is refused.
+
+Not included yet: double accidentals on screen or in saved data, minor scales, spelled instrument intervals in the catalog, and shared rules for printing accidentals.
+
+## Input-aware rules
+
+Input methods influence exercises on purpose. **R1, R4 and R5 are three deliberate levels of strictness, not three copies of one rule. Do not merge them.**
+
+| # | Rule | Layer | Why | Status |
+|---|---|---|---|---|
+| R1 | Uno Says, fingering: neighbouring notes share no accepted hand shape, including alternates | 3 | The player can hold and change. The app can tell when a new note begins | Deliberate |
+| R2 | Uno Says, fingering: the first note cannot be played Open | 3 | Release-to-Open stays natural and clear | Deliberate |
+| R3 | Uno Says, microphone: neighbouring notes never sound the same. An octave counts as different | 3 | A repeated attack is not reliably heard | Deliberate |
+| R4 | Practice and Challenge, fingering: the next preferred fingering differs when the range allows it. If not, repeat | 3 | Clear prompts without locking out small ranges | Deliberate |
+| R5 | Yard Guard, fingering: prefer R1, then allow any note | 3 | The queue must never stall | Deliberate |
+| R6 | Practice, Class Mode and Yard Guard avoid the same written note twice when possible | 3 | Variety | Deliberate |
+| R7 | Practice, microphone: a held note counts once. The same sound counts again after 250 ms of quiet | 2 | One long note cannot answer two prompts | Deliberate |
+| R8 | Practice, microphone: F♯ may be followed by G♭ | 3 | Follows from R6 comparing names | **Owner review** |
+| R9 | Hot Dog Relay repeats notes freely | 4 | A new player answers each turn | **Owner review**, probably deliberate |
+| R10 | Uno Says waits 120 ms for fingers to settle and forgives a released partial shape | 4 | Fair to beginners | Deliberate |
+| R11 | Shortest response windows are 1.0, 1.5 and 2.0 seconds for names, fingering and microphone | 4 | Physical answers take longer | Deliberate |
+| R12 | Yard Guard has no microphone | 2 | Speaker bleed and delay | Deliberate |
+| R13 | An instrument input is offered only when its chart covers every note | 2 | No unanswerable prompt | Deliberate |
+| R14 | Movable do is offered only when every note belongs to the key | 2 | Seven syllables have no chromatic names | Deliberate |
+| R15 | Note Names leaves out E♯, B♯, C♭ and F♭ | 2 | Clear board without false respelling. See the [product specification](../tuNotes_spec.md) | Deliberate teacher decision |
+| R16 | Games keep E♯ for piano, fingering and microphone. Only Note Names removes it | 2 | A note can be playable without a name button | Deliberate |
+| R17 | Practice and Class Practice leave out E♯, B♯, C♭ and F♭ for every input | 1 and 2 | Written before R16 | **Owner review** |
+| R18 | Piano answers ignore the octave. Microphone answers do not | 5 | The screen piano is short. A played note has a real octave | Deliberate |
+| R19 | Adaptive practice repeats contrasts, but never the same written note twice in a row | 4 | Teaches confused pairs | Deliberate |
+
+When a range cannot make a valid sequence, Uno Says refuses to start and explains why. Practice and Yard Guard keep playing. No activity changes the range, the input or the rule by itself.
+
+## One accidental at a time
+
+Every current screen, saved range, history record, link and class message holds at most one sharp or flat. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change.
+
+`tests/musical-spelling.test.ts` lists every file that may use the spelling module directly. Add a file there only with the change that opens that screen or format. Readers come first: a released version must be able to keep an unfamiliar range safely before any version writes one.
+
+## Safety net
+
+| Tests | Protect |
+|---|---|
+| `tests/musical-model-recordings.test.ts` | Notes, history IDs, expansion, eligibility and seeded sequences for every card. All keys and policies. A saved backup and links |
+| `tests/musical-model-rules.test.ts` | R1–R19, impossible ranges, transposition and octaves |
+| `tests/musical-model-boundaries.test.ts` | The one-accidental contract, and known defects labelled as defects |
+| `tests/musical-spelling.test.ts` | All 35 spellings in nine octaves, 21 major scales, transposition, naming and refusals. Agreement between module and adapter |
+
+The [fixture guide](../../tests/fixtures/musical-model/README.md) explains when a recording may change.
