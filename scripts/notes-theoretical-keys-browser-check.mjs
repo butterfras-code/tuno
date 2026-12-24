@@ -20,7 +20,9 @@ const host = await hostBuild(), browser = await ({ chromium, firefox })[engine].
 const open = async (files, options) => {
   const page = await (await browser.newContext({ reducedMotion: 'reduce', ...options })).newPage();
   page.setDefaultTimeout(8000); page.on('pageerror', error => errors.push(error.message));
-  await page.goto(new URL('/notes/?theme=sunny', host.url).href); await page.addScriptTag({ content: js(files) });
+  await page.goto(new URL('/notes/?theme=sunny', host.url).href);
+  // The app mounts after it has read saved work. The fixture takes its place only then.
+  await page.locator('#home .practice-stage').first().waitFor({ state: 'attached' }); await page.addScriptTag({ content: js(files) });
   return page;
 };
 const shot = async (page, name, options = {}) => { if (folder) { await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: join(folder, `${engine}-${name}.png`), ...options }); } };
@@ -56,10 +58,11 @@ try {
   }
 
   // ── A round of Practice ──
-  await Promise.all(primaryViewports.map(async ({ id, viewport, hasTouch }) => {
+  // One page at a time: with several in one busy browser, Firefox sometimes delivers no event for a press.
+  for (const { id, viewport, hasTouch } of primaryViewports) {
     const round = await open(rounds, { viewport, hasTouch });
     await round.evaluate(() => {
-      const home = document.querySelector('#home') ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'home' }));
+      const home = document.querySelector('#home');
       home.replaceChildren(); home.style.cssText = 'display:block;height:auto;min-height:0;overflow:visible;width:100%;max-width:none';
       const stage = document.createElement('div'); stage.className = `play-stage practice-stage${innerWidth <= 760 ? ' play-stage--compact' : ''}`; stage.style.cssText = 'display:block;width:100%;max-width:none';
       home.append(stage); window.begin = exercise => { window.round?.dispose(); window.round = context.mount(stage, exercise); };
@@ -80,11 +83,11 @@ try {
       await asked('G♯4');
       assert.ok(await round.locator('.answer-also').count() === 0, 'an ordinary question clears the second names');
       await round.getByRole('button', { name: 'C sharp', exact: true }).first().click();
-      await round.waitForFunction(() => window.round.log.at(-1).asked === 'G♯4');
+      assert.deepEqual(await round.evaluate(() => window.round.log.map(row => row.asked)), ['F𝄪5', 'G♯4'], 'one answer for each press');
       assert.equal(await round.evaluate(() => window.round.log.at(-1).correct), false);
     }
     await round.context().close();
-  }));
+  }
   assert.deepEqual(errors, []);
   console.log(`${engine}: 21 major keys on 8 staves in 5 clefs, and Practice in G♯ major at 4 sizes`);
 } catch (error) {
