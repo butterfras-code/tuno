@@ -25,13 +25,14 @@ try {
   await button(teacher, 'Live together').click(); await teacher.locator('.teacher-primary:visible .control--primary').click();
   const confirm = teacher.locator('dialog.class-confirm[open]'); assert.match(await confirm.textContent(), /UIL III · 3\/4 · /); await confirm.locator('[data-confirm]').click();
   const inThree = async (page, round) => {
-    // One read of the settled page: a launch first opens the activity's address.
     const seen = await page.waitForFunction(round => window.view?.round !== round && view.exercise && document.querySelector('.count-slot, .passage') &&
       { round: view.round, measures: view.exercise.score.measures, generation: view.exercise.preferences.generation }, round);
     const { measures, generation, round: current } = await seen.jsonValue();
     assert.ok(measures.every(bar => bar.meter.join('/') === '3/4')); assert.deepEqual(generation.meters, ['3/4']); assert.ok(generation.figureProfile);
     return current;
   };
+  // The launch opens the live round's own address on both pages.
+  await Promise.all([teacher.waitForURL(/\/rhythm\/\?room=.*host/), student.waitForURL(/\/rhythm\/\?room=/)]);
   let round = await inThree(teacher); await inThree(student); await student.locator('.count-slot').first().waitFor();
   await teacher.getByText('Next round: UIL III · 3/4.').waitFor();
   for (let n = 0; n < 8; n++) {
