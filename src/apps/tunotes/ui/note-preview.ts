@@ -1,7 +1,7 @@
 import { previewPitches } from '../engine/preview.ts';
 import { actionButton, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
-import { spelling } from '../domain/notation.ts';
+import { spokenSpelling } from '../domain/notation.ts';
 import { clefForPitch } from '../domain/presets.ts';
 import type { Preset } from '../domain/presets.ts';
 import { renderPreviewStaff } from './staff.ts';
@@ -30,6 +30,7 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
   const previous = button('Previous',()=>showNote(noteIndex-1,true));
   const next = button('Next',()=>showNote(noteIndex+1,true));
   const navigation = el('div','control-row preview-navigation'); navigation.append(previous,next); navigation.hidden = true;
+  const announce = () => { status.textContent = `${spokenSpelling(pitches[noteIndex]!)}, ${noteIndex+1} of ${total}`; };
   function showNote(index: number, labeled = false) {
     noteIndex = Math.max(0,Math.min(total-1,index));
     const pitch = pitches[noteIndex]!;
@@ -37,6 +38,7 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
     svg.querySelector('.preview-note')!.classList.toggle('revealed',labeled);
     svg.querySelector('.preview-note-status')!.textContent = `${noteIndex+1} of ${total}`;
     stage.replaceChildren(svg);
+    if (labeled) announce();
     previous.disabled = noteIndex===0; next.disabled = noteIndex===total-1;
   }
   let nextStep: (() => void) | undefined, due = 0, remaining = 0, paused = false;
@@ -140,7 +142,7 @@ export function notePreview(preset: Preset, begin: (exposure: PreviewExposure) =
       schedule(() => {
         if (disposed) return;
         stage.querySelector('.preview-note')!.classList.add('revealed');
-        status.textContent = `${spelling(pitches[index]!)} · ${index+1} of ${total}`;
+        announce();
         index++;
         if (index === total) dog.pose('beg');
         schedule(bounce);

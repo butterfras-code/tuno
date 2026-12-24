@@ -20,7 +20,7 @@ const capture = async (name,width,height) => {
   await student.screenshot({path:'dist/validation/student-practice/'+name+'.jpg',quality:90});
 };
 const staff = student.locator('.practice-play .doghouse-chart:visible');
-const pitch = async () => (await staff.getAttribute('aria-label')).match(/practice note ([A-G][♯♭]?)/)[1];
+const pitch = async () => (await staff.getAttribute('aria-label')).match(/practice note ([A-G](?: sharp| flat)?)/)[1];
 const appearance = student.locator('.student-lobby .theme-toggle, .practice-play .theme-toggle').filter({visible:true});
 async function choose(id,kind='choice') {
   await appearance.click();

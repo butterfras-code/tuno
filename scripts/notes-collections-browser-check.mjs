@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
-import { notesMode, openRange, printedNote, rangeDialog, startPractice, useRange } from './notes-setup-helpers.mjs';
+import { answerName, notesMode, openRange, printedNote, rangeDialog, startPractice, useRange } from './notes-setup-helpers.mjs';
 import { readNotesData, waitNotesSaved } from './notes-storage-helpers.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -50,7 +50,7 @@ try {
     for (let i = 0; i < 12; i++) {
       const note = await printedNote(page); assert.ok(allowed.includes(note), note);
       if (i === 0) await shot('3-practice');
-      await page.locator('.practice-play .answers').getByRole('button', { name: note.slice(0, -1), exact: true }).first().click();
+      await page.locator('.practice-play .answers').getByRole('button', { name: answerName(note), exact: true }).first().click();
     }
     assert.match(await page.locator('#practice-counts').textContent(), /12/);
     await page.getByRole('button', { name: 'Finish', exact: true }).click(); await waitNotesSaved(page);
@@ -82,7 +82,7 @@ try {
         await startPractice(page);
         for (let i = 0; i < 6; i++) {
           const note = await printedNote(page); assert.ok(row.notes.split(' ').includes(note), `${range}: ${note}`);
-          await page.locator('.practice-play .answers').getByRole('button', { name: note.slice(0, -1), exact: true }).first().click();
+          await page.locator('.practice-play .answers').getByRole('button', { name: answerName(note), exact: true }).first().click();
         }
         await waitNotesSaved(page);
         assert.deepEqual((await readNotesData(page)).customPresets, [], 'opening a link saves no range');

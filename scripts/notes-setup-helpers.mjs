@@ -156,9 +156,11 @@ export async function printedNote(page, staff = '.practice-play .staff') {
     y: Number(/translate\(\S+ (\S+)\)/.exec(svg.querySelector('.notehead').getAttribute('transform'))[1]),
     mark: svg.querySelector('.note-accidental')?.getAttribute('d'),
   }));
-  const [, clef, key] = /^(\S+) clef, (?:([A-G][♯♭]?) major|no key signature)/.exec(seen.label);
+  const [, clef, key] = /^(\S+) clef, (?:([A-G](?: sharp| flat)?) major|no key signature)/.exec(seen.label);
   const natural = pitchAt(Math.round((140 - seen.y) / 10), clef);
-  const signature = key && !seen.label.includes('accidentals on notes') ? keySignature(key.replace('♯', '#').replace('♭', 'b')) : undefined;
+  const signature = key && !seen.label.includes('accidentals on notes') ? keySignature(key.replace(' sharp', '#').replace(' flat', 'b')) : undefined;
   const accidental = seen.mark ? seen.mark.startsWith('M -4 -17') ? 1 : seen.mark.startsWith('M -5 -22') ? -1 : 0 : signature ? keyAccidental(natural.letter, signature) : 0;
   return pitchLabel({ ...natural, accidental });
 }
+/** An answer button's accessible name: F♯5 is on the button called F sharp. */
+export const answerName = label => label.replace(/\d$/, '').replace('♯', ' sharp').replace('♭', ' flat');

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { fixture, range, reference, seeded, selection } from './musical-model-support.ts';
 import { disjointFingeringNeighbors, hornFingering, trumpetFingering } from '../src/apps/tunotes/domain/fingering.ts';
 import { missingAccidentalHint } from '../src/apps/tunotes/domain/keyboard-guidance.ts';
-import { C_MAJOR, chromatic, keyAccidental, keySignature, parsePitch, pitchLabel, spelling, type Accidental, type AnswerSpelling, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
+import { C_MAJOR, chromatic, keyAccidental, keyNames, keySignature, letters, parsePitch, pitchLabel, soundLabel, spelling, type Accidental, type AnswerSpelling, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
 import { normalizePreset, presets, type Preset } from '../src/apps/tunotes/domain/presets.ts';
 import { NoteMemory } from '../src/apps/tunotes/engine/memory.ts';
 import type { Observation } from '../src/apps/tunotes/engine/practice.ts';
@@ -124,20 +124,45 @@ test('contract: the staff draws each single accidental once, and only when the s
   for (const [name, scale] of Object.entries(reference.conventionalMajorScales))
     for (const note of scale.split(' ')) assert.deepEqual(staff(note + '4', name), [], `${note} in ${name}`);
 });
-test('known defect, slice 4: F♯ and F are announced with the same words', () => {
-  const words = (note: string) => draw(() => renderStaff(parsePitch(note), 'treble', C_MAJOR)).attributes['aria-label'];
-  assert.equal(words('F#4'), words('F4'));
+test('two staves that look different are announced differently, and neither gives the answer away', () => {
+  const staff = (pitch: WrittenPitch, key: string, signature: boolean) => draw(() => renderStaff(pitch, 'treble', keySignature(key), false, signature));
+  assert.equal(staff(parsePitch('F#4'), 'C', true).attributes['aria-label'], 'treble clef, C major, first space from bottom, sharp before the note');
+  assert.equal(staff(parsePitch('F4'), 'C', true).attributes['aria-label'], 'treble clef, C major, first space from bottom');
+  assert.equal(staff(parsePitch('F4'), 'Gb', true).attributes['aria-label'], 'treble clef, G flat major, first space from bottom');
+  for (const key of keyNames) for (const signature of [true, false]) {
+    const drawings = new Map<string, string>();
+    for (const letter of letters) for (const accidental of [-1, 0, 1] as const) for (const octave of [4, 5]) {
+      const drawn = staff({ letter, accidental, octave }, key, signature), words = drawn.attributes['aria-label']!;
+      const picture = JSON.stringify([accidentals(drawn), drawn.find('notehead').map(node => node.attributes.transform)]);
+      assert.equal(drawings.get(words) ?? picture, picture, words);
+      drawings.set(words, picture);
+      assert.doesNotMatch(words.split(', ').slice(signature ? 2 : 3).join(), /\b[A-G]\b/);
+    }
+  }
 });
-test('known defect, slice 6: the note queue draws no natural after F♯', () => {
-  const entries = ['F#4', 'F4'].map(note => ({ pitch: parsePitch(note), clef: 'treble' as const }));
-  assert.deepEqual(accidentals(draw(() => renderStaffQueue(entries, C_MAJOR))), [glyph(1)]);
+test('the note queue prints every sign, and a natural after F♯', () => {
+  const queue = (notes: string, key = 'C', options = {}) => accidentals(draw(() => renderStaffQueue(notes.split(' ').map(note => ({ pitch: parsePitch(note), clef: 'treble' as const })), keySignature(key), false, true, options)));
+  assert.deepEqual(queue('F#4 F4 F4'), [glyph(1), glyph(0)]);
+  assert.deepEqual(queue('F#4 F#4 F5'), [glyph(1), glyph(1)], 'each prompt repeats its own sign, and another octave is another place');
+  assert.deepEqual(queue('F4 F#4', 'G'), [glyph(0), glyph(1)]);
+  assert.deepEqual(queue('F4', 'C'), [], 'nothing to cancel once F♯ has left the staff');
+  assert.deepEqual(queue('F#4 F4', 'C', { responseClef: 'treble' }), [glyph(1), glyph(0)], 'Uno Says replies');
+  const next = draw(() => renderStaff(parsePitch('F#4'), 'treble', C_MAJOR, false, true, undefined, { pitch: parsePitch('F4'), clef: 'treble' }));
+  assert.deepEqual(accidentals(next), [glyph(1), glyph(0)], 'the next note shown in Practice');
+  assert.match(next.find('upcoming-note')[0]!.attributes['aria-label']!, /natural before the note$/);
 });
-test('known defect, slice 6: the microphone readout can rename the exercise note', () => {
-  assert.equal(noteName(chromatic(parsePitch('Db4'))), 'C♯4');
+test('readouts name a sound as the exercise writes it, and the tuner keeps its own names', () => {
+  const sound = chromatic(parsePitch('Db4'));
+  assert.equal(noteName(sound), 'C♯4', 'the tuner has no exercise to follow');
+  assert.equal(soundLabel(sound), 'C♯4');
+  assert.equal(soundLabel(sound, normalizePreset(range('Db'))), 'D♭4');
+  assert.equal(soundLabel(sound, normalizePreset(range('A'))), 'C♯4');
+  assert.equal(soundLabel(chromatic(parsePitch('F4')), normalizePreset(range('F#'))), 'E♯4', 'the key names a note that the range leaves out');
+  assert.equal(soundLabel(chromatic(parsePitch('F#4')), normalizePreset(range('C'))), 'F♯4', 'no exercise name, so the usual one');
+  assert.equal(soundLabel(chromatic(parsePitch('B#3')), selection('B#3 E4', { keyless: true })), 'B♯3', 'the octave belongs to the letter');
 });
-test('known defect, slice 9: the accidental drawing falls back to a natural for a double', () => {
-  assert.equal(glyph(2), glyph(0));
-  assert.equal(glyph(-2), glyph(0));
+test('contract: a sign without a drawing is refused, never drawn as a natural', () => {
+  for (const value of [2, -2, 3]) assert.throws(() => glyph(value), { message: `No drawing for this accidental: ${value}.` });
 });
 
 // ── Known gaps in current data handling and setup ──

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { chromium } from '../scripts/test-browsers.mjs';
-import { printedNote } from '../scripts/notes-setup-helpers.mjs';
+import { answerName, printedNote } from '../scripts/notes-setup-helpers.mjs';
 import { primaryViewports } from '../scripts/viewport-profiles.mjs';
 import { pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { defaultPreset, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
@@ -54,7 +54,7 @@ async function playsOnly(page, id, staff) {
   for (let i = 0; i < 10; i++) {
     const note = await printedNote(page, staff); seen.add(note);
     assert.ok(allowed.includes(note), `${id}: ${note}`);
-    await page.locator('.answers:visible').getByRole('button', { name: note.slice(0, -1), exact: true }).first().click();
+    await page.locator('.answers:visible').getByRole('button', { name: answerName(note), exact: true }).first().click();
   }
   assert.ok(seen.size > 2);
 }

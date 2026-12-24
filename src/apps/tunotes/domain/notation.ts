@@ -1,4 +1,5 @@
-import { diatonic, fifths, label, letters, parsePitch as parseSpelledPitch, sameSpelling, signatureAccidental, UnsupportedSpelling } from '../../../music/spelling.ts';
+import { noteName } from '../../../music/pitch.ts';
+import { diatonic, fifths, label, letters, parsePitch as parseSpelledPitch, sameSpelling, signatureAccidental, spellSound, spoken, UnsupportedSpelling } from '../../../music/spelling.ts';
 import type { Alteration, Letter } from '../../../music/spelling.ts';
 export { chromatic, diatonic, letters } from '../../../music/spelling.ts';
 export type { Letter } from '../../../music/spelling.ts';
@@ -34,6 +35,20 @@ export function pitchAt(position: number, clef: Clef): WrittenPitch {
 }
 export function spelling(pitch: AnswerSpelling) { return label({ letter: pitch.letter, accidental: single(pitch.accidental, pitch.letter) }); }
 export function pitchLabel(pitch: WrittenPitch) { return spelling(pitch) + pitch.octave; }
+/** `F sharp`, for descriptions that no one sees. Speech software does not read ♯ and ♭ reliably. */
+export function spokenSpelling(pitch: AnswerSpelling) { return spoken({ letter: pitch.letter, accidental: single(pitch.accidental, pitch.letter) }); }
+export function spokenPitch(pitch: WrittenPitch) { return `${spokenSpelling(pitch)} ${pitch.octave}`; }
+/** What a sound is called in this exercise: D♭4 in D♭ major, C♯4 in A major. Undefined when the exercise does not say. */
+export function nameSound(sound: number, exercise?: { readonly pool: readonly WrittenPitch[]; readonly key: KeySignature; readonly keyless?: boolean }): WrittenPitch | undefined {
+  if (!exercise) return;
+  const named = spellSound(sound, { written: exercise.pool, ...(exercise.keyless ? {} : { tonic: exercise.key.tonic }) });
+  return named && { ...named, accidental: single(named.accidental, named.letter) };
+}
+/** The exercise's name for a sound, or the tuner's usual name when the exercise has none. */
+export function soundLabel(sound: number, exercise?: Parameters<typeof nameSound>[1]) {
+  const named = nameSound(sound, exercise);
+  return named ? pitchLabel(named) : noteName(sound);
+}
 export function sameAnswer(a: AnswerSpelling, b: AnswerSpelling) { return sameSpelling(a, b); }
 export function ledgerPositions(position: number) {
   const result: number[] = [];

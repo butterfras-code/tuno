@@ -12,9 +12,7 @@ export function classNoteReference(selection: () => RangeSelection) {
     const range = selection();
     const preset = resolveSharedPreset(range.source);
     grid.replaceChildren(...preset.pool.map(pitch => {
-      const staff = renderPreviewStaff(pitch, clefForPitch(preset, pitch), preset.key, preset.keyless, range.showKeySignature);
-      staff.setAttribute('aria-label', staff.querySelector('.preview-note-label')!.textContent + ' · ' + clefForPitch(preset, pitch));
-      return staff;
+      return renderPreviewStaff(pitch, clefForPitch(preset, pitch), preset.key, preset.keyless, range.showKeySignature);
     }));
   });
   return aid;

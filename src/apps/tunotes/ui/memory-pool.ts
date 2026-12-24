@@ -1,6 +1,6 @@
 import { el } from '../../../shared/ui/components.ts';
 import { supportedAnswer } from '../domain/answer-layout.ts';
-import { pitchLabel } from '../domain/notation.ts';
+import { pitchLabel, spokenPitch } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 
 /** Narrow a tuNotes range to any subset without editing the shared preset. */
@@ -73,8 +73,10 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
       chosen = Array.isArray(saved) && saved.some(label => labels.includes(label));
       selected = new Set(Array.isArray(saved) ? labels.filter(p => saved.includes(p)) : labels);
       choices.replaceChildren();
-      for (const name of labels) {
+      for (const pitch of next.pool) {
+        const name = pitchLabel(pitch);
         const choice = el('button', 'control', name); choice.type = 'button';
+        choice.setAttribute('aria-label', spokenPitch(pitch));
         choice.setAttribute('aria-pressed', String(selected.has(name)));
         choice.addEventListener('click', () => {
           if (selected.has(name)) selected.delete(name); else selected.add(name);

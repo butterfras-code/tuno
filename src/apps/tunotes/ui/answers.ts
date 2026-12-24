@@ -1,7 +1,7 @@
 import { syllableFor } from '../domain/solfege.ts';
 import { answerLayout, supportedAnswer } from '../domain/answer-layout.ts';
 import { el } from '../../../shared/ui/components.ts';
-import { keyAccidental, letters, spelling } from '../domain/notation.ts';
+import { keyAccidental, letters, spelling, spokenSpelling } from '../domain/notation.ts';
 import type { Accidental, AnswerSpelling, Letter } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 import type { PromptToken } from '../engine/practice.ts';
@@ -60,7 +60,7 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
       const { letter, accidental } = value;
       const b = el('button', `control answer answer-${accidental === 1 ? 'sharp' : accidental === -1 ? 'flat' : 'natural'}`, spelling(value));
       if (doLetter) b.textContent = syllableFor(letter,doLetter);
-      b.setAttribute('aria-label', b.textContent!);
+      b.setAttribute('aria-label', doLetter ? b.textContent! : spokenSpelling(value));
       if (accidental) b.replaceChildren(document.createTextNode(letter), el('span', 'answer-accidental', accidental === 1 ? '♯' : '♭'));
       const bone = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       bone.setAttribute('viewBox', '0 0 100 52'); bone.setAttribute('preserveAspectRatio', 'none');

@@ -258,7 +258,7 @@ async function checkLayouts(page) {
       assert.equal(await presetPage.locator('.instrument-picker button').count(),11);
       assert.equal(await presetPage.locator('.piano-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
       assert.equal(await presetPage.locator('.piano-key--white:visible').count(),8);
-      await presetPage.getByRole('button',{name:/^Answer C[0-9]$/,exact:false}).first().click();
+      await presetPage.getByRole('button',{name:/^Answer C [0-9]$/,exact:false}).first().click();
       assert.match(await presetPage.locator('#practice-counts').textContent(),/1 attempts/);
     }
     assert.ok(await presetPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -890,21 +890,21 @@ async function checkShared() {
   }
   // The shared piano submits once per physical press, including a repeated target.
   await start('C4'); await chooseMethod(page,'keyboard');
-  const c4=page.getByRole('button',{name:'Answer C4',exact:true});
+  const c4=page.getByRole('button',{name:'Answer C 4',exact:true});
   await c4.click(); assert.equal(await correct(),1); assert.equal(await attempts(),1);
   await c4.focus(); await page.keyboard.down('Enter'); assert.equal(await correct(),2);
   await page.keyboard.down('Enter'); await settle(); assert.equal(await attempts(),2);
   await page.keyboard.up('Enter');
   await page.keyboard.press('Space'); assert.equal(await correct(),3);
-  await page.getByRole('button',{name:'Answer C5',exact:true}).click();
+  await page.getByRole('button',{name:'Answer C 5',exact:true}).click();
   assert.equal(await attempts(),4); assert.equal(await correct(),4);
-  assert.ok(await page.getByRole('button',{name:'Answer D4',exact:true}).isDisabled());
+  assert.ok(await page.getByRole('button',{name:'Answer D 4',exact:true}).isDisabled());
   assert.equal(await attempts(),4);
   assert.equal(await correct(),4);
   assert.equal(await page.getByRole('checkbox',{name:'Match octave',exact:true}).count(),0);
   assert.equal(await page.locator('.keyboard-help, .keyboard-answers select').count(),0);
   assert.ok(await page.locator('.piano-key').evaluateAll(keys=>keys.every(key=>!key.textContent)));
-  await start('Db4'); await page.getByRole('button',{name:'Answer C♯4',exact:true}).click(); assert.equal(await correct(),1);
+  await start('Db4'); await page.getByRole('button',{name:'Answer D flat 4',exact:true}).click(); assert.equal(await correct(),1);
   for (const width of [1280,360]) {
     await page.setViewportSize({width,height:800});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

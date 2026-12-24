@@ -60,7 +60,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const allowMic = options.allowMic !== false;
   const inputListeners = new Set<() => void>();
   const notifyInput = () => { for (const listener of inputListeners) listener(); };
-  const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch, options.shared);
+  const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch, options.shared, options.currentPitch);
   let system: DoSystem = 'movable';
   let currentPreset: Preset | undefined;
   const allowsMovable = options.movableDoAllowed ?? movableReady;
@@ -299,9 +299,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     supported = Boolean(availability && config && !availability.disabled);
     configuration = config; hand.configure(config);
     if (!supported && method === 'fingering') method = 'names';
-    microphone.setPoolRange(preset.pool.length ? Math.min(...preset.pool.map(chromatic)) : undefined);
+    microphone.setExercise(preset);
     microphone.update(token, locked, options.timedPrompts?.() ?? false, overlap);
-    keyboard.update(token, locked, preset.pool);
+    keyboard.update(token, locked, preset);
     const pitch = options.currentPitch?.();
     const primary = pitch && config?.pitches[chromatic(pitch)]?.[0];
     hand.update(token, locked, Boolean(primary && isOpenFingering(primary)), overlap);
