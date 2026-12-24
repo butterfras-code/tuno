@@ -102,6 +102,22 @@ Use these principles to judge design choices. The [behavior catalog](#behavior-c
 
 **Avoid** — Telling students they need remedial practice based on input errors alone.
 
+### P13 — Respect individual learning timelines
+
+**Principle** — Difficult things can take different people different amounts of time.
+
+**Why** — A student who keeps coming back to something they find difficult may be showing extraordinary commitment.
+
+**Avoid** — Equating speed with understanding, slower progress with lesser potential, or repetition with failure.
+
+### P14 — Preserve belonging
+
+**Principle** — Every student deserves a meaningful place in the musical experience.
+
+**Why** — Contributing to a group can keep a student coming back while a skill is still taking shape.
+
+**Avoid** — Public humiliation, prolonged exclusion, or games where the students who need the most practice get the least.
+
 ## Behavior catalog
 
 Preserve the teaching intent when changing the implementation. Use the IDs in reviews and regression tests so the reason for each choice stays easy to find.
@@ -110,7 +126,7 @@ Preserve the teaching intent when changing the implementation. Use the IDs in re
 | --- | --- | --- |
 | B01 | Place sharps above naturals and flats below them in note-name input. | The layout shows that sharps raise pitch and flats lower it. A piano layout would lose that cue. |
 | B02 | Require explicit keyboard accidentals. Hold Down and press B for B♭. B alone means B natural. | The student must identify the accidental even when the key signature makes it predictable. |
-| B03 | Hold fingering controls and lift fingers to enter open. | Practice the physical transition from a held fingering to open. A separate Open button bypasses that movement. |
+| B03 | Keep lifting fingers from a held fingering as the primary way to enter Open. Keep the Open button and Space shortcut available. | Students practice the physical transition to Open. Explicit Open lets a student answer when there are no fingers to lift. |
 | B04 | Preserve instrument-specific orientation. Brass valves run 1–2–3 from nearest to farthest. For strings, finger 1 is farthest away under the index finger. | The layout follows the playing hand. A uniform number order could train the wrong movement. |
 | B05 | Preserve restrictions on which fingerings can follow one another. | The order shapes the physical transitions students practice. Confirm the exact instrument rules before changing generation. |
 | B06 | Keep the rope interaction in Chromatic Tug. | A playful pull can make setup itself a musical experience worth repeating. |
