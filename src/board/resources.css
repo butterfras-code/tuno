@@ -147,11 +147,18 @@
     display: none;
   }
 }
-.resource-editor .resource-save {
-  position: sticky;
-  bottom: 0;
-  background: var(--color-surface);
-  box-shadow: 0 5px 0 5px var(--color-surface);
+.board-dialog.resource-editor[open] {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.resource-content {
+  overflow: auto;
+  padding: 4px;
+  margin: -4px;
+  scroll-padding: 4px;
+}
+.resource-content > input {
+  width: 100%;
+  margin-bottom: 10px;
 }
 [data-kind='qr'] .widget-body:has(canvas) canvas {
   min-height: 96px;

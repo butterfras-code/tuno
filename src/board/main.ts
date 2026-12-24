@@ -187,6 +187,7 @@ async function start() {
     lock.replaceChildren(icon(board.locked ? 'lock' : 'unlock'));
     lock.ariaPressed = String(board.locked);
     space.sync();
+    workspace.reflectTools();
   }
   function replace(next: Board) {
     audio.stop();

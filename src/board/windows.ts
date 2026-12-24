@@ -464,12 +464,12 @@ export function windows(
       notice('Remove a tool to make room for another.');
       return;
     }
-    if (big) expand();
-    previous = undefined;
     const item = place(board.items, kind, area.offsetWidth, area.clientHeight);
     if (item.data.kind === 'qr') editResources(item.data, finish);
     else finish();
     function finish() {
+      if (big) expand();
+      previous = undefined;
       board.items.push(item);
       mount(item);
       reflow();

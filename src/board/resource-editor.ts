@@ -14,16 +14,20 @@ import { actionButton, btn, dialog, el, input, labeled, row, sym, toggle } from 
 
 export function editResources(data: Resources, save: () => void, index = 0) {
   const entries = structuredClone(data.entries);
-  if (!entries.length) entries.push(resource());
+  const append = index === entries.length;
+  if (append) entries.push(resource());
   const first = entries[0]!;
   // Older single views stored presentation separately from the collection action.
   if (data.mode !== 'Collection') first.action = data.mode === 'Link' ? 'New tab' : data.mode;
   const chosen = new Set(entries.filter((r) => r.url));
   const customIcon = new Set(entries.filter((r) => r.url && r.type !== suggestResource(r.url).type));
   const heading = input('Collection title', data.heading, 80);
-  const headingField = labeled('Collection title', heading);
+  heading.placeholder = 'Collection title (optional)';
   const list = el('div', 'resource-fields');
-  const panel = dialog('Resources', headingField, list);
+  const title = !data.entries.length ? 'New resource' : append ? 'Add to this widget' : 'Edit resources';
+  const content = el('div', 'resource-content');
+  content.append(heading, list);
+  const panel = dialog(title, content);
   panel.classList.add('resource-editor');
   function valid() {
     const invalid = entries.findIndex((r) => !destination(r.url));
@@ -32,7 +36,7 @@ export function editResources(data: Resources, save: () => void, index = 0) {
     list.querySelector('input')?.reportValidity();
     return false;
   }
-  const add = btn('Add another', () => {
+  const add = btn('Add link', () => {
     if (!valid()) return;
     entries.push(resource());
     refresh(entries.length - 1);
@@ -44,14 +48,12 @@ export function editResources(data: Resources, save: () => void, index = 0) {
     panel.close();
     save();
   });
-  const footer = row(add, submit);
-  footer.classList.add('resource-save');
-  panel.append(footer);
+  panel.append(row(add, submit));
 
   function refresh(active: number) {
     index = active;
     const many = entries.length > 1;
-    headingField.hidden = !many;
+    heading.hidden = !many;
     add.disabled = entries.length >= maxResources;
     list.replaceChildren();
     const r = entries[index]!;
@@ -177,7 +179,8 @@ export function editResources(data: Resources, save: () => void, index = 0) {
       list.append(i === index ? card : btn(i + 1 + '. ' + label, () => refresh(i)));
     });
     url.focus();
-    if (!index) panel.scrollTop = 0;
+    if (!index) content.scrollTop = 0;
+    else card.scrollIntoView({ block: 'nearest' });
     url.select();
   }
   refresh(index);

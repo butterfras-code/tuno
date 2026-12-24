@@ -330,9 +330,14 @@ export function workspaces(
   const buttons = new Map<Kind, HTMLButtonElement>();
   // A dock customization can rebuild the buttons while one widget is enlarged.
   let displayed: Kind[] = [];
-  function reflectTools(visible: Kind[]) {
+  function reflectTools(visible: Kind[] = displayed) {
     displayed = visible;
     for (const [kind, button] of buttons) {
+      if (kind === 'qr' && !board.locked) {
+        button.removeAttribute('aria-pressed');
+        button.dataset.hint = button.ariaDescription = 'Add a new Resources widget';
+        continue;
+      }
       const on = visible.includes(kind);
       const count = board.items.filter((item) => item.data.kind === kind).length;
       button.ariaPressed = String(on);
@@ -348,7 +353,10 @@ export function workspaces(
     buttons.clear();
     for (const k of library.visible) {
       const tool = tools[k];
-      const button = sym(tool.name, k, () => toggleTool(k), tool.name);
+      const button = sym(tool.name, k, () => {
+        if (k === 'qr' && !board.locked) add(k);
+        else toggleTool(k);
+      }, tool.name);
       buttons.set(k, button);
       if (tool.short) button.dataset.short = tool.short;
       group.append(button);

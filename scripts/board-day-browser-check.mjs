@@ -314,6 +314,12 @@ try {
       window.now = new Date(2026, 8, 8, 10, 23, 0).getTime();
       Date.now = () => window.now;
       window.notes = 0;
+      window.peaks = [];
+      const ramp = AudioParam.prototype.exponentialRampToValueAtTime;
+      AudioParam.prototype.exponentialRampToValueAtTime = function (value, time) {
+        if (value > 0.01) window.peaks.push(value);
+        return ramp.call(this, value, time);
+      };
       const start = OscillatorNode.prototype.start;
       OscillatorNode.prototype.start = function (...args) {
         window.notes++;
@@ -340,8 +346,15 @@ try {
     await verifySurface(p, 'compact alarm');
     await p.evaluate(() => (window.now += 120000));
     await p.getByText('Alarm!', { exact: true }).waitFor();
+    await button('Stop alarm').waitFor();
     await shot('done');
-    assert.equal(await p.evaluate(() => window.notes), 8);
+    await p.waitForFunction(() => window.notes >= 12);
+    const peaks = await p.evaluate(() => window.peaks);
+    assert(peaks[4] > peaks[0] && peaks[8] > peaks[4], 'Alarm builds above the preview');
+    await button('Stop alarm').tap();
+    const stopped = await p.evaluate(() => window.notes);
+    await p.waitForTimeout(2100);
+    assert.equal(await p.evaluate(() => window.notes), stopped);
     await click('Set alarm');
     await click('Cancel alarm');
     await timer.hover();
@@ -349,7 +362,7 @@ try {
     await click('Set alarm');
     await p.evaluate(() => (window.now += 86400000));
     await p.getByText('Alarm!', { exact: true }).waitFor();
-    assert.equal(await p.evaluate(() => window.notes), 8);
+    assert.equal(await p.evaluate(() => window.notes), stopped);
     await timer.hover();
     await sound.selectOption('Beep');
     await click('Set alarm');
@@ -370,6 +383,51 @@ try {
     assert.equal(await sound.inputValue(), 'Beep');
     await click('Cancel alarm');
     assert.equal(await label('Alarm time').inputValue(), '10:25');
+    await label('Timer mode').selectOption('down');
+    await click('1 min');
+    await click('Start');
+    await p.evaluate(() => {
+      const later = Date.now() + 61000;
+      Date.now = () => later;
+    });
+    await button('Stop alarm').waitFor();
+    await shot('countdown-alert');
+    await p.keyboard.press('Escape');
+    await button('Stop alarm').waitFor({ state: 'detached' });
+    await button('Restart').waitFor();
+    // An alarm ends a celebration, and stopping it returns to the teacher's control.
+    const soon = () =>
+      p.evaluate(() => {
+        const later = Date.now() + 61000;
+        Date.now = () => later;
+      });
+    await click('Restart');
+    await p.evaluate(() => document.documentElement.requestFullscreen()).catch(() => {});
+    await button('Celebrate').press('Enter');
+    await p.locator('.celebration[open]').waitFor();
+    await soon();
+    await button('Stop alarm').waitFor();
+    assert.equal(await p.locator('.celebration').count(), 0);
+    assert.equal(await p.locator('dialog[open]').count(), 1);
+    await shot('alarm-over-celebration');
+    await p.keyboard.press('Escape');
+    await p.locator('dialog[open]').waitFor({ state: 'detached' });
+    assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), 'Celebrate');
+    await button('Celebrate').press('Enter');
+    await p.locator('.celebration[open]').waitFor();
+    await p.keyboard.press('Escape');
+    await p.locator('dialog[open]').waitFor({ state: 'detached' });
+    // An open editor survives Escape, which stops only the alarm.
+    await click('Restart');
+    await click('Resources');
+    const link = label('HTTPS link');
+    await link.pressSequentially('https://example.org/');
+    await soon();
+    await button('Stop alarm').waitFor();
+    await p.keyboard.press('Escape');
+    await button('Stop alarm').waitFor({ state: 'detached' });
+    assert.equal(await link.inputValue(), 'https://example.org/');
+    assert(await link.evaluate((node) => node === document.activeElement));
   });
   await scenario('dock-toggle', async () => {
     const white = widget('whiteboard');

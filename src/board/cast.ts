@@ -5,7 +5,7 @@ import { community, companionNames } from '../shared/brand/names.ts';
 import { buddies, buddyFamily, type Buddy } from '../shared/theme/buddy.ts';
 import { getTheme } from '../shared/theme/state.ts';
 import { dialog, el, sym, toggle } from './ui.ts';
-import { arm, ring } from './widgets.ts';
+import { arm, ring } from './alarm.ts';
 import { restingPlace } from './yard.ts';
 import type { Board, Rect } from './model.ts';
 

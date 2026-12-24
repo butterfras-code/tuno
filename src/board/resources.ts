@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
 import { editResources } from './resource-editor.ts';
-import { destination, embedUrl, type Resource, type Resources } from './resource.ts';
+import { destination, embedUrl, maxResources, type Resource, type Resources } from './resource.ts';
 import { actionButton, btn, dialog, el, row, sym, type View } from './ui.ts';
 import './resources.css';
 
@@ -92,7 +92,10 @@ export function resources(data: Resources, view: View) {
       index,
     );
   }
+  const add = sym('Add link to this widget', 'plus', () => edit(data.entries.length));
+  add.dataset.hint = 'Add link to this widget';
   function show() {
+    add.hidden = !data.entries.length || data.entries.length >= maxResources;
     body.replaceChildren();
     if (!data.entries.length) {
       body.append(actionButton('primary', 'Add resource', () => edit()));
@@ -155,7 +158,10 @@ export function resources(data: Resources, view: View) {
     window.removeEventListener('online', offline);
     window.removeEventListener('offline', offline);
   });
-  controls.append(sym('Edit resources', 'whiteboard', () => edit()));
+  controls.append(
+    add,
+    sym('Edit resources', 'whiteboard', () => edit()),
+  );
   show();
   body.classList.toggle('resource-offline', !navigator.onLine);
 }
