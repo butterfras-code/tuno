@@ -1,5 +1,7 @@
 # Implementation prompt: simple-meter triplets
 
+> Historical record: this prompt has been carried out. See [triplets](../triplets.md) for current behavior.
+
 Implement eighth-note triplets in Uno234 across Write Counts, Tap Rhythms and Both. Start by reading the [shared coordination contract](README.md); it is part of this prompt. Fetch remote, inspect the latest code and docs, and preserve concurrent UIL work.
 
 ## Scope and music

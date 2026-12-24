@@ -104,10 +104,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     return range;
   }
   async function launchRange(assigned: RangeSelection, name: string) {
-    if (room?.role === 'projector' || mode?.rangePolicy !== 'personal') {
-      // A page can be older than the class server. Never practice a range this page reads differently.
-      try { return validateRange(assigned); } catch { return; }
-    }
+    if (room?.role === 'projector' || mode?.rangePolicy !== 'personal') return validateRange(assigned);
     const range = await studentRange(name);
     return {...range,adaptive:assigned.adaptive,showKeySignature:assigned.showKeySignature};
   }
@@ -141,16 +138,6 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     const name = mode.mode === 'practice' ? `${brandNames.tunotes} Practice` : `${brandNames.tunotes} Challenge`;
     const range = await launchRange(mode.notes.ranges[0]!,name);
     if (cancelled()) return () => {};
-    if (!range) {
-      const notice = el('section','notes-workspace class-range class-range-unreadable'), refresh = el('button','control control--primary','Refresh');
-      notice.setAttribute('role','alert');
-      refresh.type = 'button';
-      refresh.addEventListener('click',() => location.reload());
-      notice.append(el('h1','',name),el('p','',`This page can’t open your teacher’s range. Refresh to get the newest ${brandNames.tunotes}.`),refresh);
-      home.append(notice,footer);
-      root.append(home);
-      return cleanup(() => {});
-    }
     if (mode.collective && room) {
       root.append(home);
       const dispose = classRound(home,room,range);

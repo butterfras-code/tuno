@@ -7,13 +7,21 @@ import { generationLevels, resolveTeachingPreset } from './teaching-presets.ts';
 import { profileFigures, rhythmFigures } from './figures.ts';
 import type { InstrumentScope } from './figures.ts';
 
+/** Say whether the level's own rules still apply to the settings shown in Custom. */
+function customContext({ teachingPreset }: GenerationSettings): string {
+  if (!teachingPreset) return 'Choose the rhythms for your next exercise.';
+  const level = generationLevels.find(p => p.id === teachingPreset.id);
+  if (!level) return 'Based on your settings';
+  if (teachingPreset.customized) return `Based on ${level.label}, customized.${level.source ? ' The UIL figure and rest rules are off.' : ''}`;
+  return `${level.label}, unchanged. ${level.source ? 'Changing anything but length turns off the UIL figure and rest rules.' : 'Changing anything but length makes it custom.'}`;
+}
+
 /** The rhythm counterpart of tuNotes' range chooser. All edits belong to its draft. */
 export function rhythmPresetPicker(options: {
   editor: HTMLElement;
   details: HTMLElement;
   current: () => GenerationSettings;
   choose: (id: string, scope: InstrumentScope) => void;
-  customize: () => void;
   excludeIngredients?: readonly IngredientId[];
   recommendedId?: string;
   presetExtras?: (presetId: string) => readonly string[];
@@ -23,7 +31,7 @@ export function rhythmPresetPicker(options: {
   const panel = el('section', 'rhythm-preset-panel'); panel.id = 'rhythm-preset-panel'; panel.setAttribute('role', 'tabpanel');
   const list = el('div', 'rhythm-preset-list');
   const custom = el('div', 'rhythm-preset-custom'); custom.append(options.editor, options.details);
-  const context = el('p', 'setting-hint');
+  const context = el('p', 'setting-hint'); context.setAttribute('role', 'status');
   let category = 0;
   const scope = select([{ value: 'general', label: 'General' }, { value: 'percussion', label: 'Percussion' }], () => {
     const current = options.current();
@@ -41,7 +49,7 @@ export function rhythmPresetPicker(options: {
     tabs.append(tab); return tab;
   });
   function show(index: number) {
-    if (index === 2 && category !== 2) options.customize();
+    // Tabs are views. Only an edit in the Custom editor customizes the level.
     category = index; render();
   }
   function render() {
@@ -49,7 +57,8 @@ export function rhythmPresetPicker(options: {
     buttons.forEach((tab, index) => { tab.setAttribute('aria-selected', String(index === category)); tab.tabIndex = index === category ? 0 : -1; });
     panel.setAttribute('aria-labelledby', buttons[category]!.id);
     list.hidden = category === 2; custom.hidden = category !== 2; scopeField.hidden = category !== 1;
-    context.textContent = category === 1 ? 'Allowed figures and rests' : category === 2 ? (current.teachingPreset ? `Based on ${generationLevels.find(p => p.id === current.teachingPreset?.id)?.label ?? 'your settings'}` : 'Choose the rhythms for your next exercise.') : '';
+    const message = category === 1 ? 'Allowed figures and rests' : category === 2 ? customContext(current) : '';
+    if (context.textContent !== message) context.textContent = message;
     context.hidden = !context.textContent;
     list.replaceChildren();
     if (category === 2) return;

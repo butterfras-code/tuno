@@ -1,3 +1,5 @@
+import { reinforcement } from '../domain/enharmonic.ts';
+import { reinforcementLine } from './answer-feedback.ts';
 import { rememberRange } from '../persistence/class-range.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
@@ -737,11 +739,13 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
 
   function scoreAnswer(answer: NoteAnswer) {
     if (!game || game.phase !== 'playing') return;
+    const praise = 'kind' in answer ? undefined : reinforcement(game.currentPitch, answer);
     const ok = game.answer(answer);
     const events = game.consumeEvents();
     if (ok) {
       wrongFlashUntil = 0;
-      if (notice.dataset.tone === 'warn') setNotice('', 'info');
+      if (praise) { notice.replaceChildren(...reinforcementLine(praise)); notice.dataset.tone = 'good'; }
+      else if (notice.dataset.tone === 'warn') setNotice('', 'info');
     } else {
       wrongFlashUntil = performance.now() + 340;
       setNotice(`Try again — wrong note (-${YARD_CONFIG.wrongPenalty} Treats)`, 'warn');

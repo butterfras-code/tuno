@@ -3,7 +3,7 @@ import type { activeRoom, View } from './connection.ts';
 import { relayClick } from './relay-click.ts';
 import { clubs, clockText } from './teams.ts';
 import { teamCount, type Player } from './survival.ts';
-import { addSeatRemoval } from './teacher-roster.ts';
+import { addSeatRemoval, updatingStatus } from './teacher-roster.ts';
 
 const labels = {
   playing: 'Playing',
@@ -138,6 +138,7 @@ export function survivalDesk(
           (over
             ? p.points + ' pts'
             : labels[p.status] + (p.status === 'recovering' ? ' ' + p.progress + '/5' : ''));
+      if (!over) status = updatingStatus(seat, s) ?? status;
       if (!seat.connected) status = 'Disconnected';
       const label = seat.name + ' · ' + (check ? 'Check · ' : '') + status;
       if (row.firstElementChild!.textContent !== label) row.firstElementChild!.textContent = label;

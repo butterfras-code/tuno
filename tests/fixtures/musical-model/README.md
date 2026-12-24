@@ -16,7 +16,7 @@ These fixtures protect how tUno spells, sounds, stores and sequences notes while
 
 `recorded.json` states what tUno did, including behavior that is still under review. In the tests:
 
-- **R1–R19** are deliberate rules unless the name says **owner review**.
+- **R1–R20** are deliberate rules unless the name says **owner review**.
 - **contract** tests stay true until a slice changes them on purpose.
 - **known defect** tests name the slice expected to fix them. Update the test in that slice.
 

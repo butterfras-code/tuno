@@ -1,5 +1,7 @@
 # Integrated prototype release validation
 
+> Historical record: this describes the September 2026 prototype candidate. tUno has since been published at https://tuno.cc. Follow [release instructions](releasing.md) for current checks; the device requirements below no longer block a release.
+
 > Distribution update: standalone HTML releases are retired. Current delivery uses installable PWAs with verified offline caching; see [distribution architecture](architecture.md). Portable-file requirements and measurements below describe the earlier format and do not require new portable builds.
 
 Status: implementation complete for the integrated release candidate; physical acceptance pending. This is a local prototype, not a published release or a claim of supported school hardware.

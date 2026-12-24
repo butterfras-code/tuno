@@ -1,15 +1,18 @@
+import { asWritten, reinforcement, type Reinforcement } from '../domain/enharmonic.ts';
+import { reinforcementLine } from './answer-feedback.ts';
 import { animatedUno } from '../../../official/shared/ui/expectant-uno.ts';
 import { getBuddy } from '../../../shared/theme/buddy.ts';
 import { showCelebration } from '../../../shared/ui/celebration.ts';
 import { button, el } from '../../../shared/ui/components.ts';
 import { clubs } from '../../../shared/classroom/teams.ts';
 import { ranking } from '../../../shared/classroom/survival.ts';
-import { spelling, type WrittenPitch } from '../domain/notation.ts';
+import { spelling, type SpelledPitch } from '../domain/notation.ts';
 import { resolveSharedPreset } from '../sharing.ts';
 import { selectedPitches, clefForPitch } from '../domain/presets.ts';
 import type { GameNotes } from '../arcade-sharing.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
-import { Doghouse } from '../engine/doghouse.ts';
+import type { Doghouse } from '../engine/doghouse.ts';
+import { WaitingPractice, canPractice, turnMayCome } from '../engine/waiting-practice.ts';
 import { noteEntry } from './note-entry.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { personalPracticeInput } from './doghouse.ts';
@@ -24,6 +27,9 @@ import {
 } from './class-hot-dog-projector.ts';
 import '../../../shared/ui/celebration.css';
 import './class-hot-dog.css';
+
+/** What the footer says. A lesson such as “E♯ sounds like F” stays with the answer it is about. */
+type Line = { text: string; lesson?: Reinforcement };
 
 export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes) {
   home.classList.add('ts-home');
@@ -52,7 +58,8 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
     standings = el('div', 'ts-standings'),
     foot = el('div', 'ts-foot'),
     notice = el('span'),
-    action = button('');
+    action = button(''),
+    cheerOn = button('Go team!');
   const flags = el('div', 'ts-flags');
   for (let i = 0; i < 12; i++) {
     const f = el('i');
@@ -63,7 +70,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
   head.append(title, hint);
   feature.append(head, bar, meter);
   watch.append(line, standings);
-  foot.append(notice, action);
+  foot.append(notice, action, cheerOn);
   panel.append(flags, identity, pal.node, feature, task, watch, foot);
   home.replaceChildren(panel);
   title.setAttribute('aria-live', 'polite');
@@ -73,8 +80,10 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
   const base = selection && resolveSharedPreset(selection.source, true);
   const range = base && selection ? { ...base, pool: selectedPitches(base, selection.notes) } : undefined;
   const input = range ? personalPracticeInput(range) : 'names';
+  // Both last as long as this mounted round. A rematch mounts a new page and asks again.
+  const waiting = range && new WaitingPractice(range);
   let practice: Doghouse | undefined,
-    pitch: WrittenPitch | undefined,
+    pitch: SpelledPitch | undefined,
     mode = '',
     token = 0,
     locked = true,
@@ -83,11 +92,18 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
     sent = -1,
     submittedTurn = -1,
     cheer = 0,
-    feedback = '',
+    // What private practice last said. The class never sees it, and its lessons stay apart from the class's.
+    remark: Line | undefined,
+    // What an answer would teach, until the class says whether it was right. Then the lesson to show with “Correct!”.
+    asking: { mode: string; prompt: number; praise?: Reinforcement } | undefined,
+    lesson: Reinforcement | undefined,
+    shown: Reinforcement | undefined,
     reward: (() => void) | undefined,
     claim = '',
     previous = '',
     team = -1;
+  let available = false,
+    greet = false;
   const entry = noteEntry(
     (answer, t) => {
       if (t.prompt === token) submit(answer);
@@ -116,13 +132,15 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
   function submit(answer: NoteAnswer) {
     if (!enabled()) return;
     const r = room.state!.classMode!.relay!;
+    const praise = pitch && !('kind' in answer) ? reinforcement(pitch, answer) : undefined;
+    if (pitch && !('kind' in answer)) answer = asWritten(pitch, answer);
     if (mode === 'practice' && practice) {
       if (practice.answer(answer)) {
         entry.feedback.clear();
-        feedback = 'Correct!';
+        remark = { text: 'Correct!', lesson: praise };
       } else {
-        feedback = 'Try ' + entry.answerLabel(practice.pitch) + ' again';
-        entry.feedback.guide(feedback);
+        remark = { text: 'Try ' + entry.answerLabel(practice.pitch) + ' again' };
+        entry.feedback.guide(remark.text);
       }
       screen = '';
       return;
@@ -141,19 +159,30 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
     )
       sent = r.self.prompt;
     else return;
+    asking = { mode, prompt: r.self!.prompt, praise };
     locked = true;
   }
-  action.onclick = () => {
-    const r = room.state!.classMode!.relay!;
-    if (r.phase === 'ready') {
+  /** Shows a line, with the lesson that belongs to it. */
+  function tell({ text, lesson }: Line) {
+    if (!lesson) notice.textContent = text;
+    else if (shown !== lesson) notice.replaceChildren(...reinforcementLine(lesson), text.replace('Correct!', ''));
+    shown = lesson;
+  }
+  action.onclick = (event) => {
+    if (room.state!.classMode!.relay!.phase === 'ready') {
       if (room.send('relayReady', { round, range: selection })) action.disabled = true;
-    } else if (r.self?.status === 'out') {
-      cheer = performance.now() + 2200;
-      pal.pose('happy');
-    } else if (range) {
-      practice = practice ? undefined : new Doghouse(range);
-      feedback = '';
+    } else if (waiting && available && event.detail < 2) {
+      // The second click of a double click would undo the choice just made.
+      waiting.choose(!waiting.question);
+      practice = waiting.question;
+      greet = !!practice;
+      remark = undefined;
     }
+    screen = '';
+  };
+  cheerOn.onclick = () => {
+    cheer = performance.now() + 2200;
+    pal.pose('happy');
     screen = '';
   };
   const stop = syncPulse(room, bar, time, (r, now) => {
@@ -171,25 +200,36 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
         !own &&
         (p?.status !== 'earned' || r.opens + 240000 / r.bpm - now <= 60000 / r.bpm),
       near = p?.distance === 2;
-    const canPractice = p?.status === 'waiting' && !next && t?.active !== state.name && !over;
-    if (!canPractice) practice = undefined;
+    const fresh = !!p && now - p.last < 1400;
+    const soon = turnMayCome(r);
+    available = !!waiting && canPractice(r, state.name);
+    waiting?.follow(available, !fresh && !reward, performance.now());
+    if (!waiting?.question) {
+      greet = false;
+      remark = undefined;
+    }
+    practice = waiting?.question;
+    const handoff = (dog || active) && !!waiting?.handingOff(performance.now());
     const current = dog ? 'dog' : active ? 'turn' : practice ? 'practice' : '';
-    const key = [current, p?.prompt, practice?.prompt, live, submittedTurn, sent].join('/');
+    const key = [current, p?.prompt, practice?.prompt, live, submittedTurn, sent, handoff].join('/');
     if (key !== last) {
       last = key;
       keys.reset();
       entry.resetGestures();
       entry.feedback.clear();
-      locked = !live || !current || (dog && sent === p?.prompt) || (active && submittedTurn === r.turn);
+      locked =
+        !live || !current || handoff || (dog && sent === p?.prompt) || (active && submittedTurn === r.turn);
       mode = current;
       pitch = practice?.pitch ?? r.note;
       const focus = task.contains(document.activeElement);
       task.hidden = !current;
       watch.hidden = !!current;
-      if (focus && !current) {
+      // Starting practice reads out the new heading and takes Space and Enter off the button that stops it.
+      if ((focus && !current) || (greet && practice)) {
         title.tabIndex = -1;
         title.focus({ preventScroll: true });
       }
+      greet = false;
       if (range && pitch && current) {
         const id = { session: 1, prompt: ++token };
         entry.update(range, id, true);
@@ -224,9 +264,12 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       // and already-qualified reconnects never replay a consumed reward.
       if (previous === 'recovering' && !interrupt && now - p.qualified < 1000)
         reward = showCelebration(getBuddy(), "You're back in!", button('Continue'), undefined, {
-          secondary: 'You earned your way out of the Doghouse.',
+          secondary: soon
+            ? 'Your turn could come at any moment.'
+            : 'You earned your way out of the Doghouse.',
           duration: 3000,
           complete: () => {
+            reward = undefined;
             // The fifth response removes the focused answer controls. Give
             // keyboard users the current cue without stealing focus on exit.
             if (
@@ -242,8 +285,12 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
         });
     }
     previous = p?.status ?? '';
+    if (asking && p && (asking.mode === 'turn' ? p.status !== 'playing' : p.prompt !== asking.prompt || p.status !== 'recovering')) {
+      lesson = asking.praise;
+      asking = undefined;
+    }
+    if (!p?.feedback?.startsWith('Correct')) lesson = undefined;
     const cheering = cheer > performance.now();
-    const fresh = !!p && now - p.last < 1400;
     const view = [
       key,
       r.turn,
@@ -257,10 +304,13 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       t?.next,
       r.leaders.join(','),
       r.sides.map((side) => side.points + '-' + side.eligible).join(','),
+      waiting?.choice,
+      available,
       cheering,
       fresh,
       near,
       next,
+      soon,
     ].join('/');
     if (view === screen) return;
     screen = view;
@@ -296,20 +346,24 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       heading = 'Doghouse';
       instruction = 'Get 5 right · Return ' + (p.returns + 1) + ' of ' + r.cap;
     } else if (out) {
-      heading = 'Sidelines';
-      instruction = 'Turns finished · ' + p.points + ' team points';
+      heading = practice ? '✎ Private practice' : 'Sidelines';
+      instruction = practice
+        ? t?.active
+          ? representative
+          : 'Still on the team'
+        : 'Still on the team · ' + (p.points ? 'You scored ' + p.points : t?.alive ? 'Cheer them on' : 'Watch the relay');
     } else if (active) {
       heading = '★ Your turn!';
       instruction = 'Name the note';
     } else if (ownTurn) {
       heading = 'You’re next!';
       instruction = 'Follow the beat';
-    } else if (earned) {
+    } else if (earned && !practice) {
       heading = p.status === 'earned' ? 'Return earned!' : 'Back in rotation';
-      instruction = 'Your place is saved';
+      instruction = soon ? 'Your turn could come at any moment' : 'Your place is saved';
     } else if (practice) {
       heading = '✎ Private practice';
-      instruction = near ? 'Almost your turn' : representative;
+      instruction = near ? 'Almost your turn' : earned ? 'Your place is saved' : representative;
     } else if (fresh && p.feedback?.startsWith('Correct')) heading = 'Correct!';
     else if (near) heading = 'Almost your turn';
     if (title.textContent !== heading) title.textContent = heading;
@@ -336,24 +390,34 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       meter.setAttribute('aria-valuemax', '5');
       meter.setAttribute('aria-valuenow', String(p!.progress));
     }
-    notice.textContent =
-      over && p
-        ? p.points + ' team points · ' + p.returns + ' returns · Watch for the next round'
-        : dog
-          ? (p?.feedback ?? 'No timer')
-          : out
-            ? cheering
-              ? 'Go team!'
-              : 'Cheer with your buddy'
-            : ready
-              ? 'Fewest missing wins · Points break ties'
-              : fresh && p?.feedback
-                ? p.feedback
-                : practice
-                  ? feedback || 'Just for you'
-                  : near
-                    ? 'Get ready'
-                    : '';
+    // The class's own result comes with its lesson. A practice answer has its own, even when both say “Correct!”.
+    const verdict = p?.feedback ? { text: p.feedback, lesson } : undefined;
+    const said =
+      over || ready ? undefined : dog ? verdict : cheering ? undefined : (remark ?? (fresh ? verdict : undefined));
+    tell(
+      said ?? {
+        text:
+          over && p
+            ? p.points + ' team points · ' + p.returns + ' returns · Watch for the next round'
+            : dog
+              ? 'No timer'
+              : ready
+                ? 'Fewest missing wins · Points break ties'
+                : cheering
+                  ? 'Go team!'
+                  : practice
+                    ? 'Just for you'
+                    : available && !waiting?.choice
+                      ? out
+                        ? 'Keep playing your notes, just for you'
+                        : 'Play your notes while you wait'
+                      : near || soon
+                        ? 'Get ready'
+                        : out
+                          ? 'Cheer with your buddy'
+                          : '',
+      },
+    );
     standings.replaceChildren(
       ...(over ? [...r.sides].sort(ranking) : r.sides).map((side) => {
         const card = el('div', team === side.id ? 'mine' : '');
@@ -376,9 +440,11 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
         return card;
       }),
     );
-    action.hidden = over || !(ready ? !r.range : out || canPractice);
-    action.disabled = !live || cheering;
-    action.textContent = ready ? 'I’m ready' : out ? 'Go team!' : practice ? 'Watch' : 'Practice';
+    action.hidden = over || !(ready ? !r.range : available);
+    action.disabled = !live;
+    action.textContent = ready ? 'I’m ready' : practice ? 'Stop practicing' : 'Practice';
+    cheerOn.hidden = !out;
+    cheerOn.disabled = !live || cheering;
     pal.pose(
       cheering || (fresh && p?.feedback?.startsWith('Correct')) || earned
         ? 'happy'

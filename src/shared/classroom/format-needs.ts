@@ -1,0 +1,41 @@
+/** Which formats a class payload uses. The class server and the teacher's page read the payload itself, after its
+ * validator accepted it. They never rely on a label from the sender. Student pages do not need this module. */
+import { commonName, namedInKey } from '../../apps/tunotes/domain/answer-layout.ts';
+import type { Accidental, KeySignature, Letter } from '../../apps/tunotes/domain/notation.ts';
+import { narrowedMeter } from '../../apps/rhythm-walk/shared/teaching-presets.ts';
+import type { GenerationSettings } from '../../apps/rhythm-walk/shared/generation.ts';
+import type { ClassFormat } from './formats.ts';
+
+/** Something newer than this list. No page can declare it, so nobody receives it by mistake. */
+export type FormatNeed = ClassFormat | 'unregistered';
+type Node = Record<string, unknown>;
+const object = (value: unknown): value is Node => !!value && typeof value === 'object';
+
+/** Baseline pages have no button for these names. In a class range they refuse the whole range. In games they leave the
+ * notes out without a word. Games answered by fingering or sound already read them. */
+function needsUncommonNames(source: Node, notes: readonly unknown[], input: unknown) {
+  if (input !== undefined && input !== 'names') return false;
+  const key = source.key as KeySignature | undefined;
+  return key?.fifths === -7 || notes.some(label => {
+    const [letter, sign] = String(label), pitch = { letter: letter as Letter, accidental: (sign === '♯' ? 1 : sign === '♭' ? -1 : 0) as Accidental };
+    // An added E♯ outside its key has no button on any page, so it is nobody's news.
+    return !commonName(pitch) && (!!source.collection || !!key && namedInKey(pitch, key));
+  });
+}
+function find(value: unknown, input: unknown, found: Set<FormatNeed>) {
+  if (!object(value)) return;
+  if (typeof value.input === 'string') input = value.input;
+  if (value.collection !== undefined) found.add(object(value.collection) && value.collection.version === 1 ? 'range-collection-1' : 'unregistered');
+  const notes = value.pool ?? value.notes;
+  if (object(value.source) && Array.isArray(notes) && needsUncommonNames(value.source, notes, input)) found.add('uncommon-names-1');
+  // Only Uno234 keeps its settings under `preferences`. Baseline pages refuse the whole exercise. Rhythm Craft has always read its own form.
+  if (object(value.preferences) && object(value.preferences.generation) && narrowedMeter(value.preferences.generation as unknown as GenerationSettings)) found.add('level-meter-1');
+  for (const child of Object.values(value)) find(child, input, found);
+}
+/** Every format in these payloads. Settings, a projector demo and a student's own range all go through here. */
+export function requiredFormats(...payloads: unknown[]): FormatNeed[] {
+  const found = new Set<FormatNeed>();
+  for (const payload of payloads) find(payload, undefined, found);
+  return [...found];
+}
+export const canRead = (reads: readonly string[] | undefined, needs: readonly FormatNeed[]) => needs.every(name => !!reads?.includes(name));

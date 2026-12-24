@@ -206,6 +206,13 @@ try {
         await use();
         await apply();
       }
+      const detail = await page.textContent('#rhythm-detail');
+      assert.ok(detail.startsWith('Uno2 · '),detail);
+      await open();
+      await page.click('#rhythm-preset-tab-2');
+      await use();
+      await apply();
+      assert.equal(await page.textContent('#rhythm-detail'),detail,'visiting Custom keeps the level');
       await open();
       await page.click('#rhythm-preset-tab-2');
       for (const id of ['whole','half','quarter','quarter-rest','half-rest']) await toggle(id);

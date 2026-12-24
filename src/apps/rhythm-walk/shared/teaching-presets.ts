@@ -80,6 +80,14 @@ export function matchesTeachingPreset(settings: GenerationSettings, definition: 
   const controlled = (g: GenerationSettings) => JSON.stringify({ meters: [...(g.meters ?? [g.meter ?? '4/4'])].sort(), ingredients: [...g.ingredients].sort(), allowUnintuitiveNotation: g.allowUnintuitiveNotation, ties: Boolean(g.ties), syncopation: Boolean(g.syncopation), pairedEighths: Boolean(g.restrictions?.pairedEighths), noQuarterRestBeatOne: Boolean(g.restrictions?.noQuarterRestBeatOne), figureProfile: g.figureProfile, sixteenthPatterns: [...selectedSixteenthPatterns(g)].sort() });
   return controlled(settings) === controlled(scopedSettings(definition, settings.teachingPreset?.scope ?? 'general')) && (settings.meterChanges ?? 0) === 0;
 }
+/** The one time signature chosen for a UIL level that uses several. Its figure and rest rules stay on.
+ * An Uno level has no such rules to keep, so its chosen meter is stored as a customized level. */
+export function narrowedMeter(settings: GenerationSettings): CountMeter | undefined {
+  const definition = teachingPresets.find(p => p.id === settings.teachingPreset?.id);
+  const usual = definition?.recommended.meters ?? [], [meter, ...others] = settings.meters ?? [];
+  if (!definition || settings.teachingPreset!.customized || usual.length < 2 || !meter || others.length || !usual.includes(meter)) return;
+  return matchesTeachingPreset({ ...settings, meters: usual }, definition) ? meter : undefined;
+}
 function scopedSettings(definition: TeachingPresetDefinition, scope: InstrumentScope): GenerationSettings {
   const settings = structuredClone(definition.recommended);
   if (settings.figureProfile) {

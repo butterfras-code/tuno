@@ -1,3 +1,5 @@
+import { reinforcement } from '../domain/enharmonic.ts';
+import { reinforcementLine } from './answer-feedback.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import type { RelaySettings } from '../arcade-sharing.ts';
@@ -256,8 +258,10 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
     tick(attack);
     if (game !== g || g.phase !== 'playing' || g.prompt !== prompt) return;
     const feedback = g.feedback;
+    const praise = 'kind' in answer ? undefined : reinforcement(g.pitch, answer);
     g.answer(answer,prompt,now(),attack);
     if (g.phase !== 'playing') { scheduleBeat(); draw(prompt,g.bpm,feedback,false); }
+    if (praise && g.lastOutcome === 'pass') message.replaceChildren(...reinforcementLine(praise));
   }
   async function start() {
     result.close();

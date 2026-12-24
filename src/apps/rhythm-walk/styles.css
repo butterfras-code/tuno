@@ -799,6 +799,9 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 .rhythm-preset-edit.control { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 11px; color: var(--color-muted); border: 0; background: transparent; }
 .rhythm-preset-edit.control:hover { color: var(--color-accent); background: var(--color-surface); }
 .rhythm-preset-edit svg { width: 22px; height: 22px; }
+/* The shared pressed button fills with accent, which hides the check, meters and pencil. */
+.rhythm-app .rhythm-preset-card.is-selected .rhythm-preset-select.control,
+.rhythm-app .rhythm-preset-card.is-selected .rhythm-preset-select.control:hover { background: var(--color-tint); color: var(--color-ink); }
 .rhythm-preset-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--color-line); }
 .rhythm-preset-custom > details { margin-top: 16px; }
 @media (max-width: 440px) {

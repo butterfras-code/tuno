@@ -1,6 +1,6 @@
 import { note } from '../../../music/measure.ts';
 import type { WrittenNote } from '../../../music/score.ts';
-import type { WrittenPitch } from '../domain/notation.ts';
+import type { SpelledPitch } from '../domain/notation.ts';
 import { writtenDuration } from '../../../music/written.ts';
 import { quarterPulse } from '../../../music/tempo.ts';
 import { divide, toNumber } from '../../../music/fraction.ts';
@@ -13,8 +13,8 @@ export const autoValues = [
 ] as const;
 export type AutoValue = Pick<typeof autoValues[number], 'type' | 'dots'>;
 /** Pitch belongs to the written event, so the same event can drive notation and playback. */
-export interface PitchedEvent { readonly written: WrittenNote; readonly pitch: WrittenPitch }
-export function pitchedEvent(id: string, pitch: WrittenPitch, value: AutoValue): PitchedEvent {
+export interface PitchedEvent { readonly written: WrittenNote; readonly pitch: SpelledPitch }
+export function pitchedEvent(id: string, pitch: SpelledPitch, value: AutoValue): PitchedEvent {
   return { pitch, written: { ...note(value.type,{dots:value.dots}), id } };
 }
 // A one-beat window must accommodate a 350 ms fingering settle or 300 ms microphone hold.

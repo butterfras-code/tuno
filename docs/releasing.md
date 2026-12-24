@@ -6,7 +6,7 @@ Run `npm run verify` from the repository root. It type-checks, runs unit tests, 
 
 ## Responsive acceptance
 
-Follow [the responsive design standard](responsive-design.md). For visual review, run `TUNO_SCREENSHOTS=1 npm run verify` or use the focused browser commands below. Review the shared viewport screenshots and affected activity states. Record physical Chromebook, phone, Galaxy Z Fold8 cover/inner transition, and classroom viewing-distance checks against the candidate build. Automated viewport passes do not complete physical acceptance; unmeasured Fold8 dimensions remain provisional.
+Follow [the responsive design standard](responsive-design.md). For visual review, run `TUNO_SCREENSHOTS=1 npm run verify` or use the focused browser commands below. Review the shared viewport screenshots and affected activity states. Physical checks are optional unless requested for the release. When they are run, record Chromebook, phone, Galaxy Z Fold8 cover/inner transition, and classroom viewing-distance results against the candidate build. List untested hardware as untested. Automated viewport passes do not complete physical acceptance; unmeasured Fold8 dimensions remain provisional.
 
 ## Outputs
 
@@ -22,9 +22,26 @@ Each app shows its build identifier and the common release version in its instal
 
 `npm run build:official` builds the official site locally. Ordinary local `npm run build` selects the community edition. Either command replaces `dist/`, including its previous validation reports. Stop the development server before a release build. Save the candidate's reports with its artifacts before building again. `npm run release:check` rechecks an existing build without replacing it. The source revision is captured at build time; use a clean committed tree for a distributable candidate, or retain the explicit dirty flag when reviewing work in progress.
 
+## Classes with mixed releases
+
+A class can have pages from the last release and this one in the same room. Before a release that changes Class Mode or any setting a class can send, run:
+
+```sh
+npm ci --prefix classroom
+npm run test:class-releases
+TUNO_BROWSER=firefox node classroom/mixed-version-rehearsal.mjs
+node classroom/mixed-version-rehearsal.mjs --previous origin/main
+```
+
+The [rehearsal](../classroom/mixed-version-rehearsal.mjs) builds the real previous release in the system's temporary folder and puts its pages and class server next to the candidate's. The first two commands use the oldest supported release, the [baseline](architecture/class-formats.md). The last one uses what is live now. Each run takes about a quarter of a minute after the first build. It is not part of `npm run verify`, because it needs Wrangler and the Git history. Results are in `dist/validation/mixed-version/`.
+
+It covers ordinary activities, Team Survival, C♭ major by note names, late arrivals, reconnects, projectors, an old teacher page, a page left open since before the release, a new site with the old class server, and the class server changing in the middle of a round.
+
+**Going back.** A site rollback is safe at any time. The class server is different. Once a release can send a new format, its rooms can hold that data for eight hours, and a class server from before the format check would send it to every page. So go back by turning the *sending* off in a new commit and keep `format-needs.ts` and `Room.view()` as they are. Do not redeploy an older class server. The deployment workflow deploys the class server with every push, so reverting the branch to an old commit counts as redeploying one.
+
 ## Deployment handoff
 
-Local build and verification commands prepare artifacts without publishing them. Cloudflare Pages automatically builds and deploys pushes to `main` at https://tuno.cc; see [hosting setup](hosting.md) for project settings and the feature-branch/PR workflow. Before public distribution, complete the required physical validation. The project uses GPLv3; retain the embedded license, copyright, and font notices. Publish from a clean committed revision and make that revision publicly available in the source repository before distributing its build. About links to that exact source revision, which includes the TypeScript/SVG sources, lockfile, build scripts, and build instructions. When redistributing elsewhere, keep corresponding source available alongside the download or through an equivalent clearly identified source location; do not rely on an unpublished commit or a moving branch.
+Local build and verification commands prepare artifacts without publishing them. Cloudflare Pages automatically builds and deploys pushes to `main` at https://tuno.cc; see [hosting setup](hosting.md) for project settings and the feature-branch/PR workflow. Physical-device checks are optional unless requested for that release; record untested hardware as untested (see [AGENTS.md](../AGENTS.md#validation)). The project uses GPLv3; retain the embedded license, copyright, and font notices. Publish from a clean committed revision and make that revision publicly available in the source repository before distributing its build. About links to that exact source revision, which includes the TypeScript/SVG sources, lockfile, build scripts, and build instructions. When redistributing elsewhere, keep corresponding source available alongside the download or through an equivalent clearly identified source location; do not rely on an unpublished commit or a moving branch.
 
 Serve `dist/hosted/` at the origin root, keeping its `/tune/`, `/notes/` and `/rhythm/` directories and Pages routing files together. Serve `sw.js`/`app.js` as JavaScript, `.webmanifest` as `application/manifest+json`, PNGs as `image/png`, CSS as `text/css`, and HTML as `text/html`. Avoid immutable caching for `index.html`, `sw.js`, the manifest, and unversioned JS/CSS; revalidate them on deployment. Deploy the directory atomically so integrity checks do not see mixed revisions. New deployments no longer serve standalone download URLs; older cached pages may retain downloads until their normal update activates. Returning users should reopen the official site online. Existing installed PWAs update through their normal worker lifecycle.
 
@@ -32,7 +49,7 @@ Keep each worker at its application scope. Do not rewrite unknown resource reque
 
 After deployment, repeat production-HTTPS, offline-reopening and installation checks using the exact published build. Publish measured limitations with the release, retain failures/untested cases, and do not infer hardware support from synthetic browser results.
 
-`release.json.apps.tuno`, `.tunotes` and `.rhythm` contain per-app build IDs, hosted-relative checksums, hosted directory, and common revision/dirty metadata. Legacy top-level tUno fields remain available. Release checks validate all three entries; cross-app browser checks cover separate workers and caches under root and nested test prefixes. Physical-device acceptance remains required before publication.
+`release.json.apps.tuno`, `.tunotes` and `.rhythm` contain per-app build IDs, hosted-relative checksums, hosted directory, and common revision/dirty metadata. Legacy top-level tUno fields remain available. Release checks validate all three entries; cross-app browser checks cover separate workers and caches under root and nested test prefixes. Physical-device acceptance is not required before publication unless requested for that release.
 
 Uno234 uses `/rhythm/manifest.webmanifest` and `/rhythm/sw.js`, with its own relative manifest identity, directory scope and integrity cache. Tuner/Tone/Tempo retain the shared tUno installation. The launcher links the root tUno manifest. Verify each installation and offline reopening separately.
 

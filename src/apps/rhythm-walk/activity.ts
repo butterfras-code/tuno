@@ -20,7 +20,7 @@ import type { OffbeatSymbol, CountingSystem } from '../count-writing/input.ts';
 import { meters } from './shared/meter.ts';
 import { playStyles } from './play-policy.ts';
 import type { PlayStyle } from './play-policy.ts';
-import { generationLevels, matchesTeachingPreset, resolveTeachingPreset } from './shared/teaching-presets.ts';
+import { generationLevels, matchesTeachingPreset, narrowedMeter, resolveTeachingPreset } from './shared/teaching-presets.ts';
 
 export const modes = ['write', 'tap', 'both'] as const;
 export type Mode = typeof modes[number];
@@ -85,7 +85,7 @@ export function readPreferences(raw: string | null): Preferences {
         defaults.generation.teachingPreset = { id: identity.id, version: definition?.version ?? identity.version,
           customized: identity.customized || !current || Boolean(definition?.source && !['general', 'percussion'].includes(identity.scope!)) || Boolean(g.meterChanges) || selected.some(m => !meters.includes(m)),
           ...(definition?.source || retired ? { scope } : {}) };
-        defaults.generation.teachingPreset.customized ||= !definition || !resolveTeachingPreset(definition, undefined, scope).supported || !matchesTeachingPreset(defaults.generation, definition);
+        defaults.generation.teachingPreset.customized ||= !definition || !resolveTeachingPreset(definition, undefined, scope).supported || !matchesTeachingPreset(defaults.generation, definition) && !narrowedMeter(defaults.generation);
         if (defaults.generation.teachingPreset.customized) delete defaults.generation.figureProfile;
       }
       if (!defaults.generation.teachingPreset || defaults.generation.teachingPreset.customized) delete defaults.generation.restrictions;

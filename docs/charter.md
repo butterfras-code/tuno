@@ -12,6 +12,8 @@ Give students and teachers dependable music practice tools regardless of their a
 
 ## Commitments
 
+> Distribution update: standalone HTML releases are retired. Current delivery uses installable PWAs with verified offline caching; see [distribution architecture](architecture.md). The portable HTML and downloaded-release wording in this charter describes the earlier format.
+
 - Core practice tools are free to users, with no subscription, account, or paid activation required.
 - Microphone processing stays on the device. Core practice does not depend on a remote service.
 - Offline operation is a product requirement. Maintain both a hosted, downloadable app and an offline-only portable HTML release; verify both on real devices.

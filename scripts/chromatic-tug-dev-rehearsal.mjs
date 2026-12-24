@@ -15,7 +15,8 @@ try {
   const tug = page.locator('.chromatic-tug[open]');
   const picker = page.locator('.range-picker-dialog[open]');
   const button = (name) => tug.getByRole('button', { name, exact: true });
-  const notes = () => tug.locator('.staff').getAttribute('aria-label');
+  // The staff is described in words: “F sharp 4, G 4”.
+  const notes = async () => (await tug.locator('.staff').getAttribute('aria-label')).replaceAll(', ', '|').replaceAll(' sharp ', '♯').replaceAll(' flat ', '♭').replaceAll(' ', '').replaceAll('|', ' ');
   const buddy = tug.getByRole('button', { name: /^(Percy|Pip), / });
   const five = 'F4 G4 A4 B♭4 C5';
   assert.equal(await notes(), five);
@@ -363,9 +364,10 @@ try {
   for (const [start, answer] of [
     ['Ab4', 'B flat'],
     ['D4', 'F sharp'],
-    ['F#4', 'E sharp'],
-    ['C#4', 'B sharp'],
-    ['Gb4', 'C flat'],
+    // E♯, B♯ and C♭ share other buttons (B08). notes-contextual-answers-browser-check.mjs covers them.
+    ['F#4', 'A sharp'],
+    ['C#4', 'F sharp'],
+    ['Gb4', 'D flat'],
   ]) {
     await button('↻ Reset').click();
     await button('8').click();
@@ -373,7 +375,7 @@ try {
     await method.selectOption('names');
     await button('Practice →').click();
     await page
-      .locator('.answer[aria-label="' + answer + '"]:enabled')
+      .locator(`.answer[aria-label^="${answer}"]:enabled`)
       .first()
       .waitFor();
     await page.reload();
@@ -429,9 +431,10 @@ try {
   const flat = 'A♭3 B♭3 C4 D♭4 E♭4 F4 G4 A♭4 B♭4 C5 D♭5 E♭5 F5';
   assert.equal(await notes(), flat);
   await button('⇄ G♯').click();
-  assert.match(await tug.locator('.tug-unavailable').innerText(), /double accidentals/);
-  assert.equal(await tug.locator('.staff').count(), 0);
-  assert.ok(await button('Practice →').isDisabled());
+  assert.equal(await notes(), 'G♯3 A♯3 B♯3 C♯4 D♯4 E♯4 Fdouble♯4 G♯4 A♯4 B♯4 C♯5 D♯5 E♯5');
+  assert.equal(await tug.locator('.staff .key-accidental').count(), 7);
+  assert.match(await tug.locator('.tug-message').innerText(), /can’t be saved/);
+  assert.ok(await button('Practice →').isEnabled());
   await button('⇄ A♭').click();
   assert.equal(await notes(), flat);
   await button('On notes').click();

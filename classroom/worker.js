@@ -1,6 +1,8 @@
 import { validateProjectorDemo } from '../src/shared/classroom/projector-demo.ts';
 import { leaveRelay, newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from './hot-dog.js';
 import { classActivities } from '../src/shared/classroom/activities.ts';
+import { classFormats, formatsParam, readDeclaration } from '../src/shared/classroom/formats.ts';
+import { canRead, requiredFormats } from '../src/shared/classroom/format-needs.ts';
 // One named object per room. SQLite mutations are synchronous and serialized.
 import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
 import { nextClassPrompt } from '../src/apps/tunotes/class-prompt.ts';
@@ -18,6 +20,8 @@ import { measurePalette } from '../src/apps/count-writing/palette.ts';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const limit = 32768;
 const lifetime = 8 * 3600_000;
+// How long a relay passes over a student whose page left in order to update.
+const updateGrace = 30_000;
 const names = [
   'Acoustic Akita', 'Alto Akita', 'Amplifido', 'Aretha Barklin',
   'B.B. Bark', 'Banjo Boxer', 'Barkarolle', 'Barkitone', 'Barkpeggio', 'Barkthoven',
@@ -142,17 +146,50 @@ export class Room {
     }
     return this.plan;
   }
+  /** Formats in the current round. A round's settings never change, so they are read once. */
+  needs(s) {
+    if (this.needsRound !== s.round) {
+      this.needsRound = s.round;
+      this.needed = [...requiredFormats(s.settings, s.yard, s.exercise), ...(s.relay ? ['team-survival-1'] : [])];
+    }
+    return this.needed;
+  }
+  /** Whether this connection can show everything its next message would contain. */
+  reads(s, actor) {
+    return canRead(actor.reads, this.needs(s)) &&
+      canRead(actor.reads, requiredFormats(actor.role === 'student' && s.relay?.ranges?.[actor.name],
+        actor.role === 'projector' && s.projectorDemo?.settings));
+  }
+  /** Whether this page can take part in the activity: it reads the formats and did not refuse the data. */
+  plays(s, actor) {
+    return this.reads(s, actor) && !(actor.readiness?.round === s.round && actor.readiness.status === 'cannot-open');
+  }
+  /** Students the relay passes over: every open page of theirs is held or could not open it, or their held page just left to update. */
+  held(s) {
+    if (!s.relay) return;
+    const held = new Set(), reading = new Set();
+    for (const ws of this.ctx.getWebSockets()) {
+      const actor = ws.deserializeAttachment();
+      if (actor.role === 'student' && ws.readyState === WebSocket.OPEN) (this.plays(s, actor) ? reading : held).add(actor.name);
+    }
+    for (const name of reading) held.delete(name);
+    for (const [name, until] of this.updating ?? []) if (until > Date.now()) held.add(name); else this.updating.delete(name);
+    return held;
+  }
   roster(s) {
-    const online = new Map();
-    const stages = ['loading', 'choosing-range', 'ready', 'working'];
+    const online = new Map(), reading = new Set();
+    const stages = ['loading', 'cannot-open', 'choosing-range', 'ready', 'working'];
     for (const ws of this.ctx.getWebSockets().filter(ws => ws.readyState === WebSocket.OPEN)) {
       const actor = ws.deserializeAttachment();
       if (actor.role !== 'student') continue;
+      if (this.reads(s, actor)) reading.add(actor.name);
       const status = actor.readiness?.round === s.round ? actor.readiness.status : 'loading';
       if (!online.has(actor.name) || stages.indexOf(status) > stages.indexOf(online.get(actor.name))) online.set(actor.name, status);
     }
     return this.query('SELECT CAST(rowid AS TEXT) AS id, name, answer, revision FROM seats ORDER BY name').map(({ id, name, answer, revision }) => {
       const seat = { id, name, connected: online.has(name), readiness: online.get(name), submitted: answer === null ? 0 : 1 };
+      // One open page that can show the activity is enough.
+      if (seat.connected && !reading.has(name)) seat.held = true;
       if (s.challengeProgress?.round === s.round) seat.progress = s.challengeProgress.students[name];
       if (answer && s.collective) seat.response = JSON.parse(answer);
       if (answer && s.exercise) {
@@ -168,7 +205,26 @@ export class Room {
       return seat;
     });
   }
-  view(s, actor) {
+  /** Every message to a page is built here, so no path can skip the check. All or nothing: never a shortened activity. */
+  view(s, actor, { launching = false, held = this.held(s) } = {}) {
+    if (this.reads(s, actor)) return this.activityView(s, actor, held);
+    const teacher = actor.role === 'teacher', demo = actor.role === 'projector' && s.projectorDemo;
+    // Released pages know `lobby`. At the launch itself they get the activity's name, open its address and so load
+    // the newest version. Neither message has music, scores or relay standings. `held` is for pages that know it.
+    return {
+      role: actor.role, now: Date.now(), exercise: null, round: s.round, open: teacher && s.open, deadline: null,
+      classMode: {
+        supportsRelay: true, supportsStudentStatus: true, reads: classFormats, held: { mode: demo ? demo.activity : s.mode, ...(teacher && s.collective ? { collective: true } : {}) },
+        mode: teacher || launching ? s.mode : 'lobby', collective: false, revealed: false, activeMs: 0,
+        // Someone who cannot join in yet can still practice, whatever the lobby setting is.
+        paused: s.paused, remainingMs: null, warmup: teacher ? s.warmup : true, showJoin: teacher ? !!s.showJoin : !launching,
+      },
+      // An older teacher page keeps its class and its controls. It still knows that an activity is running, so it asks before replacing it.
+      ...(teacher ? { timerSeconds: s.timerSeconds ?? 0, displaying: 'rhythm', projectedName: null, preview: null, projector: s.projector, roster: this.roster(s) }
+        : actor.role === 'projector' ? { projected: { kind: 'rhythm' }, connected: this.onlineStudents().size } : { name: actor.name, accepted: null, revision: 0 }),
+    };
+  }
+  activityView(s, actor, held) {
     const common = {
       role: actor.role,
       now: Date.now(),
@@ -183,14 +239,14 @@ export class Room {
       prompt = actor.role === 'teacher' || s.revealed ? s.prompt : notation;
     }
     if (s.suite) common.classMode = {
-      supportsRelay: true, supportsStudentStatus: true, ...(s.relay ? { relay: relayView(s.relay, actor) } : {}),
+      supportsRelay: true, supportsStudentStatus: true, reads: classFormats, ...(s.relay ? { relay: relayView(s.relay, actor, held) } : {}),
       collective: s.collective, prompt, revealed: s.revealed,
       activeMs: s.startedAt ? (s.pausedAt ?? common.now) - s.startedAt - s.pauseTotal : 0,
       showJoin: !!s.showJoin, mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
       ...(s.mode === 'yard-guard' ? { yard: s.yard, rangePolicy: s.rangePolicy } : {}),
       ...(s.settings && (actor.role !== 'projector' || !s.collective || s.mode === 'challenge' || s.mode === 'rhythm-craft') ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
     };
-    if (actor.role !== 'student' && common.classMode) common.classMode.projectorDemo = s.projectorDemo ?? null;
+    if (actor.role !== 'student' && common.classMode) common.classMode.projectorDemo = s.projectorDemo && canRead(actor.reads, requiredFormats(s.projectorDemo.settings)) ? s.projectorDemo : null;
     if (actor.role === 'projector') return { ...common, projected: s.projected, connected: this.onlineStudents().size };
     if (actor.role === 'teacher')
       return {
@@ -205,16 +261,24 @@ export class Room {
     const seat = this.query('SELECT answer, revision FROM seats WHERE name=?', actor.name)[0];
     return { ...common, name: actor.name, ...(s.collective ? (seat.answer ? {response: JSON.parse(seat.answer)} : {}) : {accepted: JSON.parse(seat.answer)}), revision: seat.revision };
   }
-  broadcast(state, include) {
+  broadcast(state, include, launching = false) {
+    const held = this.held(state);
     for (const ws of this.ctx.getWebSockets()) {
       const actor = ws.deserializeAttachment();
       if (actor.role !== 'left' && include(actor))
         try {
-          ws.send(JSON.stringify(this.view(state, actor)));
+          this.deliver(ws, state, actor, { launching, held });
         } catch {
           ws.close();
         }
     }
+  }
+  deliver(ws, state, actor, options) {
+    const view = this.view(state, actor, options);
+    ws.send(JSON.stringify(view));
+    // Pages from before declarations have no screen for this. They do show a short message from the class server.
+    if (view.classMode?.held && !actor.reads && !options?.launching)
+      ws.send(JSON.stringify({ error: actor.role === 'student' ? 'Your class has started. Refresh this page to join in. Your place is saved.' : 'Refresh this page to show the class activity.' }));
   }
   async fetch(req) {
     const action = new URL(req.url).pathname.split('/').pop();
@@ -279,10 +343,13 @@ export class Room {
       if (this.ctx.getWebSockets().length >= 150) return json('Connection limit reached', 429);
       if (!actor && new URL(req.url).searchParams.has('student')) actor = this.registerStudent(token);
       if (!actor) return json('Forbidden', 403);
+      // Kept with this socket only, like readiness. It survives hibernation and is gone when the socket closes.
+      const reads = readDeclaration(new URL(req.url).searchParams.get(formatsParam));
+      if (reads.length) actor.reads = reads;
       const [client, server] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(server);
       server.serializeAttachment(actor);
-      server.send(JSON.stringify(this.view(state, actor)));
+      this.deliver(server, state, actor);
       if (actor.role === 'student') this.broadcast(state, a => a.role !== 'student');
       return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'room' } });
     } catch {
@@ -303,7 +370,7 @@ export class Room {
       requireValue(s && Date.now() < s.expires);
       const received = Date.now();
       // Drain overdue windows before accepting any action (including pause).
-      if (s.relay && relayTimeout(s, null, received)) {
+      if (s.relay && relayTimeout(s, this.held(s), received)) {
         this.save(s);
         this.broadcast(s, () => true);
         this.schedule(s);
@@ -318,6 +385,7 @@ export class Room {
         this.query('CREATE TABLE IF NOT EXISTS retired (token TEXT PRIMARY KEY)');
         this.query('INSERT INTO retired SELECT token FROM seats WHERE name=?', name);
         this.grades?.delete(name);
+        this.updating?.delete(name);
         leaveRelay(s, name, this.onlineStudents());
         if (s.challengeProgress) delete s.challengeProgress.students[name];
         if (s.preview?.name === name) s.preview = null;
@@ -341,19 +409,21 @@ export class Room {
       }
       requireValue(cmd.round === s.round);
       if (a.role === 'student' && cmd.action === 'studentStatus') {
-        requireValue(['loading', 'choosing-range', 'ready', 'working'].includes(cmd.status));
+        requireValue(['loading', 'cannot-open', 'choosing-range', 'ready', 'working'].includes(cmd.status));
         // Readiness belongs to this socket and round, and survives DO hibernation.
         // It cannot change a range, exercise, response, or another student's status.
         if (a.readiness?.round !== s.round || a.readiness.status !== cmd.status) {
           a.readiness = { round: s.round, status: cmd.status };
           ws.serializeAttachment(a);
+          // The updated page can play, so the relay counts on this student again.
+          if (!['loading', 'cannot-open'].includes(cmd.status) && this.reads(s, a)) this.updating?.delete(a.name);
           this.broadcast(s, other => other.role === 'teacher');
         }
         return;
       }
       if (cmd.action?.startsWith('relay')) {
         const start = cmd.action === 'relayStart';
-        relayCommand(s, a, cmd, start ? this.onlineStudents() : null, received);
+        relayCommand(s, a, cmd, start ? this.onlineStudents() : null, received, Math.random, start ? this.held(s) : undefined);
         this.save(s);
         // Private acknowledgements. Other devices see standings at handoff.
         this.broadcast(s, actor => start || actor.role === 'teacher' || actor.name === a.name);
@@ -611,6 +681,11 @@ export class Room {
             if (s.paused) Object.assign(next, { paused: true, pausedAt: next.startedAt });
             Object.assign(s, next);
           }
+          // An older teacher page could start this and then not run it.
+          if (!canRead(a.reads, this.needs(s))) {
+            ws.send(JSON.stringify({ error: 'Refresh this page, then start the activity again. Your class is still connected.' }));
+            return;
+          }
           if (s.open && s.timerSeconds) {
             if (s.paused) s.remainingMs = s.timerSeconds * 1000;
             else s.deadline = Date.now() + s.timerSeconds * 1000;
@@ -620,7 +695,7 @@ export class Room {
             this.save(s);
           });
           await this.schedule(s);
-          this.broadcast(s, () => true);
+          this.broadcast(s, () => true, cmd.action === 'launch');
           return;
         case 'end':
           await this.erase();
@@ -657,7 +732,7 @@ export class Room {
   async alarm() {
     const s = this.load();
     if (!s || Date.now() >= s.expires) return this.erase();
-    if (relayTimeout(s, null, Date.now())) {
+    if (relayTimeout(s, this.held(s), Date.now())) {
       this.save(s);
       this.broadcast(s, () => true);
     }
@@ -665,8 +740,14 @@ export class Room {
   }
   webSocketClose(ws) {
     ws.close(1000);
-    if (ws.deserializeAttachment()?.role === 'student') {
+    const actor = ws.deserializeAttachment();
+    if (actor?.role === 'student') {
       const state = this.load();
+      // A relay keeps this object awake, so memory is enough and nothing is written.
+      if (state?.relay?.players?.[actor.name] && !this.plays(state, actor) && !this.ctx.getWebSockets().some(peer => {
+        const other = peer.deserializeAttachment();
+        return peer !== ws && peer.readyState === WebSocket.OPEN && other.role === 'student' && other.name === actor.name && this.plays(state, other);
+      })) (this.updating ??= new Map()).set(actor.name, Date.now() + updateGrace);
       if (state) this.broadcast(state, a => a.role !== 'student');
     }
   }

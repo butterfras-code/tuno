@@ -1,8 +1,10 @@
 import { noteName } from '../../../music/pitch.ts';
-import { chromatic, diatonic, fifths, label, letters, parsePitch as parseSpelledPitch, sameSpelling, signatureAccidental, spellSound, spoken, UnsupportedSpelling } from '../../../music/spelling.ts';
-import type { Alteration, Letter } from '../../../music/spelling.ts';
-export { chromatic, diatonic, letters } from '../../../music/spelling.ts';
-export type { Letter } from '../../../music/spelling.ts';
+import { chromatic, code, conventionalTonic, diatonic, fifths, label, letters, parsePitch as parseSpelledPitch, sameSpelling, signatureAccidental, spellSound, spoken, UnsupportedSpelling } from '../../../music/spelling.ts';
+import type { Alteration, Letter, SpelledPitch, Spelling } from '../../../music/spelling.ts';
+/** `parseSpelledPitch` also reads doubles. Stored ranges keep `parsePitch`. */
+export { chromatic, diatonic, letters, parsePitch as parseSpelledPitch, parseSpelling, pitchCode } from '../../../music/spelling.ts';
+/** `Spelling` and `SpelledPitch` allow a double sharp or flat. A running exercise uses them. Stored and sent formats keep `AnswerSpelling` and `WrittenPitch`. */
+export type { Alteration, Letter, SpelledPitch, Spelling } from '../../../music/spelling.ts';
 
 // This file adapts the spelling module to today's screens and data formats, which hold one sharp or flat.
 /** Do not widen. Saved ranges, history, links and class messages depend on this limit: docs/architecture/musical-model.md. */
@@ -12,6 +14,8 @@ function single(value: Alteration, letter: Letter): Accidental {
   if (value === -2 || value === 2) throw new UnsupportedSpelling(`${label({ letter, accidental: value })} needs a double accidental`);
   return value;
 }
+/** For a format that holds one sharp or flat: saved ranges, history, links and class messages. Refuses a double. */
+export function storable(pitch: SpelledPitch): WrittenPitch { return { ...pitch, accidental: single(pitch.accidental, pitch.letter) }; }
 export interface AnswerSpelling { readonly letter: Letter; readonly accidental: Accidental }
 export interface WrittenPitch extends AnswerSpelling { readonly octave: number }
 export type Clef = 'treble' | 'bass' | 'alto' | 'tenor' | 'treble-8';
@@ -27,31 +31,30 @@ export function parsePitch(source: string): WrittenPitch {
   const { letter, accidental, octave } = parseSpelledPitch(source);
   return Object.freeze({ letter, accidental: single(accidental, letter), octave });
 }
-export function staffPosition(pitch: WrittenPitch, clef: Clef) { return diatonic(pitch) - diatonic(anchors[clef]); }
+export function staffPosition(pitch: SpelledPitch, clef: Clef) { return diatonic(pitch) - diatonic(anchors[clef]); }
 export function pitchAt(position: number, clef: Clef): WrittenPitch {
   const value = diatonic(anchors[clef]) + position;
   if (!Number.isInteger(position) || value < 0 || value > 62) throw new Error('Staff position must resolve to octave 0–8.');
   return Object.freeze({ letter: letters[value % 7]!, accidental: 0, octave: Math.floor(value / 7) });
 }
-export function spelling(pitch: AnswerSpelling) { return label({ letter: pitch.letter, accidental: single(pitch.accidental, pitch.letter) }); }
-export function pitchLabel(pitch: WrittenPitch) { return spelling(pitch) + pitch.octave; }
+export function spelling(pitch: Spelling) { return label(pitch); }
+export function pitchLabel(pitch: SpelledPitch) { return spelling(pitch) + pitch.octave; }
 /** `F sharp`, for descriptions that no one sees. Speech software does not read ♯ and ♭ reliably. */
-export function spokenSpelling(pitch: AnswerSpelling) { return spoken({ letter: pitch.letter, accidental: single(pitch.accidental, pitch.letter) }); }
-export function spokenPitch(pitch: WrittenPitch) { return `${spokenSpelling(pitch)} ${pitch.octave}`; }
+export function spokenSpelling(pitch: Spelling) { return spoken(pitch); }
+export function spokenPitch(pitch: SpelledPitch) { return `${spokenSpelling(pitch)} ${pitch.octave}`; }
 /** What a sound is called in this exercise: D♭4 in D♭ major, C♯4 in A major. Undefined when the exercise does not say. */
-export function nameSound(sound: number, exercise?: { readonly pool: readonly WrittenPitch[]; readonly key: KeySignature; readonly keyless?: boolean }): WrittenPitch | undefined {
+export function nameSound(sound: number, exercise?: { readonly pool: readonly SpelledPitch[]; readonly key: KeySignature; readonly keyless?: boolean }): SpelledPitch | undefined {
   if (!exercise) return;
-  const named = spellSound(sound, { written: exercise.pool, ...(exercise.keyless ? {} : { tonic: exercise.key.tonic }) });
-  return named && { ...named, accidental: single(named.accidental, named.letter) };
+  return spellSound(sound, { written: exercise.pool, ...(exercise.keyless ? {} : { tonic: exercise.key.tonic }) });
 }
 /** The exercise's name for a sound, or the tuner's usual name when the exercise has none. */
 export function soundLabel(sound: number, exercise?: Parameters<typeof nameSound>[1]) {
   const named = nameSound(sound, exercise);
   return named ? pitchLabel(named) : noteName(sound);
 }
-export function sameAnswer(a: AnswerSpelling, b: AnswerSpelling) { return sameSpelling(a, b); }
+export function sameAnswer(a: Spelling, b: Spelling) { return sameSpelling(a, b); }
 /** F♯ and G♭, or B♯ and C: different names for one sound, in any octave. */
-export function sameSound(a: AnswerSpelling, b: AnswerSpelling) { return (chromatic({ ...a, octave: 4 }) - chromatic({ ...b, octave: 4 })) % 12 === 0; }
+export function sameSound(a: Spelling, b: Spelling) { return (chromatic({ ...a, octave: 4 }) - chromatic({ ...b, octave: 4 })) % 12 === 0; }
 export function ledgerPositions(position: number) {
   const result: number[] = [];
   for (let p = -2; p >= position; p -= 2) result.push(p);
@@ -69,10 +72,20 @@ export function keySignature(name: string): KeySignature {
   const tonic = parsePitch(`${name}4`);
   return Object.freeze({ tonic, fifths: fifths(tonic), mode: 'major' });
 }
-export function keyName(key: KeySignature) { return keyNames[key.fifths + 7]!; }
-export function keyAccidental(letter: Letter, key: KeySignature): Accidental {
-  return single(signatureAccidental(letter, key.fifths), letter);
+/** Major keys past seven signs, such as G♯. A running exercise can use one. No saved or sent format holds one. */
+export function theoretical(key: KeySignature) { return Math.abs(key.fifths) > 7; }
+/** The major key on any note with at most one sharp or flat, with that spelling. G♯ stays G♯. */
+export function majorKey({ letter, accidental }: AnswerSpelling): KeySignature {
+  const name = code({ letter, accidental });
+  if ((keyNames as readonly string[]).includes(name)) return keySignature(name);
+  return Object.freeze({ tonic: Object.freeze({ letter, accidental }), fifths: fifths({ letter, accidental }), mode: 'major' });
 }
+/** The key signature of the same sounds with at most seven signs. Say so on screen when using it. */
+export function conventionalKey(key: KeySignature): KeySignature { return theoretical(key) ? keySignature(code(conventionalTonic(key.tonic))) : key; }
+/** By signature, so that a stored tonic can be checked against it. */
+export function keyName(key: KeySignature): string { return keyNames[key.fifths + 7] ?? code(key.tonic); }
+/** What the signature gives a letter. G♯ major gives F𝄪. */
+export function keyAccidental(letter: Letter, key: KeySignature): Alteration { return signatureAccidental(letter, key.fifths); }
 // Standard engraving placements, in half-spaces from each clef's bottom line.
 export const keyPositions: Record<Clef, { sharp: readonly number[]; flat: readonly number[] }> = {
   'treble-8': { sharp: [8,5,9,6,3,7,4], flat: [4,7,3,6,2,5,1] },

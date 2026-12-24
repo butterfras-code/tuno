@@ -139,7 +139,7 @@ Existing assignments should remain usable as the suite evolves. When a future ch
 9. Cover malformed, truncated, oversized, unknown-version, ambiguous, and unsupported links. Fail atomically, with no crash or silently substituted assignment. Include bounded decompression tests if compression is used.
 10. Retain old counting-link fixtures. Verify migration, browser history, reload, public/preview routing, and representative LMS copy/open flows. Record real link lengths for the agreed worst-case corpus.
 
-For implementation, follow repository validation requirements: Node from `.nvmrc`, `npm ci`, `npm run check`, and relevant browser checks. A production release additionally follows [release instructions](releasing.md), including required preview and physical-device review.
+For implementation, follow repository validation requirements: Node from `.nvmrc`, `npm ci`, `npm run check`, and relevant browser checks. A production release additionally follows [release instructions](releasing.md), including the required preview review. Physical-device checks are optional unless requested for that release.
 
 ## Implementation sequence
 
@@ -156,4 +156,4 @@ This sequence does not authorize branch integration or production publication.
 - tUno includes companion musical settings and preserves local device volume. tuNotes classroom display remains device-local.
 - Share is available in the activity header, including active Head to Head. A shared-activity notice and explicit exit are available on linked activities.
 - The current multiplayer UI uses one adaptation and accidental-display choice for the round, with separate ranges per player. Links preserve that supported behavior.
-- Validate actual LMS handling, physical devices, operating-system sharing, and assistive technology before production release. Automated browser results do not settle those checks.
+- Validate actual LMS handling, physical devices, operating-system sharing, and assistive technology when those checks are requested for a release; otherwise record them as untested. Automated browser results do not settle those checks.

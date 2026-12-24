@@ -1,9 +1,9 @@
 import { syllableFor, type DoSystem } from '../apps/tunotes/domain/solfege.ts';
 import { modelAnswer } from '../apps/rhythm-walk/shared/counting-example.ts';
 import { displayCount } from '../apps/count-writing/input.ts';
-import { appendNote, staffGeometry, accidentalGlyph, clefGlyph, renderStaff, staffY } from '../apps/tunotes/ui/staff.ts';
-import { pitchLabel, keyPositions, keySignature, spelling, type Clef, type WrittenPitch } from '../apps/tunotes/domain/notation.ts';
-import { clefForPitch, type Preset } from '../apps/tunotes/domain/presets.ts';
+import { appendNote, staffGeometry, accidentalGlyph, clefGlyph, renderStaff, printedSignature, signRoom, staffY, type StaffPitch, type StaffRange } from '../apps/tunotes/ui/staff.ts';
+import { keyPositions, keySignature, type Clef } from '../apps/tunotes/domain/notation.ts';
+import { clefForPitch } from '../apps/tunotes/domain/presets.ts';
 import { renderMeasure, responsiveNotation } from '../apps/rhythm-walk/shared/notation.ts';
 import { countGrid, slotX } from '../apps/count-writing/grid.ts';
 import { buildCountingPlan } from '../music/counting/plan.ts';
@@ -11,11 +11,21 @@ import type { CountingPreferences } from '../music/counting/preferences.ts';
 import { compare } from '../music/fraction.ts';
 import type { RhythmScore } from '../music/score.ts';
 import { printedAccidentals } from '../music/accidentals.ts';
+import { label as noteLabel, pitchLabel } from '../music/spelling.ts';
 
 export const line = (x: number, y: number, end: number, bottom = y, width = .65) =>
   `<path d="M${x} ${y} L${end} ${bottom}" stroke="currentColor" stroke-width="${width}"/>`;
 export const label = (x: number, y: number, value: string, size = 11, weight = 700, anchor = 'start') =>
   `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}">${value.replaceAll('&','&amp;').replaceAll('<','&lt;')}</text>`;
+
+/** An answer's name. Double signs are drawn, not typed: Chromium paints the downloaded page before a second embedded font is ready. */
+function answerName(x: number, y: number, pitch: StaffPitch) {
+  if (Math.abs(pitch.accidental) < 2) return label(x,y,noteLabel(pitch),15,800,'middle');
+  const sign = pitch.accidental === 2 ? accidentalGlyph(2,x+6,y-5,'answer-sign') : accidentalGlyph(-2,x+10,y-5,'answer-sign');
+  sign.setAttribute('transform',sign.getAttribute('transform')+' scale(.42)');
+  sign.setAttribute('stroke-width','3.6');
+  return label(x+.5,y,pitch.letter,15,800,'end')+sign.outerHTML;
+}
 
 export interface NoteOptions {
   continuous: boolean;
@@ -24,7 +34,7 @@ export interface NoteOptions {
   format: 'letters' | DoSystem;
 }
 
-export function notes(preset: Preset, pitches: WrittenPitch[], options: NoteOptions) {
+export function notes(preset: StaffRange, pitches: readonly StaffPitch[], options: NoteOptions) {
   const { continuous, answers, signature, format } = options;
   const columns = continuous ? (pitches.length===30 ? 6 : 5) : Math.min(5,pitches.length/5);
   const rows = pitches.length/columns;
@@ -32,11 +42,12 @@ export function notes(preset: Preset, pitches: WrittenPitch[], options: NoteOpti
   const entries = pitches.map(pitch=>{
     const clef = clefForPitch(preset,pitch);
     const geometry = staffGeometry(pitch,clef);
-    const answer = format==='letters' ? spelling(pitch) : syllableFor(pitch.letter,format==='fixed'?'C':preset.key.tonic.letter);
+    const answer = format==='letters' ? undefined : syllableFor(pitch.letter,format==='fixed'?'C':preset.key.tonic.letter);
     return { pitch, clef, geometry, answer };
   });
   const fifths = signature && !preset.keyless ? preset.key.fifths : 0;
-  const keyWidth = Math.abs(fifths)*19;
+  const printed = (clef: Clef) => printedSignature(preset.key,clef,signature && !preset.keyless);
+  const keyWidth = printed(preset.clef).width;
   // Scale the whole page together so adjacent prompts share a baseline.
   const scale = Math.min(.52, (continuous ? .42 : .37)*step/98,
     continuous ? Infinity : (540/columns-6)/(272+keyWidth),
@@ -52,9 +63,8 @@ export function notes(preset: Preset, pitches: WrittenPitch[], options: NoteOpti
     const signs = printedAccidentals(group.map(({pitch}) => pitch),fifths,'measure');
     if (continuous) {
       for (let n=-2;n<=2;n++) result += line(36,y+n*20*scale,576,y+n*20*scale,1.5*scale);
-      const positions = keyPositions[firstClef][fifths>0?'sharp':'flat'];
-      const key = positions.slice(0,Math.abs(fifths)).map((pos,i)=>
-        accidentalGlyph(Math.sign(fifths),100+i*19,staffY(pos),'key-accidental').outerHTML).join('');
+      const key = printed(firstClef).signs.map(({value,position,x})=>
+        accidentalGlyph(value,100+x,staffY(position),'key-accidental').outerHTML).join('');
       result += `<g class="staff-start" transform="translate(36 ${y-100*scale}) scale(${scale})">${clefGlyph(firstClef,'translate(-22 0)').outerHTML}${key}</g>`;
     }
     group.forEach(({pitch,clef,geometry,answer},column)=>{
@@ -63,8 +73,8 @@ export function notes(preset: Preset, pitches: WrittenPitch[], options: NoteOpti
       let mark = '';
       if (continuous) {
         const glyph = document.createElementNS('http://www.w3.org/2000/svg','g');
-        if (column && group[column-1]!.clef!==clef) glyph.append(clefGlyph(clef,'translate(-142 20) scale(.8)'));
         const sign = signs[column];
+        if (column && group[column-1]!.clef!==clef) glyph.append(clefGlyph(clef,`translate(${-142-signRoom(sign)} 20) scale(.8)`));
         if (sign !== undefined) glyph.append(accidentalGlyph(sign,-38,geometry.noteY,'note-accidental'));
         for (const ledger of geometry.ledgers) mark += line(-23,ledger.y,23,ledger.y,2);
         appendNote(glyph,0,geometry.noteY,geometry.position);
@@ -77,7 +87,7 @@ export function notes(preset: Preset, pitches: WrittenPitch[], options: NoteOpti
       result += `<g class="question" data-pitch="${pitchLabel(pitch)}">
         <g transform="translate(${x} ${y-100*scale}) scale(${scale})">${mark}</g>
         ${label(x-half-5,baseline-1,number+'.',10,800,'end')}${line(x-half,baseline,x+half)}
-        ${answers ? '<g class="solution">'+label(x,baseline-4,answer,15,800,'middle')+'</g>' : ''}
+        ${answers ? '<g class="solution">'+(answer ? label(x,baseline-4,answer,15,800,'middle') : answerName(x,baseline-4,pitch))+'</g>' : ''}
       </g>`;
     });
   }

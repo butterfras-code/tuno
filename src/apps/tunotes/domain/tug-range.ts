@@ -3,10 +3,16 @@ import {
   diatonic,
   keyAccidental,
   keyNames,
+  conventionalKey,
   keySignature,
+  majorKey,
   parsePitch,
-  pitchLabel,
+  parseSpelledPitch,
+  pitchCode,
   spelling,
+  storable,
+  theoretical,
+  type SpelledPitch,
   type WrittenPitch,
   type KeySignature,
 } from './notation.ts';
@@ -16,7 +22,10 @@ import {
   instrumentPresets,
   vocalPresets,
   presets,
+  beyondStorage,
+  doubled,
   normalizePreset,
+  runningPreset,
   type PresetSource,
   type Preset,
 } from './presets.ts';
@@ -24,16 +33,11 @@ import { instrumentAvailability, inputInstruments } from './input.ts';
 import { movableReady } from './solfege.ts';
 import { commonName } from './answer-layout.ts';
 
-export const pitchCode = (p: WrittenPitch) => pitchLabel(p).replace('♯', '#').replace('♭', 'b');
+export { pitchCode };
 export const starts = Array.from({ length: 63 }, (_, i) => naturalAt(i))
   .flatMap((n) => ([-1, 0, 1] as const).map((accidental) => ({ ...n, accidental })).filter(commonName))
   .sort((a, b) => chromatic(a) - chromatic(b));
 const preferred = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-function tonic(first: WrittenPitch) {
-  const name = pitchCode(first).slice(0, -1);
-  const conventional = keyNames.find(k => k === name);
-  return conventional && keySignature(conventional);
-}
 export function alias(p: WrittenPitch) {
   return starts.find((n) => chromatic(n) === chromatic(p) && spelling(n) !== spelling(p));
 }
@@ -44,8 +48,8 @@ export interface Span {
   rule: Collection;
 }
 export function bounds(p: Preset): Span {
-  const first = p.collection ? parsePitch(p.range[0]) : p.pool[0]!;
-  const last = p.collection ? parsePitch(p.range[1]) : p.pool.at(-1)!;
+  const first = p.collection ? parsePitch(p.range[0]) : storable(p.pool[0]!);
+  const last = p.collection ? parseSpelledPitch(p.range[1]) : storable(p.pool.at(-1)!);
   return {
     first,
     size: diatonic(last) - diatonic(first) + 1,
@@ -83,9 +87,8 @@ function respelledRule(span: Span, first: WrittenPitch, key: KeySignature) {
   return { ...rule, include: rule.include.map(swap), exclude: rule.exclude.map(swap) };
 }
 export function move(span: Span, first: WrittenPitch, size = span.size): Span {
-  // An unrepresentable linked tonic leaves the last signature in the draft.
-  // The mismatch cannot pass the v1 reader and must never be engraved as a scale.
-  const key = span.rule.linked ? tonic(first) ?? span.key : span.key;
+  // The key keeps the spelling of the start. G♯ gives G♯ major and never borrows the signature of A♭.
+  const key = span.rule.linked ? majorKey(first) : span.key;
   const safe = 63 - diatonic(first);
   if (safe < 3) return span;
   return { first, key, rule: respelledRule(span, first, key), size: Math.min(safe, Math.max(3, size)) };
@@ -109,6 +112,11 @@ export function changeKey(span: Span, key: KeySignature, center = chromatic(span
     .sort((a, b) => Math.abs(chromatic(a) - center) - Math.abs(chromatic(b) - center))[0];
   return first ? { ...span, first, key, rule: respelledRule(span, first, key) } : span;
 }
+/** `steps` along the 15 key signatures. A key past seven signs steps back to the nearest of them, and never further out. */
+export function stepKey(key: KeySignature, steps: number): KeySignature {
+  const next = key.fifths + steps;
+  return theoretical(key) && Math.abs(next) > Math.abs(key.fifths) ? key : keySignature(keyNames[Math.min(7, Math.max(-7, next)) + 7]!);
+}
 export function rangeSource(base: PresetSource, span: Span): PresetSource {
   const { first, size, key, rule } = span;
   const last = naturalAt(diatonic(first) + size - 1);
@@ -126,8 +134,19 @@ export function rangeSource(base: PresetSource, span: Span): PresetSource {
     accidentals: 'key-only',
     range: [pitchCode(first), pitchCode(high)],
     key,
-    collection: rule,
+    // Without a key that uses 𝄪, a removed F𝄪 changes nothing. Dropping it lets the range be saved.
+    collection: theoretical(key) ? rule : { ...rule, exclude: rule.exclude.filter(name => !doubled(name)) },
   };
+}
+/** The range that Custom starts from. It edits stored ranges, so G♯ major opens as A♭ major. */
+export function storedSource(source: PresetSource): PresetSource {
+  if (!beyondStorage(source)) return source;
+  const span = bounds(runningPreset(source)), other = theoretical(span.key) && span.rule.linked ? alias(span.first) : undefined;
+  const { first, size, key, rule } = other ? move(span, other) : { ...span, key: conventionalKey(span.key) };
+  const kept = { ...rule, include: rule.include.filter(name => !doubled(name)) };
+  const result = (rule: Collection) => rangeSource(source, { first, size, key, rule });
+  try { normalizePreset(result(kept)); return result(kept); }
+  catch { return result(blank(rule.linked)); }
 }
 export function startingPreset(id: string) {
   const catalog =
@@ -142,7 +161,7 @@ export function startingPreset(id: string) {
   }
   return catalog;
 }
-export function availableMethods(p: Preset, expansion: readonly (readonly WrittenPitch[])[] = []) {
+export function availableMethods(p: Preset, expansion: readonly (readonly SpelledPitch[])[] = []) {
   const methods = new Map<string, string>();
   if (movableReady(p, expansion)) methods.set('movable-do', 'Movable do');
   methods.set('names', 'Note names');

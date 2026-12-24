@@ -19,6 +19,7 @@
     "test:browser": "node scripts/browser-suite.mjs --build",
     "verify": "node scripts/verify.mjs",
     "release:check": "node scripts/release-check.mjs",
+    "test:class-releases": "npm run build:official && node classroom/mixed-version-rehearsal.mjs",
     "test:sharing:browser": "npm run build:official && node scripts/activity-sharing-browser-check.mjs",
     "test:counts:browser": "node scripts/counting-plan-browser-check.mjs",
     "dev:counts": "node scripts/build.mjs --dev --counts",

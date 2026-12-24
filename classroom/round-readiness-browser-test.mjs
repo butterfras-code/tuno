@@ -171,7 +171,8 @@ try {
   await button(teacher, 'Generate preview').click();
   await button(teacher, 'Eyes up').click();
   await a.locator('.eyes-up[open]').waitFor();
-  assert(await button(teacher, 'Close submissions').isDisabled());
+  // The student can hear about it before the teacher's own page does.
+  await teacher.locator('button[aria-label="Close submissions"]:disabled').waitFor();
   await advance('Start with class');
   const paused = await state(teacher);
   assert(paused.classMode.paused);

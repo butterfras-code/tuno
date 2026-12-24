@@ -40,7 +40,7 @@ Compare the resting foot line at inspection size and at the measured square artw
 
 Pause during the lift and switch between **A · Previous** and **B · Refined**. Both use the current lift. **Joint overlay** plots the render coordinates, the recent paw path and the fixed resting contact. The shoulder and elbow are inferred points behind the coat. The [Workshop build](../../studio/characters/build.mjs) substitutes a review adapter only here. Run `node studio/characters/check.mjs` after building the panel to check both browsers at 5 ms intervals.
 
-**Attention** and **Signature Play** are independent Percy scenes. The delivery lasts 4.6 seconds. The approved wrestling loop lasts five seconds at 36 frames per second on its wide stage. Select either scene explicitly. No practice event starts them and there is no seated-to-inverted transition.
+**Attention** and **Signature Play** are independent Percy scenes. The delivery lasts 4.6 seconds. The approved wrestling loop lasts five seconds at 36 frames per second on its wide stage. Select either scene explicitly. No practice event starts them and there is no seated-to-inverted transition. The wrestling loop is also Percy’s [Super celebration](../architecture/board.md#celebration-integration) in Show & Tail, where the teacher starts it. The Workshop and the board share one [source](../../src/official/shared/ui/percy-wrestle.js).
 
 ## Review
 

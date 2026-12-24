@@ -18,7 +18,7 @@ import { activePool, expansionPlan, recommendation } from '../engine/adaptive.ts
 import { notePreview } from './note-preview.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
-import { fingerprint } from '../domain/presets.ts';
+import { fingerprint, fitsStorage } from '../domain/presets.ts';
 import { savedContext } from '../persistence/operations.ts';
 import type { Context } from '../persistence/store.ts';
 import { actionButton, el } from '../../../shared/ui/components.ts';
@@ -29,6 +29,7 @@ import { soloSetup, localData } from './setup.ts';
 import { clefForPitch } from '../domain/presets.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import type { Letter } from '../domain/notation.ts';
+import { typedAccidental } from '../domain/keyboard-guidance.ts';
 import { Practice, PressGate } from '../engine/practice.ts';
 import type { ContinueAfter, PromptToken } from '../engine/practice.ts';
 import { NotesProgress } from '../engine/progress.ts';
@@ -151,7 +152,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       };
     },
     fingering: !namesOnly, allowMic: !namesOnly, shared, onMethodChange: () => { resetGestures(); queueMicrotask(() => { if (session && !play.hidden) render(); showFingeringTip(); }); },
-    currentPitch: () => session?.inputPitch, timedPrompts: () => Boolean(session?.auto),
+    currentPitch: () => session?.inputPitch,
+    question: () => session ? [session.pitch, ...(session.earlyNext ? [session.inputPitch] : [])] : [],
+    timedPrompts: () => Boolean(session?.auto),
     guidance: () => { try { return storage ? storage.getItem(guidanceKey) !== 'false' : keyboardGuidance; } catch { return keyboardGuidance; } }, showKeySignature: () => store.data.configuration.showKeySignature,
     disableGuidance: () => setGuidance(false),
   });
@@ -192,8 +195,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   let renderedPrompt = '';
   let inputSince = 0;
   let disposed = false, resumeAfterClass = false, classHold = false;
+  // Read Shift from each event. A release outside the page then cannot leave it on.
+  let shift = false;
   const showModifier = () => answers.modifier(session && !play.hidden && session.state !== 'paused' && session.state !== 'finished' && arrows.size === 1
-    ? arrows.has('ArrowUp') ? 1 : arrows.has('ArrowDown') ? -1 : 0 : undefined);
+    ? typedAccidental(arrows, shift, answers.doubles()) : undefined);
   const result = el('section','practice-results session-results'); result.hidden = true;
   const resultHeading = el('h2', '', 'Practice results'); resultHeading.tabIndex = -1;
   const resultSummary = el('div','practice-result-metrics'); resultSummary.id = 'result-summary';
@@ -444,6 +449,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       heading.textContent = `${rules ? `${store.profile()?.name ?? 'Player 1'} · ` : ''}${session.preset.name}`; dog.pose('rest'); dog.look(false);
       node.dataset.screen = 'playing';
       if (shared) reportStudentStatus('working', classRound);
+      doubleHelp.hidden = !preset.pool.some(p => Math.abs(p.accidental) === 2);
       setup.hidden = true; result.hidden = true; play.hidden = false; render(); if (rules) scene.focus(); else heading.focus();
       showFingeringTip();
     };
@@ -485,6 +491,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const controls = el('div', 'control-row'); controls.append(pause, soundButton, continueButton, button('Finish', finish));
   const keyboardHelp = el('details', 'practice-help');
   keyboardHelp.append(el('summary','','How to answer'),el('p', 'muted keyboard-help', 'Strings: F/D/S/A = fingers 1–4 (index to little finger). Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.'));
+  const doubleHelp = el('p','muted keyboard-help','Double sharps and flats: hold Shift + ↑ + letter = 𝄪 · hold Shift + ↓ + letter = 𝄫. If your keyboard misses one of the three keys, answer with the note that sounds the same.');
+  keyboardHelp.append(doubleHelp);
   if (studentPractice) {
     node.classList.add('class-practice');
     const labels = button('Note labels', () => {
@@ -508,6 +516,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   presetsUI.companion.append(dog.node);
   const keydown = (event: KeyboardEvent) => {
     const fresh = gate.down(event.code || event.key, event.repeat);
+    shift = event.shiftKey;
     if (node.hidden || !session || session.state === 'finished' || play.hidden || event.timeStamp < inputSince || event.altKey || event.ctrlKey || event.metaKey || (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, [contenteditable="true"]'))) return;
     if (session.state === 'paused') {
       if (event.key === 'Escape') answers.heldKeydown(event);
@@ -515,20 +524,21 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     }
     if (answers.syllableKey(event,fresh) || answers.isMusicalKeyboard) return;
     if (answers.isFingering) { answers.heldKeydown(event); return; }
+    if (event.key === 'Shift') { showModifier(); return; }
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); if (fresh) arrows.add(event.key); showModifier(); return; }
     const letter = event.key.toUpperCase();
     if (/^[A-G]$/.test(letter)) {
       event.preventDefault();
       if (!fresh || arrows.size >= 2) return;
       if (session.inputOpen && (!(session instanceof Challenge) || session.phase === 'playing')) {
-        answers.keyboard(letter as Letter, arrows.has('ArrowUp') ? 1 : arrows.has('ArrowDown') ? -1 : 0, arrows.size > 0, session);
+        answers.keyboard(letter as Letter, typedAccidental(arrows, shift, answers.doubles()), arrows.size > 0, session);
       }
     } else answers.focusedKey(event, fresh);
   };
-  const keyup = (event: KeyboardEvent) => { answers.heldKeyup(event); gate.up(event.code || event.key); arrows.delete(event.key); showModifier(); };
+  const keyup = (event: KeyboardEvent) => { shift = event.shiftKey; answers.heldKeyup(event); gate.up(event.code || event.key); arrows.delete(event.key); showModifier(); };
   // Key releases outside the page may never reach document; repeats remain gated.
-  const resetGestures = () => { gate.reset(); arrows.clear(); answers.resetGestures(); answers.modifier(); };
-  const resetInput = () => { gate.reset(); arrows.clear(); answers.reset(); answers.modifier(); };
+  const resetGestures = () => { gate.reset(); arrows.clear(); shift = false; answers.resetGestures(); answers.modifier(); };
+  const resetInput = () => { gate.reset(); arrows.clear(); shift = false; answers.reset(); answers.modifier(); };
   const visibility = () => { if (document.hidden) { resetInput(); store.flush(); syncAuto(); autoClock.stop(); session?.pause(); if (session?.state === 'finished') finish(); else render(); } };
   window.addEventListener('blur', resetGestures);
   document.addEventListener('keydown', keydown); document.addEventListener('keyup', keyup); document.addEventListener('visibilitychange', visibility);
@@ -574,6 +584,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   }
   function currentRange() {
     const preset = setup.hidden && session ? session.preset : selected();
+    if (preset && !fitsStorage(preset)) throw new Error('These notes can’t be shared yet. Choose a range without double sharps or flats.');
     if (preset) return captureRange(preset, session && setup.hidden ? session.adaptive : useAdaptation,
       store.data.configuration.showKeySignature ?? false);
   }

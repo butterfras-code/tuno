@@ -1,0 +1,222 @@
+{"commit":"82e9a5ab3a625404ace68cc2cfcba1c9fe3af023","activities":{
+"practice":{"examples":[
+{"mode":"practice","ranges":[{"expansionPools":[["D4"],["G5"],["C4"],["A5"],["B3"],["B5"],["A3"],["C6"],["G3"],["D6"],["F3"],["E6"],["E3"],["F6"],["D3"],["G6"]],"source":{"id":"treble-lines-and-spaces","name":"Treble — Lines + Spaces","clef":"treble","range":["E4","F5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"keyless":true,"accidentals":"key-only"},"pool":["E4","F4","G4","A4","B4","C5","D5","E5","F5"],"adaptive":true,"showKeySignature":true}],"pace":"instant","intro":false,"rules":{"goal":"timed","seconds":60,"scoring":"adjusted"},"format":"turns"},
+{"mode":"practice","ranges":[{"expansionPools":[["B3"],["A4"],["A3"],["B4"],["G3"],["C5"],["F♯3"],["D5"],["E5"],["F5"],["G5"],["A5"],["B5"],["C6"]],"source":{"id":"trumpet-bb-starter","name":"B♭ Trumpet — Big 5","clef":"treble","range":["C4","G4"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"exactRange":true,"accidentals":"key-only","instrument":"trumpet-bb","expansion":["F#3","C6"]},"pool":["C4","D4","E4","F4","G4"],"adaptive":false,"showKeySignature":true}],"pace":"instant","intro":false,"rules":{"goal":"timed","seconds":60,"scoring":"adjusted"},"format":"turns"},
+{"mode":"practice","ranges":[{"expansionPools":[],"source":{"id":"custom-shared","name":"C4–C5 Both in D major + ♭ ♮ ♯","clef":"treble","range":["C4","C5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"D","accidental":0,"octave":4},"fifths":2,"mode":"major"},"accidentals":"both","ledgerBelow":1,"ledgerAbove":1},"pool":["C♯4","C4","D4","D♯4","D♭4","E4","E♭4","F♯4","F4","G4","G♯4","G♭4","A4","A♯4","A♭4","B4","B♭4","C♯5","C5"],"adaptive":false,"showKeySignature":true}],"pace":"instant","intro":false,"rules":{"goal":"timed","seconds":60,"scoring":"adjusted"},"format":"turns"},
+{"mode":"practice","ranges":[{"expansionPools":[],"source":{"id":"custom-shared","name":"C4–C5 Both in D major + ♯","clef":"treble","range":["C4","C5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"D","accidental":0,"octave":4},"fifths":2,"mode":"major"},"accidentals":"key-only","editorVersion":2,"modifiers":["key","sharp"],"availableClefs":["treble"],"endpointClefs":["treble","treble"]},"pool":["C♯4","D4","D♯4","E4","F♯4","G4","G♯4","A4","A♯4","B4"],"adaptive":false,"showKeySignature":true}],"pace":"instant","intro":false,"rules":{"goal":"timed","seconds":60,"scoring":"adjusted"},"format":"turns"},
+{"mode":"practice","ranges":[{"expansionPools":[["D4"],["G5"],["C4"],["A5"],["B3"],["B5"],["A3"],["C6"],["G3"],["D6"],["F3"],["E6"],["E3"],["F6"],["D3"],["G6"]],"source":{"id":"treble-lines-and-spaces","name":"Treble — Lines + Spaces","clef":"treble","range":["E4","F5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"keyless":true,"accidentals":"key-only"},"pool":["E4","F4","G4","A4","B4","C5","D5","E5","F5"],"adaptive":false,"showKeySignature":false}],"pace":"instant","intro":false,"rules":{"goal":"timed","seconds":60,"scoring":"adjusted"},"format":"turns","solfege":"fixed"},
+{"mode":"practice","ranges":[{"expansionPools":[["D4"],["G5"],["C4"],["A5"],["B3"],["B5"],["A3"],["C6"],["G3"],["D6"],["F3"],["E6"],["E3"],["F6"],["D3"],["G6"]],"source":{"id":"treble-lines-and-spaces","name":"Treble — Lines + Spaces","clef":"treble","range":["E4","F5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"keyless":true,"accidentals":"key-only"},"pool":["E4","F4","G4","A4","B4","C5","D5","E5","F5"],"adaptive":false,"showKeySignature":false}],"pace":"auto","intro":false,"rules":{"goal":"timed","seconds":60,"scoring":"adjusted"},"format":"turns","auto":{"value":{"type":"whole","dots":0},"bpm":60,"lookahead":true,"sound":true}}
+],"accepts":{
+".":["auto","format","intro","mode","pace","ranges","rules","solfege"],
+".format=":["head-to-head","pairs","turns"],
+".mode=":["challenge","multiplayer","practice"],
+".pace=":["auto","correct","instant"],
+".ranges[]":["adaptive","expansionPools","pool","showKeySignature","source"],
+".ranges[].source":["accidentals","availableClefs","clef","content","editorVersion","endpointClefs","exactRange","expansion","id","instrument","key","keyless","ledgerAbove","ledgerBelow","modifiers","name","range"],
+".ranges[].source.accidentals=":["both","flats","key-only","sharps"],
+".ranges[].source.availableClefs[]=":["alto","bass","tenor","treble"],
+".ranges[].source.clef=":["alto","bass","tenor","treble","treble-8"],
+".ranges[].source.content=":["lines","lines-and-spaces","spaces"],
+".ranges[].source.endpointClefs[]=":["alto","bass","tenor","treble"],
+".ranges[].source.key":["fifths","mode","tonic"],
+".ranges[].source.key.tonic":["accidental","letter","octave"],
+".ranges[].source.modifiers[]=":["flat","key","natural","sharp"],
+".rules":["correctOnly","goal","scoring","seconds"],
+".solfege=":["fixed","movable"]
+}},
+"challenge":{"examples":[
+{"mode":"challenge","ranges":[{"expansionPools":[["D4"],["G5"],["C4"],["A5"],["B3"],["B5"],["A3"],["C6"],["G3"],["D6"],["F3"],["E6"],["E3"],["F6"],["D3"],["G6"]],"source":{"id":"treble-lines-and-spaces","name":"Treble — Lines + Spaces","clef":"treble","range":["E4","F5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"keyless":true,"accidentals":"key-only"},"pool":["E4","F4","G4","A4","B4","C5","D5","E5","F5"],"adaptive":false,"showKeySignature":true}],"pace":"instant","intro":false,"rules":{"goal":"timed","seconds":60,"scoring":"adjusted"},"format":"turns"},
+{"mode":"challenge","ranges":[{"expansionPools":[["B3"],["A4"],["A3"],["B4"],["G3"],["C5"],["F♯3"],["D5"],["E5"],["F5"],["G5"],["A5"],["B5"],["C6"]],"source":{"id":"trumpet-bb-starter","name":"B♭ Trumpet — Big 5","clef":"treble","range":["C4","G4"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"exactRange":true,"accidentals":"key-only","instrument":"trumpet-bb","expansion":["F#3","C6"]},"pool":["C4","D4","E4","F4","G4"],"adaptive":false,"showKeySignature":true}],"pace":"instant","intro":false,"rules":{"goal":"target","target":10,"timeout":60,"accuracyFloor":80,"correctOnly":true},"format":"turns"}
+],"accepts":{
+".":["auto","format","intro","mode","pace","ranges","rules","solfege"],
+".format=":["head-to-head","pairs","turns"],
+".mode=":["challenge","multiplayer","practice"],
+".pace=":["auto","correct","instant"],
+".ranges[]":["adaptive","expansionPools","pool","showKeySignature","source"],
+".ranges[].source":["accidentals","availableClefs","clef","content","editorVersion","endpointClefs","exactRange","expansion","id","instrument","key","keyless","ledgerAbove","ledgerBelow","modifiers","name","range"],
+".ranges[].source.accidentals=":["both","flats","key-only","sharps"],
+".ranges[].source.clef=":["alto","bass","tenor","treble","treble-8"],
+".ranges[].source.content=":["lines","lines-and-spaces","spaces"],
+".ranges[].source.key":["fifths","mode","tonic"],
+".ranges[].source.key.tonic":["accidental","letter","octave"],
+".rules":["accuracyFloor","correctOnly","goal","scoring","seconds","target","timeout"]
+}},
+"memory":{"examples":[
+{"range":{"source":{"id":"treble-lines-and-spaces","name":"Treble — Lines + Spaces","clef":"treble","range":["E4","F5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"keyless":true,"accidentals":"key-only"},"notes":["E4","F4","G4","A4","B4","C5","D5","E5","F5"],"input":"names"},"showKeySignature":true,"micOffset":"0"},
+{"range":{"source":{"id":"trumpet-bb-starter","name":"B♭ Trumpet — Big 5","clef":"treble","range":["C4","G4"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"exactRange":true,"accidentals":"key-only","instrument":"trumpet-bb","expansion":["F#3","C6"]},"notes":["C4","D4","E4","F4","G4"],"input":"names"},"showKeySignature":true,"micOffset":"0"},
+{"range":{"source":{"id":"custom-shared","name":"C4–C5 Both in D major + ♭ ♮ ♯","clef":"treble","range":["C4","C5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"D","accidental":0,"octave":4},"fifths":2,"mode":"major"},"accidentals":"both","ledgerBelow":1,"ledgerAbove":1},"notes":["C♯4","C4","D4","D♯4","D♭4","E4","E♭4","F♯4","F4","G4","G♯4","G♭4","A4","A♯4","A♭4","B4","B♭4","C♯5","C5"],"input":"names"},"showKeySignature":true,"micOffset":"0"},
+{"range":{"source":{"id":"custom-shared","name":"C4–C5 Both in D major + ♯","clef":"treble","range":["C4","C5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"D","accidental":0,"octave":4},"fifths":2,"mode":"major"},"accidentals":"key-only","editorVersion":2,"modifiers":["key","sharp"],"availableClefs":["treble"],"endpointClefs":["treble","treble"]},"notes":["C♯4","D4","D♯4","E4","F♯4","G4","G♯4","A4","A♯4","B4"],"input":"names"},"showKeySignature":true,"micOffset":"0"}
+],"accepts":{
+".":["micOffset","range","showKeySignature"],
+".micOffset=":["0","12","14","2","21","7","9"],
+".range":["input","notes","source"],
+".range.input=":["cello","double-bass","euphonium-3","euphonium-4","fixed-do","horn-f","mic","movable-do","names","piano","trumpet-bb","tuba-3","tuba-4","viola","violin"],
+".range.source":["accidentals","availableClefs","clef","content","editorVersion","endpointClefs","exactRange","expansion","id","instrument","key","keyless","ledgerAbove","ledgerBelow","modifiers","name","range"],
+".range.source.accidentals=":["both","flats","key-only","sharps"],
+".range.source.availableClefs[]=":["alto","bass","tenor","treble"],
+".range.source.clef=":["alto","bass","tenor","treble","treble-8"],
+".range.source.content=":["lines","lines-and-spaces","spaces"],
+".range.source.endpointClefs[]=":["alto","bass","tenor","treble"],
+".range.source.key":["fifths","mode","tonic"],
+".range.source.key.tonic":["accidental","letter","octave"],
+".range.source.modifiers[]=":["flat","key","natural","sharp"]
+}},
+"hot-dog":{"examples":[
+{"players":2,"seats":[{"source":{"id":"treble-lines-and-spaces","name":"Treble — Lines + Spaces","clef":"treble","range":["E4","F5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"keyless":true,"accidentals":"key-only"},"notes":["E4","F4","G4","A4","B4","C5","D5","E5","F5"],"input":"names","instrument":""}],"showKeySignature":false,"speed":"Steady"},
+{"players":2,"seats":[{"source":{"id":"treble-lines-and-spaces","name":"Treble — Lines + Spaces","clef":"treble","range":["E4","F5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"keyless":true,"accidentals":"key-only"},"notes":["E4","F4","G4","A4","B4","C5","D5","E5","F5"],"input":"names","instrument":""}],"showKeySignature":false,"speed":"Custom","doghouse":true,"pace":{"start":60,"increase":5,"rounds":2,"maximum":120}}
+],"accepts":{
+".":["doghouse","pace","players","seats","showKeySignature","speed"],
+".pace":["increase","maximum","rounds","start"],
+".seats[]":["input","instrument","notes","source"],
+".seats[].input=":["cello","double-bass","euphonium-3","euphonium-4","fixed-do","horn-f","mic","movable-do","names","piano","trumpet-bb","tuba-3","tuba-4","viola","violin"],
+".seats[].instrument=":["","alto-sax","bassoon","cello","clarinet-bb","double-bass","euphonium","flute","horn-f","keyboards","oboe","trombone","trumpet-bb","tuba","viola","violin","vocal-alto","vocal-bass","vocal-soprano","vocal-tenor"],
+".seats[].source":["accidentals","availableClefs","clef","content","editorVersion","endpointClefs","exactRange","expansion","id","instrument","key","keyless","ledgerAbove","ledgerBelow","modifiers","name","range"],
+".seats[].source.accidentals=":["both","flats","key-only","sharps"],
+".seats[].source.clef=":["alto","bass","tenor","treble","treble-8"],
+".seats[].source.content=":["lines","lines-and-spaces","spaces"],
+".seats[].source.key":["fifths","mode","tonic"],
+".seats[].source.key.tonic":["accidental","letter","octave"],
+".speed=":["Classic","Custom","Gentle","Steady","Zoomies"]
+}},
+"mutt-merge":{"examples":[
+{"layout":3}
+],"accepts":{
+".":["layout"]
+}},
+"yard-sweeper":{"examples":[
+{"size":"Small","difficulty":"Easy","key":true}
+],"accepts":{
+".":["difficulty","key","size"],
+".difficulty=":["Easy","Hard","Normal"],
+".size=":["Large","Medium","Small"]
+}},
+"yard-guard":{"examples":[
+{"timerMode":"2m","input":"names","muted":false,"expansionModel":"yard-v1","range":{"expansionPools":[["D4"],["G5"],["C4"],["A5"],["B3"],["B5"],["A3"],["C6"],["G3"],["D6"],["F3"],["E6"],["E3"],["F6"],["D3"],["G6"]],"source":{"id":"treble-lines-and-spaces","name":"Treble — Lines + Spaces","clef":"treble","range":["E4","F5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"keyless":true,"accidentals":"key-only"},"pool":["E4","F4","G4","A4","B4","C5","D5","E5","F5"],"adaptive":true,"showKeySignature":true}},
+{"timerMode":"5m","input":"names","muted":false,"range":{"expansionPools":[["D4"],["G5"],["C4"],["A5"],["B3"],["B5"],["A3"],["C6"],["G3"],["D6"],["F3"],["E6"],["E3"],["F6"],["D3"],["G6"]],"source":{"id":"treble-lines-and-spaces","name":"Treble — Lines + Spaces","clef":"treble","range":["E4","F5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"keyless":true,"accidentals":"key-only"},"pool":["E4","F4","G4","A4","B4","C5","D5","E5","F5"],"adaptive":false,"showKeySignature":true}},
+{"timerMode":"2m","input":"names","muted":false,"expansionModel":"yard-v1","range":{"expansionPools":[["B3"],["A4"],["A3"],["B4"],["G3"],["C5"],["F♯3"],["D5"],["E5"],["F5"],["G5"],["A5"],["B5"],["C6"]],"source":{"id":"trumpet-bb-starter","name":"B♭ Trumpet — Big 5","clef":"treble","range":["C4","G4"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"exactRange":true,"accidentals":"key-only","instrument":"trumpet-bb","expansion":["F#3","C6"]},"pool":["C4","D4","E4","F4","G4"],"adaptive":true,"showKeySignature":true}},
+{"timerMode":"5m","input":"names","muted":false,"range":{"expansionPools":[["B3"],["A4"],["A3"],["B4"],["G3"],["C5"],["F♯3"],["D5"],["E5"],["F5"],["G5"],["A5"],["B5"],["C6"]],"source":{"id":"trumpet-bb-starter","name":"B♭ Trumpet — Big 5","clef":"treble","range":["C4","G4"],"content":"lines-and-spaces","key":{"tonic":{"letter":"C","accidental":0,"octave":4},"fifths":0,"mode":"major"},"exactRange":true,"accidentals":"key-only","instrument":"trumpet-bb","expansion":["F#3","C6"]},"pool":["C4","D4","E4","F4","G4"],"adaptive":false,"showKeySignature":true}},
+{"timerMode":"2m","input":"names","muted":false,"expansionModel":"yard-v1","range":{"expansionPools":[["B♭3","B3"],["D♭5","D5","D♯5"],["A♭3","A3","A♯3"],["E♭5","E5"],["G♭3","G3","G♯3"],["F5","F♯5"],["F3","F♯3"],["G♭5","G5","G♯5"],["E♭3","E3"],["A♭5","A5","A♯5"],["D3","D♯3"],["B♭5","B5"],["C6","C♯6"],["D♭6","D6","D♯6"],["E♭6","E6"],["F6","F♯6"],["G♭6","G6"]],"source":{"id":"custom-shared","name":"C4–C5 Both in D major + ♭ ♮ ♯","clef":"treble","range":["C4","C5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"D","accidental":0,"octave":4},"fifths":2,"mode":"major"},"accidentals":"both","ledgerBelow":1,"ledgerAbove":1},"pool":["C♯4","C4","C♭4","D4","D♯4","D♭4","E4","E♯4","E♭4","F♯4","F4","F♭4","G4","G♯4","G♭4","A4","A♯4","A♭4","B4","B♯4","B♭4","C♯5","C5","C♭5"],"adaptive":true,"showKeySignature":true}},
+{"timerMode":"5m","input":"names","muted":false,"range":{"expansionPools":[],"source":{"id":"custom-shared","name":"C4–C5 Both in D major + ♭ ♮ ♯","clef":"treble","range":["C4","C5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"D","accidental":0,"octave":4},"fifths":2,"mode":"major"},"accidentals":"both","ledgerBelow":1,"ledgerAbove":1},"pool":["C♯4","C4","D4","D♯4","D♭4","E4","E♭4","F♯4","F4","G4","G♯4","G♭4","A4","A♯4","A♭4","B4","B♭4","C♯5","C5"],"adaptive":false,"showKeySignature":true}},
+{"timerMode":"2m","input":"names","muted":false,"expansionModel":"yard-v1","range":{"expansionPools":[["B3"],["C♯5"],["A3","A♯3"],["D5","D♯5"],["G3","G♯3"],["E5"],["F♯3"],["F♯5"],["E3"],["G5","G♯5"],["D3","D♯3"],["A5","A♯5"],["B5"],["C♯6"],["D6","D♯6"],["E6"],["F♯6"],["G6"]],"source":{"id":"custom-shared","name":"C4–C5 Both in D major + ♯","clef":"treble","range":["C4","C5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"D","accidental":0,"octave":4},"fifths":2,"mode":"major"},"accidentals":"key-only","editorVersion":2,"modifiers":["key","sharp"],"availableClefs":["treble"],"endpointClefs":["treble","treble"]},"pool":["C♯4","D4","D♯4","E4","E♯4","F♯4","G4","G♯4","A4","A♯4","B4","B♯4"],"adaptive":true,"showKeySignature":true}},
+{"timerMode":"5m","input":"names","muted":false,"range":{"expansionPools":[],"source":{"id":"custom-shared","name":"C4–C5 Both in D major + ♯","clef":"treble","range":["C4","C5"],"content":"lines-and-spaces","key":{"tonic":{"letter":"D","accidental":0,"octave":4},"fifths":2,"mode":"major"},"accidentals":"key-only","editorVersion":2,"modifiers":["key","sharp"],"availableClefs":["treble"],"endpointClefs":["treble","treble"]},"pool":["C♯4","D4","D♯4","E4","F♯4","G4","G♯4","A4","A♯4","B4"],"adaptive":false,"showKeySignature":true}}
+],"accepts":{
+".":["expansionModel","input","muted","range","timerMode"],
+".expansionModel=":["yard-v1"],
+".input=":["cello","double-bass","euphonium-3","euphonium-4","fixed-do","horn-f","movable-do","names","piano","trumpet-bb","tuba-3","tuba-4","viola","violin"],
+".range":["adaptive","expansionPools","pool","showKeySignature","source"],
+".range.source":["accidentals","availableClefs","clef","content","editorVersion","endpointClefs","exactRange","expansion","id","instrument","key","keyless","ledgerAbove","ledgerBelow","modifiers","name","range"],
+".range.source.accidentals=":["both","flats","key-only","sharps"],
+".range.source.availableClefs[]=":["alto","bass","tenor","treble"],
+".range.source.clef=":["alto","bass","tenor","treble","treble-8"],
+".range.source.content=":["lines","lines-and-spaces","spaces"],
+".range.source.endpointClefs[]=":["alto","bass","tenor","treble"],
+".range.source.key":["fifths","mode","tonic"],
+".range.source.key.tonic":["accidental","letter","octave"],
+".range.source.modifiers[]=":["flat","key","natural","sharp"],
+".timerMode=":["2m","5m","endless"]
+}},
+"rhythm-craft":{"examples":[
+{"config":{"presetId":"uno-1","meter":"auto","elements":{"notes":true,"rests":true,"dots":false,"ties":false,"dynamics":false,"articulations":false}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m1n2","kind":"rest","type":"quarter","dots":0,"tieNext":false},{"id":"m1n3","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m1n4","kind":"note","type":"quarter","dots":0,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"note","type":"half","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"half","dots":0,"tieNext":false}]}]},"expressions":{}}},
+{"config":{"presetId":"uno-1","meter":"auto","elements":{"notes":true,"rests":true,"dots":true,"ties":true,"dynamics":true,"articulations":true}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"half","dots":1,"tieNext":false},{"id":"m1n2","kind":"rest","type":"quarter","dots":0,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"note","type":"half","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m2n3","kind":"note","type":"quarter","dots":0,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"p"},"m2n1":{"dynamic":"mf","articulation":"accent"},"m2n2":{"articulation":"accent"}}}},
+{"config":{"presetId":"uno-1","meter":"auto","elements":{"notes":true,"rests":true,"dots":true,"ties":true,"dynamics":true,"articulations":true},"generation":{"meters":["4/4"],"measures":2,"ingredients":["quarter","quarter-rest","half"],"allowUnintuitiveNotation":false,"ties":false,"syncopation":false,"sixteenthPatterns":[],"teachingPreset":{"id":"uno-1","version":2,"customized":false}}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m1n2","kind":"rest","type":"quarter","dots":0,"tieNext":false},{"id":"m1n3","kind":"note","type":"half","dots":0,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"half","dots":1,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"mp","articulation":"staccato"},"m2n1":{"dynamic":"p"}}}},
+{"config":{"presetId":"uno-2","meter":"auto","elements":{"notes":true,"rests":true,"dots":false,"ties":false,"dynamics":true,"articulations":false}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"half","dots":0,"tieNext":false},{"id":"m1n2","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m1n3","kind":"rest","type":"quarter","dots":0,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m2n3","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m2n4","kind":"note","type":"half","dots":0,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"p"},"m2n1":{"dynamic":"mf"}}}},
+{"config":{"presetId":"uno-2","meter":"auto","elements":{"notes":true,"rests":true,"dots":true,"ties":true,"dynamics":true,"articulations":true}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"quarter","dots":1,"tieNext":true},{"id":"m1n2","kind":"note","type":"eighth","dots":0,"tieNext":true},{"id":"m1n3","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m1n4","kind":"rest","type":"quarter","dots":0,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m2n3","kind":"note","type":"half","dots":0,"tieNext":false},{"id":"m2n4","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m2n5","kind":"note","type":"eighth","dots":0,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"p"},"m2n1":{"dynamic":"mf"},"m2n4":{"articulation":"accent"}}}},
+{"config":{"presetId":"uno-2","meter":"auto","elements":{"notes":true,"rests":true,"dots":true,"ties":true,"dynamics":true,"articulations":true},"generation":{"meters":["4/4"],"measures":2,"ingredients":["whole","half","quarter","eighth","quarter-rest","half-rest"],"allowUnintuitiveNotation":false,"ties":false,"syncopation":false,"sixteenthPatterns":[],"teachingPreset":{"id":"uno-2","version":2,"customized":false}}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"half","dots":1,"tieNext":false},{"id":"m1n2","kind":"note","type":"quarter","dots":0,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"rest","type":"quarter","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"quarter","dots":1,"tieNext":false},{"id":"m2n3","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m2n4","kind":"note","type":"eighth","dots":0,"tieNext":true},{"id":"m2n5","kind":"note","type":"eighth","dots":0,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"f"},"m2n2":{"dynamic":"mf"},"m1n2":{"articulation":"accent"},"m2n4":{"articulation":"accent"}}}},
+{"config":{"presetId":"uno-3","meter":"auto","elements":{"notes":true,"rests":true,"dots":true,"ties":true,"dynamics":true,"articulations":true}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n2","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n3","kind":"note","type":"half","dots":1,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"rest","type":"quarter","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"half","dots":1,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"p","articulation":"staccato"},"m2n2":{"dynamic":"mp"}}}},
+{"config":{"presetId":"uno-4","meter":"auto","elements":{"notes":true,"rests":true,"dots":true,"ties":true,"dynamics":true,"articulations":true}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[6,8],"notes":[{"id":"m1n1","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n2","kind":"rest","type":"eighth","dots":0,"tieNext":false},{"id":"m1n3","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n4","kind":"note","type":"quarter","dots":1,"tieNext":false}]},{"meter":[6,8],"notes":[{"id":"m2n1","kind":"note","type":"quarter","dots":1,"tieNext":true},{"id":"m2n2","kind":"note","type":"quarter","dots":1,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"f","articulation":"staccato"},"m2n1":{"dynamic":"p","articulation":"accent"},"m1n4":{"articulation":"accent"}}}},
+{"config":{"presetId":"uno-5","meter":"auto","elements":{"notes":true,"rests":true,"dots":true,"ties":true,"dynamics":true,"articulations":true}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[6,8],"notes":[{"id":"m1n1","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m1n2","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n3","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n4","kind":"note","type":"quarter","dots":0,"tieNext":false}]},{"meter":[6,8],"notes":[{"id":"m2n1","kind":"rest","type":"eighth","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"quarter","dots":1,"tieNext":true},{"id":"m2n3","kind":"note","type":"eighth","dots":0,"tieNext":true},{"id":"m2n4","kind":"note","type":"eighth","dots":0,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"f"},"m2n2":{"dynamic":"mf","articulation":"accent"},"m1n3":{"articulation":"staccato"},"m1n4":{"articulation":"staccato"}}}},
+{"config":{"presetId":"uil-1","meter":"auto","elements":{"notes":true,"rests":true,"dots":true,"ties":false,"dynamics":true,"articulations":false}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"half","dots":0,"tieNext":false},{"id":"m1n2","kind":"rest","type":"quarter","dots":0,"tieNext":false},{"id":"m1n3","kind":"note","type":"quarter","dots":0,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"note","type":"half","dots":1,"tieNext":false},{"id":"m2n2","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m2n3","kind":"note","type":"eighth","dots":0,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"mf"},"m2n1":{"dynamic":"mp"}}}},
+{"config":{"presetId":"uil-2","meter":"auto","elements":{"notes":true,"rests":true,"dots":true,"ties":false,"dynamics":true,"articulations":true}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n2","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n3","kind":"note","type":"half","dots":1,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"note","type":"half","dots":1,"tieNext":false},{"id":"m2n2","kind":"rest","type":"quarter","dots":0,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"mf"},"m2n1":{"dynamic":"f","articulation":"accent"}}}},
+{"config":{"presetId":"uil-3","meter":"auto","elements":{"notes":true,"rests":true,"dots":true,"ties":false,"dynamics":true,"articulations":true}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"quarter","dots":1,"tieNext":false},{"id":"m1n2","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n3","kind":"rest","type":"quarter","dots":0,"tieNext":false},{"id":"m1n4","kind":"note","type":"quarter","dots":0,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"quarter","dots":1,"tieNext":false},{"id":"m2n3","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m2n4","kind":"note","type":"quarter","dots":0,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"mp","articulation":"accent"},"m2n1":{"dynamic":"mf"},"m2n3":{"articulation":"staccato"},"m2n2":{"articulation":"accent"}}}},
+{"config":{"presetId":"uil-4","meter":"auto","elements":{"notes":true,"rests":true,"dots":true,"ties":false,"dynamics":true,"articulations":true}},"bpm":80,"sound":"sine","puzzle":{"score":{"measures":[{"meter":[3,4],"notes":[{"id":"m1n1","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m1n2","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n3","kind":"note","type":"16th","dots":0,"tieNext":false},{"id":"m1n4","kind":"note","type":"16th","dots":0,"tieNext":false},{"id":"m1n5","kind":"rest","type":"eighth","dots":0,"tieNext":false},{"id":"m1n6","kind":"note","type":"eighth","dots":0,"tieNext":false}]},{"meter":[3,4],"notes":[{"id":"m2n1","kind":"note","type":"16th","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"16th","dots":0,"tieNext":false},{"id":"m2n3","kind":"note","type":"16th","dots":0,"tieNext":false},{"id":"m2n4","kind":"note","type":"16th","dots":0,"tieNext":false},{"id":"m2n5","kind":"note","type":"eighth","dots":1,"tieNext":false},{"id":"m2n6","kind":"note","type":"16th","dots":0,"tieNext":false},{"id":"m2n7","kind":"note","type":"16th","dots":0,"tieNext":false},{"id":"m2n8","kind":"note","type":"16th","dots":0,"tieNext":false},{"id":"m2n9","kind":"note","type":"16th","dots":0,"tieNext":false},{"id":"m2n10","kind":"note","type":"16th","dots":0,"tieNext":false}]}]},"expressions":{"m1n1":{"dynamic":"mf"},"m2n1":{"dynamic":"f"},"m2n6":{"articulation":"staccato"}}}}
+],"accepts":{
+".":["bpm","config","puzzle","sound"],
+".config":["elements","generation","meter","presetId","scope"],
+".config.elements":["articulations","dots","dynamics","notes","rests","ties"],
+".config.generation":["allowUnintuitiveNotation","figureProfile","ingredients","measures","meters","restrictions","sixteenthPatterns","syncopation","teachingPreset","ties"],
+".config.generation.ingredients[]=":["dotted-eighth","dotted-half","dotted-quarter","eighth","eighth-rest","half","half-rest","quarter","quarter-rest","sixteenth","sixteenth-rest","whole","whole-rest"],
+".config.generation.meters[]=":["2/4","3/4","4/4","6/8"],
+".config.generation.teachingPreset":["customized","id","scope","version"],
+".config.meter=":["2/4","3/4","4/4","6/8","auto"],
+".config.presetId=":["uil-1","uil-2","uil-3","uil-4","uno-1","uno-2","uno-3","uno-4","uno-5"],
+".puzzle":["expressions","score"],
+".puzzle.score":["measures"],
+".puzzle.score.measures[]":["meter","notes"],
+".puzzle.score.measures[].notes[]":["dots","id","kind","tieNext","timeModification","type"],
+".puzzle.score.measures[].notes[].kind=":["note","rest"],
+".sound=":["clear","rich","sine","sweet","triangle"]
+}},
+"rhythm-practice":{"examples":[
+{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"quarter","dots":1,"tieNext":false},{"id":"m1n2","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n3","kind":"rest","type":"eighth","dots":0,"tieNext":false},{"id":"m1n4","kind":"rest","type":"eighth","dots":0,"tieNext":false},{"id":"m1n5","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n6","kind":"note","type":"eighth","dots":0,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"note","type":"half","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"quarter","dots":1,"tieNext":false},{"id":"m2n3","kind":"note","type":"eighth","dots":0,"tieNext":false}]}]},"preferences":{"mode":"write","generation":{"meters":["4/4"],"measures":2,"ingredients":["quarter","eighth","half","dotted-quarter","quarter-rest","eighth-rest","half-rest"],"allowUnintuitiveNotation":false,"ties":false,"syncopation":false},"counting":{"version":1,"longNotes":true,"dotted":false,"includeRests":true,"showDurationLine":true,"linePlacement":"beside","internalAppearance":"raised","restAppearance":"parentheses","vocabulary":"numbers","offbeat":"+"},"bpm":80,"metronome":true,"showCounts":false,"wrapped":false,"playStyle":"tap"}},
+{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n2","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n3","kind":"rest","type":"quarter","dots":0,"tieNext":false},{"id":"m1n4","kind":"note","type":"half","dots":0,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"note","type":"half","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"half","dots":0,"tieNext":false}]}]},"preferences":{"mode":"write","generation":{"meters":["4/4"],"measures":2,"ingredients":["quarter","eighth","half","dotted-quarter","quarter-rest","eighth-rest","half-rest"],"allowUnintuitiveNotation":false,"ties":false,"syncopation":false},"counting":{"version":1,"longNotes":true,"dotted":false,"includeRests":true,"showDurationLine":true,"linePlacement":"beside","internalAppearance":"raised","restAppearance":"parentheses","vocabulary":"numbers","offbeat":"+"},"bpm":80,"metronome":true,"showCounts":false,"wrapped":false,"playStyle":"tap"}}
+],"accepts":{
+".":["preferences","score"],
+".preferences":["bpm","counting","generation","metronome","mode","playStyle","showCounts","wrapped"],
+".preferences.counting.internalAppearance=":["lowered","raised","unchanged"],
+".preferences.counting.linePlacement=":["above","below","beside"],
+".preferences.counting.offbeat=":["&","+"],
+".preferences.counting.restAppearance=":["parentheses","slashes"],
+".preferences.counting.vocabulary=":["numbers","syllables"],
+".preferences.generation":["allowUnintuitiveNotation","figureProfile","ingredients","measures","meters","restrictions","sixteenthPatterns","syncopation","teachingPreset","ties"],
+".preferences.generation.meters[]=":["2/4","3/4","4/4","6/8"],
+".preferences.mode=":["tap","write"],
+".preferences.playStyle=":["hold","tap"],
+".score":["measures"],
+".score.measures[]":["meter","notes"],
+".score.measures[].notes[]":["dots","id","kind","tieNext","timeModification","type"],
+".score.measures[].notes[].kind=":["note","rest"]
+}},
+"rhythm":{"examples":[
+{"score":{"measures":[{"meter":[4,4],"notes":[{"id":"m1n1","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m1n2","kind":"note","type":"eighth","dots":0,"tieNext":false},{"id":"m1n3","kind":"rest","type":"eighth","dots":0,"tieNext":false},{"id":"m1n4","kind":"note","type":"half","dots":0,"tieNext":false}]},{"meter":[4,4],"notes":[{"id":"m2n1","kind":"note","type":"quarter","dots":0,"tieNext":false},{"id":"m2n2","kind":"note","type":"half","dots":0,"tieNext":false},{"id":"m2n3","kind":"rest","type":"eighth","dots":0,"tieNext":false},{"id":"m2n4","kind":"note","type":"eighth","dots":0,"tieNext":false}]}]},"preferences":{"mode":"write","generation":{"meters":["4/4"],"measures":2,"ingredients":["quarter","eighth","half","dotted-quarter","quarter-rest","eighth-rest","half-rest"],"allowUnintuitiveNotation":false,"ties":false,"syncopation":false},"counting":{"version":1,"longNotes":true,"dotted":false,"includeRests":true,"showDurationLine":true,"linePlacement":"beside","internalAppearance":"raised","restAppearance":"parentheses","vocabulary":"numbers","offbeat":"+"},"bpm":80,"metronome":true,"showCounts":false,"wrapped":false,"playStyle":"tap"}}
+],"accepts":{
+".":["preferences","score"],
+".preferences":["bpm","counting","generation","metronome","mode","playStyle","showCounts","wrapped"],
+".preferences.counting.internalAppearance=":["lowered","raised","unchanged"],
+".preferences.counting.linePlacement=":["above","below","beside"],
+".preferences.counting.offbeat=":["&","+"],
+".preferences.counting.restAppearance=":["parentheses","slashes"],
+".preferences.counting.vocabulary=":["numbers","syllables"],
+".preferences.generation":["allowUnintuitiveNotation","figureProfile","ingredients","measures","meters","restrictions","sixteenthPatterns","syncopation","teachingPreset","ties"],
+".preferences.generation.meters[]=":["2/4","3/4","4/4","6/8"],
+".preferences.mode=":["tap","write"],
+".preferences.playStyle=":["hold","tap"],
+".score":["measures"],
+".score.measures[]":["meter","notes"],
+".score.measures[].notes[]":["dots","id","kind","tieNext","timeModification","type"],
+".score.measures[].notes[].kind=":["note","rest"]
+}},
+"tuner":{"examples":[
+{"a4":440,"transposition":0,"showUno":true,"manualHz":null,"focus":"tuner","tunerAccuracy":"beginner","toneNote":58,"octave":3,"sustain":true,"toneSound":"rich","tempo":96,"meter":"free","numbered":false,"subdivision":1,"accent":true,"clickSound":"beep","beatAccents":[true,false,false,false,false,false,false]}
+],"accepts":{
+".":["a4","accent","beatAccents","clickSound","focus","manualHz","meter","numbered","octave","showUno","subdivision","sustain","tempo","toneNote","toneSound","transposition","tunerAccuracy"],
+".clickSound=":["beep","click","drum","wood"],
+".focus=":["metronome","tone","tuner"],
+".meter=":["3/4","4/4","5/4","6/4","6/8","7/4","free"],
+".toneSound=":["clear","rich","sine","sweet","triangle"],
+".tunerAccuracy=":["advanced","beginner","intermediate"]
+}},
+"tone":{"examples":[
+{"a4":440,"transposition":0,"showUno":true,"manualHz":null,"focus":"tone","tunerAccuracy":"beginner","toneNote":58,"octave":3,"sustain":true,"toneSound":"rich","tempo":96,"meter":"free","numbered":false,"subdivision":1,"accent":true,"clickSound":"beep","beatAccents":[true,false,false,false,false,false,false]}
+],"accepts":{
+".":["a4","accent","beatAccents","clickSound","focus","manualHz","meter","numbered","octave","showUno","subdivision","sustain","tempo","toneNote","toneSound","transposition","tunerAccuracy"],
+".clickSound=":["beep","click","drum","wood"],
+".focus=":["metronome","tone","tuner"],
+".meter=":["3/4","4/4","5/4","6/4","6/8","7/4","free"],
+".toneSound=":["clear","rich","sine","sweet","triangle"],
+".tunerAccuracy=":["advanced","beginner","intermediate"]
+}},
+"metronome":{"examples":[
+{"a4":440,"transposition":0,"showUno":true,"manualHz":null,"focus":"metronome","tunerAccuracy":"beginner","toneNote":58,"octave":3,"sustain":true,"toneSound":"rich","tempo":96,"meter":"free","numbered":false,"subdivision":1,"accent":true,"clickSound":"beep","beatAccents":[true,false,false,false,false,false,false]}
+],"accepts":{
+".":["a4","accent","beatAccents","clickSound","focus","manualHz","meter","numbered","octave","showUno","subdivision","sustain","tempo","toneNote","toneSound","transposition","tunerAccuracy"],
+".clickSound=":["beep","click","drum","wood"],
+".focus=":["metronome","tone","tuner"],
+".meter=":["3/4","4/4","5/4","6/4","6/8","7/4","free"],
+".toneSound=":["clear","rich","sine","sweet","triangle"],
+".tunerAccuracy=":["advanced","beginner","intermediate"]
+}}
+},"messages":{
+"teacher":[".classMode",".classMode.activeMs",".classMode.arcade",".classMode.collective",".classMode.independentRhythm",".classMode.mode",".classMode.notes",".classMode.paused",".classMode.projectorDemo",".classMode.projectorDemo.activity",".classMode.projectorDemo.id",".classMode.projectorDemo.settings",".classMode.prompt",".classMode.prompt.answer",".classMode.prompt.clef",".classMode.prompt.id",".classMode.prompt.key",".classMode.prompt.key.fifths",".classMode.prompt.key.mode",".classMode.prompt.key.tonic",".classMode.prompt.key.tonic.accidental",".classMode.prompt.key.tonic.letter",".classMode.prompt.key.tonic.octave",".classMode.prompt.keyless",".classMode.prompt.pitch",".classMode.prompt.pitch.accidental",".classMode.prompt.pitch.letter",".classMode.prompt.pitch.octave",".classMode.prompt.signature",".classMode.rangePolicy",".classMode.remainingMs",".classMode.revealed",".classMode.rhythmCraft",".classMode.showJoin",".classMode.supportsRelay",".classMode.supportsStudentStatus",".classMode.tools",".classMode.warmup",".classMode.yard",".deadline",".displaying",".exercise",".now",".open",".preview",".projectedName",".projector",".role",".roster",".roster[].connected",".roster[].id",".roster[].name",".roster[].progress",".roster[].progress.activeMs",".roster[].progress.attempts",".roster[].progress.correct",".roster[].progress.end",".roster[].progress.qualified",".roster[].progress.range",".roster[].progress.score",".roster[].readiness",".roster[].response",".roster[].response.activeMs",".roster[].response.attempts",".roster[].response.correct",".roster[].response.end",".roster[].response.qualified",".roster[].response.range",".roster[].response.score",".roster[].submitted",".round",".timerSeconds"],
+"student":[".accepted",".classMode",".classMode.activeMs",".classMode.arcade",".classMode.collective",".classMode.independentRhythm",".classMode.mode",".classMode.notes",".classMode.paused",".classMode.prompt",".classMode.prompt.answer",".classMode.prompt.clef",".classMode.prompt.id",".classMode.prompt.key",".classMode.prompt.key.fifths",".classMode.prompt.key.mode",".classMode.prompt.key.tonic",".classMode.prompt.key.tonic.accidental",".classMode.prompt.key.tonic.letter",".classMode.prompt.key.tonic.octave",".classMode.prompt.keyless",".classMode.prompt.pitch",".classMode.prompt.pitch.accidental",".classMode.prompt.pitch.letter",".classMode.prompt.pitch.octave",".classMode.prompt.signature",".classMode.rangePolicy",".classMode.remainingMs",".classMode.revealed",".classMode.rhythmCraft",".classMode.showJoin",".classMode.supportsRelay",".classMode.supportsStudentStatus",".classMode.tools",".classMode.warmup",".classMode.yard",".deadline",".exercise",".name",".now",".open",".response",".response.activeMs",".response.attempts",".response.correct",".response.end",".response.qualified",".response.range",".response.score",".revision",".role",".round"],
+"projector":[".classMode",".classMode.activeMs",".classMode.arcade",".classMode.collective",".classMode.independentRhythm",".classMode.mode",".classMode.notes",".classMode.paused",".classMode.projectorDemo",".classMode.projectorDemo.activity",".classMode.projectorDemo.id",".classMode.projectorDemo.settings",".classMode.prompt",".classMode.prompt.answer",".classMode.prompt.clef",".classMode.prompt.id",".classMode.prompt.key",".classMode.prompt.key.fifths",".classMode.prompt.key.mode",".classMode.prompt.key.tonic",".classMode.prompt.key.tonic.accidental",".classMode.prompt.key.tonic.letter",".classMode.prompt.key.tonic.octave",".classMode.prompt.keyless",".classMode.prompt.pitch",".classMode.prompt.pitch.accidental",".classMode.prompt.pitch.letter",".classMode.prompt.pitch.octave",".classMode.prompt.signature",".classMode.rangePolicy",".classMode.remainingMs",".classMode.revealed",".classMode.rhythmCraft",".classMode.showJoin",".classMode.supportsRelay",".classMode.supportsStudentStatus",".classMode.tools",".classMode.warmup",".classMode.yard",".connected",".deadline",".exercise",".now",".open",".projected",".projected.kind",".role",".round"]
+}}

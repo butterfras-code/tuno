@@ -109,7 +109,7 @@ The integrated pass covers the launcher, tUno, tuNotes and Uno234. The Arcade ba
 
 Review the continuous landscapes and card spacing before considering any further card decoration. Keep any proposed Arcade hero poses separate for review before replacing the current art. Preserve the landing poses. Inventory each interaction before replacing an illustration. Keep shared game behavior and class flows intact. Check everyday use with a real instrument and touch input when available.
 
-Keep the design Workshop on `design/studio` separate from student builds. The feature branch contains the runtime art and code. Avoid importing Workshop routes, tooling or private review files. For a new thread, start with this document and the current branch diff against `origin/dev`. Review the running screens before proposing another art pass.
+Keep the design Workshop separate from student builds. The character review tools are in `studio/characters` on `dev` (see [companion motion](companion-motion.md)); other Workshop studies remain on `design/studio`. The runtime art and code are on `dev`. Avoid importing Workshop routes, other Workshop tooling or private review files into the student build. For a new thread, start with this document and the current branch diff against `origin/dev`. Review the running screens before proposing another art pass.
 
 ## Selectable practice buddies
 

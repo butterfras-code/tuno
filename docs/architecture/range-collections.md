@@ -44,7 +44,7 @@ A collection never grows. Adaptive practice and Yard Guard add no notes to it. I
 
 Ranges with E♯, B♯, C♭ or F♭, and C♭ major, were refused until those notes [could be answered](musical-model.md#e-b-c-and-f). They open now with the same notes that Chromatic Tug recorded. A page from before that change still keeps such a saved range and says it needs a newer version. Version 1 did not change.
 
-The last row spells B♯ as C and F𝄪 as G. Real G♯ major needs double accidentals.
+The last row spells B♯ as C and F𝄪 as G. Real G♯ major needs double accidentals. Chromatic Tug can now [play it](musical-model.md#theoretical-keys), and version 1 cannot hold it. Saving it needs version 2, read by released pages before any page writes it.
 
 ## Nothing sends one yet
 
@@ -52,7 +52,7 @@ The last row spells B♯ as C and F𝄪 as G. Real G♯ major needs double accid
 
 The class server is deployed separately from the site. Deploy it with this change, or its repeat check is missing and the relay refuses such a range.
 
-Before removing it, every page that can receive a range has to refuse what it cannot read. Student pages now validate an assigned range and ask for a refresh. **Pages from before this change do not.** In a live Challenge they ignore `collection` and practice different notes. Class Mode needs a way to know what each joined page can read first.
+Before removing it, every page that can receive a range has to refuse what it cannot read. Student pages now validate an assigned range and ask for a refresh. **Pages from before this change do not.** In a live Challenge they ignore `collection` and practice different notes. Class Mode now [knows what each joined page can read](class-formats.md) and holds back what it cannot. The safeguards stay until the maintainer approves sending.
 
 ## Order of release
 

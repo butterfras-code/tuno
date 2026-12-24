@@ -1,47 +1,13 @@
+import { alarm, arm } from './alarm.ts';
 import { numberInput, select } from '../shared/ui/components.ts';
-import { alarmSounds, elapsed, nextAlarm, type AlarmSound, type Of } from './model.ts';
+import { alarmSounds, elapsed, nextAlarm, type Of } from './model.ts';
 import { actionButton, btn, icon, el, labeled, quick, row, sym, type View } from './ui.ts';
 
-let chime: AudioContext | undefined;
-export function arm(preview?: AlarmSound) {
-  try {
-    chime ??= new AudioContext();
-    void chime
-      .resume()
-      .then(() => {
-        if (preview) ring(preview);
-      })
-      .catch(() => {});
-  } catch {
-    /* Visual cues always work. */
-  }
-}
-const patterns = {
-  Chime: { pitches: [659, 880, 1109], gap: 0.12, length: 0.55 },
-  Bells: { pitches: [988, 784, 988, 784], gap: 0.35, length: 0.88 },
-  Beep: { pitches: [880, 880, 880], gap: 0.23, length: 0.14 },
-};
-export function ring(sound: AlarmSound = 'Chime') {
-  if (!chime || chime.state !== 'running') return;
-  const ac = chime;
-  const { pitches, gap, length } = patterns[sound];
-  pitches.forEach((hz, i) => {
-    const note = ac.createOscillator(),
-      g = ac.createGain(),
-      at = ac.currentTime + i * gap;
-    if (sound === 'Bells') note.type = 'triangle';
-    note.frequency.value = hz;
-    g.gain.setValueAtTime(0.001, at);
-    g.gain.exponentialRampToValueAtTime(0.11, at + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.001, at + length);
-    note.connect(g).connect(ac.destination);
-    note.start(at);
-    note.stop(at + length + 0.01);
-  });
-}
 export function timer(t: Of<'timer'>, view: View) {
   const { body, changed, controls, edit, dispose } = view;
+  let stopAlarm: (() => void) | undefined;
   view.onHide = () => {
+    stopAlarm?.();
     if (!t.since) return;
     t.elapsed = t.alarm ? 0 : elapsed(t);
     t.since = 0;
@@ -163,7 +129,10 @@ export function timer(t: Of<'timer'>, view: View) {
       t.since = 0;
       if (t.alarm) fired = true;
       else t.elapsed = t.duration;
-      if (audible && !document.hidden) ring(t.sound);
+      if (audible && !document.hidden) {
+        const time = target?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        stopAlarm = alarm(t.sound ?? 'Chime', time ? 'Alarm · ' + time : 'Time’s up!');
+      }
       update();
       return;
     }
@@ -218,14 +187,21 @@ export function timer(t: Of<'timer'>, view: View) {
     if (t.since) interval = window.setInterval(tick, 150);
     if (save) changed();
   }
+  const stopIfHidden = () => {
+    if (document.hidden) stopAlarm?.();
+  };
   const silence = () => {
+    stopAlarm?.();
     audible = false;
   };
+  document.addEventListener('visibilitychange', stopIfHidden);
   window.addEventListener('pagehide', silence);
   update(false);
   dispose(() => {
     clearInterval(interval);
     clearTimeout(refreshDay);
+    stopAlarm?.();
+    document.removeEventListener('visibilitychange', stopIfHidden);
     window.removeEventListener('pagehide', silence);
   });
 }

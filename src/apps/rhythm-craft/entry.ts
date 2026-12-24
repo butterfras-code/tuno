@@ -187,12 +187,6 @@ export function createCraftPresetDialog(options: CraftPresetDialogOptions) {
       renderDetails();
       updateConfirmState();
     },
-    customize: () => {
-      draftGen = customizeTeachingPreset(draftGen);
-      controls.sync(draftGen);
-      renderDetails();
-      updateConfirmState();
-    },
   });
 
   const footer = el('div', 'rhythm-preset-footer');

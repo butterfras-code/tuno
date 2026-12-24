@@ -1,5 +1,6 @@
 import { recordLesson } from './lessons.ts';
 import type { ClassActivity } from './activities.ts';
+import { declaredFormats, formatsParam } from './formats.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import type { ToolActivity } from '../sharing/tools.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
@@ -31,6 +32,10 @@ export interface View {
     collective?: boolean;
     supportsRelay?: boolean;
     supportsStudentStatus?: boolean;
+    /** Formats that this class server knows. Missing on servers from before pages declared theirs. */
+    reads?: string[];
+    /** The class is doing something this page cannot show. This message has no activity in it. */
+    held?: { mode: ClassActivity; /** For the teacher: ending this round clears responses. */ collective?: true; /** Set by this page: its own validators refused the data. */ refused?: true };
     relay?: RelayView;
     activeMs: number;
     revealed?: boolean;
@@ -64,24 +69,29 @@ export interface View {
   projected?: { kind: 'rhythm' | 'expected' | 'answer'; answer?: CountingAnswer };
   response?: string | ChallengeResult | RhythmCraftResult;
   connected?: number;
-  roster?: { id?: string; name: string; connected?: boolean; readiness?: StudentStatus; progress?: ChallengeResult; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
+  roster?: { id?: string; /** No open page of this student can show the activity. */ held?: true; name: string; connected?: boolean; readiness?: StudentStatus; progress?: ChallengeResult; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
 }
-export type StudentStatus = 'loading' | 'choosing-range' | 'ready' | 'working';
+/** `cannot-open` means that this page refused the activity's data. */
+export type StudentStatus = 'loading' | 'cannot-open' | 'choosing-range' | 'ready' | 'working';
 
 // A delayed setup must never mark a replacement round ready.
 export function reportStudentStatus(status: StudentStatus, round?: string) {
   const room = activeRoom();
   if (room?.role !== 'student' || !room.state?.classMode?.supportsStudentStatus) return;
   if (round !== undefined && room.state.round !== round) return;
-  if (status === 'ready' && room.readiness?.round === room.state.round && room.readiness.status === 'working') return;
-  if (room.readiness?.round === room.state.round && room.readiness.status === status) return;
+  const current = room.readiness?.round === room.state.round ? room.readiness.status : undefined;
+  // After a refusal this page shows an explanation or a warm-up, and neither is the class activity. Older class
+  // servers do not know this status.
+  if (current === 'cannot-open' || status === 'cannot-open' && !room.state.classMode.reads) return;
+  if (status === 'ready' && current === 'working' || current === status) return;
   room.readiness = { round: round ?? room.state.round, status };
   room.send('studentStatus', { status, round: round ?? room.state.round });
 }
 
 export function participating(seat: NonNullable<View['roster']>[number]) {
   // An accepted submission stays in the total if its author disconnects.
-  return seat.connected !== false || !!seat.submitted;
+  // A held page never received the question and another could not open it, so nobody waits for their answers.
+  return seat.connected !== false && !seat.held && seat.readiness !== 'cannot-open' || !!seat.submitted;
 }
 export type RoundView = View & { exercise: RhythmActivity };
 export function isRhythmRound(view: View): view is RoundView {
@@ -170,6 +180,8 @@ export function remember(code: string, role: Role) {
 }
 
 class Connection {
+  /** Checks each message before anything on this page uses it. */
+  receive = (view: View) => view;
   readiness?: { round: string; status: StudentStatus };
   state?: View;
   receivedAt = 0;
@@ -213,7 +225,7 @@ class Connection {
       if (localStorage.getItem(shared)?.split('/')[1] === sessionStorage.getItem(key + this.role))
         localStorage.removeItem(shared);
     }
-    for (const suffix of [this.role, 'draft', 'settings', 'attempt', 'craft', 'rangePolicy', 'cursor']) sessionStorage.removeItem(key + suffix);
+    for (const suffix of [this.role, 'draft', 'settings', 'attempt', 'craft', 'rangePolicy', 'cursor', 'retry']) sessionStorage.removeItem(key + suffix);
     if (this.state?.classMode) this.state.classMode.paused = false;
     this.emit({ kind: 'ended', left, removed });
   }
@@ -244,6 +256,7 @@ class Connection {
       await request(this.code, this.role === 'student' ? 'join?connect=1' : 'resume', token);
       const url = new URL('/class-api/' + this.code + '/live', location.href);
       if (this.role === 'student') url.searchParams.set('student', '1');
+      url.searchParams.set(formatsParam, declaredFormats());
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const socket = (this.socket = new WebSocket(url, ['room', token]));
       let firstState = true;
@@ -264,14 +277,14 @@ class Connection {
         this.receivedAt = Date.now();
         this.receivedAtMonotonic = performance.now();
         if (this.role === 'teacher' && this.state?.round !== data.round) recordLesson(data);
-        this.state = data;
+        this.state = this.receive(data);
         if (this.role === 'student' && data.classMode?.supportsStudentStatus) {
           if (this.readiness?.round !== data.round) this.readiness = undefined;
           else if (firstState) this.send('studentStatus', this.readiness);
         }
         firstState = false;
         if (data.classMode) remember(this.code, this.role);
-        this.emit({ kind: 'state', state: data });
+        this.emit({ kind: 'state', state: this.state! });
       };
       socket.onclose = (e) => {
         if ([4001, 4002, 4003].includes(e.code)) this.finish(e.code === 4002, e.code === 4003);

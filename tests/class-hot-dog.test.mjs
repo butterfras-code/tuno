@@ -89,7 +89,7 @@ test('the room alarm advances the relay and preserves the room until its own exp
   let erased = false;
   const room = Object.assign(Object.create(Room.prototype), {
     load: () => s, save() {}, broadcast() {}, onlineStudents: () => new Set(['B','C']),
-    erase() { erased = true; }, ctx: {storage: {setAlarm(time) { scheduled.push(time); }}},
+    erase() { erased = true; }, ctx: {getWebSockets: () => [], storage: {setAlarm(time) { scheduled.push(time); }}},
   });
   s.expires = Date.now() + 3600000;
   s.relay.wake = Date.now() - 1000;

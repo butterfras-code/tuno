@@ -7,22 +7,25 @@ import assert from 'node:assert/strict';
 import { fixture, range, reference, seeded, selection } from './musical-model-support.ts';
 import { disjointFingeringNeighbors, hornFingering, trumpetFingering } from '../src/apps/tunotes/domain/fingering.ts';
 import { missingAccidentalHint } from '../src/apps/tunotes/domain/keyboard-guidance.ts';
-import { C_MAJOR, chromatic, keyAccidental, keyNames, keySignature, letters, parsePitch, pitchLabel, soundLabel, spelling, type Accidental, type AnswerSpelling, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
+import { C_MAJOR, chromatic, keyAccidental, keyNames, keySignature, letters, parsePitch, pitchLabel, soundLabel, spelling, storable, type Accidental, type AnswerSpelling, type Clef, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
 import { normalizePreset, presets, type Preset } from '../src/apps/tunotes/domain/presets.ts';
 import { NoteMemory } from '../src/apps/tunotes/engine/memory.ts';
 import type { Observation } from '../src/apps/tunotes/engine/practice.ts';
 import { parseBackup, serialize, type Snapshot } from '../src/apps/tunotes/persistence/store.ts';
 import { gameNotes, memoryAdapter, validateGameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { captureRange, validateRange } from '../src/apps/tunotes/sharing.ts';
-import { accidentalGlyph, renderStaff, renderStaffQueue } from '../src/apps/tunotes/ui/staff.ts';
+import { accidentalGlyph, renderStaff, renderStaffQueue, type StaffKey } from '../src/apps/tunotes/ui/staff.ts';
+import { parsePitch as parseWritten, parseSpelling, type Alteration, type SpelledPitch } from '../src/music/spelling.ts';
 import { canonical } from '../src/shared/canonical.ts';
 import { noteName } from '../src/music/pitch.ts';
 
 /** Compile-time contract, checked by `npm run typecheck`. Widening `Accidental` alone gave one compiler error
  * and no failing test, while F𝄪 was labelled, stored and drawn as F. If this line fails, read musical-model.md. */
 type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
-const oneAccidental: [Same<Accidental, -1 | 0 | 1>, Same<AnswerSpelling['accidental'], -1 | 0 | 1>, Same<Preset['pool'][number]['accidental'], -1 | 0 | 1>, Same<Observation['pitch']['accidental'], -1 | 0 | 1>]
-  = [true, true, true, true];
+const oneAccidental: [Same<Accidental, -1 | 0 | 1>, Same<AnswerSpelling['accidental'], -1 | 0 | 1>, Same<WrittenPitch['accidental'], -1 | 0 | 1>]
+  = [true, true, true];
+/** A running exercise may hold a double accidental. `storable()` and `fitsStorage()` stand between it and every stored or sent format. */
+const exercise: [Same<Preset['pool'][number]['accidental'], Alteration>, Same<Observation['pitch']['accidental'], Alteration>] = [true, true];
 
 /** Values that the current types forbid, but untyped JSON or a widened type could deliver. */
 const double = (letter: string, accidental: number, octave = 4) => ({ letter, accidental, octave }) as unknown as WrittenPitch;
@@ -36,7 +39,7 @@ const setsAside = (change: (data: ReturnType<typeof saved>) => unknown) => {
 };
 
 test('contract: current app data allows at most one sharp or flat', () => {
-  assert.ok(oneAccidental.every(Boolean));
+  assert.ok(oneAccidental.every(Boolean) && exercise.every(Boolean));
   for (const source of ['F##4', 'Bbb4', 'F𝄪4', 'B𝄫4', 'F♯4', 'F#9', 'H4', 'f4', 'F4 ', ''])
     assert.throws(() => parsePitch(source), { message: `Invalid written pitch: ${source}; use C4, Bb3 or F#4 (octaves 0–8).` });
   for (const name of ['G#', 'D#', 'A#', 'E#', 'B#', 'Fb', 'c', '']) assert.throws(() => keySignature(name), { message: 'Choose a supported major key.' });
@@ -85,14 +88,14 @@ test('contract: sound, fingering and microphone rules compare sounds, so F𝄪 a
   assert.deepEqual(disjointFingeringNeighbors(pool, trumpetFingering).get(pool[0]!), [pool[2]]);
 });
 
-test('contract: a double accidental that bypasses the types is refused, never renamed', () => {
-  // Before the spelling module these returned F4, B, "Use → + F for F" and one sharp.
+test('contract: a double accidental is named in full on screen, and refused by every one-accidental format', () => {
   const refusal = { name: 'UnsupportedSpelling', message: 'Unsupported spelling: F𝄪 needs a double accidental.' };
-  assert.throws(() => pitchLabel(double('F', 2)), refusal);
-  assert.throws(() => spelling(double('B', -2)), { name: 'UnsupportedSpelling' });
-  assert.throws(() => missingAccidentalHint('F', double('F', 2), presets[2]!), refusal);
-  // G♯ major needs F𝄪. Its other letters still take one sharp.
-  assert.throws(() => keyAccidental('F', { ...C_MAJOR, fifths: 8 }), refusal);
+  assert.equal(pitchLabel(double('F', 2)), 'F𝄪4');
+  assert.equal(spelling(double('B', -2)), 'B𝄫');
+  assert.equal(missingAccidentalHint('F', double('F', 2), presets[2]!), 'Use Shift + ↑ + F for F𝄪');
+  assert.throws(() => storable(double('F', 2)), refusal);
+  assert.throws(() => captureRange({ ...presets[2]!, pool: [double('F', 2)] }, false, true), refusal);
+  assert.equal(keyAccidental('F', { ...C_MAJOR, fifths: 8 }), 2, 'G♯ major needs F𝄪. Its other letters still take one sharp');
   assert.equal(keyAccidental('C', { ...C_MAJOR, fifths: 8 }), 1);
 });
 
@@ -125,13 +128,13 @@ test('contract: the staff draws each single accidental once, and only when the s
     for (const note of scale.split(' ')) assert.deepEqual(staff(note + '4', name), [], `${note} in ${name}`);
 });
 test('two staves that look different are announced differently, and neither gives the answer away', () => {
-  const staff = (pitch: WrittenPitch, key: string, signature: boolean) => draw(() => renderStaff(pitch, 'treble', keySignature(key), false, signature));
+  const staff = (pitch: SpelledPitch, key: string, signature: boolean) => draw(() => renderStaff(pitch, 'treble', keySignature(key), false, signature));
   assert.equal(staff(parsePitch('F#4'), 'C', true).attributes['aria-label'], 'treble clef, C major, first space from bottom, sharp before the note');
   assert.equal(staff(parsePitch('F4'), 'C', true).attributes['aria-label'], 'treble clef, C major, first space from bottom');
   assert.equal(staff(parsePitch('F4'), 'Gb', true).attributes['aria-label'], 'treble clef, G flat major, first space from bottom');
   for (const key of keyNames) for (const signature of [true, false]) {
     const drawings = new Map<string, string>();
-    for (const letter of letters) for (const accidental of [-1, 0, 1] as const) for (const octave of [4, 5]) {
+    for (const letter of letters) for (const accidental of [-2, -1, 0, 1, 2] as const) for (const octave of [4, 5]) {
       const drawn = staff({ letter, accidental, octave }, key, signature), words = drawn.attributes['aria-label']!;
       const picture = JSON.stringify([accidentals(drawn), drawn.find('notehead').map(node => node.attributes.transform)]);
       assert.equal(drawings.get(words) ?? picture, picture, words);
@@ -151,6 +154,32 @@ test('the note queue prints every sign, and a natural after F♯', () => {
   assert.deepEqual(accidentals(next), [glyph(1), glyph(0)], 'the next note shown in Practice');
   assert.match(next.find('upcoming-note')[0]!.attributes['aria-label']!, /natural before the note$/);
 });
+test('a staff draws and describes a double sign', () => {
+  const g = { tonic: parseSpelling('G#'), fifths: 8 };
+  const staff = (note: string, key: StaffKey, signature = true, clef: Clef = 'treble') => draw(() => renderStaff(parseWritten(note), clef, key, false, signature));
+  for (const [note, key, sign, words] of [
+    ['F##4', keySignature('C'), 2, 'double sharp'], ['F##4', keySignature('F#'), 2, 'double sharp'], ['F##4', keySignature('Gb'), 2, 'double sharp'],
+    ['Bbb4', keySignature('F'), -2, 'double flat'], ['Bbb4', keySignature('E'), -2, 'double flat'],
+  ] as const) for (const clef of ['treble', 'bass', 'alto', 'tenor', 'treble-8'] as const) {
+    const drawn = staff(note, key, true, clef);
+    assert.deepEqual(accidentals(drawn), [glyph(sign)], `${note} ${clef}`);
+    assert.ok(drawn.attributes['aria-label']!.endsWith(`, ${words} before the note`));
+  }
+  assert.deepEqual(accidentals(staff('F##4', g, false)), [glyph(2)]);
+  assert.match(staff('F##4', g, false).attributes['aria-label']!, /^treble clef, G sharp major, accidentals on notes, first space from bottom, double sharp before the note$/);
+  assert.deepEqual(accidentals(staff('F##4', g)), [], 'the signature already says F𝄪');
+  const queue = (notes: string, key: string) => accidentals(draw(() => renderStaffQueue(notes.split(' ').map(note => ({ pitch: parseWritten(note), clef: 'treble' as const })), keySignature(key), false, true)));
+  assert.deepEqual(queue('F##4 F#4 F4', 'C'), [2, 1, 0].map(glyph), 'one sharp or one natural is enough');
+  assert.deepEqual(queue('F##4 F#4 F#4', 'G'), [2, 1].map(glyph), 'a reminder of the signature, once');
+  assert.deepEqual(queue('Bbb4 Bb4 B4', 'F'), [-2, -1, 0].map(glyph));
+  assert.deepEqual(queue('F##4 F##4 F##5', 'C'), [2, 2, 2].map(glyph));
+});
+test('no released range, key or link can hold a double accidental yet', () => {
+  for (const preset of presets) for (const note of preset.pool) assert.ok(Math.abs(note.accidental) < 2);
+  for (const name of ['G#', 'D#', 'A#', 'Fb']) assert.throws(() => keySignature(name));
+  assert.throws(() => normalizePreset(range('C', { collection: { version: 1, linked: true, include: ['F𝄪'], exclude: [] } })));
+  assert.throws(() => captureRange({ ...selection('F4 A4'), pool: [double('F', 2)] }, false, true));
+});
 test('readouts name a sound as the exercise writes it, and the tuner keeps its own names', () => {
   const sound = chromatic(parsePitch('Db4'));
   assert.equal(noteName(sound), 'C♯4', 'the tuner has no exercise to follow');
@@ -162,7 +191,8 @@ test('readouts name a sound as the exercise writes it, and the tuner keeps its o
   assert.equal(soundLabel(chromatic(parsePitch('B#3')), selection('B#3 E4', { keyless: true })), 'B♯3', 'the octave belongs to the letter');
 });
 test('contract: a sign without a drawing is refused, never drawn as a natural', () => {
-  for (const value of [2, -2, 3]) assert.throws(() => glyph(value), { message: `No drawing for this accidental: ${value}.` });
+  assert.equal(new Set([-2, -1, 0, 1, 2].map(glyph)).size, 5);
+  for (const value of [3, -3, 0.5]) assert.throws(() => glyph(value), { message: `No drawing for this accidental: ${value}.` });
 });
 
 // ── Known gaps in current data handling and setup ──

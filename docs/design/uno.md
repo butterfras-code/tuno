@@ -68,4 +68,4 @@ Run `npm run check`, `node scripts/release-check.mjs`, then the official `uno`, 
 
 ## Longer performances
 
-The board minute and the board catch are the only long performances. Keep one owner of time per actor, a stable bed, the hidden-page guard and immediate interruption. Ordinary pitch and score rewards stay short so that the music stays the point (P05, P06). Review the classroom dialog duration, dismissal and completion callback before giving celebrations a longer one.
+The board minute and the board catch are the only long performances. Keep one owner of time per actor, a stable bed, the hidden-page guard and immediate interruption. Ordinary pitch and score rewards stay short so that the music stays the point (P05, P06). The board catch is also his Super celebration in Show & Tail, which only the teacher starts and anyone can dismiss. Review the classroom dialog duration, dismissal and completion callback before giving any other celebration a longer one.

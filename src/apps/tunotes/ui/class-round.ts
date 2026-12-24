@@ -6,9 +6,11 @@ import { syllableFor } from '../domain/solfege.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { Challenge, describeRules } from '../engine/challenge.ts';
 import { clefForPitch, rangeSpan } from '../domain/presets.ts';
-import { letters, spelling, type Letter } from '../domain/notation.ts';
+import { letters, parseSpelling, spelling, type Letter } from '../domain/notation.ts';
 import { rangePreset, type RangeSelection } from '../sharing.ts';
 import { answerControls } from './answers.ts';
+import { asWritten, boardName, reinforcement, type Reinforcement } from '../domain/enharmonic.ts';
+import { reinforcementLine } from './answer-feedback.ts';
 import { classNoteReference } from './class-note-reference.ts';
 import { renderStaff } from './staff.ts';
 
@@ -87,6 +89,7 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
     persist();
   }
   const tonic = preset && classDoLetter(mode.notes?.solfege, preset);
+  let lesson: { prompt: number; taught?: Reinforcement } | undefined;
   const controls = answerControls(
     (value, token) => {
       const answer = tonic
@@ -100,14 +103,25 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
           persist();
         }
         render();
-      } else
+      } else {
+        const asked = room.state.classMode!.prompt?.pitch ?? value;
+        // Kept until the teacher reveals the answer.
+        lesson = { prompt: token.prompt, taught: tonic ? undefined : reinforcement(asked, value) };
         room.send('noteAnswer', {
           round,
           prompt: token.prompt,
-          answer: tonic ? syllableFor(value.letter, tonic) : spelling(value),
+          // The class compares written names, so an everyday partner travels as the written name.
+          answer: tonic ? syllableFor(value.letter, tonic) : spelling(asWritten(asked, value)),
         });
+      }
     },
-    { doLetter: () => tonic },
+    {
+      doLetter: () => tonic,
+      question: () => {
+        const pitch = challenge?.pitch ?? room.state?.classMode?.prompt?.pitch;
+        return pitch ? [pitch] : [];
+      },
+    },
   );
   if (preset) {
     panel.append(controls.node);
@@ -168,7 +182,8 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
         }
       }
       status.textContent = challenge.last
-        ? (challenge.last.correct ? 'Correct' : 'Missed') +
+        ? (reinforcement(challenge.last.pitch, challenge.lastEquivalent)?.text ??
+            (challenge.last.correct ? 'Correct' : 'Missed')) +
           ' · ' +
           challenge.correct +
           ' of ' +
@@ -199,9 +214,22 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
       drawn = p.id;
       badge.hidden = !current.revealed;
       const revealed = current.revealed ? 'Answer · ' + p.answer : '';
-      if (badge.textContent !== revealed) badge.textContent = revealed;
-      // Only the server snapshot acknowledges receipt; local taps are not acceptance.
-      const receipt = state.response ? 'Answer received · ' + state.response : '';
+      // The class kept this student's answer, and it is the right one.
+      const taught = current.revealed && lesson?.prompt === p.id && state.response === p.answer ? lesson.taught : undefined;
+      const line = revealed + (taught?.text ?? '');
+      if (badge.dataset.line !== line) {
+        badge.dataset.line = line;
+        badge.replaceChildren(revealed);
+        if (taught) {
+          const why = el('small');
+          why.append(...reinforcementLine(taught));
+          badge.append(why);
+        }
+      }
+      // Only the server snapshot acknowledges receipt; local taps are not acceptance. The receipt names the button. The written
+      // name alone would tell a student who pressed F for E♯ that the answer was right.
+      const response = typeof state.response === 'string' ? tonic ? state.response : boardName([p.pitch], parseSpelling(state.response)) : '';
+      const receipt = response ? 'Answer received · ' + response : '';
       if (status.textContent !== receipt) status.textContent = receipt;
       const hint = state.response ? 'Wait for the teacher’s next note.'
         : current.paused ? 'Wait for the teacher to resume.' : 'Tap a note to answer.';

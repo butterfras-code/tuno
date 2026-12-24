@@ -4,7 +4,7 @@ import { type PitchReading, noteFrequency, noteName, writtenToConcert } from '..
 import { el } from '../../../shared/ui/components.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { instruments, type Preset } from '../domain/presets.ts';
-import { chromatic, pitchLabel, soundLabel, type WrittenPitch } from '../domain/notation.ts';
+import { chromatic, pitchLabel, soundLabel, type SpelledPitch } from '../domain/notation.ts';
 import type { PromptToken } from '../engine/practice.ts';
 import { MIC_HOLD_MS, MIC_TOLERANCE_CENTS, MicrophoneHold, type MicrophoneHoldOptions, microphoneTranspositions } from '../engine/microphone.ts';
 
@@ -31,7 +31,7 @@ export function microphoneInput(
   holdOptions?: MicrophoneHoldOptions,
   showMicPitch?: () => boolean,
   shared = false,
-  currentPitch?: () => WrittenPitch | undefined,
+  currentPitch?: () => SpelledPitch | undefined,
 ) {
   const holdMs = holdOptions?.holdMs ?? MIC_HOLD_MS;
   const node = el('div', 'notes-mic'); node.hidden = true;

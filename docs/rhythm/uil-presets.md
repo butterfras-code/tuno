@@ -1,5 +1,7 @@
 # UIL teaching levels
 
+> Current navigation: **Counts** and **Perform** replace the Write Counts, Tap Rhythms and Both modes named below. See [current rhythm direction](README.md).
+
 Levels I–IV offer **General / Percussion · figure practice** in Write Counts,
 Tap Rhythms and Both. These are short rhythm teaching configurations informed by
 UIL criteria, not full contest-composition validators or claims of UIL endorsement.
@@ -91,9 +93,20 @@ No half, whole, dotted or sixteenth rests are added. All exercises begin sounded
 contain at least four sounded attacks, and devote at most 15% of their duration
 to rests. Short exercises can therefore omit otherwise eligible rests.
 
-Tie permissions remain unresolved. Editing musical ingredients/constraints marks
+Tie permissions remain unresolved. Opening Custom changes nothing. Editing musical ingredients/constraints marks
 the preset customized and uses the Custom generator; reapplying restores the
 level's figure and rest policy.
+
+## One time signature
+
+UIL III and IV can be stored with one of their own meters, such as `["3/4"]`. The level keeps `customized: false`
+and its `figureProfile`, so its figures and rests follow the same rules. Saved settings, activity links and the class
+server read this form. Any other change to `meters` still customizes the level. Uno levels have no figure profile and
+keep their existing form, `customized: true` with changed `meters`.
+
+Pages from before this form refuse it in a link or a class. In saved settings they keep the meter and customize the level.
+Classes use the [format name](../architecture/class-formats.md) `level-meter-1`. Release the pages and the class
+server that read this form to production before anything sends it.
 
 ## Implementation and persistence
 

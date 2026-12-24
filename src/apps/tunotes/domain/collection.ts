@@ -4,7 +4,7 @@
  * The notes it resolves to are part of the format: the same stored source must always give the same written
  * notes in the same order. Changing that needs a new version. See docs/architecture/range-collections.md.
  */
-import { chromatic, diatonic, keyAccidental, letters, parsePitch, pitchLabel, spelling, type Accidental, type KeySignature, type WrittenPitch } from './notation.ts';
+import { chromatic, diatonic, keyAccidental, letters, parseSpelledPitch, pitchLabel, spelling, type Accidental, type KeySignature, type SpelledPitch, type WrittenPitch } from './notation.ts';
 import { commonName } from './answer-layout.ts';
 import type { PresetSource } from './presets.ts';
 import { UnknownFormat } from './unknown-format.ts';
@@ -51,19 +51,22 @@ export function collectionRule(input: unknown): Collection {
 export const customized = (rule: Collection | undefined) => !!rule && !!(rule.bulk?.length || rule.include.length || rule.exclude.length);
 
 /** The note a number of staff steps above the start. The start's own spelling repeats in every octave. */
-export function step(first: WrittenPitch, key: KeySignature, steps: number): WrittenPitch {
+export function step(first: WrittenPitch, key: KeySignature, steps: number): SpelledPitch {
   const position = diatonic(first) + steps, letter = letters[position % 7]!;
   return { letter, accidental: letter === first.letter ? first.accidental : keyAccidental(letter, key), octave: Math.floor(position / 7) };
 }
-/** Written notes, ordered by sound and then by staff position. F♯ and G♭ stay two notes. */
-export function collectionPool(source: PresetSource, key: KeySignature, rule: Collection): readonly WrittenPitch[] {
+/** Written notes, ordered by sound and then by staff position. F♯ and G♭ stay two notes.
+ * A key past seven signs gives doubles here. `normalizePreset` refuses those keys and names first, so a version 1 range has none. */
+export function collectionPool(source: PresetSource, key: KeySignature, rule: Collection): readonly SpelledPitch[] {
   if (source.content !== 'lines-and-spaces' || source.editorVersion !== undefined || source.modifiers || source.availableClefs || source.endpointClefs || source.keyless || source.exactRange || !source.key || source.expansion
     || source.ledgerBelow !== undefined || source.ledgerAbove !== undefined || source.accidentals && source.accidentals !== 'key-only') throw new Error('Conflicting range settings.');
-  const first = parsePitch(source.range[0]), last = parsePitch(source.range[1]);
+  const { letter, accidental, octave } = parseSpelledPitch(source.range[0]), last = parseSpelledPitch(source.range[1]);
+  if (accidental === 2 || accidental === -2) throw new Error('A range starts on a note with at most one sharp or flat.');
+  const first: WrittenPitch = { letter, accidental, octave };
   // A preview stored G♯ major as the key of A♭. That spells B♯, E♯ and F𝄪 as C, F and G, so it is refused.
   if (rule.linked && spelling(first) !== spelling(key.tonic)) throw new Error('The starting note must match the key.');
-  const size = diatonic(last) - diatonic(first) + 1, pool = new Map<string, WrittenPitch>();
-  const add = (note: WrittenPitch) => {
+  const size = diatonic(last) - diatonic(first) + 1, pool = new Map<string, SpelledPitch>();
+  const add = (note: SpelledPitch) => {
     if (note.octave > 8) throw new Error('This range is outside the staff.');
     pool.set(pitchLabel(note), Object.freeze(note));
   };
@@ -77,7 +80,7 @@ export function collectionPool(source: PresetSource, key: KeySignature, rule: Co
   const place = bySound ? chromatic : diatonic, low = place(first), stop = bySound ? chromatic(step(first, key, size)) : diatonic(last) + 1;
   const extras = new Set([...rule.include, ...(rule.bulk ?? []).flatMap(accidental => letters.map(letter => spelling({ letter, accidental })))]);
   for (const name of extras) if (!rule.exclude.includes(name)) for (let octave = 0; octave <= 8; octave++) {
-    const note = parsePitch(name.replace('♯', '#').replace('♭', 'b') + octave);
+    const note = parseSpelledPitch(name + octave);
     if (low <= place(note) && place(note) < stop) add(note);
   }
   return Object.freeze([...pool.values()].sort((a, b) => chromatic(a) - chromatic(b) || diatonic(a) - diatonic(b)));

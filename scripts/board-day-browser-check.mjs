@@ -314,6 +314,12 @@ try {
       window.now = new Date(2026, 8, 8, 10, 23, 0).getTime();
       Date.now = () => window.now;
       window.notes = 0;
+      window.peaks = [];
+      const ramp = AudioParam.prototype.exponentialRampToValueAtTime;
+      AudioParam.prototype.exponentialRampToValueAtTime = function (value, time) {
+        if (value > 0.01) window.peaks.push(value);
+        return ramp.call(this, value, time);
+      };
       const start = OscillatorNode.prototype.start;
       OscillatorNode.prototype.start = function (...args) {
         window.notes++;
@@ -340,8 +346,15 @@ try {
     await verifySurface(p, 'compact alarm');
     await p.evaluate(() => (window.now += 120000));
     await p.getByText('Alarm!', { exact: true }).waitFor();
+    await button('Stop alarm').waitFor();
     await shot('done');
-    assert.equal(await p.evaluate(() => window.notes), 8);
+    await p.waitForFunction(() => window.notes >= 12);
+    const peaks = await p.evaluate(() => window.peaks);
+    assert(peaks[4] > peaks[0] && peaks[8] > peaks[4], 'Alarm builds above the preview');
+    await button('Stop alarm').tap();
+    const stopped = await p.evaluate(() => window.notes);
+    await p.waitForTimeout(2100);
+    assert.equal(await p.evaluate(() => window.notes), stopped);
     await click('Set alarm');
     await click('Cancel alarm');
     await timer.hover();
@@ -349,7 +362,7 @@ try {
     await click('Set alarm');
     await p.evaluate(() => (window.now += 86400000));
     await p.getByText('Alarm!', { exact: true }).waitFor();
-    assert.equal(await p.evaluate(() => window.notes), 8);
+    assert.equal(await p.evaluate(() => window.notes), stopped);
     await timer.hover();
     await sound.selectOption('Beep');
     await click('Set alarm');
@@ -370,6 +383,217 @@ try {
     assert.equal(await sound.inputValue(), 'Beep');
     await click('Cancel alarm');
     assert.equal(await label('Alarm time').inputValue(), '10:25');
+    await label('Timer mode').selectOption('down');
+    await click('1 min');
+    await click('Start');
+    await p.evaluate(() => {
+      const later = Date.now() + 61000;
+      Date.now = () => later;
+    });
+    await button('Stop alarm').waitFor();
+    await shot('countdown-alert');
+    await p.keyboard.press('Escape');
+    await button('Stop alarm').waitFor({ state: 'detached' });
+    await button('Restart').waitFor();
+    // An alarm ends a celebration, and stopping it returns to the teacher's control.
+    const soon = () =>
+      p.evaluate(() => {
+        const later = Date.now() + 61000;
+        Date.now = () => later;
+      });
+    await click('Restart');
+    await p.evaluate(() => document.documentElement.requestFullscreen()).catch(() => {});
+    await button('Celebrate').press('Enter');
+    await p.locator('.celebration[open]').waitFor();
+    await soon();
+    await button('Stop alarm').waitFor();
+    assert.equal(await p.locator('.celebration').count(), 0);
+    assert.equal(await p.locator('dialog[open]').count(), 1);
+    await shot('alarm-over-celebration');
+    await p.keyboard.press('Escape');
+    await p.locator('dialog[open]').waitFor({ state: 'detached' });
+    assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), 'Celebrate');
+    await button('Celebrate').press('Enter');
+    await p.locator('.celebration[open]').waitFor();
+    await p.keyboard.press('Escape');
+    await p.locator('dialog[open]').waitFor({ state: 'detached' });
+    // An open editor survives Escape, which stops only the alarm.
+    await click('Restart');
+    await click('Resources');
+    const link = label('HTTPS link');
+    await link.pressSequentially('https://example.org/');
+    await soon();
+    await button('Stop alarm').waitFor();
+    await p.keyboard.press('Escape');
+    await button('Stop alarm').waitFor({ state: 'detached' });
+    assert.equal(await link.inputValue(), 'https://example.org/');
+    assert(await link.evaluate((node) => node === document.activeElement));
+  });
+  await scenario('celebrations', async () => {
+    const stage = p.locator('.celebration');
+    const super_ = 'Super celebration';
+    const gone = () => stage.waitFor({ state: 'detached' });
+    const act = () => p.locator('.celebration .uno, .celebration .wide-act');
+    const drawn = () => act().evaluate((node) => node.innerHTML);
+    const official = JSON.parse(await readFile('dist/release.json', 'utf8')).edition !== 'community';
+    const fits = async (id) => {
+      const { width, height } = p.viewportSize();
+      for (const part of [stage.locator('h2'), act(), button('Dismiss celebration')]) {
+        const box = await part.boundingBox();
+        assert(
+          box.x >= -1 && box.y >= -1 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1,
+          id + JSON.stringify(box),
+        );
+      }
+      const [title, dog] = [await stage.locator('h2').boundingBox(), await act().boundingBox()];
+      assert(title.y + title.height <= dog.y + dog.height * 0.2 && dog.height > 40, id + ' title clear of the act');
+    };
+    // One press each, and every way out returns to the button that was pressed.
+    for (const name of ['Celebrate', super_]) {
+      for (const leave of ['Escape', 'Enter', 'click']) {
+        await button(name).press('Enter');
+        await stage.waitFor();
+        assert.equal(await p.getByRole('dialog').count(), 1);
+        assert.equal(await stage.ariaSnapshot().then((tree) => tree.match(/img|status|alert/g)), null);
+        if (leave === 'click') await p.mouse.click(200, 300);
+        else await p.keyboard.press(leave);
+        await gone();
+        assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), name);
+      }
+    }
+    // Standard ends by itself in about four seconds. Super keeps moving well past that.
+    await p.evaluate(() =>
+      document.addEventListener('animationstart', (e) => (window.faded ||= e.animationName === 'depart')),
+    );
+    await button('Celebrate').press('Enter');
+    await gone();
+    assert(await p.evaluate(() => window.faded), 'The ending fades instead of cutting out');
+    assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), 'Celebrate');
+    await click(super_);
+    await p.waitForTimeout(4200);
+    await fits('super');
+    const before = await drawn();
+    await p.waitForTimeout(350);
+    if (official) assert.notEqual(await drawn(), before, 'Super is still performing');
+    await stage.waitFor({ state: 'detached', timeout: 9000 });
+    assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), super_);
+    // Reduced motion holds one complete picture.
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    for (let i = 0; i < 2; i++) {
+      await click(super_);
+      const still = await drawn();
+      await p.waitForTimeout(700);
+      assert.equal(await drawn(), still);
+      assert.equal(await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0);
+      await shot('super-still-' + i);
+      await p.keyboard.press('Escape');
+      await gone();
+    }
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    await click('Full screen');
+    await button('Exit full screen').waitFor();
+    for (const name of ['Celebrate', super_]) {
+      await click(name);
+      await p.waitForTimeout(500);
+      await fits('full screen ' + name);
+      await shot('fullscreen-' + (name === super_ ? 'super' : 'standard'));
+      await click('Dismiss celebration');
+      await gone();
+      assert(await button('Exit full screen').isVisible());
+    }
+    await click('Exit full screen');
+    // The picker offers both levels for the picked name, which is stored nowhere new.
+    await click('Name picker');
+    const long = 'Alexandria-Josephine Montgomery-Featherstonehaugh';
+    await names(long);
+    await click('Pick a name');
+    const picker = widget('picker');
+    const stored = () => p.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+    const kept = await stored();
+    // Both levels show an icon and a whole name, whatever room they have.
+    const named = async (within, where) =>
+      assert.deepEqual(
+        await within.evaluate((node) =>
+          [...node.querySelectorAll('button')].flatMap((b) => {
+            const text = b.innerText.trim();
+            if (!/^(Celebrate|Super)$/.test(text)) return [];
+            const box = b.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(b);
+            const inside = [range.getBoundingClientRect(), b.querySelector('svg').getBoundingClientRect()].every(
+              (r) => r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom,
+            );
+            return [text + (inside ? '' : ' is clipped')];
+          }),
+        ),
+        ['Celebrate', 'Super'],
+        where,
+      );
+    await p.setViewportSize({ width: 1366, height: 650 });
+    for (const [width, height] of [[246, 184], [300, 250], [410, 190], [440, 300], [565, 330], [700, 420]]) {
+      const was = await picker.evaluate((node, [w, h]) => {
+        const style = node.getAttribute('style');
+        node.style.width = w + 'px';
+        node.style.height = h + 'px';
+        return style;
+      }, [width, height]);
+      await p.waitForTimeout(100);
+      const where = `picker ${width} by ${height}`;
+      await named(picker.locator('.picker-actions'), where);
+      assert(
+        await picker.evaluate((node) => {
+          const edge = node.getBoundingClientRect();
+          return [...node.querySelectorAll('.picker-actions > *')].every((el) => {
+            const box = el.getBoundingClientRect();
+            return el.scrollWidth <= el.clientWidth + 1 && box.right <= edge.right && box.bottom <= edge.bottom;
+          });
+        }),
+        where + ' controls fit',
+      );
+      await picker.evaluate((node, style) => node.setAttribute('style', style), was);
+    }
+    // The microphone button takes dock room on a phone without pushing either name out.
+    const mic = (on) => p.locator('.mic-active').evaluate((node, show) => (node.hidden = !show), on);
+    await mic(true);
+    for (const [width, height] of [[400, 650], [390, 844], [320, 568]]) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(100);
+      await named(p.locator('.dock'), `microphone dock ${width}`);
+      const edges = await p.locator('.dock > .b-row').evaluateAll((rows) =>
+        rows.map((row) => row.getBoundingClientRect()).map((box) => [box.left, box.right]),
+      );
+      assert(edges.every(([left, right]) => left >= 0 && right <= width), `microphone dock ${width} ${edges}`);
+    }
+    await mic(false);
+    for (const { id, viewport } of viewportProfiles) {
+      await p.setViewportSize(viewport);
+      await picker.scrollIntoViewIfNeeded();
+      const both = [button('Celebrate ' + long), button(super_ + ' for ' + long)];
+      for (const control of both) {
+        const box = await control.boundingBox();
+        assert(box.width >= 40 && box.height >= 40, id + ' picker target');
+      }
+      assert(
+        await picker.locator('.picker-actions').evaluate((node) =>
+          [node, ...node.children].every((el) => el.scrollWidth <= el.clientWidth + 1),
+        ),
+        id + ' picker labels fit',
+      );
+      await named(picker.locator('.picker-actions'), id + ' picker');
+      await named(p.locator('.dock'), id + ' dock');
+      await shot('levels-' + id);
+      for (const [level, control] of Object.entries({ standard: both[0], super: both[1] })) {
+        await control.click();
+        assert.match(await stage.locator('h2').innerText(), new RegExp(', ' + long + '!$'));
+        await p.waitForTimeout(620);
+        await fits(level + ' ' + id);
+        await shot('named-' + level + '-' + id);
+        await click('Dismiss celebration');
+        await gone();
+      }
+      assert(await button(super_).isVisible(), id + ' dock');
+    }
+    assert.equal(await stored(), kept);
   });
   await scenario('dock-toggle', async () => {
     const white = widget('whiteboard');

@@ -1,5 +1,5 @@
 import { diatonic, pitchAt, pitchLabel, spelling } from '../domain/notation.ts';
-import type { WrittenPitch } from '../domain/notation.ts';
+import type { SpelledPitch } from '../domain/notation.ts';
 import { normalizePreset, matchingCatalogPreset } from '../domain/presets.ts';
 import type { Preset } from '../domain/presets.ts';
 import type { Observation } from './practice.ts';
@@ -14,13 +14,13 @@ export function observe(notes: NoteHistory, observation: Observation): NoteHisto
   const label = pitchLabel(observation.pitch);
   return { ...notes, [label]: [...(notes[label] ?? []), observation].slice(-10) };
 }
-export function outwardSteps(pool: readonly WrittenPitch[], candidates: readonly WrittenPitch[], direction: 'upper' | 'lower' | 'both' = 'both') {
+export function outwardSteps(pool: readonly SpelledPitch[], candidates: readonly SpelledPitch[], direction: 'upper' | 'lower' | 'both' = 'both') {
   const low = Math.min(...pool.map(diatonic)), high = Math.max(...pool.map(diatonic));
-  const groups = new Map<number, WrittenPitch[]>();
+  const groups = new Map<number, SpelledPitch[]>();
   for (const p of candidates) { const pos = diatonic(p); if (pos < low || pos > high) groups.set(pos,[...(groups.get(pos) ?? []),p]); }
   const lower = [...groups.keys()].filter(p => p < low).sort((a,b) => b-a);
   const upper = [...groups.keys()].filter(p => p > high).sort((a,b) => a-b);
-  const plan: WrittenPitch[][] = [];
+  const plan: SpelledPitch[][] = [];
   while (lower.length || upper.length) {
     if (direction !== 'upper' && lower.length) plan.push(groups.get(lower.shift()!)!); else lower.length = 0;
     if (direction !== 'lower' && upper.length) plan.push(groups.get(upper.shift()!)!); else upper.length = 0;
@@ -29,8 +29,8 @@ export function outwardSteps(pool: readonly WrittenPitch[], candidates: readonly
 }
 /** Only catalog envelopes are approved; instrument limits follow the Phase 3 range decision.
  * Custom (including edited catalog copies) has no implicit expansion permission. */
-const plans = new WeakMap<Preset, readonly (readonly WrittenPitch[])[]>();
-export function expansionPlan(preset: Preset): readonly (readonly WrittenPitch[])[] {
+const plans = new WeakMap<Preset, readonly (readonly SpelledPitch[])[]>();
+export function expansionPlan(preset: Preset): readonly (readonly SpelledPitch[])[] {
   const cached = plans.get(preset); if (cached) return cached;
   const catalog = matchingCatalogPreset(preset);
   if (!catalog || preset.instrument && !preset.expansion) return [];
@@ -64,10 +64,10 @@ export function initialAdaptive(notes: NoteHistory = {}, learning?: Learning): A
   const compatible = !learning || learning.algorithmVersion === ALGORITHM_VERSION;
   return { notes: compatible ? structuredClone(notes) : {}, expansionCount: compatible ? learning?.expansionCount ?? 0 : 0, recent: [], answers: 0, sinceExpansion: 0, focus: [], focusRemaining: 0, focusPrompt: false, contrast: [], contrastRemaining: 0, previous: '', prompts: 0 };
 }
-export function learn(state: AdaptiveState, observation: Observation, preset: Preset, focusPrompt = state.focusPrompt): { state: AdaptiveState; added: readonly WrittenPitch[] } {
+export function learn(state: AdaptiveState, observation: Observation, preset: Preset, focusPrompt = state.focusPrompt): { state: AdaptiveState; added: readonly SpelledPitch[] } {
   let next = { ...state, notes: observe(state.notes,observation), recent: [...state.recent,observation].slice(-20), answers: state.answers+1, sinceExpansion: state.sinceExpansion+1 };
   const pool = activePool(preset,{ algorithmVersion: ALGORITHM_VERSION, expansionCount: next.expansionCount });
-  let added: readonly WrittenPitch[] = [];
+  let added: readonly SpelledPitch[] = [];
   const accuracy = next.recent.filter(o => o.correct).length / next.recent.length;
   if (!next.focusRemaining && !focusPrompt && next.sinceExpansion >= 20 && next.recent.length === 20 && accuracy >= .9 && pool.every(p => mastered(next.notes[pitchLabel(p)]))) {
     added = expansionPlan(preset)[next.expansionCount] ?? [];
@@ -91,7 +91,7 @@ export function learn(state: AdaptiveState, observation: Observation, preset: Pr
   return { state: next, added };
 }
 /** Review takes precedence over contrasts. All choices exclude the preceding pitch. */
-export function selectAdaptive(state: AdaptiveState, pool: readonly WrittenPitch[], random: () => number): { state: AdaptiveState; pitch: WrittenPitch; kind: 'weighted' | 'focus' | 'review' | 'contrast' } {
+export function selectAdaptive(state: AdaptiveState, pool: readonly SpelledPitch[], random: () => number): { state: AdaptiveState; pitch: SpelledPitch; kind: 'weighted' | 'focus' | 'review' | 'contrast' } {
   if (!pool.length) throw new Error('Adaptive selection needs a pool.');
   let candidates = pool.filter(p => pool.length === 1 || pitchLabel(p) !== state.previous);
   let kind: 'weighted' | 'focus' | 'review' | 'contrast' = 'weighted';

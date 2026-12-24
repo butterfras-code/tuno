@@ -1,0 +1,95 @@
+# Class formats
+
+A class can have pages from different releases in the same room. A Chromebook that has slept since Monday, a slow network or a tab left open can all bring back an older page. An older page can get newer music data wrong without knowing it.
+
+So each page says what it can read. It names **formats**, not a version number.
+
+| Format | Data | Baseline pages without it |
+|---|---|---|
+| `range-collection-1` | Ranges with individual note choices ([format](range-collections.md)) | Ask notes the teacher removed, skip notes the teacher added, or show nothing |
+| `uncommon-names-1` | E♯, B♯, C♭ and F♭ to read and answer by name | Refuse a tuNotes range. In Uno Says and Yard Guard, leave the notes out without a word |
+| `team-survival-1` | Hot Dog Relay as Team Survival ([rules](../doghouse.md)) | Show a relay with no note and no buttons |
+| `level-meter-1` | A UIL level in one chosen time signature, with its figure and rest rules on ([stored form](../rhythm/uil-presets.md#one-time-signature)) | Refuse the exercise |
+
+**The baseline** is every class message that production release `82e9a5a` reads. A page that declares nothing reads the baseline. It is recorded in `tests/fixtures/classroom/baseline-82e9a5a.json` and never grows.
+
+## How it works
+
+1. A page adds `?reads=range-collection-1,…` to the address of its class socket, once per connection. Older class servers ignore it.
+2. The class server keeps the known names with that socket. It drops everything else and never repeats it.
+3. `requiredFormats()` in `format-needs.ts` finds what a payload really uses, after its validator accepted it. It does not trust a label from the sender.
+4. The class server also lists its own formats, as `classMode.reads`, so a newer page can tell when the server is older.
+
+The declaration is not stored in the room. It disappears with the connection. It says which data formats a page reads and nothing about the student, the device or the browser. There is no counting or reporting.
+
+## What the class server does with it
+
+`Room.view()` builds every message to a page: launches, late joins, reconnects, pauses, reveals, projector demos and relay standings. It compares the page's names with what that message would contain. There is one rule and no other path.
+
+- **The page can read all of it:** it gets the normal message.
+- **It cannot:** it gets a *held* message with `classMode.held` and no music, scores or standings. Never a shortened activity. The seat, nickname and connection stay.
+
+| Who is held | What happens |
+|---|---|
+| Student | Stays in the class and can warm up. The teacher's roster marks the seat `held`, and nobody waits for its answer |
+| Projector | Shows join information |
+| Second teacher tab | Keeps the roster, the controls and the activity's name. It still asks before replacing the activity |
+| Teacher who launches | The launch is refused and the class carries on. That page could not have run the activity |
+
+Released pages do not know `held`. They get messages they already understand. At the launch they get the activity's name, so they open its address and load the newest version from the site. If that did not help, they get the waiting room and one sentence: "Refresh this page to join in. Your place is saved."
+
+### Getting a page up to date
+
+Every launch opens the activity's address, and that loads the newest page. A held page does it too, once per round. Most students notice nothing. The code is in `held.ts`.
+
+If the page is still held after that, it shows the waiting room at `/class/?held=<round>`. The round in the address is what stops a page from loading again by itself. The student sees "Your class started Hot Dog. Get the newest tUno to join in. Your place is saved", one button and the practice card. If the button does not help yet, the page says that the newest tUno isn't here yet and suggests practicing for a minute. Practice stays open with the button above it. The next activity that the page can show takes the student along.
+
+- **No reload during play.** A page never loads by itself while an activity from this round is open.
+- **Same seat.** Nothing in this path clears the seat, so there is no second nickname.
+- **Projector.** Join information, plus one line and a **Refresh** button. No names or counts of who is behind.
+- **Teacher.** The roster says **Updating page**, then **Needs a refresh** after five seconds. One line says how many, and that everyone else can play. Before a relay starts it says that these students join the next one if the teacher starts now. The choice is the teacher's.
+- **Couldn't open it.** See below.
+
+The wording says that the page is behind. It never suggests that the student did something wrong ([P04, P07, P12 and P14](../pedagogy.md)).
+
+### The page checks too
+
+Names are a promise. `receiveActivity()` in `receive.ts` is the check. Every message to a student or projector goes through the validators that the class server uses, before anything on the page reads it: tuNotes, games, live and independent Uno234, Rhythm Craft, the tools and a student's own relay range. If one refuses, the page treats the activity as held and follows the same path as above. It never shows part of it.
+
+The page also reports `cannot-open`. The class doesn't wait for its answer and the relay passes over it. If the class server is older than the page, its relay has another shape. Then the teacher's page does not offer **Whole-class relay**, and no page opens an old one. If an activity fails while it opens, the student sees a sentence, **Refresh** and a way to practice, not an empty screen.
+
+**Hot Dog Relay passes over held students.** Their turn goes to a teammate with no miss, no used return and no lost point. This starts and stops by itself, and lasts up to 30 seconds after a held page leaves to update. The relay keeps this in memory and stores nothing. A student who arrives after the start waits for the next round, as before.
+
+The gate decides who can read a format. It does not decide whether tUno sends it. `requireSendable()` and `classNotes()` still refuse to put ranges with individual note choices, or E♯, B♯, C♭ and F♭ in tuNotes, into a class.
+
+### Rolling back
+
+Once a class can send a new format, undo the *sending* only. Never put a class server without this gate back while rooms from the last 8 hours can still be open: it would send the stored round to every page.
+
+## Next: complete keys in class
+
+tuNotes Practice and Challenge still leave E♯, B♯, C♭ and F♭ out of a class, and refuse C♭ major. The gate makes it possible to send them whole. The order matters.
+
+1. **Release this gate** and let it run. From then on every page in a class says what it reads.
+2. **Decide to send complete keys.** Then `classNotes()` returns the range unchanged and the line about left-out notes goes away. `uncommon-names-1` already finds these notes in tuNotes ranges, so nothing else changes. Older pages follow the path above.
+3. **Double accidentals get their own name** and the same steps. A page that reads E♯ does not read F𝄪.
+4. **Ranges with individual note choices** need `requireSendable()` to accept them in classes. Share links are a separate decision, because nobody can ask a link's future reader what it can read.
+
+Each step is its own release and its own approval. `tests/class-delivery.test.ts` already puts rounds with this data in a room, past the safeguards, and checks every path.
+
+## Adding a format
+
+You need one when released pages would refuse the new data, misread it or drop part of it. A test fails when a class can send a new field, choice or activity that the baseline does not have. It cannot see a new *meaning* for data that already existed, such as E♯ in a list of notes. Think about that case yourself.
+
+1. Add the name to `formats.ts`. End it with a version number.
+2. Find it in `format-needs.ts`. Look at the data, and be exact: too broad holds back pages that could have played.
+3. List the new field in `tests/class-formats.test.ts`, with one payload that needs the name and a similar one that does not.
+4. Release the reader and its name before anything sends the format.
+
+**Never rename, reuse or redefine a name.** Double accidentals, for example, need their own name. `uncommon-names-1` will always mean these four notes.
+
+`requiredFormats()` reports `unregistered` for a collection version it does not know. No page can declare that, so nobody receives it.
+
+## Retiring names
+
+After a school year or so, record a new baseline from a release that everyone has, and fold its names in. Pages older than that release then stop getting ordinary activities, so decide it on purpose. `tests/fixtures/classroom/record-baseline.mjs` writes the file.

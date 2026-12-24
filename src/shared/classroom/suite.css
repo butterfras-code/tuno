@@ -234,6 +234,22 @@ html[data-theme=wonderland] .projector-board { outline:2px dashed var(--stroke);
   outline:3px solid var(--color-surface); outline-offset:3px; box-shadow:0 0 0 7px var(--color-ink);
 }
 
+/* This page is too old for the activity. One sentence and one action. */
+.class-held {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1rem;
+  width: fit-content; max-width: min(92vw, 60rem); box-sizing: border-box; margin: .5rem auto; padding: .5rem 1rem;
+  border-radius: var(--radius-surface); background: var(--color-surface); color: var(--color-ink);
+}
+.class-held p { margin: 0; }
+.class-held .control, .student-lobby > .control--primary {
+  min-height: 48px; padding: .5rem 1.1rem; border: 0; border-radius: var(--radius-control); cursor: pointer;
+  background: var(--color-accent); color: var(--color-on-accent); font: 800 1rem var(--font-body);
+}
+.student-lobby > .control--primary { padding: .7rem 1.8rem; font-size: 1.2rem; box-shadow: var(--lift); }
+:is(.class-held, .student-lobby) > .control:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 4px; }
+.projector-lobby .class-held { font-size: clamp(1rem, 1.8vw, 2rem); margin: 0 auto 2dvh; }
+.projector-lobby .class-held .control { font-size: inherit; padding: .3em 1em; }
+.teacher-updating { font-weight: 700; }
 .class-connection {
   text-align: center;
   margin: 0.4rem;
@@ -397,6 +413,8 @@ body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - 3rem); }
   padding: .3em .6em; background: var(--color-teal); color: var(--color-surface);
   font: 700 clamp(1.1rem, 2.8vw, 2rem)/1.2 var(--font-heading);
 }
+/* Why another name was right, in the space the badge already takes on a phone. */
+.class-answer small { display: block; max-width: 12em; font-size: .9375rem; }
 .class-notes-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem,100%), 1fr)); gap: .4rem;
 }
@@ -564,7 +582,7 @@ body.teacher-mode .class-round-results .control--primary { background: var(--col
 .teacher-browse-hint { margin-left: auto; color: var(--color-muted); font-size: .8rem; }
 .teacher-launch-summary { margin: 0; font-size: .9rem; font-weight: 600; }
 body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'] .practice-mode-section { display: none; }
-.teacher-seat--getting-ready { border-inline-start: 4px solid var(--color-muted) !important; }
+.teacher-seat--getting-ready, .teacher-seat--updating { border-inline-start: 4px solid var(--color-muted) !important; }
 .teacher-seat--ready { border-inline-start: 4px solid var(--color-teal) !important; }
 .class-student-instruction { padding: .75rem 1rem; background: var(--color-tint); border-radius: var(--radius-control); margin-block: 0 1rem; }
 .practice-view:not([data-screen='setup']) > .class-student-instruction { display: none; }
