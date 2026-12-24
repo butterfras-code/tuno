@@ -3,7 +3,8 @@ import { createMicrophoneCapture } from '../../../shared/audio/microphone.ts';
 import { type PitchReading, noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.ts';
 import { el } from '../../../shared/ui/components.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
-import { instruments } from '../domain/presets.ts';
+import { instruments, type Preset } from '../domain/presets.ts';
+import { chromatic, pitchLabel, soundLabel, type WrittenPitch } from '../domain/notation.ts';
 import type { PromptToken } from '../engine/practice.ts';
 import { MIC_HOLD_MS, MIC_TOLERANCE_CENTS, MicrophoneHold, type MicrophoneHoldOptions, microphoneTranspositions } from '../engine/microphone.ts';
 
@@ -30,6 +31,7 @@ export function microphoneInput(
   holdOptions?: MicrophoneHoldOptions,
   showMicPitch?: () => boolean,
   shared = false,
+  currentPitch?: () => WrittenPitch | undefined,
 ) {
   const holdMs = holdOptions?.holdMs ?? MIC_HOLD_MS;
   const node = el('div', 'notes-mic'); node.hidden = true;
@@ -75,8 +77,11 @@ export function microphoneInput(
       if (reading?.writtenNote !== displayed?.writtenNote && now - candidateSince < 150) return;
     }
     displayed = reading;
-    pitch.textContent = reading ? `${noteName(reading.writtenNote)} · ${Math.round(reading.cents)}¢` : '—';
-    pitch.title = reading ? `Written pitch · sounding ${noteName(reading.concertNote)}` : 'Written pitch';
+    // The written note takes the exercise's name. A transposed sound keeps the tuner's usual name.
+    const asked = currentPitch?.();
+    const written = reading && (asked && chromatic(asked) === reading.writtenNote ? pitchLabel(asked) : soundLabel(reading.writtenNote, exercise));
+    pitch.textContent = reading ? `${written} · ${Math.round(reading.cents)}¢` : '—';
+    pitch.title = reading ? `Written pitch · sounding ${reading.concertNote === reading.writtenNote ? written : noteName(reading.concertNote)}` : 'Written pitch';
     setCents(reading?.cents ?? null);
   }
   const hold = el('progress', 'notes-mic-hold'); hold.max = 1; hold.value = 0; hold.setAttribute('aria-label', 'Stable pitch hold');
@@ -85,7 +90,7 @@ export function microphoneInput(
   const policy = new MicrophoneHold(holdOptions);
   let attackToken: PromptToken | undefined;
   let active = false, locked = true, token: PromptToken | undefined, identity = '', lastFrame = -1;
-  let lowestWritten: number | undefined;
+  let exercise: Preset | undefined;
   let lastLive = false, lastRequesting = false, lastError = '', lastBlocked = false;
   const getSnapshot = (): MicSnapshot => ({
     live: lastLive,
@@ -118,8 +123,8 @@ export function microphoneInput(
   const stop = () => { lastBlocked = false; policy.clear(); hold.value = 0; audio.stop(); };
   const toggleCapture = () => { if (active) audio.toggle(); };
   const syncRangeHint = () => {
-    if (lowestWritten === undefined) { audio.setRangeHint(undefined); return; }
-    audio.setRangeHint(noteFrequency(writtenToConcert(lowestWritten, Number(select.value))));
+    if (!exercise?.pool.length) { audio.setRangeHint(undefined); return; }
+    audio.setRangeHint(noteFrequency(writtenToConcert(Math.min(...exercise.pool.map(chromatic)), Number(select.value))));
   };
   const setTransposition = (offset: string) => {
     if (!microphoneTranspositions.some(item => String(item.offset) === offset)) return;
@@ -163,8 +168,8 @@ export function microphoneInput(
       updateStatusMessage();
       notify();
     },
-    setPoolRange(minWritten: number | undefined) {
-      lowestWritten = minWritten;
+    setExercise(preset: Preset) {
+      exercise = preset;
       syncRangeHint();
     },
     setInstrument(instrument: string | undefined) {

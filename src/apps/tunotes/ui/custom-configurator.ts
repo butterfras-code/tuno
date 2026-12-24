@@ -2,7 +2,7 @@ import { el } from '../../../shared/ui/components.ts';
 import { editorNotice } from '../domain/collection.ts';
 import { clefs, clefForPitch, modifiersFor, normalizePreset } from '../domain/presets.ts';
 import type { Content, Modifier, PresetSource } from '../domain/presets.ts';
-import { chromatic, diatonic, keyName, keySignature, ledgerPositions, pitchLabel, spelling, staffPosition } from '../domain/notation.ts';
+import { chromatic, diatonic, keyName, keySignature, ledgerPositions, pitchLabel, spelling, spokenPitch, staffPosition } from '../domain/notation.ts';
 import type { Clef } from '../domain/notation.ts';
 import { rangeEditor, segments } from './range-editor.ts';
 import { renderStaff } from './staff.ts';
@@ -78,7 +78,7 @@ export function customConfigurator(changed: () => void, idPrefix = '') {
     endpoints.forEach((endpoint,i) => { endpoint.node.dataset.active = String(i === index); endpointButtons[i]!.setAttribute('aria-pressed',String(i === index)); });
   }
   function refreshEndpoints() {
-    endpointButtons.forEach((button,i) => { button.setAttribute('aria-description',pitchLabel(endpoints[i]!.pitch)); button.replaceChildren(el('span','',i === 0 ? 'Lowest note' : 'Highest note'),el('strong','',pitchLabel(endpoints[i]!.pitch))); });
+    endpointButtons.forEach((button,i) => { button.setAttribute('aria-description',spokenPitch(endpoints[i]!.pitch)); button.replaceChildren(el('span','',i === 0 ? 'Lowest note' : 'Highest note'),el('strong','',pitchLabel(endpoints[i]!.pitch))); });
   }
   selectEndpoint(0); refreshEndpoints();
   const contentSegments = segments<Content>('Staff content',[['lines','Lines'],['spaces','Spaces'],['lines-and-spaces','Both']],value => { content = value; update(); });

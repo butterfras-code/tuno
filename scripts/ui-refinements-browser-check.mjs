@@ -22,7 +22,7 @@ try {
    for (const ghost of ghosts) { assert.equal(ghost.background,'rgba(0, 0, 0, 0)'); assert.equal(ghost.border,'rgba(0, 0, 0, 0)'); assert.equal(ghost.disabled,'false'); }
    const geometry = () => page.locator('.answer:visible').evaluateAll(nodes => nodes.map(n=>{const b=n.getBoundingClientRect();return [b.x,b.y,b.width,b.height]}));
    const positions = await geometry();
-   await page.getByRole('button',{name:'C♯',exact:true}).first().click();
+   await page.getByRole('button',{name:'C sharp',exact:true}).first().click();
    assert.deepEqual(await geometry(),positions,'Answer map remains stable after a guess');
    if (width >= 1024) assert.ok((await page.locator('.practice-companion .uno').boundingBox()).width >= 210,'Uno fills his reserved region');
   }

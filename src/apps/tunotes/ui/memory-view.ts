@@ -5,12 +5,12 @@ import { gameNotes, type MemorySettings } from '../arcade-sharing.ts';
 import { resolveSharedPreset } from '../sharing.ts';
 import { endRun } from './end-run.ts';
 import { createReferenceTone } from '../../../shared/audio/tone.ts';
-import { noteFrequency, noteName, writtenToConcert } from '../../../music/pitch.ts';
+import { noteFrequency, writtenToConcert } from '../../../music/pitch.ts';
 import { actionButton, el } from '../../../shared/ui/components.ts';
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { animatedUno } from './notes-uno.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
-import { chromatic, pitchLabel, spelling, type WrittenPitch } from '../domain/notation.ts';
+import { chromatic, pitchLabel, soundLabel, spelling, type WrittenPitch } from '../domain/notation.ts';
 import { selectedPitches, playablePreset, clefForPitch, instruments } from '../domain/presets.ts';
 import { acceptsFingering, isPartialFingering, type NoteAnswer } from '../domain/fingering.ts';
 import { arcadeKeys } from './arcade-keys.ts';
@@ -185,7 +185,10 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   }
   function describe(answer: NoteAnswer) {
     if (!('kind' in answer)) return spelling(answer);
-    if (answer.kind === 'keyboard') return answer.matchOctave ? noteName(answer.note) : noteName(answer.note).replace(/-?\d+$/, '');
+    if (answer.kind === 'keyboard') {
+      const name = soundLabel(answer.note, game?.preset);
+      return answer.matchOctave ? name : name.replace(/-?\d+$/, '');
+    }
     if (answer.kind === 'solfege') return answer.syllable;
     const held = parseFingering(answer.code);
     const labels = entry.inputFingering?.fingers.filter(f => held.fingers[f.position].length).map(f => f.label) ?? [];

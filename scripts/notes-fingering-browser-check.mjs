@@ -904,7 +904,7 @@ async function checkShared() {
   assert.equal(await page.getByRole('checkbox',{name:'Match octave',exact:true}).count(),0);
   assert.equal(await page.locator('.keyboard-help, .keyboard-answers select').count(),0);
   assert.ok(await page.locator('.piano-key').evaluateAll(keys=>keys.every(key=>!key.textContent)));
-  await start('Db4'); await page.getByRole('button',{name:'Answer C♯4',exact:true}).click(); assert.equal(await correct(),1);
+  await start('Db4'); await page.getByRole('button',{name:'Answer D flat 4',exact:true}).click(); assert.equal(await correct(),1);
   for (const width of [1280,360]) {
     await page.setViewportSize({width,height:800});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

@@ -184,7 +184,7 @@ try {
     await dialog.getByRole('button',{name:'Lowest note: move down',exact:true}).click();
     assert.match(await low.getAttribute('aria-valuetext'),/^E4/);
     await accidental.click(); // E sharp is unsupported, so natural cycles straight to flat.
-    assert.match(await low.getAttribute('aria-valuetext'),/^E♭4/);
+    assert.match(await low.getAttribute('aria-valuetext'),/^E flat 4/);
     assert.match(await high.getAttribute('aria-valuetext'),/^F5/,'other accidental is independent');
     await accidental.click();
     assert.match(await low.getAttribute('aria-valuetext'),/^E4/);
@@ -195,7 +195,7 @@ try {
       assert.ok((await low.getAttribute('aria-valuetext')).startsWith(pitch));
     }
     await accidental.focus(); await page.keyboard.press('Space');
-    assert.match(await low.getAttribute('aria-valuetext'),/^D♯4/,'keyboard cycles accidental');
+    assert.match(await low.getAttribute('aria-valuetext'),/^D sharp 4/,'keyboard cycles accidental');
     await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
     assert.match(await low.getAttribute('aria-valuetext'),/^D4/);
     await dialog.getByRole('button',{name:'Lowest note: move up',exact:true}).click();
@@ -334,7 +334,7 @@ try {
   for (const card of await fluteCards.all()) {
     const isBb = (await card.getAttribute('data-preset-id')) === 'flute-starter-bb';
     assert.equal(await card.locator('.key-accidental').count(),isBb ? 2 : 1,'Flute presets show their assigned key signatures');
-    assert.match(await card.locator('svg').getAttribute('aria-label'),isBb ? /B♭ major/ : /F major/);
+    assert.match(await card.locator('svg').getAttribute('aria-label'),isBb ? /B flat major/ : /F major/);
     const spacing = await card.locator('svg').evaluate(svg => {
       const right=Math.max(...[...svg.querySelectorAll('.key-accidental')].map(n=>n.getBoundingClientRect().right));
       const notes=[...svg.querySelectorAll('.notehead')].map(n=>n.getBoundingClientRect());

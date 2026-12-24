@@ -30,14 +30,14 @@ try {
   const options = restored.getByRole('dialog', {name:'Answer with'});
   await options.locator('[data-input-tile="mic"]').click();
   assert.match(await pool.innerText(), /43 of 43/);
-  assert.ok(await pool.getByRole('button', {name:'F♭4', exact:true}).isVisible());
+  assert.ok(await pool.getByRole('button', {name:'F flat 4', exact:true}).isVisible());
   await options.locator('[data-input-tile="instrument"]').click();
   await options.locator('[data-instrument="trumpet-bb"]').click();
   assert.match(await pool.innerText(), /43 of 43/);
-  assert.ok(await pool.getByRole('button', {name:'F♭4', exact:true}).isVisible());
+  assert.ok(await pool.getByRole('button', {name:'F flat 4', exact:true}).isVisible());
   await options.locator('[data-input-tile="names"]').click();
   assert.match(await pool.innerText(), /35 of 35/);
-  assert.ok(await pool.getByRole('button', {name:'F♭4', exact:true}).isHidden());
+  assert.ok(await pool.getByRole('button', {name:'F flat 4', exact:true}).isHidden());
   await restored.close();
   const page = await browser.newPage({viewport: viewportProfiles[0].viewport});
   page.setDefaultTimeout(15000);

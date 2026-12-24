@@ -15,7 +15,7 @@ await mkdir(out, { recursive: true });
 function buttonLabelForPitch(pitchLabel) {
   const match = /^([A-G])([♯♭]?)/.exec(pitchLabel);
   assert.ok(match, 'Unexpected pitch label: ' + pitchLabel);
-  return match[1] + match[2];
+  return match[1] + ({'♯':' sharp','♭':' flat'}[match[2]] ?? '');
 }
 
 // Use copies so both orientations can be checked regardless of recruitment order,

@@ -1,5 +1,5 @@
 import { el } from '../../../shared/ui/components.ts';
-import { C_MAJOR, diatonic, parsePitch, pitchAt, pitchLabel, staffPosition } from '../domain/notation.ts';
+import { C_MAJOR, diatonic, parsePitch, pitchAt, pitchLabel, spokenPitch, staffPosition } from '../domain/notation.ts';
 import type { Accidental, Clef, WrittenPitch } from '../domain/notation.ts';
 import { supportedAnswer } from '../domain/answer-layout.ts';
 import { clefs } from '../domain/presets.ts';
@@ -72,7 +72,7 @@ export function rangeEditor(label: string, initial: string, changed: () => void,
     const bottom = visual ? Math.max(140,y+12) : Math.max(200,y+50);
     svg.setAttribute('viewBox',`${visual ? '24' : '0'} ${top} ${visual ? '252' : '360'} ${bottom-top}`);
     if (visual) svg.querySelectorAll('line:not(.ledger)').forEach(line => line.setAttribute('x2','272'));
-    staff.replaceChildren(svg); staff.setAttribute('aria-valuenow',String(diatonic(pitch))); staff.setAttribute('aria-valuetext',`${pitchLabel(pitch)}, ${clef} clef`);
+    staff.replaceChildren(svg); staff.setAttribute('aria-valuenow',String(diatonic(pitch))); staff.setAttribute('aria-valuetext',`${spokenPitch(pitch)}, ${clef} clef`);
     readout.value = pitchLabel(pitch); clefSelect.value = clef; accidental.update([String(pitch.accidental) as '-1'|'0'|'1']);
     clefButton.setAttribute('aria-label',`${label} clef: ${titleCase(clef)}. Change clef`);
     clefButton.title = `${titleCase(clef)} clef — click to change`;
