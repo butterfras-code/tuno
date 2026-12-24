@@ -49,7 +49,9 @@ The last row spells B♯ as C and F𝄪 as G. Real G♯ major needs double accid
 
 ## Nothing sends one yet
 
-`requireSendable()` in `src/shared/sharing/activity-link.ts` stops links, class launches, projector demos and prepared lessons. The class server repeats the check. Saving, exporting and importing a range that already exists is allowed: it preserves the student's work.
+`requireSendable()` in `src/shared/sharing/activity-link.ts` stops links, class launches, projector demos and prepared lessons. The class server repeats the check. Saving, exporting and importing a range that already exists is allowed: it preserves the student's work. In Hot Dog Relay a student's own range still goes to the class server, which deals from it and returns it only to that student.
+
+The class server is deployed separately from the site. Deploy it with this change, or its repeat check is missing and the relay refuses such a range.
 
 Before removing it, every page that can receive a range has to refuse what it cannot read. Student pages now validate an assigned range and ask for a refresh. **Pages from before this change do not.** In a live Challenge they ignore `collection` and practice different notes. Class Mode needs a way to know what each joined page can read first.
 

@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { chromium } from '../scripts/test-browsers.mjs';
 import { printedNote } from '../scripts/notes-setup-helpers.mjs';
 import { primaryViewports } from '../scripts/viewport-profiles.mjs';
+import { pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { defaultPreset, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
@@ -61,7 +62,7 @@ try {
   const saved = emptySnapshot(); saved.customPresets.push(row('both-names').source); saved.configuration.presetId = row('both-names').source.id;
   const [teacher, projector, later, reader, own] = await Promise.all([
     seat({ local: { 'tunotes:data:v1': JSON.stringify(saved) } }), seat({ assigned: unsupported }),
-    seat({ assigned: unsupported }), seat({ assigned: selection('chromatic') }),
+    seat({ assigned: unsupported }), seat({ assigned: selection('chromatic'), local: { 'tunotes:class-personal-range': JSON.stringify(selection('unlinked-chromatic')) } }),
     seat({ local: { 'tunotes:class-personal-range': JSON.stringify(selection('black-key-extra')) } }),
   ]);
   await teacher.goto(base); await btn(teacher, 'Start class').click();
@@ -119,6 +120,20 @@ try {
   await btn(own, 'Begin').click(); await own.locator('.practice-play').waitFor();
   assert.match(await own.locator('.notes-workspace-header').textContent(), /Your range · D♭4–D5/);
   await playsOnly(own, 'black-key-extra');
+
+  // Hot Dog Relay is the one message that carries a student's own range. The server deals from it and shows it to nobody else.
+  const ordinary = captureRange(defaultPreset, false, false);
+  await launch({ activity: 'hot-dog', rangePolicy: 'personal', collective: true, settings: { players: 2, seats: [{ source: ordinary.source, notes: ordinary.pool, input: 'names', instrument: '' }], showKeySignature: false, speed: 'Classic' } });
+  for (const page of [own, reader]) await btn(page, 'I’m ready').click();
+  await teacher.waitForFunction(() => view.classMode?.relay?.ready?.length === 2);
+  await teacher.evaluate(() => socket.send(JSON.stringify({ action: 'relayStart', round: view.round, cap: 0 })));
+  for (const [page, id] of [[own, 'black-key-extra'], [reader, 'unlinked-chromatic']]) {
+    await page.waitForFunction(() => view.classMode?.relay?.note);
+    const { note, range } = await page.evaluate(() => view.classMode.relay);
+    assert.deepEqual(range.source.collection, row(id).source.collection);
+    assert.ok(row(id).notes.split(' ').includes(pitchLabel(note)), `${id}: ${JSON.stringify(note)}`);
+  }
+  for (const page of [teacher, projector]) assert.equal(await page.evaluate(() => JSON.stringify(view).includes('collection')), false);
 
   // An ordinary range still goes out from the teacher's screen.
   await teacher.locator('.activity-setup-toolbar:visible').getByRole('button', { name: /^(?:Choose Notes|Change notes)/ }).click();
