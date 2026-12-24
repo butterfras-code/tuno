@@ -11,9 +11,12 @@ export interface Unread {
   readonly id?: string; readonly name?: string;
   /** True when it uses fields this version does not know. False when the content itself is wrong. */
   readonly newer: boolean;
+  /** Same ID or context as a row that was read first. It must stay after that row, or the two would trade places. */
+  readonly repeat?: true;
 }
 /** The row uses something a later version may understand. */
 export class UnknownFormat extends Error {}
+class Repeated extends Error {}
 
 const field = (raw: unknown, key: string): unknown => raw && typeof raw === 'object' ? (raw as Record<string, unknown>)[key] : undefined;
 const text = (value: unknown) => typeof value === 'string' && value.length > 0 && value.length <= 80 ? value : undefined;
@@ -25,23 +28,23 @@ export function sift<T>(values: readonly unknown[], lenient: boolean, read: (raw
   values.forEach((raw, index) => {
     try {
       const row = read(raw), name = key(row);
-      if (name !== undefined && seen.has(name)) throw new Error('Duplicate IDs or contexts.');
+      if (name !== undefined && seen.has(name)) throw new Repeated('Duplicate IDs or contexts.');
       if (name !== undefined) seen.add(name);
       rows.push(row); from.push(index);
     } catch (error) {
       if (!lenient) throw error;
       const time = field(raw, 'updated') ?? field(raw, 'at'), id = rowId(raw), title = text(field(raw, 'name'));
-      unread.push({ index, raw, newer: error instanceof UnknownFormat, ...(typeof time === 'number' ? { time } : {}), ...(id ? { id } : {}), ...(title ? { name: title } : {}) });
+      unread.push({ index, raw, newer: error instanceof UnknownFormat, ...(error instanceof Repeated ? { repeat: true as const } : {}), ...(typeof time === 'number' ? { time } : {}), ...(id ? { id } : {}), ...(title ? { name: title } : {}) });
     }
   });
-  // A repeated ID belongs to the row that can be read.
+  // A shared ID belongs to the row that can be read.
   return { rows, from, unread: unread.map(({ id, ...entry }): Unread => id === undefined || seen.has(id) ? entry : { ...entry, id }) };
 }
-/** History returns to its place in time. Ranges return to their place in the list. */
+/** History returns to its place in time, and a repeated entry goes last. Ranges return to their place in the list. */
 function weave<T>(rows: readonly T[], unread: readonly Unread[] = [], time?: (row: T) => number): T[] {
   const result = [...rows], times = time && result.map(time);
   for (const entry of unread) {
-    const later = times && entry.time !== undefined ? times.findIndex(value => value > entry.time!) : entry.index;
+    const later = times && entry.repeat ? -1 : times && entry.time !== undefined ? times.findIndex(value => value > entry.time!) : entry.index;
     const index = later < 0 ? result.length : Math.min(later, result.length);
     result.splice(index, 0, entry.raw as T); times?.splice(index, 0, entry.time ?? times[index] ?? Infinity);
   }

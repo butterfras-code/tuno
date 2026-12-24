@@ -78,7 +78,7 @@ Setup changes save independently. Tabs refresh saved profiles between rounds and
 
 - The raw row stays in its place in `customPresets`, `results` or `contexts`, in the database and in backups. There is no new stored field, and the format stays schema 7. `Snapshot.unread` and `Profile.unread` exist in memory only. `stored()` puts the rows back before anything is written.
 - Reading saved data is lenient (`readSnapshot`, `parseBackup`). Data the app creates is checked strictly (`validateSnapshot`), so the app still cannot save an invalid row.
-- A set-aside range keeps its ID. A default or selection that points to it is not replaced. The setup screen names it and uses the first built-in range until the player chooses another. A new range never takes its ID (`freeId`).
+- A set-aside range keeps its ID. A default or selection that points to it is not replaced. The setup screen names it and uses the first built-in range until the player chooses another. A new range never takes its ID (`freeId`). If a readable and an unreadable range share an ID, in either order, edits go to the readable one and both rows stay. A repeated history entry stays after the entry in use, so the two never trade places.
 - An unknown field or editor version counts as **newer**. Anything else is **damaged**. The messages differ, and both rows are kept.
 - Size limits remove the oldest readable history first and never remove a set-aside row. Set-aside ranges count toward the limit of 100. Deleting a profile deletes its set-aside history.
 - Still refused whole: a file with a newer `schemaVersion`, unknown fields on a profile or on the file, and damage in a file older than schema 7, because those files are rewritten when they open.

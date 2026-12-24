@@ -56,6 +56,8 @@ export async function openRepository(factory: IDBFactory, initial: () => Snapsho
         const originalBytes = new Map(ids.map(id => [id, rows.get(id)?.bytes ?? 0]));
         const readable = () => readSnapshot({ ...emptySnapshot(), customPresets: state.customPresets });
         const before = readable();
+        // An unread range can share its ID with a readable one, in either order. Only the readable row may be edited.
+        const asideRanges = new Set<unknown>(before.unread?.map(entry => entry.raw));
         // Work on readable history. Keep each result with its ID, including the results set aside.
         const asideIds = new Map<string, Map<unknown, string>>();
         for (const [id, row] of rows) if (row) {
@@ -74,7 +76,7 @@ export async function openRepository(factory: IDBFactory, initial: () => Snapsho
             // Custom definitions are independently added/edited. Deletion of referenced definitions is not exposed by the UI.
             for (const p of m.after) if (JSON.stringify(m.before.find(v => v.id === p.id)) !== JSON.stringify(p)) {
               if (unreadPreset(before, p.id)) { ignored = true; continue; }
-              const index = state.customPresets.findIndex(v => rowId(v) === p.id);
+              const index = state.customPresets.findIndex(v => !asideRanges.has(v) && rowId(v) === p.id);
               if (index < 0) state.customPresets.push(p); else state.customPresets[index] = p;
             }
             continue;

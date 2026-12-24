@@ -226,3 +226,50 @@ test('history for a set-aside range stays readable when only the range is newer'
   assert.equal(opened.customPresets.length, 4); assert.equal(opened.profiles[0]!.unread, undefined);
   assert.equal(opened.profiles[0]!.contexts.length, profile.contexts.length); assert.equal(opened.profiles[0]!.defaultPresetId, 'custom-warmup');
 });
+
+const twin = { ...newerRange, id: 'custom-warmup', name: 'Newer warmup' };
+/** Both rows, in stored order, without this app's reader. */
+const twins = (rows: Json[]) => rows.filter(row => row.id === 'custom-warmup');
+for (const [order, at] of [['before', 0], ['after', 3]] as const) test(`editing a range keeps a set-aside range with the same ID stored ${order} it`, async () => {
+  const data = current(); data.customPresets.splice(at, 0, twin);
+  const original = twins(data.customPresets).find(row => row !== twin)!, count = data.customPresets.length;
+  const expected = (name: string) => order === 'before' ? [twin, { ...original, name }] : [{ ...original, name }, twin];
+  const rename = (store: NotesStore, name: string) => store.update(next => { const i = next.customPresets.findIndex(p => p.id === 'custom-warmup'); next.customPresets[i] = { ...next.customPresets[i]!, name }; });
+  const a = await connected(data), b = await connected(undefined, a.factory);
+  const same = async (name: string, label: string) => {
+    const { state } = await rawDatabase(a.factory);
+    assert.deepEqual(canonical(JSON.parse(JSON.stringify(twins(state.customPresets)))), canonical(expected(name)), label); assert.equal(state.customPresets.length, count, label);
+  };
+  rename(a.store, 'Edited'); await a.store.flush(); assert.equal(a.store.message, ''); await same('Edited', 'save');
+  // A second tab, opened before the edit, saves its own edit and its own practice.
+  rename(b.store, 'Edited in tab B'); play(b.store); play(a.store); await Promise.all([a.store.flush(), b.store.flush()]); await same('Edited in tab B', 'two tabs');
+  assert.equal(b.store.message, ''); await a.store.close(); await b.store.close();
+
+  const again = await connected(undefined, a.factory);
+  assert.equal(again.store.data.customPresets.find(p => p.id === 'custom-warmup')!.name, 'Edited in tab B'); assert.deepEqual(again.store.data.unread!.map(entry => entry.raw), [twin]);
+  rename(again.store, 'After reload'); await again.store.flush(); await same('After reload', 'reload');
+  const backup = again.store.export(); await again.store.close();
+  assert.deepEqual(canonical(twins(JSON.parse(backup).customPresets)), canonical(expected('After reload')));
+
+  const other = await connected(); await other.store.replace(parseBackup(backup)); rename(other.store, 'After import'); await other.store.close();
+  assert.deepEqual(canonical(JSON.parse(JSON.stringify(twins((await rawDatabase(other.factory)).state.customPresets)))), canonical(expected('After import')));
+
+  const single = memory(JSON.stringify(data)), earlier = new NotesStore(single); rename(earlier, 'Edited'); earlier.flush();
+  assert.deepEqual(canonical(twins(JSON.parse(single.values.get(STORAGE_KEY)!).customPresets)), canonical(expected('Edited')), 'the earlier single-record storage');
+});
+
+test('practice stays in the history entry that was in use when a repeated entry is set aside', async () => {
+  const data = current(), profile = data.profiles[0], fingerprintOf = (c: Json) => c.fingerprint;
+  // Two readable entries for one range. The first is in use. Practice makes it the most recent.
+  { const seed = await connected(); seed.store.update(next => { next.profiles.push({ id: 'seat-1', name: 'Seat 1', results: [], contexts: [], defaultPresetId: next.configuration.presetId }); }); play(seed.store, 'seat-1', 1); await seed.store.flush();
+    const [entry] = JSON.parse(seed.store.export()).profiles[0].contexts; await seed.store.close();
+    profile.contexts = [{ ...entry, updated: 1 }, { ...entry, updated: 2, notes: { ...entry.notes, ...Object.fromEntries(Object.entries(entry.notes as Json).map(([k, v]) => [k, [...v, ...v]])) } }]; }
+  const repeat = structuredClone(profile.contexts[1]), { store, factory } = await connected(data);
+  play(store, 'seat-1', 5); await store.close();
+  const again = await connected(undefined, factory);
+  try {
+    const seat = again.store.data.profiles[0]!;
+    assert.deepEqual(seat.unread!.contexts.map(entry => entry.raw), [repeat], 'the repeated entry is still the one set aside');
+    assert.equal(seat.contexts.length, 1); assert.equal(fingerprintOf(seat.contexts[0]!), repeat.fingerprint); assert.equal(Object.values(seat.contexts[0]!.notes).flat().length, 6);
+  } finally { await again.store.close(); }
+});

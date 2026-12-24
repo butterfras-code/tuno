@@ -8,7 +8,7 @@ A newer tuNotes could save one range that an older open tab, or a rolled-back re
 
 ## Checks
 
-- `tests/tunotes-unread.test.ts`: identical content for today's saved work; survival through play, save, reload, export and import; result IDs; two tabs; shared links; full lists; repeated and built-in IDs; newer and damaged messages; refusals.
+- `tests/tunotes-unread.test.ts`: identical content for today's saved work; survival through play, save, reload, export and import; result IDs; two tabs; shared links; full lists; repeated and built-in IDs; edits beside a set-aside range with the same ID, stored in either order; newer and damaged messages; refusals.
 - `scripts/notes-unread-browser-check.mjs`, Chromium and Firefox at the four primary viewport profiles: the message on setup, in My Presets, in Profiles and backups and before an import; a saved name that contains HTML; practice on the stand-in range; no replaced choice.
 - Two production builds in one browser profile, Chromium and Firefox: the build before this change, this build, then the earlier build again. Opening changed no stored byte, exports were identical, and the earlier build continued to play and save.
 
