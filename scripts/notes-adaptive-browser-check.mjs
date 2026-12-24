@@ -57,9 +57,9 @@ async function run(page,url,mode) {
   assert.equal(await button(page,'Back to setup').isVisible(),true);
   assert.equal(await button(page,'Replay').isVisible(),false);
   assert.equal(await page.locator('.preview-staff .notehead').count(),1);
-  await page.locator('.note-preview [id$="-ivory"]').evaluate(tip=>{
+  await page.locator('.note-preview [id$="-tail"]').evaluate(tail=>{
     window.tailSamples=new Set();
-    new MutationObserver(()=>window.tailSamples.add(tip.parentNode.outerHTML)).observe(tip.parentNode,{attributes:true,subtree:true});
+    new MutationObserver(()=>window.tailSamples.add(tail.outerHTML)).observe(tail,{attributes:true,subtree:true});
   });
   const frames=await page.locator('.preview-toy').evaluate(n=>n.getAnimations()[0].effect.getKeyframes().map(f=>f.transform));
   assert.match(frames[0],/^translate\([0-9]/); assert.match(frames[2],/^translate\(-/);

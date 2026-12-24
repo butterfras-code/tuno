@@ -150,7 +150,7 @@ export function yard(c: CanvasRenderingContext2D,width: number,height: number,un
       fleck(11,-6,91,8,'#40332285',.01);
       fleck(-8,-6,68,5,'#2827229c',0);
       c.shadowColor='#ffed91';c.shadowBlur=3;c.shadowOffsetY=-1;
-      c.drawImage(uno,-88,-119,178,119);c.restore();
+      c.drawImage(uno,-92,-126,192,131.4);c.restore();
     }
     // A few shoots overlap the paws at the edge of the sunny patch.
     for(let i=0;i<19;i++){

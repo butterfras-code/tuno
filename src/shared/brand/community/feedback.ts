@@ -3,7 +3,6 @@ import resting from './pip.svg';
 import type { NoteReward, UnoPose } from '../../ui/uno-pose.ts';
 
 export function restPortrait(_id: Buddy) { return resting; }
-export const sleepingInBed = resting;
 
 // Keep the score-to-reward anchor in the same coordinate space as notes-uno.
 export function animatedUno(_prefix = '', _personal = true, _fixed?: Buddy, _scene?: 'practice'|'tuner'|'guard'|'board') {
@@ -29,5 +28,5 @@ export function animatedUno(_prefix = '', _personal = true, _fixed?: Buddy, _sce
     reward.style.display = value === 'catch' ? 'inline' : 'none';
   }
   pose('sleep');
-  return { node, head, tail: null as SVGGElement | null, svg, pose, mouth: () => new DOMPoint(649,585), dispose() {} };
+  return { node, head, tail: null as SVGGElement | null, svg, pose, settle: (instant = false) => pose('sleep', instant), mouth: () => new DOMPoint(649,585), dispose() {} };
 }

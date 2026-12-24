@@ -280,9 +280,10 @@ export function yardGuardScene() {
       } else if (event.type === 'retreat' && event.slot !== undefined) {
         const s = slots[event.slot];
         if (s) {
-          s.retreatTimer = 650;
-          s.slot.classList.add('is-retreating');
           s.dog.pose('rest');
+          const walk = s.dog.leave();
+          s.retreatTimer = walk || 650;
+          s.slot.classList.add(walk ? 'is-walking-home' : 'is-retreating');
           pushEffect({ kind: 'pop', x: event.x ?? 500, y: YARD_CONFIG.grassY - 70, text: 'Headed inside!', color: palette.bonk, ageMs: 0, durationMs: 850 });
         }
       } else if (event.type === 'squirrel' && event.x !== undefined && event.y !== undefined) {
@@ -605,7 +606,7 @@ export function yardGuardScene() {
       if (dogState.active) {
         s.retreatTimer = 0;
         s.slot.hidden = false;
-        s.slot.classList.remove('is-retreating');
+        s.slot.classList.remove('is-retreating', 'is-walking-home');
         s.bone.update(dogState.patience, dogState.maxPatience);
         s.stun.hidden = dogState.stunMs <= 0;
         s.slot.classList.toggle('is-stunned', dogState.stunMs > 0);
@@ -618,7 +619,7 @@ export function yardGuardScene() {
         s.bone.update(0, dogState.maxPatience);
         if (s.retreatTimer === 0) {
           s.slot.hidden = true;
-          s.slot.classList.remove('is-retreating');
+          s.slot.classList.remove('is-retreating', 'is-walking-home');
         }
       } else {
         s.slot.hidden = true;
@@ -748,7 +749,7 @@ export function yardGuardScene() {
       slots.forEach((s, i) => {
         s.retreatTimer = 0;
         s.slot.hidden = i !== 0;
-        s.slot.classList.remove('is-retreating', 'is-stunned', 'is-bonked');
+        s.slot.classList.remove('is-retreating', 'is-walking-home', 'is-stunned', 'is-bonked');
         s.stun.hidden = true;
         s.dog.clearBark();
         s.dog.pose('happy');

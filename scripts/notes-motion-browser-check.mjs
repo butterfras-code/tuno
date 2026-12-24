@@ -32,20 +32,22 @@ async function exercise(theme) {
   const state = () => dog.evaluate(node => {
     const attr = selector => node.querySelector(selector).getAttribute('transform');
     const classic = document.documentElement.dataset.theme === 'classic';
-    const jaw=node.querySelector(classic?'[id$="-mouth"] > path':'[id$="-oral-cavity"] > path');
-    return {pose:node.dataset.pose,head:attr(classic?'[id$="-head"]':'[id$="-head-motion"]'),
-      paw:attr('[id$="-near-wrist"]'),jaw:jaw.getAttribute('d'),
-      gaze:attr('[id$="-near-pupil"]'),tongue:attr('[id$="-tongue"]'),
-      open:jaw.getBBox().height>(classic?26:24),
-      treat:node.querySelector('.treat').style.display === 'none' ? null : attr('.treat')};
+    const jaw=node.querySelector('[id$="-mouth"] > path');
+    return {pose:node.dataset.pose,head:attr('[id$="-head"]'),
+      paw:classic ? attr('[id$="-near-wrist"]')
+        : [...node.querySelectorAll('[id$="-leg-left"] g[transform]')].map(g=>g.getAttribute('transform')).join(),jaw:jaw.getAttribute('d'),
+      gaze:attr(classic?'[id$="-near-pupil"]':'[id$="-gaze-left"]'),tongue:attr('[id$="-tongue"]'),
+      open:jaw.getBBox().height>(classic?26:70),
+      treat:getComputedStyle(node.querySelector('.treat')).display === 'none' ? null : attr('.treat')};
   });
-  await tick(500);
+  await tick(700);
   assert.ok(await dog.locator('svg').isVisible());
   const seated = await state();
   for (let i=0;i<8;i++) { await answer(); await tick(90); }
   const rising = await state();
   assert.equal(rising.pose,'beg');
-  assert.notEqual(rising.paw,seated.paw);
+  // Storybook Uno gathers himself with his head before his paws leave the floor.
+  assert.notDeepEqual([rising.paw,rising.head],[seated.paw,seated.head]);
   await answer();
   assert.deepEqual(await state(),rising,'same pose preserves the current frame');
   await tick(70);
@@ -90,9 +92,9 @@ async function exercise(theme) {
   const change = async id => {
     await peer.evaluate(value => localStorage.setItem('tuno.theme.v1',value),id);
     await page.locator('html[data-theme='+id+']').waitFor({state:'attached'});
-    assert.equal(await dog.locator('svg').getAttribute('viewBox'),id==='classic'?'-12 -10 500 500':'481 427 540 540');
+    assert.equal(await dog.locator('svg').getAttribute('viewBox'),id==='classic'?'-12 -10 500 500':'-305 -215 1310 1310');
   };
-  const bone = () => dog.locator('.treat > g').evaluate(n => {
+  const bone = () => dog.locator('.treat > g').first().evaluate(n => {
     const {x,y} = new DOMPoint(0,0).matrixTransform(n.getScreenCTM());
     return {x,y};
   });
@@ -139,7 +141,7 @@ async function exercise(theme) {
       const classic = document.documentElement.dataset.theme === 'classic';
       const uno = node.dataset.buddy === 'Uno';
       const jaw = node.querySelector(uno
-        ? classic ? '[id$="-mouth"] > path' : '[id$="-oral-cavity"] > path'
+        ? '[id$="-mouth"] > path'
         : node.dataset.buddy==='Ollie' ? '[id$="-Muzzle-and-jaw-Mouth"]'
         : classic ? '.buddy-jaw > path' : '.buddy-bite > path');
       const center = new DOMPoint().matrixTransform(node.querySelector('.treat > g').getScreenCTM());
@@ -155,11 +157,19 @@ async function exercise(theme) {
   assert.equal((await state()).pose,'happy');
   await tick(500);
   const recovered=await state();
-  assert.equal(recovered.treat,null);
+  // Storybook Uno keeps the biscuit he caught until he has finished it.
+  if (other === 'classic') assert.equal(recovered.treat,null);
+  else {
+    assert.ok(recovered.treat,'he is still chewing');
+    await tick(3200);
+    assert.equal((await state()).treat,null,'he finishes the biscuit');
+    assert.equal((await state()).pose,'happy');
+  }
   // The happy mouth is open. Compare the exact recovered smile after
   // a full catch to the same pose after a cancelled reward.
   assert.notEqual(recovered.jaw,contact.jaw);
   await change(theme);
+  await tick(3200);
   const restored=await state();
   for (const part of ['jaw','tongue','paw','gaze']) assert.equal(restored[part],smile[part],part);
   await nextTreat(); await tick(100);
