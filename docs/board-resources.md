@@ -1,10 +1,10 @@
 # Show & Tail resources
 
-Choose **Resources**, paste an HTTPS link and select **Done**. Recognized YouTube and Google share links default to **Embed**. Other links open in a new tab. Choose **Link** or **QR code** to override the suggestion. The title defaults to the domain. **Options** contains the description, icon and optional URL or short caption. Suggestions use the address locally. An embed waits for **Load embed**.
+Choose **Resources** in the dock for a new widget, paste an HTTPS link and select **Done**. Recognized YouTube and Google share links default to **Embed**. Other links open in a new tab. Choose **Link** or **QR code** to override the suggestion. The title defaults to the domain. **Options** contains the description, icon and optional URL or short caption. Suggestions use the address locally. An embed waits for **Load embed**.
 
-Paste multiple links separated by spaces or newlines, or choose **Add another**. Two or more entries make a collection automatically, up to 24 links. Select an entry to edit, move, duplicate or remove it. Returning to one entry restores its presentation. Existing boards keep their saved view until edited. Saving a multi-entry widget shows all its entries.
+Use **+** in a widget’s header to add a link to that widget. You can also paste multiple links separated by spaces or newlines, or choose **Add link** in the editor. Two or more entries make a collection automatically, up to 24 links. Select an entry to edit, move, duplicate or remove it. Returning to one entry restores its presentation. Existing boards keep their saved view until edited. Saving a multi-entry widget shows all its entries.
 
-Each row opens with the chosen action. Use its three dots to open the original, present, show a temporary QR code or edit. Close the dialog or press Escape to return. Use **More tools → Add Resources** for another independent widget. The layout lock leaves resource actions available. Enlarge a small widget before projecting a dense code or operating a player.
+Each row opens with the chosen action. Use its three dots to open the original, present, show a temporary QR code or edit. Close the dialog or press Escape to return. For another independent widget, tap **Resources** again with the layout unlocked. When locked, that same dock button hides or restores the Resources widgets. The layout lock leaves resource actions available. Enlarge a small widget before projecting a dense code or operating a player.
 
 ## Provider compatibility
 

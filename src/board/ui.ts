@@ -45,7 +45,9 @@ const paths = {
   unlock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0 M12 14v3',
   arrange: 'M3 3h11v7H3z M17 3h4v7h-4z M3 13h6v8H3z M12 13h9v8h-9z',
   menu: 'M3 6h18 M3 12h18 M3 18h18',
-  celebrate: 'M3 21 8 7l9 9z M6 13l5 5 M12 9l1-2q3-1 1-5 M16 12q4-5 6-2 M19 5l2-2 M6 3h.2 M21 16h.2 M11 4h.2',
+  // One dog treat, then the same treat bursting. The pair has to differ by shape alone.
+  celebrate: 'M8.2 12.6L12.6 8.2A3 3 0 1 1 17.6 6.4A3 3 0 1 1 15.8 11.4L11.4 15.8A3 3 0 1 1 6.4 17.6A3 3 0 1 1 8.2 12.6z',
+  super: 'M9.2 12.4L12.4 9.2A2.2 2.2 0 1 1 16.1 7.9A2.2 2.2 0 1 1 14.8 11.6L11.6 14.8A2.2 2.2 0 1 1 7.9 16.1A2.2 2.2 0 1 1 9.2 12.4zM6.2 6.2L4.2 4.2M17.8 17.8L19.8 19.8M10.4 3.4L10.2 1.2M3.4 10.4L1.2 10.2M20.6 13.6L22.8 13.8M13.6 20.6L13.8 22.8',
   shapes: 'M3 3h11v11H3z M17 10a6 6 0 1 1-7 7',
   rectangle: 'M2 5h20v14H2z',
   ellipse: 'M22 12a10 7 0 1 1-20 0 10 7 0 1 1 20 0',

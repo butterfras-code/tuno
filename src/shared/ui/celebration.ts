@@ -1,21 +1,42 @@
 import { animatedUno } from '../../official/shared/ui/expectant-uno.ts';
 import type { Buddy } from '../theme/buddy.ts';
 import { el } from './components.ts';
+/** A longer performance that takes the place of the usual treat catch. It respects reduced motion itself. */
+export type Act = { node: HTMLElement; duration: number; start: () => void; dispose: () => void };
+
+function treatCatch(id: Buddy): Act {
+  const hero = animatedUno('celebration-', false, id);
+  let grin = 0;
+  return {
+    node: hero.node,
+    duration: 3600,
+    start() {
+      hero.pose('rest', true);
+      hero.pose('catch');
+      grin = window.setTimeout(() => hero.pose('happy'), 1650);
+    },
+    dispose() {
+      clearTimeout(grin);
+      hero.dispose();
+    },
+  };
+}
+
 // The caller supplies its own accessible dismiss control and optional sound.
 export function showCelebration(
   id: Buddy,
   message: string,
   dismiss: HTMLButtonElement,
   sound?: () => void,
-  options: { secondary?: string; duration?: number; manual?: boolean; complete?: () => void } = {},
+  options: { secondary?: string; duration?: number; manual?: boolean; complete?: () => void; act?: Act } = {},
 ) {
   if (document.querySelector('.celebration')) return;
-  const hero = animatedUno('celebration-', false, id);
-  const stage = el('dialog', 'celebration'),
+  const act = options.act ?? treatCatch(id);
+  const stage = el('dialog', 'celebration' + (options.act ? ' super' : '')),
     title = el('h2', '', message);
   stage.ariaLabel = title.textContent;
-  const duration = options.duration ?? 3600;
-  stage.append(title, hero.node);
+  const duration = options.duration ?? act.duration;
+  stage.append(title, act.node);
   if (options.secondary) stage.append(el('p', 'celebration-message', options.secondary));
   if (options.manual !== false) stage.append(dismiss);
   else stage.oncancel = (e) => e.preventDefault();
@@ -31,17 +52,14 @@ export function showCelebration(
   document.body.append(stage);
   stage.showModal();
   if (options.manual !== false) stage.onclick = () => stage.close();
-  hero.pose('rest', true);
-  hero.pose('catch');
+  act.start();
   sound?.();
-  const grin = setTimeout(() => hero.pose('happy'), 1650);
   const exit = setTimeout(() => stage.classList.add('leaving'), Math.max(0, duration - 300));
   const end = setTimeout(() => stage.close(), duration);
   stage.onclose = () => {
-    clearTimeout(grin);
     clearTimeout(exit);
     clearTimeout(end);
-    hero.dispose();
+    act.dispose();
     stage.remove();
     options.complete?.();
   };

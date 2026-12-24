@@ -1,5 +1,5 @@
 // Independent approach and landing stage. The production seated pose never walks.
-import {pig} from './wrestle.mjs'
+import {pig} from '../../src/official/shared/ui/percy-wrestle.js'
 import {percySpine} from '../../src/official/shared/ui/percy-tail.ts'
 const {PI,sin,cos,abs,max,min,hypot,atan2}=Math, deg=PI/180
 const dark='#191419',black='#120f14',none='none'

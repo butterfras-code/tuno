@@ -2,7 +2,7 @@ import { animatedUno } from '../../src/official/shared/ui/expectant-uno.ts';
 import { percyTail } from '../../src/official/shared/ui/percy-tail.ts';
 import { advance, motion } from './clock.js';
 import { attention } from './delivery.mjs';
-import { play } from './wrestle.mjs';
+import { play } from '../../src/official/shared/ui/percy-wrestle.js';
 
 const $=id=>document.getElementById(id);
 const toggle=(id,value)=>$(id).setAttribute('aria-pressed',String(value));

@@ -10,6 +10,10 @@
   background: radial-gradient(ellipse at 50% 60%, #fff9db 0 26%, #ffe48a 60%, #ffb351);
   color: #153e32;
 }
+/* The stage covers the screen, so a dimmed backdrop would only show as a flicker around its fades. */
+.celebration::backdrop {
+  background: none;
+}
 .celebration[open] {
   display: flex;
   flex-direction: column;
@@ -36,6 +40,26 @@
   height: min(82vw, 65vh);
   filter: drop-shadow(0 12px 0 #693e221f);
   z-index: 1;
+}
+/* A super performance fills the screen and gives way to a long name. */
+.celebration.super h2 {
+  flex: none;
+}
+.celebration.super .uno {
+  width: min(100vw, 76vh);
+  height: min(100vw, 76vh);
+  min-height: 0;
+}
+.celebration .wide-act {
+  width: 96vw;
+  height: min(60vw, 76vh);
+  min-height: 0;
+  z-index: 1;
+}
+.celebration .wide-act svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .celebration .symbol {
   position: absolute;
@@ -70,11 +94,11 @@
     animation: arrive 0.28s ease-out;
   }
   .celebration h2,
-  .celebration .uno {
+  .celebration :is(.uno, .wide-act) {
     animation: pop 0.48s cubic-bezier(0.2, 1.44, 0.52, 1);
   }
   .celebration.leaving {
-    animation: arrive 0.31s ease-in reverse both;
+    animation: depart 0.31s ease-in both;
   }
   .celebration i {
     animation: scatter 3.4s ease-out both;
@@ -86,6 +110,12 @@
   }
   to {
     opacity: 1;
+  }
+}
+/* Its own name restarts the clock. Reversing arrive would jump straight to its end. */
+@keyframes depart {
+  to {
+    opacity: 0;
   }
 }
 @keyframes pop {

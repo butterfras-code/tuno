@@ -170,17 +170,28 @@ button:disabled {
 .tools .symbol {
   min-width: clamp(68px, 6vw, 115px);
 }
-.dock .cheer {
-  background: var(--cta);
-  color: #302514;
+/* The picker's pair uses the matching alternative and cta controls. */
+.dock .symbol.cheer {
+  background: var(--color-alternative);
+  color: var(--color-on-alternative);
+  border: 1px solid var(--color-alternative-line);
   border-radius: 16px;
+  margin-inline-start: 4px;
 }
-.cheer svg {
+.dock .symbol.cheer.super {
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  border-color: var(--color-cta-line);
+}
+.dock .cheer svg {
   color: inherit;
 }
 .dock .cheer:hover {
-  background: #ffdb73;
-  color: #302514;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dock .cheer:active {
+  box-shadow: inset 0 0 0 2px currentColor;
 }
 .dock [aria-pressed='true'] {
   background: var(--color-accent);
@@ -1283,6 +1294,38 @@ button:disabled {
   backdrop-filter: none;
 }
 
+/* Both celebrations keep their names at every width, stacked under the icon. */
+.board .dock > .b-row .cheer {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 48px;
+  padding-inline: 5px;
+}
+.board .dock:has(.cheer) > .b-row .cheer span {
+  display: inline;
+}
+@container board (max-width: 880px) {
+  .board .dock > .b-row .cheer {
+    font-size: 12px;
+  }
+}
+
+/* The microphone button needs room too. Close up, then stack the two groups. */
+@container board (max-width: 420px) {
+  .board .dock:has(.mic-active:not([hidden])) > .b-row {
+    padding-inline: 2px;
+    gap: 2px;
+  }
+}
+@container board (max-width: 380px) {
+  .board .dock:has(.mic-active:not([hidden])) {
+    grid-template-columns: auto;
+  }
+  .board .dock:has(.mic-active:not([hidden])) > .b-row {
+    justify-self: center;
+  }
+}
+
 /* If zoom leaves less space than the intrinsic labels, only the central
    tool strip scrolls. Board actions and celebration remain in reach. */
 .dock > .b-row {
@@ -1845,13 +1888,63 @@ button:disabled {
   min-width: 0;
   white-space: nowrap;
 }
-.picker-actions svg {
-  width: 1.2em;
-  height: 1.2em;
+.picker-actions .control--primary {
+  flex: 1 0 auto;
 }
-@container (width < 340px) {
-  .picker-actions .ui-control svg {
-    display: none;
+.picker-actions .control--cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  flex: 1 0 auto;
+}
+.picker-actions .control--cta svg {
+  width: 1.45em;
+  height: 1.45em;
+}
+/* Both cheers always keep a name. A narrow widget gives them their own row. */
+@container (width < 560px) {
+  .widget-body > .picker-actions:last-child {
+    flex-wrap: wrap;
+  }
+  .picker-actions .control--primary {
+    flex-basis: 100%;
+  }
+}
+@container (width < 420px) {
+  .picker-actions .ui-control {
+    font-size: 15px;
+    min-height: 44px;
+    padding-block: 4px;
+  }
+}
+/* A short one has no height for two rows. Put each icon above its name, as in the toolbar. */
+@container (width < 560px) and (height < 255px) {
+  .widget-body > .picker-actions:last-child {
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+  .picker-actions .ui-control {
+    font-size: clamp(13px, 3.2cqw, 17px);
+    line-height: 1.15;
+    min-height: 48px;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  .picker-actions .control--primary {
+    flex: 1 1 0;
+    padding-inline: 4px;
+  }
+  .picker-actions .control--cta {
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: 1px;
+    padding: 2px 5px;
+  }
+}
+@container (width > 650px) and (height > 385px) {
+  .picker-actions .ui-control {
+    font-size: clamp(22px, 3.3cqw, 42px);
   }
 }
 .picker-roster {
@@ -1874,4 +1967,17 @@ button:disabled {
   width: 78vw;
   font-size: min(6vw, 5.8dvh);
   transform: none;
+}
+
+.board-dialog.alarm-alert {
+  text-align: center;
+  padding: clamp(16px, 4vmin, 36px);
+}
+.alarm-alert h2 {
+  margin: 0;
+  font-size: clamp(24px, 5vmin, 40px);
+}
+.alarm-alert .control--primary {
+  min-height: 72px;
+  font-size: clamp(22px, 4vmin, 32px);
 }

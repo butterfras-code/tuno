@@ -1,0 +1,93 @@
+import type { Act } from '../../../shared/ui/celebration.ts';
+import type { Buddy } from '../../../shared/theme/buddy.ts';
+import { getTheme } from '../../../shared/theme/state.ts';
+import { animatedUno } from './expectant-uno.ts';
+import { play } from './percy-wrestle.js';
+import { actor, ticker } from './uno/story/actor.js';
+
+// The buddies with an approved signature performance. The others join when theirs is drawn.
+export const signatures: readonly Buddy[] = ['Uno', 'Percy'];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Percy rolls over and wrestles his pig. One approved loop lasts five seconds.
+function wrestle(): Act {
+  // The scene names its paint without a prefix. Mark those names so each copy owns its own.
+  const frame = (f: number) => play(f, true).replace(/(id="|url\(#)/g, '$1uno-');
+  // Both paws up, eyes open and the pig held high.
+  const held = 100;
+  const art = actor(frame(reduced.matches ? held : 0));
+  delete art.root.dataset.uno;
+  const node = document.createElement('div');
+  node.className = 'wide-act';
+  node.append(art.root);
+  let began = 0;
+  const film = ticker(
+    node,
+    (now) => {
+      if (reduced.matches) {
+        art.draw(frame(held));
+        return false;
+      }
+      art.draw(frame((((now - began) / 1000) * 36) % 180));
+      return true;
+    },
+    24,
+  );
+  return {
+    node,
+    duration: reduced.matches ? 5000 : 7000,
+    start() {
+      began = performance.now();
+      film.request();
+    },
+    dispose: film.dispose,
+  };
+}
+
+// Uno catches a biscuit on his bed, shakes it, lies down with it, finishes it and smiles.
+function bigTreat(): Act {
+  const dog = animatedUno('signature-', false, 'Uno', 'board');
+  return {
+    node: dog.node,
+    duration: reduced.matches ? 5000 : 9100,
+    start() {
+      dog.pose('rest', true);
+      dog.pose('catch');
+    },
+    dispose: () => dog.dispose(),
+  };
+}
+
+// Classic has neither scene. Its own drawings catch three treats instead.
+function encore(id: Buddy): Act {
+  const dog = animatedUno('signature-', false, id);
+  let cues: number[] = [];
+  return {
+    node: dog.node,
+    duration: reduced.matches ? 5000 : 7300,
+    start() {
+      dog.pose('rest', true);
+      dog.pose('catch');
+      if (reduced.matches) return;
+      const script = [
+        [1450, 'happy'],
+        [1950, 'beg'],
+        [2550, 'catch'],
+        [3850, 'happy'],
+        [4350, 'beg'],
+        [4950, 'catch'],
+        [6250, 'happy'],
+      ] as const;
+      cues = script.map(([at, pose]) => window.setTimeout(() => dog.pose(pose), at));
+    },
+    dispose() {
+      cues.forEach(clearTimeout);
+      dog.dispose();
+    },
+  };
+}
+
+export function signature(id: Buddy): Act {
+  if (getTheme() === 'classic') return encore(id);
+  return id === 'Percy' ? wrestle() : bigTreat();
+}

@@ -1,11 +1,12 @@
 import { showCelebration } from '../shared/ui/celebration.ts';
+import { signature, signatures } from '../official/shared/ui/signature.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { community, companionNames } from '../shared/brand/names.ts';
 import { buddies, buddyFamily, type Buddy } from '../shared/theme/buddy.ts';
 import { getTheme } from '../shared/theme/state.ts';
 import { dialog, el, sym, toggle } from './ui.ts';
-import { arm, ring } from './widgets.ts';
+import { arm, ring } from './alarm.ts';
 import { restingPlace } from './yard.ts';
 import type { Board, Rect } from './model.ts';
 
@@ -179,17 +180,33 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
   show();
   return { clear, choose, settle };
 }
-const messages = ['You did it!', 'Bravo!', 'What a sound!', 'Beautiful playing!', 'That’s teamwork!'];
-let turn = 0;
-export function celebrate(name?: string) {
+// Cheer for effort and joining in as well as for playing well.
+const cheers = {
+  standard: [
+    'You did it!',
+    'Bravo!',
+    'You stuck with it!',
+    'What a sound!',
+    'Way to jump in!',
+    'Beautiful playing!',
+    'That’s teamwork!',
+  ],
+  super: ['What an effort!', 'You kept at it!', 'Look at you go!'],
+};
+const turns = { standard: 0, super: 0 };
+/** Standard is one treat. Super is a longer signature performance the teacher asks for. */
+export function celebrate(level: keyof typeof cheers = 'standard', name?: string) {
   if (document.querySelector('.celebration')) return;
-  const id = available[(turn + 1) % available.length]!;
-  const message = messages[turn++ % messages.length]!;
+  const turn = turns[level]++;
+  const stars = level === 'super' ? signatures : available;
+  const id = stars[(level === 'super' ? turn : turn + 1) % stars.length]!;
+  const message = cheers[level][turn % cheers[level].length]!;
   showCelebration(
     id,
     name ? message.slice(0, -1) + ', ' + name + '!' : message,
     sym('Dismiss celebration', 'close'),
     sound ? ring : undefined,
+    level === 'super' ? { act: signature(id) } : {},
   );
   if (name) {
     const title = document.querySelector<HTMLElement>('.celebration h2')!;

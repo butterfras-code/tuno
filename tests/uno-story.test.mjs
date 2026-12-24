@@ -6,6 +6,7 @@ import { drummer } from '../src/official/shared/ui/uno/story/drum.js';
 import { attitude, foreman } from '../src/official/shared/ui/uno/story/foreman.js';
 import { guard } from '../src/official/shared/ui/uno/story/guard.js';
 import { trot } from '../src/official/shared/ui/uno/story/trot.js';
+import { play } from '../src/official/shared/ui/percy-wrestle.js';
 import * as stills from '../src/official/shared/ui/uno/story/stills.js';
 
 // The live drawings patch attributes in place. Every frame needs the same elements in the same order,
@@ -111,4 +112,12 @@ test('Every still picture of Storybook Uno is complete', () => {
     assert.equal(new Set(ids).size, ids.length, 'ids are unique');
     for (const [, id] of svg.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(id), 'missing paint ' + id);
   }
+});
+
+test('Percy keeps one set of elements through his whole pig wrestle, and the loop joins', () => {
+  steady('percy', Array.from({ length: 361 }, (_, i) => play(i / 2, true)));
+  // Leave out paint. A color such as #31e926 would read as a number.
+  const numbers = (svg) => svg.replace(/#[0-9a-f]+/g, '').match(/-?\d+(\.\d+)?(e-?\d+)?/g).map(Number);
+  const [first, last] = [numbers(play(0, true)), numbers(play(180, true))];
+  assert.ok(first.every((value, i) => Math.abs(value - last[i]) < 0.02));
 });
