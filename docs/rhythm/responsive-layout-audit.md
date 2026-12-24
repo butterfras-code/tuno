@@ -1,5 +1,7 @@
 # Uno234 responsive layout audit
 
+> Later behavior: **Counts** and **Perform** replace Write Counts, Tap Rhythms and Both. The score now follows the audio clock while performing. In Tap, the Treat Bag leaves out Holding notes instead of showing a dash. The dated sections below keep their original wording.
+
 Audited locally in the native T3 browser, 2026-10-15. This is feature validation, not release/device acceptance.
 
 ## Write Counts workspace — October 18

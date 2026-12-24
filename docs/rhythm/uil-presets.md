@@ -1,5 +1,7 @@
 # UIL teaching levels
 
+> Current navigation: **Counts** and **Perform** replace the Write Counts, Tap Rhythms and Both modes named below. See [current rhythm direction](README.md).
+
 Levels I–IV offer **General / Percussion · figure practice** in Write Counts,
 Tap Rhythms and Both. These are short rhythm teaching configurations informed by
 UIL criteria, not full contest-composition validators or claims of UIL endorsement.
