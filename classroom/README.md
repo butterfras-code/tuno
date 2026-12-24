@@ -104,6 +104,7 @@ node classroom/shared-shell-browser-test.mjs
 node classroom/survival-lifecycle-test.mjs
 node classroom/survival-bell-test.mjs
 node classroom/waiting-practice-browser-test.mjs
+node classroom/continued-practice-browser-test.mjs
 node classroom/student-practice-browser-test.mjs
 node classroom/collection-range-browser-test.mjs
 node classroom/uncommon-range-browser-test.mjs
@@ -150,6 +151,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `collection-range-browser-test.mjs` | Ranges with individual note choices: refused by the teacher screen and the server, explained on a page that cannot read one, exact on a page that can | `dist/validation/collection-ranges/` |
 | `uncommon-range-browser-test.mjs` | E♯, B♯, C♭ and F♭: named for the teacher, left out by the page and the server, complete in a student’s own range, answerable in the relay. F for E♯ is reinforced after a scored turn, in the Doghouse and when the teacher reveals a note, never before | `dist/validation/uncommon-range/` |
 | `waiting-practice-browser-test.mjs` | Lobby range selection, private relay practice, network isolation, on-deck handoff and final three | `dist/validation/waiting-practice/` |
+| `continued-practice-browser-test.mjs` | Private relay practice for a whole round: the student’s choice, the last miss, the Doghouse, lessons such as “E♯ sounds like F”, stale presses, eight instruments and controls, and zero server traffic. Name parts to run them side by side | `dist/validation/continued-practice/` |
 | `survival-lifecycle-test.mjs` and `survival-bell-test.mjs` | Reconnection, duplicate answers, recoveries, departures and hard stop | Terminal |
 
 The lobby greets the student with the room nickname. The existing room bar keeps it visible during activities. The lobby and independent practice open the shared Appearance picker. Theme and buddy choices stay on the device. A teacher launch still replaces the warm-up while the picker is open.
@@ -178,7 +180,7 @@ For another local port, start Wrangler with `npm --prefix classroom run dev -- -
 - `src/apps/rhythm-walk/classroom*.ts`: rhythm classroom entry, teacher controls and score presentation.
 - `src/apps/rhythm-craft/entry.ts` and `sharing.ts`: Rhythm Craft entry/configuration and validated share/class payloads.
 - `src/shared/classroom/projector-demo.ts` and `teacher-roster.ts`: projector demo validation and teacher-only response/readiness summaries.
-- `src/apps/tunotes/ui/doghouse.ts` and `engine/doghouse.ts`: practice preferences and local waiting practice. `classroom/hot-dog.js` owns competitive relay and reentry state.
+- `src/apps/tunotes/ui/doghouse.ts`, `engine/doghouse.ts` and `engine/waiting-practice.ts`: input preferences, local practice and when a relay student gets it. `classroom/hot-dog.js` owns competitive relay and reentry state.
 - `classroom/worker.js`: room protocol, role authorization, durable storage, alarms and live relay. `classroom/wrangler.jsonc`: local bindings, migrations and deployed environments.
 
 ## Cloudflare setup for the maintainer

@@ -121,6 +121,10 @@
   letter-spacing: -0.035em;
   color: inherit;
 }
+/* The heading holds focus for a whole practice stretch. It is not a control, so it needs no ring. */
+.ts-feature h1:focus {
+  outline: none;
+}
 .ts-yard[data-mode='practice'] .ts-feature {
   border-style: dashed;
 }
@@ -250,6 +254,9 @@
   font-weight: 900;
   padding: 0.42em 1em;
   min-height: 40px;
+}
+.ts-foot button {
+  min-height: 48px;
 }
 .ts-task {
   display: grid;
