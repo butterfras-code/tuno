@@ -206,6 +206,8 @@ The Worker maps each six-character code to one named Durable Object. SQLite stor
 
 **Retention and limits.** Ending a room deletes the object's active storage and closes its sockets. An alarm does the same eight hours after creation, including for abandoned rooms. There is a 64-seat limit, a 150-connection limit and a 32 KiB limit for exercise creation and command frames. The score validator also limits exercises to four measures. Keep request-body, credential-header and socket-frame logging disabled. The Worker has no application logging and its configuration disables observability.
 
+**Cost of a change.** Run `node classroom/scale-check.mjs` and compare with [what a class costs](../docs/architecture/class-scale.md).
+
 **Pilot sizing.** See the [December rehearsal matrix](../docs/evidence/classroom-december/README.md) and [capacity assessment](../docs/evidence/classroom-december/capacity.md) for the local five-room test, daily budget estimates, limits and assumptions. Six rounds with two submissions from 30 students generate 360 answer messages plus readiness, teacher and session traffic. Every accepted answer can trigger a full roster read.
 
 ## Local verification

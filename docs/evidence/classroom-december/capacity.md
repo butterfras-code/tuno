@@ -1,6 +1,6 @@
 # Classroom capacity for Christmas week
 
-14 December 2026 · [Rehearsal matrix and screenshots](README.md) · [Architecture and deployment](../../../classroom/README.md)
+14 December 2026 · [Rehearsal matrix and screenshots](README.md) · [Architecture and deployment](../../../classroom/README.md) · [Check a change](../../architecture/class-scale.md)
 
 ## Executive summary
 
