@@ -10,6 +10,10 @@
   background: radial-gradient(ellipse at 50% 60%, #fff9db 0 26%, #ffe48a 60%, #ffb351);
   color: #153e32;
 }
+/* The stage covers the screen, so a dimmed backdrop would only show as a flicker around its fades. */
+.celebration::backdrop {
+  background: none;
+}
 .celebration[open] {
   display: flex;
   flex-direction: column;
@@ -94,7 +98,7 @@
     animation: pop 0.48s cubic-bezier(0.2, 1.44, 0.52, 1);
   }
   .celebration.leaving {
-    animation: arrive 0.31s ease-in reverse both;
+    animation: depart 0.31s ease-in both;
   }
   .celebration i {
     animation: scatter 3.4s ease-out both;
@@ -106,6 +110,12 @@
   }
   to {
     opacity: 1;
+  }
+}
+/* Its own name restarts the clock. Reversing arrive would jump straight to its end. */
+@keyframes depart {
+  to {
+    opacity: 0;
   }
 }
 @keyframes pop {

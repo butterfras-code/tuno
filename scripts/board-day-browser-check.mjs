@@ -462,8 +462,12 @@ try {
       }
     }
     // Standard ends by itself in about four seconds. Super keeps moving well past that.
+    await p.evaluate(() =>
+      document.addEventListener('animationstart', (e) => (window.faded ||= e.animationName === 'depart')),
+    );
     await button('Celebrate').press('Enter');
     await gone();
+    assert(await p.evaluate(() => window.faded), 'The ending fades instead of cutting out');
     assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), 'Celebrate');
     await click(super_);
     await p.waitForTimeout(4200);
@@ -486,6 +490,18 @@ try {
       await gone();
     }
     await p.emulateMedia({ reducedMotion: 'no-preference' });
+    await click('Full screen');
+    await button('Exit full screen').waitFor();
+    for (const name of ['Celebrate', super_]) {
+      await click(name);
+      await p.waitForTimeout(500);
+      await fits('full screen ' + name);
+      await shot('fullscreen-' + (name === super_ ? 'super' : 'standard'));
+      await click('Dismiss celebration');
+      await gone();
+      assert(await button('Exit full screen').isVisible());
+    }
+    await click('Exit full screen');
     // The picker offers both levels for the picked name, which is stored nowhere new.
     await click('Name picker');
     const long = 'Alexandria-Josephine Montgomery-Featherstonehaugh';
