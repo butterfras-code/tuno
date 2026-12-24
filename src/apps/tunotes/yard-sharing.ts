@@ -1,8 +1,9 @@
 import { names as brandNames } from '../../shared/brand/names.ts';
 import { arcadeActivities } from '../../shared/classroom/activities.ts';
 import { bool, choice, record, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
+import { commonName } from './domain/answer-layout.ts';
 import { inputInstruments, instrumentAvailability, nonMicInputs } from './domain/input.ts';
-import { playablePreset, type Preset } from './domain/presets.ts';
+import { commonNotes, type Preset } from './domain/presets.ts';
 import { yardExpansionPlan } from './engine/yard-expansion.ts';
 import { captureRange, resolveSharedPreset, validateRange, type RangeSelection } from './sharing.ts';
 
@@ -13,15 +14,17 @@ export interface YardSettings {
   muted: boolean;
   range: RangeSelection;
 }
-// Unmarked links recorded the generic Practice plan. New links verify the plan used by the game.
+/** Unmarked links recorded the generic Practice plan. `yard-v1` links record this plan, and both ends must agree on it.
+ * With Note Names it was fixed before E♯, B♯, C♭ and F♭ had buttons, so it leaves them out. The game adds them itself. */
 function expansionFor(input: YardSettings['input']) {
   return (preset: Preset, adaptive: boolean) => {
-    const playable = playablePreset(preset, input);
-    if (!playable) throw new Error('Choose at least one playable note.');
     if (!adaptive) return [];
+    const names = input === 'names', playable = names ? commonNotes(preset) : preset;
+    if (!playable) throw new Error('Choose at least one playable note.');
+    if (names && preset.key.fifths === -7) return [];
     const item = inputInstruments.find(item => item.value === input);
     const availability = item && instrumentAvailability(item, playable);
-    return yardExpansionPlan(playable, availability?.disabled ? undefined : availability?.chart, input === 'names');
+    return yardExpansionPlan(playable, availability?.disabled ? undefined : availability?.chart, names, names ? commonName : undefined);
   };
 }
 

@@ -74,19 +74,16 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(new URL(new URL(url).pathname + new URL(url).search, host.url).href);
     const notice = page.locator('.shared-activity-notice'); await notice.waitFor();
-    if (row.opens !== true) assert.match(await notice.textContent(), /Shared activity could not be loaded\. This range uses E♯\. It needs a newer version\./, `${range} ${app}`);
-    else {
-      assert.match(await notice.textContent(), /^Shared activity/, `${range} ${app}`);
-      assert.equal(await page.locator('.shared-activity-error').count(), 0);
-      if (app === 'tunotes') {
-        await startPractice(page);
-        for (let i = 0; i < 6; i++) {
-          const note = await printedNote(page); assert.ok(row.notes.split(' ').includes(note), `${range}: ${note}`);
-          await page.locator('.practice-play .answers').getByRole('button', { name: answerName(note), exact: true }).first().click();
-        }
-        await waitNotesSaved(page);
-        assert.deepEqual((await readNotesData(page)).customPresets, [], 'opening a link saves no range');
+    assert.match(await notice.textContent(), /^Shared activity/, `${range} ${app}`);
+    assert.equal(await page.locator('.shared-activity-error').count(), 0);
+    if (app === 'tunotes') {
+      await startPractice(page);
+      for (let i = 0; i < 6; i++) {
+        const note = await printedNote(page); assert.ok(row.notes.split(' ').includes(note), `${range}: ${note}`);
+        await page.locator('.practice-play .answers').getByRole('button', { name: answerName(note), exact: true }).first().click();
       }
+      await waitNotesSaved(page);
+      assert.deepEqual((await readNotesData(page)).customPresets, [], 'opening a link saves no range');
     }
     await page.close();
   }

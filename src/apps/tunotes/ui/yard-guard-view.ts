@@ -1,7 +1,7 @@
 import { rememberRange } from '../persistence/class-range.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
-import { resolveSharedPreset } from '../sharing.ts';
+import { rangePreset } from '../sharing.ts';
 import { choice } from '../../../shared/sharing/activity-link.ts';
 import { encodeInput, nonMicInputs } from '../domain/input.ts';
 import { captureYardRange, type YardSettings } from '../yard-sharing.ts';
@@ -186,7 +186,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
 
   if (assigned) {
     store.data.configuration.showKeySignature = assigned.range.showKeySignature;
-    picker.loadRange(resolveSharedPreset(assigned.range.source,!!assigned.expansionModel || assigned.input!=='names'));
+    picker.loadRange(rangePreset(assigned.range,undefined,!!assigned.expansionModel || assigned.input!=='names'));
   } else if (!picker.savedRange && saved.customSource) {
     try {
       picker.loadRange(normalizePreset(saved.customSource, { legacySpellings: true }));

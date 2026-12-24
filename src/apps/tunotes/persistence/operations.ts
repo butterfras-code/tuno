@@ -2,12 +2,13 @@ import type { Context, Profile, Result, Snapshot } from './store.ts';
 import type { Observation } from '../engine/practice.ts';
 import type { Learning } from '../engine/adaptive.ts';
 import { pitchLabel } from '../domain/notation.ts';
+import { earlierFingerprint, fingerprint, type Preset } from '../domain/presets.ts';
 
 export type Mutation =
   | { kind: 'configuration'; patch: Partial<Snapshot['configuration']> }
   | { kind: 'presets'; before: Snapshot['customPresets']; after: Snapshot['customPresets'] }
   | { kind: 'profile'; profileId: string; create?: Profile; remove?: true; patch?: Partial<Profile> }
-  | { kind: 'observation'; profileId: string; fingerprint: string; observation: Observation; learning?: Learning; at: number }
+  | { kind: 'observation'; profileId: string; fingerprint: string; earlier?: string; observation: Observation; learning?: Learning; at: number }
   | { kind: 'result'; profileId: string; roundId: string; result: Result };
 export interface Operation { id: string; generation: string; mutation: Mutation }
 export interface SavedState { data: Snapshot; generation: string }
@@ -42,9 +43,17 @@ export function changes(before: Snapshot, after: Snapshot): Mutation[] {
   for (const next of after.profiles) if (!before.profiles.some(p => p.id === next.id)) mutations.push({ kind: 'profile', profileId: next.id, create: next });
   return structuredClone(mutations);
 }
+/** A range that gained its key's E♯, B♯, C♭ or F♭ has a new history ID. Until it has history of its own, it uses the old one. */
+export function savedContext(profile: Profile | undefined, preset: Preset, adaptive: boolean, activity: 'practice' | 'challenge') {
+  const find = (id: string | undefined) => id === undefined ? undefined : profile?.contexts.find(c => c.fingerprint === id);
+  return find(fingerprint(preset, adaptive, activity)) ?? find(earlierFingerprint(preset, adaptive, activity));
+}
 export function applyObservation(profile: Profile, mutation: Extract<Mutation, { kind: 'observation' }>) {
   let context = profile.contexts.find(c => c.fingerprint === mutation.fingerprint);
-  if (!context) { context = { fingerprint: mutation.fingerprint, version: 1, updated: mutation.at, notes: {} }; profile.contexts.push(context); }
+  if (!context) {
+    const earlier = mutation.earlier === undefined ? undefined : profile.contexts.find(c => c.fingerprint === mutation.earlier);
+    context = { version: 1, updated: mutation.at, notes: {}, ...structuredClone(earlier), fingerprint: mutation.fingerprint }; profile.contexts.push(context);
+  }
   const learning = mutation.learning;
   if (learning) {
     if (context.learning && context.learning.algorithmVersion !== learning.algorithmVersion) context.notes = {};

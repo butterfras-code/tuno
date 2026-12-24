@@ -7,7 +7,7 @@ import type { NoteAnswer } from '../domain/fingering.ts';
 import { Challenge, describeRules } from '../engine/challenge.ts';
 import { clefForPitch, rangeSpan } from '../domain/presets.ts';
 import { letters, spelling, type Letter } from '../domain/notation.ts';
-import { resolveSharedPreset, type RangeSelection } from '../sharing.ts';
+import { rangePreset, type RangeSelection } from '../sharing.ts';
 import { answerControls } from './answers.ts';
 import { classNoteReference } from './class-note-reference.ts';
 import { renderStaff } from './staff.ts';
@@ -48,7 +48,7 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
       : undefined;
   const persist = () => sessionStorage.setItem(key, JSON.stringify({ round, attempt }));
   const range = attempt?.range ?? selection;
-  const preset = range && resolveSharedPreset(range.source);
+  const preset = range && rangePreset(range);
   const heading = el('h1', '', timed ? `${brandNames.tunotes} Challenge` : `${brandNames.tunotes} Practice`);
   const source = range
     ? (mode.rangePolicy === 'assigned' ? 'Teacher’s range' : 'Your range') +

@@ -1,5 +1,5 @@
 import { syllableFor } from '../domain/solfege.ts';
-import { answerLayout, supportedAnswer } from '../domain/answer-layout.ts';
+import { answerLayout, commonName } from '../domain/answer-layout.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { keyAccidental, letters, spelling, spokenSpelling } from '../domain/notation.ts';
 import type { Accidental, AnswerSpelling, Letter } from '../domain/notation.ts';
@@ -43,7 +43,8 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
     return target instanceof HTMLButtonElement && values.has(target) && enabled(target) ? target : undefined;
   };
   let doLetter: Letter | undefined;
-  const allowsSpelling = (answer: AnswerSpelling) => supportedAnswer(answer) && available.has(spelling(answer));
+  let board = '';
+  const allowsSpelling = (answer: AnswerSpelling) => available.has(spelling(answer));
   const submit = (answer: AnswerSpelling, captured = token) => {
     if (!locked && captured && allowsSpelling(answer)) accept(answer, captured);
   };
@@ -52,7 +53,7 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
     const layout = doLetter ? letters.map((_,i) => ({
       answer:{letter:letters[(letters.indexOf(doLetter!) + i) % 7]!, accidental:0 as const},
       column:i*2+1,row:2,repeat:false,
-    })) : answerLayout(next.key);
+    })) : answerLayout(next.key, next.pool);
     hints.hidden = !!doLetter;
     grid.setAttribute('aria-label',doLetter ? 'Solfège answers' : 'Answer spelling');
     for (const target of layout) {
@@ -127,8 +128,9 @@ export function answerControls(accept: (answer: AnswerSpelling, token: PromptTok
     },
     update(next: Preset, nextToken: PromptToken, nextLocked: boolean, overlap = false) {
       const nextDo = options.doLetter?.();
-      if (!preset || doLetter !== nextDo || preset.key.fifths !== next.key.fifths) {
-        doLetter = nextDo; build(next);
+      const nextBoard = JSON.stringify([nextDo, next.key.fifths, [...new Set(next.pool.filter(p => !commonName(p)).map(spelling))].sort()]);
+      if (board !== nextBoard) {
+        board = nextBoard; doLetter = nextDo; build(next);
       }
       const changed = token?.session !== nextToken.session || token?.prompt !== nextToken.prompt;
       if (changed && !overlap || nextLocked) reset();

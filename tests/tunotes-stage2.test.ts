@@ -11,14 +11,13 @@ test('every key has the expected signature and explicitly spelled single acciden
     const key = keySignature(name); assert.equal(key.fifths,index-7);
     const expected = (key.fifths > 0 ? 'FCGDAEB' : 'BEADGCF').slice(0,Math.abs(key.fifths));
     for (const letter of ['C','D','E','F','G','A','B'] as const) assert.equal(keyAccidental(letter,key),expected.includes(letter) ? Math.sign(key.fifths) : 0);
-    if (name === 'Cb') { assert.throws(() => normalizePreset({...defaultPreset,keyless:false,key}), /unavailable/); continue; }
     for (const clef of clefs) {
       for (const policy of ['key-only','sharps','flats','both'] as const) {
         const p = normalizePreset({ ...defaultPreset,keyless:false,clef,key,range:['C4','B4'],accidentals:policy });
         const expectedPool = [...'CDEFGAB'].flatMap(letter => {
           const alteration = expected.includes(letter) ? Math.sign(key.fifths) : 0;
           const values = [...new Set([alteration,...(policy === 'key-only' ? [] : [0]),...(policy === 'sharps' || policy === 'both' ? [1] : []),...(policy === 'flats' || policy === 'both' ? [-1] : [])])];
-          return values.filter(a => !(a === 1 && ['B','E'].includes(letter) || a === -1 && ['C','F'].includes(letter))).map(a => `${letter}${a === 1 ? '♯' : a === -1 ? '♭' : ''}4`);
+          return values.filter(a => a === alteration || !(a === 1 && ['B','E'].includes(letter) || a === -1 && ['C','F'].includes(letter))).map(a => `${letter}${a === 1 ? '♯' : a === -1 ? '♭' : ''}4`);
         });
         assert.deepEqual(p.pool.map(pitchLabel),expectedPool);
       }

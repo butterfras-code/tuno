@@ -5,7 +5,7 @@
  * notes in the same order. Changing that needs a new version. See docs/architecture/range-collections.md.
  */
 import { chromatic, diatonic, keyAccidental, letters, parsePitch, pitchLabel, spelling, type Accidental, type KeySignature, type WrittenPitch } from './notation.ts';
-import { supportedAnswer } from './answer-layout.ts';
+import { commonName } from './answer-layout.ts';
 import type { PresetSource } from './presets.ts';
 import { UnknownFormat } from './unknown-format.ts';
 
@@ -73,7 +73,7 @@ export function collectionPool(source: PresetSource, key: KeySignature, rule: Co
   }
   // F♯ and G♭ major cover the same sounds. When the start is a black key, added notes follow
   // sound and not staff position, so respelling the key cannot move them by an octave.
-  const bySound = rule.linked && first.accidental !== 0 && supportedAnswer(first);
+  const bySound = rule.linked && first.accidental !== 0 && commonName(first);
   const place = bySound ? chromatic : diatonic, low = place(first), stop = bySound ? chromatic(step(first, key, size)) : diatonic(last) + 1;
   const extras = new Set([...rule.include, ...(rule.bulk ?? []).flatMap(accidental => letters.map(letter => spelling({ letter, accidental })))]);
   for (const name of extras) if (!rule.exclude.includes(name)) for (let octave = 0; octave <= 8; octave++) {
@@ -83,10 +83,3 @@ export function collectionPool(source: PresetSource, key: KeySignature, rule: Co
   return Object.freeze([...pool.values()].sort((a, b) => chromatic(a) - chromatic(b) || diatonic(a) - diatonic(b)));
 }
 export const editorNotice = 'This range has individual note choices, which can’t be edited here. Custom starts a new range without them. The saved range stays.';
-/** Refuses notes that no released answer board can answer. Dropping them would change the exercise. */
-export function answerableCollection(pool: readonly WrittenPitch[]) {
-  if (!pool.length) throw new EmptyCollection();
-  const missing = [...new Set(pool.filter(note => !supportedAnswer(note)).map(spelling))];
-  if (missing.length) throw new UnknownFormat(`This range uses ${missing.join(', ')}. It needs a newer version.`);
-  return pool;
-}

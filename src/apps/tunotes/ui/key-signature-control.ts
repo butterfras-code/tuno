@@ -6,10 +6,10 @@ import type { Modifier, PresetSource } from '../domain/presets.ts';
 import { control } from './preset-picker.ts';
 import { renderStaff } from './staff.ts';
 
-// Match the keys supported by the existing custom editor and answer layout.
+// All 15 major keys, by number of sharps and then flats.
 const keys = [
-  ['C','a'],['G','e'],['D','b'],['A','f#'],['E','c#'],['B','g#'],['F#','d#'],
-  ['F','d'],['Bb','g'],['Eb','c'],['Ab','f'],['Db','bb'],['Gb','eb'],
+  ['C','a'],['G','e'],['D','b'],['A','f#'],['E','c#'],['B','g#'],['F#','d#'],['C#','a#'],
+  ['F','d'],['Bb','g'],['Eb','c'],['Ab','f'],['Db','bb'],['Gb','eb'],['Cb','ab'],
 ] as const;
 const keyLabel = (value: string) => value[0]!+value.slice(1).replaceAll('#','♯').replaceAll('b','♭');
 const label = (major: string, minor: string) => `${keyLabel(major)}/${keyLabel(minor)}`;
@@ -74,6 +74,8 @@ export function keySignatureControl(changed: () => void, inferredClef: () => Cle
     button.append(glyph,el('span','accidental-option-label',text),mark); accidentalOptions.append(button);
     return {value,button,mark};
   });
+  // Added sharps and flats keep to the everyday names. The other four belong to the keys that use them.
+  const uncommon = el('p','muted'); uncommon.setAttribute('role','status');
   const notation = el('section','preset-notation-setting custom-notation-setting');
   const notationChoices = el('div','preset-notation-options');
   notationChoices.setAttribute('role','group'); notationChoices.setAttribute('aria-label','Accidentals');
@@ -95,15 +97,17 @@ export function keySignatureControl(changed: () => void, inferredClef: () => Cle
       const active = i === 0 ? !enabled : enabled;
       button.setAttribute('aria-pressed',String(active)); marks[i]!.textContent = active ? '✓' : '+';
     });
-    const [major,minor] = keys.find(([name]) => name === selected) ?? [selected,selected === 'C#' ? 'a#' : 'ab'];
+    const [major,minor] = keys.find(([name]) => name === selected)!;
     selectedLabel.textContent = label(major,minor);
     selectedLabel.hidden = !enabled;
+    uncommon.textContent = [additions.includes('sharp') && 'For E♯ and B♯, choose F♯ or C♯ major.',additions.includes('flat') && 'For C♭ and F♭, choose G♭ or C♭ major.'].filter(Boolean).join(' ');
+    uncommon.hidden = !uncommon.textContent;
     accidentalButtons.forEach(({value,button,mark}) => {
       const active = additions.includes(value);
       button.setAttribute('aria-pressed',String(active)); mark.textContent = active ? '✓' : '+';
     });
   }
-  node.append(el('h4','','Key & Accidentals'),options,accidentalOptions,notation,picker); update();
+  node.append(el('h4','','Key & Accidentals'),options,accidentalOptions,uncommon,notation,picker); update();
   return {node,get enabled() { return enabled; },get showSignature() { return showSignature; },get signature() { return keySignature(selected); },
     get modifiers(): readonly Modifier[] { return [...(enabled ? ['key' as const] : []),...additions]; },
     close() { picker.close(); },

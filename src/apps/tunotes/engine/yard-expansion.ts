@@ -1,11 +1,11 @@
-import { supportedAnswer } from '../domain/answer-layout.ts';
 import type { FingeringConfiguration } from '../domain/fingering.ts';
 import { chromatic, diatonic, letters, pitchAt, pitchLabel, type WrittenPitch } from '../domain/notation.ts';
 import { normalizePreset, type Preset } from '../domain/presets.ts';
 import { expansionPlan, outwardSteps } from './adaptive.ts';
 
 /** Outward diatonic expansion steps for both catalog presets and custom ranges. */
-export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration, namesOnly = !chart): readonly (readonly WrittenPitch[])[] {
+export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration, namesOnly = !chart,
+  allowed: (pitch: WrittenPitch) => boolean = () => true): readonly (readonly WrittenPitch[])[] {
   if (preset.collection) return []; // The range is exactly the notes someone chose.
   const existing = new Set(preset.pool.map(pitchLabel));
   const chartFilter = (pitch: WrittenPitch) => !chart || Boolean(chart.pitches[chromatic(pitch)]?.length);
@@ -39,6 +39,6 @@ export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration
   } catch {
     return [];
   }
-  const candidates = envelope.pool.filter(pitch => (!namesOnly || supportedAnswer(pitch)) && chartFilter(pitch));
+  const candidates = envelope.pool.filter(pitch => allowed(pitch) && chartFilter(pitch));
   return outwardSteps(preset.pool, candidates);
 }
