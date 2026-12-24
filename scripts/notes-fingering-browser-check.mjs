@@ -258,7 +258,7 @@ async function checkLayouts(page) {
       assert.equal(await presetPage.locator('.instrument-picker button').count(),11);
       assert.equal(await presetPage.locator('.piano-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
       assert.equal(await presetPage.locator('.piano-key--white:visible').count(),8);
-      await presetPage.getByRole('button',{name:/^Answer C[0-9]$/,exact:false}).first().click();
+      await presetPage.getByRole('button',{name:/^Answer C [0-9]$/,exact:false}).first().click();
       assert.match(await presetPage.locator('#practice-counts').textContent(),/1 attempts/);
     }
     assert.ok(await presetPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
