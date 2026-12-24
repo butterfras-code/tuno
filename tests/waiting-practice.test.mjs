@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newRelay, relayCommand, relayTimeout, relayView, leaveRelay } from '../classroom/hot-dog.js';
-import { WaitingPractice, canPractice, HANDOFF_MS } from '../src/apps/tunotes/engine/waiting-practice.ts';
+import { WaitingPractice, canPractice, turnMayCome, HANDOFF_MS } from '../src/apps/tunotes/engine/waiting-practice.ts';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
 import { spelling } from '../src/apps/tunotes/domain/notation.ts';
@@ -118,6 +118,56 @@ test('the Doghouse keeps its own questions, then practice returns with the saved
     returned = v.self.returns === 1;
   }
   assert.ok(returned);
+});
+
+/** Player 0 has just earned a return and one teammate is left in, with that teammate's turn running. */
+function lastTeammate() {
+  const game = relay(6), me = 'Player 0', { r } = game, team = r.teams[0];
+  const others = team.members.filter((n) => n !== me), last = others[1];
+  game.lap([me, others[0]]);
+  while (statusOf(game, others[0]) !== 'recovering') game.lap([others[0]]);
+  while (team.active !== last || statusOf(game, last) !== 'playing') game.lap();
+  assert.deepEqual(team.live, [last]);
+  const { waiting, see } = page(game, me);
+  waiting.choose(true);
+  game.recover(me);
+  return { game, me, last, team, waiting, see };
+}
+
+test('an earned return holds practice while the last teammate could still miss, so no turn lands on it', () => {
+  const { game, me, team, waiting, see } = lastTeammate(), { r } = game;
+  assert.equal(statusOf(game, me), 'earned');
+  assert.equal(game.view(me).sides[0].next, undefined, 'the server cannot name anyone yet');
+  assert.equal(turnMayCome(game.view(me)), true);
+  assert.equal(see(), false);
+  relayTimeout(game.s, null, r.wake); // The teammate lets the time run out.
+  assert.equal(statusOf(game, me), 'playing', 'on without ever being named next');
+  assert.equal(turnMayCome(game.view(me)), false);
+  assert.equal(see(), false);
+  assert.equal(waiting.handingOff(4000), false, 'answers open with the turn');
+  assert.equal(waiting.choice, 'on');
+  // Teammates come back, so there is waiting time again and practice returns without being asked for.
+  for (const n of team.members) if (statusOf(game, n) === 'recovering') game.recover(n);
+  let back = false;
+  for (let i = 0; i < 6 && !back; i++) { game.lap(); back = see(); }
+  assert.ok(back);
+});
+
+test('the hold ends at the next handoff when the last teammate answers', () => {
+  const { game, me, see } = lastTeammate();
+  assert.equal(see(), false);
+  game.lap();
+  assert.equal(game.view(me).sides[0].next, me, 'the ordinary cue takes over');
+  assert.equal(turnMayCome(game.view(me)), false);
+});
+
+test('nobody else loses practice to the hold, and nothing is promised when the bell leaves no more turns', () => {
+  const { game, me, see } = lastTeammate(), { r } = game;
+  for (const n of game.names) if (n !== me) assert.equal(turnMayCome(game.view(n)), false, n);
+  r.stop = r.wake + 1000;
+  assert.equal(game.view(me).sides[0].next, undefined);
+  assert.equal(turnMayCome(game.view(me)), false);
+  assert.equal(see(), true);
 });
 
 test('a student alone on the team is always next or on, so practice never competes with them', () => {

@@ -5,13 +5,24 @@ import { Doghouse } from './doghouse.ts';
 /** How long scored answers stay closed when a turn replaces practice without the usual cue. */
 export const HANDOFF_MS = 600;
 
+/** A student who has earned a return goes on at the next handoff if the last teammate still in misses. The server names
+ * nobody next then, because it cannot know yet. Too close to the bell for another turn, it names nobody either, and
+ * nothing is coming. This lasts for one turn at most: at the handoff the student is named, or is on. */
+export function turnMayCome(r: SurvivalView) {
+  const p = r.self;
+  if (r.phase !== 'playing' || p?.status !== 'earned' || r.sides[p.team]?.next || !r.opens) return false;
+  return r.opens + 240000 / r.bpm + 240000 / Math.min(180, r.bpm + 5) <= r.stop;
+}
+
 /** Whether this student has free time in the round. Someone who is out always does. Everyone else gives practice up
- * as soon as the server names them next, and gets it back once their own four beats are over. */
+ * as soon as the server names them next or could call on them unannounced, and gets it back once their own four beats
+ * are over. */
 export function canPractice(r: SurvivalView, name?: string) {
   const p = r.self,
     t = p && r.sides[p.team];
   if (!p || r.phase !== 'playing') return false;
   if (p.status === 'out') return true;
+  if (turnMayCome(r)) return false;
   return ['waiting', 'earned', 'returning'].includes(p.status) && t?.next !== name && t?.active !== name;
 }
 

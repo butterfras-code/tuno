@@ -1,5 +1,5 @@
 // Practice through a whole Hot Dog round, including after a student's last miss. Build first and run Wrangler.
-// node classroom/continued-practice-browser-test.mjs [turns] [recovery] [out] [ending] [inputs] [hands] [handoff] [held] [traffic]
+// node classroom/continued-practice-browser-test.mjs [turns] [recovery] [sole] [out] [ending] [inputs] [hands] [handoff] [held] [traffic]
 // `traffic` starts its own metered server. The others use CLASSROOM_URL. No arguments run every part.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -82,6 +82,12 @@ async function classroom(port, mates) {
       const key = c.state.round + '/' + r.turn + '/' + r.self.prompt;
       if (c.key === key || (r.self.status === 'playing' && Date.now() < r.opens + 250)) continue;
       c.key = key;
+      if (c.plan === 'silent') continue;
+      if (c.plan === 'miss') { // One wrong answer, then no recovery until the plan is cleared.
+        if (r.self.status === 'playing') c.send('relayAnswer', { turn: r.turn, answer: r.note.letter === 'A' ? 'C' : 'A' });
+        else c.key = '';
+        continue;
+      }
       if (r.self.status === 'playing') c.send('relayAnswer', { turn: r.turn, answer: spelling(r.note) });
       else c.send('relayPractice', { prompt: r.self.prompt, answer: r.note });
     }
@@ -217,6 +223,72 @@ async function recovery(port) {
     const list = await commands(p);
     assert.deepEqual([list.filter((x) => x === 'relayAnswer').length, list.filter((x) => x === 'relayPractice').length], [back.points + 2, 5]);
     console.log('PASS recovery: the Doghouse, a scored return, practice again and a deliberate stop');
+  } finally { await c.close(); await p.context().close(); }
+}
+
+/** The last teammate still in runs out of time, so a student with an earned return is on without being named next. */
+async function sole(port) {
+  const c = await classroom(port, 5), p = await open(c.url);
+  try {
+    await c.start([p], 3);
+    await free(p);
+    await btn(p, 'Practice').press('Enter');
+    const { self } = await relayOf(p), mates = c.seats.filter((s) => s.r.self.team === self.team);
+    assert.equal(mates.length, 2);
+    const [miss, last] = mates;
+    await turn(p, false);
+    await mode(p, 'dog');
+    miss.plan = 'miss';
+    const recover = async () => {
+      const { self, note } = await relayOf(p);
+      await p.waitForFunction(() => !document.querySelector('.answers button:not(:disabled)[aria-disabled=true]'), undefined, { polling: 30 });
+      await type(p, note);
+      await p.waitForFunction((n) => view.classMode.relay.self.progress === n || view.classMode.relay.self.status === 'earned', self.progress + 1, { polling: 30 });
+    };
+    for (let i = 0; i < 4; i++) await recover();
+    await until(() => miss.r.self.status === 'recovering', 30000);
+    // Early in the last teammate's four beats, with that teammate now saying nothing.
+    const from = last.r.turn;
+    await until(() => last.r.turn > from && last.r.self.status === 'playing');
+    last.plan = 'silent';
+    const before = await relayOf(p);
+    assert.equal(before.sides[self.team].eligible, 1);
+    // Watch every frame until the turn: practice must not open, and nobody may be named.
+    await p.evaluate(() => {
+      window.trail = [];
+      const look = () => {
+        const yard = document.querySelector('.ts-yard'), r = view.classMode.relay;
+        trail.push([yard.dataset.mode, r.self.status, document.querySelector('.ts-feature h1').textContent]);
+        if (yard.dataset.mode === 'turn') window.openAtOnce = !document.querySelector('.answers button:not(:disabled)[aria-disabled=true]');
+        else requestAnimationFrame(look);
+      };
+      look();
+    });
+    await recover();
+    await p.locator('dialog.celebration').getByText('Your turn could come at any moment.').waitFor();
+    await btn(p, 'Continue').click();
+    await p.locator('.ts-feature').getByText('Your turn could come at any moment').waitFor();
+    assert.equal(await feedback(p).then((x) => /Correct|Get ready/.test(x)), true);
+    assert.equal(await btn(p, 'Practice').isVisible(), false);
+    await p.screenshot({ path: output + '/any-moment.png' });
+    await mode(p, 'turn', { timeout: 6000 });
+    const { trail, openAtOnce } = await p.evaluate(() => ({ trail, openAtOnce }));
+    assert.ok(trail.some((x) => x[1] === 'earned'));
+    assert.ok(!trail.some((x) => x[0] === 'practice'), 'practice opened just before an unannounced turn');
+    assert.ok(!trail.some((x) => x[2] === 'You’re next!'), 'this rehearsal needs the case without a cue');
+    assert.ok(openAtOnce, 'answers were closed at the start of the turn');
+    await turn(p);
+    assert.equal((await relayOf(p)).self.points, before.self.points + 1);
+    // With teammates back there is free time again, and the choice made at the start still stands.
+    miss.plan = last.plan = undefined;
+    for (const m of mates) m.key = '';
+    const end = Date.now() + 40000;
+    while (!(await practising(p))) {
+      assert.ok(Date.now() < end, 'practice did not come back');
+      if (await p.evaluate(() => document.querySelector('.ts-yard').dataset.mode === 'turn' && view.classMode.relay.self.status === 'playing')) await turn(p);
+      await delay(60);
+    }
+    console.log('PASS sole: an earned return waits out the last teammate, says so, and answers open with the turn');
   } finally { await c.close(); await p.context().close(); }
 }
 
@@ -579,6 +651,7 @@ const port = Number(new URL(process.env.CLASSROOM_URL ?? 'http://localhost:8787'
 try {
   if (wants('turns')) await turns(port);
   if (wants('recovery')) await recovery(port);
+  if (wants('sole')) await sole(port);
   if (wants('out')) await out(port);
   if (wants('ending')) await ending(port);
   if (wants('inputs')) {

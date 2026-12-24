@@ -10,7 +10,7 @@ import { selectedPitches, clefForPitch } from '../domain/presets.ts';
 import type { GameNotes } from '../arcade-sharing.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import type { Doghouse } from '../engine/doghouse.ts';
-import { WaitingPractice, canPractice } from '../engine/waiting-practice.ts';
+import { WaitingPractice, canPractice, turnMayCome } from '../engine/waiting-practice.ts';
 import { noteEntry } from './note-entry.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { personalPracticeInput } from './doghouse.ts';
@@ -182,6 +182,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
         (p?.status !== 'earned' || r.opens + 240000 / r.bpm - now <= 60000 / r.bpm),
       near = p?.distance === 2;
     const fresh = !!p && now - p.last < 1400;
+    const soon = turnMayCome(r);
     available = !!waiting && canPractice(r, state.name);
     waiting?.follow(available, !fresh && !reward, performance.now());
     if (!waiting?.question) {
@@ -244,7 +245,9 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       // and already-qualified reconnects never replay a consumed reward.
       if (previous === 'recovering' && !interrupt && now - p.qualified < 1000)
         reward = showCelebration(getBuddy(), "You're back in!", button('Continue'), undefined, {
-          secondary: 'You earned your way out of the Doghouse.',
+          secondary: soon
+            ? 'Your turn could come at any moment.'
+            : 'You earned your way out of the Doghouse.',
           duration: 3000,
           complete: () => {
             reward = undefined;
@@ -283,6 +286,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       fresh,
       near,
       next,
+      soon,
     ].join('/');
     if (view === screen) return;
     screen = view;
@@ -332,7 +336,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       instruction = 'Follow the beat';
     } else if (earned && !practice) {
       heading = p.status === 'earned' ? 'Return earned!' : 'Back in rotation';
-      instruction = 'Your place is saved';
+      instruction = soon ? 'Your turn could come at any moment' : 'Your place is saved';
     } else if (practice) {
       heading = '✎ Private practice';
       instruction = near ? 'Almost your turn' : earned ? 'Your place is saved' : representative;
@@ -379,7 +383,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
                     ? out
                       ? 'Keep playing your notes, just for you'
                       : 'Play your notes while you wait'
-                    : near
+                    : near || soon
                       ? 'Get ready'
                       : out
                         ? 'Cheer with your buddy'
