@@ -56,6 +56,7 @@ Hold these when you revise him. They were settled with the owner against private
 - His chest is deep and his waist tucks up. Both hind legs are drawn whenever he is upright. The far hip disappears behind him only when he is lying down.
 - The collar rides high on the neck with the tag just under the jaw. The ivory mark is a patch inside dark fur, just short of a dark tail tip.
 - Perspective shortens a limb that points at the viewer and enlarges the paw. It never makes the limb wider or swollen.
+- Lying down, his neck is as thick as his cheeks and runs straight into the withers. His back slopes to the croup, his thigh is the largest shape and his forearms are slim. The tail rests on the ground behind him. A level back, a stalk of a neck or a tail curled around him reads as a cat.
 - Sitting pretty, his elbows are low and widest and his wrists hang between elbows and shoulders.
 - He is calm and attentive. He never looks disappointed in the student.
 

@@ -214,10 +214,13 @@ export function underShed(c: CanvasRenderingContext2D,width: number,height: numb
     const k=Math.min(1,w*(small ? .00173 : .00145));
     const x=w*(small ? .154 : .182);
     c.save();c.translate(x,211);c.scale(k,k);
-    oval('#22181b55',-21,-5,114,15);
-    oval('#151715cc',0,-8,90,9);
+    // On a phone, keep his hips clear of the title panel.
+    if(small){c.translate(-2,0);c.scale(.88,.88);}
+    oval('#22181b55',2,-4,124,14);
+    oval('#151715cc',24,-5,82,8);
+    oval('#151715cc',-54,-15,46,4);
     c.shadowColor='#ffe4a1';c.shadowBlur=3;c.shadowOffsetY=-2;
-    c.drawImage(uno,-104,-143,208,142.4);
+    c.drawImage(uno,-104,-115,240,118.6);
     c.restore();
   }
   c.restore();
