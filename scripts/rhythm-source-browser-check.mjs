@@ -13,6 +13,48 @@ const output = `dist/validation/rhythm-source-${engine}`;
 await mkdir(output, { recursive: true });
 const report = { engine, attempts: [], physicalDevice: false, screenReader: false };
 
+// Taps go through real browser input, so a busy computer can send some of them late,
+// and the app is right to refuse those. Tap again only when the tap times recorded in
+// the page show that this script was unsteady. Refusing steady taps is an app fault.
+const steadyRange = 0.05;
+async function tapAlong(page, input, pad) {
+ const previous = await page.evaluate(() => sessionStorage.getItem('tuno.rhythm-walk.timing.v1'));
+ for (let attempt = 1; ; attempt++) {
+  await pad.waitFor();
+  assert.ok(await page.locator('.performance-surface .pad').isDisabled(), 'Calibration locks practice');
+  await page.waitForFunction(() => window.audioStarts.length >= 16);
+  await pad.evaluate((node, type) => {
+   window.calibrationStarts = window.audioStarts.slice(-16);
+   window.tapTimes = [];
+   window.recordTap ??= event => window.tapTimes.push(window.audioClock.currentTime - (performance.now() - event.timeStamp) / 1000);
+   node.addEventListener(type, window.recordTap);
+  }, input === 'keyboard' ? 'keydown' : 'pointerdown');
+
+  // Use the scheduled audio beats so pointer capture and keyboard focus go through the browser.
+  // Four warm-up clicks precede the twelve measured taps.
+  const bounds = await pad.boundingBox();
+  assert.ok(bounds);
+  for (let beat = 4; beat < 16; beat++) {
+   await page.waitForFunction(i => window.audioClock.currentTime >= window.calibrationStarts[i] + 0.12, beat);
+   if (input === 'keyboard') await page.keyboard.press('Space');
+   else await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  }
+  await pad.waitFor({ state: 'hidden' });
+  const { saved, offsets } = await page.evaluate(() => ({
+   saved: sessionStorage.getItem('tuno.rhythm-walk.timing.v1'),
+   offsets: window.tapTimes.map((time, i) => time - window.calibrationStarts[i + 4]),
+  }));
+  if (JSON.parse(saved)?.method === 'tap') return;
+  const range = Math.max(...offsets) - Math.min(...offsets);
+  const taps = offsets.map(offset => Math.round(offset * 1000)).join(', ');
+  assert.ok(range > steadyRange, `The app refused steady ${input} taps (ms after each click): ${taps}`);
+  assert.equal(saved, previous, 'Refused taps keep the previous offset');
+  assert.ok(attempt < 3, `This computer is too busy to tap steadily (ms after each click): ${taps}`);
+  console.log(`Unsteady ${input} taps sent by this script; tapping again (ms after each click): ${taps}`);
+  await page.getByRole('button', { name: 'Tap-along calibration', exact: true }).click();
+ }
+}
+
 async function checkCalibration(page, input) {
  const button = name => page.getByRole('button', { name, exact: true });
  const dialog = page.getByRole('dialog', { name: 'Timing setup' });
@@ -23,20 +65,7 @@ async function checkCalibration(page, input) {
  await dialog.getByLabel('Calibration input').selectOption(input);
  await button('Tap-along calibration').click();
  const pad = button('Calibration pad');
- await pad.waitFor();
- assert.ok(await page.locator('.performance-surface .pad').isDisabled(), 'Calibration locks practice');
- await page.waitForFunction(() => window.audioStarts.length === 16);
-
- // Use the scheduled audio beats so pointer capture and keyboard focus go through the browser.
- // Four warm-up clicks precede the twelve measured taps.
- const bounds = await pad.boundingBox();
- assert.ok(bounds);
- for (let beat = 4; beat < 16; beat++) {
-  await page.waitForFunction(i => window.audioClock.currentTime >= window.audioStarts[i] + 0.12, beat);
-  if (input === 'keyboard') await page.keyboard.press('Space');
-  else await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
- }
- await pad.waitFor({ state: 'hidden' });
+ await tapAlong(page, input, pad);
  const saved = await readSaved();
  assert.equal(saved?.method, 'tap');
  assert.equal(saved.input, input);
