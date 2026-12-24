@@ -72,7 +72,8 @@ test('Challenge backups retain zero-attempt results, isolate learning and benchm
   assert.equal(store.profile()!.contexts[0]!.fingerprint,fingerprint(defaultPreset,false,'challenge'));
   const empty=fixture();empty.round.finish();store.record('p',empty.round);assert.equal(store.profile()!.results.length,2);
   assert.deepEqual(parseBackup(store.export()),store.data);
-  const bad=JSON.parse(store.export());bad.profiles[0].results[0].activeMs=1;assert.throws(()=>parseBackup(JSON.stringify(bad)));
+  const bad=JSON.parse(store.export());bad.profiles[0].results[0].activeMs=1;
+  const aside=parseBackup(JSON.stringify(bad)).profiles[0]!;assert.deepEqual(aside.results,store.profile()!.results.slice(1));assert.deepEqual(aside.unread!.results.map(entry=>entry.raw),[bad.profiles[0].results[0]]);
   for (const version of [0,1,2,3]) { const old={...JSON.parse(store.export()),schemaVersion:version,profiles:[],configuration:{remember:false,profileId:null,presetId:defaultPreset.id,selfPaced:false}};if(version===0)delete old.configuration;assert.equal(parseBackup(JSON.stringify(old)).schemaVersion,7); }
 });
 test('Challenge Correct Only advances correct answers immediately, holds misses for 800 ms, retries the same pitch, and isolates backups/benchmarks', () => {

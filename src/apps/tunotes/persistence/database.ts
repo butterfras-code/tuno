@@ -1,10 +1,12 @@
-import { emptySnapshot, MAX_BYTES, validateSnapshot } from './store.ts';
+import { emptySnapshot, MAX_BYTES, readProfile, readSnapshot, validateSnapshot } from './store.ts';
 import type { Profile, Snapshot } from './store.ts';
 import { applyObservation } from './operations.ts';
+import { rowId, stored, storedProfile, unreadPreset } from './unread.ts';
 import type { Repository, SavedState } from './operations.ts';
 import { presets } from '../domain/presets.ts';
 
 export const DATABASE_NAME = 'tunotes-progress';
+/** Rows hold the saved form. A range or history entry that this version cannot read is in there too, unchanged. */
 interface State { generation: string; configuration: Snapshot['configuration']; customPresets: Snapshot['customPresets']; profileIds: string[]; bytes: number }
 interface Row { value: Profile; receipts: string[]; resultIds: string[]; bytes: number }
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
@@ -12,9 +14,10 @@ const request = <T>(value: IDBRequest<T>) => new Promise<T>((resolve, reject) =>
 const complete = (tx: IDBTransaction) => new Promise<void>((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onabort = () => reject(tx.error ?? new Error('Saving was interrupted.')); tx.onerror = () => {}; });
 function normalize(state: State) {
   if (!state.profileIds.includes(state.configuration.profileId!)) state.configuration.profileId = null;
-  if (!presets.some(p => p.id === state.configuration.presetId) && !state.customPresets.some(p => p.id === state.configuration.presetId)) state.configuration.presetId = emptySnapshot().configuration.presetId;
+  if (!presets.some(p => p.id === state.configuration.presetId) && !state.customPresets.some(p => rowId(p) === state.configuration.presetId)) state.configuration.presetId = emptySnapshot().configuration.presetId;
 }
-function writeReplacement(tx: IDBTransaction, data: Snapshot): State {
+function writeReplacement(tx: IDBTransaction, snapshot: Snapshot): State {
+  const data = stored(snapshot);
   const profiles = tx.objectStore('profiles'); profiles.clear();
   let size = 0;
   for (const profile of data.profiles) { const length = bytes(profile); size += length; profiles.put({ value: profile, receipts: [], resultIds: profile.results.map(() => crypto.randomUUID()), bytes: length } satisfies Row, profile.id); }
@@ -39,7 +42,7 @@ export async function openRepository(factory: IDBFactory, initial: () => Snapsho
       const [state, rows] = await Promise.all([request<State>(tx.objectStore('meta').get('state')), request<Row[]>(tx.objectStore('profiles').getAll())]);
       await done;
       const profiles = state.profileIds.map(id => rows.find(row => row.value.id === id)!.value);
-      return { data: validateSnapshot({ ...emptySnapshot(), configuration: state.configuration, customPresets: state.customPresets, profiles }), generation: state.generation };
+      return { data: readSnapshot({ ...emptySnapshot(), configuration: state.configuration, customPresets: state.customPresets, profiles }), generation: state.generation };
     },
     async commit(operations) {
       const tx = db.transaction(['meta', 'profiles'], 'readwrite'), done = complete(tx);
@@ -51,13 +54,29 @@ export async function openRepository(factory: IDBFactory, initial: () => Snapsho
         const table = tx.objectStore('profiles');
         const rows = new Map(await Promise.all(ids.map(async id => [id, await request<Row | undefined>(table.get(id))] as const)));
         const originalBytes = new Map(ids.map(id => [id, rows.get(id)?.bytes ?? 0]));
+        const readable = () => readSnapshot({ ...emptySnapshot(), customPresets: state.customPresets });
+        const before = readable();
+        // An unread range can share its ID with a readable one, in either order. Only the readable row may be edited.
+        const asideRanges = new Set<unknown>(before.unread?.map(entry => entry.raw));
+        // Work on readable history. Keep each result with its ID, including the results set aside.
+        const asideIds = new Map<string, Map<unknown, string>>();
+        for (const [id, row] of rows) if (row) {
+          const { read, resultsFrom } = readProfile(row.value, before);
+          asideIds.set(id, new Map(read.unread?.results.map(entry => [entry.raw, row.resultIds[entry.index]!])));
+          row.value = read; row.resultIds = resultsFrom.map(index => row.resultIds[index]!);
+        }
+        const save = (id: string, row: Row): Row => {
+          const value = storedProfile(row.value), own = new Map<unknown, string>(row.value.results.map((result, i) => [result, row.resultIds[i]!]));
+          return { ...row, value, resultIds: value.results.map(result => own.get(result) ?? asideIds.get(id)?.get(result) ?? crypto.randomUUID()) };
+        };
         for (const op of valid) {
           const m = op.mutation;
           if (m.kind === 'configuration') { Object.assign(state.configuration, m.patch); continue; }
           if (m.kind === 'presets') {
             // Custom definitions are independently added/edited. Deletion of referenced definitions is not exposed by the UI.
             for (const p of m.after) if (JSON.stringify(m.before.find(v => v.id === p.id)) !== JSON.stringify(p)) {
-              const index = state.customPresets.findIndex(v => v.id === p.id);
+              if (unreadPreset(before, p.id)) { ignored = true; continue; }
+              const index = state.customPresets.findIndex(v => !asideRanges.has(v) && rowId(v) === p.id);
               if (index < 0) state.customPresets.push(p); else state.customPresets[index] = p;
             }
             continue;
@@ -74,7 +93,7 @@ export async function openRepository(factory: IDBFactory, initial: () => Snapsho
           } else {
             const fp = m.kind === 'observation' ? m.fingerprint : m.result.context;
             const presetId = JSON.parse(fp)[0];
-            if (!presets.some(p => p.id === presetId) && !state.customPresets.some(p => p.id === presetId)) { ignored = true; continue; }
+            if (!presets.some(p => p.id === presetId) && !state.customPresets.some(p => rowId(p) === presetId)) { ignored = true; continue; }
             if (m.kind === 'observation') applyObservation(row.value, m);
             else {
               const index = row.resultIds.indexOf(m.roundId);
@@ -87,12 +106,13 @@ export async function openRepository(factory: IDBFactory, initial: () => Snapsho
         }
         normalize(state);
         // Validate at the persistence boundary, limited to changed profiles, never on the answer path.
+        const after = readable();
         for (const id of ids) {
           const row = rows.get(id);
           state.bytes -= originalBytes.get(id)!;
           if (!row) { table.delete(id); continue; }
-          const single = validateSnapshot({ ...emptySnapshot(), customPresets: state.customPresets, profiles: [row.value] });
-          row.value = single.profiles[0]!; row.bytes = bytes(row.value); state.bytes += row.bytes;
+          const single = validateSnapshot({ ...after, profiles: [row.value] });
+          row.value = single.profiles[0]!; row.bytes = bytes(storedProfile(row.value)); state.bytes += row.bytes;
         }
         // Leave headroom for backup JSON framing; prune only the profiles participating in this save.
         for (const id of ids) {
@@ -100,9 +120,9 @@ export async function openRepository(factory: IDBFactory, initial: () => Snapsho
           while (state.bytes + bytes(state.customPresets) + bytes(state.configuration) + 4096 > MAX_BYTES && (row.value.contexts.length || row.value.results.length)) {
             state.bytes -= row.bytes;
             if (row.value.contexts.length) row.value.contexts.shift(); else { row.value.results.shift(); row.resultIds.shift(); }
-            row.bytes = bytes(row.value); state.bytes += row.bytes;
+            row.bytes = bytes(storedProfile(row.value)); state.bytes += row.bytes;
           }
-          table.put(row, id);
+          table.put(save(id, row), id);
         }
         if (state.customPresets.length > 100 || state.bytes + bytes(state.customPresets) + bytes(state.configuration) + 4096 > MAX_BYTES) throw new Error('Saved progress is full.');
         tx.objectStore('meta').put(state, 'state');
@@ -111,7 +131,7 @@ export async function openRepository(factory: IDBFactory, initial: () => Snapsho
     },
     async replace(candidate): Promise<SavedState> {
       const data = validateSnapshot(candidate);
-      if (bytes(data) > MAX_BYTES) throw new Error('Backup exceeds 5 MiB.');
+      if (bytes(stored(data)) > MAX_BYTES) throw new Error('Backup exceeds 5 MiB.');
       const tx = db.transaction(['meta', 'profiles'], 'readwrite'), done = complete(tx);
       try {
         const state = writeReplacement(tx, data); await done;

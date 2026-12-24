@@ -27,6 +27,7 @@ import {
   type YardTimerMode,
 } from '../engine/yard-guard.ts';
 import type { NotesStore } from '../persistence/store.ts';
+import { unreadMessages } from '../persistence/unread.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { noteEntry } from './note-entry.ts';
 import { segments } from './range-editor.ts';
@@ -343,6 +344,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
         return rest;
       },
       saved: () => store.data.customPresets,
+      unread: () => unreadMessages(store.data, brandNames.tunotes),
       apply: (source, showSignature, save) => {
         const normalized = normalizePreset(source, { legacySpellings: true });
         store.update(data => {

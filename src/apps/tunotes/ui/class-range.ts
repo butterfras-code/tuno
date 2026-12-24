@@ -1,6 +1,8 @@
 import { button, el } from '../../../shared/ui/components.ts';
 import { defaultPreset, catalogInstrumentId, instruments, findPresetSource, normalizePreset, type Preset } from '../domain/presets.ts';
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import type { NotesStore } from '../persistence/store.ts';
+import { unreadMessages } from '../persistence/unread.ts';
 import { captureRange, type RangeSelection } from '../sharing.ts';
 import { rangePicker } from './range-picker.ts';
 
@@ -34,6 +36,7 @@ export function personalRangePicker(
       current: () => current()?.source ?? defaultPreset,
       apply: (s, signature) => use(normalizePreset(s), signature),
       saved: () => store.data.customPresets,
+      unread: () => unreadMessages(store.data, brandNames.tunotes),
       showKeySignature: () => !!current()?.showKeySignature,
     },
     undefined,

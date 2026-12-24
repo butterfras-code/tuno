@@ -35,7 +35,7 @@ export function changes(before: Snapshot, after: Snapshot): Mutation[] {
     else {
       const changed = patch(previous, next);
       // Learning/results use append/upsert operations; a stale settings edit must never replace them.
-      delete changed.contexts; delete changed.results;
+      delete changed.contexts; delete changed.results; delete changed.unread;
       if (Object.keys(changed).length) mutations.push({ kind: 'profile', profileId: previous.id, patch: changed });
     }
   }

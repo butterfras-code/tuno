@@ -11,10 +11,11 @@ import { C_MAJOR, chromatic, keyAccidental, keySignature, parsePitch, pitchLabel
 import { normalizePreset, presets, type Preset } from '../src/apps/tunotes/domain/presets.ts';
 import { NoteMemory } from '../src/apps/tunotes/engine/memory.ts';
 import type { Observation } from '../src/apps/tunotes/engine/practice.ts';
-import { parseBackup, type Snapshot } from '../src/apps/tunotes/persistence/store.ts';
+import { parseBackup, serialize, type Snapshot } from '../src/apps/tunotes/persistence/store.ts';
 import { gameNotes, memoryAdapter, validateGameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { captureRange, validateRange } from '../src/apps/tunotes/sharing.ts';
 import { accidentalGlyph, renderStaff, renderStaffQueue } from '../src/apps/tunotes/ui/staff.ts';
+import { canonical } from '../src/shared/canonical.ts';
 import { noteName } from '../src/music/pitch.ts';
 
 /** Compile-time contract, checked by `npm run typecheck`. Widening `Accidental` alone gave one compiler error
@@ -26,9 +27,12 @@ const oneAccidental: [Same<Accidental, -1 | 0 | 1>, Same<AnswerSpelling['acciden
 /** Values that the current types forbid, but untyped JSON or a widened type could deliver. */
 const double = (letter: string, accidental: number, octave = 4) => ({ letter, accidental, octave }) as unknown as WrittenPitch;
 const saved = () => fixture<Snapshot>('saved-work-v7.json') as unknown as { customPresets: Record<string, unknown>[]; profiles: { contexts: { fingerprint: string; notes: Record<string, { pitch: { accidental: number }; answer: Record<string, unknown> }[]> }[] }[] };
-const refusesBackup = (change: (data: ReturnType<typeof saved>) => void, message: RegExp) => {
-  const data = saved(); change(data);
-  assert.throws(() => parseBackup(JSON.stringify(data)), message);
+/** The changed row leaves every screen, and its stored form does not change. Nothing else is set aside. */
+const setsAside = (change: (data: ReturnType<typeof saved>) => unknown) => {
+  const data = saved(), row = change(data), opened = parseBackup(JSON.stringify(data));
+  const unread = [...opened.unread ?? [], ...opened.profiles.flatMap(profile => [...profile.unread?.results ?? [], ...profile.unread?.contexts ?? []])];
+  assert.deepEqual(unread.map(entry => entry.raw), [row]);
+  assert.deepEqual(canonical(JSON.parse(serialize(opened))), canonical(data));
 };
 
 test('contract: current app data allows at most one sharp or flat', () => {
@@ -38,12 +42,12 @@ test('contract: current app data allows at most one sharp or flat', () => {
   for (const name of ['G#', 'D#', 'A#', 'E#', 'B#', 'Fb', 'c', '']) assert.throws(() => keySignature(name), { message: 'Choose a supported major key.' });
   assert.throws(() => normalizePreset(range('C', { exactRange: true, range: ['F##4', 'C5'] })), /Invalid written pitch/);
 });
-test('contract: version 1 backups refuse a double accidental in ranges, history, answers and contexts', () => {
+test('contract: version 1 backups set a double accidental aside in ranges, history, answers and contexts, and never simplify it', () => {
   assert.ok(parseBackup(JSON.stringify(saved())));
-  refusesBackup(data => { data.customPresets[3]!.range = ['F##4', 'C5']; }, /Invalid or oversized text/);
-  refusesBackup(data => { data.profiles[0]!.contexts[0]!.notes['F4']![1]!.pitch.accidental = 2; }, /Invalid number/);
-  refusesBackup(data => { data.profiles[0]!.contexts[0]!.notes['B♭4']![1]!.answer.accidental = -2; }, /Invalid number/);
-  refusesBackup(data => { const context = data.profiles[0]!.contexts[0]!; context.fingerprint = context.fingerprint.replace('F4', 'F𝄪4'); }, /Invalid written pitch/);
+  setsAside(data => { data.customPresets[3]!.range = ['F##4', 'C5']; return data.customPresets[3]; });
+  setsAside(data => { data.profiles[0]!.contexts[0]!.notes['F4']![1]!.pitch.accidental = 2; return data.profiles[0]!.contexts[0]; });
+  setsAside(data => { data.profiles[0]!.contexts[0]!.notes['B♭4']![1]!.answer.accidental = -2; return data.profiles[0]!.contexts[0]; });
+  setsAside(data => { const context = data.profiles[0]!.contexts[0]!; context.fingerprint = context.fingerprint.replace('F4', 'F𝄪4'); return context; });
 });
 test('contract: version 1 links and class ranges refuse a double accidental', () => {
   const plain = captureRange(presets[2]!, false, false), game = gameNotes(presets[2], 'names');
@@ -137,8 +141,8 @@ test('known defect, slice 9: the accidental drawing falls back to a natural for 
 });
 
 // ── Known gaps in current data handling and setup ──
-test('known defect, slice 3: one unreadable range rejects the whole backup', () => {
-  refusesBackup(data => { data.customPresets.push({ ...data.customPresets[0]!, id: 'custom-newer', fromNewerVersion: true }); }, /unsupported fields/);
+test('one range from a newer version is set aside and the rest of the backup opens', () => {
+  setsAside(data => { data.customPresets.push({ ...data.customPresets[0]!, id: 'custom-newer', fromNewerVersion: true }); return data.customPresets.at(-1); });
 });
 test('known defect, slice 5: Uno Says never asks D5 on the two-octave horn card and does not say so', () => {
   const horn = presets.find(preset => preset.id === 'horn-f-two-octaves')!, near = disjointFingeringNeighbors(horn.pool, hornFingering);
