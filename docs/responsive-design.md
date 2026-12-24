@@ -103,7 +103,8 @@ replace `dist/`; retain candidate evidence before rebuilding.
 
 ## Physical review and Fold8 calibration
 
-Before release, record the candidate revision/build, device, OS, browser/version,
+Physical checks are optional unless requested for a release (see
+[AGENTS.md](../AGENTS.md#validation)). When running them, record the candidate revision/build, device, OS, browser/version,
 browser versus installed mode, display/text scaling, viewport, scenarios, and
 pass/fail/untested result. Check a real managed Chromebook, phone, the owner's
 Galaxy Z Fold8, and the actual classroom display. Existing microphone, offline,
