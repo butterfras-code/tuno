@@ -1,0 +1,172 @@
+import {
+  chromatic,
+  diatonic,
+  keyAccidental,
+  keyNames,
+  keySignature,
+  parsePitch,
+  pitchLabel,
+  spelling,
+  type WrittenPitch,
+  type KeySignature,
+} from './notation.ts';
+import { step, type Collection } from './collection.ts';
+import { blank, naturalAt } from './tug-edits.ts';
+import {
+  instrumentPresets,
+  vocalPresets,
+  presets,
+  normalizePreset,
+  type PresetSource,
+  type Preset,
+} from './presets.ts';
+import { instrumentAvailability, inputInstruments } from './input.ts';
+import { movableReady } from './solfege.ts';
+import { commonName } from './answer-layout.ts';
+
+export const pitchCode = (p: WrittenPitch) => pitchLabel(p).replace('♯', '#').replace('♭', 'b');
+export const starts = Array.from({ length: 63 }, (_, i) => naturalAt(i))
+  .flatMap((n) => ([-1, 0, 1] as const).map((accidental) => ({ ...n, accidental })).filter(commonName))
+  .sort((a, b) => chromatic(a) - chromatic(b));
+const preferred = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+function tonic(first: WrittenPitch) {
+  const name = pitchCode(first).slice(0, -1);
+  const conventional = keyNames.find(k => k === name);
+  return conventional && keySignature(conventional);
+}
+export function alias(p: WrittenPitch) {
+  return starts.find((n) => chromatic(n) === chromatic(p) && spelling(n) !== spelling(p));
+}
+export interface Span {
+  first: WrittenPitch;
+  size: number;
+  key: KeySignature;
+  rule: Collection;
+}
+export function bounds(p: Preset): Span {
+  const first = p.collection ? parsePitch(p.range[0]) : p.pool[0]!;
+  const last = p.collection ? parsePitch(p.range[1]) : p.pool.at(-1)!;
+  return {
+    first,
+    size: diatonic(last) - diatonic(first) + 1,
+    key: p.key,
+    rule: p.collection ?? blank(!p.keyless && spelling(p.key.tonic) === spelling(first)),
+  };
+}
+export function editable(p: Preset) {
+  if (p.collection) return true;
+  return (
+    !p.keyless &&
+    p.content === 'lines-and-spaces' &&
+    p.ledgerBelow === undefined &&
+    p.ledgerAbove === undefined &&
+    p.accidentals === 'key-only' &&
+    (!p.modifiers || (p.modifiers.length === 1 && p.modifiers[0] === 'key')) &&
+    !p.availableClefs?.slice(1).length &&
+    p.pool.length >= 3 &&
+    p.pool.every((n, i) => diatonic(n) === diatonic(p.pool[0]!) + i && n.accidental === keyAccidental(n.letter, p.key))
+  );
+}
+function respelledRule(span: Span, first: WrittenPitch, key: KeySignature) {
+  const { rule } = span;
+  if (spelling(first) !== spelling(key.tonic) || spelling(span.first) !== spelling(span.key.tonic) || !rule.linked || (!rule.include.length && !rule.exclude.length) ||
+      chromatic(first) !== chromatic(span.first) || first.letter === span.first.letter) return rule;
+  // Exchange both names, so an explicitly added second spelling survives the round trip.
+  const pairs = new Map<string, string>();
+  for (let i = 0; i < 7; i++) {
+    const from = spelling(step(span.first, span.key, i));
+    const to = spelling(step(first, key, i));
+    pairs.set(from, to);
+    pairs.set(to, from);
+  }
+  const swap = (id: string) => pairs.get(id) ?? id;
+  return { ...rule, include: rule.include.map(swap), exclude: rule.exclude.map(swap) };
+}
+export function move(span: Span, first: WrittenPitch, size = span.size): Span {
+  // An unrepresentable linked tonic leaves the last signature in the draft.
+  // The mismatch cannot pass the v1 reader and must never be engraved as a scale.
+  const key = span.rule.linked ? tonic(first) ?? span.key : span.key;
+  const safe = 63 - diatonic(first);
+  if (safe < 3) return span;
+  return { first, key, rule: respelledRule(span, first, key), size: Math.min(safe, Math.max(3, size)) };
+}
+export function shift(span: Span, steps: number, size = span.size): Span {
+  if (!steps) return move(span, span.first, size);
+  const max = naturalAt(63 - Math.min(63, Math.max(3, size)));
+  const midi = Math.max(
+    12,
+    Math.min(chromatic(max) + (commonName({ ...max, accidental: 1 }) ? 1 : 0), chromatic(span.first) + steps),
+  );
+  const candidates = starts.filter((n) => chromatic(n) === midi && diatonic(n) + size <= 63);
+  const first =
+    candidates.find((n) => pitchCode(n).slice(0, -1) === preferred[midi % 12]) ?? candidates[0] ?? span.first;
+  return move(span, first, size);
+}
+export function changeKey(span: Span, key: KeySignature, center = chromatic(span.first)): Span {
+  if (!span.rule.linked) return { ...span, key };
+  const first = Array.from({ length: 9 }, (_, octave) => ({ ...key.tonic, octave }))
+    .filter((n) => diatonic(n) + span.size <= 63)
+    .sort((a, b) => Math.abs(chromatic(a) - center) - Math.abs(chromatic(b) - center))[0];
+  return first ? { ...span, first, key, rule: respelledRule(span, first, key) } : span;
+}
+export function rangeSource(base: PresetSource, span: Span): PresetSource {
+  const { first, size, key, rule } = span;
+  const last = naturalAt(diatonic(first) + size - 1);
+  const high =
+    (size - 1) % 7
+      ? { ...last, accidental: keyAccidental(last.letter, key) }
+      : { ...last, accidental: first.accidental };
+
+  return {
+    id: 'custom-current',
+    name: 'Custom', // Normalization names the resolved pool, including any overrides.
+    clef: base.clef,
+    ...(base.instrument ? { instrument: base.instrument } : {}),
+    content: 'lines-and-spaces',
+    accidentals: 'key-only',
+    range: [pitchCode(first), pitchCode(high)],
+    key,
+    collection: rule,
+  };
+}
+export function startingPreset(id: string) {
+  const catalog =
+    instrumentPresets.find((p) => p.instrument === id) ??
+    vocalPresets.find((p) => p.instrument === id) ??
+    presets.find((p) => p.id === id + '-lines-and-spaces');
+  if (!catalog) throw Error('Choose a supported part.');
+  if (!catalog.instrument) return normalizePreset(rangeSource(catalog, { ...bounds(catalog), rule: blank(false) }));
+  if (id === 'vocal-soprano') {
+    const first = parsePitch('F4');
+    return normalizePreset(rangeSource(catalog, { first, size: 5, key: keySignature('F'), rule: blank() }));
+  }
+  return catalog;
+}
+export function availableMethods(p: Preset, expansion: readonly (readonly WrittenPitch[])[] = []) {
+  const methods = new Map<string, string>();
+  if (movableReady(p, expansion)) methods.set('movable-do', 'Movable do');
+  methods.set('names', 'Note names');
+  methods.set('fixed-do', 'Fixed do');
+  for (const item of inputInstruments) {
+    if (item.instrument && item.instrument !== p.instrument) continue;
+    if (!instrumentAvailability(item, p).disabled)
+      methods.set(
+        item.value,
+        item.instrument
+          ? item.instrument === 'tuba' || item.instrument === 'euphonium'
+            ? item.valves + 'V fingers'
+            : 'Fingerings'
+          : 'Piano keys',
+      );
+  }
+  methods.set('mic', 'Mic');
+  return methods;
+}
+export function defaultMethod(p: Preset) {
+  const available = availableMethods(p);
+  if (p.instrument?.startsWith('vocal-') && available.has('movable-do')) return 'movable-do';
+  return (
+    inputInstruments.find((i) => i.instrument && i.instrument === p.instrument && available.has(i.value))?.value ??
+    'names'
+  );
+}

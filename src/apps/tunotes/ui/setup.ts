@@ -1,7 +1,7 @@
 import { confirmProfileDefault, confirmedProfileDefault, clearNoteChoices, forgetNotes, personalChoice, rememberRange, restoredPreset } from '../persistence/class-range.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { el, recommendAction } from '../../../shared/ui/components.ts';
-import { clefForPitch, modifiersFor, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
+import { clefForPitch, modifiersFor, rangeSpan, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset, PresetSource } from '../domain/presets.ts';
 import { customized } from '../domain/collection.ts';
 import { pitchLabel, spelling, chromatic, diatonic } from '../domain/notation.ts';
@@ -19,9 +19,14 @@ function select(label: string, values: readonly (string | readonly [string,strin
   for (const value of values) { const [id,name] = typeof value === 'string' ? [value,value] : value; const option = el('option','',name); option.value = id; input.append(option); }
   input.value = initial; node.append(input); return { node,input };
 }
+function endpoints(preset: Preset) {
+  const pool = preset.collection ? preset.pool :
+    [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
+  return {low:pool[0]!, high:pool.at(-1)!};
+}
 export function renderRangeEndpoints(preview: HTMLElement, preset: Preset, showSignature = false) {
-  const ordered = [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
-  for (const [label,pitch] of [['Low note',ordered[0]!],['High note',ordered.at(-1)!]] as const) {
+  const {low,high} = endpoints(preset);
+  for (const [label,pitch] of [['Low note',low],['High note',high]] as const) {
     const endpoint = el('div','range-endpoint');
     const staff = renderStaff(pitch,clefForPitch(preset,pitch),preset.key,preset.keyless,showSignature); staff.classList.replace('staff','endpoint-staff');
     endpoint.append(el('h4','',label),el('output','',pitchLabel(pitch)),staff); preview.append(endpoint);
@@ -138,31 +143,46 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   const footer = el('div','custom-editor-footer'); footer.append(summary,savePanel,message,actions);
   frame.append(heading,editor.node,footer);
   const adjustRange = button('Adjust range',() => { if (currentSource) openEditor(current ?? currentSource); }); adjustRange.classList.add('adjust-range');
+  let draftPicker: {
+    source: PresetSource; signature: boolean;
+    choose: (source: PresetSource, signature: boolean, save: boolean, adaptive?: boolean) => void;
+  } | undefined;
+  function applyRange(source: PresetSource, signature: boolean, save: boolean, adaptive?: boolean) {
+    const normalized = normalize(source);
+    applyNotation(signature,save ? source : undefined);
+    currentSource = source; current = normalized; selectionError = ''; closeEditor(false);
+    if (adaptive !== undefined) adaptiveChoice(adaptive);
+    commitChoice();
+  }
   const rangePickerUI = rangePicker(idPrefix,(id,enabled,showKeySignature) => {
+    if (draftPicker) {
+      const source = findPresetSource(id, store.data.customPresets, 'custom');
+      if (source) draftPicker.choose(source,showKeySignature,false,enabled);
+      return;
+    }
     applyNotation(showKeySignature);
     selectPreset(id); adaptiveChoice(enabled); commitChoice();
   },{
-    current: () => currentSource ?? defaultPreset,
+    current: () => draftPicker?.source ?? currentSource ?? defaultPreset,
     saved: () => store.data.customPresets,
     unread: () => unreadMessages(store.data,brandNames.tunotes),
     apply: (source,showKeySignature,save) => {
-      const normalized = normalize(source);
-      applyNotation(showKeySignature,save ? source : undefined);
-      currentSource = source; current = normalized; selectionError = ''; closeEditor(false); commitChoice();
+      if (draftPicker) draftPicker.choose(source,showKeySignature,save);
+      else applyRange(source,showKeySignature,save);
     },
-    showKeySignature,
+    showKeySignature: () => draftPicker?.signature ?? showKeySignature(),
   },copyPlayers,allowAdaptive, personal ? { recent: true, forget: () => forgetNotes(store) } : undefined);
   picker.after(rangePickerUI.trigger);
   const standInNotice = el('p','preset-stand-in'); standInNotice.id = `${idPrefix}preset-stand-in`; standInNotice.setAttribute('role','status'); standInNotice.hidden = true;
   overview.append(standInNotice,pickerUI.node,previewScene,summary,adjustRange); node.append(overview,frame,rangePickerUI.dialog);
 
   function describe(preset: Preset) {
-    const ordered = [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
-    const low = ordered[0]!, high = ordered.at(-1)!;
+    const {low,high} = endpoints(preset);
+    const label = preset.collection ? rangeSpan(preset,preset.pool.map(pitchLabel)) : pitchLabel(low)+'–'+pitchLabel(high);
     const modifiers = modifiersFor(preset);
     const additions = modifiers.filter(m => m !== 'key').map(m => ({flat:'flats',natural:'naturals',sharp:'sharps'}[m])).join(', ');
     const clefs = (preset.availableClefs ?? [preset.clef]).map(titleCase).join(' / ');
-    return `${modifiers.includes('key') ? `${spelling(preset.key.tonic)} Major` : 'No key signature'} · ${pitchLabel(low)}–${pitchLabel(high)} · ${preset.content === 'lines-and-spaces' ? 'Lines and Spaces' : titleCase(preset.content)}${additions ? ` (${additions})` : ''}${customized(preset.collection) ? ' (individual notes chosen)' : ''} · ${clefs} ${preset.availableClefs && preset.availableClefs.length > 1 ? 'clefs' : 'clef'}`;
+    return `${modifiers.includes('key') ? `${spelling(preset.key.tonic)} Major` : 'No key signature'} · ${label} · ${preset.content === 'lines-and-spaces' ? 'Lines and Spaces' : titleCase(preset.content)}${additions ? ` (${additions})` : ''}${customized(preset.collection) ? ' (individual notes chosen)' : ''} · ${clefs} ${preset.availableClefs && preset.availableClefs.length > 1 ? 'clefs' : 'clef'}`;
   }
   function summarizeDraft() {
     message.textContent = '';
@@ -242,7 +262,13 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     return choice.range;
   }
   const savedRange = refresh();
+  rangePickerUI.dialog.addEventListener('close', () => { draftPicker = undefined; });
   return { node,picker,savedRange,
+    rangeEntry: rangePickerUI.setEntry, showKeySignature, applyRange,
+    browse(from: HTMLElement, draft: NonNullable<typeof draftPicker>, all = false) {
+      draftPicker = draft;
+      rangePickerUI.browse(from, all ? undefined : draft.source);
+    },
     established: () => established,
     establish: () => { established = true; },
     continuing: () => !!returning && current === returning,loadRange,rangeTrigger: rangePickerUI.trigger,rangeContext: rangePickerUI.forContext,refresh,refreshNotation: renderOverview,companion, setupPresentation: (enabled: boolean) => {

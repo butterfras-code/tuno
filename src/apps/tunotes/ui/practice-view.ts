@@ -131,6 +131,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   function refreshSettingsSummary() {
     const pacingLabel = { instant: 'Instant', delay: 'Delay', click: 'Click/Tap', correct: 'Until correct', auto: `Every ${quarterBeats(auto.value)} beats at ${auto.bpm} BPM` }[pace];
     const preset = selected();
+    node.classList.toggle('has-note-collection', !!preset?.collection);
     setupUI.summary([...(preset ? [`${pitchLabel(preset.pool[0]!)}–${pitchLabel(preset.pool.at(-1)!)}`] : []), ...(activity === 'challenge' ? [rulesUI.summary()] : [pacingLabel, showIntro ? 'Intro on' : 'Intro off']), ...(useAdaptation ? ['Adaptive'] : [])].join(' · '));
   }
   refreshPreferences(); refreshSettingsSummary();
@@ -455,6 +456,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (classHold) pauseClass();
   };
   const practiceLabel = () => continuing() ? 'Continue' : 'Start Practice';
+  if ((CHROMATIC_TUG_PREVIEW || (!HOSTED_OFFLINE_ENABLED && new URLSearchParams(location.search).has('tug'))) && personal && !namesOnly) {
+    void import('./chromatic-tug.ts').then(({chromaticTug}) => chromaticTug(presetsUI,answers,start,()=>activity==='practice'&&!activeRoom(),()=>useAdaptation));
+  }
   const startButton = actionButton('cta', practiceLabel(), start);
   const startControl = startInputControl(startButton, answers);
   startControl.setDisabled(!selected());

@@ -46,7 +46,10 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   const dialog = el('dialog','range-picker-dialog'); dialog.id = `${idPrefix}range-picker-dialog`;
   const heading = el('h3','','Select range'); heading.id = `${idPrefix}range-picker-title`; heading.tabIndex = -1;
   dialog.setAttribute('aria-labelledby',heading.id);
-  const trigger = control('Select range',() => {
+  let entry: (() => boolean) | undefined;
+  let opener: HTMLElement | undefined;
+  const trigger = control('Select range',() => { if (!entry?.()) open(); });
+  function open() {
     instrumentOnly = false;
     pendingPreset = undefined;
     savedChoice.hidden = !hasSaved();
@@ -57,7 +60,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     // Measure only after that listener has made its ancestor visible.
     requestAnimationFrame(() => { if (dialog.open) { position(); heading.focus(); } });
     window.addEventListener('resize',position);
-  });
+  }
   trigger.setAttribute('aria-haspopup','dialog'); trigger.setAttribute('aria-controls',dialog.id);
   const stepHeading = el('h4','range-picker-step'); stepHeading.hidden = true;
   const header = el('div','picker-header');
@@ -229,6 +232,8 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
       shortcuts.append(clear);
     }
   }
+  const edit = control('Custom', () => { customEditor.load(custom.current(),showSignature); show('Custom'); });
+  edit.hidden = true; presetPanel.prepend(edit);
   const panels = { home, Vocal: voices, Clef: clefPanel, Instrument: instrumentPanel, Custom: customPanel, Presets: presetPanel, Adaptive: adaptivePanel, Players: playerPanel };
   function show(nextScreen: keyof typeof panels, focus = true) {
     screen = nextScreen;
@@ -322,9 +327,21 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     const rect = dialog.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
   });
-  dialog.addEventListener('close',() => { customEditor.closePopovers(); window.removeEventListener('resize',position); trigger.focus(); });
+  dialog.addEventListener('close',() => { customEditor.closePopovers(); window.removeEventListener('resize',position); (opener ?? trigger).focus(); opener = undefined; edit.hidden = true; });
   onUnmount(trigger,() => { window.removeEventListener('resize',position); dialog.close(); });
-  return { trigger,dialog, openInstrument: (id?: string) => {
+  return { trigger,dialog,
+    setEntry(fn: () => boolean) { entry = fn; },
+    browse(from: HTMLElement, source?: PresetSource) {
+      opener = from;
+      open();
+      if (!source) return;
+      edit.hidden = false;
+      myPresets = false;
+      selectedClef = source.clef;
+      const voice = vocalRanges.find(v => 'vocal-' + v.name.toLowerCase() === source.instrument);
+      selectedInstrument = voice ? {id:source.instrument!,name:voice.name} : instruments.find(i => i.id === source.instrument);
+      renderPresets(); show('Presets');
+    }, openInstrument: (id?: string) => {
     trigger.click();
     instrumentOnly = true;
     myPresets = false;

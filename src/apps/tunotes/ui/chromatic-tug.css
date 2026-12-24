@@ -1,0 +1,963 @@
+.chromatic-tug {
+  --soft: color-mix(in srgb, var(--color-teal) 14%, var(--color-surface));
+  --warm: color-mix(in srgb, var(--cta) 32%, var(--color-surface));
+  --tug-start: color-mix(in srgb, var(--cta) 52%, var(--music-paper));
+  --tug-ring: color-mix(in srgb, var(--cta) 50%, var(--music-ink));
+  --pad: clamp(9px, 2vw, 22px);
+  box-sizing: border-box;
+  width: min(910px, 98vw);
+  max-width: 100vw;
+  max-height: 98dvh;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 700 clamp(15px, 1.55vw, 20px) / 1.25 var(--font-body);
+  box-shadow: 0 12px 42px var(--color-shadow);
+}
+.chromatic-tug::backdrop {
+  background: color-mix(in srgb, var(--color-canvas) 80%, transparent);
+}
+.chromatic-tug [hidden] {
+  display: none !important;
+}
+.chromatic-tug
+  :is(
+    .tug-top,
+    .tug-who,
+    .tug-subject,
+    .tug-method,
+    .tug-phrase,
+    .tug-words,
+    .tug-step,
+    .tug-stats,
+    .tug-actions,
+    .tug-switch,
+    .tug-notation
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  justify-content: center;
+}
+.chromatic-tug :is(.tug-top, .tug-stats, .tug-actions) {
+  padding: 6px var(--pad);
+  font-size: 0.85em;
+}
+.tug-top strong,
+.tug-stats strong,
+.tug-actions button:first-child {
+  margin-right: auto;
+}
+.tug-top strong {
+  color: var(--color-teal);
+  font-size: 1.2em;
+}
+.tug-top strong:after {
+  content: '  ·  Chromatic Tug';
+  font-size: 0.8em;
+  color: var(--color-muted);
+}
+#app .chromatic-tug .control {
+  font: inherit;
+  box-shadow: none;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  background: var(--soft);
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.32em 0.6em;
+  border: 0;
+  color: var(--color-teal);
+  cursor: pointer;
+}
+#app .chromatic-tug .control:is(:hover, :focus-visible):not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+#app .chromatic-tug .control:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#app .chromatic-tug :is(.tug-top, .tug-actions) .control:not(.control--primary) {
+  background: transparent;
+  padding: 0.3em 0.48em;
+}
+#app .chromatic-tug .control:is([aria-pressed='true'], .control--primary) {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+#app .chromatic-tug .control--primary {
+  padding: 0.5em 1.2em;
+  box-shadow: 0 3px 0 var(--color-line);
+}
+#app .chromatic-tug .tug-presets {
+  font-size: 0.73em;
+  line-height: 1.05;
+  text-align: left;
+  white-space: pre;
+  gap: 0.4em;
+  margin-left: 0.6em;
+}
+.tug-presets svg,
+.tug-words button svg {
+  width: 22px;
+  height: 22px;
+}
+.tug-who,
+.tug-phrase {
+  flex-wrap: wrap;
+  padding: 5px var(--pad);
+}
+.tug-who {
+  border-top: 1px solid var(--color-line);
+}
+.tug-narrow {
+  display: none;
+}
+.tug-method,
+.tug-subject,
+.tug-words {
+  white-space: nowrap;
+}
+.tug-subject select:first-child {
+  width: 4.7em;
+}
+.tug-subject select:nth-child(2) {
+  width: 9em;
+}
+.tug-method select {
+  width: 9em;
+}
+#app .chromatic-tug .tug-step {
+  gap: 0;
+  position: relative;
+  isolation: isolate;
+  color: var(--color-teal);
+}
+/* Keep the full tap areas while drawing a slimmer field behind the values. */
+.tug-step:before {
+  content: '';
+  position: absolute;
+  inset: 5px 0;
+  z-index: -1;
+  background: var(--field, var(--soft));
+  border-radius: var(--radius-control);
+}
+#app .chromatic-tug .tug-step[data-wheel='pitch'],
+#app .chromatic-tug .tug-step[data-wheel='size'],
+#app .chromatic-tug .tug-subject select:nth-child(2) {
+  --field: var(--warm);
+  color: var(--color-ink);
+}
+#app .chromatic-tug .tug-who :is(select, .tug-presets) {
+  padding-block: 0;
+  border-block: 3px solid transparent;
+  background: var(--field, var(--soft)) padding-box;
+}
+#app .chromatic-tug .tug-step > .control,
+#app .chromatic-tug .tug-arrows .control {
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  text-align: center;
+  appearance: none;
+}
+.tug-step select {
+  width: 3.1em;
+}
+.tug-step input {
+  width: 2.55em;
+}
+.tug-step > button {
+  width: 5.4em;
+}
+.tug-arrows {
+  display: grid;
+}
+#app .chromatic-tug .tug-arrows .control {
+  min-height: 24px;
+  width: 34px;
+}
+.tug-arrows svg {
+  width: 18px;
+  height: 18px;
+}
+#app .chromatic-tug .control.tug-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 44px;
+  background: transparent;
+  color: var(--color-teal);
+  gap: 1px;
+  padding: 0;
+  font-size: 0.88em;
+  line-height: 1;
+}
+.tug-sizes {
+  position: absolute;
+  z-index: 4;
+  top: 100%;
+  right: 0;
+  padding: 5px;
+  display: flex;
+  gap: 3px;
+  background: var(--color-surface);
+  border-radius: var(--radius-control);
+  box-shadow: 0 3px 16px var(--color-shadow);
+}
+.tug-keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  position: absolute;
+  z-index: 6;
+  box-sizing: border-box;
+  width: min(420px, 100% - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  margin: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: 0 5px 22px var(--color-shadow);
+}
+#app .chromatic-tug .tug-keys .control {
+  justify-content: space-between;
+  font-size: 0.84em;
+  padding: 2px 8px;
+}
+.tug-keys svg {
+  width: 45%;
+  height: 38px;
+}
+.tug-keys button:first-child,
+.tug-keys button:last-child {
+  grid-column: 1/-1;
+}
+.tug-paper {
+  margin: 4px 0;
+  background: var(--music-paper);
+  color: var(--music-ink);
+  padding: 5px var(--pad);
+}
+.chromatic-tug .tug-notation {
+  justify-content: start;
+  gap: 4px;
+  font-size: 14px;
+}
+.tug-switch {
+  background: var(--music-selection);
+  padding: 3px;
+  border-radius: var(--radius-control);
+}
+#app .chromatic-tug .tug-notation .control {
+  background: transparent;
+  color: var(--music-ink);
+  padding: 4px 10px;
+  min-height: 33px;
+}
+#app .chromatic-tug .tug-notation .control[aria-pressed='true'] {
+  background: var(--music-correct);
+  color: var(--music-paper);
+}
+.tug-notation > button:last-child {
+  margin-left: auto;
+}
+.tug-score {
+  height: clamp(130px, 22vh, 204px);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.tug-score svg.staff {
+  display: block;
+  height: 100%;
+  max-height: none;
+  width: 100%;
+  background: transparent;
+  color: var(--music-ink);
+  box-shadow: none;
+  border: none;
+  border-radius: 0;
+}
+.tug-score .queue-note {
+  color: var(--music-ink);
+  opacity: 1;
+}
+#app .chromatic-tug .tug-step[data-wheel='pitch'] {
+  --field: var(--tug-start);
+  color: var(--music-ink);
+}
+.tug-step[data-wheel='pitch']:before {
+  border: 2px solid var(--tug-ring);
+}
+.tug-score .tug-flight {
+  pointer-events: none;
+  stroke-width: 4;
+}
+.tug-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  max-width: 640px;
+  padding: 0 var(--pad);
+  margin: 0 auto 6px;
+  font-size: 0.86em;
+}
+.chromatic-tug:not(:has(.tug-grid:not([hidden]))) .tug-restore,
+.chromatic-tug:has(.tug-grid:not([hidden])) .tug-hint {
+  display: none;
+}
+.tug-grid small {
+  grid-column: 1/-1;
+  text-align: center;
+}
+#app .chromatic-tug .tug-grid .control {
+  padding: 3px;
+}
+#app .chromatic-tug .tug-grid .in-key {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#app .chromatic-tug .tug-grid .added {
+  background: var(--color-teal);
+  color: var(--color-on-teal);
+}
+.tug-grid .added:before {
+  content: '+';
+  font-size: 0.8em;
+}
+.tug-hint,
+.tug-message {
+  display: block;
+  text-align: center;
+  font-size: 0.77em;
+  padding: 0 8px 4px;
+  color: var(--color-muted);
+}
+.tug-message {
+  padding: 8px;
+  color: var(--color-ink);
+  background: var(--warm);
+}
+.tug-yard {
+  height: clamp(186px, 29vh, 294px);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(var(--color-surface), var(--color-tint));
+}
+.tug-yard > svg,
+.tug-yard > canvas,
+.tug-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.tug-yard > canvas {
+  mask-image: linear-gradient(transparent 8%, rgb(0 0 0 / 32%) 50%, black 98%);
+  filter: blur(1.3px);
+  opacity: .76;
+}
+.tug-shadow {
+  fill: var(--music-ink);
+  opacity: .23;
+  filter: blur(2px);
+}
+.tug-yard > svg {
+  transform: scaleX(-1);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1px var(--color-shadow));
+}
+.tug-spectrum {
+  opacity: 0;
+  transition: opacity 0.32s;
+}
+.tug-yard.edited .tug-spectrum {
+  opacity: 1;
+}
+.tug-spectrum path {
+  stroke-dashoffset: var(--start);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tug-yard.edited .tug-spectrum path {
+    animation: tug-chase 2.8s linear infinite;
+  }
+}
+@keyframes tug-chase {
+  to {
+    stroke-dashoffset: calc(var(--start) + var(--cycle));
+  }
+}
+.tug-yard .braid {
+  opacity: 0.6;
+  fill: none;
+}
+.tug-buddy {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 24%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tug-buddy:focus-visible {
+  outline: 3px solid var(--music-ink);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px var(--music-paper);
+}
+.tug-marks:before {
+  content: '';
+  position: absolute;
+  left: 38%;
+  right: 7%;
+  top: 24px;
+  height: 4px;
+  border-bottom: 1px dashed var(--color-teal);
+  opacity: .34;
+}
+#app .chromatic-tug .tug-marks .control {
+  position: absolute;
+  top: 6px;
+  width: 43px;
+  height: 43px;
+  min-height: 0;
+  pointer-events: auto;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: 1px solid var(--color-line);
+  box-shadow: inset 0 2px 1px rgb(255 255 255 / 25%), 0 3px var(--color-line), 0 4px 6px var(--color-shadow);
+}
+#app .chromatic-tug .tug-marks .control[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  transform: translateX(-50%) translateY(-2px);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app .chromatic-tug .tug-marks .control {
+    transition: transform 140ms ease-out, background-color 140ms;
+  }
+  .tug-handle svg > g {
+    transition: filter 140ms;
+  }
+  .tug-handle:active svg > g {
+    filter: brightness(1.12);
+  }
+}
+#app .chromatic-tug .tug-marks .control:not([aria-pressed='true']) {
+  background: var(--color-surface);
+}
+#app .chromatic-tug .tug-handle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  width: 80px;
+  height: 76px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 45%;
+}
+.tug-handle svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 2px #25100455);
+}
+.tug-handle text {
+  font: 900 21px var(--font-body);
+}
+#app .chromatic-tug .tug-handle:is(:hover, :focus-visible):not(:disabled) {
+  box-shadow: none;
+}
+#app .chromatic-tug .tug-handle:focus-visible {
+  outline: 3px solid var(--color-teal);
+  outline-offset: -2px;
+}
+#app .chromatic-tug .tug-handle:active {
+  translate: none;
+  cursor: grabbing;
+}
+.tug-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-line);
+}
+@media (max-width: 850px) {
+  .tug-method {
+    order: 3;
+    width: 100%;
+  }
+  .tug-top strong:after {
+    content: none;
+  }
+  .tug-subject select:nth-child(2) {
+    width: min(40vw, 10em);
+  }
+  .chromatic-tug .tug-who {
+    row-gap: 0;
+    padding-bottom: 0;
+  }
+}
+@media (max-width: 640px), (min-width: 700px) and (max-height: 500px) {
+  .tug-wide {
+    display: none;
+  }
+  .tug-narrow {
+    display: inline;
+  }
+  .chromatic-tug .tug-phrase {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.9fr);
+    max-width: 440px;
+    margin-inline: auto;
+    gap: 0.55em;
+    padding-block: 0;
+  }
+  .chromatic-tug .tug-words {
+    flex-direction: column;
+    gap: 0;
+  }
+  .tug-words > span:not(.tug-wide),
+  #app .chromatic-tug .control.tug-link {
+    display: flex;
+    flex-direction: row;
+    gap: 0.35em;
+    min-height: 32px;
+    align-items: center;
+    font-size: 0.91em;
+  }
+  .tug-step,
+  #app .chromatic-tug .control.tug-link {
+    width: 100%;
+  }
+  #app .chromatic-tug .tug-step > .control {
+    flex: 1;
+    width: 0;
+    font-size: max(16px, 1em);
+    white-space: nowrap;
+  }
+  .tug-arrows {
+    flex: none;
+  }
+}
+@media (max-width: 600px) {
+  .chromatic-tug {
+    width: 100vw;
+    max-height: 100dvh;
+    border-radius: 0;
+    font-size: clamp(14px, 4vw, 17px);
+  }
+  #app .chromatic-tug .tug-presets {
+    margin: 0;
+    font-size: 0.8em;
+  }
+  #app .chromatic-tug .tug-who select {
+    padding-inline: 0.4em;
+  }
+  .chromatic-tug .tug-notation {
+    font-size: 12px;
+  }
+  #app .chromatic-tug .tug-notation .control {
+    padding: 4px 6px;
+  }
+  .tug-link svg {
+    width: 18px;
+    height: 18px;
+  }
+  #app .chromatic-tug .tug-arrows .control {
+    width: 29px;
+  }
+  #app .chromatic-tug .tug-marks .control {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+  }
+  #app .chromatic-tug .tug-handle {
+    width: 60px;
+    height: 57px;
+  }
+  .tug-marks:before {
+    top: 17px;
+  }
+  .tug-score {
+    height: 138px;
+  }
+  .tug-yard {
+    height: 174px;
+  }
+  .tug-keys svg {
+    height: 40px;
+  }
+  .tug-grid {
+    gap: 2px;
+  }
+}
+@media (max-width: 365px) {
+  .chromatic-tug {
+    --pad: 6px;
+  }
+  .tug-top {
+    flex-wrap: wrap;
+  }
+  #app .chromatic-tug .tug-presets svg {
+    width: 16px;
+  }
+  .tug-subject select:nth-child(2) {
+    width: min(39vw, 9.75em);
+  }
+  .chromatic-tug .tug-phrase {
+    gap: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tug-spectrum {
+    transition: none;
+  }
+}
+.tug-score .queue-note text {
+  font-family: var(--font-body);
+}
+.tug-score svg.staff[data-music] {
+  outline: none;
+  box-shadow: none;
+}
+.tug-hint {
+  min-height: 2.5em;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  justify-content: center;
+  column-gap: 0.8em;
+}
+.tug-direction {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.tug-direction + .tug-direction {
+  border-left: 1px solid var(--color-line);
+  padding-left: 0.8em;
+}
+.tug-hint strong,
+.tug-direction svg {
+  color: var(--color-teal);
+  font-size: 1.15em;
+}
+.tug-direction svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+.tug-stats small {
+  color: var(--color-muted);
+  margin-right: auto;
+  text-align: center;
+}
+.tug-stats button {
+  white-space: nowrap;
+}
+@media (max-width: 730px), (min-width: 700px) and (max-height: 500px) {
+  .tug-hint {
+    grid-template-columns: auto auto;
+    text-align: left;
+    font-size: clamp(12px, 3.3vw, 14px);
+  }
+  .tug-hint strong {
+    grid-row: span 2;
+  }
+  .tug-direction + .tug-direction {
+    border: 0;
+    padding: 0;
+  }
+}
+@media (max-width: 600px) {
+  .tug-subject,
+  .tug-method {
+    gap: 3px;
+  }
+  #app .chromatic-tug .tug-marks .control {
+    width: clamp(28px, 8.1vw, 36px);
+    height: clamp(28px, 8.1vw, 36px);
+  }
+}
+@media (max-width: 600px) and (max-height: 780px) {
+  .chromatic-tug .tug-top,
+  .chromatic-tug .tug-stats,
+  .chromatic-tug .tug-actions {
+    padding-block: 2px;
+  }
+  .chromatic-tug .tug-who {
+    padding-top: 2px;
+  }
+  .tug-score {
+    height: 125px;
+  }
+  .tug-yard {
+    height: 152px;
+  }
+}
+@media (max-width: 600px) and (max-height: 700px) {
+  .chromatic-tug :is(.tug-top, .tug-stats, .tug-actions) {
+    padding-block: 1px;
+  }
+  .tug-paper {
+    margin: 0;
+    padding-block: 2px;
+  }
+  .tug-score {
+    height: 106px;
+  }
+  .tug-yard {
+    height: 140px;
+  }
+}
+.tug-actions .tug-message {
+  font-size: 0.84em;
+  max-width: 26em;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+}
+@media (max-width: 600px) {
+  .tug-actions {
+    flex-wrap: wrap;
+  }
+  .tug-actions .tug-message {
+    order: -1;
+    flex-basis: 100%;
+    max-width: none;
+    width: 100%;
+  }
+}
+/* Leave room for the paws and handle above the action bar on school laptops. */
+@media (min-width: 851px) and (max-height: 805px) {
+  .chromatic-tug :is(.tug-top, .tug-stats, .tug-actions, .tug-who, .tug-phrase) {
+    padding-block: 2px;
+  }
+  .tug-score {
+    height: clamp(115px, 19vh, 154px);
+  }
+  .tug-yard {
+    height: clamp(152px, 27vh, 211px);
+  }
+}
+@media (max-height: 710px), (max-width: 850px) {
+  .tug-actions {
+    position: static;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 850px) and (max-height: 900px) {
+  .tug-score {
+    height: clamp(114px, 18vh, 150px);
+  }
+  .tug-yard {
+    height: clamp(150px, 23vh, 195px);
+  }
+}
+@media (min-width: 851px) and (max-height: 710px) {
+  .tug-paper {
+    margin: 0;
+    padding-block: 2px;
+  }
+  .tug-score {
+    height: clamp(106px, 18vh, 125px);
+  }
+  .tug-yard {
+    height: clamp(148px, 24vh, 174px);
+  }
+}
+/* In landscape keep the staff visible while the student pulls the rope. */
+@media (min-width: 700px) and (max-height: 500px) {
+  .chromatic-tug[open]:has(.tug-phrase:not([hidden])) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'top top'
+      'who who'
+      'phrase hint'
+      'paper yard'
+      'stats actions'
+      'edits edits';
+    --pad: 8px;
+    font-size: 15px;
+  }
+  .chromatic-tug :is(.tug-top, .tug-who, .tug-phrase, .tug-stats, .tug-actions) {
+    padding-block: 1px;
+  }
+  .tug-top { grid-area: top; }
+  .tug-who { grid-area: who; }
+  .tug-method { order: 0; width: auto; }
+  .chromatic-tug .tug-phrase { grid-area: phrase; margin: 0; }
+
+  .tug-paper { grid-area: paper; margin: 0; padding-block: 2px; min-width: 0; }
+  .tug-score { height: 105px; }
+  .tug-stats { grid-area: stats; }
+  .tug-grid { grid-area: edits; }
+  .tug-hint { grid-area: hint; align-content: center; }
+  .tug-yard { grid-area: yard; height: auto; }
+  .tug-actions { grid-area: actions; flex-wrap: wrap; position: static; }
+  #app .chromatic-tug .tug-handle { width: 60px; height: 57px; }
+  #app .chromatic-tug .tug-marks .control { width: 32px; height: 32px; }
+  .tug-marks:before { top: 18px; }
+}
+
+/* Keep the bottom row in view on 360px landscape screens without shrinking targets. */
+@media (min-width: 700px) and (max-height: 380px) {
+  .chromatic-tug[open]:has(.tug-phrase:not([hidden])):has(.tug-grid[hidden]) {
+    max-height: 100dvh;
+    & :is(.tug-top, .tug-who, .tug-phrase, .tug-paper, .tug-stats, .tug-actions) {
+      padding-block: 0;
+    }
+  }
+}
+
+@media (max-height: 630px) {
+  .tug-keys {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .tug-keys button:is(:first-child, :last-child) {
+    grid-column: span 2;
+  }
+  .tug-keys svg {
+    display: none;
+  }
+  #app .chromatic-tug .tug-keys .control {
+    justify-content: center;
+    min-height: 39px;
+    padding-inline: 2px;
+  }
+}
+
+@media (max-height: 630px) and (max-width: 600px) {
+  .tug-keys {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .tug-keys button:last-child {
+    grid-column: auto;
+  }
+  #app .chromatic-tug .tug-keys .control {
+    min-height: 44px;
+  }
+}
+
+/* Keep the active grid, notation and response together in the available height. */
+.chromatic-tug:has(.tug-grid:not([hidden])) {
+  --edit-space: clamp(1px, 2dvh - 14px, 6px);
+}
+.chromatic-tug:has(.tug-grid:not([hidden])) :is(.tug-top, .tug-stats, .tug-who, .tug-phrase, .tug-actions) {
+  padding-block: var(--edit-space);
+}
+.chromatic-tug:has(.tug-grid:not([hidden])) .tug-paper {
+  margin-block: 0;
+  padding-block: var(--edit-space);
+}
+#app .chromatic-tug .tug-grid .control {
+  min-height: clamp(34px, 8dvh - 22px, 44px);
+}
+@media (min-height: 501px), (max-width: 699px) {
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-score {
+    height: clamp(102px, 26dvh - 77px, 184px);
+  }
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-yard {
+    height: clamp(136px, 36dvh - 110px, 260px);
+  }
+}
+@media (max-width: 850px) {
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-stats small {
+    display: none;
+  }
+  .chromatic-tug:has(.tug-grid:not([hidden])) {
+    --edit-space: 1px;
+  }
+}
+@media (max-width: 850px) and (min-height: 501px) {
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-score {
+    height: clamp(104px, 19dvh - 35px, 170px);
+  }
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-yard {
+    height: clamp(126px, 32dvh - 120px, 220px);
+  }
+}
+@media (min-width: 851px) and (max-height: 680px) {
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-yard {
+    height: 128px;
+  }
+  .tug-grid { gap: 2px; margin-bottom: 0; }
+  #app .chromatic-tug:has(.tug-grid:not([hidden])) .tug-handle {
+    width: 68px;
+    height: 65px;
+  }
+}
+@media (min-width: 700px) and (max-height: 500px) {
+  .chromatic-tug[open]:has(.tug-grid:not([hidden])) {
+    max-height: 100dvh;
+    grid-template-areas:
+      'top actions'
+      'who who'
+      'paper phrase'
+      'paper stats'
+      'edits yard';
+  }
+  .tug-grid {
+    width: 100%;
+    box-sizing: border-box;
+    align-self: center;
+    margin: 0;
+    gap: 2px;
+  }
+  .tug-yard { min-height: 124px; }
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-score {
+    height: clamp(96px, 26dvh, 105px);
+  }
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-actions {
+    border-top: 0;
+  }
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-actions .tug-message {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+@media (forced-colors: active) {
+  .chromatic-tug {
+    --tug-ring: Highlight;
+    --tug-start: Canvas;
+  }
+  #app .chromatic-tug .control[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  #app .chromatic-tug .control:focus-visible {
+    outline: 3px dashed ButtonText;
+    outline-offset: 1px;
+  }
+}
+
+/* Keep the reader-first sending guard visible in the personal Practice UI. */
+#app:has(.practice-view.has-note-collection:not([hidden])) .activity-share {
+  display: none;
+}
+
+.tug-unavailable {
+  display: grid;
+  place-items: center;
+  max-width: 38em;
+  margin: auto;
+  height: 100%;
+  text-align: center;
+  color: var(--music-ink);
+  font-size: .92em;
+}

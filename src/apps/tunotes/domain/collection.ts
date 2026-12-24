@@ -51,7 +51,7 @@ export function collectionRule(input: unknown): Collection {
 export const customized = (rule: Collection | undefined) => !!rule && !!(rule.bulk?.length || rule.include.length || rule.exclude.length);
 
 /** The note a number of staff steps above the start. The start's own spelling repeats in every octave. */
-function step(first: WrittenPitch, key: KeySignature, steps: number): WrittenPitch {
+export function step(first: WrittenPitch, key: KeySignature, steps: number): WrittenPitch {
   const position = diatonic(first) + steps, letter = letters[position % 7]!;
   return { letter, accidental: letter === first.letter ? first.accidental : keyAccidental(letter, key), octave: Math.floor(position / 7) };
 }
