@@ -15,7 +15,8 @@ try {
   const tug = page.locator('.chromatic-tug[open]');
   const picker = page.locator('.range-picker-dialog[open]');
   const button = (name) => tug.getByRole('button', { name, exact: true });
-  const notes = () => tug.locator('.staff').getAttribute('aria-label');
+  // The staff is described in words: “F sharp 4, G 4”.
+  const notes = async () => (await tug.locator('.staff').getAttribute('aria-label')).replaceAll(', ', '|').replaceAll(' sharp ', '♯').replaceAll(' flat ', '♭').replaceAll(' ', '').replaceAll('|', ' ');
   const buddy = tug.getByRole('button', { name: /^(Percy|Pip), / });
   const five = 'F4 G4 A4 B♭4 C5';
   assert.equal(await notes(), five);

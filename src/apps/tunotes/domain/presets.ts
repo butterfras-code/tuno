@@ -121,7 +121,7 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
 }
 export const clefs: readonly Clef[] = ['treble','bass','alto','tenor'];
 /** Stable assignment keeps each note in the most readable enabled clef. */
-export function clefForPitch(source: PresetSource, pitch: WrittenPitch): Clef {
+export function clefForPitch(source: Pick<PresetSource, 'clef' | 'availableClefs'>, pitch: Parameters<typeof staffPosition>[0]): Clef {
   if (!source.availableClefs) return source.clef;
   const enabled = source.availableClefs;
   return clefs.filter(c => enabled.includes(c)).sort((a,b) => {
