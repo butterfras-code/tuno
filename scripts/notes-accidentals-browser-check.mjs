@@ -57,7 +57,7 @@ try {
     await page.getByRole('button', { name: 'Start game', exact: true }).click();
     const queue = page.locator('.staff-queue'); await queue.waitFor();
     let naturals = 0;
-    for (let round = 0; round < 12; round++) {
+    for (let round = 0; round < 12 || !naturals && round < 80; round++) {
       const notes = await queue.locator('.queue-note').evaluateAll(nodes => nodes.map(node => ({ pitch: node.dataset.pitch, mark: node.querySelector('.note-accidental')?.getAttribute('d') })));
       const pitches = notes.map(note => plain(note.pitch)), expected = printedAccidentals(pitches, 1, 'prompts').map(value => value === undefined ? undefined : spokenSign(value));
       assert.deepEqual(notes.map(note => sign(note.mark)), expected, notes.map(note => note.pitch).join(' '));
