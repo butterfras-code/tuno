@@ -128,6 +128,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | --- | --- | --- |
 | `round-readiness-browser-test.mjs` | Local teacher, projector and seven independent editors. Empty, submitted, timed and paused rounds, private previews, stale readiness, draft recovery, reconnects and shared tabs. Set `TUNO_STUDENTS=40` for a larger local run. | None |
 | `update-recovery-browser-test.mjs` | Pages too old for the activity. One automatic load, rejoining with the same seat, practice while waiting, projector, teacher status and a second teacher tab. Four primary viewports. Supports Firefox. See [class formats](../docs/architecture/class-formats.md). | `dist/validation/update-recovery/` |
+| `mixed-version-rehearsal.mjs` | Pages and class servers of the real previous release with the candidate's. Starts its own servers. Supports Firefox. See [releasing](../docs/releasing.md#classes-with-mixed-releases). | None. Results in `dist/validation/mixed-version/` |
 | `teacher-input-browser-test.mjs` | Live, independent and demo split controls across four themes and 12 profiles, including keyboard and touch selection. | `dist/validation/teacher-input-<engine>/` or `TUNO_EVIDENCE_DIR` |
 | `receipt-browser-test.mjs` | Local only. Teacher, projector, seven students, held sends and replies, retry, closure, preview isolation, focus and cancellation. Add `--layouts` for four themes across the 12 profiles and enlarged text. Supports Firefox. | `dist/validation/receipts/` or `TUNO_EVIDENCE_DIR` |
 | `browser-test.mjs` | Uno234 rounds, permissions, stale/closed submissions, timer, projection, responsive layouts and offline solo practice | `dist/validation/classroom/` |
@@ -192,6 +193,8 @@ Pages serves the UI. The [deployment workflow](../.github/workflows/classroom-de
 Before promoting a release, configure the GitHub **production** environment and restrict its deployment branch to `main`. Configure **beta** separately for `dev`. Each environment needs a `CLOUDFLARE_API_TOKEN` secret for its Worker and a `CLOUDFLARE_ACCOUNT_ID` variable for the hosting account.
 
 For routine deployments, grant the token **Editor** on the named Worker, plus **Workers Routes Write** and **Zone Read** on the proxied `tuno.cc` zone. An administrator can create the named Worker beforehand. Creating it during deployment requires Workers product-level **Admin** access. Each Worker has its own SQLite-backed `ROOMS` binding to `Room` and uses the v1 migration in [wrangler.jsonc](wrangler.jsonc). The workflow does not need Pages credentials. [Cloudflare Workers authorization](https://developers.cloudflare.com/workers/authorization/workers/)
+
+The two revisions work together during a rollout, and a class carries on when its server restarts. Before a release, run the [mixed-release rehearsal](../docs/releasing.md#classes-with-mixed-releases). It also says how to go back safely.
 
 After resolving a failed deployment, rerun the workflow for the current branch tip. To repeat the [submission check](submission-smoke.mjs) against beta:
 

@@ -104,7 +104,7 @@ What was made earlier keeps working:
 | A link or QR code | Opens with exactly the notes it was sent with |
 | A Yard Guard link | Same format and growth steps. The game adds the key’s own notes when it plays |
 
-**Class Mode still sends the everyday names only.** An open page from before this change refuses a range with E♯. `classNotes()` in `sharing.ts` leaves the four notes out, the teacher sees “Class Mode leaves out E♯ for now.”, and the class server applies the same rule. C♭ major is refused with a reason, as before. When joined pages can say which notes they read, remove that one function. A student’s own range stays on the student’s device and is complete.
+**Class Mode still sends the everyday names only.** An open page from before this change refuses a range with E♯. `classNotes()` in `sharing.ts` leaves the four notes out, the teacher sees “Class Mode leaves out E♯ for now.”, and the class server applies the same rule. C♭ major is refused with a reason, as before. Joined pages now [say which notes they read](class-formats.md). The function stays until the maintainer approves sending complete keys. A student’s own range stays on the student’s device and is complete.
 
 ## One accidental at a time
 
