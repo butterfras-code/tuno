@@ -1,5 +1,6 @@
 import { recordLesson } from './lessons.ts';
 import type { ClassActivity } from './activities.ts';
+import { declaredFormats, formatsParam } from './formats.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import type { ToolActivity } from '../sharing/tools.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
@@ -31,6 +32,8 @@ export interface View {
     collective?: boolean;
     supportsRelay?: boolean;
     supportsStudentStatus?: boolean;
+    /** Formats that this class server knows. Missing on servers from before pages declared theirs. */
+    reads?: string[];
     relay?: RelayView;
     activeMs: number;
     revealed?: boolean;
@@ -244,6 +247,7 @@ class Connection {
       await request(this.code, this.role === 'student' ? 'join?connect=1' : 'resume', token);
       const url = new URL('/class-api/' + this.code + '/live', location.href);
       if (this.role === 'student') url.searchParams.set('student', '1');
+      url.searchParams.set(formatsParam, declaredFormats());
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const socket = (this.socket = new WebSocket(url, ['room', token]));
       let firstState = true;

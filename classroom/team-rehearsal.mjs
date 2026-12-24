@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { presets, defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { spelling } from '../src/apps/tunotes/domain/notation.ts';
+import { declaredFormats, formatsParam } from '../src/shared/classroom/formats.ts';
 export async function until(test, ms = 15000) {
   const end = Date.now() + ms;
   while (!test()) {
@@ -43,7 +44,7 @@ export function fixture(code, port = 8787) {
   }
   async function connect(role, token = crypto.randomUUID(), index = -1) {
     const student = role === 'student';
-    const ws = new WebSocket('ws://' + path + 'live' + (student ? '?student=1' : ''), ['room', token], {
+    const ws = new WebSocket('ws://' + path + `live?${student ? 'student=1&' : ''}${formatsParam}=${declaredFormats()}`, ['room', token], {
       origin: 'http://127.0.0.1:' + port,
     });
     const c = {

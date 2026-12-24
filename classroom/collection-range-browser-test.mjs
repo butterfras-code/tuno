@@ -112,7 +112,7 @@ try {
 
   // A live Challenge round reads the same way.
   await launch({ activity: 'challenge', rangePolicy: 'assigned', collective: true, settings: settings('challenge') });
-  await later.waitForFunction(() => view.classMode?.mode === 'challenge'); await later.locator('.class-range-unreadable').waitFor();
+  await later.waitForFunction(() => window.view?.classMode?.mode === 'challenge'); await later.locator('.class-range-unreadable').waitFor();
   await reader.locator('.class-staff .staff').waitFor(); await playsOnly(reader, 'chromatic', '.class-staff .staff');
 
   // A student keeps their own range, whichever ordinary range the teacher has.
@@ -133,7 +133,7 @@ try {
     assert.deepEqual(range.source.collection, row(id).source.collection);
     assert.ok(row(id).notes.split(' ').includes(pitchLabel(note)), `${id}: ${JSON.stringify(note)}`);
   }
-  for (const page of [teacher, projector]) assert.equal(await page.evaluate(() => JSON.stringify(view).includes('collection')), false);
+  for (const page of [teacher, projector]) assert.equal(await page.evaluate(() => JSON.stringify(view).includes('"collection"')), false);
 
   // An ordinary range still goes out from the teacher's screen.
   await teacher.locator('.activity-setup-toolbar:visible').getByRole('button', { name: /^(?:Choose Notes|Change notes)/ }).click();

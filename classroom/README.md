@@ -169,6 +169,7 @@ For another local port, start Wrangler with `npm --prefix classroom run dev -- -
 
 - `src/shared/classroom/activities.ts`: Arcade routes and supported class activity registry. All six Arcade games have class activity entries; supported teaching modes are defined by the suite UI.
 - `src/shared/classroom/suite.ts`: suite-level teacher/student/projector UI, private preparation and activity launches.
+- `src/shared/classroom/formats.ts` and `format-needs.ts`: which data formats each page can read, and which ones a payload uses. See [class formats](../docs/architecture/class-formats.md).
 - `src/shared/classroom/connection.ts`: credentials, browser seat recovery, relative API requests, role-specific WebSockets and reconnection.
 - `src/apps/tunotes/ui/class-*.ts`: note rounds, range selection, waiting practice and Class Hot Dog UI.
 - `src/apps/rhythm-walk/classroom*.ts`: rhythm classroom entry, teacher controls and score presentation.
