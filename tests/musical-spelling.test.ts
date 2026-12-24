@@ -193,11 +193,11 @@ test('existing sound-based answers already accept F𝄪 as G when the note arriv
   assert.ok(!acceptsNote(doubleSharp, { letter: 'G', accidental: 0 }), 'reading still needs the written name');
 });
 
-test('the module stays independent, and only the notation adapter uses it', () => {
+test('the module stays independent, and only the shared accidental rule and the notation adapter use it', () => {
   const root = new URL('../src/', import.meta.url), source = readFileSync(new URL('music/spelling.ts', root), 'utf8');
   assert.doesNotMatch(source, /^\s*(import|export .* from)\b|\bimport\(|\b(document|window|localStorage)\b/m);
   const users = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(file => /\.[jt]s$/.test(file) && /music\/spelling|\.\/spelling\.ts/.test(readFileSync(new URL(file, root), 'utf8')));
   // A new user can bring double accidentals into a screen or a data format.
   // Add it here only with the slice that opens that boundary, after its reader and tests exist.
-  assert.deepEqual(users.map(file => file.replaceAll('\\', '/')), ['apps/tunotes/domain/notation.ts']);
+  assert.deepEqual(users.map(file => file.replaceAll('\\', '/')), ['music/accidentals.ts', 'apps/tunotes/domain/notation.ts']);
 });

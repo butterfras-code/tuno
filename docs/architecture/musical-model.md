@@ -34,7 +34,28 @@ Keep them separate. Vocabulary never chooses the next note. An input may hide a 
 
 `notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental that reaches it is refused.
 
-Not included yet: double accidentals on screen or in saved data, minor scales, spelled instrument intervals in the catalog, and shared rules for printing accidentals.
+Not included yet: double accidentals on screen or in saved data, minor scales, and spelled instrument intervals in the catalog.
+
+## Printed signs
+
+`printedAccidentals()` in `src/music/accidentals.ts` decides which sharps, flats and naturals to print. Notation has no single rule, so each caller names its context.
+
+| Context | Used by | Rule |
+|---|---|---|
+| `prompts` | Practice, Challenge, single-note worksheets, range previews, the Yard Guard queue, Uno Says replies | Each note repeats its own sign. A note that returns to the key after a changed one also gets a reminder |
+| `measure` | One line of a continuous worksheet | A sign holds for its own place until another sign replaces it. Each line starts fresh |
+
+A place is a letter and an octave: F♯4 does not change F5. A row of prompts reads the same whether a student answers each note alone or carries the signs across. The reminder belongs to the notes now on the staff, so it goes when the changed note leaves.
+
+`accidentalGlyph()` in `ui/staff.ts` draws the sign. It has no drawing for a double accidental yet, and refuses one. Do not draw a sign without asking the shared rule first.
+
+## Names on screen and in speech
+
+- **The exercise names the note.** A key, microphone or answer readout uses `soundLabel()`: the note being asked, then the exercise's own notes, then its key. In D♭ major a student who plays D♭ sees D♭, not C♯. The standalone tuner has no exercise, so it keeps its usual names.
+- **Written and sounding stay apart.** The microphone readout is the written note. Its title gives the sounding note, which has the tuner's usual name when the instrument transposes.
+- **A staff description says what is printed.** “First space from bottom, sharp before the note.” It never says the note's name before the student answers. Two staves that look different always have different descriptions.
+- **Hidden descriptions use words.** `spokenPitch()` gives “F sharp 4”, because speech software does not read ♯ and ♭ reliably. Visible text keeps the symbols.
+- **A piano key may have two names.** When the exercise contains F♯ and G♭, that key is “F sharp or G flat”. Either one is right on a piano.
 
 ## Input-aware rules
 
@@ -78,9 +99,10 @@ Every current screen, saved range, history record, link and class message holds 
 |---|---|
 | `tests/musical-model-recordings.test.ts` | Notes, history IDs, expansion, eligibility and seeded sequences for every card. All keys and policies. A saved backup and links |
 | `tests/musical-model-rules.test.ts` | R1–R19, impossible ranges, transposition and octaves |
-| `tests/musical-model-boundaries.test.ts` | The one-accidental contract, and known defects labelled as defects |
+| `tests/musical-model-boundaries.test.ts` | The one-accidental contract, staff descriptions, exercise names, and known defects labelled as defects |
 | `tests/tunotes-unread.test.ts` | Saved work this version cannot read survives play, save, reload, export, import and a second tab |
 | `tests/tunotes-collections.test.ts` | Ranges with individual note choices: exact notes, safe refusal, no growth, nothing sent |
+| `tests/accidentals.test.ts` | Printed signs in both contexts, checked by reading every line back |
 | `tests/musical-spelling.test.ts` | All 35 spellings in nine octaves, 21 major scales, transposition, naming and refusals. Agreement between module and adapter |
 
 The [fixture guide](../../tests/fixtures/musical-model/README.md) explains when a recording may change.

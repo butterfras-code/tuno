@@ -2,7 +2,7 @@ import { syllableFor, type DoSystem } from '../apps/tunotes/domain/solfege.ts';
 import { modelAnswer } from '../apps/rhythm-walk/shared/counting-example.ts';
 import { displayCount } from '../apps/count-writing/input.ts';
 import { appendNote, staffGeometry, accidentalGlyph, clefGlyph, renderStaff, staffY } from '../apps/tunotes/ui/staff.ts';
-import { diatonic, pitchLabel, keyAccidental, keyPositions, keySignature, spelling, type Clef, type WrittenPitch } from '../apps/tunotes/domain/notation.ts';
+import { pitchLabel, keyPositions, keySignature, spelling, type Clef, type WrittenPitch } from '../apps/tunotes/domain/notation.ts';
 import { clefForPitch, type Preset } from '../apps/tunotes/domain/presets.ts';
 import { renderMeasure, responsiveNotation } from '../apps/rhythm-walk/shared/notation.ts';
 import { countGrid, slotX } from '../apps/count-writing/grid.ts';
@@ -10,6 +10,7 @@ import { buildCountingPlan } from '../music/counting/plan.ts';
 import type { CountingPreferences } from '../music/counting/preferences.ts';
 import { compare } from '../music/fraction.ts';
 import type { RhythmScore } from '../music/score.ts';
+import { printedAccidentals } from '../music/accidentals.ts';
 
 export const line = (x: number, y: number, end: number, bottom = y, width = .65) =>
   `<path d="M${x} ${y} L${end} ${bottom}" stroke="currentColor" stroke-width="${width}"/>`;
@@ -47,9 +48,8 @@ export function notes(preset: Preset, pitches: WrittenPitch[], options: NoteOpti
     const firstClef = group[0]!.clef;
     const offset = continuous ? (96+keyWidth)*scale : 0;
     const cell = (540-offset)/columns;
-    // An unbarred exercise starts fresh on each line. Track alterations by
-    // written pitch and octave, including returns to the key after a change.
-    const alterations = new Map<number,number>();
+    // An unbarred exercise starts fresh on each line and otherwise reads as one measure.
+    const signs = printedAccidentals(group.map(({pitch}) => pitch),fifths,'measure');
     if (continuous) {
       for (let n=-2;n<=2;n++) result += line(36,y+n*20*scale,576,y+n*20*scale,1.5*scale);
       const positions = keyPositions[firstClef][fifths>0?'sharp':'flat'];
@@ -64,12 +64,8 @@ export function notes(preset: Preset, pitches: WrittenPitch[], options: NoteOpti
       if (continuous) {
         const glyph = document.createElementNS('http://www.w3.org/2000/svg','g');
         if (column && group[column-1]!.clef!==clef) glyph.append(clefGlyph(clef,'translate(-142 20) scale(.8)'));
-        const id = diatonic(pitch);
-        const base = fifths ? keyAccidental(pitch.letter,preset.key) : 0;
-        if (pitch.accidental !== (alterations.get(id) ?? base)) {
-          glyph.append(accidentalGlyph(pitch.accidental,-38,geometry.noteY,'note-accidental'));
-        }
-        alterations.set(id,pitch.accidental);
+        const sign = signs[column];
+        if (sign !== undefined) glyph.append(accidentalGlyph(sign,-38,geometry.noteY,'note-accidental'));
         for (const ledger of geometry.ledgers) mark += line(-23,ledger.y,23,ledger.y,2);
         appendNote(glyph,0,geometry.noteY,geometry.position);
         mark += glyph.innerHTML;
