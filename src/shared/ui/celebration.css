@@ -37,6 +37,26 @@
   filter: drop-shadow(0 12px 0 #693e221f);
   z-index: 1;
 }
+/* A super performance fills the screen and gives way to a long name. */
+.celebration.super h2 {
+  flex: none;
+}
+.celebration.super .uno {
+  width: min(100vw, 76vh);
+  height: min(100vw, 76vh);
+  min-height: 0;
+}
+.celebration .wide-act {
+  width: 96vw;
+  height: min(60vw, 76vh);
+  min-height: 0;
+  z-index: 1;
+}
+.celebration .wide-act svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .celebration .symbol {
   position: absolute;
   right: 2%;
@@ -70,7 +90,7 @@
     animation: arrive 0.28s ease-out;
   }
   .celebration h2,
-  .celebration .uno {
+  .celebration :is(.uno, .wide-act) {
     animation: pop 0.48s cubic-bezier(0.2, 1.44, 0.52, 1);
   }
   .celebration.leaving {

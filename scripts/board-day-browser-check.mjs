@@ -429,6 +429,99 @@ try {
     assert.equal(await link.inputValue(), 'https://example.org/');
     assert(await link.evaluate((node) => node === document.activeElement));
   });
+  await scenario('celebrations', async () => {
+    const stage = p.locator('.celebration');
+    const super_ = 'Super celebration';
+    const gone = () => stage.waitFor({ state: 'detached' });
+    const act = () => p.locator('.celebration .uno, .celebration .wide-act');
+    const drawn = () => act().evaluate((node) => node.innerHTML);
+    const official = JSON.parse(await readFile('dist/release.json', 'utf8')).edition !== 'community';
+    const fits = async (id) => {
+      const { width, height } = p.viewportSize();
+      for (const part of [stage.locator('h2'), act(), button('Dismiss celebration')]) {
+        const box = await part.boundingBox();
+        assert(
+          box.x >= -1 && box.y >= -1 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1,
+          id + JSON.stringify(box),
+        );
+      }
+      const [title, dog] = [await stage.locator('h2').boundingBox(), await act().boundingBox()];
+      assert(title.y + title.height <= dog.y + dog.height * 0.2 && dog.height > 40, id + ' title clear of the act');
+    };
+    // One press each, and every way out returns to the button that was pressed.
+    for (const name of ['Celebrate', super_]) {
+      for (const leave of ['Escape', 'Enter', 'click']) {
+        await button(name).press('Enter');
+        await stage.waitFor();
+        assert.equal(await p.getByRole('dialog').count(), 1);
+        assert.equal(await stage.ariaSnapshot().then((tree) => tree.match(/img|status|alert/g)), null);
+        if (leave === 'click') await p.mouse.click(200, 300);
+        else await p.keyboard.press(leave);
+        await gone();
+        assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), name);
+      }
+    }
+    // Standard ends by itself in about four seconds. Super keeps moving well past that.
+    await button('Celebrate').press('Enter');
+    await gone();
+    assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), 'Celebrate');
+    await click(super_);
+    await p.waitForTimeout(4200);
+    await fits('super');
+    const before = await drawn();
+    await p.waitForTimeout(350);
+    if (official) assert.notEqual(await drawn(), before, 'Super is still performing');
+    await stage.waitFor({ state: 'detached', timeout: 9000 });
+    assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), super_);
+    // Reduced motion holds one complete picture.
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    for (let i = 0; i < 2; i++) {
+      await click(super_);
+      const still = await drawn();
+      await p.waitForTimeout(700);
+      assert.equal(await drawn(), still);
+      assert.equal(await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0);
+      await shot('super-still-' + i);
+      await p.keyboard.press('Escape');
+      await gone();
+    }
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    // The picker offers both levels for the picked name, which is stored nowhere new.
+    await click('Name picker');
+    const long = 'Alexandria-Josephine Montgomery-Featherstonehaugh';
+    await names(long);
+    await click('Pick a name');
+    const picker = widget('picker');
+    const stored = () => p.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+    const kept = await stored();
+    for (const { id, viewport } of viewportProfiles) {
+      await p.setViewportSize(viewport);
+      await picker.scrollIntoViewIfNeeded();
+      const both = [button('Celebrate ' + long), button(super_ + ' for ' + long)];
+      for (const control of both) {
+        const box = await control.boundingBox();
+        assert(box.width >= 40 && box.height >= 40, id + ' picker target');
+      }
+      assert(
+        await picker.locator('.picker-actions').evaluate((node) =>
+          [node, ...node.children].every((el) => el.scrollWidth <= el.clientWidth + 1),
+        ),
+        id + ' picker labels fit',
+      );
+      await shot('levels-' + id);
+      for (const [level, control] of Object.entries({ standard: both[0], super: both[1] })) {
+        await control.click();
+        assert.match(await stage.locator('h2').innerText(), new RegExp(', ' + long + '!$'));
+        await p.waitForTimeout(620);
+        await fits(level + ' ' + id);
+        await shot('named-' + level + '-' + id);
+        await click('Dismiss celebration');
+        await gone();
+      }
+      assert(await button(super_).isVisible(), id + ' dock');
+    }
+    assert.equal(await stored(), kept);
+  });
   await scenario('dock-toggle', async () => {
     const white = widget('whiteboard');
     const toggle = button('Whiteboard');

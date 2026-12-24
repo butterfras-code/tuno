@@ -147,10 +147,15 @@ export function picker(d: Of<'picker'>, { body, controls, edit: editor, dispose,
     const actions = row(pick);
     actions.classList.add('picker-actions');
     if (last !== undefined) {
-      const cheer = btn('Celebrate', () => celebrate(d.names[last]));
+      const cheer = btn('Celebrate', () => celebrate('standard', d.names[last]));
       cheer.ariaLabel = 'Celebrate ' + d.names[last];
       cheer.prepend(icon('celebrate'));
-      actions.append(cheer);
+      const superCheer = btn('', () => celebrate('super', d.names[last]));
+      superCheer.ariaLabel = 'Super celebration for ' + d.names[last];
+      superCheer.title = 'Super celebration';
+      superCheer.classList.add('super');
+      superCheer.append(icon('super'));
+      actions.append(cheer, superCheer);
     }
     actions.append(more);
     if (d.names.length) body.replaceChildren(name, status, actions);

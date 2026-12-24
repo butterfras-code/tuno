@@ -1849,9 +1849,20 @@ button:disabled {
   width: 1.2em;
   height: 1.2em;
 }
+.picker-actions .super {
+  flex: 0 0 44px;
+}
 @container (width < 340px) {
-  .picker-actions .ui-control svg {
+  .picker-actions .ui-control:not(.super) svg {
     display: none;
+  }
+}
+@container (width < 300px) {
+  .picker-actions .ui-control:not(.super) {
+    white-space: normal;
+    overflow-wrap: normal;
+    font-size: 12.5px;
+    line-height: 1.15;
   }
 }
 .picker-roster {

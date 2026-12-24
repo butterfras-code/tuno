@@ -88,6 +88,7 @@ async function start() {
   });
   const cheer = sym('Celebrate', 'celebrate', () => celebrate(), 'Celebrate');
   cheer.classList.add('cheer');
+  const superCheer = sym('Super celebration', 'super', () => celebrate('super'), 'Super');
   const group = el('div', 'tools');
   group.id = 'board-tools';
   const fold = sym(
@@ -116,7 +117,7 @@ async function start() {
   );
   tidy.classList.add('tidy');
   const left = row(opener, tidy, lock, fold),
-    right = row(full, cheer);
+    right = row(full, cheer, superCheer);
   dock.append(left, group, right);
   right.prepend(mic);
   main.append(header, warning, area, dock, menu);

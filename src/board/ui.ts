@@ -46,6 +46,7 @@ const paths = {
   arrange: 'M3 3h11v7H3z M17 3h4v7h-4z M3 13h6v8H3z M12 13h9v8h-9z',
   menu: 'M3 6h18 M3 12h18 M3 18h18',
   celebrate: 'M3 21 8 7l9 9z M6 13l5 5 M12 9l1-2q3-1 1-5 M16 12q4-5 6-2 M19 5l2-2 M6 3h.2 M21 16h.2 M11 4h.2',
+  super: 'M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5-4.8-4.6 6.6-.9z',
   shapes: 'M3 3h11v11H3z M17 10a6 6 0 1 1-7 7',
   rectangle: 'M2 5h20v14H2z',
   ellipse: 'M22 12a10 7 0 1 1-20 0 10 7 0 1 1 20 0',
