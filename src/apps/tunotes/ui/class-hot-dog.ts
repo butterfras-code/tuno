@@ -1,4 +1,5 @@
-import { asWritten, reinforcement } from '../domain/enharmonic.ts';
+import { asWritten, reinforcement, type Reinforcement } from '../domain/enharmonic.ts';
+import { reinforcementLine } from './answer-feedback.ts';
 import { animatedUno } from '../../../official/shared/ui/expectant-uno.ts';
 import { getBuddy } from '../../../shared/theme/buddy.ts';
 import { showCelebration } from '../../../shared/ui/celebration.ts';
@@ -85,6 +86,10 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
     submittedTurn = -1,
     cheer = 0,
     feedback = '',
+    // What an answer would teach, until the class says whether it was right. Then the lesson to show with “Correct!”.
+    asking: { mode: string; prompt: number; praise?: Reinforcement } | undefined,
+    lesson: Reinforcement | undefined,
+    shown: Reinforcement | undefined,
     reward: (() => void) | undefined,
     claim = '',
     previous = '',
@@ -144,7 +149,15 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
     )
       sent = r.self.prompt;
     else return;
+    asking = { mode, prompt: r.self!.prompt, praise };
     locked = true;
+  }
+  /** Shows a line. When it is the class's own “Correct!”, the lesson joins it. */
+  function tell(text: string, verdict?: string) {
+    const teach = text && text === verdict ? lesson : undefined;
+    if (!teach) notice.textContent = text;
+    else if (shown !== teach) notice.replaceChildren(...reinforcementLine(teach), text.replace('Correct!', ''));
+    shown = teach;
   }
   action.onclick = () => {
     const r = room.state!.classMode!.relay!;
@@ -245,6 +258,11 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
         });
     }
     previous = p?.status ?? '';
+    if (asking && p && (asking.mode === 'turn' ? p.status !== 'playing' : p.prompt !== asking.prompt || p.status !== 'recovering')) {
+      lesson = asking.praise;
+      asking = undefined;
+    }
+    if (!p?.feedback?.startsWith('Correct')) lesson = undefined;
     const cheering = cheer > performance.now();
     const fresh = !!p && now - p.last < 1400;
     const view = [
@@ -339,7 +357,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       meter.setAttribute('aria-valuemax', '5');
       meter.setAttribute('aria-valuenow', String(p!.progress));
     }
-    notice.textContent =
+    tell(
       over && p
         ? p.points + ' team points · ' + p.returns + ' returns · Watch for the next round'
         : dog
@@ -356,7 +374,9 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
                   ? feedback || 'Just for you'
                   : near
                     ? 'Get ready'
-                    : '';
+                    : '',
+      p?.feedback,
+    );
     standings.replaceChildren(
       ...(over ? [...r.sides].sort(ranking) : r.sides).map((side) => {
         const card = el('div', team === side.id ? 'mine' : '');

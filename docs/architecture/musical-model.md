@@ -128,7 +128,8 @@ What was made earlier keeps working:
 - **Records keep the written name.** `Practice` stores F𝄪 as the answer when the student gave G, because version 1 history refuses a correct answer with another name. `lastEquivalent` remembers G for the feedback line only. A page also sends a class the written name, so an older class server understands it.
 - **Feedback.** An answer by partner says “Correct! F𝄪 sounds like G.” The exact spelling, a piano key, a fingering and a sung note get ordinary praise.
 - **Keyboard.** Up or Down with a letter works as before. With Shift as well it means 𝄪 or 𝄫, and only where the exercise has one. Shift is read from each key event, so the order does not matter and a release outside the page cannot leave it on. Some keyboards do not report three keys at once. The partner’s ordinary keys always work.
-- **Solfège is unchanged.** Fixed Do and movable Do follow the letter. F𝄪 is Fa in fixed Do. Whether the answer Sol should count is an open owner question.
+- **Solfège is unchanged.** Fixed Do and movable Do follow the letter. F𝄪 is Fa in fixed Do, and Sol is wrong, because the syllable follows the written letter. The owner took this as the default in December 2026. A solfège teacher’s view could reopen it.
+- **In a class, nothing tells before the class does.** The relay and the Doghouse show “E♯ sounds like F” beside the server’s own “Correct!”. In teacher-led notes it waits until the teacher reveals the answer. Until then the receipt names the button, “F / E♯”, because the written name alone would tell a student who pressed F that the answer was right (`boardName()`).
 
 ## One accidental at a time
 

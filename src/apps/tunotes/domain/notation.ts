@@ -1,7 +1,7 @@
 import { noteName } from '../../../music/pitch.ts';
 import { chromatic, diatonic, fifths, label, letters, parsePitch as parseSpelledPitch, sameSpelling, signatureAccidental, spellSound, spoken, UnsupportedSpelling } from '../../../music/spelling.ts';
 import type { Alteration, Letter, SpelledPitch, Spelling } from '../../../music/spelling.ts';
-export { chromatic, diatonic, letters } from '../../../music/spelling.ts';
+export { chromatic, diatonic, letters, parseSpelling } from '../../../music/spelling.ts';
 /** `Spelling` and `SpelledPitch` allow a double sharp or flat. A running exercise uses them. Stored and sent formats keep `AnswerSpelling` and `WrittenPitch`. */
 export type { Alteration, Letter, SpelledPitch, Spelling } from '../../../music/spelling.ts';
 
