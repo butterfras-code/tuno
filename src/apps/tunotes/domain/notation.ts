@@ -1,6 +1,6 @@
 import { noteName } from '../../../music/pitch.ts';
 import { chromatic, diatonic, fifths, label, letters, parsePitch as parseSpelledPitch, sameSpelling, signatureAccidental, spellSound, spoken, UnsupportedSpelling } from '../../../music/spelling.ts';
-import type { Alteration, Letter } from '../../../music/spelling.ts';
+import type { Alteration, Letter, SpelledPitch } from '../../../music/spelling.ts';
 export { chromatic, diatonic, letters } from '../../../music/spelling.ts';
 export type { Letter } from '../../../music/spelling.ts';
 
@@ -27,7 +27,7 @@ export function parsePitch(source: string): WrittenPitch {
   const { letter, accidental, octave } = parseSpelledPitch(source);
   return Object.freeze({ letter, accidental: single(accidental, letter), octave });
 }
-export function staffPosition(pitch: WrittenPitch, clef: Clef) { return diatonic(pitch) - diatonic(anchors[clef]); }
+export function staffPosition(pitch: SpelledPitch, clef: Clef) { return diatonic(pitch) - diatonic(anchors[clef]); }
 export function pitchAt(position: number, clef: Clef): WrittenPitch {
   const value = diatonic(anchors[clef]) + position;
   if (!Number.isInteger(position) || value < 0 || value > 62) throw new Error('Staff position must resolve to octave 0–8.');

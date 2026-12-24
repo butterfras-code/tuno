@@ -34,7 +34,7 @@ Keep them separate. Vocabulary never chooses the next note. An input may hide a 
 
 `notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental that reaches it is refused.
 
-Not included yet: double accidentals on screen or in saved data, minor scales, and spelled instrument intervals in the catalog.
+Not included yet: double accidentals in exercises, answers or saved data, minor scales, and spelled instrument intervals in the catalog.
 
 ## Printed signs
 
@@ -47,7 +47,17 @@ Not included yet: double accidentals on screen or in saved data, minor scales, a
 
 A place is a letter and an octave: F♯4 does not change F5. A row of prompts reads the same whether a student answers each note alone or carries the signs across. The reminder belongs to the notes now on the staff, so it goes when the changed note leaves.
 
-`accidentalGlyph()` in `ui/staff.ts` draws the sign. It has no drawing for a double accidental yet, and refuses one. Do not draw a sign without asking the shared rule first.
+`accidentalGlyph()` in `ui/staff.ts` draws the sign. Do not draw a sign without asking the shared rule first.
+
+### Double sharps and double flats
+
+Every staff can draw and describe 𝄪 and 𝄫: prompts, previews, queues, range cards, Chromatic Tug's staff and worksheets, in all five clefs. **Nothing can choose, answer, save or send one yet.** The drawing functions take the spelling module's wider `SpelledPitch`. A `Preset`, an answer and every stored format still take `WrittenPitch`, which ends at one sharp or flat.
+
+- **One new sign replaces the old one.** After F𝄪, F♯ prints ♯ and F prints ♮. The older ♮♯ and ♮♮ are not used.
+- **Clear space.** `signRoom()` moves the note right to make room for the wider sign. A double sign keeps the space that single signs have. Drawings without one did not change.
+- **Speech.** “Double sharp before the note”, and “F double sharp 5” where a name is allowed.
+- **Text.** Nunito has no 𝄪 or 𝄫, and many devices have no font that does. Both text families take the two signs from [accidentals.ttf](../../src/assets/fonts/accidentals.ttf), built by [accidental-font.py](../../scripts/accidental-font.py). A worksheet's answer key draws them as shapes, because Chromium paints the downloaded page before a second embedded font is ready.
+- **A signature stops at seven signs.** `signatureCount()` refuses G♯ major's eighth. How to print one is an owner decision. With the signature hidden, G♯ major draws correctly with signs on the notes.
 
 ## Names on screen and in speech
 
@@ -108,7 +118,7 @@ What was made earlier keeps working:
 
 ## One accidental at a time
 
-Every current screen, saved range, history record, link and class message holds at most one sharp or flat. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change.
+Every current screen, saved range, history record, link and class message holds at most one sharp or flat. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change. Drawing has had its change. Exercises, answers and storage have not.
 
 `tests/musical-spelling.test.ts` lists every file that may use the spelling module directly. Add a file there only with the change that opens that screen or format. Readers come first: a released version must be able to keep an unfamiliar range safely before any version writes one. Saved ranges, results and history now meet that rule: an unfamiliar row is [set aside, kept unchanged and never simplified](../architecture.md#tunotes-writer-ownership). Links and class messages do not. They refuse it.
 
@@ -123,6 +133,7 @@ Every current screen, saved range, history record, link and class message holds 
 | `tests/musical-model-boundaries.test.ts` | The one-accidental contract, staff descriptions, exercise names, and known defects labelled as defects |
 | `tests/tunotes-unread.test.ts` | Saved work this version cannot read survives play, save, reload, export, import and a second tab |
 | `tests/tunotes-collections.test.ts` | Ranges with individual note choices: exact notes, safe refusal, no growth, nothing sent |
+| `scripts/notes-double-accidentals-browser-check.mjs` | 𝄪 and 𝄫: clear space in every clef and key, speech, text, 12 screen sizes, print and download |
 | `tests/accidentals.test.ts` | Printed signs in both contexts, checked by reading every line back |
 | `tests/uncommon-accidentals.test.ts` | E♯, B♯, C♭ and F♭: complete keys, buttons, answers, earlier links and history, and what a class receives |
 | `tests/musical-spelling.test.ts` | All 35 spellings in nine octaves, 21 major scales, transposition, naming and refusals. Agreement between module and adapter |

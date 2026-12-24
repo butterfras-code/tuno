@@ -1,19 +1,15 @@
 import { printedAccidentals } from '../../../music/accidentals.ts';
-import { accidentalGlyph, appendNote, clefGlyph, staffGeometry, staffY } from './staff.ts';
+import { accidentalGlyph, appendNote, clefGlyph, signatureCount, signRoom, staffGeometry, staffY, type StaffKey, type StaffPitch, type StaffRange } from './staff.ts';
+import { label, pitchLabel, signatureAccidental, spokenPitch } from '../../../music/spelling.ts';
 import {
   chromatic,
-  keyAccidental,
   keyPositions,
   diatonic,
-  pitchLabel,
   parsePitch,
-  spelling,
   staffPosition,
-  type KeySignature,
-  type WrittenPitch,
   type Clef,
 } from '../domain/notation.ts';
-import { clefForPitch, type Preset } from '../domain/presets.ts';
+import { clefForPitch, type PresetSource } from '../domain/presets.ts';
 import { el } from '../../../shared/ui/components.ts';
 
 function svg<T extends keyof SVGElementTagNameMap>(name: T, attrs: Record<string, string | number>) {
@@ -34,38 +30,41 @@ function lines(root: SVGElement, width: number) {
       }),
     );
 }
-function signature(root: SVGElement, clef: Clef, key: KeySignature) {
+function signature(root: SVGElement, clef: Clef, key: StaffKey) {
   const sharp = key.fifths > 0;
-  keyPositions[clef][sharp ? 'sharp' : 'flat'].slice(0, Math.abs(key.fifths)).forEach((pos, i) => {
+  keyPositions[clef][sharp ? 'sharp' : 'flat'].slice(0, signatureCount(key)).forEach((pos, i) => {
     const value = sharp ? 1 : -1, letter = (sharp ? 'FCGDAEB' : 'BEADGCF')[i]!;
     const mark = accidentalGlyph(value, 82 + 20 * i, staffY(pos), 'key-accidental');
     mark.dataset.symbol = letter + (value === 1 ? '♯' : '♭');
     root.append(mark);
   });
 }
-export function miniature(clef: Clef, key: KeySignature) {
+export function miniature(clef: Clef, key: StaffKey) {
   const s = svg('svg', { viewBox: '0 10 238 185', 'aria-hidden': 'true' });
   lines(s, 238);
   s.append(clefGlyph(clef, 'translate(-30 0)'));
   signature(s, clef, key);
   return s;
 }
+/** The range on the paper. Every `Preset` is one. */
+type ScoreRange = StaffRange & Pick<PresetSource, 'collection' | 'range'>;
 export function tugScore() {
   const node = el('div', 'tug-score');
-  let previous: WrittenPitch[] = [],
+  let previous: StaffPitch[] = [],
     lastSwap = -Infinity;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  function update(p: Preset, show: boolean, labels: boolean, span: number, effect?: 'swap' | 'alias' | 'pitch' | 'key' | 'notes') {
+  function update(p: ScoreRange, show: boolean, labels: boolean, span: number, effect?: 'swap' | 'alias' | 'pitch' | 'key' | 'notes') {
     const pool = [...p.pool],
       width = node.clientWidth || 800;
     const key = p.key;
-    const sig = show && !p.keyless ? Math.min(7, Math.abs(key.fifths)) : 0;
+    const sig = signatureCount(key, show && !p.keyless);
     const first = pool[0]!,
       high = pool.at(-1)!;
     const signs = printedAccidentals(pool, show && !p.keyless ? key.fifths : 0, 'measure');
     const explicit = new Set(pool.filter((_, i) => signs[i] !== undefined));
-    const needs = (n: WrittenPitch) => explicit.has(n);
-    const compact = span > 15 || pool.reduce((sum, n) => sum + (needs(n) ? 47 : 36), 65 + sig * 10) > width;
+    const needs = (n: StaffPitch) => explicit.has(n);
+    const room = (n: StaffPitch) => explicit.has(n) ? signRoom(n.accidental) : 0;
+    const compact = span > 15 || pool.reduce((sum, n) => sum + (needs(n) ? 47 : 36) + room(n), 65 + sig * 10) > width;
     // A densely edited octave can itself overflow a phone. Keep the endpoint
     // and continuation visible while the accessible name describes every note.
     const capacity = Math.max(4, Math.floor((width - 74 - sig * 10) / 30));
@@ -77,15 +76,17 @@ export function tugScore() {
     const pos = entries.map((e) => staffPosition(e.n, e.clef));
     const top = Math.min(0, staffY(Math.max(...pos)) - 42),
       bottom = Math.max(195, staffY(Math.min(...pos)) + 36);
+    // Extra space goes before each note with a wide sign. The other notes keep even steps.
+    const rooms = shown.map((_, i) => shown.slice(0, i + 1).reduce((sum, n) => sum + room(n), 0)), wide = rooms.at(-1)!;
     const labelH = labels ? 35 : 0,
       h = bottom - top + labelH,
-      scale = Math.min(node.clientHeight / h, width / (125 + sig * 20 + shown.length * 58 + (gap ? 48 : 0)));
+      scale = Math.min(node.clientHeight / h, width / (125 + sig * 20 + shown.length * 58 + wide + (gap ? 48 : 0)));
     const zoom = Math.max(0.37, scale),
-      w = Math.max(width / zoom, 125 + sig * 20 + shown.length * 58 + (gap ? 48 : 0));
+      w = Math.max(width / zoom, 125 + sig * 20 + shown.length * 58 + wide + (gap ? 48 : 0));
     const s = svg('svg', {
       viewBox: `0 ${top} ${w} ${h}`,
       role: 'img',
-      'aria-label': pool.map(pitchLabel).join(' '),
+      'aria-label': pool.map(spokenPitch).join(', '),
       class: 'staff',
       'data-music': 'staff',
     });
@@ -96,11 +97,11 @@ export function tugScore() {
     if (sig) signature(s, clef, key);
     const left = 118 + sig * 20 + (needs(first) ? 15 : 0),
       right = w - 36;
-    const step = (right - left) / Math.max(1, shown.length - 1 + (gap ? 0.85 : 0));
+    const step = (right - left - wide) / Math.max(1, shown.length - 1 + (gap ? 0.85 : 0));
     let lastX = 0,
       lastY = 0;
     entries.forEach(({ n, clef: c }, i) => {
-      const x = i === shown.length - 1 && i ? right : left + step * i;
+      const x = i === shown.length - 1 && i ? right : left + step * i + rooms[i]!;
       const { noteY: y, ledgers, position } = staffGeometry(n, c);
       if (i && entries[i - 1]!.clef !== c) s.append(clefGlyph(c, `translate(${x - 68} 47) scale(.5)`));
       if (gap && i === shown.length - 1)
@@ -109,7 +110,7 @@ export function tugScore() {
             class: 'continuation',
             x1: lastX + 23,
             y1: lastY,
-            x2: x - (needs(n) ? 48 : 23),
+            x2: x - (needs(n) ? 48 + room(n) : 23),
             y2: y,
             stroke: 'var(--music-correct)',
             'stroke-width': 5,
@@ -130,7 +131,7 @@ export function tugScore() {
       }
       if (needs(n)) {
         const mark = accidentalGlyph(n.accidental, x - 31, y, 'note-accidental');
-        if (n.accidental === keyAccidental(n.letter, key)) mark.dataset.symbol = spelling(n);
+        if (n.accidental === signatureAccidental(n.letter, key.fifths)) mark.dataset.symbol = label(n);
         g.append(mark);
       }
       for (const l of ledgers)
