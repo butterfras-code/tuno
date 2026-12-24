@@ -595,6 +595,11 @@ try {
   await page.getByRole('button', { name: 'Change level', exact: true }).click();
   await presetDialog.waitFor();
   await presetDialog.getByRole('tab', { name: 'Custom', exact: true }).click();
+  await presetDialog.getByRole('button', { name: 'Use preset', exact: true }).click();
+  assert.ok((await page.locator('.rc-stage-meta').textContent()).endsWith(brand.character + '1'), 'visiting Custom keeps the level');
+  await page.getByRole('button', { name: 'Change level', exact: true }).click();
+  await presetDialog.waitFor();
+  await presetDialog.getByRole('tab', { name: 'Custom', exact: true }).click();
   await presetDialog.locator('[data-meter="3/4"]').check();
   await presetDialog.locator('[data-setting="ties"]').check();
   await presetDialog.locator('[data-craft-expression="dynamics"]').check();

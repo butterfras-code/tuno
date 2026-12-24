@@ -237,10 +237,15 @@ export function createSettingsPage(callbacks: {
     controls.updateStatus();
   }
   function generationChanged(customize = true) {
-    if (customize) generation = customizeTeachingPreset(generation);
+    if (customize) {
+      generation = customizeTeachingPreset(generation);
+      // Otherwise a later length change would send back the level's old identity and rules.
+      syncGenerationControls();
+    }
     updateGenerationStatus();
     if (!draft) callbacks.generation(structuredClone(generation));
     renderTeachingPreset();
+    presetChooser.refresh();
   }
   const teachingStatus = el('p', 'setting-hint'); teachingStatus.setAttribute('role', 'status');
   const teachingAttribution = el('p', 'setting-hint');
@@ -307,7 +312,6 @@ export function createSettingsPage(callbacks: {
   renderTeachingPreset();
   const presetChooser = rhythmPresetPicker({ editor: exerciseControls, details: teachingDetails, current: () => generation,
     choose: (id, scope) => { instrumentScope.value = scope; applySelectedLevel(id); },
-    customize: () => { generation = customizeTeachingPreset(generation); generationChanged(false); },
   });
   available.append(intro, preview, tip, activeControls, saveActions);
   function showExample() {

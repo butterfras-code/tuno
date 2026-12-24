@@ -2,18 +2,21 @@ import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
+import { primaryViewports } from './viewport-profiles.mjs';
 
 import { defaultGeneration } from '../src/apps/rhythm-walk/shared/generation.ts';
 import { countingExample } from '../src/apps/rhythm-walk/shared/counting-example.ts';
 import { buildCountingPlan } from '../src/music/counting/plan.ts';
 import { defaultCountingPreferences } from '../src/music/counting/preferences.ts';
+import { THEMES } from '../src/shared/theme/registry.ts';
 import { evaluateAnswer } from '../src/music/counting/answer.ts';
 
 const host = await hostBuild();
 const browser = await ({ chromium, firefox })[process.env.TUNO_BROWSER || 'chromium'].launch();
 try {
-  for (const width of [320, 375, 640, 1280]) {
-    const page = await browser.newPage({ viewport: { width, height: 812 }, serviceWorkers: 'block' });
+  const sizes = [...[320, 375, 640, 1280].map(width => ({ width, height: 812 })), ...primaryViewports.map(profile => profile.viewport)];
+  for (const { width, height } of sizes) {
+    const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.goto(new URL('/rhythm/', host.url).href);
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('tuno.rhythm-walk.preferences.v1')).generation);
@@ -71,7 +74,7 @@ try {
     assert.equal(await dialog.getByRole('button', { name: 'Uno3', exact: true }).getAttribute('aria-pressed'), 'true');
     await dialog.getByRole('button', { name: 'Customize Uno4', exact: true }).click();
     assert.equal(await dialog.getByRole('tab', { name: 'Custom', exact: true }).getAttribute('aria-selected'), 'true');
-    assert.match(await dialog.locator('.rhythm-preset-panel > .setting-hint').textContent(), /Based on Uno4/);
+    assert.match(await dialog.locator('.rhythm-preset-panel > .setting-hint').textContent(), /^Uno4, unchanged\./);
     assert.equal(await dialog.locator('[data-setting="ties"]').isChecked(), true);
     await dialog.locator('[data-setting="ties"]').uncheck();
     await preview();
@@ -89,6 +92,34 @@ try {
     assert.ok(await dialog.locator('[data-preset-id="uil-1"] .rhythm-preset-symbol').count() > generalFigures);
     await dialog.getByRole('button', { name: 'UIL I', exact: true }).click(); await use();
     assert.equal((await read()).teachingPreset.scope, 'percussion');
+    // Looking at Custom, by mouse, keyboard or pencil, is not an edit.
+    const level = await read();
+    const hint = dialog.locator('.rhythm-preset-panel > .setting-hint');
+    for (const visit of [
+      () => dialog.getByRole('tab', { name: 'Custom', exact: true }).click(),
+      async () => { await dialog.getByRole('tab', { name: 'UIL Sight Reading', exact: true }).focus(); await page.keyboard.press('ArrowRight'); },
+      async () => { await dialog.getByRole('button', { name: 'Customize UIL I', exact: true }).focus(); await page.keyboard.press('Enter'); },
+    ]) {
+      await open(); await visit();
+      const tab = dialog.getByRole('tab', { name: 'Custom', exact: true });
+      assert.equal(await tab.getAttribute('aria-selected'), 'true');
+      assert.ok(await tab.evaluate(node => node === document.activeElement), 'focus follows to the Custom tab');
+      assert.match(await hint.textContent(), /^UIL I, unchanged\./);
+      assert.equal(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1), true);
+      await use();
+      assert.deepEqual(await read(), level, 'visiting Custom keeps the level and its rules');
+    }
+    await open(); await checkSelectedCard(page);
+    await dialog.getByRole('tab', { name: 'Custom', exact: true }).click();
+    const ties = dialog.locator('[data-setting="ties"]');
+    await ties.focus(); await page.keyboard.press('Space');
+    assert.match(await hint.textContent(), /^Based on UIL I, customized\./);
+    assert.ok(await ties.evaluate(node => node === document.activeElement), 'an edit keeps focus');
+    await dialog.locator('[name="exercise-length"][value="3"]').check();
+    assert.ok(await dialog.getByRole('button', { name: 'Use these rhythms', exact: true }).isEnabled());
+    assert.match(await hint.textContent(), /^Based on UIL I, customized\./);
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    assert.deepEqual(await read(), level);
     await open();
     await dialog.getByRole('tab', { name: 'Custom', exact: true }).click();
     await dialog.locator('[data-meter]:checked').uncheck();
@@ -149,12 +180,37 @@ try {
     await page.keyboard.press('Escape');
     if (width === 375 || width === 1280) await checkWorkedAnswers(page);
     assert.deepEqual(errors, []);
-    await page.close(); console.log(`Preset picker passed at ${width}px`);
+    await page.close(); console.log(`Preset picker passed at ${width}×${height}`);
   }
 } catch (error) {
   await captureFailure(browser, error);
   throw error;
 } finally { await browser.close(); await host.close(); }
+
+// Every part of the selected level must be readable against its fill, in every theme.
+async function checkSelectedCard(page) {
+  for (const { id } of THEMES) {
+    const ratios = await page.evaluate(theme => {
+      const root = document.documentElement, previous = root.dataset.theme;
+      root.dataset.theme = theme;
+      const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const luminance = color => {
+        context.fillStyle = color; context.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const card = document.querySelector('.rhythm-preset-card.is-selected');
+      const fill = luminance(getComputedStyle(card.querySelector('.rhythm-preset-select')).backgroundColor);
+      const result = ['heading', 'check', 'symbol', 'meta', 'edit'].map(part => {
+        const ink = luminance(getComputedStyle(card.querySelector('.rhythm-preset-' + part)).color);
+        return [part, (Math.max(ink, fill) + 0.05) / (Math.min(ink, fill) + 0.05)];
+      });
+      if (previous) root.dataset.theme = previous; else delete root.dataset.theme;
+      return result;
+    }, id);
+    for (const [part, ratio] of ratios) assert.ok(ratio >= 4.5, `${id} ${part}: ${ratio.toFixed(2)}:1`);
+  }
+}
 
 // Read the actual SVG answers, including the marks around each inferred unit.
 // Grade those values with the same evaluator that checks student submissions.

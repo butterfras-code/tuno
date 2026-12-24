@@ -93,7 +93,7 @@ No half, whole, dotted or sixteenth rests are added. All exercises begin sounded
 contain at least four sounded attacks, and devote at most 15% of their duration
 to rests. Short exercises can therefore omit otherwise eligible rests.
 
-Tie permissions remain unresolved. Editing musical ingredients/constraints marks
+Tie permissions remain unresolved. Opening Custom changes nothing. Editing musical ingredients/constraints marks
 the preset customized and uses the Custom generator; reapplying restores the
 level's figure and rest policy.
 

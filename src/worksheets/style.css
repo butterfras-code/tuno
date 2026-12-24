@@ -58,7 +58,6 @@ main.worksheet-app { padding:0 0 32px;max-width:none;font:750 16px/1.4 var(--fon
  body>*:not(.worksheet-app),.worksheet-app :is(header,nav,form,.print-actions,p,#error) { display:none!important }
  #page { box-shadow:none;width:8.5in;height:11in }
 }
-#editor .rhythm-preset-card.is-selected .rhythm-preset-select[aria-pressed=true] { background:var(--color-tint);color:var(--color-ink) }
 html[data-theme=wonderland] .worksheet-app h1 { color:#fff6de;text-shadow:0 3px #88263b }
 @media(max-width:600px) {
  .worksheet-app nav { display:grid;grid-template-columns:repeat(3,1fr) }
