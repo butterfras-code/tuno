@@ -1,5 +1,5 @@
 import { classActivities, type ClassActivity } from './activities.ts';
-import { notesAdapter } from '../../apps/tunotes/sharing.ts';
+import { classNotes, notesAdapter, type NotesActivity } from '../../apps/tunotes/sharing.ts';
 import { arcadeAdapters } from '../../apps/tunotes/arcade-sharing.ts';
 import { yardAdapter } from '../../apps/tunotes/yard-sharing.ts';
 import { toolAdapter } from '../sharing/tools.ts';
@@ -20,8 +20,9 @@ export function adapterFor(activity: ClassActivity): ActivityAdapter<unknown> {
 export function validateProjectorDemo(activity: unknown, settings: unknown) {
   if (typeof activity !== 'string' || !Object.hasOwn(classActivities, activity)) throw new Error('Unknown demo activity.');
   const id = activity as ClassActivity;
-  const value = adapterFor(id).validate(settings);
+  let value = adapterFor(id).validate(settings);
   requireSendable(value);
+  if (classActivities[id].kind === 'notes') value = classNotes(value as NotesActivity);
   if (classActivities[id].kind === 'notes' && (value as {mode: string}).mode !== id ||
       classActivities[id].kind === 'tools' && (value as {focus: string}).focus !== id) throw new Error('Demo settings do not match the activity.');
   return { activity: id, settings: value };

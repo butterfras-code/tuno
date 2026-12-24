@@ -22,8 +22,8 @@ try {
   await button('Major key').click();
   await tug.locator('[data-key=Cb]').click();
   assert.match(await tug.getByLabel('Starting pitch', { exact: true }).inputValue(), /^Cb/);
-  assert.match(await tug.locator('.tug-unavailable').innerText(), /C♭ major/);
-  assert.ok(await button('Practice →').isDisabled());
+  assert.match(await notes(), /C♭. D♭. E♭. F♭. G♭./);
+  assert.ok(await button('Apply').isEnabled());
   await button('↶ Undo').click();
   assert.equal(await notes(), five);
   const link = button('Link starting pitch and key');
@@ -50,10 +50,10 @@ try {
   assert.equal(await notes(), five + ' D5 E5 F5');
   await button('Increase pitch').click();
   assert.equal(await tug.getByLabel('Starting pitch', { exact: true }).inputValue(), 'F#4');
-  assert.match(await tug.locator('.tug-unavailable').innerText(), /E♯/);
+  assert.equal(await notes(), 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 E♯5 F♯5');
   await button('⇄ G♭').click();
-  assert.match(await tug.locator('.tug-unavailable').innerText(), /C♭/);
-  assert.ok(await button('Apply').isDisabled());
+  assert.equal(await notes(), 'G♭4 A♭4 B♭4 C♭5 D♭5 E♭5 F5 G♭5');
+  assert.ok(await button('Apply').isEnabled());
   await tug.getByLabel('Range size').fill('3');
   await tug.getByLabel('Range size').press('Enter');
   assert.equal(await notes(), 'G♭4 A♭4 B♭4');
@@ -76,7 +76,7 @@ try {
   for (const row of ['All sharps', 'All flats', 'All naturals']) {
     await button(row).click();
     if (row === 'All naturals') assert.notEqual(await notes(), five);
-    else assert.ok(await button('Apply').isDisabled());
+    else assert.match(await notes(), row === 'All sharps' ? /B♯4/ : /F♭4.*C♭5/);
     await button(row).click();
     assert.equal(await button(row).getAttribute('aria-pressed'), 'false');
     assert.equal(await notes(), five);
@@ -88,7 +88,7 @@ try {
   await button('All flats').click();
   await button('All sharps').click();
   assert.equal(await button('All flats').getAttribute('aria-pressed'), 'true');
-  assert.match(await tug.locator('.tug-unavailable').innerText(), /F♭/);
+  assert.match(await notes(), /F♭4.*C♭5/);
   await button('↶ Undo').click();
   assert.equal(await button('All sharps').getAttribute('aria-pressed'), 'true');
   await button('↻ Reset').click();
@@ -361,8 +361,11 @@ try {
   assert.equal(await notes(), 'F4 F♯4 G4 A4 B♭4 C5');
   assert.ok(await tug.locator('.tug-yard.edited').isVisible());
   for (const [start, answer] of [
-    ['Ab4', 'B♭'],
-    ['D4', 'F♯'],
+    ['Ab4', 'B flat'],
+    ['D4', 'F sharp'],
+    ['F#4', 'E sharp'],
+    ['C#4', 'B sharp'],
+    ['Gb4', 'C flat'],
   ]) {
     await button('↻ Reset').click();
     await button('8').click();

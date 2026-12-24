@@ -1,8 +1,8 @@
 import { collectionPool } from '../src/apps/tunotes/domain/collection.ts';
-import { supportedAnswer } from '../src/apps/tunotes/domain/answer-layout.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  keyNames,
   keySignature,
   pitchLabel,
   chromatic,
@@ -10,7 +10,7 @@ import {
   parsePitch,
   spelling,
 } from '../src/apps/tunotes/domain/notation.ts';
-import { normalizePreset, clefs, playablePreset, presets } from '../src/apps/tunotes/domain/presets.ts';
+import { hasNameButton, normalizePreset, clefs, playablePreset, presets } from '../src/apps/tunotes/domain/presets.ts';
 import { emptySnapshot, parseBackup } from '../src/apps/tunotes/persistence/store.ts';
 import { captureRange, validateRange, notesAdapter, type NotesActivity } from '../src/apps/tunotes/sharing.ts';
 
@@ -68,11 +68,6 @@ test('all ordinary spellings preserve size and major intervals for each clef and
           assert.throws(() => normalizePreset(source), /must match/);
           continue;
         }
-        const pool = collectionPool(source, source.key!, source.collection!);
-        if (!pool.every(supportedAnswer)) {
-          assert.throws(() => normalizePreset(source), /newer version/);
-          continue;
-        }
         const p = normalizePreset(source);
         assert.equal(p.clef, clef);
         assert.equal(p.pool.length, size);
@@ -91,6 +86,19 @@ test('all ordinary spellings preserve size and major intervals for each clef and
         }
       }
     }
+  }
+});
+test('all 15 conventional major keys keep their written degrees and answer buttons through restore', () => {
+  for (const name of keyNames) {
+    const span = changeKey({ ...initial, size: 8 }, keySignature(name));
+    const p = resolve(span);
+    assert.equal(p.key.fifths, keySignature(name).fifths);
+    assert.equal(p.pool.length, 8);
+    assert.equal(new Set(p.pool.map(n => n.letter)).size, 7);
+    assert.deepEqual(p.pool.map(n => chromatic(n) - chromatic(span.first)), [0,2,4,5,7,9,11,12]);
+    assert.ok(p.pool.every(n => hasNameButton(p, n)));
+    const saved = captureRange(p, false, true);
+    assert.deepEqual(normalizePreset(saved.source).pool, p.pool);
   }
 });
 test('an unsupported sharp tonic never becomes a borrowed-key exercise', () => {
@@ -226,8 +234,8 @@ test('bulk choices layer over key, additions and exclusions through edits and re
   const manual = toggleSpelling(toggleSpelling(blank(), parsePitch('F#4'), false), parsePitch('Bb4'), true);
   const both = toggleModifier(toggleModifier(manual, 1), -1);
   const edited = toggleSpelling(both, parsePitch('G#4'), false);
-  assert.throws(() => resolve({ ...initial, rule: edited }), /newer version/);
-  const p = resolve({ ...initial, rule: { ...edited, exclude: [...edited.exclude, 'C♭','F♭','B♯','E♯'] } });
+  const p = resolve({ ...initial, rule: edited });
+  for (const name of ['C♭', 'F♭', 'B♯']) assert.ok(p.pool.some(n => spelling(n) === name));
   assert.deepEqual(p.pool.filter(n => ['G♯','B♭'].includes(spelling(n))), []);
   const backup = parseBackup(JSON.stringify({ ...emptySnapshot(), customPresets: [captureRange(p, false, true).source] }));
   const restored = bounds(normalizePreset(backup.customPresets[0]!));

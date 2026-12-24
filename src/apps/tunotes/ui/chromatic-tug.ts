@@ -44,7 +44,7 @@ import {
   type Span,
 } from '../domain/tug-range.ts';
 import { UnknownFormat } from '../domain/unknown-format.ts';
-import { collectionPool, customized, EmptyCollection } from '../domain/collection.ts';
+import { customized, EmptyCollection } from '../domain/collection.ts';
 import { encodeInput } from '../domain/input.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import './chromatic-tug.css';
@@ -377,6 +377,7 @@ export function chromaticTug(
     grid.node.hidden = !grid.node.hidden;
     edit.textContent = grid.node.hidden ? 'Edit notes' : 'Done';
     edit.setAttribute('aria-expanded', String(!grid.node.hidden));
+    paint(); // The grip can change size before the next ResizeObserver delivery.
     // On short phones reveal only the part of the scene pushed below the fold.
     if (!grid.node.hidden) yard.scrollIntoView({ block: 'nearest' });
   });
@@ -603,12 +604,7 @@ export function chromaticTug(
     sign.disabled = inline.disabled = !p || !!p.keyless || !span.key.fifths;
     const pool = p?.pool ?? [],
       sounds = new Set(pool.map(chromatic)).size;
-    // A retained edit may now be in key or outside the span. For an unanswerable
-    // draft use the shared written pool only for color, never for playback or saving.
-    const written = !p && source.collection && !missingSignature()
-      ? collectionPool(source, span.key, source.collection)
-      : pool;
-    rainbow = written.some(note => note.accidental !== keyAccidental(note.letter, span.key));
+    rainbow = pool.some(note => note.accidental !== keyAccidental(note.letter, span.key));
     const edited = customized(span.rule);
     summary.textContent = reason ? 'Preview unavailable' :
       (simple ? '' : 'Custom · ') +

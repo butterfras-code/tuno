@@ -25,14 +25,14 @@ try {
   await custom(page);
   await useRange(page); await setPacing(page,'Normal'); await startPractice(page);
   assert.equal(await page.locator('.key-accidental:visible').count(),0); assert.equal(await page.locator('.note-accidental:visible').count(),1);
-  assert.ok(!(await page.locator('.staff').getAttribute('aria-label')).includes('F♯'));
+  assert.ok(!(await page.locator('.staff').getAttribute('aria-label')).includes('F sharp'));
   assert.equal(await page.locator('.answer').count(),18);
   assert.equal(await page.getByRole('button',{name:'F',exact:true}).first().getAttribute('aria-disabled'),'true');
   await page.keyboard.down('ArrowUp'); await page.keyboard.press('f'); await page.keyboard.up('ArrowUp'); assert.match(await page.locator('#practice-counts').textContent(),/1 correct \/ 1 attempts/);
   await readyForAnswer(page);
-  await page.getByRole('button',{name:'F♯',exact:true}).first().focus(); await page.keyboard.press('Enter'); assert.match(await page.locator('#practice-counts').textContent(),/2 correct \/ 2 attempts/);
+  await page.getByRole('button',{name:'F sharp',exact:true}).first().focus(); await page.keyboard.press('Enter'); assert.match(await page.locator('#practice-counts').textContent(),/2 correct \/ 2 attempts/);
   await readyForAnswer(page);
-  assert.equal(await page.getByRole('button',{name:'F♭',exact:true}).count(),0); assert.match(await page.locator('#practice-counts').textContent(),/2 attempts/);
+  assert.equal(await page.getByRole('button',{name:'F flat',exact:true}).count(),0); assert.match(await page.locator('#practice-counts').textContent(),/2 attempts/);
   await page.getByRole('button',{name:'Finish',exact:true}).first().click(); await page.getByRole('button',{name:'Edit setup',exact:true}).first().click();
   await setKey(page,'F');
   await setEndpoint(page,'Lowest note','C4'); await setEndpoint(page,'Highest note','C4');

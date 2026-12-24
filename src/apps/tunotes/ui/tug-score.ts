@@ -1,3 +1,4 @@
+import { printedAccidentals } from '../../../music/accidentals.ts';
 import { accidentalGlyph, appendNote, clefGlyph, staffGeometry, staffY } from './staff.ts';
 import {
   chromatic,
@@ -61,14 +62,8 @@ export function tugScore() {
     const sig = show && !p.keyless ? Math.min(7, Math.abs(key.fifths)) : 0;
     const first = pool[0]!,
       high = pool.at(-1)!;
-    // A second spelling on the same staff position must cancel the first,
-    // even when it restores the note implied by the signature.
-    const seen = new Set<number>();
-    const explicit = new Set<WrittenPitch>();
-    for (const n of pool) {
-      if (seen.has(diatonic(n)) || n.accidental !== (sig ? keyAccidental(n.letter, key) : 0)) explicit.add(n);
-      seen.add(diatonic(n));
-    }
+    const signs = printedAccidentals(pool, show && !p.keyless ? key.fifths : 0, 'measure');
+    const explicit = new Set(pool.filter((_, i) => signs[i] !== undefined));
     const needs = (n: WrittenPitch) => explicit.has(n);
     const compact = span > 15 || pool.reduce((sum, n) => sum + (needs(n) ? 47 : 36), 65 + sig * 10) > width;
     // A densely edited octave can itself overflow a phone. Keep the endpoint

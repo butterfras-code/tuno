@@ -1,7 +1,7 @@
 import { el } from '../../../shared/ui/components.ts';
-import { supportedAnswer } from '../domain/answer-layout.ts';
-import { pitchLabel } from '../domain/notation.ts';
-import type { Preset } from '../domain/presets.ts';
+import { commonName } from '../domain/answer-layout.ts';
+import { pitchLabel, spokenPitch } from '../domain/notation.ts';
+import { hasNameButton, type Preset } from '../domain/presets.ts';
 
 /** Narrow a tuNotes range to any subset without editing the shared preset. */
 export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-pool:', persistent = true) {
@@ -16,14 +16,15 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
   let draft: Map<string, string[]> | undefined;
   let namesOnly = false;
   let chosen = false;
+  const offered = (pitch: Preset['pool'][number]) => !namesOnly || hasNameButton(preset!, pitch);
   function updateLabel() {
-    const available = preset?.pool.filter(p => !namesOnly || supportedAnswer(p)) ?? [];
+    const available = preset?.pool.filter(offered) ?? [];
     const count = available.filter(p => selected.has(pitchLabel(p))).length;
     summary.textContent = 'Notes in play · ' + count + ' of ' + available.length;
   }
   function showChoices() {
     preset?.pool.forEach((p, i) => {
-      (choices.children[i] as HTMLButtonElement).hidden = namesOnly && !supportedAnswer(p);
+      (choices.children[i] as HTMLButtonElement).hidden = !offered(p);
     });
     updateLabel();
   }
@@ -65,7 +66,7 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
       if (!saved && persistent) try { saved = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { /* Use the whole pool. */ }
       // Earlier versions keyed the same configured range by its note-name subset.
       if (!saved && persistent) {
-        const olderLabels = next.pool.filter(supportedAnswer).map(pitchLabel);
+        const olderLabels = next.pool.filter(commonName).map(pitchLabel);
         if (olderLabels.length !== labels.length) try {
           saved = JSON.parse(localStorage.getItem(storagePrefix + JSON.stringify([next.instrument, olderLabels])) ?? 'null');
         } catch { /* Keep the full selection when storage is unavailable. */ }
@@ -73,8 +74,10 @@ export function memoryPool(changed: () => void, storagePrefix = 'tunotes:memory-
       chosen = Array.isArray(saved) && saved.some(label => labels.includes(label));
       selected = new Set(Array.isArray(saved) ? labels.filter(p => saved.includes(p)) : labels);
       choices.replaceChildren();
-      for (const name of labels) {
+      for (const pitch of next.pool) {
+        const name = pitchLabel(pitch);
         const choice = el('button', 'control', name); choice.type = 'button';
+        choice.setAttribute('aria-label', spokenPitch(pitch));
         choice.setAttribute('aria-pressed', String(selected.has(name)));
         choice.addEventListener('click', () => {
           if (selected.has(name)) selected.delete(name); else selected.add(name);

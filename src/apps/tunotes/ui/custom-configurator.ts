@@ -2,7 +2,7 @@ import { el } from '../../../shared/ui/components.ts';
 import { editorNotice } from '../domain/collection.ts';
 import { clefs, clefForPitch, modifiersFor, normalizePreset } from '../domain/presets.ts';
 import type { Content, Modifier, PresetSource } from '../domain/presets.ts';
-import { chromatic, diatonic, keyName, keySignature, ledgerPositions, pitchLabel, spelling, staffPosition } from '../domain/notation.ts';
+import { chromatic, diatonic, keyName, keySignature, ledgerPositions, pitchLabel, spelling, spokenPitch, staffPosition } from '../domain/notation.ts';
 import type { Clef } from '../domain/notation.ts';
 import { rangeEditor, segments } from './range-editor.ts';
 import { renderStaff } from './staff.ts';
@@ -78,20 +78,21 @@ export function customConfigurator(changed: () => void, idPrefix = '') {
     endpoints.forEach((endpoint,i) => { endpoint.node.dataset.active = String(i === index); endpointButtons[i]!.setAttribute('aria-pressed',String(i === index)); });
   }
   function refreshEndpoints() {
-    endpointButtons.forEach((button,i) => { button.setAttribute('aria-description',pitchLabel(endpoints[i]!.pitch)); button.replaceChildren(el('span','',i === 0 ? 'Lowest note' : 'Highest note'),el('strong','',pitchLabel(endpoints[i]!.pitch))); });
+    endpointButtons.forEach((button,i) => { button.setAttribute('aria-description',spokenPitch(endpoints[i]!.pitch)); button.replaceChildren(el('span','',i === 0 ? 'Lowest note' : 'Highest note'),el('strong','',pitchLabel(endpoints[i]!.pitch))); });
   }
   selectEndpoint(0); refreshEndpoints();
   const contentSegments = segments<Content>('Staff content',[['lines','Lines'],['spaces','Spaces'],['lines-and-spaces','Both']],value => { content = value; update(); });
   const modifierSegments = segments<Modifier>('Additional spellings',[['flat','♭ Flat'],['natural','♮ Natural'],['sharp','♯ Sharp']],value => { modifiers = modifiers.includes(value) ? modifiers.filter(m => m !== value) : [...modifiers,value]; update(); },true);
   const key = el('select','inline-key'); key.setAttribute('aria-label','Major key');
-  for (const value of ['C','F','Bb','Eb','Ab','Db','Gb','G','D','A','E','B','F#']) {
+  for (const value of ['C','F','Bb','Eb','Ab','Db','Gb','Cb','G','D','A','E','B','F#','C#']) {
     const option = el('option','',`${spelling(keySignature(value).tonic)} major`); option.value = value; key.append(option);
   }
   const keyEnabled = segments<'on'|'off'>('Key signature',[['on','On'],['off','Off']],value => {
-    modifiers = modifiers.filter(m => m !== 'key'); if (value === 'on') modifiers.unshift('key'); update();
+    modifiers = modifiers.filter(m => m !== 'key'); if (value === 'on') modifiers.unshift('key'); syncKey(); update();
   });
+  const syncKey = (opened = false) => endpoints.forEach(e => e.setKey(keySignature(modifiers.includes('key') ? key.value : 'C'),opened));
   const keyGroup = el('div','configurator-key'); keyGroup.append(keyEnabled.node,key);
-  key.addEventListener('change',() => { if (!modifiers.includes('key')) modifiers.push('key'); update(); });
+  key.addEventListener('change',() => { if (!modifiers.includes('key')) modifiers.push('key'); syncKey(); update(); });
   const availableSegments = segments<Clef>('Available clefs',clefs.map(c => [c,titleCase(c)] as const),value => {
     if (available.includes(value) && available.length === 1) { notice.textContent = 'Keep at least one clef enabled.'; return; }
     available = clefs.filter(c => c === value ? !available.includes(c) : available.includes(c)); explicitClefs = true; notice.textContent = ''; update();
@@ -117,7 +118,7 @@ export function customConfigurator(changed: () => void, idPrefix = '') {
     section.append(heading,...children); return section;
   };
   panels[1]!.classList.add('configurator-options');
-  panels[1]!.append(tile('Staff content',contentSegments.node),tile('Key signature',keyGroup),tile('Additional spellings',modifierSegments.node,el('p','muted','Unmarked notes are always included. Add flats or sharps within your range; Natural adds cancellations of the key signature.')));
+  panels[1]!.append(tile('Staff content',contentSegments.node),tile('Key signature',keyGroup),tile('Additional spellings',modifierSegments.node,el('p','muted','Unmarked notes are always included. Add flats or sharps within your range; Natural adds cancellations of the key signature. E♯, B♯, C♭ and F♭ come from keys that use them.')));
   availableSegments.node.classList.add('clef-tiles');
   panels[2]!.append(el('h3','','Clefs used in practice'),el('p','muted','Choose one or more. Each note uses the enabled clef with the fewest ledger lines.'),availableSegments.node);
   body.append(notice);
@@ -130,10 +131,9 @@ export function customConfigurator(changed: () => void, idPrefix = '') {
       const pool = [...normalizePreset(p,{legacySpellings:true}).pool].sort((a,b) => diatonic(a)-diatonic(b) || a.accidental-b.accidental);
       bounds = [pitchLabel(pool[0]!),pitchLabel(pool.at(-1)!)];
     }
+    key.value = keyName(p.key ?? keySignature('C')); syncKey(true);
     endpoints[0].set(bounds[0],p.endpointClefs?.[0] ?? editableClef); endpoints[1].set(bounds[1],p.endpointClefs?.[1] ?? editableClef);
-    const name = keyName(p.key ?? keySignature('C'));
-    if (![...key.options].some(o => o.value === name)) { const option = el('option','',`${spelling(keySignature(name).tonic)} major (saved)`); option.value = name; key.append(option); }
-    key.value = name; notice.textContent = p.collection ? editorNotice : ''; syncLimits(); update();
+    notice.textContent = p.collection ? editorNotice : ''; syncLimits(); update();
   };
   // Initialize visual state without notifying the parent before construction completes.
   modifierSegments.update(modifiers); keyEnabled.update(['on']); availableSegments.update(available); decorateClefs(); contentSegments.update([content]);

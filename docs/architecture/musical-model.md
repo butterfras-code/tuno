@@ -34,7 +34,28 @@ Keep them separate. Vocabulary never chooses the next note. An input may hide a 
 
 `notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental that reaches it is refused.
 
-Not included yet: double accidentals on screen or in saved data, minor scales, spelled instrument intervals in the catalog, and shared rules for printing accidentals.
+Not included yet: double accidentals on screen or in saved data, minor scales, and spelled instrument intervals in the catalog.
+
+## Printed signs
+
+`printedAccidentals()` in `src/music/accidentals.ts` decides which sharps, flats and naturals to print. Notation has no single rule, so each caller names its context.
+
+| Context | Used by | Rule |
+|---|---|---|
+| `prompts` | Practice, Challenge, single-note worksheets, range previews, the Yard Guard queue, Uno Says replies | Each note repeats its own sign. A note that returns to the key after a changed one also gets a reminder |
+| `measure` | One line of a continuous worksheet | A sign holds for its own place until another sign replaces it. Each line starts fresh |
+
+A place is a letter and an octave: F♯4 does not change F5. A row of prompts reads the same whether a student answers each note alone or carries the signs across. The reminder belongs to the notes now on the staff, so it goes when the changed note leaves.
+
+`accidentalGlyph()` in `ui/staff.ts` draws the sign. It has no drawing for a double accidental yet, and refuses one. Do not draw a sign without asking the shared rule first.
+
+## Names on screen and in speech
+
+- **The exercise names the note.** A key, microphone or answer readout uses `soundLabel()`: the note being asked, then the exercise's own notes, then its key. In D♭ major a student who plays D♭ sees D♭, not C♯. The standalone tuner has no exercise, so it keeps its usual names.
+- **Written and sounding stay apart.** The microphone readout is the written note. Its title gives the sounding note, which has the tuner's usual name when the instrument transposes.
+- **A staff description says what is printed.** “First space from bottom, sharp before the note.” It never says the note's name before the student answers. Two staves that look different always have different descriptions.
+- **Hidden descriptions use words.** `spokenPitch()` gives “F sharp 4”, because speech software does not read ♯ and ♭ reliably. Visible text keeps the symbols.
+- **A piano key may have two names.** When the exercise contains F♯ and G♭, that key is “F sharp or G flat”. Either one is right on a piano.
 
 ## Input-aware rules
 
@@ -56,13 +77,34 @@ Input methods influence exercises on purpose. **R1, R4 and R5 are three delibera
 | R12 | Yard Guard has no microphone | 2 | Speaker bleed and delay | Deliberate |
 | R13 | An instrument input is offered only when its chart covers every note | 2 | No unanswerable prompt | Deliberate |
 | R14 | Movable do is offered only when every note belongs to the key | 2 | Seven syllables have no chromatic names | Deliberate |
-| R15 | Note Names leaves out E♯, B♯, C♭ and F♭ | 2 | Clear board without false respelling. See the [product specification](../tuNotes_spec.md) | Deliberate teacher decision |
-| R16 | Games keep E♯ for piano, fingering and microphone. Only Note Names removes it | 2 | A note can be playable without a name button | Deliberate |
-| R17 | Practice and Class Practice leave out E♯, B♯, C♭ and F♭ for every input | 1 and 2 | Written before R16 | **Owner review** |
+| R15 | Note Names shows 17 everyday names. E♯, B♯, C♭ and F♭ get a button only when the key or range uses them | 2 | A clear board for beginners, and complete scales in every key | Changed at the owner’s request, December 2026. Before that the four were always left out |
+| R16 | Games keep a sharp or flat that a player added outside the key, such as E♯ in C major, for piano, fingering and microphone. Only Note Names removes it | 2 | A note can be playable without a name button | Deliberate |
+| R17 | In Practice and Class Mode, adding sharps or flats adds only everyday names, for every input. The key’s own notes are always complete | 1 and 2 | “Add sharps” in C major should not surprise a beginner with E♯ | Key notes changed at the owner’s request, December 2026. The rule for added notes is **owner review** |
 | R18 | Piano answers ignore the octave. Microphone answers do not | 5 | The screen piano is short. A played note has a real octave | Deliberate |
 | R19 | Adaptive practice repeats contrasts, but never the same written note twice in a row | 4 | Teaches confused pairs | Deliberate |
 
 When a range cannot make a valid sequence, Uno Says refuses to start and explains why. Practice and Yard Guard keep playing. No activity changes the range, the input or the rule by itself.
+
+## E♯, B♯, C♭ and F♭
+
+F♯ major needs E♯. C♯ major needs E♯ and B♯. G♭ major needs C♭. C♭ major needs C♭ and F♭. No other major key uses them.
+
+- **`namedInKey(pitch, key)` is the one rule** for Practice, Challenge, Class Mode, Yard Guard and Note Names in games: every note of the key, and everyday names as added notes. Worksheets and other game inputs keep every configured note.
+- **`answerLayout(key, pool)` puts the extra buttons into gaps** that the board already had. No other button moves, and the other eleven keys look as before. The board still starts and ends on the tonic.
+- **F and E♯ stay different answers.** When a range has both, a wrong choice says “Same sound! It’s written E♯.”
+- **The Custom editor offers E♯ as an endpoint only in keys that use it.** When the key changes, such an endpoint returns to its plain letter.
+- **C♭ major can be practised.** It could be saved before, but not started.
+
+What was made earlier keeps working:
+
+| Earlier work | Now |
+|---|---|
+| A saved range in one of these keys | Gains its missing notes. The stored range does not change |
+| Its practice history | Continues. The new notes give the exercise a new history ID, which starts from the old history. Best scores count for both. The old history stays |
+| A link or QR code | Opens with exactly the notes it was sent with |
+| A Yard Guard link | Same format and growth steps. The game adds the key’s own notes when it plays |
+
+**Class Mode still sends the everyday names only.** An open page from before this change refuses a range with E♯. `classNotes()` in `sharing.ts` leaves the four notes out, the teacher sees “Class Mode leaves out E♯ for now.”, and the class server applies the same rule. C♭ major is refused with a reason, as before. When joined pages can say which notes they read, remove that one function. A student’s own range stays on the student’s device and is complete.
 
 ## One accidental at a time
 
@@ -78,9 +120,11 @@ Every current screen, saved range, history record, link and class message holds 
 |---|---|
 | `tests/musical-model-recordings.test.ts` | Notes, history IDs, expansion, eligibility and seeded sequences for every card. All keys and policies. A saved backup and links |
 | `tests/musical-model-rules.test.ts` | R1–R19, impossible ranges, transposition and octaves |
-| `tests/musical-model-boundaries.test.ts` | The one-accidental contract, and known defects labelled as defects |
+| `tests/musical-model-boundaries.test.ts` | The one-accidental contract, staff descriptions, exercise names, and known defects labelled as defects |
 | `tests/tunotes-unread.test.ts` | Saved work this version cannot read survives play, save, reload, export, import and a second tab |
 | `tests/tunotes-collections.test.ts` | Ranges with individual note choices: exact notes, safe refusal, no growth, nothing sent |
+| `tests/accidentals.test.ts` | Printed signs in both contexts, checked by reading every line back |
+| `tests/uncommon-accidentals.test.ts` | E♯, B♯, C♭ and F♭: complete keys, buttons, answers, earlier links and history, and what a class receives |
 | `tests/musical-spelling.test.ts` | All 35 spellings in nine octaves, 21 major scales, transposition, naming and refusals. Agreement between module and adapter |
 
 The [fixture guide](../../tests/fixtures/musical-model/README.md) explains when a recording may change.

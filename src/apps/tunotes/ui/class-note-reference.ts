@@ -1,6 +1,6 @@
 import { el } from '../../../shared/ui/components.ts';
 import { clefForPitch } from '../domain/presets.ts';
-import { resolveSharedPreset, type RangeSelection } from '../sharing.ts';
+import { rangePreset, type RangeSelection } from '../sharing.ts';
 import { renderPreviewStaff } from './staff.ts';
 
 export function classNoteReference(selection: () => RangeSelection) {
@@ -10,11 +10,9 @@ export function classNoteReference(selection: () => RangeSelection) {
   aid.addEventListener('toggle', () => {
     if (!aid.open) return;
     const range = selection();
-    const preset = resolveSharedPreset(range.source);
+    const preset = rangePreset(range);
     grid.replaceChildren(...preset.pool.map(pitch => {
-      const staff = renderPreviewStaff(pitch, clefForPitch(preset, pitch), preset.key, preset.keyless, range.showKeySignature);
-      staff.setAttribute('aria-label', staff.querySelector('.preview-note-label')!.textContent + ' · ' + clefForPitch(preset, pitch));
-      return staff;
+      return renderPreviewStaff(pitch, clefForPitch(preset, pitch), preset.key, preset.keyless, range.showKeySignature);
     }));
   });
   return aid;

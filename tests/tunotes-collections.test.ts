@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { IDBFactory } from 'fake-indexeddb';
 import { arcadeAdapters, gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
-import { answerableCollection, collectionPool, collectionRule } from '../src/apps/tunotes/domain/collection.ts';
+import { collectionPool, collectionRule, EmptyCollection } from '../src/apps/tunotes/domain/collection.ts';
 import { inputInstruments, instrumentAvailability } from '../src/apps/tunotes/domain/input.ts';
 import { chromatic, keySignature, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { fingerprint, normalizePreset, playablePreset, rangeSpan, type PresetSource } from '../src/apps/tunotes/domain/presets.ts';
@@ -33,7 +33,7 @@ const activity = (preset: ReturnType<typeof normalizePreset>, mode: 'practice' |
   ({ mode, ranges: [captureRange(preset, true, true)], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' });
 
 test('recorded ranges give the recorded written notes', () => {
-  assert.ok(readable.length > 15 && refused.length > 5);
+  assert.ok(readable.length > 20 && refused.length === 3);
   for (const { source, notes, about } of readable) assert.equal(labels(normalizePreset(source).pool), notes, about);
 });
 // Entered by reading music, not by running code.
@@ -68,10 +68,9 @@ test('unsupported ranges are kept whole and explained, never trimmed', () => {
     assert.deepEqual(data.unread![0]!.raw, row.source);
     assert.match(unreadMessage(data.unread![0]!, 'tuNotes'), row.opens === 'newer' ? /needs a newer version of tuNotes/ : /can’t be opened/);
   }
-  assert.throws(() => presetOf('f-sharp-major'), /uses E♯\. It needs a newer version/);
-  assert.throws(() => answerableCollection([]), /at least one note/);
-  // C♭ major waits even when its two unsupported notes are removed.
-  assert.throws(() => withRule({ exclude: ['C♭', 'F♭'], linked: false }, { key: keySignature('Cb'), range: ['D4', 'D5'] }), UnknownFormat);
+  assert.throws(() => withRule({ exclude: ['C', 'D', 'E', 'F', 'G', 'A', 'B'] }), EmptyCollection);
+  // C♭ major is read since its notes can be answered.
+  assert.equal(labels(withRule({}, { key: keySignature('Cb'), range: ['Cb4', 'Cb5'] }).pool), 'C♭4 D♭4 E♭4 F♭4 G♭4 A♭4 B♭4 C♭5');
 });
 test('later versions and unknown fields are newer; impossible content is damaged', () => {
   const newer = [{ version: 2 }, { mode: 'dorian' }];
@@ -148,7 +147,6 @@ const adapters: Record<string, ActivityAdapter<any>> = { tunotes: notesAdapter, 
 test('links written by a later version open with the same notes, or say why not', async () => {
   for (const link of fixture.links) {
     const row = fixture.rows.find(item => item.id === link.range)!, result = await readActivityLink(link.url, adapters[link.app]!);
-    if (row.opens !== true) { assert.equal(result.kind, 'error'); assert.match((result as { message: string }).message, /uses E♯\. It needs a newer version/); continue; }
     assert.ok(result.kind === 'loaded', `${link.range} ${link.app}`);
     const value = result.value, notes = value.ranges?.[0].pool ?? value.range.pool ?? value.range.notes;
     assert.equal(notes.join(' '), link.app === 'memory' ? row.notes.split(' ').slice(0, 4).join(' ') : row.notes);

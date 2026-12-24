@@ -63,8 +63,8 @@ test('new practice continues the history of a saved range', () => {
   assert.ok(continues('custom-chromatic'));
   assert.ok(continues('custom-editor', false, 'challenge'));
   assert.ok(continues('trumpet-bb-starter', true));
-  // C♭ major stays in the backup, although new Practice cannot start it.
-  assert.throws(() => continues('custom-c-flat'), /C♭ major is unavailable/);
+  // C♭ major could be saved but not practised. It opens now, with the notes and history it was saved with.
+  assert.ok(continues('custom-c-flat'));
 });
 
 test('links already sent to students open with the same notes', async () => {

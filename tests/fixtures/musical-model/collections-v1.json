@@ -555,7 +555,7 @@
   {
    "id": "f-sharp-major",
    "about": "F-sharp major has E-sharp",
-   "opens": "newer",
+   "opens": true,
    "source": {
     "id": "custom-f-sharp-major",
     "name": "F-sharp major has E-sharp",
@@ -587,7 +587,7 @@
   {
    "id": "g-flat-major",
    "about": "G-flat major has C-flat",
-   "opens": "newer",
+   "opens": true,
    "source": {
     "id": "custom-g-flat-major",
     "name": "G-flat major has C-flat",
@@ -619,7 +619,7 @@
   {
    "id": "c-sharp-major",
    "about": "C-sharp major has E-sharp and B-sharp",
-   "opens": "newer",
+   "opens": true,
    "source": {
     "id": "custom-c-sharp-major",
     "name": "C-sharp major has E-sharp and B-sharp",
@@ -685,7 +685,7 @@
   {
    "id": "added-e-sharp",
    "about": "C with E-sharp",
-   "opens": "newer",
+   "opens": true,
    "source": {
     "id": "custom-added-e-sharp",
     "name": "C with E-sharp",

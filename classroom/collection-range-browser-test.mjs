@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { chromium } from '../scripts/test-browsers.mjs';
-import { printedNote } from '../scripts/notes-setup-helpers.mjs';
+import { answerName, printedNote } from '../scripts/notes-setup-helpers.mjs';
 import { primaryViewports } from '../scripts/viewport-profiles.mjs';
 import { pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { defaultPreset, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
@@ -19,7 +19,7 @@ await mkdir(output, { recursive: true });
 const { rows } = JSON.parse(readFileSync(new URL('../tests/fixtures/musical-model/collections-v1.json', import.meta.url), 'utf8'));
 const row = id => rows.find(item => item.id === id);
 const selection = id => captureRange(normalizePreset(row(id).source), false, false);
-const unsupported = { source: { ...row('f-sharp-major').source, id: 'custom-shared' }, pool: row('f-sharp-major').notes.split(' '), expansionPools: [], adaptive: false, showKeySignature: false };
+const unsupported = { source: { ...row('f-sharp-major').source, id: 'custom-shared', collection: { ...row('f-sharp-major').source.collection, version: 2 } }, pool: row('f-sharp-major').notes.split(' '), expansionPools: [], adaptive: false, showKeySignature: false };
 const settings = (mode, range = captureRange(defaultPreset, false, false)) => ({ mode, ranges: [range], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' });
 const refusal = 'Ranges with individual note choices can’t be sent yet. Choose another range.';
 
@@ -54,7 +54,7 @@ async function playsOnly(page, id, staff) {
   for (let i = 0; i < 10; i++) {
     const note = await printedNote(page, staff); seen.add(note);
     assert.ok(allowed.includes(note), `${id}: ${note}`);
-    await page.locator('.answers:visible').getByRole('button', { name: note.slice(0, -1), exact: true }).first().click();
+    await page.locator('.answers:visible').getByRole('button', { name: answerName(note), exact: true }).first().click();
   }
   assert.ok(seen.size > 2);
 }

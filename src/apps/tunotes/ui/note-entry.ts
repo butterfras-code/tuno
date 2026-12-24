@@ -7,7 +7,7 @@ import { isOpenFingering } from '../../../shared/input/fingering-code.ts';
 import { keyboardAnswers } from './keyboard-answers.ts';
 import { fingeringFor } from '../domain/fingering.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
-import { chromatic } from '../domain/notation.ts';
+import { chromatic, sameSound } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 import { createFingeringPanel } from '../../../shared/input/fingering-panel.ts';
 import type { FingeringTiming } from '../../../shared/input/fingering-policy.ts';
@@ -60,7 +60,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const allowMic = options.allowMic !== false;
   const inputListeners = new Set<() => void>();
   const notifyInput = () => { for (const listener of inputListeners) listener(); };
-  const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch, options.shared);
+  const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch, options.shared, options.currentPitch);
   let system: DoSystem = 'movable';
   let currentPreset: Preset | undefined;
   const allowsMovable = options.movableDoAllowed ?? movableReady;
@@ -69,6 +69,13 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   function answerLabel(pitch: WrittenPitch) {
     const tonic = doLetter();
     return tonic ? syllableFor(pitch.letter, tonic) : spelling(pitch);
+  }
+  /** The right sound under another name is close, so say what the staff showed. */
+  function missed(session: Practice) {
+    const { pitch, answer } = session.last!, again = session.continueAfter === 'correct';
+    const respelled = !('kind' in answer) && sameSound(answer, pitch);
+    if (respelled) return again ? 'Same sound! Read its written name.' : `Same sound! It’s written ${spelling(pitch)}.`;
+    return again ? 'Try again' : `That was ${answerLabel(pitch)}.`;
   }
   const doLetter = () => method === 'solfege' ? effectiveSystem() === 'fixed' ? 'C' : currentPreset?.key.tonic.letter : undefined;
   const answers = answerControls((value,token) => {
@@ -299,9 +306,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     supported = Boolean(availability && config && !availability.disabled);
     configuration = config; hand.configure(config);
     if (!supported && method === 'fingering') method = 'names';
-    microphone.setPoolRange(preset.pool.length ? Math.min(...preset.pool.map(chromatic)) : undefined);
+    microphone.setExercise(preset);
     microphone.update(token, locked, options.timedPrompts?.() ?? false, overlap);
-    keyboard.update(token, locked, preset.pool);
+    keyboard.update(token, locked, preset);
     const pitch = options.currentPitch?.();
     const primary = pitch && config?.pitches[chromatic(pitch)]?.[0];
     hand.update(token, locked, Boolean(primary && isOpenFingering(primary)), overlap);
@@ -417,7 +424,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       else if (classroomPractice && !session.auto) {
         const name = answerLabel(session.last!.pitch);
         feedback.guide(session.continueAfter === 'correct' ? `Try ${name} again.` : `That was ${name}.`);
-      } else feedback.show(session.continueAfter === 'correct' ? 'Try again' : `That was ${answerLabel(session.last!.pitch)}.`, false);
+      } else feedback.show(missed(session), false);
       // Toasts keep their own lifetime while zero-delay prompts advance immediately.
       if (!session.selfPaced) session.advance(session.token);
     },

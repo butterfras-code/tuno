@@ -117,7 +117,7 @@ try {
     await keyOptions.getByRole('button',{name:'No Key',exact:true}).click();
     await keyOptions.getByRole('button',{name:'Key',exact:true}).click();
     const keyPicker = page.getByRole('dialog',{name:'Choose a key',exact:true});
-    assert.equal(await keyPicker.locator('.key-picker-choice').count(),13);
+    assert.equal(await keyPicker.locator('.key-picker-choice').count(),15,'every major key');
     assert.equal(await keyPicker.locator('[data-key="C"] .key-accidental').count(),0);
     assert.equal(await keyPicker.locator('[data-key="E"] .key-accidental').count(),4);
     assert.equal(await keyPicker.locator('[data-key="Bb"] .key-accidental').count(),2);
@@ -180,30 +180,30 @@ try {
     assert.equal(appearance.border,'0px');
     assert.equal(appearance.background,'rgba(0, 0, 0, 0)','accidental stays unboxed');
     await dialog.getByRole('button',{name:'Lowest note: move up',exact:true}).click();
-    assert.match(await low.getAttribute('aria-valuetext'),/^F4/);
+    assert.match(await low.getAttribute('aria-valuetext'),/^F 4/);
     await dialog.getByRole('button',{name:'Lowest note: move down',exact:true}).click();
-    assert.match(await low.getAttribute('aria-valuetext'),/^E4/);
+    assert.match(await low.getAttribute('aria-valuetext'),/^E 4/);
     await accidental.click(); // E sharp is unsupported, so natural cycles straight to flat.
-    assert.match(await low.getAttribute('aria-valuetext'),/^E♭4/);
-    assert.match(await high.getAttribute('aria-valuetext'),/^F5/,'other accidental is independent');
+    assert.match(await low.getAttribute('aria-valuetext'),/^E flat 4/);
+    assert.match(await high.getAttribute('aria-valuetext'),/^F 5/,'other accidental is independent');
     await accidental.click();
-    assert.match(await low.getAttribute('aria-valuetext'),/^E4/);
+    assert.match(await low.getAttribute('aria-valuetext'),/^E 4/);
     await dialog.getByRole('button',{name:'Lowest note: move down',exact:true}).click();
-    for (const [symbol,pitch] of [['♯','D♯4'],['♭','D♭4'],['♮','D4']]) {
+    for (const [symbol,pitch] of [['♯','D sharp 4'],['♭','D flat 4'],['♮','D 4']]) {
       await accidental.click();
       assert.equal(await accidental.textContent(),symbol);
       assert.ok((await low.getAttribute('aria-valuetext')).startsWith(pitch));
     }
     await accidental.focus(); await page.keyboard.press('Space');
-    assert.match(await low.getAttribute('aria-valuetext'),/^D♯4/,'keyboard cycles accidental');
+    assert.match(await low.getAttribute('aria-valuetext'),/^D sharp 4/,'keyboard cycles accidental');
     await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
-    assert.match(await low.getAttribute('aria-valuetext'),/^D4/);
+    assert.match(await low.getAttribute('aria-valuetext'),/^D 4/);
     await dialog.getByRole('button',{name:'Lowest note: move up',exact:true}).click();
     for (const clef of ['Treble','Bass','Alto','Tenor']) {
       await dialog.getByRole('button',{name:`Lowest note clef: ${clef}. Change clef`,exact:true}).click();
-      assert.match(await high.getAttribute('aria-valuetext'),/^F5, treble clef$/,'other clef stays independent');
+      assert.match(await high.getAttribute('aria-valuetext'),/^F 5, treble clef$/,'other clef stays independent');
     }
-    assert.match(await low.getAttribute('aria-valuetext'),/^E4, treble clef$/);
+    assert.match(await low.getAttribute('aria-valuetext'),/^E 4, treble clef$/);
     // Drag the rendered notehead using the live SVG scale.
     await low.scrollIntoViewIfNeeded();
     const drag = await low.evaluate(n => {
@@ -213,7 +213,7 @@ try {
     });
     await page.mouse.move(drag.x,drag.y); await page.mouse.down();
     await page.mouse.move(drag.x,drag.y-2*drag.unit,{steps:5}); await page.mouse.up();
-    assert.match(await low.getAttribute('aria-valuetext'),/^G4/,'drag moves two staff positions');
+    assert.match(await low.getAttribute('aria-valuetext'),/^G 4/,'drag moves two staff positions');
     await low.focus(); await page.keyboard.press('PageDown');
     const ledgerBounds = await low.evaluate(n => {
       const svg=n.querySelector('svg'), box=svg.viewBox.baseVal;
@@ -222,18 +222,18 @@ try {
     assert.equal(ledgerBounds.top,60,'upper chevron stays at the staff when no note exceeds it');
     assert.ok(ledgerBounds.bottom>140,'lower chevron extends for the ledger note');
     await page.keyboard.press('End');
-    assert.match(await low.getAttribute('aria-valuetext'),/^F5/,'cannot cross highest note');
+    assert.match(await low.getAttribute('aria-valuetext'),/^F 5/,'cannot cross highest note');
     await page.keyboard.press('ArrowDown');
-    assert.match(await low.getAttribute('aria-valuetext'),/^E5/);
+    assert.match(await low.getAttribute('aria-valuetext'),/^E 5/);
     await dialog.getByRole('button',{name:'Close range selection',exact:true}).click();
     assert.equal(await summary.textContent(),original,'close discards draft');
     await open();
-    assert.match(await low.getAttribute('aria-valuetext'),/^E4/,'reopening reloads committed range');
+    assert.match(await low.getAttribute('aria-valuetext'),/^E 4/,'reopening reloads committed range');
     await dialog.getByRole('button',{name:'Lowest note: move up',exact:true}).click();
     await dialog.getByRole('button',{name:'Accept',exact:true}).click();
     assert.match(await summary.textContent(),/F4–F5/);
     await open('Change notes');
-    assert.match(await low.getAttribute('aria-valuetext'),/^F4/,'configurator receives applied draft');
+    assert.match(await low.getAttribute('aria-valuetext'),/^F 4/,'configurator receives applied draft');
     await spaces.click();
     await practiceClefs.getByRole('button',{name:'Bass',exact:true}).click();
     await dialog.getByRole('button',{name:'Accept',exact:true}).click();
@@ -334,7 +334,7 @@ try {
   for (const card of await fluteCards.all()) {
     const isBb = (await card.getAttribute('data-preset-id')) === 'flute-starter-bb';
     assert.equal(await card.locator('.key-accidental').count(),isBb ? 2 : 1,'Flute presets show their assigned key signatures');
-    assert.match(await card.locator('svg').getAttribute('aria-label'),isBb ? /B♭ major/ : /F major/);
+    assert.match(await card.locator('svg').getAttribute('aria-label'),isBb ? /B flat major/ : /F major/);
     const spacing = await card.locator('svg').evaluate(svg => {
       const right=Math.max(...[...svg.querySelectorAll('.key-accidental')].map(n=>n.getBoundingClientRect().right));
       const notes=[...svg.querySelectorAll('.notehead')].map(n=>n.getBoundingClientRect());

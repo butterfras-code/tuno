@@ -3,7 +3,8 @@ import { movableReady, type DoSystem } from '../domain/solfege.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import { rosterIcon } from './roster-icon.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
-import { captureRange, resolveSharedPreset } from '../sharing.ts';
+import { captureRange, rangePreset } from '../sharing.ts';
+import { savedContext } from '../persistence/operations.ts';
 import type { NotesActivity } from '../sharing.ts';
 import { pauseSurface } from './pause.ts';
 import { resultReward } from './result-reward.ts';
@@ -446,7 +447,7 @@ export function multiplayerView(store: NotesStore) {
   }
   function makeLane(player: Player): Lane {
     const contextKey = fingerprint(player.preset,adaptive,'challenge');
-    const context = player.profileId ? store.data.profiles.find(p => p.id === player.profileId)?.contexts.find(c => c.fingerprint === contextKey) : guestContexts.get(`${player.id}:${contextKey}`);
+    const context = player.profileId ? savedContext(store.data.profiles.find(p => p.id === player.profileId),player.preset,adaptive,'challenge') : guestContexts.get(`${player.id}:${contextKey}`);
     const session = new Challenge(player.preset,rulesValue!,() => performance.now(),Math.random,{ adaptive, notes: context?.notes, learning: context?.learning });
     store.beginRound(session, player.profileId);
     const progress = new NotesProgress(player.profileId ? store.challengeBenchmarkFor(player.profileId,player.preset,adaptive,rulesValue!) : 10);
@@ -715,9 +716,9 @@ export function multiplayerView(store: NotesStore) {
       roundInput.value = value.solfege ? 'solfege' : 'names';
       if (value.solfege) preferredSystem = value.solfege;
       players = value.ranges.map((range,index) => {
-        const source = {...range.source,id:range.source.id === 'custom-shared' ? `custom-shared-player-${index+1}` : range.source.id};
-        if (source.id.startsWith('custom-shared')) store.transientPreset(source.id);
-        return {id:crypto.randomUUID(),name:`Player ${index+1}`,preset:resolveSharedPreset(source),notesChosen:true};
+        const id = range.source.id === 'custom-shared' ? `custom-shared-player-${index+1}` : range.source.id;
+        if (id.startsWith('custom-shared')) store.transientPreset(id);
+        return {id:crypto.randomUUID(),name:`Player ${index+1}`,preset:rangePreset(range,id),notesChosen:true};
       });
       selectedId = players[0]!.id; adaptive = value.ranges[0]!.adaptive;
       store.data.configuration.showKeySignature = value.ranges[0]!.showKeySignature;

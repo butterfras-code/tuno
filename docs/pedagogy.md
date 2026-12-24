@@ -1,0 +1,121 @@
+# tUno Pedagogical Design Canon
+
+**We teach the whole person. Music is our medium.**
+
+Use these principles to judge design choices. The [behavior catalog](#behavior-catalog) records specific decisions and why they matter. Examples illustrate intent without requiring new features.
+
+## Foundations
+
+### P01 — Preserve productive struggle
+
+**Principle** — Remove unnecessary friction. Preserve the difficulty that teaches.
+
+**Why** — Choosing where an accent belongs is part of learning to hear it.
+
+**Avoid** — Placing it for the student after a fixed number of attempts.
+
+### P02 — Make getting started easy
+
+**Principle** — The challenge should begin with the music.
+
+**Why** — Setup consumes attention students could spend practicing. A playful gesture can earn its place by making a concept clearer or inviting another try.
+
+**Avoid** — Requiring students to understand every setting before playing their first note.
+
+### P03 — Foster discovery
+
+**Principle** — Help students figure out what worked and do it again.
+
+**Why** — Trial and error can lead to a breakthrough. Rapid changes may signal frustration or exploration. Start with a small nudge, such as “What sounded different?”
+
+**Avoid** — Revealing the answer because a student tried several things quickly, or assuming one success proves mastery.
+
+### P04 — Make failure recoverable
+
+**Principle** — Allow frustration. Encourage curiosity. Leave a next move.
+
+**Why** — Students build persistence when they can act on honest feedback and try a new idea.
+
+**Avoid** — Scolding, long consolation messages, or a dead end after a miss.
+
+### P05 — Celebrate achievement
+
+**Principle** — Give the breakthrough a moment.
+
+**Why** — A hard-won success deserves recognition. Revisiting the skill later gives students a chance to reproduce it.
+
+**Avoid** — Immediately replacing a celebration with a harder assignment.
+
+### P06 — Design for joy
+
+**Principle** — Joy is a legitimate design objective.
+
+**Why** — A student who wants another turn gets another opportunity to learn.
+
+**Avoid** — Optimizing away delight for a faster click, or making the reward more compelling than the musical activity.
+
+### P07 — Everything speaks
+
+**Principle** — Every detail tells students how it feels to learn here.
+
+**Why** — Wording, sound, movement and illustration can communicate warmth, humor and respect.
+
+**Avoid** — Generic filler, careless error messages and characters whose personalities change to fit the screen.
+
+### P08 — Offer unconditional companionship
+
+**Principle** — Students earn celebrations. They never have to earn affection.
+
+**Why** — A buddy can stay quietly ready after a miss and share the joy of success. Percy rolling over with his pig can make a breakthrough memorable.
+
+**Avoid** — Disappointed buddies, withdrawn affection or a special trick students can trigger only by answering incorrectly.
+
+### P09 — Teach the whole person
+
+**Principle** — Leave room for students to recognize themselves in the music.
+
+**Why** — Trooper has stage fright because musicians do. Uno reassures him because friends do. Students can find their own meaning in that scene.
+
+**Avoid** — Turning a moment of kindness into a required social-skills lesson.
+
+### P10 — Design for musical transfer
+
+**Principle** — Ask what gets easier at the music stand.
+
+**Why** — Music lives in sound. Reading a symbol, choosing a fingering and producing a sound have to come together in real time.
+
+**Avoid** — Treating a high game score as proof that a student can perform the passage.
+
+### P11 — Build bridges between skills
+
+**Principle** — Invite students to connect what they know with what they can do.
+
+**Why** — Trying the same notes by name, by fingering or on an instrument can reveal where the connection breaks down. Moving in either direction can help.
+
+**Avoid** — Forcing a sequence, treating a change of input as a demotion or assuming every instrument supports every method.
+
+### P12 — Diagnose with humility
+
+**Principle** — A mistake is an observation. Its cause is a hypothesis.
+
+**Why** — A student may know the fingering and misunderstand the controls. A microphone may pick up the room instead of the player.
+
+**Avoid** — Telling students they need remedial practice based on input errors alone.
+
+## Behavior catalog
+
+Preserve the teaching intent when changing the implementation. Use the IDs in reviews and regression tests so the reason for each choice stays easy to find.
+
+| ID | Intentional behavior | Teaching reason |
+| --- | --- | --- |
+| B01 | Place sharps above naturals and flats below them in note-name input. | The layout shows that sharps raise pitch and flats lower it. A piano layout would lose that cue. |
+| B02 | Require explicit keyboard accidentals. Hold Down and press B for B♭. B alone means B natural. | The student must identify the accidental even when the key signature makes it predictable. |
+| B03 | Hold fingering controls and lift fingers to enter open. | Practice the physical transition from a held fingering to open. A separate Open button bypasses that movement. |
+| B04 | Preserve instrument-specific orientation. Brass valves run 1–2–3 from nearest to farthest. For strings, finger 1 is farthest away under the index finger. | The layout follows the playing hand. A uniform number order could train the wrong movement. |
+| B05 | Preserve restrictions on which fingerings can follow one another. | The order shapes the physical transitions students practice. Confirm the exact instrument rules before changing generation. |
+| B06 | Keep the rope interaction in Chromatic Tug. | A playful pull can make setup itself a musical experience worth repeating. |
+| B07 | In Rhythm Craft, let students listen, consult help indicators and move accents themselves. | A hint can direct attention while the student still makes the musical decision. |
+
+## Maintaining the canon
+
+Keep IDs stable. When a decision changes, update its rationale and any affected tests together. Confirm unfamiliar behavior with the maintainer before adding it here. An existing quirk alone is insufficient evidence of teaching intent.

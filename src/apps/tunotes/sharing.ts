@@ -1,10 +1,10 @@
 import { validateAuto, quarterBeats, type AutoSettings } from './engine/auto-every.ts';
 import { bool, choice, list, record, text } from '../../shared/sharing/activity-link.ts';
 import type { ActivityAdapter } from '../../shared/sharing/activity-link.ts';
-import { restoreInstrument, matchingCatalogPreset, normalizePreset, generatedPresetName, presets } from './domain/presets.ts';
+import { commonNotes, restoreInstrument, matchingCatalogPreset, normalizePreset, generatedPresetName, presets, selectedPitches } from './domain/presets.ts';
 import type { Preset, PresetSource } from './domain/presets.ts';
 import { expansionPlan } from './engine/adaptive.ts';
-import { pitchLabel, parsePitch } from './domain/notation.ts';
+import { pitchLabel, parsePitch, spelling } from './domain/notation.ts';
 import { defaultTimed, validateRules } from './engine/challenge.ts';
 import type { ChallengeRules } from './engine/challenge.ts';
 import type { Format } from './engine/multiplayer.ts';
@@ -48,15 +48,46 @@ export function validateRangeSource(source: unknown, legacySpellings = false): P
 export function validateRange(input: unknown, legacySpellings = false, plan: RangePlan = expansionPlan): RangeSelection {
   const raw = record(input,['source','pool','expansionPools','adaptive','showKeySignature']);
   const adaptive = bool(raw.adaptive);
-  const preset = validateRangeSource(raw.source,legacySpellings);
+  const complete = validateRangeSource(raw.source,legacySpellings);
   const pool = list(raw.pool,189).map(v => text(v,5));
-  if (JSON.stringify(pool) !== JSON.stringify(preset.pool.map(pitchLabel))) throw new Error('This range definition is no longer supported with the same notes.');
+  // Links made before E♯, B♯, C♭ and F♭ were readable keep the notes they were sent with.
+  const preset = [complete,commonNotes(complete)].find(p => p && JSON.stringify(pool) === JSON.stringify(p.pool.map(pitchLabel)));
+  if (!preset) throw new Error('This range definition is no longer supported with the same notes.');
   const expansionPools = list(raw.expansionPools,64).map(pool => list(pool,189).map(v => text(v,5)));
   if (JSON.stringify(expansionPools) !== JSON.stringify(plan(preset, adaptive).map(pool => pool.map(pitchLabel)))) throw new Error('This adaptive range is no longer supported with the same expansion.');
   const source = restoreInstrument(structuredClone(raw.source) as PresetSource);
   // A label in a link is only text. Show the notes the range really has.
   if (preset.collection && source.id === 'custom-shared') Object.assign(source,{name:preset.name});
   return {expansionPools,source,pool,adaptive,showKeySignature:bool(raw.showKeySignature)};
+}
+/** The exercise with exactly the notes of a validated range. Its source alone can name more: see `validateRange`. */
+export function rangePreset(range: RangeSelection, id = range.source.id, legacySpellings = false): Preset {
+  const preset = resolveSharedPreset({...range.source,id},legacySpellings), pool = selectedPitches(preset,range.pool);
+  return pool.length === preset.pool.length ? preset : {...preset,pool};
+}
+/** A saved range follows its key. A link keeps its notes, and a saved choice made before these notes were readable gains them. */
+export function completeRange(range: RangeSelection): RangeSelection {
+  return {...range,pool:resolveSharedPreset(range.source).pool.map(pitchLabel)};
+}
+/** What a page without E♯, B♯, C♭ and F♭ can read, and the names it leaves out. */
+export function commonRange(range: RangeSelection) {
+  const preset = rangePreset(range), common = commonNotes(preset);
+  return {range:common && preset.key.fifths !== -7 ? {...range,pool:common.pool.map(pitchLabel)} : undefined,
+    left:common === preset ? [] : [...new Set(preset.pool.filter(p => !common?.pool.includes(p)).map(spelling))]};
+}
+/** Class Mode sends the notes that every open page can read, as before. Pages do not yet tell the class which
+ * notes they know. Remove this when they do. The teacher's page and the server both call it. */
+export function classNotes(value: NotesActivity): NotesActivity {
+  return {...value,ranges:value.ranges.map(selected => {
+    const {range} = commonRange(selected);
+    if (!range) throw new Error(`${spelling(selected.source.key!.tonic)} major can’t be sent to a class yet. Choose another key.`);
+    return range;
+  })};
+}
+/** Says what a class will not get, for the teacher to see before sending. */
+export function classNotesLeftOut(value: NotesActivity) {
+  const names = [...new Set(value.ranges.flatMap(range => commonRange(range).left))];
+  return names.length ? `Class Mode leaves out ${names.join(' and ')} for now.` : '';
 }
 export const notesAdapter: ActivityAdapter<NotesActivity> = {
   app:'tunotes',version:1,path:() => '/notes/',

@@ -22,11 +22,11 @@ import {
 } from './presets.ts';
 import { instrumentAvailability, inputInstruments } from './input.ts';
 import { movableReady } from './solfege.ts';
-import { supportedAnswer } from './answer-layout.ts';
+import { commonName } from './answer-layout.ts';
 
 export const pitchCode = (p: WrittenPitch) => pitchLabel(p).replace('♯', '#').replace('♭', 'b');
 export const starts = Array.from({ length: 63 }, (_, i) => naturalAt(i))
-  .flatMap((n) => ([-1, 0, 1] as const).map((accidental) => ({ ...n, accidental })).filter(supportedAnswer))
+  .flatMap((n) => ([-1, 0, 1] as const).map((accidental) => ({ ...n, accidental })).filter(commonName))
   .sort((a, b) => chromatic(a) - chromatic(b));
 const preferred = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 function tonic(first: WrittenPitch) {
@@ -95,7 +95,7 @@ export function shift(span: Span, steps: number, size = span.size): Span {
   const max = naturalAt(63 - Math.min(63, Math.max(3, size)));
   const midi = Math.max(
     12,
-    Math.min(chromatic(max) + (supportedAnswer({ ...max, accidental: 1 }) ? 1 : 0), chromatic(span.first) + steps),
+    Math.min(chromatic(max) + (commonName({ ...max, accidental: 1 }) ? 1 : 0), chromatic(span.first) + steps),
   );
   const candidates = starts.filter((n) => chromatic(n) === midi && diatonic(n) + size <= 63);
   const first =

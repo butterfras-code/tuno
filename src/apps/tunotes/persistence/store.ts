@@ -15,7 +15,7 @@ import { Challenge, validateRules } from '../engine/challenge.ts';
 import type { ChallengeRules, ChallengeEnd } from '../engine/challenge.ts';
 import { ALGORITHM_VERSION, activePool, expansionPlan } from '../engine/adaptive.ts';
 import type { Learning } from '../engine/adaptive.ts';
-import { catalogInstrumentId, normalizePreset, presets, fingerprint } from '../domain/presets.ts';
+import { catalogInstrumentId, normalizePreset, presets, earlierFingerprint, fingerprint } from '../domain/presets.ts';
 import type { PresetSource, Preset } from '../domain/presets.ts';
 import { chromatic, keySignature, keyName, parsePitch, pitchLabel, letters } from '../domain/notation.ts';
 import type { ContinueAfter, Observation, Practice } from '../engine/practice.ts';
@@ -453,19 +453,21 @@ export class NotesStore {
     return raw;
   }
   profile() { return this.data.configuration.remember ? this.data.profiles.find(p => p.id === this.data.configuration.profileId) : undefined; }
-  benchmark(preset: Preset, adaptive = false) { return Math.max(10,...(this.profile()?.results.filter(r => r.context === fingerprint(preset,adaptive) && r.attempts >= 20 && !r.interrupted).slice(-5).map(r => r.first20) ?? [])); }
+  benchmark(preset: Preset, adaptive = false) { const ids = [fingerprint(preset,adaptive), earlierFingerprint(preset,adaptive)]; return Math.max(10,...(this.profile()?.results.filter(r => ids.includes(r.context) && r.attempts >= 20 && !r.interrupted).slice(-5).map(r => r.first20) ?? [])); }
   challengeBenchmark(preset: Preset, adaptive: boolean, rules: ChallengeRules) {
     return this.challengeBenchmarkFor(this.profile()?.id,preset,adaptive,rules);
   }
   challengeBenchmarkFor(profileId: string | undefined, preset: Preset, adaptive: boolean, rules: ChallengeRules) {
     if (rules.goal === 'target') return rules.target;
-    return Math.max(10,...(this.data.profiles.find(p => p.id === profileId)?.results.filter(r => r.context === fingerprint(preset,adaptive,'challenge') && r.challenge?.end === 'completed' && !r.interrupted && r.attempts > 0 && JSON.stringify(r.challenge.rules) === JSON.stringify(rules)).slice(-5).map(r => r.correct) ?? []));
+    const ids = [fingerprint(preset,adaptive,'challenge'), earlierFingerprint(preset,adaptive,'challenge')];
+    return Math.max(10,...(this.data.profiles.find(p => p.id === profileId)?.results.filter(r => ids.includes(r.context) && r.challenge?.end === 'completed' && !r.interrupted && r.attempts > 0 && JSON.stringify(r.challenge.rules) === JSON.stringify(rules)).slice(-5).map(r => r.correct) ?? []));
   }
   observe(profileId: string | undefined, preset: Preset, observation: Observation, adaptive = false, learning?: Learning, round?: Practice) {
     if (!profileId || round && this.roundGenerations.has(round) && this.roundGenerations.get(round) !== this.generation) return;
     const p = this.data.profiles.find(p => p.id === profileId); if (!p) return;
+    const earlier = earlierFingerprint(preset,adaptive,observation.activity);
     const mutation: Extract<Mutation, { kind: 'observation' }> = {
-      kind: 'observation', profileId, fingerprint: fingerprint(preset,adaptive,observation.activity),
+      kind: 'observation', profileId, fingerprint: fingerprint(preset,adaptive,observation.activity), ...(earlier ? { earlier } : {}),
       observation, ...(adaptive && learning ? { learning: { ...learning } } : {}), at: Date.now(),
     };
     applyObservation(p, mutation);

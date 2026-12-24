@@ -1,9 +1,8 @@
 import { canonical } from '../../../shared/canonical.ts';
-import { supportedAnswer } from './answer-layout.ts';
-import { answerableCollection, collectionPool, collectionRule, type Collection } from './collection.ts';
+import { commonName, namedInKey } from './answer-layout.ts';
+import { EmptyCollection, collectionPool, collectionRule, type Collection } from './collection.ts';
 import { diatonic, parsePitch, pitchAt, staffPosition, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
 import type { Accidental, Clef, KeySignature, WrittenPitch } from './notation.ts';
-import { UnknownFormat } from './unknown-format.ts';
 export type Content = 'lines' | 'spaces' | 'lines-and-spaces';
 export type Policy = 'key-only' | 'sharps' | 'flats' | 'both';
 export type Modifier = 'key' | 'flat' | 'natural' | 'sharp';
@@ -16,12 +15,22 @@ export interface PresetSource {
   readonly instrument?: string; readonly expansion?: readonly [string, string];
 }
 export interface Preset extends PresetSource { readonly version: 1; readonly key: KeySignature; readonly pool: readonly WrittenPitch[] }
-/** A configured spelling may be playable by pitch or fingering even without a name button. */
+/** Whether Note Names has a button for a note of this range. Notes chosen one by one always have one. */
+export function hasNameButton(preset: Preset, pitch: WrittenPitch) { return !!preset.collection || namedInKey(pitch, preset.key); }
+/** Games also offer E♯ as an added sharp in keys without one. It is playable by pitch or fingering, and has no name button there. */
 export function playablePreset(preset: Preset | undefined, input: string): Preset | undefined {
   if (!preset || input !== 'names') return preset;
-  const pool = preset.pool.filter(supportedAnswer);
+  return withNotes(preset, preset.pool.filter(p => hasNameButton(preset, p)));
+}
+/** Undefined when nothing is left. */
+function withNotes(preset: Preset, pool: Preset['pool']): Preset | undefined {
   if (!pool.length) return undefined;
   return pool.length === preset.pool.length ? preset : { ...preset, pool };
+}
+/** The range as released versions before E♯, B♯, C♭ and F♭ were readable knew it. Old links and history use these notes,
+ * and class pages may still. A range with individual note choices never left a note out. */
+export function commonNotes(preset: Preset): Preset | undefined {
+  return preset.collection ? preset : withNotes(preset, preset.pool.filter(commonName));
 }
 // Older snapshots of the clef and ledger exercises store the internal C spelling
 // key, even though these catalog ranges do not establish a tonic.
@@ -68,13 +77,12 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
   if (source.keyless && source.modifiers?.includes('key')) throw new Error('An exercise without a key signature cannot enable the key modifier.');
   const key = source.editorVersion === 2 && !source.modifiers!.includes('key') ? keySignature('C') : selectedKey, policy = source.accidentals ?? 'key-only';
   if (!Number.isInteger(selectedKey.fifths) || Math.abs(selectedKey.fifths) > 7 || selectedKey.mode !== 'major' || keySignature(keyName(selectedKey)).tonic.letter !== selectedKey.tonic.letter || keySignature(keyName(selectedKey)).tonic.accidental !== selectedKey.tonic.accidental) throw new Error('Invalid major key.');
-  if (!source.collection && !options.legacySpellings && key.fifths === -7) throw new Error('C♭ major is unavailable in this answer layout. Choose another key.');
   if (!['key-only','sharps','flats','both'].includes(policy)) throw new Error('Invalid accidental policy.');
   for (const limit of [source.ledgerBelow, source.ledgerAbove]) if (limit !== undefined && (!Number.isInteger(limit) || limit < 0 || limit > 4)) throw new Error('Ledger limits must be 0–4.');
   if (source.collection !== undefined) {
     const collection = collectionRule(source.collection);
-    if (key.fifths === -7) throw new UnknownFormat('This range uses C♭ major. It needs a newer version.');
-    const pool = answerableCollection(collectionPool(source, key, collection));
+    const pool = collectionPool(source, key, collection);
+    if (!pool.length) throw new EmptyCollection();
     const name = source.id === 'custom-current' || source.id === 'custom-shared' ? generatedPresetName(source, pool) : source.name;
     return Object.freeze({ ...source, name, collection, accidentals: policy, range: Object.freeze([...source.range]) as readonly [string, string], version: 1, key, pool });
   }
@@ -104,7 +112,7 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
     for (const accidental of exactRange && source.editorVersion !== 2 ? [...alterations].sort((a,b) => a-b) : alterations) {
       const pitch = { ...natural, accidental };
       if ((source.editorVersion === 2 || exactRange) && (chromatic(pitch) < chromatic(low) || chromatic(pitch) > chromatic(high))) continue;
-      if (options.legacySpellings || supportedAnswer(pitch)) pool.push(Object.freeze(pitch));
+      if (options.legacySpellings || namedInKey(pitch, key)) pool.push(Object.freeze(pitch));
     }
   }
   if (!pool.length) throw new Error('These settings produce an empty pool. Widen the range or change content or modifiers.');
@@ -332,6 +340,11 @@ export function fingerprint(p: Preset, adaptive = false, activity: 'practice' | 
   const parts: unknown[] = [p.id, p.version, p.clef, contextKey, p.accidentals, p.pool.map(pitchLabel), activity, adaptive, 'letters'];
   if (p.editorVersion === 2) parts.push({ version: 2, clefs: clefs.filter(c => p.availableClefs!.includes(c)), modifiers: ['key','flat','natural','sharp'].filter(m => p.modifiers!.includes(m as Modifier)) });
   return JSON.stringify(parts);
+}
+/** The ID this exercise had before its key's E♯, B♯, C♭ and F♭ were readable. New history continues from it. */
+export function earlierFingerprint(p: Preset, adaptive = false, activity: 'practice' | 'challenge' = 'practice') {
+  const earlier = commonNotes(p);
+  return earlier && earlier !== p ? fingerprint(earlier, adaptive, activity) : undefined;
 }
 
 // Normalization and link decoding may reconstruct the same preset in a different key order.

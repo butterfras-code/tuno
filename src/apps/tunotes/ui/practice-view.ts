@@ -4,7 +4,7 @@ import { activeRoom, reportStudentStatus } from '../../../shared/classroom/conne
 import { defaultAuto, quarterBeats } from '../engine/auto-every.ts';
 import { AutoEveryClock } from './auto-every-clock.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
-import { captureRange, resolveSharedPreset } from '../sharing.ts';
+import { captureRange, rangePreset } from '../sharing.ts';
 import type { NotesActivity } from '../sharing.ts';
 import { pauseSurface } from './pause.ts';
 import { resultReward } from './result-reward.ts';
@@ -19,6 +19,7 @@ import { notePreview } from './note-preview.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
 import { fingerprint } from '../domain/presets.ts';
+import { savedContext } from '../persistence/operations.ts';
 import type { Context } from '../persistence/store.ts';
 import { actionButton, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
@@ -425,7 +426,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     profileId = store.profile()?.id;
     closePreview(); answerNotice.clear(); autoClock.stop(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     const useAdaptive = useAdaptation;
-    const context = store.profile()?.contexts.find(c => c.fingerprint === fingerprint(preset,useAdaptive,activity)) ?? (!profileId ? guestContexts.get(fingerprint(preset,useAdaptive,activity)) : undefined);
+    const context = savedContext(store.profile(),preset,useAdaptive,activity) ?? (!profileId ? guestContexts.get(fingerprint(preset,useAdaptive,activity)) : undefined);
     const begin = (exposure: PreviewExposure) => {
       if (disposed) return;
       closePreview();
@@ -605,12 +606,12 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         answers.solfege.setSystem(value.solfege);
       }
       const range = value.ranges[0]!;
-      const source = {...range.source,id: range.source.id === 'custom-shared' ? 'custom-shared-solo' : range.source.id};
-      if (source.id.startsWith('custom-shared')) store.transientPreset(source.id);
+      const id = range.source.id === 'custom-shared' ? 'custom-shared-solo' : range.source.id;
+      if (id.startsWith('custom-shared')) store.transientPreset(id);
       store.data.configuration.showKeySignature = range.showKeySignature;
       guestAdaptive = range.adaptive; linkedIntro = value.intro; pace = value.pace; auto = value.auto ?? auto;
       rulesUI.load(value.rules);
-      presetsUI.loadRange(resolveSharedPreset(source));
+      presetsUI.loadRange(rangePreset(range,id));
       refreshPreferences(); refreshPacing(); refreshSettingsSummary(); syncSetupInput();
     }, enter: () => { presetsUI.refreshNotation(); dataUI.refresh(); refreshPreferences(); refreshSettingsSummary(); syncSetupInput(); }, setActivity: (next: 'practice' | 'challenge') => {
     if (next === activity) return;

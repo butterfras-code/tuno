@@ -15,7 +15,7 @@ try {
   await openCustom(page);await setEndpoint(page,'Lowest note','D4');await setEndpoint(page,'Highest note','G5');await setKey(page,'G');await setModifiers(page,['key','flat']);
   await saveCustom(page,'Reader range');assert.match(await page.locator('#preset-summary').textContent(),/G Major.*D4–G5.*flats/);
   await page.reload();await openCustom(page);
-  assert.match(await rangeDialog(page).getByRole('slider',{name:'Lowest note',exact:true}).getAttribute('aria-valuetext'),/D4/);
+  assert.match(await rangeDialog(page).getByRole('slider',{name:'Lowest note',exact:true}).getAttribute('aria-valuetext'),/^D 4/);
   assert.equal(await rangeDialog(page).getByRole('group',{name:'Additional spellings',exact:true}).getByRole('button',{name:'Flat',exact:true}).getAttribute('aria-pressed'),'true');
   await useRange(page);await openRange(page);await rangeDialog(page).getByRole('button',{name:'My Presets',exact:true}).click();
   assert.equal(await rangeDialog(page).getByRole('button',{name:/Reader range/}).count(),1);
