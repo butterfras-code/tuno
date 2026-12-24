@@ -33,6 +33,10 @@ Use [GitHub Issues](https://github.com/butterfras-code/tuno/issues) as the share
 
 Use the Node.js 24 version pinned in `.nvmrc` (minimum 24.22.1) and install dependencies with `npm ci`. Run checks appropriate to the change; documentation-only edits need link/content review and `git diff --check`, not an application rebuild. For application changes, use `npm run check` and the relevant browser checks. Follow [release instructions](docs/releasing.md) for full candidate verification with `npm run verify`. Physical-device checks are optional unless the user requests them for that release. Record any untested hardware as untested and proceed without device sign-off. This release policy takes precedence over physical acceptance requirements in linked checklists.
 
+## Teaching and learning
+
+Before changing student input, exercise generation, feedback, rewards or buddy behavior, read the [Pedagogical Design Canon](docs/pedagogy.md). Check the behavior catalog before simplifying an unusual interaction. Preserve productive struggle and cite relevant decision IDs in the PR. If a change would alter documented teaching intent, get explicit maintainer approval and update the canon with the change.
+
 ## Suite, games and Class Mode
 
 The home page `/` links practice tools and **Play Time**, the Arcade at `/arcade/`. Games are registered in `src/shared/classroom/activities.ts`: five run inside tuNotes and Rhythm Craft runs inside Uno234. That file also defines the supported class activities, including all six games; consult the suite UI for each activity’s live, independent and demo support. See the [README route and game map](README.md#games-and-class-mode).
