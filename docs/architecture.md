@@ -34,7 +34,7 @@ The launcher, Arcade and tUno share a decorative page canvas. Theme changes and 
 
 ## Validation
 
-Check artifact checksums and manifest identities/icons; assert that no standalone HTML artifacts or download controls remain. Exercise native-prompt acceptance, dismissal and failure, menu fallback, installed-window behavior, accessible focus and narrow layouts. Run core practice and backup round trips after online preparation with networking disabled. Retain update deferral, cache failure and cross-app isolation checks. Physical browser installation, managed-school policies, microphones and device reopening still require manual acceptance. See [release instructions](releasing.md).
+Check artifact checksums and manifest identities/icons; assert that no standalone HTML artifacts or download controls remain. Exercise native-prompt acceptance, dismissal and failure, menu fallback, installed-window behavior, accessible focus and narrow layouts. Run core practice and backup round trips after online preparation with networking disabled. Retain silent background update, cache failure and cross-app isolation checks. Physical browser installation, managed-school policies, microphones and device reopening still require manual acceptance. See [release instructions](releasing.md).
 
 ## tuNotes Practice foundation
 
@@ -90,7 +90,7 @@ Import and clear replace data in one transaction and change a storage generation
 
 `persistence/session.ts` automatically migrates the legacy `tunotes:data:v1` snapshot only when the database is uninitialized. Supported backups still import/export as schema 7; internal generations, round IDs and receipts are not backup fields. The migration uses the former Web Lock briefly when available to avoid copying while an older build writes. Close already-open older builds when adopting this update: they use the legacy store, and later changes there are not synchronized into the new database. The legacy copy remains untouched on migration failure; successful explicit import/clear removes it. Other tUno preferences are unaffected.
 
-Backups stay within 5 MiB. Database writes prune oldest contexts/results in the affected profiles when needed; if they cannot make sufficient room, the transaction fails safely. Export bounds a detached copy, including when storage is unavailable. Full snapshot validation happens at load/import/export boundaries; saving validates only affected profiles. Reading and saving treat unreadable rows differently: see below. `fake-indexeddb` is a test-only dependency; browsers use native IndexedDB.
+Backups stay within 5 MiB. Database writes prune oldest contexts/results in the affected profiles when needed; if they cannot make sufficient room, the transaction fails safely. Export bounds a detached copy, including when storage is unavailable. Full snapshot validation happens at load/import/export boundaries; saving validates only affected profiles. Reading and saving treat unreadable rows differently: see the list above. `fake-indexeddb` is a test-only dependency; browsers use native IndexedDB.
 
 Regression checks: `tests/tunotes-storage.test.ts` and `scripts/notes-storage-browser-check.mjs` (Chromium and Firefox, included in `verify`). See [multi-tab storage validation](validation/tunotes-storage.md). Synthetic lifecycle events do not establish physical mobile suspension or BFCache support.
 
