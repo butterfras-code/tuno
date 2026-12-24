@@ -21,7 +21,7 @@ export function addSeatRemoval(row: HTMLElement, seat: Seat) {
 
 const patience = 5000;
 let round = '', noticed = new Map<string, number>(), later: ReturnType<typeof setTimeout> | undefined;
-const updates = (seat: Seat) => seat.connected !== false && !seat.submitted && !!seat.held;
+const updates = (seat: Seat) => seat.connected !== false && !seat.submitted && (!!seat.held || seat.readiness === 'cannot-open');
 /** Why this seat is not playing yet, when the reason is its page. A page normally updates itself in a moment. */
 export function updatingStatus(seat: Seat, state: View) {
   if (seat.submitted || seat.connected === false) return;
@@ -36,7 +36,7 @@ export function updatingNote(state: View, refresh: () => void) {
   for (const seat of seats) if (!noticed.has(seat.name)) noticed.set(seat.name, Date.now());
   clearTimeout(later);
   if (!seats.length || state.classMode?.held) return '';
-  const slow = seats.filter(seat => updatingStatus(seat, state) === 'Needs a refresh').length;
+  const slow = seats.filter(seat => updatingStatus(seat, state) !== 'Updating page').length;
   if (slow < seats.length) later = setTimeout(refresh, patience + 50);
   const people = (count: number) => count === 1 ? '1 student' : count + ' students';
   const relay = state.classMode?.relay;

@@ -30,6 +30,11 @@ async function seat({ assigned, local = {} } = {}) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 650 }, hasTouch: true });
   await context.addInitScript(({ assigned, local }) => {
     for (const [key, value] of Object.entries(local)) if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+    const append = Element.prototype.append;
+    Element.prototype.append = function (...nodes) {
+      if (this.id === 'app' && location.pathname === '/notes/' && localStorage.getItem('test.break')) throw new Error('Broken on purpose.');
+      return append.apply(this, nodes);
+    };
     window.WebSocket = class extends WebSocket {
       constructor(...args) {
         super(...args); window.socket = this;
@@ -60,15 +65,15 @@ async function playsOnly(page, id, staff) {
 }
 try {
   const saved = emptySnapshot(); saved.customPresets.push(row('both-names').source); saved.configuration.presetId = row('both-names').source.id;
-  const [teacher, projector, later, reader, own] = await Promise.all([
+  const [teacher, projector, later, reader, own, broken] = await Promise.all([
     seat({ local: { 'tunotes:data:v1': JSON.stringify(saved) } }), seat({ assigned: unsupported }),
-    seat({ assigned: unsupported }), seat({ assigned: selection('chromatic'), local: { 'tunotes:class-personal-range': JSON.stringify(selection('unlinked-chromatic')) } }),
-    seat({ local: { 'tunotes:class-personal-range': JSON.stringify(selection('black-key-extra')) } }),
+    seat({ assigned: unsupported, local: { 'tunotes:class-personal-range': JSON.stringify(captureRange(defaultPreset, false, false)) } }), seat({ assigned: selection('chromatic'), local: { 'tunotes:class-personal-range': JSON.stringify(selection('unlinked-chromatic')) } }),
+    seat({ local: { 'tunotes:class-personal-range': JSON.stringify(selection('black-key-extra')) } }), seat(),
   ]);
   await teacher.goto(base); await btn(teacher, 'Start class').click();
   const join = await teacher.locator('.suite-menu-body a').getAttribute('href');
   const display = await teacher.getByRole('link', { name: /Open projector/ }).getAttribute('href');
-  await Promise.all([projector.goto(new URL(display, base).href), ...[later, reader, own].map(page => page.goto(join))]);
+  await Promise.all([projector.goto(new URL(display, base).href), ...[later, reader, own, broken].map(page => page.goto(join))]);
 
   // The teacher sees why the range can't go out, before sending anything.
   await teacher.goto(base + '/notes/');
@@ -94,10 +99,11 @@ try {
   const launch = message => teacher.evaluate(message => socket.send(JSON.stringify({ action: 'launch', round: view.round, closeCurrent: !!view.open, ...message })), message);
 
   // Assigned independent practice. An unreadable range is refused by the page. A readable one gives its own notes.
+  await broken.evaluate(() => localStorage.setItem('test.break', 'yes'));
   await launch({ activity: 'practice', rangePolicy: 'assigned', settings: settings('practice') });
   for (const page of [later, projector]) {
-    const alert = page.locator('.class-range-unreadable'); await alert.waitFor();
-    assert.match(await alert.textContent(), /can’t open your teacher’s range\. Refresh to get the newest/);
+    await page.waitForURL(/\/class\/.*held=/);
+    await page.getByText(page === later ? /Your class started .+ to join in/ : /This display needs a refresh/).waitFor();
     assert.equal(await page.locator('.staff:visible').count(), 0); assert.equal(await page.locator('.answers:visible').count(), 0);
   }
   for (const { id, viewport } of primaryViewports) {
@@ -105,14 +111,27 @@ try {
     assert.ok(await later.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), id);
     await later.screenshot({ path: new URL(`student-refresh-${id}.png`, output).pathname });
   }
-  await btn(later, 'Refresh').click(); await later.locator('.class-range-unreadable').waitFor();
+  await teacher.waitForFunction(() => view.roster.some(seat => seat.readiness === 'cannot-open'));
+  await btn(later, 'Join my class').click(); await btn(later, 'Try again').waitFor();
+  // Warming up is not taking part: the class still does not wait for this student.
+  const readiness = async page => { const name = await page.evaluate(() => view.name); return teacher.evaluate(name => view.roster.find(seat => seat.name === name).readiness, name); };
+  await later.locator('.lobby-choice').click(); await later.locator('.answers:visible button:enabled').first().click(); await btn(later, 'Try again').waitFor();
+  assert.equal(await readiness(later), 'cannot-open');
+
+  // An activity that fails to open says so. The words stay through Eyes up, and a refresh opens it.
+  const failed = broken.getByText('This activity didn’t open. Refresh to try again. Your place in class is saved.');
+  await failed.waitFor(); await broken.screenshot({ path: new URL('student-did-not-open.png', output).pathname }); assert.equal(await readiness(broken), 'cannot-open');
+  for (const action of ['pause', 'resume']) { await teacher.evaluate(action => socket.send(JSON.stringify({ action, round: view.round })), action); await broken.waitForFunction(paused => view.classMode.paused === paused, action === 'pause'); }
+  assert.equal(await failed.isVisible(), true);
+  await broken.evaluate(() => localStorage.removeItem('test.break')); await btn(broken, 'Refresh').click(); await btn(broken, 'Begin').click(); await broken.locator('.practice-play').waitFor();
+  await teacher.waitForFunction(() => view.roster.filter(seat => seat.readiness === 'cannot-open').length === 1);
   await btn(reader, 'Begin').click(); await reader.locator('.practice-play').waitFor();
   assert.match(await reader.locator('.notes-workspace-header').textContent(), /Teacher’s range · C4–C♯6 · C major · C4–C♯6/);
   await playsOnly(reader, 'chromatic');
 
   // A live Challenge round reads the same way.
   await launch({ activity: 'challenge', rangePolicy: 'assigned', collective: true, settings: settings('challenge') });
-  await later.waitForFunction(() => window.view?.classMode?.mode === 'challenge'); await later.locator('.class-range-unreadable').waitFor();
+  await later.waitForFunction(() => window.view?.classMode?.mode === 'challenge'); await btn(later, 'Join my class').waitFor();
   await reader.locator('.class-staff .staff').waitFor(); await playsOnly(reader, 'chromatic', '.class-staff .staff');
 
   // A student keeps their own range, whichever ordinary range the teacher has.
