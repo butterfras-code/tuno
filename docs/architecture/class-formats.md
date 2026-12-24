@@ -37,6 +37,20 @@ The declaration is not stored in the room. It disappears with the connection. It
 
 Released pages do not know `held`. They get messages they already understand. At the launch they get the activity's name, so they open its address and load the newest version from the site. If that did not help, they get the waiting room and one sentence: "Refresh this page to join in. Your place is saved."
 
+### Getting a page up to date
+
+Every launch opens the activity's address, and that loads the newest page. A held page does it too, once per round. Most students notice nothing. The code is in `held.ts`.
+
+If the page is still held after that, it shows the waiting room at `/class/?held=<round>`. The round in the address is what stops a page from loading again by itself. The student sees "Your class started Hot Dog. Get the newest tUno to join in. Your place is saved", one button and the practice card. If the button does not help yet, the page says that the newest tUno isn't here yet and suggests practicing for a minute. Practice stays open with the button above it. The next activity that the page can show takes the student along.
+
+- **No reload during play.** A page never loads by itself while an activity from this round is open.
+- **Same seat.** Nothing in this path clears the seat, so there is no second nickname.
+- **Projector.** Join information, plus one line and a **Refresh** button. No names or counts of who is behind.
+- **Teacher.** The roster says **Updating page**, then **Needs a refresh** after five seconds. One line says how many, and that everyone else can play. Before a relay starts it says that these students join the next one if the teacher starts now. The choice is the teacher's.
+- **Couldn't open it.** A page that reads the format but refuses the data reports `cannot-open`. It is not counted among the answers the class waits for, and the relay passes over it.
+
+The wording says that the page is behind. It never suggests that the student did something wrong ([P04, P07, P12 and P14](../pedagogy.md)).
+
 **Hot Dog Relay passes over held students.** Their turn goes to a teammate with no miss, no used return and no lost point. This starts and stops by itself, and lasts up to 30 seconds after a held page leaves to update. The relay keeps this in memory and stores nothing. A student who arrives after the start waits for the next round, as before.
 
 The gate decides who can read a format. It does not decide whether tUno sends it. `requireSendable()` and `classNotes()` still refuse to put ranges with individual note choices, or E♯, B♯, C♭ and F♭ in tuNotes, into a class.

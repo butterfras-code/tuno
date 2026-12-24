@@ -71,23 +71,27 @@ export interface View {
   connected?: number;
   roster?: { id?: string; /** No open page of this student can show the activity. */ held?: true; name: string; connected?: boolean; readiness?: StudentStatus; progress?: ChallengeResult; correct?: boolean; submitted: number; response?: string | ChallengeResult | RhythmCraftResult }[];
 }
-export type StudentStatus = 'loading' | 'choosing-range' | 'ready' | 'working';
+/** `cannot-open` means that this page refused the activity's data. */
+export type StudentStatus = 'loading' | 'cannot-open' | 'choosing-range' | 'ready' | 'working';
 
 // A delayed setup must never mark a replacement round ready.
 export function reportStudentStatus(status: StudentStatus, round?: string) {
   const room = activeRoom();
   if (room?.role !== 'student' || !room.state?.classMode?.supportsStudentStatus) return;
   if (round !== undefined && room.state.round !== round) return;
-  if (status === 'ready' && room.readiness?.round === room.state.round && room.readiness.status === 'working') return;
-  if (room.readiness?.round === room.state.round && room.readiness.status === status) return;
+  const current = room.readiness?.round === room.state.round ? room.readiness.status : undefined;
+  // After a refusal this page shows an explanation or a warm-up, and neither is the class activity. Older class
+  // servers do not know this status.
+  if (current === 'cannot-open' || status === 'cannot-open' && !room.state.classMode.reads) return;
+  if (status === 'ready' && current === 'working' || current === status) return;
   room.readiness = { round: round ?? room.state.round, status };
   room.send('studentStatus', { status, round: round ?? room.state.round });
 }
 
 export function participating(seat: NonNullable<View['roster']>[number]) {
   // An accepted submission stays in the total if its author disconnects.
-  // A held page never received the question, so nobody waits for its answer.
-  return seat.connected !== false && !seat.held || !!seat.submitted;
+  // A held page never received the question and another could not open it, so nobody waits for their answers.
+  return seat.connected !== false && !seat.held && seat.readiness !== 'cannot-open' || !!seat.submitted;
 }
 export type RoundView = View & { exercise: RhythmActivity };
 export function isRhythmRound(view: View): view is RoundView {
@@ -219,7 +223,7 @@ class Connection {
       if (localStorage.getItem(shared)?.split('/')[1] === sessionStorage.getItem(key + this.role))
         localStorage.removeItem(shared);
     }
-    for (const suffix of [this.role, 'draft', 'settings', 'attempt', 'craft', 'rangePolicy', 'cursor']) sessionStorage.removeItem(key + suffix);
+    for (const suffix of [this.role, 'draft', 'settings', 'attempt', 'craft', 'rangePolicy', 'cursor', 'retry']) sessionStorage.removeItem(key + suffix);
     if (this.state?.classMode) this.state.classMode.paused = false;
     this.emit({ kind: 'ended', left, removed });
   }

@@ -142,6 +142,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     const range = await launchRange(mode.notes.ranges[0]!,name);
     if (cancelled()) return () => {};
     if (!range) {
+      reportStudentStatus('cannot-open',mountingRound);
       const notice = el('section','notes-workspace class-range class-range-unreadable'), refresh = el('button','control control--primary','Refresh');
       notice.setAttribute('role','alert');
       refresh.type = 'button';

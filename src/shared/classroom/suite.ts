@@ -3,7 +3,7 @@ import { preparingLesson, lessonEditor } from './lesson-editor.ts';
 import { names as brandNames } from '../brand/names.ts';
 import { connectNotesStore } from '../../apps/tunotes/persistence/session.ts';
 import { personalRange } from '../../apps/tunotes/persistence/class-range.ts';
-import { addSeatRemoval, responseStatus, teacherRosterFilters } from './teacher-roster.ts';
+import { addSeatRemoval, responseStatus, teacherRosterFilters, updatingNote, updatingStatus } from './teacher-roster.ts';
 import { shellBar, classMenu } from '../ui/shell.ts';
 import { createAppFooter } from '../ui/app-footer.ts';
 import { projectorDemoUrl } from './projector-demo.ts';
@@ -25,6 +25,7 @@ import QRCode from 'qrcode';
 import squirrelArt from '../../official/assets/eyes-up-squirrel.svg';
 import { activeRoom, createRoom, remember, namespace, participating, reportStudentStatus, type RhythmCraftResult, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
+import { heldInvitation, isHere, launchUrl, reloaded, updateInstalledCopy, waitsFor } from './held.ts';
 import { confirmClassAction, endRoomButton, joinActions, leaveClassButton } from './dialog.ts';
 import { survivalDesk } from './survival-desk.ts';
 import './suite.css';
@@ -230,7 +231,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
       } else if (id === 'rhythm-craft') detail = describeRhythmCraft(value as RhythmCraftActivity);
       const current = room.state?.classMode;
       const replacing = current?.mode !== 'lobby';
-      if (replacing) detail += current?.collective || current?.mode === 'rhythm'
+      if (replacing) detail += current?.collective || current?.held?.collective || current?.mode === 'rhythm'
         ? ' This ends the current round and clears its responses and results.'
         : ' This replaces the current activity, including unfinished practice.';
       if (!await confirmClassAction(collective ? 'Start live round?' : 'Send independent activity?', detail, collective ? 'Start round' : 'Send activity', replacing ? 'transition' : 'launch')) return;
@@ -411,11 +412,12 @@ function teacherToolbar(
   const filters = teacherRosterFilters(() => update(room.state!));
   const results = el('section', 'class-round-results');
   const liveHeading = el('h2');
-  const notation = el('div'), answered = el('h3'), summaryDetail = el('p', 'teacher-summary-detail'), list = el('ul');
+  const notation = el('div'), answered = el('h3'), summaryDetail = el('p', 'teacher-summary-detail'), updating = el('p', 'teacher-updating'), list = el('ul');
   const rhythmHost = el('div');
   const lobbyInfo = el('section', 'teacher-lobby');
   lobbyInfo.append(el('h1', '', 'Your class is gathering'), el('p', '', 'Join at ' + location.host + ' · ' + code), qr(join), button('Choose an activity', () => choose(false), true));
-  results.append(liveHeading, lobbyInfo, notation, answered, summaryDetail, filters.node, list, rhythmHost);
+  updating.setAttribute('role', 'status');
+  results.append(liveHeading, lobbyInfo, notation, answered, summaryDetail, updating, filters.node, list, rhythmHost);
   if (onLive) toolbar.insertBefore(endRound, projector);
   else notation.after(endRound);
   const app = document.querySelector<HTMLElement>('#app, main')!;
@@ -452,7 +454,7 @@ function teacherToolbar(
     prepare.setAttribute('aria-pressed', String(!show));
     results.hidden = !show || onLive;
     const mode = room.state?.classMode;
-    endRound.hidden = !show || !(mode?.collective || mode?.mode === 'rhythm');
+    endRound.hidden = !show || !(mode?.collective || mode?.held?.collective || mode?.mode === 'rhythm');
     app.hidden = show && !onLive;
     toolbar.classList.toggle('show-live', show);
     primary.hidden = show;
@@ -519,7 +521,7 @@ function teacherToolbar(
     const connected = s.roster!.filter(seat => seat.connected !== false).length;
     const offline = s.roster!.length - connected;
     joined.textContent = connected + ' connected' + (offline ? ' · ' + offline + ' offline' : '');
-    currentActivity.textContent = 'Students · ' + (mode.paused ? 'Eyes up' : mode.mode === 'lobby' ? 'Waiting room' : classActivities[mode.mode].name + (mode.collective || mode.mode === 'rhythm' ? ' · Live' : ' · Independent'));
+    currentActivity.textContent = 'Students · ' + (mode.paused ? 'Eyes up' : mode.mode === 'lobby' ? 'Waiting room' : classActivities[mode.mode].name + (mode.held ? '' : mode.collective || mode.mode === 'rhythm' ? ' · Live' : ' · Independent'));
     projectorState.textContent = 'Projector · ' + (mode.paused ? 'Eyes up' : mode.projectorDemo ? classActivities[mode.projectorDemo.activity].name + ' demo' : mode.mode === 'lobby' ? 'Join information' : mode.mode === 'rhythm' ? s.displaying === 'answer' ? 'Anonymous student response' : s.displaying === 'expected' ? 'Expected counts' : 'Rhythm' : mode.revealed ? 'Note answer' : classActivities[mode.mode].name);
     stopDemo.hidden = !mode.projectorDemo;
     pausedBanner.hidden = !mode.paused;
@@ -540,14 +542,17 @@ function teacherToolbar(
     if (!mode.collective && mode.mode !== 'rhythm') {
       list.replaceChildren(...s.roster!.map(seat => rosterItem(seat, 'teacher-seat teacher-seat--' + responseStatus(seat, s), seat.name + ' · ' +
         (seat.connected === false ? 'Disconnected' : mode.mode === 'lobby' ? 'Connected'
-          : seat.readiness === 'loading' ? 'Loading activity'
+          : updatingStatus(seat, s) ?? (seat.readiness === 'loading' ? 'Loading activity'
           : seat.readiness === 'choosing-range' ? 'Choosing range'
-          : seat.readiness === 'working' ? 'Working' : seat.readiness === 'ready' ? 'Ready' : 'Connected'))));
+          : seat.readiness === 'working' ? 'Working' : seat.readiness === 'ready' ? 'Ready' : 'Connected')))));
     }
     joinInfo.textContent = mode.showJoin ? 'Hide join info' : 'Show join info';
     pause.textContent = 'Eyes up';
     projector.href = '/class/?room=' + code + '&display#' + s.projector;
     enabled.checked = mode.warmup;
+    const note = updatingNote(s, () => { if (room.state && !room.ended) update(room.state); });
+    if (updating.textContent !== note) updating.textContent = note;
+    updating.hidden = !note;
 
     if (mode.relay) {
       summaryDetail.hidden = true;
@@ -604,7 +609,7 @@ function teacherToolbar(
       for (const seat of roster) {
         if (!filters.matches(seat)) continue;
         const r = seat.response as RhythmCraftResult | undefined;
-        let detail = 'Still working';
+        let detail = updatingStatus(seat, s) ?? 'Still working';
         if (r && typeof r === 'object') {
           const pct = r.total > 0 ? Math.round((r.correct / r.total) * 100) : 0;
           const sec = Math.max(0, Math.round(r.activeMs / 1000));
@@ -665,10 +670,10 @@ function teacherToolbar(
               ? r.range + ' · ' + r.correct + ' correct · ' + (r.attempts - r.correct) + ' incorrect' +
                 (mode.notes?.rules.goal === 'target' ? ' · ' + (r.activeMs / 1000).toFixed(1) + 's elapsed' : '') +
                 (seat.submitted ? ' · ' + (r.end === 'timeout' ? 'Time expired' : 'Complete') : ' · Working')
-              : seat.readiness === 'loading' ? 'Loading activity'
+              : updatingStatus(seat, s) ?? (seat.readiness === 'loading' ? 'Loading activity'
                 : seat.readiness === 'choosing-range' ? 'Choosing range'
                 : seat.readiness === 'ready' ? 'Ready'
-                : p ? 'Working' : 'Awaiting result';
+                : p ? 'Working' : 'Awaiting result');
         const rules = mode.notes?.rules;
         const goal = rules?.goal === 'target' && typeof r === 'object' && 'range' in r ? ' · Goal ' + r.correct + '/' + rules.target : '';
         const item = rosterItem(seat, 'teacher-seat teacher-seat--' + responseStatus(seat, s), seat.name + ' · ' + (seat.connected === false ?
@@ -716,9 +721,9 @@ function classEndedToast(message: string) {
   window.setTimeout(() => notice.remove(), 6500);
 }
 
-function lobbyPractice(notesArt?: () => HTMLImageElement) {
+function lobbyPractice(notesArt?: () => HTMLImageElement, held = '') {
   const group = el('div', 'lobby-practice');
-  const choose = link('', '/notes/?warmup=1&choose');
+  const choose = link('', '/notes/?warmup=1&choose' + held);
   choose.classList.add('lobby-choice');
   if (notesArt) choose.append(notesArt());
   const copy = el('span', 'lobby-choice-copy');
@@ -738,7 +743,7 @@ function lobbyPractice(notesArt?: () => HTMLImageElement) {
       detail.textContent = 'Saved: ' + name + ' · ' + pitches.join('–');
       const change = link('Change instrument or range', choose.href);
       change.classList.add('lobby-change');
-      choose.href = '/notes/?warmup=1';
+      choose.href = '/notes/?warmup=1' + held;
       action.replaceChildren('Practice my notes', arrow);
       group.append(change);
     } finally { session.close(); }
@@ -785,7 +790,11 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
   const notice = el('p', 'class-connection', 'Connecting to class…');
   notice.setAttribute('role', 'status');
   document.body.prepend(notice);
+  // For someone who warms up while held, and for a teacher tab that cannot show the activity.
+  const heldBar = el('aside', 'class-held');
+  let heldKey = '';
   let mounted = false,
+    openRound: string | undefined,
     overlay: HTMLDialogElement | undefined,
     paused = false;
   let panel: HTMLElement | undefined,
@@ -816,6 +825,7 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       studentBar?.remove();
       projectorJoin?.remove();
       projectorControl?.remove();
+      heldBar.remove();
       panel?.remove();
       if (event.removed) {
         location.replace('/join/?released');
@@ -873,6 +883,7 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       else mountOnce();
       return;
     }
+    if (!mode.held) { heldKey = ''; heldBar.remove(); }
     if (role === 'teacher') {
       if (params.has('embedded') && (onLive || params.get('prepare') === code)) {
         if (mode.mode === 'rhythm') mountOnce();
@@ -880,6 +891,13 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       }
       teacher ??= teacherToolbar(room, join, onLive);
       teacher.update(s);
+      if (mode.held && heldKey !== s.round) {
+        heldKey = s.round;
+        const message = el('p', '', `This tab needs a refresh to show ${classActivities[mode.held.mode].name}. Your class keeps going.`);
+        message.setAttribute('role', 'status');
+        heldBar.replaceChildren(message, button('Refresh', () => location.reload(), true));
+        teacher.toolbar.after(heldBar);
+      }
       if (pendingLaunch && s.round !== pendingLaunch.round) {
         pendingLaunch.control.disabled = false;
         const accepted = mode.mode === pendingLaunch.activity;
@@ -948,6 +966,20 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       return;
     }
     clearDemo();
+    const resumeScreen = () => {
+      if (!paused) return;
+      overlay?.close();
+      paused = false;
+      window.dispatchEvent(new Event('class-resume'));
+    };
+    const heldUrl = mode.held && launchUrl(mode.held.mode, s.round, liveUrl);
+    if (heldUrl && !(waitsFor(s.round) && (panel || mounted || !reloaded()))) {
+      if (!isHere(heldUrl)) location.replace(heldUrl.href);
+      // Never take away an activity that is already open in this round. Live rhythm keeps one address for all rounds.
+      else if (mounted && openRound === s.round) resumeScreen();
+      else location.replace('/class/?room=' + code + (role === 'projector' ? '&display' : '') + '&held=' + s.round);
+      return;
+    }
     const notes = location.pathname === '/notes/';
     const warmup =
       role === 'student' && mode.mode === 'lobby' && mode.warmup && notes && params.has('warmup');
@@ -956,9 +988,8 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       return;
     }
     if (mode.mode !== 'rhythm' && mode.mode !== 'lobby' && !(role === 'projector' && mode.collective && mode.mode === 'challenge')) {
-      const target = new URL(classActivities[mode.mode].path, location.origin);
-      target.searchParams.set('launch', s.round);
-      if (location.pathname !== target.pathname || location.search !== target.search) {
+      const target = launchUrl(mode.mode, s.round, liveUrl);
+      if (!isHere(target)) {
         location.replace(target.href);
         return;
       }
@@ -969,27 +1000,33 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       location.replace('/class/?room=' + code + (role === 'projector' ? '&display' : ''));
       return;
     }
-    if (paused) {
-      overlay?.close();
-      paused = false;
-      window.dispatchEvent(new Event('class-resume'));
-    }
+    resumeScreen();
     if (!waiting) {
       panel?.remove();
       if (role === 'student' && !studentBar) {
         studentBar = studentHeader(mode.mode === 'lobby' ? brandNames.tunotes : classActivities[mode.mode].name, s.name!);
         document.body.prepend(studentBar);
       }
+      if (heldUrl && heldKey !== s.round) {
+        heldKey = s.round;
+        const { message, join } = heldInvitation(code, s, heldUrl);
+        heldBar.replaceChildren(message, join);
+        studentBar?.after(heldBar);
+        updateInstalledCopy(heldUrl);
+      }
+      if (!heldUrl) openRound = s.round;
       mountOnce();
       return;
     }
     lobbyConnection.textContent = 'Connected to room ' + code;
-    const key = [mode.mode, mode.warmup, s.name].join('/');
+    const key = [mode.mode, mode.warmup, s.name, heldUrl?.href].join('/');
     if (panelKey === key) return;
     panelKey = key;
     panel?.remove();
     panel = el('section', 'class-lobby');
     const root = document.querySelector('#app, main')!;
+    const held = heldUrl && heldInvitation(code, s, heldUrl);
+    if (heldUrl) updateInstalledCopy(heldUrl);
     if (role === 'projector') {
       if (mode.mode === 'challenge') panel.append(el('h2', '', `${brandNames.tunotes} Challenge`), el('p', '', describeRules(mode.notes!.rules)));
       else {
@@ -1002,7 +1039,9 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
           link(location.host + '/join', join),
           qr(join, 1024),
         );
-        panel.append(heading, board, lobbyCount, createThemeControl());
+        const note = el('div', 'class-held');
+        if (held) note.append(held.message, held.join);
+        panel.append(heading, board, held ? note : lobbyCount, createThemeControl());
         root.replaceChildren(panel);
         mountLandscape(heading);
         return;
@@ -1011,9 +1050,10 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       initTheme();
       panel.classList.add('student-lobby');
       const welcome = el('header');
-      welcome.append(el('h1', '', 'You’re ' + s.name + '!'), el('p', '', 'Your teacher’s activity will open here automatically.'));
+      welcome.append(el('h1', '', 'You’re ' + s.name + '!'), held?.message ?? el('p', '', 'Your teacher’s activity will open here automatically.'));
       panel.append(welcome);
-      if (mode.warmup) panel.append(lobbyPractice(notesArt));
+      if (held) panel.append(held.join);
+      if (mode.warmup) panel.append(lobbyPractice(notesArt, held && '&held=' + s.round));
       panel.append(createThemeControl());
       const identity = el('footer');
       identity.append(lobbyConnection);
