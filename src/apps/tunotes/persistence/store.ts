@@ -4,6 +4,8 @@ import type { Letter } from '../domain/notation.ts';
 import { validateAuto, type AutoSettings } from '../engine/auto-every.ts';
 import { applyObservation, changes } from './operations.ts';
 import type { Mutation, Operation, Repository, SavedState } from './operations.ts';
+import { UnknownFormat, sift, stored, unreadPreset } from './unread.ts';
+import type { Unread } from './unread.ts';
 import { migrateLegacyFingering } from './legacy-fingering.ts';
 import { canonicalFingering } from '../../../shared/input/fingering-code.ts';
 import { acceptsFingering, acceptsKeyboard, fingeringFor, validFingering } from '../domain/fingering.ts';
@@ -19,14 +21,14 @@ export const STORAGE_KEY = 'tunotes:data:v1';
 export const MAX_BYTES = 5 * 1024 * 1024;
 export interface Result { version: 1; context: string; attempts: number; correct: number; first20: number; interrupted: boolean; at: number; activeMs: number; challenge?: { rules: ChallengeRules; end: ChallengeEnd; bestStreak: number }; preview?: { shown: boolean; skipped: boolean; completed: boolean } }
 export interface Context { fingerprint: string; version: 1; updated: number; notes: Record<string, Observation[]>; learning?: Learning }
-export interface Profile { id: string; name: string; results: Result[]; contexts: Context[]; adaptive?: boolean; preview?: boolean; defaultPresetId: string }
-export interface Snapshot { appId: 'tunotes'; schemaVersion: 7; profiles: Profile[]; customPresets: PresetSource[]; configuration: { remember: boolean; profileId: string | null; presetId: string; selfPaced: boolean; auto?: AutoSettings; continueAfter?: ContinueAfter; showKeySignature?: boolean } }
+export interface Profile { id: string; name: string; results: Result[]; contexts: Context[]; adaptive?: boolean; preview?: boolean; defaultPresetId: string; unread?: { results: Unread[]; contexts: Unread[] } }
+export interface Snapshot { appId: 'tunotes'; schemaVersion: 7; profiles: Profile[]; customPresets: PresetSource[]; configuration: { remember: boolean; profileId: string | null; presetId: string; selfPaced: boolean; auto?: AutoSettings; continueAfter?: ContinueAfter; showKeySignature?: boolean }; unread?: Unread[] }
 export const emptySnapshot = (): Snapshot => ({ appId: 'tunotes', schemaVersion: 7, profiles: [], customPresets: [], configuration: { remember: false, profileId: null, presetId: 'treble-lines-and-spaces', selfPaced: false } });
 function fail(message: string): never { throw new Error(message); }
 function object(v: unknown, keys: string[]): Record<string, unknown> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) fail('Expected an object.');
   const o = v as Record<string, unknown>;
-  if (Object.keys(o).some(k => !keys.includes(k))) fail('Backup contains unsupported fields.');
+  if (Object.keys(o).some(k => !keys.includes(k))) throw new UnknownFormat('Backup contains unsupported fields.');
   return o;
 }
 function string(v: unknown, max = 200): string { if (typeof v !== 'string' || !v.length || v.length > max) fail('Invalid or oversized text.'); return v; }
@@ -46,7 +48,7 @@ function source(v: unknown): PresetSource {
   if (o.keyless !== undefined) Object.assign(result,{keyless:boolean(o.keyless)});
   if (o.exactRange !== undefined) Object.assign(result,{exactRange:boolean(o.exactRange)});
   if (o.editorVersion !== undefined) {
-    if (o.editorVersion !== 2) fail('Unsupported custom editor version.');
+    if (o.editorVersion !== 2) throw new UnknownFormat('Unsupported custom editor version.');
     Object.assign(result, { editorVersion: 2, modifiers: array(o.modifiers,4).map(v => string(v)), availableClefs: array(o.availableClefs,4).map(v => string(v)), endpointClefs: array(o.endpointClefs,2).map(v => string(v)) });
   } else if (o.modifiers !== undefined || o.availableClefs !== undefined || o.endpointClefs !== undefined) fail('Missing custom editor version.');
   // Keep earlier saved configurations/history importable even if their spelling pool is no longer playable.
@@ -99,76 +101,98 @@ function exposure(value: unknown) {
   if (!result.shown && (result.skipped || result.completed)) fail('Invalid preview exposure.');
   return result;
 }
-/** Version 0 is the supported early backup shape: identical records, without configuration. */
-export function validateSnapshot(input: unknown): Snapshot {
-  const o = object(input,['appId','schemaVersion','profiles','customPresets','configuration']);
+const RESULTS = 100, CONTEXTS = 128;
+function result(value: unknown, validPresets: Set<string>): Result {
+  const r = object(value,['version','context','attempts','correct','first20','interrupted','at','activeMs','preview','challenge']);
+  if (r.version !== 1) fail('Unsupported result version.');
+  const attempts = integer(r.attempts), correct = integer(r.correct,0,attempts);
+  let challenge: Result['challenge'];
+  if (r.challenge !== undefined) {
+    const c = object(r.challenge,['rules','end','bestStreak']);
+    const rules = validateRules(c.rules);
+    if (!['completed','timeout','partial'].includes(String(c.end))) fail('Invalid Challenge outcome.');
+    const end = c.end as ChallengeEnd, activeMs = integer(r.activeMs);
+    const limit = (rules.goal === 'timed' ? rules.seconds : rules.timeout) * 1000;
+    if (activeMs > limit || end === 'timeout' && (rules.goal !== 'target' || activeMs !== limit) || end === 'completed' && (rules.goal === 'timed' ? activeMs !== limit : correct !== rules.target || activeMs >= limit) || rules.goal === 'target' && (correct > rules.target || end !== 'completed' && correct >= rules.target)) fail('Inconsistent Challenge outcome.');
+    challenge = { rules, end, bestStreak: integer(c.bestStreak,0,correct) };
+  }
+  const context = validateContext(string(r.context,10000),validPresets);
+  if ((JSON.parse(context)[6] === 'challenge') !== Boolean(challenge)) fail('Challenge result needs rules and outcome.');
+  return { ...(challenge ? { challenge } : {}), version: 1 as const, context, attempts, correct, first20: integer(r.first20,Math.max(0,correct-Math.max(0,attempts-20)),Math.min(20,correct)), interrupted: boolean(r.interrupted), at: integer(r.at), activeMs: number(r.activeMs), ...(r.preview === undefined ? {} : { preview: exposure(r.preview) }) };
+}
+function history(value: unknown, validPresets: Set<string>, version: number): Context {
+  const c = object(value,['fingerprint','version','updated','notes','learning']);
+  if (c.version !== 1) fail('Unsupported observation version.');
+  const fp = validateContext(string(c.fingerprint,10000),validPresets);
+  if (!c.notes || typeof c.notes !== 'object' || Array.isArray(c.notes)) fail('Invalid note history.');
+  const parts = JSON.parse(fp);
+  const builtin = presets.find(preset => fingerprint(preset,true,parts[6]) === fp);
+  let learning: Learning | undefined;
+  if (c.learning !== undefined) {
+    const state = object(c.learning,['algorithmVersion','expansionCount']);
+    learning = { algorithmVersion: integer(state.algorithmVersion,1), expansionCount: integer(state.expansionCount,0,189) };
+    if (parts[7] !== true) fail('Learning state requires adaptation.');
+    if (learning.algorithmVersion === ALGORITHM_VERSION && learning.expansionCount > (builtin ? expansionPlan(builtin).length : 0)) fail('Expansion exceeds approved bounds.');
+  }
+  const allowed: string[] = builtin ? activePool(builtin,learning && learning.algorithmVersion !== ALGORITHM_VERSION ? { algorithmVersion: ALGORITHM_VERSION, expansionCount: expansionPlan(builtin).length } : learning).map(pitchLabel) : parts[5];
+  const entries = Object.entries(c.notes); if (entries.length > 189) fail('Too many tracked pitches.');
+  const notes: Record<string,Observation[]> = {};
+  for (const [label, records] of entries) {
+    const values = array(records,10).map(value => observation(value, version));
+    if (!allowed.includes(label) || !values.length || values.some(r => pitchLabel(r.pitch) !== label || r.preset !== parts[0] || r.activity !== parts[6])) fail('Note history references the wrong pitch or preset.');
+    notes[label] = values;
+  }
+  return { fingerprint: fp, version: 1 as const, updated: integer(c.updated), notes, ...(learning ? { learning } : {}) };
+}
+/** Where the data came from. `own` is this app's memory: strict, and the only source that may carry `unread`.
+ * `saved` sets rows aside that this version cannot read. `older` files are strict, because they are rewritten
+ * in the current format, so a row that fails there has no safe way back. */
+type Origin = 'own' | 'saved' | 'older';
+function profile(value: unknown, validPresets: Set<string>, version: number, origin: Origin) {
+  const lenient = origin === 'saved';
+  const p = object(value,['id','name','results','contexts','adaptive','preview','defaultPresetId',...(origin === 'own' ? ['unread'] : [])]);
+  // A stored list can hold a full set of readable rows and a full set of unread ones.
+  const spare = lenient ? 2 : 1;
+  const results = sift(array(p.results,RESULTS*spare),lenient,raw => result(raw,validPresets));
+  const contexts = sift(array(p.contexts,CONTEXTS*spare),lenient,raw => history(raw,validPresets,version),row => row.fingerprint);
+  const name = string(p.name,40); if (name !== name.trim()) fail('Names must be trimmed.');
+  let defaultPresetId = id(p.defaultPresetId);
+  if (!validPresets.has(defaultPresetId)) { if (!lenient) fail('Profile default preset does not exist.'); defaultPresetId = emptySnapshot().configuration.presetId; }
+  const unread = lenient ? results.unread.length || contexts.unread.length ? { results: results.unread, contexts: contexts.unread } : undefined : p.unread as Profile['unread'];
+  const read: Profile = { id: id(p.id), name, results: results.rows.slice(-RESULTS), contexts: contexts.rows.slice(-CONTEXTS), defaultPresetId, ...(p.adaptive === undefined ? {} : { adaptive: boolean(p.adaptive) }), ...(p.preview === undefined ? {} : { preview: boolean(p.preview) }), ...(unread ? { unread } : {}) };
+  return { read, resultsFrom: results.from.slice(-RESULTS) };
+}
+function snapshot(input: unknown, origin: Origin): Snapshot {
+  const o = object(input,['appId','schemaVersion','profiles','customPresets','configuration',...(origin === 'own' ? ['unread'] : [])]);
   if (o.appId !== 'tunotes') fail(`This is not a ${brandNames.tunotes} backup.`);
   const version = integer(o.schemaVersion);
   if (version > 7) fail(`This backup needs a newer version of ${brandNames.tunotes}.`);
   if (version === 0) {
     if (o.configuration !== undefined) fail('Version 0 backups cannot contain configuration.');
-    return validateSnapshot({ ...o, schemaVersion: 5, configuration: emptySnapshot().configuration });
+    return snapshot({ ...o, schemaVersion: 5, configuration: emptySnapshot().configuration },origin);
   }
-  const customPresets = array(o.customPresets,100).map(source);
-  unique([...presets.map(p => p.id), ...customPresets.map(p => p.id)]);
-  const validPresets = new Set([...presets.map(p => p.id), ...customPresets.map(p => p.id)]);
-  const profiles = array(o.profiles,32).map(value => {
-    const p = object(value,['id','name','results','contexts','adaptive','preview','defaultPresetId']);
-    const results = array(p.results,100).map(value => {
-      const r = object(value,['version','context','attempts','correct','first20','interrupted','at','activeMs','preview','challenge']);
-      if (r.version !== 1) fail('Unsupported result version.');
-      const attempts = integer(r.attempts), correct = integer(r.correct,0,attempts);
-      let challenge: Result['challenge'];
-      if (r.challenge !== undefined) {
-        const c = object(r.challenge,['rules','end','bestStreak']);
-        const rules = validateRules(c.rules);
-        if (!['completed','timeout','partial'].includes(String(c.end))) fail('Invalid Challenge outcome.');
-        const end = c.end as ChallengeEnd, activeMs = integer(r.activeMs);
-        const limit = (rules.goal === 'timed' ? rules.seconds : rules.timeout) * 1000;
-        if (activeMs > limit || end === 'timeout' && (rules.goal !== 'target' || activeMs !== limit) || end === 'completed' && (rules.goal === 'timed' ? activeMs !== limit : correct !== rules.target || activeMs >= limit) || rules.goal === 'target' && (correct > rules.target || end !== 'completed' && correct >= rules.target)) fail('Inconsistent Challenge outcome.');
-        challenge = { rules, end, bestStreak: integer(c.bestStreak,0,correct) };
-      }
-      const context = validateContext(string(r.context,10000),validPresets);
-      if ((JSON.parse(context)[6] === 'challenge') !== Boolean(challenge)) fail('Challenge result needs rules and outcome.');
-      return { ...(challenge ? { challenge } : {}), version: 1 as const, context, attempts, correct, first20: integer(r.first20,Math.max(0,correct-Math.max(0,attempts-20)),Math.min(20,correct)), interrupted: boolean(r.interrupted), at: integer(r.at), activeMs: number(r.activeMs), ...(r.preview === undefined ? {} : { preview: exposure(r.preview) }) };
-    });
-    const contexts = array(p.contexts,128).map(value => {
-      const c = object(value,['fingerprint','version','updated','notes','learning']);
-      if (c.version !== 1) fail('Unsupported observation version.');
-      const fp = validateContext(string(c.fingerprint,10000),validPresets);
-      if (!c.notes || typeof c.notes !== 'object' || Array.isArray(c.notes)) fail('Invalid note history.');
-      const parts = JSON.parse(fp);
-      const builtin = presets.find(preset => fingerprint(preset,true,parts[6]) === fp);
-      let learning: Learning | undefined;
-      if (c.learning !== undefined) {
-        const state = object(c.learning,['algorithmVersion','expansionCount']);
-        learning = { algorithmVersion: integer(state.algorithmVersion,1), expansionCount: integer(state.expansionCount,0,189) };
-        if (parts[7] !== true) fail('Learning state requires adaptation.');
-        if (learning.algorithmVersion === ALGORITHM_VERSION && learning.expansionCount > (builtin ? expansionPlan(builtin).length : 0)) fail('Expansion exceeds approved bounds.');
-      }
-      const allowed: string[] = builtin ? activePool(builtin,learning && learning.algorithmVersion !== ALGORITHM_VERSION ? { algorithmVersion: ALGORITHM_VERSION, expansionCount: expansionPlan(builtin).length } : learning).map(pitchLabel) : parts[5];
-      const entries = Object.entries(c.notes); if (entries.length > 189) fail('Too many tracked pitches.');
-      const notes: Record<string,Observation[]> = {};
-      for (const [label, records] of entries) {
-        const values = array(records,10).map(value => observation(value, version));
-        if (!allowed.includes(label) || !values.length || values.some(r => pitchLabel(r.pitch) !== label || r.preset !== parts[0] || r.activity !== parts[6])) fail('Note history references the wrong pitch or preset.');
-        notes[label] = values;
-      }
-      return { fingerprint: fp, version: 1 as const, updated: integer(c.updated), notes, ...(learning ? { learning } : {}) };
-    });
-    unique(contexts.map(c => c.fingerprint));
-    const name = string(p.name,40); if (name !== name.trim()) fail('Names must be trimmed.');
-    const defaultPresetId = id(p.defaultPresetId);
-    if (!validPresets.has(defaultPresetId)) fail('Profile default preset does not exist.');
-    return { id: id(p.id), name, results, contexts, defaultPresetId, ...(p.adaptive === undefined ? {} : { adaptive: boolean(p.adaptive) }), ...(p.preview === undefined ? {} : { preview: boolean(p.preview) }) };
-  });
+  if (version < 7 && origin === 'saved') origin = 'older';
+  const lenient = origin === 'saved';
+  const ranges = sift(array(o.customPresets,100),lenient,source,row => row.id,presets.map(p => p.id));
+  const customPresets = ranges.rows, unread = lenient ? ranges.unread : o.unread as Unread[] | undefined;
+  if (customPresets.length + (unread?.length ?? 0) > 100) fail('Invalid or oversized collection.');
+  const validPresets = new Set([...presets.map(p => p.id), ...customPresets.map(p => p.id), ...unread?.flatMap(entry => entry.id ?? []) ?? []]);
+  const profiles = array(o.profiles,32).map(value => profile(value,validPresets,version,origin).read);
   unique(profiles.map(p => p.id));
   const c = object(o.configuration,['remember','profileId','presetId','selfPaced','continueAfter','showKeySignature','auto']);
   if (c.continueAfter !== undefined && (typeof c.continueAfter !== 'string' || !['instant','delay','click','correct','auto'].includes(c.continueAfter))) fail('Invalid feedback pacing.');
   const profileId = c.profileId === null ? null : id(c.profileId);
   if (profileId !== null && !profiles.some(p => p.id === profileId)) fail('Selected profile does not exist.');
-  const presetId = id(c.presetId); if (!validPresets.has(presetId)) fail('Selected preset does not exist.');
-  return { appId: 'tunotes', schemaVersion: 7, profiles, customPresets, configuration: { ...(c.auto === undefined ? {} : {auto:validateAuto(c.auto)}), remember: boolean(c.remember), profileId, presetId, selfPaced: boolean(c.selfPaced), ...(c.showKeySignature === undefined ? {} : { showKeySignature: boolean(c.showKeySignature) }), ...(c.continueAfter === undefined ? {} : { continueAfter: c.continueAfter as ContinueAfter }) } };
+  let presetId = id(c.presetId); if (!validPresets.has(presetId)) { if (!lenient) fail('Selected preset does not exist.'); presetId = emptySnapshot().configuration.presetId; }
+  return { appId: 'tunotes', schemaVersion: 7, profiles, customPresets, configuration: { ...(c.auto === undefined ? {} : {auto:validateAuto(c.auto)}), remember: boolean(c.remember), profileId, presetId, selfPaced: boolean(c.selfPaced), ...(c.showKeySignature === undefined ? {} : { showKeySignature: boolean(c.showKeySignature) }), ...(c.continueAfter === undefined ? {} : { continueAfter: c.continueAfter as ContinueAfter }) }, ...(unread?.length ? { unread } : {}) };
+}
+/** Checks this app's own data. Version 0 is the supported early backup shape: identical records, without configuration. */
+export function validateSnapshot(input: unknown): Snapshot { return snapshot(input,'own'); }
+/** Reads saved data. One unreadable range, result or history entry never hides the rest. */
+export function readSnapshot(input: unknown): Snapshot { return snapshot(input,'saved'); }
+/** Reads one saved profile. `resultsFrom` gives the stored place of each readable result. */
+export function readProfile(input: unknown, base: Snapshot) {
+  return profile(input,new Set([...presets, ...base.customPresets].map(p => p.id).concat(base.unread?.flatMap(entry => entry.id ?? []) ?? [])),7,'saved');
 }
 function validateContext(value: string, validPresets: Set<string>) {
   const parts: unknown = JSON.parse(value);
@@ -189,7 +213,9 @@ function validateContext(value: string, validPresets: Set<string>) {
   pitches.forEach(v => { const p = parsePitch(v.replace('♯','#').replace('♭','b')); if (pitchLabel(p) !== v) fail('Invalid pitch label.'); });
   return value;
 }
-export function parseBackup(text: string) { if (new TextEncoder().encode(text).length > MAX_BYTES) fail('Backup exceeds 5 MiB.'); return validateSnapshot(JSON.parse(text)); }
+export function parseBackup(text: string) { if (new TextEncoder().encode(text).length > MAX_BYTES) fail('Backup exceeds 5 MiB.'); return readSnapshot(JSON.parse(text)); }
+/** The saved form of a snapshot, with unread rows back in place. */
+export const serialize = (data: Snapshot) => JSON.stringify(stored(data));
 export interface StorageAdapter { getItem(key: string): string | null; setItem(key: string,value: string): void; removeItem(key: string): void }
 export class NotesStore {
   data = emptySnapshot(); message = ''; durable = true;
@@ -230,7 +256,7 @@ export class NotesStore {
       profile.results = profile.results.filter(r => !transient(r.context));
     }
     if (!data.profiles.some(p => p.id === data.configuration.profileId)) { data.configuration.profileId = null; data.configuration.remember = false; }
-    if (!presets.some(p => p.id === data.configuration.presetId) && !data.customPresets.some(p => p.id === data.configuration.presetId)) data.configuration.presetId = emptySnapshot().configuration.presetId;
+    if (!presets.some(p => p.id === data.configuration.presetId) && !data.customPresets.some(p => p.id === data.configuration.presetId) && !unreadPreset(data,data.configuration.presetId)) data.configuration.presetId = emptySnapshot().configuration.presetId;
     return data;
   }
   private repository: Repository | undefined;
@@ -279,7 +305,7 @@ export class NotesStore {
       this.data.configuration = configuration;
       if (!this.data.profiles.some(p => p.id === configuration.profileId)) configuration.profileId = null;
       for (const p of transient) if (!this.data.customPresets.some(v => v.id === p.id)) this.data.customPresets.push(p);
-      if (!presets.some(p => p.id === configuration.presetId) && !this.data.customPresets.some(p => p.id === configuration.presetId)) configuration.presetId = emptySnapshot().configuration.presetId;
+      if (!presets.some(p => p.id === configuration.presetId) && !this.data.customPresets.some(p => p.id === configuration.presetId) && !unreadPreset(this.data,configuration.presetId)) configuration.presetId = emptySnapshot().configuration.presetId;
     } catch { this.saveFailed(); }
   }
   async close() { await this.flush(); this.activeRounds.clear(); this.repository?.close(); }
@@ -287,7 +313,7 @@ export class NotesStore {
   /** The browser attaches a transactional repository via connectNotesStore; the adapter supports legacy migration/tests. */
   constructor(storage?: StorageAdapter) {
     this.storage = storage;
-    try { if (!storage) throw new Error(); this.saved = storage.getItem(STORAGE_KEY); if (this.saved !== null) { this.data = parseBackup(this.saved); this.dirty = JSON.stringify(this.data) !== this.saved; } }
+    try { if (!storage) throw new Error(); this.saved = storage.getItem(STORAGE_KEY); if (this.saved !== null) { this.data = parseBackup(this.saved); this.dirty = serialize(this.data) !== this.saved; } }
     catch { this.durable = false; this.message = 'Saved data could not be read. Using memory only; you can export a backup. Existing saved data has been preserved.'; }
   }
   onStatusChange(listener: () => void) { this.statusListeners.add(listener); listener(); return () => { this.statusListeners.delete(listener); }; }
@@ -323,7 +349,7 @@ export class NotesStore {
       const replacement = index < 0 ? undefined : this.data.profiles.find(p => p.id === profileId)?.results[index];
       if (replacement) this.roundResults.set(round, replacement);
     }
-    while (new TextEncoder().encode(JSON.stringify(this.data)).length > MAX_BYTES) {
+    while (new TextEncoder().encode(serialize(this.data)).length > MAX_BYTES) {
       const oldest = this.data.profiles.filter(p => p.contexts.length).sort((a,b) => a.contexts[0]!.updated - b.contexts[0]!.updated)[0];
       if (oldest) oldest.contexts.shift();
       else {
@@ -365,7 +391,7 @@ export class NotesStore {
       return this.saving;
     }
     if (!this.dirty) return this.saving;
-    try { this.write(JSON.stringify(validateSnapshot(this.durableData()))); this.dirty = false; }
+    try { this.write(serialize(validateSnapshot(this.durableData()))); this.dirty = false; }
     catch { if (this.writeAllowed) { this.durable = false; this.message = 'Storage is unavailable or full. Progress is kept in memory; export a backup before closing.'; this.statusChanged(); } }
   }
   replace(candidate: Snapshot): void | Promise<void> {
@@ -374,7 +400,7 @@ export class NotesStore {
 
     // Keep both the previous memory snapshot and the durable snapshot on a failed import.
     if (this.durable) {
-      try { this.write(JSON.stringify(next)); }
+      try { this.write(serialize(next)); }
       catch { throw new Error('Import was not committed: saved data changed or storage write failed. Existing data is unchanged.'); }
     }
     if (this.pending) clearTimeout(this.pending); this.pending = undefined; this.data = next;
@@ -405,7 +431,7 @@ export class NotesStore {
   }
   export() {
     const data = validateSnapshot(this.data);
-    let raw = JSON.stringify(data);
+    let raw = serialize(data);
     while (new TextEncoder().encode(raw).length > MAX_BYTES) {
       const oldest = data.profiles.filter(p => p.contexts.length).sort((a,b) => a.contexts[0]!.updated - b.contexts[0]!.updated)[0];
       if (oldest) oldest.contexts.shift();
@@ -414,7 +440,7 @@ export class NotesStore {
         if (!history) throw new Error('Data exceeds the backup size limit.');
         history.results.shift();
       }
-      raw = JSON.stringify(data);
+      raw = serialize(data);
     }
     return raw;
   }

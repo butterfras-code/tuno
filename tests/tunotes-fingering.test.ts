@@ -176,7 +176,8 @@ test('musical keyboard defaults to pitch class with optional octave matching, en
   assert.equal(historical.correct,false);
   assert.deepEqual(historical.answer,{kind:'keyboard',note:chromatic(stored.pitch)-12,matchOctave:true});
   record[0]!.answer.matchOctave=false; // The same grading result would be inconsistent under the new rule.
-  assert.throws(()=>parseBackup(JSON.stringify(legacy)),/Invalid keyboard observation/);
+  const aside=parseBackup(JSON.stringify(legacy)).profiles[0]!;
+  assert.deepEqual(aside.contexts,[]); assert.deepEqual(aside.unread!.contexts.map(entry=>entry.raw),legacy.profiles[0].contexts);
   store.flush();
 });
 
@@ -234,7 +235,8 @@ test('selected input instrument overrides the preset chart and survives backup e
   store.observe('instrument',preset,session.last!);
   assert.deepEqual(parseBackup(store.export()).profiles[0]!.contexts,store.data.profiles[0]!.contexts);
   const invalid = store.export().replaceAll('horn-f','not-an-instrument');
-  assert.throws(()=>parseBackup(invalid),/Invalid fingering observation/);
+  const aside=parseBackup(invalid).profiles[0]!;
+  assert.deepEqual(aside.contexts,[]); assert.deepEqual(aside.unread!.contexts.map(entry=>entry.raw),JSON.parse(invalid).profiles[0].contexts);
   store.flush();
 });
 
