@@ -890,15 +890,15 @@ async function checkShared() {
   }
   // The shared piano submits once per physical press, including a repeated target.
   await start('C4'); await chooseMethod(page,'keyboard');
-  const c4=page.getByRole('button',{name:'Answer C4',exact:true});
+  const c4=page.getByRole('button',{name:'Answer C 4',exact:true});
   await c4.click(); assert.equal(await correct(),1); assert.equal(await attempts(),1);
   await c4.focus(); await page.keyboard.down('Enter'); assert.equal(await correct(),2);
   await page.keyboard.down('Enter'); await settle(); assert.equal(await attempts(),2);
   await page.keyboard.up('Enter');
   await page.keyboard.press('Space'); assert.equal(await correct(),3);
-  await page.getByRole('button',{name:'Answer C5',exact:true}).click();
+  await page.getByRole('button',{name:'Answer C 5',exact:true}).click();
   assert.equal(await attempts(),4); assert.equal(await correct(),4);
-  assert.ok(await page.getByRole('button',{name:'Answer D4',exact:true}).isDisabled());
+  assert.ok(await page.getByRole('button',{name:'Answer D 4',exact:true}).isDisabled());
   assert.equal(await attempts(),4);
   assert.equal(await correct(),4);
   assert.equal(await page.getByRole('checkbox',{name:'Match octave',exact:true}).count(),0);

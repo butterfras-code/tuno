@@ -22,7 +22,7 @@ export function keyboardAnswers(accept: (answer: KeyboardAnswer, token: PromptTo
     const names = new Set(exercise?.pool.filter(pitch => chromatic(pitch) % 12 === note % 12).map(spokenSpelling));
     if (names.size > 1) return [...names].join(' or ');
     const named = nameSound(note, exercise);
-    return named ? spokenPitch(named) : noteName(note).replace('♯', ' sharp ').replace('♭', ' flat ');
+    return named ? spokenPitch(named) : noteName(note).replace('♯', ' sharp').replace('♭', ' flat').replace(/\d+$/, ' $&');
   }
   function render() {
     piano.keys.forEach((key,i)=>{

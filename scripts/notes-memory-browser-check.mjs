@@ -193,8 +193,8 @@ try {
   await page.getByRole('button', {name:/Start game/}).click();
   await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
   await page.clock.runFor(1600);
-  const pianoE = page.getByRole('button', {name:'Answer E4', exact:true});
-  assert.ok(await page.getByRole('button', { name:'Answer F4', exact:true }).isDisabled());
+  const pianoE = page.getByRole('button', {name:'Answer E 4', exact:true});
+  assert.ok(await page.getByRole('button', { name:'Answer F 4', exact:true }).isDisabled());
   await pianoE.click();
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'complete');
   await page.clock.runFor(2850);
