@@ -27,6 +27,8 @@ import {
 } from '../src/apps/tunotes/domain/tug-range.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { expansionPlan } from '../src/apps/tunotes/engine/adaptive.ts';
+import { ShuffledBag } from '../src/apps/tunotes/engine/practice.ts';
+import { blank, toggleModifier, toggleSpelling } from '../src/apps/tunotes/domain/collection.ts';
 
 test('custom practice retains a real voice or instrument in backups and existing portable ranges', () => {
   for (const instrument of ['vocal-soprano', 'trumpet-bb']) {
@@ -178,5 +180,61 @@ test('Practice and Challenge links keep octave-wide edits and reject altered poo
     const url = await activityUrl('https://tuno.cc/notes/', notesAdapter, value);
     assert.deepEqual(await readActivityLink(url, notesAdapter), { kind: 'loaded', value });
     assert.throws(() => notesAdapter.validate({ ...value, ranges: [{ ...range, pool: range.pool.slice(1) }] }));
+  }
+});
+
+test('practice names, portable bounds and questions follow edits without moving the eight-position span', () => {
+  const rule = toggleSpelling(initial.rule, parsePitch('F#4'), false);
+  const p = resolve({ ...initial, size: 8, rule });
+  const expected = ['F4', 'F♯4', 'G4', 'A4', 'B♭4', 'C5', 'D5', 'E5', 'F5', 'F♯5'];
+  assert.equal(p.name, 'F4–F♯5 · F major');
+  const saved = captureRange(p, false, true);
+  assert.deepEqual(saved.pool, expected);
+  assert.deepEqual(saved.source.range, ['F4', 'F5']);
+  // Older previews saved the configured endpoints in the generated title.
+  const prior = { ...saved, source: { ...saved.source, name: 'F4–F5 Both in F major' } };
+  const restored = normalizePreset(validateRange(prior).source);
+  assert.equal(restored.name, p.name);
+  assert.equal(bounds(restored).size, 8);
+  const bag = new ShuffledBag(playablePreset(restored, 'names')!.pool, () => 0.3);
+  assert.deepEqual(new Set(expected.map(() => pitchLabel(bag.next()))), new Set(expected));
+  const removed = resolve({ ...bounds(restored), rule: { ...blank(), exclude: ['F'] } });
+  assert.equal(removed.name, 'G4–E5 · F major');
+  assert.equal(bounds(removed).size, 8);
+  assert.deepEqual(removed.range, p.range);
+});
+
+test('bulk choices layer over key, additions and exclusions through edits and restores', () => {
+  for (const [key, accidental] of [['F', -1], ['G', 1], ['F', 0]] as const) {
+    const span = changeKey(initial, keySignature(key));
+    const original = resolve(span);
+    let rule = span.rule;
+    for (let i = 0; i < 3; i++) {
+      rule = toggleModifier(rule, accidental);
+      const expanded = resolve({ ...span, rule });
+      assert.ok(expanded.pool.length > original.pool.length);
+      if (accidental === -1) assert.equal(expanded.pool.length, 9);
+      rule = toggleModifier(rule, accidental);
+      assert.deepEqual(resolve({ ...span, rule }).pool, original.pool);
+      assert.deepEqual(rule, blank());
+    }
+  }
+  const manual = toggleSpelling(toggleSpelling(blank(), parsePitch('F#4'), false), parsePitch('Bb4'), true);
+  const both = toggleModifier(toggleModifier(manual, 1), -1);
+  const edited = toggleSpelling(both, parsePitch('G#4'), false);
+  const p = resolve({ ...initial, rule: edited });
+  assert.deepEqual(p.pool.filter(n => ['G♯','B♭'].includes(spelling(n))), []);
+  const backup = parseBackup(JSON.stringify({ ...emptySnapshot(), customPresets: [captureRange(p, false, true).source] }));
+  const restored = bounds(normalizePreset(backup.customPresets[0]!));
+  const flats = toggleModifier(restored.rule, 1);
+  assert.deepEqual(flats.bulk, [-1]);
+  const span = move({ ...restored, rule: flats }, parsePitch('C4'), 12);
+  assert.ok(resolve(span).pool.some(n => spelling(n) === 'D♭'));
+  const off = toggleModifier(flats, -1);
+  assert.deepEqual(resolve({ ...span, rule: off }).pool, resolve({ ...span, rule: manual }).pool);
+  assert.deepEqual(resolve({ ...initial, rule: off }).pool.map(pitchLabel), ['F4','F♯4','G4','A4','C5']);
+  assert.deepEqual(resolve({ ...restored, rule: blank() }).pool, soprano.pool);
+  for (const bulk of [[1,1], [-2], ['1'], null, 1]) {
+    assert.throws(() => normalizePreset({ ...p, collection: { ...manual, bulk } as typeof manual }));
   }
 });

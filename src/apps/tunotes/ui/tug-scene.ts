@@ -7,29 +7,26 @@ export const stops = [5, 8, 12, 15, 22];
 type Point = { x: number; y: number };
 
 // The knotted throat of the loop is 28 units left of the pivot.
-// Only the loop rotates. The range stays upright on the rubber grip.
+// Only the loop rotates. The numeral stays upright inside the braid.
 function ropeGrip(handle: HTMLButtonElement) {
   const grip = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   grip.setAttribute('viewBox', '-40 -38 80 76');
   grip.setAttribute('aria-hidden', 'true');
-  const loop = 'M-28 0 C-16 -8 -11 -28 9 -28 Q21 -28 21 -16 V16 Q21 28 9 28 C-11 28 -16 8 -28 0';
+  const strands = Array.from({ length: 20 }, (_, i) => `
+    <g transform="rotate(${18 * i})">
+      <path d="M-8 -22 Q-8 -34 4 -35 Q11 -35 9 -31 Q-1 -30 1 -22 Q-3 -19 -8 -22Z"
+            fill="${i % 2 ? '#ee943b' : '#ffbf58'}" stroke="#8d481e" stroke-width="1.6"/>
+      <path d="M-5 -27 Q-3 -33 4 -33" stroke="#ffe8ac" stroke-width="2.8"/>
+    </g>`).join('');
   grip.innerHTML = `<g fill="none" stroke-linejoin="round" stroke-linecap="round">
-    <path d="${loop}" stroke="#55301e" stroke-width="15"/>
-    <path d="${loop}" stroke="#bf6329" stroke-width="11"/>
-    <path d="${loop}" stroke="#ffbf5d" stroke-width="8"/>
-    <path d="${loop}" stroke="#8d481e" stroke-width="9" stroke-dasharray="2 6"/>
-    <path d="${loop}" stroke="#ffe2a1" stroke-width="5" stroke-dasharray="3 5" stroke-dashoffset="-2"/>
-    <g stroke="#572f1a" stroke-width="2.5" fill="#df8031">
-      <path d="M-37 -7 Q-34 -14 -24 -10 L-19 6 Q-19 14 -30 11Z"/>
-      <path d="M-30 -9 Q-23 -15 -19 -9 L-15 6 Q-15 13 -23 10Z"/>
-      <path d="M-35 3 Q-38 10 -30 12 L-16 -3 Q-15 -12 -23 -10Z" fill="#ffc35c"/>
-    </g>
-    <path d="M-33 -6 L-31 -2 M-29 6 L-21 -4 M-21 4 L-20 7" stroke="#ffe7a5" stroke-width="3"/>
-    <path d="M-3 -22 Q-5 -30 4 -31 H25 Q34 -31 32 -21 Q29 0 32 21 Q34 31 25 31 H4 Q-5 30 -3 22 Q0 0 -3 -22Z"
-          fill="var(--color-accent)" stroke="#362b21" stroke-width="3"/>
-    <path d="M0 -22 Q0 -28 6 -28 H25 M2 -18 H27 M2 18 H27" stroke="white" stroke-opacity=".4" stroke-width="3"/>
-    <path d="M2 -14 H27 M2 22 H27 M5 27 H23 Q29 27 28 21" stroke="#14140b" stroke-opacity=".32" stroke-width="3"/>
-  </g><text x="14" y="1" text-anchor="middle" dominant-baseline="central" fill="var(--color-on-accent)"></text>`;
+    <circle r="35" fill="#87431c" stroke="#482819" stroke-width="4"/>
+    ${strands}
+    <path d="M-36 -7 Q-29 -12 -22 -9 L-20 8 Q-26 12 -36 8Z" fill="#c46527" stroke="#55301e" stroke-width="3"/>
+    <path d="M-34 -6 L-31 7 M-28 -7 L-25 7" stroke="#ffcf73" stroke-width="4"/>
+    <circle r="20" fill="var(--color-accent)" stroke="#482819" stroke-width="2.5"/>
+    <path d="M-13 -11 A17 17 0 0 1 12 -12" stroke="white" stroke-opacity=".42" stroke-width="2"/>
+    <path d="M-13 11 A17 17 0 0 0 13 11" stroke="black" stroke-opacity=".24" stroke-width="3"/>
+  </g><text text-anchor="middle" dominant-baseline="central" fill="var(--color-on-accent)"></text>`;
   handle.append(grip);
   return { grip, loop: grip.querySelector('g')!, label: grip.querySelector('text')! };
 }
@@ -45,7 +42,9 @@ export function tugScene(resize: (n: number) => void) {
   const body = group('body'),
     head = group('head'),
     rope = group('rope');
-  svg.append(defs, body, rope, head);
+  const ground = document.createElementNS(ns, 'ellipse');
+  ground.setAttribute('class', 'tug-shadow');
+  svg.append(defs, ground, body, rope, head);
   svg.setAttribute('aria-label', tugName + ' pulling the rope');
   svg.setAttribute('role', 'img');
   const backdrop = el('canvas');
@@ -184,7 +183,6 @@ export function tugScene(resize: (n: number) => void) {
     const sag = Math.min((1 - lean) * (23 - energy * 16), Math.max(0, gripX - (w - X) - 28 * gripScale) * 0.22);
     const angle = Math.max(-0.55, Math.min(0.55, Math.atan2(gripY - Y - 2 * sag, gripX - (w - X))));
     loop.setAttribute('transform', `rotate(${(angle * 180) / Math.PI})`);
-    label.setAttribute('transform', `translate(${14 * (Math.cos(angle) - 1)} ${14 * Math.sin(angle)})`);
     const knotX = w - gripX + 28 * gripScale * Math.cos(angle),
       knotY = gripY - 28 * gripScale * Math.sin(angle);
     const path = `M${knotX} ${knotY} Q${(knotX + X) / 2} ${(knotY + Y) / 2 + sag} ${X} ${Y}`;
@@ -242,6 +240,10 @@ export function tugScene(resize: (n: number) => void) {
       z = Math.min((w * 0.32) / 774, (w * 0.38 - 3 - 50 * gripScale) / 772, (h - 42) / 510);
       left = w - z * 772 - 3;
       top = h * 0.94 - z * 290;
+      ground.setAttribute('cx', String(left + 355 * z));
+      ground.setAttribute('cy', String(h * 0.92));
+      ground.setAttribute('rx', String(364 * z));
+      ground.setAttribute('ry', String(34 * z));
       for (const layer of [body, head]) layer.setAttribute('transform', `translate(${left} ${top}) scale(${z})`);
       const landscape = document.querySelector<HTMLCanvasElement>('body>canvas.landscape');
       backdrop.width = w * 2;

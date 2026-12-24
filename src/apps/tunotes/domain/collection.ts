@@ -8,6 +8,7 @@ import {
   type WrittenPitch,
   type KeySignature,
   type AnswerSpelling,
+  type Accidental,
 } from './notation.ts';
 import { supportedAnswer } from './answer-layout.ts';
 import type { PresetSource } from './presets.ts';
@@ -16,6 +17,7 @@ import type { PresetSource } from './presets.ts';
 export interface Collection {
   readonly version: 1;
   readonly linked: boolean;
+  readonly bulk?: readonly Accidental[];
   readonly include: readonly string[];
   readonly exclude: readonly string[];
 }
@@ -30,9 +32,12 @@ export function collectionRule(raw: Collection): Collection {
     !raw ||
     raw.version !== 1 ||
     typeof raw.linked !== 'boolean' ||
-    Object.keys(raw).some((k) => !['version', 'linked', 'include', 'exclude'].includes(k))
+    Object.keys(raw).some((k) => !['version', 'linked', 'bulk', 'include', 'exclude'].includes(k))
   )
     throw Error('Invalid spelling collection.');
+  const bulk = raw.bulk === undefined ? [] : raw.bulk;
+  if (!Array.isArray(bulk) || bulk.length > 3 || new Set(bulk).size !== bulk.length ||
+      !bulk.every((a) => [-1, 0, 1].includes(a))) throw Error('Invalid spelling modifiers.');
   const seen = new Set<string>();
   function check(list: readonly string[]) {
     if (!Array.isArray(list) || list.length > 21) throw Error('Invalid spelling list.');
@@ -43,7 +48,13 @@ export function collectionRule(raw: Collection): Collection {
     }
     return Object.freeze([...list]);
   }
-  return Object.freeze({ version: 1, linked: raw.linked, include: check(raw.include), exclude: check(raw.exclude) });
+  return Object.freeze({
+    version: 1,
+    linked: raw.linked,
+    ...(bulk.length ? { bulk: Object.freeze([...bulk].sort()) } : {}),
+    include: check(raw.include),
+    exclude: check(raw.exclude),
+  });
 }
 export const naturalAt = (i: number): WrittenPitch => ({
   letter: letters[i % 7]!,
@@ -64,7 +75,26 @@ export function scalePitch(first: WrittenPitch, key: KeySignature, linked: boole
 }
 export function included(rule: Collection, note: AnswerSpelling, byDefault: boolean) {
   const id = spelling(note);
-  return rule.include.includes(id) || (!rule.exclude.includes(id) && byDefault);
+  return !rule.exclude.includes(id) && (byDefault || rule.include.includes(id) || !!rule.bulk?.includes(note.accidental));
+}
+export function customized(rule: Collection) {
+  return !!(rule.include.length || rule.exclude.length || rule.bulk?.length);
+}
+export function toggleModifier(rule: Collection, accidental: Accidental): Collection {
+  const bulk = new Set(rule.bulk);
+  if (!bulk.delete(accidental)) bulk.add(accidental);
+  return collectionRule({ ...rule, bulk: [...bulk] });
+}
+export function toggleSpelling(rule: Collection, note: AnswerSpelling, byDefault: boolean): Collection {
+  const id = spelling(note);
+  const include = new Set(rule.include),
+    exclude = new Set(rule.exclude);
+  include.delete(id);
+  exclude.delete(id);
+  if (included(rule, note, byDefault)) {
+    if (byDefault || rule.bulk?.includes(note.accidental)) exclude.add(id);
+  } else if (!byDefault) include.add(id);
+  return { ...rule, include: [...include], exclude: [...exclude] };
 }
 export function collectionPool(source: PresetSource, key: KeySignature, rule: Collection) {
   const first = parsePitch(source.range[0]),
@@ -102,7 +132,12 @@ export function collectionPool(source: PresetSource, key: KeySignature, rule: Co
   const next = scalePitch(first, key, rule.linked, size);
   const position = bySound ? chromatic : diatonic;
   const low = position(first), stop = bySound ? chromatic(next) : diatonic(last) + 1;
-  for (const id of rule.include) {
+  const additions = new Set(rule.include);
+  for (const accidental of rule.bulk ?? []) {
+    for (const letter of letters) additions.add(spelling({ letter, accidental }));
+  }
+  for (const id of additions) {
+    if (rule.exclude.includes(id)) continue;
     const extra = parsePitch(id.replace('♯', '#').replace('♭', 'b') + '0');
     for (let octave = 0; octave <= 8; octave++) {
       const note = { ...extra, octave };

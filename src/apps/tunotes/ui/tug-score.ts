@@ -3,6 +3,7 @@ import {
   chromatic,
   diatonic,
   pitchLabel,
+  parsePitch,
   spelling,
   staffPosition,
   type KeySignature,
@@ -66,7 +67,11 @@ export function tugScore() {
     }
     const needs = (n: WrittenPitch) => explicit.has(n);
     const compact = span > 15 || pool.reduce((sum, n) => sum + (needs(n) ? 47 : 36), 65 + sig * 10) > width;
-    const octave = pool.filter((n) => diatonic(n) <= diatonic(first) + 7);
+    // A densely edited octave can itself overflow a phone. Keep the endpoint
+    // and continuation visible while the accessible name describes every note.
+    const capacity = Math.max(4, Math.floor((width - 74 - sig * 10) / 30));
+    const octave = pool.filter((n) => diatonic(n) <= diatonic(first) + 7).slice(0, capacity - 1);
+    const start = p.collection ? pitchLabel(parsePitch(p.range[0])) : pitchLabel(first);
     const gap = compact && octave.length + 1 < pool.length;
     const shown = gap ? [...octave, high] : pool;
     const entries = shown.map((n) => ({ n, clef: clefForPitch(p, n) }));
@@ -85,7 +90,7 @@ export function tugScore() {
       class: 'staff',
       'data-music': 'staff',
     });
-    s.style.minWidth = w * zoom + 'px';
+    s.style.minWidth = Math.floor(w * zoom) + 'px';
     lines(s, w);
     const clef = entries[0]!.clef;
     s.append(clefGlyph(clef, 'translate(-28 0)'));
@@ -116,8 +121,14 @@ export function tugScore() {
       lastX = x;
       lastY = y;
       const g = svg('g', { class: 'queue-note', 'data-pitch': pitchLabel(n), 'data-midi': chromatic(n) });
-      if (i === 0 || i === shown.length - 1) g.dataset.wheel = i ? 'size' : 'pitch';
-      if (!i) g.append(svg('circle', { cx: x, cy: y, r: 26, fill: 'var(--music-selection)' }));
+      if (i === shown.length - 1 && i) g.dataset.wheel = 'size';
+      if (!i && !shown.some((pitch) => pitchLabel(pitch) === start)) g.dataset.wheel = 'pitch';
+      if (pitchLabel(n) === start) {
+        g.dataset.wheel = 'pitch';
+        g.append(svg('circle', {
+          cx: x, cy: y, r: 25, fill: 'var(--tug-start)', stroke: 'var(--tug-ring)', 'stroke-width': 3,
+        }));
+      }
       if (needs(n)) {
         const mark = accidentalGlyph(n.accidental, x - 31, y, 'note-accidental');
         if (n.accidental === signatureAccidental(n.letter, key)) mark.dataset.symbol = spelling(n);

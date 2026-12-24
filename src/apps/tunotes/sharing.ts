@@ -29,7 +29,7 @@ export function resolveSharedPreset(source: PresetSource, legacySpellings = fals
 export function portableSource(preset: Preset): PresetSource {
   const source = Object.fromEntries(sourceKeys.filter(k => preset[k as keyof Preset] !== undefined).map(k => [k,structuredClone(preset[k as keyof Preset])])) as unknown as PresetSource;
   const builtin = presets.find(p => p.id === preset.id);
-  return builtin ? source : {...source,id:'custom-shared',name:generatedPresetName(source)};
+  return builtin ? source : {...source,id:'custom-shared',name:generatedPresetName(source,preset.pool)};
 }
 type RangePlan = (preset: Preset, adaptive: boolean) => ReturnType<typeof expansionPlan>;
 export function captureRange(preset: Preset, adaptive: boolean, showKeySignature: boolean, legacySpellings = false, plan: RangePlan = expansionPlan): RangeSelection {
@@ -54,6 +54,7 @@ export function validateRange(input: unknown, legacySpellings = false, plan: Ran
   const expansionPools = list(raw.expansionPools,64).map(pool => list(pool,189).map(v => text(v,5)));
   if (JSON.stringify(expansionPools) !== JSON.stringify(plan(preset, adaptive).map(pool => pool.map(pitchLabel)))) throw new Error('This adaptive range is no longer supported with the same expansion.');
   const source = restoreInstrument(structuredClone(raw.source) as PresetSource);
+  if (preset.collection && source.id === 'custom-shared') Object.assign(source, { name: preset.name });
   return {expansionPools,source,pool,adaptive,showKeySignature:bool(raw.showKeySignature)};
 }
 export const notesAdapter: ActivityAdapter<NotesActivity> = {

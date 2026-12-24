@@ -1,4 +1,4 @@
-import {collectionRule,EmptyCollection,collectionPool,inlineSharps,scalePitch,type Collection} from './collection.ts';
+import {collectionRule,EmptyCollection,collectionPool,type Collection} from './collection.ts';
 import { canonical } from '../../../shared/canonical.ts';
 import { supportedAnswer } from './answer-layout.ts';
 import { diatonic, parsePitch, pitchAt, staffPosition, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
@@ -73,7 +73,8 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
     const collection=collectionRule(source.collection);
     const pool=collectionPool(source,key,collection);
     if(!pool.length)throw new EmptyCollection();
-    return Object.freeze({...source,collection,version:1 as const,key,accidentals:policy,range:Object.freeze([source.range[0],source.range[1]] as const),pool:Object.freeze(pool)});
+    const name = ['custom-current','custom-shared'].includes(source.id) ? generatedPresetName(source,pool) : source.name;
+    return Object.freeze({...source,name,collection,version:1 as const,key,accidentals:policy,range:Object.freeze([source.range[0],source.range[1]] as const),pool:Object.freeze(pool)});
   }
   const pool: WrittenPitch[] = [];
   for (let p = staffPosition(low, source.clef); p <= staffPosition(high, source.clef); p++) {
@@ -124,14 +125,17 @@ export function modifiersFor(source: PresetSource): readonly Modifier[] {
   if (source.keyless && !unkeyedStaffIds.has(source.id)) base.push('natural');
   return [...base, ...(!source.keyless && source.accidentals && source.accidentals !== 'key-only' ? ['natural' as const] : []), ...(source.accidentals === 'flats' || source.accidentals === 'both' ? ['flat' as const] : []), ...(source.accidentals === 'sharps' || source.accidentals === 'both' ? ['sharp' as const] : [])];
 }
+/** A resolved collection is ordered by sound, then staff position. Its span may extend beyond the editor endpoints. */
+export function practiceBounds(pool: readonly WrittenPitch[]) {
+  const low = pool[0]!, high = pool.at(-1)!;
+  return { low, high, label: `${pitchLabel(low)}–${pitchLabel(high)}` };
+}
 /** Stable default label; modifier order follows the configurator, not click order. */
-export function generatedPresetName(source: PresetSource): string {
-  if (source.collection?.linked && source.key) {
-    const first = parsePitch(source.range[0]);
-    if (inlineSharps(first,source.key,true)) {
-      const high = scalePitch(first,source.key,true,diatonic(parsePitch(source.range[1]))-diatonic(first));
-      return `${pitchLabel(first)}–${pitchLabel(high)} · ${spelling(first)} major`;
-    }
+export function generatedPresetName(source: PresetSource, pool?: readonly WrittenPitch[]): string {
+  if (source.collection && source.key) {
+    const tonic = source.collection.linked ? parsePitch(source.range[0]) : source.key.tonic;
+    const notes = pool ?? collectionPool(source, source.key, source.collection);
+    if (notes.length) return `${practiceBounds(notes).label} · ${spelling(tonic)} major`;
   }
   const range = source.range.map(p => pitchLabel(parsePitch(p))).join('–');
   const content = source.content === 'lines' ? 'Line' : source.content === 'spaces' ? 'Space' : 'Both';

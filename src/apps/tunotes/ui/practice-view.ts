@@ -18,7 +18,7 @@ import { activePool, expansionPlan, recommendation } from '../engine/adaptive.ts
 import { notePreview } from './note-preview.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
-import { fingerprint } from '../domain/presets.ts';
+import { fingerprint, practiceBounds } from '../domain/presets.ts';
 import type { Context } from '../persistence/store.ts';
 import { actionButton, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
@@ -26,7 +26,6 @@ import { onUnmount } from '../../../shared/ui/unmount.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { soloSetup, localData } from './setup.ts';
 import { clefForPitch } from '../domain/presets.ts';
-import { pitchLabel } from '../domain/notation.ts';
 import type { Letter } from '../domain/notation.ts';
 import { Practice, PressGate } from '../engine/practice.ts';
 import type { ContinueAfter, PromptToken } from '../engine/practice.ts';
@@ -130,7 +129,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   function refreshSettingsSummary() {
     const pacingLabel = { instant: 'Instant', delay: 'Delay', click: 'Click/Tap', correct: 'Until correct', auto: `Every ${quarterBeats(auto.value)} beats at ${auto.bpm} BPM` }[pace];
     const preset = selected();
-    setupUI.summary([...(preset ? [`${pitchLabel(preset.pool[0]!)}–${pitchLabel(preset.pool.at(-1)!)}`] : []), ...(activity === 'challenge' ? [rulesUI.summary()] : [pacingLabel, showIntro ? 'Intro on' : 'Intro off']), ...(useAdaptation ? ['Adaptive'] : [])].join(' · '));
+    setupUI.summary([...(preset ? [practiceBounds(preset.pool).label] : []), ...(activity === 'challenge' ? [rulesUI.summary()] : [pacingLabel, showIntro ? 'Intro on' : 'Intro off']), ...(useAdaptation ? ['Adaptive'] : [])].join(' · '));
   }
   refreshPreferences(); refreshSettingsSummary();
   let shownProfile = store.profile()?.id;

@@ -114,10 +114,10 @@ export function rangeSource(base: PresetSource, span: Span): PresetSource {
     (size - 1) % 7
       ? { ...last, accidental: keyAccidental(last.letter, key) }
       : { ...last, accidental: first.accidental };
-  const writtenEnd = scalePitch(first, key, rule.linked, size - 1);
+
   return {
     id: 'custom-current',
-    name: pitchLabel(first) + '–' + pitchLabel(writtenEnd) + ' · ' + spelling(rule.linked ? first : key.tonic) + ' major',
+    name: 'Custom', // Normalization names the resolved pool, including any overrides.
     clef: base.clef,
     ...(base.instrument ? { instrument: base.instrument } : {}),
     content: 'lines-and-spaces',

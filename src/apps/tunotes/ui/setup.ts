@@ -1,7 +1,7 @@
 import { confirmProfileDefault, confirmedProfileDefault, clearNoteChoices, forgetNotes, personalChoice, rememberRange, restoredPreset } from '../persistence/class-range.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { el, recommendAction } from '../../../shared/ui/components.ts';
-import { clefForPitch, modifiersFor, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
+import { clefForPitch, modifiersFor, practiceBounds, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset, PresetSource } from '../domain/presets.ts';
 import { pitchLabel, spelling, chromatic, diatonic } from '../domain/notation.ts';
 import { titleCase, presetPicker } from './preset-picker.ts';
@@ -17,9 +17,13 @@ function select(label: string, values: readonly (string | readonly [string,strin
   for (const value of values) { const [id,name] = typeof value === 'string' ? [value,value] : value; const option = el('option','',name); option.value = id; input.append(option); }
   input.value = initial; node.append(input); return { node,input };
 }
+function endpoints(preset: Preset) {
+  return practiceBounds(preset.collection ? preset.pool :
+    [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b)));
+}
 export function renderRangeEndpoints(preview: HTMLElement, preset: Preset, showSignature = false) {
-  const ordered = [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
-  for (const [label,pitch] of [['Low note',ordered[0]!],['High note',ordered.at(-1)!]] as const) {
+  const {low,high} = endpoints(preset);
+  for (const [label,pitch] of [['Low note',low],['High note',high]] as const) {
     const endpoint = el('div','range-endpoint');
     const staff = renderStaff(pitch,clefForPitch(preset,pitch),staffKey(preset),preset.keyless,showSignature); staff.classList.replace('staff','endpoint-staff');
     endpoint.append(el('h4','',label),el('output','',pitchLabel(pitch)),staff); preview.append(endpoint);
@@ -165,12 +169,11 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   overview.append(pickerUI.node,previewScene,summary,adjustRange); node.append(overview,frame,rangePickerUI.dialog);
 
   function describe(preset: Preset) {
-    const ordered = [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
-    const low = ordered[0]!, high = ordered.at(-1)!;
+    const {label} = endpoints(preset);
     const modifiers = modifiersFor(preset);
     const additions = modifiers.filter(m => m !== 'key').map(m => ({flat:'flats',natural:'naturals',sharp:'sharps'}[m])).join(', ');
     const clefs = (preset.availableClefs ?? [preset.clef]).map(titleCase).join(' / ');
-    return `${modifiers.includes('key') ? `${spelling(staffKey(preset).tonic)} Major` : 'No key signature'} · ${pitchLabel(low)}–${pitchLabel(high)} · ${preset.content === 'lines-and-spaces' ? 'Lines and Spaces' : titleCase(preset.content)}${additions ? ` (${additions})` : ''} · ${clefs} ${preset.availableClefs && preset.availableClefs.length > 1 ? 'clefs' : 'clef'}`;
+    return `${modifiers.includes('key') ? `${spelling(staffKey(preset).tonic)} Major` : 'No key signature'} · ${label} · ${preset.content === 'lines-and-spaces' ? 'Lines and Spaces' : titleCase(preset.content)}${additions ? ` (${additions})` : ''} · ${clefs} ${preset.availableClefs && preset.availableClefs.length > 1 ? 'clefs' : 'clef'}`;
   }
   function summarizeDraft() {
     message.textContent = '';

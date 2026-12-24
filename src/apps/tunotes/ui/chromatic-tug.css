@@ -1,6 +1,8 @@
 .chromatic-tug {
   --soft: color-mix(in srgb, var(--color-teal) 14%, var(--color-surface));
   --warm: color-mix(in srgb, var(--cta) 32%, var(--color-surface));
+  --tug-start: color-mix(in srgb, var(--cta) 52%, var(--music-paper));
+  --tug-ring: color-mix(in srgb, var(--cta) 50%, var(--music-ink));
   --pad: clamp(9px, 2vw, 22px);
   box-sizing: border-box;
   width: min(910px, 98vw);
@@ -285,8 +287,12 @@
   color: var(--music-ink);
   opacity: 1;
 }
-.tug-score [data-wheel='pitch'] {
-  color: var(--music-cursor);
+#app .chromatic-tug .tug-step[data-wheel='pitch'] {
+  --field: var(--tug-start);
+  color: var(--music-ink);
+}
+.tug-step[data-wheel='pitch']:before {
+  border: 2px solid var(--tug-ring);
 }
 .tug-score .tug-flight {
   pointer-events: none;
@@ -301,12 +307,9 @@
   margin: 0 auto 6px;
   font-size: 0.86em;
 }
-.tug-grid strong {
-  grid-column: span 4;
-  align-self: center;
-}
-.tug-grid button:first-of-type {
-  grid-column: span 4;
+.chromatic-tug:not(:has(.tug-grid:not([hidden]))) .tug-restore,
+.chromatic-tug:has(.tug-grid:not([hidden])) .tug-hint {
+  display: none;
 }
 .tug-grid small {
   grid-column: 1/-1;
@@ -356,7 +359,14 @@
   pointer-events: none;
 }
 .tug-yard > canvas {
-  mask-image: linear-gradient(transparent 10%, black 63%);
+  mask-image: linear-gradient(transparent 8%, rgb(0 0 0 / 32%) 50%, black 98%);
+  filter: blur(1.3px);
+  opacity: .76;
+}
+.tug-shadow {
+  fill: var(--music-ink);
+  opacity: .23;
+  filter: blur(2px);
 }
 .tug-yard > svg {
   transform: scaleX(-1);
@@ -408,10 +418,9 @@
   left: 38%;
   right: 7%;
   top: 24px;
-  height: 10px;
-  background: repeating-linear-gradient(to right, var(--color-teal) 0 1px, transparent 1px 5.26%);
-  border-bottom: 2px solid var(--color-teal);
-  opacity: 0.5;
+  height: 4px;
+  border-bottom: 1px dashed var(--color-teal);
+  opacity: .34;
 }
 #app .chromatic-tug .tug-marks .control {
   position: absolute;
@@ -423,7 +432,24 @@
   transform: translateX(-50%);
   border-radius: 50%;
   border: 1px solid var(--color-line);
-  box-shadow: 0 3px var(--color-line);
+  box-shadow: inset 0 2px 1px rgb(255 255 255 / 25%), 0 3px var(--color-line), 0 4px 6px var(--color-shadow);
+}
+#app .chromatic-tug .tug-marks .control[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  transform: translateX(-50%) translateY(-2px);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app .chromatic-tug .tug-marks .control {
+    transition: transform 140ms ease-out, background-color 140ms;
+  }
+  .tug-handle svg > g {
+    transition: filter 140ms;
+  }
+  .tug-handle:active svg > g {
+    filter: brightness(1.12);
+  }
 }
 #app .chromatic-tug .tug-marks .control:not([aria-pressed='true']) {
   background: var(--color-surface);
@@ -711,21 +737,9 @@
   }
   .tug-actions .tug-message {
     order: -1;
+    flex-basis: 100%;
+    max-width: none;
     width: 100%;
-  }
-}
-@media (min-width: 851px) and (max-height: 900px) {
-  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-score {
-    height: 114px;
-  }
-  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-yard {
-    height: 164px;
-  }
-  .chromatic-tug:has(.tug-grid:not([hidden])) :is(.tug-top, .tug-stats, .tug-who, .tug-phrase, .tug-actions) {
-    padding-block: 1px;
-  }
-  #app .chromatic-tug .tug-grid .control {
-    min-height: 34px;
   }
 }
 /* Leave room for the paws and handle above the action bar on school laptops. */
@@ -738,9 +752,6 @@
   }
   .tug-yard {
     height: clamp(152px, 27vh, 211px);
-  }
-  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-hint {
-    display: none;
   }
 }
 @media (max-height: 710px), (max-width: 850px) {
@@ -830,5 +841,89 @@
   }
   #app .chromatic-tug .tug-keys .control {
     min-height: 44px;
+  }
+}
+
+/* Keep the active grid, notation and response together in the available height. */
+.chromatic-tug:has(.tug-grid:not([hidden])) {
+  --edit-space: clamp(1px, 2dvh - 14px, 6px);
+}
+.chromatic-tug:has(.tug-grid:not([hidden])) :is(.tug-top, .tug-stats, .tug-who, .tug-phrase, .tug-actions) {
+  padding-block: var(--edit-space);
+}
+.chromatic-tug:has(.tug-grid:not([hidden])) .tug-paper {
+  margin-block: 0;
+  padding-block: var(--edit-space);
+}
+#app .chromatic-tug .tug-grid .control {
+  min-height: clamp(34px, 8dvh - 22px, 44px);
+}
+@media (min-height: 501px), (max-width: 699px) {
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-score {
+    height: clamp(102px, 26dvh - 77px, 184px);
+  }
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-yard {
+    height: clamp(136px, 36dvh - 110px, 260px);
+  }
+}
+@media (max-width: 850px) {
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-stats small {
+    display: none;
+  }
+  .chromatic-tug:has(.tug-grid:not([hidden])) {
+    --edit-space: 1px;
+  }
+}
+@media (max-width: 850px) and (min-height: 501px) {
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-score {
+    height: clamp(104px, 19dvh - 35px, 170px);
+  }
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-yard {
+    height: clamp(126px, 32dvh - 120px, 220px);
+  }
+}
+@media (min-width: 851px) and (max-height: 680px) {
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-yard {
+    height: 128px;
+  }
+  .tug-grid { gap: 2px; margin-bottom: 0; }
+  #app .chromatic-tug:has(.tug-grid:not([hidden])) .tug-handle {
+    width: 68px;
+    height: 65px;
+  }
+}
+@media (min-width: 700px) and (max-height: 500px) {
+  .chromatic-tug[open]:has(.tug-grid:not([hidden])) {
+    max-height: 100dvh;
+    grid-template-areas:
+      'top actions'
+      'who who'
+      'paper phrase'
+      'paper stats'
+      'edits yard';
+  }
+  .tug-grid {
+    width: 100%;
+    box-sizing: border-box;
+    align-self: center;
+    margin: 0;
+    gap: 2px;
+  }
+  .tug-yard { min-height: 124px; }
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-score {
+    height: clamp(96px, 26dvh, 105px);
+  }
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-actions {
+    border-top: 0;
+  }
+  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-actions .tug-message {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+@media (forced-colors: active) {
+  .chromatic-tug {
+    --tug-ring: Highlight;
+    --tug-start: Canvas;
   }
 }

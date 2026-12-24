@@ -1,6 +1,6 @@
 import { el } from '../../../shared/ui/components.ts';
 import { control } from './preset-picker.ts';
-import { inlineSharps, scalePitch, included, blank, type Collection } from '../domain/collection.ts';
+import { inlineSharps, scalePitch, included, toggleModifier, toggleSpelling, blank, type Collection } from '../domain/collection.ts';
 import { letters, keyAccidental, spelling, type AnswerSpelling } from '../domain/notation.ts';
 import type { Span } from '../domain/tug-range.ts';
 
@@ -8,30 +8,19 @@ export function spellingGrid(apply: (rule: Collection) => void) {
   const node = el('section', 'tug-grid');
   let span: Span, showSignature: boolean;
   const reset = control('Use notes in key', () => apply(blank(span.rule.linked)));
-  node.append(el('strong', '', 'Choose spellings'), reset);
+  node.setAttribute('aria-label', 'Choose spellings');
+  reset.classList.add('tug-restore');
   const defaults = new Set<string>();
   const base = (n: AnswerSpelling) => defaults.has(spelling(n));
-  function toggle(notes: AnswerSpelling[]) {
-    const include = new Set(span.rule.include),
-      exclude = new Set(span.rule.exclude);
-    const on = !notes.every((n) => included(span.rule, n, base(n)));
-    for (const n of notes) {
-      const id = spelling(n);
-      include.delete(id);
-      exclude.delete(id);
-      if (on !== base(n)) (on ? include : exclude).add(id);
-    }
-    apply({ ...span.rule, include: [...include], exclude: [...exclude] });
-  }
   const updates: (() => void)[] = [];
   for (const accidental of [1, 0, -1] as const) {
     const notes = letters.map((letter) => ({ letter, accidental }));
-    const row = control(['♭', '♮', '♯'][accidental + 1]!, () => toggle(notes));
+    const row = control(['♭', '♮', '♯'][accidental + 1]!, () => apply(toggleModifier(span.rule, accidental)));
     row.setAttribute('aria-label', ['All flats', 'All naturals', 'All sharps'][accidental + 1]!);
     node.append(row);
-    updates.push(() => row.setAttribute('aria-pressed', String(notes.every((n) => included(span.rule, n, base(n))))));
+    updates.push(() => row.setAttribute('aria-pressed', String(!!span.rule.bulk?.includes(accidental))));
     for (const n of notes) {
-      const b = control('', () => toggle([n]));
+      const b = control('', () => apply(toggleSpelling(span.rule, n, base(n))));
       node.append(b);
       updates.push(() => {
         const selected = included(span.rule, n, base(n)),
@@ -45,9 +34,9 @@ export function spellingGrid(apply: (rule: Collection) => void) {
       });
     }
   }
-  node.append(el('small', '', 'One tap changes every octave. Underlined notes are in key. + marks additions.'));
+  node.append(el('small', '', 'Tap to change every octave. Underlined = in key. + = added.'));
   return {
-    node,
+    node, reset,
     update(s: Span, signature: boolean) {
       showSignature = signature;
       span = s;

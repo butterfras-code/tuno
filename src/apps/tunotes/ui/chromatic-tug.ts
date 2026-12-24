@@ -41,7 +41,7 @@ import {
   starts,
   type Span,
 } from '../domain/tug-range.ts';
-import { blank, EmptyCollection, inlineSharps } from '../domain/collection.ts';
+import { blank, customized, EmptyCollection, inlineSharps } from '../domain/collection.ts';
 import { encodeInput } from '../domain/input.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import './chromatic-tug.css';
@@ -134,7 +134,7 @@ export function chromaticTug(
     // A deliberately empty draft is editable but may never leave this dialog.
     if (prior.source.collection) {
       const { source } = prior;
-      const p = normalizePreset({ ...source, collection: { ...source.collection!, include: [], exclude: [] } });
+      const p = normalizePreset({ ...source, collection: blank(source.collection!.linked) });
       span = bounds(p);
       span.rule = source.collection!;
       draft = prior;
@@ -373,6 +373,8 @@ export function chromaticTug(
     grid.node.hidden = !grid.node.hidden;
     edit.textContent = grid.node.hidden ? 'Edit notes' : 'Done';
     edit.setAttribute('aria-expanded', String(!grid.node.hidden));
+    // On short phones reveal only the part of the scene pushed below the fold.
+    if (!grid.node.hidden) yard.scrollIntoView({ block: 'nearest' });
   });
   const continuation = el('small', '', 'Dots lead to the highest note'),
     prompt = row('hint'),
@@ -397,7 +399,7 @@ export function chromaticTug(
     regular,
     keys,
     row('paper', row('notation', row('switch', sign, inline), respell, labelToggle), score.node),
-    row('stats', summary, continuation, edit),
+    row('stats', summary, continuation, grid.reset, edit),
     grid.node,
     prompt,
     yard,
@@ -497,7 +499,7 @@ export function chromaticTug(
       span.size,
       chromatic(span.first),
       !!drag,
-      !!(span.rule.include.length || span.rule.exclude.length),
+      customized(span.rule),
       move(span, span.first, 63).size,
     );
   }
@@ -580,11 +582,11 @@ export function chromaticTug(
     sign.disabled = inline.disabled = !!p?.keyless || !span.key.fifths;
     const pool = p?.pool ?? [],
       sounds = new Set(pool.map(chromatic)).size;
-    const edited = span.rule.include.length || span.rule.exclude.length;
+    const edited = customized(span.rule);
     summary.textContent =
-      (simple ? (edited ? 'Edited · ' : '') : 'Custom · ') +
+      (simple ? '' : 'Custom · ') +
       (sounds === pool.length
-        ? pool.length + ' note' + (pool.length === 1 ? '' : 's')
+        ? pool.length + ' note' + (pool.length === 1 ? '' : 's') + (simple && edited ? ' selected' : '')
         : pool.length + ' spellings · ' + sounds + ' sounds');
     if (simple) grid.update(span, signature);
     if (keys.dataset.clef !== source.clef) {
