@@ -9,6 +9,7 @@ export function renderConstructionBuddy(
   _pathId: CraftPathId,
   _theme: string,
   mood: BuddyMood = 'idle',
+  _previous?: Element | null,
 ): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'rc-buddy-stage';

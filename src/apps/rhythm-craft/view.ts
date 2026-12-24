@@ -431,7 +431,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     foremanName.textContent = `Foreman ${buddyName()}`;
     if (!force && key === lastBuddyRenderKey) return;
     lastBuddyRenderKey = key;
-    buddyHost.replaceChildren(renderConstructionBuddy(buddy, activeGoalPath, theme, mood));
+    const present = buddyHost.firstElementChild;
+    const foreman = renderConstructionBuddy(buddy, activeGoalPath, theme, mood, present);
+    if (foreman !== present) buddyHost.replaceChildren(foreman);
   }
   const unsubscribeBuddy = subscribeBuddy(() => renderBuddyArt(true));
   const unsubscribeTheme = subscribeTheme(() => renderBuddyArt(true));

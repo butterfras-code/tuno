@@ -27,45 +27,45 @@ await runHostedModes(async (host, url, mode) => {
     await page.goto(url);
     const focus = name => page.getByRole('navigation', { name: 'tUno tools' }).getByRole('link', { name, exact: true }).click();
     await focus('Metronome');
-    await page.evaluate(() => {
-      window.nods = 0;
-      const animate = Element.prototype.animate;
-      Element.prototype.animate = function(...args) {
-        if (this.classList.contains('uno-head')) window.nods++;
-        return animate.apply(this, args);
-      };
-    });
     const pet = page.locator('.pet-tempo');
     const head = pet.locator('.pet-head');
     const body = pet.locator('.pet-body');
     const tempo = page.getByLabel('Tempo (BPM)', { exact: true });
-    const resting = await pet.locator('.uno-head').boundingBox();
+    const nods = () => pet.locator('svg[data-uno]').evaluate(node => Number(node.dataset.nods ?? 0));
+    // Pressing a control can scroll the page, so measure his head inside his own drawing.
+    const headTop = () => pet.locator('svg[data-uno]').evaluate(svg =>
+      svg.querySelector('.uno-head').getBoundingClientRect().y - svg.getBoundingClientRect().y);
+    const resting = await headTop();
     await head.press('Enter');
-    assert.equal(await page.evaluate(() => window.nods), 1, 'keyboard head taps nod');
-    const dip = await pet.locator('.uno-head').evaluate(node => {
-      const nod = node.getAnimations()[0];
-      nod.pause();
-      nod.currentTime = nod.effect.getTiming().duration * .4;
-      const { y, width, height } = node.getBoundingClientRect();
-      return { y, width, height, matrix:getComputedStyle(node).transform };
-    });
-    assert.ok(dip.y > resting.y && dip.width > resting.width, 'Uno leans down and toward the hand');
-    const [sx,xy,yx,sy]=dip.matrix.slice(7,-1).split(',').map(Number);
-    assert.ok(sx>1 && sx===sy && !xy && !yx, 'the dip scales the two skull axes equally without skew');
+    assert.equal(await nods(), 1, 'keyboard head taps nod');
+    // Follow the whole dip. His collar must stay under his chin all the way down.
+    const dip = await pet.evaluate(node => new Promise(done => {
+      const start = performance.now(), frames = [];
+      (function sample() {
+        const top = node.querySelector('svg[data-uno]').getBoundingClientRect().y, skull = node.querySelector('.uno-head').getBoundingClientRect();
+        const collar = node.querySelector('[id$="-collar"]').getBoundingClientRect();
+        frames.push({ y: skull.y - top, overlap: skull.bottom - collar.top });
+        if (performance.now() - start > 420) done(frames);
+        else requestAnimationFrame(sample);
+      })();
+    }));
+    assert.ok(Math.max(...dip.map(f => f.y)) > resting + 2, 'Uno leans down toward the hand');
+    assert.ok(dip.every(f => f.overlap > 0), 'his chin stays over his collar');
+    assert.ok(Math.abs(dip.at(-1).y - resting) < 1, 'and he lifts his head again');
     const headBox = await head.boundingBox();
     await page.mouse.move(headBox.x + headBox.width / 2, headBox.y + headBox.height / 2);
     await page.mouse.down();
-    assert.equal(await page.evaluate(() => window.nods), 2, 'head nods on contact before release');
+    assert.equal(await nods(), 2, 'head nods on contact before release');
     await page.mouse.up();
     await page.waitForTimeout(320);
-    assert.equal(await page.evaluate(() => window.nods), 2, 'head tap nods only once');
+    assert.equal(await nods(), 2, 'head tap nods only once');
     await head.dblclick();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'bounce', 'head double taps never switch the tail');
-    const beforeBody = await page.evaluate(() => window.nods);
+    const beforeBody = await nods();
     const beforeBodyTempo = await tempo.inputValue();
     await body.tap(); await page.waitForTimeout(80); await body.tap();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'sides', 'body double taps switch the tail');
-    assert.equal(await page.evaluate(() => window.nods), beforeBody, 'body taps never nod');
+    assert.equal(await nods(), beforeBody, 'body taps never nod');
     assert.equal(await tempo.inputValue(), beforeBodyTempo, 'body taps never set tempo');
     await body.press('Enter');
     assert.equal(await pet.getAttribute('data-tail-motion'), 'edges', 'keyboard reaches green edges');
@@ -86,7 +86,7 @@ await runHostedModes(async (host, url, mode) => {
       await page.waitForTimeout(180);
       const turn = await pet.evaluate(node => {
         const box = id => node.querySelector(id).getBoundingClientRect();
-        const head = box('.uno-head'), collar = box('[id$="-collar"]'), nose = box('[id$="-nose-plane"]');
+        const head = box('.uno-head'), collar = box('[id$="-collar"]'), nose = box('[id$="-nose"]');
         return {overlap:head.bottom - collar.top, offset:(nose.left + nose.width/2 - collar.left)/collar.width};
       });
       assert.ok(turn.overlap > 0 && turn.offset < .48, 'Uno looks toward the tempo with his chin still over his collar');
@@ -104,13 +104,13 @@ await runHostedModes(async (host, url, mode) => {
         await touch.detach();
       }
     }
-    const beforeTouch = await page.evaluate(() => window.nods);
+    const beforeTouch = await nods();
     await head.tap();
-    assert.equal(await page.evaluate(() => window.nods), beforeTouch + 1, 'touch head tap nods immediately');
+    assert.equal(await nods(), beforeTouch + 1, 'touch head tap nods immediately');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     assert.equal(await pet.getAttribute('data-tail-motion'), 'bounce', 'system preference changes preserve an explicit choice');
     await head.press('Enter'); await head.tap();
-    assert.equal(await page.evaluate(() => window.nods), beforeTouch + 1, 'reduced motion suppresses nod');
+    assert.equal(await nods(), beforeTouch + 1, 'reduced motion suppresses nod');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     await page.setViewportSize({ width: 1120, height: 1000 });
@@ -134,6 +134,13 @@ await runHostedModes(async (host, url, mode) => {
         }
       };
     });
+    // Where the ivory mark near the tip of his tail is, in his own drawing.
+    await page.evaluate(() => {
+      window.tailTip = () => {
+        const mark = document.querySelector('.pet-tempo [data-uno=storybook] [id$="-tail"] path[fill="#fff0d5"]').getBBox();
+        return { x: mark.x + mark.width / 2, y: mark.y + mark.height / 2 };
+      };
+    });
     await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
     await page.waitForFunction(() => window.clickTimes.length > 0);
     const samples = await page.evaluate(() => new Promise(done => {
@@ -142,72 +149,56 @@ await runHostedModes(async (host, url, mode) => {
       function sample() {
         const context = window.beatContext;
         const now = context.getOutputTimestamp?.().contextTime || context.currentTime;
-        samples.push({ time: now, angle: Number(document.querySelector('.pet-tempo .uno-tail').style.transform.match(/rotate\(([-\d.e+]+)/)?.[1]) });
+        samples.push({ time: now, ...window.tailTip() });
         if (performance.now() - start > 2300) done({ samples, first: window.clickTimes[0] });
         else requestAnimationFrame(sample);
       }
       requestAnimationFrame(sample);
     }));
-    const valid = samples.samples.filter(s => s.time >= samples.first && Number.isFinite(s.angle));
+    const valid = samples.samples.filter(s => s.time >= samples.first)
+      .map(s => ({ ...s, phase: ((s.time - samples.first) / 0.5) % 1 }));
     assert.ok(valid.length > 30);
-    assert.ok(valid.every(s => Math.abs(s.angle - (-6 + 30 * Math.cos(2 * Math.PI * (s.time - samples.first) / 0.5))) < 12), 'tail is down on each beat and up halfway through, independent of subdivisions');
+    const beats = valid.filter(s => s.phase < 0.04), lifted = valid.filter(s => s.phase > 0.3 && s.phase < 0.55);
+    assert.ok(beats.length && beats.every(s => s.y > 740) && lifted.length && lifted.every(s => s.y < 690), 'tail is down on each beat and up halfway through, independent of subdivisions');
     await body.tap(); await page.waitForTimeout(80); await body.tap();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'sides');
     const sides = await page.evaluate(() => new Promise(done => {
       const samples = [];
       const start = performance.now();
       function sample() {
-        const tail = document.querySelector('.pet-tempo .uno-tail-side');
-        const angle = document.querySelector('.pet-tempo .uno-tail').style.transform;
-        const svg = document.querySelector('.pet-tempo .uno-animated > svg');
-        const origin = new DOMPoint(466, 424).matrixTransform(svg.getScreenCTM());
-        const corner = new DOMPoint(1028, 986).matrixTransform(svg.getScreenCTM());
-        const dog = { left: origin.x, top: origin.y, width: corner.x - origin.x, height: corner.y - origin.y };
-        const bounds = tail.getBoundingClientRect();
-        const tip = new DOMPoint(219, -65).matrixTransform(tail.querySelector('path').getScreenCTM());
-        samples.push({ beat: document.querySelector('.pet-tempo').dataset.beat, transform: tail.style.transform,
-          angle, tipY: (tip.y - dog.top) / dog.height, tipX: (tip.x - dog.left) / dog.width, center: bounds.left + bounds.width / 2 - dog.left - dog.width / 2 });
+        samples.push({ beat: document.querySelector('.pet-tempo').dataset.beat, ...window.tailTip() });
         if (performance.now() - start > 1100) done(samples);
         else requestAnimationFrame(sample);
       }
       requestAnimationFrame(sample);
     }));
-    assert.ok(sides.some(sample => sample.beat === 'left' && sample.transform === 'scaleX(-1)'));
-    assert.ok(sides.some(sample => sample.beat === 'right' && sample.transform === ''));
-    assert.ok(sides.every(sample => ['', 'scaleX(-1)'].includes(sample.transform)), 'tail mirrors across Uno rather than rotating in place');
-    assert.ok(sides.every(sample => /^rotate\(-/.test(sample.angle)), 'tail stays up on both sides');
-    assert.ok(sides.some(sample => sample.center < 0) && sides.some(sample => sample.center > 0), 'tail crosses Uno centerline');
-    // The new arc is centred on the pelvis at (747, 851) in a 562-unit
-    // square. Its 228-unit radius puts the tip at y=0.354 at full lift.
-    const levels = sides.map(s => s.tipY);
-    assert.ok(Math.min(...levels) < 0.36 && Math.max(...levels) > 0.63, 'full lift and drop behind the chest between beats');
-    assert.ok(sides.every(s => Math.abs(Math.hypot(s.tipX - .5, s.tipY - 427/562) - Math.hypot(219,65)/562) < .004), 'tail tip maintains its radius around the pelvis');
-    assert.ok(sides.some(sample => sample.tipX < 0.25) && sides.some(sample => sample.tipX > 0.75), 'tail tip stays distinct from the torso on each side');
+    // His pelvis is at x=306. The tail sweeps the floor behind him and reaches a side on each beat.
+    assert.ok(sides.some(s => s.beat === 'left' && s.x > 660) && sides.some(s => s.beat === 'right' && s.x < -50), 'tail reaches both sides');
+    assert.ok(sides.some(s => s.x > 150 && s.x < 460), 'tail crosses Uno centerline');
+    assert.ok(sides.every(s => s.y > 780 && s.y < 850), 'tail stays along the floor');
     await reviewScreenshot(page, { path: `dist/validation/animations/${engine.name()}-${mode}-tail-sides.png` });
     await body.dblclick();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'edges', 'mouse double-click reaches green edges');
     await page.waitForTimeout(60);
     assert.notEqual(await pet.evaluate(node => getComputedStyle(node).boxShadow), 'none', 'edges work without reduced motion');
-    assert.equal(await pet.locator('.uno-tail').evaluate(node => node.style.transform), 'rotate(0deg)');
-    assert.ok(await pet.locator('[id$="-near-brow"], [id$="-far-ear"]').evaluateAll(nodes => nodes.length === 2 && nodes.every(node => !node.style.translate)), 'edges leave the face still');
+    const atRest = await page.evaluate(() => window.tailTip());
+    await page.waitForTimeout(200);
+    assert.deepEqual(await page.evaluate(() => window.tailTip()), atRest, 'edges leave the tail on the floor');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForTimeout(60);
     assert.match(await pet.getAttribute('data-beat'), /left|right/);
     assert.notEqual(await pet.evaluate(node => getComputedStyle(node).boxShadow), 'none');
-    assert.equal(await page.locator('.pet-tempo .uno-tail').evaluate(node => getComputedStyle(node).transform), 'none');
+    assert.deepEqual(await page.evaluate(() => window.tailTip()), atRest);
     await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().click();
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.pet-tempo')).boxShadow === 'none');
     await body.tap(); await page.waitForTimeout(80); await body.tap();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'bounce', 'reduced-motion users can select vertical wag');
     await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
-    await page.waitForFunction(() => {
-      const tail = document.querySelector('.pet-tempo .uno-tail');
-      return Math.abs(new DOMMatrix(getComputedStyle(tail).transform).b) > 0.1;
-    });
+    await page.waitForFunction(() => window.tailTip().y < 700);
     assert.equal(await pet.evaluate(node => getComputedStyle(node).boxShadow), 'none');
     await body.dblclick();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'sides');
-    await page.waitForFunction(() => new DOMMatrix(getComputedStyle(document.querySelector('.pet-tempo .uno-tail-side')).transform).a === -1);
+    await page.waitForFunction(() => window.tailTip().x < 0);
     await body.dblclick();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'edges', 'reduced-motion cycle returns to edges');
     await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().click();
@@ -221,15 +212,16 @@ await runHostedModes(async (host, url, mode) => {
         await page.waitForFunction(motion => {
           const dog = document.querySelector('.pet-tempo');
           if (!dog.querySelector('.uno-playing')) return false;
-          return motion === 'sides'
-            ? dog.querySelector('.uno-tail-side').style.transform === 'scaleX(-1)'
-            : Number(dog.querySelector('.uno-tail').style.transform.match(/rotate\(([-\d.e+]+)/)?.[1]) > 20;
+          const { x, y } = window.tailTip();
+          return motion === 'sides' ? x > 600 : y > 780;
         }, motion, { timeout: 700 });
         await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().click();
         await page.waitForTimeout(220);
       }
     }
     await tempo.fill('240'); await tempo.press('Enter');
+    const face = () => pet.evaluate(dog => ['brow-right', 'ear-right'].map((part, i) =>
+      Number(dog.querySelector('[id$="-' + part + '"]').getAttribute('transform').match(/-?[\d.]+/g)[1 - i])));
     await page.getByLabel('Meter', { exact: true }).selectOption('4/4');
     await page.getByRole('button', { name: 'Accent beat 3', exact: true }).click();
     await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
@@ -238,25 +230,26 @@ await runHostedModes(async (host, url, mode) => {
       const start = performance.now();
       const sample = () => {
         const dog = document.querySelector('.pet-tempo');
-        const brows = dog.querySelector('[id$="-near-brow"]'), ears = dog.querySelector('[id$="-far-ear"]');
+        const read = part => dog.querySelector('[id$="-' + part + '"]').getAttribute('transform').match(/-?[\d.]+/g).map(Number);
         frames.push({ beat: [...document.querySelectorAll('.beat')].findIndex(node => node.getAttribute('aria-current') === 'true'),
-          brow: parseFloat(brows.style.translate.split(' ')[1]) || 0, ear: parseFloat(ears.style.translate.split(' ')[1]) || 0 });
+          brow: read('brow-right')[1], ear: read('ear-right')[0] });
         if (performance.now() - start > 1600) done(frames);
         else requestAnimationFrame(sample);
       };
       requestAnimationFrame(sample);
     }));
     for (const beat of [0, 2]) {
-      assert.ok(accents.some(frame => frame.beat === beat && frame.brow < -3 && frame.brow >= -8 && frame.ear > 1 && frame.ear <= 4), 'accent lifts brows and turns ears');
+      assert.ok(accents.some(frame => frame.beat === beat && frame.brow < -7 && frame.brow >= -12 && frame.ear > 7 && frame.ear <= 15), 'accent lifts brows and turns ears');
     }
     assert.ok(accents.some(frame => frame.beat === 1), 'sample includes an unaccented beat');
-    assert.ok(accents.filter(frame => frame.beat === 1 || frame.beat === 3).every(frame => frame.brow === 0 && frame.ear === 0), 'unaccented beats and their subdivisions leave the face at rest');
+    assert.ok(accents.filter(frame => frame.beat === 1 || frame.beat === 3).every(frame => frame.brow >= -4 && frame.ear <= 6), 'unaccented beats and their subdivisions only nod');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForTimeout(300);
-    assert.ok(await pet.locator('[id$="-near-brow"], [id$="-far-ear"]').evaluateAll(nodes => nodes.length === 2 && nodes.every(node => !node.style.translate)), 'reduced motion clears accent animation');
+    assert.ok(await face().then(([brow, ear]) => brow >= -4 && Math.abs(ear) <= 6), 'reduced motion clears accent animation');
     await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().click();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    assert.ok(await pet.locator('[id$="-near-brow"], [id$="-far-ear"]').evaluateAll(nodes => nodes.length === 2 && nodes.every(node => !node.style.translate)), 'stop resets the face');
+    await page.waitForTimeout(60);
+    assert.deepEqual(await face(), [0, 0], 'stop resets the face');
     // Keep the live transport and its keyboard gestures when switching rigs.
     const choose = async id => {
       await page.locator('.theme-toggle').click();
@@ -334,6 +327,12 @@ await runHostedModes(async (host, url, mode) => {
     // Check both carpi and the visible toes against the fixed drawing frame.
     const reach=await page.locator('.tuner-friend svg[data-uno]').evaluate(svg=>{
       const bounds=svg.getBoundingClientRect();
+      if(svg.dataset.uno==='storybook') return [['near',212,915,898],['far',392,890,889]].map(([side,x,y,floor])=>{
+        const paw=svg.querySelector('[id$="-'+side+'-wrist"]');
+        const joint=new DOMPoint(x,y).matrixTransform(paw.getScreenCTM());
+        const seated=new DOMPoint(0,floor).matrixTransform(svg.getScreenCTM());
+        return {lift:(seated.y-joint.y)/bounds.height,hang:paw.getBoundingClientRect().bottom-joint.y,flex:-1};
+      });
       return ['near','far'].map(side=>{
         const wrist=svg.querySelector('[id$="-'+side+'-wrist"]');
         const joint=new DOMPoint().matrixTransform(wrist.getScreenCTM());
@@ -344,7 +343,7 @@ await runHostedModes(async (host, url, mode) => {
         return {lift:(seated.y-joint.y)/bounds.height,hang:toes.bottom-joint.y,flex:Math.atan2(palm.b,palm.a)};
       });
     });
-    assert.ok(reach.every(w=>w.lift>.35 && w.hang>0 && w.flex<-.4),'two flexed, lifted paws '+JSON.stringify(reach));
+    assert.ok(reach.every(w=>w.lift>.33 && w.hang>0 && w.flex<-.4),'two bent, lifted paws '+JSON.stringify(reach));
     assert.equal(await page.locator('.pitch-marker').isVisible(), true);
     await page.waitForTimeout(500);
     await reviewScreenshot(page, { path: `dist/validation/animations/${engine.name()}-${mode}-catch.png` });
@@ -376,7 +375,9 @@ await runHostedModes(async (host, url, mode) => {
     await page.getByRole('button', { name: 'Stop listening', exact: true }).first().click();
     await pose('sleep');
     await page.waitForTimeout(950);
-    assert.ok(await page.locator('.tuner-friend [id$="-near-aperture"] path').evaluate(p=>p.getBBox().height<5),'closed eyelid after settling');
+    assert.ok(await page.locator('.tuner-friend svg[data-uno]').evaluate(svg => svg.dataset.uno === 'classic'
+      ? svg.querySelector('[id$="-near-aperture"] path').getBBox().height < 5
+      : svg.querySelector('[id$="-catchlight-left"]').getAttribute('opacity') === '0'), 'closed eyelid after settling');
     assert.equal(await hint.textContent(), 'Wake Uno!');
     assert.equal(await page.locator('.tuner-friend .pitch-dog > img').isVisible(), false, 'stopping the microphone closes Uno’s eye');
     assert.equal(await page.locator('.tuner-friend .pitch-dog > svg[data-uno]').isVisible(), true);

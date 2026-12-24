@@ -2,8 +2,6 @@ import { portraitUno } from './uno/index.js';
 import type { Buddy } from '../../../shared/theme/buddy.ts';
 import { buddyFamily } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
-import uno from '../../assets/character/uno-welcome.svg' with {type:'text'};
-import classicUno from '../../assets/character/classic/happy.svg' with {type:'text'};
 import percy from '../../assets/character/percy-expectant.svg' with {type:'text'};
 import daisy from '../../assets/character/daisy-welcome.svg' with {type:'text'};
 import trooper from '../../assets/character/trooper-welcome.svg' with {type:'text'};
@@ -14,8 +12,8 @@ import classicTrooper from '../../assets/yard-pack/trooper-beg.svg' with {type:'
 import { ollie } from './ollie/index.js';
 
 export type Friend = Exclude<Buddy,'Uno'>;
-const storybook = { Uno:uno, Percy:percy, Daisy:daisy, Trooper:trooper };
-const classic = { Uno:classicUno, Percy:classicPercy, Daisy:classicDaisy, Trooper:classicTrooper };
+const storybook = { Percy:percy, Daisy:daisy, Trooper:trooper };
+const classic = { Percy:classicPercy, Daisy:classicDaisy, Trooper:classicTrooper };
 const cache = new Map<string,string>();
 
 // Only modify a private instance. The Yard Guard sources retain their game poses.
@@ -50,7 +48,8 @@ export function daisyMarkings(art:ReturnType<typeof drawing>) {
   art.part('tail').insertAdjacentHTML('beforeend',`<path class="white-tip" fill="#fffaf0" d="${tip}"/>`);
 }
 
-export function welcome(id:Buddy, flat:boolean) {
+// Uno has his own rig. These are the friends' seated drawings.
+export function welcome(id:Friend, flat:boolean) {
   if (id === 'Ollie') return ollie(flat);
   const art = drawing((flat ? classic : storybook)[id]);
   if (flat && id === 'Daisy') {
