@@ -1,7 +1,7 @@
 import { canonical } from '../../../shared/canonical.ts';
 import { commonName, namedInKey } from './answer-layout.ts';
 import { EmptyCollection, collectionPool, collectionRule, type Collection } from './collection.ts';
-import { diatonic, parsePitch, pitchAt, staffPosition, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
+import { diatonic, parsePitch, pitchAt, staffPosition, storable, theoretical, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
 import type { Accidental, Clef, KeySignature, SpelledPitch, WrittenPitch } from './notation.ts';
 export type Content = 'lines' | 'spaces' | 'lines-and-spaces';
 export type Policy = 'key-only' | 'sharps' | 'flats' | 'both';
@@ -15,8 +15,16 @@ export interface PresetSource {
   readonly instrument?: string; readonly expansion?: readonly [string, string];
 }
 export interface Preset extends PresetSource { readonly version: 1; readonly key: KeySignature; readonly pool: readonly SpelledPitch[] }
-/** Version 1 history, results, links and class messages hold one sharp or flat. A range with 𝄪 or 𝄫 is played and never stored. */
-export function fitsStorage(preset: Preset) { return preset.pool.every(p => Math.abs(p.accidental) < 2); }
+export const doubled = (name: string) => /[𝄪𝄫]/u.test(name);
+/** A key past seven signs, or a double among the note choices. Only `runningPreset` reads such a source. */
+export function beyondStorage({ key, collection }: PresetSource) {
+  return !!key && !!collection && (theoretical(key) || [...collection.include, ...collection.exclude].some(doubled));
+}
+/** Version 1 saved ranges, history, results, links and class messages hold one sharp or flat and at most seven signs.
+ * A range with 𝄪 or 𝄫, or in a key past seven signs, is played and never stored. */
+export function fitsStorage(preset: Preset) {
+  return !theoretical(preset.key) && !beyondStorage(preset) && preset.pool.every(p => Math.abs(p.accidental) < 2);
+}
 /** Whether Note Names asks for a note of this range. Notes chosen one by one are always asked. */
 export function hasNameButton(preset: Preset, pitch: SpelledPitch) { return !!preset.collection || namedInKey(pitch, preset.key); }
 /** Games also offer E♯ as an added sharp in keys without one. Pitch and fingering ask for it there. Note Names does not. */
@@ -94,7 +102,9 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
     const natural = pitchAt(p, source.clef);
     const position = staffPosition(natural, clefForPitch(source, natural));
     if (source.content !== 'lines-and-spaces' && Math.abs(position % 2) !== (source.content === 'lines' ? 0 : 1)) continue;
-    const alterations = new Set<Accidental>([keyAccidental(natural.letter, key)]);
+    // A stored key has at most seven signs, so it never needs a double.
+    const inKey = storable({ ...natural, accidental: keyAccidental(natural.letter, key) }).accidental;
+    const alterations = new Set<Accidental>([inKey]);
     if (policy !== 'key-only') alterations.add(0);
     if (policy === 'sharps' || policy === 'both') alterations.add(1);
     if (policy === 'flats' || policy === 'both') alterations.add(-1);
@@ -105,7 +115,7 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
     if (source.editorVersion === 2) {
       alterations.clear();
       // Unmarked notes follow the key, or are natural when no key is enabled.
-      if (source.modifiers!.includes('key')) alterations.add(keyAccidental(natural.letter, key));
+      if (source.modifiers!.includes('key')) alterations.add(inKey);
       else if (!source.modifiers!.includes('natural')) alterations.add(0);
       if (source.modifiers!.includes('flat')) alterations.add(-1);
       if (source.modifiers!.includes('natural')) alterations.add(0);
@@ -120,6 +130,16 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
   if (!pool.length) throw new Error('These settings produce an empty pool. Widen the range or change content or modifiers.');
   const graphical = source.editorVersion === 2 ? { modifiers: Object.freeze([...source.modifiers!]), availableClefs: Object.freeze([...source.availableClefs!]), endpointClefs: Object.freeze([...source.endpointClefs!]) as readonly [Clef,Clef] } : {};
   return Object.freeze({ ...source, ...graphical, ...(keyless ? { keyless: true } : {}), accidentals: policy, range: Object.freeze([...source.range]) as readonly [string, string], version: 1, key, pool: Object.freeze(pool) });
+}
+/** A range for the current visit. It also accepts what no stored format can hold: a key past seven signs and
+ * doubles among the note choices. Everything else goes through `normalizePreset`, with the same result.
+ * Do not use it to read saved, sent or imported data. Check `fitsStorage` before keeping its result. */
+export function runningPreset(source: PresetSource, options?: Parameters<typeof normalizePreset>[1]): Preset {
+  const { key, collection } = source;
+  if (!key || !collection || !beyondStorage(source)) return normalizePreset(source, options);
+  const pool = collectionPool(source, key, collection);
+  if (!pool.length) throw new EmptyCollection();
+  return Object.freeze({ ...source, name: generatedPresetName(source, pool), accidentals: 'key-only', version: 1, key, pool });
 }
 export const clefs: readonly Clef[] = ['treble','bass','alto','tenor'];
 /** Stable assignment keeps each note in the most readable enabled clef. */
@@ -142,7 +162,7 @@ export function rangeSpan(source: PresetSource, pool: readonly string[]): string
   return source.collection ? `${pool[0]}–${pool.at(-1)}` : source.range.join('–');
 }
 /** Stable default label; modifier order follows the configurator, not click order. */
-export function generatedPresetName(source: PresetSource, pool?: readonly WrittenPitch[]): string {
+export function generatedPresetName(source: PresetSource, pool?: readonly SpelledPitch[]): string {
   if (source.collection && pool) return `${rangeSpan(source, pool.map(pitchLabel))} · ${spelling((source.key ?? keySignature('C')).tonic)} major`;
   const range = source.range.map(p => pitchLabel(parsePitch(p))).join('–');
   const content = source.content === 'lines' ? 'Line' : source.content === 'spaces' ? 'Space' : 'Both';
@@ -318,7 +338,7 @@ export const vocalPresets = vocalRanges.flatMap(voice => uilKeys.flatMap((keys,i
   // explicitly spelled endpoints, including chromatic ones in instrumental presets).
   const boundary = (limit: WrittenPitch, direction: 1 | -1) => {
     const position = staffPosition(limit,voice.clef);
-    let pitch = {...limit,accidental:keyAccidental(limit.letter,key)};
+    let pitch: SpelledPitch = {...limit,accidental:keyAccidental(limit.letter,key)};
     if (direction * (chromatic(pitch) - chromatic(limit)) < 0) {
       const adjacent = pitchAt(position + direction,voice.clef);
       pitch = {...adjacent,accidental:keyAccidental(adjacent.letter,key)};

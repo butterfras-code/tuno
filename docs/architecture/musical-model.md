@@ -32,7 +32,7 @@ Keep them separate. Vocabulary never chooses the next note. An input may hide a 
 | `transpose` B𝄪4 up a major second | Refused: it needs a triple sharp |
 | `spellSound(61)` in D♭ major, then in A major | D♭4, then C♯4 |
 
-`notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental that reaches it is refused.
+`notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental that reaches a stored format is refused.
 
 Not included yet: double accidentals in saved data, minor scales, and spelled instrument intervals in the catalog.
 
@@ -51,13 +51,25 @@ A place is a letter and an octave: F♯4 does not change F5. A row of prompts re
 
 ### Double sharps and double flats
 
-Every staff can draw and describe 𝄪 and 𝄫: prompts, previews, queues, range cards, Chromatic Tug's staff and worksheets, in all five clefs. The answer board and every engine can ask and accept one. **Nothing in the app can choose, save or send one yet.** Every stored format takes `WrittenPitch`, which ends at one sharp or flat.
+Every staff can draw and describe 𝄪 and 𝄫: prompts, previews, queues, range cards, Chromatic Tug's staff and worksheets, in all five clefs. The answer board and every engine can ask and accept one. The Chromatic Tug preview can choose one, as part of a [theoretical key](#theoretical-keys). **Nothing in the app can save or send one yet.** Every stored format takes `WrittenPitch`, which ends at one sharp or flat.
 
 - **One new sign replaces the old one.** After F𝄪, F♯ prints ♯ and F prints ♮. The older ♮♯ and ♮♮ are not used.
 - **Clear space.** `signRoom()` moves the note right to make room for the wider sign. A double sign keeps the space that single signs have. Drawings without one did not change.
 - **Speech.** “Double sharp before the note”, and “F double sharp 5” where a name is allowed.
 - **Text.** Nunito has no 𝄪 or 𝄫, and many devices have no font that does. Both text families take the two signs from [accidentals.ttf](../../src/assets/fonts/accidentals.ttf), built by [accidental-font.py](../../scripts/accidental-font.py). A worksheet's answer key draws them as shapes, because Chromium paints the downloaded page before a second embedded font is ready.
-- **A signature stops at seven signs.** `signatureCount()` refuses G♯ major's eighth. How to print one is an owner decision. With the signature hidden, G♯ major draws correctly with signs on the notes.
+
+## Theoretical keys
+
+G♯ major has eight sharps: six single and F𝄪. D♯ major has nine and A♯ major ten. A♭, E♭ and B♭ major have the same sounds and are easier to read, so nobody meets the sharp versions by accident. A student can choose one in the Chromatic Tug preview, which only the local development build shows.
+
+- **The key follows the written start.** `majorKey()` gives G♯ the key of G♯ major. No range borrows the signature of A♭ under a G♯ start. All 21 notes with at most one sharp or flat have a key inside the two-sharp limit, including E♯, B♯ and F♭.
+- **Every scale has seven letters.** G♯ A♯ B♯ C♯ D♯ E♯ F𝄪. **Key signature** and **On notes** print the same notes.
+- **`signatureOrder()` prints each letter once**, single signs in their usual order and then the double signs: C♯ G♯ D♯ A♯ E♯ B♯ F𝄪. Engravers have used other orders for these rare signatures. This one lets the double sign stand next to the music, where it is noticed.
+- **`printedSignature()` places them** for every staff and for worksheets. Each letter keeps its usual line or space in each clef. A double flat gets 14 more units, because it reaches further left. The 15 ordinary signatures print exactly as before.
+- **Moving prefers ordinary keys** (R21) and **a chosen spelling stays** (R22).
+- **Note choices follow a respelling.** Removing G from A♭ major removes F𝄪 from G♯ major. The note editor shows a row for double signs only when the key or a choice uses one.
+- **It is played, not saved.** `runningPreset()` accepts what no stored format can hold. `normalizePreset()` still refuses it, so saved work, links, backups and class messages cannot contain one. `fitsStorage()` is false for these keys, even for three notes without a double sign. The saved range, history and results stay as they were, the Tug says so, and a reload returns to the saved range.
+- **Custom edits stored ranges**, so `storedSource()` opens it with the ordinary key and the same sounds.
 
 ## Names on screen and in speech
 
@@ -89,6 +101,8 @@ Input methods influence exercises on purpose. **R1, R4 and R5 are three delibera
 | R14 | Movable do is offered only when every note belongs to the key | 2 | Seven syllables have no chromatic names | Deliberate |
 | R15 | Note Names always shows the same 17 everyday buttons. While a question contains an uncommon name, the buttons of that family show a second name | 2 | A clear board that never moves, and complete scales in every key. Teaching reason: [B08](../pedagogy.md#behavior-catalog) | Owner decision, December 2026. For a short time E♯, B♯, C♭ and F♭ had their own buttons in keys that use them |
 | R20 | In Note Names, an uncommon name is also right by its everyday partner: G for F𝄪, E for F♭, F♯ for E𝄪. Everyday names accept only themselves | 5 | [B02 and B08](../pedagogy.md#behavior-catalog) | Owner decision, December 2026 |
+| R21 | In Chromatic Tug, moving the start by semitones and stepping through keys lead to the 15 ordinary major keys. One semitone above G is A♭ | 1 | Common keys first. A theoretical key is a deliberate choice | Owner decision, December 2026 |
+| R22 | A chosen spelling stays through a change of size, notation, note choices or link. Moving the start or the key replaces it. Undo restores it | 1 | The app never simplifies a student's spelling unseen | Owner decision, December 2026 |
 | R16 | Games keep a sharp or flat that a player added outside the key, such as E♯ in C major, for piano, fingering and microphone. Only Note Names removes it | 2 | A note can be playable without a name button | Deliberate |
 | R17 | In Practice and Class Mode, adding sharps or flats adds only everyday names, for every input. The key’s own notes are always complete | 1 and 2 | “Add sharps” in C major should not surprise a beginner with E♯ | Key notes changed at the owner’s request, December 2026. The rule for added notes is **owner review** |
 | R18 | Piano answers ignore the octave. Microphone answers do not | 5 | The screen piano is short. A played note has a real octave | Deliberate |
@@ -132,7 +146,7 @@ What was made earlier keeps working:
 
 ## One accidental at a time
 
-Every saved range, history record, link and class message holds at most one sharp or flat. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change. Drawing and running exercises have had theirs: a `Preset` pool, a question and an answer use the wider `Spelling`. Storage has not. `storable()` and `fitsStorage()` stand between them: a range with 𝄪 or 𝄫 can be played in memory, and is never saved, recorded or sent.
+Every saved range, history record, link and class message holds at most one sharp or flat. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change. Drawing and running exercises have had theirs: a `Preset` pool, a question and an answer use the wider `Spelling`. Storage has not. `storable()` and `fitsStorage()` stand between them: a range with 𝄪 or 𝄫, or in a key past seven signs, can be played in memory, and is never saved, recorded or sent.
 
 `tests/musical-spelling.test.ts` lists every file that may use the spelling module directly. Add a file there only with the change that opens that screen or format. Readers come first: a released version must be able to keep an unfamiliar range safely before any version writes one. Saved ranges, results and history now meet that rule: an unfamiliar row is [set aside, kept unchanged and never simplified](../architecture.md#tunotes-writer-ownership). Links and class messages do not. They refuse it.
 
@@ -151,6 +165,9 @@ Every saved range, history record, link and class message holds at most one shar
 | `tests/accidentals.test.ts` | Printed signs in both contexts, checked by reading every line back |
 | `tests/uncommon-accidentals.test.ts` | E♯, B♯, C♭ and F♭: complete keys, buttons, answers, earlier links and history, and what a class receives |
 | `tests/contextual-answers.test.ts` | R20: all 35 × 35 name pairs, families, records, every engine, Shift, and refusal to store a double accidental |
+| `tests/theoretical-keys.test.ts` | R21 and R22, signatures in five clefs, 21 major scales written both ways, note choices, and refusal to store one |
+| `scripts/notes-theoretical-keys-browser-check.mjs` | Signatures on every staff with clear space, and Practice in G♯ major at four sizes |
+| `scripts/chromatic-tug-keys-rehearsal.mjs` | The whole path in Chromatic Tug, and that nothing is saved. Needs `npm run dev:official` |
 | `scripts/notes-contextual-answers-browser-check.mjs` | The board in place at seven sizes, speech, taps, keys, focus, piano, solfège and Uno Says |
 | `tests/musical-spelling.test.ts` | All 35 spellings in nine octaves, 21 major scales, transposition, naming and refusals. Agreement between module and adapter |
 

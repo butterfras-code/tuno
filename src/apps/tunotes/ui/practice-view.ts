@@ -18,7 +18,7 @@ import { activePool, expansionPlan, recommendation } from '../engine/adaptive.ts
 import { notePreview } from './note-preview.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
-import { fingerprint } from '../domain/presets.ts';
+import { fingerprint, fitsStorage } from '../domain/presets.ts';
 import { savedContext } from '../persistence/operations.ts';
 import type { Context } from '../persistence/store.ts';
 import { actionButton, el } from '../../../shared/ui/components.ts';
@@ -449,6 +449,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       heading.textContent = `${rules ? `${store.profile()?.name ?? 'Player 1'} · ` : ''}${session.preset.name}`; dog.pose('rest'); dog.look(false);
       node.dataset.screen = 'playing';
       if (shared) reportStudentStatus('working', classRound);
+      doubleHelp.hidden = !preset.pool.some(p => Math.abs(p.accidental) === 2);
       setup.hidden = true; result.hidden = true; play.hidden = false; render(); if (rules) scene.focus(); else heading.focus();
       showFingeringTip();
     };
@@ -490,6 +491,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const controls = el('div', 'control-row'); controls.append(pause, soundButton, continueButton, button('Finish', finish));
   const keyboardHelp = el('details', 'practice-help');
   keyboardHelp.append(el('summary','','How to answer'),el('p', 'muted keyboard-help', 'Strings: F/D/S/A = fingers 1–4 (index to little finger). Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.'));
+  const doubleHelp = el('p','muted keyboard-help','Double sharps and flats: hold Shift + ↑ + letter = 𝄪 · hold Shift + ↓ + letter = 𝄫. If your keyboard misses one of the three keys, answer with the note that sounds the same.');
+  keyboardHelp.append(doubleHelp);
   if (studentPractice) {
     node.classList.add('class-practice');
     const labels = button('Note labels', () => {
@@ -581,6 +584,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   }
   function currentRange() {
     const preset = setup.hidden && session ? session.preset : selected();
+    if (preset && !fitsStorage(preset)) throw new Error('These notes can’t be shared yet. Choose a range without double sharps or flats.');
     if (preset) return captureRange(preset, session && setup.hidden ? session.adaptive : useAdaptation,
       store.data.configuration.showKeySignature ?? false);
   }

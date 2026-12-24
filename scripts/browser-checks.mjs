@@ -51,6 +51,7 @@ export const browserChecks = [
   { file: 'notes-accidentals-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-double-accidentals-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-contextual-answers-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'notes-theoretical-keys-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-uncommon-accidentals-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-configurator-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-preset-preview-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

@@ -9,8 +9,9 @@ import {
   diatonic,
   parsePitch,
   spelling,
+  theoretical,
 } from '../src/apps/tunotes/domain/notation.ts';
-import { hasNameButton, normalizePreset, clefs, playablePreset, presets } from '../src/apps/tunotes/domain/presets.ts';
+import { hasNameButton, normalizePreset, runningPreset, clefs, playablePreset, presets } from '../src/apps/tunotes/domain/presets.ts';
 import { emptySnapshot, parseBackup } from '../src/apps/tunotes/persistence/store.ts';
 import { captureRange, validateRange, notesAdapter, type NotesActivity } from '../src/apps/tunotes/sharing.ts';
 
@@ -64,11 +65,10 @@ test('all ordinary spellings preserve size and major intervals for each clef and
       for (const pitch of starts) {
         if (diatonic(pitch) + size > 63) continue;
         const source = rangeSource({ ...soprano, clef }, move(initial, pitch, size));
-        if (spelling(pitch) !== spelling(source.key!.tonic)) {
-          assert.throws(() => normalizePreset(source), /must match/);
-          continue;
-        }
-        const p = normalizePreset(source);
+        assert.equal(spelling(source.key!.tonic), spelling(pitch), 'the key never borrows another spelling');
+        const p = runningPreset(source);
+        if (theoretical(p.key)) assert.throws(() => normalizePreset(source), /Invalid/);
+        else assert.deepEqual(normalizePreset(source), p);
         assert.equal(p.clef, clef);
         assert.equal(p.pool.length, size);
         assert.deepEqual(
@@ -82,7 +82,7 @@ test('all ordinary spellings preserve size and major intervals for each clef and
         const other = alias(pitch);
         if (other && diatonic(other) + size <= 63) {
           const alt = move(initial, other, size);
-          if (spelling(other) === spelling(alt.key.tonic)) assert.deepEqual(written(alt).map(chromatic), p.pool.map(chromatic));
+          assert.deepEqual(written(alt).map(chromatic), p.pool.map(chromatic));
         }
       }
     }
@@ -101,11 +101,13 @@ test('all 15 conventional major keys keep their written degrees and answer butto
     assert.deepEqual(normalizePreset(saved.source).pool, p.pool);
   }
 });
-test('an unsupported sharp tonic never becomes a borrowed-key exercise', () => {
+test('a chosen sharp tonic is its own key, and cannot be stored as a borrowed one', () => {
   for (const flat of ['Ab3','Eb4','Bb3']) {
     const original = move(initial, parsePitch(flat), 8);
     const sharp = move(original, alias(original.first)!);
-    assert.throws(() => resolve(sharp), /must match/);
+    assert.equal(sharp.key.fifths, original.key.fifths + 12);
+    assert.throws(() => resolve(sharp), /Invalid/);
+    assert.throws(() => normalizePreset({ ...rangeSource(soprano, sharp), key: original.key, range: ['G#3', 'G#4'] }), /must match/);
     assert.deepEqual(resolve(move(sharp, original.first)).pool, resolve(original).pool);
   }
 });

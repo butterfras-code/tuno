@@ -4,9 +4,9 @@ import { renderStaff } from '../src/apps/tunotes/ui/staff.ts';
 import { noteEntry } from '../src/apps/tunotes/ui/note-entry.ts';
 import { Practice, PressGate, type ContinueAfter } from '../src/apps/tunotes/engine/practice.ts';
 import { typedAccidental } from '../src/apps/tunotes/domain/keyboard-guidance.ts';
-import { keySignature, spokenPitch, type Letter } from '../src/apps/tunotes/domain/notation.ts';
+import { keySignature, majorKey, spokenPitch, type AnswerSpelling, type Letter } from '../src/apps/tunotes/domain/notation.ts';
 import { normalizePreset, type Preset } from '../src/apps/tunotes/domain/presets.ts';
-import { parsePitch, pitchLabel } from '../src/music/spelling.ts';
+import { parsePitch, parseSpelling, pitchLabel } from '../src/music/spelling.ts';
 
 export interface Exercise { notes: string; key?: string; keyless?: boolean; signature?: boolean; pace?: ContinueAfter; ordered?: boolean }
 const card = normalizePreset({ id: 'fixture', name: 'Fixture', clef: 'treble', range: ['C4', 'C5'], content: 'lines-and-spaces', key: keySignature('C') });
@@ -14,7 +14,7 @@ const card = normalizePreset({ id: 'fixture', name: 'Fixture', clef: 'treble', r
 /** Puts one exercise into `host`. Notes come in the order written when `ordered`. */
 export function mount(host: HTMLElement, exercise: Exercise) {
   const pool = [...new Set(exercise.notes.split(' '))].map(parsePitch);
-  const preset: Preset = { ...card, key: keySignature(exercise.key ?? 'C'), keyless: !!exercise.keyless, pool };
+  const preset: Preset = { ...card, key: majorKey(parseSpelling(exercise.key ?? 'C') as AnswerSpelling), keyless: !!exercise.keyless, pool };
   const session = new Practice(preset, false, undefined, undefined, { continueAfter: exercise.pace ?? 'instant' });
   let next = 0; const order = exercise.notes.split(' ').map(parsePitch);
   const place = () => { if (exercise.ordered) session.pitch = order[next % order.length]!; };

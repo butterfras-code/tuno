@@ -1,7 +1,7 @@
 import { syllableFor, type DoSystem } from '../apps/tunotes/domain/solfege.ts';
 import { modelAnswer } from '../apps/rhythm-walk/shared/counting-example.ts';
 import { displayCount } from '../apps/count-writing/input.ts';
-import { appendNote, staffGeometry, accidentalGlyph, clefGlyph, renderStaff, signatureCount, signRoom, staffY, type StaffPitch, type StaffRange } from '../apps/tunotes/ui/staff.ts';
+import { appendNote, staffGeometry, accidentalGlyph, clefGlyph, renderStaff, printedSignature, signRoom, staffY, type StaffPitch, type StaffRange } from '../apps/tunotes/ui/staff.ts';
 import { keyPositions, keySignature, type Clef } from '../apps/tunotes/domain/notation.ts';
 import { clefForPitch } from '../apps/tunotes/domain/presets.ts';
 import { renderMeasure, responsiveNotation } from '../apps/rhythm-walk/shared/notation.ts';
@@ -46,7 +46,8 @@ export function notes(preset: StaffRange, pitches: readonly StaffPitch[], option
     return { pitch, clef, geometry, answer };
   });
   const fifths = signature && !preset.keyless ? preset.key.fifths : 0;
-  const keyWidth = signatureCount(preset.key,signature && !preset.keyless)*19;
+  const printed = (clef: Clef) => printedSignature(preset.key,clef,signature && !preset.keyless);
+  const keyWidth = printed(preset.clef).width;
   // Scale the whole page together so adjacent prompts share a baseline.
   const scale = Math.min(.52, (continuous ? .42 : .37)*step/98,
     continuous ? Infinity : (540/columns-6)/(272+keyWidth),
@@ -62,9 +63,8 @@ export function notes(preset: StaffRange, pitches: readonly StaffPitch[], option
     const signs = printedAccidentals(group.map(({pitch}) => pitch),fifths,'measure');
     if (continuous) {
       for (let n=-2;n<=2;n++) result += line(36,y+n*20*scale,576,y+n*20*scale,1.5*scale);
-      const positions = keyPositions[firstClef][fifths>0?'sharp':'flat'];
-      const key = positions.slice(0,Math.abs(fifths)).map((pos,i)=>
-        accidentalGlyph(Math.sign(fifths),100+i*19,staffY(pos),'key-accidental').outerHTML).join('');
+      const key = printed(firstClef).signs.map(({value,position,x})=>
+        accidentalGlyph(value,100+x,staffY(position),'key-accidental').outerHTML).join('');
       result += `<g class="staff-start" transform="translate(36 ${y-100*scale}) scale(${scale})">${clefGlyph(firstClef,'translate(-22 0)').outerHTML}${key}</g>`;
     }
     group.forEach(({pitch,clef,geometry,answer},column)=>{

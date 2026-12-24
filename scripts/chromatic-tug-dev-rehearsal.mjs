@@ -431,9 +431,10 @@ try {
   const flat = 'A♭3 B♭3 C4 D♭4 E♭4 F4 G4 A♭4 B♭4 C5 D♭5 E♭5 F5';
   assert.equal(await notes(), flat);
   await button('⇄ G♯').click();
-  assert.match(await tug.locator('.tug-unavailable').innerText(), /double accidentals/);
-  assert.equal(await tug.locator('.staff').count(), 0);
-  assert.ok(await button('Practice →').isDisabled());
+  assert.equal(await notes(), 'G♯3 A♯3 B♯3 C♯4 D♯4 E♯4 Fdouble♯4 G♯4 A♯4 B♯4 C♯5 D♯5 E♯5');
+  assert.equal(await tug.locator('.staff .key-accidental').count(), 7);
+  assert.match(await tug.locator('.tug-message').innerText(), /can’t be saved/);
+  assert.ok(await button('Practice →').isEnabled());
   await button('⇄ A♭').click();
   assert.equal(await notes(), flat);
   await button('On notes').click();

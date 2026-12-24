@@ -2,18 +2,25 @@ import { clefForPitch, type PresetSource } from '../domain/presets.ts';
 import { printedAccidentals, spokenSign } from '../../../music/accidentals.ts';
 import type { WrittenNote } from '../../../music/score.ts';
 import { ledgerPositions, positionDescription, staffPosition, keyPositions } from '../domain/notation.ts';
-import { label, pitchLabel, spoken, spokenPitch, UnsupportedSpelling, type SpelledPitch, type Spelling } from '../../../music/spelling.ts';
+import { label, pitchLabel, signatureOrder, spoken, spokenPitch, type Alteration, type SpelledPitch, type Spelling } from '../../../music/spelling.ts';
 import type { Clef } from '../domain/notation.ts';
 /** What a staff can draw. Wider than the app's `WrittenPitch`: drawing a double accidental does not let anyone choose, save or send one. */
 export type StaffPitch = SpelledPitch;
 export interface StaffKey { readonly tonic: Spelling; readonly fifths: number }
 /** The notes and clefs of a range, for drawing only. Every `Preset` is one. */
 export type StaffRange = Pick<PresetSource, 'clef' | 'availableClefs' | 'keyless'> & { readonly key: StaffKey; readonly pool: readonly StaffPitch[] };
-/** A clef's printed signs run out at seven. How to print an eighth is undecided, so it is refused and never left off. */
-export function signatureCount(key: StaffKey, shown = true) {
-  if (!shown) return 0;
-  if (Math.abs(key.fifths) > 7) throw new UnsupportedSpelling(`a printed signature for ${label(key.tonic)} major`);
-  return Math.abs(key.fifths);
+export interface SignatureSign { readonly value: Alteration; readonly name: string; readonly position: number; readonly x: number }
+/** The signs after a clef, and the room they take. Every letter keeps its usual line or space in every key.
+ * `x` starts at 0 and `step` is the distance between signs. A double flat reaches further left, so it gets more room. */
+export function printedSignature(key: StaffKey, clef: Clef, shown = true, step = 19): { readonly signs: readonly SignatureSign[]; readonly width: number } {
+  const places = keyPositions[clef][key.fifths > 0 ? 'sharp' : 'flat'], order = signatureOrder(Math.sign(key.fifths) * 7).map(({ letter }) => letter);
+  let width = 0;
+  const signs = (shown ? signatureOrder(key.fifths) : []).map(sign => {
+    const x = width + (sign.accidental === -2 ? signRoom(-2) : 0);
+    width = x + step;
+    return { value: sign.accidental, name: label(sign), position: places[order.indexOf(sign.letter)]!, x };
+  });
+  return { signs, width };
 }
 const ns = 'http://www.w3.org/2000/svg';
 export const staffY = (position: number) => 140 - position * 10;
@@ -71,7 +78,7 @@ export function renderStaff(
   const [sign, nextSign] = promptSigns([pitch, ...(sharedUpcoming ? [sharedUpcoming.pitch] : [])], key, signature);
   const geometry = staffGeometry(pitch, clef);
   const nextGeometry = sharedUpcoming ? staffGeometry(sharedUpcoming.pitch, sharedUpcoming.clef) : undefined;
-  const keyWidth = signatureCount(key, signature) * 19;
+  const { signs: keySigns, width: keyWidth } = printedSignature(key, clef, signature);
   const chart = typeof layout === 'object' ? referenceLabels(layout.reference, clef, keyWidth) : undefined;
   // Keep the normal target position unless grouped spellings need more room.
   const base = keyWidth + (chart?.extra ?? 0), offset = base + signRoom(sign), nextOffset = offset + signRoom(nextSign);
@@ -85,8 +92,7 @@ export function renderStaff(
   const svg = svgNode('svg', { viewBox: `0 ${top} ${width} ${bottom - top}`, role: 'img', 'aria-label': staffAriaLabel(pitch, clef, key, keyless, showKeySignature, value), 'data-music': 'staff', class: 'staff' });
   for (let p = 0; p <= 8; p += 2) svg.append(svgNode('line', { x1: 24, x2: width - 24, y1: staffY(p), y2: staffY(p), stroke: 'currentColor', 'stroke-width': 1.5 }));
   svg.append(clefGlyph(clef));
-  const positions = keyPositions[clef][key.fifths > 0 ? 'sharp' : 'flat'];
-  positions.slice(0, signatureCount(key, signature)).forEach((p, i) => svg.append(accidentalGlyph(key.fifths > 0 ? 1 : -1, 117 + i * 19, staffY(p), 'key-accidental')));
+  for (const { value, position, x } of keySigns) svg.append(accidentalGlyph(value, 117 + x, staffY(position), 'key-accidental'));
   const drawPitch = (target: SVGElement, mark: typeof sign, g: ReturnType<typeof staffGeometry>, x: number, noteValue?: Pick<WrittenNote, 'type' | 'dots'>) => {
     if (mark !== undefined) target.append(accidentalGlyph(mark, x - 38, g.noteY, 'note-accidental'));
     for (const ledger of g.ledgers) target.append(svgNode('line', { class: 'ledger', x1: x - 23, x2: x + 23, y1: ledger.y, y2: ledger.y, stroke: 'currentColor', 'stroke-width': 2 }));
@@ -120,10 +126,9 @@ export function renderStaffQueue(
 ) {
   if (!entries.length && !options.responseClef) return svgNode('svg', { viewBox: '0 0 360 200', 'data-music': 'staff', class: 'staff staff-queue', role: 'img', 'aria-label': 'Empty note queue' });
   const signature = showKeySignature && !keyless;
-  const sigCount = signatureCount(key, signature);
-  const offset = sigCount * 19;
   const first = entries[0];
   const initialClef = first?.clef ?? options.responseClef!;
+  const { signs: keySigns, width: offset } = printedSignature(key, initialClef, signature);
   let currentClef = initialClef;
   let cursorX = 196 + offset;
   const signs = promptSigns(entries.map(entry => entry.pitch), key, signature);
@@ -182,8 +187,7 @@ export function renderStaffQueue(
   }
   for (let p = 0; p <= 8; p += 2) svg.append(svgNode('line', { x1: 24, x2: width - 24, y1: staffY(p), y2: staffY(p), stroke: 'currentColor', 'stroke-width': 1.5 }));
   svg.append(clefGlyph(initialClef));
-  const positions = keyPositions[initialClef][key.fifths > 0 ? 'sharp' : 'flat'];
-  positions.slice(0, sigCount).forEach((p, i) => svg.append(accidentalGlyph(key.fifths > 0 ? 1 : -1, 117 + i * 19, staffY(p), 'key-accidental')));
+  for (const { value, position, x } of keySigns) svg.append(accidentalGlyph(value, 117 + x, staffY(position), 'key-accidental'));
 
   placed.forEach((item, index) => {
     if (item.separatorX !== undefined) {
@@ -228,7 +232,7 @@ export function durationIcon(value: Pick<WrittenNote,'type' | 'dots'>) {
 export function renderRangeStaff(low: StaffPitch, high: StaffPitch, clef: Clef, key: StaffKey, keyless = false, showKeySignature = false) {
   const signature = showKeySignature && !keyless;
   const svg = renderStaff(low,clef,key,keyless,showKeySignature);
-  const offset = signatureCount(key,signature)*19;
+  const offset = printedSignature(key,clef,signature).width;
   const signs = promptSigns([low,high],key,signature), lowRoom = signRoom(signs[0]), highRoom = signRoom(signs[1]);
   svg.classList.replace('staff','range-preset-staff');
   svg.setAttribute('aria-label',`${keyDescription(clef,key,keyless,showKeySignature)}, ${clef === 'treble-8' ? 'sounding ' : ''}${spokenPitch(low)} to ${spokenPitch(high)}`);
@@ -275,7 +279,7 @@ export function renderPreviewStaff(pitch: StaffPitch, clef: Clef, key: StaffKey,
   svg.setAttribute('aria-label',`${spoken(pitch)}: ${staffAriaLabel(pitch,clef,key,keyless,showKeySignature)}`);
   const signature = showKeySignature && !keyless;
   // The note stays in the middle, above its name.
-  const width = 460+signatureCount(key,signature)*38+signRoom(promptSigns([pitch],key,signature)[0])*2;
+  const width = 460+printedSignature(key,clef,signature).width*2+signRoom(promptSigns([pitch],key,signature)[0])*2;
   const y = staffGeometry(pitch,clef).noteY;
   const top = Math.min(0,y-60), bottom = Math.max(200,y+55);
   svg.setAttribute('viewBox',`0 ${top} ${width} ${bottom-top+55}`);
