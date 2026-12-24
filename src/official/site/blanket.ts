@@ -123,26 +123,26 @@ export function blanket(c: CanvasRenderingContext2D,width:number,height:number,u
     c.save();c.translate(x,202);c.scale(size,size);
     c.fillStyle='#310f17aa';c.beginPath();c.ellipse(0,-12,125,15,0,0,Math.PI*2);c.fill();
     c.save();c.shadowColor='#fbc475';c.shadowBlur=3;c.shadowOffsetY=-1;
-    c.drawImage(uno,-126,-124,252,123.48);c.restore();
+    c.drawImage(uno,-126,-118,252,123.48);c.restore();
     // The plaid rolls over his spine. Only the near hem has binding and
     // stitches. The far hem falls out of sight behind the sleeping pose.
-    const hem=new Path2D('M-55 -98 Q-9 -71 -4 -35 Q8 -26 34 -26 Q59 -28 84 -17 Q109 -13 129 -20');
+    const hem=new Path2D('M-22 -73 Q-5 -60 0 -38 Q8 -27 30 -27 Q56 -28 86 -11');
     const quilt=new Path2D(hem);
-    quilt.bezierCurveTo(110,-47,121,-77,89,-101);
-    quilt.bezierCurveTo(66,-122,36,-122,9,-115);
-    quilt.bezierCurveTo(-17,-109,-35,-122,-55,-98);
+    quilt.bezierCurveTo(90,-34,82,-62,60,-76);
+    quilt.bezierCurveTo(44,-87,22,-87,4,-82);
+    quilt.bezierCurveTo(-6,-79,-14,-82,-22,-73);
     quilt.closePath();
     c.save();c.clip(quilt);
     c.save();c.rotate(-.13);knit(-72,-130,150,18);c.restore();
-    shape('#ffe9b02b','M-55 -98Q-36 -103 -14 -100C21 -98 42 -123 88 -98L93 -127H-60Z');
-    shape('#1d141f73','M-8 -72 Q-6 -35 58 -38Q82 -45 92 -77 Q79 -17 154 -6V22H-8Z');
+    shape('#ffe9b02b','M-24 -72Q-8 -77 8 -75C26 -73 44 -82 74 -60L88 -100H-30Z');
+    shape('#1d141f73','M0 -46 Q4 -30 40 -34Q56 -38 66 -56 Q62 -18 110 -4V22H0Z');
     c.restore();
     c.lineJoin='round';
     c.strokeStyle='#301c23';c.lineWidth=2.5;c.stroke(quilt);
     c.strokeStyle='#4e2426';c.lineWidth=6;c.stroke(hem);
     c.strokeStyle='#ffc87d';c.lineWidth=2.7;c.stroke(hem);
     c.setLineDash([4,3]);c.lineWidth=1.5;
-    c.stroke(new Path2D('M-49 -101Q-4 -72 0 -39 Q21 -29 35 -31 Q64 -33 84 -22 Q99 -19 121 -24'));
+    c.stroke(new Path2D('M-18 -76Q0 -62 4 -41 Q12 -32 31 -32 Q56 -33 83 -17'));
     c.restore();
   }
   c.restore();

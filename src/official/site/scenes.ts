@@ -1,9 +1,8 @@
 // A 320 × 204 illustration stage. Nest the original paths so every download
 // is independent, including when the image is rendered offline in an <img>.
 import type { ThemeId } from '../../shared/theme/registry.ts';
-import welcome from '../assets/character/uno-welcome.svg' with {type:'text'};
-import expectant from '../assets/character/uno-expectant.svg' with {type:'text'};
-import { dog, repeat, ink, drummer, drumming } from '../shared/ui/drummer.ts';
+import { dog, repeat, ink } from '../shared/ui/drummer.ts';
+import { cardDrum, cardGames, cardNotes, cardTune, resources } from '../shared/ui/uno/story/stills.js';
 import sitting from '../assets/character/classic/sit.svg' with { type: 'text' };
 import listen from '../assets/character/classic/listen.svg';
 import reach from '../assets/character/classic/reach.svg';
@@ -39,8 +38,8 @@ const music=`<g transform="translate(106 99) rotate(-9)" stroke="${ink}" stroke-
  <g fill="#242126"><ellipse cx="15" cy="1" rx="6" ry="4"/><ellipse cx="37" cy="-8" rx="6" ry="4"/></g>
  <rect x="-68" y="34" width="136" height="10" rx="4" fill="#d57343"/>
 </g>`;
-// Place the controller between the lower jaw and muzzle in head coordinates.
-const pad=`<g transform="translate(14 269) scale(4.25)" stroke="#211924" stroke-width="3">
+// Uno holds the controller between his lower jaw and lip.
+const pad=`<g stroke="#211924" stroke-width="3">
  <path fill="#193154" d="M-83-9Q-77-42-44-32L37-32Q72-44 81-12L91 22C97 52 69 61 53 39L37 21H-37L-57 44Q-72 58-86 44Q-95 35-90 15Z"/>
  <path fill="#357b9e" d="M-82-15Q-73-45-42-36Q0-30 41-36Q73-45 81-15L89 19Q91 44 71 42Q63 43 35 14H-36L-59 37Q-85 54-90 26Z"/>
  <path fill="#67bfca" stroke="none" d="M-83 6Q-78-38-52-35Q3-26 54-35Q70-34 77-17Q66-29 54-27L22-23L17-14H-18L-26-23Q-78-36-83 6"/>
@@ -49,16 +48,15 @@ const pad=`<g transform="translate(14 269) scale(4.25)" stroke="#211924" stroke-
  <path d="M46-15l2-1M34-3l2-1" stroke="#fff9cb"/>
  <path d="M-9-3h4M5-3h4" stroke-width="5"/>
  </g>`;
-const offering=welcome.replace('rotate(-10)','rotate(-9)').replace('<g id="muzzle"',pad+'<g id="muzzle"');
 const glints=`
  <path d="M251 78l12-11M255 87l17-3M76 108l-9-11M70 117l-13-4" stroke="#fff7bb" stroke-width="5"/>
 `;
 type Scene=[keyof typeof classic,string,string,[number,number,number,number],string,string,string,string,string];
 const studies:Scene[]=[
- ['tune','Uno listening beside a tuning dial',welcome,[126,21,173,170],dial,'#7ecfc5','#ffe9a8','#457b60','#254e47'],
- ['notes','Uno reading from a music stand',expectant,[159,30,134,160],music,'#fda671','#ffe5b2','#cd6c44','#853d32'],
- ['rhythm','Uno playing a snare drum',drumming,[50,2,220,220],drummer,'#aaa4e1','#ffdfcc','#8076ad','#493e74'],
- ['arcade','Uno offering a game controller in his mouth',offering,[64,1,192,192],glints,'#ffbd4e','#fff098','#cb7435','#793e33']
+ ['tune','Uno listening beside a tuning dial',cardTune(),[136,14,164,170],dial,'#7ecfc5','#ffe9a8','#457b60','#254e47'],
+ ['notes','Uno reading from a music stand',cardNotes(),[146,18,160,168],music,'#fda671','#ffe5b2','#cd6c44','#853d32'],
+ ['rhythm','Uno playing a snare drum',cardDrum(),[62,4,196,196],'','#aaa4e1','#ffdfcc','#8076ad','#493e74'],
+ ['arcade','Uno offering a game controller in his mouth',cardGames(pad),[64,10,192,194],glints,'#ffbd4e','#fff098','#cb7435','#793e33']
 ];
 // Keep the foreground and pose geometry identical as the light changes.
 function skyDetails(theme: ThemeId, index: number) {
@@ -130,10 +128,9 @@ const score = `<g id="sheet-music" stroke="#372536" stroke-width="3" stroke-line
   </g>
 </g>`;
 export function resourceArt(theme: ThemeId) {
-  const flat = theme === 'classic';
+  if (theme !== 'classic') return 'data:image/svg+xml,' + encodeURIComponent(resources(score));
   // Classic draws the forelegs last. Layer them behind the head for this pose.
-  const pose = flat ? sitting.replace(/(    <g id="head"[\s\S]*?)(    <g id="forelegs"[\s\S]*?\n    <\/g>)/, '$2$1') : welcome;
-  const grip = flat ? 'translate(159 148) rotate(14) scale(.83)' : 'translate(20 141) rotate(20) scale(2.92)';
-  const svg = pose.replace('<g id="muzzle"', `<g transform="${grip}">${score}</g><g id="muzzle"`);
+  const pose = sitting.replace(/(    <g id="head"[\s\S]*?)(    <g id="forelegs"[\s\S]*?\n    <\/g>)/, '$2$1');
+  const svg = pose.replace('<g id="muzzle"', `<g transform="translate(159 148) rotate(14) scale(.83)">${score}</g><g id="muzzle"`);
   return 'data:image/svg+xml,' + encodeURIComponent(svg);
 }

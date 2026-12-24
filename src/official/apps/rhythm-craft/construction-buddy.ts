@@ -1,5 +1,7 @@
 import { ollie } from '../../shared/ui/ollie/index.js';
-import unoStory from '../../assets/character/uno-welcome.svg' with { type: 'text' };
+import { hardHat, hardHatBrim, hardHatDome } from '../../shared/ui/hard-hat.ts';
+import { onSite } from '../../shared/ui/uno/story/on-site.js';
+import { onUnmount } from '../../../shared/ui/unmount.ts';
 import percyStory from '../../assets/character/percy-welcome.svg' with { type: 'text' };
 import trooperStory from '../../assets/character/trooper-welcome.svg' with { type: 'text' };
 import daisyStory from '../../assets/character/daisy-welcome.svg' with { type: 'text' };
@@ -90,51 +92,12 @@ function toolSvg(pathId: CraftPathId, classic: boolean): string {
     </g>`;
 }
 
-function hardHatDomeSvg(classic: boolean): string {
-  const stroke = classic ? '#382218' : '#4a2614';
-  const sw = classic ? '5.6' : '5.2';
-  return `
-    <g class="rcb-hardhat-dome" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M-122 8 C-120 -92 -52 -114 0 -114 C52 -114 120 -92 122 8 Q0 -16 -122 8 Z" fill="#f6ae1c"/>
-      ${classic ? '' : '<path d="M-120 6 Q0 -18 120 6 L116 -13 Q0 -34 -116 -13 Z" fill="#df8e10" opacity=".44" stroke="none"/>'}
-      ${classic ? '' : '<path d="M-96 -10 C-90 -70 -56 -90 -26 -94 L-54 -8 Z" fill="#fff29a" stroke="none" opacity=".78"/>'}
-      <path d="M-23 -16 L-27 -110 Q0 -122 27 -110 L23 -16 Q0 -24 -23 -16 Z" fill="#ffd952"/>
-    </g>`;
-}
-
-function hardHatBrimSvg(classic: boolean): string {
-  const stroke = classic ? '#382218' : '#4a2614';
-  const sw = classic ? '5.6' : '5.2';
-  return `
-    <g class="rcb-hardhat-brim" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M-130 14 Q0 -12 130 14 Q0 2 -130 14 Z" fill="#120c0e" opacity="${classic ? '.22' : '.34'}" stroke="none"/>
-      <path d="M-142 12 Q0 -26 142 12 Q137 29 122 27 Q0 -1 -122 27 Q-137 29 -142 12 Z" fill="#ffdb5e"/>
-      <path d="M-122 11 Q0 -18 122 11" fill="none" stroke="#fff5b8" stroke-width="3.4" opacity=".76"/>
-    </g>`;
-}
-
-/**
- * Yellow construction hard hat centered at (0, 0) along the brow line.
- * Dome spans roughly x=[-124..124], y=[-116..10]; brim spans x=[-144..144], y=[-14..28].
- */
-function hardHatSvg(classic: boolean): string {
-  return `<g class="rcb-hardhat">${hardHatDomeSvg(classic)}${hardHatBrimSvg(classic)}</g>`;
-}
-
 /**
  * Gripped lower-jaw replacement inside the mouth layer when holding a tool.
  * Gives each dog a believable closed-bite chin behind the tool shaft instead of
  * overlaying a tool across a wide-open tongue/mouth.
  */
 function grippedLowerJawStory(buddy: Buddy): string {
-  if (buddy === 'Uno') {
-    return `
-      <g class="rcb-grip-jaw">
-        <path fill="#22191c" stroke="#130e10" stroke-width="7" d="M-74 114 Q0 186 78 112 Q0 128 -74 114 Z"/>
-        <path fill="#3b2626" d="M-64 118 Q0 156 68 116 Q0 132 -64 118 Z"/>
-        <path fill="#6d6468" opacity=".48" d="M-42 152 Q0 174 44 150 Q0 163 -42 152 Z"/>
-      </g>`;
-  }
   if (buddy === 'Percy') {
     // Preserve Percy's broad chin and signature friendly slight underbite teeth
     return `
@@ -204,21 +167,7 @@ interface StorybookSpec {
   readonly sparkleCoords: readonly [number, number, number, number];
 }
 
-const STORYBOOK_SPECS: Record<Exclude<Buddy,'Ollie'>, StorybookSpec> = {
-  Uno: {
-    raw: unoStory,
-    headId: 'head',
-    earsId: 'ears',
-    eyesId: 'eyes',
-    mouthId: 'smile',
-    muzzleId: 'muzzle',
-    hatBeforeEars: false,
-    hatTransform: 'translate(-2 -130) rotate(2) scale(1.22 1.06)',
-    toolTransform: 'translate(16 138) rotate(5) scale(1.28)',
-    viewBox: '-22 -64 636 696',
-    headPivot: '0 180',
-    sparkleCoords: [42, 46, 540, 56],
-  },
+const STORYBOOK_SPECS: Record<Exclude<Buddy, 'Uno' | 'Ollie'>, StorybookSpec> = {
   Percy: {
     raw: percyStory,
     headId: 'percy-welcome-head',
@@ -338,12 +287,33 @@ function sparkleMarkup(coords: readonly [number, number, number, number], scale:
   </g>`;
 }
 
+// Storybook Uno stays on site between moods, so he turns to look instead of being replaced.
+const working = new WeakMap<Element, ReturnType<typeof onSite>>();
+const sparkles = (mood: BuddyMood) => mood === 'excited' || mood === 'celebrate' || mood === 'happy';
+
+function foremanUno(pathId: CraftPathId, mood: BuddyMood, previous?: Element | null): HTMLElement | undefined {
+  const uno = previous instanceof HTMLElement && previous.dataset.tool === pathId ? working.get(previous) : undefined;
+  if (!uno) return;
+  const stage = previous as HTMLElement;
+  stage.dataset.mood = mood;
+  uno.root.querySelector('.rcb-sparkles')?.remove();
+  if (sparkles(mood)) uno.root.insertAdjacentHTML('beforeend', sparkleMarkup([24, -14, 626, 2], 1.35));
+  uno.mood(mood);
+  return stage;
+}
+
+/** Pass the previous element so a foreman who is already here can change mood in place. */
 export function renderConstructionBuddy(
   buddy: Buddy,
   pathId: CraftPathId,
   theme: string,
   mood: BuddyMood = 'idle',
+  previous?: Element | null,
 ): HTMLElement {
+  if (buddy === 'Uno' && theme !== 'classic') {
+    const present = foremanUno(pathId, mood, previous);
+    if (present) return present;
+  }
   const wrap = document.createElement('div');
   wrap.className = 'rc-buddy-stage';
   wrap.dataset.buddy = buddy;
@@ -368,7 +338,7 @@ export function renderConstructionBuddy(
       for(const part of ['iris','pupil','glint','lid']) eye.append(id('Head-Eyes-'+side+'-'+part));
     }
     const hat=classic?'translate(171 128) scale(.84 .77)':'translate(156 91) scale(.73 .68)';
-    head.insertAdjacentHTML('beforeend','<g class="rcb-hat-mount" transform="'+hat+'">'+hardHatSvg(classic)+'</g>');
+    head.insertAdjacentHTML('beforeend','<g class="rcb-hat-mount" transform="'+hat+'">'+hardHat(classic)+'</g>');
     const grip=classic?'translate(153 246)':'translate(145 194)';
     id('Head-Muzzle-and-jaw-Mouth').insertAdjacentHTML('afterend','<g class="rcb-tool-mount" transform="'+grip+' rotate(6) scale(-.68 .68)">'+toolSvg(pathId,classic)+'</g>');
     root.querySelector('g[id]')!.setAttribute('transform','translate(440 0) scale(-1 1)');
@@ -376,8 +346,17 @@ export function renderConstructionBuddy(
     wrap.append(root);
     return wrap;
   }
+  if (!classic && buddy === 'Uno') {
+    const uno = onSite(toolSvg(pathId, false), hardHat(false));
+    uno.root.classList.add('rc-buddy-svg');
+    wrap.dataset.live = '';
+    wrap.append(uno.root);
+    working.set(wrap, uno);
+    onUnmount(wrap, uno.dispose);
+    return foremanUno(pathId, mood, wrap)!;
+  }
   if (!classic) {
-    const spec = STORYBOOK_SPECS[buddy];
+    const spec = STORYBOOK_SPECS[buddy as Exclude<Buddy, 'Uno' | 'Ollie'>];
     const namespaced = namespaceSvgIds(spec.raw, prefix);
     const doc = new DOMParser().parseFromString(namespaced, 'image/svg+xml');
     const svg = doc.documentElement as unknown as SVGSVGElement;
@@ -412,16 +391,16 @@ export function renderConstructionBuddy(
         // Split dome (behind upright ears) and brim (in front of forehead, above eyes)
         ears.insertAdjacentHTML(
           'beforebegin',
-          `<g class="rcb-hat-mount" transform="${spec.hatTransform}">${hardHatDomeSvg(false)}</g>`,
+          `<g class="rcb-hat-mount" transform="${spec.hatTransform}">${hardHatDome(false)}</g>`,
         );
         ears.insertAdjacentHTML(
           'afterend',
-          `<g class="rcb-hat-mount rcb-hat-brim-mount" transform="${spec.hatTransform}">${hardHatBrimSvg(false)}</g>`,
+          `<g class="rcb-hat-mount rcb-hat-brim-mount" transform="${spec.hatTransform}">${hardHatBrim(false)}</g>`,
         );
       } else {
         head.insertAdjacentHTML(
           'beforeend',
-          `<g class="rcb-hat-mount" transform="${spec.hatTransform}">${hardHatSvg(false)}</g>`,
+          `<g class="rcb-hat-mount" transform="${spec.hatTransform}">${hardHat(false)}</g>`,
         );
       }
     }
@@ -468,7 +447,7 @@ export function renderConstructionBuddy(
       // Properly proportioned hard hat fitted to Uno's skull (x=95..225, y=44..170) above eyes (y=78+)
       head.insertAdjacentHTML(
         'beforeend',
-        `<g class="rcb-hat-mount" transform="translate(160 56) rotate(-3) scale(0.55 0.47)">${hardHatSvg(true)}</g>`,
+        `<g class="rcb-hat-mount" transform="translate(160 56) rotate(-3) scale(0.55 0.47)">${hardHat(true)}</g>`,
       );
     }
 
@@ -536,7 +515,7 @@ export function renderConstructionBuddy(
 
   // Attach hard hat INSIDE #portrait so it moves rigidly with #head during animations
   if (portrait) {
-    const hatMarkup = `<g class="rcb-hat-mount" transform="${spec.hatTransform}">${hardHatSvg(true)}</g>`;
+    const hatMarkup = `<g class="rcb-hat-mount" transform="${spec.hatTransform}">${hardHat(true)}</g>`;
     if (spec.hatBeforeNearEar && nearEar) {
       nearEar.insertAdjacentHTML('beforebegin', hatMarkup);
     } else {

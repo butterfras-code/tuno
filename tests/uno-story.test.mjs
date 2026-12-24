@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { perform, picture, state, asleep } from '../src/official/shared/ui/uno/story/acting.js';
+import { beat } from '../src/official/shared/ui/uno/story/beat.js';
+import { drummer } from '../src/official/shared/ui/uno/story/drum.js';
+import { attitude, foreman } from '../src/official/shared/ui/uno/story/foreman.js';
+import { guard } from '../src/official/shared/ui/uno/story/guard.js';
+import { trot } from '../src/official/shared/ui/uno/story/trot.js';
+import * as stills from '../src/official/shared/ui/uno/story/stills.js';
+
+// The live drawings patch attributes in place. Every frame needs the same elements in the same order,
+// carrying the same attributes, or a node would keep a value from an earlier pose.
+const shape = (svg) =>
+  [...svg.matchAll(/<([a-zA-Z]+)([^>]*)>/g)].map(
+    ([, name, attributes]) =>
+      name + ' ' + [...attributes.matchAll(/([\w:-]+)="/g)].map(([, key]) => key).join(' '),
+  );
+function steady(name, frames) {
+  const expected = shape(frames[0]);
+  for (const [i, frame] of frames.entries()) {
+    assert.doesNotMatch(frame, /NaN|undefined|Infinity/, `${name} ${i}`);
+    assert.deepEqual(shape(frame), expected, `${name} ${i}`);
+  }
+}
+const steps = (n, fn) => Array.from({ length: n }, (_, i) => fn(i / (n - 1)));
+
+test('Storybook Uno keeps one set of elements in every live drawing', () => {
+  const call = { duration: 600, contact: 333, lead: 0, raised: 1, quiet: false };
+  const cues = [];
+  for (const from of [asleep, state('rest'), state('beg'), state('happy')]) {
+    for (const value of ['sleep', 'rest', 'wag', 'beg', 'catch', 'happy', 'idle'])
+      for (const long of [false, true]) {
+        const story = perform({ ...call, value, long, from, reward: long ? undefined : { duration: 450 } });
+        const end = Math.min(story.end, 61000);
+        cues.push(...steps(value === 'idle' ? 61 : 23, (t) => picture(story.at(t * end).pose, '0 0 1 1')));
+      }
+  }
+  steady('performer', cues);
+  steady(
+    'metronome',
+    ['bounce', 'sides', 'edges'].flatMap((mode) =>
+      steps(21, (t) =>
+        beat({
+          playing: t > 0,
+          mode,
+          index: Math.floor(t * 4),
+          fraction: (t * 4) % 1,
+          accent: t,
+          tap: t,
+          look: t,
+          dial: 60 * t,
+        }),
+      ),
+    ),
+  );
+  steady(
+    'drummer',
+    steps(21, (t) => drummer({ left: t, right: 1 - t, blink: t })),
+  );
+  steady(
+    'guard',
+    steps(41, (t) =>
+      guard({
+        clock: 4000 * t,
+        tired: t,
+        dizzy: 1 - t,
+        joy: t,
+        bark: t < 0.5 ? 800 * t : -1,
+        bonk: t < 0.5 ? -1 : 900 * t,
+      }),
+    ),
+  );
+  steady(
+    'trot',
+    steps(41, (t) => trot(t * 2000, { run: t, sit: 1 - t })),
+  );
+  steady(
+    'foreman',
+    ['idle', 'focused', 'anticipate', 'encourage', 'happy', 'excited', 'celebrate'].flatMap((mood) =>
+      steps(5, (t) =>
+        foreman({
+          tool: '<path d="M0 0"/>',
+          helmet: '<path d="M0 0"/>',
+          pose: attitude(mood),
+          bounce: t,
+          time: 900 * t,
+          blink: t,
+        }),
+      ),
+    ),
+  );
+});
+
+test('Every still picture of Storybook Uno is complete', () => {
+  const pictures = [
+    stills.cardTune(),
+    stills.cardNotes(),
+    stills.cardDrum(),
+    stills.cardGames('<path d="M0 0"/>'),
+    stills.resources('<path d="M0 0"/>'),
+    stills.picker(),
+    stills.basking(),
+    stills.underShed(),
+    stills.asleep(),
+    ...Object.values(stills.badge).map((draw) => draw('<path d="M0 0"/>')),
+  ];
+  for (const svg of pictures) {
+    assert.match(svg, /^<svg [^>]*viewBox="/);
+    assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
+    const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+    assert.equal(new Set(ids).size, ids.length, 'ids are unique');
+    for (const [, id] of svg.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(id), 'missing paint ' + id);
+  }
+});

@@ -33,6 +33,26 @@ async function check(theme,buddy='Uno') {
       }
       return animation;
     };
+    // Storybook Uno draws his own strokes. He names the hand as each one starts.
+    const uno = node.querySelector('svg[data-uno=storybook]');
+    if (uno) new MutationObserver(records => {
+      for (const {target} of records) if (target.dataset.stroke) window.strokes.push(target.dataset.stroke==='left' ? 'stick-up' : 'stick-down');
+    }).observe(uno,{attributes:true,attributeFilter:['data-stroke']});
+  });
+  const own = await dog.evaluate(node=>Boolean(node.querySelector('svg[data-uno=storybook]')));
+  // Follow a whole stroke of the live drawing and report how near each tip came to the drumhead.
+  const follow = ()=>page.evaluate(()=>{
+    window.closest = new Promise(done=>{
+      const uno = document.querySelector('.performance-surface svg[data-uno=storybook]');
+      const head = uno.querySelector('.drumhead'), start = performance.now(), near = [9,9];
+      (function sample(){
+        [...uno.querySelectorAll('.stick-tip')].forEach((tip,i)=>{
+          const p = new DOMPoint(tip.cx.baseVal.value,tip.cy.baseVal.value).matrixTransform(tip.getScreenCTM()).matrixTransform(head.getScreenCTM().inverse());
+          near[i] = Math.min(near[i],Math.hypot((p.x-head.cx.baseVal.value)/head.rx.baseVal.value,(p.y-head.cy.baseVal.value)/head.ry.baseVal.value));
+        });
+        if (performance.now()-start>260) done(near); else requestAnimationFrame(sample);
+      })();
+    });
   });
   const strokes = ()=>page.evaluate(()=>window.strokes);
   await pad.click();
@@ -45,12 +65,18 @@ async function check(theme,buddy='Uno') {
   const x = box.x + box.width/2, y = box.y + box.height/2;
   await reviewScreenshot(page, {path:prefix+'playing.png'});
   for (const side of ['right','left']) {
+    if (own) await follow();
     if (side==='right') {
       await page.keyboard.down('Space');
       await page.keyboard.down('Space');
       await page.keyboard.up('Space');
     } else await page.mouse.click(x,y);
     assert.deepEqual(await strokes(),side==='right'?['stick-up']:['stick-up','stick-down']);
+    if (own) {
+      const near = await page.evaluate(()=>window.closest);
+      assert.deepEqual(near.map(d=>d<1),[side==='right',side==='left'],'only striking tip lands on drum '+near);
+      continue;
+    }
     for (const t of [0,25,50,108,185]) {
       const distances = await dog.evaluate((node,time)=>{
         for (const a of node.getAnimations({subtree:true})) {

@@ -7,7 +7,6 @@ import classicSit from '../../../official/assets/character/classic/sit.svg';
 import { animatedUno as poseDog, restPortrait } from '../../../official/shared/ui/expectant-uno.ts';
 import { group } from '../../../shared/ui/dog-artwork.ts';
 import type { UnoPose } from '../../../shared/ui/uno-pose.ts';
-import resting from '../../../official/assets/character/uno-resting.svg';
 
 let sequence = 0;
 
@@ -28,13 +27,14 @@ export function animatedUno(personal = true, guard = false) {
       gesture.replaceChildren(...head.children);
       head.append(gesture);
       const family = svg.getAttribute('data-uno');
-      gesture.style.transformOrigin = family === 'classic' ? '0px 70px' : '';
+      // Storybook turns about the middle of his skull, where his neck meets it.
+      gesture.style.transformOrigin = family === 'classic' ? '0px 70px' : family ? '10px 60px' : '';
       if (!family) tail?.classList.add('uno-tail');
     }
     const id = personal ? getBuddy() : 'Uno';
     // Only legacy actors and Yard Guard mount a separate resting image.
     const sleep = node.querySelector<HTMLImageElement>(':scope > img');
-    if (sleep) sleep.src = id !== 'Uno' ? portrait(id) : getTheme()==='classic' ? classicSit : resting;
+    if (sleep) sleep.src = id !== 'Uno' ? portrait(id) : classicSit;
   };
   const stopBuddy = personal ? subscribeBuddy(refresh) : () => {};
   refresh();
@@ -52,6 +52,8 @@ export function animatedUno(personal = true, guard = false) {
   }
   return {
     node, gesture,
+    /** Storybook Uno on watch in Yard Guard. Other drawings have no such part. */
+    get guard() { return dog.guard; },
     mouth() {
       // The preview hides the SVG bone, so measure its visible parent instead.
       const matrix = gesture.getScreenCTM();

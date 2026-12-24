@@ -4,17 +4,11 @@ import { resting } from './buddy-pose.ts';
 import {getTheme,subscribeTheme} from '../../../shared/theme/state.ts';
 import { sleepingOllie } from './ollie/index.js';
 import { performer, portraitUno } from './uno/index.js';
+import { watchdog } from './uno/story/watch.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
-import sleeping from '../../assets/character/uno-sleeping.svg' with {type:'text'};
-import bed from '../../assets/character/bolster-bed.svg' with {type:'text'};
 import type {NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
-
-// Keep the bare sleeping pose available for the Christmas window scene.
-export const sleepingInBed = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
- bed.replace('<g id="sleeper"/>', sleeping.replace('<svg ', '<svg x="6" y="657" '))
-);
 
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
@@ -23,7 +17,7 @@ export function restPortrait(id: Buddy) {
  return classic ? resting[id] : portrait(id);
 }
 
-// Other buddies and the specialized Yard Guard bark still use this coordinate space.
+// Other buddies and the Classic Yard Guard bark still use this coordinate space.
 function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
  const svg=new DOMParser().parseFromString(sitting,'image/svg+xml').documentElement;
  svg.setAttribute('viewBox','505 427 540 540');
@@ -69,10 +63,11 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const nap=new Image();
  nap.alt='';
- let current:UnoPose='sleep', classic=getTheme()==='classic';
+ let current:UnoPose|'idle'='sleep', classic=getTheme()==='classic';
  let uno:ReturnType<typeof performer>|undefined, friend:ReturnType<typeof pack>|undefined;
+ let guard:ReturnType<typeof watchdog>|undefined;
  const active=()=>uno??friend!;
- const parts=()=>uno?.art??friend!;
+ const parts=()=>uno?.art??guard??friend!;
  let launch=0, rewardInFlight:NoteReward|undefined;
  function refresh(){
    const id=fixed??(personal?getBuddy():'Uno');
@@ -83,7 +78,13 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    const point=center ? new DOMPoint().matrixTransform(center) : undefined;
    stage.dataset.buddy=id;
    stage.dataset.pose=current;
-   if(id==='Uno' && scene!=='guard'){
+   if(id==='Uno' && scene==='guard' && !flat){
+     // Storybook Uno has his own watch pose, bark and trot home. The game still sends the same cues.
+     nap.remove();
+     if(friend){friend.dispose();friend.root.remove();friend=undefined}
+     guard??=watchdog(stage,reduced);
+     if(current!=='idle')guard.pose(current);
+   }else if(id==='Uno' && scene!=='guard'){
      // This rig draws sleep in its SVG. Only the pack needs a separate image.
      nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
@@ -93,17 +94,18 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
      }else if(classic!==flat)uno.theme(flat);
    }else{
      uno?.dispose(); uno=undefined;
+     guard?.dispose(); guard=undefined;
      nap.src=restPortrait(id);
      if(!nap.parentNode)stage.append(nap);
      if(!friend){
        friend=pack(stage,prefix||'pack-'+(++sequence)+'-',reduced);
-       friend.play(current,!transfer,rewardInFlight,elapsed,point);
+       friend.play(current==='idle'?'sleep':current,!transfer,rewardInFlight,elapsed,point);
      }else friend.redraw();
    }
    classic=flat;
  }
  refresh();
- const changed=()=>active().play(current,true);
+ const changed=()=>guard?guard.redraw():uno?uno.play(current,true):friend!.play(current as UnoPose,true);
  const stopBuddy=personal&&!fixed?subscribeBuddy(refresh):()=>{};
  const unsubscribe=subscribeTheme(theme=>{if(classic!==(theme==='classic'))refresh()});
  reduced.addEventListener('change',changed);
@@ -112,14 +114,25 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    get head(){return parts().head},
    get tail(){return parts().tail},
    get svg(){return parts().root},
+   /** Yard Guard only, and only while the Storybook drawing is showing. */
+   get guard(){return guard},
    mouth:()=>active().mouth(),
    pose(value:UnoPose, instant=false, reward?:NoteReward){
      if(value===current && !reward)return;
      launch=performance.now();rewardInFlight=reward;
      current=value;
      stage.dataset.pose=value;
+     if(guard)return guard.pose(value);
      active().play(value,instant||(!uno && value==='sleep'),reward);
    },
-   dispose(){stopBuddy();unsubscribe();reduced.removeEventListener('change',changed);active().dispose()}
+   /** Between greetings Storybook Uno lives a quiet minute. Everyone else naps. */
+   settle(instant=false){
+     if(!uno || classic){this.pose('sleep',instant);return}
+     if(current==='idle')return;
+     current='idle';rewardInFlight=undefined;
+     stage.dataset.pose='idle';
+     uno.play('idle',instant);
+   },
+   dispose(){stopBuddy();unsubscribe();reduced.removeEventListener('change',changed);(guard??active()).dispose()}
  };
 }

@@ -2,7 +2,8 @@ import { showCelebration } from '../shared/ui/celebration.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { community, companionNames } from '../shared/brand/names.ts';
-import { buddies, type Buddy } from '../shared/theme/buddy.ts';
+import { buddies, buddyFamily, type Buddy } from '../shared/theme/buddy.ts';
+import { getTheme } from '../shared/theme/state.ts';
 import { dialog, el, sym, toggle } from './ui.ts';
 import { arm, ring } from './widgets.ts';
 import { restingPlace } from './yard.ts';
@@ -58,7 +59,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         clearTimeout(play);
         clearTimeout(rest);
         fade?.cancel();
-        pet.pose('sleep', true);
+        pet.settle(true);
         busy = false;
       }
       function position(r: Rect) {
@@ -75,7 +76,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
           spots.get(id),
         );
         if (!next) return;
-        // The current rigs have no gait. Change resting spots out of sight.
+        // His bed goes too, so change resting spots out of sight.
         fade = b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, fill: 'forwards' });
         fade.onfinish = () => {
           spots.set(id, next);
@@ -87,13 +88,24 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       function greet(tapped: boolean) {
         if (busy || document.hidden || b.hidden || !b.checkVisibility()) return;
         busy = true;
+        clearTimeout(play);
+        clearTimeout(rest);
         fade?.cancel();
         if (id !== 'Uno') pet.pose('rest', true);
+        // Storybook Uno catches the biscuit, shakes it, lies down with it and finishes it.
+        // Another tap can start a new one as soon as he has it.
+        if (tapped && id === 'Uno' && !community && buddyFamily(getTheme()) !== 'classic') {
+          if (pet.node.dataset.pose === 'catch') pet.pose('beg');
+          pet.pose('catch');
+          play = window.setTimeout(() => (busy = false), 2650);
+          rest = window.setTimeout(() => pet.settle(), reduce.matches ? 2650 : 10600);
+          return;
+        }
         pet.pose(tapped ? 'catch' : id === 'Uno' || id === 'Trooper' ? 'wag' : 'beg');
         play = window.setTimeout(() => pet.pose('happy'), tapped ? 1450 : 960);
         rest = window.setTimeout(
           () => {
-            pet.pose('sleep');
+            pet.settle();
             busy = false;
             if (!tapped && !reduce.matches && Math.random() < 0.38) visit();
           },

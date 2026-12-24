@@ -1,4 +1,5 @@
 import { animatedUno } from './notes-uno.ts';
+import { subscribeTheme } from '../../../shared/theme/state.ts';
 import daisy from '../../../official/assets/yard-pack/daisy-beg.svg';
 import daisyRest from '../../../official/assets/yard-pack/daisy-rest.svg';
 import trooper from '../../../official/assets/yard-pack/trooper-beg.svg';
@@ -16,18 +17,28 @@ const sprites = {
   Percy: { active: percy, rest: percyRest, scale: 1.15 },
 };
 
-function packDrawing(member: PackMember) {
+function packDrawing(member: PackMember, faceRight: boolean) {
   if (member === 'Uno') {
     const dog = animatedUno(false,true);
-    const active = dog.node.querySelector('svg')!;
-    dog.node.querySelector('img')!.classList.add('yard-pack-rest');
-    return { ...dog, active, head: dog.gesture, face: dog.gesture, muzzle: new DOMPoint(649,577) };
+    // A theme change can replace his drawing in the middle of a round.
+    const dress = () => {
+      dog.node.querySelector(':scope > img')?.classList.add('yard-pack-rest');
+      for (const svg of dog.node.querySelectorAll(':scope > svg')) svg.classList.toggle('yard-face-right', faceRight);
+    };
+    dress();
+    const stopTheme = subscribeTheme(dress);
+    return {
+      node: dog.node, pose: dog.pose, head: dog.gesture, face: dog.gesture, muzzle: new DOMPoint(649,577),
+      watch: () => dog.guard,
+      dispose() { stopTheme(); dog.dispose(); },
+    };
   }
   const node = el('div', 'uno');
   node.setAttribute('aria-hidden', 'true');
   const sprite = sprites[member];
   node.style.width = `${sprite.scale * 100}%`;
   const active = artwork(sprite.active);
+  if (faceRight) active.classList.add('yard-face-right');
   const rest = artwork(sprite.rest);
   rest.style.removeProperty('display');
   rest.classList.add('yard-pack-rest');
@@ -37,18 +48,18 @@ function packDrawing(member: PackMember) {
   head.append(face);
   node.append(active, rest);
   return {
-    node, active, head, face, muzzle: new DOMPoint(member === 'Daisy' ? 99 : 92,120),
+    node, head, face, muzzle: new DOMPoint(member === 'Daisy' ? 99 : 92,120),
     pose(value: UnoPose) { if (node.dataset.pose !== value) node.dataset.pose = value; },
+    watch: () => undefined,
     dispose() {},
   };
 }
 
 export function yardDog(member: PackMember, faceRight: boolean) {
-  const drawing = packDrawing(member);
-  const { node, active, head, face, muzzle } = drawing;
+  const drawing = packDrawing(member, faceRight);
+  const { node, head, face, muzzle } = drawing;
   node.classList.add('yard-pack-dog');
   node.dataset.member = member;
-  if (faceRight) active.classList.add('yard-face-right');
   const callout = el('span', 'yard-bark-callout');
   callout.hidden = true;
   node.append(callout);
@@ -66,6 +77,8 @@ export function yardDog(member: PackMember, faceRight: boolean) {
     member, node,
     pose: drawing.pose,
     muzzlePosition() {
+      const watch = drawing.watch();
+      if (watch) return watch.muzzle();
       const matrix = face.getScreenCTM();
       return matrix && muzzle.matrixTransform(matrix);
     },
@@ -80,12 +93,16 @@ export function yardDog(member: PackMember, faceRight: boolean) {
         calloutTimer = window.setTimeout(() => { callout.hidden = true; }, 550);
       }
       bark?.cancel();
+      const watch = drawing.watch();
+      if (watch) return watch.bark();
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       bark = head.animate([
         { transform: 'rotate(0)' }, { transform: 'rotate(12deg)', offset: .35 }, { transform: 'rotate(0)' },
       ], { duration: 240, easing: 'ease-out' });
     },
     clearBark,
+    /** Sent home. Returns how long his place stays his while he goes, or nothing for the usual slide. */
+    leave: () => drawing.watch()?.leave(),
     dispose() { clearBark(); drawing.dispose(); },
   };
 }

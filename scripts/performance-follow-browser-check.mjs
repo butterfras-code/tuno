@@ -87,14 +87,34 @@ try {
     }));
     const frozen = await viewport();
     const pad = await page.getByRole('button', { name: 'Performance pad', exact: true }).boundingBox();
+    const resting = await page.evaluate(() => {
+      window.stickTips = () => [...document.querySelectorAll('.pad svg[data-uno=storybook] .stick-tip')].map(tip => {
+        const at = new DOMPoint(tip.cx.baseVal.value, tip.cy.baseVal.value).matrixTransform(tip.getCTM());
+        return `${at.x.toFixed(1)},${at.y.toFixed(1)}`;
+      }).join(' ');
+      return window.stickTips();
+    });
+    assert.equal(resting.split(' ').length, 2, 'Uno holds two sticks');
     // Use browser input directly; locator.click can itself scroll the target.
     await page.mouse.click(pad.x + pad.width / 2, pad.y + pad.height / 2);
     await page.keyboard.down('Space');
     if (fixture === 'half') {
-      const stick = page.locator('.pad .rhythm-drummer .stick-up');
-      await page.waitForFunction(() => getComputedStyle(document.querySelector('.pad .stick-up')).transform !== 'none', null, { timeout: 2000 });
+      // Compare the live drawing's stick tips with where they rested before this input.
+      await page.waitForFunction(rest => window.stickTips() !== rest, resting, { timeout: 2000, polling: 'raf' });
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      assert.equal(await stick.evaluate(n => getComputedStyle(n).transform), 'none', 'Reduced motion keeps Uno still');
+      // The preference reaches the page with its next frame. A stroke lasts eleven, so this one is cut short.
+      const frames = count => page.evaluate(async count => {
+        const seen = [];
+        for (let i = 0; i < count; i++) {
+          await new Promise(requestAnimationFrame);
+          seen.push(window.stickTips());
+        }
+        return seen;
+      }, count);
+      assert.equal((await frames(3)).at(-1), resting, 'Reduced motion stops a stroke already under way');
+      const quiet = frames(12);
+      await page.mouse.click(pad.x + pad.width / 2, pad.y + pad.height / 2);
+      assert.deepEqual([...new Set(await quiet)], [resting], 'Reduced motion keeps Uno still');
       await page.emulateMedia({ reducedMotion: 'no-preference' });
     }
     await page.keyboard.up('Space');
