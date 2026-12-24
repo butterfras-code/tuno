@@ -1,11 +1,15 @@
 import { canonical } from '../../../shared/canonical.ts';
 import { supportedAnswer } from './answer-layout.ts';
+import { answerableCollection, collectionPool, collectionRule, type Collection } from './collection.ts';
 import { diatonic, parsePitch, pitchAt, staffPosition, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
 import type { Accidental, Clef, KeySignature, WrittenPitch } from './notation.ts';
+import { UnknownFormat } from './unknown-format.ts';
 export type Content = 'lines' | 'spaces' | 'lines-and-spaces';
 export type Policy = 'key-only' | 'sharps' | 'flats' | 'both';
 export type Modifier = 'key' | 'flat' | 'natural' | 'sharp';
 export interface PresetSource {
+  /** Individual note choices. Read only: no released screen creates them yet. */
+  readonly collection?: Collection;
   readonly editorVersion?: 2; readonly modifiers?: readonly Modifier[]; readonly availableClefs?: readonly Clef[]; readonly endpointClefs?: readonly [Clef, Clef];
   readonly id: string; readonly name: string; readonly clef: Clef; readonly range: readonly [string, string]; readonly content: Content;
   readonly key?: KeySignature; readonly keyless?: boolean; readonly exactRange?: boolean; readonly accidentals?: Policy; readonly ledgerBelow?: number; readonly ledgerAbove?: number;
@@ -46,7 +50,7 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
   if (!['lines', 'spaces', 'lines-and-spaces'].includes(source.content)) throw new Error('Choose lines, spaces or both.');
   const low = parsePitch(source.range[0]), high = parsePitch(source.range[1]);
   if (diatonic(low) > diatonic(high) || chromatic(low) > chromatic(high)) throw new Error('Lowest note must not be above highest note.');
-  if (source.editorVersion === undefined && !source.exactRange && !source.keyless && (low.accidental || high.accidental)) throw new Error('Use ascending natural range boundaries.');
+  if (!source.collection && source.editorVersion === undefined && !source.exactRange && !source.keyless && (low.accidental || high.accidental)) throw new Error('Use ascending natural range boundaries.');
   if (source.keyless !== undefined && typeof source.keyless !== 'boolean') throw new Error('Invalid key signature choice.');
   if (source.exactRange !== undefined && typeof source.exactRange !== 'boolean') throw new Error('Invalid exact range choice.');
   if (source.editorVersion !== undefined && source.editorVersion !== 2) throw new Error('Unsupported custom editor version.');
@@ -64,9 +68,16 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
   if (source.keyless && source.modifiers?.includes('key')) throw new Error('An exercise without a key signature cannot enable the key modifier.');
   const key = source.editorVersion === 2 && !source.modifiers!.includes('key') ? keySignature('C') : selectedKey, policy = source.accidentals ?? 'key-only';
   if (!Number.isInteger(selectedKey.fifths) || Math.abs(selectedKey.fifths) > 7 || selectedKey.mode !== 'major' || keySignature(keyName(selectedKey)).tonic.letter !== selectedKey.tonic.letter || keySignature(keyName(selectedKey)).tonic.accidental !== selectedKey.tonic.accidental) throw new Error('Invalid major key.');
-  if (!options.legacySpellings && key.fifths === -7) throw new Error('C♭ major is unavailable in this answer layout. Choose another key.');
+  if (!source.collection && !options.legacySpellings && key.fifths === -7) throw new Error('C♭ major is unavailable in this answer layout. Choose another key.');
   if (!['key-only','sharps','flats','both'].includes(policy)) throw new Error('Invalid accidental policy.');
   for (const limit of [source.ledgerBelow, source.ledgerAbove]) if (limit !== undefined && (!Number.isInteger(limit) || limit < 0 || limit > 4)) throw new Error('Ledger limits must be 0–4.');
+  if (source.collection !== undefined) {
+    const collection = collectionRule(source.collection);
+    if (key.fifths === -7) throw new UnknownFormat('This range uses C♭ major. It needs a newer version.');
+    const pool = answerableCollection(collectionPool(source, key, collection));
+    const name = source.id === 'custom-current' || source.id === 'custom-shared' ? generatedPresetName(source, pool) : source.name;
+    return Object.freeze({ ...source, name, collection, accidentals: policy, range: Object.freeze([...source.range]) as readonly [string, string], version: 1, key, pool });
+  }
   const pool: WrittenPitch[] = [];
   for (let p = staffPosition(low, source.clef); p <= staffPosition(high, source.clef); p++) {
     if (source.ledgerBelow !== undefined && p < -2 * source.ledgerBelow - 1 || source.ledgerAbove !== undefined && p > 9 + 2 * source.ledgerAbove) continue;
@@ -116,8 +127,13 @@ export function modifiersFor(source: PresetSource): readonly Modifier[] {
   if (source.keyless && !unkeyedStaffIds.has(source.id)) base.push('natural');
   return [...base, ...(!source.keyless && source.accidentals && source.accidentals !== 'key-only' ? ['natural' as const] : []), ...(source.accidentals === 'flats' || source.accidentals === 'both' ? ['flat' as const] : []), ...(source.accidentals === 'sharps' || source.accidentals === 'both' ? ['sharp' as const] : [])];
 }
+/** Lowest to highest note, as shown beside a range name. Individual note choices can reach past the configured span or stop short of it. */
+export function rangeSpan(source: PresetSource, pool: readonly string[]): string {
+  return source.collection ? `${pool[0]}–${pool.at(-1)}` : source.range.join('–');
+}
 /** Stable default label; modifier order follows the configurator, not click order. */
-export function generatedPresetName(source: PresetSource): string {
+export function generatedPresetName(source: PresetSource, pool?: readonly WrittenPitch[]): string {
+  if (source.collection && pool) return `${rangeSpan(source, pool.map(pitchLabel))} · ${spelling((source.key ?? keySignature('C')).tonic)} major`;
   const range = source.range.map(p => pitchLabel(parsePitch(p))).join('–');
   const content = source.content === 'lines' ? 'Line' : source.content === 'spaces' ? 'Space' : 'Both';
   const modifiers = modifiersFor(source);

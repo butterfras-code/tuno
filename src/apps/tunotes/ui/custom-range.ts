@@ -1,6 +1,7 @@
 import { el } from '../../../shared/ui/components.ts';
 import { C_MAJOR, chromatic, diatonic, pitchAt, pitchLabel, staffPosition } from '../domain/notation.ts';
 import type { Clef } from '../domain/notation.ts';
+import { editorNotice } from '../domain/collection.ts';
 import { clefs, clefForPitch, defaultPreset, generatedPresetName, normalizePreset } from '../domain/presets.ts';
 import type { PresetSource } from '../domain/presets.ts';
 import { control, titleCase } from './preset-picker.ts';
@@ -141,6 +142,6 @@ export function customRange(apply: (source: PresetSource, showSignature: boolean
     }
     endpoints.forEach((endpoint,i) => endpoint.set(bounds[i]!,p.endpointClefs?.[i] ?? (p.clef === 'treble-8' ? 'bass' : p.clef)));
     available = explicitClefs ? [...p.availableClefs ?? [p.clef]] : clefs.filter(c => endpoints.some(e => e.clef === c));
-    notice.textContent = ''; refresh();
+    notice.textContent = p.collection ? editorNotice : ''; refresh();
   }};
 }

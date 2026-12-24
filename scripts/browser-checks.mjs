@@ -47,6 +47,7 @@ export const browserChecks = [
   { file: 'notes-solfege-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-saved-presets-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-unread-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'notes-collections-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-configurator-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-preset-preview-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-custom-editor-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

@@ -3,6 +3,7 @@ import { names as brandNames } from '../../../shared/brand/names.ts';
 import { el, recommendAction } from '../../../shared/ui/components.ts';
 import { clefForPitch, modifiersFor, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset, PresetSource } from '../domain/presets.ts';
+import { customized } from '../domain/collection.ts';
 import { pitchLabel, spelling, chromatic, diatonic } from '../domain/notation.ts';
 import { titleCase, presetPicker } from './preset-picker.ts';
 import { customConfigurator } from './custom-configurator.ts';
@@ -161,7 +162,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     const modifiers = modifiersFor(preset);
     const additions = modifiers.filter(m => m !== 'key').map(m => ({flat:'flats',natural:'naturals',sharp:'sharps'}[m])).join(', ');
     const clefs = (preset.availableClefs ?? [preset.clef]).map(titleCase).join(' / ');
-    return `${modifiers.includes('key') ? `${spelling(preset.key.tonic)} Major` : 'No key signature'} · ${pitchLabel(low)}–${pitchLabel(high)} · ${preset.content === 'lines-and-spaces' ? 'Lines and Spaces' : titleCase(preset.content)}${additions ? ` (${additions})` : ''} · ${clefs} ${preset.availableClefs && preset.availableClefs.length > 1 ? 'clefs' : 'clef'}`;
+    return `${modifiers.includes('key') ? `${spelling(preset.key.tonic)} Major` : 'No key signature'} · ${pitchLabel(low)}–${pitchLabel(high)} · ${preset.content === 'lines-and-spaces' ? 'Lines and Spaces' : titleCase(preset.content)}${additions ? ` (${additions})` : ''}${customized(preset.collection) ? ' (individual notes chosen)' : ''} · ${clefs} ${preset.availableClefs && preset.availableClefs.length > 1 ? 'clefs' : 'clef'}`;
   }
   function summarizeDraft() {
     message.textContent = '';

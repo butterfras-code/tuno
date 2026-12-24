@@ -11,7 +11,8 @@ import { mountClassWarmup } from './ui/class-warmup.ts';
 import { chooseClassRange, personalRange } from './ui/class-range.ts';
 import { readActivityLink, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { shareControl, sharedActivityNotice } from '../../shared/sharing/share-control.ts';
-import { notesAdapter, resolveSharedPreset } from './sharing.ts';
+import { rangeSpan } from './domain/presets.ts';
+import { notesAdapter, resolveSharedPreset, validateRange } from './sharing.ts';
 import type { ActivityLink } from '../../shared/sharing/activity-link.ts';
 import type { NotesActivity, RangeSelection } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
@@ -103,7 +104,10 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     return range;
   }
   async function launchRange(assigned: RangeSelection, name: string) {
-    if (room?.role === 'projector' || mode?.rangePolicy !== 'personal') return assigned;
+    if (room?.role === 'projector' || mode?.rangePolicy !== 'personal') {
+      // A page can be older than the class server. Never practice a range this page reads differently.
+      try { return validateRange(assigned); } catch { return; }
+    }
     const range = await studentRange(name);
     return {...range,adaptive:assigned.adaptive,showKeySignature:assigned.showKeySignature};
   }
@@ -137,6 +141,16 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     const name = mode.mode === 'practice' ? `${brandNames.tunotes} Practice` : `${brandNames.tunotes} Challenge`;
     const range = await launchRange(mode.notes.ranges[0]!,name);
     if (cancelled()) return () => {};
+    if (!range) {
+      const notice = el('section','notes-workspace class-range class-range-unreadable'), refresh = el('button','control control--primary','Refresh');
+      notice.setAttribute('role','alert');
+      refresh.type = 'button';
+      refresh.addEventListener('click',() => location.reload());
+      notice.append(el('h1','',name),el('p','',`This page can’t open your teacher’s range. Refresh to get the newest ${brandNames.tunotes}.`),refresh);
+      home.append(notice,footer);
+      root.append(home);
+      return cleanup(() => {});
+    }
     if (mode.collective && room) {
       root.append(home);
       const dispose = classRound(home,room,range);
@@ -149,7 +163,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     if (room?.role === 'student') practice.classAssignment(mode.rangePolicy === 'assigned');
     document.title = name;
     const workspace = el('div','notes-workspace'), section = el('section');
-    const source = el('div','notes-workspace-header',(room?.role === 'projector' || mode.rangePolicy === 'assigned' ? 'Teacher’s range' : 'Your range') + ' · ' + range.source.name + ' · ' + range.source.range.join('–'));
+    const source = el('div','notes-workspace-header',(room?.role === 'projector' || mode.rangePolicy === 'assigned' ? 'Teacher’s range' : 'Your range') + ' · ' + range.source.name + ' · ' + rangeSpan(range.source,range.pool));
     source.append(classNoteReference(() => practice.currentRange() ?? range));
     section.append(practice.node);
     workspace.append(source,section);

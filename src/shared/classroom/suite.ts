@@ -17,7 +17,9 @@ import { mountLandscape } from '../../official/site/landscape.ts';
 import { initTheme } from '../theme/state.ts';
 import { createThemeControl } from '../theme/control.ts';
 import { describeRules } from '../../apps/tunotes/engine/challenge.ts';
+import { rangeSpan } from '../../apps/tunotes/domain/presets.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
+import { requireSendable } from '../sharing/activity-link.ts';
 import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
 import QRCode from 'qrcode';
 import squirrelArt from '../../official/assets/eyes-up-squirrel.svg';
@@ -194,6 +196,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
   const both = canCollect(id) && (id !== 'hot-dog' || room.state?.classMode?.supportsRelay);
   type Delivery = 'live' | 'independent' | 'demo';
   let delivery: Delivery = both ? 'live' : 'independent';
+  const sendable = (collective?: boolean) => { const value = capture(collective); requireSendable(value); return value; };
   const heading = el('h2', '', 'Teach ' + activity.name);
   const choices = el('div', 'teacher-delivery');
   choices.setAttribute('aria-label', 'How students participate');
@@ -213,7 +216,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
     if (delivery === 'demo') { options.demo?.(); return; }
     const collective = delivery === 'live';
     try {
-      const value = capture(collective);
+      const value = sendable(collective);
       const target = live && !collective ? 'rhythm-practice' : id;
       const round = room.state?.round;
       let detail = description.textContent ?? '';
@@ -223,7 +226,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
       } else if (activity.kind === 'notes') {
         const notes = value as NotesActivity;
         detail = (id === 'challenge' ? describeRules(notes.rules) + ' · ' : '') +
-          (collective && id === 'practice' || range.value === 'assigned' ? 'Your range · ' + notes.ranges[0]!.source.name + ' · ' + notes.ranges[0]!.source.range.join('–') : 'Each student’s range');
+          (collective && id === 'practice' || range.value === 'assigned' ? 'Your range · ' + notes.ranges[0]!.source.name + ' · ' + rangeSpan(notes.ranges[0]!.source, notes.ranges[0]!.pool) : 'Each student’s range');
       } else if (id === 'rhythm-craft') detail = describeRhythmCraft(value as RhythmCraftActivity);
       const current = room.state?.classMode;
       const replacing = current?.mode !== 'lobby';
@@ -246,19 +249,19 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
   }, true);
   const projectDemo = button('Show demo on projector', () => {
     try {
-      if (!room.send('projectorDemo', { activity: id, settings: capture() })) throw new Error('Disconnected. Demo was not sent.');
+      if (!room.send('projectorDemo', { activity: id, settings: sendable() })) throw new Error('Disconnected. Demo was not sent.');
       status.textContent = 'Sending a demo snapshot to the projector. Students keep their activity.';
     } catch (error) { status.textContent = (error as Error).message; }
   });
   const buttons: { mode: Delivery; control: HTMLButtonElement }[] = [];
   function describeSelection() {
     try {
-      const value = capture!(id === 'hot-dog' && delivery === 'live' ? true : undefined);
+      const value = sendable(id === 'hot-dog' && delivery === 'live' ? true : undefined);
       if (activity.kind === 'notes') {
         const notes = value as NotesActivity, selected = notes.ranges[0]!;
         selectionSummary.textContent = delivery !== 'demo' && !(delivery === 'live' && id === 'practice') && range.value === 'personal'
           ? 'Each student chooses their own range.'
-          : 'Range · ' + selected.source.name + ' · ' + selected.source.range.join('–');
+          : 'Range · ' + selected.source.name + ' · ' + rangeSpan(selected.source, selected.pool);
       } else selectionSummary.textContent = '';
       action.disabled = launching || !!pendingLaunch || !room?.connected;
     } catch (error) {

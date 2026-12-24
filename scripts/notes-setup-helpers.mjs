@@ -1,4 +1,5 @@
 import { presets, stringInstruments } from '../src/apps/tunotes/domain/presets.ts';
+import { keyAccidental, keySignature, pitchAt, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { waitNotesSaved } from './notes-storage-helpers.mjs';
 export const rangeDialog = page => page.locator('.range-picker-dialog[open]');
 export async function configureMultiplayerNotes(page) {
@@ -146,4 +147,18 @@ export async function playerAction(page,name) {
 export async function reachDeadline(page, ms) {
   await page.clock.fastForward(ms - 50);
   await page.clock.runFor(50);
+}
+
+/** Reads the current note from the drawing, as a student would: clef, notehead, printed accidental and key. */
+export async function printedNote(page, staff = '.practice-play .staff') {
+  const seen = await page.locator(staff).first().evaluate(svg => ({
+    label: svg.getAttribute('aria-label'),
+    y: Number(/translate\(\S+ (\S+)\)/.exec(svg.querySelector('.notehead').getAttribute('transform'))[1]),
+    mark: svg.querySelector('.note-accidental')?.getAttribute('d'),
+  }));
+  const [, clef, key] = /^(\S+) clef, (?:([A-G][♯♭]?) major|no key signature)/.exec(seen.label);
+  const natural = pitchAt(Math.round((140 - seen.y) / 10), clef);
+  const signature = key && !seen.label.includes('accidentals on notes') ? keySignature(key.replace('♯', '#').replace('♭', 'b')) : undefined;
+  const accidental = seen.mark ? seen.mark.startsWith('M -4 -17') ? 1 : seen.mark.startsWith('M -5 -22') ? -1 : 0 : signature ? keyAccidental(natural.letter, signature) : 0;
+  return pitchLabel({ ...natural, accidental });
 }
