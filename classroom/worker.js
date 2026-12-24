@@ -1,6 +1,7 @@
 import { validateProjectorDemo } from '../src/shared/classroom/projector-demo.ts';
 import { leaveRelay, newRelay, relayCommand, relayTimeout, relayView, resumeRelay } from './hot-dog.js';
 import { classActivities } from '../src/shared/classroom/activities.ts';
+import { classFormats, formatsParam, readDeclaration } from '../src/shared/classroom/formats.ts';
 // One named object per room. SQLite mutations are synchronous and serialized.
 import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
 import { nextClassPrompt } from '../src/apps/tunotes/class-prompt.ts';
@@ -183,7 +184,7 @@ export class Room {
       prompt = actor.role === 'teacher' || s.revealed ? s.prompt : notation;
     }
     if (s.suite) common.classMode = {
-      supportsRelay: true, supportsStudentStatus: true, ...(s.relay ? { relay: relayView(s.relay, actor) } : {}),
+      supportsRelay: true, supportsStudentStatus: true, reads: classFormats, ...(s.relay ? { relay: relayView(s.relay, actor) } : {}),
       collective: s.collective, prompt, revealed: s.revealed,
       activeMs: s.startedAt ? (s.pausedAt ?? common.now) - s.startedAt - s.pauseTotal : 0,
       showJoin: !!s.showJoin, mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
@@ -279,6 +280,9 @@ export class Room {
       if (this.ctx.getWebSockets().length >= 150) return json('Connection limit reached', 429);
       if (!actor && new URL(req.url).searchParams.has('student')) actor = this.registerStudent(token);
       if (!actor) return json('Forbidden', 403);
+      // Kept with this socket only, like readiness. It survives hibernation and is gone when the socket closes.
+      const reads = readDeclaration(new URL(req.url).searchParams.get(formatsParam));
+      if (reads.length) actor.reads = reads;
       const [client, server] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(server);
       server.serializeAttachment(actor);
