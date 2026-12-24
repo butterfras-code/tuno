@@ -53,6 +53,8 @@ Normal frames use a fixed square per family and scene. A long practice chew, the
 Hold these when you revise him. They were settled with the owner against private photographs and video.
 
 - He is an adult pit–Lab mix: broad flat skull, a real stop, a square deep muzzle that leads with the nose, folded ears set high, and a jaw that sits back under the lip.
+- Sitting or begging, his head is about two fifths of his seated height. The owner chose this on December 24, 2026, 11% smaller than study r21. `size` in `rest` sets it. Lying down his head comes toward the viewer, so it eases to full size. The walking views and yard scenes carry their own head sizes.
+- When he barks his lips draw back into the cheek and the open mouth is a wedge with its point high, close under the near eye. The jaw is one smooth line with no cheek outline drawn over it. The owner chose this height from three on December 24, 2026.
 - His chest is deep and his waist tucks up. Both hind legs are drawn whenever he is upright. The far hip disappears behind him only when he is lying down.
 - The collar rides high on the neck with the tag just under the jaw. The ivory mark is a patch inside dark fur, just short of a dark tail tip.
 - Perspective shortens a limb that points at the viewer and enlarges the paw. It never makes the limb wider or swollen.

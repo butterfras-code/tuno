@@ -61,6 +61,8 @@ export const rest = {
   breath: 0,
   chin: 0,
   bed: '',
+  // his head against the study r21 drawing: 11% smaller, chosen by the owner beside Trooper
+  size: 0.89,
   head: 0,
   headX: 0,
   headY: 0,
@@ -84,13 +86,35 @@ export function headPlace(pose) {
   const q = { ...rest, ...pose },
     u = smooth(q.turn),
     D = q.down,
-    upY = -222 * smooth(q.beg) + 274 * D - 3 * q.breath;
+    upY = -222 * smooth(q.beg) + 274 * D - 3 * q.breath,
+    angle = -10 + q.head + 9 * u + q.roll,
+    // Lying down, his head comes toward us and is drawn full size.
+    size = +(q.size + (1 - q.size) * D).toFixed(3),
+    // It shrinks toward the point where it meets his neck.
+    pin = [40 + 130 * u, 150 - 35 * u].map((v) => v * (1 - size)),
+    a = (angle * Math.PI) / 180;
   return {
-    x: +(292 + q.headX - 14 * u + q.roll * 1.15).toFixed(2),
-    y: +(313 + q.headY + upY - (56 + 14 * u) * (1 - 0.3 * D) - 14 * D + 284 * q.chin - q.roll * 0.35).toFixed(
-      2,
-    ),
-    angle: +(-10 + q.head + 9 * u + q.roll).toFixed(2),
+    x: +(
+      292 +
+      q.headX -
+      14 * u +
+      q.roll * 1.15 +
+      pin[0] * Math.cos(a) -
+      pin[1] * Math.sin(a)
+    ).toFixed(2),
+    y: +(
+      313 +
+      q.headY +
+      upY -
+      (56 + 14 * u) * (1 - 0.3 * D) -
+      14 * D +
+      284 * q.chin -
+      q.roll * 0.35 +
+      pin[0] * Math.sin(a) +
+      pin[1] * Math.cos(a)
+    ).toFixed(2),
+    angle: +angle.toFixed(2),
+    size,
     bite: [16 - 158 * u, 184 + 24 * u - 10 * (1 - (q.treat[3] || 1))],
     lean: q.lean,
     shift: -30 * D,
@@ -876,7 +900,10 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
     );
   // jaw: every outline has a closed partner with the same points, so it can open by any amount
   const m = q.mouth,
-    J = (shut, open, s1, o1) => mix(mix(shut, open, m), mix(s1, o1, m), u);
+    // A bark swings the jaw from its hinge below the ear: the chin goes down and
+    // back, and his lips draw back into the cheek, so the open mouth is a wedge with its point at the hinge.
+    K = smooth(q.jawDrop / 12) * u,
+    J = (shut, open, s1, o1, bark) => mix(mix(mix(shut, open, m), mix(s1, o1, m), u), bark, K);
   const jaw = G(
     'jaw',
     P(
@@ -885,6 +912,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
         'M-92 100L-86 145Q-50 262 24 251C79 246 96 201 115 129L117 90Z',
         'M -182.2  140L -176.6  174Q -144.6  206 -93.8  202C -30  198  62  180  108  140L 70  106.8Z',
         'M -182.2  140L -170.9  192Q -142.7  264 -86.3  258C -30  250  40  206  108  140L 70  106.8Z',
+        'M -150 150L -146 178Q -122 340 -61.6 317.5C 8 292 72 170 118 137L 70 106.8Z',
       ),
       'url(#uno-head-coat)',
     ) +
@@ -894,6 +922,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
           'M-86 145Q-50 262 24 251C79 246 96 201 115 129',
           'M -180.3  168Q -144.6  206 -93.8  202C -30  198  62  180  110  139',
           'M -178.4  174Q -142.7  264 -86.3  258C -30  250  40  206  110  139',
+          'M -146 178Q -122 340 -61.6 317.5C 8 292 72 170 120 136',
         ),
         8,
       ) +
@@ -903,6 +932,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
           'M-91 111Q-76 261 34 237Q111 228 114 95Z',
           'M -180.3  150Q -142.7  200 -93.8  197Q -34  192 -2  140Z',
           'M -180.3  150Q -155.9  260 -82.6  248Q -26  234  4  128.4Z',
+          'M  -138  212Q  -116  328  -58.4  304.5Q  15  252.7  82  54Z',
         ),
         'url(#uno-silver)',
       ) +
@@ -914,6 +944,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
             'M-91 110C-38 170-46 229 26 224C96 222 90 155 117 95Z',
             'M -178.4  137.9C -154  156 -125.8  160 -88.2  158C -50  154 -30  144 -14  125.8Z',
             'M -180.3  146C -157.8  186 -152.1  234 -93.8  234C -46  232 -28  176 -6  117.7Z',
+            'M  -172  146C  -122  206  -116  298  -67.7  288.3C  -32.5  276.6  27.5  154.8  67.8  56.4Z',
           ),
           '#391e20',
           'stroke="#130e10" stroke-width="8"',
@@ -924,12 +955,14 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
               'M-56 136L-40 141Q-39 156-48 149Z',
               'M -144.6  148L -135.2  150Q -135.2  154 -140.8  152Z',
               'M -165.3  170L -155.9  174Q -154.9  184 -161.5  180Z',
+              'M -99 280L -83 282.5Q -91.4 263.9 -104.2 248.4Z',
             ) +
               J(
                 'M81 110L94 106Q89 114 81 110Z',
                 'M81 130L94 121Q89 142 81 130Z',
                 'M -50  144L -42  140Q -46  146 -50  144Z',
                 'M -42  160L -30  152Q -34  172 -42  160Z',
+                'M -52 244L -42 228Q -46 220 -52 214Z',
               ),
             '#fff0d5',
             `opacity="${smooth((m - 0.25) / 0.2)}"`,
@@ -942,6 +975,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
                 'M-40 157Q-20 141 20 151Q55 132 78 150C78 184 64 213 29 211C-14 215-26 185-40 157Z',
                 'M -144.6  144Q -125.8  137.9 -97.6  142Q -69.4  135.7 -56  140C -56  148 -69.4  152 -93.8  152C -125.8  153 -137.1  150 -144.6  144Z',
                 'M -150.2  182Q -135.2  168 -101.4  178Q -69.4  158 -44  170C -48  200 -60  222 -92  221C -129.6  224 -140.8  206 -150.2  182Z',
+                'M  -94.9  261.7Q  -97.8  225.6  -70.4  224.3Q  -34.6  165.2  23.3  118.6C  10.3  172.1  -21.8  242.5  -56.9  269.5C  -79.7  279.3  -93.9  275.8  -94.9  261.7Z',
               ),
               'url(#uno-tongue-fill)',
               'stroke="#431f1f" stroke-width="4"',
@@ -953,6 +987,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
                   'M-31 163Q-16 156 2 175Q-12 169-17 175Q-3 201 23 209Q-12 207-31 163Z',
                   'M -140.8  146Q -129.6  142 -116.4  146Q -125.8  145 -129.6  148Q -120.2  150 -97.6  151Q -125.8  151 -140.8  146Z',
                   'M -142.7  188Q -129.6  180 -116.4  198Q -129.6  192 -133.3  198Q -120.2  214 -97.6  219Q -125.8  217 -142.7  188Z',
+                  'M -88 259Q -88 238 -71 238Q -80 244 -81 252Q -74 263 -58 263Q -79 272 -88 259Z',
                 ),
                 '#f4967d',
               ) +
@@ -962,6 +997,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
                   'M14 150L25 184L23 150Z',
                   'M -105.1  144L -97.6  150L -99.5  144Z',
                   'M -105.1  176L -95.7  206L -97.6  176Z',
+                  'M  -38.9  202.4L  -53.9  245.2L  -29.7  197.7Z',
                 ),
                 '#963f36',
               ) +
@@ -970,7 +1006,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
           ),
       ),
     '12 105',
-    `rotate(${(-q.jawDrop * u).toFixed(2)} 60 120) translate(0 ${(q.jawDrop * 1.2 * (1 - u)).toFixed(1)})`,
+    `translate(0 ${(q.jawDrop * 1.2 * (1 - u)).toFixed(1)})`,
   );
   // the far edge of the muzzle, which only shows once he turns
   const into = (d, f = 1) => {
@@ -983,11 +1019,15 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
     let k = 0;
     return d.replace(nums, () => ' ' + +v[k++].toFixed(1));
   };
-  const km = (a, b) => key(a, into(b)),
+  const km = (a, b, bark) => mix(key(a, into(b)), into(bark || b), bark ? K : 0),
     kn = (a, b) => key(a, into(b, 1.05));
-  const bridgeD = key(
-    'M-34 2C-46 14-90 34-104 70C-114 100-108 130-84 147C-50 164-20 156 14 136C60 156 108 146 120 104C124 70 74 26 40 2Z',
-    'M-139-16C-144 10-176 20-202 36C-222 54-228 136-216 164C-202 188-172 190-148 180C-84 194-22 176 0 134C18 88-4 24-40-16Z',
+  const bridgeD = mix(
+    key(
+      'M-34 2C-46 14-90 34-104 70C-114 100-108 130-84 147C-50 164-20 156 14 136C60 156 108 146 120 104C124 70 74 26 40 2Z',
+      'M-139-16C-144 10-176 20-202 36C-222 54-228 136-216 164C-202 188-172 190-148 180C-84 194-22 176 0 134C18 88-4 24-40-16Z',
+    ),
+    'M -139 -16C -144  10 -176  20 -202  36C -222  54 -228  136 -216  164C -202  188 -172  190 -148  180C -82.8  193.3  41.7  125.2  82  54C 82  20  10.9  13 -40 -16Z',
+    K,
   );
   const far = P(bridgeD, 'url(#uno-head-coat)', `stroke="${S}" stroke-width="8"`),
     cover = P(bridgeD, 'url(#uno-head-coat)', `opacity="${smooth(q.turn * 4)}"`);
@@ -999,6 +1039,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
         km(
           'M-47-55C-46 18-89 37-99 88C-99 153-22 164 14 133C65 156 127 125 122 79Q118 43 70 20Q44-3 44-58Q1-35-47-55Z',
           'M-112-40C-122 6-192 22-210 68C-220 156-190 186-148 168C-90 174-8 158 0 110Q6 60-20 20Q-40-10-40-50Q-80-36-116-40Z',
+          'M -112 -40C -122  6 -192  22 -210  68C -220  156 -190  186 -148  168C -89.2  176.1  41.7  105.2  88  46Q 79.6  10  4.7  11.9Q -34 -10 -40 -50Q -80 -36 -116 -40Z',
         ),
         'url(#uno-bridge)',
       ) +
@@ -1013,6 +1054,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
         km(
           'M-101 91Q-98 83-87 74L-89 84Q-77 79-70 65Q-71 95-39 107L-45 100Q-14 119 14 121Q70 111 82 82L86 90Q98 78 93 58Q119 74 113 102Q84 146 15 132Q-70 181-101 91',
           'M -216  131Q -215.1  120.5 -210.4  109.5L -210.4  123.2Q -206.6  117.7 -202.9  106.8Q -202.9  135.7 -189.7  144L -193.5  137.9Q -180.3  150 -167.2  150Q -107  144 -84.4  101.6L -80.7  116.4Q -61.9  99 -61.9  70Q -20  94.3 -12  135.7Q -60  186 -159.6  166Q -199.1  198 -216  131',
+          'M  -216  131Q  -215.1  120.5  -210.4  109.5L  -210.4  123.2Q  -206.6  117.7  -202.9  106.8Q  -202.9  135.7  -189.7  144L  -193.5  137.9Q  -180.3  150  -167.2  150Q  -99.8  141.5  -66.7  90.6L  -59.8  102.5Q  -31.5  72.6  -29.1  41.7Q  37.2  28.4  61.5  59.2Q  -32.3  164.4  -159.6  166Q  -199.1  198  -216  131',
         ),
         'url(#uno-silver)',
       ) +
@@ -1020,6 +1062,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
         km(
           'M-115 74Q-104 77-93 105Q-54 166 12 127L9 104L16 99L19 126Q109 153 124 78Q134 65 140 75Q132 72 127 91Q105 154 15 136Q-68 176-106 95Q-112 81-115 87Z',
           'M -218.9  125.8Q -216  135.7 -209.5  158Q -191.6  188 -170  163L -176.6  137.9L -170  135.7L -163.4  161Q -60  180 -14  133.4Q -4  115  4  124.5Q -5  125.8 -9  140Q -56  192 -166.2  171Q -193.5  198 -215.1  162Q -219.8  144 -218.9  135.7Z',
+          'M  -218.9  125.8Q  -216  135.7  -209.5  158Q  -191.6  188  -170  163L  -176.6  137.9L  -170  135.7L  -163.4  161Q  -36.6  159.2  59.3  57.5Q  74  38  84  46Q  75  49  67.8  64.4Q  -28  169.8  -166.2  171Q  -193.5  198  -215.1  162Q  -219.8  144  -218.9  135.7Z',
         ),
         '#211517',
       ) +
@@ -1053,6 +1096,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
       `<path stroke="#513b34" stroke-width="4" fill="none" d="${km(
         'M-77 99M-65 110M-47 119M99 92M86 103M98 104',
         'M -208.5  144M -201.9  155M -192.5  162M -56  131M -75  141M -58  148',
+        'M -208.5 144M -201.9 155M -192.5 162M -54 112M -75 122M -57 129',
       )
         .replace(/M/g, 'M')
         .replace(/(M\s*\S+\s+[\d.-]+)/g, '$1h0')}"/></g>`,
@@ -1064,7 +1108,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
     [bx, by] = headAt.bite,
     flying = Math.hypot(tx, ty) > 14;
   const xr = 75 - 138 * q.eaten,
-    mid = q.eaten ? ((63 - xr) / 2) * 2.55 : 0,
+    mid = q.eaten ? (((63 - xr) / 2) * 2.55) / headAt.size : 0,
     jag = [
       [0, -52],
       [-7, -31],
@@ -1098,7 +1142,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
         P('M-19 2a3.4 3.4 0 1 0 .1 0ZM0 2a3.4 3.4 0 1 0 .1 0ZM19 2a3.4 3.4 0 1 0 .1 0Z', '#8f4a22') +
         `<g clip-path="url(#uno-${id}-bone)"><path d="${jag}" fill="none" stroke="#ffe3a6" stroke-width="17"/></g></g><g clip-path="url(#uno-${id}-bone)"><path d="${jag}" fill="none" stroke="#4b2015" stroke-width="4"/></g>`,
       null,
-      `rotate(${tr.toFixed(1)}) scale(${(2.55 * Math.max(0.01, left)).toFixed(3)} ${(2.75 * Math.max(0.01, left ** 0.35)).toFixed(3)})`,
+      `rotate(${tr.toFixed(1)}) scale(${((2.55 * Math.max(0.01, left)) / headAt.size).toFixed(3)} ${((2.75 * Math.max(0.01, left ** 0.35)) / headAt.size).toFixed(3)})`,
     ) +
     '</g></g>';
   // crumbs: how far through the burst, where it starts, how wide it throws
@@ -1140,7 +1184,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
       q.hat +
       biscuit('biscuit-flying', flying),
     '10 130',
-    `translate(${headAt.x} ${headAt.y}) rotate(${headAt.angle} 0 0)`,
+    `translate(${headAt.x} ${headAt.y}) rotate(${headAt.angle} 0 0) scale(${headAt.size})`,
   );
   if (q.parts) return { tail, hind, torso, legL, legR, collar, head, jaw, muzzle };
   const lift = ((q.liftL[1] < 0 ? 0.6 : 1) * (1 - B)).toFixed(2);
