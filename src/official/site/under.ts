@@ -217,7 +217,7 @@ export function underShed(c: CanvasRenderingContext2D,width: number,height: numb
     oval('#22181b55',-21,-5,114,15);
     oval('#151715cc',0,-8,90,9);
     c.shadowColor='#ffe4a1';c.shadowBlur=3;c.shadowOffsetY=-2;
-    c.drawImage(uno,-86,-147,174,147);
+    c.drawImage(uno,-104,-143,208,142.4);
     c.restore();
   }
   c.restore();

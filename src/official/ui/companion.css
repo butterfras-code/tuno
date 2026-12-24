@@ -7,3 +7,10 @@
 .pet-tempo > .pulse-dog[data-buddy="Uno"] + .pet-head {
   top: -3%; height: 51%; left: 16%; width: 66%;
 }
+/* Storybook Uno carries his head lower and a little to the left, so the boundary moves with it. */
+html:not([data-theme="classic"]) .pet-tempo > .pulse-dog[data-buddy="Uno"] + .pet-head {
+  height: 59%; left: 14%; width: 66%;
+}
+html:not([data-theme="classic"]) .pet-tempo > .pulse-dog[data-buddy="Uno"] ~ .pet-body {
+  top: 56%; height: 44%;
+}

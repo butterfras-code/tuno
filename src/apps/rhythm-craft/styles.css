@@ -2303,6 +2303,16 @@ main.rhythm-craft-shell:has(.rc-workspace-shell:not([hidden])) {
   animation: rc-buddy-celebrate 0.72s cubic-bezier(0.22, 1, 0.36, 1) 2;
 }
 
+/* Storybook Uno moves himself. Only his idle breath is shared. */
+.rc-buddy-stage[data-live] .rcb-eyes {
+  animation: none;
+}
+
+.rc-buddy-stage[data-live]:not([data-mood='idle']) {
+  animation: none;
+  transform: none;
+}
+
 .rc-buddy-stage .rcb-sparkles {
   transform-box: fill-box;
   transform-origin: center;

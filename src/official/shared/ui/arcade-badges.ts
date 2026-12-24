@@ -1,17 +1,16 @@
 import sitting from '../../assets/character/classic/sit.svg' with {type:'text'};
 import happy from '../../assets/character/classic/happy.svg' with {type:'text'};
 import { classicDrawing } from './classic.ts';
-import expectant from '../../assets/character/uno-expectant.svg' with { type: 'text' };
-import welcome from '../../assets/character/uno-welcome.svg' with { type: 'text' };
+import { badge } from './uno/story/stills.js';
+import { hardHat } from './hard-hat.ts';
 import type { ThemeId } from '../../../shared/theme/registry.ts';
 
-// Each portrait uses the welcome SVG's own head pivot. All adjustments stay
-// inside the badge image so the animated metronome keeps its original rig.
+// Classic portraits share one head. Storybook Uno has a drawing for each job.
 const poses = {
-  listen:  { tilt: -21, gaze: [9, -3], jaw: 0, ears: 'rotate(-8) scale(1.06 .94)' },
-  hurry:   { tilt: 10, gaze: [12, 10], jaw: 1, ears: 'rotate(5) scale(1.14 .88)' },
-  sniff:   { tilt: 19, gaze: [-13, 15], jaw: 0, ears: 'rotate(-6) scale(1 1.08)' },
-  inspect: { tilt: -6, gaze: [14, 14], jaw: .65, ears: 'scale(1.02 1)' },
+  listen:  { tilt: -21, smile: false },
+  hurry:   { tilt: 10, smile: true },
+  sniff:   { tilt: 19, smile: false },
+  inspect: { tilt: -6, smile: true },
 } as const;
 
 function classicPortrait(x:number,y:number,scale:number,angle:number,smile:boolean) {
@@ -19,56 +18,12 @@ function classicPortrait(x:number,y:number,scale:number,angle:number,smile:boole
   return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale}) translate(-160 -110)">
     ${part('chest').outerHTML}${part('neck').outerHTML}${part('head').outerHTML}</g>`;
 }
-function portrait(x: number, y: number, scale: number, action: keyof typeof poses, classic:boolean) {
-  if (classic) return classicPortrait(x,y+5,scale*2.8,poses[action].tilt*.6,!!poses[action].jaw);
-  const { tilt, gaze, jaw, ears } = poses[action];
-  const face = new DOMParser().parseFromString(welcome, 'image/svg+xml').documentElement;
-  const part = (id: string) => face.querySelector('#' + id)!;
-  face.setAttribute('x', '-220');
-  face.setAttribute('y', '50');
-  face.setAttribute('width', '1000');
-  face.setAttribute('height', '1000');
-  part('head').setAttribute('transform', `translate(292 313) rotate(${tilt})`);
-  part('ears').setAttribute('transform', ears);
-  // The lower eyelids occlude the irises when Uno looks at the ground.
-  const eyes = part('eyes');
-  const lids = eyes.querySelector('path[stroke]')!;
-  face.querySelector('defs')!.insertAdjacentHTML('beforeend',
-    `<clipPath id="lids"><path d="${lids.getAttribute('d')}"/></clipPath>`);
-  lids.setAttribute('fill', '#d2a781');
-  for (const circle of eyes.querySelectorAll('circle')) {
-    circle.setAttribute('clip-path', 'url(#lids)');
-    circle.setAttribute('cx', String(Number(circle.getAttribute('cx')) + gaze[0]));
-    circle.setAttribute('cy', String(Number(circle.getAttribute('cy')) + gaze[1]));
-  }
-  if (jaw) {
-    part('smile').setAttribute('transform', `translate(0 ${123 * (1-jaw)}) scale(1 ${jaw})`);
-  } else {
-    // A closed jaw and a tucked chin change the silhouette, too.
-    part('smile').remove();
-    part('head').firstElementChild!.setAttribute('d',
-      'M-179-50C-193-145-116-221-4-218C117-221 181-143 172-56Q169-30 181-4Q183 47 152 78L157 76Q151 96 115 129C85 191-40 202-86 145Q-140 116-159 78L-150 83Q-187 31-179-50Z');
-    part('muzzle').insertAdjacentHTML('beforebegin',
-      '<path d="M-90 100Q-51 213 62 155Q103 137 113 92Z" fill="url(#silver)" stroke="#170f15" stroke-width="6"/>');
-  }
-  if (action === 'listen') {
-    // The ear nearest the sound lifts at its base but stays folded.
-    part('ears').insertAdjacentHTML('beforeend', `
-      <path d="M112-153C151-207 209-156 257-143Q268-116 211-74L180-57Q178-133 112-153Z" fill="#29232a" stroke="#130f14" stroke-width="8"/>
-      <path d="M126-160Q158-191 212-153L254-141Q201-150 185-119Q178-154 126-160" fill="#62545a"/>
-      <path d="M184-64Q183-124 232-130Q199-116 184-64" fill="#120e14"/>`);
-  }
-  if (action === 'hurry') {
-    part('smile').insertAdjacentHTML('beforeend', `
-      <path d="M-36 159Q19 121 70 151C65 205 42 284-21 269C-73 256-35 199-36 159Z" fill="url(#tongue)" stroke="#391c23" stroke-width="7"/>
-      <path d="M-31 213Q-43 262 2 259Q-26 251-31 213" fill="#ffb38b"/>
-      <path d="M14 153L2 221L24 159" fill="#923e42"/>`);
-  }
-  if (action === 'sniff') {
-    part('muzzle').setAttribute('transform', 'translate(0 14) scale(1.04 1.03)');
-    part('brows').setAttribute('transform', 'translate(0 -2) rotate(-5)');
-  }
-  return `<g transform="translate(${x} ${y}) scale(${scale}) translate(-292 -313)">${face.outerHTML}</g>`;
+// Every still keeps Uno's own coordinates, so badges can place him by his head.
+const still = (source: string, transform: string) =>
+  `<g transform="${transform}">${source.replace('<svg ', '<svg x="-385" y="-210" width="1430" height="1430" ')}</g>`;
+function portrait(x: number, y: number, scale: number, action: keyof typeof poses, classic:boolean, draw:()=>string=badge[action]) {
+  if (classic) return classicPortrait(x,y+5,scale*2.8,poses[action].tilt*.6,poses[action].smile);
+  return still(draw(), `translate(${x} ${y}) scale(${scale}) translate(-292 -313)`);
 }
 
 const shine = (x: number, y: number, size = 1) =>
@@ -101,25 +56,6 @@ const hotDog = (classic:boolean) => `
   </g>
   ${shine(130,43)}`;
 
-// The profile faces left in the tuner. Mirror the whole pose, including
-// the opened jaw, so the muzzle points up the branch toward the squirrel.
-function barking() {
-  const dog = new DOMParser().parseFromString(expectant, 'image/svg+xml').documentElement;
-  dog.setAttribute('overflow', 'visible');
-  const head = dog.querySelector('#expectant-head')!;
-  head.setAttribute('transform', 'rotate(17 725 576)');
-  dog.querySelector('defs')!.insertAdjacentHTML('beforeend',
-    '<clipPath id="open-jaw"><path d="M610 480H840V700H610V611H650Q657 604 676 598Q671 591 644 578L632 570H610Z"/></clipPath>');
-  head.setAttribute('clip-path', 'url(#open-jaw)');
-  dog.querySelector('#expectant-nose')!.insertAdjacentHTML('beforebegin', `
-    <path d="M672 586Q684 592 702 594Q694 624 663 629Q640 627 650 610L664 604Z" fill="url(#expectant-grey)" stroke="#180f14" stroke-width="3.5"/>
-    <path d="M641 569Q660 584 703 593Q686 619 650 618Q639 615 652 608Q690 597 641 576Z" fill="#32171e" stroke="#160f15" stroke-width="3.5"/>
-    <path d="M650 611Q672 595 689 605Q665 620 650 615" fill="#f08b73"/>
-    <path d="M651 576L655 585L661 580" fill="#fff0cf"/>
-    <path d="M648 617Q664 625 687 610Q673 626 650 622" fill="#edd2ad"/>`);
-  return dog.outerHTML;
-}
-
 const squirrel = `
   <g transform="translate(119 51) rotate(8) scale(.93)" stroke="#522d24" stroke-width="3">
     <path d="M8 12C37 12 6-15 14-30C24-48 49-27 39-11Q34-26 28-19C26-13 54 13 15 22Z" fill="#bc5c2c"/>
@@ -141,7 +77,7 @@ const yardGuard = (classic:boolean) => `
   <path d="M170 69Q144 78 96 62Q132 86 162 86Z" fill="#98603a" stroke="#55332a" stroke-width="3"/>
   ${squirrel}
   <g transform="translate(121 67) scale(-.59 .59)">
-    ${classic ? classicPortrait(93,105,.91,-22,true) : barking()}
+    ${classic ? classicPortrait(93,105,.91,-22,true) : still(badge.bark(), 'translate(88 112) scale(.345) translate(-262 -330)')}
   </g>
   <path d="M114 85L119 78M121 94L135 87M123 107L135 109" stroke="#fffad9" stroke-width="5"/>
   <g transform="translate(128 162) rotate(25)" stroke="#5c3427" stroke-width="4">
@@ -200,13 +136,13 @@ const craft = (classic:boolean) => `
     <path d="M0 25V0H25" fill="none" stroke="#aae4f3" stroke-width="3"/>
   </pattern>
   <path fill="url(#grid)" d="M0 0H200V200H0Z"/>
-  ${portrait(94, 109, .266, 'inspect',classic)}
-  <g transform="translate(-6 -5) rotate(-6 100 70)" stroke="#5b3222" stroke-width="4">
+  ${portrait(94, 109, .266, 'inspect', classic, () => badge.craft(hardHat(false)))}
+  ${classic ? `<g transform="translate(-6 -5) rotate(-6 100 70)" stroke="#5b3222" stroke-width="4">
     <path d="M45 70Q47 15 100 15Q151 15 155 70Z" fill="#ffba23"/>
     <path d="M56 62Q61 32 80 30L70 62Z" fill="#fff183" stroke="none"/>
     <path d="M91 55L88 15Q99 10 111 15L108 55" fill="#ffda54"/>
     <path d="M35 69Q100 49 165 69L162 80Q100 67 38 80Z" fill="#ffdb60"/>
-  </g>
+  </g>` : ''}
   <path d="M70 179Q124 164 134 135L180 112L173 169L130 198Z" fill="#16375c" opacity=".6"/>
   <path d="M82 169Q119 151 131 144L178 120L186 169L133 198L93 190Z" fill="#459bc0" stroke="#173958" stroke-width="4"/>
   <path d="M131 144L142 189L179 161V124Z" fill="#26679c"/>

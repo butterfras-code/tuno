@@ -38,7 +38,7 @@ try {
       img.src = face.getAttribute('href');
       await img.decode();
     });
-  } else await page.locator('.pulse-dog svg[data-uno] .beat-brush').waitFor({ state: 'attached' });
+  } else await page.locator('.pulse-dog svg[data-uno] .uno-head').waitFor({ state: 'attached' });
   await page.locator('.theme-toggle').click();
   await page.locator('[data-choice=classic]').click();
   await visit('/arcade/');

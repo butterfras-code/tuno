@@ -72,11 +72,6 @@ function draw(dt){
   power+=(Number(wag)-power)*(1-Math.exp(-dt/80));
   if(motion.matches)power=0;
   if(wag || power>.001 || motion.matches)tail(beat,power,sides,motion.matches);
-  const swing=Math.cos(Math.PI*beat);
-  const angle=sides?-76+72*Math.abs(swing):-21+21*Math.cos(2*Math.PI*beat);
-  uno.tail.style.transform=`rotate(${power*angle}deg)`;
-  uno.tail.style.scale=sides && wag && swing>0?'-1 1':'';
-  uno.tail.style.transformOrigin='829px 870px';
 }
 
 function reference(){

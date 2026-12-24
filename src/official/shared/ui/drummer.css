@@ -11,7 +11,7 @@
   .rhythm-drummer :is(.stick-up,.stick-down,.shaft) { transform:none!important }
   .rhythm-drummer .drum-strike { opacity:0!important }
 }
-.rhythm-drummer > svg.classic-drum, html[data-theme=classic] .rhythm-drummer > svg:not(.classic-drum) { display:none }
+.rhythm-drummer > svg:is(.classic-drum,.drum-friends), html[data-theme=classic] .rhythm-drummer > svg:not(.classic-drum) { display:none }
 html[data-theme=classic] .rhythm-drummer > svg.classic-drum { display:block }
 .pad .classic-drum :is([data-part$="-wrist"],.shaft) { transform-origin:89px 184px }
 .pad .classic-drum [data-part$="-wrist"] { transform:rotate(-145deg) }

@@ -1,6 +1,9 @@
 export function beatUno(flat: boolean): {
   root: SVGSVGElement;
-  nod: SVGGElement;
+  /** Classic nods a wrapper. Storybook bends his neck itself. */
+  nod?: SVGGElement;
+  tap?(): void;
+  dispose?(): void;
   look(active: boolean, angle: number): void;
   accent(amount: number): void;
   pulse(
