@@ -242,7 +242,8 @@ export function renderRangeStaff(low: WrittenPitch, high: WrittenPitch, clef: Cl
 
 // Original vector accidental glyphs centered on their staff position.
 export function accidentalGlyph(value: number, x: number, y: number, kind: string) {
-  if (value === 2) return svgNode('path', {
+  // Only extended signatures use this mark. Written notes still use the shared single-accidental contract.
+  if (kind === 'key-accidental' && value === 2) return svgNode('path', {
     class: kind, transform: `translate(${x} ${y})`, fill: 'currentColor',
     d: 'M-8 -8H-3V-5L0 -2L3 -5V-8H8V-3H5L2 0L5 3H8V8H3V5L0 2L-3 5V8H-8V3H-5L-2 0L-5 -3H-8Z',
   });
