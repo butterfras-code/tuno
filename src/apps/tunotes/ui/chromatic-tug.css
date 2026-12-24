@@ -926,4 +926,12 @@
     --tug-ring: Highlight;
     --tug-start: Canvas;
   }
+  #app .chromatic-tug .control[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  #app .chromatic-tug .control:focus-visible {
+    outline: 3px dashed ButtonText;
+    outline-offset: 1px;
+  }
 }
