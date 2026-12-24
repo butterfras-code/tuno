@@ -25,6 +25,7 @@ import QRCode from 'qrcode';
 import squirrelArt from '../../official/assets/eyes-up-squirrel.svg';
 import { activeRoom, createRoom, remember, namespace, participating, reportStudentStatus, type RhythmCraftResult, type View } from './connection.ts';
 import { button, el, field, select } from '../ui/components.ts';
+import { receiveActivity, runsTeamSurvival } from './receive.ts';
 import { heldInvitation, isHere, launchUrl, reloaded, updateInstalledCopy, waitsFor } from './held.ts';
 import { confirmClassAction, endRoomButton, joinActions, leaveClassButton } from './dialog.ts';
 import { survivalDesk } from './survival-desk.ts';
@@ -194,7 +195,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
     return;
   }
   const activity = classActivities[id], live = activity.kind === 'live';
-  const both = canCollect(id) && (id !== 'hot-dog' || room.state?.classMode?.supportsRelay);
+  const both = canCollect(id) && (id !== 'hot-dog' || runsTeamSurvival(room.state));
   type Delivery = 'live' | 'independent' | 'demo';
   let delivery: Delivery = both ? 'live' : 'independent';
   const sendable = (collective?: boolean) => { const value = capture(collective); requireSendable(value); return activity.kind === 'notes' ? classNotes(value as NotesActivity) : value; };
@@ -764,6 +765,7 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
     void mount();
     return;
   }
+  room.receive = receiveActivity;
   const code = room.code,
     role = room.role;
   const liveUrl =
@@ -803,7 +805,7 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
     if (!mounted) {
       mounted = true;
       const round = room.state?.round;
-      void Promise.resolve(mount()).then(() => {
+      void new Promise(resolve => resolve(mount())).then(() => {
         // Live Uno234 binds a new editor per round without remounting the suite.
         if (!onLive) reportStudentStatus('ready', round);
         if (role === 'projector' || params.has('embedded') || room.ended) return;
@@ -812,6 +814,18 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
         teacher?.syncShell();
         const guide = teacher?.toolbar ?? studentBar;
         if (guide && !document.querySelector('canvas.landscape')) mountLandscape(guide);
+      }).catch(error => {
+        // Never leave a student in front of an empty page.
+        console.error(error);
+        if (role === 'teacher' || room.ended) return;
+        reportStudentStatus('cannot-open', round);
+        const message = el('p', '', 'This activity didn’t open. Refresh to try again. Your place in class is saved.');
+        message.setAttribute('role', 'alert');
+        // Its own element: the held bar goes away with the next message that is not held.
+        const failed = el('section', 'class-held');
+        failed.append(message, button('Refresh', () => location.reload(), true));
+        if (role === 'student') { const solo = link('Open solo practice in a new tab', '/'); solo.target = '_blank'; solo.rel = 'noopener'; failed.append(solo); }
+        document.querySelector('#app, main')?.replaceChildren(failed);
       });
     }
   };
@@ -972,6 +986,7 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       paused = false;
       window.dispatchEvent(new Event('class-resume'));
     };
+    if (mode.held?.refused) reportStudentStatus('cannot-open', s.round);
     const heldUrl = mode.held && launchUrl(mode.held.mode, s.round, liveUrl);
     if (heldUrl && !(waitsFor(s.round) && (panel || mounted || !reloaded()))) {
       if (!isHere(heldUrl)) location.replace(heldUrl.href);

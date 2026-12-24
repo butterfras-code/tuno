@@ -47,9 +47,15 @@ If the page is still held after that, it shows the waiting room at `/class/?held
 - **Same seat.** Nothing in this path clears the seat, so there is no second nickname.
 - **Projector.** Join information, plus one line and a **Refresh** button. No names or counts of who is behind.
 - **Teacher.** The roster says **Updating page**, then **Needs a refresh** after five seconds. One line says how many, and that everyone else can play. Before a relay starts it says that these students join the next one if the teacher starts now. The choice is the teacher's.
-- **Couldn't open it.** A page that reads the format but refuses the data reports `cannot-open`. It is not counted among the answers the class waits for, and the relay passes over it.
+- **Couldn't open it.** See below.
 
 The wording says that the page is behind. It never suggests that the student did something wrong ([P04, P07, P12 and P14](../pedagogy.md)).
+
+### The page checks too
+
+Names are a promise. `receiveActivity()` in `receive.ts` is the check. Every message to a student or projector goes through the validators that the class server uses, before anything on the page reads it: tuNotes, games, live and independent Uno234, Rhythm Craft, the tools and a student's own relay range. If one refuses, the page treats the activity as held and follows the same path as above. It never shows part of it.
+
+The page also reports `cannot-open`. The class doesn't wait for its answer and the relay passes over it. If the class server is older than the page, its relay has another shape. Then the teacher's page does not offer **Whole-class relay**, and no page opens an old one. If an activity fails while it opens, the student sees a sentence, **Refresh** and a way to practice, not an empty screen.
 
 **Hot Dog Relay passes over held students.** Their turn goes to a teammate with no miss, no used return and no lost point. This starts and stops by itself, and lasts up to 30 seconds after a held page leaves to update. The relay keeps this in memory and stores nothing. A student who arrives after the start waits for the next round, as before.
 

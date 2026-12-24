@@ -35,7 +35,7 @@ export interface View {
     /** Formats that this class server knows. Missing on servers from before pages declared theirs. */
     reads?: string[];
     /** The class is doing something this page cannot show. This message has no activity in it. */
-    held?: { mode: ClassActivity; /** For the teacher: ending this round clears responses. */ collective?: true };
+    held?: { mode: ClassActivity; /** For the teacher: ending this round clears responses. */ collective?: true; /** Set by this page: its own validators refused the data. */ refused?: true };
     relay?: RelayView;
     activeMs: number;
     revealed?: boolean;
@@ -180,6 +180,8 @@ export function remember(code: string, role: Role) {
 }
 
 class Connection {
+  /** Checks each message before anything on this page uses it. */
+  receive = (view: View) => view;
   readiness?: { round: string; status: StudentStatus };
   state?: View;
   receivedAt = 0;
@@ -275,14 +277,14 @@ class Connection {
         this.receivedAt = Date.now();
         this.receivedAtMonotonic = performance.now();
         if (this.role === 'teacher' && this.state?.round !== data.round) recordLesson(data);
-        this.state = data;
+        this.state = this.receive(data);
         if (this.role === 'student' && data.classMode?.supportsStudentStatus) {
           if (this.readiness?.round !== data.round) this.readiness = undefined;
           else if (firstState) this.send('studentStatus', this.readiness);
         }
         firstState = false;
         if (data.classMode) remember(this.code, this.role);
-        this.emit({ kind: 'state', state: data });
+        this.emit({ kind: 'state', state: this.state! });
       };
       socket.onclose = (e) => {
         if ([4001, 4002, 4003].includes(e.code)) this.finish(e.code === 4002, e.code === 4003);
