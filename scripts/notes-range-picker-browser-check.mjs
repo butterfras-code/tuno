@@ -117,7 +117,7 @@ try {
     await keyOptions.getByRole('button',{name:'No Key',exact:true}).click();
     await keyOptions.getByRole('button',{name:'Key',exact:true}).click();
     const keyPicker = page.getByRole('dialog',{name:'Choose a key',exact:true});
-    assert.equal(await keyPicker.locator('.key-picker-choice').count(),13);
+    assert.equal(await keyPicker.locator('.key-picker-choice').count(),15,'every major key');
     assert.equal(await keyPicker.locator('[data-key="C"] .key-accidental').count(),0);
     assert.equal(await keyPicker.locator('[data-key="E"] .key-accidental').count(),4);
     assert.equal(await keyPicker.locator('[data-key="Bb"] .key-accidental').count(),2);
