@@ -3,16 +3,16 @@ import test from 'node:test';
 import { NoteMemory, memoryRoundTiming, memoryTiming } from '../src/apps/tunotes/engine/memory.ts';
 import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
 import { trumpetFingering } from '../src/apps/tunotes/domain/fingering.ts';
-import { parsePitch } from '../src/apps/tunotes/domain/notation.ts';
+import { parsePitch, type SpelledPitch } from '../src/apps/tunotes/domain/notation.ts';
 
-const pool = ['C4','F4','B5'].map(parsePitch);
+const pool: readonly SpelledPitch[] = ['C4','F4','B5'].map(parsePitch);
 const preset = {...defaultPreset, pool};
 
 test('Simon retains its prefix, allows repeats and changes tempo after rounds 5, 9 and 13', () => {
   let draws = 0;
   const game = new NoteMemory(preset, () => [0, 0, 0.99, 0.5][draws++ % 4]!);
   game.start(0);
-  let prefix: typeof pool = [];
+  let prefix: SpelledPitch[] = [];
   for (let n = 1; n <= 15; n++) {
     assert.equal(game.sequence.length, n);
     assert.deepEqual(game.sequence.slice(0,-1), prefix);

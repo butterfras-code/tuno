@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answerLayout, commonName, namedInKey } from '../src/apps/tunotes/domain/answer-layout.ts';
+import { answerLayout, boardTonic, commonName, namedInKey } from '../src/apps/tunotes/domain/answer-layout.ts';
 import { keyNames, keySignature, spelling } from '../src/apps/tunotes/domain/notation.ts';
 import { defaultPreset, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 
-test('every available key spans a full octave and repeats its spelled tonic', () => {
+test('every available key spans a full octave and repeats its tonic', () => {
   for (const name of keyNames) {
     const key=keySignature(name), layout=answerLayout(key);
-    const tonic=layout.filter(t=>spelling(t.answer)===spelling(key.tonic));
+    const tonic=layout.filter(t=>spelling(t.answer)===spelling(boardTonic(key)));
     assert.equal(tonic.length,2);
     assert.deepEqual(tonic.map(t=>t.column),[1,15]);
     assert.deepEqual(tonic.map(t=>t.repeat),[false,true]);
-    assert.ok(layout.every(t=>namedInKey(t.answer,key) && t.column>=1 && t.column<=15));
+    assert.ok(layout.every(t=>commonName(t.answer) && t.column>=1 && t.column<=15));
   }
 });
 test('black-key spellings sit halfway between naturals and align vertically', () => {
@@ -25,23 +25,19 @@ test('black-key spellings sit halfway between naturals and align vertically', ()
   assert.deepEqual(layout.filter(t=>t.row===2).map(t=>spelling(t.answer)),['C','D','E','F','G','A','B','C']);
   assert.deepEqual(answerLayout(keySignature('Bb')).filter(t=>t.row===2).map(t=>spelling(t.answer)),['B','C','D','E','F','G','A']);
 });
-test('a key shows its own E♯, B♯, C♭ and F♭, and the other answers stay where they were', () => {
+test('every key has the same 17 everyday buttons, and C♭ major starts and ends on B', () => {
   const show=(name:string,row:number)=>answerLayout(keySignature(name)).filter(t=>t.row===row).map(t=>`${spelling(t.answer)}@${t.column}`).join(' ');
-  assert.equal(show('F#',1),'F♯@1 G♯@3 A♯@5 C♯@9 D♯@11 E♯@13 F♯@15');
-  assert.equal(show('C#',1),'C♯@1 D♯@3 E♯@5 F♯@7 G♯@9 A♯@11 B♯@13 C♯@15');
-  assert.equal(show('Gb',3),'G♭@1 A♭@3 B♭@5 C♭@7 D♭@9 E♭@11 G♭@15');
-  assert.equal(show('Cb',3),'C♭@1 D♭@3 E♭@5 F♭@7 G♭@9 A♭@11 B♭@13 C♭@15');
-  // A range can also hold one of the four outside its key.
-  const plain=answerLayout(keySignature('C')), extra=answerLayout(keySignature('C'),[{letter:'E',accidental:1}]);
-  assert.deepEqual(extra.filter(t=>commonName(t.answer)),plain);
-  assert.deepEqual(extra.filter(t=>!commonName(t.answer)),[{answer:{letter:'E',accidental:1},column:6,row:1,repeat:false}]);
-  // No two buttons share a place in any key, even with all four added.
-  const four=(['E','B','C','F'] as const).map((letter,i)=>({letter,accidental:i<2?1:-1} as const));
+  assert.equal(show('F#',1),'F♯@1 G♯@3 A♯@5 C♯@9 D♯@11 F♯@15');
+  assert.equal(show('C#',1),'C♯@1 D♯@3 F♯@7 G♯@9 A♯@11 C♯@15');
+  assert.equal(show('Gb',3),'G♭@1 A♭@3 B♭@5 D♭@9 E♭@11 G♭@15');
+  assert.equal(show('Cb',2),'B@1 C@3 D@5 E@7 F@9 G@11 A@13 B@15');
+  assert.deepEqual(answerLayout(keySignature('Cb')),answerLayout(keySignature('B')));
+  const everyday=answerLayout(keySignature('C')).map(t=>spelling(t.answer));
+  assert.equal(new Set(everyday).size,17);
   for (const name of keyNames) {
-    const layout=answerLayout(keySignature(name),four);
-    assert.ok(layout.every(t=>t.column>=1 && t.column<=15),name);
+    const layout=answerLayout(keySignature(name));
+    assert.deepEqual([...new Set(layout.map(t=>spelling(t.answer)))].sort(),[...new Set(everyday)].sort(),name);
     assert.equal(new Set(layout.map(t=>`${t.row} ${t.column}`)).size,layout.length,name);
-    for (const p of four) assert.ok(layout.some(t=>spelling(t.answer)===spelling(p)),`${spelling(p)} in ${name}`);
   }
 });
 test('added sharps and flats keep to common names, and a key keeps its own notes', () => {

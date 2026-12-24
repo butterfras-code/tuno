@@ -1,14 +1,14 @@
 import type { FingeringConfiguration } from '../domain/fingering.ts';
-import { chromatic, diatonic, letters, pitchAt, pitchLabel, type WrittenPitch } from '../domain/notation.ts';
+import { chromatic, diatonic, letters, pitchAt, pitchLabel, type SpelledPitch } from '../domain/notation.ts';
 import { normalizePreset, type Preset } from '../domain/presets.ts';
 import { expansionPlan, outwardSteps } from './adaptive.ts';
 
 /** Outward diatonic expansion steps for both catalog presets and custom ranges. */
 export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration, namesOnly = !chart,
-  allowed: (pitch: WrittenPitch) => boolean = () => true): readonly (readonly WrittenPitch[])[] {
+  allowed: (pitch: SpelledPitch) => boolean = () => true): readonly (readonly SpelledPitch[])[] {
   if (preset.collection) return []; // The range is exactly the notes someone chose.
   const existing = new Set(preset.pool.map(pitchLabel));
-  const chartFilter = (pitch: WrittenPitch) => !chart || Boolean(chart.pitches[chromatic(pitch)]?.length);
+  const chartFilter = (pitch: SpelledPitch) => !chart || Boolean(chart.pitches[chromatic(pitch)]?.length);
   const catalog = expansionPlan(preset);
   if (catalog.length) {
     return catalog
@@ -18,7 +18,7 @@ export function yardExpansionPlan(preset: Preset, chart?: FingeringConfiguration
   const enabledClefs = preset.availableClefs?.length ? preset.availableClefs : [preset.clef];
   const minDi = Math.max(0, Math.min(...enabledClefs.map(clef => diatonic(pitchAt(-8, clef)))));
   const maxDi = Math.min(62, Math.max(...enabledClefs.map(clef => diatonic(pitchAt(16, clef)))));
-  const toPitch = (value: number): WrittenPitch => ({
+  const toPitch = (value: number): SpelledPitch => ({
     letter: letters[value % 7]!,
     accidental: 0,
     octave: Math.floor(value / 7),

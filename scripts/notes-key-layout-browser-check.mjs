@@ -10,14 +10,15 @@ const host = await hostBuild();
 try {
   const compiled = await build({ stdin: { contents: `
     import {answerControls} from './src/apps/tunotes/ui/answers.ts';
+    import {boardTonic} from './src/apps/tunotes/domain/answer-layout.ts';
     import {keyNames,keySignature} from './src/apps/tunotes/domain/notation.ts';
     import {defaultPreset,normalizePreset} from './src/apps/tunotes/domain/presets.ts';
-    window.keys=keyNames.filter(k=>k!=='Cb'); window.received=[];
+    window.keys=keyNames; window.received=[];
     const root=document.createElement('div'); root.id='home';
     const stage=document.createElement('div'); stage.className='play-stage'; stage.style.cssText='display:block;position:relative;width:100%';
     root.append(stage); document.body.replaceChildren(root);
-    const controls=answerControls(a=>window.received.push(a)); stage.append(controls.node);
-    window.setKey=name=>{const key=keySignature(name); controls.update(normalizePreset({...defaultPreset,key,keyless:false}),{session:1,prompt:1},false); return key.tonic;};
+    const controls=answerControls(a=>window.received.push(a),{question:()=>[window.tonic]}); stage.append(controls.node);
+    window.setKey=name=>{const key=keySignature(name); window.tonic=key.tonic; controls.update(normalizePreset({...defaultPreset,key,keyless:false}),{session:1,prompt:1},false); return boardTonic(key);};
   `, resolveDir: process.cwd() }, bundle: true, write: false, format: 'iife' });
   const page = await browser.newPage();
   await page.goto(new URL('/notes/', host.url).href);

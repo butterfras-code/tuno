@@ -1,33 +1,34 @@
 import { chromatic, diatonic, keyAccidental, letters, sameAnswer } from './notation.ts';
-import type { AnswerSpelling, KeySignature, WrittenPitch } from './notation.ts';
+import type { KeySignature, SpelledPitch, Spelling } from './notation.ts';
+import { commonName, familiarName } from './enharmonic.ts';
 
-/** The 17 names on every answer board. The other four, E♯, B♯, C♭ and F♭, appear only where an exercise needs them. */
-export function commonName(p: AnswerSpelling) {
-  return !(p.accidental === 1 && (p.letter === 'B' || p.letter === 'E') || p.accidental === -1 && (p.letter === 'C' || p.letter === 'F'));
-}
+export { commonName };
 
 /** Notes to read in a key: all of its own notes, whatever their names, and common names as optional extras.
  * An added E♯ in C major is not offered. E♯ in F♯ major always is. */
-export function namedInKey(p: AnswerSpelling, key: KeySignature) {
+export function namedInKey(p: Spelling, key: KeySignature) {
   return commonName(p) || p.accidental === keyAccidental(p.letter, key);
 }
 
+/** The board starts and ends here. C♭ major uses the B button. */
+export function boardTonic(key: KeySignature): Spelling { return familiarName(key.tonic) ?? key.tonic; }
+
 /** Diatonic keys occupy whole slots; the five black-key positions occupy half slots.
  * Both spellings of a black key share x, but live above/below the natural row.
- * E♯, B♯, C♭ and F♭ fill gaps in those rows when the key or `pool` has them, so no other button moves.
+ * Only the 17 everyday names have buttons. Uncommon names appear as second labels while a question needs them (B08).
  */
-export function answerLayout(key: KeySignature, pool: readonly AnswerSpelling[] = []) {
-  const tonic = { ...key.tonic, octave: 4 }, low = chromatic(tonic);
+export function answerLayout(key: KeySignature) {
+  const tonic = { ...boardTonic(key), octave: 4 }, low = chromatic(tonic);
   // A black key sits halfway between its neighbours, so F♯ and G♭ share a place.
-  const place = (p: WrittenPitch) => diatonic(p) + p.accidental / 2;
-  const pitches: WrittenPitch[] = [];
+  const place = (p: SpelledPitch) => diatonic(p) + p.accidental / 2;
+  const pitches: SpelledPitch[] = [];
   for (let octave = 3; octave <= 5; octave++) for (const letter of letters) for (const accidental of [1, 0, -1] as const) {
     const pitch = { letter, accidental, octave };
     const semitone = chromatic(pitch);
-    // The tonic is first and last. B♯ below C, or B below C♭, has its button at the other end.
+    // The tonic is first and last.
     const column = place(pitch) - place(tonic);
     if (semitone < low || semitone > low + 12 || column < 0 || column > 7) continue;
-    if (namedInKey(pitch, key) || pool.some(p => sameAnswer(p, pitch))) pitches.push(pitch);
+    if (commonName(pitch)) pitches.push(pitch);
   }
   return pitches.map(p => ({
     answer: { letter: p.letter, accidental: p.accidental },

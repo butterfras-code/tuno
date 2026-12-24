@@ -7,19 +7,19 @@ import { acceptsNote, fingeringFor } from '../domain/fingering.ts';
 import type { FingeringConfiguration, NoteAnswer } from '../domain/fingering.ts';
 import { ALGORITHM_VERSION, activePool, initialAdaptive, learn, observe, selectAdaptive } from './adaptive.ts';
 import type { Learning, NoteHistory, AdaptiveState } from './adaptive.ts';
-import { chromatic, diatonic, pitchLabel, spelling } from '../domain/notation.ts';
-import type { WrittenPitch } from '../domain/notation.ts';
+import { chromatic, diatonic, pitchLabel, sameAnswer, spelling } from '../domain/notation.ts';
+import type { SpelledPitch, Spelling } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 export class ShuffledBag {
-  private bag: WrittenPitch[] = [];
+  private bag: SpelledPitch[] = [];
   private previous = '';
-  private readonly pool: readonly WrittenPitch[];
+  private readonly pool: readonly SpelledPitch[];
   private readonly random: () => number;
-  constructor(pool: readonly WrittenPitch[], random: () => number = Math.random) {
+  constructor(pool: readonly SpelledPitch[], random: () => number = Math.random) {
     if (!pool.length || new Set(pool.map(pitchLabel)).size !== pool.length) throw new Error('Bag requires a nonempty, unique pool.');
     this.pool = [...pool]; this.random = random;
   }
-  next(eligible: (pitch: WrittenPitch) => boolean = () => true): WrittenPitch {
+  next(eligible: (pitch: SpelledPitch) => boolean = () => true): SpelledPitch {
     if (!this.bag.length) {
       this.bag = [...this.pool];
       for (let i = this.bag.length - 1; i > 0; i--) {
@@ -47,7 +47,7 @@ export class ShuffledBag {
   }
 }
 export interface PromptToken { readonly session: number; readonly prompt: number }
-export interface Observation { readonly pitch: WrittenPitch; readonly answer: NoteAnswer | { readonly kind: 'unanswered' }; readonly correct: boolean; readonly responseMs: number; readonly activity: 'practice' | 'challenge'; readonly preset: string }
+export interface Observation { readonly pitch: SpelledPitch; readonly answer: NoteAnswer | { readonly kind: 'unanswered' }; readonly correct: boolean; readonly responseMs: number; readonly activity: 'practice' | 'challenge'; readonly preset: string }
 let nextSession = 0;
 export type ContinueAfter = 'instant' | 'delay' | 'click' | 'correct' | 'auto';
 export class Practice {
@@ -68,7 +68,7 @@ export class Practice {
   private nextPitch() {
     const config = this.inputFingering();
     const previous = this.pitch && config?.pitches[chromatic(this.pitch)]?.[0];
-    const eligible = (pitch: WrittenPitch) => {
+    const eligible = (pitch: SpelledPitch) => {
       const next = config?.pitches[chromatic(pitch)]?.[0];
       return previous === undefined || next === undefined || handCode(next) !== handCode(previous);
     };
@@ -83,7 +83,7 @@ export class Practice {
   private pausedAt = 0;
   private pausedMs = 0;
   readonly auto?: AutoSettings;
-  nextPreview?: WrittenPitch;
+  nextPreview?: SpelledPitch;
   private currentFocusPrompt?: boolean;
   private reservePreview() {
     // Drawing the next adaptive pitch advances selection state. Grade the visible pitch with its own focus flag.
@@ -118,7 +118,7 @@ export class Practice {
     this.earlyAnswer ??= {prompt:token.prompt,answer:this.normalizedAnswer(answer)};
     return true;
   }
-  private accepts(pitch: WrittenPitch, answer: NoteAnswer) {
+  private accepts(pitch: SpelledPitch, answer: NoteAnswer) {
     return acceptsNote(pitch, answer, this.preset.instrument);
   }
   private normalizedAnswer(answer: NoteAnswer): NoteAnswer {
@@ -140,7 +140,7 @@ export class Practice {
   private records: Observation[] = [];
   state: 'running' | 'feedback' | 'paused' | 'finished' = 'running';
   prompt = 1;
-  pitch: WrittenPitch;
+  pitch: SpelledPitch;
   correct = 0;
   first20Correct = 0;
   responseTotalMs = 0;
@@ -186,7 +186,14 @@ export class Practice {
     this.recordOutcome(answer, correct, now - this.promptStart);
     this.feedbackEnd = now + this.feedbackDuration(correct); this.state = 'feedback'; return true;
   }
+  /** The everyday name the student used for the last note, such as G for F𝄪. Feedback only: records keep the written name. */
+  lastEquivalent?: Spelling;
   private recordOutcome(answer: Observation['answer'], correct: boolean, responseMs: number) {
+    this.lastEquivalent = undefined;
+    if (correct && !('kind' in answer) && !sameAnswer(answer, this.pitch)) {
+      this.lastEquivalent = answer;
+      answer = { letter: this.pitch.letter, accidental: this.pitch.accidental };
+    }
     if (!correct) this.misses[pitchLabel(this.pitch)] = (this.misses[pitchLabel(this.pitch)] ?? 0)+1;
     this.records.push(Object.freeze({ pitch: this.pitch, answer: Object.freeze({ ...answer }), correct, responseMs, activity: this.activity, preset: this.preset.id }));
     if (this.adaptive) {

@@ -2,7 +2,7 @@ import { canonical } from '../../../shared/canonical.ts';
 import { commonName, namedInKey } from './answer-layout.ts';
 import { EmptyCollection, collectionPool, collectionRule, type Collection } from './collection.ts';
 import { diatonic, parsePitch, pitchAt, staffPosition, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
-import type { Accidental, Clef, KeySignature, WrittenPitch } from './notation.ts';
+import type { Accidental, Clef, KeySignature, SpelledPitch, WrittenPitch } from './notation.ts';
 export type Content = 'lines' | 'spaces' | 'lines-and-spaces';
 export type Policy = 'key-only' | 'sharps' | 'flats' | 'both';
 export type Modifier = 'key' | 'flat' | 'natural' | 'sharp';
@@ -14,10 +14,12 @@ export interface PresetSource {
   readonly key?: KeySignature; readonly keyless?: boolean; readonly exactRange?: boolean; readonly accidentals?: Policy; readonly ledgerBelow?: number; readonly ledgerAbove?: number;
   readonly instrument?: string; readonly expansion?: readonly [string, string];
 }
-export interface Preset extends PresetSource { readonly version: 1; readonly key: KeySignature; readonly pool: readonly WrittenPitch[] }
-/** Whether Note Names has a button for a note of this range. Notes chosen one by one always have one. */
-export function hasNameButton(preset: Preset, pitch: WrittenPitch) { return !!preset.collection || namedInKey(pitch, preset.key); }
-/** Games also offer E♯ as an added sharp in keys without one. It is playable by pitch or fingering, and has no name button there. */
+export interface Preset extends PresetSource { readonly version: 1; readonly key: KeySignature; readonly pool: readonly SpelledPitch[] }
+/** Version 1 history, results, links and class messages hold one sharp or flat. A range with 𝄪 or 𝄫 is played and never stored. */
+export function fitsStorage(preset: Preset) { return preset.pool.every(p => Math.abs(p.accidental) < 2); }
+/** Whether Note Names asks for a note of this range. Notes chosen one by one are always asked. */
+export function hasNameButton(preset: Preset, pitch: SpelledPitch) { return !!preset.collection || namedInKey(pitch, preset.key); }
+/** Games also offer E♯ as an added sharp in keys without one. Pitch and fingering ask for it there. Note Names does not. */
 export function playablePreset(preset: Preset | undefined, input: string): Preset | undefined {
   if (!preset || input !== 'names') return preset;
   return withNotes(preset, preset.pool.filter(p => hasNameButton(preset, p)));
@@ -279,7 +281,7 @@ export const bandInstruments = [
   } },
 ] as const satisfies readonly InstrumentDefinition[];
 export const instruments = [...bandInstruments, ...stringInstruments] as const;
-export const writtenToConcert = (pitch: WrittenPitch, concertToWritten: number) => chromatic(pitch) - concertToWritten;
+export const writtenToConcert = (pitch: SpelledPitch, concertToWritten: number) => chromatic(pitch) - concertToWritten;
 function instrumentPreset(i: InstrumentDefinition, level: InstrumentLevel): Preset {
   const fullLow = parsePitch(i.ranges.full[0]), fullHigh = parsePitch(i.ranges.full[1]);
   const low = parsePitch(level.range[0]), high = parsePitch(level.range[1]);

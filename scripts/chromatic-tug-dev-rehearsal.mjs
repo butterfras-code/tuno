@@ -364,9 +364,10 @@ try {
   for (const [start, answer] of [
     ['Ab4', 'B flat'],
     ['D4', 'F sharp'],
-    ['F#4', 'E sharp'],
-    ['C#4', 'B sharp'],
-    ['Gb4', 'C flat'],
+    // E♯, B♯ and C♭ share other buttons (B08). notes-contextual-answers-browser-check.mjs covers them.
+    ['F#4', 'A sharp'],
+    ['C#4', 'F sharp'],
+    ['Gb4', 'D flat'],
   ]) {
     await button('↻ Reset').click();
     await button('8').click();
@@ -374,7 +375,7 @@ try {
     await method.selectOption('names');
     await button('Practice →').click();
     await page
-      .locator('.answer[aria-label="' + answer + '"]:enabled')
+      .locator(`.answer[aria-label^="${answer}"]:enabled`)
       .first()
       .waitFor();
     await page.reload();
