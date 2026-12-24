@@ -16,7 +16,7 @@ type Json = Record<string, any>;
 const fixtureText = readFileSync(new URL('./fixtures/musical-model/saved-work-v7.json', import.meta.url), 'utf8');
 const current = (): Json => JSON.parse(fixtureText);
 /** A range, a result and history that a later version could write. Each is in the middle of its list, not at the end. */
-const newerRange = { id: 'custom-newer', name: 'F double sharp study', clef: 'treble', range: ['F##4', 'C5'], collection: { scale: 'melodic-minor' } };
+const newerRange = { id: 'custom-newer', name: 'F double sharp study', clef: 'treble', range: ['F##4', 'C5'], futureRule: { scale: 'melodic-minor' } };
 function fromNewer() {
   const data = current(), profile = data.profiles[0];
   data.customPresets.splice(2, 0, newerRange);
@@ -155,7 +155,7 @@ test('a repeated or built-in ID never hides the range that can be read', () => {
 
 test('damaged work and newer work get different messages', () => {
   const data = current();
-  data.customPresets.push({ ...data.customPresets[0], id: 'custom-broken', name: 'Broken', range: ['Q4', 'C5'] }, 7, { ...newerRange, id: 'custom-later-editor', name: 'Later editor', collection: undefined, range: ['C4', 'C5'], content: 'all', key: data.customPresets[0].key, accidentals: 'key-only', editorVersion: 3 });
+  data.customPresets.push({ ...data.customPresets[0], id: 'custom-broken', name: 'Broken', range: ['Q4', 'C5'] }, 7, { ...newerRange, id: 'custom-later-editor', name: 'Later editor', futureRule: undefined, range: ['C4', 'C5'], content: 'all', key: data.customPresets[0].key, accidentals: 'key-only', editorVersion: 3 });
   const opened = parseBackup(JSON.stringify(data));
   assert.deepEqual(opened.unread!.map(entry => unreadMessage(entry, 'tuNotes')), ['“Broken” can’t be opened.', 'A saved range can’t be opened.', '“Later editor” needs a newer version of tuNotes.']);
   assert.equal(unreadNotice(parseBackup(fixtureText), 'tuNotes'), '');
@@ -221,7 +221,7 @@ test('a set-aside choice is not passed over for another saved range', () => {
 
 test('history for a set-aside range stays readable when only the range is newer', () => {
   const data = current(), profile = data.profiles[0], source = data.customPresets.find((p: Json) => p.id === 'custom-warmup');
-  source.collection = { scale: 'dorian' };
+  source.futureRule = { scale: 'dorian' };
   const opened = parseBackup(JSON.stringify(data));
   assert.equal(opened.customPresets.length, 4); assert.equal(opened.profiles[0]!.unread, undefined);
   assert.equal(opened.profiles[0]!.contexts.length, profile.contexts.length); assert.equal(opened.profiles[0]!.defaultPresetId, 'custom-warmup');

@@ -254,9 +254,8 @@ export function multiplayerView(store: NotesStore) {
     return { id: crypto.randomUUID(), name: profile?.name ?? `Player ${number}`, preset: profile ? profilePreset(profile.defaultPresetId) : defaultPreset, profileId: profile?.id, notesChosen: false };
   }
   function profilePreset(id: string): Preset {
-    const source = findPresetSource(id, store.data.customPresets, 'catalog');
-    if (!source) throw new Error('Unknown profile preset.');
-    return normalizePreset(source);
+    // A default this version cannot read stays with the profile. The player starts on the first range.
+    return normalizePreset(findPresetSource(id, store.data.customPresets, 'catalog') ?? defaultPreset);
   }
   function pairFits() {
     const viewport = node.closest<HTMLElement>('.play-viewport');

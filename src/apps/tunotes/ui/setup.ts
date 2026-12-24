@@ -11,6 +11,7 @@ import type { CopyPlayers } from './range-picker.ts';
 import { renderStaff } from './staff.ts';
 import { MAX_BYTES, NotesStore, parseBackup } from '../persistence/store.ts';
 import type { Snapshot } from '../persistence/store.ts';
+import { freeId, unreadMessage, unreadMessages, unreadNotice, unreadPreset } from '../persistence/unread.ts';
 export function button(text: string, action: () => void) { const b = el('button','control',text); b.type = 'button'; b.addEventListener('click',action); return b; }
 function select(label: string, values: readonly (string | readonly [string,string])[], initial: string) {
   const node = el('label','setting',label); const input = el('select','control'); input.setAttribute('aria-label',label);
@@ -54,11 +55,14 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   const overview = el('div','preset-overview');
   let current: Preset | undefined, currentSource: PresetSource | undefined;
   let selectionError = '';
+  /** The saved choice cannot be read, so a built-in range stands in for it. The saved choice stays. */
+  let standIn = '';
   let changed = () => {}, editing = false, draft: Preset | undefined, returnFocus: HTMLElement | undefined;
   let adaptiveChoice = (_enabled: boolean) => {};
   let rangeChoice = () => {};
   let established = false;
   function commitChoice() {
+    standIn = '';
     if (personal && current) rememberRange(store, current, showKeySignature());
     if (current) established = true;
     rangeChoice();
@@ -76,8 +80,8 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (id === 'custom') openEditor(defaultPreset); else selectPreset(id);
   },idPrefix,true,'Preset',{
     begin: () => {
-      const source = currentSource, selected = current, error = selectionError;
-      return () => { currentSource = source; current = selected; selectionError = error; renderOverview(); };
+      const source = currentSource, selected = current, error = selectionError, notice = standIn;
+      return () => { currentSource = source; current = selected; selectionError = error; standIn = notice; renderOverview(); };
     },
     select: id => selectPreset(id),
     range: () => preview,
@@ -139,6 +143,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   },{
     current: () => currentSource ?? defaultPreset,
     saved: () => store.data.customPresets,
+    unread: () => unreadMessages(store.data,brandNames.tunotes),
     apply: (source,showKeySignature,save) => {
       const normalized = normalize(source);
       applyNotation(showKeySignature,save ? source : undefined);
@@ -147,7 +152,8 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     showKeySignature,
   },copyPlayers,allowAdaptive, personal ? { recent: true, forget: () => forgetNotes(store) } : undefined);
   picker.after(rangePickerUI.trigger);
-  overview.append(pickerUI.node,previewScene,summary,adjustRange); node.append(overview,frame,rangePickerUI.dialog);
+  const standInNotice = el('p','preset-stand-in'); standInNotice.id = `${idPrefix}preset-stand-in`; standInNotice.setAttribute('role','status'); standInNotice.hidden = true;
+  overview.append(standInNotice,pickerUI.node,previewScene,summary,adjustRange); node.append(overview,frame,rangePickerUI.dialog);
 
   function describe(preset: Preset) {
     const ordered = [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
@@ -167,6 +173,8 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     apply.disabled = !draft;
   }
   function renderOverview() {
+    if (standInNotice.textContent !== standIn) standInNotice.textContent = standIn; // A repeat would be read aloud again.
+    standInNotice.hidden = !standIn;
     preview.replaceChildren();
     if (currentSource) pickerUI.set(currentSource.id,currentSource.name);
     if (!current) summary.textContent = selectionError;
@@ -189,7 +197,9 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (focus) (returnFocus?.isConnected && returnFocus.getClientRects().length ? returnFocus : picker).focus();
   }
   function selectPreset(id: string) {
-    currentSource = findPresetSource(id, store.data.customPresets, 'custom') ?? defaultPreset;
+    const source = findPresetSource(id, store.data.customPresets, 'custom'), unread = source ? undefined : unreadPreset(store.data,id);
+    currentSource = source ?? defaultPreset;
+    standIn = unread ? `${unreadMessage(unread, brandNames.tunotes)} Using ${defaultPreset.name} for now.` : '';
     try { current = normalize(currentSource); selectionError = ''; }
     catch (error) { current = undefined; selectionError = (error as Error).message; }
     closeEditor(false);
@@ -197,6 +207,8 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   function persistCurrent() {
     if (!currentSource || !current || editing) return false;
     if (!presets.some(p => p.id === current!.id)) {
+      const id = freeId(store.data,currentSource.id);
+      if (id !== currentSource.id) { currentSource = {...currentSource,id}; current = normalize(currentSource); }
       const source = currentSource;
       store.automaticPreset(source.id);
       store.update(data => { const index = data.customPresets.findIndex(p => p.id === source.id); if (index < 0) data.customPresets.push(source); else data.customPresets[index] = source; });
@@ -205,6 +217,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   }
   function loadRange(preset: Preset) {
     const {pool,version,...source} = preset;
+    standIn = '';
     currentSource = source;
     current = allSpellings ? normalize(source) : preset;
     selectionError = '';
@@ -254,7 +267,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     saveConfiguration: (selfPaced: boolean) => {
       try {
         if (!persistCurrent()) return false;
-        store.update(data => { data.configuration.presetId = current!.id; data.configuration.selfPaced = selfPaced; }); return true;
+        store.update(data => { if (!standIn) data.configuration.presetId = current!.id; data.configuration.selfPaced = selfPaced; }); return true;
       } catch (error) { summary.textContent = (error as Error).message; return false; }
     }
   };
@@ -296,6 +309,7 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
     showSaved();
   },'profile-',false,'Default preset');
   const status = el('p'); status.setAttribute('role','status'); status.id = 'storage-status';
+  const kept = el('p','unread-data'); kept.id = 'unread-data';
   const saved = el('p','profile-save-status'); saved.setAttribute('role','status');
   let saveNotice = 0;
   function showSaved() {
@@ -330,11 +344,11 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
     if (p) {
       const index = store.data.profiles.indexOf(p);
       heading.textContent = `Profile ${index+1} settings`; name.value = p.name;
-      profilePreset.set(p.defaultPresetId,findPresetSource(p.defaultPresetId, store.data.customPresets, 'custom')!.name);
+      profilePreset.set(p.defaultPresetId,findPresetSource(p.defaultPresetId, store.data.customPresets, 'custom')?.name ?? unreadPreset(store.data,p.defaultPresetId)?.name ?? 'Unavailable range');
       previous.disabled = index === 0; next.disabled = index === store.data.profiles.length-1;
     }
     history.textContent = p ? `${p.results.length} recent sessions · ${p.results.reduce((sum,r) => sum+r.correct,0)} correct notes in retained history. Last session: ${p.results.at(-1)?.correct ?? 0} correct / ${p.results.at(-1)?.attempts ?? 0} attempts.` : 'Guest: progress stays in this session only.';
-    status.textContent = store.message; playerChanged();
+    status.textContent = store.message; kept.textContent = unreadNotice(store.data,brandNames.tunotes); kept.hidden = !kept.textContent; playerChanged();
   };
   profiles.input.addEventListener('change',() => { store.update(data => { data.configuration.profileId = profiles.input.value; const p = data.profiles.find(p => p.id === data.configuration.profileId); if (p && data.configuration.remember) data.configuration.presetId = p.defaultPresetId; }); refresh(); saved.textContent = ''; });
   name.addEventListener('blur',() => {
@@ -390,10 +404,11 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
       const selected = file.files?.[0]; if (!selected) return;
       if (selected.size > MAX_BYTES) throw new Error('Backup exceeds 5 MiB.');
       const parsed = parseBackup(await selected.text()); if (own !== generation) return;
-      candidate = parsed; preview.textContent = `${parsed.profiles.length} profiles, ${parsed.customPresets.length} custom presets, ${parsed.profiles.reduce((sum,p) => sum+p.results.length,0)} results. Replace all current ${brandNames.tunotes} data? ${store.durable ? 'This replaces saved data on this device.' : 'Storage unavailable: replacement will be memory-only.'}`; replace.hidden = false;
+      const aside = unreadNotice(parsed,brandNames.tunotes,'It will be kept.');
+      candidate = parsed; preview.textContent = `${parsed.profiles.length} profiles, ${parsed.customPresets.length} custom presets, ${parsed.profiles.reduce((sum,p) => sum+p.results.length,0)} results. ${aside && `${aside} `}Replace all current ${brandNames.tunotes} data? ${store.durable ? 'This replaces saved data on this device.' : 'Storage unavailable: replacement will be memory-only.'}`; replace.hidden = false;
     } catch (error) { if (own === generation) preview.textContent = (error as Error).message; }
   });
-  node.append(rememberLabel,profiles.node,create,card,status,erase,exportButton,backupLink,fileLabel,preview,replace); refresh();
+  node.append(rememberLabel,profiles.node,create,card,status,kept,erase,exportButton,backupLink,fileLabel,preview,replace); refresh();
   const stopStatus = store.onStatusChange(() => { status.textContent = store.message; });
   return { node,refresh,dispose: () => { stopStatus(); generation++; if (url) URL.revokeObjectURL(url); } };
 }
