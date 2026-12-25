@@ -2,7 +2,7 @@
 // Bounce thumps the floor on the beat. Sides sweeps the floor behind him and arrives at each side on the beat.
 import { uno, smooth } from './figure.js';
 import { whip, bendy, taper, fallen, TAIL } from './tail.js';
-export const BOX = '-245 -95 1190 1190';
+export const BOX = '-245 -66 1190 1190';
 const cos = Math.cos,
   PI = Math.PI;
 export function beat({
