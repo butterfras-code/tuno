@@ -4,7 +4,7 @@ import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { holdCelebrations, verifySurface } from './board-geometry.mjs';
 import jsQR from 'jsqr';
-import { viewportProfiles } from './viewport-profiles.mjs';
+import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
 
 const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium',
@@ -472,6 +472,18 @@ try {
       assert.equal(await alert.count(), 0);
       assert.equal(await notes(), before);
     };
+    // The quiet pop-up a teacher finds long after the time: no sound, and nothing to stop.
+    const dismissal = button('Dismiss', alert);
+    const unheard = async () => {
+      const before = await notes();
+      await p.waitForTimeout(1500);
+      assert.equal(await notes(), before);
+      assert.equal(await button('Stop alarm').count(), 0);
+    };
+    const dismiss = async () => {
+      await dismissal.click();
+      await alert.waitFor({ state: 'detached' });
+    };
     await click('Timer');
     const timer = widget('timer');
     await timer.hover();
@@ -528,9 +540,11 @@ try {
     await label('Alarm time').fill('14:15');
     await click('Set alarm');
     await trip(86400000);
+    await dismissal.waitFor();
     await alert.getByText(/^Alarm · Tue.*2:15/).waitFor();
+    await unheard();
     await shot('next-day');
-    await stop();
+    await dismiss();
     await click('Continue');
     await quiet();
 
@@ -571,6 +585,202 @@ try {
     await shot('two-finishes');
     await stop();
     await quiet();
+  });
+  await scenario('alarm-late', async () => {
+    // Browser timers follow this clock too, so the one-minute limit can be checked.
+    await p.clock.install({ time: new Date(2026, 8, 8, 10, 0, 0) });
+    await p.reload();
+    await ready();
+    await p.evaluate(() => {
+      let away = false;
+      Object.defineProperty(document, 'hidden', { get: () => away });
+      Object.defineProperty(document, 'visibilityState', { get: () => (away ? 'hidden' : 'visible') });
+      window.away = (value) => {
+        away = value;
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      window.notes = 0;
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        window.notes++;
+        return start.apply(this, args);
+      };
+    });
+    const alert = p.locator('.alarm-alert');
+    const dismissal = button('Dismiss', alert);
+    const stop = button('Stop alarm', alert);
+    const notes = () => p.evaluate(() => window.notes);
+    const leave = () => p.evaluate(() => window.away(true));
+    const back = () => p.evaluate(() => window.away(false));
+    const minute = 60000,
+      hour = 60 * minute;
+    const now = () => p.evaluate(() => Date.now());
+    const until = async (time) => p.clock.fastForward(time - (await now()));
+    // Returning after the board's own class gap also offers the next class underneath.
+    const close = async (control) => {
+      await control.click();
+      await alert.waitFor({ state: 'detached' });
+      const offer = button('Continue');
+      if (await offer.count()) await offer.click();
+      await ready();
+      const before = await notes();
+      await p.waitForTimeout(1600);
+      assert.equal(await notes(), before, 'Closing the pop-up ends the sound');
+    };
+    const quiet = async (before) => {
+      await dismissal.waitFor();
+      await p.waitForTimeout(1600);
+      assert.equal(await stop.count(), 0);
+      assert.equal(await notes(), before, 'A long-missed finish makes no sound');
+    };
+    const rings = async (before) => {
+      await stop.waitFor();
+      assert.equal(await dismissal.count(), 0);
+      assert.equal(await alert.count(), 1);
+      await p.waitForFunction((before) => window.notes > before, before);
+    };
+    const views = async (id) => {
+      for (const { id: name, viewport } of primaryViewports) {
+        const { width, height } = viewport;
+        await p.setViewportSize({ width, height });
+        for (const part of [alert, alert.getByRole('button')]) {
+          const box = await part.boundingBox();
+          assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, id + name);
+        }
+        await shot(id + '-' + name);
+      }
+      await p.setViewportSize(size);
+    };
+    const pad = (n) => String(n).padStart(2, '0');
+    const first = widget('timer').nth(0),
+      second = widget('timer').nth(1);
+    const choose = async (timer, mode, sound) => {
+      await timer.hover();
+      await timer.getByLabel('Timer mode').selectOption(mode);
+      await timer.getByLabel('Alarm sound').selectOption(sound);
+    };
+    // Each returns the time it is due.
+    const setAlarm = async (timer, ahead) => {
+      const due = new Date((await now()) + ahead);
+      due.setSeconds(0, 0);
+      await timer.getByLabel('Alarm time').fill(pad(due.getHours()) + ':' + pad(due.getMinutes()));
+      await click('Set alarm', timer);
+      return due.getTime();
+    };
+    const countDown = async (timer) => {
+      const restart = button('Restart', timer);
+      if (await restart.count()) await restart.click();
+      else {
+        await click('1 min', timer);
+        await click('Start', timer);
+      }
+      return (await now()) + minute;
+    };
+    await click('Timer');
+    await click('More tools');
+    await click('Add Timer');
+    await ready();
+
+    // An alarm, then a countdown: just under an hour late rings, just over does not.
+    // Timed from when each was due, even though the teacher left well before that.
+    for (const [mode, start, text] of [
+      ['alarm', () => setAlarm(first, 20 * minute), /^Alarm · \d/],
+      ['down', () => countDown(first), 'Time’s up!'],
+    ]) {
+      await choose(first, mode, 'Chime');
+      await p.waitForTimeout(700);
+      let due = await start();
+      let before = await notes();
+      await leave();
+      await until(due + hour - 10000);
+      await back();
+      await rings(before);
+      await alert.getByText(text).waitFor();
+      await close(stop);
+
+      due = await start();
+      before = await notes();
+      await leave();
+      await until(due + hour + 2000);
+      await back();
+      await quiet(before);
+      await alert.getByText(text).waitFor();
+      if (mode === 'alarm') await views('late');
+      // It outlasts the ringing limit, a late full-screen event and another trip away.
+      await p.clock.fastForward(2 * minute);
+      await p.evaluate(() => document.dispatchEvent(new Event('fullscreenchange')));
+      await leave();
+      await p.clock.fastForward(5 * minute);
+      await back();
+      await quiet(before);
+      if (mode === 'alarm') await close(dismissal);
+      else {
+        await p.keyboard.press('Escape');
+        await alert.waitFor({ state: 'detached' });
+        await button('Continue').click();
+        await ready();
+      }
+    }
+
+    // A computer that slept with the board in front is just as late.
+    let due = await countDown(first);
+    let before = await notes();
+    await until(due + 8 * hour);
+    await quiet(before);
+    await close(dismissal);
+
+    // Late and recent finishes together: one pop-up, with sound, whichever timer comes first.
+    await choose(second, 'alarm', 'Bells');
+    await choose(first, 'down', 'Chime');
+    await p.waitForTimeout(1500);
+    for (const [late, recent] of [
+      [first, second],
+      [second, first],
+    ]) {
+      await choose(late, 'down', 'Chime');
+      await choose(recent, 'alarm', 'Bells');
+      await p.waitForTimeout(1500);
+      due = await countDown(late);
+      const recentDue = await setAlarm(recent, 90 * minute);
+      before = await notes();
+      await leave();
+      await until(recentDue + minute);
+      await back();
+      await rings(before);
+      await alert.getByText('Time’s up!').waitFor();
+      await alert.getByText(/^Alarm · /).waitFor();
+      await close(stop);
+    }
+
+    // An alarm that comes due under a quiet pop-up takes it over, then ends as alarms do.
+    for (const ending of ['stop', 'leave', 'minute']) {
+      await choose(first, 'alarm', 'Bells');
+      await choose(second, 'down', 'Chime');
+      await p.waitForTimeout(1500);
+      due = await countDown(second);
+      const joining = await setAlarm(first, 90 * minute);
+      before = await notes();
+      await leave();
+      await until(due + hour + minute);
+      await back();
+      await quiet(before);
+      await until(joining);
+      await rings(before);
+      await alert.getByText('Time’s up!').waitFor();
+      await alert.getByText(/^Alarm · /).waitFor();
+      assert(await stop.evaluate((node) => node === document.activeElement));
+      if (ending === 'stop') {
+        await views('joined');
+        await close(stop);
+        continue;
+      }
+      if (ending === 'leave') await leave();
+      else await p.clock.fastForward(minute);
+      await alert.waitFor({ state: 'detached' });
+      if (ending === 'leave') await back();
+      await button('Continue').click();
+      await ready();
+    }
   });
   await scenario('celebrations', async () => {
     const stage = p.locator('.celebration');

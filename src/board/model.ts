@@ -206,6 +206,8 @@ export const relative = ({ x, y, w, h }: Rect, W: number, H: number) => ({
   w: w / W,
   h: h / H,
 });
+// A finish the teacher missed by more than an hour returns without its sound.
+export const missedQuietly = (overdue: number) => overdue > 60 * 60000;
 export const elapsed = (t: Of<'timer'>, now = Date.now()) => t.elapsed + (t.since ? Math.max(0, now - t.since) : 0);
 export function nextClass(board: Board) {
   for (const { data: d } of board.items) {
