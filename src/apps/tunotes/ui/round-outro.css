@@ -171,7 +171,7 @@
   .outro-goal { right: 10px; width: 168px; }
   .outro-goal-main { padding: 0 2px 0 34px; font-size: 16px; }
   .outro-goal-main small { font-size: 13px; }
-  .outro-goal-swap { width: 44px; }
+  .outro-goal-swap { width: 45px; }
   #app .tug-outro .tug-handle { width: 66px; height: 63px; }
 }
 @media (max-width: 600px) and (max-height: 700px) {
