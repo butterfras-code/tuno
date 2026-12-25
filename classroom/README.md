@@ -78,7 +78,15 @@ Wrangler watches Worker changes. For client changes, stop Wrangler, run `npm run
 
 ### Classroom integration checks
 
-Keep Wrangler running in one terminal. In another, from the root:
+To run all of them the way GitHub does, stop Wrangler and use one command. It starts its own class servers, runs up to four rehearsals side by side and stops the servers afterwards. Logs go to `dist/validation/rehearsals/`.
+
+```sh
+npm run build:official
+node classroom/rehearse.mjs
+node classroom/rehearse.mjs roster leave
+```
+
+The last line runs only the rehearsals with those words in their names. To run one by hand, keep Wrangler running in one terminal. In another, from the root:
 
 ```sh
 npx playwright install chromium
@@ -187,7 +195,7 @@ For another local port, start Wrangler with `npm --prefix classroom run dev -- -
 
 ## Cloudflare setup for the maintainer
 
-Pages serves the UI. The [deployment workflow](../.github/workflows/classroom-deploy.yml) waits for Pages to serve the triggering commit, deploys the matching Worker, checks both revision identifiers, and runs a live submission using separate teacher and student browsers. The two services can briefly serve different revisions during rollout.
+Pages serves the UI. The [deployment workflow](../.github/workflows/classroom-deploy.yml) first runs the [class rehearsals](../docs/github-tests.md#before-the-class-server-deploys) on the GitHub machine. If one fails, nothing is deployed. Then it waits for Pages to serve the triggering commit, deploys the matching Worker, checks both revision identifiers, and runs a live submission using separate teacher and student browsers. The two services can briefly serve different revisions during rollout.
 
 | Branch | GitHub and Wrangler environment | Worker | Route |
 | --- | --- | --- | --- |

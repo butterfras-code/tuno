@@ -13,7 +13,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Runs on a class server inside the GitHub machine, without secrets. A failure here stops the deploy.
+  rehearse:
+    name: Before the deploy
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/class-rehearsals.yml
+
   deploy:
+    needs: rehearse
     if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'main' && 'production' || 'beta' }}
