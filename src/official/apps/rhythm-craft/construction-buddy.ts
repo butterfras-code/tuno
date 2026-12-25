@@ -80,14 +80,13 @@ function toolSvg(pathId: CraftPathId, classic: boolean): string {
       </g>`;
   }
 
-  // Feeding station (food) -> steel open-end/box-end spanner wrench
+  // Feeding station (food) -> combination wrench: an open jaw at one end, a ring with a hex hole at the other
   return `
     <g class="rcb-tool" data-tool="wrench" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M-90 -9 L76 -9 L76 9 L-90 9 Z" fill="#b9c6cf"/>
-      <path d="M-80 -3.5 L66 -3.5" stroke="#eef6fb" stroke-width="3" opacity=".86"/>
-      <path d="M70 -26 C97 -30 119 -15 117 0 C119 15 97 30 70 26 L79 11 L99 11 L99 -11 L79 -11 Z" fill="#9fb0bc"/>
-      <circle cx="-96" cy="0" r="19" fill="#9fb0bc"/>
-      <circle cx="-96" cy="0" r="7.5" fill="#f7f4eb"/>
+      <path fill-rule="evenodd" fill="#b9c6cf" d="M-76 -13 C-66 -10 -58 -9 -48 -9 L46 -9 C58 -10 64 -18 71 -27 C83 -41 108 -45 126 -32 L131 -13 L103 -16 C87 -17 83 -7 85 1 C87 10 95 14 107 13 L134 9 L133 28 C118 43 90 42 75 28 C66 19 58 10 46 9 L-48 9 C-58 9 -66 10 -76 13 A29 29 0 1 1 -76 -13 Z M-86 0 L-93 -13 L-108 -13 L-115 0 L-108 13 L-93 13 Z"/>
+      <path d="M-46 4.5 L46 4.5 C60 6 68 17 78 25 C92 35 114 36 128 25" fill="none" stroke="#8597a3" stroke-width="5"/>
+      <path d="M-46 -4 L46 -4 C62 -6 68 -16 77 -25 C88 -34 104 -36 118 -30" fill="none" stroke="#f1f7fb" stroke-width="3.4"/>
+      <path d="M-121 -10 C-117 -19 -108 -23.5 -98 -23" fill="none" stroke="#f1f7fb" stroke-width="3.4"/>
       <rect x="-26" y="-9" width="52" height="18" rx="4" fill="#21110c" opacity=".22" stroke="none"/>
     </g>`;
 }
