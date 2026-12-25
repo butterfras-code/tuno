@@ -1,9 +1,9 @@
 import { ollie } from '../../shared/ui/ollie/index.js';
 import { hardHat, hardHatBrim, hardHatDome } from '../../shared/ui/hard-hat.ts';
 import { onSite } from '../../shared/ui/uno/story/on-site.js';
+import * as trooper from '../../shared/ui/trooper/foreman.js';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import percyStory from '../../assets/character/percy-welcome.svg' with { type: 'text' };
-import trooperStory from '../../assets/character/trooper-welcome.svg' with { type: 'text' };
 import daisyStory from '../../assets/character/daisy-welcome.svg' with { type: 'text' };
 
 import unoClassicSit from '../../assets/character/classic/sit.svg' with { type: 'text' };
@@ -80,14 +80,13 @@ function toolSvg(pathId: CraftPathId, classic: boolean): string {
       </g>`;
   }
 
-  // Feeding station (food) -> steel open-end/box-end spanner wrench
+  // Feeding station (food) -> combination wrench: an open jaw at one end, a ring with a hex hole at the other
   return `
     <g class="rcb-tool" data-tool="wrench" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M-90 -9 L76 -9 L76 9 L-90 9 Z" fill="#b9c6cf"/>
-      <path d="M-80 -3.5 L66 -3.5" stroke="#eef6fb" stroke-width="3" opacity=".86"/>
-      <path d="M70 -26 C97 -30 119 -15 117 0 C119 15 97 30 70 26 L79 11 L99 11 L99 -11 L79 -11 Z" fill="#9fb0bc"/>
-      <circle cx="-96" cy="0" r="19" fill="#9fb0bc"/>
-      <circle cx="-96" cy="0" r="7.5" fill="#f7f4eb"/>
+      <path fill-rule="evenodd" fill="#b9c6cf" d="M-76 -13 C-66 -10 -58 -9 -48 -9 L46 -9 C58 -10 64 -18 71 -27 C83 -41 108 -45 126 -32 L131 -13 L103 -16 C87 -17 83 -7 85 1 C87 10 95 14 107 13 L134 9 L133 28 C118 43 90 42 75 28 C66 19 58 10 46 9 L-48 9 C-58 9 -66 10 -76 13 A29 29 0 1 1 -76 -13 Z M-86 0 L-93 -13 L-108 -13 L-115 0 L-108 13 L-93 13 Z"/>
+      <path d="M-46 4.5 L46 4.5 C60 6 68 17 78 25 C92 35 114 36 128 25" fill="none" stroke="#8597a3" stroke-width="5"/>
+      <path d="M-46 -4 L46 -4 C62 -6 68 -16 77 -25 C88 -34 104 -36 118 -30" fill="none" stroke="#f1f7fb" stroke-width="3.4"/>
+      <path d="M-121 -10 C-117 -19 -108 -23.5 -98 -23" fill="none" stroke="#f1f7fb" stroke-width="3.4"/>
       <rect x="-26" y="-9" width="52" height="18" rx="4" fill="#21110c" opacity=".22" stroke="none"/>
     </g>`;
 }
@@ -105,13 +104,6 @@ function grippedLowerJawStory(buddy: Buddy): string {
         <path fill="#201820" stroke="#171317" stroke-width="2.8" d="M-38 22 Q2 66 42 20 Q2 32 -38 22 Z"/>
         <path fill="#4a262c" d="M-32 25 Q2 48 36 24 Q2 34 -32 25 Z"/>
         <path fill="#ffecd5" stroke="#171317" stroke-width="1.3" d="M-21 38 L-15 31 L-11 40 Z M17 39 L22 30 L27 37 Z"/>
-      </g>`;
-  }
-  if (buddy === 'Trooper') {
-    return `
-      <g class="rcb-grip-jaw">
-        <path fill="#f7e4cf" stroke="#321f19" stroke-width="2.4" d="M-32 34 Q2 66 35 34 Q2 44 -32 34 Z"/>
-        <path fill="#382224" d="M-27 36 Q2 52 30 36 Q2 43 -27 36 Z"/>
       </g>`;
   }
   // Daisy: delicate golden-cream chin
@@ -167,7 +159,7 @@ interface StorybookSpec {
   readonly sparkleCoords: readonly [number, number, number, number];
 }
 
-const STORYBOOK_SPECS: Record<Exclude<Buddy, 'Uno' | 'Ollie'>, StorybookSpec> = {
+const STORYBOOK_SPECS: Record<Exclude<Buddy, 'Uno' | 'Trooper' | 'Ollie'>, StorybookSpec> = {
   Percy: {
     raw: percyStory,
     headId: 'percy-welcome-head',
@@ -182,21 +174,6 @@ const STORYBOOK_SPECS: Record<Exclude<Buddy, 'Uno' | 'Ollie'>, StorybookSpec> = 
     headPivot: '0 57',
     sparkleCoords: [48, 52, 564, 58],
   },
-  Trooper: {
-    raw: trooperStory,
-    headId: 'trooper-welcome-head',
-    earsId: 'trooper-welcome-ears',
-    eyesId: 'trooper-welcome-eyes',
-    mouthId: 'trooper-welcome-mouth',
-    muzzleId: 'trooper-welcome-muzzle',
-    hatBeforeEars: false,
-    hatTransform: 'translate(0 -57) rotate(3) scale(0.49 0.43)',
-    toolTransform: 'translate(4 44) rotate(5) scale(0.48)',
-    viewBox: '-4 -36 620 626',
-    headPivot: '0 57',
-    sparkleCoords: [52, 54, 544, 56],
-  },
-
   Daisy: {
     raw: daisyStory,
     headId: 'daisy-welcome-head',
@@ -287,18 +264,22 @@ function sparkleMarkup(coords: readonly [number, number, number, number], scale:
   </g>`;
 }
 
-// Storybook Uno stays on site between moods, so he turns to look instead of being replaced.
+// Storybook Uno and Trooper stay on site between moods, so they turn to look instead of being replaced.
 const working = new WeakMap<Element, ReturnType<typeof onSite>>();
 const sparkles = (mood: BuddyMood) => mood === 'excited' || mood === 'celebrate' || mood === 'happy';
 
-function foremanUno(pathId: CraftPathId, mood: BuddyMood, previous?: Element | null): HTMLElement | undefined {
-  const uno = previous instanceof HTMLElement && previous.dataset.tool === pathId ? working.get(previous) : undefined;
-  if (!uno) return;
+const live = (buddy: Buddy, classic: boolean) => !classic && (buddy === 'Uno' || buddy === 'Trooper');
+
+function onDuty(buddy: Buddy, pathId: CraftPathId, mood: BuddyMood, previous?: Element | null): HTMLElement | undefined {
+  const present = previous instanceof HTMLElement && previous.dataset.tool === pathId && previous.dataset.buddy === buddy;
+  const dog = present ? working.get(previous) : undefined;
+  if (!dog) return;
   const stage = previous as HTMLElement;
   stage.dataset.mood = mood;
-  uno.root.querySelector('.rcb-sparkles')?.remove();
-  if (sparkles(mood)) uno.root.insertAdjacentHTML('beforeend', sparkleMarkup([24, -14, 626, 2], 1.35));
-  uno.mood(mood);
+  dog.root.querySelector('.rcb-sparkles')?.remove();
+  const places = buddy === 'Uno' ? ([24, -14, 626, 2] as const) : ([-20, 44, 556, 62] as const);
+  if (sparkles(mood)) dog.root.insertAdjacentHTML('beforeend', sparkleMarkup(places, 1.35));
+  dog.mood(mood);
   return stage;
 }
 
@@ -310,8 +291,8 @@ export function renderConstructionBuddy(
   mood: BuddyMood = 'idle',
   previous?: Element | null,
 ): HTMLElement {
-  if (buddy === 'Uno' && theme !== 'classic') {
-    const present = foremanUno(pathId, mood, previous);
+  if (live(buddy, theme === 'classic')) {
+    const present = onDuty(buddy, pathId, mood, previous);
     if (present) return present;
   }
   const wrap = document.createElement('div');
@@ -346,17 +327,18 @@ export function renderConstructionBuddy(
     wrap.append(root);
     return wrap;
   }
-  if (!classic && buddy === 'Uno') {
-    const uno = onSite(toolSvg(pathId, false), hardHat(false));
-    uno.root.classList.add('rc-buddy-svg');
+  if (live(buddy, classic)) {
+    const kit = [toolSvg(pathId, false), hardHat(false)] as const;
+    const dog = buddy === 'Uno' ? onSite(...kit) : onSite(...kit, trooper);
+    dog.root.classList.add('rc-buddy-svg');
     wrap.dataset.live = '';
-    wrap.append(uno.root);
-    working.set(wrap, uno);
-    onUnmount(wrap, uno.dispose);
-    return foremanUno(pathId, mood, wrap)!;
+    wrap.append(dog.root);
+    working.set(wrap, dog);
+    onUnmount(wrap, dog.dispose);
+    return onDuty(buddy, pathId, mood, wrap)!;
   }
   if (!classic) {
-    const spec = STORYBOOK_SPECS[buddy as Exclude<Buddy, 'Uno' | 'Ollie'>];
+    const spec = STORYBOOK_SPECS[buddy as keyof typeof STORYBOOK_SPECS];
     const namespaced = namespaceSvgIds(spec.raw, prefix);
     const doc = new DOMParser().parseFromString(namespaced, 'image/svg+xml');
     const svg = doc.documentElement as unknown as SVGSVGElement;

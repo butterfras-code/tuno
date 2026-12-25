@@ -5,6 +5,8 @@ import { percyIdle } from '../shared/ui/percy-pose.ts';
 import { buddyTail } from './buddy-tail.ts';
 import { welcome } from '../shared/ui/buddies.ts';
 import { beatUno } from '../shared/ui/uno/beat.js';
+import { metronome } from '../shared/ui/uno/story/metronome.js';
+import { beat as trooperBeat } from '../shared/ui/trooper/beat.js';
 import { getTheme, subscribeTheme } from '../../shared/theme/state.ts';
 
 export function beatDog(){
@@ -32,7 +34,11 @@ export function beatDog(){
    drawTail=undefined;
    const id=getBuddy();
    node.dataset.buddy=id;
-   if(id==='Uno') {uno=beatUno(family);node.append(uno.root);return}
+   if(id==='Uno' || (id==='Trooper' && !family)) {
+     uno=id==='Uno' ? beatUno(family) : metronome(trooperBeat);
+     node.append(uno.root);
+     return;
+   }
    if(id==='Ollie'){
      const art=ollie(family);
      buddy=art;
@@ -44,7 +50,7 @@ export function beatDog(){
      stopIdle=cat.stop;
      return;
    }
-   buddy=welcome(id,family);
+   buddy=id==='Trooper' ? welcome(id,true) : welcome(id,family);
    const {root,part,parts}=buddy;
    root.classList.add('buddy-beat');
    root.setAttribute('viewBox','-12 -12 344 344');

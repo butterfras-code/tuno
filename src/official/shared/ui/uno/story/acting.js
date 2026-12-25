@@ -171,7 +171,7 @@ export const shown = (value) =>
 
 // The path from the drawing's own space to his teeth.
 export function biteMatrix(pose) {
-  const { x, y, angle, bite, lean, shift } = headPlace(pose);
+  const { x, y, angle, size, bite, lean, shift } = headPlace(pose);
   return new DOMMatrix()
     .translate(shift, 0)
     .translate(306, 900)
@@ -179,6 +179,7 @@ export function biteMatrix(pose) {
     .translate(-306, -900)
     .translate(x, y)
     .rotate(angle)
+    .scale(size)
     .translate(...bite);
 }
 export function headMatrix(pose) {

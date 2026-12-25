@@ -220,6 +220,8 @@ body:has(#home.yard-guard-playing) .theme-garland {
 }
 
 .yard-pack-dog { position: relative; }
+.yard-pack-dog > .uno { position: absolute; inset: 0; filter: none; }
+.yard-pack-dog > .uno > svg,
 .yard-pack-dog > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .yard-face-right,
 .yard-face-right ~ .pack-repose { transform: scaleX(-1); }
@@ -238,7 +240,8 @@ body:has(#home.yard-guard-playing) .theme-garland {
   color: var(--color-ink);
   font: 800 clamp(11px, 1vw, 15px)/1.1 var(--font-heading);
 }
-.yard-face-right ~ .yard-bark-callout {
+.yard-face-right ~ .yard-bark-callout,
+.uno:has(> .yard-face-right) ~ .yard-bark-callout {
   right: auto;
   left: 66%;
   border-radius: 50% 50% 50% 15%;

@@ -43,8 +43,11 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
   function show() {
     clear();
     for (const id of available.filter((id) => board.cast.includes(id))) {
-      const pet = actor(id),
-        b = el('button', 'pet');
+      const pet = actor(id);
+      // These two perform the long catch and live a quiet minute between visits.
+      const performs = () =>
+        !community && (id === 'Uno' || id === 'Trooper') && buddyFamily(getTheme()) !== 'classic';
+      const b = el('button', 'pet');
       b.ariaLabel = companionNames[id];
       b.type = 'button';
       b.hidden = true;
@@ -87,15 +90,15 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         };
       }
       function greet(tapped: boolean) {
-        if (busy || document.hidden || b.hidden || !b.checkVisibility()) return;
+        if (busy || petting || document.hidden || b.hidden || !b.checkVisibility()) return;
         busy = true;
         clearTimeout(play);
         clearTimeout(rest);
         fade?.cancel();
-        if (id !== 'Uno') pet.pose('rest', true);
-        // Storybook Uno catches the biscuit, shakes it, lies down with it and finishes it.
+        if (id !== 'Uno' && !performs()) pet.pose('rest', true);
+        // Uno catches the biscuit, shakes it, lies down with it and finishes it. Trooper crunches an ice cube.
         // Another tap can start a new one as soon as he has it.
-        if (tapped && id === 'Uno' && !community && buddyFamily(getTheme()) !== 'classic') {
+        if (tapped && performs()) {
           if (pet.node.dataset.pose === 'catch') pet.pose('beg');
           pet.pose('catch');
           play = window.setTimeout(() => (busy = false), 2650);
@@ -129,7 +132,42 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         pause();
         schedule();
       }
-      b.onclick = () => greet(true);
+      // Hold or rub Trooper's head while he rests and he leans into your hand. A quick tap is still a treat.
+      // Only a press counts, so a passing pointer never moves him.
+      let petting = false,
+        petted = false,
+        pressed = 0,
+        from = { x: 0, y: 0 };
+      function lift() {
+        if (petting) pet.touch(null);
+        petting = false;
+      }
+      if (id === 'Trooper' && !community) {
+        b.dataset.pettable = '';
+        b.onpointerdown = (e) => {
+          petted = false;
+          if (e.button || busy || !pet.touch(e, true)) return pet.touch(null);
+          petting = true;
+          pressed = performance.now();
+          from = { x: e.clientX, y: e.clientY };
+          b.setPointerCapture(e.pointerId);
+        };
+        b.onpointermove = (e) => {
+          if (!petting) return;
+          pet.touch(e);
+          petted ||= Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12;
+        };
+        b.onpointerup = () => {
+          petted ||= petting && performance.now() - pressed > 350;
+          lift();
+        };
+        b.onpointercancel = b.onlostpointercapture = lift;
+        b.oncontextmenu = (e) => e.preventDefault();
+      }
+      b.onclick = () => {
+        if (!petted) greet(true);
+        petted = false;
+      };
       document.addEventListener('visibilitychange', awake);
       reduce.addEventListener('change', awake);
       visitors.set(id, {

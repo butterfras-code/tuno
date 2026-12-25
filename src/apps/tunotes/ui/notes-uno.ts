@@ -28,7 +28,7 @@ export function animatedUno(personal = true, guard = false) {
       head.append(gesture);
       const family = svg.getAttribute('data-uno');
       // Storybook turns about the middle of his skull, where his neck meets it.
-      gesture.style.transformOrigin = family === 'classic' ? '0px 70px' : family ? '10px 60px' : '';
+      gesture.style.transformOrigin = svg.dataset.neck ?? (family === 'classic' ? '0px 70px' : family ? '10px 60px' : '');
       if (!family) tail?.classList.add('uno-tail');
     }
     const id = personal ? getBuddy() : 'Uno';
@@ -90,7 +90,7 @@ const portraits = new Map<string,string>();
 export function resultPortrait(pose: 'rest' | 'treat' | 'happy') {
   const classic = getTheme()==='classic';
   const id = getBuddy();
-  if (id!=='Uno' && pose==='happy') return portrait(id);
+  if (id!=='Uno' && (id!=='Trooper' || classic) && pose==='happy') return portrait(id);
   if (pose === 'rest') return restPortrait(id);
   const value = pose === 'treat' ? 'catch' : 'happy';
   const key = id + (classic ? 'classic-'+value : value);

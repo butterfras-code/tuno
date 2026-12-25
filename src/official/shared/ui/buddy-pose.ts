@@ -2,7 +2,6 @@ import { percyPose } from './percy-pose.ts';
 import { group } from '../../../shared/ui/dog-artwork.ts';
 import { daisyMarkings, drawing, welcome, type Friend } from './buddies.ts';
 import Percy from '../../assets/character/percy-expectant.svg' with {type:'text'};
-import Trooper from '../../assets/character/trooper-expectant.svg' with {type:'text'};
 import Daisy from '../../assets/character/daisy-expectant.svg' with {type:'text'};
 import percyRest from '../../assets/yard-pack/percy-rest.svg';
 import trooperRest from '../../assets/yard-pack/trooper-rest.svg';
@@ -22,10 +21,12 @@ export const resting = {
     return restingDaisy;
   }
 };
-const waiting = {Percy,Trooper,Daisy};
+// Storybook Trooper performs himself, in ./trooper.
+const waiting = {Percy,Daisy};
 // Storybook contact points in the unrotated head, between upper lip and chin.
 // Classic has an additional portrait and muzzle transform, including the tilt.
-const lips = {Percy:[320,184], Trooper:[-53,36], Daisy:[-54,29]} as const;
+const lips = {Percy:[320,184], Daisy:[-54,29]} as const;
+type Waiting = keyof typeof waiting;
 
 function trackingEye(eye: SVGGElement, flat: boolean) {
   const pupil = group('buddy-gaze');
@@ -71,7 +72,7 @@ function catchJaw(id:Exclude<Friend,"Ollie">, flat:boolean, part:ReturnType<type
   }
   const lower = part('mouth');
   lower.classList.add('buddy-jaw');
-  const [x,y] = lips[id];
+  const [x,y] = lips[id as Waiting];
   const inside = group('buddy-bite');
   const front = -19;
   inside.innerHTML = `<path fill="#602033" d="M${front} -12Q13 -9 49 1Q27 23 ${front+3} 11Q${front-1} 5 ${front} -12Z"/>
@@ -136,7 +137,7 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
     });
     return {id,flat,draw:controller.draw,remove(){controller.stop();remove()}};
   }
-  const {root,part} = flat ? welcome(id,true) : drawing(waiting[id]);
+  const {root,part} = flat ? welcome(id,true) : drawing(waiting[id as Waiting]);
   const face = part('head');
   portrait.append(face);
   const source = flat ? root : root.querySelector('g')!;
@@ -158,7 +159,7 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
   const local = flat
     ? new DOMPoint(-4,21).matrixTransform(part('muzzle').transform.baseVal.consolidate()!.matrix)
         .matrixTransform(part('portrait').transform.baseVal.consolidate()!.matrix)
-    : new DOMPoint(...lips[id]);
+    : new DOMPoint(...lips[id as Waiting]);
   const lip = local.matrixTransform(face.transform.baseVal.consolidate()!.matrix);
   const [dx,dy] = [target.x-lip.x,target.y-lip.y];
   const origin = 'translate('+dx+' '+dy+')';

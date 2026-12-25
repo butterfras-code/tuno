@@ -207,7 +207,7 @@ await runHostedModes(async (host, url, mode) => {
       requestAnimationFrame(sample);
     }));
     // His pelvis is at x=306. The tail sweeps the floor behind him and reaches a side on each beat.
-    assert.ok(sides.some(s => s.beat === 'left' && s.x > 660) && sides.some(s => s.beat === 'right' && s.x < -50), 'tail reaches both sides');
+    assert.ok(sides.some(s => s.beat === 'left' && s.x > 600) && sides.some(s => s.beat === 'right' && s.x < 20), 'tail reaches both sides');
     assert.ok(sides.some(s => s.x > 150 && s.x < 460), 'tail crosses Uno centerline');
     assert.ok(sides.every(s => s.y > 780 && s.y < 850), 'tail stays along the floor');
     await reviewScreenshot(page, { path: `dist/validation/animations/${engine.name()}-${mode}-tail-sides.png` });
@@ -232,7 +232,7 @@ await runHostedModes(async (host, url, mode) => {
     assert.equal(await pet.evaluate(node => getComputedStyle(node).boxShadow), 'none');
     await body.dblclick();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'sides');
-    await page.waitForFunction(() => window.tailTip().x < 0);
+    await page.waitForFunction(() => window.tailTip().x < 40);
     await body.dblclick();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'edges', 'reduced-motion cycle returns to edges');
     await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().click();

@@ -3,10 +3,11 @@ import type { Buddy } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
 import { animatedUno } from './expectant-uno.ts';
 import { play } from './percy-wrestle.js';
+import { LENGTH, wiggle } from './trooper/wiggle.js';
 import { actor, ticker } from './uno/story/actor.js';
 
 // The buddies with an approved signature performance. The others join when theirs is drawn.
-export const signatures: readonly Buddy[] = ['Uno', 'Percy'];
+export const signatures: readonly Buddy[] = ['Uno', 'Percy', 'Trooper'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Percy rolls over and wrestles his pig. One approved loop lasts five seconds.
@@ -36,6 +37,32 @@ function wrestle(): Act {
   return {
     node,
     duration: reduced.matches ? 5000 : 7000,
+    start() {
+      began = performance.now();
+      film.request();
+    },
+    dispose: film.dispose,
+  };
+}
+
+// Trooper hears the good news and the whole back half of him goes: Mr. Wiggle Buttz.
+function wiggles(): Act {
+  // On his feet, mouth open, tail at the top of its circle.
+  const held = 2600;
+  const art = actor(wiggle(reduced.matches ? held : 0));
+  delete art.root.dataset.uno;
+  const node = document.createElement('div');
+  node.className = 'uno';
+  node.append(art.root);
+  let began = 0;
+  const film = ticker(node, (now) => {
+    const t = Math.min(LENGTH, now - began);
+    art.draw(wiggle(reduced.matches ? held : t));
+    return !reduced.matches && t < LENGTH;
+  });
+  return {
+    node,
+    duration: reduced.matches ? 5000 : LENGTH + 300,
     start() {
       began = performance.now();
       film.request();
@@ -89,5 +116,5 @@ function encore(id: Buddy): Act {
 
 export function signature(id: Buddy): Act {
   if (getTheme() === 'classic') return encore(id);
-  return id === 'Percy' ? wrestle() : bigTreat();
+  return id === 'Percy' ? wrestle() : id === 'Trooper' ? wiggles() : bigTreat();
 }

@@ -5,15 +5,20 @@ import {getTheme,subscribeTheme} from '../../../shared/theme/state.ts';
 import { sleepingOllie } from './ollie/index.js';
 import { performer, portraitUno } from './uno/index.js';
 import { watchdog } from './uno/story/watch.js';
+import * as trooper from './trooper/acting.js';
+import * as trooperGuard from './trooper/guard.js';
+import { napping } from './trooper/stills.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
 import type {NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
 
+let trooperNap: string | undefined;
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
  if (id==='Uno') return portraitUno(classic,false,true);
  if (id==='Ollie') return sleepingOllie(classic);
+ if (id==='Trooper' && !classic) return trooperNap ??= 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(napping());
  return classic ? resting[id] : portrait(id);
 }
 
@@ -64,7 +69,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
  const nap=new Image();
  nap.alt='';
  let current:UnoPose|'idle'='sleep', classic=getTheme()==='classic';
- let uno:ReturnType<typeof performer>|undefined, friend:ReturnType<typeof pack>|undefined;
+ let uno:ReturnType<typeof performer>|undefined, who:Buddy|undefined, friend:ReturnType<typeof pack>|undefined;
  let guard:ReturnType<typeof watchdog>|undefined;
  const active=()=>uno??friend!;
  const parts=()=>uno?.art??guard??friend!;
@@ -77,19 +82,23 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    const center=transfer ? stage.querySelector<SVGGElement>('.treat > g')?.getScreenCTM() : null;
    const point=center ? new DOMPoint().matrixTransform(center) : undefined;
    stage.dataset.buddy=id;
+   // Uno performs in every theme, Trooper in Storybook. The others share the pack drawing.
+   const story = id==='Trooper' && !flat;
+   if(who!==id){uno?.dispose();uno=undefined;guard?.dispose();guard=undefined}
+   who=id;
    stage.dataset.pose=current;
-   if(id==='Uno' && scene==='guard' && !flat){
-     // Storybook Uno has his own watch pose, bark and trot home. The game still sends the same cues.
+   if((id==='Uno' || story) && scene==='guard' && !flat){
+     // They have their own watch pose, bark and way home. The game still sends the same cues.
      nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
-     guard??=watchdog(stage,reduced);
+     guard??=story ? watchdog(stage,reduced,trooperGuard) : watchdog(stage,reduced);
      if(current!=='idle')guard.pose(current);
-   }else if(id==='Uno' && scene!=='guard'){
-     // This rig draws sleep in its SVG. Only the pack needs a separate image.
+   }else if((id==='Uno' || story) && scene!=='guard'){
+     // These rigs draw sleep in their SVG. Only the pack needs a separate image.
      nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
      if(!uno){
-       uno=performer(stage,flat,reduced,scene==='board',scene==='tuner');
+       uno=performer(stage,flat,reduced,scene==='board',scene==='tuner',story ? trooper : undefined);
        uno.play(current,!transfer,rewardInFlight,elapsed,point);
      }else if(classic!==flat)uno.theme(flat);
    }else{
@@ -125,7 +134,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
      if(guard)return guard.pose(value);
      active().play(value,instant||(!uno && value==='sleep'),reward);
    },
-   /** Between greetings Storybook Uno lives a quiet minute. Everyone else naps. */
+   /** Between greetings Storybook Uno and Trooper live a quiet minute. Everyone else naps. */
    settle(instant=false){
      if(!uno || classic){this.pose('sleep',instant);return}
      if(current==='idle')return;
@@ -133,6 +142,8 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
      stage.dataset.pose='idle';
      uno.play('idle',instant);
    },
+   /** A hand on a buddy living that minute, at a point on the page, or nothing when it lifts. True while he feels it. */
+   touch:(point:{x:number;y:number}|null,first=false)=>current==='idle' && !!uno && uno.touch(point,first),
    dispose(){stopBuddy();unsubscribe();reduced.removeEventListener('change',changed);(guard??active()).dispose()}
  };
 }
