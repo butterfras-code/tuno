@@ -39,7 +39,8 @@ const browser=await chromium.launch();
 const page=await browser.newPage({viewport:{width:1366,height:650}});
 try {
   await page.setContent('<section class="class-relay"><div class="doghouse"><div id="chart"></div></div></section>');
-  await page.addStyleTag({content:await readFile(root+'/dist/hosted/notes/app.css','utf8')});
+  const { fonts } = JSON.parse(await readFile(root+'/dist/release.json','utf8'));
+  for (const file of [fonts.path,'notes/app.css']) await page.addStyleTag({content:await readFile(root+'/dist/hosted/'+file,'utf8')});
   await page.addScriptTag({content:outputFiles[0].text});
   await mkdir(root+'/dist/validation/doghouse',{recursive:true});
   for(const clef of ['treble','bass','alto','tenor','treble-8']) for (const wide of [false,true]) {

@@ -45,9 +45,19 @@ Deployment never forces an active practice session to reload. Updated service wo
 
 Already-cached versions from earlier cache-first releases transition cleanly once their controlled tabs close or on one final **Update and reload** click; afterward, online visits always serve the live deployment automatically. Clearing browsing data is unnecessary and can remove saved practice information.
 
-Tune, Tone and Tempo share background update checks covering both the directory-scoped tuner cache and the root suite cache. tuNotes and Uno234 maintain their own independent directory-scoped caches.
+Tune, Tone and Tempo share background update checks covering both the directory-scoped tuner cache and the root suite cache. tuNotes and Uno234 maintain their own independent directory-scoped caches. All four share only the text fonts described below.
 
-Deploy the complete hosted output together, including each app’s manifest, icons and worker. The caching, resource-serving, and release-retention requirements are documented in [release instructions](releasing.md).
+### Shared text fonts
+
+Nunito, Nunito Sans and the double accidentals are one stylesheet, `/fonts/text-<hash>.css`. Every `app.css` imports it. The font data stays inside the stylesheet, so a page cannot paint or measure text before its fonts arrive. Each page also asks for it early with a preload link.
+
+A page's own worker answers for everything the page requests, so sharing one copy works across the separate worker scopes. During installation, every worker makes sure the browser holds a verified copy in the `shared-fonts` cache, which all apps on the site use. An app that cannot save the fonts does not report **Offline ready**. It checks again on the next online visit.
+
+The file name follows its content, so apps on different builds never overwrite each other's fonts. No worker deletes a font file, because another app or an earlier build may still need it offline. Two costs follow. Changing the fonts leaves the old copy (about 1.1 MB) in browsers that already have it. Rolling back to a release from before the shared file does the same. Do not add automatic cleanup unless it can prove that no installed app still needs the file.
+
+To rehearse updates and rollbacks against real earlier builds, set `TUNO_PREVIOUS_BUILDS` to their `dist/hosted` directories, separated by commas, and run `shared-fonts-browser-check.mjs` through the browser suite.
+
+Deploy the complete hosted output together, including the `fonts` directory and each app’s manifest, icons and worker. The caching, resource-serving, and release-retention requirements are documented in [release instructions](releasing.md).
 
 ## Site URLs
 

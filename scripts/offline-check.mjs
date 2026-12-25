@@ -19,8 +19,11 @@ const resources = new Map(await Promise.all((await readdir(root, { recursive: tr
   const name = relative(fileURLToPath(root), filename).split(sep).join('/');
   return [name, await readFile(filename)];
 })));
+const fonts = JSON.parse(await readFile(new URL('../dist/release.json', import.meta.url), 'utf8')).fonts.path;
+const fontSheet = await readFile(new URL('../dist/hosted/' + fonts, import.meta.url));
 const server = createServer((request, response) => {
   if (!online) { response.destroy(); return; }
+  if (request.url === '/' + fonts) { response.writeHead(200, { 'Content-Type': 'text/css', 'Cache-Control': 'no-cache' }).end(fontSheet); return; }
   // Cloudflare Pages canonicalizes index.html before the worker caches it.
   if (request.url === '/tune/index.html') {
     response.writeHead(308, { Location: '/tune/' }).end();
