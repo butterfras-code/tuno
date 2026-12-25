@@ -20,8 +20,10 @@
 @keyframes uno-wag { from { transform: rotate(0deg); } to { transform: rotate(-34deg); } }
 .uno-reward { position: absolute; width: 30%; height: auto; left: 35%; top: 45%; opacity: 0; pointer-events: none; transition: opacity 300ms ease-in-out; }
 .uno-animated[data-pose='catch'] .uno-reward { opacity: 1; transition: none; }
+/* Never cancel a head's transform here. Storybook drawings use it to place the head on the neck.
+   Each drawing stops its own nod instead. */
 @media (prefers-reduced-motion: reduce) {
-  .uno-animated:not(.uno-tail-motion) .uno-tail-side, .uno-animated:not(.uno-tail-motion) .uno-tail, .uno-head, .uno-beg-head { transform: none !important; }
+  .uno-animated:not(.uno-tail-motion) .uno-tail-side, .uno-animated:not(.uno-tail-motion) .uno-tail { transform: none !important; }
 }
 .uno-animated[data-pose='sleep'] .uno-sit { opacity: 0; }
 .uno-animated[data-pose='sleep'] .uno-rest { opacity: 1; }
