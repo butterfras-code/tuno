@@ -252,7 +252,14 @@ html[data-theme=wonderland] .projector-board { outline:2px dashed var(--stroke);
 .teacher-updating { font-weight: 700; }
 .class-connection {
   text-align: center;
-  margin: 0.4rem;
+  width: fit-content;
+  box-sizing: border-box;
+  max-width: calc(100% - .8rem);
+  margin: 0.4rem auto;
+  padding: .3rem .8rem;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
 }
 .eyes-up[open] {
   position: fixed;
@@ -362,6 +369,8 @@ button.class-leave {
 
 .class-round-results, .class-note-round { max-width: 52rem; margin: 1rem auto; padding: 1rem; }
 .class-round-results .staff, .class-note-round .staff { display:block; width:100%; height:clamp(8rem,28dvh,18rem); }
+/* The page behind is a landscape in most themes, so these words need paper of their own. */
+.class-note-round:not([data-role='projector']) { background:var(--color-surface); color:var(--color-ink); border:var(--rim); border-radius:var(--radius-surface); }
 .class-note-round h1, .class-note-round p { margin-block:.5rem; }
 .class-note-round .preview-staff { width:min(14rem,100%); }
 body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - 3rem); }
@@ -689,6 +698,11 @@ body.teacher-mode .suite-toolbar > button[aria-pressed] {
 }
 .teacher-mode .suite-toolbar > .class-link { padding:6px 10px }
 .teacher-mode .suite-menu-body .practice-utilities .help-symbol::after { content:' Rhythm help' }
+
+/* Only the projector shows a tool's own title. Set it on paper, as phones do, clear of the window and lights. */
+html:not([data-theme=classic]) #app .suite-header > .brand { justify-self:center; background:var(--color-surface); padding:5px 14px; border-radius:14px }
+html:not([data-theme=classic]) #app .suite-header > .brand .wordmark { color:var(--color-ink); text-shadow:none }
+html:not([data-theme=classic]) #app .suite-header > .brand .tagline { color:var(--color-muted) }
 
 /* Class dialogs also mount on routes that don't ship the practice control sheet. */
 .class-confirm {
