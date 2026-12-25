@@ -282,6 +282,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     }
     // New notes keep their usual introduction. The rest were just played.
     await launch(notes?.kind === 'more' && showIntro);
+    // A round that could not start leaves its reason on the setup screen.
+    if (!disposed && session === finished && !introduction) showSetup();
   }
   async function accept(kind: Invitation['kind']) {
     if (choosing) return;

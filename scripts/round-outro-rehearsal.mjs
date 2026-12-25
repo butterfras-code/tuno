@@ -177,6 +177,27 @@ const scenes = {
     assert.deepEqual(await shown(page).locator('.is-low option').allTextContents(), ['Fingerings']);
     await page.context().close();
   },
+  async colors() { // Yellow is which notes and sage is how to answer, and every state is readable in every theme.
+    for (const theme of ['sunny', 'under', 'wonderland', 'classic']) {
+      const page = await round(preset('trumpet-bb-starter'), 20, { E4: 1 }, { theme });
+      for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight']) {
+        await shown(page).locator('.tug-handle').press(key);
+        const seen = await shown(page).evaluate(panel => {
+          const brush = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+          const paint = color => { brush.clearRect(0, 0, 1, 1); brush.fillStyle = color; brush.fillRect(0, 0, 1, 1); return [...brush.getImageData(0, 0, 1, 1).data]; };
+          const light = rgb => rgb.slice(0, 3).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+          const ground = node => { for (; node; node = node.parentElement) { const color = paint(getComputedStyle(node).backgroundColor); if (color[3] > 250) return color; } };
+          const contrast = (a, b) => { const [low, high] = [light(a), light(b)].sort((x, y) => x - y); return (high + .05) / (low + .05); };
+          const words = [...panel.querySelectorAll('.outro-goal strong, .outro-goal small, .outro-goal-swap, .outro-next, .outro-next b, .outro-coach')];
+          return { weak: words.map(node => [node.className || node.localName, node.textContent, contrast(paint(getComputedStyle(node).color), ground(node))]).filter(([, , ratio]) => ratio < 4.5),
+            lines: [...panel.querySelectorAll('.outro-next b')].map(node => node.className), fills: [...panel.querySelectorAll('.outro-goal')].map(node => getComputedStyle(node).backgroundColor) };
+        });
+        assert.deepEqual(seen.weak, [], `${theme} ${key}`); assert.notEqual(seen.fills[0], seen.fills[1]);
+        assert.deepEqual(seen.lines, ['ArrowLeft', 'ArrowUp'].includes(key) ? ['is-way', 'is-notes'] : ['is-notes', 'is-way'], 'a line under the verb when it names notes');
+      }
+      await page.context().close();
+    }
+  },
   async elsewhere() { // Without the switch, and in Challenge, today's results stay.
     const page = await open(preset('trumpet-bb-starter'), { query: '' });
     await begin(page); await answer(page, 3); await page.getByRole('button', { name: 'Finish', exact: true }).click(); await page.locator('.practice-results').waitFor();

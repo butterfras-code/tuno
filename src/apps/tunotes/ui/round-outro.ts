@@ -19,7 +19,7 @@ type Spot = '' | 'top' | 'low' | 'both';
 type Point = { x: number; y: number };
 
 function say(node: HTMLElement, words: Words) {
-  node.replaceChildren(...words.map(word => typeof word === 'string' ? word : el('b', '', word.b)));
+  node.replaceChildren(...words.map(word => typeof word === 'string' ? word : el('b', word.about ? `is-${word.about}` : '', word.b)));
 }
 
 /** The Practice result screen that matches Chromatic Tug: one sentence, one staff and one rope. */
@@ -81,7 +81,7 @@ export function roundOutro(actions: { practice: (next: NextRound) => void; done:
     main.type = 'button'; main.append(name, ' ', detail);
     main.onclick = () => choose(toggled(side), side);
     const swap = el('span', 'outro-goal-swap'), offers = el('select');
-    swap.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    swap.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     offers.setAttribute('aria-label', swapLabel);
     offers.onchange = () => {
       if (side === 'top') top = offers.selectedIndex; else low = offers.selectedIndex;

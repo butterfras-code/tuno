@@ -6,7 +6,8 @@ import { strongRound } from './adaptive.ts';
 import type { Observation } from './practice.ts';
 
 /** Plain text with some parts in bold. */
-export type Words = readonly (string | { readonly b: string })[];
+/** Bold words may say what they are about: which notes, or how to answer. */
+export type Words = readonly (string | { readonly b: string; readonly about?: 'notes' | 'way' })[];
 export const plain = (words: Words) => words.map(word => typeof word === 'string' ? word : word.b).join('');
 
 const numbers = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -138,7 +139,8 @@ export function nextSentence({ notes, way: chosen }: Pick, size: number, current
   const { verb, tail } = chosen?.way ?? current;
   const what = !notes ? size === 1 ? 'the same note' : `the same ${size} notes` : notes.kind === 'tricky' ? `just ${ends(notes.preset)}`
     : notes.kind === 'home' ? `all ${notes.preset.pool.length} notes` : `${notes.preset.pool.length} notes`;
-  return [`Next, I’ll ${verb} `, { b: what }, ...(tail ? [' ', { b: tail }] : []), '.'];
+  const words = { b: what, about: 'notes' } as const;
+  return tail ? [`Next, I’ll ${verb} `, words, ' ', { b: tail, about: 'way' }, '.'] : ['Next, I’ll ', { b: verb, about: 'way' }, ' ', words, '.'];
 }
 /** One warm line for the choice under it. */
 export function nextCheer({ notes, way }: Pick, { kind, preset, notes: offers, ways }: { kind: RoundKind; preset: Preset; notes: readonly NoteOffer[]; ways: readonly WayOffer[] }): string {

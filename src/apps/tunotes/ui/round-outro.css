@@ -24,7 +24,16 @@
   text-wrap: balance;
   outline: none;
 }
-.tug-outro :is(.outro-said, .outro-next) b { color: var(--color-teal); font-weight: 900; }
+.tug-outro .outro-said b { color: var(--color-teal); font-weight: 900; }
+/* The colors of Chromatic Tug's sentence: yellow is which notes, sage is how to answer. */
+.tug-outro .outro-next b {
+  color: var(--color-ink);
+  font-weight: 900;
+  text-decoration: underline 5px var(--cta);
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: none;
+}
+.tug-outro .outro-next .is-way { text-decoration-color: color-mix(in srgb, var(--color-teal) 72%, var(--color-surface)); }
 .tug-outro .tug-paper { margin: 4px 0 0; padding: 4px var(--pad) 2px; }
 .outro-score { height: var(--score); }
 .tug-outro .outro-score svg[data-music] { display: block; width: 100%; height: 100%; overflow: visible; border: 0; background: none; box-shadow: none; color: var(--music-ink); }
@@ -49,7 +58,7 @@
 }
 .outro-told b { color: var(--music-ink); }
 .tug-outro .outro-next { padding: 8px var(--pad) 0; font-size: 1.1em; font-weight: 650; text-align: center; text-wrap: balance; }
-.tug-outro .outro-coach { min-height: 1.4em; padding: 1px var(--pad) 4px; color: var(--color-muted); font-size: .88em; text-align: center; }
+.tug-outro .outro-coach { min-height: 1.4em; padding: 5px var(--pad) 4px; color: var(--color-muted); font-size: .88em; text-align: center; }
 .tug-outro .outro-mic { padding: 0 var(--pad) 5px; color: var(--color-muted); font-size: .88em; text-align: center; text-wrap: balance; }
 .outro-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tug-outro .tug-yard { height: var(--yard); }
@@ -65,14 +74,15 @@
   height: clamp(48px, 36%, 66px);
   display: flex;
   overflow: hidden;
-  border: 2px solid var(--cta);
+  border: 2px solid var(--edge);
   border-radius: 33px;
-  background: var(--color-surface);
+  background: var(--field);
   color: var(--color-ink);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cta) 45%, transparent), 0 4px 8px var(--color-shadow);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--edge) 38%, transparent), 0 4px 8px var(--color-shadow);
 }
-.outro-goal.is-top { top: 9%; }
-.outro-goal.is-low { bottom: 9%; }
+/* The lower field is stronger than Chromatic Tug's, which looks switched off at this size. */
+.outro-goal.is-top { --edge: var(--cta); --field: var(--warm); --chosen-ink: #22302a; top: 9%; }
+.outro-goal.is-low { --edge: var(--color-teal); --field: color-mix(in srgb, var(--color-teal) 24%, var(--color-surface)); --chosen-ink: var(--color-on-teal); bottom: 9%; }
 .is-alone .outro-goal { top: 50%; bottom: auto; transform: translateY(-62%); }
 .outro-goal-main {
   flex: 1;
@@ -86,15 +96,14 @@
   cursor: pointer;
 }
 .outro-goal-main :is(strong, small) { display: block; overflow-wrap: anywhere; }
-.outro-goal-main small { font-size: 14px; font-weight: 650; opacity: .85; }
-.outro-goal-swap { position: relative; width: 50px; flex: none; display: grid; place-items: center; border-left: 1px solid var(--color-line); }
-.outro-goal-swap svg { width: 22px; }
+.outro-goal-main small { font-size: 14px; font-weight: 650; }
+.outro-goal-swap { position: relative; width: 50px; flex: none; display: grid; place-items: center; }
+.outro-goal-swap svg { width: 19px; }
 .outro-goal-swap select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
 .outro-goal-swap option { background: var(--color-surface); color: var(--color-ink); }
 .outro-goal-main:focus-visible,
 .outro-goal-swap:has(:focus-visible) { outline: 3px solid var(--color-teal); outline-offset: -5px; border-radius: 28px; }
-.outro-goal.is-on { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); box-shadow: 0 4px 8px var(--color-shadow); }
-.outro-goal.is-on .outro-goal-swap { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+.outro-goal.is-on { background: var(--edge); color: var(--chosen-ink); box-shadow: 0 4px 8px var(--color-shadow); }
 .outro-goal.is-on :is(.outro-goal-main:focus-visible, .outro-goal-swap:has(:focus-visible)) { outline-color: currentColor; }
 
 /* Between the two offers: a faint band while the rope moves, and gold when it catches both. */

@@ -28,6 +28,10 @@ Every kind of round uses the same panel and styles, so a change to one carries t
 
 Choosing never starts a round or asks for the microphone. Only Practice does. A drag is silent for screen readers until the rope is let go. The rope keeps decision B06 in [the pedagogy canon](../pedagogy.md).
 
+## Color
+
+The screen shares the colors of Chromatic Tug's sentence. Yellow is which notes: the upper target and the line under those words. Sage is how to answer: the lower target and the line under those words, or under the verb when nothing else says it. The words, the rope's position and the pressed state say the same without color. The sentence is not a menu. The rehearsal checks the contrast of every state in every theme.
+
 ## What the sentences may claim
 
 `Practice` keeps the last 100 answers, so `RoundTally` counts the whole round separately. A fingering, a key or a sound does not say which note the student had in mind, so only named answers become "you said B". With Correct Only a note can take several tries, and the sentence gives notes and tries separately.
