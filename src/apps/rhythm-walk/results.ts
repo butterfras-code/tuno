@@ -97,6 +97,8 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   const details = el('details', 'treat-details'); details.open = wasOpen;
   details.append(el('summary', '', 'See details'));
   host.replaceChildren(heading, list, details);
+  const invitation = counting?.invitation?.(state, interrupted, counting);
+  if (invitation) details.before(invitation);
   if (counting && counting.mode !== 'tap') {
     const { score, problems, first, pending, headline, hint, last } = correctionGuide(counting);
     const item = el('li', 'counting-rating');

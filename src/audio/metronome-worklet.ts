@@ -1,4 +1,4 @@
-import { MetronomeRenderer } from './metronome-renderer.ts';
+import { METRONOME_LEAD, MetronomeRenderer } from './metronome-renderer.ts';
 import type { ClickSamples, MetronomeSettings } from './metronome-renderer.ts';
 
 // AudioWorklet globals are separate from the DOM library's main-thread types.
@@ -13,7 +13,7 @@ class MetronomeProcessor extends AudioWorkletProcessor {
   private active = true;
   constructor(options: ProcessorOptions) {
     super();
-    this.renderer = new MetronomeRenderer(sampleRate, currentTime + 0.05, options.processorOptions.samples, options.processorOptions.settings);
+    this.renderer = new MetronomeRenderer(sampleRate, currentTime + METRONOME_LEAD, options.processorOptions.samples, options.processorOptions.settings);
     this.port.onmessage = ({ data }) => {
       if (data.type === 'stop') { this.active = false; this.port.close(); }
       if (data.type === 'settings') this.renderer.settings = data.settings;

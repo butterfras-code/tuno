@@ -1119,6 +1119,13 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .result-controls .control { justify-content: center; min-height: 48px; }
 .session-results :is(#recommendation,.result-message) { margin: 0 0 20px; font-size: 16px; line-height: 1.4; }
 .session-results .practice-result-details { margin-top: 12px; }
+/* Equal choices after a strong round, then Not now. Every choice shares one size and one paint. */
+.result-invitation.is-offered { margin-bottom: 20px; }
+.result-invitation.is-offered > #recommendation { margin-bottom: 8px; }
+.result-invitation-choices { display: grid; grid-auto-flow: column; grid-auto-rows: 1fr; grid-auto-columns: minmax(0,1fr); gap: 8px; }
+.result-invitation-choices .control { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 8px; font-size: 16px; font-weight: 700; line-height: 1.2; text-align: center; }
+.result-invitation-choices small { font-size: 13px; font-weight: 400; }
+.result-invitation > [hidden] { display: none; }
 @media (max-width: 760px), (max-width: 900px) and (max-height: 500px) {
   #home:has(.practice-view[data-screen='results']:not([hidden]),.multiplayer-view:not([hidden]) > .multiplayer-result:not([hidden])) { height: 100dvh; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr); gap: 8px; padding-block: 8px; }
   #home:has(.practice-view[data-screen='results']:not([hidden]),.multiplayer-view:not([hidden]) > .multiplayer-result:not([hidden])) > .app-header { margin: 0; }
@@ -1136,6 +1143,12 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   .practice-result-metrics :is(strong,dd) { font-size: 24px; }
   .practice-result-metrics :is(span,dt) { font-size: 12px; }
   .session-results :is(#recommendation,.result-message) { font-size: 14px; margin-bottom: 12px; }
+  /* The card grows with the choices, so short screens scroll instead of spilling. */
+  #home:has(.practice-view[data-screen='results']:not([hidden]) .result-invitation.is-offered) { height: auto; min-height: 100dvh; }
+  .result-invitation.is-offered { margin-bottom: 12px; }
+  .result-invitation-choices .control { font-size: 14px; padding: 4px; }
+  .result-invitation-choices small { font-size: 12px; }
+  .result-invitation-choices[data-count='3'] { grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); }
   .session-results > .no-attempts { margin-block: auto 12px; }
   .session-results > .no-attempts ~ .result-controls { margin-top: 0; }
   .session-results > .no-attempts ~ .practice-result-details { margin-bottom: auto; }
@@ -1150,10 +1163,17 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   :is(#notes-practice,#notes-challenge,[id="notes-multi-player"]) .session-results > h2 { grid-column: 1; margin: 0; }
   .session-results > .practice-result-overview { grid-column: 1; grid-row: 2 / 5; margin: 0; }
   .session-results > .practice-result-metrics { grid-column: 2; grid-row: 1 / 3; margin: 0; align-self: center; }
-  .session-results :is(#recommendation,.result-message) { grid-column: 2; grid-row: 3; margin: 0; }
+  .session-results :is(.result-invitation,.result-message) { grid-column: 2; grid-row: 3; margin: 0; }
+  .session-results #recommendation { margin: 0; }
   .session-results .result-controls { grid-column: 2; grid-row: 4; margin: 0; }
   .session-results .practice-result-details { position: absolute; bottom: 0; left: 0; width: calc(50% - 10px); }
   :is(#notes-practice,#notes-challenge,[id="notes-multi-player"]) .session-results { position: relative; padding-bottom: 44px; }
+}
+@media (max-width: 760px) and (max-height: 700px), (max-width: 900px) and (max-height: 500px) {
+  .practice-result-metrics:has(+ .is-offered) > p { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 4px; padding: 4px 6px; }
+  .practice-result-metrics:has(+ .is-offered) strong { font-size: 16px; }
+  .practice-result-overview:has(~ .is-offered) .result-uno { width: 72px; }
+  .result-invitation-choices .control { min-height: 48px; }
 }
 .practice-view[data-screen='results'] > .practice-companion { display: none; }
 .challenge-scene[data-phase='finished'] .challenge-dog { display: none; }

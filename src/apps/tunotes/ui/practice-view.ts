@@ -14,7 +14,10 @@ import { challengeScene } from './challenge-scene.ts';
 import { defaultTimed, Challenge } from '../engine/challenge.ts';
 import { challengeSetup } from './challenge-setup.ts';
 import { movableReady } from '../domain/solfege.ts';
-import { activePool, expansionPlan, recommendation } from '../engine/adaptive.ts';
+import { activePool, expansionPlan, recommendation, strongRound } from '../engine/adaptive.ts';
+import { broaderPreset, invitations, type Invitation } from '../engine/invitation.ts';
+import { resultInvitation } from './result-invitation.ts';
+import { inputInstruments } from '../domain/input.ts';
 import { notePreview } from './note-preview.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
@@ -26,7 +29,7 @@ import { animatedUno } from './notes-uno.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { soloSetup, localData } from './setup.ts';
-import { clefForPitch } from '../domain/presets.ts';
+import { clefForPitch, instruments, type Preset } from '../domain/presets.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import type { Letter } from '../domain/notation.ts';
 import { typedAccidental } from '../domain/keyboard-guidance.ts';
@@ -221,6 +224,56 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const pickerShortcut = dog.node.querySelector<HTMLButtonElement>('.change-buddy');
   const dogHome = el('div','practice-companion'); dogHome.append(dog.node,treatProgress);
   const coaching = el('p'); coaching.id = 'recommendation';
+  let broader: Preset | undefined, invitationDeclined = false, choosing = false;
+  const invitation = resultInvitation(coaching,kind => void accept(kind),() => {
+    // Quiet for the rest of this visit. Nothing is saved.
+    invitationDeclined = true; invitation.show([]);
+    coaching.textContent = 'No problem. Play again any time.';
+    resultHeading.focus();
+  });
+  /** A personal Practice round only. Classes, shared links, Challenge and games keep their own way to answer. */
+  function invite(finished: Practice) {
+    const offered = personal && !activeRoom() && !(finished instanceof Challenge) && strongRound(finished.attempts,finished.correct);
+    choosing = false;
+    if (!offered || invitationDeclined) {
+      invitation.show([]); resultHeading.removeAttribute('aria-describedby');
+      if (offered) coaching.textContent = 'Great round! Play again any time.';
+      return;
+    }
+    const input = answers.getInputState(), preset = finished.activePreset;
+    // A general set does not know the instrument. The fingerings do.
+    if (!preset.instrument && input.mode === 'instrument' && input.mic.transpositionOffset === '0') {
+      const played = inputInstruments.find(item => item.value === input.selectedInstrument.value)?.instrument;
+      const offset = instruments.find(item => item.id === played)?.transpose;
+      if (offset) answers.setMicTransposition(String(offset));
+    }
+    broader = broaderPreset(finished.preset,preset.pool);
+    invitation.show(invitations({ preset, mode: input.mode, piano: input.selectedInstrument.value === 'piano', next: broader,
+      microphone: answers.allowMic && 'mediaDevices' in navigator ? Number(answers.getInputState().mic.transpositionOffset) : undefined }));
+    // Results move focus to this heading, so the message is read once, with it.
+    resultHeading.setAttribute('aria-describedby',coaching.id);
+  }
+  async function accept(kind: Invitation['kind']) {
+    if (choosing) return;
+    choosing = true;
+    if (kind === 'notes') {
+      const next = broader;
+      showSetup();
+      if (next) { presetsUI.applyRange(next,presetsUI.showKeySignature(),false); startButton.focus(); }
+      else picker.click();
+      return;
+    }
+    const finished = session;
+    answers.setMethod(kind === 'fingering' ? 'instrument' : 'mic');
+    if (kind === 'instrument') {
+      coaching.textContent = 'Allow microphone access to begin.';
+      await answers.startMic();
+      // Retry or Edit setup may have been chosen while the browser was asking.
+      if (disposed || session !== finished) return;
+    }
+    // The student just played these notes, so go straight to them.
+    await launch(false);
+  }
   const accuracy = (s: Practice) => s.accuracy === null ? '—' : `${Math.round(s.accuracy * 100)}%`;
   const showSetup = () => {
     answers.closeFingeringTip();
@@ -259,6 +312,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       answers.node.hidden = true; keyboardHelp.hidden = true; feedback.hidden = true; controls.hidden = true;
     }
     coaching.textContent = session.attempts ? recommendation(session.attempts,session.correct,session.learning.notes,session.misses) : 'Ready to try again?';
+    invite(session);
     dog.pose(progress.treats ? 'happy' : 'rest'); dog.look(false);
     if (!(session instanceof Challenge)) resultHeading.focus();
   };
@@ -413,7 +467,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     }
     tipSession = started;
   }
-  const start = async () => {
+  const start = () => launch(showIntro);
+  async function launch(intro: boolean) {
     if (startButton.disabled) return;
     startControl.close();
     if (activity === 'practice' && pace === 'auto') {
@@ -453,14 +508,14 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       setup.hidden = true; result.hidden = true; play.hidden = false; render(); if (rules) scene.focus(); else heading.focus();
       showFingeringTip();
     };
-    if (showIntro && activity === 'practice') {
+    if (intro && activity === 'practice') {
       node.dataset.screen = 'intro';
       setup.hidden = true; result.hidden = true; play.hidden = true; dog.node.hidden = true; node.classList.add('previewing'); resetGestures();
       introduction = notePreview({ ...preset, pool: useAdaptive ? activePool(preset,context?.learning) : preset.pool },begin,store.data.configuration.showKeySignature,showSetup);
       stage.append(introduction.node); introduction.start();
     } else begin({ shown: false, skipped: false, completed: false });
     if (classHold) pauseClass();
-  };
+  }
   const practiceLabel = () => continuing() ? 'Continue' : 'Start Practice';
   if ((CHROMATIC_TUG_PREVIEW || (!HOSTED_OFFLINE_ENABLED && new URLSearchParams(location.search).has('tug'))) && personal && !namesOnly) {
     void import('./chromatic-tug.ts').then(({chromaticTug}) => chromaticTug(presetsUI,answers,start,()=>activity==='practice'&&!activeRoom(),()=>useAdaptation));
@@ -511,7 +566,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   resultControls.append(retry, button('Edit setup', showSetup));
   const resultDetails = el('details','practice-result-details');
   resultDetails.append(el('summary','','Session details'),resultTiming);
-  result.append(resultHeading, overview.node, resultSummary, coaching, resultControls, resultDetails);
+  result.append(resultHeading, overview.node, resultSummary, invitation.node, resultControls, resultDetails);
   stage.append(setup, play, result); node.append(stage, dogHome);
   presetsUI.companion.append(dog.node);
   const keydown = (event: KeyboardEvent) => {

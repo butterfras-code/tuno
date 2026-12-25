@@ -293,6 +293,14 @@ g[data-counting-feedback=edited] { outline-color:var(--music-pending) }
   .performance-guide .rhythm-grade { grid-column:1/-1 }
   .performance-guide .feedback-action { grid-row:1 }
 }
+/* The next exercise keeps the lead. An invitation sits below it. */
+.play-invitation {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 14px;
+  margin-top:10px; padding-top:10px; border-top:1px solid var(--color-line)
+}
+.play-invitation .feedback-guide { flex:1 1 230px }
+.play-invitation-actions { display:flex; flex-wrap:wrap; gap:8px }
+.play-invitation-actions button { min-height:48px; padding:6px 14px; font-size:15px }
 .timing-evidence summary { cursor:pointer; padding-block:12px; min-height:44px }
 .correction-brief { display:none }
 @media (max-height:800px) {

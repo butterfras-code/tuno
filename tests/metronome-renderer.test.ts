@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MetronomeRenderer } from '../src/audio/metronome-renderer.ts';
+import { LATE_CLICK_LIMIT, MetronomeRenderer } from '../src/audio/metronome-renderer.ts';
 import type { ClickSamples, MetronomeSettings } from '../src/audio/metronome-renderer.ts';
 
 // Impulses expose exact audio sample positions independently of click synthesis.
@@ -61,9 +61,72 @@ test('a brief render gap plays one late pulse and keeps subsequent subdivisions 
   }
 });
 
-test('a pulse more than one render quantum late still interrupts playback', () => {
-  const engine = new MetronomeRenderer(48000, 0, samples, defaults);
-  assert.throws(() => engine.render(new Float32Array(128), 129 / 48000), /timeline was interrupted/);
+for (const rate of [44100, 48000]) {
+  // The first click plays at 0 and the next is due one sixth of a second later.
+  const due = rate / 6, limit = LATE_CLICK_LIMIT * rate;
+  const started = () => {
+    const engine = new MetronomeRenderer(rate, 0, samples, defaults);
+    engine.render(new Float32Array(due - 128), 0);
+    return engine;
+  };
+
+  test(`a click just inside the 20 ms limit plays late and later clicks stay on time at ${rate} Hz`, () => {
+    for (const late of [129, limit - 1]) {
+      const output = new Float32Array(due * 2);
+      started().render(output, (due + late) / rate);
+      const onsets = [...output].flatMap((sample, index) => sample ? [index] : []);
+      assert.deepEqual(onsets, [0, due - late, 2 * due - late], 'one late click, then the original grid');
+    }
+  });
+
+  test(`a click just past the 20 ms limit still interrupts playback at ${rate} Hz`, () => {
+    const output = new Float32Array(128), engine = started();
+    assert.throws(() => engine.render(output, (due + limit + 1) / rate), /timeline was interrupted/);
+    assert.ok(output.every(sample => sample === 0));
+  });
+
+  test(`skips never bunch or replay clicks at 240 BPM in sevens at ${rate} Hz`, () => {
+    const block = 128, interval = 60 / 240 / 7, settings = { ...defaults, tempo: 240, beats: 4, subdivision: 7 };
+    let rode = 0, stopped = 0;
+    // Skip 1-30 blocks (up to 87 ms) at every block across three subdivisions.
+    for (let skip = 1; skip <= 30; skip++) for (let at = 8; at < 8 + Math.ceil(3 * interval * rate / block); at++) {
+      const engine = new MetronomeRenderer(rate, 0, samples, settings), onsets: number[] = [];
+      let interrupted = false;
+      for (let index = 0; index < 160 && !interrupted; index++) {
+        const frame = (index < at ? index : index + skip) * block, output = new Float32Array(block);
+        try { engine.render(output, frame / rate); }
+        catch { interrupted = true; }
+        output.forEach((sample, offset) => { if (sample) onsets.push((frame + offset) / rate); });
+      }
+      interrupted ? stopped++ : rode++;
+      // Every pulse sounds once, in order: on its time, or late by no more than the limit.
+      onsets.forEach((time, pulse) => {
+        const late = time - pulse * interval;
+        assert.ok(late > -0.51 / rate && late <= LATE_CLICK_LIMIT + 0.51 / rate, `skip ${skip} at ${at}: ${late}`);
+      });
+      assert.ok(onsets.filter((time, pulse) => time - pulse * interval > 0.51 / rate).length <= 1, 'one skip delays at most one click');
+      for (let i = 1; i < onsets.length; i++) assert.ok(onsets[i]! - onsets[i - 1]! >= interval - LATE_CLICK_LIMIT - 1.02 / rate);
+    }
+    assert.ok(rode > 100 && stopped > 100, 'covers both outcomes');
+  });
+}
+
+test('an audio-clock jump before the first click starts the beat again instead of stopping', () => {
+  const rate = 48000, block = 128;
+  // Jumps measured in Chromium with the CPU busy: the second block lands 77-365 ms late.
+  for (const jump of [0.077, 0.184, 0.365]) {
+    const engine = new MetronomeRenderer(rate, 0.05, samples, defaults);
+    engine.render(new Float32Array(block), 0);
+    const onsets: number[] = [], levels: number[] = [];
+    for (let frame = Math.round(jump * rate); frame < (jump + 1) * rate; frame += block) {
+      const output = new Float32Array(block);
+      engine.render(output, frame / rate);
+      output.forEach((sample, index) => { if (sample) { onsets.push((frame + index) / rate); levels.push(sample); } });
+    }
+    assert.deepEqual(levels.slice(0, 4), [0.75, 0.25, 0.25, 0.5], 'the bar starts on its first beat');
+    onsets.forEach((time, index) => assert.ok(Math.abs(time - (jump + 0.05 + index / 6)) <= 1.01 / rate, 'even from the first click'));
+    assert.equal(engine.snapshot()[0]!.index, 0);
+  }
 });
 
 test('an actual audio-clock discontinuity cannot replay missed clicks in a burst', () => {
@@ -72,6 +135,19 @@ test('an actual audio-clock discontinuity cannot replay missed clicks in a burst
   const output = new Float32Array(128);
   assert.throws(() => engine.render(output, 10), /timeline was interrupted/);
   assert.ok(output.every(sample => sample === 0));
+});
+
+test('a late Beep still leaves a gap before the next subdivision', () => {
+  const rate = 10000, interval = rate / 28;
+  const voice = new Float32Array(900).fill(1), bank = { ...samples, beep: { accent: voice, beat: voice, part: voice } };
+  const engine = new MetronomeRenderer(rate, 0, bank, { ...defaults, clickSound: 'beep', clickVolume: 100, tempo: 240, subdivision: 7 });
+  engine.render(new Float32Array(300), 0);
+  const start = Math.floor(interval + LATE_CLICK_LIMIT * rate), next = Math.round(2 * interval) - start;
+  const output = new Float32Array(400);
+  engine.render(output, start / rate);
+  assert.equal(output[0], 1);
+  assert.equal(output[next - 10], 0);
+  assert.equal(output[next], 1);
 });
 
 test('live volume extends Beep on the next pulse without merging fast subdivisions', () => {

@@ -35,6 +35,7 @@ import { recommendAction, actionButton, button, el, field, select } from '../../
 import { createRhythmCraftView } from '../rhythm-craft/view.ts';
 import { Activity, presets as practiceFixtures, preferenceKey, fixtureAccess } from './activity.ts';
 import { correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
+import { createInvitation, earnedInvitation } from './invitation.ts';
 import { createPerformance } from './performance.ts';
 import { createHelpPage } from './help.ts';
 import type { AttemptRecord } from './capture.ts';
@@ -190,11 +191,24 @@ countsButton.setAttribute('aria-controls', countPalette.id);
 const paletteEmpty = el('p', 'palette-empty', 'Select a count box above to enter counts or toggle Rest and Connect for its group.'); countPalette.append(paletteEmpty);
 const performanceSetup = el('div', 'performance-setup');
 
+// Class Mode, lessons and shared activities already chose how to respond.
+const invitation = createInvitation({
+  enabled: !room && !preparing && !preparingLesson && linked.kind === 'none',
+  playStyle: () => preferences.playStyle,
+  accept: kind => {
+    performance.ready(kind === 'hold' ? 'hold' : undefined);
+    selectResponsePanel('perform');
+    performance.pad.focus();
+  },
+  // The feedback panel keeps the fresh Enter shortcut for the next exercise.
+  declined: () => feedbackSnapshot.focus({ preventScroll: true }),
+});
 const countingFeedback = (): CountingFeedbackContext => ({
   plan: activity.countingPlan, answer: activity.countingAnswer, checked: activity.checkedCountingAnswer,
   result: activity.countingResult, mode: preferences.mode,
   navigate: focusProblem, check: evaluateAnswer, next: () => newExercise(), nextIssue: generationIssue(generation),
   showPerformance: () => selectResponsePanel('perform'),
+  invitation: (state, interrupted, counting) => invitation.sync(earnedInvitation(state, interrupted, counting), activity.exercise.score),
   retryPerformance: () => {
     selectResponsePanel('perform');
     void performance.start();
@@ -303,7 +317,7 @@ performanceToggles.append(performance.metronomeField, showCountsField);
 performanceSetup.append(performancePrimary, performanceToggles);
 performance.section.prepend(performanceSetup);
 performance.section.id = 'performance-panel'; performButton.setAttribute('aria-controls', performance.section.id);
-interactionBody.append(countPalette, actions, performance.section, feedbackSnapshot); interaction.append(panelSelector, interactionBody);
+interactionBody.append(countPalette, actions, performance.section, feedbackSnapshot, invitation.live); interaction.append(panelSelector, interactionBody);
 const playArea = el('div', 'practice-workspace');
 playArea.append(passage, interaction);
 keepCountingDockClear(playArea, passage, interaction);
@@ -489,6 +503,7 @@ function showFeedback() {
   feedbackOpen = true;
   updateResponseView();
   feedbackSnapshot.focus({ preventScroll: true });
+  invitation.announce();
 }
 function selectResponsePanel(panel: 'counts' | 'perform') {
   feedbackOpen = false;

@@ -50,11 +50,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
   const playButtons = playOptions.map(option => {
     const choice = button(option.label, () => {
       if (micMode) selectMic(false);
-      if (options.preferences.playStyle === option.value) return;
-      options.preferences.playStyle = option.value as PlayStyle;
-      syncPlayStyle();
-      options.changed();
-      refreshExercise();
+      setPlayStyle(option.value);
     });
     choice.className = 'play-style-option';
     choice.dataset.value = option.value;
@@ -69,6 +65,13 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     }
   };
   syncPlayStyle();
+  function setPlayStyle(style: PlayStyle) {
+    if (options.preferences.playStyle === style) return;
+    options.preferences.playStyle = style;
+    syncPlayStyle();
+    options.changed();
+    refreshExercise();
+  }
   const tempoField = field('Tempo (quarter-note BPM)', tempo); tempoField.className = 'score-tempo';
   tempoField.querySelector('.field-label')!.className = 'field-label sr-only';
   const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -322,6 +325,8 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
   // still own capture; this listener must not create a second musical input.
   pad.addEventListener('touchstart', event => { if (!micMode) event.preventDefault(); }, { passive: false });
   pad.addEventListener('click', event => { if (!pad.closest('[hidden]') && (micMode || event.detail === 0) && !transport && !starting) void begin(); });
+  // A held Enter that opened Perform must not also start a take.
+  pad.addEventListener('keydown', event => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); });
   // Keyboard capture works across the Perform panel (even when another button/toggle has focus),
   // while leaving number/text/select fields and open dialogs untouched.
   const handledSpace = new WeakSet<KeyboardEvent>();
@@ -419,6 +424,17 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
   function reset() {
     cancel('Exercise changed');
     treatBag.clear(); delete options.treatBag.dataset.exerciseId; renderFeedback();
+    showPad();
+  }
+  /** Offer a fresh pad for the same exercise. Any earlier rating stays in Feedback. */
+  function ready(style?: PlayStyle) {
+    if (micMode) selectMic(false);
+    if (style) setPlayStyle(style);
+    treatBag.begin();
+    showPad();
+    renderFeedback();
+  }
+  function showPad() {
     result = null; results?.panel.remove(); results = null;
     actions.append(sensitivityLabel);
     surface.hidden = false; review.replaceChildren(); download.hidden = true;
@@ -436,6 +452,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     help,
     cancel,
     start: begin,
+    ready,
     record: () => result,
     syncResults: () => results?.sync(options.nextIssue()),
     successful: () => !!treatBag.completed && result === treatBag.completed.record && successfulTake(result, treatBag.completed.assessment),

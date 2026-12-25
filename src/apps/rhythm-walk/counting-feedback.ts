@@ -1,5 +1,6 @@
 import type { CountingAnswer, CountingEvaluation, FeedbackItem } from '../../music/counting/answer.ts';
 import type { CountingPlan, CountId, UnitId } from '../../music/counting/plan.ts';
+import type { TreatBagState } from './rewards.ts';
 export type CountingBones = 0 | 1 | 2 | 3 | 4 | 5;
 
 export const countingDimensions = ['tokens', 'rests', 'duration'] as const;
@@ -44,6 +45,7 @@ export interface CountingFeedbackContext {
   nextIssue: string | null;
   showPerformance?: () => void;
   retryPerformance: () => void;
+  invitation?: (state: TreatBagState, interrupted: boolean, counting: CountingFeedbackContext) => HTMLElement | null;
 }
 
 /** Points and edits differ. One Rest or Connect affects a whole unit. */

@@ -7,7 +7,17 @@ import type { Observation } from './practice.ts';
 export const ALGORITHM_VERSION = 1;
 export interface Learning { algorithmVersion: number; expansionCount: number }
 export type NoteHistory = Record<string, readonly Observation[]>;
-export const mastered = (records: readonly Observation[] = []) => records.length >= 5 && records.slice(-5).every(o => o.correct);
+/** How the student answered. A saved answer already says so: only the microphone matches octaves. */
+function answerMethod({ answer }: Observation) {
+  if (!('kind' in answer)) return 'names';
+  return answer.kind === 'keyboard' && answer.matchOctave ? 'mic' : answer.kind;
+}
+/** Knowing a note's name is not knowing its fingering. With `current`, only answers given the same way count, and an unanswered note always counts. */
+export function mastered(records: readonly Observation[] = [], current?: Observation) {
+  const method = current && answerMethod(current);
+  const counted = method ? records.filter(o => [method, 'unanswered'].includes(answerMethod(o))) : records;
+  return counted.length >= 5 && counted.slice(-5).every(o => o.correct);
+}
 export const errorRate = (records: readonly Observation[] = []) => records.length ? records.filter(o => !o.correct).length / records.length : 0;
 export const weight = (records: readonly Observation[] = []) => 1 + 3 * errorRate(records) + (records.length ? 0 : 1);
 export function observe(notes: NoteHistory, observation: Observation): NoteHistory {
@@ -69,7 +79,7 @@ export function learn(state: AdaptiveState, observation: Observation, preset: Pr
   const pool = activePool(preset,{ algorithmVersion: ALGORITHM_VERSION, expansionCount: next.expansionCount });
   let added: readonly SpelledPitch[] = [];
   const accuracy = next.recent.filter(o => o.correct).length / next.recent.length;
-  if (!next.focusRemaining && !focusPrompt && next.sinceExpansion >= 20 && next.recent.length === 20 && accuracy >= .9 && pool.every(p => mastered(next.notes[pitchLabel(p)]))) {
+  if (!next.focusRemaining && !focusPrompt && next.sinceExpansion >= 20 && next.recent.length === 20 && accuracy >= .9 && pool.every(p => mastered(next.notes[pitchLabel(p)],observation))) {
     added = expansionPlan(preset)[next.expansionCount] ?? [];
     if (added.length) next = { ...next, expansionCount: next.expansionCount+1, sinceExpansion: 0 };
   }
@@ -114,8 +124,9 @@ export function selectAdaptive(state: AdaptiveState, pool: readonly SpelledPitch
   const pitch = candidates.find(p => { remaining -= weight(state.notes[pitchLabel(p)]); return remaining < 0; }) ?? candidates.at(-1)!;
   return { pitch, kind, state: { ...state, previous: pitchLabel(pitch), prompts: state.prompts+1, focusPrompt: state.focusRemaining > 0, focusRemaining: Math.max(0,state.focusRemaining-1), contrastRemaining: Math.max(0,state.contrastRemaining-1), contrast } };
 }
+export const strongRound = (attempts: number, correct: number) => attempts >= 20 && correct / attempts >= .9;
 export function recommendation(attempts: number, correct: number, notes: NoteHistory, misses?: Readonly<Record<string,number>>) {
-  if (attempts >= 20 && correct / attempts >= .9) return 'Ready for more? Try a broader preset next time.';
+  if (strongRound(attempts,correct)) return 'Ready for more? Try a broader preset next time.';
   if (attempts >= 20 && correct / attempts < .7) {
     const missed = (misses ? Object.entries(misses) : Object.entries(notes).map(([p,records]) => [p,records.filter(o => !o.correct).length] as const)).filter(([,n]) => n).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0],'en')).slice(0,2).map(([p]) => p);
     return `Try revisiting ${missed.join(' and ') || 'these notes'} next time. Take your time.`;

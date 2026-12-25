@@ -171,7 +171,7 @@ Adaptive is a per-player toggle in Practice and Challenge, off by default; Flow 
 
 Initial algorithm (transparent, configurable constants):
 
-1. Retain up to 10 recent outcomes per pitch. Mastered means at least five observations with the last five correct; latency is recorded but does not gate mastery.
+1. Retain up to 10 recent outcomes per pitch. Mastered means at least five observations with the last five correct; latency is recorded but does not gate mastery. Adding a note counts only answers given the same way as the current one: names, solfège, fingering, piano keys or microphone. Naming a note well is not knowing its fingering. An unanswered note counts against every way.
 2. Weight each active pitch by `1 + 3 × recentErrorRate + unseenBonus`, where unseenBonus=1 with no observations, otherwise 0. Sample by weight, excluding the immediately previous pitch when alternatives exist.
 3. Every 10 answers, evaluate the last 20 (no narrowing before 20 exist). Below 70% accuracy, focus the next 10 prompts on up to four highest-error notes; reserve every fifth prompt for the rest of the active set. Never remove notes from the configured learning envelope or lose their history. With fewer than four available notes, use all.
 4. Expand only after at least 20 answers since start/last expansion, at least 90% accuracy over the last 20, and mastery of every currently active pitch. Add one eligible outer position from the preset's expansion plan, including its allowed spellings. Alternate lower/upper growth for `both`, starting lower; honor one-sided plans. No expansion during a focus block.
@@ -179,9 +179,19 @@ Initial algorithm (transparent, configurable constants):
 
 Precompute the ordered expansion candidates from each preset's filters/bounds. Expansion is finite. Show “Uno added high C” with octave or staff preview when needed for clarity. No speed requirement, hidden difficulty multiplier, or automatic key/accidental-policy change. Store an algorithm version with learned state; incompatible versions reset adaptive working state while retaining summaries.
 
-After 20+ attempts, recommend a broader preset when accuracy ≥90%; suggest revisiting the two most-missed notes when accuracy <70%. Otherwise offer neutral encouragement. Recommendations never modify adaptive-off play. These thresholds are hypotheses to tune after classroom observation, with deterministic tests protecting whichever constants are adopted.
+After 20+ attempts with accuracy ≥90%, personal Practice [invites the student to try something new](#invitations-after-a-strong-round-2026-12-25). Shared links and Class Mode recommend a broader preset instead; suggest revisiting the two most-missed notes when accuracy <70%. Otherwise offer neutral encouragement. Recommendations never modify adaptive-off play. These thresholds are hypotheses to tune after classroom observation, with deterministic tests protecting whichever constants are adopted.
 
 Implementation defaults: learned pitch histories and the expansion count resume within the same profile/configuration/adaptive context. The response window, focus/contrast queue and 20-answer start gate restart each session. Adaptive-on and adaptive-off contexts and Uno benchmarks remain separate. Algorithm-version mismatches reset working learning at session start while keeping saved result summaries. Clef ledger “above” and “below” levels use one-sided growth; other clef and instrument levels alternate lower/upper, continuing on the remaining side at a bound. Focus includes the final selected prompt in its expansion exclusion. Protected review slots take priority over contrast pairs; when all active notes belong to the focus group, review uses the available pool. Session recommendations count all accepted misses per written pitch in that session, rather than older profile mistakes.
+
+### Invitations after a strong round (2026-12-25)
+
+The results offer equal choices, with **Not now** beside them. This draws on [P11](pedagogy.md#p11--build-bridges-between-skills). It is an invitation, never a required sequence.
+
+- **Try fingerings** (or **Try piano keys**) and **Grab your instrument** (or **Sing the notes**) keep the same notes and start in one tap, without the beginner preview. The microphone starts with that tap, and the round waits while the browser asks for permission.
+- **Try more notes** selects the smallest built-in set that keeps every note just practiced and returns to setup. Without one, it opens the note picker. See [the choices](../src/apps/tunotes/engine/invitation.ts).
+- Offer only what works for the notes. The microphone is left out when a note sounds below B♭1 or above A♭6. Names and solfège lead to either new way, fingerings and piano keys to the instrument. Never suggest an easier way back.
+- **Not now** stays quiet until the page reloads and saves nothing.
+- Class Mode, every shared link, Challenge and the games do not show invitations.
 
 ### Phase 3 addition: optional “Meet your notes” preview (2026-09-27)
 
