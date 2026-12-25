@@ -152,10 +152,14 @@ try {
         await button(page,'Enter fullscreen').click();
         await page.waitForFunction(()=>Boolean(document.fullscreenElement));
         await check(page,`${label} fullscreen`);
+        // Firefox can clear fullscreenElement before dispatching fullscreenchange, and a timer tick
+        // can rename the control in between. Wait for the event itself: the page's own handler, added
+        // first, has then paused the active round.
+        await page.evaluate(()=>{window.leftFullscreen=new Promise(done=>document.addEventListener('fullscreenchange',()=>{
+          if(!document.fullscreenElement) done();
+        }));});
         await button(page,'Exit fullscreen').click();
-        await page.waitForFunction(()=>!document.fullscreenElement);
-        // Firefox can clear fullscreenElement before dispatching fullscreenchange.
-        // Wait for the handler to update the control and pause the active round.
+        await page.evaluate(()=>window.leftFullscreen);
         await button(page,'Enter fullscreen').waitFor();
         if (await button(page,'Resume').isVisible()) await button(page,'Resume').click();
         await check(page,`${label} exited fullscreen`);

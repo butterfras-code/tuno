@@ -58,7 +58,7 @@ try {
   await go();
   await button('Change notes').click();
   await button('Forget my note choices').click();
-  await button('Forget choices').click();
+  await Promise.all([page.waitForEvent('load'), button('Forget choices').click()]);
   await button('Start Practice').waitFor();
   assert.equal(await saved(), undefined);
   assert.equal(await page.evaluate(() => localStorage.getItem('tunotes:input-method')), null);
