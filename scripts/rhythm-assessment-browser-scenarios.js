@@ -119,7 +119,10 @@ window.__assessmentCheck = (async () => {
     if(scenario==='accepted') {assert(record.assessment.rhythm===100 && record.assessment.hold===100,'late start and elapsed 70/80 percent sustain accepted');assert(!document.querySelector('.timeline-sustain.attention, .timeline-hit.unmatched, [data-feedback=overlap]'),'accepted assessment has no contradictory timeline or score warnings');assert(!document.querySelector('.timeline-lift-window'),'target-time lift-credit promise removed');}
     if(scenario==='slower') assert(Math.abs(record.assessment.tempo.bpm-180/1.1)<2 && record.assessment.extra===0,'drift beyond old window retains slow tempo association');
     if(scenario==='compound') assert(record.plan.pulseSeconds===1/3 && record.assessment.tempo===null,'short compound fixture has explicit tempo evidence limit');
-    const bag = document.querySelector('.feedback-snapshot'), bagText = bag.textContent;
+    const bag = document.querySelector('.feedback-snapshot');
+    // The invitation follows the current How to play choice; the rating must not.
+    const rating = () => { const copy = bag.cloneNode(true); copy.querySelector('.play-invitation')?.remove(); return copy.textContent; };
+    const bagText = rating();
     assert(bag.querySelectorAll('.bone-slots').length >= 1, 'Treat Bag has rated categories');
     assert([...bag.querySelectorAll('.bone-slots')].every(slots => slots.children.length === 5 && slots.getAttribute('aria-hidden') === 'true'), 'five decorative slots per rating');
     assert(bag.querySelector('.treat-ratings .sr-only').textContent.includes('out of 5 bones'), 'accessible text rating');
@@ -132,7 +135,7 @@ window.__assessmentCheck = (async () => {
     if (scenario === 'short') assert(bag.textContent.includes('No long notes to check'), 'short sounds stay unrated');
     if (scenario === 'slower') assert(bag.textContent.includes('Steady beat: 5 out of 5 bones'), 'steady pace rewarded independently of tempo');
     choose(tempo,'160');style.querySelector(`[data-value="${holdStyle?'tap':'hold'}"]`).click();
-    for(const response of ['Counts','Perform']) {button(response).click();assert(panel.textContent===text && (response!=='Perform' || bag.textContent===bagText) && id()===exercise,'panel/preferences retain completed interpretation and rewards');}
+    for(const response of ['Counts','Perform']) {button(response).click();assert(panel.textContent===text && (response!=='Perform' || rating()===bagText) && id()===exercise,'panel/preferences retain completed interpretation and rewards');}
     button('Counts').click();
     assert(!document.querySelector('.timing-timeline, [data-feedback]') && document.querySelector('.counting-rating') && !document.querySelector('[data-metric="rhythm"]'),'Counts restores counting score context without performance annotations');
     if (scenario === 'accepted') assert(document.querySelector('.counting-totals').textContent === countingScore, 'Both retains checked counting score through performance and mode changes');
