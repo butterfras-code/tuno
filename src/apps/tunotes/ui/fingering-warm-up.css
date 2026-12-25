@@ -64,9 +64,9 @@
 #home .warm-up-surface .fingering-input .fingering-valve kbd { font-weight: 800; font-size: 13px; }
 #home .warm-up-surface .fingering-input .fingering-valve[aria-pressed='true'] kbd { color: var(--color-on-teal); }
 .warm-up .fingering-valve[aria-pressed='true'] .valve-outline { color: var(--color-ink); }
-/* Words and an arrow say what to do. The ring only points. */
-#home .warm-up-surface .fingering-input .fingering-valve[data-cue='hold'] { box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-teal); }
-#home .warm-up-surface .fingering-input .fingering-valve[data-cue='lift'] { box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-feedback-revise); }
+/* Words and an arrow say what to do. The ring only points. It outranks the Classic theme's raised buttons. */
+#home .warm-up-surface .fingering-input .fingering-valve[data-cue='hold'] { box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-teal) !important; }
+#home .warm-up-surface .fingering-input .fingering-valve[data-cue='lift'] { box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-feedback-revise) !important; }
 #home .warm-up-surface .fingering-input .fingering-valve:focus-visible { outline: 3px dotted var(--color-ink); outline-offset: 7px; }
 .warm-up-cue { position: absolute; left: 50%; top: -29px; padding: 1px 7px; border-radius: 8px; background: var(--color-surface); color: var(--color-teal); font: 800 14px/1.3 var(--font-heading); white-space: nowrap; transform: translateX(-50%); }
 .warm-up-cue:empty { display: none; }
