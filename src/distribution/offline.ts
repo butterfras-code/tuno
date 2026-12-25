@@ -24,11 +24,23 @@ export function prepareOffline(status: HTMLElement, app: AppIdentity = tuno, wor
   let synced = false;
   let updateRequestedFor: string | undefined;
   let updateSettledFor: string | undefined;
+  /**
+   * A page that was already loading when the first copy finished arrives too late for the worker's own
+   * claim, and no later event would tell it. Ask to be claimed; `controllerchange` then runs the check.
+   * The message waits for that, because only a controlled page can use the saved files while it is open.
+   */
+  async function requestControl() {
+    const active = registration?.active;
+    if (active?.state !== 'activated' || active.scriptURL !== workerUrl) return;
+    // The suite's worker also registers from pages that belong to an app's own worker.
+    if ((await navigator.serviceWorker.getRegistration())?.scope !== registration?.scope) return;
+    active.postMessage({ type: 'CLAIM' });
+  }
   async function check() {
     if (!registration) return;
     if (checking) { checkAgain = true; return; }
     const worker = navigator.serviceWorker.controller;
-    if (!worker || worker.scriptURL !== workerUrl) return;
+    if (!worker || worker.scriptURL !== workerUrl) { void requestControl(); return; }
     checking = true;
     try {
       const result = await new Promise<{ ready: boolean; version: string; appId: string }>((resolve, reject) => {

@@ -37,7 +37,9 @@ export async function hostBuild({ tls = false } = {}) {
     certificate = { key: await readFile(join(certDirectory, 'key.pem')), cert: await readFile(join(certDirectory, 'cert.pem')) };
   }
   let available = true;
-  const handler = (request, response) => {
+  let gate;
+  const handler = async (request, response) => {
+    await gate?.(request);
     if (!available) { response.destroy(); return; }
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const redirect = asset('_redirects').toString().split('\n').map((line) => line.trim().split(/\s+/)).find(([from]) => from === pathname);
@@ -56,6 +58,8 @@ export async function hostBuild({ tls = false } = {}) {
       return files;
     },
     setAvailable(value) { available = value; },
+    /** Hold chosen requests: called with each one, answered when the returned promise settles. */
+    setGate(value) { gate = value; },
     certificateSpki: tls ? createHash('sha256').update(new X509Certificate(certificate.cert).publicKey.export({ type: 'spki', format: 'der' })).digest('base64') : undefined,
     url: `${tls ? 'https' : 'http'}://127.0.0.1:${server.address().port}/tune/`,
     async close() {

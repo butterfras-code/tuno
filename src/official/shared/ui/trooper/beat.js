@@ -38,6 +38,7 @@ function whip(spine) {
 
 export function beat({
   playing = false,
+  still = false,
   index = 0,
   fraction = 0,
   mode = 'bounce',
@@ -85,7 +86,7 @@ export function beat({
   const tip = spine(1),
     flat = mode === 'sides' && wag,
     floor = flat ? 1 : Math.max(0, 1 - (905 - tip[1]) / 200),
-    nod = playing ? Math.exp(-f * 5) * Math.sin(Math.min(1, f * 3) * Math.PI) : 0,
+    nod = playing && !still ? Math.exp(-f * 5) * Math.sin(Math.min(1, f * 3) * Math.PI) : 0,
     hold = ease(look);
   // Always drawn, so a change of tail mode only changes attributes.
   const puff = [

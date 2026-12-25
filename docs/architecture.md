@@ -8,7 +8,7 @@ Tuner, Tone and Tempo share the tUno PWA (manifest identity `/`, start URL `/tun
 
 ## Offline use and updates
 
-An initial online visit is required. Each tool reports **Offline ready** only when its controlling worker confirms the expected app identity, content version and complete essential cache. Installation alone is not an offline-readiness guarantee. Cache removal or device policy can require another online visit. Core practice, fonts and artwork need no remote runtime assets.
+An initial online visit is required. Each tool reports **Offline ready** only when its controlling worker confirms the expected app identity, content version and complete essential cache. Installation alone is not an offline-readiness guarantee. If the first copy finishes while the page is reloading, the new page arrives too late to be claimed; it asks its active worker to claim it, then waits for the same confirmation. Cache removal or device policy can require another online visit. Core practice, fonts and artwork need no remote runtime assets.
 
 Workers atomically cache resources against generated SHA-256 integrity values. Cache names include application ID, registration scope and version. Each worker deletes only its own obsolete caches. Updates activate in the background using `skipWaiting` and `clients.claim` without forcing active pages to reload. Online requests use network-first serving with a verified cached fallback; see [hosting](hosting.md#offline-updates). Missing or failed cache preparation remains explicit. Development builds disable offline preparation.
 
