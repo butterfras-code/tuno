@@ -2,7 +2,7 @@
 // Proportions and timing follow the maintainer's private references. None of them is in this repository.
 // Walk: four footfalls, each paw down for .68 of a .87 second stride, each back foot landing .2 of a stride before the front foot on its side. Trot: diagonal pairs.
 // phase 0..1 is one full stride. STRIDE and WALK are how far the ground passes in that time, in drawing units.
-import { uno, smooth, S } from './figure.js';
+import { rest, uno, smooth, S } from './figure.js';
 import { curve, whip, bendy, taper } from './tail.js';
 import { profile, shadow, NAPE, THROAT } from './profile.js';
 export const STRIDE = 1040,
@@ -473,6 +473,7 @@ export function trot(
   const n = uno({
     turn: 1,
     parts: 1,
+    size: 1 + (rest.size - 1) * st,
     gaze: [-7, -2],
     blink,
     mouth: m,

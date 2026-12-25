@@ -257,6 +257,7 @@ export function lounge({
   const pose = {
       turn: 1,
       parts: 1,
+      size: 1,
       roll: up,
       gaze: [-7, -3],
       blink,

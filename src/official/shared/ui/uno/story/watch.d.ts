@@ -2,6 +2,8 @@ import type { UnoPose } from '../../../../../shared/ui/uno-pose.ts';
 export function watchdog(
   stage: HTMLElement,
   reduced: MediaQueryList,
+  /** The dog on watch. Uno unless given. */
+  dog?: object,
 ): {
   root: SVGSVGElement;
   head: SVGGElement;

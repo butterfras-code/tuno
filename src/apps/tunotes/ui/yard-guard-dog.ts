@@ -1,5 +1,7 @@
 import { animatedUno } from './notes-uno.ts';
-import { subscribeTheme } from '../../../shared/theme/state.ts';
+import { getTheme, subscribeTheme } from '../../../shared/theme/state.ts';
+import { community } from '../../../shared/brand/names.ts';
+import { animatedUno as companion } from '../../../official/shared/ui/expectant-uno.ts';
 import daisy from '../../../official/assets/yard-pack/daisy-beg.svg';
 import daisyRest from '../../../official/assets/yard-pack/daisy-rest.svg';
 import trooper from '../../../official/assets/yard-pack/trooper-beg.svg';
@@ -46,12 +48,32 @@ function packDrawing(member: PackMember, faceRight: boolean) {
   const face = active.querySelector<SVGGElement>('.pack-head-art')!;
   face.replaceWith(head);
   head.append(face);
-  node.append(active, rest);
+  // Storybook Trooper stands watch himself, like Uno. These drawings are his Classic ones and everyone else's.
+  let watch: ReturnType<typeof companion> | undefined;
+  function dress() {
+    watch?.dispose();
+    watch?.node.remove();
+    watch = undefined;
+    if (member !== 'Trooper' || community || getTheme() === 'classic') return node.prepend(active, rest);
+    active.remove();
+    rest.remove();
+    watch = companion('yard-', false, 'Trooper', 'guard');
+    watch.svg.classList.toggle('yard-face-right', faceRight);
+    node.prepend(watch.node);
+    watch.pose(pose);
+  }
+  let pose: UnoPose = 'happy';
+  dress();
+  const stopTheme = member === 'Trooper' ? subscribeTheme(dress) : () => {};
   return {
     node, head, face, muzzle: new DOMPoint(member === 'Daisy' ? 99 : 92,120),
-    pose(value: UnoPose) { if (node.dataset.pose !== value) node.dataset.pose = value; },
-    watch: () => undefined,
-    dispose() {},
+    pose(value: UnoPose) {
+      if (node.dataset.pose !== value) node.dataset.pose = value;
+      pose = value;
+      watch?.pose(value);
+    },
+    watch: () => watch?.guard,
+    dispose() { stopTheme(); watch?.dispose(); },
   };
 }
 

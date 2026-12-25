@@ -85,6 +85,8 @@ if (community) {
     'src/official/shared/ui/uno/classic.js', 'src/official/shared/ui/uno/neck.js', 'src/official/shared/ui/uno/sternum.js',
     ...['figure', 'actor', 'acting', 'minute', 'metronome', 'watch', 'drumming', 'on-site', 'stills'].map(
       name => `src/official/shared/ui/uno/story/${name}.js`),
+    ...['figure', 'acting', 'minute', 'nap', 'beat', 'guard', 'drum', 'foreman', 'wiggle', 'pet', 'stills'].map(
+      name => `src/official/shared/ui/trooper/${name}.js`),
     'src/official/shared/ui/uno.css', 'src/official/ui/companion.css', 'src/official/shared/ui/drummer.css',
   ]) {
     assert.ok(inputs.includes(file), `Missing official artwork: ${file}`);

@@ -6,6 +6,7 @@ import drum from '../../assets/character/classic/drum.svg' with {type:'text'};
 import { classicDrawing } from './classic.ts';
 import { getTheme, subscribeTheme } from '../../../shared/theme/state.ts';
 import { drumming } from './uno/story/drumming.js';
+import { drummer as trooperDrums } from './trooper/drum.js';
 
 // The launcher and Uno234 share a 320 × 204 drawing stage.
 export function dog(source:string,x:number,y:number,width:number,height:number){
@@ -37,7 +38,7 @@ const beat=(x:number,y:number,angle:number)=>`<g transform="translate(${x} ${y})
 </g>`;
 // The row of toes follows the shaft as the wrist turns.
 const grip=(x:number,y:number,angle:number)=>beat(x,y,angle)+paw(x,y,angle);
-// Arms, sticks and snare for the other Storybook buddies. Uno brings his own.
+// Arms, sticks and snare for the other Storybook buddies. Uno and Trooper bring their own.
 const coat = `<defs><linearGradient id="coat" x2=".4" y2="1"><stop stop-color="#3c373c"/><stop offset=".56" stop-color="#262228"/><stop offset="1" stop-color="#211c1c"/></linearGradient></defs>`;
 const drawingAt = (left:number, right:number)=>`${coat}${arms}${snare}
  <g class="stick-up">${grip(91,97,left)}</g>
@@ -65,7 +66,7 @@ export function createDrummer() {
   const friends = holder.querySelector('svg')!;
   const story = friends.querySelector('g')!;
   const arms = story.querySelector('defs')!.nextElementSibling!;
-  let uno: ReturnType<typeof drumming> | undefined;
+  let own: ReturnType<typeof drumming> | undefined;
   const seated = ['head','neck','chest','haunches','tail'].map(classic.part);
   let replacement: SVGElement | undefined;
   const paints = new Map<Element,string>();
@@ -90,13 +91,13 @@ export function createDrummer() {
     replacement?.remove();
     for (const [node,color] of paints) node.setAttribute('fill',color);
     paints.clear();
-    friends.classList.toggle('drum-friends',id==='Uno');
-    if(id==='Uno' && !flat){
-      if(!uno){uno=drumming();holder.append(uno.root)}
-    }else{uno?.dispose();uno=undefined}
+    const playsHimself=!flat && (id==='Uno' || id==='Trooper');
+    friends.classList.toggle('drum-friends',id==='Uno' || playsHimself);
+    own?.dispose();own=undefined;
+    if(playsHimself){own=id==='Uno' ? drumming() : drumming(trooperDrums);holder.append(own.root)}
     for(const part of seated)part.style.display=id==='Uno'?'':'none';
-    if(id==='Uno')return;
-    const {root,parts}=buddyDrawing(id,flat);
+    if(id==='Uno' || (id==='Trooper' && !flat))return;
+    const {root,parts}=id==='Trooper' ? buddyDrawing(id,true) : buddyDrawing(id,flat);
     for(const key of ['tail','haunches','forelegs','raised-paws','near-haunch','far-haunch','leg-left','leg-right','paw-left','paw-right','contact'])
       parts.get(key)?.remove();
     if(id==='Ollie'){
@@ -142,20 +143,20 @@ export function createDrummer() {
   function cancel() {
     holder.getAnimations({subtree:true}).forEach(animation => animation.cancel());
     index = 0;
-    uno?.cancel();
+    own?.cancel();
   }
   // Holding a rhythm in the palette rests both sticks on the header's drum. The others use CSS.
-  const press = (event: Event) => uno?.hold(event.type==='pointerdown' && !!holder.closest('.brand') &&
+  const press = (event: Event) => own?.hold(event.type==='pointerdown' && !!holder.closest('.brand') &&
     event.target instanceof Element && !!event.target.closest('.plan-token-palette button'));
   const presses = ['pointerdown','pointerup','pointercancel'];
   for (const type of presses) document.addEventListener(type,press);
   onUnmount(holder,() => {
     for (const type of presses) document.removeEventListener(type,press);
-    uno?.dispose();
+    own?.dispose();
   });
   function strike() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || !holder.isConnected) return;
-    if (uno) return uno.strike();
+    if (own) return own.strike();
     if (getTheme()==='classic') {
       const hand = classic.part(index ? 'right-wrist' : 'left-wrist');
       index = 1 - index;

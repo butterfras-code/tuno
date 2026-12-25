@@ -125,7 +125,7 @@ body:has(>.landscape) .notes-home:has(>.notes-workspace):not(.is-playing) { padd
 }
 /* Keep the head's existing SVG transform free for the sit-pretty motion. */
 .notes-dog > img,.notes-dog .grin,
-.note-preview .notes-dog .treat { display:none }
+.note-preview .notes-dog :is(.treat,.ice-chips) { display:none }
 .yard-pack-dog.notes-dog[data-pose=rest]>img { display:block; width:100%; height:100%; object-fit:contain }
 .notes-dog[data-pose=happy] .grin { display:inline }
 .notes-dog .notes-gesture { transform-origin:729px 634px; transition:rotate 160ms ease-out }

@@ -50,9 +50,9 @@ Check [tuNotes](http://127.0.0.1:5173/notes/?theme=classic) and [Uno234](http://
 
 ## Classic Yard Pack
 
-Yard Guard uses the **Classic** drawings of Percy B, Trooper A and Daisy B in the [official Yard Pack](../../src/official/assets/yard-pack/). These are character assets, independent of theme selection. Keep their graphic contours, warm flat colors and small eye highlights. Percy has a broad chest, folded ears, orange collar and spotted tongue. Trooper has a fine white nose streak, bib, white toes and crossed resting forelegs. Daisy has a lighter frame, high ears, harness and listening tilt.
+Yard Guard uses the **Classic** drawings of Percy B, Daisy B and, in tUno Classic, Trooper A in the [official Yard Pack](../../src/official/assets/yard-pack/). Percy and Daisy keep theirs in every theme. Keep their graphic contours, warm flat colors and small eye highlights. Percy has a broad chest, folded ears, orange collar and spotted tongue. Trooper has a fine white nose streak, bib, white toes and crossed resting forelegs. Daisy has a lighter frame, high ears, harness and listening tilt.
 
-**Storybook** Uno guards with [his own figure](uno.md) and trots home when he leaves. The **pixel art** [Rhythm Craft crew](../../src/official/apps/rhythm-craft/art/crew.ts) has its own grid and frame constraints.
+**Storybook** Uno and Trooper guard with their own figures ([Uno](uno.md), [Trooper](trooper.md)) and go home on their own feet. The **pixel art** [Rhythm Craft crew](../../src/official/apps/rhythm-craft/art/crew.ts) has its own grid and frame constraints.
 
 Edit the SVGs directly. Each `-beg.svg` contains both foreleg sets, the tail, head and jaw. The standalone file shows raised paws. In play the grounded set appears until patience drops below the existing threshold. Each `-rest.svg` faces left and follows the active drawing when mirrored. Keep the contact shadow at y=273 in the 300-unit square. Use the `-line.svg` drawings and [Percy profile](../../src/official/assets/yard-pack/percy-profile.svg) as independent references. They are outside the game import graph. Check matching contours after changing a pose.
 
@@ -127,7 +127,7 @@ In the official edition, open **Appearance → Choose your practice buddy**. Eac
 
 See [Uno’s drawing, role map and validation](uno.md) for his figure and the specialized exceptions.
 
-Use the existing anticipation cue for Uno's sit-pretty, Percy's paw, Trooper's upward gaze, Daisy's listening tilt and Ollie’s grounded [attention sequence](ollie.md). Do not interpolate between illustration families. The next artwork pass could add dedicated Storybook sleeping poses, then separate relaxed-to-attentive limb drawings if needed. Supply their local pivots and mouth anchors to the existing motion controller. Coordinate transitions and interruption work with #153 and #170.
+Use the existing anticipation cue for Uno's sit-pretty, Percy's paw, Trooper's [small hop](trooper.md), Daisy's listening tilt and Ollie’s grounded [attention sequence](ollie.md). Do not interpolate between illustration families. The next artwork pass could add dedicated Storybook sleeping poses, then separate relaxed-to-attentive limb drawings if needed. Supply their local pivots and mouth anchors to the existing motion controller. Coordinate transitions and interruption work with #153 and #170.
 
 After an official build, run `node scripts/buddy-browser-check.mjs` and repeat with `TUNO_BROWSER=firefox`. Inspect the picker captures under `dist/validation/buddies-*`. Check that the fifth note and the four correct answers remain in place when changing buddy and appearance. Run the drummer and notes viewport checks, then the [class rehearsal](../../classroom/README.md) for student isolation.
 

@@ -1,8 +1,8 @@
 // UnoMet. The sound owns the time: fraction 0 is the beat, index counts beats.
 // Bounce thumps the floor on the beat. Sides sweeps the floor behind him and arrives at each side on the beat.
 import { uno, smooth } from './figure.js';
-import { whip, bendy, taper } from './tail.js';
-export const BOX = '-245 -95 1190 1190';
+import { whip, bendy, taper, fallen, TAIL } from './tail.js';
+export const BOX = '-245 -66 1190 1190';
 const cos = Math.cos,
   PI = Math.PI;
 export function beat({
@@ -25,26 +25,28 @@ export function beat({
     const c = (1 - cos(2 * PI * x)) / 2;
     return c ** 0.8;
   };
-  let spine;
+  let spine,
+    far = 0;
   if (mode === 'sides' && wag) {
     const sw = (d) => cos(PI * ((((index % 2) + 2) % 2) + f - d)),
-      L = 430;
+      L = 412;
+    far = smooth((1 - sw(0)) / 2);
     spine = (s) => {
       const th = sw(0.1 * (1 - s)) * 1.42,
         x = Math.sin(th),
         z = cos(th);
       return [
-        306 + x * (60 + L * s),
-        838 + 26 * Math.min(1, s * 2.5) - z * 70 * s - 26 * s * s * Math.abs(x) - 8 * Math.abs(x),
+        314 + x * L * s,
+        TAIL[1] + 12 + 72 * smooth(s / 0.8) - z * 64 * s - 30 * s * s * s * Math.abs(x),
       ];
     };
   } else {
     // the root leads and the tip arrives exactly with the sound
     const at = (s) => {
-      const u = wag ? lift(f + 0.1 * (1 - s)) : 0.1;
-      return 9 - u * (70 + 12 * s) - (1 - u) * (8 * s + 26 * s * s * s) + u * 40 * (s - 0.4);
+      const u = wag ? lift(f + 0.1 * (1 - s)) : 0.04;
+      return (1 - u) * (fallen(s) - 30 * s * s * s) - u * (4 + 66 * smooth(s / 0.55));
     };
-    spine = bendy(424, 872, 430, at);
+    spine = bendy(...TAIL, 362, at);
   }
   const thump = wag ? Math.exp(-f * 9) : 0,
     tip = spine(1),
@@ -70,7 +72,7 @@ export function beat({
     {
       behind: shade,
       front: puff,
-      tailArt: whip(spine, taper),
+      tailArt: whip(spine, taper, 'uno-tail', far),
       turn: 0.24 + 0.54 * hold,
       gaze: [-1 - 8 * hold, -2 * (1 - hold) - dial * 0.13],
       head: -1 + 4 * hold - 2.2 * nod,

@@ -1,11 +1,11 @@
 // UnoMet and the board metronome. The audio clock hands over a beat, a fraction and an accent;
-// this keeps the small things that belong to him: a nod for each tap, a glance at the dial, blinks.
+// this keeps the small things that belong to the dog: a nod for each tap, a glance at the dial, blinks.
 import { actor, blinks, ticker } from './actor.js';
-import { beat } from './beat.js';
+import { beat as uno } from './beat.js';
 
 const TAP = 260,
   GLANCE = 220;
-export function metronome() {
+export function metronome(beat = uno) {
   const now = () => performance.now();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const pulse = { playing: false, index: 0, fraction: 0, mode: 'edges', accent: 0 };

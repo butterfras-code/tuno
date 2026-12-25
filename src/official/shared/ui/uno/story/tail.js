@@ -16,8 +16,8 @@ export const curve = (p, closed = false) => {
   return d + (closed ? 'Z' : '');
 };
 const N = 12;
-// spine: point for s in 0..1. width: half width for s
-export function whip(spine, width, id = 'uno-tail') {
+// spine: point for s in 0..1. width: half width for s. far: 0 shows the left side of his tail, 1 the right
+export function whip(spine, width, id = 'uno-tail', far = 0) {
   const P = [...Array(N + 1)].map((_, i) => spine(i / N)),
     nrm = P.map((p, i) => {
       const a = P[Math.max(0, i - 1)],
@@ -53,8 +53,10 @@ export function whip(spine, width, id = 'uno-tail') {
       ],
       true,
     );
-  // his ivory mark sits inside the dark fur, as in the approved sitting drawing, so the tip always belongs to the tail
-  const on = ([i, k]) => {
+  // his ivory mark sits inside the dark fur, as in the approved sitting drawing, so the tip always belongs to the tail.
+  // It is on the left side of his tail. From the right side of him it is out of sight.
+  const on = ([i, side]) => {
+    const k = side + 1.7 * far;
     const a = Math.min(N - 1, Math.floor(i)),
       t = i - a,
       x = off(a, lit * k),
@@ -110,3 +112,9 @@ export const bendy = (x, y, len, angle) => {
   };
 };
 export const taper = (s) => (s < 0.12 ? 36 + (5 * s) / 0.12 : 41 - 24 * Math.pow((s - 0.12) / 0.88, 1.2));
+// His tail grows from the end of his spine, low on his rump: not from the floor beside his feet, and not from his waist. Sitting, that is behind
+// his hip at TAIL. From there it falls to the floor and lies along it.
+export const TAIL = [424, 792];
+const ease = (x) => ((x = Math.max(0, Math.min(1, x))), x * x * (3 - 2 * x));
+// the angle of a tail that has fallen from his spine to the floor, for s along it
+export const fallen = (s) => 30 * (1 - ease((s - 0.12) / 0.5)) + 3;

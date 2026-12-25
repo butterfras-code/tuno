@@ -1,10 +1,10 @@
-// The live drummer. Input decides when he plays; each call is one stroke, right paw first.
+// The live drummer, for any dog drawn with a `left` and a `right` stick. Input decides when he plays; each call is one stroke, right paw first.
 // His right paw is on the viewer's left.
 import { actor, blinks, ticker } from './actor.js';
-import { drummer, STROKE, stroke } from './drum.js';
+import { drummer as uno, STROKE, stroke } from './drum.js';
 
 const HANDS = ['left', 'right'];
-export function drumming() {
+export function drumming(drummer = uno) {
   const now = () => performance.now();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const hits = [-Infinity, -Infinity];

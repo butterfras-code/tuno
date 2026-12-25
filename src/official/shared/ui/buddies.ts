@@ -1,10 +1,10 @@
 import { portraitUno } from './uno/index.js';
+import { picker, welcome as trooperWelcome } from './trooper/stills.js';
 import type { Buddy } from '../../../shared/theme/buddy.ts';
 import { buddyFamily } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
 import percy from '../../assets/character/percy-expectant.svg' with {type:'text'};
 import daisy from '../../assets/character/daisy-welcome.svg' with {type:'text'};
-import trooper from '../../assets/character/trooper-welcome.svg' with {type:'text'};
 import classicPercy from '../../assets/yard-pack/percy-beg.svg' with {type:'text'};
 import classicDaisy from '../../assets/yard-pack/daisy-beg.svg' with {type:'text'};
 import classicTrooper from '../../assets/yard-pack/trooper-beg.svg' with {type:'text'};
@@ -12,7 +12,8 @@ import classicTrooper from '../../assets/yard-pack/trooper-beg.svg' with {type:'
 import { ollie } from './ollie/index.js';
 
 export type Friend = Exclude<Buddy,'Uno'>;
-const storybook = { Percy:percy, Daisy:daisy, Trooper:trooper };
+type Drawing = ReturnType<typeof drawing>;
+const storybook = { Percy:percy, Daisy:daisy };
 const classic = { Percy:classicPercy, Daisy:classicDaisy, Trooper:classicTrooper };
 const cache = new Map<string,string>();
 
@@ -48,10 +49,12 @@ export function daisyMarkings(art:ReturnType<typeof drawing>) {
   art.part('tail').insertAdjacentHTML('beforeend',`<path class="white-tip" fill="#fffaf0" d="${tip}"/>`);
 }
 
-// Uno has his own rig. These are the friends' seated drawings.
-export function welcome(id:Friend, flat:boolean) {
+// Uno has his own rig, and so does Storybook Trooper. These are the friends' seated drawings.
+export function welcome(id:Friend, flat:true):Drawing;
+export function welcome(id:Exclude<Friend,'Trooper'>, flat:boolean):Drawing;
+export function welcome(id:Friend, flat:boolean):Drawing {
   if (id === 'Ollie') return ollie(flat);
-  const art = drawing((flat ? classic : storybook)[id]);
+  const art = drawing(flat ? classic[id] : storybook[id as keyof typeof storybook]);
   if (flat && id === 'Daisy') {
     daisyMarkings(art);
     // Follow the back contour on the grounded companion, leaving Yard Guard intact.
@@ -70,7 +73,11 @@ export function portrait(id:Buddy, crop=false) {
     if(id==='Uno'){
       const image=portraitUno(flat,crop); cache.set(key,image); return image;
     }
-    const {root} = welcome(id,flat);
+    if(id==='Trooper' && !flat){
+      const image='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(crop?picker():trooperWelcome());
+      cache.set(key,image); return image;
+    }
+    const {root} = id==='Trooper' ? welcome(id,true) : welcome(id,flat);
     if (!flat && id==='Daisy' && !crop) root.setAttribute('viewBox','-264 -38 1088 1088');
     if (crop && id==='Ollie') root.setAttribute('viewBox',flat?'25 20 310 310':'25 -7 285 285');
     else if (crop) root.setAttribute('viewBox',flat ? '27 -6 222 222' : id==='Percy'?'0 -2 390 390':'-13 76 570 570');

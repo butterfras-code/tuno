@@ -141,11 +141,12 @@ export function yard(c: CanvasRenderingContext2D,width: number,height: number,un
     }
     if(uno?.naturalWidth){
       c.save();c.translate(dogs,192);c.scale(size,size);
-      // Trooper stays a little farther back. Leave Uno room on narrow screens.
+      // Trooper is Uno's size. He sleeps just behind Uno's paws.
       if(!compact&&trooper?.naturalWidth){
-        const span=Math.min(145,dogs/size-96);
-        fleck(-88-span*.48,-16,span*.49,span*.054,'#3c3926a5',.012);
-        c.drawImage(trooper,-88-span,-12-span*151/312,span,span*151/312);
+        const span=Math.min(130,dogs/size-54), tall=span*518/1040, right=-53, ground=-14;
+        fleck(right-span*.42,ground-3,span*.44,span*.045,'#3c392660',.01);
+        fleck(right-span*.4,ground-2,span*.36,span*.025,'#3c392670',.01);
+        c.drawImage(trooper,right-span,ground-tall,span,tall);
       }
       // On a phone, keep his hips clear of the title panel.
       if(compact){c.translate(-11,0);c.scale(.88,.88);}
