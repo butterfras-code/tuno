@@ -19,6 +19,7 @@ export const browserChecks = [
   { file: 'animation-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'reduced-motion-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'offline-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'offline-status-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'updates-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'site-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'resources-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
