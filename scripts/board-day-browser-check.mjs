@@ -429,6 +429,149 @@ try {
     assert.equal(await link.inputValue(), 'https://example.org/');
     assert(await link.evaluate((node) => node === document.activeElement));
   });
+  await scenario('alarm-away', async () => {
+    // Playwright keeps every page visible, so report the tab state the way a browser does.
+    await p.evaluate(() => {
+      window.now = new Date(2026, 8, 8, 10, 23, 0).getTime();
+      Date.now = () => window.now;
+      let away = false;
+      Object.defineProperty(document, 'hidden', { get: () => away });
+      Object.defineProperty(document, 'visibilityState', { get: () => (away ? 'hidden' : 'visible') });
+      window.away = (value) => {
+        away = value;
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      window.notes = 0;
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        window.notes++;
+        return start.apply(this, args);
+      };
+    });
+    const alert = p.locator('.alarm-alert');
+    const notes = () => p.evaluate(() => window.notes);
+    const leave = () => p.evaluate(() => window.away(true));
+    const back = () => p.evaluate(() => window.away(false));
+    const later = async (ms) => {
+      await p.evaluate((ms) => (window.now += ms), ms);
+      await p.waitForTimeout(400);
+    };
+    const trip = async (ms) => {
+      await leave();
+      await later(ms);
+      assert.equal(await alert.count(), 0);
+      await back();
+    };
+    const stop = async () => {
+      await button('Stop alarm').click();
+      await alert.waitFor({ state: 'detached' });
+    };
+    const quiet = async () => {
+      const before = await notes();
+      await p.waitForTimeout(400);
+      assert.equal(await alert.count(), 0);
+      assert.equal(await notes(), before);
+    };
+    await click('Timer');
+    const timer = widget('timer');
+    await timer.hover();
+    await label('Timer mode').selectOption('alarm');
+    await label('Alarm time').fill('10:25');
+    await label('Alarm sound').selectOption('Chime');
+    await p.waitForFunction(() => window.notes === 3);
+    await click('Set alarm');
+
+    // Due while away: the pop-up and sound wait for the teacher, once.
+    await trip(150000);
+    await button('Stop alarm').waitFor();
+    await alert.getByText(/^Alarm · 10:25/).waitFor();
+    await p.getByText('Alarm!', { exact: true }).waitFor();
+    await p.waitForFunction(() => window.notes >= 6);
+    await shot('back-to-alarm');
+    await stop();
+    await leave();
+    await back();
+    await quiet();
+
+    // Coming back before the time keeps the alarm set. The label never promises sound outright.
+    await label('Alarm time').fill('10:30');
+    await click('Set alarm');
+    await trip(60000);
+    await p.getByText(/^Alarm at 10:30.* · Chime if on screen$/).waitFor();
+    await quiet();
+
+    // Leaving a ringing alarm acknowledges it.
+    await later(300000);
+    await button('Stop alarm').waitFor();
+    await leave();
+    await alert.waitFor({ state: 'detached' });
+    await back();
+    await quiet();
+
+    // Cancelled and Silent alarms stay quiet.
+    await label('Alarm time').fill('10:40');
+    await click('Set alarm');
+    await click('Cancel alarm');
+    await trip(1200000);
+    await quiet();
+    await label('Alarm time').fill('11:00');
+    await timer.hover();
+    await label('Alarm sound').selectOption('Silent');
+    await click('Set alarm');
+    await trip(1800000);
+    await p.getByText('Alarm!', { exact: true }).waitFor();
+    await quiet();
+
+    // The next day the alarm names its day and sits above the offer to start the next class.
+    await timer.hover();
+    await label('Alarm sound').selectOption('Beep');
+    await label('Alarm time').fill('14:15');
+    await click('Set alarm');
+    await trip(86400000);
+    await alert.getByText(/^Alarm · Tue.*2:15/).waitFor();
+    await shot('next-day');
+    await stop();
+    await click('Continue');
+    await quiet();
+
+    // Two finishes share one pop-up that names both. Blocked sound and a late full-screen
+    // event, both normal on return, leave it showing. A celebration makes way.
+    await timer.hover();
+    await label('Timer mode').selectOption('down');
+    await click('1 min', timer);
+    await click('Start', timer);
+    await click('More tools');
+    await click('Add Timer');
+    await ready();
+    const second = widget('timer').nth(1);
+    await second.hover();
+    await second.getByLabel('Timer mode').selectOption('alarm');
+    const now = await p.evaluate(() => new Date(Date.now() + 60000).toTimeString().slice(0, 5));
+    await second.getByLabel('Alarm time').fill(now);
+    await second.getByLabel('Alarm sound').selectOption('Bells');
+    await click('Set alarm', second);
+    await button('Celebrate').press('Enter');
+    await p.locator('.celebration[open]').waitFor();
+    const before = await notes();
+    await p.evaluate(() => {
+      Object.defineProperty(AudioContext.prototype, 'state', { configurable: true, get: () => 'suspended' });
+      AudioContext.prototype.resume = () => new Promise(() => {});
+    });
+    await leave();
+    await later(90000);
+    await back();
+    await button('Stop alarm').waitFor();
+    await p.evaluate(() => document.dispatchEvent(new Event('fullscreenchange')));
+    await p.waitForTimeout(300);
+    assert.equal(await alert.count(), 1);
+    assert.equal(await p.locator('.celebration').count(), 0);
+    await alert.getByText('Time’s up!').waitFor();
+    await alert.getByText(/^Alarm · /).waitFor();
+    assert.equal(await notes(), before);
+    await shot('two-finishes');
+    await stop();
+    await quiet();
+  });
   await scenario('celebrations', async () => {
     const stage = p.locator('.celebration');
     const super_ = 'Super celebration';
