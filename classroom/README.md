@@ -78,7 +78,15 @@ Wrangler watches Worker changes. For client changes, stop Wrangler, run `npm run
 
 ### Classroom integration checks
 
-Keep Wrangler running in one terminal. In another, from the root:
+To run all of them, stop Wrangler and use one command. It starts its own class servers, runs up to four rehearsals side by side and stops the servers afterwards. Logs go to `dist/validation/rehearsals/`.
+
+```sh
+npm run build:official
+node classroom/rehearse.mjs
+node classroom/rehearse.mjs roster leave
+```
+
+The last line runs only the rehearsals with those words in their names. To run one by hand, keep Wrangler running in one terminal. In another, from the root:
 
 ```sh
 npx playwright install chromium
