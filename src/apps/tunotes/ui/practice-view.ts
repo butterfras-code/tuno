@@ -154,8 +154,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         if (resume && current === session && !disposed && !document.hidden && !classHold && session?.state === 'paused') pause.click();
       };
     },
-    fingering: !namesOnly, allowMic: !namesOnly, shared, onMethodChange: () => { resetGestures(); queueMicrotask(() => { if (session && !play.hidden) render(); showFingeringTip(); }); },
-    currentPitch: () => session?.inputPitch,
+    fingering: !namesOnly, allowMic: !namesOnly, shared, onMethodChange: () => { resetGestures(); queueMicrotask(() => { if (session && !play.hidden) { session.keepAnswerable(); render(); } showFingeringTip(); }); },
+    currentPitch: () => session?.inputPitch, chosenRange: () => setup.hidden ? session?.preset : undefined,
     question: () => session ? [session.pitch, ...(session.earlyNext ? [session.inputPitch] : [])] : [],
     timedPrompts: () => Boolean(session?.auto),
     guidance: () => { try { return storage ? storage.getItem(guidanceKey) !== 'false' : keyboardGuidance; } catch { return keyboardGuidance; } }, showKeySignature: () => store.data.configuration.showKeySignature,
@@ -492,7 +492,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       closePreview();
       resultRecorded = false;
       const clock = pace === 'auto' ? autoClock.now : () => performance.now();
-      session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', clock, Math.random, { inputFingering: () => answers.inputFingering, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
+      session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, canAnswer: answers.canAnswer, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', clock, Math.random, { inputFingering: () => answers.inputFingering, canAnswer: answers.canAnswer, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
       store.beginRound(session, profileId);
       session.preview = exposure;
       progress = new NotesProgress(rules ? store.challengeBenchmark(preset,useAdaptive,rules) : store.benchmark(preset,useAdaptive)); resetGestures();
@@ -511,7 +511,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (intro && activity === 'practice') {
       node.dataset.screen = 'intro';
       setup.hidden = true; result.hidden = true; play.hidden = true; dog.node.hidden = true; node.classList.add('previewing'); resetGestures();
-      introduction = notePreview({ ...preset, pool: useAdaptive ? activePool(preset,context?.learning) : preset.pool },begin,store.data.configuration.showKeySignature,showSetup);
+      introduction = notePreview({ ...preset, pool: useAdaptive ? activePool(preset,context?.learning,answers.canAnswer) : preset.pool },begin,store.data.configuration.showKeySignature,showSetup);
       stage.append(introduction.node); introduction.start();
     } else begin({ shown: false, skipped: false, completed: false });
     if (classHold) pauseClass();

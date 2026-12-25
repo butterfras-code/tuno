@@ -97,7 +97,7 @@ Input methods influence exercises on purpose. **R1, R4 and R5 are three delibera
 | R10 | Uno Says waits 120 ms for fingers to settle and forgives a released partial shape | 4 | Fair to beginners | Deliberate |
 | R11 | Shortest response windows are 1.0, 1.5 and 2.0 seconds for names, fingering and microphone | 4 | Physical answers take longer | Deliberate |
 | R12 | Yard Guard has no microphone | 2 | Speaker bleed and delay | Deliberate |
-| R13 | An instrument input is offered only when its chart covers every note | 2 | No unanswerable prompt | Deliberate |
+| R13 | An instrument input is offered only when its chart covers every note of the chosen range. Notes that Adaptive added do not count | 2 | No unanswerable prompt | Deliberate |
 | R14 | Movable do is offered only when every note belongs to the key | 2 | Seven syllables have no chromatic names | Deliberate |
 | R15 | Note Names always shows the same 17 everyday buttons. While a question contains an uncommon name, the buttons of that family show a second name | 2 | A clear board that never moves, and complete scales in every key. Teaching reason: [B08](../pedagogy.md#behavior-catalog) | Owner decision, December 2026. For a short time E♯, B♯, C♭ and F♭ had their own buttons in keys that use them |
 | R20 | In Note Names, an uncommon name is also right by its everyday partner: G for F𝄪, E for F♭, F♯ for E𝄪. Everyday names accept only themselves | 5 | [B02 and B08](../pedagogy.md#behavior-catalog) | Owner decision, December 2026 |
@@ -105,6 +105,7 @@ Input methods influence exercises on purpose. **R1, R4 and R5 are three delibera
 | R22 | A chosen spelling stays through a change of size, notation, note choices or link. Moving the start or the key replaces it. Undo restores it | 1 | The app never simplifies a student's spelling unseen | Owner decision, December 2026 |
 | R16 | Games keep a sharp or flat that a player added outside the key, such as E♯ in C major, for piano, fingering and microphone. Only Note Names removes it | 2 | A note can be playable without a name button | Deliberate |
 | R17 | In Practice and Class Mode, adding sharps or flats adds only everyday names, for every input. The key’s own notes are always complete | 1 and 2 | “Add sharps” in C major should not surprise a beginner with E♯ | Key notes changed at the owner’s request, December 2026. The rule for added notes is **owner review** |
+| R23 | Adaptive adds only notes the current input can play, by fingering chart or microphone range. It passes over the others and never changes the input | 1 and 2 | A string player keeps their fingerings | December 2026. **Owner review** |
 | R18 | Piano answers ignore the octave. Microphone answers do not | 5 | The screen piano is short. A played note has a real octave | Deliberate |
 | R19 | Adaptive practice repeats contrasts, but never the same written note twice in a row | 4 | Teaches confused pairs | Deliberate |
 
