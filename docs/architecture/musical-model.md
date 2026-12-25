@@ -106,7 +106,7 @@ Input methods influence exercises on purpose. **R1, R4 and R5 are three delibera
 | R16 | Games keep a sharp or flat that a player added outside the key, such as E♯ in C major, for piano, fingering and microphone. Only Note Names removes it | 2 | A note can be playable without a name button | Deliberate |
 | R17 | In Practice and Class Mode, adding sharps or flats adds only everyday names, for every input. The key’s own notes are always complete | 1 and 2 | “Add sharps” in C major should not surprise a beginner with E♯ | Key notes changed at the owner’s request, December 2026. The rule for added notes is **owner review** |
 | R23 | Adaptive adds only notes the current input can play, by fingering chart or microphone range. It passes over the others and never changes the input | 1 and 2 | A string player keeps their fingerings | December 2026. **Owner review** |
-| R18 | Piano answers ignore the octave. Microphone answers do not | 5 | The screen piano is short. A played note has a real octave | Deliberate |
+| R18 | Piano answers ignore the octave. Microphone answers do not | 5 | The screen piano is short. A played note has a real octave. Mallet Percussion counts three octaves, because xylophone and bells sound above the written note | Deliberate. Mallets: December 2026, **owner review** |
 | R19 | Adaptive practice repeats contrasts, but never the same written note twice in a row | 4 | Teaches confused pairs | Deliberate |
 
 When a range cannot make a valid sequence, Uno Says refuses to start and explains why. Practice and Yard Guard keep playing. No activity changes the range, the input or the rule by itself.

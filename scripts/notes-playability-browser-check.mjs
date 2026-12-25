@@ -4,6 +4,8 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { printedNote } from './notes-setup-helpers.mjs';
+import { readNotesData } from './notes-storage-helpers.mjs';
+import { noteFrequency } from '../src/music/pitch.ts';
 import { fingeringFor } from '../src/apps/tunotes/domain/fingering.ts';
 import { chromatic, parsePitch, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { fingerprint, presets } from '../src/apps/tunotes/domain/presets.ts';
@@ -23,23 +25,30 @@ const attempts = page => page.evaluate(() => Number(/\/ (\d+) attempts/.exec(doc
 const correct = page => page.evaluate(() => Number(/^(\d+) correct/.exec(document.querySelector('#practice-counts').textContent)[1]));
 const midi = label => chromatic(parsePitch(label.replace('♯', '#').replace('♭', 'b')));
 
-/** A returning student whose notes are all mastered with fingerings, so 20 right answers add the next one. */
-function returning(preset, chart, expansionCount = 0) {
+/** A returning student whose notes are all mastered with fingerings, or by microphone without a chart, so 20 right answers add the next one. */
+function returning(preset, chart, expansionCount = 0, pool = preset.pool) {
   const data = emptySnapshot();
   data.configuration = { ...data.configuration, remember: true, profileId: 'learner', presetId: preset.id };
-  const notes = Object.fromEntries(preset.pool.map(pitch => [pitchLabel(pitch), Array.from({ length: 5 }, () => ({
-    pitch, answer: { kind: 'fingering', code: chart.pitches[chromatic(pitch)][0] }, correct: true, responseMs: 900, activity: 'practice', preset: preset.id,
+  const notes = Object.fromEntries(pool.map(pitch => [pitchLabel(pitch), Array.from({ length: 5 }, () => ({
+    pitch, answer: chart ? { kind: 'fingering', code: chart.pitches[chromatic(pitch)][0] } : { kind: 'keyboard', note: chromatic(pitch), matchOctave: true }, correct: true, responseMs: 900, activity: 'practice', preset: preset.id,
   }))]));
   data.profiles = [{ id: 'learner', name: 'Learner', adaptive: true, defaultPresetId: preset.id, results: [],
     contexts: [{ fingerprint: fingerprint(preset, true), version: 1, updated: 1, notes, learning: { algorithmVersion: 1, expansionCount } }] }];
   return data;
 }
-async function open(storage, viewport = { width: 1366, height: 650 }) {
+async function open(storage, viewport = { width: 1366, height: 650 }, path = '/notes/') {
   const context = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' });
   const page = await context.newPage(); page.setDefaultTimeout(10000);
   page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.sound = 0;
+    navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream;
+    AnalyserNode.prototype.getFloatTimeDomainData = function(buffer) {
+      for (let i = 0; i < buffer.length; i++) buffer[i] = window.sound && .2 * Math.sin(2 * Math.PI * window.sound * i / this.context.sampleRate);
+    };
+  });
   await page.addInitScript(entries => { for (const [key, value] of Object.entries(entries)) if (localStorage.getItem(key) === null) localStorage.setItem(key, value); }, storage);
-  await page.goto(new URL('/notes/', host.url).href);
+  await page.goto(new URL(path, host.url).href);
   return page;
 }
 async function begin(page) {
@@ -90,8 +99,84 @@ async function strings() {
   assert.notEqual(await printedNote(page), 'C♯4');
   await page.context().close();
 }
+/** Sounds one MIDI note, or silence, into the microphone. */
+const sound = (page, note) => page.evaluate(hz => { window.sound = hz; }, note === undefined ? 0 : noteFrequency(note));
+const guest = (id, more = {}) => {
+  const data = emptySnapshot(); data.configuration = { ...data.configuration, presetId: id };
+  return { 'tunotes:data:v1': JSON.stringify(data), 'tunotes:input-method': 'mic', 'tunotes:mic-transposition': '21', ...more };
+};
+async function mallets() {
+  await Promise.all([practiceMallets(), growingMallets(), unoSaysMallets(), relayMallets()]);
+}
+async function practiceMallets() {
+  const page = await open(guest('keyboards-starter'));
+  await begin(page);
+  await button(page, 'Start mic').click(); await button(page, 'Stop mic').waitFor();
+  let count = 0;
+  const play = async note => {
+    await sound(page); await page.waitForTimeout(400);
+    await sound(page, note);
+    await page.waitForFunction(n => document.querySelector('#practice-counts').textContent.includes(`/ ${n} attempts`), ++count);
+  };
+  let right = 0;
+  for (const [instrument, rise] of [['marimba', 0], ['xylophone', 12], ['bells', 24]]) {
+    const asked = await printedNote(page);
+    await play(midi(asked) + rise);
+    assert.equal(await correct(page), ++right, `${instrument}: ${asked} sounds ${rise} semitones higher`);
+  }
+  await play(midi(await printedNote(page)) + 24 + 1);
+  assert.equal(await correct(page), right, 'the bar next to it is still wrong');
+  await play(midi(await printedNote(page)) - 12);
+  assert.equal(await correct(page), right, 'an octave below the staff is still wrong');
+  assert.equal(await page.getByLabel('Microphone transposition').inputValue(), '0');
+  assert.equal(await page.evaluate(() => localStorage.getItem('tunotes:mic-transposition')), '21', 'the saved transposition is untouched');
+  await page.context().close();
+}
+/** Bells reach the top of the microphone before they reach the top of the range. */
+async function growingMallets() {
+  const preset = presets.find(p => p.id === 'keyboards-starter');
+  const page = await open({ 'tunotes:data:v1': JSON.stringify(returning(preset, undefined, 1, [parsePitch('B3'), ...preset.pool])), 'tunotes:input-method': 'mic' });
+  await begin(page);
+  await button(page, 'Start mic').click(); await button(page, 'Stop mic').waitFor();
+  while (await attempts(page) < 20) {
+    const before = await attempts(page);
+    await sound(page, midi(await printedNote(page)) + 24);
+    await page.waitForFunction(n => Number(/\/ (\d+) attempts/.exec(document.querySelector('#practice-counts').textContent)[1]) > n, before);
+  }
+  assert.equal(await correct(page), 20);
+  assert.match(await page.locator('.answer-feedback').textContent(), /added a lower A!/, 'A4 on bells is too high for the microphone, so A3 comes first');
+  await button(page, 'Finish').click();
+  const saved = await readNotesData(page, data => data.profiles[0].contexts[0].notes);
+  for (const [label, records] of Object.entries(saved)) for (const record of records) assert.equal(record.answer.note, midi(label), 'history holds the written note');
+  await page.context().close();
+}
+async function unoSaysMallets() {
+  const page = await open(guest('keyboards-starter'), undefined, '/notes/?game=memory');
+  await button(page, 'Start game').click();
+  const phase = name => page.locator(`.memory-view[data-phase="${name}"]`).waitFor();
+  await phase('watch');
+  const asked = await printedNote(page, '.memory-staff .staff');
+  await phase('response'); await sound(page, midi(asked) + 24); await phase('complete');
+  await page.context().close();
+}
+async function relayMallets() {
+  const page = await open({}, undefined, '/notes/?game=hot-dog');
+  await button(page, 'Choose Notes for all').click();
+  const notes = page.getByRole('dialog', { name: 'Choose Notes for All' });
+  await notes.getByRole('combobox', { name: 'Instrument', exact: true }).selectOption('keyboards');
+  await button(notes, 'Use notes').click();
+  await button(page, 'Input method: Note Names').click();
+  const input = page.getByRole('dialog', { name: 'Answer with' });
+  await input.locator('[data-input-tile="mic"]').click(); await button(input, 'Close input options').click();
+  await button(page, 'Start Relay').click();
+  await page.locator('.relay-staff .notehead').waitFor();
+  await sound(page, midi(await printedNote(page, '.relay-staff .staff')) + 24);
+  await page.getByRole('heading', { name: /^Pass to / }).waitFor();
+  assert.equal(await page.locator('.relay-result:visible').count(), 0);
+  await page.context().close();
+}
 try {
-  for (const [name, run] of Object.entries({ strings })) if (!only || only === name) { await run(); console.log(name, 'passed'); }
+  for (const [name, run] of Object.entries({ strings, mallets })) if (!only || only === name) { await run(); console.log(name, 'passed'); }
   assert.deepEqual(errors, []);
 } catch (error) {
   await captureFailure(browser, error);

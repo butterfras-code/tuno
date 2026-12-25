@@ -115,7 +115,7 @@ The catalog records these values in `src/apps/tunotes/domain/presets.ts`. It spe
 
 ### Mallet Percussion
 
-Students who play bells, xylophone or another mallet instrument choose **Band → Mallet Percussion**. The xylophone tile opens Big 5 and the three octave ranges above. All four use treble clef and concert pitch. Both note pickers use the Band catalog in [presets.ts](../src/apps/tunotes/domain/presets.ts).
+Students who play bells, xylophone or another mallet instrument choose **Band → Mallet Percussion**. The xylophone tile opens Big 5 and the three octave ranges above. All four use treble clef and concert pitch. Both note pickers use the Band catalog in [presets.ts](../src/apps/tunotes/domain/presets.ts). With the microphone, the written note counts at the pitch each instrument really sounds: see the [microphone contract](validation/tunotes-microphone.md).
 
 The catalog keeps the instrument ID `keyboards` and the original `keyboards-*` preset IDs so saved progress, scores and assignments retain their keys. Older Keyboards and Xylophone selections resolve to this family. Custom titles and the piano input controls are independent of the family label.
 

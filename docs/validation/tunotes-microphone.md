@@ -37,6 +37,15 @@ transposition clears both.
 | B♭ Bass Clarinet, Tenor Sax, Euphonium TC | +14 | B♭2 |
 | E♭ Baritone Sax | +21 | E♭2 |
 
+**Mallet Percussion** is one choice for instruments that sound in different
+octaves. Written C4 sounds as C4 on marimba and vibraphone, C5 on xylophone and
+C6 on bells. All three count, in Practice, Challenge, Uno Says and Hot Dog Relay.
+A neighbouring bar or an octave below the staff is still wrong. The app cannot
+tell a marimba bar an octave too high from a xylophone, so it accepts that one.
+Answers are turned into the written note before they are graded, saved or sent,
+so history, links and class messages keep their format. A transposition chosen
+by hand stays exact.
+
 Pause, leaving the activity, finishing, changing input method, hiding the page,
 and disposal stop microphone tracks. Rotation preserves microphone input.
 The microphone-only adapter in `src/shared/audio/microphone.ts` handles denied

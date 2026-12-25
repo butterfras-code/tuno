@@ -10,6 +10,17 @@ export const microphoneTranspositions = [
   { offset: 14, label: 'B♭ — Bass Clarinet, Tenor Sax, Euphonium TC' },
   { offset: 21, label: 'E♭ — Baritone Sax' },
 ] as const;
+/** Mallet Percussion is one choice for instruments that sound as written (marimba, vibraphone), an octave higher
+ * (xylophone) or two octaves higher (bells). The app does not know which one a student plays. */
+const malletOctaves = [0, 12, 24];
+export const soundsHigher = (instrument: string | undefined) => instrument === 'keyboards';
+/** How far above the written note this sound is. The octave that answers `asked` counts, then the one last heard, then the nearest. */
+export function malletRise(heard: number, asked: number, last?: number) {
+  return malletOctaves.find(rise => heard - rise === asked)
+    ?? last ?? malletOctaves.reduce((best, rise) => Math.abs(heard - rise - asked) < Math.abs(heard - best - asked) ? rise : best);
+}
+/** The highest rise a student may have before the microphone has heard them. */
+export const highestRise = Math.max(...malletOctaves);
 export const MIC_HOLD_MS = 300;
 export const MIC_RELEASE_MS = 250;
 export const MIC_TOLERANCE_CENTS = 40;
@@ -27,7 +38,8 @@ export interface MicrophoneHoldOptions {
   readonly glitchGraceMs?: number;
   readonly sustainToleranceCents?: number;
   readonly transitionBlankMs?: number;
-  readonly expectedNote?: () => number | undefined;
+  /** The note to wait for. `heard` lets an instrument that sounds in more than one octave name the one it is in. */
+  readonly expectedNote?: (heard?: number) => number | undefined;
 }
 
 /** Raw evidence only: smoothing must never bridge a missing or out-of-tune frame unless explicitly bounded. */
@@ -41,7 +53,7 @@ export class MicrophoneHold {
   private readonly glitchGraceMs: number;
   private readonly sustainToleranceCents: number;
   private readonly transitionBlankMs: number;
-  private readonly expectedNote?: () => number | undefined;
+  private readonly expectedNote?: (heard?: number) => number | undefined;
   private note: number | undefined;
   private since = 0;
   private lastValid = -Infinity;
@@ -75,7 +87,7 @@ export class MicrophoneHold {
     // recent, distinct opener to start its full hold on the first live frame.
     const recentOpener = this.openingLeadMs > 0
       && now >= this.attackAfterGap && now - this.attackAfterGap <= this.openingLeadMs
-      && this.sounding === this.expectedNote?.();
+      && this.sounding === this.expectedNote?.(this.sounding);
     if (this.sounding !== undefined && !recentOpener) {
       this.submitted = this.sounding;
       this.submittedRms = this.soundingRms;
@@ -100,7 +112,8 @@ export class MicrophoneHold {
     this.quietSince = undefined;
     this.acceptedAt = -Infinity;
   }
-  private requiredHold(expected: number | undefined) {
+  private requiredHold() {
+    const expected = this.expectedNote?.(this.note);
     if (expected === undefined || this.note === expected) return this.holdMs;
     // An attack following an unpitched gap has stronger onset evidence than
     // a different pitch estimate appearing within a sustained sound.
@@ -168,7 +181,7 @@ export class MicrophoneHold {
       this.reset();
       return { reading, progress: 0, answer: undefined, blocked };
     }
-    const expected = this.expectedNote?.();
+    const expected = this.expectedNote?.(reading?.writtenNote);
     const inTransitionBlank = this.transitionBlankMs > 0 && now - this.acceptedAt < this.transitionBlankMs;
     const canStartReading = reading !== null && !blocked
       && Math.abs(reading.cents) <= MIC_TOLERANCE_CENTS + 1e-8
@@ -191,7 +204,7 @@ export class MicrophoneHold {
         const canRideGlitch = !stale && !switchingToExpected && this.glitchGraceMs > 0 && sinceValid <= this.glitchGraceMs;
         if (canRideGlitch) {
           this.inGlitch = true;
-          const targetMs = this.requiredHold(expected);
+          const targetMs = this.requiredHold();
           return { reading, progress: Math.min(1, this.heldMs / targetMs), answer: undefined, blocked };
         }
         this.reset();
@@ -210,7 +223,7 @@ export class MicrophoneHold {
       this.activeRms = level ?? 0;
     }
 
-    const targetMs = this.requiredHold(expected);
+    const targetMs = this.requiredHold();
     const progress = Math.min(1, this.heldMs / targetMs);
     const answer = progress === 1 ? this.note : undefined;
     if (answer !== undefined) {

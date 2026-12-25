@@ -247,7 +247,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const chosenRange = (preset: Preset) => options.chosenRange?.() ?? preset;
   /** Whether the current input has a way to give this written note. */
   function canAnswer(pitch: SpelledPitch) {
-    if (method === 'mic') return !currentPreset || microphoneHears({ ...currentPreset, pool: [pitch] }, Number(microphone.getSnapshot().transpositionOffset));
+    if (method === 'mic') return !currentPreset || microphoneHears({ ...currentPreset, pool: [pitch] }, microphone.soundOffset);
     const chart = method === 'fingering' ? fingeringFor(selectedInstrument.instrument, selectedInstrument.valves) : undefined;
     return !chart || !!chart.pitches[chromatic(pitch)];
   }
