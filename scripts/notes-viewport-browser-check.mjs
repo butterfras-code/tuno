@@ -149,18 +149,19 @@ try {
       await button(page,'Pause').click();await check(page,`${label} paused`);
       await button(page,'Resume').click();await check(page,`${label} resumed`);
       if (width===1920 && await button(page,'Enter fullscreen').isVisible()) {
+        const home=await button(page,'Enter fullscreen').boundingBox();
         await button(page,'Enter fullscreen').click();
         await page.waitForFunction(()=>Boolean(document.fullscreenElement));
         await check(page,`${label} fullscreen`);
-        // Firefox can clear fullscreenElement before dispatching fullscreenchange, and a timer tick
-        // can rename the control in between. Wait for the event itself: the page's own handler, added
-        // first, has then paused the active round.
+        // Firefox clears fullscreenElement before it sends fullscreenchange, which is when the page
+        // pauses an active round. It then lays the controls out again for the restored window.
         await page.evaluate(()=>{window.leftFullscreen=new Promise(done=>document.addEventListener('fullscreenchange',()=>{
           if(!document.fullscreenElement) done();
         }));});
         await button(page,'Exit fullscreen').click();
         await page.evaluate(()=>window.leftFullscreen);
-        await button(page,'Enter fullscreen').waitFor();
+        const enter=await button(page,'Enter fullscreen').elementHandle();
+        await page.waitForFunction(([node,x])=>Math.abs(node.getBoundingClientRect().x-x)<1,[enter,home.x]);
         if (await button(page,'Resume').isVisible()) await button(page,'Resume').click();
         await check(page,`${label} exited fullscreen`);
       }
