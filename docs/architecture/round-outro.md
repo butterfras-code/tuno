@@ -26,7 +26,7 @@ Every kind of round uses the same panel and styles, so a change to one carries t
 
 [`invitations`](../../src/apps/tunotes/engine/invitation.ts) still decides which ways to answer are allowed. An instrument's own fingerings come first because they need no microphone. The microphone comes next. Piano keys come last for a voice or an instrument that is not a keyboard. A target with nothing suitable is left out. When notes are outside the microphone's range, one sentence says so.
 
-Choosing never starts a round or asks for the microphone. Only Practice does. A drag is silent for screen readers until the rope is let go. The rope keeps decision B06 in [the pedagogy canon](../pedagogy.md).
+Choosing never starts a round or asks for the microphone. Only Practice does. While the browser asks, the notes and the saved range stay as they are. They change once the student answers the prompt, whatever the answer. Done, Escape or Change notes during the prompt cancels the round and brings back the way to answer from before Practice, and a later answer to the prompt does nothing. A drag is silent for screen readers until the rope is let go. The rope keeps decision B06 in [the pedagogy canon](../pedagogy.md).
 
 ## Color
 
