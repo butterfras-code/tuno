@@ -100,3 +100,14 @@ test('Trooper has all four legs in every sitting scene', () => {
   for (const [name, svg] of Object.entries(scenes))
     for (const leg of legs) assert.ok(svg.includes(`id="trooper-${leg}"`), `${name} is missing ${leg}`);
 });
+
+test('his side wag whips across the floor from one side of him to the other', () => {
+  const tail = (index, fraction) => {
+    const svg = beat({ playing: true, mode: 'sides', index, fraction });
+    const d = svg.slice(svg.indexOf('<g id="trooper-tail"')).match(/ d="([^"]+)"/)[1].match(/-?[\d.]+/g).map(Number);
+    return { x: d.filter((_, i) => i % 2 === 0), y: d.filter((_, i) => i % 2) };
+  };
+  assert.ok(Math.max(...tail(0, 0).x) > 860, 'on one beat it reaches out past his haunch');
+  assert.ok(Math.min(...tail(1, 0).x) < 110, 'on the next it shows past his far front leg');
+  for (let i = 0; i < 40; i++) assert.ok(Math.min(...tail(Math.floor(i / 20), (i % 20) / 20).y) > 690, `it stays down on the floor (${i})`);
+});

@@ -201,13 +201,13 @@ export function trooper({title='Trooper',behind='',tailArt='',treat=null,crumbs=
   const thigh='M532 688C494 700 460 740 446 784C438 808 440 828 452 844C468 862 492 874 512 890L560 906L624 896C634 872 634 836 624 804C616 756 604 706 588 660C566 672 546 682 532 688Z';
   const foot='M512 884C494 900 458 910 439 929C426 945 431 962 447 963C455 973 473 975 485 968C497 974 513 971 521 961C556 956 602 942 628 924C642 912 642 896 628 886C592 874 544 872 512 884Z';
   const clip=(id,d,b)=>`<clipPath id="trooper-${uid}c-${id}"><path d="${Z(d)}"/></clipPath><g clip-path="url(#trooper-${uid}c-${id})">${b}</g>`;
-  const tail='M590 772C634 800 672 860 736 882C806 900 876 862 900 788C902 772 916 772 918 788C912 872 836 930 752 918C680 906 640 868 590 846Z';
+  const tail='M590 778C634 806 674 862 740 882C812 899 892 854 924 758C928 743 941 745 940 760C928 862 842 922 756 911C684 900 640 864 590 840Z';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" role="img"><title>${title}</title>
 <g stroke-linejoin="round" stroke-linecap="round"${` transform="translate(430 ${(960-hop).toFixed(1)}) scale(${close.toFixed(4)}) translate(-430 -960)"`}>`+
   G('shadow',`<ellipse cx="430" cy="958" rx="370" ry="42" fill="#5b3a33" opacity=".16"/><ellipse cx="${(318-(tap[1]?.reach||0)*.8-(tap[1]?.lift||0)*.4).toFixed(1)}" cy="1000" rx="${(86-(tap[1]?.lift||0)*.35).toFixed(1)}" ry="15" fill="#5b3a33" opacity="${(.22-(tap[1]?.lift||0)*.0016).toFixed(3)}"/><ellipse cx="400" cy="932" rx="150" ry="17" fill="#5b3a33" opacity=".2"/>`)+
-  behind+(rear?`<path d="${Z(torso)}" fill="${INK}" stroke="${INK}" stroke-width="15"/>`+rear:(tailArt||G('tail',P(tail,C.shade)+clip('tail',tail,P('M590 760C640 800 680 864 740 884C806 898 872 862 900 780L860 776C840 850 800 880 740 876Z',C.coat)+
-      P('M862 834C876 842 884 832 892 844C902 836 914 848 940 836L930 756L870 766Z',C.white)+P('M906 846C912 822 914 802 911 782L942 776L942 846Z',C.whiteShade))+
-    l('M596 776C638 804 674 862 736 882C806 900 876 862 900 788C902 772 916 772 918 788C912 872 836 930 752 918C688 908 646 872 600 850',[7,7,6,5,7,8,7]),`rotate(${wag.toFixed(2)} 600 820)`))+
+  behind+(rear?`<path d="${Z(torso)}" fill="${INK}" stroke="${INK}" stroke-width="15"/>`+rear:(tailArt||G('tail',P(tail,C.shade)+clip('tail',tail,P('M590 766C640 806 682 864 744 884C812 896 890 850 924 752L884 748C856 838 806 880 744 876Z',C.coat)+
+      P('M880 812C892 820 900 810 908 822C918 814 930 826 960 812L954 730L888 740Z',C.white)+P('M922 826C930 800 935 776 933 754L964 748L964 826Z',C.whiteShade))+
+    l('M596 782C638 808 676 862 740 882C812 899 892 854 924 758C928 743 941 745 940 760C928 862 842 922 756 911C690 902 646 868 600 845',[7,7,6,5,7,8,7]),`rotate(${wag.toFixed(2)} 600 820)`))+
   // the far hind leg is the near one again, one body-width away: its toes show past the
   // front leg, its thigh and shin show under the belly, and the floor shows everywhere else
   G('hind-far',P('M384 716L506 670L536 690L536 870L516 898C490 898 470 898 452 900C420 910 380 912 346 904C326 884 320 852 326 822C332 784 352 744 384 716Z',C.deep)+

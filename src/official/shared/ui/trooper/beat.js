@@ -6,14 +6,15 @@ import { ease } from './time.js';
 import { lerp, limb } from '../uno/story/trot.js';
 import { bendy, curve } from '../uno/story/tail.js';
 
-export const BOX = '-222 -95 1190 1190';
+export const BOX = '-195 -95 1190 1190';
 // the end of his spine, where his back meets his rump
 const ROOT = [562, 786],
+  LONG = 446,
   floorward = (s) => 36 * (1 - ease((s - 0.1) / 0.6)) + 4;
 const INK = '#2a1512',
   N = 12,
   f1 = (v) => v.toFixed(1);
-const width = (s) => (s < 0.12 ? 34 : 34 - 21 * ((s - 0.12) / 0.88) ** 0.9);
+const width = (s) => (s < 0.12 ? 29 : 29 - 19 * ((s - 0.12) / 0.88) ** 0.9);
 function whip(spine) {
   const pts = Array.from({ length: N + 1 }, (_, i) => spine(i / N));
   const tail = limb([...pts, lerp(pts[N - 1], pts[N], 1.4)], [...pts.map((_, i) => width(i / N)), 4]);
@@ -52,22 +53,38 @@ export function beat({
   const lift = (x) => ((1 - Math.cos(2 * Math.PI * x)) / 2) ** 0.8;
   let spine;
   if (mode === 'sides' && wag) {
-    // He sits turned, so one side is out along the floor toward the student and the other is up and away behind his back.
-    const swing = (delay) => (1 - Math.cos(Math.PI * ((((index % 2) + 2) % 2) + f - delay))) / 2;
-    spine = bendy(...ROOT, 372 - 40 * swing(0), (s) => {
-      const u = swing(0.12 * (1 - s));
-      return (1 - u) * (floorward(s) - 22 * s * s) - u * (36 + 38 * s);
-    });
+    // The tail lies flat and whips across the floor behind him, from beside his haunch to beyond his front feet.
+    // The floor climbs the page as it goes away from us, so the tip follows a low arch: out to the right it is nearest,
+    // straight behind him it is hidden, and out to the left it shows past his legs.
+    const swing = (delay) => {
+      const c = Math.cos(Math.PI * ((((index % 2) + 2) % 2) + f - delay));
+      return Math.sign(c) * Math.abs(c) ** 0.75;
+    };
+    // His rump goes with it a little.
+    let [x, y] = [ROOT[0] - 24 * (1 - swing(0)), ROOT[1]];
+    const points = [[x, y]];
+    for (let i = 1; i <= 48; i++) {
+      const s = (i - 0.5) / 48,
+        a = ((66 - 106 * swing(0.12 * (1 - s))) * Math.PI) / 180;
+      x += (Math.cos(a) * (a < Math.PI / 2 ? 0.92 : 1) * LONG) / 48;
+      y -= (Math.sin(a) * 0.27 * LONG) / 48;
+      points.push([x, y + 86 * (1 - 0.6 * Math.max(0, Math.sin(a))) * ease(s / 0.45)]);
+    }
+    spine = (s) => {
+      const k = Math.min(47, Math.floor(s * 48));
+      return lerp(points[k], points[k + 1], s * 48 - k);
+    };
   } else {
     // The root leads and the tip arrives exactly with the sound. It stays nearly straight, curling a little toward his back.
     const angle = (s) => {
       const u = wag ? lift(f + 0.08 * (1 - s)) : 0.06;
       return (1 - u) * (floorward(s) - 28 * s * s) - u * (26 + 48 * s);
     };
-    spine = bendy(...ROOT, 372, angle);
+    spine = bendy(...ROOT, 408, angle);
   }
   const tip = spine(1),
-    floor = Math.max(0, 1 - (905 - tip[1]) / 200),
+    flat = mode === 'sides' && wag,
+    floor = flat ? 1 : Math.max(0, 1 - (905 - tip[1]) / 200),
     nod = playing ? Math.exp(-f * 5) * Math.sin(Math.min(1, f * 3) * Math.PI) : 0,
     hold = ease(look);
   // Always drawn, so a change of tail mode only changes attributes.
@@ -84,11 +101,12 @@ export function beat({
       return `<path d="M${f1(tip[0] + x + c * (14 + 40 * r))} ${f1(916 + y + s * (10 + 30 * r))}l${f1(c * 26)} ${f1(s * 22)}" stroke="#c89a63" stroke-width="9" opacity="${o.toFixed(2)}"/>`;
     })
     .join('');
-  const [sx] = spine(0.75);
+  const [sx, sy] = spine(0.75),
+    long = flat ? Math.abs(tip[0] - spine(0.4)[0]) * 0.56 : 150 - 40 * (1 - floor);
   return trooper({
     title: 'Trooper keeping the beat with his tail',
     box: BOX,
-    behind: `<ellipse cx="${f1(sx)}" cy="922" rx="${f1(150 - 40 * (1 - floor))}" ry="20" fill="#5b3a33" opacity="${(0.2 * floor).toFixed(2)}"/>`,
+    behind: `<ellipse cx="${f1(sx)}" cy="${f1(flat ? sy + 16 : 922)}" rx="${f1(long)}" ry="20" fill="#5b3a33" opacity="${(0.2 * floor).toFixed(2)}"/>`,
     crumbs: puff,
     tailArt: whip(spine),
     headTurn: 2 + 4 * hold - 2.4 * nod,

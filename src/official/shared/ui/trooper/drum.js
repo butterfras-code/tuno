@@ -45,7 +45,7 @@ const hand=(L,k,wr,el)=>{const a=(31-133*k)*Math.PI/180,g=Math.atan2(wr[1]-el[1]
     `<g transform="${T}">${ink('M34 35C28 18 28 0 34-18',[8,6,1])+ink('M3 41C-1 22 0 2 6-16',[8,6,1])+ink('M-28 39C-30 22-28 6-22-10',[8,6,1])}</g>`;};
 export function drummer({left=1,right=1,blink=0,look={},pose={},box=BOX}={}){const l=arm(true,left),r=arm(false,right),down=Math.max(1-left,1-right),dip=(1-left)-(1-right),at=pose.headAt||[0,0],
     q={gaze:[-5*dip-1,1+5*down],worry:.15,mouth:.24+.2*down,earN:-9*down,earF:-9*down,blink,...look},w=(pose.wag||0);
-  const tail=limb([[X+214,800],[X+318,872],[X+416,862],[X+484,776]],[30,25,20,8]);
+  const tail=limb([[X+214,800],[X+318,872],[X+416,862],[X+496,766]],[27,22,17,7]);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" role="img"><title>Trooper drumming</title><g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(${f1(w)} ${X+230} 900)">${B(tail.d)+P(tail.d,C.shade)+clip('t',tail.d,P(`M${X+420} 840L${X+440} 872L${X+462} 850L${X+520} 880L${X+520} 740L${X+420} 740Z`,C.white))}</g>`+
     torso(dip)+l.svg+r.svg+band(dip)+
     `<g id="trooper-head" transform="translate(${f1(X+18-5*dip+at[0])} ${f1(262+14*down+at[1])}) rotate(${f1(-3.2*dip+(pose.headTurn||0))} 0 130)">${head({look:q})}</g>`+

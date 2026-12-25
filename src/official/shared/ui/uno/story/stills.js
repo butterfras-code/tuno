@@ -8,7 +8,7 @@ import { lounge } from './lounge.js';
 import { whip, bendy, taper, fallen, TAIL } from './tail.js';
 const tail = (up = 20, curl = 30) =>
   whip(
-    bendy(...TAIL, 410, (s) => fallen(s) - up * s * s - curl * s * s * s),
+    bendy(...TAIL, 350, (s) => fallen(s) - up * s * s - curl * s * s * s),
     taper,
   );
 const FULL = '-385 -210 1430 1430';

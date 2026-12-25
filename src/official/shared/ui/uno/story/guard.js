@@ -27,7 +27,7 @@ export function guard({
     alert = still ? 0 : B(t * 0.004);
   const spine = bendy(
     ...TAIL,
-    410,
+    350,
     (s) =>
       fallen(s) -
       22 * joy * s -

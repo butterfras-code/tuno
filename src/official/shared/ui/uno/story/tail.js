@@ -16,8 +16,8 @@ export const curve = (p, closed = false) => {
   return d + (closed ? 'Z' : '');
 };
 const N = 12;
-// spine: point for s in 0..1. width: half width for s
-export function whip(spine, width, id = 'uno-tail') {
+// spine: point for s in 0..1. width: half width for s. far: 0 shows the left side of his tail, 1 the right
+export function whip(spine, width, id = 'uno-tail', far = 0) {
   const P = [...Array(N + 1)].map((_, i) => spine(i / N)),
     nrm = P.map((p, i) => {
       const a = P[Math.max(0, i - 1)],
@@ -53,8 +53,10 @@ export function whip(spine, width, id = 'uno-tail') {
       ],
       true,
     );
-  // his ivory mark sits inside the dark fur, as in the approved sitting drawing, so the tip always belongs to the tail
-  const on = ([i, k]) => {
+  // his ivory mark sits inside the dark fur, as in the approved sitting drawing, so the tip always belongs to the tail.
+  // It is on the left side of his tail. From the right side of him it is out of sight.
+  const on = ([i, side]) => {
+    const k = side + 1.7 * far;
     const a = Math.min(N - 1, Math.floor(i)),
       t = i - a,
       x = off(a, lit * k),

@@ -25,10 +25,12 @@ export function beat({
     const c = (1 - cos(2 * PI * x)) / 2;
     return c ** 0.8;
   };
-  let spine;
+  let spine,
+    far = 0;
   if (mode === 'sides' && wag) {
     const sw = (d) => cos(PI * ((((index % 2) + 2) % 2) + f - d)),
-      L = 480;
+      L = 412;
+    far = smooth((1 - sw(0)) / 2);
     spine = (s) => {
       const th = sw(0.1 * (1 - s)) * 1.42,
         x = Math.sin(th),
@@ -44,7 +46,7 @@ export function beat({
       const u = wag ? lift(f + 0.1 * (1 - s)) : 0.04;
       return (1 - u) * (fallen(s) - 30 * s * s * s) - u * (4 + 66 * smooth(s / 0.55));
     };
-    spine = bendy(...TAIL, 446, at);
+    spine = bendy(...TAIL, 362, at);
   }
   const thump = wag ? Math.exp(-f * 9) : 0,
     tip = spine(1),
@@ -70,7 +72,7 @@ export function beat({
     {
       behind: shade,
       front: puff,
-      tailArt: whip(spine, taper),
+      tailArt: whip(spine, taper, 'uno-tail', far),
       turn: 0.24 + 0.54 * hold,
       gaze: [-1 - 8 * hold, -2 * (1 - hold) - dial * 0.13],
       head: -1 + 4 * hold - 2.2 * nod,

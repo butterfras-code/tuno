@@ -9,7 +9,7 @@ He is as big as Uno and very athletic: lean, with ribs that show when he barks, 
 - Do not draw hands or arms with him. He responds to the student's own press instead.
 - Folded legs show the knee, hide the shin and put one foot out under the haunch. Never outline a limb as its own closed shape.
 - Paws stay on the floor when he begs, apart from one small hop.
-- His tail grows from the end of his spine, where his back line meets his rump. In UnoMet it swings from that point. He sits turned, so the two sides are out along the floor and up behind his back.
+- His tail grows from the end of his spine, where his back line meets his rump. In UnoMet it swings from that point. Side to side, it lies flat and whips across the floor behind him, from beside his haunch to past his far front leg. It never lifts, which would read as up and down. It is long and thin with a white tip.
 
 ## Where he appears
 
