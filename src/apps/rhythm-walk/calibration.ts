@@ -1,7 +1,7 @@
 import { button, el, field, select } from '../../shared/ui/components.ts';
 import { scheduleClick } from '../../shared/audio/click.ts';
 import { activityClickSettings } from '../../shared/audio/click-preferences.ts';
-import { inputAudioTime } from './timing.ts';
+import { followAudioClock, inputAudioTime } from './timing.ts';
 import { calibrationCount, calibrationPulse, calibrationWarmup, estimateOffset, estimateTapOffset, readOffset } from './offset.ts';
 import type { InputKind, TimingOffset } from './offset.ts';
 import type { AttemptRecord } from './capture.ts';
@@ -73,6 +73,7 @@ export function createTimingPanel(options: { audio: () => Promise<AudioContext>;
     if (!active || !context || held) return;
     held = source; pad.setAttribute('aria-pressed', 'true');
     const monotonic = timestamp > 1e12 ? timestamp - performance.timeOrigin : timestamp;
+    anchor = followAudioClock(anchor, { performanceMs: performance.now(), audioSeconds: context.currentTime });
     taps.push(inputAudioTime(monotonic, anchor) - firstClick);
   }
   function up(source: string) { if (held === source) { held = null; pad.setAttribute('aria-pressed', 'false'); } }

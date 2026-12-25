@@ -7,6 +7,13 @@ export type MetronomeSettings = Rhythm & Readonly<{ clickSound: ClickSound; clic
 export type ClickSamples = Record<ClickSound, Readonly<{ accent: Float32Array; beat: Float32Array; part: Float32Array }>>;
 export type VisualPulse = Pulse & Readonly<{ duration: number; index: number; accented: boolean }>;
 
+/** Seconds of quiet before the first click, so the audio clock can settle. */
+export const METRONOME_LEAD = 0.05;
+
+/** Seconds late a click may play after an audio skip. Must stay below the shortest
+ * subdivision (about 36 ms at 240 BPM in sevens), so a skip can never hold two clicks. */
+export const LATE_CLICK_LIMIT = 0.02;
+
 /** The audio thread owns time. UI messages only change future settings or read a bounded history. */
 export class MetronomeRenderer {
   private timeline: ReturnType<typeof createTimeline>;
@@ -26,11 +33,17 @@ export class MetronomeRenderer {
   }
 
   render(output: Float32Array, start: number) {
-    // A browser can skip a render quantum. Play a slightly late pulse on
-    // the first available sample without moving the next beat. Cap recovery
-    // well below the shortest subdivision so missed clicks never bunch up.
-    const grace = Math.min(128 / this.rate, 0.004);
-    if (start > this.timeline.time + grace) throw Error('Metronome audio timeline was interrupted.');
+    if (this.history.length === 0) {
+      // On a busy computer the clock can jump as playback starts. Until the
+      // first click there is no beat to protect, so start again from here.
+      const grace = Math.min(128 / this.rate, 0.004);
+      if (start > this.timeline.time + grace) this.timeline = createTimeline(start + METRONOME_LEAD);
+    } else if (start > this.timeline.time + LATE_CLICK_LIMIT) {
+      // A busy computer can also skip audio during playback. After a short skip
+      // the late click plays on the first available sample and later beats keep
+      // their times. A longer skip stops, so missed clicks never bunch up.
+      throw Error('Metronome audio timeline was interrupted.');
+    }
     for (let frame = 0; frame < output.length; frame++) {
       const now = start + frame / this.rate;
       if (this.timeline.time <= now + 0.5 / this.rate) {
@@ -39,10 +52,11 @@ export class MetronomeRenderer {
         const bank = this.samples[this.settings.clickSound];
         const data = accented ? bank.accent : pulse.part === 0 ? bank.beat : bank.part;
         // The Beep bank holds the longest pulse. Shorten its sustain at lower
-        // settings and leave a gap before the next subdivision, even at 240 BPM.
+        // settings and leave a gap before the next subdivision, even at 240 BPM
+        // and after a late start.
         const release = this.settings.clickSound === 'beep'
           ? Math.round(this.rate * Math.min(0.001 + beepHold(accented, pulse.part, this.settings.clickVolume),
-            this.timeline.time - pulse.time - 0.008))
+            this.timeline.time - Math.max(pulse.time, now) - 0.008))
           : data.length;
         this.voices.push({ data, offset: 0, release });
         if (pulse.part === 0) { this.beatIndex++; this.beatDuration = 60 / this.settings.tempo; }

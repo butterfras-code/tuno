@@ -20,6 +20,9 @@ async function run(page,url,label) {
   assert.equal(await modes.getByRole('button',{name:'Correct Only',exact:true}).getAttribute('aria-pressed'),'false');
   assert.equal(await button(page,'Show Intro').isVisible(),false);
   await page.getByLabel('Duration (seconds)').fill('14');await button(page,'Start Challenge').click();assert.match(await page.getByRole('alert').textContent(),/15 to 300/);
+  // His welcome wag starts with the Ready screen and ends about 1.45 s later. Hold the
+  // clock from here so a busy computer cannot use up the wag before the tail is checked.
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now())+1000);
   await page.getByLabel('Duration (seconds)').fill('15');await button(page,'Start Challenge').click();
   await page.locator('#challenge-status').filter({hasText:/Ready/}).waitFor();
   assert.match(await page.locator('#challenge-status').textContent(),/Ready/);
@@ -51,6 +54,7 @@ async function run(page,url,label) {
   const countIn=await tail();
   await page.clock.runFor(60);
   assert.notEqual(await tail(),countIn,'tail moves during count-in');
+  await page.clock.resume();
   const dog=await page.locator('.challenge-dog').boundingBox();assert.ok(Math.abs(dog.x+dog.width/2-frame.x-frame.width/2)<1);
   await stableFrame();await save('countdown');
   await page.keyboard.press('a');assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
