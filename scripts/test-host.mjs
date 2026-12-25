@@ -93,6 +93,8 @@ export async function prepareOfflineContext(context, url) {
   const page = await context.newPage();
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#offline-status')?.textContent === 'Offline ready');
+  // That speaks for this page's app. The header saves the rest of the suite with a second worker.
+  await waitForAsync(page, async () => (await navigator.serviceWorker.getRegistration('/'))?.active?.state === 'activated');
   await page.close();
   await context.setOffline(true);
 }
