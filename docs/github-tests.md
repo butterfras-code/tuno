@@ -15,7 +15,7 @@ GitHub runs tUno's tests on its own machines. Nobody has to say that the tests p
 
 **All tests** is the only name to require in the GitHub settings. The others may change.
 
-A result takes 10 to 11 minutes. Types and unit tests answer in about 1.5 minutes, class rehearsals in 5 to 6.5, and browser parts in 5 to 11. The longest single jobs set the pace: the Firefox fingering check, 7 to 8 minutes, and one class rehearsal that plays a real five-minute round. One run uses 16 machines and GitHub allows 20 at once, so a second pull request may wait. This is free for a public repository.
+A result takes 10 to 11 minutes. Types and unit tests answer in about 1.5 minutes, class rehearsals in 5 to 10, and browser parts in 5 to 11. The longest single jobs set the pace: the Firefox fingering check, 7 to 8 minutes, and one class rehearsal that plays a real five-minute round. One run uses 16 machines and GitHub allows 20 at once, so a second pull request may wait. This is free for a public repository.
 
 A new push to a pull request cancels its older run. Commits on `dev` are never cancelled this way. `main` only moves forward to a commit that is already on `dev`, so that commit needs its own result.
 
@@ -30,7 +30,7 @@ A new push to a pull request cancels its older run. Commits on `dev` are never c
 [`classroom-deploy.yml`](../.github/workflows/classroom-deploy.yml) runs when `dev` or `main` moves.
 
 1. The class rehearsals run on the GitHub machine. This part has no Cloudflare access. If one fails, the deploy never starts and the class server stays as it was.
-   This adds 5 to 7 minutes. If a newer commit lands meanwhile, the older run stops with a red mark and the newer one deploys.
+   This adds 5 to 10 minutes. If a newer commit lands meanwhile, the older run stops with a red mark and the newer one deploys.
 2. The workflow waits for Pages to serve the commit, deploys the class server and runs the live smoke tests, as before.
 
 Cloudflare Pages does not wait for this. After a failed rehearsal the site can be newer than the class server. [Classes keep working across one release](releasing.md#classes-with-mixed-releases), but fix it soon.
@@ -68,7 +68,7 @@ If **All tests** never appears, the commit message may contain `[skip ci]`, or t
 
 ## GitHub settings
 
-**Proposed. Only Justin switches these on.** Do it after this workflow is on `dev` and **All tests** has passed there once. Until then the setting would block everything.
+**Proposed. Only Justin switches these on.** Do it after this workflow is on `dev` and **All tests** has passed there once. Until then the setting would block every merge and every release.
 
 Open **Settings → Rules → Rulesets → New ruleset → New branch ruleset** and make two.
 
