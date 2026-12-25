@@ -15,7 +15,7 @@ GitHub runs tUno's tests on its own machines. Nobody has to say that the tests p
 
 **All tests** is the only name to require in the GitHub settings. The others may change.
 
-A result takes 8 to 10 minutes. Types and unit tests answer in about 1.5 minutes, class rehearsals in 5 to 6.5, and browser parts in 5 to 10. The longest single jobs set the pace: the Firefox fingering check, about 7 minutes, and one class rehearsal that plays a real five-minute round. One run uses 16 machines and GitHub allows 20 at once, so a second pull request may wait. This is free for a public repository.
+A result takes 10 to 11 minutes. Types and unit tests answer in about 1.5 minutes, class rehearsals in 5 to 6.5, and browser parts in 5 to 11. The longest single jobs set the pace: the Firefox fingering check, 7 to 8 minutes, and one class rehearsal that plays a real five-minute round. One run uses 16 machines and GitHub allows 20 at once, so a second pull request may wait. This is free for a public repository.
 
 A new push to a pull request cancels its older run. Commits on `dev` are never cancelled this way. `main` only moves forward to a commit that is already on `dev`, so that commit needs its own result.
 
