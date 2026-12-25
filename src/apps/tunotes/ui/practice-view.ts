@@ -158,6 +158,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     currentPitch: () => session?.inputPitch,
     question: () => session ? [session.pitch, ...(session.earlyNext ? [session.inputPitch] : [])] : [],
     timedPrompts: () => Boolean(session?.auto),
+    liftForOpen: () => Boolean(session?.liftForOpen),
+    openWait: hand => session?.openWait(hand),
     guidance: () => { try { return storage ? storage.getItem(guidanceKey) !== 'false' : keyboardGuidance; } catch { return keyboardGuidance; } }, showKeySignature: () => store.data.configuration.showKeySignature,
     disableGuidance: () => setGuidance(false),
   });
@@ -492,7 +494,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       closePreview();
       resultRecorded = false;
       const clock = pace === 'auto' ? autoClock.now : () => performance.now();
-      session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', clock, Math.random, { inputFingering: () => answers.inputFingering, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
+      session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', clock, Math.random, { inputFingering: () => answers.inputFingering, liftForOpen: !activeRoom(), continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
       store.beginRound(session, profileId);
       session.preview = exposure;
       progress = new NotesProgress(rules ? store.challengeBenchmark(preset,useAdaptive,rules) : store.benchmark(preset,useAdaptive)); resetGestures();
