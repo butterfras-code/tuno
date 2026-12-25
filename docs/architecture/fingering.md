@@ -29,6 +29,7 @@ The first time a student uses fingerings in solo Practice, four notes come befor
 - Held notes use the shared `FingeringPolicy` with its Practice timing. Open has its own rule here: the note has been on screen for 700 ms and every finger has been up for 120 ms, however that happened. Scored Open is unchanged.
 - `persistence/fingering-warm-up.ts` decides who sees it. It opens by itself once per browser and skipping counts. A dismissed tip, a saved hand fit or arrangement, or an earlier fingering answer also counts as having used fingerings.
 - It never opens by itself in a class, shared activity, demo, Challenge or game. Those keep the text tip. Try fingerings on setup replays it.
+- When the rope's result screen starts a round with fingerings for the first time, the rope closes and the warm-up comes before that round. A short run of tricky notes keeps the text tip instead, and the warm-up waits for the next ordinary round. `scripts/round-outro-rehearsal.mjs` covers both.
 - Input, notes and presets are saved only when the student goes on to practice. When the notes don't fit the instrument, the last screen offers a set that does beside Keep my notes.
 - The hand under the pads is decoration. Short screens and a flipped arrangement leave it out, and the pad numbers and hand label carry the same information.
 

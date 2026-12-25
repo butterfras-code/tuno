@@ -51,10 +51,21 @@ export function expansionPlan(preset: Preset): readonly (readonly SpelledPitch[]
   const result = Object.freeze(plan.map(group => Object.freeze(group)));
   plans.set(preset,result); return result;
 }
-export function activePool(preset: Preset, learning?: Learning) {
+export type CanAnswer = (pitch: SpelledPitch) => boolean;
+const anyNote: CanAnswer = () => true;
+/** Added notes that the current way of answering cannot play wait for one that can. The chosen range always stays whole. */
+export function activePool(preset: Preset, learning?: Learning, canAnswer = anyNote) {
   const plan = expansionPlan(preset);
   const count = learning?.algorithmVersion === ALGORITHM_VERSION ? Math.min(plan.length,Math.max(0,learning.expansionCount)) : 0;
-  return [...preset.pool, ...plan.slice(0,count).flat()];
+  return [...preset.pool, ...plan.slice(0,count).flat().filter(canAnswer)];
+}
+/** The next step with a note to add. The saved count passes over the steps between, so it still counts steps of the full plan. */
+function nextStep(preset: Preset, expansionCount: number, canAnswer: CanAnswer) {
+  const plan = expansionPlan(preset);
+  for (let step = expansionCount; step < plan.length; step++) {
+    const added = plan[step]!.filter(canAnswer);
+    if (added.length) return { added, expansionCount: step+1 };
+  }
 }
 export interface AdaptiveState {
   notes: NoteHistory;
@@ -74,14 +85,14 @@ export function initialAdaptive(notes: NoteHistory = {}, learning?: Learning): A
   const compatible = !learning || learning.algorithmVersion === ALGORITHM_VERSION;
   return { notes: compatible ? structuredClone(notes) : {}, expansionCount: compatible ? learning?.expansionCount ?? 0 : 0, recent: [], answers: 0, sinceExpansion: 0, focus: [], focusRemaining: 0, focusPrompt: false, contrast: [], contrastRemaining: 0, previous: '', prompts: 0 };
 }
-export function learn(state: AdaptiveState, observation: Observation, preset: Preset, focusPrompt = state.focusPrompt): { state: AdaptiveState; added: readonly SpelledPitch[] } {
+export function learn(state: AdaptiveState, observation: Observation, preset: Preset, focusPrompt = state.focusPrompt, canAnswer = anyNote): { state: AdaptiveState; added: readonly SpelledPitch[] } {
   let next = { ...state, notes: observe(state.notes,observation), recent: [...state.recent,observation].slice(-20), answers: state.answers+1, sinceExpansion: state.sinceExpansion+1 };
-  const pool = activePool(preset,{ algorithmVersion: ALGORITHM_VERSION, expansionCount: next.expansionCount });
+  const pool = activePool(preset,{ algorithmVersion: ALGORITHM_VERSION, expansionCount: next.expansionCount }, canAnswer);
   let added: readonly SpelledPitch[] = [];
   const accuracy = next.recent.filter(o => o.correct).length / next.recent.length;
   if (!next.focusRemaining && !focusPrompt && next.sinceExpansion >= 20 && next.recent.length === 20 && accuracy >= .9 && pool.every(p => mastered(next.notes[pitchLabel(p)],observation))) {
-    added = expansionPlan(preset)[next.expansionCount] ?? [];
-    if (added.length) next = { ...next, expansionCount: next.expansionCount+1, sinceExpansion: 0 };
+    const step = nextStep(preset,next.expansionCount,canAnswer);
+    if (step) { added = step.added; next = { ...next, expansionCount: step.expansionCount, sinceExpansion: 0 }; }
   }
   if (next.answers % 10 === 0) {
     if (next.recent.length === 20 && accuracy < .7) {

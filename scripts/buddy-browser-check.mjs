@@ -36,6 +36,8 @@ try {
   await peer.goto(url('/tempo/'));
   assert.equal(await peer.locator('.pulse-dog').getAttribute('data-buddy'),'Percy');
   await peer.getByRole('button',{name:'Start metronome',exact:true}).first().click();
+  // Tails rest until the first beat sounds, which can take a moment. The side changes when it ends.
+  await peer.locator('.pet-tempo[data-beat=right]').waitFor();
   // The tail must overlap real coat geometry, even on the narrowest dog.
   // Sample in screen space so the artwork's nested transforms are included.
   for (const theme of ['sunny','classic']) {

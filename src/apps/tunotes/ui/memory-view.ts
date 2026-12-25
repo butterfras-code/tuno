@@ -138,7 +138,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   const pool = memoryPool(syncSetup,undefined,!assigned);
   const instructions = el('p', 'arcade-instructions',
     `Watch ${brandNames.character}’s notes, then repeat them in order. Each time you get the sequence right, ${brandNames.character} adds another note.`);
-  setup.append(instructions, tools, picker.node, pool.node);
+  setup.append(instructions, tools, split.micGap, picker.node, pool.node);
   function syncSetup() {
     const range = picker.selected();
     if (range) pool.load(range);
