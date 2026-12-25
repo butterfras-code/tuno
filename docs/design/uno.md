@@ -29,7 +29,7 @@ The theme and buddy subscriptions choose between them. The public entrances rema
 
 ## Motion contract
 
-The host's six states are unchanged. `sleep` is the floor or bed pose. `rest` is seated and present. `wag` supplies recognition and a listening tilt. `beg` means sit pretty with folded wrists. `catch` receives the ordinary practice biscuit or preview toy. `happy` returns to the open smile. Wake and settle are transitions. Reduced motion evaluates a still endpoint and keeps the host's timing. In UnoMet a user can explicitly choose a moving mode even when edges are the accessibility default.
+The host's six states are unchanged. `sleep` is the floor or bed pose. `rest` is seated and present. `wag` supplies recognition and a listening tilt. `beg` means sit pretty with folded wrists. `catch` receives the ordinary practice biscuit or preview toy. `happy` returns to the open smile. Wake and settle are transitions. Reduced motion evaluates a still endpoint and keeps the host's timing. In UnoMet a user can explicitly choose a moving mode even when edges are the accessibility default. His tail then moves and his head stays still. The drawing's own transforms place his head, so a reduced-motion style must never cancel them. `scripts/reduced-motion-browser-check.mjs` checks this for every buddy.
 
 The marker reaches the jaw at 74% of its 450 ms slot. The external preview measures the future bite for its own 750 ms flight. Unmarked flight uses 450 ms after any needed lift. A pose interruption starts from current joint channels. A family change replaces the local drawing and projects an in-flight reward through its new coordinates. The old pack actor still owns its established coordinate space. Instance-local resource IDs isolate clips and paint.
 
