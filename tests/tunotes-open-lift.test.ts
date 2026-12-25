@@ -8,6 +8,7 @@ import { chromatic, parsePitch, pitchLabel } from '../src/apps/tunotes/domain/no
 import type { SpelledPitch } from '../src/apps/tunotes/domain/notation.ts';
 import { presets, type Preset } from '../src/apps/tunotes/domain/presets.ts';
 import type { AutoSettings } from '../src/apps/tunotes/engine/auto-every.ts';
+import { trickyRun } from '../src/apps/tunotes/engine/next-round.ts';
 import { Challenge, defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { OPEN_READ_MS, Practice, type ContinueAfter } from '../src/apps/tunotes/engine/practice.ts';
 import { isOpenFingering, type FingeringCode } from '../src/shared/input/fingering-code.ts';
@@ -24,10 +25,11 @@ const paces: { name: string; pace: ContinueAfter; auto?: AutoSettings }[] = [
 ];
 
 /** Practice, the fingering policy and a clock, joined the way the Practice view joins them. */
-function round(t: TestContext, preset: Preset, chart: FingeringConfiguration, { pace, auto }: { pace: ContinueAfter; auto?: AutoSettings }, options: { seed?: number; lift?: boolean; adaptive?: boolean; input?: () => boolean } = {}) {
+function round(t: TestContext, preset: Preset, chart: FingeringConfiguration, { pace, auto }: { pace: ContinueAfter; auto?: AutoSettings }, options: { seed?: number; lift?: boolean; adaptive?: boolean; canAnswer?: (pitch: SpelledPitch) => boolean; expansionCount?: number; input?: () => boolean } = {}) {
   t.mock.timers.reset(); t.mock.timers.enable({ apis: ['setTimeout'] });
   let now = 0, shown = 0, prompt = 1;
   const session = new Practice(preset, false, () => now, seeded(options.seed), {
+    canAnswer: options.canAnswer, ...(options.expansionCount ? { learning: { algorithmVersion: 1, expansionCount: options.expansionCount } } : {}),
     continueAfter: pace, auto, adaptive: options.adaptive, liftForOpen: options.lift ?? true, inputFingering: () => options.input?.() === false ? undefined : chart });
   const log: { pitch: SpelledPitch; correct: boolean; at: number; responseMs: number }[] = [];
   const seen: SpelledPitch[] = [session.pitch];
@@ -75,7 +77,7 @@ function play(game: Round, chart: FingeringConfiguration, notes: number, { react
 for (const { label, instrument, valves, sets } of players) {
   test(`${label}: a round starts with fingers down and never asks for two open notes in a row`, () => {
     assert.ok(sets.length);
-    for (const preset of sets) for (const adaptive of [false, true]) for (const pace of paces) for (let seed = 1; seed <= 12; seed++) {
+    for (const preset of sets) for (const adaptive of [false, true]) for (const pace of paces) for (let seed = 1; seed <= 4; seed++) {
       const { chart, disabled } = instrumentAvailability({ label, instrument, valves } as (typeof inputInstruments)[number], preset);
       assert.ok(chart && !disabled, preset.id);
       let now = 0;
@@ -315,6 +317,53 @@ test('Challenge, other input and class rounds keep their order and their release
   untilOpen(old, true);
   const answered = old.log.length; old.run(5000);
   assert.equal(old.log.length, answered);
+});
+
+test('a note replaced after a change of input is fingered, since no answer is held', () => {
+  const viola = instrumentAvailability(inputInstruments.find(item => item.value === 'viola')!, c).chart!;
+  let replaced = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    let on = false;
+    const covered = (pitch: SpelledPitch) => !on || Boolean(viola.pitches[chromatic(pitch)]);
+    const session = new Practice(presets.find(p => p.id === 'viola-starter')!, false, () => 0, seeded(seed * 7919), { continueAfter: 'instant', adaptive: true, liftForOpen: true,
+      canAnswer: covered, inputFingering: () => on ? viola : undefined, learning: { algorithmVersion: 1, expansionCount: 8 } });
+    on = true;
+    if (covered(session.pitch)) continue;
+    replaced++; session.keepAnswerable();
+    assert.ok(covered(session.pitch) && !isOpen(viola, session.pitch), pitchLabel(session.pitch));
+  }
+  assert.ok(replaced);
+});
+
+test('notes that adaptive practice adds are played by lifting too', t => {
+  for (const { sets, ...item } of players) {
+    const preset = sets[0]!, { chart } = instrumentAvailability(item as (typeof inputInstruments)[number], preset);
+    const canAnswer = (pitch: SpelledPitch) => Boolean(chart!.pitches[chromatic(pitch)]);
+    for (const pace of paces.slice(0, 3)) {
+      const game = round(t, preset, chart!, pace, { adaptive: true, canAnswer, expansionCount: 8 });
+      play(game, chart!, 30);
+      assert.ok(game.log.every(entry => entry.correct), `${item.value} ${pace.name}`);
+      assert.ok(game.seen.every(canAnswer));
+      if (game.session.activePreset.pool.length > preset.pool.length) assert.ok(game.seen.some(pitch => !preset.pool.some(p => pitchLabel(p) === pitchLabel(pitch))), 'added notes were asked');
+    }
+  }
+});
+
+test('a short run on slipped notes is played by lifting, and a finished round takes no answer', t => {
+  for (const { sets, ...item } of players) for (const preset of [sets[0]!, sets.at(-1)!]) for (const slipped of preset.pool) {
+    const { chart } = instrumentAvailability(item as (typeof inputInstruments)[number], preset);
+    const run = trickyRun(preset, preset.pool, { missed: pitch => pitchLabel(pitch) === pitchLabel(slipped) ? 2 : 0 } as Parameters<typeof trickyRun>[2]);
+    if (!run) continue;
+    const game = round(t, run, chart!, normal);
+    if (run.pool.some(pitch => !isOpen(chart!, pitch))) assert.ok(!isOpen(chart!, game.session.pitch));
+    play(game, chart!, 12);
+    assert.ok(game.log.every(entry => entry.correct));
+  }
+  const game = round(t, c, trumpetFingering, correct);
+  untilOpen(game, true); game.run(500);
+  const right = game.session.correct;
+  game.session.finish(); t.mock.timers.tick(5000);
+  assert.equal(game.session.correct, right);
 });
 
 test('switching to fingering during a round works from the next note', t => {

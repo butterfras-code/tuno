@@ -11,9 +11,10 @@ import { button, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
 import { tempoBadge } from '../../../shared/ui/tempo-badge.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
+import { chromatic } from '../domain/notation.ts';
 import { clefForPitch, instruments } from '../domain/presets.ts';
 import { HotDog, type PendingAttack } from '../engine/hot-dog.ts';
-import { MIC_HOLD_MS, MicrophoneHold } from '../engine/microphone.ts';
+import { MIC_HOLD_MS, malletRise, MicrophoneHold, soundsHigher } from '../engine/microphone.ts';
 import { memoryTiming } from '../engine/memory.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { arcadeKeys } from './arcade-keys.ts';
@@ -282,8 +283,9 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
           // Track concert pitch across every handoff, including changes of instrument.
           const reading = hold.update(state.pitchUpdatedAt,state.liveHz,0,listening,state.micStatus === 'no-signal',state.rms);
           if (g && listening && reading.answer !== undefined) {
-            const offset = instruments.find(i => i.id === g.player.preset.instrument)?.transpose ?? 0;
-            submit({kind:'keyboard',note:reading.answer + offset,matchOctave:true},g.prompt,pending());
+            const instrument = g.player.preset.instrument;
+            const note = reading.answer + (instruments.find(i => i.id === instrument)?.transpose ?? 0);
+            submit({kind:'keyboard',note:soundsHigher(instrument) ? note - malletRise(note,chromatic(g.pitch)) : note,matchOctave:true},g.prompt,pending());
           }
         });
       }

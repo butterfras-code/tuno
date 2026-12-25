@@ -15,11 +15,12 @@ const browser = await ({ chromium, firefox })[engine].launch();
 const host = await hostBuild();
 const errors = [];
 
-async function open(instrument, { pace = 'Normal', touch = false, preset = `${instrument}-starter`, highest = false } = {}) {
+async function open(instrument, { pace = 'Normal', touch = false, preset = `${instrument}-starter`, highest = false, saved = false } = {}) {
   const context = await browser.newContext({ viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: touch, reducedMotion: 'reduce', serviceWorkers: 'block' });
   const page = await context.newPage(); page.setDefaultTimeout(10000);
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(highest => {
+  await page.addInitScript(({ highest, saved }) => {
+    if (saved) { localStorage.setItem('tunotes:input-method', 'instrument'); localStorage.setItem('tunotes:input-instrument', saved); }
     localStorage.setItem('tunotes:fingering-tip-dismissed', 'true');
     // Leaves the shuffled notes in order, so the highest one would come first.
     if (highest) Math.random = () => .999;
@@ -38,7 +39,7 @@ async function open(instrument, { pace = 'Normal', touch = false, preset = `${in
         latest[kind] = shown; window.timeline.push({ kind, at: performance.now() });
       }
     }).observe(document.body, { subtree: true, childList: true }));
-  }, highest);
+  }, { highest, saved: saved && instrument });
   await page.goto(new URL('/notes/', host.url).href);
   await choosePreset(page, preset);
   await setPacing(page, pace);
@@ -50,6 +51,7 @@ async function open(instrument, { pace = 'Normal', touch = false, preset = `${in
   }
   await notesMode(page, 'Practice');
   await startPractice(page);
+  if (saved) { await page.locator('.fingering-input').waitFor(); return page; }
   await openMethods(page);
   await page.getByRole('button', { name: /^Choose instrument/ }).click();
   await page.locator(`.instrument-picker [data-instrument="${instrument}"]`).click();
@@ -143,6 +145,29 @@ try {
       await restart(page);
       const note = await printedNote(page);
       assert.ok(!isOpenFingering(primary(chartOf('trumpet-bb'), note)), `the round started on open ${note}`);
+      await page.context().close();
+    }],
+    ['the first round of a visit starts fingered when the instrument is remembered', async () => {
+      const page = await open('trumpet-bb', { highest: true, saved: true });
+      const note = await printedNote(page);
+      assert.ok(!isOpenFingering(primary(chartOf('trumpet-bb'), note)), `the round started on open ${note}`);
+      await page.context().close();
+    }],
+    ['an open note left waiting earns nothing after Finish', async () => {
+      const page = await open('trumpet-bb', { pace: 'Correct Only', saved: true });
+      const chart = chartOf('trumpet-bb'), hand = await hands(page, chart, false);
+      let i = 1;
+      for (; ; i++) {
+        const note = await printedNote(page);
+        if (isOpenFingering(primary(chart, note))) break;
+        await hand.press(primary(chart, note)); await attempted(page, i); await hand.lift(); await page.waitForTimeout(300);
+      }
+      await page.getByRole('button', { name: 'Finish', exact: true }).click();
+      await page.locator('.practice-results').waitFor();
+      const result = page.locator('#result-summary'), before = await result.innerText();
+      assert.match(before, new RegExp(`${i - 1} attempts`));
+      await page.waitForTimeout(1500);
+      assert.equal(await result.innerText(), before); assert.equal((await counts(page)).attempts, i - 1);
       await page.context().close();
     }],
     ['keyboard, Normal, trumpet', async () => {

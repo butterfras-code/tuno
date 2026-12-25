@@ -34,6 +34,8 @@ import { movableReady } from './solfege.ts';
 import { commonName } from './answer-layout.ts';
 
 export { pitchCode };
+/** The sizes on the ruler. The result screen grows a range to the same ones. */
+export const stops = [5, 8, 12, 15, 22];
 export const starts = Array.from({ length: 63 }, (_, i) => naturalAt(i))
   .flatMap((n) => ([-1, 0, 1] as const).map((accidental) => ({ ...n, accidental })).filter(commonName))
   .sort((a, b) => chromatic(a) - chromatic(b));

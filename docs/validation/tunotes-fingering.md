@@ -101,11 +101,11 @@ Effect on scores and history:
 - History keeps the real time from the note appearing, so these open notes record about 1 second. The average response time can rise for a student who lets go early.
 - A student who stops playing can be credited for one open note at most, directly after their last fingered answer. A student who never plays is never credited.
 
-Order: a round starts on a fingered note, and no two open notes are neighbors, wherever the notes allow it. The shuffled bag puts the open note back for later, so notes stay evenly shared. Adaptive practice removes the open notes before it weighs the rest. Correct Only still repeats a missed open note. A note already previewed by Auto Every keeps its place if the student changes input.
+Order: a round starts on a fingered note, and no two open notes are neighbors, wherever the notes allow it. The shuffled bag puts the open note back for later, so notes stay evenly shared. Adaptive practice removes the open notes before it weighs the rest. Correct Only still repeats a missed open note. A note already previewed by Auto Every keeps its place if the student changes input. If the new input can't play the current note, its replacement is fingered. The short run on slipped notes and the notes Adaptive adds follow the same order and lift rule. Nothing counts once a round has finished.
 
 What is open comes from the chart: the first listed fingering for winds, and any open string for strings. The viola chart lists fourth finger before the open G, D and A strings. Both answers are right, and lifting now works for them in solo Practice. Horn notes with only an open alternate never answer themselves.
 
-Tests: `tests/tunotes-open-lift.test.ts` and `scripts/notes-open-lift-browser-check.mjs`. The browser check uses real touches in Chromium. Firefox automation cannot hold a touch, so it holds a mouse pointer. No phone, tablet or student has tried the timing yet.
+Tests: `tests/tunotes-open-lift.test.ts`, `scripts/notes-open-lift-browser-check.mjs`, and `OUTRO_ONLY=lift` in `scripts/round-outro-rehearsal.mjs` for the rope result screen. The browser check uses real touches in Chromium. Firefox automation cannot hold a touch, so it holds a mouse pointer. No phone, tablet or student has tried the timing yet.
 
 ## Release to open
 

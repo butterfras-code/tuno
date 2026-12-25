@@ -11,12 +11,12 @@ import {
 import { clefForPitch, type PresetSource } from '../domain/presets.ts';
 import { el } from '../../../shared/ui/components.ts';
 
-function svg<T extends keyof SVGElementTagNameMap>(name: T, attrs: Record<string, string | number>) {
+export function svg<T extends keyof SVGElementTagNameMap>(name: T, attrs: Record<string, string | number>) {
   const n = document.createElementNS('http://www.w3.org/2000/svg', name);
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
   return n;
 }
-function lines(root: SVGElement, width: number) {
+export function lines(root: SVGElement, width: number) {
   for (let i = 0; i < 9; i += 2)
     root.append(
       svg('line', {
@@ -29,7 +29,7 @@ function lines(root: SVGElement, width: number) {
       }),
     );
 }
-function signature(root: SVGElement, clef: Clef, key: StaffKey) {
+export function signature(root: SVGElement, clef: Clef, key: StaffKey) {
   for (const { value, name, position, x } of printedSignature(key, clef, true, 20).signs) {
     const mark = accidentalGlyph(value, 82 + x, staffY(position), 'key-accidental');
     mark.dataset.symbol = name;

@@ -85,6 +85,11 @@ self.addEventListener('message', (event) => {
     event.waitUntil(self.skipWaiting());
     return;
   }
+  // A page that was loading during activation missed the claim there.
+  if (event.data?.type === 'CLAIM') {
+    event.waitUntil(self.clients.claim());
+    return;
+  }
   // Backward compatibility for existing production tabs clicking the old
   // "Update and reload" button during transition to network-first updates.
   if (event.data?.type === 'ACTIVATE_UPDATE' && event.ports[0]) {

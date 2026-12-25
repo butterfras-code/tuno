@@ -78,7 +78,15 @@ Wrangler watches Worker changes. For client changes, stop Wrangler, run `npm run
 
 ### Classroom integration checks
 
-Keep Wrangler running in one terminal. In another, from the root:
+To run all of them, stop Wrangler and use one command. It starts its own class servers, runs up to four rehearsals side by side and stops the servers afterwards. Logs go to `dist/validation/rehearsals/`.
+
+```sh
+npm run build:official
+node classroom/rehearse.mjs
+node classroom/rehearse.mjs roster leave
+```
+
+The last line runs only the rehearsals with those words in their names. To run one by hand, keep Wrangler running in one terminal. In another, from the root:
 
 ```sh
 npx playwright install chromium
@@ -110,6 +118,7 @@ node classroom/practice-invitation-browser-test.mjs
 node classroom/collection-range-browser-test.mjs
 node classroom/uncommon-range-browser-test.mjs
 node classroom/update-recovery-browser-test.mjs
+node classroom/seasonal-contrast-browser-test.mjs
 ```
 
 The readiness, teacher Input, teacher UX, clarity and Back checks also support Firefox.
@@ -130,6 +139,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | --- | --- | --- |
 | `round-readiness-browser-test.mjs` | Local teacher, projector and seven independent editors. Empty, submitted, timed and paused rounds, private previews, stale readiness, draft recovery, reconnects and shared tabs. Set `TUNO_STUDENTS=40` for a larger local run. | None |
 | `update-recovery-browser-test.mjs` | Pages too old for the activity. One automatic load, rejoining with the same seat, practice while waiting, projector, teacher status and a second teacher tab. Four primary viewports. Supports Firefox. See [class formats](../docs/architecture/class-formats.md). | `dist/validation/update-recovery/` |
+| `seasonal-contrast-browser-test.mjs` | WCAG AA contrast of the words on view, measured against the pixels behind them, for teacher, student and projector in every class activity. Four primary viewports, Christmas Blanket. Set `TUNO_THEMES=sunny,under,classic` for the other themes. Add part of a group's name to run one group. Supports Firefox. | `dist/validation/seasonal-contrast-<engine>/` |
 | `mixed-version-rehearsal.mjs` | Pages and class servers of the real previous release with the candidate's. Starts its own servers. Supports Firefox. See [releasing](../docs/releasing.md#classes-with-mixed-releases). | None. Results in `dist/validation/mixed-version/` |
 | `practice-invitation-browser-test.mjs` | Strong rounds in lobby and assigned practice end without an invitation to change the input. Supports Firefox. | None |
 | `teacher-input-browser-test.mjs` | Live, independent and demo split controls across four themes and 12 profiles, including keyboard and touch selection. | `dist/validation/teacher-input-<engine>/` or `TUNO_EVIDENCE_DIR` |
@@ -153,7 +163,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `collection-range-browser-test.mjs` | Ranges with individual note choices: refused by the teacher screen and the server, explained on a page that cannot read one, exact on a page that can | `dist/validation/collection-ranges/` |
 | `uncommon-range-browser-test.mjs` | E♯, B♯, C♭ and F♭: named for the teacher, left out by the page and the server, complete in a student’s own range, answerable in the relay. F for E♯ is reinforced after a scored turn, in the Doghouse and when the teacher reveals a note, never before | `dist/validation/uncommon-range/` |
 | `waiting-practice-browser-test.mjs` | Lobby range selection, private relay practice, network isolation, on-deck handoff and final three | `dist/validation/waiting-practice/` |
-| `continued-practice-browser-test.mjs` | Private relay practice for a whole round: the student’s choice, the last miss, the Doghouse, lessons such as “E♯ sounds like F”, stale presses, eight instruments and controls, and zero server traffic. Name parts to run them side by side | `dist/validation/continued-practice/` |
+| `continued-practice-browser-test.mjs` | Private relay practice for a whole round: the student’s choice, the last miss, the Doghouse, lessons such as “E♯ sounds like F”, stale presses, eight instruments and controls, whole piano keys on phones held sideways, and zero server traffic. Name parts to run them side by side | `dist/validation/continued-practice/` |
 | `survival-lifecycle-test.mjs` and `survival-bell-test.mjs` | Reconnection, duplicate answers, recoveries, departures and hard stop | Terminal |
 
 The lobby greets the student with the room nickname. The existing room bar keeps it visible during activities. The lobby and independent practice open the shared Appearance picker. Theme and buddy choices stay on the device. A teacher launch still replaces the warm-up while the picker is open.

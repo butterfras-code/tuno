@@ -34,12 +34,22 @@ async function open(path = quarters, { viewport = { width: 1366, height: 650 }, 
   await prepare?.(page);
   await page.addInitScript(saved => {
     if (!localStorage.getItem('tuno.rhythm-walk.preferences.v1')) localStorage.setItem('tuno.rhythm-walk.preferences.v1', saved);
+    // Remember the pair of clock readings the app takes when it starts. The audio clock moves in
+    // jumps, so a second reading here can differ by more than the 15 ms these taps have to spare.
+    const now = performance.now.bind(performance), clock = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'currentTime');
+    let wall = now(), pair;
+    performance.now = () => wall = now();
+    Object.defineProperty(BaseAudioContext.prototype, 'currentTime', { ...clock, get() {
+      const audio = clock.get.call(this);
+      if (pair?.performance !== wall || pair.context !== this) pair = { audio, performance: wall, context: this };
+      return audio;
+    } });
     // The first scheduled click fixes the count-in, so taps can be placed on the audio clock.
     const create = AudioContext.prototype.createOscillator;
     AudioContext.prototype.createOscillator = function (...args) {
       const node = create.apply(this, args), start = node.start.bind(node), context = this;
       node.start = time => {
-        window.take ??= { first: time, audio: context.currentTime, performance: performance.now(), context };
+        window.take ??= { ...pair, first: time, context };
         return start(time);
       };
       return node;

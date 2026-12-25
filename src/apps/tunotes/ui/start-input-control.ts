@@ -1,5 +1,6 @@
 import { el } from '../../../shared/ui/components.ts';
 import { MIC_TOLERANCE_CENTS, microphoneTranspositions } from '../engine/microphone.ts';
+import { micGapNotice } from './mic-gap.ts';
 import type { InputMode, noteEntry } from './note-entry.ts';
 
 type EntryController = ReturnType<typeof noteEntry>;
@@ -195,6 +196,11 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   const micStatus = el('p', 'muted input-mic-status');
   micStatus.setAttribute('role', 'status');
   micBox.append(micTop, micScale, micMeter, micStatus);
+  const chooseInstead = (mode: InputMode) => { entry.setMethod(mode); tileButtons.get(mode)!.focus(); };
+  const gapNotice = micGapNotice(chooseInstead);
+  /** The same words on the setup screen, for games that hide the input choices once they start. */
+  const setupGap = micGapNotice(mode => { entry.setMethod(mode); toggle.focus(); }, false);
+  micPanel.append(gapNotice.node);
   if (options?.micInstructions) micPanel.append(el('p', 'input-popover-note', options.micInstructions));
   else micPanel.append(transField, micBox);
 
@@ -311,6 +317,8 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
     }
     instHint.hidden = !state.anyInstrumentDisabled;
 
+    const gap = state.mode === 'mic' && !perPlayer ? state.micGap : undefined;
+    gapNotice.show(gap); setupGap.show(gap);
     if (transSelect.value !== state.mic.transpositionOffset) {
       transSelect.value = state.mic.transpositionOffset;
     }
@@ -329,7 +337,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   sync();
 
   return {
-    node,
+    node, micGap: setupGap.node,
     setLabel(text: string) { labelSpan.textContent = text; },
     setDisabled(disabled: boolean) { startButton.disabled = disabled; toggle.disabled = disabled; },
     close() { if (popover.matches(':popover-open')) popover.hidePopover(); },
