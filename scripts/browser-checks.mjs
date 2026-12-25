@@ -72,6 +72,7 @@ export const browserChecks = [
   { file: 'rhythm-patterns-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'rhythm-preset-picker-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'rhythm-source-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'rhythm-time-signature-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'rhythm-uil-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-mobile-layout-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'arcade-fit-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

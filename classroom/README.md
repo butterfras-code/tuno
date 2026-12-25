@@ -100,6 +100,7 @@ node classroom/teacher-ux-browser-test.mjs
 node classroom/projector-lobby-browser-test.mjs
 node classroom/teacher-clarity-browser-test.mjs
 node classroom/teacher-back-browser-test.mjs
+node classroom/time-signature-browser-test.mjs
 node classroom/shared-shell-browser-test.mjs
 node classroom/survival-lifecycle-test.mjs
 node classroom/survival-bell-test.mjs
@@ -119,6 +120,7 @@ TUNO_BROWSER=firefox node classroom/teacher-input-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-ux-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-clarity-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-back-browser-test.mjs
+TUNO_BROWSER=firefox node classroom/time-signature-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/shared-shell-browser-test.mjs
 ```
 
@@ -143,6 +145,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `projector-lobby-browser-test.mjs` | Projector Appearance, room continuity, code clearance and all themes across 12 profiles | `dist/validation/projector-lobby-<engine>/` |
 | `shared-shell-browser-test.mjs` | Live rhythm to independent Mutt Merge, appearance, same-room navigation and launch visibility across 12 profiles and a zoom-equivalent viewport | `dist/validation/shared-shell/` |
 | `teacher-back-browser-test.mjs` | Setup Back, browser history, home and live controls through an open and closed Uno234 round, student work, projector continuity and explicit room end | None |
+| `time-signature-browser-test.mjs` | A UIL level kept to 3/4 by the teacher: names in the launch panel and confirmation, nine live rounds and independent practice. Supports Firefox. | None |
 | `teacher-clarity-browser-test.mjs` | Navigation, delayed range loading, launch readiness, reconnect and private preview | `screenshots/teacher-clarity-<engine>/` (or `TUNO_EVIDENCE_DIR`) |
 | `roster-browser-test.mjs` | Teacher removal, cancellation, shared tabs, offline recovery, stale credentials, projection privacy and rejoin | `dist/validation/class-roster/` |
 | `leave-browser-test.mjs` | Student exit, shared tabs, fresh rejoin, relay handoff and Uno234 Submit focus in Holiday Max | `dist/validation/class-leave/` |

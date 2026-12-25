@@ -802,6 +802,20 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 /* The shared pressed button fills with accent, which hides the check, meters and pencil. */
 .rhythm-app .rhythm-preset-card.is-selected .rhythm-preset-select.control,
 .rhythm-app .rhythm-preset-card.is-selected .rhythm-preset-select.control:hover { background: var(--color-tint); color: var(--color-ink); }
+/* The Time signature row belongs to the selected level, on the same fill. */
+.rhythm-app .rhythm-preset-card.is-selected:has(.level-meter) { background: var(--color-tint); }
+.rhythm-preset-symbol { transition: opacity .15s; }
+.rhythm-preset-symbol.is-unused { opacity: .28; }
+.level-meter { padding: 0 16px 14px; }
+.level-meter legend { padding: 0; margin-bottom: 6px; }
+.level-meter .segmented-options { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); max-width: 460px; }
+.level-meter .segmented-option { min-height: 52px; }
+.level-meter input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.level-meter-any { font: 800 16px/1 var(--font-heading); }
+.level-meter-notes { display: grid; margin-top: 8px; }
+.level-meter-notes > p { grid-area: 1 / 1; margin: 0; color: var(--color-ink); font-size: 14px; line-height: 1.4; }
+.level-meter-space { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .rhythm-preset-symbol { transition: none; } }
 .rhythm-preset-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--color-line); }
 .rhythm-preset-custom > details { margin-top: 16px; }
 @media (max-width: 440px) {
@@ -809,6 +823,7 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
   .rhythm-preset-tabs > .control { font-size: 12px; padding-inline: 6px; }
   .rhythm-preset-select.control { padding: 10px 12px; }
   .rhythm-preset-symbols { gap: 4px 6px; padding-right: 0; }
+  .level-meter { padding: 0 12px 12px; }
 }
 .custom-exercise-dialog { scroll-padding-block-end: 6rem; }
 .rhythm-preset-more {
