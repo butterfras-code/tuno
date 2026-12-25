@@ -442,6 +442,33 @@ async function play(p, { hand, storage }, pitch, down) {
   }
 }
 const said = (p, text) => p.waitForFunction((x) => new RegExp(x).test(document.querySelector('.ts-foot span').textContent), text, { polling: 30, timeout: 3000 });
+/** Every piano key stays inside the answer panel, which clips. 750 × 342 is a notched 844 × 390 phone in its safe area. */
+async function wholePiano(p, screen) {
+  for (const [width, height] of [[1366, 650], [390, 844], [932, 430], [844, 390], [750, 342], [740, 360], [667, 375], [568, 320]]) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(150);
+    const cut = await p.evaluate(() => {
+      const panel = document.querySelector('.ts-task > .note-entry').getBoundingClientRect();
+      const keys = [...document.querySelectorAll('.ts-task .piano-key')].filter((n) => n.offsetParent);
+      return [keys.length, keys.flatMap((n, i) => {
+        const b = n.getBoundingClientRect();
+        return b.left < panel.left - 1 || b.right > panel.right + 1 || b.top < panel.top - 1 || b.bottom > panel.bottom + 1 ? [i] : [];
+      })];
+    });
+    await p.screenshot({ path: `${output}/piano-${screen}-${width}x${height}.png` });
+    assert.deepEqual(cut, [13, []], `${screen} piano at ${width}×${height}`);
+  }
+}
+/** The Doghouse uses the same keys. */
+async function doghousePiano(port) {
+  const c = await classroom(port, 7), p = await open(c.url, inputs.find((x) => x.id === 'piano-mallets'));
+  try {
+    await c.start([p], 3);
+    await turn(p, false);
+    await mode(p, 'dog');
+    await wholePiano(p, 'doghouse');
+  } finally { await c.close(); await p.context().close(); }
+}
 async function inputRound(port, chosen) {
   const c = await classroom(port, 7);
   const pages = await Promise.all(chosen.map((x) => open(c.url, x)));
@@ -497,11 +524,10 @@ async function inputRound(port, chosen) {
         const at = id + ' at ' + size + ' ' + JSON.stringify(layout);
         assert.deepEqual(layout.foot.map((x) => x[0]), ['Stop practicing', 'Go team!'], at);
         assert.ok(layout.foot.every((x) => x[1] && x[2] >= 47), at);
-        // On a phone held sideways the piano's last two keys already ran off the panel, in the Doghouse as well.
-        const cut = chosen[i].id === 'piano-mallets' && size === 'phone-landscape' ? 2 : 0;
-        assert.ok(layout.pads && layout.out <= cut && !layout.covered && layout.wide <= 1, at);
+        assert.ok(layout.pads && !layout.out && !layout.covered && layout.wide <= 1, at);
         assert.ok(layout.staff[1] >= 60, at);
       }
+      if (id === 'piano-mallets') await wholePiano(p, 'practice');
     }));
   } finally { await c.close(); await Promise.all(pages.map((p) => p.context().close())); }
 }
@@ -745,7 +771,7 @@ try {
     console.log('PASS inputs: flute, alto saxophone, clarinet and horn by name and solfège at', viewportProfiles.length, 'sizes');
   }
   if (wants('hands')) {
-    await inputRound(port, inputs.slice(4));
+    await Promise.all([inputRound(port, inputs.slice(4)), doghousePiano(port)]);
     console.log('PASS hands: trumpet, tuba, violin and piano controls at', viewportProfiles.length, 'sizes');
   }
   if (wants('handoff')) await handoff(port);

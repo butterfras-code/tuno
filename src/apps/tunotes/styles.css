@@ -1385,7 +1385,8 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 }
 
 .keyboard-answers { max-width: 760px; margin: auto; min-width: 0; }
-.keyboard-answers .piano { min-width: 512px; height: 136px; }
+/* Every key fits the panel. A phone held sideways puts the keys beside the music, in less than half the screen. */
+.keyboard-answers .piano { min-width: 0; height: 136px; }
 .horn-side { font-size: 12px; margin: 6px 0; }
 .fingering-actions { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; }
 .fingering-actions .fingering-open { margin-top: 0; }
