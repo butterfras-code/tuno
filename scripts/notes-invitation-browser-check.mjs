@@ -119,7 +119,7 @@ try {
     await answer(page, 20, 0, true); await finish(page);
     assert.deepEqual(await invitations(page), ['instrument', 'notes']);
 
-    // Retry while the browser is still asking keeps that round. The late answer must not restart it.
+    // The round waits for the browser's permission question.
     await page.evaluate(() => { window.micTest.wait = true; });
     await page.locator('[data-invitation="instrument"]').click();
     await page.waitForFunction(() => window.micTest.allow);
@@ -168,6 +168,22 @@ try {
     assert.equal(await message(page), 'Great round! Play again any time.');
     await page.context().close();
     console.log(`${engine}: denied microphone, note picker and Not now passed.`);
+  },
+  async () => { // Retry while the browser is still asking starts its own round. The late permission must not restart it.
+    const page = await open();
+    await choosePreset(page, 'trumpet-bb-starter');
+    await begin(page); await answer(page, 20); await finish(page);
+    await page.evaluate(() => { window.micTest.wait = true; });
+    await page.locator('[data-invitation="instrument"]').click();
+    await page.waitForFunction(() => window.micTest.allow);
+    await begin(page, button(page, 'Retry'));
+    await button(page, 'Note Names').click(); await answer(page, 3);
+    await page.evaluate(() => window.micTest.allow());
+    await page.waitForTimeout(500);
+    assert.match(await page.locator('#practice-counts').textContent(), /3 correct \/ 3 attempts/);
+    assert.equal(await page.locator('.note-entry').getAttribute('data-input-method'), 'names');
+    await page.context().close();
+    console.log(`${engine}: a late permission leaves the current round alone.`);
   },
   async () => { // A shared link keeps its results, and so does Challenge.
     const range = captureRange(presets.find(p => p.id === 'trumpet-bb-starter'), false, false);
