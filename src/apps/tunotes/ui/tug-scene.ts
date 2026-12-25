@@ -2,9 +2,12 @@ import { animated, tugName, tugPose } from '../../../official/shared/ui/tug-pose
 import { group } from '../../../shared/ui/dog-artwork.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { control } from './preset-picker.ts';
+import { stops } from '../domain/tug-range.ts';
 
-export const stops = [5, 8, 12, 15, 22];
+export { stops };
 type Point = { x: number; y: number };
+/** Another screen can place the grip itself. Without a goal the scene follows the ruler. */
+export interface TugGoal { readonly point: Point; readonly text: string; readonly label: string }
 
 // The knotted throat of the loop is 28 units left of the pivot.
 // Only the loop rotates. The numeral stays upright inside the braid.
@@ -101,6 +104,7 @@ export function tugScene(resize: (n: number) => void) {
     visible = false,
     theme = '';
   let hand: Point | undefined, release: (Point & { time: number }) | undefined;
+  let goal: TugGoal | undefined;
   let nextStop = 5;
   const at = (n: number) => w * 0.38 + ((w * 0.62 - Math.max(32, w * 0.07)) * (n - 3)) / (max - 3);
   const step = () => at(4) - at(3);
@@ -129,11 +133,11 @@ export function tugScene(resize: (n: number) => void) {
     last = now;
     const layout = !x;
     const follow = motion && !layout ? 1 - Math.exp(-dt * 24) : 1;
-    const homeX = at(count),
+    const homeX = goal ? goal.point.x : at(count),
       homeY = h * 0.65 - (midi - 65) * 2;
     const radius = 41 * gripScale;
     const clampY = (value: number) => Math.max(radius, Math.min(h - radius - 1, value));
-    const restingY = clampY(Math.max(homeY, (w <= 600 ? 42 : 50) + radius));
+    const restingY = clampY(goal ? goal.point.y : Math.max(homeY, (w <= 600 ? 42 : 50) + radius));
     // Track unrounded hand movement, including motion between two notes.
     // Allow pulls across the ruler, then settle below it on release.
     const clampX = (value: number) => Math.max(w - left + 50 * gripScale, Math.min(w - 41 * gripScale, value));
@@ -225,7 +229,7 @@ export function tugScene(resize: (n: number) => void) {
     document.removeEventListener('visibilitychange', restart);
     reduced.removeEventListener('change', restart);
   }
-  function update(n: number, pitch: number, drag: boolean, color: boolean, limit: number) {
+  function update(n: number, pitch: number, drag: boolean, color: boolean, limit: number, place?: TugGoal) {
     if (!yard.clientWidth || !yard.clientHeight) {
       stop();
       return;
@@ -283,6 +287,7 @@ export function tugScene(resize: (n: number) => void) {
       react = performance.now() + 1350;
     count = n;
     midi = pitch;
+    goal = place;
     if (hand && !drag && !reduced.matches) release = { x, y, time: performance.now() };
     if (drag || reduced.matches) release = undefined;
     hand = drag ? (hand ?? { x, y }) : undefined;
@@ -303,6 +308,13 @@ export function tugScene(resize: (n: number) => void) {
       (b as HTMLElement).style.left = at(value) + 'px';
       b.setAttribute('aria-pressed', String(value === n));
     });
+    if (goal) {
+      label.textContent = goal.text;
+      handle.setAttribute('aria-label', goal.label);
+      buddy.title = 'Tug with ' + tugName;
+      nextStop = count; // A tap on the buddy is only play here.
+    }
+    marks.hidden = !!goal;
     if (layout || !frame || reduced.matches) restart();
   }
   function pull(point: Point) {
