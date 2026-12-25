@@ -10,10 +10,12 @@ GitHub runs tUno's tests on its own machines. Nobody has to say that the tests p
 | --- | --- |
 | Types, unit tests and build | `npm run check` |
 | Browser checks 1–12 | Every active check in [`browser-checks.mjs`](../scripts/browser-checks.mjs), in Chromium (1–6) and Firefox (7–12) |
-| Class rehearsals / Local class server | [`classroom/rehearse.mjs`](../classroom/rehearse.mjs): the class rehearsals against class servers inside the GitHub machine |
+| Class rehearsals / Local class server 1–3 | [`classroom/rehearse.mjs`](../classroom/rehearse.mjs): the class rehearsals against class servers inside the GitHub machine |
 | **All tests** | Passes only if every part above passed. A part that failed, was cancelled or was skipped makes it fail |
 
 **All tests** is the only name to require in the GitHub settings. The others may change.
+
+A result takes 8 to 10 minutes. Types and unit tests answer in about 1.5 minutes, class rehearsals in 5 to 6.5, and browser parts in 5 to 10. The longest single jobs set the pace: the Firefox fingering check, about 7 minutes, and one class rehearsal that plays a real five-minute round. One run uses 16 machines and GitHub allows 20 at once, so a second pull request may wait. This is free for a public repository.
 
 A new push to a pull request cancels its older run. Commits on `dev` are never cancelled this way. `main` only moves forward to a commit that is already on `dev`, so that commit needs its own result.
 
@@ -28,6 +30,7 @@ A new push to a pull request cancels its older run. Commits on `dev` are never c
 [`classroom-deploy.yml`](../.github/workflows/classroom-deploy.yml) runs when `dev` or `main` moves.
 
 1. The class rehearsals run on the GitHub machine. This part has no Cloudflare access. If one fails, the deploy never starts and the class server stays as it was.
+   This adds 5 to 7 minutes. If a newer commit lands meanwhile, the older run stops with a red mark and the newer one deploys.
 2. The workflow waits for Pages to serve the commit, deploys the class server and runs the live smoke tests, as before.
 
 Cloudflare Pages does not wait for this. After a failed rehearsal the site can be newer than the class server. [Classes keep working across one release](releasing.md#classes-with-mixed-releases), but fix it soon.
@@ -36,7 +39,7 @@ Cloudflare Pages does not wait for this. After a failed rehearsal the site can b
 
 1. On the pull request, open **Details** beside **All tests**. It lists each part and its result.
 2. Open the part that failed. The end of its log names each check that did not pass and shows its last lines. Browser checks also list them on the run's **Summary** page.
-3. The run's **Summary** page has an **Artifacts** section with complete logs and browser screenshots. They are deleted after seven days. Anyone signed in to GitHub can download them, so tests must only use made-up names.
+3. The run's **Summary** page has an **Artifacts** section with complete logs and browser screenshots. If several checks fail in one part, a later screenshot can replace an earlier one. They are deleted after seven days. Anyone signed in to GitHub can download them, so tests must only use made-up names.
 
 Repeat the part on your own computer. The log prints the names.
 
