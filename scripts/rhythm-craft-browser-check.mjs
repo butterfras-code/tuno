@@ -1051,7 +1051,7 @@ try {
         const hats = [...(svg?.querySelectorAll('.rcb-hat-mount') ?? [])];
         const tool = svg?.querySelector('.rcb-tool');
         if (!svg || !head || !eyes.length || !hats.length || !tool) return null;
-        // Storybook Uno tilts his head, so his brim is level with one eye. Test the paint, not the boxes.
+        // Storybook Uno and Trooper tilt their heads, so the brim is level with one eye. Test the paint, not the boxes.
         const live = svg.closest('[data-live]');
         const brim = [...svg.querySelectorAll('.rcb-hardhat path')];
         const covered = live && [...svg.querySelectorAll('[id*="-gaze-"] > circle:first-child')].some(iris =>

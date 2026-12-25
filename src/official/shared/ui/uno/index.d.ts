@@ -18,7 +18,10 @@ export function performer(
   reduced: MediaQueryList,
   onBed: boolean,
   tuner?: boolean,
+  /** The dog who performs. Uno unless given. */
+  story?: object,
 ): {
+  touch(point: { x: number; y: number } | null, first?: boolean): boolean;
   art: ReturnType<typeof rig>;
   play(
     value: UnoPose | 'idle',

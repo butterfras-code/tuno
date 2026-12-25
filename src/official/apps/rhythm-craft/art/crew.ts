@@ -133,13 +133,12 @@ function drawTrooperWorker(c: PixelCanvas, ox: number, oy: number, frame: number
   c.hline(x + 3, y + 10, 5, 'y');
   c.rect(x + 2, y + 8, 2, 3, 'W'); // white chest peeking on left
 
-  // Head facing left-down toward the pile, with signature white blaze & floppy dark ear
+  // Head facing left-down toward the pile: caramel with a dark mask
   c.rect(x + 2, y + 3, 7, 5, 'b');
-  c.vline(x + 4, y + 3, 4, 'W'); // white facial blaze
-  c.rect(x, y + 5, 3, 3, 'b'); // snout
+  c.rect(x, y + 5, 4, 3, 'd'); // dark mask over a short muzzle
   c.px(x, y + 5, 'K'); // nose
-  c.px(x + 3, y + 4, 'K'); // eye
-  c.rect(x + 7, y + 4, 2, 4, 'd'); // dark floppy ear
+  c.px(x + 4, y + 4, 'K'); // eye
+  c.rect(x + 7, y + 3, 2, 4, 'w'); // caramel folded ear
 
   // Yellow hard hat
   c.hline(x + 3, y + 1, 5, 'y');
@@ -351,11 +350,14 @@ export const crewCelebrateGrid: PixelGrid = buildGrid(c => {
   c.rect(35, 8, 5, 5, 'o');
   c.hline(35, 11, 5, 'y');
   c.rect(34, 3, 7, 5, 'b');
-  c.vline(37, 3, 4, 'W'); // white face blaze
-  c.px(36, 4, 'K');
-  c.px(38, 4, 'K');
-  c.rect(33, 4, 2, 3, 'd');
-  c.rect(40, 4, 2, 3, 'd');
+  c.vline(37, 3, 2, 'W'); // his blaze stops between the eyes
+  c.rect(36, 5, 3, 3, 'd'); // dark mask
+  c.px(37, 5, 'K');
+  c.px(35, 4, 'K');
+  c.px(39, 4, 'K');
+  c.rect(33, 4, 2, 3, 'w'); // caramel folded ears
+  c.rect(40, 4, 2, 3, 'w');
+  c.px(37, 8, 'W'); // white chest above the vest
   c.hline(35, 1, 5, 'y');
   c.hline(36, 1, 3, 'h');
   c.hline(34, 2, 7, 'Y');

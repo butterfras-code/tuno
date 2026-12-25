@@ -1,7 +1,7 @@
 // Yard Guard. He sits under the tree looking up. Drawn to read at 40 to 100 px beside the pack.
 import { uno, smooth } from './figure.js';
 import { throat, lap } from './props.js';
-import { whip, bendy, taper } from './tail.js';
+import { whip, bendy, taper, fallen, TAIL } from './tail.js';
 export const GUARD = '-245 -60 1190 1190';
 // bark: ms since the bark began, or -1. tired 0..1, dizzy 0..1, joy 0..1, bonk ms or -1
 export function guard({
@@ -26,11 +26,10 @@ export function guard({
   const wag = joy * (still ? 0 : B(t * 0.02)),
     alert = still ? 0 : B(t * 0.004);
   const spine = bendy(
-    420,
-    868,
-    400,
+    ...TAIL,
+    410,
     (s) =>
-      -6 -
+      fallen(s) -
       22 * joy * s -
       34 * (1 - tired) * (1 - dizzy) * s +
       14 * (tired + dizzy) * s +

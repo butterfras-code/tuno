@@ -1,6 +1,7 @@
 // Storybook Uno, drawn from complete, separate parts (study r21, approved by the owner).
 // uno(pose) returns an SVG string. Every pose has the same elements in the same order,
 // so the actor only has to patch the attributes that changed.
+import { whip, bendy, taper, fallen, TAIL } from './tail.js';
 export const S = '#140f11';
 export const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : +(x * x * (3 - 2 * x)).toFixed(2));
 const nums = /-?\d*\.?\d+/g;
@@ -134,26 +135,12 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
     upY = -222 * B + 274 * D - 3 * q.breath,
     fadeB = (1 - B).toFixed(2),
     showB = B.toFixed(2);
-  // tail
-  const tailD =
-    'M442 760C500 836 610 848 664 790C698 752 710 702 702 662C698 644 676 645 673 664C670 702 652 736 618 758C576 782 510 772 470 720Z';
-  const tail = G(
-    'tail',
-    `<g transform="translate(${(-52 + 106 * H).toFixed(1)} ${(58 - 10 * H).toFixed(1)})">` +
-      P(tailD, '#292327') +
-      P(
-        'M510 770C570 794 622 780 654 742C674 716 682 690 684 662C672 704 658 734 622 762C586 784 548 784 510 770Z',
-        '#423b40',
-      ) +
-      P(
-        'M672 714C677 708 681 713 685 707C689 713 693 708 697 711C694 724 689 736 682 748C678 741 673 745 670 738C667 741 662 737 659 735C665 728 669 722 672 714Z',
-        '#fff0d5',
-      ) +
-      L(tailD) +
-      '</g>',
-    '438 834',
-    turn(q.tail + 24, '438 834'),
-  );
+  // tail: from the end of his spine to the floor, with the tip curled up. Lying down, his hips roll out to his left and it follows.
+  const tail =
+    whip(
+      bendy(TAIL[0] + 118 * H, TAIL[1] + 54 * H, 396, (s) => fallen(s) - 74 * s ** 2.2 + q.tail * (0.4 + 0.9 * s)),
+      taper,
+    ) + '\n';
   // haunch and hind paw
   const thighL = mix(
     mix(

@@ -1,5 +1,6 @@
 // Mounts one drawing and keeps it alive. Story drawings return a whole SVG string for every
 // pose, always with the same elements in the same order, so a frame only patches attributes.
+// A drawing that really changes, as when Trooper stands up, is mounted again in the same place.
 let sequence = 0;
 export const nextId = () => 'uno' + ++sequence;
 const tags = /<[a-zA-Z][^>]*>/g;
@@ -7,12 +8,14 @@ const attrs = /([\w:-]+)="([^"]*)"/g;
 
 export function actor(markup) {
   const id = nextId();
-  // Several Unos share a page. Every id and paint reference belongs to one of them.
-  const own = (value) => (value.includes('uno-') ? value.replace(/\buno-/g, id + '-') : value);
+  // Several dogs share a page. Every id and paint reference belongs to one of them.
+  const own = (value) =>
+    value.includes('uno-') || value.includes('trooper-') ? value.replace(/\b(?:uno|trooper)-/g, id + '-') : value;
   const host = document.createElement('div');
   host.innerHTML = own(markup);
   const root = host.firstElementChild;
-  const nodes = [root, ...root.querySelectorAll('*')];
+  let nodes = [root, ...root.querySelectorAll('*')],
+    drawn = [...root.children];
   let shown = markup,
     previous = markup.match(tags);
   root.dataset.uno = 'storybook';
@@ -25,7 +28,16 @@ export function actor(markup) {
       if (next === shown) return;
       shown = next;
       const now = next.match(tags);
-      for (let i = 0; i < now.length; i++) {
+      const changed = now.length !== previous.length;
+      if (changed) {
+        host.innerHTML = own(next);
+        const fresh = host.firstElementChild;
+        nodes = [root, ...fresh.querySelectorAll('*')];
+        for (const node of drawn) node.remove();
+        drawn = [...fresh.children];
+        root.prepend(...drawn);
+      }
+      for (let i = 0; i < (changed ? 1 : now.length); i++) {
         if (previous[i] === now[i]) continue;
         for (const [, key, value] of now[i].matchAll(attrs)) {
           const text = own(value);

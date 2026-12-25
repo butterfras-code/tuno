@@ -1,14 +1,13 @@
 // Yard Guard. He sits looking up at the tree, and the game tells him what happened:
 // happy = on watch, beg = patience running low, rest = bonked, wag = the yard is safe.
 import { actor, ticker } from './actor.js';
-import { guard, GUARD } from './guard.js';
-import { trot } from './trot.js';
-import { getsUp, GONE } from './yard.js';
+import { guard } from './guard.js';
+import { GONE, leaves } from './yard.js';
 
-const [left, top, size] = GUARD.split(' ').map(Number);
+const uno = { guard, leaves, GONE };
 // He is already dizzy when the game sends him home, so his part starts there.
 const LEAVE = 500;
-export function watchdog(stage, reduced) {
+export function watchdog(stage, reduced, { guard, leaves, GONE } = uno) {
   const now = () => performance.now();
   const want = { tired: 0, dizzy: 0, joy: 0 },
     have = { ...want };
@@ -16,6 +15,7 @@ export function watchdog(stage, reduced) {
     barked = -Infinity,
     bonked = -Infinity,
     left0 = -Infinity,
+    cheered = -Infinity,
     last = now(),
     walk;
   const age = (since, limit) => (now() - since < limit ? now() - since : -1);
@@ -30,6 +30,8 @@ export function watchdog(stage, reduced) {
       clock: still ? 0 : now(),
       bark: still ? -1 : age(barked, 420),
       bonk: still ? -1 : age(bonked, 900),
+      // How long ago the good news came, for a dog with something longer to show.
+      glad: value === 'wag' ? now() - cheered : -1,
     });
   }
   function away() {
@@ -38,9 +40,9 @@ export function watchdog(stage, reduced) {
       art.root.style.opacity = walk.root.style.opacity = 0;
       return true;
     }
-    const { seated, moving, x, over, under } = getsUp(ms, now());
+    const { seated, moving, over, under } = leaves(ms, now());
     art.draw(seated);
-    walk.draw(moving.replace(/viewBox="[^"]*"/, `viewBox="${left - 18 + x} ${top + 35} ${size} ${size}"`));
+    walk.draw(moving);
     art.root.style.opacity = over;
     walk.root.style.opacity = under;
     return true;
@@ -65,13 +67,18 @@ export function watchdog(stage, reduced) {
   }
   return {
     root: art.root,
-    head: art.part('head'),
-    tail: art.part('tail'),
+    get head() {
+      return art.part('head');
+    },
+    get tail() {
+      return art.part('tail');
+    },
     pose(next) {
       if (walk && next === 'rest') return;
       if (walk) back();
       else if (next === value) return;
       if (next === 'rest' && value !== 'rest') bonked = now();
+      if (next === 'wag') cheered = now();
       value = next;
       Object.assign(want, { tired: +(next === 'beg'), dizzy: +(next === 'rest'), joy: +(next === 'wag') });
       if (reduced.matches) {
@@ -90,11 +97,11 @@ export function watchdog(stage, reduced) {
       const matrix = art.part('bite-point').getScreenCTM();
       return matrix && new DOMPoint().matrixTransform(matrix);
     },
-    // Shakes it off and trots home. Returns how long the yard should keep his place.
+    // Shakes it off and goes home. Returns how long the yard should keep his place.
     leave() {
       if (reduced.matches) return 0;
       left0 = now();
-      walk = actor(trot(0, { run: 0, sit: 1 }));
+      walk = actor(leaves(LEAVE).moving);
       walk.root.style.overflow = 'visible';
       walk.root.style.opacity = 0;
       walk.root.classList.add(...art.root.classList);

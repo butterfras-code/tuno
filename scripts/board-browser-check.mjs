@@ -69,6 +69,29 @@ try {
     await button(p, 'Percy').tap();
     await p.waitForTimeout(780);
     await shot(p, 'friends');
+    // Trooper leans into a hand that presses on him. Passing over him does nothing, and a quick tap is a treat.
+    const trooper = button(p, 'Trooper');
+    const pose = () => trooper.locator('.uno').getAttribute('data-pose');
+    await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.equal(await pose(), 'idle');
+    await p.waitForTimeout(1000);
+    const eyelid = () =>
+      trooper.locator('[id$="-catchlight-near"]').first().evaluate((n) => n.getAttribute('opacity'));
+    const skull = await trooper.locator('[id$="-skull"]').first().boundingBox();
+    const [x, y] = [skull.x + skull.width / 2, skull.y + skull.height * 0.3];
+    await p.mouse.move(x, y);
+    await p.waitForTimeout(500);
+    assert.equal(await eyelid(), '1', 'he does not mind the pointer');
+    await p.mouse.down();
+    for (let i = 0; i < 24; i++) await p.mouse.move(x + 8 * Math.sin(i), y + 2 * Math.cos(i), { steps: 3 });
+    await p.waitForTimeout(600);
+    assert.equal(await eyelid(), '0', 'his eyes close under a hand');
+    await shot(p, 'petting');
+    await p.mouse.up();
+    await p.waitForTimeout(100);
+    assert.equal(await pose(), 'idle', 'petting is not a treat');
+    await p.mouse.click(x, y);
+    assert.equal(await pose(), 'catch', 'a tap is a treat');
   }
   await click(p, 'Announcement');
   await widget(p, 'announcement').locator('textarea').fill('Get out your instrument, pencil, and page 42.');

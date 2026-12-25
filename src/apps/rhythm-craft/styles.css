@@ -2303,9 +2303,12 @@ main.rhythm-craft-shell:has(.rc-workspace-shell:not([hidden])) {
   animation: rc-buddy-celebrate 0.72s cubic-bezier(0.22, 1, 0.36, 1) 2;
 }
 
-/* Storybook Uno moves himself. Only his idle breath is shared. */
+/* Storybook Uno and Trooper move themselves. Only their idle breath is shared. */
 .rc-buddy-stage[data-live] .rcb-eyes {
   animation: none;
+  /* His own transform places his eyes. An origin would move them. */
+  transform-origin: 0 0;
+  transform-box: view-box;
 }
 
 .rc-buddy-stage[data-live]:not([data-mood='idle']) {

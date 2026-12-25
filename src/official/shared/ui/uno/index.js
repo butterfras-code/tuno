@@ -2,7 +2,7 @@ import { classic, brush } from './classic.js';
 import { bed } from './bed.js';
 import { present, expression, floorPose, smooth, blend, catchPose } from './motion.js';
 import { actor, nextId } from './story/actor.js';
-import * as story from './story/acting.js';
+import * as acting from './story/acting.js';
 import { picker } from './story/stills.js';
 
 const area = '-12 -10 500 500';
@@ -22,8 +22,8 @@ export function portraitUno(flat, crop = false, sleep = false) {
   if (crop) return encode(picker());
   return encode(
     sleep
-      ? story.picture(story.asleep, story.FRAME.bed, cushion(1))
-      : story.picture(story.state('rest'), story.FRAME.practice),
+      ? acting.picture(acting.asleep, acting.FRAME.bed, cushion(1))
+      : acting.picture(acting.state('rest'), acting.FRAME.practice),
   );
 }
 
@@ -141,11 +141,14 @@ const classicShow = (art, draw) => (m, flight, source, tailOnly) => {
   draw(m);
   art.reward(flight, source);
 };
-function mountStory(onBed, tuner, pose) {
+function mountStory(onBed, tuner, pose, story) {
   const frame = onBed || tuner ? story.FRAME.bed : story.FRAME.practice;
-  const pad = (m) => (tuner ? cushion(smooth(m.down / 0.75).toFixed(3)) : onBed ? cushion(1) : '');
+  const soft = story.cushion ?? cushion;
+  const pad = (m) => (tuner ? soft(smooth(m.down / 0.75).toFixed(3)) : onBed ? soft(1) : '');
   const markup = (m) => story.picture(m, frame, pad(m));
   const art = actor(markup(pose));
+  // Where a gesture turns his head, in the head's own space.
+  if (story.NECK) art.root.dataset.neck = story.NECK;
   return {
     ...art,
     head: art.part('head'),
@@ -206,9 +209,10 @@ function classicTrack({ value, from, duration, contact, lead, raised, quiet, rew
   };
 }
 
-export function performer(stage, flat, reduced, onBed, tuner = false) {
+// `story` is the dog who performs: a module that answers the same questions as Uno's acting.js. Only Uno has a Classic rig.
+export function performer(stage, flat, reduced, onBed, tuner = false, story = acting) {
   // Keep the same camera throughout a session.
-  const mount = (m) => (flat ? mountClassic : mountStory)(onBed, tuner, m);
+  const mount = (m) => (flat ? mountClassic : mountStory)(onBed, tuner, m, story);
   const resting = { classic: expression('sleep'), story: story.asleep };
   const family = () => (flat ? 'classic' : 'story');
   let pose = resting[family()],
@@ -301,7 +305,8 @@ export function performer(stage, flat, reduced, onBed, tuner = false) {
     from[family()] = pose;
     // While new notes are introduced the notes do the moving. He is already up when the first arrives.
     const introducing = Boolean(stage.closest('.preview-introducing'));
-    if (introducing && from.story.down > 0) from.story = story.state('rest');
+    // A buddy chosen while a treat is in the air is already up, or he could not catch it.
+    if ((introducing || handoff) && from.story.down > 0) from.story = story.state('rest');
     // Finish a sit-pretty that was cued by the streak, even when the
     // learner supplies the next answer before the paws reach their apex.
     const raised = Number(!reward || pose.beg > 0);
@@ -383,6 +388,13 @@ export function performer(stage, flat, reduced, onBed, tuner = false) {
   }
   document.addEventListener('visibilitychange', resume);
   return {
+    /** A hand on him at this point of the page, or nothing when it lifts. Answers whether he felt it. */
+    touch(point, first = false) {
+      const track = flat ? undefined : tracks?.story,
+        ctm = point && art.root.getScreenCTM();
+      if (!track?.touch || reduced.matches) return false;
+      return track.touch(ctm ? new DOMPoint(point.x, point.y).matrixTransform(ctm.inverse()) : null, first);
+    },
     get art() {
       return art;
     },

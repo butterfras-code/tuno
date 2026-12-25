@@ -5,10 +5,10 @@ import { drummer } from './drum.js';
 import { guard } from './guard.js';
 import { hat } from './foreman.js';
 import { lounge } from './lounge.js';
-import { whip, bendy, taper } from './tail.js';
+import { whip, bendy, taper, fallen, TAIL } from './tail.js';
 const tail = (up = 20, curl = 30) =>
   whip(
-    bendy(424, 872, 400, (s) => 4 - up * s - curl * s * s),
+    bendy(...TAIL, 410, (s) => fallen(s) - up * s * s - curl * s * s * s),
     taper,
   );
 const FULL = '-385 -210 1430 1430';

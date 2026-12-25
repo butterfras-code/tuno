@@ -21,8 +21,26 @@ function buttonLabelForPitch(pitchLabel) {
 // Use copies so both orientations can be checked regardless of recruitment order,
 // without racing the live game's pose updates or changing its simulation.
 async function checkPackArtwork(play) {
-  const recruits = play.locator('.yard-pack-dog:not([data-member="Uno"])');
-  assert.equal(await recruits.count(), 3);
+  // Storybook Trooper is one live drawing, like Uno. He keeps his place, his direction and his bark label.
+  const trooper = play.locator('.yard-pack-dog[data-member="Trooper"]');
+  assert.equal(await trooper.locator('svg[data-uno=storybook]').count(), 1);
+  assert.equal(await trooper.locator('.yard-pack-rest').count(), 0);
+  await trooper.evaluate(dog => {
+    const svg = dog.querySelector('svg'), label = dog.querySelector('.yard-bark-callout');
+    const [slot, art] = [dog, svg].map(node => node.getBoundingClientRect());
+    if (Math.abs(slot.width - art.width) > 1 || Math.abs(slot.left - art.left) > 1) throw Error('Trooper left his place');
+    const right = svg.classList.contains('yard-face-right');
+    if ((svg.getScreenCTM().a < 0) !== right) throw Error('Trooper active direction');
+    const hidden = label.hidden, text = label.textContent;
+    label.hidden = false;
+    label.textContent = 'A';
+    const x = label.getBoundingClientRect();
+    if ((x.left + x.width / 2 > slot.left + slot.width / 2) !== right) throw Error('Trooper bark label is behind him');
+    label.hidden = hidden;
+    label.textContent = text;
+  });
+  const recruits = play.locator('.yard-pack-dog:not([data-member="Uno"], [data-member="Trooper"])');
+  assert.equal(await recruits.count(), 2);
   await recruits.evaluateAll(dogs => {
     for (const source of dogs) {
       const dog = source.cloneNode(true);

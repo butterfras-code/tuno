@@ -1,4 +1,4 @@
-export function drumming(): {
+export function drumming(draw?: (sticks: object) => string): {
   root: SVGSVGElement;
   strike(): void;
   hold(on: boolean): void;

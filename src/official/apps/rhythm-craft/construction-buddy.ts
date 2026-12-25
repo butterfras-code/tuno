@@ -1,9 +1,9 @@
 import { ollie } from '../../shared/ui/ollie/index.js';
 import { hardHat, hardHatBrim, hardHatDome } from '../../shared/ui/hard-hat.ts';
 import { onSite } from '../../shared/ui/uno/story/on-site.js';
+import * as trooper from '../../shared/ui/trooper/foreman.js';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import percyStory from '../../assets/character/percy-welcome.svg' with { type: 'text' };
-import trooperStory from '../../assets/character/trooper-welcome.svg' with { type: 'text' };
 import daisyStory from '../../assets/character/daisy-welcome.svg' with { type: 'text' };
 
 import unoClassicSit from '../../assets/character/classic/sit.svg' with { type: 'text' };
@@ -106,13 +106,6 @@ function grippedLowerJawStory(buddy: Buddy): string {
         <path fill="#ffecd5" stroke="#171317" stroke-width="1.3" d="M-21 38 L-15 31 L-11 40 Z M17 39 L22 30 L27 37 Z"/>
       </g>`;
   }
-  if (buddy === 'Trooper') {
-    return `
-      <g class="rcb-grip-jaw">
-        <path fill="#f7e4cf" stroke="#321f19" stroke-width="2.4" d="M-32 34 Q2 66 35 34 Q2 44 -32 34 Z"/>
-        <path fill="#382224" d="M-27 36 Q2 52 30 36 Q2 43 -27 36 Z"/>
-      </g>`;
-  }
   // Daisy: delicate golden-cream chin
   return `
     <g class="rcb-grip-jaw">
@@ -166,7 +159,7 @@ interface StorybookSpec {
   readonly sparkleCoords: readonly [number, number, number, number];
 }
 
-const STORYBOOK_SPECS: Record<Exclude<Buddy, 'Uno' | 'Ollie'>, StorybookSpec> = {
+const STORYBOOK_SPECS: Record<Exclude<Buddy, 'Uno' | 'Trooper' | 'Ollie'>, StorybookSpec> = {
   Percy: {
     raw: percyStory,
     headId: 'percy-welcome-head',
@@ -181,21 +174,6 @@ const STORYBOOK_SPECS: Record<Exclude<Buddy, 'Uno' | 'Ollie'>, StorybookSpec> = 
     headPivot: '0 57',
     sparkleCoords: [48, 52, 564, 58],
   },
-  Trooper: {
-    raw: trooperStory,
-    headId: 'trooper-welcome-head',
-    earsId: 'trooper-welcome-ears',
-    eyesId: 'trooper-welcome-eyes',
-    mouthId: 'trooper-welcome-mouth',
-    muzzleId: 'trooper-welcome-muzzle',
-    hatBeforeEars: false,
-    hatTransform: 'translate(0 -57) rotate(3) scale(0.49 0.43)',
-    toolTransform: 'translate(4 44) rotate(5) scale(0.48)',
-    viewBox: '-4 -36 620 626',
-    headPivot: '0 57',
-    sparkleCoords: [52, 54, 544, 56],
-  },
-
   Daisy: {
     raw: daisyStory,
     headId: 'daisy-welcome-head',
@@ -286,18 +264,22 @@ function sparkleMarkup(coords: readonly [number, number, number, number], scale:
   </g>`;
 }
 
-// Storybook Uno stays on site between moods, so he turns to look instead of being replaced.
+// Storybook Uno and Trooper stay on site between moods, so they turn to look instead of being replaced.
 const working = new WeakMap<Element, ReturnType<typeof onSite>>();
 const sparkles = (mood: BuddyMood) => mood === 'excited' || mood === 'celebrate' || mood === 'happy';
 
-function foremanUno(pathId: CraftPathId, mood: BuddyMood, previous?: Element | null): HTMLElement | undefined {
-  const uno = previous instanceof HTMLElement && previous.dataset.tool === pathId ? working.get(previous) : undefined;
-  if (!uno) return;
+const live = (buddy: Buddy, classic: boolean) => !classic && (buddy === 'Uno' || buddy === 'Trooper');
+
+function onDuty(buddy: Buddy, pathId: CraftPathId, mood: BuddyMood, previous?: Element | null): HTMLElement | undefined {
+  const present = previous instanceof HTMLElement && previous.dataset.tool === pathId && previous.dataset.buddy === buddy;
+  const dog = present ? working.get(previous) : undefined;
+  if (!dog) return;
   const stage = previous as HTMLElement;
   stage.dataset.mood = mood;
-  uno.root.querySelector('.rcb-sparkles')?.remove();
-  if (sparkles(mood)) uno.root.insertAdjacentHTML('beforeend', sparkleMarkup([24, -14, 626, 2], 1.35));
-  uno.mood(mood);
+  dog.root.querySelector('.rcb-sparkles')?.remove();
+  const places = buddy === 'Uno' ? ([24, -14, 626, 2] as const) : ([-20, 44, 556, 62] as const);
+  if (sparkles(mood)) dog.root.insertAdjacentHTML('beforeend', sparkleMarkup(places, 1.35));
+  dog.mood(mood);
   return stage;
 }
 
@@ -309,8 +291,8 @@ export function renderConstructionBuddy(
   mood: BuddyMood = 'idle',
   previous?: Element | null,
 ): HTMLElement {
-  if (buddy === 'Uno' && theme !== 'classic') {
-    const present = foremanUno(pathId, mood, previous);
+  if (live(buddy, theme === 'classic')) {
+    const present = onDuty(buddy, pathId, mood, previous);
     if (present) return present;
   }
   const wrap = document.createElement('div');
@@ -345,17 +327,18 @@ export function renderConstructionBuddy(
     wrap.append(root);
     return wrap;
   }
-  if (!classic && buddy === 'Uno') {
-    const uno = onSite(toolSvg(pathId, false), hardHat(false));
-    uno.root.classList.add('rc-buddy-svg');
+  if (live(buddy, classic)) {
+    const kit = [toolSvg(pathId, false), hardHat(false)] as const;
+    const dog = buddy === 'Uno' ? onSite(...kit) : onSite(...kit, trooper);
+    dog.root.classList.add('rc-buddy-svg');
     wrap.dataset.live = '';
-    wrap.append(uno.root);
-    working.set(wrap, uno);
-    onUnmount(wrap, uno.dispose);
-    return foremanUno(pathId, mood, wrap)!;
+    wrap.append(dog.root);
+    working.set(wrap, dog);
+    onUnmount(wrap, dog.dispose);
+    return onDuty(buddy, pathId, mood, wrap)!;
   }
   if (!classic) {
-    const spec = STORYBOOK_SPECS[buddy as Exclude<Buddy, 'Uno' | 'Ollie'>];
+    const spec = STORYBOOK_SPECS[buddy as keyof typeof STORYBOOK_SPECS];
     const namespaced = namespaceSvgIds(spec.raw, prefix);
     const doc = new DOMParser().parseFromString(namespaced, 'image/svg+xml');
     const svg = doc.documentElement as unknown as SVGSVGElement;
