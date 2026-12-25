@@ -47,6 +47,8 @@ async function run(page,url,mode) {
   assert.equal(await button(page,'Change notes').evaluate(node => node === document.activeElement),true);
   await page.clock.runFor(2000);
   assert.equal(await page.locator('.note-preview').count(),0);
+  // Each note is named for 750 ms. Hold the clock so a busy computer cannot skip past one.
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now())+5000);
   await button(page,'Start Practice').click();
   await page.locator('.note-preview').waitFor();
   assert.equal(await page.locator('.note-preview').isVisible(),true);
@@ -72,6 +74,7 @@ async function run(page,url,mode) {
   assert.equal(await page.locator('.preview-note-status').textContent(),'1 of 9');
   await page.clock.runFor(1500);
   assert.equal(await page.locator('.preview-note-label').textContent(),'F');
+  await page.clock.resume();
   await page.keyboard.press('a'); await page.clock.runFor(15000);
   assert.ok(await page.evaluate(()=>window.tailSamples.size)>2,'animated wag at the end of the preview');
   assert.equal(await button(page,'Start Practice').isEnabled(),true);
@@ -119,10 +122,13 @@ async function run(page,url,mode) {
   assert.equal(await stillTail.evaluate(n=>n.outerHTML),stopped);
   await page.clock.runFor(3000);
   assert.equal(await page.locator('.preview-skip-hint').isVisible(),true);
+  // Active time must be only the 100 ms below, however long each step takes.
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now())+2000);
   await button(page,'Start Practice').click();
   await page.clock.runFor(100);
   await page.keyboard.press('a');
   await button(page,'Finish').click();
+  await page.clock.resume();
   data=await readData(page);
   const first=data.profiles[0].results[0];assert.equal(first.attempts,1);assert.ok(first.activeMs<1000);
   assert.deepEqual(first.preview,{shown:true,skipped:true,completed:true});

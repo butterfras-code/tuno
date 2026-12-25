@@ -43,8 +43,10 @@ export function metronome(beat = uno) {
   const clock = ticker(
     art.root,
     (t) => {
-      if (t - drawn > 14) draw(t);
-      return !reduced.matches && (t - tapped < TAP || t - turned < GLANCE || lids.moving(t));
+      const moving = !reduced.matches && (t - tapped < TAP || t - turned < GLANCE || lids.moving(t));
+      // Always draw the last frame, however soon it comes, or he stops just short of his resting place.
+      if (!moving || t - drawn > 14) draw(t);
+      return moving;
     },
     15,
   );

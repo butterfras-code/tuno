@@ -21,7 +21,18 @@ The decoded envelope has exactly four fields:
 
 The payload limit is 16,000 characters; decoded content is limited to 65,536 bytes, nesting to 16 levels, and each collection to 1,024 entries. App limits further restrict notes to eight player ranges and 189 pitches per pool, and rhythm passages to four measures with at most 64 written events per measure. Decoding bounds the decompressed stream while reading it. Exceeding a limit fails without partial application.
 
-Links contain only the activity parameter on the adapter's canonical route. They do not inherit fixture flags, arbitrary query parameters, or hashes. The current origin is retained for local and preview testing; the share dialog labels links created away from `tuno.cc` so teachers can generate classroom links on the public host.
+Links contain only the activity parameter on the adapter's canonical route, plus the optional [tap invitation](#tap-invitation). They do not inherit fixture flags, arbitrary query parameters, or hashes. The current origin is retained for local and preview testing; the share dialog labels links created away from `tuno.cc` so teachers can generate classroom links on the public host.
+
+## Tap invitation
+
+An Uno234 Counts link may add `invite=tap` beside `activity`. It lets the buddy [offer the tap](rhythm/README.md#invitations-to-perform) after perfect counts. The share screen offers it as **Let Uno invite them to tap it**, off by default.
+
+- It is separate because released copies refuse unknown activity fields and ignore unknown parameters. An older installed copy opens the same exercise without the offer. The version-one payload and fixtures are unchanged.
+- Only a single, exact `tap` turns it on. Missing, repeated or unknown values are off and never stop the exercise from opening.
+- Perform links, Class Mode and lessons ignore it, and their share screens do not show the choice.
+- It stays in the address, so it survives reloading and offline opening. Sharing an opened link starts with the same choice. Settings links and **Leave** drop it.
+
+Put future optional behavior that older copies can safely skip beside the payload in the same way. Anything needed to play the exercise correctly belongs in a new schema version.
 
 ## Adapter integration
 

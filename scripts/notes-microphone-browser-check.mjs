@@ -14,7 +14,7 @@ try {
   const page = await browser.newPage();
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => {
-    window.micTest = { hz: 0, streams: [], deny: false, glitches: [] };
+    window.micTest = { hz: 0, streams: [], deny: false, glitches: [], lastFrame: -Infinity, silentSince: 0, silentMs: 0 };
     navigator.mediaDevices.getUserMedia = async () => {
       if (window.micTest.deny) throw new DOMException('Denied', 'NotAllowedError');
       const context = new AudioContext();
@@ -25,6 +25,11 @@ try {
     AnalyserNode.prototype.getFloatTimeDomainData = function(buffer) {
       window.micTest.captureContext = this.context;
       const hz = window.micTest.glitches.length ? window.micTest.glitches.shift() : window.micTest.hz;
+      // How long the app has listened to silence without a gap over 200 ms, its limit for a release.
+      const now = performance.now(), test = window.micTest;
+      if (hz !== 0 || now - test.lastFrame > 180) test.silentSince = now;
+      test.lastFrame = now;
+      test.silentMs = now - test.silentSince;
       let noise = 12345;
       for (let i = 0; i < buffer.length; i++) {
         noise = (Math.imul(noise, 1664525) + 1013904223) >>> 0;
@@ -36,6 +41,11 @@ try {
   await page.evaluate(() => localStorage.setItem('tunotes:mic-transposition', '21'));
   await page.reload();
   const select = page.getByLabel('Microphone transposition');
+  // The app confirms a release after 250 ms of silence it has actually heard.
+  const release = async () => {
+    await page.evaluate(() => { window.micTest.hz = 0; window.micTest.silentMs = 0; window.micTest.silentSince = performance.now(); });
+    await page.waitForFunction(() => window.micTest.silentMs >= 400);
+  };
   const editSetup = async () => {
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await page.getByRole('button', { name: 'Edit setup', exact: true }).click();
@@ -82,8 +92,7 @@ try {
   await page.evaluate(() => { window.micTest.hz = 233.08188; });
   await page.waitForTimeout(550);
   assert.equal(await attempts(), 1, 'sustained unreliable input cannot prove release');
-  await page.evaluate(() => { window.micTest.hz = 0; });
-  await page.waitForTimeout(500);
+  await release();
   await page.evaluate(() => { window.micTest.hz = 233.08188; });
   await page.waitForFunction(() => /\/ 2 attempts/.test(document.querySelector('#practice-counts').textContent));
   await page.waitForTimeout(1000);
@@ -177,8 +186,7 @@ try {
   await page.waitForFunction(() => /remaining/.test(document.querySelector('#challenge-status')?.textContent ?? ''), { timeout: 6000 });
   await page.waitForTimeout(450);
   assert.match(await page.locator('#practice-counts').textContent(), /\/ 0 attempts/, 'a note held across Go! does not accidentally grade');
-  await page.evaluate(() => { window.micTest.hz = 0; });
-  await page.waitForTimeout(450);
+  await release();
   await page.evaluate(() => { window.micTest.hz = 233.08188; });
   await page.waitForFunction(() => /\/ 1 attempts/.test(document.querySelector('#practice-counts')?.textContent ?? ''));
   await page.getByRole('button', { name: 'Finish', exact: true }).click();

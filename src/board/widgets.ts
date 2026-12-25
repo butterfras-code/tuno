@@ -1,13 +1,13 @@
 import { alarm, arm } from './alarm.ts';
 import { numberInput, select } from '../shared/ui/components.ts';
-import { alarmSounds, elapsed, nextAlarm, type Of } from './model.ts';
+import { alarmSounds, elapsed, missedQuietly, nextAlarm, type Of } from './model.ts';
 import { actionButton, btn, icon, el, labeled, quick, row, sym, type View } from './ui.ts';
 
 export function timer(t: Of<'timer'>, view: View) {
   const { body, changed, controls, edit, dispose } = view;
-  let stopAlarm: (() => void) | undefined;
+  let alert: ReturnType<typeof alarm> | undefined;
   view.onHide = () => {
-    stopAlarm?.();
+    alert?.stop();
     if (!t.since) return;
     t.elapsed = t.alarm ? 0 : elapsed(t);
     t.since = 0;
@@ -125,13 +125,21 @@ export function timer(t: Of<'timer'>, view: View) {
     const passed = elapsed(t);
     const remaining = target ? target.getTime() - Date.now() : t.duration - passed;
     const done = t.alarm ? fired : !t.up && remaining <= 0;
-    if (t.since && !t.up && remaining <= 0) {
+    // A finish with sound waits for the teacher to return to this tab.
+    if (t.since && !t.up && remaining <= 0 && !(audible && document.hidden)) {
       t.since = 0;
       if (t.alarm) fired = true;
       else t.elapsed = t.duration;
-      if (audible && !document.hidden) {
-        const time = target?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-        stopAlarm = alarm(t.sound ?? 'Chime', time ? 'Alarm · ' + time : 'Time’s up!');
+      if (audible) {
+        const today = target?.toDateString() === new Date(Date.now()).toDateString();
+        const time = target?.toLocaleTimeString([], {
+          hour: 'numeric',
+          minute: '2-digit',
+          ...(today ? {} : { weekday: 'short' }),
+        });
+        // Long after the time, such as the next morning, show the pop-up without startling anyone.
+        const heard = missedQuietly(-remaining) ? undefined : (t.sound ?? 'Chime');
+        alert = alarm(heard, time ? 'Alarm · ' + time : 'Time’s up!');
       }
       update();
       return;
@@ -157,7 +165,11 @@ export function timer(t: Of<'timer'>, view: View) {
     if (alarm) start.textContent = t.since ? 'Cancel alarm' : 'Set alarm';
     else start.textContent = t.since ? 'Pause' : done ? 'Restart' : t.elapsed ? 'Resume' : 'Start';
     start.ariaPressed = String(!!t.since);
-    const cue = !t.bell ? 'Silent' : t.since && !audible ? 'Silent after restore' : (t.sound ?? 'Chime');
+    const cue = !t.bell
+      ? 'Silent'
+      : t.since && !audible
+        ? 'Silent after restore'
+        : (t.sound ?? 'Chime') + ' if on screen';
     if (target) {
       const day = target.toDateString() === new Date(now).toDateString() ? 'Today' : 'Tomorrow';
       // Refresh the day label if the teacher leaves an unset alarm on screen.
@@ -187,21 +199,24 @@ export function timer(t: Of<'timer'>, view: View) {
     if (t.since) interval = window.setInterval(tick, 150);
     if (save) changed();
   }
-  const stopIfHidden = () => {
-    if (document.hidden) stopAlarm?.();
+  // Leaving acknowledges a ringing alarm, not a quiet pop-up. One that came due while away appears
+  // on return, a frame later so that it lands above the next-class offer and after any full-screen exit.
+  const visibility = () => {
+    if (document.hidden) alert?.leave();
+    else if (t.since) requestAnimationFrame(tick);
   };
   const silence = () => {
-    stopAlarm?.();
+    alert?.leave();
     audible = false;
   };
-  document.addEventListener('visibilitychange', stopIfHidden);
+  document.addEventListener('visibilitychange', visibility);
   window.addEventListener('pagehide', silence);
   update(false);
   dispose(() => {
     clearInterval(interval);
     clearTimeout(refreshDay);
-    stopAlarm?.();
-    document.removeEventListener('visibilitychange', stopIfHidden);
+    alert?.stop();
+    document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('pagehide', silence);
   });
 }

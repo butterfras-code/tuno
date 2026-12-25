@@ -27,6 +27,16 @@ export function captureRhythm(activity: Activity): RhythmActivity {
   preferences.generation = activity.exerciseGeneration;
   return rhythmAdapter.validate({score:activity.exercise.score,preferences});
 }
+/** The teacher's choice to let Uno offer a tap once the counts are right. It sits beside the activity because
+ * released copies refuse unknown activity fields and ignore unknown parameters. Anything but one `tap` is off. */
+const invitationParameter = 'invite';
+export function withTapInvitation(href: string): string {
+  const url = new URL(href); url.searchParams.set(invitationParameter,'tap'); return url.href;
+}
+export function hasTapInvitation(href: string): boolean {
+  const values = new URL(href).searchParams.getAll(invitationParameter);
+  return values.length === 1 && values[0] === 'tap';
+}
 export const rhythmAdapter: ActivityAdapter<RhythmActivity> = {
   app:'rhythm',version:1,path:() => '/rhythm/',
   validate(input) {

@@ -64,7 +64,7 @@ test('a microphone take never leads to an invitation', () => {
 });
 
 test('declining is remembered for the visit and classes never see an offer', () => {
-  const visit = new InvitationPolicy(true);
+  const visit = new InvitationPolicy(['tap', 'hold']);
   assert.equal(visit.offer('tap', 'tap'), 'tap');
   assert.equal(visit.offer('hold', 'tap'), 'hold');
   assert.equal(visit.offer('hold', 'hold'), null, 'the student already uses Tap + Hold');
@@ -72,6 +72,9 @@ test('declining is remembered for the visit and classes never see an offer', () 
   visit.decline();
   assert.equal(visit.offer('tap', 'tap'), null);
   assert.equal(visit.offer('hold', 'tap'), null);
-  assert.equal(new InvitationPolicy(true).offer('tap', 'tap'), 'tap', 'a new visit starts fresh');
-  assert.equal(new InvitationPolicy(false).offer('tap', 'tap'), null, 'Class Mode and shared activities');
+  assert.equal(new InvitationPolicy(['tap', 'hold']).offer('tap', 'tap'), 'tap', 'a new visit starts fresh');
+  assert.equal(new InvitationPolicy([]).offer('tap', 'tap'), null, 'Class Mode and shared activities');
+  const link = new InvitationPolicy(['tap']);
+  assert.equal(link.offer('tap', 'tap'), 'tap', 'a link whose teacher allowed the tap');
+  assert.equal(link.offer('hold', 'tap'), null, 'the teacher agreed only to tapping');
 });

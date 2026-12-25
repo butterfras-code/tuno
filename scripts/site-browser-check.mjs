@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
-import { hostBuild } from './test-host.mjs';
+import { hostBuild, waitForAsync } from './test-host.mjs';
 
 const host = await hostBuild();
 const origin = new URL(host.url).origin;
@@ -31,6 +31,8 @@ try {
   assert.equal(manifest.id, '/');
   assert.equal(manifest.start_url, '/tune/');
   assert.equal(manifest.scope, '/');
+  // The launcher's worker installs beside the tuner's, so tuner readiness says nothing about it.
+  await waitForAsync(page, async () => (await navigator.serviceWorker.getRegistration('/'))?.active);
   assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration('/')).active.scriptURL), origin + '/suite-sw.js');
   await page.goto(origin + '/notes/');
   assert.equal(await page.locator('h1').textContent(), 'tuNotes');
@@ -77,12 +79,18 @@ try {
   await first.reload();
   await first.getByRole('button', { name: 'Play tone', exact: true }).click();
   await first.getByRole('button', { name: 'Stop tone', exact: true }).waitFor();
-  host.setAvailable(true);
-  await old.setOffline(false);
+  // Deploy before reconnecting. Both tabs check for updates as soon as they are online, and
+  // a check that fetched the old worker would absorb the one below.
   host.files.clear();
   for (const [name, data] of current) host.files.set(name, data);
+  // Slow the retired worker's cleanup, as a busy computer can, so the next page registers
+  // the replacement root worker while the retired one is still activating.
+  host.files.set('sw.js', Buffer.concat([Buffer.from(`const keys = caches.keys.bind(caches);
+    caches.keys = async () => { await new Promise(resolve => setTimeout(resolve, 2000)); return keys(); };\n`), current.get('sw.js')]));
+  host.setAvailable(true);
+  await old.setOffline(false);
   await first.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-  await first.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
+  await waitForAsync(first, async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
   assert.equal(await first.getByRole('button', { name: 'Stop tone', exact: true }).isVisible(), true);
   await first.close();
   assert.equal(await second.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting), true);
@@ -114,6 +122,8 @@ try {
   await probe.goto(origin);
   assert.equal(probe.url(), origin + '/');
   await probe.goto(origin + '/notes/');
+  // Reload a prepared app, not one whose first installation is still under way.
+  await probe.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   await probe.reload();
   await probe.getByText('Offline ready', { exact: true }).waitFor({state:'attached'});
   assert.equal(await probe.evaluate(() => navigator.serviceWorker.controller.scriptURL), origin + '/notes/sw.js');

@@ -31,15 +31,20 @@ await runHostedModes(async (host, url, mode) => {
     const head = pet.locator('.pet-head');
     const body = pet.locator('.pet-body');
     const tempo = page.getByLabel('Tempo (BPM)', { exact: true });
+    // Aim once. A second look at the target between taps can use up the 300 ms a double tap allows.
+    const doubleTap = async () => {
+      await body.scrollIntoViewIfNeeded();
+      const box = await body.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await page.touchscreen.tap(x, y); await page.waitForTimeout(80); await page.touchscreen.tap(x, y);
+    };
     const nods = () => pet.locator('svg[data-uno]').evaluate(node => Number(node.dataset.nods ?? 0));
     // Pressing a control can scroll the page, so measure his head inside his own drawing.
     const headTop = () => pet.locator('svg[data-uno]').evaluate(svg =>
       svg.querySelector('.uno-head').getBoundingClientRect().y - svg.getBoundingClientRect().y);
     const resting = await headTop();
-    await head.press('Enter');
-    assert.equal(await nods(), 1, 'keyboard head taps nod');
     // Follow the whole dip. His collar must stay under his chin all the way down.
-    const dip = await pet.evaluate(node => new Promise(done => {
+    // Start recording at the key press itself, so a slow reply cannot miss the start.
+    await pet.evaluate(node => { window.dip = new Promise(done => node.querySelector('.pet-head').addEventListener('click', () => {
       const start = performance.now(), frames = [];
       (function sample() {
         const top = node.querySelector('svg[data-uno]').getBoundingClientRect().y, skull = node.querySelector('.uno-head').getBoundingClientRect();
@@ -48,22 +53,51 @@ await runHostedModes(async (host, url, mode) => {
         if (performance.now() - start > 420) done(frames);
         else requestAnimationFrame(sample);
       })();
-    }));
+    }, { once: true })); });
+    await head.press('Enter');
+    assert.equal(await nods(), 1, 'keyboard head taps nod');
+    const dip = await page.evaluate(() => window.dip);
     assert.ok(Math.max(...dip.map(f => f.y)) > resting + 2, 'Uno leans down toward the hand');
     assert.ok(dip.every(f => f.overlap > 0), 'his chin stays over his collar');
     assert.ok(Math.abs(dip.at(-1).y - resting) < 1, 'and he lifts his head again');
+    // Hand him the frames of one nod, with the second-to-last 12 ms late. He must still finish it.
+    const late = await pet.evaluate(node => {
+      const svg = node.querySelector('svg[data-uno]');
+      const top = () => svg.querySelector('.uno-head').getBoundingClientRect().y - svg.getBoundingClientRect().y;
+      const native = { now: performance.now, raf: window.requestAnimationFrame };
+      const start = performance.now(), rest = top();
+      let time = start, waiting = [];
+      performance.now = () => time;
+      window.requestAnimationFrame = callback => waiting.push(callback);
+      const frame = (due, delay = 0) => {
+        time = start + due + delay;
+        for (const callback of waiting.splice(0)) callback(start + due);
+        return top() - rest;
+      };
+      try {
+        node.querySelector('.pet-head').click();
+        const low = frame(120);
+        frame(237, 12);
+        return { low, end: frame(261) };
+      } finally {
+        performance.now = native.now;
+        window.requestAnimationFrame = native.raf;
+        waiting.forEach(callback => requestAnimationFrame(callback));
+      }
+    });
+    assert.ok(late.low > 2 && Math.abs(late.end) < .1, 'a late frame never leaves his head lowered ' + JSON.stringify(late));
     const headBox = await head.boundingBox();
     await page.mouse.move(headBox.x + headBox.width / 2, headBox.y + headBox.height / 2);
     await page.mouse.down();
-    assert.equal(await nods(), 2, 'head nods on contact before release');
+    assert.equal(await nods(), 3, 'head nods on contact before release');
     await page.mouse.up();
     await page.waitForTimeout(320);
-    assert.equal(await nods(), 2, 'head tap nods only once');
+    assert.equal(await nods(), 3, 'head tap nods only once');
     await head.dblclick();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'bounce', 'head double taps never switch the tail');
     const beforeBody = await nods();
     const beforeBodyTempo = await tempo.inputValue();
-    await body.tap(); await page.waitForTimeout(80); await body.tap();
+    await doubleTap();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'sides', 'body double taps switch the tail');
     assert.equal(await nods(), beforeBody, 'body taps never nod');
     assert.equal(await tempo.inputValue(), beforeBodyTempo, 'body taps never set tempo');
@@ -160,7 +194,7 @@ await runHostedModes(async (host, url, mode) => {
     assert.ok(valid.length > 30);
     const beats = valid.filter(s => s.phase < 0.04), lifted = valid.filter(s => s.phase > 0.3 && s.phase < 0.55);
     assert.ok(beats.length && beats.every(s => s.y > 740) && lifted.length && lifted.every(s => s.y < 690), 'tail is down on each beat and up halfway through, independent of subdivisions');
-    await body.tap(); await page.waitForTimeout(80); await body.tap();
+    await doubleTap();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'sides');
     const sides = await page.evaluate(() => new Promise(done => {
       const samples = [];
@@ -191,7 +225,7 @@ await runHostedModes(async (host, url, mode) => {
     assert.deepEqual(await page.evaluate(() => window.tailTip()), atRest);
     await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().click();
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.pet-tempo')).boxShadow === 'none');
-    await body.tap(); await page.waitForTimeout(80); await body.tap();
+    await doubleTap();
     assert.equal(await pet.getAttribute('data-tail-motion'), 'bounce', 'reduced-motion users can select vertical wag');
     await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
     await page.waitForFunction(() => window.tailTip().y < 700);

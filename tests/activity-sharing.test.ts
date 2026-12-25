@@ -8,7 +8,7 @@ import type { NotesActivity } from '../src/apps/tunotes/sharing.ts';
 import { defaultPreset, normalizePreset, presets } from '../src/apps/tunotes/domain/presets.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { Activity, defaultPreferences } from '../src/apps/rhythm-walk/activity.ts';
-import { captureRhythm, rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
+import { captureRhythm, hasTapInvitation, rhythmAdapter, withTapInvitation } from '../src/apps/rhythm-walk/sharing.ts';
 import { generateExercise, selectedSixteenthPatterns } from '../src/apps/rhythm-walk/shared/generation.ts';
 import { applyTeachingPreset, generationLevels, matchesTeachingPreset } from '../src/apps/rhythm-walk/shared/teaching-presets.ts';
 import { NotesStore, STORAGE_KEY, emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
@@ -107,6 +107,23 @@ test('transport rejects invalid, conflicting, wrong-route, unknown-version and o
   assert.equal((await readActivityLink('https://tuno.cc/notes/',notesAdapter)).kind,'none');
   const bomb = new Uint8Array(await new Response(new Blob([' '.repeat(activityLimits.decodedBytes+1)]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
   assert.equal((await readActivityLink('https://tuno.cc/notes/?activity=1z.'+Buffer.from(bomb).toString('base64url'),notesAdapter)).kind,'error');
+});
+
+test('the tap invitation stays outside the activity and defaults to off',async () => {
+  const value = captureRhythm(new Activity(defaultPreferences(),score([{meter:[4,4],notes:Array.from({length:4},() => note('quarter'))}])));
+  const plain = await activityUrl(base,rhythmAdapter,value), invited = withTapInvitation(plain);
+  assert.equal(hasTapInvitation(plain),false);
+  assert.equal(hasTapInvitation(invited),true);
+  assert.equal(invited,plain+'&invite=tap','the activity itself is untouched');
+  assert.equal(withTapInvitation(invited),invited);
+  // Released copies ignore a separate parameter, but refuse an unknown activity field.
+  assert.deepEqual(await readActivityLink(invited,rhythmAdapter),{kind:'loaded',value});
+  assert.throws(() => rhythmAdapter.validate({...value,invite:'tap'}));
+  assert.throws(() => rhythmAdapter.validate({...value,preferences:{...value.preferences,invite:'tap'}}));
+  for (const extra of ['&invite=','&invite','&invite=hold','&invite=TAP','&invite=true','&invite=tap&invite=tap','&invite=tap,hold','&Invite=tap']) {
+    assert.equal(hasTapInvitation(plain+extra),false,extra);
+    assert.deepEqual(await readActivityLink(plain+extra,rhythmAdapter),{kind:'loaded',value},extra);
+  }
 });
 
 test('shared NotesStore protects saved configuration and profile preferences on progress flush',() => {
