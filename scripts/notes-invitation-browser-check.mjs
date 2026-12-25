@@ -100,8 +100,10 @@ try {
       assert.equal(await page.evaluate(() => document.activeElement.dataset.invitation), kind, 'keyboard order');
     }
 
-    // One tap starts the same notes on fingerings, past the beginner preview.
+    // One tap starts the same notes on fingerings, past the beginner preview. The first time, the warm-up comes first.
     await page.locator('[data-invitation="fingering"]').focus(); await page.keyboard.press('Enter');
+    await page.locator('.warm-up').waitFor();
+    await button(page, 'Skip').click();
     await playing(page);
     assert.equal(await heading(page), notes, 'the same notes');
     assert.equal(await page.locator('.note-entry').getAttribute('data-input-method'), 'fingering');

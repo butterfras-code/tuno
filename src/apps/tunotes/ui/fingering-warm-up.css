@@ -1,0 +1,121 @@
+/* Way in, on setup */
+.try-fingerings { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-block: 12px; }
+.try-fingerings[hidden] { display: none; }
+.try-fingerings .control { min-height: 48px; padding-inline: 16px; border: 2px solid var(--color-teal); background: var(--color-surface); color: var(--color-ink); font-weight: 800; }
+.try-fingerings .muted { font-size: 14px; }
+.warm-up-ask { width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; padding: 16px; overflow-y: auto; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-ink); }
+.warm-up-ask::backdrop { background: var(--color-backdrop); }
+.warm-up-ask-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.warm-up-ask-head h3 { margin: 0; font: 800 22px/1.2 var(--font-heading); }
+.warm-up-ask-head .control { min-width: 48px; min-height: 48px; }
+.warm-up-ask-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.warm-up-ask-choices .control { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-width: 0; min-height: 56px; padding: 4px 10px; font-size: 16px; line-height: 1.2; text-align: left; white-space: normal; }
+.warm-up-ask-choices .range-picker-instrument-icon { flex: none; width: 32px; height: 36px; }
+
+/* The first try fills the space between the shell and the utility footer. */
+#home:has(.warm-up) { display: grid; grid-template-rows: auto minmax(min-content, 1fr) auto; gap: 8px; min-height: 100dvh; padding-block: 8px 0; box-sizing: border-box; }
+#home:has(.warm-up) > .app-header { margin: 0; }
+#home:has(.warm-up) > .notes-workspace { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+#home:has(.warm-up) .notes-workspace-header { display: none; }
+#home:has(.warm-up) .notes-workspace > section:not([hidden]) { display: grid; grid-template-rows: minmax(0, 1fr); height: auto; min-height: 0; padding: 0; overflow: visible; scrollbar-gutter: auto; }
+#home .practice-view[data-screen='warm-up'] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-items: stretch; min-height: 0; margin: 0; padding: 0; }
+#home .practice-view[data-screen='warm-up'] .practice-stage { display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; }
+.warm-up {
+  --step: min(84px, calc((100vw - 48px) / 4)); --row: 64px;
+  display: grid; grid-template: 'head' auto 'prompt' auto 'scene' minmax(112px, 1fr) 'pads' auto / minmax(0, 1fr);
+  gap: 6px; box-sizing: border-box; width: min(100%, 900px); margin-inline: auto; padding: 12px 16px 0; overflow: hidden; color: var(--color-ink);
+}
+.warm-up-head { grid-area: head; display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+#home #notes-practice .warm-up-head h2 { min-height: 0; margin: 0; padding: 0; font: 800 18px/1.25 var(--font-heading); text-align: left; }
+#home #notes-practice .warm-up-head h2:focus { outline: none; }
+.warm-up-head p { margin: 2px 0 0; font-size: 14px; text-align: left; }
+.warm-up-head > .control { flex: none; }
+.warm-up-head > div { flex: 1; min-width: 0; }
+#home .warm-up-head > .control { min-width: 72px; min-height: 48px; }
+#home .warm-up-head > [hidden] { display: none; }
+.warm-up-prompt { grid-area: prompt; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; min-height: 44px; margin: 0; font: 800 clamp(23px, 3.4vw, 34px)/1.2 var(--font-heading); text-align: center; }
+.warm-up-prompt[data-tone='good'] { color: var(--color-teal); }
+.warm-up-prompt[data-tone='miss'] { color: var(--color-feedback-revise); }
+.warm-up-keys { display: inline-flex; gap: 6px; }
+.warm-up-keys kbd { padding: 4px 10px; border: 1px solid var(--color-keycap-line); border-bottom-width: 3px; border-radius: 8px; background: var(--color-keycap-bg); color: var(--color-keycap-ink); font: 800 .62em var(--font-body); }
+.warm-up-scene { grid-area: scene; position: relative; align-self: center; width: 100%; height: 100%; max-height: 380px; min-height: 0; }
+.warm-up-paper { position: absolute; inset: 0; }
+#home .warm-up-staff { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; max-height: none; min-height: 0; margin: 0; }
+.warm-up-now { fill: color-mix(in srgb, #397a78 16%, transparent); stroke: #2c6664; stroke-width: 2; }
+.warm-up-now.is-missed { fill: color-mix(in srgb, #99482d 12%, transparent); stroke: #99482d; stroke-dasharray: 6 5; }
+.warm-up-note.is-later { opacity: .45; }
+.warm-up-note.is-done { color: #245f5d; }
+.warm-up-name { fill: currentColor; font: 800 17px var(--font-heading); text-anchor: middle; }
+#home .warm-up-scene > .uno { position: absolute; left: 6px; bottom: 4px; width: 88px; height: 88px; margin: 0; pointer-events: none; }
+#home .warm-up-scene .change-buddy { display: none; }
+/* At the end the choices take the place of the pads, so the staff never has to shrink for them. */
+.warm-up-actions { grid-area: pads; z-index: 3; display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 8px; pointer-events: none; }
+.warm-up-actions > * { pointer-events: auto; }
+#home .warm-up-actions > button { min-height: 48px; padding-inline: 18px; font-size: 16px; }
+#home .warm-up-actions [hidden] { display: none; }
+.warm-up-other { flex-basis: 100%; margin: 0; text-align: center; }
+
+/* The app's own pads, always along the bottom */
+.warm-up-surface { grid-area: pads; position: relative; height: 232px; margin-inline: -16px; overflow: hidden; }
+.warm-up-surface .fingering-input { position: absolute; z-index: 2; top: calc(var(--row) - 42px); left: 0; width: 100%; height: 84px; --finger-step-x: var(--step); --finger-step-y: var(--step); --finger-target-size: 68; }
+.warm-up-surface[data-thumb] .fingering-input { height: calc(84px + var(--step)); }
+.warm-up .fingering-valve { overflow: visible; }
+#home .warm-up-surface .fingering-input .fingering-valve[aria-pressed='true'] { border-color: var(--color-teal); background: var(--color-teal); color: var(--color-on-teal); }
+#home .warm-up-surface .fingering-input .fingering-valve kbd { font-weight: 800; font-size: 13px; }
+#home .warm-up-surface .fingering-input .fingering-valve[aria-pressed='true'] kbd { color: var(--color-on-teal); }
+.warm-up .fingering-valve[aria-pressed='true'] .valve-outline { color: var(--color-ink); }
+/* Words and an arrow say what to do. The ring only points. */
+#home .warm-up-surface .fingering-input .fingering-valve[data-cue='hold'] { box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-teal); }
+#home .warm-up-surface .fingering-input .fingering-valve[data-cue='lift'] { box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-feedback-revise); }
+#home .warm-up-surface .fingering-input .fingering-valve:focus-visible { outline: 3px dotted var(--color-ink); outline-offset: 7px; }
+.warm-up-cue { position: absolute; left: 50%; top: -29px; padding: 1px 7px; border-radius: 8px; background: var(--color-surface); color: var(--color-teal); font: 800 14px/1.3 var(--font-heading); white-space: nowrap; transform: translateX(-50%); }
+.warm-up-cue:empty { display: none; }
+[data-cue='lift'] .warm-up-cue { color: var(--color-feedback-revise); }
+/* The thumb pad's label goes beneath it, clear of the finger above. */
+.warm-up .fingering-trigger .warm-up-cue { top: 72px; }
+.warm-up-which { position: absolute; z-index: 1; bottom: 6px; left: 50%; transform: translateX(-50%); width: max-content; display: grid; justify-items: center; margin: 0; padding: 3px 10px; border-radius: 10px; background: var(--color-surface); font-size: 14px; line-height: 1.3; text-align: center; pointer-events: none; }
+.warm-up-which strong { font: 800 17px/1.2 var(--font-heading); }
+.warm-up[data-phase='done'] .warm-up-surface { visibility: hidden; }
+
+.warm-up-hand { position: absolute; z-index: 0; left: 50%; top: calc(var(--row) - 34 * var(--step) / 84); width: calc(6 * var(--step)); height: calc(214 * var(--step) / 84); transform: translateX(-50%); pointer-events: none; }
+.warm-up-hand path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.hand-ink { stroke: var(--color-muted); }
+.hand-skin { stroke: color-mix(in srgb, var(--color-line) 45%, var(--color-surface)); }
+.hand-finger.hand-ink { stroke-width: 47; } .hand-finger.hand-skin { stroke-width: 42; }
+.hand-thumb.hand-ink { stroke-width: 51; } .hand-thumb.hand-skin { stroke-width: 46; }
+.warm-up-hand .hand-palm.hand-ink { stroke-width: 51; fill: var(--color-muted); }
+.warm-up-hand .hand-palm.hand-skin { stroke-width: 46; fill: color-mix(in srgb, var(--color-line) 45%, var(--color-surface)); }
+.warm-up-hand .is-on { stroke: color-mix(in srgb, var(--color-teal) 45%, var(--color-surface)); }
+
+/* Read from across a room */
+@media (min-width: 1500px) and (min-height: 900px) { .warm-up { zoom: 1.3; } }
+@media (max-width: 600px) {
+  .warm-up { padding-inline: 12px; }
+  /* Beside two buttons the line about scoring would wrap and push the staff down. */
+  .warm-up-head:has(> .control:nth-last-child(2):not([hidden])) { gap: 8px; }
+  .warm-up-head:has(> .control:nth-last-child(2):not([hidden])) p { display: none; }
+  #home .warm-up-head > .control { min-width: 48px; padding-inline: 14px; }
+  .warm-up-surface { margin-inline: -12px; }
+  .warm-up-prompt { min-height: 58px; }
+  #home .warm-up-scene > .uno { left: calc(50% - 36px); width: 72px; height: 72px; }
+  .warm-up-paper { bottom: 80px; }
+}
+/* Too short for the picture: the words and numbers do the work. */
+@media (max-height: 740px) and (max-width: 700px), (max-height: 610px) {
+  .warm-up-hand, #home .warm-up-scene > .uno { display: none; }
+  .warm-up-paper { bottom: 0; }
+  .warm-up-surface { height: 152px; }
+  .warm-up-surface[data-thumb] { height: 190px; }
+  .warm-up-surface[data-thumb] .warm-up-which { left: calc(50% - .75 * var(--step)); bottom: 12px; }
+}
+@media (max-height: 500px) and (min-width: 640px) {
+  .warm-up {
+    --step: min(76px, calc((50vw - 24px) / 4));
+    grid-template: 'head pads' auto 'prompt pads' auto 'scene pads' minmax(96px, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2px 12px; width: 100%; padding-block: 6px;
+  }
+  .warm-up-head p { display: none; }
+  .warm-up-surface, .warm-up-surface[data-thumb] { align-self: center; margin: 0; }
+  .warm-up-surface[data-thumb] { height: 180px; }
+}
+@media (prefers-reduced-motion: reduce) { .warm-up .valve-moving > span { transition: none; } }

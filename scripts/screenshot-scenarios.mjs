@@ -9,6 +9,7 @@ async function fingering(page, instrument, count) {
   await startPractice(page);
   await page.getByRole('button', { name: /^Choose instrument/ }).click();
   await page.getByRole('dialog', { name: 'Choose instrument', exact: true }).locator(`[data-instrument="${instrument}"]`).click();
+  await page.locator('.warm-up').getByRole('button', { name: 'Skip', exact: true }).click();
   // Use the real layout controls, including Flip, rather than altering CSS for a shot.
   for (let attempt = 0; attempt < 3 && await page.locator('.note-entry:visible').getAttribute('data-grip-position') !== 'right'; attempt++) {
     await page.getByRole('button', { name: /^Move Panel:/ }).click();

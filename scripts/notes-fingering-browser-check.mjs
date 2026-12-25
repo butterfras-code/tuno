@@ -25,7 +25,13 @@ const selectInstrument = async (page, value) => {
   const picker=page.getByRole('dialog',{name:'Choose instrument',exact:true});
   await picker.locator(`[data-instrument="${value}"]`).click();
 };
+/** Practice opens the warm-up the first time. notes-warm-up-browser-check covers it, so this file goes on to the round. */
 async function acknowledgeTip(page) {
+  const warmUp = page.locator('.warm-up');
+  if (await warmUp.isVisible()) {
+    await warmUp.getByRole('button',{name:'Skip',exact:true}).click();
+    await warmUp.waitFor({state:'detached'});
+  }
   const tip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
   if (await tip.isVisible()) {
     assert.ok(await tip.evaluate(cover => {
@@ -376,6 +382,8 @@ async function checkInstrumentLayouts(instruments) {
     if (instrument === 'horn-f') {
       await notesMode(screen,'Challenge');
       await screen.getByRole('button',{name:'Start Challenge',exact:true}).click();
+      await screen.getByRole('dialog',{name:'Make it feel like your instrument'}).waitFor(); // Challenge keeps the tip.
+      await acknowledgeTip(screen);
       await screen.clock.install();
       await screen.getByRole('button',{name:'Ready',exact:true}).click();
       await screen.clock.fastForward(3000);
