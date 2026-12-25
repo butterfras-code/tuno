@@ -141,8 +141,15 @@ try {
         };
       });
       assert.deepEqual(overlay, { topmost: true, masked: false, stroke: 'none' }, 'Changing notes cannot cut rectangular holes in feedback or paint a background outline');
-      await page.waitForFunction(() => { const opacity = Number(getComputedStyle(document.querySelector('.answer-feedback')).opacity); return opacity > 0 && opacity < 0.4; });
+      // This part of the fade lasts under 50 ms. Hold the real animation there instead of racing it.
+      const faded = await page.locator('.answer-feedback').evaluate(text => {
+        const [fade] = text.getAnimations();
+        fade.pause(); fade.currentTime = 960;
+        return Number(getComputedStyle(text).opacity);
+      });
+      assert.ok(faded > 0 && faded < 0.4, `Feedback is fading out at 960 ms: ${faded}`);
       assertFixed(settled, await bounds());
+      await page.locator('.answer-feedback').evaluate(text => text.getAnimations()[0].play());
       await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.answer-feedback')).opacity) === 0);
     }
     assert.ok(viewBoxes.size > 1, 'Regression covers changing staff viewBoxes');

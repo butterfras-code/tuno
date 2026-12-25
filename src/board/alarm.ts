@@ -55,7 +55,7 @@ export function ring() {
 }
 
 // Simultaneous finishes share one sound and acknowledgment, even over an enlarged tool.
-let active: { stop: () => void; owners: Set<symbol> } | undefined;
+let active: { stop: () => void; add: (message: string) => void; owners: Set<symbol> } | undefined;
 export function alarm(sound: AlarmSound, message: string) {
   const owner = Symbol();
   if (!active) {
@@ -63,39 +63,62 @@ export function alarm(sound: AlarmSound, message: string) {
     // to the teacher's control, so stopping the alarm lands there again.
     document.querySelector<HTMLDialogElement>('.celebration')?.close();
     const panel = el('dialog', 'board-dialog ui-controls alarm-alert');
-    panel.ariaLabel = message;
     const stop = actionButton('primary', 'Stop alarm', dismiss);
-    panel.append(el('h2', '', message), stop);
+    const messages = new Set<string>();
+    // Finishes that waited for the teacher can carry different times. Name each one once.
+    const add = (text: string) => {
+      if (messages.has(text)) return;
+      messages.add(text);
+      stop.before(el('h2', '', text));
+      panel.ariaLabel = [...messages].join(', ');
+    };
+    panel.append(stop);
+    add(message);
     document.body.append(panel);
     panel.showModal();
     stop.focus();
     const owners = new Set<symbol>();
-    active = { stop: dismiss, owners };
+    active = { stop: dismiss, add, owners };
     let peak = 0.34;
     let cancel: (() => void) | undefined;
     function pulse() {
+      cancel?.();
       cancel = play(sound, peak, true);
       peak = Math.min(0.5, peak + 0.04);
     }
     pulse();
+    // Browsers can suspend audio in a hidden tab. Sound as soon as it resumes.
+    if (chime && chime.state !== 'running')
+      void chime
+        .resume()
+        .then(() => {
+          if (active?.owners === owners) pulse();
+        })
+        .catch(() => {});
     const repeat = window.setInterval(pulse, sound === 'Bells' ? 1900 : 1350);
     const timeout = window.setTimeout(dismiss, 60000);
     panel.oncancel = dismiss;
     panel.onclose = dismiss;
     // Browsers spend Escape on leaving full screen. Silence the alarm with that same press.
-    document.addEventListener('fullscreenchange', dismiss);
+    // Switching tabs also leaves full screen, and that event can arrive after the teacher returns.
+    const full = !!document.fullscreenElement;
+    const exited = () => {
+      if (full && !document.fullscreenElement) dismiss();
+    };
+    document.addEventListener('fullscreenchange', exited);
     function dismiss() {
       if (active?.owners !== owners) return;
       active = undefined;
       clearInterval(repeat);
       clearTimeout(timeout);
-      document.removeEventListener('fullscreenchange', dismiss);
+      document.removeEventListener('fullscreenchange', exited);
       cancel?.();
       panel.close();
       panel.remove();
     }
   }
   const group = active;
+  group.add(message);
   group.owners.add(owner);
   return () => {
     group.owners.delete(owner);

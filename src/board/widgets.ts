@@ -125,12 +125,18 @@ export function timer(t: Of<'timer'>, view: View) {
     const passed = elapsed(t);
     const remaining = target ? target.getTime() - Date.now() : t.duration - passed;
     const done = t.alarm ? fired : !t.up && remaining <= 0;
-    if (t.since && !t.up && remaining <= 0) {
+    // A finish with sound waits for the teacher to return to this tab.
+    if (t.since && !t.up && remaining <= 0 && !(audible && document.hidden)) {
       t.since = 0;
       if (t.alarm) fired = true;
       else t.elapsed = t.duration;
-      if (audible && !document.hidden) {
-        const time = target?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      if (audible) {
+        const today = target?.toDateString() === new Date(Date.now()).toDateString();
+        const time = target?.toLocaleTimeString([], {
+          hour: 'numeric',
+          minute: '2-digit',
+          ...(today ? {} : { weekday: 'short' }),
+        });
         stopAlarm = alarm(t.sound ?? 'Chime', time ? 'Alarm · ' + time : 'Time’s up!');
       }
       update();
@@ -157,7 +163,11 @@ export function timer(t: Of<'timer'>, view: View) {
     if (alarm) start.textContent = t.since ? 'Cancel alarm' : 'Set alarm';
     else start.textContent = t.since ? 'Pause' : done ? 'Restart' : t.elapsed ? 'Resume' : 'Start';
     start.ariaPressed = String(!!t.since);
-    const cue = !t.bell ? 'Silent' : t.since && !audible ? 'Silent after restore' : (t.sound ?? 'Chime');
+    const cue = !t.bell
+      ? 'Silent'
+      : t.since && !audible
+        ? 'Silent after restore'
+        : (t.sound ?? 'Chime') + ' if on screen';
     if (target) {
       const day = target.toDateString() === new Date(now).toDateString() ? 'Today' : 'Tomorrow';
       // Refresh the day label if the teacher leaves an unset alarm on screen.
@@ -187,21 +197,24 @@ export function timer(t: Of<'timer'>, view: View) {
     if (t.since) interval = window.setInterval(tick, 150);
     if (save) changed();
   }
-  const stopIfHidden = () => {
+  // Leaving acknowledges a ringing alarm. One that came due while away rings on return, a frame
+  // later so that it lands above the next-class offer and after any full-screen exit.
+  const visibility = () => {
     if (document.hidden) stopAlarm?.();
+    else if (t.since) requestAnimationFrame(tick);
   };
   const silence = () => {
     stopAlarm?.();
     audible = false;
   };
-  document.addEventListener('visibilitychange', stopIfHidden);
+  document.addEventListener('visibilitychange', visibility);
   window.addEventListener('pagehide', silence);
   update(false);
   dispose(() => {
     clearInterval(interval);
     clearTimeout(refreshDay);
     stopAlarm?.();
-    document.removeEventListener('visibilitychange', stopIfHidden);
+    document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('pagehide', silence);
   });
 }

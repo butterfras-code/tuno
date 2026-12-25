@@ -157,6 +157,8 @@ async function run(page,url,label) {
   await button(page,'Start Challenge').click();
   await page.locator('#challenge-status').filter({hasText:/Ready/}).waitFor();
   assert.match(await page.locator('.challenge-interlude .muted').textContent(),/Correct Only/);
+  // Answers are ignored for 800 ms after a miss. Hold the clock so only the steps below use that time.
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now())+5000);
   await button(page,'Ready').click();await reachDeadline(page, 3050);
   const retryTarget = await answer();
   const retryTransform = await page.locator('.staff-panel .notehead').getAttribute('transform');
@@ -172,6 +174,7 @@ async function run(page,url,label) {
   await page.keyboard.press(retryTarget);
   assert.match(await page.locator('#practice-counts').textContent(),/1 correct \/ 2 attempts/);
   assert.notEqual(await page.locator('.staff-panel .notehead').getAttribute('transform'),retryTransform,'Correct Only advances immediately on correct answer in Challenge');
+  await page.clock.resume();
   await button(page,'Finish').click();
   await page.locator('.round-details summary').click();
   assert.match(await page.locator('.round-details').textContent(),/Correct Only/);

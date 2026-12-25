@@ -74,7 +74,8 @@ export async function checkCustomIdentity(page) {
   assert.equal(await title(page),second.name);
   await openRange(page);
   await button(page,'Forget my note choices').click();
-  await button(page,'Forget choices').click();
+  // The app reloads itself. The page being replaced already shows Start Practice, so wait for the new one.
+  await Promise.all([page.waitForEvent('load'), button(page,'Forget choices').click()]);
   await button(page,'Start Practice').waitFor();
   const after = await readNotesData(page);
   assert.deepEqual(after.profiles,before.profiles);

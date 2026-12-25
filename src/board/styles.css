@@ -654,6 +654,7 @@ button:disabled {
 .timer-status {
   color: var(--color-muted);
   font-weight: 800;
+  text-wrap: balance;
 }
 .qr-label {
   color: var(--color-accent);
