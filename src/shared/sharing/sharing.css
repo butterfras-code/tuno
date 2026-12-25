@@ -9,6 +9,10 @@
 .activity-share-summary { margin: 16px 0 24px; padding: 14px 16px; border-radius: var(--radius-control); background: var(--color-tint); font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
 .activity-share-body { display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: 24px; }
 .activity-share-link-section > p { color: var(--color-muted); font-size: 15px; line-height: 1.6; margin: 8px 0 20px; }
+.activity-share-choice { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0 0 16px; font-weight: 700; line-height: 1.4; cursor: pointer; }
+.activity-share-choice[hidden] { display: none; }
+.activity-share-choice input { flex: 0 0 22px; width: 22px; height: 22px; margin: 0; accent-color: var(--color-accent); }
+.activity-share-choice small { display: block; color: var(--color-muted); font-size: 14px; font-weight: 400; }
 .activity-share-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .activity-share-details { margin-top: 20px; }
 .activity-share-details summary { cursor: pointer; color: var(--color-muted); font-size: 14px; padding-block: 8px; }
