@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {
   destination,
   elapsed,
+  missedQuietly,
   fit,
   fresh,
   nextAlarm,
@@ -412,6 +413,11 @@ test('clock alarms use the next local minute and roll over at midnight', () => {
   assert.deepEqual(nextAlarm('14:30', now), new Date(2027, 0, 1, 14, 30));
 });
 
+test('a finish missed by more than an hour returns quietly', () => {
+  assert.equal(missedQuietly(0), false);
+  assert.equal(missedQuietly(3600000), false);
+  assert.equal(missedQuietly(3600001), true);
+});
 test('alarm files retain preferences without arming or accepting arbitrary sounds', () => {
   const board = fresh();
   const item = place([], 'timer', 1200, 600);
