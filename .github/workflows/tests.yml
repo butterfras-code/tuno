@@ -44,6 +44,8 @@ jobs:
     env:
       PART: ${{ matrix.part }}
       PARTS: ${{ strategy.job-total }}
+      # Pictures of a failure only, as in npm run verify.
+      TUNO_FAILURE_DIR: ${{ github.workspace }}/.verification-runs/failures/part-${{ matrix.part }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,9 +54,13 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci
-      - run: npx --no-install playwright install --with-deps chromium firefox
+      - name: Find out which browser this part uses
+        run: echo "ENGINE=$(node scripts/browser-shard.mjs --part "$PART" --parts "$PARTS" --engine)" >> "$GITHUB_ENV"
+      - run: npx --no-install playwright install --with-deps "$ENGINE"
       - name: Add a silent sound device
         # GitHub's machines have none, and without one Firefox never starts its audio clock.
+        # Chromium brings its own, and its sound check failed when this was added there too.
+        if: env.ENGINE == 'firefox'
         run: |
           sudo apt-get install --yes --no-install-recommends pulseaudio pulseaudio-utils
           pulseaudio --start --exit-idle-time=-1
@@ -68,9 +74,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-checks-${{ matrix.part }}-attempt-${{ github.run_attempt }}
-          path: |
-            .verification-runs/
-            dist/validation/failures/
+          path: .verification-runs/
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7

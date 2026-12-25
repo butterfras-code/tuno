@@ -1,6 +1,6 @@
 // Runs one part of the browser matrix, so GitHub can split it across small machines.
 //
-//   node scripts/browser-shard.mjs --part 3 --parts 12 [--list]
+//   node scripts/browser-shard.mjs --part 3 --parts 12 [--list | --engine]
 //
 // The first half of the parts is Chromium and the second half is Firefox. Together the parts are
 // always the whole active matrix from browser-checks.mjs. browser-suite.mjs runs the checks.
@@ -28,9 +28,10 @@ export function browserParts(count, { plan = browserPlan(), seconds = times } = 
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { part: { type: 'string' }, parts: { type: 'string' }, list: { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { part: { type: 'string' }, parts: { type: 'string' }, list: { type: 'boolean' }, engine: { type: 'boolean' } } });
   const parts = browserParts(Number(values.parts)), part = parts[Number(values.part) - 1];
   if (!part?.files.length) throw Error(`Part ${values.part} of ${values.parts} has no checks.`);
+  if (values.engine) return console.log(part.engine);
   console.log(`Part ${values.part} of ${values.parts}: ${part.engine}, ${part.files.length} checks\n${part.files.map(file => '  ' + file).join('\n')}`);
   if (values.list) return;
   const child = spawn(process.execPath, ['scripts/browser-suite.mjs', '--engine', part.engine, ...part.files.flatMap(file => ['--check', file])], { stdio: 'inherit' });
