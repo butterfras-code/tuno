@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
-import { verifySurface } from './board-geometry.mjs';
+import { holdCelebrations, verifySurface } from './board-geometry.mjs';
 import jsQR from 'jsqr';
 import { viewportProfiles } from './viewport-profiles.mjs';
 
@@ -635,6 +635,7 @@ try {
     await p.emulateMedia({ reducedMotion: 'no-preference' });
     await click('Full screen');
     await button('Exit full screen').waitFor();
+    await holdCelebrations(p);
     for (const name of ['Celebrate', super_]) {
       await click(name);
       await p.waitForTimeout(500);
@@ -845,12 +846,14 @@ try {
     await button('Collapse tools').tap();
     await button('Full screen').tap();
     await button('Exit full screen').waitFor();
+    await holdCelebrations(p);
     await button('Celebrate').tap();
     await button('Celebrate').evaluate((b) => b.click());
     assert.equal(await p.locator('.celebration').count(), 1);
     await shot('celebration');
     await pause(1200);
     await click('Dismiss celebration');
+    await p.locator('.celebration').waitFor({ state: 'detached' });
     await button('Pause').waitFor();
     await button('Stop').waitFor();
     assert.equal(await p.evaluate(() => window.track.readyState), 'live');

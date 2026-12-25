@@ -1,4 +1,4 @@
-import { verifySurface } from './board-geometry.mjs';
+import { holdCelebrations, verifySurface } from './board-geometry.mjs';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import jsQR from 'jsqr';
@@ -153,8 +153,8 @@ try {
   await shot(p, 'inline');
   await click(p, 'Lock layout');
   await p.mouse.move(4, 4);
-  await p.waitForTimeout(200);
-  assert.equal(await announcement.locator('.widget-head').evaluate((n) => getComputedStyle(n).opacity), '0');
+  const quiet = await announcement.locator('.widget-head').elementHandle();
+  await p.waitForFunction((n) => getComputedStyle(n).opacity === '0', quiet); // It fades out.
   await shot(p, 'rehearsal');
   await verifySurface(p, 'six locked tools');
   const qr = widget(p, 'qr');
@@ -171,11 +171,13 @@ try {
   });
   assert.equal(jsQR(new Uint8ClampedArray(decoded.pixels), decoded.size, decoded.size)?.data, link);
   await click(qr, 'Restore size');
+  await holdCelebrations(p);
   await click(p, 'Celebrate');
   await p.waitForTimeout(process.env.BOARD_VIDEO ? 640 : 990);
   await shot(p, 'celebration');
   if (process.env.BOARD_VIDEO) await p.waitForTimeout(950);
   await click(p, 'Dismiss celebration');
+  await p.locator('.celebration').waitFor({ state: 'detached' });
   await button(p, 'Pause').waitFor();
   await button(p, 'Stop').waitFor();
   await click(p, 'Full screen');

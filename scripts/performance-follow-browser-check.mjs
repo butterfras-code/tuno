@@ -40,13 +40,18 @@ try {
       window.followSamples = [];
       // Sample the rendered score and its transport clock in the same frame.
       // A wall timer can fire twice around a single delayed paint.
+      // Playback ends in the app, so stop there too: the page may move once the results appear.
+      let started = false;
       const sample = () => {
+        const active = document.querySelector('.tap-response').classList.contains('active');
+        if (started && !active) return;
+        started ||= active;
         const scroll = document.querySelector('.passage-scroll');
         const pad = document.querySelector('.pad').getBoundingClientRect();
         window.followSamples.push({ t: window.followAudio.currentTime * 1000, x: scroll.scrollLeft, page: scrollY, pad: pad.top, overview: parseFloat(document.querySelector('.rhythm-overview-window').style.left), expected: 100 * scroll.scrollLeft / scroll.scrollWidth });
-        window.followTimer = requestAnimationFrame(sample);
+        requestAnimationFrame(sample);
       };
-      window.followTimer = requestAnimationFrame(sample);
+      requestAnimationFrame(sample);
     });
     if (fixture === 'dense-sixteenths') {
       const pad = await page.getByRole('button', { name: 'Performance pad', exact: true }).boundingBox();
@@ -56,7 +61,7 @@ try {
       }
     }
     await page.waitForFunction(() => !document.querySelector('.tap-response').classList.contains('active'), null, { timeout: 15000 });
-    const samples = await page.evaluate(() => { cancelAnimationFrame(window.followTimer); return window.followSamples; });
+    const samples = await page.evaluate(() => window.followSamples);
     assert.ok(samples.length > 20);
     if (fixture === 'dense-sixteenths') {
       // Four equal 4/4 bars at 180 BPM: barline whitespace must not produce
@@ -66,7 +71,7 @@ try {
     }
     assert.ok(samples.every((p, i) => i === 0 || p.x >= samples[i - 1].x - 1), 'Playback follows forward through the score');
     assert.ok(samples.every(p => Math.abs(p.overview - p.expected) < .1), 'Overview tracks viewport');
-    assert.ok(samples.slice(0, -2).every(p => Math.abs(p.page - samples[0].page) < 1 && Math.abs(p.pad - samples[0].pad) < 1), 'Page and pad stay stationary during playback');
+    assert.ok(samples.every(p => Math.abs(p.page - samples[0].page) < 1 && Math.abs(p.pad - samples[0].pad) < 1), 'Page and pad stay stationary during playback');
     assert.equal(samples.some(p => p.x > 50), overflow, 'Only overflowing notation moves');
     const end = await page.locator('.passage-scroll').evaluate(el => el.scrollLeft);
     await page.waitForTimeout(150);

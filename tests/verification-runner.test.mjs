@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { readdirSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { runJobs, VerificationPool, TASK_RUNNERS, GLOBAL_RUNNERS, requireLocks } from '../scripts/verification-runner.mjs';
+import { runJobs, VerificationPool, TASK_RUNNERS, GLOBAL_RUNNERS, releaseRunners, requireLocks } from '../scripts/verification-runner.mjs';
 import { browserChecks } from '../scripts/browser-checks.mjs';
 import { selectedBrowserPlan, browserJobs, releaseBrowserJobs } from '../scripts/verification-browser.mjs';
 
@@ -264,4 +264,22 @@ test('all independent timing cases run even if one fails', async () => {
     if (item === 1 || item === 3) throw Error('failed ' + item);
   }), error => error instanceof AggregateError && error.errors.length === 2);
   assert.deepEqual(seen.sort(), [1, 2, 3, 4, 5]);
+});
+
+test('release runners follow physical cores, then leave room for memory and small machines', () => {
+  const GiB = 1024 ** 3;
+  assert.equal(releaseRunners({ threads: 20, cores: 10, memory: 30.5 * GiB }), 10);
+  assert.equal(releaseRunners({ threads: 16, cores: 8, memory: 32 * GiB }), 8);
+  assert.equal(releaseRunners({ threads: 64, cores: 32, memory: 128 * GiB }), 14);
+  assert.equal(releaseRunners({ threads: 16, cores: 8, memory: 8 * GiB }), 4);
+  assert.equal(releaseRunners({ threads: 4, cores: 4, memory: 16 * GiB }), 2);
+  assert.equal(releaseRunners({ threads: 2, cores: 1, memory: 4 * GiB }), 1);
+});
+
+test('browser checks never give waitForFunction an async predicate, which it accepts without waiting', () => {
+  const folders = ['../scripts/', '../classroom/'].map(path => fileURLToPath(new URL(path, import.meta.url)));
+  const files = folders.flatMap(folder => readdirSync(folder, { recursive: true })
+    .filter(name => /\.m?js$/.test(name) && !name.includes('node_modules')).map(name => join(folder, name)));
+  assert.ok(files.length > 100);
+  assert.deepEqual(files.filter(file => /waitForFunction\(\s*async\b/.test(readFileSync(file, 'utf8'))), [], 'Use waitForAsync from test-host.mjs');
 });
