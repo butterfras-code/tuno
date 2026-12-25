@@ -1,5 +1,4 @@
 // Run after a beta deployment; start two independent sessions and remove the test room.
-throw Error('TEMPORARY: a deliberate failure to prove that it stops the class server deploy');
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
