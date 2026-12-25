@@ -8,8 +8,8 @@ import { bendy, curve } from '../uno/story/tail.js';
 
 export const BOX = '-222 -95 1190 1190';
 // the end of his spine, where his back meets his rump
-const ROOT = [560, 762],
-  floorward = (s) => 44 * (1 - ease((s - 0.1) / 0.6)) + 4;
+const ROOT = [562, 786],
+  floorward = (s) => 36 * (1 - ease((s - 0.1) / 0.6)) + 4;
 const INK = '#2a1512',
   N = 12,
   f1 = (v) => v.toFixed(1);
@@ -56,13 +56,13 @@ export function beat({
     const swing = (delay) => (1 - Math.cos(Math.PI * ((((index % 2) + 2) % 2) + f - delay))) / 2;
     spine = bendy(...ROOT, 372 - 40 * swing(0), (s) => {
       const u = swing(0.12 * (1 - s));
-      return (1 - u) * (floorward(s) - 22 * s * s) - u * (52 + 16 * s);
+      return (1 - u) * (floorward(s) - 22 * s * s) - u * (36 + 38 * s);
     });
   } else {
     // The root leads and the tip arrives exactly with the sound. It stays nearly straight, curling a little toward his back.
     const angle = (s) => {
       const u = wag ? lift(f + 0.08 * (1 - s)) : 0.06;
-      return (1 - u) * (floorward(s) - 28 * s * s) - u * (40 + 30 * s);
+      return (1 - u) * (floorward(s) - 28 * s * s) - u * (26 + 48 * s);
     };
     spine = bendy(...ROOT, 372, angle);
   }

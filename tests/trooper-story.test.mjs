@@ -87,3 +87,16 @@ test('Trooper settles from every cue, and his treat lands once', () => {
     }
   }
 });
+
+// UnoMet draws its own tail, and once lost his far hind leg with the resting one.
+test('Trooper has all four legs in every sitting scene', () => {
+  const legs = ['leg-near', 'leg-far', 'haunch-near', 'hind-far'];
+  const scenes = {
+    sitting: stills.welcome(),
+    guarding: guard({}),
+    'on site': foreman({ tool: '', helmet: '' }),
+    ...Object.fromEntries(['bounce', 'sides', 'edges'].map((mode) => [mode, beat({ playing: true, mode, fraction: 0.3 })])),
+  };
+  for (const [name, svg] of Object.entries(scenes))
+    for (const leg of legs) assert.ok(svg.includes(`id="trooper-${leg}"`), `${name} is missing ${leg}`);
+});

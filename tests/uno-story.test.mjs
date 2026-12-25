@@ -137,7 +137,7 @@ test('the tail stays joined to his back in every metronome mode', () => {
       const at = Array.from({ length: 40 }, (_, i) =>
         start(draw({ playing: true, mode, index: Math.floor(i / 20), fraction: (i % 20) / 20 }), id),
       );
-      for (const [x, y] of at) assert.ok(y > 660 && y < 815, `${id} ${mode} starts above the seat: ${x} ${y}`);
+      for (const [x, y] of at) assert.ok(y > 720 && y < 845, `${id} ${mode} starts low on his rump, above the floor: ${x} ${y}`);
       const across = at.map(([x]) => x);
       assert.ok(Math.max(...across) - Math.min(...across) < 90, `${id} ${mode} stays at his spine: ${Math.min(...across)} to ${Math.max(...across)}`);
     }

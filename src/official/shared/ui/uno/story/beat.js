@@ -35,14 +35,14 @@ export function beat({
         z = cos(th);
       return [
         314 + x * L * s,
-        TAIL[1] + 20 + 118 * smooth(s / 0.8) - z * 64 * s - 30 * s * s * s * Math.abs(x),
+        TAIL[1] + 12 + 72 * smooth(s / 0.8) - z * 64 * s - 30 * s * s * s * Math.abs(x),
       ];
     };
   } else {
     // the root leads and the tip arrives exactly with the sound
     const at = (s) => {
       const u = wag ? lift(f + 0.1 * (1 - s)) : 0.04;
-      return (1 - u) * (fallen(s) - 30 * s * s * s) - u * (22 + 50 * smooth(s / 0.6));
+      return (1 - u) * (fallen(s) - 30 * s * s * s) - u * (4 + 66 * smooth(s / 0.55));
     };
     spine = bendy(...TAIL, 446, at);
   }

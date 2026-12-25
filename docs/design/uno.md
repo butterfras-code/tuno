@@ -57,7 +57,7 @@ Hold these when you revise him. They were settled with the owner against private
 - When he barks his lips draw back into the cheek and the open mouth is a wedge with its point high, close under the near eye. The jaw is one smooth line with no cheek outline drawn over it. The owner chose this height from three on December 24, 2026.
 - His chest is deep and his waist tucks up. Both hind legs are drawn whenever he is upright. The far hip disappears behind him only when he is lying down.
 - The collar rides high on the neck with the tag just under the jaw. The ivory mark is a patch inside dark fur, just short of a dark tail tip.
-- His tail grows from the end of his spine. Sitting, it leaves from behind his hip, above the seat, and falls to the floor (`TAIL` and `fallen` in `tail.js`). A tail that starts at the floor or beside a hind foot looks attached to his bottom.
+- His tail grows from the end of his spine. Sitting, that is low on his rump, about a third of the way up the thigh, and it runs out nearly flat (`TAIL` and `fallen` in `tail.js`). Started at the floor it looks attached to his bottom. Started at the top of the hip it looks attached to the middle of his back.
 - Perspective shortens a limb that points at the viewer and enlarges the paw. It never makes the limb wider or swollen.
 - Lying down, his neck is as thick as his cheeks and runs straight into the withers. His back slopes to the croup, his thigh is the largest shape and his forearms are slim. The tail rests on the ground behind him. A level back, a stalk of a neck or a tail curled around him reads as a cat.
 - Sitting pretty, his elbows are low and widest and his wrists hang between elbows and shoulders.

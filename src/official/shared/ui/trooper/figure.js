@@ -205,10 +205,9 @@ export function trooper({title='Trooper',behind='',tailArt='',treat=null,crumbs=
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" role="img"><title>${title}</title>
 <g stroke-linejoin="round" stroke-linecap="round"${` transform="translate(430 ${(960-hop).toFixed(1)}) scale(${close.toFixed(4)}) translate(-430 -960)"`}>`+
   G('shadow',`<ellipse cx="430" cy="958" rx="370" ry="42" fill="#5b3a33" opacity=".16"/><ellipse cx="${(318-(tap[1]?.reach||0)*.8-(tap[1]?.lift||0)*.4).toFixed(1)}" cy="1000" rx="${(86-(tap[1]?.lift||0)*.35).toFixed(1)}" ry="15" fill="#5b3a33" opacity="${(.22-(tap[1]?.lift||0)*.0016).toFixed(3)}"/><ellipse cx="400" cy="932" rx="150" ry="17" fill="#5b3a33" opacity=".2"/>`)+
-  behind+(rear?`<path d="${Z(torso)}" fill="${INK}" stroke="${INK}" stroke-width="15"/>`+rear:tailArt||G('tail',P(tail,C.shade)+clip('tail',tail,P('M590 760C640 800 680 864 740 884C806 898 872 862 900 780L860 776C840 850 800 880 740 876Z',C.coat)+
+  behind+(rear?`<path d="${Z(torso)}" fill="${INK}" stroke="${INK}" stroke-width="15"/>`+rear:(tailArt||G('tail',P(tail,C.shade)+clip('tail',tail,P('M590 760C640 800 680 864 740 884C806 898 872 862 900 780L860 776C840 850 800 880 740 876Z',C.coat)+
       P('M862 834C876 842 884 832 892 844C902 836 914 848 940 836L930 756L870 766Z',C.white)+P('M906 846C912 822 914 802 911 782L942 776L942 846Z',C.whiteShade))+
-    l('M596 776C638 804 674 862 736 882C806 900 876 862 900 788C902 772 916 772 918 788C912 872 836 930 752 918C688 908 646 872 600 850',[7,7,6,5,7,8,7]),`rotate(${wag.toFixed(2)} 600 820)`)+
-  ''+
+    l('M596 776C638 804 674 862 736 882C806 900 876 862 900 788C902 772 916 772 918 788C912 872 836 930 752 918C688 908 646 872 600 850',[7,7,6,5,7,8,7]),`rotate(${wag.toFixed(2)} 600 820)`))+
   // the far hind leg is the near one again, one body-width away: its toes show past the
   // front leg, its thigh and shin show under the belly, and the floor shows everywhere else
   G('hind-far',P('M384 716L506 670L536 690L536 870L516 898C490 898 470 898 452 900C420 910 380 912 346 904C326 884 320 852 326 822C332 784 352 744 384 716Z',C.deep)+

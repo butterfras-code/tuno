@@ -138,7 +138,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
   // tail: from the end of his spine to the floor, with the tip curled up. Lying down, his hips roll out to his left and it follows.
   const tail =
     whip(
-      bendy(TAIL[0] + 118 * H, TAIL[1] + 54 * H, 396, (s) => fallen(s) - 74 * s ** 2.2 + q.tail * (0.4 + 0.9 * s)),
+      bendy(TAIL[0] + 128 * H, TAIL[1] + 16 * H, 396, (s) => fallen(s) - 74 * s ** 2.2 + q.tail * (0.4 + 0.9 * s)),
       taper,
     ) + '\n';
   // haunch and hind paw

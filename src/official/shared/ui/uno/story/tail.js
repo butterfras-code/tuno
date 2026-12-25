@@ -110,9 +110,9 @@ export const bendy = (x, y, len, angle) => {
   };
 };
 export const taper = (s) => (s < 0.12 ? 36 + (5 * s) / 0.12 : 41 - 24 * Math.pow((s - 0.12) / 0.88, 1.2));
-// His tail grows from the end of his spine, above the seat, never from the floor beside his feet. Sitting, that is behind
+// His tail grows from the end of his spine, low on his rump: not from the floor beside his feet, and not from his waist. Sitting, that is behind
 // his hip at TAIL. From there it falls to the floor and lies along it.
-export const TAIL = [434, 732];
+export const TAIL = [424, 792];
 const ease = (x) => ((x = Math.max(0, Math.min(1, x))), x * x * (3 - 2 * x));
 // the angle of a tail that has fallen from his spine to the floor, for s along it
-export const fallen = (s) => 50 * (1 - ease((s - 0.14) / 0.56)) + 5;
+export const fallen = (s) => 30 * (1 - ease((s - 0.12) / 0.5)) + 3;
