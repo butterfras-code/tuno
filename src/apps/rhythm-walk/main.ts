@@ -12,7 +12,7 @@ import { readActivityLink } from '../../shared/sharing/activity-link.ts';
 import { shareControl, sharedActivityNotice } from '../../shared/sharing/share-control.ts';
 import { rhythmCraftAdapter } from '../rhythm-craft/sharing.ts';
 import { preparingLesson } from '../../shared/classroom/lesson-editor.ts';
-import { captureRhythm, hasPendingGeneration, rhythmAdapter } from './sharing.ts';
+import { captureRhythm, hasPendingGeneration, hasTapInvitation, rhythmAdapter, withTapInvitation } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
 import { prepareOffline } from '../../distribution/offline.ts';
 import { addActivityShare } from '../../shared/ui/shell.ts';
@@ -192,8 +192,11 @@ const paletteEmpty = el('p', 'palette-empty', 'Select a count box above to enter
 const performanceSetup = el('div', 'performance-setup');
 
 // Class Mode, lessons and shared activities already chose how to respond.
+// A teacher can let a Counts link offer the tap, and only the tap.
+const solo = !room && !preparing && !preparingLesson;
+const linkInvitesTap = solo && linked.kind === 'loaded' && linked.value.preferences.mode === 'write' && hasTapInvitation(location.href);
 const invitation = createInvitation({
-  enabled: !room && !preparing && !preparingLesson && linked.kind === 'none',
+  offers: solo && linked.kind === 'none' ? ['tap', 'hold'] : linkInvitesTap ? ['tap'] : [],
   playStyle: () => preferences.playStyle,
   accept: kind => {
     performance.ready(kind === 'hold' ? 'hold' : undefined);
@@ -367,7 +370,14 @@ if (testing.enabled) {
   customDialog.append(fixtures);
 }
 practiceView.append(exerciseSummary, notices);
-const sharing = shareControl(rhythmAdapter,() => captureRhythm(activity),() => 'This link opens the displayed exercise with blank responses. Next Exercise continues with the shared preset or custom rhythms.' + (JSON.stringify(preferences.counting) !== JSON.stringify(activity.countingPlan.preferences) ? ' Pending counting changes are not included.' : ''));
+const sharing = shareControl(rhythmAdapter,() => captureRhythm(activity),() => 'This link opens the displayed exercise with blank responses. Next Exercise continues with the shared preset or custom rhythms.' + (JSON.stringify(preferences.counting) !== JSON.stringify(activity.countingPlan.preferences) ? ' Pending counting changes are not included.' : ''),
+solo ? { choice: {
+  label: `Let ${brandNames.character} invite them to tap it`,
+  detail: 'After they get every count right.',
+  checked: linkInvitesTap,
+  offered: value => value.preferences.mode === 'write',
+  apply: withTapInvitation,
+} } : {});
 
 const settingsSharing = shareControl({
   app: 'rhythm', version: 1, path: () => '/rhythm/',

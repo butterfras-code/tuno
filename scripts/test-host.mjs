@@ -65,11 +65,36 @@ export async function hostBuild({ tls = false } = {}) {
   };
 }
 
+/**
+ * Wait until an async predicate resolves to a truthy value in the page. Playwright's own
+ * waitForFunction accepts the first promise it is given, even one that resolves to false.
+ */
+export async function waitForAsync(page, predicate) {
+  const deadline = Date.now() + 30_000;
+  while (!await page.evaluate(predicate)) {
+    if (Date.now() > deadline) throw new Error(`Timed out after 30 s waiting for ${predicate}`);
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+}
+
+const checkForUpdate = page => page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+/**
+ * Change the served files, then have the page look for the new version. A browser joins a new
+ * check to one already in progress, so let that finish first: it may have fetched the old worker.
+ */
+export async function deployUpdate(page, deploy) {
+  await checkForUpdate(page);
+  deploy();
+  await checkForUpdate(page);
+}
+
 /** Prepare a real cache online, then reopen in an offline browser context. */
 export async function prepareOfflineContext(context, url) {
   const page = await context.newPage();
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#offline-status')?.textContent === 'Offline ready');
+  // That speaks for this page's app. The header saves the rest of the suite with a second worker.
+  await waitForAsync(page, async () => (await navigator.serviceWorker.getRegistration('/'))?.active?.state === 'activated');
   await page.close();
   await context.setOffline(true);
 }

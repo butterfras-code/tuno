@@ -113,6 +113,7 @@ try {
   });
   await burst.goto(new URL('/notes/?game=memory', host.url).href);
   await burst.getByRole('button', {name:'Start game',exact:true}).waitFor();
+  await holdClock(burst);
   const pitches = await burst.locator('.memory-pool button').allTextContents();
   const pattern = ['A4','B4','D5','F5','G4','G4'];
   const samples = pattern.map(pitch => {
@@ -183,6 +184,7 @@ try {
   await page.reload();
   await page.locator('.memory-pool summary').waitFor();
   assert.match(await page.locator('.memory-pool summary').textContent(), /1 of/);
+  await holdClock(page);
 
   const openInput = async () => page.locator('.start-split-toggle').click();
   const finishInput = async () => page.getByRole('button', {name:'Close input options'}).click();
@@ -332,6 +334,11 @@ try {
   await captureFailure(browser, error);
   throw error;
 } finally { await browser.close(); await host.close(); }
+
+// Letters settle in 100 ms and chords in less. Only the steps in this check may spend that time.
+async function holdClock(page) {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 5000);
+}
 
 async function checkKeyboardAccidentals(page) {
   const board = page.locator('.memory-view');

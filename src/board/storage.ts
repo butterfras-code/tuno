@@ -64,7 +64,8 @@ export async function openBoard(): Promise<Storage> {
         return;
       }
       const original = library.entries.find((i) => i.id === v.id);
-      if (original && library.revision === v.revision) {
+      const own = library.revision === v.revision || v.unconfirmed?.includes(library.revision);
+      if (original && own) {
         table.put(v, original.id);
       } else {
         const copy = entry('Recovered · ' + (original?.name ?? 'Board'), library.entries);
@@ -106,9 +107,12 @@ export async function openBoard(): Promise<Storage> {
   const index = checkLibrary(library!);
   let revision = index.revision;
   const draftKey = 'draft:' + crypto.randomUUID();
+  // The page can close after a save reaches the database but before it hears back.
+  // Name those saves in the draft, so this tab's own work is not taken for another tab's.
+  const unconfirmed = new Set<string>();
   function recover(id: string, board: Board) {
     const t = transaction();
-    t.objectStore('boards').put({ ...record(board), id, revision }, draftKey);
+    t.objectStore('boards').put({ ...record(board), id, revision, unconfirmed: [...unconfirmed] }, draftKey);
     t.commit();
   }
   function read(id: string) {
@@ -135,6 +139,7 @@ export async function openBoard(): Promise<Storage> {
     const r = store.get('library'),
       token = crypto.randomUUID();
     let reason: unknown;
+    unconfirmed.add(token);
     r.onsuccess = () => {
       if (r.result?.revision !== revision) {
         reason = new Error('conflict');
@@ -155,6 +160,8 @@ export async function openBoard(): Promise<Storage> {
       await done(t);
     } catch (error) {
       throw reason ?? error;
+    } finally {
+      unconfirmed.delete(token);
     }
     revision = token;
   }

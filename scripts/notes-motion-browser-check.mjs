@@ -40,6 +40,9 @@ async function exercise(theme) {
       open:jaw.getBBox().height>(classic?26:70),
       treat:getComputedStyle(node.querySelector('.treat')).display === 'none' ? null : attr('.treat')};
   });
+  // The page starts a few milliseconds into the paused clock, and that offset decides which
+  // animation frames the steps below land on. Begin on a whole frame so every run sees the same ones.
+  await tick(16 - await page.evaluate(() => performance.now() % 16));
   await tick(700);
   assert.ok(await dog.locator('svg').isVisible());
   const seated = await state();

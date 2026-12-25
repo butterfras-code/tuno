@@ -50,6 +50,7 @@ After a success in solo practice, Uno offers the next way to play the same rhyth
 - A rhythm the student has already played well gets no tap offer. A student who uses Tap + Hold gets no hold offer.
 - Uno never suggests clapping or the microphone while Mic is in beta. A microphone take earns no offer.
 - Class Mode, lessons and shared activity links chose the response already, so they show no offers. A link that sets only the counting style still allows them.
+- A teacher can turn on **Let Uno invite them to tap it** when sharing a Counts link. That link shows **Now tap it!** after perfect counts, on the shared exercise and each Next Exercise. It never shows **Try Tap + Hold**, because the teacher agreed only to tapping. See the [link format](../activity-sharing-format.md#tap-invitation).
 - Feedback keeps focus, and a screen reader hears each offer once per exercise.
 
 The rules live in [invitation.ts](../../src/apps/rhythm-walk/invitation.ts). This draws on P01, P10 and P11 in the [Pedagogical Design Canon](../pedagogy.md). Run `node scripts/rhythm-invitation-browser-check.mjs` after a build.

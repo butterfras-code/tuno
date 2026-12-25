@@ -1,13 +1,14 @@
 // Invitations in Uno234: tap a rhythm you counted, then tap and hold it.
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, firefox, runIsolatedCases } from './test-browsers.mjs';
-import { hostBuild } from './test-host.mjs';
-import { viewportProfiles } from './viewport-profiles.mjs';
+import { hostBuild, prepareOfflineContext } from './test-host.mjs';
+import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
 import { Activity, defaultPreferences, presets } from '../src/apps/rhythm-walk/activity.ts';
-import { captureRhythm, rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
-import { activityUrl } from '../src/shared/sharing/activity-link.ts';
+import { captureRhythm, hasTapInvitation, rhythmAdapter, withTapInvitation } from '../src/apps/rhythm-walk/sharing.ts';
+import { activityUrl, readActivityLink } from '../src/shared/sharing/activity-link.ts';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const host = await hostBuild();
@@ -24,8 +25,9 @@ const exerciseId = page => page.locator('.passage').getAttribute('data-exercise-
 const written = page => page.locator('.count-slot').allTextContents();
 const quarters = '/rhythm/?fixture=quarters';
 
-async function open(path = quarters, { viewport = { width: 1366, height: 650 }, preferences = {}, reducedMotion, prepare } = {}) {
+async function open(path = quarters, { viewport = { width: 1366, height: 650 }, preferences = {}, reducedMotion, prepare, offline } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: true, reducedMotion });
+  if (offline) await prepareOfflineContext(context, new URL('/rhythm/', host.url).href);
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on('pageerror', error => errors.push(error.message));
@@ -99,6 +101,21 @@ async function offers(page, title, action) {
   assert(await page.locator('.exercise-next').isEnabled());
   assert(await focused(page.locator('.feedback-snapshot')), 'the invitation does not take focus');
 }
+const shareDialog = page => page.getByRole('dialog', { name: 'Share activity', exact: true });
+const sharePart = (page, name) => shareDialog(page).locator('.activity-share-' + name);
+const choice = page => page.getByRole('checkbox', { name: 'Let Uno invite them to tap it', exact: true });
+/** Open the share screen, optionally change the choice, and return the link once its QR code is ready. */
+async function shareLink(page, change) {
+  await page.getByRole('button', { name: 'Share activity', exact: true }).click();
+  await sharePart(page, 'qr').waitFor();
+  if (change) {
+    const before = await sharePart(page, 'qr').getAttribute('src');
+    await change(choice(page));
+    await page.waitForFunction(before => document.querySelector('.activity-share-qr').src !== before, before);
+  }
+  return sharePart(page, 'url').inputValue();
+}
+const closeShare = page => page.getByRole('button', { name: 'Close', exact: true }).click();
 const scenarios = {};
 const wantsTap = /wants to hear it!$/, wantsHold = /wants to hear it again!$/;
 
@@ -194,8 +211,115 @@ try {
     assert.equal(await invite(page).count(), 0);
   };
 
+  const plainLink = await activityUrl(new URL('/', host.url).href, rhythmAdapter, assigned);
+  const opensAssigned = async url => assert.deepEqual(await readActivityLink(url, rhythmAdapter), { kind: 'loaded', value: assigned });
+  scenarios['teacher shares the tap invitation'] = async () => {
+    const page = await open();
+    // Browsers may compress the same activity differently, so compare within this one.
+    const plain = await shareLink(page);
+    await opensAssigned(plain);
+    assert.deepEqual([...new URL(plain).searchParams.keys()], ['activity'], 'off by default, with today’s link');
+    assert.equal(await choice(page).isChecked(), false);
+    assert.match(await choice(page).evaluate(node => document.getElementById(node.getAttribute('aria-describedby')).textContent), /every count right/);
+    await closeShare(page);
+    const link = await shareLink(page, async box => { await box.focus(); await page.keyboard.press('Space'); });
+    assert.equal(link, withTapInvitation(plain));
+    assert.equal(await sharePart(page, 'status').textContent(), 'Link and QR code updated.');
+    await page.addScriptTag({ path: createRequire(import.meta.url).resolve('jsqr') });
+    const scanned = () => sharePart(page, 'qr').evaluate(async img => {
+      await img.decode();
+      const canvas = Object.assign(document.createElement('canvas'), { width: img.naturalWidth, height: img.naturalHeight }), ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      return window.jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)?.data;
+    });
+    assert.equal(await scanned(), link, 'the QR code carries the choice');
+    assert.equal(await sharePart(page, 'download').getAttribute('href'), await sharePart(page, 'qr').getAttribute('src'));
+    await closeShare(page);
+    assert.equal(await shareLink(page, box => box.tap()), plain, 'turning it off restores today’s link');
+    assert.equal(await scanned(), plain);
+    await closeShare(page);
+    assert.equal(await shareLink(page, box => box.click()), link);
+    await closeShare(page);
+    await btn(page, 'Perform').click();
+    assert(!new URL(await shareLink(page)).searchParams.has('invite'), 'a Perform link never carries it');
+    assert.equal(await choice(page).count(), 0);
+    await closeShare(page);
+    await btn(page, 'Counts').click();
+
+    // Settings links and other apps keep their share screens.
+    await btn(page, 'Counting style').click();
+    await btn(page, 'Share settings').click();
+    await page.locator('#settings-view-dialog .activity-share-qr').waitFor();
+    assert.equal(await choice(page).count(), 0);
+    for (const path of ['/tune/', '/notes/']) {
+      await page.goto(new URL(path, host.url).href);
+      await shareLink(page);
+      assert.equal(await sharePart(page, 'choice').count(), 0, path);
+    }
+  };
+
+  scenarios['shared activity with the tap invitation'] = async () => {
+    const page = await open(withTapInvitation(plainLink));
+    await count(page, ['1', '2', '3', '4', '1', '2', '3', '1']);
+    assert.equal(await invite(page).count(), 0, 'one wrong count earns no invitation');
+    await count(page);
+    await offers(page, wantsTap, 'Now tap it!');
+    assert.equal((await page.evaluate(() => window.spoken)).length, 1, 'announced once');
+    const id = await exerciseId(page), answers = await written(page);
+    await page.evaluate(() => { window.take = undefined; });
+    await btn(page, 'Now tap it!').tap();
+    await readyToTap(page, id, answers);
+    await tap(page);
+    assert.match(await page.locator('.result-summary').textContent(), /You (matched|kept)/);
+    assert.equal(await invite(page).count(), 0, 'the teacher agreed only to tapping');
+
+    await page.reload();
+    await count(page);
+    await offers(page, wantsTap, 'Now tap it!');
+    await btn(page, 'Not now').click();
+    assert.equal(await invite(page).count(), 0);
+    assert(await focused(page.locator('.feedback-snapshot')));
+    await btn(page, 'Counts').click();
+    const reshared = await shareLink(page);
+    await opensAssigned(reshared);
+    assert(hasTapInvitation(reshared), 'sharing again starts from the opened link');
+    assert(await choice(page).isChecked());
+    await closeShare(page);
+    await page.getByRole('link', { name: 'Leave shared activity' }).click();
+    await page.waitForURL(url => !url.search);
+    assert.equal(await shareLink(page).then(url => new URL(url).searchParams.has('invite')), false, 'leaving clears the choice');
+  };
+
+  scenarios['tap invitation offline'] = async () => {
+    const page = await open(withTapInvitation(plainLink), { offline: true });
+    for (let visit = 0; visit < 2; visit++) {
+      await count(page);
+      await offers(page, wantsTap, 'Now tap it!');
+      await page.reload();
+    }
+  };
+
+  scenarios['ignored tap invitations'] = async () => {
+    for (const extra of ['&invite=', '&invite=hold', '&invite=tap&invite=tap']) {
+      const page = await open(plainLink + extra);
+      await count(page);
+      assert.equal(await page.locator('.counting-totals strong').textContent(), ' 100%');
+      assert.equal(await invite(page).count(), 0, extra);
+    }
+    const perform = captureRhythm(new Activity({ ...defaultPreferences(), bpm: 180, mode: 'tap' }, presets.find(f => f.id === 'quarters').score));
+    const page = await open(withTapInvitation(await activityUrl(new URL('/', host.url).href, rhythmAdapter, perform)));
+    await count(page);
+    assert.equal(await invite(page).count(), 0, 'a Perform link has no counts to finish');
+    // Preparing a lesson keeps the share screen and Feedback as they were.
+    const lesson = await open(withTapInvitation(plainLink) + '&lesson=new');
+    await count(lesson);
+    assert.equal(await invite(lesson).count(), 0, 'lessons are unchanged');
+    await shareLink(lesson);
+    assert.equal(await choice(lesson).count(), 0);
+  };
+
   scenarios['Class Mode'] = async () => {
-    const page = await open('/rhythm/', { prepare: async page => {
+    const page = await open(withTapInvitation(plainLink), { prepare: async page => {
       await page.addInitScript(() => sessionStorage.setItem('tuno.class.seat', JSON.stringify({ code: 'ABCDEF', role: 'student' })));
       await page.route('**/class-api/**', route => route.fulfill({ json: {} }));
       await page.routeWebSocket('**/class-api/**', socket => socket.send(JSON.stringify({
@@ -239,6 +363,30 @@ try {
     await btn(page, 'Now tap it!').click();
     await tap(page);
     await review('hold');
+  };
+  scenarios['share layout'] = async () => {
+    const page = await open(quarters, { reducedMotion: 'reduce' });
+    await shareLink(page, box => box.click());
+    for (const { id, viewport } of viewportProfiles) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(100);
+      const row = sharePart(page, 'choice');
+      await row.scrollIntoViewIfNeeded();
+      const box = await row.boundingBox();
+      assert(box.height >= 48 && box.x >= 0 && box.x + box.width <= viewport.width, `share choice ${id}`);
+      assert(await shareDialog(page).evaluate(node => node.scrollWidth <= node.clientWidth + 1), `share overflow ${id}`);
+      await shareDialog(page).evaluate(node => { node.scrollTop = 0; });
+      await reviewScreenshot(page, { path: `${output}/share-${id}.png` });
+    }
+    await closeShare(page);
+    const student = await open(withTapInvitation(plainLink), { reducedMotion: 'reduce' });
+    await count(student);
+    for (const { id, viewport } of primaryViewports) {
+      await student.setViewportSize(viewport);
+      await student.waitForTimeout(150);
+      assert(await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `link offer overflow ${id}`);
+      await reviewScreenshot(student, { path: `${output}/link-tap-${id}.png` });
+    }
   };
   // Each scenario owns its context. Taps follow each page's own audio clock.
   await runIsolatedCases(Object.keys(scenarios), async name => {

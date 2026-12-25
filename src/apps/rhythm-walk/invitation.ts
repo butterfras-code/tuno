@@ -23,11 +23,11 @@ export function earnedInvitation(state: TreatBagState, interrupted: boolean, cou
 /** Declining lasts for the visit, so the answer lives in memory only. */
 export class InvitationPolicy {
   private declined = false;
-  private readonly enabled: boolean;
-  constructor(enabled: boolean) { this.enabled = enabled; }
+  private readonly offers: readonly Invitation[];
+  constructor(offers: readonly Invitation[]) { this.offers = offers; }
   decline() { this.declined = true; }
   offer(earned: Invitation | null, playStyle: PlayStyle): Invitation | null {
-    return !this.enabled || this.declined || (earned === 'hold' && playStyle === 'hold') ? null : earned;
+    return !earned || !this.offers.includes(earned) || this.declined || (earned === 'hold' && playStyle === 'hold') ? null : earned;
   }
 }
 
@@ -36,8 +36,8 @@ const copy = {
   hold: { title: (name: string) => `${name} wants to hear it again!`, detail: 'This time, hold each note for its full length.', action: 'Try Tap + Hold' },
 } as const;
 
-export function createInvitation(options: { enabled: boolean; playStyle: () => PlayStyle; accept: (kind: Invitation) => void; declined: () => void }) {
-  const policy = new InvitationPolicy(options.enabled);
+export function createInvitation(options: { offers: readonly Invitation[]; playStyle: () => PlayStyle; accept: (kind: Invitation) => void; declined: () => void }) {
+  const policy = new InvitationPolicy(options.offers);
   let kind: Invitation | null = null;
   let score: object | null = null;
   let spoken: Invitation[] = [];

@@ -40,19 +40,26 @@ async function check(theme,buddy='Uno') {
     }).observe(uno,{attributes:true,attributeFilter:['data-stroke']});
   });
   const own = await dog.evaluate(node=>Boolean(node.querySelector('svg[data-uno=storybook]')));
-  // Follow a whole stroke of the live drawing and report how near each tip came to the drumhead.
-  const follow = ()=>page.evaluate(()=>{
-    window.closest = new Promise(done=>{
-      const uno = document.querySelector('.performance-surface svg[data-uno=storybook]');
-      const head = uno.querySelector('.drumhead'), start = performance.now(), near = [9,9];
-      (function sample(){
-        [...uno.querySelectorAll('.stick-tip')].forEach((tip,i)=>{
-          const p = new DOMPoint(tip.cx.baseVal.value,tip.cy.baseVal.value).matrixTransform(tip.getScreenCTM()).matrixTransform(head.getScreenCTM().inverse());
-          near[i] = Math.min(near[i],Math.hypot((p.x-head.cx.baseVal.value)/head.rx.baseVal.value,(p.y-head.cy.baseVal.value)/head.ry.baseVal.value));
-        });
-        if (performance.now()-start>260) done(near); else requestAnimationFrame(sample);
-      })();
-    });
+  // Hold the drawing's clock from before a stroke, then step it through the whole stroke and
+  // report how near each tip came to the drumhead. A busy computer can draw too few frames
+  // to show the moment of contact, 50 ms in, so give each step time to be drawn.
+  const hold = ()=>page.evaluate(()=>{
+    window.heldTime = performance.now();
+    performance.now = () => window.heldTime;
+  });
+  const follow = ()=>page.evaluate(async()=>{
+    const uno = document.querySelector('.performance-surface svg[data-uno=storybook]');
+    const head = uno.querySelector('.drumhead'), start = window.heldTime, near = [9,9];
+    for (const t of [0,25,50,108,185,259]) {
+      window.heldTime = start + t;
+      for (let frame=0; frame<4; frame++) await new Promise(requestAnimationFrame);
+      [...uno.querySelectorAll('.stick-tip')].forEach((tip,i)=>{
+        const p = new DOMPoint(tip.cx.baseVal.value,tip.cy.baseVal.value).matrixTransform(tip.getScreenCTM()).matrixTransform(head.getScreenCTM().inverse());
+        near[i] = Math.min(near[i],Math.hypot((p.x-head.cx.baseVal.value)/head.rx.baseVal.value,(p.y-head.cy.baseVal.value)/head.ry.baseVal.value));
+      });
+    }
+    delete performance.now;
+    return near;
   });
   const strokes = ()=>page.evaluate(()=>window.strokes);
   await pad.click();
@@ -65,7 +72,7 @@ async function check(theme,buddy='Uno') {
   const x = box.x + box.width/2, y = box.y + box.height/2;
   await reviewScreenshot(page, {path:prefix+'playing.png'});
   for (const side of ['right','left']) {
-    if (own) await follow();
+    if (own) await hold();
     if (side==='right') {
       await page.keyboard.down('Space');
       await page.keyboard.down('Space');
@@ -73,7 +80,7 @@ async function check(theme,buddy='Uno') {
     } else await page.mouse.click(x,y);
     assert.deepEqual(await strokes(),side==='right'?['stick-up']:['stick-up','stick-down']);
     if (own) {
-      const near = await page.evaluate(()=>window.closest);
+      const near = await follow();
       assert.deepEqual(near.map(d=>d<1),[side==='right',side==='left'],'only striking tip lands on drum '+near);
       continue;
     }
