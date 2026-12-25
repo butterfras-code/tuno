@@ -53,6 +53,13 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - run: npx --no-install playwright install --with-deps chromium firefox
+      - name: Add a silent sound device
+        # GitHub's machines have none, and without one Firefox never starts its audio clock.
+        run: |
+          sudo apt-get install --yes --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=silent
+          pactl set-default-sink silent
       - run: npm run build:official
       - name: Run this part of the browser checks
         run: node scripts/browser-shard.mjs --part "$PART" --parts "$PARTS"

@@ -35,7 +35,7 @@ Use `dev` for staging and review before promoting to `main`. Fetch first and mer
 
 Cloudflare Pages can build non-production branches and provide preview URLs when preview deployments are enabled. Use the deployment URL reported by Cloudflare to review changes before merging; a preview does not update `tuno.cc`.
 
-The hosting build runs `npm run build`, not the full test suite. Follow [release instructions](releasing.md) for validation before publishing and production checks afterward. Do not treat a successful deployment as proof that all tests or physical-device checks passed.
+The hosting build runs `npm run build`, not the full test suite. [GitHub runs the tests](github-tests.md) on pull requests and on every commit that lands on `dev`. Follow [release instructions](releasing.md) for validation before publishing and production checks afterward. Do not treat a successful deployment as proof that all tests or physical-device checks passed.
 
 ## Offline updates
 

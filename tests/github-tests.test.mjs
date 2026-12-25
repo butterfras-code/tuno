@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { browserParts } from '../scripts/browser-shard.mjs';
 import { browserPlan } from '../scripts/browser-checks.mjs';
-import { rehearsals } from '../classroom/rehearse.mjs';
+import { rehearsalParts, rehearsals } from '../classroom/rehearse.mjs';
 
 const workflow = name => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
 const jobs = text => [...text.slice(text.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):$/gm)].map(match => match[1]);
@@ -58,8 +58,17 @@ test('every rehearsal exists and is listed once', () => {
   const folder = new URL('../classroom/', import.meta.url);
   assert.equal(new Set(rehearsals).size, rehearsals.length);
   for (const name of rehearsals) assert.ok(existsSync(new URL(name.split(' ')[0], folder)), name);
+  // This one is run in its own named pieces, because it takes five minutes in one go.
+  const file = 'continued-practice-browser-test.mjs', pieces = readFileSync(new URL(file, folder), 'utf8').matchAll(/if \(wants\('(\w+)'\)\)/g);
+  assert.deepEqual(rehearsals.filter(name => name.startsWith(file)).sort(), [...pieces].map(match => `${file} ${match[1]}`).sort());
   // Left out: a load measurement of five full rooms that needs its own server on port 8894.
   const leftOut = ['capacity-test.mjs'];
   const files = readdirSync(folder).filter(file => file.endsWith('-test.mjs'));
   assert.deepEqual(files.filter(file => !rehearsals.some(name => name.split(' ')[0] === file)), leftOut);
+});
+
+test('the parts together are every rehearsal, once each', () => {
+  for (const count of [1, 2, 3]) assert.deepEqual(rehearsalParts(count).flat().sort(), [...rehearsals].sort());
+  const parts = workflow('class-rehearsals.yml').match(/part: \[([\d, ]+)\]/)[1].split(',').map(Number);
+  assert.deepEqual(parts, parts.map((_, index) => index + 1));
 });
