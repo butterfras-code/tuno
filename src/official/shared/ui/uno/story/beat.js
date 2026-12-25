@@ -7,6 +7,7 @@ const cos = Math.cos,
   PI = Math.PI;
 export function beat({
   playing = false,
+  still = false,
   index = 0,
   fraction = 0,
   mode = 'bounce',
@@ -51,7 +52,7 @@ export function beat({
   const thump = wag ? Math.exp(-f * 9) : 0,
     tip = spine(1),
     floor = mode === 'sides' ? 0.55 : Math.max(0, 1 - (900 - tip[1]) / 170);
-  const nod = playing ? Math.exp(-f * 5) * Math.sin(Math.min(1, f * 3) * PI) : 0;
+  const nod = playing && !still ? Math.exp(-f * 5) * Math.sin(Math.min(1, f * 3) * PI) : 0;
   const shade = `<ellipse cx="${spine(0.75)[0].toFixed(1)}" cy="916" rx="${(150 - 40 * (1 - floor)).toFixed(1)}" ry="20" fill="url(#uno-shade)" opacity="${(floor * 0.8).toFixed(2)}"/>`;
   // Always drawn, so a change of tail mode only changes attributes.
   const puff = [
