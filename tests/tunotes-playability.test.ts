@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { expansionPlan, type NoteHistory } from '../src/apps/tunotes/engine/adaptive.ts';
 import { Practice, type Observation } from '../src/apps/tunotes/engine/practice.ts';
 import { malletRise, MicrophoneHold, soundsHigher } from '../src/apps/tunotes/engine/microphone.ts';
+import { micGap } from '../src/apps/tunotes/ui/mic-gap.ts';
 import { noteFrequency } from '../src/music/pitch.ts';
 import { handCode } from '../src/shared/input/fingering-code.ts';
 import { fingeringFor, type NoteAnswer } from '../src/apps/tunotes/domain/fingering.ts';
@@ -107,4 +108,14 @@ test('Uno Says hears bells as the note it waits for, and one ringing bar never a
   assert.equal(play(84, 200), 0, 'the same bar is still ringing when C5 is asked');
   assert.equal(play(96, 1220), 180);
   assert.equal(play(86, 1420), 420, 'another note keeps the longer hold');
+});
+test('the microphone notice names what is out of reach and offers an answer that works', () => {
+  const gap = (id: string) => { const preset = card(id), instrument = instruments.find(i => i.id === preset.instrument)!;
+    return micGap(preset, instrument.transpose, !!fingeringFor(instrument.id)); };
+  const quiet = presets.filter(p => instruments.some(i => i.id === p.instrument) && gap(p.id)).map(p => p.id).sort();
+  // The open A string sounds A1 at 55 Hz, the detector's limit: a little flat and it is gone.
+  assert.deepEqual(quiet, ['double-bass-starter-a', 'double-bass-starter-e', 'tuba-one-and-half-octaves', 'tuba-two-octaves']);
+  assert.deepEqual(gap('tuba-two-octaves'), { text: 'Some of these notes are too low for the mic to hear.', mode: 'instrument', action: 'Answer with fingerings' });
+  assert.equal(micGap(card('keyboards-starter'), -24, false, true), undefined);
+  assert.deepEqual(micGap(card('keyboards-one-octave'), -24, false, true), { text: 'If you play bells, some of these notes are too high for the mic to hear.', mode: 'names', action: 'Answer with note names' });
 });

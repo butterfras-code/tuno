@@ -2,6 +2,7 @@ import { inputInstruments as instruments, decodeInput, instrumentAvailability, t
 import { movableReady, syllableFor, type DoSystem } from '../domain/solfege.ts';
 import { letters } from '../domain/notation.ts';
 import { microphoneInput, type MicSnapshot } from './microphone-input.ts';
+import { micGap, micGapNotice, type MicGap } from './mic-gap.ts';
 import type { MicrophoneHoldOptions } from '../engine/microphone.ts';
 import { isOpenFingering } from '../../../shared/input/fingering-code.ts';
 import { keyboardAnswers } from './keyboard-answers.ts';
@@ -37,6 +38,8 @@ export type InputState = Readonly<{
   instruments: InstrumentChoiceState[];
   anyInstrumentDisabled: boolean;
   mic: MicSnapshot;
+  /** Notes in this range that the microphone cannot hear, whatever the current input is. */
+  micGap?: MicGap;
 }>;
 
 /** Shared entry surface and feedback lifecycle for every note-reading mode. */
@@ -290,7 +293,12 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     })),
     anyInstrumentDisabled,
     mic: microphone.getSnapshot(),
+    micGap: currentPreset && micGap(currentPreset, microphone.soundOffset, !!selectedInstrument.instrument, microphone.maybeBells),
   });
+  const gapNotice = micGapNotice(mode => { selectMode(mode); focus(); });
+  microphone.node.append(gapNotice.node);
+  const showGap = () => gapNotice.show(method === 'mic' ? getInputState().micGap : undefined, selectorDisabled);
+  inputListeners.add(showGap);
   const refreshMethod = () => {
     if (!allowMic && method === 'mic') method = 'names';
     const active = supported && method === 'fingering';
@@ -337,6 +345,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     answers.update(...args);
   }
 
+  function focus() { if (method === 'mic') microphone.focus(); else if (method === 'keyboard') keyboard.focus(); else if (supported && method === 'fingering') hand.focus(); else answers.focus(); }
   // Keep controls and their live announcement together in every mode.
   node.append(feedback.node);
   return {
@@ -372,6 +381,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       selectorDisabled = disabled;
       if (disabled && instrumentPicker.matches(':popover-open')) instrumentPicker.hidePopover();
       for (const button of methodButtons.values()) button.disabled = disabled;
+      showGap();
     },
     lockForSetup() {
       lastUpdate = undefined;
@@ -411,7 +421,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       return hand.keydown(event);
     },
     heldKeyup(event: KeyboardEvent) { hand.keyup(event); },
-    focus() { if (method === 'mic') microphone.focus(); else if (method === 'keyboard') keyboard.focus(); else if (supported && method === 'fingering') hand.focus(); else answers.focus(); },
+    focus,
     update,
     paused(paused: boolean) {
       if (inputPaused === paused) return;

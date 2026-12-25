@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
 import { printedNote } from './notes-setup-helpers.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
 import { noteFrequency } from '../src/music/pitch.ts';
@@ -175,8 +176,100 @@ async function relayMallets() {
   assert.equal(await page.locator('.relay-result:visible').count(), 0);
   await page.context().close();
 }
+const low = 'Some of these notes are too low for the mic to hear.';
+const gap = root => root.locator('.mic-gap:visible');
+async function lowNotes() {
+  await Promise.all([offered(), lowViewports(), growingTuba(), unoSaysLow(), relayLow()]);
+}
+/** The words appear only for notes the microphone misses, before the round and during it, with an answer that works. */
+async function offered() {
+  for (const [id, text, action, method] of [
+    ['tuba-two-octaves', low, 'Answer with fingerings', 'fingering'],
+    ['double-bass-starter-e', low, 'Answer with fingerings', 'fingering'],
+    ['keyboards-one-octave', 'If you play bells, some of these notes are too high for the mic to hear.', 'Answer with note names', 'names'],
+    ['tuba-one-octave'], ['double-bass-starter-g'], ['keyboards-starter'], ['flute-two-octaves'],
+  ]) {
+    const page = await open(guest(id, { 'tunotes:fingering-tip-dismissed': 'true' }));
+    await page.locator('#notes-practice .start-split-toggle').click();
+    const input = page.getByRole('dialog', { name: 'Answer with', exact: true });
+    await input.locator('[data-input-tile="mic"]').click();
+    assert.equal(await gap(input).count(), text ? 1 : 0, id);
+    if (text) assert.equal(await gap(input).locator('p').textContent(), text);
+    await reviewScreenshot(page, { path: `${output}/${id}-setup.png` });
+    await button(input, 'Close input options').click();
+    await begin(page);
+    const play = page.locator('.practice-play');
+    assert.equal(await gap(play).count(), text ? 1 : 0, `${id} in play`);
+    if (text) {
+      await button(play, action).click();
+      assert.equal(await play.locator('.note-entry').getAttribute('data-input-method'), method);
+      assert.equal(await gap(page).count(), 0);
+    }
+    await page.context().close();
+  }
+}
+async function lowViewports() {
+  const page = await open(guest('tuba-two-octaves'));
+  await begin(page);
+  const action = button(page, 'Answer with fingerings');
+  for (const state of ['idle', 'live']) {
+    if (state === 'live') { await button(page, 'Start mic').click(); await button(page, 'Stop mic').waitFor(); }
+    for (const profile of viewportProfiles) {
+      await page.setViewportSize(profile.viewport); await page.waitForTimeout(100);
+      const about = `${profile.id} ${state}`;
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, about);
+      await reviewScreenshot(page, { path: `${output}/low-${state}-${profile.id}.png` });
+      // The card clips what does not fit, so ask what a finger would really touch.
+      for (const part of [action, gap(page).locator('p')]) assert.ok(await part.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return [box.top + 4, box.bottom - 4].every(y => node.contains(document.elementFromPoint(box.x + box.width / 2, y)));
+      }), `${about}: the notice is not cut off`);
+      assert.ok((await action.boundingBox()).height >= 43.5, `${about}: touch target`);
+    }
+  }
+  await page.context().close();
+}
+/** Adaptive on the microphone adds the next note it can hear. E1 is too low, so G3 comes first. */
+async function growingTuba() {
+  const preset = presets.find(p => p.id === 'tuba-one-octave');
+  const plan = [parsePitch('A1'), parsePitch('C3')];
+  const page = await open({ 'tunotes:data:v1': JSON.stringify(returning(preset, undefined, 2, [...plan, ...preset.pool])), 'tunotes:input-method': 'mic' });
+  await begin(page);
+  assert.equal(await gap(page).count(), 0, 'the notes left to ask are all heard');
+  await button(page, 'Start mic').click(); await button(page, 'Stop mic').waitFor();
+  while (await attempts(page) < 20) {
+    const before = await attempts(page), asked = await printedNote(page);
+    assert.notEqual(asked, 'A1');
+    await sound(page, midi(asked));
+    await page.waitForFunction(n => Number(/\/ (\d+) attempts/.exec(document.querySelector('#practice-counts').textContent)[1]) > n, before);
+  }
+  assert.match(await page.locator('.answer-feedback').textContent(), /added a higher D!/);
+  await page.context().close();
+}
+async function unoSaysLow() {
+  const page = await open(guest('tuba-two-octaves'), { width: 390, height: 844 }, '/notes/?game=memory');
+  assert.equal(await gap(page).locator('p').textContent(), low);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+  await reviewScreenshot(page, { path: `${output}/uno-says-low.png` });
+  await button(page, 'Answer with fingerings').click();
+  assert.equal(await gap(page).count(), 0);
+  await page.getByRole('button', { name: /^Input method: B♭ Tuba/ }).waitFor();
+  await page.context().close();
+}
+async function relayLow() {
+  const page = await open(guest('tuba-two-octaves'), { width: 390, height: 844 }, '/notes/?game=hot-dog');
+  await button(page, 'Choose Notes for all').click();
+  const notes = page.getByRole('dialog', { name: 'Choose Notes for All' });
+  await notes.getByRole('combobox', { name: 'Instrument', exact: true }).selectOption('double-bass');
+  await button(notes, 'Use notes').click();
+  await page.locator('.start-split-toggle').click();
+  const input = page.getByRole('dialog', { name: 'Answer with' });
+  await input.locator('[data-input-tile="mic"]').click();
+  assert.equal(await gap(page).count(), 0, 'the double bass Big 5 on D is heard, whatever transposition another activity saved');
+  await page.context().close();
+}
 try {
-  for (const [name, run] of Object.entries({ strings, mallets })) if (!only || only === name) { await run(); console.log(name, 'passed'); }
+  for (const [name, run] of Object.entries({ strings, mallets, lowNotes })) if (!only || only === name) { await run(); console.log(name, 'passed'); }
   assert.deepEqual(errors, []);
 } catch (error) {
   await captureFailure(browser, error);

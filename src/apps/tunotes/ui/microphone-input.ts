@@ -128,6 +128,7 @@ export function microphoneInput(
             : `Hold a note for ${holdMs} ms within ±${MIC_TOLERANCE_CENTS} cents. A4 = 440 Hz.`
         : `Start mic, then hold a note for ${holdMs} ms within ±${MIC_TOLERANCE_CENTS} cents.`);
     if (status.textContent !== message) status.textContent = message;
+    status.toggleAttribute('data-urgent', !!lastError || lastRequesting || lastBlocked);
   };
   const disarm = () => { policy.reset(); hold.value = 0; };
   const clearSubmission = () => { lastBlocked = false; policy.clearSubmission(); hold.value = 0; updateStatusMessage(); notify(); };
@@ -188,6 +189,8 @@ export function microphoneInput(
       exercise = preset;
       syncRangeHint();
     },
+    /** Mallet Percussion whose octave is not known yet. */
+    get maybeBells() { return rises() && rise === undefined; },
     /** Concert-to-written, for a student who may be playing the highest-sounding mallet instrument. */
     get soundOffset() { return Number(select.value) - (rises() ? rise ?? highestRise : 0); },
     setInstrument(next: string | undefined) {
