@@ -25,6 +25,7 @@ const limit = 8 * 60_000; // One rehearsal plays a real five-minute round.
 export const rehearsals = [
   'survival-bell-test.mjs',
   'class-actions-test.mjs',
+  'seasonal-contrast-browser-test.mjs',
   'continued-practice-browser-test.mjs turns',
   'continued-practice-browser-test.mjs recovery',
   'continued-practice-browser-test.mjs lessons',
