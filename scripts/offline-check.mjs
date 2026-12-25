@@ -6,6 +6,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, firefox } from './test-browsers.mjs';
+import { deployUpdate, waitForAsync } from './test-host.mjs';
 
 const root = new URL('../dist/hosted/tune/', import.meta.url);
 const html = await readFile(new URL('index.html', root), 'utf8');
@@ -58,9 +59,8 @@ try {
 
   // Deploying a new version refreshes the offline cache silently without
   // interrupting active audio, and serves the live version immediately on load.
-  revision = 'test-update-0002';
-  await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-  await page.waitForFunction(async () => {
+  await deployUpdate(page, () => { revision = 'test-update-0002'; });
+  await waitForAsync(page, async () => {
     const keys = await caches.keys();
     return keys.some(key => key.endsWith('test-update-0002'));
   });

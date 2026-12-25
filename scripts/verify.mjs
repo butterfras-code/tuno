@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { browserPlan, validateBrowserChecks } from './browser-checks.mjs';
 import { activeBrowserOverrides, releaseBrowserJobs } from './verification-browser.mjs';
-import { createRun, runJobs, VerificationPool, withCheckoutLock, writeReport, GLOBAL_RUNNERS, RELEASE_RUNNERS } from './verification-runner.mjs';
+import { createRun, runJobs, VerificationPool, withCheckoutLock, writeReport, GLOBAL_RUNNERS, PAIR_ENGINES, RELEASE_RUNNERS } from './verification-runner.mjs';
 
 await withCheckoutLock(async signal => {
   if (process.argv.length > 2) throw Error('verify always runs the full release matrix. Use browser-suite.mjs --check/--engine for focused checks.');
@@ -43,7 +43,7 @@ await withCheckoutLock(async signal => {
       if (checked.some(item => item.result !== 'passed')) throw Error(`Preflight failed: ${job.check}. See ${checked[0].log}`);
     }
     const preflight = [...results];
-    const jobs = releaseBrowserJobs(browserPlan(), { pairEngines: RELEASE_RUNNERS >= 12 }).map(job => ({
+    const jobs = releaseBrowserJobs(browserPlan(), { pairEngines: PAIR_ENGINES }).map(job => ({
       ...job,
       env: {
         ...job.env,

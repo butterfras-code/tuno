@@ -52,3 +52,15 @@ export async function verifySurface(page, label) {
   });
   assert.deepEqual(defects, [], label + ': ' + defects.join(', '));
 }
+
+/**
+ * A celebration ends by itself after 3.6 s, and a slow screenshot can use all of that. From
+ * here on, keep each one open until the check dismisses it. Only its closing timers are
+ * dropped: they are the only ones of 3 s or more set while a celebration is opening.
+ */
+export const holdCelebrations = (page) =>
+  page.evaluate(() => {
+    const later = window.setTimeout;
+    window.setTimeout = (run, ms, ...args) =>
+      ms >= 3000 && document.querySelector('.celebration[open]') ? 0 : later(run, ms, ...args);
+  });

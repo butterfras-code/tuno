@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
-import { hostBuild } from './test-host.mjs';
+import { deployUpdate, hostBuild, waitForAsync } from './test-host.mjs';
 import { startPractice } from './notes-setup-helpers.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
@@ -197,9 +197,8 @@ try {
   await startPractice(notes);
   const staff = await notes.locator('.staff').getAttribute('aria-label');
   const bounds = await notes.locator('.play-stage').boundingBox();
-  deploy('update-practicing-0008');
-  await notes.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-  await notes.waitForFunction(async () => (await caches.keys()).some(key => key.endsWith('update-practicing-0008')));
+  await deployUpdate(notes, () => deploy('update-practicing-0008'));
+  await waitForAsync(notes, async () => (await caches.keys()).some(key => key.endsWith('update-practicing-0008')));
   assert.equal(await notice(notes).count(), 0, 'No update banner appears during or after practice');
   assert.equal(await notes.locator('.staff').getAttribute('aria-label'), staff, 'Background cache update preserves the current note');
   assert.ok(Math.abs((await notes.locator('.play-stage').boundingBox()).height - bounds.height) < 1, 'Background cache update does not shrink notation or answers');

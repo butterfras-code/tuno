@@ -1,6 +1,6 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, openSync, closeSync, existsSync, readFileSync, writeFileSync, renameSync, realpathSync } from 'node:fs';
+import { mkdirSync, openSync, closeSync, existsSync, readFileSync, readdirSync, writeFileSync, renameSync, realpathSync } from 'node:fs';
 import { availableParallelism, tmpdir, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,8 +8,26 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 export const GLOBAL_RUNNERS = 6;
 export const TASK_RUNNERS = 3;
-// Leave CPU and memory for browser subprocesses and the desktop.
-export const RELEASE_RUNNERS = Math.max(1, Math.min(14, availableParallelism() - 2, Math.floor(totalmem() / (2 * 1024 ** 3))));
+
+// Each runner keeps about one core busy with a browser. A second thread on the same core adds
+// little speed but delays timers and frames, which fails checks that depend on real time.
+function physicalCores() {
+  try {
+    const cpus = readdirSync('/sys/devices/system/cpu').filter(name => /^cpu\d+$/.test(name));
+    const cores = new Set(cpus.flatMap(cpu => {
+      const siblings = `/sys/devices/system/cpu/${cpu}/topology/thread_siblings_list`;
+      return existsSync(siblings) ? [readFileSync(siblings, 'utf8').trim()] : []; // Absent for an offline CPU.
+    }));
+    if (cores.size) return cores.size;
+  } catch { /* No topology information: assume two threads per core. */ }
+  return Math.ceil(availableParallelism() / 2);
+}
+export function releaseRunners({ threads, cores, memory }) {
+  return Math.max(1, Math.min(14, cores, threads - 2, Math.floor(memory / (2 * 1024 ** 3))));
+}
+export const RELEASE_RUNNERS = releaseRunners({ threads: availableParallelism(), cores: physicalCores(), memory: totalmem() });
+// Room for both engines of one exclusive suite at once.
+export const PAIR_ENGINES = availableParallelism() >= 14 && totalmem() >= 24 * 1024 ** 3;
 const commandRunner = fileURLToPath(new URL('./verification-command.mjs', import.meta.url));
 const pairRunner = fileURLToPath(new URL('./verification-pair.mjs', import.meta.url));
 const defaultPool = join(tmpdir(), `tuno-verification-v1-${process.getuid?.() ?? 'user'}`);

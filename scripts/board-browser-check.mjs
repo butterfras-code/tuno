@@ -1,4 +1,4 @@
-import { verifySurface } from './board-geometry.mjs';
+import { holdCelebrations, verifySurface } from './board-geometry.mjs';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import jsQR from 'jsqr';
@@ -171,11 +171,13 @@ try {
   });
   assert.equal(jsQR(new Uint8ClampedArray(decoded.pixels), decoded.size, decoded.size)?.data, link);
   await click(qr, 'Restore size');
+  await holdCelebrations(p);
   await click(p, 'Celebrate');
   await p.waitForTimeout(process.env.BOARD_VIDEO ? 640 : 990);
   await shot(p, 'celebration');
   if (process.env.BOARD_VIDEO) await p.waitForTimeout(950);
   await click(p, 'Dismiss celebration');
+  await p.locator('.celebration').waitFor({ state: 'detached' });
   await button(p, 'Pause').waitFor();
   await button(p, 'Stop').waitFor();
   await click(p, 'Full screen');
