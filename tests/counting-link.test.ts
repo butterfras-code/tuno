@@ -77,10 +77,10 @@ test('ordinary sessions save edits; linked pending edits preserve exercise, answ
   a.replace(score(measures)); assert.deepEqual(a.countingPlan.preferences, defaults); assert.equal(a.countingResult, null);
 });
 test('share URL replaces duplicates, strips fixture access, retains unrelated parameters and view deterministically', () => {
-  const url = new URL(countingPreferencesUrl('https://tuno.cc/prototypes/count-writing/?z=1&counting=old&fixture=half&testing=1&counting=other&counting.dotted=old&counting.unknown=old&a=2#settings', linked));
+  const url = new URL(countingPreferencesUrl('https://tuno.cc/prototypes/count-writing/?z=1&counting=old&fixture=half&testing=1&counting=other&counting.dotted=old&counting.unknown=old&a=2&invite=tap#settings', linked));
   assert.equal(url.pathname, '/prototypes/count-writing/'); assert.equal(url.hash, '#settings');
   assert.equal(url.searchParams.get('z'), '1'); assert.equal(url.searchParams.get('a'), '2');
-  assert.equal(url.searchParams.has('fixture'), false); assert.equal(url.searchParams.has('testing'), false);
+  assert.equal(url.searchParams.has('invite'), false); assert.equal(url.searchParams.has('fixture'), false); assert.equal(url.searchParams.has('testing'), false);
   assert.deepEqual(url.searchParams.getAll('counting'), ['1']);
   assert.deepEqual(decode(url.search), linked);
   assert.equal(countingPreferencesUrl(url.href, linked), url.href);

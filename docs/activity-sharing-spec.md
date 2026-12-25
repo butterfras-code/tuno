@@ -76,6 +76,8 @@ Use the canonical [rhythm music model](rhythm/music-model.md): the written score
 
 Validate both musical correctness and current UI capabilities. A musically valid passage outside the supported activity repertoire must produce an unsupported-activity explanation rather than approximation. Follow the [current rhythm direction](rhythm/README.md).
 
+An optional **Let Uno invite them to tap it** checkbox adds the [tap invitation](activity-sharing-format.md#tap-invitation) to a Counts link. It is off by default.
+
 New exercise after opening a link generates fresh material from the shared generation settings. It does not repeat the original passage indefinitely. Switching Counts/Perform preserves the shared passage under the existing activity lifecycle.
 
 ## Shared architecture
