@@ -1,4 +1,5 @@
 import { captureFailure } from './verification-screenshots.mjs';
+import { addSharedFonts } from './shared-fonts.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -61,7 +62,7 @@ try {
   const template = await readFile(new URL('../src/distribution/service-worker.js', import.meta.url), 'utf8');
   host.files.set('_redirects', Buffer.from(''));
   for (const [name, data] of Object.entries(legacy)) host.files.set(name, data);
-  host.files.set('sw.js', Buffer.from(template.replaceAll('__APP_ID__', 'tuno').replace('__EXCLUDED_PATHS__', '[]').replace('__BUILD_VERSION__', release.apps.tuno.build).replace('__RESOURCE_INTEGRITY__', JSON.stringify(integrity))));
+  host.files.set('sw.js', Buffer.from((await addSharedFonts(template, '')).replaceAll('__APP_ID__', 'tuno').replace('__EXCLUDED_PATHS__', '[]').replace('__BUILD_VERSION__', release.apps.tuno.build).replace('__RESOURCE_INTEGRITY__', JSON.stringify(integrity))));
   const old = await browser.newContext();
   const first = await old.newPage();
   await first.goto(origin);

@@ -105,7 +105,7 @@ try {
       }
       throw new Error('Suite worker did not finish activation');
     });
-    const before = await tuner.evaluate(async () => (await caches.keys()).filter(key => !key.startsWith('suite:')));
+    const before = await tuner.evaluate(async () => (await caches.keys()).filter(key => !/^(suite:|shared-fonts$)/.test(key)));
     assert.equal(before.length, 1);
     assert.ok(before[0].startsWith(`tuno:${origin}${prefix}tune/:`));
     await tuner.evaluate(() => localStorage.setItem('tuno-test-sentinel', 'preserve'));
@@ -125,13 +125,13 @@ try {
     assert.equal(rootFetch.controller, origin + prefix + 'tune/sw.js');
     assert.ok(rootFetch.html.includes('<title>tuNotes'));
     assert.equal(rootFetch.missing, 404);
-    assert.deepEqual(await notes.evaluate(async () => (await caches.keys()).filter(key => !key.startsWith('suite:'))), before, 'tUno worker does not cache notes or claim its readiness');
+    assert.deepEqual(await notes.evaluate(async () => (await caches.keys()).filter(key => !/^(suite:|shared-fonts$)/.test(key))), before, 'tUno worker does not cache notes or claim its readiness');
     assert.equal(await notes.evaluate(async () => (await fetch('./missing.js')).status), 404);
     blockNotesWorker = false;
     await notes.goto(origin + prefix + 'notes/');
     await ready(notes);
     assert.equal(await notes.evaluate(() => navigator.serviceWorker.controller.scriptURL), origin + prefix + 'notes/sw.js');
-    const keys = await notes.evaluate(async () => (await caches.keys()).filter(key => !key.startsWith('suite:')));
+    const keys = await notes.evaluate(async () => (await caches.keys()).filter(key => !/^(suite:|shared-fonts$)/.test(key)));
     assert.equal(keys.length, 2);
     assert.ok(keys.includes(before[0]));
     assert.ok(keys.some(key => key.startsWith(`tunotes:${origin}${prefix}notes/:`)));

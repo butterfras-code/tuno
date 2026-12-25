@@ -1,5 +1,6 @@
 import { brandDefines, brandPlugins, community, names as labels } from './brand.mjs';
 import { browserBanner } from './browser-notices.mjs';
+import { addSharedFonts, fontPreload, sharedFontsPlugin } from './shared-fonts.mjs';
 import * as esbuild from 'esbuild';
 import { readFile, writeFile, mkdir, cp } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -10,7 +11,7 @@ async function writeLauncher(dev, sourceUrl) {
   const launcher = template
     .replace('{{suite}}', community ? labels.suite : labels.tuno + ' — ' + labels.suite)
     .replace('<head>', `<head><meta name="tuno-source" content="${sourceUrl}">`)
-    .replace('<link rel="manifest" href="/manifest.webmanifest">', dev ? '' : '<link rel="manifest" href="/manifest.webmanifest">').replace('<!-- styles -->', '<link rel="stylesheet" href="/launcher.css">').replace('<!-- scripts -->', '<script defer src="/launcher.js"></script>');
+    .replace('<link rel="manifest" href="/manifest.webmanifest">', dev ? '' : '<link rel="manifest" href="/manifest.webmanifest">').replace('<!-- styles -->', await fontPreload('/') + '<link rel="stylesheet" href="/launcher.css">').replace('<!-- scripts -->', '<script defer src="/launcher.js"></script>');
   await writeFile(new URL('index.html', out), launcher);
   await mkdir(new URL('resources/worksheets/', out), { recursive: true });
   await writeFile(new URL('resources/worksheets/index.html', out), (await readFile(new URL('../src/worksheets/index.html', import.meta.url), 'utf8')).replaceAll('{{suite}}', labels.tuno));
@@ -57,7 +58,7 @@ export async function buildSuite(dev, sourceUrl) {
     banner: browserBanner,
     metafile: true,
     define: { ...brandDefines, HOSTED_OFFLINE_ENABLED: String(!dev) },
-    plugins: [...brandPlugins, { name: 'launcher-html', setup(build) {
+    plugins: [sharedFontsPlugin('/'), ...brandPlugins, { name: 'launcher-html', setup(build) {
       build.onLoad({ filter: /site[/\\]main\.ts$/ }, async args => ({
         contents: await readFile(args.path, 'utf8'), loader: 'ts',
         watchFiles: [new URL('../src/worksheets/index.html', import.meta.url).pathname, new URL('../src/site/index.html', import.meta.url).pathname],
@@ -96,7 +97,7 @@ export async function buildSuite(dev, sourceUrl) {
   const release = JSON.parse(await readFile(new URL('../dist/release.json', import.meta.url), 'utf8'));
   const names = [...boardFiles, ...Object.keys(release.apps.rhythm.checksums).filter(name => name !== 'sw.js').map(name => 'rhythm/' + name), 'manifest.webmanifest', 'index.html', 'launcher.js', 'launcher.css', 'arcade/index.html', 'tone/index.html', 'tempo/index.html', ...Object.keys(release.apps.tuno.checksums).filter(name => name !== 'sw.js').map(name => 'tune/' + name)];
   const integrity = Object.fromEntries(await Promise.all(names.map(async name => [name, 'sha256-' + createHash('sha256').update(await readFile(new URL(name, out))).digest('base64')])));
-  const worker = (await readFile(new URL('../src/distribution/service-worker.js', import.meta.url), 'utf8'))
+  const worker = (await addSharedFonts(await readFile(new URL('../src/distribution/service-worker.js', import.meta.url), 'utf8'), ''))
     .replaceAll('__APP_ID__', 'suite').replace('__BUILD_VERSION__', version).replace('__EXCLUDED_PATHS__', JSON.stringify(['notes/', 'prototypes/'])).replace('__RESOURCE_INTEGRITY__', JSON.stringify(integrity));
   // A new root registration can replace the retirement worker before it activates.
   // Retire only the old root tUno cache after all of its existing clients close.

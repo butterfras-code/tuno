@@ -20,6 +20,8 @@
   Cache-Control: no-cache
 /resources/*
   Cache-Control: no-cache
+/fonts/*
+  Cache-Control: no-cache
 /labs/mic/*
   Cache-Control: no-cache
 /board/*

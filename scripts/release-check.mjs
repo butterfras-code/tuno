@@ -67,6 +67,20 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
   console.log(`Release ${release.version} / ${release.build}: checksums, icons, manifest and shared versions passed; source ${release.revision}${release.dirty ? ' (working changes)' : ''}.`);
 }
 
+const { fonts } = manifestRelease;
+const fontSheet = await readFile(new URL('hosted/' + fonts.path, dist));
+assert.equal(createHash('sha256').update(fontSheet).digest('hex'), fonts.sha256);
+assert.ok(fonts.path.includes(fonts.sha256.slice(0, 16)), 'The shared font name follows its content');
+assert.equal(fontSheet.toString().match(/SIL OPEN FONT LICENSE Version 1\.1/g).length, 2, 'Both font licenses accompany the fonts');
+assert.deepEqual(await readdir(new URL('hosted/fonts/', dist)), [fonts.path.slice(6)]);
+for (const path of ['launcher', 'board/app', 'tune/app', 'notes/app', 'rhythm/app', 'resources/worksheets/app']) {
+  const css = await readFile(new URL(`hosted/${path}.css`, dist), 'utf8');
+  assert.ok(css.includes(fonts.path) && !css.includes('data:font/'), `${path}.css must use the shared fonts`);
+}
+for (const worker of ['suite-sw.js', 'tune/sw.js', 'notes/sw.js', 'rhythm/sw.js']) {
+  assert.ok((await readFile(new URL('hosted/' + worker, dist), 'utf8')).includes(fonts.path), `${worker} must keep the shared fonts`);
+}
+
 const landing = await readFile(new URL('hosted/index.html', dist), 'utf8');
 assert.ok(landing.includes(`name="tuno-source" content="${source}"`));
 for (const path of ['launcher.js', 'board/app.js', ...Object.values(manifestRelease.apps).map(app => app.hostedDirectory + '/app.js')]) {

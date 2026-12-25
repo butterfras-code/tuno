@@ -5,7 +5,25 @@ const CACHE = PREFIX + VERSION;
 const INTEGRITY = __RESOURCE_INTEGRITY__;
 const NETWORK_TIMEOUT_MS = 4000;
 const requestFor = (url) => new Request(url, { cache: 'reload', integrity: INTEGRITY[new URL(url).href.slice(self.registration.scope.length)] });
+// The text fonts are one file that every app on this origin shares. Its name changes with its
+// content, so whichever worker comes first stores it and the rest reuse it. No worker removes
+// it: another app, or another version of this one, may still depend on it offline.
+const FONTS = new URL('__FONTS_PATH__', self.registration.scope).href;
+const FONTS_INTEGRITY = '__FONTS_INTEGRITY__';
+const FONTS_CACHE = 'shared-fonts';
 const RESOURCES = Object.keys(INTEGRITY).map((path) => new URL(path, self.registration.scope).href);
+
+async function savedFonts() {
+  return (await caches.open(FONTS_CACHE)).match(FONTS);
+}
+
+async function saveFonts() {
+  if (await savedFonts()) return;
+  const cache = await caches.open(FONTS_CACHE);
+  const request = mode => new Request(FONTS, { cache: mode, integrity: FONTS_INTEGRITY });
+  // Reuse the copy the page just loaded if the host confirms it, then fall back to a full download.
+  try { await cache.add(request('no-cache')); } catch { await cache.add(request('reload')); }
+}
 
 function cleanCachedResponse(cached, request) {
   // Hosts can redirect index.html to the scope root during precaching.
@@ -40,6 +58,7 @@ self.addEventListener('install', (event) => {
     const cache = await caches.open(CACHE);
     try {
       await cache.addAll(RESOURCES.map(requestFor));
+      await saveFonts();
     } catch (error) {
       await caches.delete(CACHE);
       throw error;
@@ -62,6 +81,11 @@ self.addEventListener('fetch', (event) => {
   const scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin) return;
   if (__EXCLUDED_PATHS__.some(path => url.pathname.startsWith(scope.pathname + path))) return;
+  if (url.href === FONTS) {
+    // This content can never change, so a slow network must not delay it.
+    event.respondWith(savedFonts().then(saved => saved ?? fetch(event.request)));
+    return;
+  }
   const key = url.origin + url.pathname + (url.pathname.endsWith('/') ? 'index.html' : '');
   if (!RESOURCES.includes(key)) return;
   event.respondWith((async () => {
@@ -102,7 +126,8 @@ self.addEventListener('message', (event) => {
         try { await cache.addAll(missing.map(requestFor)); } catch { /* Offline or different deployment: keep readiness false. */ }
         entries = await Promise.all(RESOURCES.map((url) => cache.match(url)));
       }
-      event.ports[0].postMessage({ ready: entries.every(Boolean), version: VERSION, appId: '__APP_ID__' });
+      try { await saveFonts(); } catch { /* Offline: keep readiness false. */ }
+      event.ports[0].postMessage({ ready: entries.every(Boolean) && Boolean(await savedFonts()), version: VERSION, appId: '__APP_ID__' });
     } catch {
       event.ports[0].postMessage({ ready: false, version: VERSION, appId: '__APP_ID__' });
     }
