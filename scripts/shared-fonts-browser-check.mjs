@@ -53,14 +53,14 @@ async function ready(tab, files, [route, id]) {
 /** Both families are loaded and in use, not a system font standing in for them. */
 async function drawn(tab, message) {
   const result = await tab.evaluate(async () => {
-    await document.fonts.ready;
     const node = document.body.appendChild(document.createElement('span'));
     node.textContent = 'Read, tune and count with a friend 𝄪';
     node.style.cssText = 'position:absolute;white-space:nowrap;font:700 40px monospace';
     const plain = node.getBoundingClientRect().width;
     const families = ['Nunito', 'Nunito Sans'];
-    const widths = families.map(name => { node.style.fontFamily = `"${name}", monospace`; return node.getBoundingClientRect().width; });
+    // A page loads a face when it first uses it, so ask for each before measuring.
     const faces = await Promise.all(families.map(name => document.fonts.load(`700 40px "${name}"`, 'Read 𝄪')));
+    const widths = families.map(name => { node.style.fontFamily = `"${name}", monospace`; return node.getBoundingClientRect().width; });
     node.remove();
     return { plain, widths, faces: faces.map(list => list.length), declared: document.fonts.size };
   });
