@@ -77,8 +77,8 @@ async function rehearse(id, viewport, hasTouch) {
   assert.equal(await page.locator('.practice-play .staff .key-accidental').count(), 7); await shot('6-practice');
   await page.locator('.practice-play details.practice-help summary').click();
   assert.match(await page.locator('.keyboard-help').last().innerText(), /Shift \+ ↑ \+ letter = 𝄪/); await page.locator('.practice-play details.practice-help summary').click();
-  await page.getByRole('button', { name: 'Finish', exact: true }).click(); await page.getByRole('heading', { name: 'Practice results' }).waitFor();
-  await page.getByRole('button', { name: 'Edit setup', exact: true }).click(); await shot('7-setup');
+  await page.getByRole('button', { name: 'Finish', exact: true }).click(); await page.locator('.tug-outro[open]').waitFor();
+  await page.getByRole('button', { name: 'Done', exact: true }).click(); await shot('7-setup');
   assert.equal(await page.getByRole('button', { name: 'Share activity' }).isVisible(), false, 'ranges with note choices have no share button');
   assert.equal(await saved(), before, 'nothing about the range reached storage');
   await page.reload(); await notesMode(page, 'Practice'); await openRange(page);

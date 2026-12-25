@@ -16,6 +16,8 @@ import { challengeSetup } from './challenge-setup.ts';
 import { movableReady } from '../domain/solfege.ts';
 import { activePool, expansionPlan, recommendation, strongRound } from '../engine/adaptive.ts';
 import { broaderPreset, invitations, type Invitation } from '../engine/invitation.ts';
+import type { NextRound } from '../engine/next-round.ts';
+import type { roundOutro } from './round-outro.ts';
 import { resultInvitation } from './result-invitation.ts';
 import { inputInstruments } from '../domain/input.ts';
 import { notePreview } from './note-preview.ts';
@@ -63,7 +65,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const picker = presetsUI.rangeTrigger;
   presetsUI.setupPresentation(true);
   presetsUI.rangeContext('Practice');
-  const selected = presetsUI.selected;
+  /** A few tricky notes from the student's own range, until the student leaves them. Never a saved or remembered range. */
+  let shortRun: { readonly preset: Preset; readonly home: Preset; readonly whole: Preset } | undefined;
+  const selected = () => shortRun?.preset ?? presetsUI.selected();
   // Only the original, explicitly chosen range gets a shortcut past the beginner preview.
   const { continuing } = presetsUI;
   const options = el('section', 'notes-options'); options.hidden = true;
@@ -231,6 +235,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     coaching.textContent = 'No problem. Play again any time.';
     resultHeading.focus();
   });
+  // The Chromatic Tug result screen. Only the same switch as Chromatic Tug loads it.
+  let outro: ReturnType<typeof roundOutro> | undefined;
   /** A personal Practice round only. Classes, shared links, Challenge and games keep their own way to answer. */
   function invite(finished: Practice) {
     const offered = personal && !activeRoom() && !(finished instanceof Challenge) && strongRound(finished.attempts,finished.correct);
@@ -240,6 +246,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (offered) coaching.textContent = 'Great round! Play again any time.';
       return;
     }
+    invitation.show(nextSteps(finished));
+    // Results move focus to this heading, so the message is read once, with it.
+    resultHeading.setAttribute('aria-describedby',coaching.id);
+  }
+  function nextSteps(finished: Practice) {
     const input = answers.getInputState(), preset = finished.activePreset;
     // A general set does not know the instrument. The fingerings do.
     if (!preset.instrument && input.mode === 'instrument' && input.mic.transpositionOffset === '0') {
@@ -248,10 +259,31 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (offset) answers.setMicTransposition(String(offset));
     }
     broader = broaderPreset(finished.preset,preset.pool);
-    invitation.show(invitations({ preset, mode: input.mode, piano: input.selectedInstrument.value === 'piano', next: broader,
-      microphone: answers.allowMic && 'mediaDevices' in navigator ? Number(answers.getInputState().mic.transpositionOffset) : undefined }));
-    // Results move focus to this heading, so the message is read once, with it.
-    resultHeading.setAttribute('aria-describedby',coaching.id);
+    return invitations({ preset, mode: input.mode, piano: input.selectedInstrument.value === 'piano', next: broader,
+      microphone: answers.allowMic && 'mediaDevices' in navigator ? Number(answers.getInputState().mic.transpositionOffset) : undefined });
+  }
+  async function playNext({ notes, way }: NextRound) {
+    if (choosing) return;
+    choosing = true;
+    const finished = session;
+    if (notes?.kind === 'tricky') shortRun = { preset: notes.preset, home: shortRun?.home ?? finished!.preset, whole: shortRun?.whole ?? finished!.activePreset };
+    else if (notes?.kind === 'home') shortRun = undefined;
+    else if (notes) {
+      const { pool, version, ...source } = notes.preset;
+      shortRun = undefined;
+      if (fitsStorage(notes.preset)) presetsUI.applyRange(source,presetsUI.showKeySignature(),false);
+      else presetsUI.tryRange(source,presetsUI.showKeySignature());
+    }
+    if (way) answers.setMethod(way.kind === 'fingering' ? 'instrument' : 'mic');
+    if (answers.getInputState().mode === 'mic') {
+      outro?.wait('Allow microphone access to begin.');
+      await answers.startMic();
+      if (disposed || session !== finished) return;
+    }
+    // New notes keep their usual introduction. The rest were just played.
+    await launch(notes?.kind === 'more' && showIntro);
+    // A round that could not start leaves its reason on the setup screen.
+    if (!disposed && session === finished && !introduction) showSetup();
   }
   async function accept(kind: Invitation['kind']) {
     if (choosing) return;
@@ -279,6 +311,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     answers.closeFingeringTip();
     const hadActive = Boolean(session || introduction);
     autoClock.stop(); setupUI.select('notes');
+    outro?.close(); choosing = false; shortRun = undefined;
     closePreview(); answerNotice.clear(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     if (hadActive) resetInput(); else resetGestures();
     answers.paused(false); answers.lockForSetup(); answers.setSelectorDisabled(false); syncSetupInput();
@@ -312,9 +345,12 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       answers.node.hidden = true; keyboardHelp.hidden = true; feedback.hidden = true; controls.hidden = true;
     }
     coaching.textContent = session.attempts ? recommendation(session.attempts,session.correct,session.learning.notes,session.misses) : 'Ready to try again?';
-    invite(session);
+    const celebrate = outro?.ready && personal && !activeRoom() && !(session instanceof Challenge);
+    if (celebrate) { result.hidden = true; choosing = false; } else invite(session);
     dog.pose(progress.treats ? 'happy' : 'rest'); dog.look(false);
-    if (!(session instanceof Challenge)) resultHeading.focus();
+    if (celebrate) outro!.show({ session, steps: nextSteps(session), whole: shortRun?.whole, micHere: answers.allowMic && 'mediaDevices' in navigator, input: answers.getInputState(), signature: store.data.configuration.showKeySignature ?? false,
+      points: resultScore.textContent, accuracy: accuracy(session), treats: progress.treats });
+    else if (!(session instanceof Challenge)) resultHeading.focus();
   };
   const pausedTask = pauseSurface(() => pause.click());
   const pause = button('Pause', () => {
@@ -411,11 +447,14 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   };
   const persistOutcome = () => {
     if (!session) return;
-    store.observe(profileId, session.preset, session.last!, session.adaptive, session.savedLearning, session);
+    outro?.record(session.last!,answers.getInputState().mode);
+    // A short run has its own results, and its notes keep building the history of the range they came from.
+    const learned = shortRun?.home ?? session.preset;
+    store.observe(profileId, learned, session.last!, session.adaptive, session.savedLearning, session);
     if (!profileId) {
-      const fp = fingerprint(session.preset,session.adaptive,session.activity);
+      const fp = fingerprint(learned,session.adaptive,session.activity), learning = shortRun ? guestContexts.get(fp)?.learning : session.savedLearning;
       guestContexts.delete(fp);
-      guestContexts.set(fp,{ fingerprint: fp, version: 1, updated: Date.now(), notes: structuredClone(session.learning.notes) as Context['notes'], ...(session.adaptive ? { learning: session.savedLearning } : {}) });
+      guestContexts.set(fp,{ fingerprint: fp, version: 1, updated: Date.now(), notes: structuredClone(session.learning.notes) as Context['notes'], ...(session.adaptive && learning ? { learning } : {}) });
       if (guestContexts.size > 128) guestContexts.delete(guestContexts.keys().next().value!);
     }
   };
@@ -483,17 +522,22 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     const rules = activity === 'challenge' ? rulesUI.read() : undefined;
     if (activity === 'challenge' && !rules) return;
     if (!presetsUI.saveConfiguration(pace === 'click')) return;
-    profileId = store.profile()?.id;
+    // Results name the range they belong to, so a range too unusual to save has none to keep.
+    profileId = shortRun && !fitsStorage(shortRun.home) ? undefined : store.profile()?.id;
     closePreview(); answerNotice.clear(); autoClock.stop(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     const useAdaptive = useAdaptation;
-    const context = savedContext(store.profile(),preset,useAdaptive,activity) ?? (!profileId ? guestContexts.get(fingerprint(preset,useAdaptive,activity)) : undefined);
+    const learned = shortRun?.home ?? preset;
+    const known = savedContext(store.profile(),learned,useAdaptive,activity) ?? (!profileId ? guestContexts.get(fingerprint(learned,useAdaptive,activity)) : undefined);
+    // A short run asks only its own notes, whatever Adaptive has added to the whole range.
+    const context = known?.learning && shortRun ? { ...known, learning: { ...known.learning, expansionCount: 0 } } : known;
     const begin = (exposure: PreviewExposure) => {
       if (disposed) return;
-      closePreview();
+      outro?.close(); closePreview();
       resultRecorded = false;
       const clock = pace === 'auto' ? autoClock.now : () => performance.now();
       session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, canAnswer: answers.canAnswer, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', clock, Math.random, { inputFingering: () => answers.inputFingering, canAnswer: answers.canAnswer, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
       store.beginRound(session, profileId);
+      outro?.begin();
       session.preview = exposure;
       progress = new NotesProgress(rules ? store.challengeBenchmark(preset,useAdaptive,rules) : store.benchmark(preset,useAdaptive)); resetGestures();
       node.classList.toggle('challenge-active', Boolean(rules));
@@ -509,7 +553,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       showFingeringTip();
     };
     if (intro && activity === 'practice') {
-      node.dataset.screen = 'intro';
+      node.dataset.screen = 'intro'; outro?.close();
       setup.hidden = true; result.hidden = true; play.hidden = true; dog.node.hidden = true; node.classList.add('previewing'); resetGestures();
       introduction = notePreview({ ...preset, pool: useAdaptive ? activePool(preset,context?.learning,answers.canAnswer) : preset.pool },begin,store.data.configuration.showKeySignature,showSetup);
       stage.append(introduction.node); introduction.start();
@@ -519,6 +563,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const practiceLabel = () => continuing() ? 'Continue' : 'Start Practice';
   if ((CHROMATIC_TUG_PREVIEW || (!HOSTED_OFFLINE_ENABLED && new URLSearchParams(location.search).has('tug'))) && personal && !namesOnly) {
     void import('./chromatic-tug.ts').then(({chromaticTug}) => chromaticTug(presetsUI,answers,start,()=>activity==='practice'&&!activeRoom(),()=>useAdaptation));
+    void import('./round-outro.ts').then(({roundOutro}) => {
+      if (disposed) return;
+      outro = roundOutro({ practice: next => void playNext(next), done: showSetup, change: () => { showSetup(); picker.click(); } });
+      node.append(outro.node);
+    });
   }
   const startButton = actionButton('cta', practiceLabel(), start);
   const startControl = startInputControl(startButton, answers);

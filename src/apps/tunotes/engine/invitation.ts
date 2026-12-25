@@ -7,24 +7,26 @@ export type Invitation = Readonly<{ kind: 'fingering' | 'instrument' | 'notes'; 
 /** Sounding pitches the microphone names reliably. Both ends stay a semitone inside the detector's 55–1766 Hz,
  * so a note played a little flat or sharp is still heard. */
 const heard = { low: 34, high: 92 };
-export function microphoneHears(preset: Preset, concertToWritten: number) {
-  return preset.pool.every(pitch => {
-    const sounding = writtenToConcert(pitch, concertToWritten);
-    return sounding >= heard.low && sounding <= heard.high;
-  });
+export function microphoneMisses(preset: Preset, concertToWritten: number): 'low' | 'high' | undefined {
+  const sounding = preset.pool.map(pitch => writtenToConcert(pitch, concertToWritten));
+  return sounding.some(note => note < heard.low) ? 'low' : sounding.some(note => note > heard.high) ? 'high' : undefined;
 }
+export const microphoneHears = (preset: Preset, concertToWritten: number) => !microphoneMisses(preset, concertToWritten);
 
 const staffLadder = ['lines-and-spaces', 'ledger-1-both', 'ledger-2-both'];
-/** The next built-in set that keeps every note just practiced. Custom sets have no clear next one. */
-export function broaderPreset(preset: Preset, practiced: Preset['pool'] = preset.pool): Preset | undefined {
-  if (!matchingCatalogPreset(preset)) return undefined;
+/** Built-in sets that keep every note just practiced, smallest first. Custom sets have no clear next one. */
+export function broaderPresets(preset: Preset, practiced: Preset['pool'] = preset.pool): Preset[] {
+  if (!matchingCatalogPreset(preset)) return [];
   const ladder = preset.instrument ? presets.filter(p => p.instrument === preset.instrument).sort((a,b) => a.pool.length - b.pool.length)
     : staffLadder.map(level => presets.find(p => p.id === `${preset.clef}-${level}`)!);
-  return ladder.find(next => {
-    const notes = new Set(next.pool.map(pitchLabel));
-    return notes.size > practiced.length && practiced.every(pitch => notes.has(pitchLabel(pitch)));
-  });
+  return ladder.filter(next => covers(next, practiced));
 }
+/** `next` has every practiced note and at least one more. */
+export function covers(next: Preset, practiced: Preset['pool']) {
+  const notes = new Set(next.pool.map(pitchLabel));
+  return notes.size > practiced.length && practiced.every(pitch => notes.has(pitchLabel(pitch)));
+}
+export const broaderPreset = (preset: Preset, practiced?: Preset['pool']): Preset | undefined => broaderPresets(preset, practiced)[0];
 
 /** Ways to go on after a strong round, in no order of importance. Never an easier way to answer than the current one. */
 export function invitations({ preset, mode, piano, microphone, next }: {
