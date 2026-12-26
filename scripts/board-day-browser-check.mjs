@@ -362,6 +362,8 @@ try {
     await click('Set alarm');
     await p.evaluate(() => (window.now += 86400000));
     await p.getByText('Alarm!', { exact: true }).waitFor();
+    await button('Dismiss').click();
+    await p.locator('.alarm-alert').waitFor({ state: 'detached' });
     assert.equal(await p.evaluate(() => window.notes), stopped);
     await timer.hover();
     await sound.selectOption('Beep');
@@ -520,7 +522,7 @@ try {
     await back();
     await quiet();
 
-    // Cancelled and Silent alarms stay quiet.
+    // Cancelled alarms show nothing. Silent ones show their screen without a sound.
     await label('Alarm time').fill('10:40');
     await click('Set alarm');
     await click('Cancel alarm');
@@ -532,6 +534,9 @@ try {
     await click('Set alarm');
     await trip(1800000);
     await p.getByText('Alarm!', { exact: true }).waitFor();
+    await alert.getByText(/^Alarm · 11:00/).waitFor();
+    await unheard();
+    await dismiss();
     await quiet();
 
     // The next day the alarm names its day and sits above the offer to start the next class.
@@ -2071,16 +2076,14 @@ try {
       await label('Announcement').fill(
         'Take a deep breath and play the first four measures with a steady pulse. Listen for matching articulation and release together.',
       );
-      await click('Custom');
+      const reads = (time) => widget('timer').getByRole('group', { name: time, exact: true }).waitFor();
       await label('Minutes').fill('0');
       await label('Seconds').fill('7');
-      await click('Apply');
-      assert.equal(await p.locator('.time').innerText(), '00:07');
-      await p.locator('.time').click();
-      await label('Minutes').fill('131');
+      await reads('00:07');
+      await label('Minutes').fill('71');
       await label('Seconds').fill('3');
-      await click('Apply');
-      assert.equal(await p.locator('.time').innerText(), '02:11:03');
+      await label('Hours').fill('2');
+      await reads('02:11:03');
       await menu();
       await click('Arrange');
       await ready();

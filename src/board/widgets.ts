@@ -1,10 +1,11 @@
 import { alarm, arm } from './alarm.ts';
-import { numberInput, select } from '../shared/ui/components.ts';
+import { timeDigits } from './digits.ts';
+import { select } from '../shared/ui/components.ts';
 import { alarmSounds, elapsed, missedQuietly, nextAlarm, type Of } from './model.ts';
-import { actionButton, btn, icon, el, labeled, quick, row, sym, type View } from './ui.ts';
+import { actionButton, btn, icon, el, quick, row, sym, type View } from './ui.ts';
 
 export function timer(t: Of<'timer'>, view: View) {
-  const { body, changed, controls, edit, dispose } = view;
+  const { body, changed, controls, dispose } = view;
   let alert: ReturnType<typeof alarm> | undefined;
   view.onHide = () => {
     alert?.stop();
@@ -26,13 +27,40 @@ export function timer(t: Of<'timer'>, view: View) {
   };
   let audible = false,
     interval = 0;
-  const face = el('button', 'time'),
+  // Saved and restored countdowns that ended before the board opened are old news.
+  const opened = Date.now();
+  const digits = timeDigits(change, () => start.focus());
+  const face = digits.node,
     note = el('span', 'timer-status');
   note.role = 'status';
-  face.type = 'button';
-  face.onclick = configure;
-  face.dataset.hint = 'Edit duration';
+  // Paused partway, a change moves the time left and Reset still returns to the full time set.
+  let full: number | undefined;
+  // Stepped or typed down to 00:00. The last usable time stays saved until there is a new one.
+  let empty = false;
+  function change(seconds: number) {
+    const left = seconds * 1000;
+    if (!left) empty = t.elapsed < t.duration;
+    else {
+      empty = false;
+      if (!t.elapsed) t.duration = left;
+      else {
+        full ??= t.duration;
+        // More than the full time needs a longer duration. One spent millisecond keeps it paused.
+        t.duration = left < full ? full : left;
+        t.elapsed = left < full ? full - left : 1;
+      }
+    }
+    update();
+  }
+  // Extra time is for this run only.
+  function restore() {
+    t.duration = full ?? t.duration;
+    full = undefined;
+    empty = false;
+  }
   const start = actionButton('transport', 'Start', () => {
+    digits.commit();
+    if (empty) return;
     if (t.alarm && !t.since && !clock.reportValidity()) return;
     fired = false;
     if (t.since) {
@@ -47,21 +75,25 @@ export function timer(t: Of<'timer'>, view: View) {
     update();
   });
   const reset = () => {
+    restore();
     t.elapsed = t.since = 0;
     update();
   };
   const presets = row(
     ...[1, 2, 5, 10].map((m) =>
       btn(m + ' min', () => {
+        full = undefined;
         t.duration = m * 60000;
-        t.up = false;
         reset();
       }),
     ),
-    btn('Custom', configure),
   );
+  presets.classList.add('presets');
   const resetButton = btn('Reset', reset);
-  body.append(presets, clock, face, note, row(start, resetButton));
+  resetButton.classList.add('reset');
+  const actions = row(start, resetButton);
+  actions.classList.add('timer-actions');
+  body.append(presets, clock, face, note, actions);
   const mode = quick(
     'Timer mode',
     select([
@@ -97,62 +129,35 @@ export function timer(t: Of<'timer'>, view: View) {
     update();
   };
   controls.append(mode, sound);
-  function configure() {
-    const min = numberInput(0, 1439, Math.floor(t.duration / 60000)),
-      sec = numberInput(0, 59, (t.duration / 1000) % 60);
-    const d = edit('Set duration', row(labeled('Minutes', min), labeled('Seconds', sec)));
-    d.append(
-      actionButton('primary', 'Apply', () => {
-        const duration = (min.valueAsNumber * 60 + sec.valueAsNumber) * 1000;
-        if (!min.reportValidity() || !sec.reportValidity()) return;
-        if (!duration) {
-          sec.setCustomValidity('Enter at least one second.');
-          sec.reportValidity();
-          sec.setCustomValidity('');
-          return;
-        }
-        t.duration = duration;
-        reset();
-        d.close();
-      }),
-    );
-    min.focus();
-    min.select();
-  }
   let target: Date | undefined;
   let refreshDay = 0;
   function tick() {
     const passed = elapsed(t);
     const remaining = target ? target.getTime() - Date.now() : t.duration - passed;
     const done = t.alarm ? fired : !t.up && remaining <= 0;
-    // A finish with sound waits for the teacher to return to this tab.
-    if (t.since && !t.up && remaining <= 0 && !(audible && document.hidden)) {
+    // Every finish waits for the teacher to return to this tab.
+    if (t.since && !t.up && remaining <= 0 && !document.hidden) {
       t.since = 0;
       if (t.alarm) fired = true;
-      else t.elapsed = t.duration;
-      if (audible) {
+      else {
+        restore();
+        t.elapsed = t.duration;
+      }
+      if (Date.now() + remaining > opened) {
         const today = target?.toDateString() === new Date(Date.now()).toDateString();
         const time = target?.toLocaleTimeString([], {
           hour: 'numeric',
           minute: '2-digit',
           ...(today ? {} : { weekday: 'short' }),
         });
-        // Long after the time, such as the next morning, show the pop-up without startling anyone.
-        const heard = missedQuietly(-remaining) ? undefined : (t.sound ?? 'Chime');
-        alert = alarm(heard, time ? 'Alarm · ' + time : 'Time’s up!');
+        // Long after the time, such as the next morning, show the screen without startling anyone.
+        const heard = audible && !missedQuietly(-remaining) ? (t.sound ?? 'Chime') : undefined;
+        alert = alarm(heard, time ? 'Alarm · ' + time : 'Time’s up!', !audible);
       }
       update();
       return;
     }
-    const s = t.up ? Math.floor(passed / 1000) : Math.ceil(Math.max(0, remaining) / 1000);
-    const parts =
-      s >= 3600 ? [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60] : [Math.floor(s / 60), s % 60];
-    const value = parts.map((n) => String(n).padStart(2, '0')).join(':');
-    if (face.textContent !== value) {
-      face.ariaLabel = value + (t.up || t.since ? '' : ' · Edit duration');
-      face.textContent = value;
-      face.style.setProperty('--digits', String(value.length));
-    }
+    digits.show(empty ? 0 : t.up ? Math.floor(passed / 1000) : Math.ceil(Math.max(0, remaining) / 1000));
     body.classList.toggle('done', done);
   }
   function update(save = true) {
@@ -161,7 +166,8 @@ export function timer(t: Of<'timer'>, view: View) {
     const now = Date.now();
     target = t.alarm ? nextAlarm(t.alarm, t.since || now) : undefined;
     const alarm = !!t.alarm;
-    const done = !alarm && !t.up && t.elapsed >= t.duration;
+    const countdown = !alarm && !t.up;
+    const done = countdown && t.elapsed >= t.duration;
     if (alarm) start.textContent = t.since ? 'Cancel alarm' : 'Set alarm';
     else start.textContent = t.since ? 'Pause' : done ? 'Restart' : t.elapsed ? 'Resume' : 'Start';
     start.ariaPressed = String(!!t.since);
@@ -184,18 +190,21 @@ export function timer(t: Of<'timer'>, view: View) {
           ? 'Choose a time'
           : (t.since ? 'Alarm at ' + time : day) + ' · ' + cue;
     } else {
-      note.textContent = done ? 'Time’s up!' : t.up ? 'Counting up' : t.bell ? cue : '';
+      note.textContent = done ? 'Time’s up!' : empty ? 'Set a time' : t.up ? 'Counting up' : t.bell ? cue : '';
     }
     clock.hidden = !alarm || !!t.since;
     face.hidden = !clock.hidden;
-    face.disabled = !!t.since || t.up;
+    body.classList.toggle('countdown', countdown);
+    digits.lock(!countdown || !!t.since);
+    start.disabled = empty;
     mode.value = alarm ? 'alarm' : t.up ? 'up' : 'down';
     sound.hidden = t.up;
     sound.value = t.bell ? (t.sound ?? 'Chime') : 'Silent';
     resetButton.hidden = alarm;
-    presets.hidden = !!t.since || !!t.elapsed || t.up || alarm;
+    // In a countdown the presets keep their place, so that Start and the digits never move.
+    presets.hidden = !countdown;
+    presets.classList.toggle('away', !!t.since || !!t.elapsed);
     tick();
-    face.ariaLabel = face.textContent + (face.disabled ? '' : ' · Edit duration');
     if (t.since) interval = window.setInterval(tick, 150);
     if (save) changed();
   }
@@ -215,6 +224,7 @@ export function timer(t: Of<'timer'>, view: View) {
   dispose(() => {
     clearInterval(interval);
     clearTimeout(refreshDay);
+    digits.dispose();
     alert?.stop();
     document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('pagehide', silence);
