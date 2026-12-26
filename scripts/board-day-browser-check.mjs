@@ -1053,7 +1053,7 @@ try {
       };
     });
     await click('Start mic');
-    await p.locator('.pitch').filter({ hasText: 'B4' }).waitFor();
+    await p.locator('.pitch-note').filter({ hasText: 'B4' }).waitFor();
     await p.mouse.move(1, 1);
     await shot('first-period');
     await verifySurface(p, 'first period');
@@ -1269,7 +1269,7 @@ try {
           return dest.stream;
         };
       });
-      const face = p.locator(standalone ? '.tuner-friend .pitch-dog' : '.pitch-friend .pitch-dog');
+      const face = p.locator('.tuner-friend .pitch-dog');
       const snap = async (name) => shot((standalone ? 'practice-' : 'display-') + name);
       if (standalone) await p.locator('.tuner-mic').click();
       else await click('Start mic');
@@ -1283,7 +1283,7 @@ try {
       await set(432);
       await snap('flat');
       if (!standalone) {
-        await p.getByText(/¢ · Flat/).waitFor();
+        await p.getByText(/cents flat/).waitFor();
         const resize = widget('tuner').locator('.resize');
         await widget('tuner').hover();
         for (let i = 0; i < 9; i++) await resize.press('ArrowLeft');
@@ -1295,9 +1295,9 @@ try {
       await set(448);
       await snap('sharp');
       for (const hz of [446, 444, 442, 441, 440]) await set(hz, 180);
-      await p.locator((standalone ? '.tuner-friend' : '.pitch-friend') + ' [data-pose=beg]').waitFor();
+      await p.locator('.tuner-friend [data-pose=beg]').waitFor();
       await snap('beg');
-      await p.locator((standalone ? '.tuner-friend' : '.pitch-friend') + ' [data-pose=happy]').waitFor();
+      await p.locator('.tuner-friend [data-pose=happy]').waitFor();
       await snap('happy');
       await set(0, 1400);
       await snap('lost');
@@ -1322,7 +1322,7 @@ try {
           await snap('percy');
         }
         await buddy.selectOption('off');
-        assert.equal(await face.count(), 0);
+        assert(await face.isHidden());
         assert.equal(await p.evaluate(() => window.track.readyState), 'live');
         await button('Tuner').tap();
         assert(await widget('tuner').isHidden());
@@ -1360,8 +1360,8 @@ try {
       await p.evaluate((v) => window.cents(v), value);
       await p.waitForTimeout(delay);
     };
-    const reading = () => widget('tuner').locator('.reading').textContent();
-    const tuned = () => widget('tuner').locator('.pitch.tuned').count();
+    const reading = () => widget('tuner').locator('.pitch-unit').textContent();
+    const tuned = () => widget('tuner').locator('.tuner-stage[data-tuned=true]').count();
     const progress = () => widget('tuner').locator('progress').evaluate((bar) => bar.value);
     const limits = { beginner: [18, 25], intermediate: [12, 18], advanced: [8, 12] };
     for (const buddy of ['Uno', 'off']) {
@@ -1371,26 +1371,30 @@ try {
         await hear(null, 400);
         await widget('tuner').hover();
         await label('Accuracy').selectOption(name);
-        const band = await p
-          .locator('.tune-track')
-          .evaluate((track) => ['--tolerance', '--stay'].map((key) => track.style.getPropertyValue(key)));
-        assert.deepEqual(band, [enter + '%', leave + '%']);
+        // The lit part of the scale is redrawn on the next frame.
+        await p.waitForFunction(
+          (edge) =>
+            Math.max(
+              ...[...document.querySelectorAll('.tuner-tick[data-inside]')].map((t) => Math.abs(+t.dataset.cents)),
+            ) === edge,
+          Math.floor((enter - 1) / 5) * 5,
+        );
         const between = (enter + leave) / 2;
         // Arrive from outside: a tone switched on here could pass through the first limit.
         await hear(-leave - 6, 400);
         await hear(-between);
-        assert.match(await reading(), /Flat/, name + ' has not entered');
+        assert.match(await reading(), /flat/, name + ' has not entered');
         assert.equal(await tuned(), 0);
         if (buddy !== 'off') assert.equal(await progress(), 0);
         if (buddy !== 'off') await shot('limits-' + name + '-outside');
         await hear(0, 500);
         await hear(-between);
-        assert.match(await reading(), /In tune/, name + ' stays in');
+        assert.match(await reading(), /in tune/, name + ' stays in');
         assert.equal(await tuned(), 1);
         if (buddy !== 'off') assert((await progress()) > 0);
         if (buddy !== 'off') await shot('limits-' + name + '-inside');
         await hear(leave + 4);
-        assert.match(await reading(), /Sharp/, name + ' has left');
+        assert.match(await reading(), /sharp/, name + ' has left');
         assert.equal(await tuned(), 0);
       }
     }

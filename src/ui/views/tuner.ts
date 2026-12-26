@@ -1,8 +1,7 @@
 import { buddyName, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import type { AudioController } from '../../audio/controller.ts';
-import micAsset from '../../assets/mic.svg';
-import { tunerStage } from '../tuner/stage.ts';
+import { micIcon, tunerStage } from '../tuner/stage.ts';
 import { LIMITS, TRANSPOSITIONS } from '../../practice/state.ts';
 import { TUNER_VIEWS } from '../../music/tool-options.ts';
 import type { PracticeStore, Settings } from '../../practice/state.ts';
@@ -26,11 +25,8 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   const listen = button('Start listening', audio.toggleMic);
   listen.classList.replace('control', 'ui-control');
   listen.classList.add('control--transport', 'tuner-mic');
-  const micIcon = el('span', 'control-icon');
-  micIcon.setAttribute('aria-hidden', 'true');
-  micIcon.style.maskImage = `url(${JSON.stringify(micAsset)})`;
   const micLabel = el('span', 'tuner-mic-label', 'Start listening');
-  listen.replaceChildren(micIcon, micLabel);
+  listen.replaceChildren(micIcon(), micLabel);
   const options = row(listen, transposition.trigger, calibration.node, showUno);
   options.classList.add('tuner-options', 'ui-controls');
   node.append(options, transposition.popup);
@@ -41,7 +37,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
 
   const body = el('div', 'tuner-body');
   const heading = el('h2', 'tuner-heading', 'Tuner');
-  const stage = tunerStage(store, audio, micIcon);
+  const stage = tunerStage(store, audio);
   body.append(heading, stage.node);
   node.append(body);
 

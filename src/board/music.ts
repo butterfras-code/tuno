@@ -1,23 +1,16 @@
-import { tunerAnimation } from '../practice/tuner-animation.ts';
-import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
-import { buddies, getBuddy } from '../shared/theme/buddy.ts';
-import { community, companionNames } from '../shared/brand/names.ts';
 import { createAudioController } from '../audio/controller.ts';
 import {
   createPracticeStore,
-  pitchReading,
-  TRANSPOSITIONS,
   METERS,
   meterInfo,
   LIMITS,
   type Meter,
 } from '../practice/state.ts';
-import { TUNER_ACCURACIES, type TunerAccuracy } from '../music/tool-options.ts';
-import { noteName } from '../music/pitch.ts';
 import { CLICK_SOUNDS, type ClickSound } from '../music/click-sounds.ts';
 import { beatDog } from '../official/ui/beat-dog.ts';
 import { select, numberInput } from '../shared/ui/components.ts';
 import { clamp, type Of } from './model.ts';
+import { tunerPanel } from './tuner.ts';
 import { actionButton, btn, el, labeled, quick, row, sym, toggle, type View } from './ui.ts';
 
 export function music() {
@@ -171,125 +164,7 @@ export function music() {
       dog.dispose();
     });
   }
-  function tuner(d: Of<'tuner'>, { body, controls, changed, dispose }: View) {
-    const note = el('strong', 'pitch'),
-      info = el('div', 'reading'),
-      needle = el('i'),
-      track = el('div', 'tune-track');
-    track.append(needle);
-    const mic = actionButton('transport', 'Start mic', audio.toggleMic);
-    const face = el('div', 'pitch-face'),
-      friend = el('div', 'pitch-friend'),
-      hold = el('progress');
-    hold.max = 1;
-    hold.ariaLabel = 'Steady pitch hold';
-    face.append(friend, note);
-    body.append(face, track, info, mic);
-    const choices = (community ? (['Uno'] as const) : buddies).map((value) => ({
-      value,
-      label: companionNames[value],
-    }));
-    const buddy = quick('Tuner buddy', select([...choices, { value: 'off', label: 'Hide buddy' }]));
-    buddy.value = d.buddy === 'off' ? 'off' : community ? 'Uno' : (d.buddy ?? getBuddy());
-    let dog: ReturnType<typeof animatedUno> | undefined;
-    function describePitch(inTune: boolean) {
-      const s = store.get(),
-        pitch = pitchReading(s),
-        on = !['idle', 'error', 'interrupted'].includes(s.micStatus),
-        cents = Math.round(pitch?.cents ?? 0);
-      note.classList.toggle('tuned', !!pitch && inTune);
-      const message = pitch
-        ? (cents > 0 ? '+' : '') + cents + ' ¢ · ' + (inTune ? 'In tune' : pitch.cents < 0 ? 'Flat' : 'Sharp')
-        : s.micStatus === 'idle'
-          ? 'Mic off · A4 = ' + s.a4 + ' Hz'
-          : s.micStatus === 'requesting'
-            ? 'Allow microphone access'
-            : on
-              ? 'Listening · Play a note'
-              : 'Mic off · ' + (s.audioError || 'Try again');
-      if (info.textContent !== message) info.textContent = message;
-    }
-    // Runs with the buddy hidden too, so the words follow the same in-tune state.
-    const animation = tunerAnimation(store, (result, live) => {
-      describePitch(result.inTune);
-      dog?.pose(live ? result.pose : 'sleep');
-      hold.hidden = !live;
-      hold.value = live ? result.progress : 0;
-    });
-    function choose() {
-      dog?.dispose();
-      dog = undefined;
-      friend.replaceChildren();
-      const id = choices.find((c) => c.value === buddy.value)?.value;
-      friend.hidden = !id;
-      if (id) {
-        dog = animatedUno('display-tuner-', false, id, 'tuner');
-        friend.append(dog.node, hold);
-        animation.wake();
-      }
-    }
-    choose();
-    buddy.onchange = () => {
-      d.buddy = buddy.value as NonNullable<typeof d.buddy>;
-      choose();
-      changed();
-    };
-    function apply() {
-      store.dispatch({ type: 'settings', value: { a4: d.a4, transposition: d.transposition, showUno: true } });
-      store.dispatch({ type: 'tuner-accuracy', value: d.accuracy });
-    }
-    apply();
-    const a4 = quick('A4 · Hz', numberInput(400, 480, d.a4, 'any'), 'Reference pitch · A4 in Hz');
-    const keyNames: Record<number, string> = { 0: 'C', 2: 'B♭', 9: 'E♭', 7: 'F' };
-    const trans = quick(
-      'Transposition',
-      select(TRANSPOSITIONS.map(({ value }) => ({ value, label: keyNames[value]! }))),
-    );
-    trans.value = String(d.transposition);
-    const accuracy = quick('Accuracy', select(TUNER_ACCURACIES));
-    accuracy.value = d.accuracy;
-    const reference = el('label', 'reference', 'A4');
-    reference.append(a4);
-    function describe() {
-      trans.dataset.hint = 'Transposition · ' + TRANSPOSITIONS.find((t) => t.value === d.transposition)!.label;
-      accuracy.dataset.hint = 'Accuracy · ' + d.accuracy;
-    }
-    describe();
-    function update() {
-      if (!a4.reportValidity()) a4.value = String(d.a4);
-      d.accuracy = accuracy.value as TunerAccuracy;
-      d.a4 = a4.valueAsNumber;
-      d.transposition = Number(trans.value);
-      describe();
-      apply();
-      changed();
-    }
-    a4.onchange = trans.onchange = accuracy.onchange = update;
-    controls.append(reference, trans, accuracy, buddy);
-    const unsub = store.subscribe((s) => {
-      animation.wake();
-      const pitch = pitchReading(s),
-        on = !['idle', 'error', 'interrupted'].includes(s.micStatus);
-      if (mic.ariaPressed !== String(on)) mic.ariaPressed = String(on);
-      const label = s.micStatus === 'requesting' ? 'Cancel' : on ? 'Stop mic' : 'Start mic';
-      if (mic.textContent !== label) mic.textContent = label;
-      const name = pitch ? noteName(pitch.writtenNote) : on ? '♪' : '—';
-      if (note.textContent !== name) note.textContent = name;
-      if (needle.hidden === !!pitch) needle.hidden = !pitch;
-      const cents = Math.round(pitch?.cents ?? 0);
-      const { enterCents, leaveCents } = TUNER_ACCURACIES.find((a) => a.value === s.tunerAccuracy)!;
-      track.style.setProperty('--tolerance', enterCents + '%');
-      track.style.setProperty('--stay', leaveCents + '%');
-      needle.style.left = clamp(50 + cents, 1, 99) + '%';
-      if (!pitch) describePitch(false);
-    });
-    dispose(() => {
-      unsub();
-      animation.dispose();
-      dog?.dispose();
-      audio.stopMic();
-    });
-  }
+  const tuner = (d: Of<'tuner'>, view: View) => tunerPanel(store, audio, d, view);
   function watchMic(set: (on: boolean) => void) {
     let last: boolean | undefined;
     store.subscribe((s) => {

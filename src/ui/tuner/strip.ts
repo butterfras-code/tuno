@@ -1,8 +1,8 @@
 import { home, print } from '../../official/ui/tuner-art.ts';
 import { TUNER_ACCURACIES, pitchReading, type PracticeStore } from '../../practice/state.ts';
 import { tunerAnimation } from '../../practice/tuner-animation.ts';
-import { noteName } from '../../music/pitch.ts';
 import { el } from '../components.ts';
+import { writeNote } from './note-text.ts';
 import { clamp, marker, n, place, signed } from './room.ts';
 
 /** The bar's height, the marker's radius, and how far down the lane the bar's middle is. The house stands above it. */
@@ -40,7 +40,7 @@ export function createStrip(store: PracticeStore, note: HTMLElement, words: HTML
     const state = store.get(), reading = pitchReading(state), tuned = inTune && reading !== null;
     const cents = reading ? Math.round(reading.cents) || 0 : 0;
     const say = (target: HTMLElement, text: string) => { if (target.textContent !== text) target.textContent = text; };
-    say(note, reading ? noteName(reading.writtenNote) : '—');
+    writeNote(note, reading ? reading.writtenNote : null);
     say(words, !reading ? '' : tuned ? `${signed(cents)} cents · in tune` : `${Math.abs(cents)} ${Math.abs(cents) === 1 ? 'cent' : 'cents'}${cents > 0 ? ' sharp' : cents < 0 ? ' flat' : ''}`);
     if (state.focus !== 'tone') return;
     draw();

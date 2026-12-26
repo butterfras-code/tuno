@@ -1,6 +1,6 @@
 /* The Tuner's stage. Sizes come from room.ts; this file has the colors, the words and the controls. */
-/* The small strip in Tone shares the colors. */
-:is(.tuner-stage, .tuner-strip) {
+/* The small strip in Tone and the panel in Show & Tail share the colors. */
+:is(.tuner-stage, .tuner-strip, :where(.widget)[data-kind=tuner]) {
   --t-line: #2b1d18; --t-face: #fff8dc; --t-on-face: #2b1d18; --t-good: #356139; --t-on-good: #fffdf0;
   --t-needle: #d64028; --t-coin: #ffce55; --t-coin-edge: #b57b29; --t-text: var(--color-ink);
   --t-ground: #edf2ce; --t-hill: #cfdfa6; --t-hill-near: #b3cc85; --t-shade: var(--stroke);
@@ -15,20 +15,20 @@
   border-top: 1px solid var(--stroke); color: var(--t-text); background: var(--t-ground);
 }
 /* At night the dial and the street stay lit, and the yard around them goes dark. */
-[data-theme=under] :is(.tuner-stage, .tuner-strip) {
+[data-theme=under] :is(.tuner-stage, .tuner-strip, :where(.widget)[data-kind=tuner]) {
   --t-face: #f3e6c1; --t-walk: #efe3c1; --t-walk-edge: #cdbb8c; --t-joint: #b6a475; --t-grass: #83a56b; --t-limit: #2f5130;
   --t-ground: #1b302a; --t-hill: #223d33; --t-hill-near: #2a4a3b; --t-shade: #0b1714;
   --t-bar: #0e1f1a; --t-fill: #b9dc88; --t-bar-edge: #c9d9cf;
   --s-hedge: #3f6b45; --s-hedge-mid: #4f7d4e; --s-hedge-light: #6b965c; --s-shrub: #4b7349; --s-shrub-mid: #5f8a53; --s-shrub-light: #7ea365;
   --s-tuft: #55804f; --s-light: #e9e6a4; --s-ground: #23452f;
 }
-[data-theme=wonderland] :is(.tuner-stage, .tuner-strip) {
+[data-theme=wonderland] :is(.tuner-stage, .tuner-strip, :where(.widget)[data-kind=tuner]) {
   --t-good: #17634c; --t-needle: #b8263c; --t-coin: #ffd485; --t-ground: #e4ede9; --t-hill: #f3f7f5; --t-hill-near: #fffefa;
   --t-grass: #f1f6f3; --t-limit: #4d7a6b; --t-walk: #f3e3c6; --t-walk-edge: #d9c199; --t-joint: #bfa577;
   --s-hedge: #6f9a88; --s-hedge-mid: #a9c8bb; --s-hedge-light: #fbfdfb; --s-shrub: #86aa99; --s-shrub-mid: #bcd5ca; --s-shrub-light: #ffffff;
   --s-tuft: #a9c6b9; --s-light: #cfe0da; --s-ground: #7fa598;
 }
-[data-theme=classic] :is(.tuner-stage, .tuner-strip) {
+[data-theme=classic] :is(.tuner-stage, .tuner-strip, :where(.widget)[data-kind=tuner]) {
   --t-line: #432e50; --t-face: #fffdf7; --t-on-face: #432e50; --t-good: #276762; --t-needle: #c2452f; --t-coin: #ffce52; --t-coin-edge: #b77a25;
   --t-ground: #faf3e7; --t-hill: #f1e4d2; --t-hill-near: #e8d6bf; --t-grass: #c3d3a4; --t-limit: #56704a; --t-walk: #fffaf0; --t-walk-edge: #e3cfb4; --t-joint: #cdb596;
   --s-hedge: #6f8f5c; --s-hedge-mid: #86a56c; --s-hedge-light: #a9c086; --s-shrub: #7f9a62; --s-shrub-mid: #98b176; --s-shrub-light: #b9cb93;
@@ -110,16 +110,17 @@
 
 /* The buddy is clipped at the floor. Their drawing is 400 square and scaled into place. */
 .tuner-friend { position: absolute; inset: 0 0 auto; overflow: hidden; pointer-events: none; }
-#app .tuner-friend .uno { position: absolute; left: 0; top: 0; width: 400px; height: 400px; max-width: none; margin: 0; background: none; transform-origin: 0 0; }
-#app .tuner-friend .uno.tuner-dog--glide { transition: transform .6s ease-in-out; }
+:is(#app, .tuner-stage--panel) .tuner-friend .uno { position: absolute; left: 0; top: 0; width: 400px; height: 400px; max-width: none; margin: 0; background: none; transform-origin: 0 0; }
+:is(#app, .tuner-stage--panel) .tuner-friend .uno.tuner-dog--glide { transition: transform .6s ease-in-out; }
 .tuner-friend .uno > svg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; overflow: visible; }
 .tuner-friend--sleeping .uno { cursor: pointer; pointer-events: auto; }
-@media (prefers-reduced-motion: reduce) { #app .tuner-friend .uno.tuner-dog--glide { transition: none; } }
+@media (prefers-reduced-motion: reduce) { :is(#app, .tuner-stage--panel) .tuner-friend .uno.tuner-dog--glide { transition: none; } }
 
 /* Words. The note's size fits the widest name, and its baseline is set by room.ts. */
 .pitch-readout { position: absolute; left: var(--left); top: calc(var(--baseline) - var(--note) * .83); width: var(--column); pointer-events: none; font-family: Nunito, Accidentals, var(--font-heading); }
 .pitch-line { display: flex; align-items: flex-end; gap: calc(var(--note) * .12); white-space: nowrap; }
 .pitch-note { font: 1000 var(--note)/1 Nunito, Accidentals, var(--font-heading); letter-spacing: -.045em; }
+.note-octave { font-weight: 500; }
 .pitch-detail { display: flex; flex-direction: column; margin-bottom: calc(var(--note) * .2 - var(--unit) * .17); }
 .pitch-cents { font-size: calc(var(--note) * .42); line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
 .pitch-unit { font-size: var(--unit); line-height: 1; font-weight: 800; }
@@ -204,6 +205,38 @@
 .strip-center { stroke-width: 2px; }
 .strip-marker .tuner-coin { stroke-width: 1.6px; }
 
+/* A panel in Show & Tail. The board scales the whole stage to fit, so sizes here are for a laptop or a phone. */
+.tuner-stage--panel { position: absolute; left: 0; top: 0; height: auto; border: 0; transform-origin: 0 0; text-align: left; }
+.tuner-stage--panel p { margin: 0; }
+.tuner-stage--panel .control-icon { width: 17px; height: 17px; background: currentColor; mask-size: contain; mask-repeat: no-repeat; mask-position: center; }
+.tuner-stage--panel button > span { pointer-events: none; }
+.tuner-stage--panel :is(.wake-uno-button, .tuner-stop, .tuner-reset) { position: absolute; min-width: 0; min-height: 44px; border-radius: 14px; font: 800 15px/1.2 var(--font-heading); cursor: pointer; }
+.tuner-stage--panel .wake-uno-button { left: 46px; top: 57%; min-height: 52px; display: inline-flex; align-items: center; gap: 9px; padding: 6px 22px; background: var(--cta); color: #253128; border: 1px solid #ca8e31; box-shadow: 0 3px #b57b29; font-size: 18px; white-space: nowrap; }
+.tuner-stage--panel:is([data-layout=tall], [data-layout=small]) .wake-uno-button { left: 50%; translate: -50% 0; top: auto; bottom: 7px; min-height: 44px; font-size: 16px; }
+.tuner-stage--panel[data-short] .wake-uno-button { min-height: 44px; }
+.tuner-stage--panel:is([data-layout=tall], [data-layout=small]):has(.tuner-reset:not([hidden])) .wake-uno-button { left: 12px; translate: none; }
+.tuner-stage--panel :is(.tuner-stop, .tuner-reset) { padding: 4px 6px; background: var(--color-surface); color: var(--color-ink); border: 1.5px solid var(--color-ink); }
+.tuner-stage--panel .tuner-stop { left: 46px; bottom: 22px; width: 62px; }
+.tuner-stage--panel[data-short] .tuner-stop { bottom: 9px; }
+.tuner-stage--panel:is([data-layout=tall], [data-layout=small]) .tuner-stop { left: 8px; bottom: 5px; }
+.tuner-stage--panel .hold-caption { left: 118px; }
+.tuner-stage--panel[data-layout=wide] .hold-caption { width: min(258px, 32% - 72px); }
+.tuner-stage--panel:is([data-layout=tall], [data-layout=small]) .hold-caption { left: 76px; right: 36px; }
+.tuner-stage--panel .tuner-reset { left: 116px; bottom: 22px; width: 62px; }
+.tuner-stage--panel[data-short] .tuner-reset { bottom: 9px; }
+.tuner-stage--panel[data-layout=wide]:has(.tuner-reset:not([hidden])) .hold-caption { left: 188px; width: min(188px, 32% - 142px); padding-right: 0; }
+/* With Stop and Reset beside it, a narrow caption keeps only the bar. */
+.tuner-stage--panel[data-snug]:has(.tuner-reset:not([hidden])) :is(.hold-status, .hold-treat) { display: none; }
+.tuner-stage--panel[data-snug]:has(.tuner-reset:not([hidden])) .hold-caption { bottom: 37px; grid-template-columns: 1fr; }
+.tuner-stage--panel[data-short][data-snug]:has(.tuner-reset:not([hidden])) .hold-caption { bottom: 25px; }
+.tuner-stage--panel:is([data-layout=tall], [data-layout=small]) .tuner-reset { left: auto; right: 36px; bottom: 5px; width: 62px; padding-inline: 4px; }
+.tuner-stage--panel:is([data-layout=tall], [data-layout=small]):has(.tuner-reset:not([hidden])) .hold-caption { right: 104px; padding-right: 8px; }
+.tuner-stage--panel .pitch-readout--trouble { padding: 8px 12px; margin: -8px -12px; border-radius: 14px; background: var(--color-surface); z-index: 1; }
+.tuner-stage--panel[data-layout] .pitch-readout--trouble .pitch-feedback { max-width: none; margin: 0; font-size: 16px; line-height: 1.25; letter-spacing: 0; text-wrap: pretty; }
+.tuner-stage--panel[data-layout=wide] .pitch-readout--trouble { width: calc(var(--column) + 24px); }
+.tuner-stage--panel[data-short] .pitch-readout--trouble { top: 14px; }
+.tuner-stage--panel[data-short] .pitch-readout--trouble .pitch-feedback { font-size: 14px; }
+
 /* High contrast: plain ground behind the words, the player's own text color, and the gauge in its own colors. */
 @media (forced-colors: active) {
   .tuner-stage { --t-text: CanvasText; --t-bar: Canvas; --t-fill: Highlight; --t-bar-edge: CanvasText; background: Canvas; }
@@ -212,5 +245,6 @@
   .tuner-rim, .tuner-frame { stroke: CanvasText; }
   :is([data-layout=tall], [data-layout=small]) .hold-caption { border: 1px solid CanvasText; }
   .hold-progress { forced-color-adjust: none; }
+  .tuner-stage--panel .control-icon { forced-color-adjust: none; background: ButtonText; }
   .tuner-target:focus-visible { outline-color: Highlight; }
 }

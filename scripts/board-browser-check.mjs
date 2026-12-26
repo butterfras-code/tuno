@@ -282,11 +282,11 @@ try {
     };
   });
   await click(q, 'Start mic');
-  await q.locator('.pitch').filter({ hasText: 'A4' }).waitFor();
+  await q.locator('.pitch-note').filter({ hasText: 'A4' }).waitFor();
   await widget(q, 'tuner').hover();
   await q.getByLabel('Transposition').selectOption('2');
   assert.equal(await q.locator('dialog[open]').count(), 0);
-  await q.locator('.pitch').filter({ hasText: 'B4' }).waitFor();
+  await q.locator('.pitch-note').filter({ hasText: 'B4' }).waitFor();
   await shot(q, 'listening');
   await verifySurface(q, 'synthetic mic');
   await click(q, 'Stop mic');
