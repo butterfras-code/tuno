@@ -41,16 +41,42 @@ function plausible(record: AttemptRecord, offset: TimingOffset) {
   return alignAttacks(expected, actual, record.policy.attackWindow).pairs.length >= .8 * Math.max(expected.length, actual.length);
 }
 
+/** The part of the recording this offset may use: as much as if the take had started with it. A
+ * recording kept open for a late ending holds more than an earlier offset may be scored on. A press
+ * after the usual end counts only as the last note: anything else was never recorded before either. */
+function within(record: AttemptRecord): AttemptRecord {
+  const { captureEnd, duration, notes } = record.plan, offset = record.timingOffset?.seconds ?? 0;
+  if (record.status !== 'completed' || record.endedAt <= captureEnd) return record;
+  const stray = record.events.find(e => e.accepted && e.action === 'down' && e.time >= captureEnd
+    && Math.abs(e.time - offset - notes.at(-1)!.start) > record.policy.attackWindow);
+  const end = Math.min(Math.max(captureEnd, duration + record.policy.releaseGrace + offset), stray?.time ?? Infinity);
+  return { ...record, events: record.events.filter(e => e.time < end), endedAt: Math.min(record.endedAt, end) };
+}
+/** What a take's own presses, and the visit's earlier takes, say about its delay. Releases play no part. */
+function measure(record: AttemptRecord, visit: VisitTiming) {
+  const press = record.events.find(e => e.accepted && e.action === 'down');
+  const usable = (o: TimingOffset | undefined): o is TimingOffset => !!press && o?.input === inputKind(press.source);
+  const nearest = [...visit.recent, record.timingOffset].find(usable);
+  return { usable, nearest, own: estimateCompleteTake(record, nearest?.seconds), dense: estimateOffset(record) };
+}
+/** The latest offset `judgeTake` could choose for a take, in seconds, before its last release is known. */
+export function possibleDelay(record: AttemptRecord, visit: VisitTiming): number {
+  const { usable, own, dense } = measure(record, visit);
+  return Math.max(0, ...[own, dense].map(e => e.ok ? e.offset.seconds : 0),
+    ...visit.recent.filter(o => usable(o) && plausible(record, o)).map(o => o.seconds));
+}
+
 /** Judge the delay on one finished take. A take that the known offset explains keeps it, so its
  * score is unchanged. Only a take that would go unscored, or lose a played note to the count-in,
  * is scored with another offset. Received times and note lengths are never altered. */
-export function judgeTake(record: AttemptRecord, visit: VisitTiming, automatic = true): TakeTiming {
-  const apply = (offset: TimingOffset) => ({ ...record, timingOffset: offset });
+export function judgeTake(recording: AttemptRecord, visit: VisitTiming, automatic = true): TakeTiming {
+  const record = within(recording);
+  const apply = (offset: TimingOffset) => within({ ...recording, timingOffset: offset });
   const keep = (source: OffsetSource = 'saved', reason?: string): TakeTiming => ({ record, assessment: assessAttempt(record), visit, source, ...(reason ? { reason } : {}) });
   if (record.microphone || record.status !== 'completed' || !automatic) return keep();
   let reason: string | undefined;
   if (!record.timingOffset) {
-    const measured = estimateOffset(record);
+    const measured = estimateOffset(recording);
     if (measured.ok) {
       const next = apply(measured.offset);
       return { record: next, assessment: assessAttempt(next), visit: { saved: measured.offset, recent: remember(visit, measured.offset) }, source: 'first' };
@@ -67,10 +93,7 @@ export function judgeTake(record: AttemptRecord, visit: VisitTiming, automatic =
     const next = apply(offset), result = assessAttempt(next);
     return result.basis === 'performed' ? { record: next, assessment: result } : null;
   }
-  const input = inputKind(record.events.find(e => e.accepted && e.action === 'down')!.source);
-  const usable = (o: TimingOffset | undefined): o is TimingOffset => o?.input === input;
-  const nearest = [...visit.recent, record.timingOffset].find(usable);
-  const own = estimateCompleteTake(record, nearest?.seconds), dense = estimateOffset(record);
+  const { usable, nearest, own, dense } = measure(recording, visit);
   const measured = own.ok ? own : dense;
   // A take that fits teaches the visit where the delay is now, without changing its own score or
   // the saved offset.
@@ -89,7 +112,7 @@ export function judgeTake(record: AttemptRecord, visit: VisitTiming, automatic =
     }
   }
   if (!fits) for (const offset of visit.recent) {
-    if (!usable(offset) || !plausible(record, offset)) continue;
+    if (!usable(offset) || !plausible(apply(offset), offset)) continue;
     const judged = attempt(offset);
     if (judged) return { ...judged, visit, source: 'recent' };
   }

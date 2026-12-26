@@ -231,6 +231,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     // Snapshot before awaiting audio activation, even though controls are locked.
     const capture = new Capture(options.exercise(), tempo.valueAsNumber, metronome.checked, undefined,
       micMode ? undefined : timing.current(), micMode ? 'tap' : options.preferences.playStyle);
+    if (!micMode) timing.allowLateSound(capture);
     treatBag.begin(); renderFeedback();
     results?.panel.remove(); results = null; surface.hidden = false;
     renderCountIn(capture.plan);

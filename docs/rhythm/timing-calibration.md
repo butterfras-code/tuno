@@ -44,6 +44,24 @@ Only downs are used to estimate timing. Releases do not influence attack associa
 
 **Compatibility.** Assessment and hold policies are unchanged, so their versions are too. Each record keeps the offset it was judged with, and replays to the same result. The saved session value keeps its version-1 shape. Timing never leaves the browser except in a file the student downloads; Class Mode and shared links do not carry it.
 
+## Late endings
+
+Recording normally closes 300 ms after the written ending, plus the saved offset. A take that is then corrected by a larger offset needs its ending recorded for longer. Until December 26, 2026 it wasn't: a five-note take 350 ms late, with every note held correctly, lost its last release and scored 80% for holds instead of 100%.
+
+At the usual end, recording now stays open in two cases only.
+
+| Still missing | Stays open until | Longest extra wait |
+| --- | --- | --- |
+| The release of a held note, in Tap + Hold | The release, or 300 ms after the written ending plus the delay these presses measure (or a recent offset that lines them up) | The measured delay minus the saved offset: never over 480 ms, and at most 350 ms when four or five notes measure themselves |
+| An attack, when the last note is so short that a late press could come after the usual end | The attack, or 480 ms after the last note's written start | Under 180 ms |
+
+Everything else closes at the usual time. That includes a last note already released, a note held too long with no measured delay, rhythms with fewer than four notes, automatic measurement off and Mic.
+
+- **The delay is a measured constant.** It comes from the offset estimators above, never from the tempo fit, so slow playing still can't extend recording.
+- **Scoring standards don't move.** A take is scored only on what it would have recorded had it started with the offset it is judged with. A release after that cutoff still counts as no release. A take that keeps its offset ignores anything after the usual end. A press after the usual end counts only if it can be the last note, so extra taps there still cost nothing.
+- **Stop, lost focus or an interruption during the wait** finishes the take, as it was already over at that point before this change. The held note counts as not released.
+- **Records keep their format.** `plan.captureEnd` is still the usual end; `endedAt` is later when recording waited.
+
 ## Following the audio clock
 
 Presses are timed on the performance clock and clicks on the audio clock. A take used to pair the two once, at its start. If audio then stalled for 200 ms, every later press looked 200 ms later than it was. In the first take of a visit that error was saved as the sound delay, and later takes without a stall were corrected by the wrong amount.
@@ -60,12 +78,12 @@ This is a tap-along estimate of perceived timing, not an instrument-grade measur
 
 Raw `InputEvent.time`, original DOM timestamps, accepted/rejected flags and capture regions remain unchanged. `AttemptRecord.timingOffset` snapshots the applied value, input kind, estimation method, sample count, spread, and version. The evaluator accepts an explicit null offset to reproduce raw grading; the review exposes raw results and downloads retain all original events. Corrected hold coordinates exist only in derived evaluation.
 
-For the calibrated input, an attack whose corrected time falls within the first attack's early matching window can associate with it, even if its raw capture region was count-in. Earlier held count-in input still creates no synthetic attack. Capture now includes the bounded slower-tempo tail described in [musical assessment](assessment.md), plus an additional positive saved offset so the final release retains the same grace period after correction. Rest-overlap calculations use corrected edges, including correction of an unreleased hold's end bound. Uncalibrated input retains the original count-in policy.
+For the calibrated input, an attack whose corrected time falls within the first attack's early matching window can associate with it, even if its raw capture region was count-in. Earlier held count-in input still creates no synthetic attack. Capture now includes the bounded slower-tempo tail described in [musical assessment](assessment.md), plus an additional positive saved offset so the final release retains the same grace period after correction. [Late endings](#late-endings) do the same for an offset found afterwards. Rest-overlap calculations use corrected edges, including correction of an unreleased hold's end bound. Uncalibrated input retains the original count-in policy.
 
 ## Validation
 
 Deterministic tests reproduce the owner's eight taps at 80 BPM (0.287, 0.999, 1.754, 2.525, 3.271, 4.000, 4.696, 5.476 seconds): raw association finds no matches, while a median offset of about 252 ms recovers all eight. Coverage includes ambiguous rhythms, sparse/noisy/drifting patterns, signed offsets, fixed correction on later attempts, raw-data retention, source isolation, releases/rest overlaps, session validation, and manual duplicates/misses.
 
-[Take tests](../../tests/rhythm-take-offset.test.ts) and the [changing-delay browser check](../../scripts/rhythm-delay-browser-check.mjs) cover the rules above. `scripts/rhythm-walk-offset-browser-scenarios.js` provides native-browser scenarios for automatic correction, fixed reuse, manual calibration and cancellation. Synthetic browser timestamps and audio-clock waits verify the UI/lifecycle, not physical-device timing accuracy. Hardware output/input testing remains a separate acceptance step.
+[Take tests](../../tests/rhythm-take-offset.test.ts), [ending tests](../../tests/rhythm-final-release.test.ts) and the [changing-delay browser check](../../scripts/rhythm-delay-browser-check.mjs) cover the rules above. `scripts/rhythm-walk-offset-browser-scenarios.js` provides native-browser scenarios for automatic correction, fixed reuse, manual calibration and cancellation. Synthetic browser timestamps and audio-clock waits verify the UI/lifecycle, not physical-device timing accuracy. Hardware output/input testing remains a separate acceptance step.
 
 Original calibration-slice validation on 2026-10-11 (177 tests at that commit; see [unified validation](unified-activity.md#validation-and-remaining-limits) for the later 220-test baseline): `npm run check` passed all **177 tests**, type checking, and hosted/portable builds. Native browser checks passed automatic estimation of a simulated 250 ms delay, unchanged correction on a later 320 ms-delay attempt, manual keyboard and synthetic touch calibration, cancellation preserving the prior value, restoration after page navigation/reinitialization, raw review/evidence, and existing keyboard/tie/boundary/interruption scenarios. Layout had no horizontal overflow at 375 CSS pixels. Local-server access was unavailable to the remote browser, so the actual built JS/CSS were loaded into a native preview document for these checks; deployment routing is checked separately. Synthetic touch capture was stubbed as documented in the scenario file. Real hardware timing remains unverified.

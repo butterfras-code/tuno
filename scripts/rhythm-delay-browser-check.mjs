@@ -47,22 +47,34 @@ async function open({ viewport = { width: 390, height: 844 }, stall = 0, prefere
   return page;
 }
 /** Start with a real tap, then press in real time, `delay` after each click on the audio clock. */
-async function play(page, delay, { hold = false, start = true, bpm = 180, at = [0, 1, 2, 3, 4, 5, 6, 7] } = {}) {
+async function play(page, delay, { hold = false, start = true, bpm = 180, at = [0, 1, 2, 3, 4, 5, 6, 7], ends, late } = {}) {
   await page.evaluate(() => { window.take = undefined; });
   if (start) await page.locator('.performance-surface .pad').tap();
   else await btn(page, 'Try again').tap();
   await page.waitForFunction(() => window.take).catch(async error => { throw Error('The take did not start: ' + await page.locator('.tap-response').innerText() + ' | ' + await page.evaluate(() => document.hasFocus() + ' ' + document.activeElement?.className), { cause: error }); });
-  await page.evaluate(async ({ delay, hold, at, bpm }) => {
+  await page.evaluate(async ({ delay, hold, at, bpm, ends, late }) => {
     const pad = document.querySelector('.performance-surface .pad'), { first, context } = window.take, beat = 60 / bpm;
     pad.setPointerCapture = () => {}; // Synthetic pointers cannot be captured.
     const wait = time => new Promise(resolve => { const poll = setInterval(() => { if (context.currentTime >= time) { clearInterval(poll); resolve(); } }, 4); });
     const send = type => pad.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', button: 0, bubbles: true, cancelable: true }));
-    for (const n of at) {
+    for (const [i, n] of at.entries()) {
       const click = first + (4 + n) * beat + delay;
       await wait(click); send('pointerdown');
-      await wait(click + (hold ? .8 : .3) * beat); send('pointerup');
+      // `late` replaces the last release: something else happens that long after the written end.
+      if (late && i === at.length - 1) {
+        await wait(first + (4 + ends[i]) * beat + late.after);
+        window.stillPlaying = document.querySelector('.tap-response').classList.contains('active');
+        if (late.action === 'stop') document.querySelector('.pad-stop').click();
+        if (late.action === 'blur') window.dispatchEvent(new Event('blur'));
+        window.closedAtOnce = !document.querySelector('.tap-response').classList.contains('active');
+        await new Promise(resolve => { const poll = setInterval(() => { if (!document.querySelector('.tap-response').classList.contains('active')) { clearInterval(poll); resolve(); } }, 4); });
+        window.closedAfter = context.currentTime - (first + (4 + ends[i]) * beat);
+        send('pointerup');
+        return;
+      }
+      await wait(ends ? first + (4 + ends[i]) * beat + delay : click + (hold ? .8 : .3) * beat); send('pointerup');
     }
-  }, { delay, hold, at, bpm });
+  }, { delay, hold, at, bpm, ends, late });
   await page.locator('.feedback-snapshot:visible').waitFor();
   const offset = await saved(page);
   takes.push({ delay, hold, offset: offset?.seconds, summary: await summary(page) });
@@ -100,6 +112,37 @@ const scenarios = {
     assert(offset && Math.abs(offset.seconds - .06) < .08, 'saved ' + JSON.stringify(offset));
     await play(page, .06, { hold: true, bpm: 100, start: false });
     await scored(page);
+  },
+  'a last note held to its end keeps its release when the sound is late': async () => {
+    // Five sounds, too few to have been measured before. The last quarter ends 320 ms after the written end.
+    const five = { bpm: 100, hold: true, delay: .32, at: [0, 2, 3, 5, 7], ends: [1.8, 2.8, 4.8, 6.8, 8] };
+    const open100 = () => open({ fixture: 'tie-across-bar', preferences: { mode: 'tap', playStyle: 'hold', bpm: 100 } });
+    const evidence = async page => {
+      await btn(page, 'Perform').tap();
+      await page.locator('.timing-evidence > summary').tap();
+      return page.locator('.timing-evidence').textContent();
+    };
+    const page = await open100();
+    await play(page, five.delay, five);
+    await scored(page);
+    const text = await evidence(page);
+    assert.match(text, /this take uses its own measurement/);
+    assert.doesNotMatch(text, /no release observed/);
+    // Past the usual end the take was finished before this change too, so nothing now interrupts it.
+    for (const action of ['stop', 'blur', 'nothing']) {
+      const page = await open100();
+      await play(page, five.delay, { ...five, late: { action, after: .42 } });
+      const waited = await page.evaluate(() => ({ stillPlaying: window.stillPlaying, closedAtOnce: window.closedAtOnce, closedAfter: window.closedAfter }));
+      takes.at(-1).late = { action, ...waited };
+      assert(waited.stillPlaying, 'the pad waits for the release: ' + JSON.stringify(waited));
+      // Without a release, recording closes 300 ms after the corrected ending. Scoring then takes a moment.
+      assert.equal(waited.closedAtOnce, action !== 'nothing', action);
+      assert(waited.closedAfter < 1, action + ' ' + JSON.stringify(waited));
+      await scored(page);
+      const text = await evidence(page);
+      assert.match(text, /no release observed/, action);
+      assert.doesNotMatch(text, /not graded/, action);
+    }
   },
   'an unscored take points to the timing check': async () => {
     const page = await open({ preferences: { mode: 'tap' } });

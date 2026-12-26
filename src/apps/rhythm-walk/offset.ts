@@ -22,17 +22,21 @@ function attacks(record: AttemptRecord): { expected: number[]; actual: number[];
   if (new Set(downs.map(e => inputKind(e.source))).size !== 1) return 'Use one input method, then calibrate it.';
   return { expected: record.plan.notes.map(n => n.start), actual: downs.map(e => e.time), input: inputKind(downs[0]!.source) };
 }
+/** One estimate looks this far for a shift, then takes the median of presses this close to it. */
+const searchLimit = .4, matchWindow = .08;
+/** No measured offset, and no press that supports one, can be later than this. */
+export const largestOffset = searchLimit + matchWindow;
 type Candidate = { offset: number; pairs: [number, number][]; cost: number };
 /** Every constant shift within 400 ms that lines some presses up, best first. */
 function shifts(expected: number[], actual: number[]) {
   const candidates: Candidate[] = [];
   for (const e of expected) for (const a of actual) {
     const initial = a - e;
-    if (Math.abs(initial) > .4) continue;
-    const first = alignAttacks(expected, actual, .08, initial);
+    if (Math.abs(initial) > searchLimit) continue;
+    const first = alignAttacks(expected, actual, matchWindow, initial);
     if (!first.pairs.length) continue;
     const offset = median(first.pairs.map(([i, j]) => actual[j]! - expected[i]!));
-    const aligned = alignAttacks(expected, actual, .08, offset);
+    const aligned = alignAttacks(expected, actual, matchWindow, offset);
     candidates.push({ offset, ...aligned });
   }
   return candidates.sort((a, b) => b.pairs.length - a.pairs.length || a.cost - b.cost);
@@ -73,7 +77,7 @@ export function estimateCompleteTake(record: AttemptRecord, known = 0): OffsetRe
     return fail('More than one timing alignment fits. Try tap-along calibration.');
   const result = assess(best.pairs.map(([i, j]) => actual[j]! - expected[i]!), input, 'estimated');
   if (result.ok && expected.length < takeEstimate.denseAttacks
-    && (result.offset.spread > takeEstimate.shortSpread || result.offset.seconds < 0 || result.offset.seconds > takeEstimate.shortMaximum))
+    && (result.offset.spread > takeEstimate.shortSpread || result.offset.seconds < 0 || result.offset.seconds > takeEstimate.shortMaximum + 1e-9))
     return fail('Not enough evidence in this take to measure its timing.');
   return result;
 }
