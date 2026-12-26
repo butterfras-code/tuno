@@ -71,6 +71,7 @@ export const browserChecks = [
   { file: 'notes-viewport-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'counting-corrections-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'rhythm-invitation-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'rhythm-delay-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'performance-follow-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'responsive-workspace-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'practice-visibility-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

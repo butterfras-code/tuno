@@ -18,6 +18,8 @@ export interface InputEvent {
 export interface ClockEvidence {
   readonly performanceMs: number; readonly audioSeconds: number; readonly exerciseStart: number;
   readonly sampleRate: number; readonly baseLatency: number; readonly outputLatency?: number;
+  /** Present only when the clocks slipped and were paired again during the take. */
+  readonly slips?: number; readonly latestPairing?: { readonly performanceMs: number; readonly audioSeconds: number };
 }
 export interface AttemptRecord {
   readonly microphone?: MicEvidence;

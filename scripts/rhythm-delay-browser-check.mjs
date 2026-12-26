@@ -1,0 +1,140 @@
+// One Uno234 visit on a device whose sound delay changes between takes. Input is simulated touch.
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { primaryViewports } from './viewport-profiles.mjs';
+import { defaultPreferences } from '../src/apps/rhythm-walk/activity.ts';
+
+const engine = process.env.TUNO_BROWSER || 'chromium';
+const host = await hostBuild();
+const browser = await ({ chromium, firefox })[engine].launch(engine === 'chromium'
+  ? { args: ['--autoplay-policy=no-user-gesture-required'] } : { firefoxUserPrefs: { 'media.autoplay.default': 0 } });
+const output = `dist/validation/rhythm-delay-${engine}`;
+await mkdir(output, { recursive: true });
+const errors = [], takes = [];
+const btn = (page, name) => page.getByRole('button', { name, exact: true });
+const saved = page => page.evaluate(() => JSON.parse(sessionStorage.getItem('tuno.rhythm-walk.timing.v1')));
+const summary = page => page.locator('.result-summary').textContent();
+
+async function open({ viewport = { width: 390, height: 844 }, stall = 0, preferences = {}, fixture = 'quarters' } = {}) {
+  const context = await browser.newContext({ viewport, hasTouch: true });
+  const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(({ saved, stall }) => {
+    if (!localStorage.getItem('tuno.rhythm-walk.preferences.v1')) localStorage.setItem('tuno.rhythm-walk.preferences.v1', saved);
+    // Optionally hold the audio clock still for a moment in the count-in of the first take.
+    const clock = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'currentTime');
+    let from = Infinity;
+    const read = context => { const t = clock.get.call(context); return t < from ? t : Math.max(from, t - stall); };
+    Object.defineProperty(BaseAudioContext.prototype, 'currentTime', { ...clock, get() { return read(this); } });
+    const create = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function (...args) {
+      const node = create.apply(this, args), start = node.start.bind(node), context = this;
+      node.start = time => {
+        window.take ??= { first: time, context };
+        if (stall && from === Infinity) from = context.currentTime + .3;
+        return start(time);
+      };
+      return node;
+    };
+  }, { saved: JSON.stringify({ ...defaultPreferences(), bpm: 180, ...preferences }), stall });
+  await page.goto(new URL('/rhythm/?fixture=' + fixture, host.url).href);
+  await page.locator('.count-slot').first().waitFor({ state: 'attached' });
+  await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+/** Start with a real tap, then press in real time, `delay` after each click on the audio clock. */
+async function play(page, delay, { hold = false, start = true, bpm = 180, at = [0, 1, 2, 3, 4, 5, 6, 7] } = {}) {
+  await page.evaluate(() => { window.take = undefined; });
+  if (start) await page.locator('.performance-surface .pad').tap();
+  else await btn(page, 'Try again').tap();
+  await page.waitForFunction(() => window.take).catch(async error => { throw Error('The take did not start: ' + await page.locator('.tap-response').innerText() + ' | ' + await page.evaluate(() => document.hasFocus() + ' ' + document.activeElement?.className), { cause: error }); });
+  await page.evaluate(async ({ delay, hold, at, bpm }) => {
+    const pad = document.querySelector('.performance-surface .pad'), { first, context } = window.take, beat = 60 / bpm;
+    pad.setPointerCapture = () => {}; // Synthetic pointers cannot be captured.
+    const wait = time => new Promise(resolve => { const poll = setInterval(() => { if (context.currentTime >= time) { clearInterval(poll); resolve(); } }, 4); });
+    const send = type => pad.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', button: 0, bubbles: true, cancelable: true }));
+    for (const n of at) {
+      const click = first + (4 + n) * beat + delay;
+      await wait(click); send('pointerdown');
+      await wait(click + (hold ? .8 : .3) * beat); send('pointerup');
+    }
+  }, { delay, hold, at, bpm });
+  await page.locator('.feedback-snapshot:visible').waitFor();
+  const offset = await saved(page);
+  takes.push({ delay, hold, offset: offset?.seconds, summary: await summary(page) });
+  return offset;
+}
+const scored = async page => assert.match(await summary(page), /You (kept|matched)/, JSON.stringify(takes.at(-1)));
+
+const scenarios = {
+  'count, tap, invitation, hold and retries while the delay moves': async () => {
+    // At 120 BPM a 180 ms change is under half a beat. At 180 it could also be playing off the beat.
+    const page = await open({ preferences: { bpm: 120 } });
+    await btn(page, 'Counts').click();
+    for (const [i, key] of ['1', '2', '3', '4', '1', '2', '3', '4'].entries()) { await page.locator('.count-slot').nth(i).focus(); await page.keyboard.press(key); }
+    await page.locator('.count-check').click();
+    await btn(page, 'Now tap it!').tap();
+    await play(page, .02, { bpm: 120 }); await scored(page);
+    await btn(page, 'Try Tap + Hold').tap();
+    for (const [i, delay] of [.2, .02, .2].entries()) { await play(page, delay, { hold: true, bpm: 120, start: i === 0 }); await scored(page); }
+  },
+  'a wrong saved offset is measured again and replaced': async () => {
+    const page = await open({ preferences: { mode: 'tap', playStyle: 'hold', bpm: 100 } });
+    await page.evaluate(() => sessionStorage.setItem('tuno.rhythm-walk.timing.v1', JSON.stringify({ version: 1, seconds: .32, input: 'pointer', method: 'estimated', samples: 8, spread: .02 })));
+    await page.reload();
+    const offset = await play(page, .1, { hold: true, bpm: 100 });
+    await scored(page);
+    assert(Math.abs(offset.seconds - .1) < .05, JSON.stringify(offset));
+    await btn(page, 'Perform').tap();
+    await page.locator('.timing-evidence > summary').tap();
+    assert.match(await page.locator('.timing-evidence').textContent(), /this take was measured and the new offset saved/);
+  },
+  'an audio stall in the count-in does not become a delay': async () => {
+    const page = await open({ stall: .2, preferences: { mode: 'tap', bpm: 100 } });
+    const offset = await play(page, .06, { bpm: 100 });
+    await scored(page);
+    assert(offset && Math.abs(offset.seconds - .06) < .08, 'saved ' + JSON.stringify(offset));
+    await play(page, .06, { hold: true, bpm: 100, start: false });
+    await scored(page);
+  },
+  'an unscored take points to the timing check': async () => {
+    const page = await open({ preferences: { mode: 'tap' } });
+    await play(page, 0, { at: [0, .5, 1, 1.5, 2, 2.5, 3, 3.5] });
+    assert.equal(await summary(page), 'We couldn’t line up your taps with the sound.');
+    assert.doesNotMatch(await page.locator('.performance-guide').textContent(), /one tap for each/);
+    const check = btn(page, 'Check timing');
+    for (const { id, viewport } of [...primaryViewports, { id: 'narrow', viewport: { width: 320, height: 568 } }]) {
+      await page.setViewportSize(viewport);
+      await check.scrollIntoViewIfNeeded();
+      const box = await check.boundingBox();
+      assert(box.height >= 44 && box.x >= 0 && box.x + box.width <= viewport.width, id);
+      const retry = await btn(page, 'Try again').boundingBox(), text = await page.locator('.performance-guide .feedback-guide').boundingBox();
+      const apart = (a, b) => a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1;
+      assert(apart(box, retry) && apart(box, text) && apart(retry, text), id + ' overlap');
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ' overflow');
+      await reviewScreenshot(page, { path: `${output}/${id}.png` });
+    }
+    await check.focus();
+    await page.keyboard.press('Enter');
+    await page.locator('.timing-dialog[open]').waitFor();
+    await btn(page, 'Close timing setup').tap();
+    assert(await page.locator('.performance-surface .pad').evaluate(node => node === document.activeElement), 'the pad is ready afterwards');
+    assert.equal(await page.locator('.performance-surface .pad-action').textContent(), 'Tap to start');
+  },
+};
+let passed = false;
+try {
+  const only = process.env.TUNO_SCENARIO;
+  // One at a time: these takes are played in real time.
+  for (const name of Object.keys(scenarios)) if (!only || name.startsWith(only)) await scenarios[name]();
+  assert.deepEqual(errors, []);
+  passed = true;
+} catch (error) { await captureFailure(browser, error); throw error; } finally {
+  await writeFile(`${output}/report.json`, JSON.stringify({ passed, engine, input: 'simulated touch', takes, errors }, null, 2));
+  await browser.close(); await host.close();
+}
+console.log(engine, 'changing sound delay passed');
