@@ -165,6 +165,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     currentPitch: () => session?.inputPitch, chosenRange: () => setup.hidden ? session?.preset : undefined,
     question: () => session ? [session.pitch, ...(session.earlyNext ? [session.inputPitch] : [])] : [],
     timedPrompts: () => Boolean(session?.auto),
+    liftForOpen: () => Boolean(session?.liftForOpen),
+    openWait: hand => session?.openWait(hand),
     guidance: () => { try { return storage ? storage.getItem(guidanceKey) !== 'false' : keyboardGuidance; } catch { return keyboardGuidance; } }, showKeySignature: () => store.data.configuration.showKeySignature,
     disableGuidance: () => setGuidance(false),
   });
@@ -598,7 +600,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       outro?.close(); closePreview();
       resultRecorded = false;
       const clock = pace === 'auto' ? autoClock.now : () => performance.now();
-      session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, canAnswer: answers.canAnswer, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', clock, Math.random, { inputFingering: () => answers.inputFingering, canAnswer: answers.canAnswer, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
+      const solo = !activeRoom();
+      session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, canAnswer: answers.canAnswer, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', clock, Math.random, { inputFingering: () => solo ? answers.chosenFingering : answers.inputFingering, liftForOpen: solo, canAnswer: answers.canAnswer, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
       store.beginRound(session, profileId);
       outro?.begin();
       session.preview = exposure;

@@ -6,13 +6,13 @@ import { micGap, micGapNotice, type MicGap } from './mic-gap.ts';
 import type { MicrophoneHoldOptions } from '../engine/microphone.ts';
 import { isOpenFingering } from '../../../shared/input/fingering-code.ts';
 import { keyboardAnswers } from './keyboard-answers.ts';
-import { fingeringFor } from '../domain/fingering.ts';
+import { fingeringFor, isOpenNote } from '../domain/fingering.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { chromatic, sameSound } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 import { microphoneHears } from '../engine/invitation.ts';
 import { createFingeringPanel } from '../../../shared/input/fingering-panel.ts';
-import type { FingeringTiming } from '../../../shared/input/fingering-policy.ts';
+import type { FingeringTiming, OpenWait } from '../../../shared/input/fingering-policy.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { reinforcement } from '../domain/enharmonic.ts';
 import { missingAccidentalHint } from '../domain/keyboard-guidance.ts';
@@ -48,6 +48,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   concurrentPointers?: boolean;
   submitOnPress?: boolean;
   fingeringTiming?: FingeringTiming;
+  /** Solo Practice counts every open string and lets an open hand answer. */
+  liftForOpen?: () => boolean;
+  openWait?: OpenWait;
   fingering?: boolean;
   disableFingeringWhenLocked?: boolean;
   allowMic?: boolean;
@@ -223,7 +226,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     active: () => supported && method === 'fingering', paused: () => inputPaused,
     locked: () => Boolean(lastUpdate?.[2]), instrument: () => selectedInstrument.value,
     submit: (code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token),
-    timing: options.fingeringTiming,
+    timing: options.fingeringTiming, openWait: options.openWait,
   });
   const keyboard = keyboardAnswers(accept);
   const instrumentPicker = el('div', 'instrument-picker');
@@ -337,7 +340,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     keyboard.update(token, locked, preset);
     const pitch = options.currentPitch?.();
     const primary = pitch && config?.pitches[chromatic(pitch)]?.[0];
-    hand.update(token, locked, Boolean(primary && isOpenFingering(primary)), overlap);
+    const open = pitch && config && options.liftForOpen?.() ? isOpenNote(config,pitch) : Boolean(primary && isOpenFingering(primary));
+    hand.update(token, locked, open, overlap);
     refreshMethod();
     const identity = `${token.session}:${token.prompt}`;
     if (identity !== prompt || locked) dismiss.hidden = true;
@@ -404,6 +408,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       }
     },
     get inputFingering() { return supported && method === 'fingering' ? configuration : undefined; },
+    /** The chart the student chose, known before the first note is drawn. */
+    get chosenFingering() { return method === 'fingering' ? fingeringFor(selectedInstrument.instrument,selectedInstrument.valves) : undefined; },
     get isFingering() { return supported && method === 'fingering'; },
     syllableIndex(index: number) {
       const tonic = doLetter();

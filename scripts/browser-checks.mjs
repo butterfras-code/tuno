@@ -38,6 +38,7 @@ export const browserChecks = [
   { file: 'notes-storage-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-fingering-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-warm-up-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'notes-open-lift-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-microphone-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-input-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-key-layout-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

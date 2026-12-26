@@ -11,7 +11,9 @@ import { openMethods } from './notes-hand-checks.mjs';
 import { activityUrl } from '../src/shared/sharing/activity-link.ts';
 import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
-import { keySignature } from '../src/apps/tunotes/domain/notation.ts';
+import { chromatic, keySignature, parsePitch } from '../src/apps/tunotes/domain/notation.ts';
+import { fingeringFor, isOpenNote } from '../src/apps/tunotes/domain/fingering.ts';
+import { fingerHeld } from '../src/shared/input/fingering-code.ts';
 import { normalizePreset, presets } from '../src/apps/tunotes/domain/presets.ts';
 
 const engine = process.env.TUNO_BROWSER || 'chromium', folder = process.env.OUTRO_SCREENSHOTS;
@@ -164,6 +166,46 @@ const scenes = {
     assert.deepEqual(saved.contexts.map(context => JSON.parse(context.fingerprint)[5].length), [8], 'both rounds build one history');
     assert.ok(['E4', 'F4', 'G4'].every(note => saved.contexts[0].notes[note].length > 6 || saved.contexts[0].notes[note].at(-1).correct));
     await page.context().close();
+  },
+  async lift() { // Open notes by lifting: a round, a waiting note at Finish, the short run, and fingerings chosen on the rope.
+    const chart = fingeringFor('trumpet-bb'), keys = pitch => chart.fingers.filter(finger => fingerHeld(chart.pitches[chromatic(pitch)][0], finger.position)).map(finger => finger.key);
+    const attempts = page => page.evaluate(() => Number(/\/ (\d+) attempts/.exec(document.querySelector('#practice-counts').textContent)[1]));
+    const asked = async page => parsePitch((await printedNote(page)).replace('♯', '#').replace('♭', 'b'));
+    const finger = async (page, count, slips = {}) => {
+      const left = { ...slips };
+      for (let i = 0; i < count; i++) {
+        const pitch = await asked(page), label = `${pitch.letter}${pitch.octave}`;
+        if (!i) assert.ok(!isOpenNote(chart, pitch), `started on open ${label}`);
+        const held = left[label] > 0 ? (left[label]--, label === 'F4' ? ['k'] : ['j']) : keys(pitch);
+        for (const key of held) await page.keyboard.down(key);
+        await page.waitForFunction(n => Number(/\/ (\d+) attempts/.exec(document.querySelector('#practice-counts').textContent)[1]) >= n, i + 1);
+        for (const key of held) await page.keyboard.up(key);
+      }
+    };
+    const page = await open(preset('trumpet-bb-one-octave'));
+    await page.evaluate(() => { for (const [key, value] of [['input-method', 'instrument'], ['input-instrument', 'trumpet-bb'], ['fingering-tip-dismissed', 'true']]) localStorage.setItem(`tunotes:${key}`, value); });
+    await page.reload(); await notesMode(page, 'Practice'); await begin(page);
+    await finger(page, 20, { E4: 2, F4: 2 });
+    let count = 20;
+    while (!isOpenNote(chart, await asked(page))) { // Finish with the hand up on an open note.
+      const held = keys(await asked(page)); for (const key of held) await page.keyboard.down(key);
+      await page.waitForFunction(n => document.querySelector('#practice-counts').textContent.includes(`/ ${n} attempts`), ++count);
+      for (const key of held) await page.keyboard.up(key);
+    }
+    await finish(page); const said = await text(page, '.outro-said');
+    await page.waitForTimeout(1500); assert.equal(await attempts(page), count, 'nothing counts on the result screen'); assert.equal(await text(page, '.outro-said'), said);
+    await goal(page, 'top').click(); await begin(page, button(page, 'Practice →'));
+    assert.match(await page.locator('.practice-play-header h2').textContent(), /^Tricky notes/);
+    await finger(page, 10); assert.match(await page.locator('#practice-counts').textContent(), /10 correct \/ 10 attempts/);
+    await page.context().close();
+    // Named first, then fingered from the rope.
+    const named = await round(preset('trumpet-bb-starter'), 20);
+    await named.evaluate(() => localStorage.setItem('tunotes:fingering-tip-dismissed', 'true'));
+    await goal(named, 'low').click(); await shown(named).getByLabel('Change how to answer').selectOption('Fingerings').catch(() => {});
+    assert.match(await next(named), /fingerings/);
+    await begin(named, button(named, 'Practice →')); await named.locator('.fingering-input').waitFor();
+    await finger(named, 8); assert.match(await named.locator('#practice-counts').textContent(), /8 correct \/ 8 attempts/);
+    await named.context().close();
   },
   async quiet() { // Very short, unanswered, and nothing suitable to offer.
     for (const [count, slips, said, cheer] of [[0, {}, 'No notes yet. These 5 are waiting.', /^No rush/], [4, { '*': 1 }, 'You named 3 of 4 notes in C major.', /^No rush/]]) {

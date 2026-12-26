@@ -5,7 +5,7 @@ import { acceptsSpelling } from './enharmonic.ts';
 import { chromatic } from './notation.ts';
 import type { Spelling, SpelledPitch } from './notation.ts';
 
-import { OPEN_FINGERING, fingerPositions, parseFingering, handCode, validFingering } from '../../../shared/input/fingering-code.ts';
+import { OPEN_FINGERING, fingerPositions, isOpenFingering, parseFingering, handCode, validFingering } from '../../../shared/input/fingering-code.ts';
 import type { FingeringCode, FingerName } from '../../../shared/input/fingering-code.ts';
 export { OPEN_FINGERING, validFingering } from '../../../shared/input/fingering-code.ts';
 export type { FingeringCode } from '../../../shared/input/fingering-code.ts';
@@ -136,6 +136,13 @@ export const hornFingering: FingeringConfiguration = {
   pitches: Object.fromEntries(hornChart.map((choices,i) => [36+i, choices.map(choice =>
     `0${choice.includes('3') ? 1 : 0}${choice.includes('2') ? 1 : 0}${choice.includes('1') ? 1 : 0}${choice.includes('T') ? 1 : 0}|00000`)])),
 };
+
+/** Notes students answer by lifting their fingers in solo Practice. Winds go by the first fingering in the chart.
+ * Strings include every open string, even where the chart lists fourth finger first, as it does for viola. */
+export function isOpenNote(chart: FingeringConfiguration, pitch: SpelledPitch) {
+  const choices = chart.pitches[chromatic(pitch)] ?? [];
+  return (chart.control === 'finger' ? choices : choices.slice(0, 1)).some(isOpenFingering);
+}
 
 /** Keyboard answers use written pitch class unless octave matching is requested. */
 export function acceptsKeyboard(pitch: SpelledPitch, answer: KeyboardAnswer): boolean {
