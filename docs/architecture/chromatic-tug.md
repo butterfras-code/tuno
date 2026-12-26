@@ -25,6 +25,7 @@ CF_PAGES=1 CF_PAGES_BRANCH=dev npm run build:official
 node scripts/tug-saving-rehearsal.mjs
 node scripts/chromatic-tug-keys-rehearsal.mjs
 node scripts/chromatic-tug-geometry.mjs
+node scripts/chromatic-tug-redraw.mjs
 node scripts/chromatic-tug-dev-rehearsal.mjs
 node scripts/round-outro-rehearsal.mjs
 ```
