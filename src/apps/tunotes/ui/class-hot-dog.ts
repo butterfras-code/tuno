@@ -13,9 +13,8 @@ import type { GameNotes } from '../arcade-sharing.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import type { Doghouse } from '../engine/doghouse.ts';
 import { WaitingPractice, canPractice, turnMayCome } from '../engine/waiting-practice.ts';
-import { noteEntry } from './note-entry.ts';
+import { noteEntry, type InputMode } from './note-entry.ts';
 import { arcadeKeys } from './arcade-keys.ts';
-import { personalPracticeInput } from './doghouse.ts';
 import { renderStaff } from './staff.ts';
 import {
   classHotDogProjector,
@@ -27,6 +26,11 @@ import {
 } from './class-hot-dog-projector.ts';
 import '../../../shared/ui/celebration.css';
 import './class-hot-dog.css';
+
+/** How students answer everywhere in the relay: turns, the Doghouse and private practice. The controls never change
+ * during a round, and a student's own choice in solo tuNotes is neither read nor changed. Turns are note names because
+ * the class server takes only a written name for a point. */
+const relayInput = 'names' satisfies InputMode;
 
 /** What the footer says. A lesson such as “E♯ sounds like F” stays with the answer it is about. */
 type Line = { text: string; lesson?: Reinforcement };
@@ -79,7 +83,6 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
   const events = new AbortController();
   const base = selection && resolveSharedPreset(selection.source, true);
   const range = base && selection ? { ...base, pool: selectedPitches(base, selection.notes) } : undefined;
-  const input = range ? personalPracticeInput(range) : 'names';
   // Both last as long as this mounted round. A rematch mounts a new page and asks again.
   const waiting = range && new WaitingPractice(range);
   let practice: Doghouse | undefined,
@@ -234,7 +237,7 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
         const id = { session: 1, prompt: ++token };
         entry.update(range, id, true);
         entry.setSelectorDisabled(true);
-        entry.applyInput(active ? 'names' : input);
+        entry.applyInput(relayInput);
         entry.update(range, id, locked);
         const chart = renderStaff(
           pitch,

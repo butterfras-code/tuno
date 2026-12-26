@@ -26,6 +26,7 @@ import {
 } from '../engine/microphone.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { noteEntry } from './note-entry.ts';
+import { gameStand } from './game-stand.ts';
 import { startInputControl } from './start-input-control.ts';
 import { button, soloSetup } from './setup.ts';
 import { renderStaff, renderStaffQueue } from './staff.ts';
@@ -104,6 +105,12 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     keys.finishLetter(); // A tap or focused-button activation follows any earlier typed letter.
     scoreAnswer(answer, useMic ? entry.micAttackStart : undefined);
   }, { shared: !!assigned, fingering: true, submitOnPress: true,
+    beforeFit() {
+      if (!game || game.phase === 'setup') return () => {};
+      const own = generation;
+      hold();
+      return () => { if (own === generation) release(); };
+    },
     currentPitch: () => game?.phase === 'response' ? game.pitch : undefined,
     // The whole reply, so the board never shows which of the hidden notes is the uncommon one.
     question: () => game?.phase === 'response' ? game.sequence : [],
@@ -157,28 +164,31 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     picker.present();
   });
   let heldAt = 0, classPaused = false;
-  const exit = endRun(() => showSetup(), () => {
+  function hold() {
     heldAt = performance.now();
     cancelAnimationFrame(frame);
     keys.reset(); entry.resetGestures(); stopTone();
-  }, () => {
+  }
+  function release() {
     if (!game || classPaused) return;
     game.deadline += performance.now() - heldAt;
     if (game.phase === 'watch') { game.deadline = performance.now() + game.timing.note; render(); }
     frame = requestAnimationFrame(tick);
-  });
+  }
+  const exit = endRun(() => showSetup(), hold, release);
   const fingeringLayout = el('div','arcade-fingering-layout');
   const stimulus = el('div','arcade-fingering-stimulus');
   stimulus.append(panel,clock);
   fingeringLayout.append(stimulus,entry.node);
   play.append(top, fingeringLayout, exit.button, exit.dialog);
+  const stand = gameStand(play, entry);
   node.append(setup, play, result, notice);
 
   function stopTone() {
     if (voice) { voice.oscillator.stop(); voice = undefined; }
   }
   function reset() {
-    exit.dismiss(); entry.closeFingeringTip();
+    exit.dismiss(); entry.closeHandScreen();
     generation++;
     keys.reset();
     game = undefined;
@@ -223,7 +233,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     tone.gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
     tone.gain.gain.setValueAtTime(0.16, end - 0.03);
     tone.gain.gain.linearRampToValueAtTime(0, end);
-    tone.oscillator.onended = () => { tone.oscillator.disconnect(); tone.gain.disconnect(); };
+    tone.oscillator.onended = () => { tone.dispose(); };
     tone.oscillator.stop(end);
   }
   function renderResponseStaff() {
@@ -231,8 +241,9 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     const { preset, sequence, index } = game;
     const notes = sequence.slice(0, index).map(pitch => ({ pitch, clef: clefForPitch(preset, pitch) }));
     const svg = renderStaffQueue(notes, preset.key, preset.keyless, store.data.configuration.showKeySignature, { responseClef: preset.clef });
-    svg.style.minWidth = svg.viewBox.baseVal.width * 0.45 + 'px';
     staff.replaceChildren(svg);
+    // Long answers scroll to the newest note. Beside a hand on a small phone the staff is a little smaller, so the clef shows first.
+    svg.style.minWidth = svg.viewBox.baseVal.width * (staff.clientWidth < 300 ? 0.36 : 0.45) + 'px';
     staff.scrollLeft = staff.scrollWidth;
   }
   function render() {
@@ -318,7 +329,8 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
         render(); heading.focus(); frame = requestAnimationFrame(tick);
       };
       entry.node.inert = false;
-      if (!entry.showFingeringTip(begin)) begin();
+      stand.fit();
+      if (!entry.placeFirstHand(begin)) begin();
     } catch (error) { if (own === generation) showSetup(error instanceof Error ? error.message : 'Audio unavailable. Start again when ready.'); }
   }
   const events = new AbortController();
@@ -340,9 +352,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     if (setup.inert) { showSetup(); return; }
     if (!game || exit.dialog.open) return;
     classPaused = true;
-    heldAt = performance.now();
-    cancelAnimationFrame(frame);
-    keys.reset(); entry.resetGestures(); stopTone();
+    hold();
   }, options);
   window.addEventListener('class-resume', () => {
     if (!classPaused) return;
@@ -358,5 +368,5 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
       showKeySignature:!!store.data.configuration.showKeySignature, micOffset:state.mic.transpositionOffset};
   }
   showSetup();
-  return { node, capture, beforeLeave(leave: () => void) { if (game) exit.ask(leave); else leave(); }, dispose() { events.abort(); reset(); split.dispose(); entry.dispose(); dog.dispose(); } };
+  return { node, capture, beforeLeave(leave: () => void) { if (game) exit.ask(leave); else leave(); }, dispose() { events.abort(); reset(); split.dispose(); stand.dispose(); entry.dispose(); dog.dispose(); } };
 }

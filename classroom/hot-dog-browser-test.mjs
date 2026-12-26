@@ -239,6 +239,7 @@ try {
         );
         await snap(a, 'theme-' + id, 1366, 650);
       }
+      // A student who last used valves, with a hand position saved, still gets the note names of the turn.
       await a.evaluate(() => {
         localStorage.setItem('tunotes:grip:landscape', JSON.stringify({ position: 'right' }));
         localStorage.setItem('tunotes:input-method', 'instrument');
@@ -252,24 +253,19 @@ try {
         [1024, 768],
         [768, 1024],
       ]) {
-        await snap(a, 'grip-' + w + 'x' + h, w, h);
-        if (w > h)
-          assert.ok(
-            await a.locator('.fingering-valve:visible').evaluateAll(
-              (buttons) =>
-                buttons.length === 3 &&
-                buttons.every((b) => {
-                  const r = b.getBoundingClientRect();
-                  return (
-                    r.left > innerWidth * 0.65 &&
-                    r.right <= innerWidth &&
-                    r.top >= 0 &&
-                    r.bottom <= innerHeight
-                  );
-                }),
-            ),
-            'Valve geometry ' + w + 'x' + h,
-          );
+        await snap(a, 'valves-last-' + w + 'x' + h, w, h);
+        assert.equal(await a.locator('.fingering-valve:visible').count(), 0);
+        assert.ok(
+          await a.locator('.answers .answer:visible').evaluateAll(
+            (buttons) =>
+              buttons.length === 17 &&
+              buttons.every((b) => {
+                const r = b.getBoundingClientRect();
+                return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1;
+              }),
+          ),
+          'Note names after valves ' + w + 'x' + h,
+        );
       }
       await a.evaluate(() => localStorage.setItem('tunotes:input-method', 'names'));
       await a.reload();

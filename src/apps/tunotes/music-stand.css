@@ -45,8 +45,6 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   .interaction-selector { width: min(760px,100%); margin-inline: auto; }
   .fingering-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin: 0; gap: 4px; }
   .fingering-actions .control { min-height: 44px; margin: 0; padding: 4px 8px; font-size: 14px; }
-  &:has([data-docked]) .fingering-layout-tools { display: none; }
-  .fingering-start-tip { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%,-50%); z-index: 8; width: min(540px,95%); max-height: 90dvh; }
   .keyboard-answers { max-width: 1180px; margin: auto; }
   .piano { height: clamp(108px,21dvh,255px); min-width: 0; }
   .answer-input { max-width: 960px; margin: auto; }
@@ -124,6 +122,23 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .horn-side { margin: 0; font-size: 12px; }
     .control-row .control, .fingering-actions .control { padding-inline: 5px; font-size: 13px; }
   }
+  /* One row of buttons gives the notes the other row. A class or the metronome adds buttons that need both. */
+  &[data-tight][data-tight][data-compact] .play-stage.practice-view:not(.challenge-active, .class-practice, :has(.practice-sound-toggle:not([hidden]))) {
+    grid-template-columns: auto minmax(0,1fr) 68px;
+    grid-template-areas: 'title title friend' 'counts counts friend' 'paper paper paper' 'feedback feedback feedback' 'actions entry entry';
+    grid-template-rows: auto auto minmax(76px,1fr) auto auto;
+    &:has(> .practice-companion .change-buddy) { grid-template-columns: auto minmax(0,1fr) 88px; }
+    .practice-play > .control-row, .fingering-actions { flex-wrap: nowrap; }
+    .practice-play > .control-row { position: relative; }
+    .practice-sound-toggle + .control:not([hidden]) + .control { display: none; } /* Finish waits behind Continue. */
+    .practice-help { position: static; }
+    .practice-help[open] p { left: 0; right: auto; }
+    .practice-help summary { font-size: 0; min-width: 24px; text-align: center; }
+    .practice-help summary::after { content: '?'; font-size: 16px; }
+    .note-entry { align-self: center; }
+    .fingering-actions .control { flex: 1 1 0; justify-content: center; text-align: center; white-space: normal; line-height: 1.15; }
+    .horn-side { flex: none; width: 24px; }
+  }
   footer.suite-footer, &[data-fold] .interaction-selector { display: none; }
   &[data-tools] footer.suite-footer, &[data-tools][data-fold] .interaction-selector {
     display: grid; position: fixed; left: 50%; top: var(--tools-top); z-index: 30; transform: translateX(-50%);
@@ -175,4 +190,47 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 #home.music-stand:has([data-docked][data-high-grip]) .shell-bar {
   width: 100%;
   margin-inline: 0;
+}
+/* Challenge around a hand. Its scene holds the clock, the score and the notes, and takes all the room there is. */
+#home.is-playing.music-stand .play-stage.practice-view.challenge-active.challenge-active.challenge-active {
+  display: grid; padding: 4px; gap: 4px 6px; min-height: 0;
+  grid-template: 'scene scene' minmax(0,1fr) 'feedback feedback' auto 'entry actions' auto / minmax(0,1fr) auto;
+  > .practice-companion, .practice-play-header, .counts, .practice-help { display: none; }
+  .challenge-scene { grid-area: scene; min-width: 0; min-height: 0; margin: 0; }
+  .challenge-scene[data-phase='playing'] { display: grid; grid-template: auto minmax(0,1fr) / minmax(0,1fr) auto; }
+  .practice-play > .feedback { min-height: 0; }
+  .note-entry { align-self: center; }
+  .fingering-actions .control { flex: 1 1 64px; justify-content: center; min-height: 48px; text-align: center; white-space: normal; }
+  .practice-play > .control-row { flex-wrap: nowrap; }
+  .practice-play > .control-row .control { min-height: 48px; }
+  .challenge-hud { grid-area: 1 / 1 / 2 / -1; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 4px 8px; font-size: 14px; text-align: left; }
+  .challenge-hud:has(.change-buddy) { min-height: 44px; align-items: center; padding-right: 52px; }
+  .challenge-notation { grid-area: 2 / 1; position: static; min-width: 0; min-height: 0; height: auto; }
+  .challenge-notation .staff-panel { height: 100%; min-height: 0; padding: 0; border: 0; box-shadow: none; }
+  .challenge-scene[data-phase='playing'] .challenge-dog { grid-area: 2 / 2; position: static; align-self: center; width: clamp(44px,14cqw,120px); }
+  .challenge-scene .treat-progress { margin: 0; font-size: 11px; }
+}
+#home.is-playing.music-stand:is([data-compact],[data-short]) .challenge-active .challenge-dog .treat-progress { display: none; }
+#home.is-playing.music-stand[data-short] .challenge-active.challenge-active .fingering-actions { flex-wrap: nowrap; }
+#home.is-playing.music-stand[data-short] .challenge-active.challenge-active .fingering-actions .control { min-width: 72px; }
+/* Beside a hand on an upright phone the music takes the whole width. */
+#home.is-playing.music-stand[data-slim] .play-stage .challenge-scene.challenge-scene[data-phase='playing'] {
+  .challenge-notation { grid-column: 1 / -1; }
+  .challenge-dog { display: none; }
+}
+#home.is-playing.music-stand[data-slim] .play-stage.practice-view.challenge-active.challenge-active.challenge-active {
+  grid-template: 'scene' minmax(0,1fr) 'feedback' auto 'entry' auto 'actions' auto / minmax(0,1fr);
+  .note-entry { justify-self: stretch; }
+  .practice-play > .control-row .control { flex: 1 1 0; justify-content: center; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Pads along the bottom of a sideways phone leave little height. The clock and notes take the suite header's row. */
+  #home.is-playing.music-stand:has(.challenge-active [data-docked='bottom']) > .app-header { display: none; }
+  /* Ready and Resume in one row, always in reach. */
+  #home.is-playing.music-stand .challenge-active.challenge-active:has([data-docked]) .challenge-scene.challenge-scene:not([data-phase='playing']) {
+    .challenge-dog { display: none; }
+    &[data-phase='paused'] .challenge-hud { display: none; }
+    .challenge-interlude { display: flex; flex-flow: row wrap; place-content: center; align-items: center; gap: 4px 16px; height: auto; padding: 4px 8px; }
+    .challenge-interlude .muted { margin: 0; text-align: left; }
+  }
 }

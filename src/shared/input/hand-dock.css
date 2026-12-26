@@ -1,0 +1,19 @@
+/* Pads placed one by one, exactly where the hand screen showed them. The activity takes the room that is left. */
+#home .fingering-input[data-docked] {
+  position: fixed; inset: var(--dock-top) auto auto var(--dock-left);
+  width: var(--dock-width); height: var(--dock-height); z-index: 5; container-type: normal;
+}
+.fingering-input[data-docked]::before {
+  content: ""; position: absolute; inset: -7px; border-radius: 24px;
+  background: var(--color-tint); box-shadow: 0 3px 12px #162e2026;
+}
+#home .fingering-input[data-docked] .fingering-valve {
+  top: var(--fit-y); left: var(--fit-x); width: var(--fit-size); height: var(--fit-size);
+  min-width: 0; min-height: 0; transform: translate(-50%,-50%); border-radius: 25%;
+  box-shadow: 0 3px 0 var(--color-line);
+}
+.fingering-input[data-docked] .valve-outline { scale: var(--fit-glyph); }
+.fingering-input[data-docked] .fingering-valve kbd { line-height: 1; }
+.fingering-input[data-docked] .valve-outline {
+  margin-block: min(0px,calc((var(--fit-size) - 58px) / 2));
+}

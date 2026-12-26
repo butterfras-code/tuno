@@ -1,4 +1,5 @@
 import type { AlarmSound } from './model.ts';
+import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { actionButton, el } from './ui.ts';
 
 let chime: AudioContext | undefined;
@@ -54,24 +55,26 @@ export function ring() {
   play('Chime', 0.11);
 }
 
-// Simultaneous finishes share one sound and acknowledgment, even over an enlarged tool. Without a
-// sound the pop-up waits quietly for the teacher, and a later finish with sound can still ring it.
+// Simultaneous finishes share one screen, sound and acknowledgment, even over an enlarged tool.
+// Without a sound the screen is quiet, and a later finish with sound can still ring it.
 type Alert = {
   owners: Set<symbol>;
   ringing: boolean;
   ring: (sound: AlarmSound) => void;
   stop: () => void;
   add: (message: string) => void;
-  show: () => void;
+  show: (brief: boolean) => void;
 };
+const briefly = 8000;
 let active: Alert | undefined;
-export function alarm(sound: AlarmSound | undefined, message: string) {
+/** A silent timer is `brief`: its screen leaves by itself. The others wait for the teacher. */
+export function alarm(sound: AlarmSound | undefined, message: string, brief = false) {
   const owner = Symbol();
   const group = (active ??= createAlert());
   group.add(message);
   group.owners.add(owner);
   if (sound) group.ring(sound);
-  group.show();
+  group.show(brief);
   return {
     // Leaving the page acknowledges a ringing alarm. A quiet one stays until it is dismissed.
     leave: () => {
@@ -89,10 +92,16 @@ function createAlert(): Alert {
   // An alarm takes the whole screen's attention. Ending a celebration first also returns focus
   // to the teacher's control, so stopping the alarm lands there again.
   document.querySelector<HTMLDialogElement>('.celebration')?.close();
-  const panel = el('dialog', 'board-dialog ui-controls alarm-alert');
+  const words = keepTyping();
+  const panel = el('dialog', 'ui-controls alarm-alert');
+  const titles = el('div', 'alarm-titles');
+  // The buddy the teacher practices with looks up and greets. No treat: this is news, not praise.
+  const buddy = animatedUno('time-up-');
   const button = actionButton('primary', 'Dismiss', stop);
   const messages = new Set<string>();
   let silence: (() => void) | undefined;
+  let waits = false,
+    leaving = 0;
   const alert: Alert = {
     owners: new Set(),
     ringing: false,
@@ -107,29 +116,114 @@ function createAlert(): Alert {
     add(text) {
       if (messages.has(text)) return;
       messages.add(text);
-      button.before(el('h2', '', text));
+      titles.append(el('h2', '', text));
+      titles.style.setProperty('--lines', String(messages.size));
+      titles.style.setProperty('--length', String(Math.max(...[...messages].map((m) => m.length))));
       panel.ariaLabel = [...messages].join(', ');
     },
-    show() {
+    show(brief) {
+      waits ||= !brief;
+      clearTimeout(leaving);
+      if (!waits) leaving = window.setTimeout(stop, briefly);
       if (panel.open) return;
       panel.showModal();
       button.focus();
+      buddy.pose('rest', true);
+      buddy.pose('wag');
     },
   };
-  panel.append(button);
+  panel.append(titles, buddy.node, button);
   document.body.append(panel);
   panel.oncancel = stop;
   panel.onclose = stop;
+  panel.onclick = stop;
+  // Browsers spend Escape on leaving full screen. End a ringing or passing screen with that same press.
+  // Switching tabs also leaves full screen, and that event can arrive after the teacher returns.
+  const full = !!document.fullscreenElement;
+  const exited = () => {
+    if (full && !document.fullscreenElement && (alert.ringing || !waits)) stop();
+  };
+  document.addEventListener('fullscreenchange', exited);
+  panel.onkeydown = (e) => {
+    if (words.take(e)) return e.preventDefault();
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    // A key already held down when the time ran out is not an answer to it.
+    if (e.repeat) return;
+    stop();
+    // Focus is back on the teacher's control. The rest of a long press must not work it.
+    const held = (next: KeyboardEvent) => {
+      if (next.repeat) next.preventDefault();
+      else release();
+    };
+    const release = () => {
+      document.removeEventListener('keydown', held, true);
+      document.removeEventListener('keyup', up, true);
+    };
+    const up = (next: KeyboardEvent) => {
+      next.preventDefault();
+      release();
+    };
+    document.addEventListener('keydown', held, true);
+    document.addEventListener('keyup', up, true);
+  };
+  panel.onkeyup = (e) => {
+    if (e.key === ' ') e.preventDefault();
+  };
   let stopped = false;
   function stop() {
     if (stopped) return;
     stopped = true;
     active = undefined;
+    clearTimeout(leaving);
+    document.removeEventListener('fullscreenchange', exited);
     silence?.();
+    buddy.dispose();
     panel.close();
+    words.settle();
     panel.remove();
   }
   return alert;
+}
+
+// A teacher can be in the middle of a sentence when the time runs out. Until they pause, what they type
+// still reaches their message, and a space or a new line is a word break and not an answer to the screen.
+let typed = -Infinity;
+const pauseLength = 900;
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if ((e.target as Element).matches?.('textarea,input')) typed = performance.now();
+  },
+  true,
+);
+function keepTyping() {
+  const field = document.activeElement;
+  const text =
+    field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && /^(text|url)$/.test(field.type))
+      ? field
+      : undefined;
+  let caret = text?.selectionStart ?? 0,
+    end = text?.selectionEnd ?? caret;
+  // Closing the screen brings the field's focus back, but not always the cursor's place in it.
+  const settle = () => {
+    if (text && document.activeElement === text) text.setSelectionRange(caret, end);
+  };
+  const take = (e: KeyboardEvent) => {
+    const now = performance.now();
+    if (!text?.isConnected || now - typed > pauseLength || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const line = e.key === 'Enter' && text instanceof HTMLTextAreaElement;
+    if (e.key !== 'Backspace' && e.key.length > 1 && !line) return false;
+    typed = now;
+    const words = e.key === 'Backspace' ? '' : line ? '\n' : e.key;
+    const start = !words && caret === end ? Math.max(0, caret - 1) : caret;
+    if (text.maxLength >= 0 && text.value.length - (end - start) + words.length > text.maxLength) return true;
+    text.setRangeText(words, start, end, 'end');
+    caret = end = start + words.length;
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  };
+  return { take, settle };
 }
 
 function startRinging(sound: AlarmSound, stop: () => void) {
@@ -152,18 +246,10 @@ function startRinging(sound: AlarmSound, stop: () => void) {
       .catch(() => {});
   const repeat = window.setInterval(pulse, sound === 'Bells' ? 1900 : 1350);
   const timeout = window.setTimeout(stop, 60000);
-  // Browsers spend Escape on leaving full screen. Silence the alarm with that same press.
-  // Switching tabs also leaves full screen, and that event can arrive after the teacher returns.
-  const full = !!document.fullscreenElement;
-  const exited = () => {
-    if (full && !document.fullscreenElement) stop();
-  };
-  document.addEventListener('fullscreenchange', exited);
   return () => {
     ringing = false;
     clearInterval(repeat);
     clearTimeout(timeout);
-    document.removeEventListener('fullscreenchange', exited);
     cancel?.();
   };
 }

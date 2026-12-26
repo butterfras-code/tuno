@@ -32,6 +32,7 @@ import type { NotesStore } from '../persistence/store.ts';
 import { unreadMessages } from '../persistence/unread.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { noteEntry } from './note-entry.ts';
+import { gameStand } from './game-stand.ts';
 import { segments } from './range-editor.ts';
 import { rangePicker } from './range-picker.ts';
 import { button, soloSetup } from './setup.ts';
@@ -231,6 +232,12 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
           return Boolean(chart && game?.phase === 'playing' && acceptsFingering(chart, game.currentPitch, code));
         },
       },
+      beforeFit() {
+        if (game?.phase !== 'playing') return () => {};
+        const own = session;
+        pauseRun(); renderPlay();
+        return () => { if (own === session && game?.phase === 'paused') { resumeRun(); renderPlay(); } };
+      },
       guidance: () => false,
       disableGuidance() {},
       showKeySignature: () => store.data.configuration.showKeySignature,
@@ -386,11 +393,13 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     syncMuteBtn();
     persistSetup(picker.selected());
   });
+  muteBtn.classList.add('yard-mute-btn');
   let resumeOnCancel = false;
   const exit = endRun(showSetup, () => {
     resumeOnCancel = game?.phase === 'playing';
     if (resumeOnCancel) togglePause();
   }, () => { if (resumeOnCancel && game?.phase === 'paused') togglePause(); });
+  exit.button.classList.add('yard-leave-btn');
   hudActions.append(rangeBtn, pauseBtn, muteBtn, exit.button);
 
   function syncMuteBtn() {
@@ -482,6 +491,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   readingCol.append(fingeringLayout, upgradesBar);
   playGrid.append(readingCol, arenaCol);
   play.append(playGrid, midPicker.dialog, exit.dialog);
+  const stand = gameStand(play, entry);
 
   const queueObserver = new ResizeObserver(entries => {
     const width = entries[0]?.contentRect.width ?? 0;
@@ -583,13 +593,12 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
 
   function showSetup() {
     result.close();
-    exit.dismiss(); entry.closeFingeringTip();
+    exit.dismiss(); entry.closeHandScreen();
     session++;
     stopLoop();
     closeAudio();
     clearUpgradePulses();
     keys.reset();
-    entry.finishAdjustingInput();
     entry.reset();
     game = undefined;
     pausedByRange = false;
@@ -679,6 +688,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     streakBadge.textContent = `${game.streak} streak`;
 
     const paused = game.phase === 'paused';
+    play.toggleAttribute('data-paused', paused);
     pauseBtn.textContent = paused ? 'Resume' : 'Pause';
     pauseBtn.setAttribute('aria-pressed', String(paused));
     pauseOverlay.hidden = !paused;
@@ -694,7 +704,6 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     if (!game) return;
     stopLoop();
     keys.reset();
-    entry.finishAdjustingInput();
     entry.reset();
     entry.node.inert = true;
     result.hidden = false;
@@ -778,7 +787,6 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
 
   function resumeRun() {
     if (!game) return;
-    entry.finishAdjustingInput();
     game.resume();
     lastFrameAt = performance.now();
     entry.update({ ...game.preset, pool: game.activePool }, { session, prompt }, false);
@@ -872,7 +880,9 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     lastFrameAt = performance.now();
     frame = requestAnimationFrame(tick);
     entry.focus();
-    if (entry.showFingeringTip(() => { resumeRun(); renderPlay(); entry.focus(); })) {
+    // The yard is laid out first, so the hand screen shows the pads where they will play.
+    stand.fit();
+    if (entry.placeFirstHand(() => { resumeRun(); renderPlay(); entry.focus(); })) {
       pauseRun(); renderPlay();
     }
   }
@@ -949,6 +959,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       closeAudio();
       clearUpgradePulses();
       queueObserver.disconnect();
+      stand.dispose();
       setHomePlaying(false);
       split.dispose();
       entry.dispose();

@@ -99,6 +99,15 @@ export interface Performance {
   /** A hand on him, at a point in the drawing, or null when it lifts. Answers whether he feels it. */
   touch?(point: DOMPoint | null, first?: boolean): boolean;
 }
+/** How the pitch leans, for a buddy facing the player. */
+export interface Lean {
+  /** From -50 to 50. Sharp tips his head to the right of the screen. */
+  cents: number;
+  /** 0 to 1: how pleased he is that it is in tune. */
+  glad: number;
+  /** 0 to 1: how much of this pose to show over what he is doing. */
+  amount: number;
+}
 /** Tuner, tuNotes and Show & Tail. */
 export interface Companion {
   FRAME: { practice: string; bed: string };
@@ -114,6 +123,8 @@ export interface Companion {
   shown(value: UnoPose | 'idle'): Pose;
   perform(call: Call): Performance;
   picture(pose: Pose, frame: string, cushion?: string): string;
+  /** Listening in the Tuner, with his head tipped the way the pitch leans. Without it, the host tips his head as in a nod. */
+  listen?(pose: Pose, lean: Lean): Pose;
   headMatrix(pose: Pose): DOMMatrix;
   biteMatrix(pose: Pose): DOMMatrix;
   /** Puts a flying treat between where it was thrown and his mouth. */

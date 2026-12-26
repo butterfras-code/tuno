@@ -158,10 +158,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const resume = current?.state === 'running';
       if (resume) pause.click();
       return () => {
-        if (resume && current === session && !disposed && !document.hidden && !classHold && session?.state === 'paused') pause.click();
+        if (resume && current === session && !disposed && !document.hidden && !classHold && session?.state === 'paused') { pause.click(); if (!(session instanceof Challenge)) answers.focus(); }
       };
     },
-    fingering: !namesOnly, allowMic: !namesOnly, shared, onMethodChange: () => { resetGestures(); queueMicrotask(() => { if (session && !play.hidden) { session.keepAnswerable(); render(); } showFingeringTip(); }); },
+    fingering: !namesOnly, allowMic: !namesOnly, shared, onMethodChange: () => { resetGestures(); queueMicrotask(() => { if (session && !play.hidden) { session.keepAnswerable(); render(); } showHandStep(); }); },
     currentPitch: () => session?.inputPitch, chosenRange: () => setup.hidden ? session?.preset : undefined,
     question: () => session ? [session.pitch, ...(session.earlyNext ? [session.inputPitch] : [])] : [],
     timedPrompts: () => Boolean(session?.auto),
@@ -206,7 +206,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   /** A teacher showing Practice to the class. Nothing opens by itself. */
   let demo = false;
   const closeWarmUp = () => { warmUp?.dispose(); warmUp = undefined; dogHome.hidden = false; };
-  /** Fingering help belongs to one person's own Practice. Classes, shared links, Challenge and games keep the short tip. */
+  /** Fingering help belongs to one person's own Practice. Classes, shared links, Challenge and games only ask for a hand. */
   const ownPractice = () => personal && !namesOnly && !demo && activity === 'practice' && !activeRoom();
   const fingeringLesson = () => {
     const input = answers.getInputState();
@@ -355,7 +355,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   }
   const accuracy = (s: Practice) => s.accuracy === null ? '—' : `${Math.round(s.accuracy * 100)}%`;
   const showSetup = () => {
-    answers.closeFingeringTip(); demo = false;
+    answers.closeHandScreen(); demo = false;
     const hadActive = Boolean(session || introduction || warmUp);
     closeWarmUp();
     autoClock.stop(); setupUI.select('notes');
@@ -539,16 +539,15 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     }
     showAnswer(previousAnnouncement);
   };
-  let tipSession: Practice | undefined;
-  function showFingeringTip() {
-    if (!session || session === tipSession || play.hidden || node.hidden || session.state === 'finished' || !answers.isFingering) return;
+  let handSession: Practice | undefined;
+  /** Before a round with fingerings: the warm-up in a student's own Practice, otherwise a hand that has not been placed yet. */
+  function showHandStep() {
+    if (!session || session === handSession || play.hidden || node.hidden || session.state === 'finished' || !answers.isFingering) return;
     const started = session;
     const wasPaused = started.state === 'paused';
-    // A short run gets the short tip instead, unless this student already knows fingerings.
-    if (ownPractice() && (!shortRun || warmUpUnneeded(store.data))) {
-      // Reached by changing input in the middle of a round. The round waits.
-      const lesson = firstFingering();
-      if (!lesson) return;
+    // Reached by changing input in the middle of a round. The round waits.
+    const lesson = firstFingering();
+    if (lesson) {
       const back = (resume: boolean) => {
         closeWarmUp();
         if (session !== started) return;
@@ -561,7 +560,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       openWarmUp(lesson, { skip: () => back(true), next: { label: 'Back to Practice', go: () => back(true) } }, () => back(false));
       return;
     }
-    if (answers.showFingeringTip(() => {
+    if (answers.placeFirstHand(() => {
       if (session !== started) return;
       if (!wasPaused) started.resume();
       resetGestures(); inputSince = performance.now(); render();
@@ -569,7 +568,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     })) {
       started.pause(); autoClock.stop(); render();
     }
-    tipSession = started;
+    handSession = started;
   }
   const start = () => launch(showIntro);
   async function launch(intro: boolean): Promise<void> {
@@ -622,7 +621,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (shared) reportStudentStatus('working', classRound);
       doubleHelp.hidden = !preset.pool.some(p => Math.abs(p.accidental) === 2);
       setup.hidden = true; result.hidden = true; play.hidden = false; render(); if (rules) scene.focus(); else heading.focus();
-      showFingeringTip();
+      showHandStep();
     };
     if (intro && activity === 'practice') {
       node.dataset.screen = 'intro'; outro?.close();

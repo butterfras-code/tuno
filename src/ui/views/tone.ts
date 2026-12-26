@@ -5,16 +5,12 @@ import { onUnmount } from '../../shared/ui/unmount.ts';
 import type { AudioController } from '../../audio/controller.ts';
 import { noteName } from '../../music/pitch.ts';
 import { TONE_SOUNDS, type ToneSound } from '../../music/tone-sounds.ts';
-import boneAsset from '../../official/assets/pitch-bone.svg';
-import wonderlandBoneAsset from '../../official/assets/pitch-bone-wonderland.svg';
 import micAsset from '../../assets/mic.svg';
-import { pickAsset } from '../../shared/theme/assets.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
-
-const pitchBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as const;
-import { LIMITS, toneHz, pitchReading } from '../../practice/state.ts';
+import { LIMITS, toneHz } from '../../practice/state.ts';
 import type { PracticeStore } from '../../practice/state.ts';
-import { actionButton, button, el, micStatusText, field, select, pitchText, responsiveLabel, row, view, volumePopover, selectorPopover } from '../components.ts';
+import { actionButton, button, el, micStatusText, field, select, responsiveLabel, row, view, volumePopover, selectorPopover } from '../components.ts';
+import { createStrip } from '../tuner/strip.ts';
 
 export function createTone(store: PracticeStore, audio: AudioController) {
   const node = view('tone', 'Reference tone');
@@ -30,21 +26,9 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   const miniFeedback = el('p', 'mini-feedback teal');
   const miniReadout = el('div', 'mini-readout');
   miniReadout.append(miniMic, miniNote, miniFeedback);
-  const lane = el('div', 'mini-lane');
-  lane.setAttribute('aria-hidden', 'true');
-  lane.append(el('span', 'mini-flat', '♭'), el('div', 'mini-gradient'), el('div', 'mini-center'), el('span', 'mini-sharp', '♯'));
-  for (const cents of [-50, -25, 0, 25, 50]) {
-    const tick = el('span', 'mini-tick');
-    tick.style.left = `${50 + cents}%`;
-    lane.append(tick);
-  }
-  const marker = el('img', 'mini-marker');
-  Object.assign(marker, { src: pickAsset(pitchBones), alt: '' });
-  marker.hidden = true;
-  const stopBoneTheme = subscribeTheme(theme => { marker.src = pickAsset(pitchBones, theme); });
-  lane.append(marker);
-  mini.append(el('p', 'eyebrow', `${buddyName()} hears...`), miniReadout, lane);
-  const friend = el('img','uno tone-friend mobile-only');
+  const strip = createStrip(store, miniNote, miniFeedback);
+  mini.append(el('p', 'eyebrow', `${buddyName()} hears...`), miniReadout, strip.node);
+  const friend = el('img','uno tone-friend');
   friend.alt = '';
   const refresh = () => {
     friend.src = portrait(getBuddy());
@@ -71,7 +55,7 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   const soundField = field('Sound', sound);
   sound.setAttribute('aria-label', 'Tone sound');
   soundField.className = 'tone-sound-field';
-  sound.title = 'Sine: pure tone. Triangle: gentle overtones. Rich: stronger overtones for low notes. Sweet: rounded clarinet/sax-like reeds. Clear: bright oboe/trumpet-like overtones.';
+  sound.title = 'Sine: pure tone. Triangle: gentle overtones. Rich: warm bassoon-like double reed. Sweet: dark woody clarinet. Clear: focused trumpet/oboe blend.';
   const controls = row(play, sustain, desktopVolume.node, soundField);
   controls.classList.add('tone-controls', 'ui-controls');
   const notes = selectorPopover('Choose note', Array.from({ length: 73 }, (_, index) => ({ value: 24 + index, label: noteName(24 + index) })), value => { store.dispatch({ type: 'tone-note', value: Number(value) }); void audio.playTone(); });
@@ -151,7 +135,7 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   window.addEventListener('blur', sharedKeyboard.reset);
   document.addEventListener('visibilitychange', visibilityChanged);
   onUnmount(node, () => {
-    stopBoneTheme();
+    strip.dispose();
     sharedKeyboard.reset();
     cancelAnimationFrame(scrollFrame);
     mobileQuery.removeEventListener('change', onMobileChange);
@@ -186,18 +170,13 @@ export function createTone(store: PracticeStore, audio: AudioController) {
     play.textContent = state.tonePlaying ? 'Stop tone' : 'Play tone';
     play.setAttribute('aria-pressed', String(state.tonePlaying));
     selectedDetail.textContent = `${toneHz(state).toFixed(1)} Hz`;
-    const pitch = pitchText(state);
-    miniNote.textContent = pitch.note;
+    strip.wake();
     const listening = ['requesting', 'listening', 'no-signal', 'unreliable'].includes(state.micStatus);
     const micText = state.micStatus !== 'idle' ? micStatusText(state.micStatus) : state.manualHz === null ? 'Activate Mic' : 'Sample';
     miniMicLabel.textContent = micText;
     miniMic.setAttribute('aria-pressed', String(listening));
     miniMic.setAttribute('aria-label', listening ? `Stop microphone (${micText})` : 'Activate Mic');
     miniMic.title = listening ? 'Stop listening' : 'Activate microphone';
-    const reading = pitchReading(state);
-    miniFeedback.textContent = reading ? pitch.direction : '';
-    marker.hidden = !reading;
-    if (reading) marker.style.left = `${50 + Math.max(-50, Math.min(50, reading.cents))}%`;
     decrease.disabled = state.octave === LIMITS.octave.min;
     increase.disabled = state.octave === LIMITS.octave.max;
     keys.forEach((key, semitone) => {

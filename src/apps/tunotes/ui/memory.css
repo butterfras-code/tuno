@@ -69,7 +69,7 @@ dialog.arcade-dialog:not([open]) { display: none; }
   .memory-view:has(.memory-play:not(.relay-play, [hidden])) { margin-block: 4px; max-width: none; }
   .memory-play:not(.relay-play) {
     padding: 8px;
-    & .arcade-fingering-layout:where(:not(:has([data-input-method="fingering"]))) {
+    & .arcade-fingering-layout:where(:not(:has([data-input-method="fingering"]:is([data-grip-position="left"], [data-grip-position="right"])))) {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       gap: .75rem;

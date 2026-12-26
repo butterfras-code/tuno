@@ -11,7 +11,7 @@ import { DEFAULT_CLICK_VOLUME } from './src/shared/audio/click-preferences.ts';
 import { scheduleClick } from './src/audio/click.ts';
 import { mixedOutput } from './src/shared/audio/mix.ts';
 import { prepareMetronome } from './src/audio/metronome.ts';
-import { createReferenceTone, setToneSound } from './src/shared/audio/tone.ts';
+import { createReferenceTone } from './src/shared/audio/tone.ts';
 window.captureMetronome = async (rate) => {
   const ac = new AudioContext({ sampleRate: rate });
   await ac.resume();
@@ -53,21 +53,46 @@ window.captureMetronome = async (rate) => {
     return { onsets, energies, rate: ac.sampleRate };
   } finally { URL.revokeObjectURL(url); await ac.close(); }
 };
-window.renderTone = async (sampleRate, sound, initialSound = sound) => {
+window.renderTone = async (sampleRate, sound, initialSound = sound, frequency = 110, harmonicCount = 4) => {
   const ac = new OfflineAudioContext(1, sampleRate, sampleRate);
-  const voice = createReferenceTone(ac, 110, initialSound);
-  setToneSound(ac, voice.oscillator, sound);
+  const voice = createReferenceTone(ac, frequency, initialSound, ac.destination, { bloom: false });
+  voice.setSound(sound, 0);
   voice.gain.gain.value = 0.2;
   const data = (await ac.startRendering()).getChannelData(0);
-  const amplitudes = [110, 220, 330, 440].map(frequency => {
+  const start = Math.floor(sampleRate * 0.25);
+  const rawLen = sampleRate - start;
+  const cycles = Math.floor((rawLen * frequency) / sampleRate);
+  const dftLen = Math.round((cycles * sampleRate) / frequency);
+  const amplitudes = Array.from({ length: harmonicCount }, (_, idx) => {
+    const f = frequency * (idx + 1);
+    if (f >= sampleRate * 0.5) return 0;
     let real = 0, imaginary = 0;
-    for (let i = 0; i < data.length; i++) {
-      real += data[i] * Math.cos(2 * Math.PI * frequency * i / sampleRate);
-      imaginary += data[i] * Math.sin(2 * Math.PI * frequency * i / sampleRate);
+    for (let i = 0; i < dftLen; i++) {
+      const sample = data[start + i];
+      const phase = (2 * Math.PI * f * i) / sampleRate;
+      real += sample * Math.cos(phase);
+      imaginary += sample * Math.sin(phase);
     }
-    return 2 * Math.hypot(real, imaginary) / data.length;
+    return (2 * Math.hypot(real, imaginary)) / dftLen;
   });
-  return { amplitudes, peak: data.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) };
+  const steady = data.subarray(start);
+  const kCtx = new OfflineAudioContext(1, steady.length, sampleRate);
+  const buffer = kCtx.createBuffer(1, steady.length, sampleRate);
+  buffer.copyToChannel(steady, 0);
+  const src = kCtx.createBufferSource();
+  src.buffer = buffer;
+  const shelf = kCtx.createBiquadFilter();
+  shelf.type = 'highshelf'; shelf.frequency.value = 1681; shelf.gain.value = 4.0; shelf.Q.value = 0.7071;
+  const hp = kCtx.createBiquadFilter();
+  hp.type = 'highpass'; hp.frequency.value = 38; hp.Q.value = 20 * Math.log10(0.50);
+  src.connect(shelf); shelf.connect(hp); hp.connect(kCtx.destination);
+  src.start(0);
+  const kData = (await kCtx.startRendering()).getChannelData(0);
+  const kSettle = Math.floor(sampleRate * 0.05);
+  let kPower = 0;
+  for (let i = kSettle; i < kData.length; i++) kPower += kData[i] * kData[i];
+  const kRms = Math.sqrt(kPower / (kData.length - kSettle));
+  return { amplitudes, kRms, peak: data.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) };
 };
 window.renderClicks = async (sampleRate, sound, volume = DEFAULT_CLICK_VOLUME) => {
   const ac = new OfflineAudioContext(1, sampleRate * 3, sampleRate);
@@ -180,23 +205,45 @@ try {
       assert.equal(silent.peak, 0);
       assert.deepEqual(silent.onsets, []);
     }
+    const kLevels = [];
     for (const sound of ['sine', 'triangle', 'rich', 'sweet', 'clear']) {
-      const { amplitudes: a, peak } = await page.evaluate(([rate, sound]) => window.renderTone(rate, sound), [sampleRate, sound]);
-      assert.ok(peak <= 0.201, `${sound}: bounded output`);
-      assert.ok(a[0] > 0.06 && a.slice(1).every(value => value < a[0]), `${sound}: strongest fundamental`);
-      if (sound === 'sine') assert.ok(a.slice(1).every(value => value < 0.001));
-      if (sound === 'triangle') assert.ok(a[2] > 0.01 && a[1] < 0.001);
-      if (sound === 'sweet') assert.ok(a[2] > a[1] * 2 && a[1] > 0.01, 'Sweet: rounded odd-harmonic reed blend');
-      if (sound === 'clear') assert.ok(a[1] > a[2] && a[3] > a[0] * 0.3, 'Clear: bright full harmonic series');
+      const { amplitudes: a, kRms, peak } = await page.evaluate(([rate, sound]) => window.renderTone(rate, sound), [sampleRate, sound]);
+      assert.ok(peak <= (sound === 'sine' || sound === 'triangle' ? 0.201 : 0.45), `${sound}: bounded output (${peak})`);
+      if (sound !== 'sine') kLevels.push({ sound, db: 20 * Math.log10(kRms) });
+      if (sound === 'sine') {
+        assert.ok(a[0] > 0.18 && a.slice(1).every(value => value < 0.001), 'Sine: pure fundamental');
+      }
+      if (sound === 'triangle') {
+        assert.ok(a[0] > 0.06 && a.slice(1).every(value => value < a[0]), 'Triangle: strongest fundamental');
+        assert.ok(a[2] > 0.01 && a[1] < 0.001, 'Triangle: odd overtones only');
+      }
+      if (sound === 'rich') {
+        assert.ok(a[0] > 0.04 && a[1] > 0.05 && a[2] > 0.05 && a[3] > a[0], `Rich: woody 495 Hz bassoon formant (${a.join(', ')})`);
+      }
+      if (sound === 'sweet') {
+        assert.ok(a[0] > 0.06 && a.slice(1).every(value => value < a[0]), 'Sweet: strongest fundamental');
+        assert.ok(a[2] > a[1] * 8, `Sweet: dark closed-pipe odd-harmonic ratio (${(a[2] / Math.max(a[1], 1e-6)).toFixed(2)})`);
+        const { amplitudes: sweetBb3 } = await page.evaluate(rate => window.renderTone(rate, 'sweet', 'sweet', 233.08, 7), sampleRate);
+        assert.ok(sweetBb3[6] / sweetBb3[0] < 0.02, `Sweet @ Bb3: suppressed H7 ring (${(sweetBb3[6] / sweetBb3[0]).toFixed(4)})`);
+      }
+      if (sound === 'clear') {
+        assert.ok(a[0] > 0.06 && a[1] > 0.04 && a[2] > 0.03 && a[3] > 0.02, `Clear: full warm lower harmonics (${a.join(', ')})`);
+        const { amplitudes: clearA4 } = await page.evaluate(rate => window.renderTone(rate, 'clear', 'clear', 440, 10), sampleRate);
+        assert.ok(clearA4[2] / clearA4[0] > 1.0, `Clear @ A4: focused 1240 Hz singing formant (${(clearA4[2] / clearA4[0]).toFixed(2)})`);
+        assert.ok(clearA4[9] / clearA4[0] < 0.03, `Clear @ A4: clean top rolloff (${(clearA4[9] / clearA4[0]).toFixed(4)})`);
+      }
       for (const initial of ['rich', 'sweet', 'clear', 'sine']) {
         const switched = await page.evaluate(([rate, target, initial]) => window.renderTone(rate, target, initial), [sampleRate, sound, initial]);
-        switched.amplitudes.forEach((value, index) => assert.ok(Math.abs(value - a[index]) < 0.0001, `${initial} → ${sound}: applies selected waveform`));
+        switched.amplitudes.forEach((value, index) => assert.ok(Math.abs(value - a[index]) < 0.0005, `${initial} → ${sound}: applies selected waveform`));
       }
-      if (sound === 'rich') assert.ok(a[1] > 0.05 && a[2] > 0.025 && a[3] > 0.01);
     }
+    const kDbs = kLevels.map(entry => entry.db);
+    const kSpread = Math.max(...kDbs) - Math.min(...kDbs);
+    console.log(sampleRate, 'K-weighted loudness parity', kLevels.map(e => `${e.sound}=${e.db.toFixed(2)}dB`).join(', '), `spread=${kSpread.toFixed(3)} dB`);
+    assert.ok(kSpread <= 0.6, `K-weighted loudness spread exceeded 0.6 dB: ${kSpread.toFixed(3)} dB`);
     await page.close();
   });
-  console.log('Real AudioWorklet output survives a one-second main-thread stall at 44.1/48 kHz without gaps or phase drift. Rendered all four clicks at 44.1/48 kHz: onset error <1 ms, correct accents, silent zero volume. All five reference tones retain their fundamental and expected harmonics.');
+  console.log('Real AudioWorklet output survives a one-second main-thread stall at 44.1/48 kHz without gaps or phase drift. Rendered all four clicks at 44.1/48 kHz: onset error <1 ms, correct accents, silent zero volume. All five reference tones match their formant, rolloff, switching, and loudness parity targets.');
 } catch (error) {
   await captureFailure(browser, error);
   throw error;

@@ -1,6 +1,7 @@
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
+import { adjustHand } from './hand-stage-helpers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -278,14 +279,9 @@ try {
   await namesDialog.getByLabel('Player 2').fill('Robin');
   await namesDialog.getByRole('button',{name:'Done'}).click();
   await go.click();
-  const tip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
-  await tip.waitFor();
-  assert.equal(await play.locator('.notehead').count(),0,'no turn starts under the fingering splash');
-  await tip.getByRole('button',{name:'Adjust input'}).click();
-  const adjusting = page.getByRole('dialog',{name:'Adjust input',exact:true});
-  await adjusting.getByRole('group',{name:'Finger arrangement position'}).press('ArrowRight');
-  assert.equal(await play.locator('.notehead').count(),0);
-  await adjusting.getByRole('button',{name:'Done & play'}).click();
+  await page.getByRole('dialog',{name:'Rest your hand',exact:true}).waitFor();
+  assert.equal(await play.locator('.notehead').count(),0,'no turn starts under the hand screen');
+  await adjustHand(page,{leave:'Play',sliders:[['Along edge','ArrowRight']],during: async () => assert.equal(await play.locator('.notehead').count(),0)});
   await play.locator('.notehead').waitFor();
   await page.getByRole('heading',{name:'Casey',exact:true}).waitFor();
   await page.keyboard.down('j'); await page.keyboard.down('k');

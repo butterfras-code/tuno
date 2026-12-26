@@ -312,7 +312,30 @@ This removed `uno-basking.svg`, `uno-resting.svg`, `uno-sleeping.svg` and the U9
 The maintainer chose the four-note warm-up from a private mockup and asked for its plain hand diagram, not a character.
 
 - **Source.** [warm-up-hand.ts](../../src/apps/tunotes/ui/warm-up-hand.ts) draws a palm-down hand from strokes, positioned by the app's own pad layout. It lives in application code and both editions share it.
-- **Human decisions.** The maintainer asked for a simple diagram under the pads. **The final look has not been approved.** The warm-up works without it.
+- **Human decisions.** The maintainer asked for a simple diagram under the pads. **The final look has not been approved.**
+- **Use.** None since December 26, 2026. Every instrument now starts from the student's own hand. The file is kept, and removing it is the maintainer's decision.
 - **AI assistance.** Claude wrote the path code.
 - **References.** None. No photograph, tracing, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant.
+
+## Resting-hand setup · December 26, 2026 · direction approved
+
+- **What changed.** The warm-up and the Move my hand screen start from the student's own resting hand, for every instrument. The drawn hand above is no longer shown.
+- **Human decisions.** After trying the warm-up on a phone the maintainer wrote: “I like it and it should replace fit to my hand everywhere and be the primary input configuration experience.” The Adjust step and the wording added since then have not been reviewed.
+- **Source.** Rings, round valves and dashed trails are plain CSS and SVG shapes in [hand-stage.ts](../../src/shared/input/hand-stage.ts) and its stylesheet. Uno's poses are the existing ones.
+- **AI assistance.** Claude designed and wrote them. No photograph, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant.
+
+## Tuner street and gauges · December 26, 2026
+
+The maintainer settled a new Tuner look over four rounds of private prototypes and asked for both views to be built.
+
+- **Source.** [tuner-art.ts](../../src/official/ui/tuner-art.ts) holds new SVG path code for the houses, mailboxes, bushes, tree, fence, blue house, gloved hand, paw print, treat and the small dog seen from above. The blue house follows the one in the project's Sunny Yard background, and the treat follows the existing biscuit. The [dial](../../src/ui/tuner/dial.ts) and [street layout](../../src/ui/tuner/trail.ts) are application code shared by both editions. The [community version](../../src/shared/brand/community/tuner-art.ts) is a separate set of plain shapes.
+- **Human decisions.** The maintainer chose the head tilt and the paw trail from several directions, asked for the sidewalk, houses, blue house at the center, leash and gloved hand, set their sizes and places, and had the dog from above made smaller, simpler and shorter in the ear. A glove was chosen so that no person is drawn.
+- **AI assistance.** Claude wrote the path code, layout and motion under that direction.
+- **Tone's strip.** Also on December 26, Claude laid the dial's scale flat for the [small tuner in Tone](../../src/ui/tuner/strip.ts). It reuses this section's house, paw print and marker, with no new drawing or reference. It replaces the bone marker there. The maintainer approved a picture of it and asked for the buddy to sit beside it on computers as well as phones.
+- **Later revision.** The same day the maintainer asked for Ollie to be drawn from above and for smaller paw prints. Claude wrote his path code from the project's existing Ollie drawings, with no new reference.
+- **Trail redrawn.** Later on December 26 the maintainer asked for a cuter Uno from above and for storybook scenery. Claude wrote new path code for the dog and its walk, five houses, mailboxes, bushes, a tree, a picket fence, tufts, flowers and sidewalk slabs. They replace the first dog and scenery. Uno's markings follow the project's existing drawings. The maintainer approved a finished picture of Uno from above and one of the whole Trail in the Sunny Yard before either was built in.
+- **Approved.** On December 26, 2026 the maintainer reviewed pictures of Percy, Trooper, Daisy and Ollie from above, and of Trail's evening, winter and Classic colors, and approved them. The same day they approved pictures of the other buddies' framing in the dial and the dial's evening, winter and Classic colors.
+- **References.** None beyond the project's own artwork. No photograph, tracing, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant. Not proposed for separate licensing.
