@@ -55,7 +55,7 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   const soundField = field('Sound', sound);
   sound.setAttribute('aria-label', 'Tone sound');
   soundField.className = 'tone-sound-field';
-  sound.title = 'Sine: pure tone. Triangle: gentle overtones. Rich: stronger overtones for low notes. Sweet: rounded clarinet/sax-like reeds. Clear: bright oboe/trumpet-like overtones.';
+  sound.title = 'Sine: pure tone. Triangle: gentle overtones. Rich: warm bassoon-like double reed. Sweet: dark woody clarinet. Clear: focused trumpet/oboe blend.';
   const controls = row(play, sustain, desktopVolume.node, soundField);
   controls.classList.add('tone-controls', 'ui-controls');
   const notes = selectorPopover('Choose note', Array.from({ length: 73 }, (_, index) => ({ value: 24 + index, label: noteName(24 + index) })), value => { store.dispatch({ type: 'tone-note', value: Number(value) }); void audio.playTone(); });
