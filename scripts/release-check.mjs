@@ -82,6 +82,8 @@ if (community) {
   for (const file of [
     'src/official/site/yard.ts', 'src/official/shared/ui/expectant-uno.ts',
     'src/official/ui/beat-dog.ts', 'src/official/shared/ui/drummer.ts',
+    ...['contract', 'companions', 'beats', 'drummers', 'foremen', 'guards'].map(
+      name => `src/official/shared/ui/storybook/${name}.ts`),
     'src/official/shared/ui/uno/classic.js', 'src/official/shared/ui/uno/neck.js', 'src/official/shared/ui/uno/sternum.js',
     ...['figure', 'actor', 'acting', 'minute', 'metronome', 'watch', 'drumming', 'on-site', 'stills'].map(
       name => `src/official/shared/ui/uno/story/${name}.js`),

@@ -5,8 +5,9 @@ import {getTheme,subscribeTheme} from '../../../shared/theme/state.ts';
 import { sleepingOllie } from './ollie/index.js';
 import { performer, portraitUno } from './uno/index.js';
 import { watchdog } from './uno/story/watch.js';
-import * as trooper from './trooper/acting.js';
-import * as trooperGuard from './trooper/guard.js';
+import { companions } from './storybook/companions.ts';
+import { guards } from './storybook/guards.ts';
+import { can, specials, type Special, type StockAct } from './storybook/contract.ts';
 import { napping } from './trooper/stills.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
@@ -60,6 +61,9 @@ function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
  return {head,tail,root:svg,...animate};
 }
 
+/** Whether this buddy has a Storybook watch of their own for Yard Guard. */
+export const standsWatch=(id:Buddy)=>id in guards;
+
 let sequence=0;
 export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'practice'|'tuner'|'board'|'guard'='practice'){
  const stage=document.createElement('div');
@@ -72,6 +76,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
  let uno:ReturnType<typeof performer>|undefined, who:Buddy|undefined, friend:ReturnType<typeof pack>|undefined;
  let guard:ReturnType<typeof watchdog>|undefined;
  const active=()=>uno??friend!;
+ let redrawn=()=>{};
  const parts=()=>uno?.art??guard??friend!;
  let launch=0, rewardInFlight:NoteReward|undefined;
  function refresh(){
@@ -82,23 +87,24 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    const center=transfer ? stage.querySelector<SVGGElement>('.treat > g')?.getScreenCTM() : null;
    const point=center ? new DOMPoint().matrixTransform(center) : undefined;
    stage.dataset.buddy=id;
-   // Uno performs in every theme, Trooper in Storybook. The others share the pack drawing.
-   const story = id==='Trooper' && !flat;
+   // A companion performs in Storybook. Uno has a Classic rig too. The others share the pack drawing.
+   const story = flat ? undefined : companions[id];
+   const watch = flat ? undefined : guards[id];
    if(who!==id){uno?.dispose();uno=undefined;guard?.dispose();guard=undefined}
    who=id;
    stage.dataset.pose=current;
-   if((id==='Uno' || story) && scene==='guard' && !flat){
+   if(watch && scene==='guard'){
      // They have their own watch pose, bark and way home. The game still sends the same cues.
      nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
-     guard??=story ? watchdog(stage,reduced,trooperGuard) : watchdog(stage,reduced);
+     guard??=watchdog(stage,reduced,watch,()=>redrawn());
      if(current!=='idle')guard.pose(current);
    }else if((id==='Uno' || story) && scene!=='guard'){
      // These rigs draw sleep in their SVG. Only the pack needs a separate image.
      nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
      if(!uno){
-       uno=performer(stage,flat,reduced,scene==='board',scene==='tuner',story ? trooper : undefined);
+       uno=performer(stage,flat,reduced,scene==='board',scene==='tuner',companions[id],()=>redrawn());
        uno.play(current,!transfer,rewardInFlight,elapsed,point);
      }else if(classic!==flat)uno.theme(flat);
    }else{
@@ -125,6 +131,12 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    get svg(){return parts().root},
    /** Yard Guard only, and only while the Storybook drawing is showing. */
    get guard(){return guard},
+   /** Acts only this buddy has, whatever the theme. */
+   get specials(){return specials[who!]},
+   /** Whether the drawing showing now performs this Storybook act. Classic has its own, older set, so there it is no. */
+   performs:(act:StockAct|Special)=>!classic && can(who!,act),
+   /** Told when the drawing was replaced in place, so whoever holds a part can take it again. */
+   onRedraw(listener:()=>void){redrawn=listener},
    mouth:()=>active().mouth(),
    pose(value:UnoPose, instant=false, reward?:NoteReward){
      if(value===current && !reward)return;

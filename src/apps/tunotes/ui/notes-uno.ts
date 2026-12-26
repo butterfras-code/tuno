@@ -38,6 +38,8 @@ export function animatedUno(personal = true, guard = false) {
   };
   const stopBuddy = personal ? subscribeBuddy(refresh) : () => {};
   refresh();
+  // If he changes drawing in the middle of a gesture, the gesture moves to his new head.
+  dog.onRedraw(refresh);
   const unsubscribe = subscribeTheme(refresh);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let nod: Animation | undefined;

@@ -6,7 +6,7 @@ import { buddyTail } from './buddy-tail.ts';
 import { welcome } from '../shared/ui/buddies.ts';
 import { beatUno } from '../shared/ui/uno/beat.js';
 import { metronome } from '../shared/ui/uno/story/metronome.js';
-import { beat as trooperBeat } from '../shared/ui/trooper/beat.js';
+import { beats } from '../shared/ui/storybook/beats.ts';
 import { getTheme, subscribeTheme } from '../../shared/theme/state.ts';
 
 export function beatDog(){
@@ -34,8 +34,9 @@ export function beatDog(){
    drawTail=undefined;
    const id=getBuddy();
    node.dataset.buddy=id;
-   if(id==='Uno' || (id==='Trooper' && !family)) {
-     uno=id==='Uno' ? beatUno(family) : metronome(trooperBeat);
+   const beat=family?undefined:beats[id];
+   if(id==='Uno' || beat) {
+     uno=beat ? metronome(beat) : beatUno(true);
      node.append(uno.root);
      return;
    }
