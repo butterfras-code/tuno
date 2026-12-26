@@ -312,3 +312,14 @@ The maintainer chose the four-note warm-up from a private mockup and asked for i
 - **AI assistance.** Claude wrote the path code.
 - **References.** None. No photograph, tracing, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant.
+
+## Tuner street and gauges · December 26, 2026
+
+The maintainer settled a new Tuner look over four rounds of private prototypes and asked for both views to be built.
+
+- **Source.** [tuner-art.ts](../../src/official/ui/tuner-art.ts) holds new SVG path code for the houses, mailboxes, bushes, blue house, gloved hand, paw print, treat and the small dog seen from above. The blue house follows the one in the project's Sunny Yard background, and the treat follows the existing biscuit. The [dial](../../src/ui/tuner/dial.ts) and [street layout](../../src/ui/tuner/trail.ts) are application code shared by both editions. The [community version](../../src/shared/brand/community/tuner-art.ts) is a separate set of plain shapes.
+- **Human decisions.** The maintainer chose the head tilt and the paw trail from several directions, asked for the sidewalk, houses, blue house at the center, leash and gloved hand, set their sizes and places, and had the dog from above made smaller, simpler and shorter in the ear. A glove was chosen so that no person is drawn.
+- **AI assistance.** Claude wrote the path code, layout and motion under that direction.
+- **Awaiting review.** Percy, Trooper and Daisy reuse the dog from above in their own colors. The maintainer asked for other buddies eventually and has not reviewed these colors, the framing of the other buddies in the dial, or the night, winter and Classic colors.
+- **References.** None beyond the project's own artwork. No photograph, tracing, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant. Not proposed for separate licensing.

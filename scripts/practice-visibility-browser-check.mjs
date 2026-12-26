@@ -57,7 +57,7 @@ try {
     await page.locator('.feedback-action').evaluate(button=>button.click());
     await inspect('correcting',{score:'.passage-scroll',tokens:'.plan-token-palette button',recheck:'.write-actions > button'});
     await open('tune');
-    await inspect('tuner',{mic:'.tuner-options .tuner-mic',meter:'.pitch-lane',wake:'.wake-uno-button'});
+    await inspect('tuner',{mic:'.tuner-options .tuner-mic',meter:'.tuner-rim',wake:'.wake-uno-button'});
     await open('tone');
     await inspect('tone',{play:'.tone-controls .tone-play',keyboard:'.piano-scroll'});
     await open('tempo');

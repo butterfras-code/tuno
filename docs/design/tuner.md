@@ -1,0 +1,43 @@
+# The Tuner's Dial and Trail
+
+The Tuner has one stage with two views. **Dial** is the default. **Trail** is behind the View button, which is remembered on this device. Both show the same pitch, target and accuracy, and the words sit in the same place, so switching moves only the gauge.
+
+It should feel like using a tuner first. The needle, the numbers and the scale are exact and immediate. Only the buddy moves gently.
+
+| Part | File |
+| --- | --- |
+| Layout for every size, shared helpers | [room.ts](../../src/ui/tuner/room.ts) |
+| Curved scale, needle and paw marker | [dial.ts](../../src/ui/tuner/dial.ts) |
+| Street, leash, paw prints and the eight-second memory | [trail.ts](../../src/ui/tuner/trail.ts) |
+| Words, buddy, treat bar, target handle and the clock | [stage.ts](../../src/ui/tuner/stage.ts) |
+| Colors for the four themes and high contrast | [tuner.css](../../src/ui/tuner/tuner.css) |
+| Houses, blue house, buddy from above, glove, print and treat | [tuner-art.ts](../../src/official/ui/tuner-art.ts), with a [neutral version](../../src/shared/brand/community/tuner-art.ts) |
+
+A gauge redraws its fixed parts only when the size, target, accuracy, buddy or view changes. On other frames it moves the needle, marker, leash and street. Colors come from CSS properties, so a theme change needs no redraw.
+
+## Accuracy
+
+Each preset has two limits in [tool-options.ts](../../src/music/tool-options.ts). The solid green band on the dial and the light middle of the sidewalk are where a note gets in tune. The paler green beside it and the tan border of the sidewalk are where a note already in tune is lost. Words, check mark, lit windows and treat all read `result.inTune` from the shared clock in [tuner-animation.ts](../../src/practice/tuner-animation.ts). Never compare cents again in a view.
+
+## The target
+
+The blue house marks the target. Drag it up to 40 cents either way to tune somewhere other than the center of a note, such as a sharp F♯ on a clarinet mouthpiece and barrel, or a lowered third in a chord.
+
+- The scale and the cents number stay true. Hints, head tilt, note choice, treat and “on target” follow the target.
+- A tap does nothing. Within 2.5 cents of the center it settles on the center. **Reset** appears only while it is moved.
+- The handle is a slider for the keyboard: arrows move 1 cent, Page Up and Page Down 5, Home and End go to the limits.
+- It survives stopping the microphone and changing views. It returns to the center when someone leaves the Tuner, and it is never saved or shared.
+
+## Steady notes
+
+`steadyPitch` in [pitch.ts](../../src/music/pitch.ts) keeps the note already showing until the pitch is more than 62 cents from it, measured from the target. Halfway to the next note is 50, so a pitch on the line does not flip between two names. The held note lives in the shared store, so the tool strip and Show & Tail agree. Silence lets go of it. tuNotes uses its own microphone rules and is unchanged.
+
+## Buddies
+
+The dial uses the same performer as before, so naps, sitting pretty, the catch and the smile are the existing drawings. `lean` on that performer tips the head with the pitch. Storybook Uno has a listening pose that faces the player. Every other drawing turns its head about its neck, as in a nod. `seat` says how to frame each drawing. Measure it again when a buddy is redrawn.
+
+The trail draws a small dog from above. Its colors are separate from its shape, so Uno, Percy, Trooper and Daisy share it. Ollie has no drawing from above, so the paw marker takes his place there.
+
+## Checks
+
+`node scripts/tuner-gauge-browser-check.mjs` reads the marker, needle, bands and house against the drawn ticks at every supported size, and exercises dragging, keys, reset, leaving, steady notes and overlaps. Repeat with `TUNO_BROWSER=firefox`. Run the animation, tuner control and practice visibility checks too.

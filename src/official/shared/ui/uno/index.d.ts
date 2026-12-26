@@ -1,4 +1,4 @@
-import type { Companion } from '../storybook/contract.ts';
+import type { Companion, Lean } from '../storybook/contract.ts';
 import type { NoteReward, UnoPose } from '../../../../shared/ui/uno-pose.ts';
 export function portraitUno(flat: boolean, crop?: boolean, sleep?: boolean): string;
 /** The Classic drawing. Storybook poses live in `story/`. */
@@ -25,6 +25,8 @@ export function performer(
   redrawn?: () => void,
 ): {
   touch(point: { x: number; y: number } | null, first?: boolean): boolean;
+  /** Tips his head with the pitch. False when this drawing has no listening pose. */
+  lean(value?: Lean): boolean;
   art: ReturnType<typeof rig>;
   play(
     value: UnoPose | 'idle',

@@ -7,7 +7,7 @@ import { performer, portraitUno } from './uno/index.js';
 import { watchdog } from './uno/story/watch.js';
 import { companions } from './storybook/companions.ts';
 import { guards } from './storybook/guards.ts';
-import { can, specials, type Special, type StockAct } from './storybook/contract.ts';
+import { can, specials, type Lean, type Special, type StockAct } from './storybook/contract.ts';
 import { napping } from './trooper/stills.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
@@ -64,6 +64,18 @@ function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
 /** Whether this buddy has a Storybook watch of their own for Yard Guard. */
 export const standsWatch=(id:Buddy)=>id in guards;
 
+// How a page frames each drawing as a bust, in fractions of the drawing's own square. `head` is the middle of the
+// head and `ground` is under the feet, asleep. `rise` is how far sitting pretty lifts the head. `awake` and `asleep`
+// are sizes that bring every head and every nap close to Uno's.
+type Seat={head:[number,number];ground:[number,number];rise:number;awake:number;asleep:number};
+const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
+ Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.47,.29],ground:[.5,.93],rise:.05,awake:2.1,asleep:1.15}},
+ Percy:{storybook:{head:[.44,.2],ground:[.56,.945],rise:.01,awake:2.05,asleep:.8},classic:{head:[.45,.33],ground:[.5,.93],rise:.01,awake:1.35,asleep:1.05}},
+ Trooper:{storybook:{head:[.468,.33],ground:[.528,.8755],rise:.01,awake:2.5,asleep:1.48},classic:{head:[.5,.33],ground:[.55,.935],rise:.01,awake:1.65,asleep:.95}},
+ Daisy:{storybook:{head:[.48,.38],ground:[.49,.945],rise:.015,awake:2.4,asleep:.85},classic:{head:[.51,.4],ground:[.5,.93],rise:.03,awake:1.35,asleep:.95}},
+ Ollie:{storybook:{head:[.385,.26],ground:[.49,.74],rise:.02,awake:1.65,asleep:1.1},classic:{head:[.41,.33],ground:[.5,.745],rise:.02,awake:1.4,asleep:1.1}},
+};
+
 let sequence=0;
 export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'practice'|'tuner'|'board'|'guard'='practice'){
  const stage=document.createElement('div');
@@ -77,6 +89,19 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
  let guard:ReturnType<typeof watchdog>|undefined;
  const active=()=>uno??friend!;
  let redrawn=()=>{};
+ // A drawing with no listening pose of its own tips its head about its neck, as in a nod.
+ const tip=document.createElementNS('http://www.w3.org/2000/svg','g');
+ function tilt(degrees:number){
+   const {head,root}=parts() as {head:SVGGElement;root:SVGSVGElement};
+   if(!degrees && !tip.isConnected)return;
+   if(!head.contains(tip)){
+     tip.replaceChildren(...head.children);
+     head.append(tip);
+     const family=root.dataset.uno;
+     tip.style.transformOrigin=root.dataset.neck ?? (family==='classic' ? '0px 70px' : family ? '10px 60px' : getTheme()==='classic' ? '649px 572px' : '729px 634px');
+   }
+   tip.style.rotate=degrees.toFixed(1)+'deg';
+ }
  const parts=()=>uno?.art??guard??friend!;
  let launch=0, rewardInFlight:NoteReward|undefined;
  function refresh(){
@@ -146,6 +171,14 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
      if(guard)return guard.pose(value);
      active().play(value,instant||(!uno && value==='sleep'),reward);
    },
+   /** Tuner only. Tips his head with the pitch, or lets him be with null. */
+   lean(value:Lean|null){
+     const own=uno?.lean(value??undefined);
+     const free=value && ['rest','wag','happy'].includes(current);
+     tilt(own||!free ? 0 : value.cents*.4*value.amount);
+   },
+   /** How to frame the drawing showing now. */
+   get seat(){return seats[who!][classic ? 'classic' : 'storybook']},
    /** Between greetings Storybook Uno and Trooper live a quiet minute. Everyone else naps. */
    settle(instant=false){
      if(!uno || classic){this.pose('sleep',instant);return}
