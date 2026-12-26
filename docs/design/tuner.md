@@ -38,8 +38,12 @@ The blue house marks the target. Drag it up to 40 cents either way to tune somew
 
 The dial uses the same performer as before, so naps, sitting pretty, the catch and the smile are the existing drawings. `lean` on that performer tips the head with the pitch. Storybook Uno has a listening pose that faces the player. Ollie's rig bends his neck and chest with his head. The other drawings have a stiff neck, so their head turns about the middle of the skull and tucks in slightly to keep the top of the neck covered. `seat` says how to frame each drawing. Measure it again when a buddy is redrawn.
 
-The trail draws a small dog from above. Its colors are separate from its shape, so Uno, Percy, Trooper and Daisy share it. Ollie has his own drawing, with upright ears, stripes, whiskers and a ringed tail that goes up in tune. He is orange in Classic. The paw prints are small and faint on purpose: the buddy and the leash are the reading, and the trail is only its memory.
+The trail draws a small dog from above. Its colors and tail markings are separate from its shape, so Uno, Percy, Trooper and Daisy share it. The nose is the tip of the needle: the buddy turns and bobs around it, so it stays on the exact pitch. The feet swing a little as the street moves. With reduced motion the buddy neither turns nor steps. Ollie has his own drawing, with upright ears, stripes, whiskers and a ringed tail that goes up in tune. He is orange in Classic. The paw prints are small and faint on purpose: the buddy and the leash are the reading, and the trail is only its memory.
+
+## The street
+
+Houses, mailboxes, trees, bushes and a fence are flat planes with one softer brown outline, lighter than the buddy's ink, so the pitch is seen first. No two houses match, and what stands between them changes. Leaves, tufts and light on the lawn take their colors from the `--s-*` values for each theme in [tuner.css](../../src/ui/tuner/tuner.css); winter's are frosted. Slabs vary in color and their joints bow a little. The sidewalk's long edges are the accuracy and are always straight and exact. Its width does not change when the target moves. The maintainer decided this on December 26, 2026.
 
 ## Checks
 
-`node scripts/tuner-gauge-browser-check.mjs` reads the marker, needle, bands and house against the drawn ticks at every supported size, and exercises dragging, keys, reset, leaving, steady notes and overlaps. Repeat with `TUNO_BROWSER=firefox`. Run the animation, tuner control and practice visibility checks too.
+`node scripts/tuner-gauge-browser-check.mjs` reads the marker, needle, bands and house against the drawn ticks at every supported size, and exercises dragging, keys, reset, leaving, steady notes, overlaps, the words measured from a moved house, and the nose staying on the pitch as the buddy turns and walks. Repeat with `TUNO_BROWSER=firefox`. Run the animation, tuner control and practice visibility checks too.

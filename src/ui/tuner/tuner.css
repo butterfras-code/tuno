@@ -5,6 +5,8 @@
   --t-ground: #edf2ce; --t-hill: #cfdfa6; --t-hill-near: #b3cc85; --t-shade: var(--stroke);
   --t-grass: #a8cb7c; --t-limit: #4f7a45; --t-walk: #fbf4df; --t-walk-edge: #e0cd9f; --t-joint: #cbb888;
   --t-curb: #7d6a45; --t-curb-inner: #b39f6d; --t-print: #4b3626; --t-glass: #334f57;
+  --s-hedge: #5a8a4d; --s-hedge-mid: #6f9f58; --s-hedge-light: #93bb6c; --s-shrub: #6d9650; --s-shrub-mid: #86ad5f; --s-shrub-light: #abc97a;
+  --s-tuft: #6fa055; --s-light: #fff9c9; --s-ground: #4f7a45;
   --t-bar: #fffdf2; --t-fill: #356139; --t-bar-edge: var(--t-coin-edge);
   position: relative; height: clamp(300px, 49.5vh, 520px); overflow: hidden;
   border-top: 1px solid var(--stroke); color: var(--t-text); background: var(--t-ground);
@@ -14,14 +16,20 @@
   --t-face: #f3e6c1; --t-walk: #efe3c1; --t-walk-edge: #cdbb8c; --t-joint: #b6a475; --t-grass: #83a56b; --t-limit: #2f5130;
   --t-ground: #1b302a; --t-hill: #223d33; --t-hill-near: #2a4a3b; --t-shade: #0b1714;
   --t-bar: #0e1f1a; --t-fill: #b9dc88; --t-bar-edge: #c9d9cf;
+  --s-hedge: #3f6b45; --s-hedge-mid: #4f7d4e; --s-hedge-light: #6b965c; --s-shrub: #4b7349; --s-shrub-mid: #5f8a53; --s-shrub-light: #7ea365;
+  --s-tuft: #55804f; --s-light: #e9e6a4; --s-ground: #23452f;
 }
 [data-theme=wonderland] .tuner-stage {
   --t-good: #17634c; --t-needle: #b8263c; --t-coin: #ffd485; --t-ground: #e4ede9; --t-hill: #f3f7f5; --t-hill-near: #fffefa;
   --t-grass: #f1f6f3; --t-limit: #4d7a6b; --t-walk: #f3e3c6; --t-walk-edge: #d9c199; --t-joint: #bfa577;
+  --s-hedge: #6f9a88; --s-hedge-mid: #a9c8bb; --s-hedge-light: #fbfdfb; --s-shrub: #86aa99; --s-shrub-mid: #bcd5ca; --s-shrub-light: #ffffff;
+  --s-tuft: #a9c6b9; --s-light: #cfe0da; --s-ground: #7fa598;
 }
 [data-theme=classic] .tuner-stage {
   --t-line: #432e50; --t-face: #fffdf7; --t-on-face: #432e50; --t-good: #276762; --t-needle: #c2452f; --t-coin: #ffce52; --t-coin-edge: #b77a25;
   --t-ground: #faf3e7; --t-hill: #f1e4d2; --t-hill-near: #e8d6bf; --t-grass: #c3d3a4; --t-limit: #56704a; --t-walk: #fffaf0; --t-walk-edge: #e3cfb4; --t-joint: #cdb596;
+  --s-hedge: #6f8f5c; --s-hedge-mid: #86a56c; --s-hedge-light: #a9c086; --s-shrub: #7f9a62; --s-shrub-mid: #98b176; --s-shrub-light: #b9cb93;
+  --s-tuft: #86a56c;
 }
 #app #view-tuner { padding-inline: 0; padding-bottom: 0; overflow: hidden; }
 #app #view-tuner .tuner-options { padding-inline: 16px; }
@@ -71,7 +79,16 @@
 .tuner-limit { fill: none; stroke: var(--t-limit); stroke-width: 2px; stroke-dasharray: 1 8; }
 .tuner-walk-edge { fill: var(--t-walk-edge); }
 .tuner-walk { fill: var(--t-walk); }
-.tuner-slab { fill: none; stroke: var(--t-joint); stroke-width: 2.4px; }
+.tuner-slab { fill: none; stroke: var(--t-joint); stroke-width: 2px; }
+.tuner-slab-tint { fill: var(--t-joint); stroke: none; opacity: .13; }
+.tuner-crack { stroke-width: 1.3px; opacity: .7; }
+.tuner-mown { fill: var(--s-light); opacity: .2; }
+[data-theme=wonderland] .tuner-mown { opacity: .5; }
+.scene-ground { fill: var(--s-ground); opacity: .28; }
+.scene-hedge.scene-dark { fill: var(--s-hedge); } .scene-hedge.scene-mid { fill: var(--s-hedge-mid); } .scene-hedge.scene-light { fill: var(--s-hedge-light); }
+:is(.scene-shrub, .scene-tree).scene-dark { fill: var(--s-shrub); } :is(.scene-shrub, .scene-tree).scene-mid { fill: var(--s-shrub-mid); } :is(.scene-shrub, .scene-tree).scene-light { fill: var(--s-shrub-light); }
+.scene-tuft { fill: var(--s-tuft); }
+.scene-stem { fill: none; stroke: var(--s-tuft); }
 .tuner-curb { fill: none; stroke: var(--t-curb); }
 .tuner-curb-inner { fill: none; stroke: var(--t-curb-inner); stroke-width: 2px; }
 .tuner-line { fill: none; stroke: var(--t-good); }

@@ -9,8 +9,11 @@ export const plot = (i: number) =>
 export const home = () =>
   `<rect x="-62" y="-60" width="124" height="60" fill="#8fb7d3" ${line}/><path d="M-75-58L0-100L75-58Z" fill="#133951" ${line}/>${
     [-44, 20].map(x => `<rect class="tuner-glass" x="${x}" y="-44" width="24" height="22" stroke="#133951" stroke-width="2.6"/>`).join('')}<rect x="-11" y="-36" width="22" height="36" fill="#f4f7f8" ${line}/>`;
-export function walker(_buddy: Buddy): string | undefined {
-  return `<path class="tuner-tail" d="M-18 0H-34" fill="none" stroke="#133951" stroke-width="5"/><path class="tuner-tail--happy" d="M-18 0L-32-11" fill="none" stroke="#133951" stroke-width="5"/><circle r="19" fill="#5ccbc1" ${line}/><path d="M7-7V-6M7 6V7" stroke="#133951" stroke-width="5" stroke-linecap="round"/>`;
+/** Nothing grows on the neutral lawn but a dot of green. */
+export const tuft = (_i: number) => '<circle class="scene-tuft" cy="-2" r="2.4"/>';
+export const nose = (_buddy: Buddy) => 19;
+export function walker(_buddy: Buddy): string {
+  return `<path class="tuner-tail" d="M-18 0H-34" fill="none" stroke="#133951" stroke-width="5"/><path class="tuner-tail--happy" d="M-18 0L-32-11" fill="none" stroke="#133951" stroke-width="5"/><circle r="19" fill="#5ccbc1" ${line}/><path class="tuner-nose" d="M18-2V2" stroke="#133951" stroke-width="2"/><path d="M7-7V-6M7 6V7" stroke="#133951" stroke-width="5" stroke-linecap="round"/>`;
 }
 /** The leash is tied 33 along from 0,0. */
 export const hand = () => `<path d="M12 0H33" stroke="#133951" stroke-width="6" stroke-linecap="round"/><circle r="13" fill="#ffc45c" ${line}/><circle r="4" fill="#133951"/>`;

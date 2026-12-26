@@ -58,9 +58,9 @@ const measure = page => page.evaluate(() => {
     return [read({ y: box.bottom }), read({ y: box.top })];
   };
   const visible = node => node && node.getBoundingClientRect().width > 0;
-  const mark = stage.querySelector(dial ? '.tuner-coin-group .tuner-coin' : '.tuner-leash-cord');
+  const mark = stage.querySelector(dial ? '.tuner-coin-group .tuner-coin' : '.tuner-nose');
   return {
-    pitch: dial ? read(middle(mark)) : read(point(mark, 1)),
+    pitch: read(middle(mark)),
     needle: dial ? read(point(stage.querySelector('.tuner-needle'), .5)) : null,
     enter: band(dial ? '.tuner-enter' : '.tuner-walk'), stay: band(dial ? '.tuner-stay' : '.tuner-walk-edge'),
     target: read(middle(stage.querySelector('.tuner-plate'))),
@@ -304,6 +304,45 @@ async function joined(theme) {
   console.log('Ollie stays joined at the neck in', theme);
 }
 
+/** The nose is the tip of the needle: however he turns and walks, it stays level with the arrow on the scale. */
+async function nose(buddy, reducedMotion) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion }), name = `${buddy}, ${reducedMotion}`;
+  await page.addInitScript(buddy => {
+    localStorage.setItem('tuno.buddy.v1', buddy);
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext(), oscillator = context.createOscillator(), output = context.createMediaStreamDestination();
+      oscillator.connect(output); oscillator.start(); await context.resume();
+      window.slide = () => { const t = context.currentTime; for (let i = 0; i < 6; i++) oscillator.frequency.linearRampToValueAtTime(440 * 2 ** ((i % 2 ? 45 : -45) / 1200), t + .3 + i * .7); };
+      return output.stream;
+    };
+  }, buddy);
+  await page.goto(host.url);
+  await page.locator('.tuner-mic').click();
+  await page.waitForFunction(() => window.slide);
+  await showView(page, 'Trail');
+  await page.waitForTimeout(800);
+  const seen = await page.evaluate(() => new Promise(resolve => {
+    const frames = [], end = performance.now() + 3600; window.slide();
+    const look = () => {
+      const walker = document.querySelector('.tuner-walker'), marker = document.querySelector('.tuner-arrow');
+      if (walker?.getBoundingClientRect().width && marker?.getBoundingClientRect().width) {
+        const nose = walker.querySelector('.tuner-nose'), m = nose.getScreenCTM(), shape = nose.getBBox(), tip = new DOMPoint(shape.x + shape.width, 0).matrixTransform(m), box = marker.getBoundingClientRect();
+        frames.push({ x: tip.x, off: tip.y - (box.top + box.bottom) / 2, turn: Math.atan2(m.b, m.a) * 180 / Math.PI, feet: walker.querySelector('.tuner-paws--a')?.getAttribute('transform') ?? '' });
+      }
+      performance.now() < end ? requestAnimationFrame(look) : resolve(frames);
+    };
+    look();
+  }));
+  const range = key => Math.max(...seen.map(frame => frame[key])) - Math.min(...seen.map(frame => frame[key]));
+  assert.ok(seen.length > 30 && (reducedMotion === 'reduce' ? range('turn') === 0 : range('turn') > 4), `${name} turns: ${range('turn')} over ${seen.length} frames`);
+  assert.ok(range('x') < .6, `${name}: the nose stays at one distance, not ${range('x')}`);
+  assert.ok(Math.max(...seen.map(frame => Math.abs(frame.off))) < 1, `${name}: the nose is level with the arrow`);
+  const poses = new Set(seen.map(frame => frame.feet)).size;
+  if (buddy !== 'Ollie') assert.ok(reducedMotion === 'reduce' ? poses === 1 : poses > 5, `${name}: ${poses} foot positions`);
+  await page.close();
+  console.log('The nose stays on the pitch for', name);
+}
+
 try {
   // A few pages at a time keeps the microphone timing honest.
   const jobs = profiles.map(profile => () => atEverySize(profile));
@@ -314,6 +353,7 @@ try {
   await Promise.all(Array.from({ length: 4 }, async () => { while (rest.length) await wording(rest.shift()); }));
   console.log('Words measured from the house passed');
   for (const theme of ['sunny', 'classic']) await joined(theme);
+  for (const [buddy, motion] of [['Uno', 'no-preference'], ['Uno', 'reduce'], ['Ollie', 'no-preference']]) await nose(buddy, motion);
 } finally {
   await browser.close();
   await host.close();

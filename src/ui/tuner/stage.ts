@@ -13,6 +13,8 @@ import { createDial } from './dial.ts';
 import { clamp, roomFor, signed, textWidth, type Room } from './room.ts';
 import { createTrail, createWalk, STEP } from './trail.ts';
 
+/** One easy step with each foot takes this long. */
+const STRIDE = 760;
 const FAR = LIMITS.tunerTarget.max;
 /** A drag this short is a tap, and this close to the center settles on it. */
 const TAP_PX = 5, SETTLE_CENTS = 2.5;
@@ -204,7 +206,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
     else {
       if (sampled || !live) trail.steps();
       slope = reduced.matches ? 0 : slope + (walk.slope(value, name) * 2.2 - slope) * ease(160);
-      trail.move(sound, slope, reduced.matches ? Math.floor(walk.t / STEP) * STEP : walk.t);
+      trail.move(sound, slope, reduced.matches ? Math.floor(walk.t / STEP) * STEP : walk.t, reduced.matches ? 0 : Math.sin(walk.t / STRIDE * 2 * Math.PI));
     }
   }
   const animation = tunerAnimation(store, paint);
