@@ -97,10 +97,9 @@ test('Uno tips his head with the pitch, and lying down or sitting pretty comes f
   assert.equal(listen(state('rest'), { cents: 40, glad: 0, amount: 0 }).beg, state('rest').beg);
 });
 
-test('in Trail a moved house is what the words measure from', () => {
+test('a moved target is what the words measure from, in both views', () => {
   const { store, hear } = listening();
   const says = () => fromTarget(store.get())?.words ?? null;
-  store.dispatch({ type: 'tuner-view', value: 'trail' });
   hear(69, 0); assert.equal(says(), null, 'the usual wording at 0');
   for (const [target, rows] of [
     [15, [[0, '15 cents below target'], [15, 'On target'], [19, '4 cents above target'], [14, '1 cent below target'], [-20, '35 cents below target']]],
@@ -109,10 +108,9 @@ test('in Trail a moved house is what the words measure from', () => {
     store.dispatch({ type: 'tuner-target', value: target });
     for (const [cents, words] of rows) {
       hear(69, cents);
-      assert.equal(says(), words);
+      for (const value of ['trail', 'dial'] as const) { store.dispatch({ type: 'tuner-view', value }); assert.equal(says(), words, value); }
     }
   }
-  store.dispatch({ type: 'tuner-view', value: 'dial' }); assert.equal(says(), null, 'Dial keeps the plain reading');
-  store.dispatch({ type: 'tuner-view', value: 'trail' }); store.dispatch({ type: 'tuner-target', value: 0 });
+  store.dispatch({ type: 'tuner-target', value: 0 });
   hear(69, 8); assert.equal(says(), null);
 });

@@ -91,7 +91,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
     const hintSize = wide ? Math.min(44, h * .125, column * .145) : roomy ? Math.min(30, h * .07) : 18;
     // Fit the widest note name once, so the size never changes between notes.
     let size = Math.round(wide ? Math.min(132, h * .36) : roomy ? h * .175 : h * .17);
-    const needs = (s: number) => textWidth('G♯4', s, 1000, -.045) + s * .12 + textWidth('cents · on target', unitSize(s), 800);
+    const needs = (s: number) => textWidth('G♯4', s, 1000, -.045) + s * .12 + textWidth('cents below target', unitSize(s), 800);
     while (needs(size) > (side ? column - 78 : column) && size > 30) size--;
     const baseline = h * (wide ? short ? .37 : .42 : .165);
     node.dataset.layout = layout;
@@ -160,7 +160,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
     const aimed = fromTarget(state), steady = tuned && (!aimed || aimed.cents <= CLOSE_CENTS);
     say(note, reading ? noteName(reading.writtenNote) : '—');
     say(amount, aimed ? aimed.off ? String(aimed.cents) : '' : reading ? tuned ? signed(shown) : String(Math.abs(shown)) : '');
-    say(unit, aimed ? aimed.unit : !reading ? '' : tuned ? `cents · ${state.tunerTarget ? 'on target' : 'in tune'}` : `cents${shown > 0 ? ' sharp' : shown < 0 ? ' flat' : ''}`);
+    say(unit, aimed ? aimed.unit : !reading ? '' : tuned ? 'cents · in tune' : `cents${shown > 0 ? ' sharp' : shown < 0 ? ' flat' : ''}`);
     say(hint, moving ? `Target ${signed(state.tunerTarget)}`
       : reading ? steady ? live ? 'Hold steady.' : 'Right there.' : off > 0 ? 'A little lower.' : 'A little higher.'
       : live ? 'Play a note.' : state.micStatus === 'requesting' ? 'Waiting for the mic.' : 'Ready when you are.');

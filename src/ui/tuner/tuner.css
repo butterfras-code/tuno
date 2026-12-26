@@ -126,7 +126,7 @@
 [data-layout=small] .pitch-readout { display: flex; justify-content: space-between; align-items: flex-end; }
 [data-layout=small] .pitch-feedback { max-width: 78px; text-align: right; margin: 0 0 calc(var(--note) * .17 - var(--hint) * .2); }
 .pitch-readout--idle .pitch-line { display: none; }
-[data-layout] .pitch-readout--idle .pitch-feedback { margin-top: calc(var(--note) * .4); max-width: 7em; text-align: left; text-wrap: balance; }
+[data-layout] .pitch-readout--idle .pitch-feedback { margin-top: calc(var(--note) * .35); max-width: 7em; text-align: left; text-wrap: balance; }
 [data-layout=tall] .pitch-readout--idle .pitch-feedback, [data-layout=small] .pitch-readout--idle .pitch-feedback { max-width: none; margin: calc(var(--note) * .3) 0 0; font-size: 24px; }
 
 #app .tool-status--aimed { flex-direction: column; justify-content: center; gap: 0; padding-inline: 2px; font-size: 11px; line-height: 1.2; }

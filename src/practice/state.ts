@@ -153,8 +153,7 @@ export const pitchReading = (state: PracticeState) => {
 };
 /** Whole cents from a moved target, for every place that puts the pitch into words. Null while the usual sharp and flat apply. */
 export const fromTarget = (state: PracticeState) => {
-  // Dial keeps the plain reading. Only Trail measures from its house.
-  const reading = state.tunerView === 'trail' && state.tunerTarget !== 0 ? pitchReading(state) : null;
+  const reading = state.tunerTarget !== 0 ? pitchReading(state) : null;
   if (!reading) return null;
   const off = Math.round(reading.cents - state.tunerTarget) || 0, cents = Math.abs(off);
   const unit = off ? `${cents === 1 ? 'cent' : 'cents'} ${off > 0 ? 'above' : 'below'} target` : 'On target';

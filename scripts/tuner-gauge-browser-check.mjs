@@ -109,9 +109,9 @@ async function atEverySize({ id, viewport, hasTouch }) {
         for (let i = 0; i < -target; i++) await page.keyboard.press('ArrowDown');
         const name = `${id} ${view} ${label} target ${target}`;
         for (const [off, inside] of [[enterCents - .6, true], [-(enterCents - .6), true], [enterCents + 1, false]]) {
-          // Trail measures from a moved house. Dial says how far the note is from its center.
-          const aimed = view === 'Trail' && target !== 0;
-          await sample(page, target + off, aimed ? off > 0 ? 'above target' : 'below target' : inside ? target ? 'on target' : 'in tune' : target + off > 0 ? 'sharp' : 'flat',
+          // Words measure from a moved target.
+          const aimed = target !== 0;
+          await sample(page, target + off, aimed ? off > 0 ? 'above target' : 'below target' : inside ? 'in tune' : off > 0 ? 'sharp' : 'flat',
             aimed ? Math.abs(Math.round(off)) : undefined);
           const m = await measure(page);
           near(m.pitch, target + off, .4, `${name} marker`);
@@ -185,15 +185,14 @@ async function live({ id, viewport, hasTouch }, view) {
   await page.getByRole('button', { name: /^Reset the target/ }).click();
   assert.equal(await now(), 0);
 
-  // A sharp F♯ for a clarinet barrel. The note stays F♯, the cents stay true and the bottom strip agrees.
+  // A sharp F♯ for a clarinet barrel. The note stays F♯ and the bottom strip agrees.
   await target.focus(); for (let i = 0; i < 6; i++) await page.keyboard.press('PageUp');
   await page.getByRole('button', { name: 'Start listening', exact: true }).first().click();
   const F_SHARP = 440 * 2 ** (-3 / 12), play = (cents, from) => page.evaluate(([cents, from]) => window.play(cents, from), [cents, from]);
   const note = value => page.waitForFunction(value => document.querySelector('.pitch-note').textContent === value, value);
   await page.waitForFunction(() => window.play); await play(32, F_SHARP); await note('F♯4');
-  const trail = view === 'Trail';
-  await page.waitForFunction(words => document.querySelector('.pitch-unit').textContent.includes(words), trail ? 'above target' : 'on target');
-  await play(58, F_SHARP); await page.waitForFunction(trail => (trail ? /^2[78]$/ : /^5[78]$/).test(document.querySelector('.pitch-cents').textContent), trail);
+  await page.waitForFunction(words => document.querySelector('.pitch-unit').textContent.includes(words), 'above target');
+  await play(58, F_SHARP); await page.waitForFunction(() => /^2[78]$/.test(document.querySelector('.pitch-cents').textContent));
   assert.equal(await page.locator('.pitch-note').textContent(), 'F♯4');
   assert.equal(await page.locator('.pitch-feedback').textContent(), 'A little lower.');
   if (await page.locator('.mini-note').count()) assert.equal(await page.locator('.mini-note').first().textContent(), 'F♯4');
@@ -227,13 +226,13 @@ async function live({ id, viewport, hasTouch }, view) {
   console.log(id, view, 'dragging, keys, steady notes and leaving passed');
 }
 
-/** In Trail every place that puts the pitch into words agrees with the house. */
-async function wording({ id, viewport, hasTouch }) {
+/** In both views every place that puts the pitch into words agrees with the house. */
+async function wording({ id, viewport, hasTouch }, view) {
   const page = await browser.newPage({ viewport, hasTouch });
   await page.goto(host.url);
   await page.locator('.tuner-stage[data-layout]').waitFor();
   await page.evaluate(() => document.fonts.ready);
-  await showView(page, 'Trail');
+  await showView(page, view);
   await page.evaluate(() => { document.querySelector('#pitch-form').closest('details').open = true; });
   const read = cents => page.evaluate(async cents => {
     const form = document.querySelector('#pitch-form');
@@ -242,7 +241,7 @@ async function wording({ id, viewport, hasTouch }) {
     const text = name => document.querySelector(name).innerText.replace(/\s+/g, ' ').trim();
     const strip = document.querySelector('.tool-strip .tool-status');
     const inside = node => { const range = document.createRange(); range.selectNodeContents(node); const a = range.getBoundingClientRect(), b = node.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && a.top >= b.top - 1 && a.bottom <= b.bottom + 1; };
-    const box = document.querySelector('.pitch-unit').getBoundingClientRect(), gauge = document.querySelector('.tuner-frame').getBoundingClientRect(), hint = document.querySelector('.pitch-feedback').getBoundingClientRect();
+    const box = document.querySelector('.pitch-unit').getBoundingClientRect(), gauge = document.querySelector('.tuner-frame,.tuner-rim').getBoundingClientRect(), hint = document.querySelector('.pitch-feedback').getBoundingClientRect();
     const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
     return { big: text('.pitch-detail'), hint: text('.pitch-feedback'), strip: strip?.textContent, fits: !strip || !strip.checkVisibility() || inside(strip), clear: apart(box, gauge) && apart(box, hint) && box.right <= innerWidth, spoken: text('#pitch-result') };
   }, cents);
@@ -256,7 +255,7 @@ async function wording({ id, viewport, hasTouch }) {
     await page.getByRole('button', { name: /^Reset the target/ }).click({ timeout: 300 }).catch(() => {});
     for (let i = 0; i < Math.abs(target); i++) await page.keyboard.press(target > 0 ? 'ArrowUp' : 'ArrowDown');
     for (const [cents, words, hint] of readings) {
-      const said = await read(cents), name = `${id}: house ${target}, note ${cents}`;
+      const said = await read(cents), name = `${id} ${view}: house ${target}, note ${cents}`;
       assert.equal(said.big, words, name); assert.equal(said.hint, hint, `${name} hint`);
       assert.equal(said.strip, words === 'On target' ? 'A4 On target' : `A4 · ${words.replace(/ cents?/, '¢')}`, `${name} strip`);
       assert.ok(said.spoken.endsWith(words), `${name} spoken: ${said.spoken}`);
@@ -349,8 +348,8 @@ try {
   await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
   // Firefox delivers one page's mouse to the others open beside it, so these take turns.
   for (const id of ['chromebook', 'phone']) for (const view of ['Dial', 'Trail']) await live(profiles.find(profile => profile.id === id), view);
-  const rest = [...profiles];
-  await Promise.all(Array.from({ length: 4 }, async () => { while (rest.length) await wording(rest.shift()); }));
+  const rest = profiles.flatMap(profile => ['Dial', 'Trail'].map(view => [profile, view]));
+  await Promise.all(Array.from({ length: 4 }, async () => { while (rest.length) await wording(...rest.shift()); }));
   console.log('Words measured from the house passed');
   for (const theme of ['sunny', 'classic']) await joined(theme);
   for (const [buddy, motion] of [['Uno', 'no-preference'], ['Uno', 'reduce'], ['Ollie', 'no-preference']]) await nose(buddy, motion);

@@ -24,8 +24,7 @@ Each preset has two limits in [tool-options.ts](../../src/music/tool-options.ts)
 The blue house marks the target. Drag it up to 40 cents either way to tune somewhere other than the center of a note, such as a sharp F♯ on a clarinet mouthpiece and barrel, or a lowered third in a chord.
 
 - The scale stays true. Hints, head tilt, note choice and treat follow the target.
-- In Trail, once the house is moved, words measure from it: “15 cents below target”, “4 cents above target”, or “On target” only when the note rounds to the house itself. `fromTarget` in [state.ts](../../src/practice/state.ts) is the one source for the big reading, the hint, the Pitch box and the sample summary. Within 5 cents the hint says to hold steady; farther off it says which way to go, even on the sidewalk.
-- Dial keeps the plain cents from the center, and so does Trail with the house at 0.
+- Once the house is moved, words measure from it in both views: “15 cents below target”, “4 cents above target”, or “On target” only when the note rounds to the house itself. `fromTarget` in [state.ts](../../src/practice/state.ts) is the one source for the big reading, the hint, the Pitch box and the sample summary. Within 5 cents the hint says to hold steady; farther off it says which way to go, even inside the green band or on the sidewalk. With the house at 0 the usual sharp and flat return.
 - A tap does nothing. Within 2.5 cents of the center it settles on the center. **Reset** appears only while it is moved.
 - The handle is a slider for the keyboard: arrows move 1 cent, Page Up and Page Down 5, Home and End go to the limits.
 - It survives stopping the microphone and changing views. It returns to the center when someone leaves the Tuner, and it is never saved or shared.
