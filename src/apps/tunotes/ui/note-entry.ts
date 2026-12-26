@@ -355,7 +355,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   return {
     ...answers, dock: hand.dock, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
     showFingeringTip(begin: () => void) { return supported && method === 'fingering' && hand.showTip(begin); },
-    closeFingeringTip: hand.closeTip, allowPlacing: hand.allowPlacing,
+    closeFingeringTip: hand.closeTip,
     get isSolfege() { return method === 'solfege'; },
     getInputState,
     solfege: {

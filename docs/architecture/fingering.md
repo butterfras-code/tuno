@@ -9,7 +9,7 @@ The original note entry combined method selection with chart setup, layout prefe
 1. Prefer the existing tuNotes `noteEntry` with fingering enabled for a written-note activity. The domain's `FingeringConfiguration` supplies the shared `HandChart` including control kind, labelled fingers, positions, keys, handedness and thumb. Keep pitch ranges, primary and alternate fingerings and correctness in the domain.
 2. For another host call `createFingeringPanel(node, interaction, options)` from `src/shared/input/fingering-panel.ts` with the entry root, interaction region, enabled flag, active/paused/locked and instrument getters, token-aware submit and optional timing. Mount its node. Import `hand-dock.css` and `hand-stage.css` from the app entry, plus the existing tuNotes panel and valve presentation rules. Extract those remaining skin rules when the first other app adopts the panel.
 3. Configure the chart on selection. Call sync on activation and update with prompt identity, lock and open-answer information. Forward keydown and keyup. The panel owns pointer capture, held sources, visual states, explicit Open and recognition. Never grade directly on pointerup. Reset on interruption and dispose on teardown. Leave game timing, available notes, score and feedback with the activity.
-4. Provide beforeFit to hold the activity while a hand is placed and return the way back. It must restore exactly what was there, including a pause. Call `allowPlacing(false)` while something on this screen must not be covered, such as a class turn. A `class-pause` closes the hand screen before the activity pauses itself. For edge placement, call dock(bounds, invalidate) from layout with CSS viewport dimensions, measured top obstruction, safe insets, touch capability and minimum reading size. Keep the containing block untransformed. Reserve the returned depth once on the returned edge. Recompute on viewport, shell and method changes. Call dock() on exit. See `ui/play-surface.ts` and `music-stand.css`. An existing panel can omit this contract and continue to resize within its own rectangle.
+4. Provide beforeFit to hold the activity while a hand is placed and return the way back. It must restore exactly what was there, including a pause. A `class-pause` closes the hand screen before the activity pauses itself. For edge placement, call dock(bounds, invalidate) from layout with CSS viewport dimensions, measured top obstruction, safe insets, touch capability and minimum reading size. Keep the containing block untransformed. Reserve the returned depth once on the returned edge. Recompute on viewport, shell and method changes. Call dock() on exit. See `ui/play-surface.ts` and `music-stand.css`. An existing panel can omit this contract and continue to resize within its own rectangle.
 
 ## Fit and stability
 
@@ -62,6 +62,8 @@ Add an instrument by giving it four notes that follow the open-note rule. `tests
 
 ## Hosts
 
+Wherever fingering controls show, Move my hand shows with them. A student is never left with controls in a bad spot and no way to move them.
+
 | Host | Where a hand can go | While a hand is placed |
 | --- | --- | --- |
 | Solo and linked Practice | Anywhere (docked) | Held. A paused round stays paused. |
@@ -69,7 +71,7 @@ Add an instrument by giving it four notes that follow the open-note rule. `tests
 | Uno Says, Yard Guard, Hot Dog Relay (solo) | Strip | Playback, game and beat are held. |
 | Class Practice and Challenge | As in solo | As in solo. Eyes up closes the hand screen first and keeps the hand. |
 | Independent class games | Strip | As in solo. |
-| Class Relay practice and Doghouse | Strip | The private question waits. The class goes on, so the button is off and the screen closes when a turn is near. |
+| Class Hot Dog Relay: turns, Doghouse and private practice | Note names only (maintainer's decision, December 26, 2026) | |
 | Class warm-up, class round, Multiplayer and Pass and Play lanes, Mutt Merge, Yard Sweeper | No fingering input | |
 | Chromatic Tug | No fingering input. Its result screen starts a Practice round, which opens the warm-up or Practice's own button. | |
 

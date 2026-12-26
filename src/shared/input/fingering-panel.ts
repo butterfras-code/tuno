@@ -54,14 +54,14 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
   }
 
   // ---- Resting a hand. One way in, for every activity.
-  let placing: ReturnType<typeof moveHand> | undefined, allowed = true;
+  let placing: ReturnType<typeof moveHand> | undefined;
   const moveButton = button('Move my hand', () => startPlacing(options.beforeFit?.() ?? (() => {})));
   moveButton.classList.add('move-hand');
   // Reaching for the button must not let a held fingering settle into an answer.
   moveButton.addEventListener('pointerdown', reset);
   const tip = fingeringStartTip(interaction, startPlacing);
   function startPlacing(resume: () => void) {
-    if (!configuration || placing || fingers.contact || !allowed) return resume();
+    if (!configuration || placing || fingers.contact) return resume();
     reset();
     placing = moveHand(configuration, {
       home: node.closest<HTMLElement>('#home') ?? document.body, bounds: () => dock.bounds, forget,
@@ -225,8 +225,6 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     showTip: tip.show,
     /** The round behind the tip or the hand screen is gone. */
     closeTip() { tip.close(); stopPlacing(true); },
-    /** False while something on this screen must not be covered. */
-    allowPlacing(value: boolean) { if (value !== allowed) { allowed = value; moveButton.disabled = !value; if (!value) stopPlacing(); } },
     update: policy.update.bind(policy),
     get attackStart() { return policy.attackStart; },
     sync() {

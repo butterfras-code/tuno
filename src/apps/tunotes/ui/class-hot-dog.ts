@@ -209,8 +209,6 @@ export function classHotDog(home: HTMLElement, room: Room, selection?: GameNotes
       remark = undefined;
     }
     practice = waiting?.question;
-    // A turn coming up is never covered.
-    entry.allowPlacing(live && !next && !near && !own && (dog || !!practice));
     const handoff = (dog || active) && !!waiting?.handingOff(performance.now());
     const current = dog ? 'dog' : active ? 'turn' : practice ? 'practice' : '';
     const key = [current, p?.prompt, practice?.prompt, live, submittedTurn, sent, handoff].join('/');

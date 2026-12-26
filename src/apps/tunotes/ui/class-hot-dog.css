@@ -566,7 +566,7 @@
     max-height: 100%;
   }
 }
-/* Respect the original grip axis, scale, spacing and placed hand. */
+/* Respect the original grip axis, scale, spacing and hand editor. */
 .ts-yard:has(.ts-task:not([hidden])):has(
     .note-entry[data-input-method='fingering']:is([data-grip-position='right'], [data-grip-position='left'])
   ) {
@@ -607,7 +607,7 @@
 }
 .ts-yard
   .note-entry:is([data-grip-position='left'], [data-grip-position='right'])
-  .fingering-actions {
+  :is(.fingering-actions, .fingering-layout-tools) {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -680,6 +680,9 @@
 #home .ts-task .fingering-actions {
   flex-direction: row;
   flex-wrap: wrap;
+}
+#home .ts-task .fingering-layout-tools {
+  flex-direction: row;
 }
 #home .ts-task .fingering-actions .control {
   font-size: 12px;

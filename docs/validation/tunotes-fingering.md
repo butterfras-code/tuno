@@ -305,7 +305,6 @@ Every instrument starts from a resting hand. `tests/hand-reading.test.ts`, `test
 - `scripts/notes-hand-first-browser-check.mjs` plays 135 warm-up scenes: every viewport profile, three and four fingers, awkward spots, extra fingers, a palm, interruptions, turning, one finger, keys, mouse and themes.
 - `scripts/notes-move-hand-browser-check.mjs` opens Move my hand in Practice, Challenge, Uno Says, Yard Guard and Hot Dog Relay. Each scene checks that nothing is answered, the activity waits, the pads land where they should and nothing is covered. It includes Adjust, earlier layouts, the tip, the keyboard alone and a class pause.
 - `scripts/notes-fingering-browser-check.mjs` covers sizes, spacing, order, Reset, rotation, refused storage and real held chords after an adjustment. The yard-guard and hot-dog checks cover pausing around it.
-- `classroom/continued-practice-browser-test.mjs moving` covers class relay practice, a turn coming up, the Doghouse and Eyes up.
 
 Name part of a scene to run only that one. `TUNO_SHARD=1/4` splits either hand check. Chromium receives simulated multi-touch and Firefox receives scripted pointer events. Neither shows what a real phone does with three or four resting fingers, so use `/notes/?touches` on real devices: iPhone and Android, upright and sideways, trumpet, horn, a four-valve instrument and violin.
 
