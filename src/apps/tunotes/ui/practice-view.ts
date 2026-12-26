@@ -19,7 +19,10 @@ import { broaderPreset, invitations, type Invitation } from '../engine/invitatio
 import type { NextRound } from '../engine/next-round.ts';
 import type { roundOutro } from './round-outro.ts';
 import { resultInvitation } from './result-invitation.ts';
-import { inputInstruments } from '../domain/input.ts';
+import { inputInstruments, instrumentAvailability } from '../domain/input.ts';
+import { warmUpLesson } from '../engine/fingering-warm-up.ts';
+import { askInstrument, fingeringWarmUp } from './fingering-warm-up.ts';
+import { markWarmUpSeen, warmUpUnneeded } from '../persistence/fingering-warm-up.ts';
 import { notePreview } from './note-preview.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
@@ -197,6 +200,42 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   let session: Practice | undefined;
   let introduction: ReturnType<typeof notePreview> | undefined;
   const closePreview = () => { introduction?.dispose(); introduction?.node.remove(); introduction = undefined; dog.node.hidden = false; node.classList.remove('previewing'); };
+  let warmUp: { node: HTMLElement; start: () => void; dispose: () => void; leave: () => void } | undefined;
+  /** A teacher showing Practice to the class. Nothing opens by itself. */
+  let demo = false;
+  const closeWarmUp = () => { warmUp?.dispose(); warmUp = undefined; dogHome.hidden = false; };
+  /** Fingering help belongs to one person's own Practice. Classes, shared links, Challenge and games keep the short tip. */
+  const ownPractice = () => personal && !namesOnly && !demo && activity === 'practice' && !activeRoom();
+  const fingeringLesson = () => {
+    const input = answers.getInputState();
+    return input.mode === 'instrument' ? warmUpLesson(input.selectedInstrument.value) : undefined;
+  };
+  /** The first time fingerings are used in this browser. A short run of tricky notes keeps its own few notes in view, so the warm-up waits for another round. */
+  const firstFingering = () => ownPractice() && !shortRun && !warmUpUnneeded(store.data) ? fingeringLesson() : undefined;
+  function openWarmUp(lesson: NonNullable<ReturnType<typeof warmUpLesson>>, options: Parameters<typeof fingeringWarmUp>[1], leave = showSetup) {
+    // The rope's result screen covers the page, so it goes first.
+    outro?.close(); closePreview(); closeWarmUp(); autoClock.stop(); resetGestures(); markWarmUpSeen();
+    warmUp = { ...fingeringWarmUp(lesson, options), leave };
+    node.dataset.screen = 'warm-up';
+    setup.hidden = true; play.hidden = true; result.hidden = true; dogHome.hidden = true;
+    stage.append(warmUp.node); window.scrollTo(0,0); warmUp.start();
+  }
+  /** Chosen from setup. The student's input and notes change only if they go on to practice. */
+  function tryFingerings(value: string) {
+    const lesson = warmUpLesson(value), item = inputInstruments.find(entry => entry.value === value), preset = selected();
+    if (!lesson || !item || !preset) return;
+    const practice = (notes?: Preset) => {
+      if (notes) presetsUI.applyRange(notes,presetsUI.showKeySignature(),false);
+      answers.selectInstrument(value);
+      void launch(showIntro);
+    };
+    const fits = !instrumentAvailability(item,preset).disabled;
+    openWarmUp(lesson, {
+      skip: showSetup,
+      next: fits ? { label: 'Start Practice', go: () => practice() } : { label: `Practice ${lesson.starter.name.split(' — ').at(-1)!}`, go: () => practice(lesson.starter) },
+      ...(fits ? {} : { other: { message: `Your notes (${preset.name}) don’t all fit ${lesson.label} fingerings.`, label: 'Keep my notes', go: showSetup } }),
+    });
+  }
   let profileId: string | undefined;
   let progress = new NotesProgress();
   let renderedPrompt = '';
@@ -283,7 +322,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     // New notes keep their usual introduction. The rest were just played.
     await launch(notes?.kind === 'more' && showIntro);
     // A round that could not start leaves its reason on the setup screen.
-    if (!disposed && session === finished && !introduction) showSetup();
+    if (!disposed && session === finished && !introduction && !warmUp) showSetup();
   }
   async function accept(kind: Invitation['kind']) {
     if (choosing) return;
@@ -308,8 +347,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   }
   const accuracy = (s: Practice) => s.accuracy === null ? '—' : `${Math.round(s.accuracy * 100)}%`;
   const showSetup = () => {
-    answers.closeFingeringTip();
-    const hadActive = Boolean(session || introduction);
+    answers.closeFingeringTip(); demo = false;
+    const hadActive = Boolean(session || introduction || warmUp);
+    closeWarmUp();
     autoClock.stop(); setupUI.select('notes');
     outro?.close(); choosing = false; shortRun = undefined;
     closePreview(); answerNotice.clear(); if (session) { session.finish(); store.endRound(session); } session = undefined;
@@ -496,6 +536,23 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (!session || session === tipSession || play.hidden || node.hidden || session.state === 'finished' || !answers.isFingering) return;
     const started = session;
     const wasPaused = started.state === 'paused';
+    // A short run gets the short tip instead, unless this student already knows fingerings.
+    if (ownPractice() && (!shortRun || warmUpUnneeded(store.data))) {
+      // Reached by changing input in the middle of a round. The round waits.
+      const lesson = firstFingering();
+      if (!lesson) return;
+      const back = (resume: boolean) => {
+        closeWarmUp();
+        if (session !== started) return;
+        node.dataset.screen = 'playing'; play.hidden = false;
+        if (resume && !wasPaused) started.resume();
+        resetGestures(); inputSince = performance.now(); render();
+        if (resume) answers.focus();
+      };
+      started.pause(); autoClock.stop();
+      openWarmUp(lesson, { skip: () => back(true), next: { label: 'Back to Practice', go: () => back(true) } }, () => back(false));
+      return;
+    }
     if (answers.showFingeringTip(() => {
       if (session !== started) return;
       if (!wasPaused) started.resume();
@@ -507,7 +564,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     tipSession = started;
   }
   const start = () => launch(showIntro);
-  async function launch(intro: boolean) {
+  async function launch(intro: boolean): Promise<void> {
     if (startButton.disabled) return;
     startControl.close();
     if (activity === 'practice' && pace === 'auto') {
@@ -521,10 +578,16 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     const preset = selected(); if (!preset) return;
     const rules = activity === 'challenge' ? rulesUI.read() : undefined;
     if (activity === 'challenge' && !rules) return;
+    const lesson = firstFingering();
+    if (lesson) {
+      const go = () => void launch(intro);
+      openWarmUp(lesson, { skip: go, next: { label: 'Start Practice', go } });
+      return;
+    }
     if (!presetsUI.saveConfiguration(pace === 'click')) return;
     // Results name the range they belong to, so a range too unusual to save has none to keep.
     profileId = shortRun && !fitsStorage(shortRun.home) ? undefined : store.profile()?.id;
-    closePreview(); answerNotice.clear(); autoClock.stop(); if (session) { session.finish(); store.endRound(session); } session = undefined;
+    closePreview(); closeWarmUp(); answerNotice.clear(); autoClock.stop(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     const useAdaptive = useAdaptation;
     const learned = shortRun?.home ?? preset;
     const known = savedContext(store.profile(),learned,useAdaptive,activity) ?? (!profileId ? guestContexts.get(fingerprint(learned,useAdaptive,activity)) : undefined);
@@ -580,9 +643,26 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     }
     startControl.setDisabled(!selected());
     presetsUI.present();
-    refreshPreferences(); refreshSettingsSummary(); syncSetupInput();
+    refreshPreferences(); refreshSettingsSummary(); syncSetupInput(); syncTry();
   });
   setupUI.action(startControl.node);
+  const tryRow = el('div','try-fingerings'); tryRow.hidden = true;
+  /** Instruments that these notes allow. A preset for one instrument already answers the question. */
+  const tryChoices = () => {
+    const preset = selected();
+    return preset ? inputInstruments.filter(item => item.instrument && (!preset.instrument || item.instrument === preset.instrument)) : [];
+  };
+  const tryButton = button('Try fingerings', () => {
+    const items = tryChoices(), input = answers.getInputState();
+    const current = input.instrumentChosen && items.some(item => item.value === input.selectedInstrument.value) ? input.selectedInstrument.value : undefined;
+    if (items.length === 1 || current && selected()?.instrument) { tryFingerings(current ?? items[0]!.value); return; }
+    const ask = askInstrument(items,current,tryFingerings);
+    node.append(ask); ask.showModal();
+  });
+  tryRow.append(tryButton,el('span','muted','Hold, change, lift. Four notes, no score.'));
+  setup.querySelector('.activity-setup-toolbar')!.after(tryRow);
+  const syncTry = () => { tryRow.hidden = !ownPractice() || !tryChoices().length; };
+  syncTry();
   const soundButton = button('', () => {
     auto = {...auto,sound:!auto.sound}; saveAuto(); refreshPacing();
     if (auto.sound) autoClock.enable();
@@ -665,13 +745,14 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (session.advance(session.token) || session instanceof Challenge) { if ((session as Practice).state === 'finished') finish(); else render(); }
   }, 25);
   const dispose = () => {
-    if (disposed) return; disposed = true; autoClock.dispose(); answerNotice.clear(); closePreview(); startControl.dispose(); answers.dispose(); store.flush(); dataUI.dispose(); clearInterval(timer); stopWatching(); dog.dispose();
+    if (disposed) return; disposed = true; autoClock.dispose(); answerNotice.clear(); closePreview(); startControl.dispose(); answers.dispose(); store.flush(); dataUI.dispose(); clearInterval(timer); warmUp?.dispose(); stopWatching(); dog.dispose();
     document.removeEventListener('keydown', keydown); document.removeEventListener('keyup', keyup); document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('blur', resetGestures);
   };
   const stopWatching = onUnmount(node, dispose);
 
   function pauseClass() {
+    warmUp?.leave();
     classHold = true;
     resumeAfterClass ||= session?.state === 'running';
     introduction?.pause();
@@ -703,7 +784,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       node.prepend(el('p', 'class-student-instruction', 'Your activity is ready. Choose Begin when you are ready to practice.'));
     },
     activityControls: controls,
-    startDemo: start,
+    startDemo: () => { demo = true; return start(); },
     endDemo: showSetup,
     startWarmup: () => { answers.setMethod('names'); return start(); },
     captureActivity: (): NotesActivity => {
@@ -735,11 +816,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     activity = next; node.dataset.activity = next; presetsUI.rangeContext(next === 'challenge' ? 'Challenge' : 'Practice'); showSetup();
     node.setAttribute('aria-label', next === 'challenge' ? 'Note reading Challenge' : 'Note reading Practice');
     rulesUI.node.hidden = next !== 'challenge'; practiceMode.hidden = next === 'challenge';
-    startControl.setLabel(next === 'challenge' ? 'Start Challenge' : practiceLabel());
+    startControl.setLabel(next === 'challenge' ? 'Start Challenge' : practiceLabel()); syncTry();
     refreshSettingsSummary();
   }, leave: () => {
     startControl.close(); resetInput(); store.flush();
-    if (introduction) showSetup();
+    if (warmUp) warmUp.leave(); else if (introduction) showSetup();
     syncAuto(); autoClock.stop(); session?.pause(); if (session?.state === 'finished') finish(); else render();
   } };
 }

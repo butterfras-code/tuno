@@ -302,3 +302,13 @@ The maintainer accepted a redrawn Storybook Uno on December 24, 2026 and asked f
 On the same day the maintainer asked for the three home page poses to be redrawn because his body still looked tubular. `lounge.js` was rebuilt against private photographs of him lying down, compared by overlay outside the repository. The velvet pillow is new project artwork, prompted by a private photograph of him asleep with his chin propped up. Claude wrote the path code. The photographs stay private.
 
 This removed `uno-basking.svg`, `uno-resting.svg`, `uno-sleeping.svg` and the U9C path modules. `uno-welcome.svg` stays as the source of the install icons. `uno-expectant.svg` still supplies the coordinate space for the other buddies.
+
+## Fingering warm-up hand · December 25, 2026 · awaiting approval
+
+The maintainer chose the four-note warm-up from a private mockup and asked for its plain hand diagram, not a character.
+
+- **Source.** [warm-up-hand.ts](../../src/apps/tunotes/ui/warm-up-hand.ts) draws a palm-down hand from strokes, positioned by the app's own pad layout. It lives in application code and both editions share it.
+- **Human decisions.** The maintainer asked for a simple diagram under the pads. **The final look has not been approved.** The warm-up works without it.
+- **AI assistance.** Claude wrote the path code.
+- **References.** None. No photograph, tracing, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant.

@@ -24,7 +24,7 @@ import xylophoneIcon from '../../../assets/icons/xylophone.svg';
 import oboeIcon from '../../../assets/icons/oboe.svg';
 import euphoniumIcon from '../../../assets/icons/euphonium.svg';
 
-const instrumentIcons: Readonly<Record<typeof instruments[number]['id'],string>> = {
+export const instrumentIcons: Readonly<Record<typeof instruments[number]['id'],string>> = {
   flute: fluteIcon, oboe: oboeIcon, bassoon: bassoonIcon, keyboards: xylophoneIcon,
   'clarinet-bb': clarinetIcon, 'alto-sax': saxophoneIcon, 'trumpet-bb': trumpetIcon,
   'horn-f': hornIcon, trombone: tromboneIcon, tuba: tubaIcon, euphonium: euphoniumIcon,
