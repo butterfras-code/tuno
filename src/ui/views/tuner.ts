@@ -11,6 +11,7 @@ import { subscribeTheme } from '../../shared/theme/state.ts';
 
 const pitchBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as const;
 import { displayedHz, LIMITS, pitchReading, TRANSPOSITIONS } from '../../practice/state.ts';
+import { TUNER_ACCURACIES } from '../../music/tool-options.ts';
 import type { PracticeStore, Settings } from '../../practice/state.ts';
 import { button, el, micStatusText, field, numberInput, pitchText, responsiveLabel, row, view, selectorPopover, volumePopover } from '../components.ts';
 
@@ -59,7 +60,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     tick.append(el('span', '', cents > 0 ? `+${cents}` : String(cents).replace('-', '−')));
     lane.append(tick);
   }
-  lane.append(el('div', 'lane-center'), el('span', 'lane-label lane-label--flat', 'FLAT'));
+  lane.append(el('div', 'lane-stay'), el('div', 'lane-center'), el('span', 'lane-label lane-label--flat', 'FLAT'));
   const marker = el('img', 'pitch-marker');
   Object.assign(marker, { src: pickAsset(pitchBones), width: 114, height: 30, alt: '' });
   marker.hidden = true;
@@ -189,6 +190,9 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
       marker.hidden = true;
       describePitch(false, false);
     }
+    const { enterCents, leaveCents } = TUNER_ACCURACIES.find(option => option.value === state.tunerAccuracy)!;
+    lane.style.setProperty('--enter-cents', String(enterCents));
+    lane.style.setProperty('--leave-cents', String(leaveCents));
     animation.wake();
   });
   onUnmount(node, () => {
