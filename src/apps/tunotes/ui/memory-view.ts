@@ -231,7 +231,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     tone.gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
     tone.gain.gain.setValueAtTime(0.16, end - 0.03);
     tone.gain.gain.linearRampToValueAtTime(0, end);
-    tone.oscillator.onended = () => { tone.oscillator.disconnect(); tone.gain.disconnect(); };
+    tone.oscillator.onended = () => { tone.dispose(); };
     tone.oscillator.stop(end);
   }
   function renderResponseStaff() {

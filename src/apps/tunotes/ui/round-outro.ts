@@ -54,7 +54,7 @@ export function roundOutro(actions: { practice: (next: NextRound) => void; done:
       tone.gain.gain.linearRampToValueAtTime(.2, now + .015);
       tone.gain.gain.setValueAtTime(.2, now + .5);
       tone.gain.gain.linearRampToValueAtTime(0, now + .8);
-      tone.oscillator.onended = () => { tone.oscillator.disconnect(); tone.gain.disconnect(); if (voice === tone) voice = undefined; };
+      tone.oscillator.onended = () => { tone.dispose(); if (voice === tone) voice = undefined; };
       tone.oscillator.stop(now + .82);
     } catch { /* The words still explain the note. */ }
   }
