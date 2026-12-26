@@ -148,6 +148,8 @@ async function review(browser, name, surface) {
       expect(!cancelled.length, `${who}, ${state}: a style cancels the transform that places ${cancelled.join(', ')}`);
       return place;
     };
+    // Firefox announces a change of this setting only when it draws. Two changes between drawings would go unnoticed.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     // Ask for less motion in the middle of a nod. The nod ends at once.
     await surface.tap(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });

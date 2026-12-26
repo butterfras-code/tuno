@@ -6,8 +6,8 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { answerName, notesMode, openData, printedNote, readyForAnswer } from './notes-setup-helpers.mjs';
 import { readNotesData, waitNotesSaved } from './notes-storage-helpers.mjs';
-import { viewportProfiles } from './viewport-profiles.mjs';
 import { openMethods } from './notes-hand-checks.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
 import { activityUrl } from '../src/shared/sharing/activity-link.ts';
 import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
@@ -46,7 +46,12 @@ async function open(range, { view = profile('chromebook'), theme = 'sunny', moti
       localStorage.setItem('tunotes:class-personal-range', saved); localStorage.setItem('tunotes:instrument-ranges:v1', JSON.stringify([id]));
     }
     window.micAsked = 0;
-    Object.defineProperty(navigator, 'mediaDevices', { value: { async getUserMedia() { window.micAsked++; return new AudioContext().createMediaStreamDestination().stream; } } });
+    Object.defineProperty(navigator, 'mediaDevices', { value: { async getUserMedia() {
+      window.micAsked++;
+      // A browser prompt that waits for this rehearsal's answer. Dismissing one is refused with the same error name.
+      if (window.micHolds) await new Promise((allow, deny) => { window.micAnswer = { allow, deny: () => deny(new DOMException('Denied', 'NotAllowedError')), dismiss: () => deny(new DOMException('Dismissed', 'NotAllowedError')) }; });
+      return new AudioContext().createMediaStreamDestination().stream;
+    } } });
   }, { theme, saved: JSON.stringify(captureRange(range, false, true)), id: range.id });
   await page.goto(`http://127.0.0.1:5173/notes/${query}`);
   await notesMode(page, 'Practice');
@@ -60,20 +65,37 @@ async function begin(page, start = page.locator('#notes-practice .start-split-ma
   await playing(page);
 }
 /** Answers by note name. `slips` says how often to miss a note; `*` misses whatever comes. */
-async function answer(page, count, slips = {}) {
+async function answer(page, count, slips = {}, done = 0) {
   const left = { ...slips };
   for (let i = 0; i < count; i++) {
     await readyForAnswer(page);
     const label = await printedNote(page), name = answerName(label), miss = left[label] > 0 ? label : left['*'] > 0 ? '*' : '';
     if (miss) { left[miss]--; await page.locator(`.answer:visible:enabled:not([aria-label="${name}"])`).first().click(); }
     else await page.getByRole('button', { name, exact: true }).first().click();
-    await page.waitForFunction(n => document.querySelector('#practice-counts').textContent.includes(`/ ${n} attempts`), i + 1);
+    await page.waitForFunction(n => document.querySelector('#practice-counts').textContent.includes(`/ ${n} attempts`), done + i + 1);
   }
 }
 async function finish(page) { await page.getByRole('button', { name: 'Finish', exact: true }).click(); await shown(page).waitFor(); }
 async function round(range, count, slips, options) { const page = await open(range, options); await begin(page); await answer(page, count, slips); await finish(page); return page; }
 const shot = async (page, name) => { if (folder) { await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(250); await page.screenshot({ path: `${folder}/${engine}-${name}.png` }); } };
 const center = async item => { const box = await item.boundingBox(); return { x: box.x + box.width / 2, y: box.y + box.height / 2, left: box.x }; };
+
+// The microphone prompt.
+const title = page => page.locator('.practice-play-header h2').textContent();
+const kept = page => page.evaluate(() => JSON.stringify(['tunotes:class-personal-range', 'tunotes:instrument-ranges:v1', 'tunotes:class-personal-id', 'tunotes:input-instrument'].map(key => localStorage.getItem(key))));
+const saved = async page => { await waitNotesSaved(page); return [await kept(page), await readNotesData(page, data => [data.customPresets, data.configuration.presetId])]; };
+const setup = page => page.locator('#preset-summary').textContent(), input = page => page.locator('#notes-practice .start-split-toggle').getAttribute('aria-label');
+const ask = async page => {
+  await page.evaluate(() => { window.micHolds = true; window.micAnswer = undefined; });
+  await button(page, 'Practice →').click(); await page.waitForFunction(() => window.micAnswer);
+  assert.equal(await text(page, '.outro-coach'), 'Allow microphone access to begin.');
+};
+const reply = async (page, how) => { await page.evaluate(how => { window.micHolds = false; window.micAnswer[how](); }, how); };
+/** Both targets, with the microphone as the way to answer. */
+const both = async page => {
+  await shown(page).locator('.tug-handle').press('ArrowRight'); await catches(page, [true, true]);
+  await shown(page).getByLabel('Change how to answer').selectOption('My trumpet'); assert.match(await next(page), /on my trumpet/);
+};
 
 const scenes = {
   async rope() {
@@ -141,6 +163,83 @@ const scenes = {
     assert.match(await page.locator('#notes-practice').innerText(), /1 octave/); assert.doesNotMatch(await page.locator('#app').innerText(), /Tricky notes/);
     await page.reload(); await notesMode(page, 'Practice'); assert.match(await page.locator('#notes-practice').innerText(), /1 octave/);
     assert.doesNotMatch(JSON.stringify(await readNotesData(page)) + await kept(), /ricky/);
+    await page.context().close();
+  },
+  async prompt() { // While the browser asks for the microphone, nothing has changed yet.
+    const range = preset('trumpet-bb-starter');
+    // The "both" catch, then Done. A late answer changes nothing, with setup open or in another round.
+    const page = await open(range), chosen = await setup(page), way = await input(page);
+    await begin(page); await answer(page, 20); await finish(page);
+    const before = await saved(page);
+    for (const how of ['allow', 'deny']) {
+      await both(page); await ask(page);
+      assert.deepEqual(await saved(page), before, 'nothing is chosen while the browser asks');
+      await button(page, 'Done').click(); assert.equal(await setup(page), chosen, 'Done keeps the original notes'); assert.equal(await input(page), way, 'and the way to answer');
+      if (how === 'deny') { await begin(page); await answer(page, 3); }
+      await reply(page, how); await page.waitForTimeout(400);
+      if (how === 'deny') {
+        assert.match(await page.locator('#practice-counts').textContent(), /3 correct \/ 3 attempts/); assert.equal(await title(page), range.name);
+        assert.equal(await page.locator('.note-entry').getAttribute('data-input-method'), 'names');
+        await answer(page, 17, {}, 3); await finish(page);
+      } else {
+        assert.equal(await page.locator('.practice-view').getAttribute('data-screen'), 'setup'); assert.equal(await setup(page), chosen); assert.equal(await input(page), way);
+        await begin(page); assert.equal(await title(page), range.name); await answer(page, 20); await finish(page);
+      }
+    }
+    // Escape is Done too. The original set is still there after a reload.
+    await both(page); await ask(page); await page.keyboard.press('Escape'); assert.equal(await setup(page), chosen);
+    assert.deepEqual(await saved(page), before);
+    await page.reload(); await notesMode(page, 'Practice'); assert.equal(await setup(page), chosen); assert.equal(await input(page), way);
+    await page.context().close();
+  },
+  async promptAnswered() { // Every answer goes ahead with the choice. Notes alone work for a student who already uses the microphone.
+    const range = preset('trumpet-bb-starter');
+    await Promise.all(['allow', 'deny', 'dismiss'].map(async how => {
+      const mic = await round(range, 20), chosen = await setup(mic);
+      if (how === 'allow') { // The microphone is this student's own way, so Done keeps it.
+        await button(mic, 'Done').click(); await begin(mic); await answer(mic, 20); await openMethods(mic); await mic.getByRole('button', { name: 'Mic', exact: true }).click(); await finish(mic);
+        await goal(mic, 'top').click(); await ask(mic); await button(mic, 'Done').click(); assert.equal(await setup(mic), chosen); assert.match(await input(mic), /Mic/);
+        await reply(mic, 'allow'); await mic.waitForTimeout(400); assert.equal(await setup(mic), chosen);
+        await begin(mic); await openMethods(mic); await mic.getByRole('button', { name: 'Note Names', exact: true }).click(); await answer(mic, 20); await finish(mic);
+      }
+      await both(mic); await ask(mic); await reply(mic, how);
+      await mic.locator('.practice-play:visible, .preview-start:visible').first().waitFor();
+      if (await mic.locator('.preview-start').isVisible()) await mic.locator('.preview-start').click();
+      await playing(mic); assert.notEqual(await title(mic), range.name, `${how} goes ahead with the new notes`);
+      assert.equal(await mic.locator('.note-entry').getAttribute('data-input-method'), 'mic');
+      if (how === 'allow') await mic.getByRole('button', { name: 'Stop mic', exact: true }).waitFor();
+      else await mic.getByText('Microphone permission denied.', { exact: false }).first().waitFor();
+      await mic.context().close();
+    }));
+  },
+  async promptAfterRun() { // Back from a short run, with both. Done leaves the student's own whole set.
+    const whole = preset('trumpet-bb-one-octave'), run = await round(whole, 20, { E4: 2, F4: 2, G4: 2 }), all = await setup(run), way = await input(run), own = await saved(run);
+    await goal(run, 'top').click(); await begin(run, button(run, 'Practice →')); await answer(run, 20); await finish(run);
+    for (const offer of [0, 1]) { // All of their notes, then a set wider than those.
+      await shown(run).getByLabel('Change which notes').selectOption({ index: offer }); await both(run); await ask(run);
+      await button(run, 'Done').click(); assert.equal(await setup(run), all); assert.deepEqual(await saved(run), own);
+      await reply(run, 'allow'); await run.waitForTimeout(400); assert.equal(await setup(run), all); assert.equal(await input(run), way);
+      if (offer) break;
+      await begin(run); await answer(run, 20, { E4: 2, F4: 2, G4: 2 }); await finish(run);
+      await goal(run, 'top').click(); await begin(run, button(run, 'Practice →')); await answer(run, 20); await finish(run);
+    }
+    await run.context().close();
+  },
+  async promptNoRoom() { // The prompt is answered, but the round cannot start. Setup says why.
+    const page = await open(preset('violin-starter'));
+    await waitNotesSaved(page);
+    await page.evaluate(async source => {
+      const db = await new Promise(done => { const request = indexedDB.open('tunotes-progress', 1); request.onsuccess = () => done(request.result); });
+      const tx = db.transaction('meta', 'readwrite'), meta = tx.objectStore('meta'), state = await new Promise(done => { const request = meta.get('state'); request.onsuccess = () => done(request.result); });
+      state.customPresets = Array.from({ length: 100 }, (_, i) => ({ ...source, id: `custom-${i}`, name: `Full ${i}` }));
+      meta.put(state, 'state'); await new Promise(done => { tx.oncomplete = done; }); db.close();
+    }, (({ pool, version, instrument, expansion, ...source }) => source)(preset('violin-starter')));
+    await page.reload(); await notesMode(page, 'Practice');
+    await begin(page); await answer(page, 20); await finish(page);
+    await goal(page, 'top').click(); await goal(page, 'low').click(); await shown(page).getByLabel('Change how to answer').selectOption('My violin');
+    await ask(page); await reply(page, 'allow');
+    await page.locator('.practice-view[data-screen="setup"]').waitFor();
+    assert.equal(await setup(page), 'Invalid or oversized collection.'); assert.equal(await shown(page).count(), 0);
     await page.context().close();
   },
   async history() { // A profile keeps the notes and the result, without a preset for them.

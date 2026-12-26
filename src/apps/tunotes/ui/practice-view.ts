@@ -303,10 +303,21 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     return invitations({ preset, mode: input.mode, piano: input.selectedInstrument.value === 'piano', next: broader,
       microphone: answers.allowMic && 'mediaDevices' in navigator ? Number(answers.getInputState().mic.transpositionOffset) : undefined });
   }
+  /** Set while the browser asks for the microphone. Leaving then goes back to the way of answering before Practice. */
+  let backToInput: (() => void) | undefined;
   async function playNext({ notes, way }: NextRound) {
     if (choosing) return;
     choosing = true;
-    const finished = session;
+    const finished = session, { mode } = answers.getInputState();
+    if (way ? way.kind === 'instrument' : mode === 'mic') {
+      answers.setMethod('mic');
+      backToInput = () => answers.setMethod(mode);
+      outro?.wait('Allow microphone access to begin.');
+      await answers.startMic();
+      // Done may have been chosen while the browser was asking. The notes change only after its answer.
+      if (disposed || session !== finished) return;
+      backToInput = undefined;
+    }
     if (notes?.kind === 'tricky') shortRun = { preset: notes.preset, home: shortRun?.home ?? finished!.preset, whole: shortRun?.whole ?? finished!.activePreset };
     else if (notes?.kind === 'home') shortRun = undefined;
     else if (notes) {
@@ -315,12 +326,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (fitsStorage(notes.preset)) presetsUI.applyRange(source,presetsUI.showKeySignature(),false);
       else presetsUI.tryRange(source,presetsUI.showKeySignature());
     }
-    if (way) answers.setMethod(way.kind === 'fingering' ? 'instrument' : 'mic');
-    if (answers.getInputState().mode === 'mic') {
-      outro?.wait('Allow microphone access to begin.');
-      await answers.startMic();
-      if (disposed || session !== finished) return;
-    }
+    if (way?.kind === 'fingering') answers.setMethod('instrument');
     // New notes keep their usual introduction. The rest were just played.
     await launch(notes?.kind === 'more' && showIntro);
     // A round that could not start leaves its reason on the setup screen.
@@ -356,7 +362,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     outro?.close(); choosing = false; shortRun = undefined;
     closePreview(); answerNotice.clear(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     if (hadActive) resetInput(); else resetGestures();
-    answers.paused(false); answers.lockForSetup(); answers.setSelectorDisabled(false); syncSetupInput();
+    answers.paused(false); answers.lockForSetup(); answers.setSelectorDisabled(false); backToInput?.(); backToInput = undefined; syncSetupInput();
     if (pickerShortcut) dog.node.append(pickerShortcut);
     presetsUI.companion.prepend(dog.node); play.insertBefore(staff,feedback); scene.node.hidden = true; node.classList.remove('challenge-active'); treatProgress.hidden = true;
     node.dataset.screen = 'setup';
