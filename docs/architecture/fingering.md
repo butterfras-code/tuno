@@ -42,7 +42,7 @@ Add an instrument by giving it four notes that follow the open-note rule. `tests
 | Solo and linked Practice | Measured Music Stand. Tools gathers footer utilities and, on constrained screens, input selection. Preserve immediate answers and feedback. |
 | Challenge | Same Practice view with existing timed stage. Adopt the dock separately after testing countdown, pause and restart. |
 | Uno Says (memory), Yard Guard, Hot Dog Relay | Shared panel in game-owned rectangles. Migrate one at a time around sequence playback, aiming and relay timing respectively. |
-| Doghouse and assigned independent games | Reuse the relevant entry and local fits. Check assignment transitions and returning to the lobby before changing reservations. |
+| Assigned independent games | Reuse the relevant entry and local fits. Check assignment transitions and returning to the lobby before changing reservations. |
 | Classroom Practice | Shared Practice entry in the classroom frame. Reserve teacher controls and test reconnect and simultaneous teacher changes separately. Warmup explicitly requests names only. |
 | Multiplayer and Pass and Play | Lane entries do not enable fingering. Decide shared-device ownership and focus before adding it. |
 | Mutt Merge and Yard Sweeper | No shared fingering entry. No migration required. |
