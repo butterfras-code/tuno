@@ -47,6 +47,17 @@ Houses, mailboxes, trees, bushes and a fence are flat planes with one softer bro
 
 The small tuner beside the reference tone is Dial's scale laid flat, in [strip.ts](../../src/ui/tuner/strip.ts). It shares the colors, marker, house, accuracy bands and `result.inTune` with the Tuner. The house stands above the middle and never moves, because the target returns to the center when someone leaves the Tuner. There is no Trail, dragging or treat here. The buddy's portrait sits beside the strip: at the right on phones and computers, and small on the top line where the card is narrow. **Show Uno** hides it.
 
+## Show & Tail
+
+Show & Tail's tuner panel runs this same stage, mounted by [board/tuner.ts](../../src/board/tuner.ts), so every change to Dial, Trail, the words, the target or a buddy reaches it. The panel adds only its settings and what the Tuner's toolbar does elsewhere:
+
+- **View**, buddy, accuracy, transposition and A4 sit in the panel's header and are saved with the board. The target is not.
+- **Start mic** stands where Wake is, with or without a buddy. **Stop** sits beside the treat bar. A microphone problem is explained on the stage.
+- `stageScale` in [room.ts](../../src/ui/tuner/room.ts) enlarges the whole stage for a projector and reduces it slightly in the smallest panel. Do not add board sizes to the gauges.
+- Hiding or removing the panel counts as leaving the Tuner: the microphone stops and the target returns to the center. Enlarging it does not.
+
 ## Checks
+
+`node scripts/board-tuner-browser-check.mjs` measures both views in Show & Tail from the smallest panel to a 4K projector, with the house moved and not, and exercises dragging, saved choices, every buddy and a refused microphone. It shares its measuring code with the Tuner's check below.
 
 `node scripts/tuner-gauge-browser-check.mjs` reads the marker, needle, bands and house against the drawn ticks at every supported size, and exercises dragging, keys, reset, leaving, steady notes, overlaps, the words measured from a moved house, and the nose staying on the pitch as the buddy turns and walks. Repeat with `TUNO_BROWSER=firefox`. Run the animation, tuner control and practice visibility checks too. `node scripts/tone-strip-browser-check.mjs` does the same for Tone's strip: marker, bands, words, and nothing covering anything else.

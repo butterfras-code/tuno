@@ -26,6 +26,17 @@ export function roomFor(w: number, h: number): Room {
   };
 }
 
+/**
+ * How much to enlarge the stage for a panel of this size. The stage is laid out for a laptop or a phone, so a
+ * projector shows that drawing bigger and the smallest panel shows it a little smaller.
+ */
+export function stageScale(w: number, h: number) {
+  const wide = w / h > 1.7;
+  const grow = wide ? Math.min(w / 1150, h / 500) : Math.min(w / 430, h / 560);
+  const shrink = wide ? Math.min(w / 640, h / 200) : Math.min(w / 300, h / 236);
+  return Math.max(1, grow) * Math.min(1, shrink);
+}
+
 /** What changes only when the player changes something. A gauge redraws its fixed parts for these. */
 export interface Setting {
   enter: number; leave: number;

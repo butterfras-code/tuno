@@ -1,3 +1,4 @@
+import { stageScale } from '../src/ui/tuner/room.ts';
 import { placement, ledgers, geometry } from '../src/board/stamps.ts';
 import { templates, starter, duplicate, imported, uniqueName } from '../src/board/library.ts';
 import { sheet } from '../src/board/paper.ts';
@@ -336,7 +337,7 @@ test('board files accept only known stamp identities and buddy preferences', () 
   const board = sample();
   for (const item of board.items) {
     const d = item.data;
-    if (d.kind === 'tuner') d.buddy = 'Percy';
+    if (d.kind === 'tuner') Object.assign(d, { buddy: 'Percy', view: 'trail' });
     if (d.kind === 'whiteboard') d.strokes.push(placement('eighth', 2222, 5000, 0, true, 0.48, 'auto'));
   }
   assert.deepEqual(validate(portable(board, true)), board);
@@ -346,7 +347,8 @@ test('board files accept only known stamp identities and buddy preferences', () 
   for (const item of board.items) {
     const d = item.data;
     if (d.kind === 'tuner')
-      assert.throws(() => validate({ ...board, items: [{ ...item, data: { ...d, buddy: 'Bob' } }] }));
+      for (const invalid of [{ buddy: 'Bob' }, { view: 'needle' }])
+        assert.throws(() => validate({ ...board, items: [{ ...item, data: { ...d, ...invalid } }] }));
     if (d.kind === 'whiteboard')
       for (const invalid of [
         { stamp: '<svg>' },
@@ -457,4 +459,12 @@ test('picker attendance is validated, omitted with names and reset for next clas
   nextClass(b);
   assert.deepEqual(picker.used, []);
   assert.equal(picker.out, undefined);
+});
+
+test('the tuner stage is enlarged on a projector, reduced in the smallest panel, and never distorted', () => {
+  assert.equal(stageScale(382, 296), 1);
+  assert(stageScale(3780, 1800) > 3);
+  assert(stageScale(1000, 1100) > 1.5);
+  const smallest = stageScale(tools.tuner.minW, tools.tuner.minH - 44);
+  assert(smallest > 0.65 && smallest < 1);
 });

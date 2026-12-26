@@ -6,10 +6,13 @@ import { animatedUno } from '../../official/shared/ui/expectant-uno.ts';
 import { treat } from '../../official/ui/tuner-art.ts';
 import { fromTarget, LIMITS, pitchReading, type PracticeState, type PracticeStore } from '../../practice/state.ts';
 import { tunerAnimation } from '../../practice/tuner-animation.ts';
-import { buddyName, getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
+import { companionNames } from '../../shared/brand/names.ts';
+import { getBuddy, subscribeBuddy, type Buddy } from '../../shared/theme/buddy.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
-import { button, el } from '../components.ts';
+import { button, el } from '../../shared/ui/components.ts';
+import micAsset from '../../assets/mic.svg';
 import { createDial } from './dial.ts';
+import { writeNote } from './note-text.ts';
 import { clamp, roomFor, signed, textWidth, type Room } from './room.ts';
 import { createTrail, createWalk, STEP } from './trail.ts';
 
@@ -30,9 +33,21 @@ function layer(name: string) {
   return { svg, group };
 }
 
-/** The gauge, the words beside it, and the buddy. */
-export function tunerStage(store: PracticeStore, audio: AudioController, micIcon: HTMLElement) {
-  const node = el('div', 'tuner-stage');
+export function micIcon() {
+  const icon = el('span', 'control-icon');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.style.maskImage = `url(${JSON.stringify(micAsset)})`;
+  return icon;
+}
+
+/** A Show & Tail panel chooses its own buddy, and has no toolbar for the microphone or its messages. */
+export type Panel = { prefix: string; buddy: () => Buddy };
+
+/** The gauge, the words beside it, and the buddy. The Tuner and Show & Tail both use this one. */
+export function tunerStage(store: PracticeStore, audio: AudioController, panel?: Panel) {
+  const node = el('div', panel ? 'tuner-stage tuner-stage--panel' : 'tuner-stage');
+  const who = panel?.buddy ?? getBuddy, called = () => companionNames[who()];
+  const invite = () => panel ? 'Start mic' : `Wake ${called()}!`;
   const ground = layer('tuner-ground'), back = layer('tuner-back'), front = layer('tuner-front');
 
   const words = el('div', 'pitch-readout');
@@ -46,15 +61,21 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
   words.append(line, hint);
 
   const friend = el('div', 'tuner-friend tuner-friend--sleeping');
-  const dog = animatedUno('', true, undefined, 'tuner');
-  dog.pose('sleep');
   const listening = () => ['requesting', 'listening', 'no-signal', 'unreliable'].includes(store.get().micStatus);
-  dog.node.addEventListener('click', () => { if (!listening()) audio.toggleMic(); });
-  friend.append(dog.node);
-  const wake = button(`Wake ${buddyName()}!`, audio.toggleMic);
+  const cast = () => {
+    const next = panel ? animatedUno(panel.prefix, false, who(), 'tuner') : animatedUno('', true, undefined, 'tuner');
+    next.pose('sleep');
+    next.node.addEventListener('click', () => { if (!listening()) audio.toggleMic(); });
+    friend.append(next.node);
+    return next;
+  };
+  let dog = cast();
+  const wake = button(invite(), audio.toggleMic);
   wake.classList.add('wake-uno-button');
-  const wakeLabel = el('span', '', `Wake ${buddyName()}!`);
-  wake.replaceChildren(micIcon.cloneNode(), wakeLabel);
+  const wakeLabel = el('span', '', invite());
+  wake.replaceChildren(micIcon(), wakeLabel);
+  const stop = button('Stop', audio.toggleMic);
+  stop.classList.add('tuner-stop');
 
   const caption = el('div', 'hold-caption');
   const holdStatus = el('p', 'hold-status');
@@ -78,6 +99,11 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
   const reset = button('Reset', () => { aim(0); grip.focus({ preventScroll: true }); });
   reset.classList.add('tuner-reset');
   node.append(ground.svg, back.svg, friend, front.svg, words, caption, wake, grip, reset);
+  if (panel) {
+    node.append(stop);
+    // Show & Tail answers a tap on these even right after a panel was resized by touch.
+    wake.classList.add('control--transport'); stop.classList.add('control--transport');
+  }
 
   const walk = createWalk(), dial = createDial(back.group, front.group), trail = createTrail(back.group, front.group, walk);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -96,6 +122,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
     const baseline = h * (wide ? short ? .37 : .42 : .165);
     node.dataset.layout = layout;
     node.toggleAttribute('data-short', short);
+    node.toggleAttribute('data-snug', wide && column < 320);
     const set = (name: string, value: number) => words.style.setProperty(name, `${value.toFixed(1)}px`);
     set('--note', size); set('--unit', unitSize(size)); set('--hint', hintSize);
     set('--left', left); set('--column', column); set('--baseline', baseline);
@@ -105,11 +132,11 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
     const state = store.get();
     if (!room) return;
     const { enterCents, leaveCents } = limits();
-    const key = [room.w, room.h, state.tunerView, state.tunerTarget, enterCents, leaveCents, state.showUno, getBuddy(), moving].join();
+    const key = [room.w, room.h, state.tunerView, state.tunerTarget, enterCents, leaveCents, state.showUno, who(), moving].join();
     if (key === drawn) return;
     drawn = key;
     const setting = { enter: enterCents, leave: leaveCents, target: state.tunerTarget, moving };
-    if (state.tunerView === 'trail') trail.draw(room, setting, state.showUno ? getBuddy() : null);
+    if (state.tunerView === 'trail') trail.draw(room, setting, state.showUno ? who() : null);
     else dial.draw(room, setting, state.showUno);
     node.dataset.view = state.tunerView;
     const { x, y } = gauge().grip;
@@ -159,22 +186,29 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
     const shown = reading ? Math.round(reading.cents) || 0 : 0;
     const off = reading ? reading.cents - state.tunerTarget : 0;
     const aimed = fromTarget(state), steady = tuned && (!aimed || aimed.cents <= CLOSE_CENTS);
-    say(note, reading ? noteName(reading.writtenNote) : '—');
+    writeNote(note, reading ? reading.writtenNote : null);
     say(amount, aimed ? aimed.off ? String(aimed.cents) : '' : reading ? tuned ? signed(shown) : String(Math.abs(shown)) : '');
     say(unit, aimed ? aimed.unit : !reading ? '' : tuned ? 'cents · in tune' : `cents${shown > 0 ? ' sharp' : shown < 0 ? ' flat' : ''}`);
-    say(hint, moving ? `Target ${signed(state.tunerTarget)}`
+    const trouble = panel && !live && ['error', 'interrupted'].includes(state.micStatus) ? state.audioError : '';
+    words.classList.toggle('pitch-readout--trouble', !!trouble);
+    say(hint, trouble ? `Mic off · ${trouble}` : moving ? `Target ${signed(state.tunerTarget)}`
       : reading ? steady ? live ? 'Hold steady.' : 'Right there.' : off > 0 ? 'A little lower.' : 'A little higher.'
       : live ? 'Play a note.' : state.micStatus === 'requesting' ? 'Waiting for the mic.' : 'Ready when you are.');
     // A resting tuner has room for a greeting where the note goes.
     words.classList.toggle('pitch-readout--idle', !reading && !live && !moving);
     node.dataset.tuned = String(tuned);
     // The pitch needs the space on a short phone while the target is moved.
-    const brief = state.tunerTarget !== 0 && (room?.short || room?.layout === 'small' || room!.w < 340 || room!.column < 250);
-    say(holdStatus, !live ? '' : !state.showUno ? 'Hold a note steady' : brief ? 'Hold it for a treat' : `Hold a note to give ${buddyName()} a treat`);
+    const full = `Hold a note to give ${called()} a treat`;
+    const brief = panel ? state.tunerTarget !== 0 || !!room && textWidth(full, 14, 800) > (room.wide ? Math.min(258, room.w * .32 - 72) * 2 : room.w - 132)
+      : state.tunerTarget !== 0 && (room?.short || room?.layout === 'small' || room!.w < 340 || room!.column < 250);
+    say(holdStatus, !live ? '' : !state.showUno ? 'Hold a note steady' : brief ? 'Hold it for a treat' : full);
     caption.hidden = !live;
     node.toggleAttribute('data-live', live);
-    wake.hidden = live || reading !== null || !state.showUno || state.micStatus === 'requesting';
-    say(wakeLabel, `Wake ${buddyName()}!`);
+    wake.hidden = live || reading !== null || (!state.showUno && !panel) || state.micStatus === 'requesting';
+    say(wakeLabel, invite());
+    stop.hidden = !listening();
+    stop.setAttribute('aria-label', state.micStatus === 'requesting' ? 'Cancel microphone request' : 'Stop mic');
+    say(stop, state.micStatus === 'requesting' ? 'Cancel' : 'Stop');
     friend.classList.toggle('tuner-friend--sleeping', !live);
   }
 
@@ -214,7 +248,9 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
 
   const where = (event: PointerEvent) => {
     const box = node.getBoundingClientRect();
-    return gauge().grip.at(event.clientX - box.left, event.clientY - box.top);
+    // A panel shows the stage enlarged or reduced.
+    const scale = box.width / node.offsetWidth || 1;
+    return gauge().grip.at((event.clientX - box.left) / scale, (event.clientY - box.top) / scale);
   };
   grip.addEventListener('pointerdown', event => {
     if (event.button) return;
@@ -251,7 +287,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
   const observer = new ResizeObserver(() => { resize(); animation.wake(); });
   observer.observe(node);
   void document.fonts?.ready.then(() => { if (room) { fitWords(room); redraw(); } });
-  const stops = [subscribeBuddy(redraw), subscribeTheme(redraw)];
+  const stops = [...panel ? [] : [subscribeBuddy(redraw)], subscribeTheme(redraw)];
   reduced.addEventListener('change', redraw);
   return {
     node,
@@ -266,6 +302,8 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
       if (!pitchReading(state)) write(state, null, false, ['listening', 'unreliable', 'no-signal'].includes(state.micStatus));
       animation.wake();
     },
+    /** A panel's buddy was changed. */
+    recast() { dog.dispose(); dog.node.remove(); dog = cast(); redraw(); },
     dispose() {
       observer.disconnect(); stops.forEach(stop => stop()); reduced.removeEventListener('change', redraw);
       animation.dispose(); dog.dispose();

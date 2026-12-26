@@ -409,7 +409,6 @@ export function windows(
         audio.metronome(d, view);
         break;
       case 'tuner':
-        view.onHide = audio.stopMic;
         audio.tuner(d, view);
         break;
     }

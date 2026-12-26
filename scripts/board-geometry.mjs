@@ -40,7 +40,7 @@ export async function verifySurface(page, label) {
           issues.push(kind + ' ' + node.className + ' width ' + node.scrollWidth + '/' + node.clientWidth);
       }
       for (const node of widget.querySelectorAll(
-        '.widget-body .control--transport,.widget-body .control--primary,.paper,.time,.beats,.tap-friend,.pitch',
+        '.widget-body .control--transport,.widget-body .control--primary,.paper,.time,.beats,.tap-friend,.pitch-note,.tuner-stage',
       )) {
         if (!node.checkVisibility()) continue;
         const c = node.getBoundingClientRect();
