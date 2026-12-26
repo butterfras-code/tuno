@@ -4,7 +4,7 @@ import { noteName } from '../../music/pitch.ts';
 import { TUNER_ACCURACIES } from '../../music/tool-options.ts';
 import { animatedUno } from '../../official/shared/ui/expectant-uno.ts';
 import { treat } from '../../official/ui/tuner-art.ts';
-import { LIMITS, pitchReading, type PracticeState, type PracticeStore } from '../../practice/state.ts';
+import { fromTarget, LIMITS, pitchReading, type PracticeState, type PracticeStore } from '../../practice/state.ts';
 import { tunerAnimation } from '../../practice/tuner-animation.ts';
 import { buddyName, getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
@@ -16,6 +16,8 @@ import { createTrail, createWalk, STEP } from './trail.ts';
 const FAR = LIMITS.tunerTarget.max;
 /** A drag this short is a tap, and this close to the center settles on it. */
 const TAP_PX = 5, SETTLE_CENTS = 2.5;
+/** With a moved target, a note this close is told to hold steady. Farther off, it is told which way to go. */
+const CLOSE_CENTS = 5;
 
 function layer(name: string) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -153,17 +155,18 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
     const say = (target: HTMLElement, text: string) => { if (target.textContent !== text) target.textContent = text; };
     const shown = reading ? Math.round(reading.cents) || 0 : 0;
     const off = reading ? reading.cents - state.tunerTarget : 0;
+    const aimed = fromTarget(state), steady = tuned && (!aimed || aimed.cents <= CLOSE_CENTS);
     say(note, reading ? noteName(reading.writtenNote) : '—');
-    say(amount, reading ? tuned ? signed(shown) : String(Math.abs(shown)) : '');
-    say(unit, !reading ? '' : tuned ? `cents · ${state.tunerTarget ? 'on target' : 'in tune'}` : `cents${shown > 0 ? ' sharp' : shown < 0 ? ' flat' : ''}`);
+    say(amount, aimed ? aimed.off ? String(aimed.cents) : '' : reading ? tuned ? signed(shown) : String(Math.abs(shown)) : '');
+    say(unit, aimed ? aimed.unit : !reading ? '' : tuned ? `cents · ${state.tunerTarget ? 'on target' : 'in tune'}` : `cents${shown > 0 ? ' sharp' : shown < 0 ? ' flat' : ''}`);
     say(hint, moving ? `Target ${signed(state.tunerTarget)}`
-      : reading ? tuned ? live ? 'Hold steady.' : 'Right there.' : off > 0 ? 'A little lower.' : 'A little higher.'
+      : reading ? steady ? live ? 'Hold steady.' : 'Right there.' : off > 0 ? 'A little lower.' : 'A little higher.'
       : live ? 'Play a note.' : state.micStatus === 'requesting' ? 'Waiting for the mic.' : 'Ready when you are.');
     // A resting tuner has room for a greeting where the note goes.
     words.classList.toggle('pitch-readout--idle', !reading && !live && !moving);
     node.dataset.tuned = String(tuned);
     // The pitch needs the space on a short phone while the target is moved.
-    const brief = state.tunerTarget !== 0 && (room?.short || room?.layout === 'small');
+    const brief = state.tunerTarget !== 0 && (room?.short || room?.layout === 'small' || room!.w < 340 || room!.column < 250);
     say(holdStatus, !live ? '' : !state.showUno ? 'Hold a note steady' : brief ? 'Hold it for a treat' : `Hold a note to give ${buddyName()} a treat`);
     caption.hidden = !live;
     node.toggleAttribute('data-live', live);

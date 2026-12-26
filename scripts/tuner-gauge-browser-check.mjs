@@ -22,15 +22,15 @@ const showView = async (page, name) => {
   if (await button.textContent() !== `View: ${name}`) await button.click();
   await page.waitForFunction(name => document.querySelector('.tuner-stage').dataset.view === name.toLowerCase(), name);
 };
-const sample = async (page, cents, words) => {
+const sample = async (page, cents, words, number = Math.abs(Math.round(cents))) => {
   await page.evaluate(cents => {
     const form = document.querySelector('#pitch-form');
     form.querySelector('input').value = String(440 * 2 ** (cents / 1200));
     form.requestSubmit();
   }, cents);
-  await page.waitForFunction(([cents, words]) =>
-    Number(document.querySelector('.pitch-cents').textContent.replace(/[+−]/, '')) === Math.abs(Math.round(cents))
-      && document.querySelector('.pitch-unit').textContent.includes(words), [cents, words ?? '']);
+  await page.waitForFunction(([number, words]) =>
+    Number(document.querySelector('.pitch-cents').textContent.replace(/[+−]/, '')) === number
+      && document.querySelector('.pitch-unit').textContent.includes(words), [number, words ?? '']);
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
 };
 /** Everything in cents from the note's center, read from the drawn ticks alone. */
@@ -109,7 +109,10 @@ async function atEverySize({ id, viewport, hasTouch }) {
         for (let i = 0; i < -target; i++) await page.keyboard.press('ArrowDown');
         const name = `${id} ${view} ${label} target ${target}`;
         for (const [off, inside] of [[enterCents - .6, true], [-(enterCents - .6), true], [enterCents + 1, false]]) {
-          await sample(page, target + off, inside ? target ? 'on target' : 'in tune' : target + off > 0 ? 'sharp' : 'flat');
+          // Trail measures from a moved house. Dial says how far the note is from its center.
+          const aimed = view === 'Trail' && target !== 0;
+          await sample(page, target + off, aimed ? off > 0 ? 'above target' : 'below target' : inside ? target ? 'on target' : 'in tune' : target + off > 0 ? 'sharp' : 'flat',
+            aimed ? Math.abs(Math.round(off)) : undefined);
           const m = await measure(page);
           near(m.pitch, target + off, .4, `${name} marker`);
           if (m.needle !== null) near(m.needle, target + off, 1.5, `${name} needle`);
@@ -188,8 +191,9 @@ async function live({ id, viewport, hasTouch }, view) {
   const F_SHARP = 440 * 2 ** (-3 / 12), play = (cents, from) => page.evaluate(([cents, from]) => window.play(cents, from), [cents, from]);
   const note = value => page.waitForFunction(value => document.querySelector('.pitch-note').textContent === value, value);
   await page.waitForFunction(() => window.play); await play(32, F_SHARP); await note('F♯4');
-  await page.waitForFunction(() => document.querySelector('.pitch-unit').textContent.includes('on target'));
-  await play(58, F_SHARP); await page.waitForFunction(() => /^5[78]$/.test(document.querySelector('.pitch-cents').textContent));
+  const trail = view === 'Trail';
+  await page.waitForFunction(words => document.querySelector('.pitch-unit').textContent.includes(words), trail ? 'above target' : 'on target');
+  await play(58, F_SHARP); await page.waitForFunction(trail => (trail ? /^2[78]$/ : /^5[78]$/).test(document.querySelector('.pitch-cents').textContent), trail);
   assert.equal(await page.locator('.pitch-note').textContent(), 'F♯4');
   assert.equal(await page.locator('.pitch-feedback').textContent(), 'A little lower.');
   if (await page.locator('.mini-note').count()) assert.equal(await page.locator('.mini-note').first().textContent(), 'F♯4');
@@ -221,6 +225,49 @@ async function live({ id, viewport, hasTouch }, view) {
   assert.equal(await page.locator('.tuner-view').textContent(), `View: ${view === 'Dial' ? 'Trail' : 'Dial'}`);
   await page.close();
   console.log(id, view, 'dragging, keys, steady notes and leaving passed');
+}
+
+/** In Trail every place that puts the pitch into words agrees with the house. */
+async function wording({ id, viewport, hasTouch }) {
+  const page = await browser.newPage({ viewport, hasTouch });
+  await page.goto(host.url);
+  await page.locator('.tuner-stage[data-layout]').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await showView(page, 'Trail');
+  await page.evaluate(() => { document.querySelector('#pitch-form').closest('details').open = true; });
+  const read = cents => page.evaluate(async cents => {
+    const form = document.querySelector('#pitch-form');
+    form.querySelector('input').value = String(440 * 2 ** (cents / 1200)); form.requestSubmit();
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const text = name => document.querySelector(name).innerText.replace(/\s+/g, ' ').trim();
+    const strip = document.querySelector('.tool-strip .tool-status');
+    const inside = node => { const range = document.createRange(); range.selectNodeContents(node); const a = range.getBoundingClientRect(), b = node.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && a.top >= b.top - 1 && a.bottom <= b.bottom + 1; };
+    const box = document.querySelector('.pitch-unit').getBoundingClientRect(), gauge = document.querySelector('.tuner-frame').getBoundingClientRect(), hint = document.querySelector('.pitch-feedback').getBoundingClientRect();
+    const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+    return { big: text('.pitch-detail'), hint: text('.pitch-feedback'), strip: strip?.textContent, fits: !strip || !strip.checkVisibility() || inside(strip), clear: apart(box, gauge) && apart(box, hint) && box.right <= innerWidth, spoken: text('#pitch-result') };
+  }, cents);
+  const rows = {
+    15: [[0, '15 cents below target', 'A little higher.'], [12, '3 cents below target', 'Right there.'], [15, 'On target', 'Right there.'], [19, '4 cents above target', 'Right there.'], [40, '25 cents above target', 'A little lower.']],
+    '-15': [[0, '15 cents above target', 'A little lower.'], [-15, 'On target', 'Right there.'], [-16, '1 cent below target', 'Right there.'], [-40, '25 cents below target', 'A little higher.']],
+    40: [[-5, '45 cents below target', 'A little higher.'], [40, 'On target', 'Right there.']],
+  };
+  for (const [target, readings] of Object.entries(rows)) {
+    await page.locator('.tuner-target').focus();
+    await page.getByRole('button', { name: /^Reset the target/ }).click({ timeout: 300 }).catch(() => {});
+    for (let i = 0; i < Math.abs(target); i++) await page.keyboard.press(target > 0 ? 'ArrowUp' : 'ArrowDown');
+    for (const [cents, words, hint] of readings) {
+      const said = await read(cents), name = `${id}: house ${target}, note ${cents}`;
+      assert.equal(said.big, words, name); assert.equal(said.hint, hint, `${name} hint`);
+      assert.equal(said.strip, words === 'On target' ? 'A4 On target' : `A4 · ${words.replace(/ cents?/, '¢')}`, `${name} strip`);
+      assert.ok(said.spoken.endsWith(words), `${name} spoken: ${said.spoken}`);
+      assert.ok(said.fits && said.clear, `${name}: the words fit ${JSON.stringify(said)}`);
+    }
+  }
+  await page.getByRole('button', { name: /^Reset the target/ }).click();
+  for (const [cents, big, strip] of [[0, '0 cents · in tune', 'A4 · 0.0¢'], [30, '30 cents sharp', 'A4 · +30.0¢'], [-30, '30 cents flat', 'A4 · −30.0¢']]) {
+    const said = await read(cents); assert.equal(said.big, big); assert.equal(said.strip, strip);
+  }
+  await page.close();
 }
 
 /** A tipped head stays on its shoulders: whatever shows of the neck's top edge is under the head. */
@@ -263,6 +310,9 @@ try {
   await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
   // Firefox delivers one page's mouse to the others open beside it, so these take turns.
   for (const id of ['chromebook', 'phone']) for (const view of ['Dial', 'Trail']) await live(profiles.find(profile => profile.id === id), view);
+  const rest = [...profiles];
+  await Promise.all(Array.from({ length: 4 }, async () => { while (rest.length) await wording(rest.shift()); }));
+  console.log('Words measured from the house passed');
   for (const theme of ['sunny', 'classic']) await joined(theme);
 } finally {
   await browser.close();

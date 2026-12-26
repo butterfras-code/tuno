@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NOTE_HOLD_CENTS, noteFrequency, noteName, steadyPitch } from '../src/music/pitch.ts';
-import { createPracticeStore, pitchReading, rawPitchReading } from '../src/practice/state.ts';
+import { createPracticeStore, fromTarget, pitchReading, rawPitchReading } from '../src/practice/state.ts';
 import { keepPreferences } from '../src/practice/preferences.ts';
 import { captureTools } from '../src/practice/sharing.ts';
 
@@ -95,4 +95,24 @@ test('Uno tips his head with the pitch, and lying down or sitting pretty comes f
   const asleep = state('sleep');
   assert.equal(listen(asleep, { cents: 40, glad: 0, amount: 1 }), asleep);
   assert.equal(listen(state('rest'), { cents: 40, glad: 0, amount: 0 }).beg, state('rest').beg);
+});
+
+test('in Trail a moved house is what the words measure from', () => {
+  const { store, hear } = listening();
+  const says = () => fromTarget(store.get())?.words ?? null;
+  store.dispatch({ type: 'tuner-view', value: 'trail' });
+  hear(69, 0); assert.equal(says(), null, 'the usual wording at 0');
+  for (const [target, rows] of [
+    [15, [[0, '15 cents below target'], [15, 'On target'], [19, '4 cents above target'], [14, '1 cent below target'], [-20, '35 cents below target']]],
+    [-15, [[0, '15 cents above target'], [-15, 'On target'], [-19, '4 cents below target'], [-14, '1 cent above target'], [20, '35 cents above target']]],
+  ] as const) {
+    store.dispatch({ type: 'tuner-target', value: target });
+    for (const [cents, words] of rows) {
+      hear(69, cents);
+      assert.equal(says(), words);
+    }
+  }
+  store.dispatch({ type: 'tuner-view', value: 'dial' }); assert.equal(says(), null, 'Dial keeps the plain reading');
+  store.dispatch({ type: 'tuner-view', value: 'trail' }); store.dispatch({ type: 'tuner-target', value: 0 });
+  hear(69, 8); assert.equal(says(), null);
 });
