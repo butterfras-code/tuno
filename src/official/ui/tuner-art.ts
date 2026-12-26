@@ -2,6 +2,7 @@
 // The gauge owns every measurement and state. Classes prefixed `tuner-` are its hooks: it lights
 // `tuner-glass` in tune, and shows one of `tuner-tail` and `tuner-tail--happy`.
 import type { Buddy } from '../../shared/theme/buddy.ts';
+import { getTheme } from '../../shared/theme/state.ts';
 
 const INK = '#2b1d18';
 const line = `stroke="${INK}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"`;
@@ -35,19 +36,36 @@ export function home() {
     [-52, -22, 1, 31].map(door).join('')}<path d="M-28 0H28V5H-28Z" fill="#efe6cb" ${line}/>`;
 }
 
-// One shape, colored for each dog. Ollie has no drawing from above yet: a cat is not a recolored dog.
+// One shape, colored for each dog. Ollie has his own below: a cat is not a recolored dog.
 type Coat = { coat: string; ear: string; light: string; muzzle: string; tip: string; collar: string };
-const coats: Partial<Record<Buddy, Coat>> = {
+const coats: Record<Exclude<Buddy, 'Ollie'>, Coat> = {
   Uno: { coat: '#2f2930', ear: '#1b171b', light: '#5a5054', muzzle: '#8a6a55', tip: '#f7ead2', collar: '#d63a26' },
   Percy: { coat: '#302d34', ear: '#211f25', light: '#55515b', muzzle: '#3b3840', tip: '#302d34', collar: '#ee6d1c' },
   Trooper: { coat: '#bd7438', ear: '#8c4f25', light: '#dc9a58', muzzle: '#3a2a28', tip: '#f7ead2', collar: '#6b4636' },
   Daisy: { coat: '#dd9040', ear: '#b9692a', light: '#f3b768', muzzle: '#f7e2bd', tip: '#f7e2bd', collar: '#6d3f73' },
 };
-/** A small dog from above, heading right. The collar sits on 0,0. Undefined when a buddy has no drawing. */
-export function walker(buddy: Buddy): string | undefined {
+const edge = 'stroke="#120d10" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"';
+// Slim, with a small round head, upright ears, whiskers and a long ringed tail. In tune the tail goes straight up,
+// which from above is a hook. His harness is the only thing the leash needs, and it is the leash's red.
+function cat() {
+  // Classic Ollie is orange.
+  const [coat, dark, light] = getTheme() === 'classic' ? ['#e5964b', '#8f4420', '#fde0b0'] : ['#bb8150', '#5e3b2b', '#e0b181'], bar = `fill="none" stroke="${dark}" stroke-linecap="round"`;
+  const tail = (name: string, d: string, tip: string) => `<g class="${name}"><path d="${d}" fill="none" stroke="#120d10" stroke-width="8.6" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${coat}" stroke-width="4.4" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${dark}" stroke-width="4.4" stroke-dasharray="3.4 5.6" stroke-dashoffset="-5"/><path d="${tip}" ${bar} stroke-width="4.4"/></g>`;
+  const ear = (m: number) => `<path d="M9 ${-9.5 * m}L11.5 ${-18.5 * m}Q18 ${-16 * m} 21 ${-9.5 * m}Z" fill="${coat}" ${edge}/><path d="M12.4 ${-10.8 * m}L13.4 ${-15 * m}L17.4 ${-10.8 * m}Z" fill="#e39c86"/>`;
+  const whiskers = (m: number) => `<path d="M28 ${-6 * m}L31 ${-15 * m}M30 ${-5 * m}L37 ${-13 * m}" fill="none" stroke="#fff6e2" stroke-width="1.5" stroke-linecap="round"/>`;
+  return `<ellipse cx="-12" cy="5" rx="34" ry="11" fill="#2b1d18" opacity=".18"/>
+  ${tail('tuner-tail', 'M-36 0C-46 2-50-8-60-6S-70 3-76 0', 'M-73 1.2L-76 0')}${tail('tuner-tail--happy', 'M-36 0C-46 1-56 1-60-6S-54-17-49-13', 'M-52-14.2L-49-13')}
+  <path d="M-39 0C-39-8-32-10.5-24-9.5C-15-8.5-9-8-1-6.5V6.5C-9 8-15 8.5-24 9.5C-32 10.5-39 8-39 0Z" fill="${coat}" ${edge}/>
+  <path d="M-31-7.6Q-28-4-30-1.6M-31 7.6Q-28 4-30 1.6M-23-7.4Q-20-4-22-1.6M-23 7.4Q-20 4-22 1.6M-15-6.6Q-12-4-14-1.6M-15 6.6Q-12 4-14 1.6" ${bar} stroke-width="2.7"/><path d="M-34 0H-10" ${bar} stroke-width="2"/>
+  <path d="M-5-7Q-1.5 0-5 7L1 7.5Q4.5 0 1-7.5Z" fill="#d63a26" ${edge}/>
+  ${ear(1)}${ear(-1)}${whiskers(1)}${whiskers(-1)}
+  <path d="M2 0C2-9 9-12.5 17-12C25-11.5 28-7 31.5-4.5C34-2.5 34 2.5 31.5 4.5C28 7 25 11.5 17 12C9 12.5 2 9 2 0Z" fill="${coat}" ${edge}/>
+  <path d="M27-5.5C34-4.5 34 4.5 27 5.5Q23.5 0 27-5.5Z" fill="${light}"/><path d="M8-4.5H15M7 0H17M8 4.5H15" ${bar} stroke-width="2.3"/><path d="M33.8-1.9L31 0L33.8 1.9Z" fill="#c4685a" stroke="#c4685a" stroke-width="1.5" stroke-linejoin="round"/>`;
+}
+/** A small buddy from above, heading right. The collar sits on 0,0. */
+export function walker(buddy: Buddy): string {
+  if (buddy === 'Ollie') return cat();
   const c = coats[buddy];
-  if (!c) return undefined;
-  const edge = 'stroke="#120d10" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"';
   const tail = (name: string, d: string, tip: string) => `<g class="${name}"><path d="${d}" fill="none" stroke="#120d10" stroke-width="9.5" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${c.coat}" stroke-width="5" stroke-linecap="round"/><path d="${tip}" stroke="${c.tip}" stroke-width="5" stroke-linecap="round"/></g>`;
   const ear = (m: number) => `<path d="M9 ${-9 * m}C6 ${-12 * m} 2 ${-13 * m} 1 ${-16.5 * m}C5 ${-19.5 * m} 14 ${-17.5 * m} 18 ${-10.5 * m}Z" fill="${c.ear}" ${edge}/>`;
   return `<ellipse cx="-12" cy="5" rx="36" ry="13" fill="#2b1d18" opacity=".18"/>

@@ -34,9 +34,9 @@ The blue house marks the target. Drag it up to 40 cents either way to tune somew
 
 ## Buddies
 
-The dial uses the same performer as before, so naps, sitting pretty, the catch and the smile are the existing drawings. `lean` on that performer tips the head with the pitch. Storybook Uno has a listening pose that faces the player. Every other drawing turns its head about its neck, as in a nod. `seat` says how to frame each drawing. Measure it again when a buddy is redrawn.
+The dial uses the same performer as before, so naps, sitting pretty, the catch and the smile are the existing drawings. `lean` on that performer tips the head with the pitch. Storybook Uno has a listening pose that faces the player. Ollie's rig bends his neck and chest with his head. The other drawings have a stiff neck, so their head turns about the middle of the skull and tucks in slightly to keep the top of the neck covered. `seat` says how to frame each drawing. Measure it again when a buddy is redrawn.
 
-The trail draws a small dog from above. Its colors are separate from its shape, so Uno, Percy, Trooper and Daisy share it. Ollie has no drawing from above, so the paw marker takes his place there.
+The trail draws a small dog from above. Its colors are separate from its shape, so Uno, Percy, Trooper and Daisy share it. Ollie has his own drawing, with upright ears, stripes, whiskers and a ringed tail that goes up in tune. He is orange in Classic. The paw prints are small and faint on purpose: the buddy and the leash are the reading, and the trail is only its memory.
 
 ## Checks
 

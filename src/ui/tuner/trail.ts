@@ -46,7 +46,7 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
     // Positions are on the walk's own line. The whole group slides, so prints never slip on the pavement.
     const x = (t: number) => t * speed, seen = walk.past.filter(p => p.t >= walk.t - length / speed);
     let d = '', open = false, last: Past | undefined, prints = '';
-    const stride = Math.max(1, Math.ceil(printScale * 33 / (STEP * speed)));
+    const stride = Math.max(1, Math.ceil(printScale * 46 / (STEP * speed)));
     seen.forEach((p, i) => {
       if (p.cents === null) { open = false; last = undefined; return; }
       if (last && last.note !== p.note) open = false;
@@ -57,7 +57,7 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
       const next = seen[Math.min(seen.length - 1, i + 3)]!;
       const turn = next.cents === null || next.note !== p.note ? 0 : Math.atan2(at(next.cents) - y, x(next.t) - x(p.t) || 1) * 180 / Math.PI;
       const side = p.step / stride % 2 ? 1 : -1, age = clamp((walk.t - p.t) / SPAN, 0, 1);
-      prints += `<g transform="translate(${n(x(p.t))} ${n(y + side * 5 * printScale)}) rotate(${n(90 + clamp(turn, -60, 60))}) scale(${printScale}) translate(0 -4)" opacity="${(1 - age * .5).toFixed(2)}">${print()}</g>`;
+      prints += `<g transform="translate(${n(x(p.t))} ${n(y + side * 5 * printScale)}) rotate(${n(90 + clamp(turn, -60, 60))}) scale(${printScale}) translate(0 -4)" opacity="${(.72 - age * .42).toFixed(2)}">${print()}</g>`;
     });
     part('tuner-steps').innerHTML = `<path class="tuner-trace" d="${d}"/><g class="tuner-prints">${prints}</g>`;
   };
@@ -81,7 +81,7 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
       const y0 = at(target), from = left + 32 * k, art = buddy && walker(buddy);
       walks = Boolean(art);
       lead = collar - (walks ? 60 : 24) * scale; length = lead - start; speed = length / SPAN; slab = 58 * k; lap = PLOT * k * .8 * PLOTS; near = house * .36;
-      printScale = wide ? short ? .5 : .62 : roomy ? .48 : .4; coin = walks ? wide ? short ? 11 : 15 : roomy ? 12 : 10 : wide ? short ? 20 : 27 : roomy ? 22 : 18;
+      printScale = wide ? short ? .32 : .38 : roomy ? .31 : .27; coin = walks ? wide ? short ? 11 : 15 : roomy ? 12 : 10 : wide ? short ? 20 : 27 : roomy ? 22 : 18;
       const leash = wide && !short ? 3.6 : 2.6;
       const band = (name: string, x: number, width: number, cents: number) =>
         `<rect class="${name}" x="${n(x)}" y="${n(at(target + cents))}" width="${n(width)}" height="${n(at(target - cents) - at(target + cents))}"/>`;
@@ -103,7 +103,7 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
         return row;
       };
       o += `<g class="tuner-houses">${street(top + yard * .98, 0)}${street(bottom - 5 * k, 40 * k)}</g>`;
-      o += `<g class="tuner-steps" style="--trace:${wide ? 3 : 2.2}px"></g>`;
+      o += `<g class="tuner-steps" style="--trace:${wide ? 2.4 : 1.9}px"></g>`;
       // The scale stands at the end of the street, where he is heading.
       o += `<rect class="tuner-track-fill" x="${n(end)}" y="${n(top)}" width="${n(gutter)}" height="${n(tall)}"/>` + band('tuner-stay-fill', end, gutter, leave) + band('tuner-enter-fill', end, gutter, enter);
       o += `<path class="tuner-post" d="M${n(end)} ${n(top)}V${n(bottom)}"/>`;

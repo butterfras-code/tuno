@@ -223,12 +223,47 @@ async function live({ id, viewport, hasTouch }, view) {
   console.log(id, view, 'dragging, keys, steady notes and leaving passed');
 }
 
+/** A tipped head stays on its shoulders: whatever shows of the neck's top edge is under the head. */
+async function joined(theme) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  await page.addInitScript(() => {
+    localStorage.setItem('tuno.buddy.v1', 'Ollie');
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext(), oscillator = context.createOscillator(), output = context.createMediaStreamDestination();
+      oscillator.connect(output); oscillator.start(); await context.resume();
+      window.play = cents => { oscillator.frequency.value = 440 * 2 ** (cents / 1200); };
+      return output.stream;
+    };
+  });
+  await page.goto(`${host.url}?theme=${theme}`);
+  await page.locator('.tuner-mic').click();
+  await page.waitForFunction(() => window.play);
+  for (const cents of [-45, 45]) {
+    await page.evaluate(cents => window.play(cents), cents);
+    await page.waitForTimeout(1600);
+    const bare = await page.evaluate(() => {
+      const svg = document.querySelector('.tuner-friend .pitch-dog > svg'), find = end => [...svg.querySelectorAll('[id]')].find(node => node.id.endsWith(end));
+      const torso = find('-Torso'), path = torso.matches('path') ? torso : torso.querySelector('path'), head = [...find('-Head').querySelectorAll('path')];
+      const length = path.getTotalLength(), points = Array.from({ length: 400 }, (_, i) => path.getPointAtLength(length * i / 400));
+      const top = Math.min(...points.map(p => p.y));
+      return points.filter(p => p.y < top + 6).filter(p => {
+        const at = new DOMPoint(p.x, p.y).matrixTransform(path.getScreenCTM());
+        return !head.some(shape => shape.isPointInFill(at.matrixTransform(shape.getScreenCTM().inverse())));
+      }).length;
+    });
+    assert.equal(bare, 0, `Ollie's head covers the top of his neck at ${cents} cents in ${theme}`);
+  }
+  await page.close();
+  console.log('Ollie stays joined at the neck in', theme);
+}
+
 try {
   // A few pages at a time keeps the microphone timing honest.
   const jobs = profiles.map(profile => () => atEverySize(profile));
   await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
   // Firefox delivers one page's mouse to the others open beside it, so these take turns.
   for (const id of ['chromebook', 'phone']) for (const view of ['Dial', 'Trail']) await live(profiles.find(profile => profile.id === id), view);
+  for (const theme of ['sunny', 'classic']) await joined(theme);
 } finally {
   await browser.close();
   await host.close();

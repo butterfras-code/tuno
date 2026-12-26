@@ -89,7 +89,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
  let guard:ReturnType<typeof watchdog>|undefined;
  const active=()=>uno??friend!;
  let redrawn=()=>{};
- // A drawing with no listening pose of its own tips its head about its neck, as in a nod.
+ // A drawing with no listening pose of its own has its head turned for it.
  const tip=document.createElementNS('http://www.w3.org/2000/svg','g');
  function tilt(degrees:number){
    const {head,root}=parts() as {head:SVGGElement;root:SVGSVGElement};
@@ -98,9 +98,18 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
      tip.replaceChildren(...head.children);
      head.append(tip);
      const family=root.dataset.uno;
-     tip.style.transformOrigin=root.dataset.neck ?? (family==='classic' ? '0px 70px' : family ? '10px 60px' : getTheme()==='classic' ? '649px 572px' : '729px 634px');
+     tip.style.transformOrigin=root.dataset.neck ?? (family==='classic' ? '0px 70px' : '10px 60px');
    }
-   tip.style.rotate=degrees.toFixed(1)+'deg';
+   // The pack turns about the middle of the skull and tucks in a little, so the top of a neck that cannot bend stays hidden.
+   if(friend){
+     const {x,y,width}=root.viewBox.baseVal, middle=seats[who!][getTheme()==='classic' ? 'classic' : 'storybook'].head;
+     tip.style.rotate='';
+     const tuck=width/1000, list=(...values:number[])=>values.map(value=>value.toFixed(1)).join(' ');
+     tip.setAttribute('transform',`translate(${list(Math.max(0,-degrees)*tuck*1.1,Math.abs(degrees)*tuck*.6)}) rotate(${list(degrees,x+width*middle[0],y+width*middle[1])})`);
+   }else{
+     tip.style.rotate=degrees.toFixed(1)+'deg';
+     tip.removeAttribute('transform');
+   }
  }
  const parts=()=>uno?.art??guard??friend!;
  let launch=0, rewardInFlight:NoteReward|undefined;
@@ -175,7 +184,8 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    lean(value:Lean|null){
      const own=uno?.lean(value??undefined);
      const free=value && ['rest','wag','happy'].includes(current);
-     tilt(own||!free ? 0 : value.cents*.4*value.amount);
+     const degrees=own||!free ? 0 : value.cents*.4*value.amount;
+     tilt(friend?.lean(degrees) ? 0 : degrees);
    },
    /** How to frame the drawing showing now. */
    get seat(){return seats[who!][classic ? 'classic' : 'storybook']},

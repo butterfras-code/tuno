@@ -26,6 +26,7 @@ export function ollie(flat: boolean): {
     tap(): void;
     look(value: number): void;
     accent(value: number): void;
+    lean(degrees: number): void;
     stop(): void;
   };
 };
