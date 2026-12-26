@@ -34,6 +34,7 @@ export const rehearsals = [
   'refinement-test.mjs',
   'continued-practice-browser-test.mjs handoff',
   'suite-browser-test.mjs',
+  'continued-practice-browser-test.mjs methods',
   'continued-practice-browser-test.mjs hands',
   'continued-practice-browser-test.mjs held',
   'continued-practice-browser-test.mjs inputs',

@@ -354,8 +354,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   node.append(feedback.node);
   return {
     ...answers, dock: hand.dock, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
-    showFingeringTip(begin: () => void) { return supported && method === 'fingering' && hand.tip.show(begin); },
-    closeFingeringTip: hand.tip.close,
+    showFingeringTip(begin: () => void) { return supported && method === 'fingering' && hand.showTip(begin); },
+    closeFingeringTip: hand.closeTip,
     get isSolfege() { return method === 'solfege'; },
     getInputState,
     solfege: {
@@ -371,7 +371,6 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     answerLabel, canAnswer,
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
-    finishAdjustingInput: hand.finishAdjustingInput,
     startMic: microphone.start, micState: microphone.getSnapshot, clearMicSubmission: microphone.clearSubmission,
     get fingeringAttackStart() { return hand.attackStart; },
     get micAttackStart() { return microphone.attackStart; },
@@ -433,7 +432,6 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       if (inputPaused === paused) return;
       inputPaused = paused;
       if (paused) reset();
-      else hand.finishAdjustingInput();
       hand.sync();
       if (paused) dismiss.hidden = true;
     },

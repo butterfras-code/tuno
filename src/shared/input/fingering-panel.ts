@@ -1,12 +1,14 @@
-import { handDock, fitInPanel, device } from './hand-dock.ts';
-import { readFit, type Bounds, type Fit } from './hand-geometry.ts';
-import { fingeringResize, type FingerPosition, type FingerSize } from './fingering-resize.ts';
+import { handDock, fitInPanel } from './hand-dock.ts';
+import { automatic, readFit, type Bounds, type Fit } from './hand-geometry.ts';
+import { moveHand, type Way } from './hand-mover.ts';
+import { device } from './hand-stage.ts';
+import { fingerArrangement, type FingerPosition, type FingerSize } from './finger-arrangement.ts';
 import { fingeringInput } from './fingering-input.ts';
 import { arrangementDirection } from './valve-arrangement.ts';
 import { fingerSpacing, spacingPresets } from './fingering-layout.ts';
 import type { FingerSpacing, HandChart } from './fingering-layout.ts';
 import { FingeringPolicy, type FingeringTiming, type OpenWait } from './fingering-policy.ts';
-import { el } from '../ui/components.ts';
+import { button, el } from '../ui/components.ts';
 import { fingeringStartTip } from './fingering-start-tip.ts';
 import { fingerHeld, type FingeringCode } from './fingering-code.ts';
 import type { PromptToken } from './fingering-policy.ts';
@@ -22,6 +24,7 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
   submit(code: FingeringCode, token: PromptToken): void;
   timing?: FingeringTiming;
   openWait?: OpenWait;
+  /** Hold the activity while a hand is being placed. Returns the way back. */
   beforeFit?: () => () => void;
 }) {
   function reset() { fingers.reset(); policy.cancel(); }
@@ -33,74 +36,63 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
   open.addEventListener('click', () => policy.open());
   open.addEventListener('keydown', e => { if (e.repeat && (e.key === ' ' || e.key === 'Enter')) e.preventDefault(); });
   const side = el('p','muted horn-side','F side'); side.hidden = true;
-  const move = el('button', 'control fingering-move', 'Move Panel'); move.type = 'button';
-  const flip = el('button', 'control fingering-flip'); flip.type = 'button';
-  const flipIcon = el('span', 'fingering-tool-icon', '⇄');
-  flipIcon.setAttribute('aria-hidden', 'true');
-  flip.append(flipIcon);
-  const resize = el('button', 'control fingering-resize'); resize.type = 'button';
-  const resizeLabel = el('span', '', 'Adjust Input'), doneLabel = el('span', '', 'Done');
-  doneLabel.hidden = true; resize.append(resizeLabel, doneLabel);
-  const hints = el('div','fingering-edit-hints');
-  for (const [symbol, label] of [['✥','Drag to move'], ['↘','Drag to resize']] as const) {
-    const hint = el('span'), icon = el('b','',symbol);
-    icon.setAttribute('aria-hidden','true');
-    hint.append(icon,document.createTextNode(label)); hints.append(hint);
-  }
-  hints.hidden = true;
   let invalidate: (() => void) | undefined;
   let personal: Fit | undefined;
-  const dock = handDock(() => {
-    reset();
-    return options.beforeFit?.() ?? (() => {});
-  });
-  const tip = fingeringStartTip(interaction,fingeringPanel,active => {
-    if (dock.active) {
-      if (active) { tip.finish(); dock.control.click(); }
-      return;
-    }
-    hints.hidden = !active;
-    doneLabel.textContent = active ? 'Done & play' : 'Done';
-    editSize(active);
-  });
-  const layoutTools = el('div', 'fingering-layout-tools'); layoutTools.append(move, resize);
-  const restore = el('button', 'control fingering-restore', '↺'); restore.type = 'button'; restore.hidden = true;
-  restore.setAttribute('aria-label', 'Reset arrangement'); restore.title = 'Reset arrangement';
-  flip.style.visibility = 'hidden';
-  let resizing = false, activeScaleKey = '';
+  const dock = handDock();
+  let activeScaleKey = '';
   let selectedScale: FingerSize = { x: 1, y: 1 };
   const scales = new Map<string, FingerSize>();
   let selectedPosition: FingerPosition = { x: 0.5, y: 0.5 };
   const handPositions = new Map<string, FingerPosition>();
   const handPositionKey = () => activeScaleKey.replace('finger-scale:', 'finger-position:');
   const scaleKey = () => `tunotes:finger-scale:${orientation.matches ? 'landscape' : 'portrait'}`;
-  function changeScale(value: FingerSize, commit: boolean, position: FingerPosition) {
-    selectedPosition = { ...position }; handPositions.set(handPositionKey(), selectedPosition);
-    selectedScale = value; scales.set(activeScaleKey, value);
-    node.dataset.handScale = String(Math.min(value.x, value.y));
-    if (commit) try { localStorage.setItem(activeScaleKey, JSON.stringify(value)); localStorage.setItem(handPositionKey(), JSON.stringify(position)); } catch { /* Session-only size and position. */ }
+  let arrangement = fingerArrangement(fingers.node, custom);
+  function custom(rect: DOMRect) {
+    if (fingers.contact) return true;
+    if (personal && configuration) return fitInPanel(fingers.node,configuration,personal,rect);
+    return fingers.node.hasAttribute('data-personal');
   }
-  let resizer = fingeringResize(fingers.node, changeScale);
-  resizer.outline.append(flip, restore);
+
+  // ---- Resting a hand. One way in, for every activity.
+  let placing: ReturnType<typeof moveHand> | undefined;
+  const moveButton = button('Move my hand', () => startPlacing(options.beforeFit?.() ?? (() => {})));
+  moveButton.classList.add('move-hand');
+  // Reaching for the button must not let a held fingering settle into an answer.
+  moveButton.addEventListener('pointerdown', reset);
+  const tip = fingeringStartTip(interaction, startPlacing);
+  function startPlacing(resume: () => void) {
+    if (!configuration || placing || fingers.contact) return resume();
+    reset();
+    placing = moveHand(configuration, {
+      home: node.closest<HTMLElement>('#home') ?? document.body, bounds: () => dock.bounds, forget,
+      current: b => dock.fit ?? personal ?? readFit(configuration!,b) ?? { ...automatic(configuration!,b), edge: position, flip: flipped },
+      finish() {
+        placing = undefined;
+        if (dock.active) invalidate?.(); else loadLayout();
+        resume();
+        // The way in may be further down a long game. Show the question again, then as many pads as fit.
+        if (!dock.active) { node.parentElement?.scrollIntoView({ block: 'start' }); fingers.node.scrollIntoView({ block: 'nearest' }); }
+        // Back to the pads, unless the activity has somewhere better.
+        if ([document.body,moveButton].includes(document.activeElement as HTMLButtonElement)) focus();
+      },
+    });
+  }
+  /** The activity is going away or needs the screen. A hand already placed is kept. `quiet` leaves the activity held. */
+  function stopPlacing(quiet = false) {
+    const now = placing; if (!now) return;
+    placing = undefined; now.close(true,!quiet);
+    if (quiet && !dock.active && configuration) loadLayout();
+  }
+  // Runs before the activity's own pause, so what it pauses is the activity as the student left it.
+  const classPause = () => stopPlacing();
+  if (options.enabled) window.addEventListener('class-pause', classPause, true);
+  function focus() { (options.paused() ? moveButton : fingers.node.querySelector('button'))?.focus({ preventScroll: true }); }
   function syncFingeringControls() {
     const locked = options.locked();
-    const suspended = options.paused() || resizing;
+    const suspended = options.paused();
     fingers.enable(options.active() && !suspended && !(locked && options.disableFingeringWhenLocked));
     open.disabled = locked || suspended;
   }
-  function editSize(value: boolean) {
-    if (value) { personal = undefined; fingers.node.removeAttribute('data-personal'); }
-    reset(); resizing = value; restore.hidden = !value;
-    flip.style.visibility = value ? 'visible' : 'hidden';
-    resizeLabel.hidden = value;
-    doneLabel.hidden = !value;
-    resize.setAttribute('aria-pressed', String(value));
-    resizer.edit(value);
-    syncFingeringControls();
-  }
-  function finishAdjustingInput() { if (resizing) editSize(false); }
-  resize.setAttribute('aria-pressed', 'false');
-  resize.addEventListener('click', () => tip.adjusting ? tip.finish() : editSize(!resizing));
   type Position = 'left' | 'bottom' | 'right';
   let position: Position = 'bottom', flipped = false;
   let selectedSpacing: FingerSpacing = 'regular';
@@ -121,32 +113,18 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     }
     flipped = overrides.get(key)!;
   }
-  function saveFlip(value: boolean) {
-    flipped = value; overrides.set(overrideKey(), value);
-    try {
-      if (value) localStorage.setItem(overrideKey(), 'true');
-      else localStorage.removeItem(overrideKey());
-    } catch { /* Session-only preference. */ }
-    applyLayout();
-  }
   function applyLayout() {
     node.dataset.gripPosition = position;
     fingers.node.style.setProperty('--direction', String(arrangementDirection(configuration?.control === 'finger' ? 'strings' : configuration?.instrument === 'horn-f' ? 'horn' : 'brass', position)));
     fingers.node.dataset.flipped = String(flipped);
     fingers.node.dataset.spacing = selectedSpacing;
     fingers.node.style.setProperty('--finger-spacing', `${fingerSpacing[selectedSpacing]}px`);
-    resizer.update(selectedScale, fingerSpacing[selectedSpacing], selectedPosition);
+    arrangement.update(selectedScale, fingerSpacing[selectedSpacing], selectedPosition);
     node.dataset.handScale = String(Math.min(selectedScale.x, selectedScale.y));
-    const next = positions[(positions.indexOf(position) + 1) % positions.length]!;
-    move.setAttribute('aria-label', `Move Panel: ${position}. Move to ${next}`);
-    move.title = `Input on ${position}; move to ${next}`;
-    flip.setAttribute('aria-label', 'Flip finger order');
-    flip.setAttribute('aria-pressed', String(flipped));
-    flip.title = 'Reverse finger order';
   }
   const positions: readonly Position[] = ['left', 'bottom', 'right'];
   function loadLayout() {
-    editSize(false); activeScaleKey = scaleKey();
+    activeScaleKey = scaleKey();
     selectedPosition = handPositions.get(handPositionKey()) ?? { x: 0.5, y: 0.5 };
     if (!handPositions.has(handPositionKey())) try {
       const value = JSON.parse(localStorage.getItem(handPositionKey()) ?? localStorage.getItem(legacyKey(handPositionKey())) ?? 'null');
@@ -186,33 +164,32 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     } catch { /* Session-only preferences. */ }
     fingers.node.removeAttribute('data-personal');
     personal = configuration && readFit(configuration, device());
-    if (personal) { position = personal.edge; flipped = personal.flip; }
+    if (personal) { position = personal.from ?? personal.edge; flipped = personal.flip; }
     applyLayout();
   }
-  function saveLayout() {
-    const value = { position }; layouts.set(layoutKey(), value);
-    try { localStorage.setItem(layoutKey(), JSON.stringify(value)); } catch { /* Session-only preference. */ }
-    applyLayout();
+  /** Automatic again, this way up. Layouts from the earlier panel tools go too. */
+  function forget(way: Way) {
+    const other = (key: string) => key.replace(/(portrait|landscape)$/, way);
+    const grip = other(layoutKey()), scale = other(scaleKey()), place = scale.replace('finger-scale:','finger-position:');
+    layouts.set(grip,{ position: 'bottom' }); scales.set(scale,{ x: 1, y: 1 }); handPositions.set(place,{ x: 0.5, y: 0.5 });
+    const flips = positions.map(side => `tunotes:arrangement-v2:${options.instrument()}:${side}:${way}`);
+    for (const key of flips) overrides.set(key,false);
+    try {
+      localStorage.setItem(grip,JSON.stringify({ position: 'bottom' })); localStorage.setItem(scale,JSON.stringify({ x: 1, y: 1 })); localStorage.setItem(place,JSON.stringify({ x: 0.5, y: 0.5 }));
+      for (const key of flips) localStorage.removeItem(key);
+    } catch { /* Session-only preferences. */ }
   }
-  move.addEventListener('click', () => {
-    personal = undefined; fingers.node.removeAttribute('data-personal');
-    reset(); position = positions[(positions.indexOf(position) + 1) % positions.length]!; loadFlip(); saveLayout();
-  });
-  flip.addEventListener('click', () => { reset(); saveFlip(!flipped); });
-  restore.addEventListener('click', () => { reset(); saveFlip(false); });
-  for (const button of [move, flip, resize, restore]) button.addEventListener('pointerdown', () => reset());
   const orientationChanged = () => {
     if (fingeringPanel.hidden || dock.active || fingers.contact) return;
     loadLayout();
-    if (tip.adjusting) editSize(true);
   };
   if (options.enabled) orientation.addEventListener('change', orientationChanged);
-  const fingeringActions = el('div','fingering-actions'); fingeringActions.append(side,open,hints,layoutTools,dock.control);
+  const fingeringActions = el('div','fingering-actions'); fingeringActions.append(side,open,moveButton);
   fingeringPanel.append(fingers.node, fingeringActions);
 
   function configure(config?: HandChart) {
     if (configuration !== config) {
-      dock.clear(); editSize(false); resizer.dispose(); configuration = config;
+      stopPlacing(true); dock.clear(); arrangement.dispose(); configuration = config;
       const previous = fingers.node;
       fingers = fingeringInput(config?.fingers ?? [], (code, intentional) => {
         policy.change(code,intentional);
@@ -221,16 +198,11 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
         invalidate?.();
         if (!dock.active) {
           if (activeScaleKey !== scaleKey()) loadLayout();
-          else resizer.update(selectedScale, fingerSpacing[selectedSpacing], selectedPosition);
+          else arrangement.update(selectedScale, fingerSpacing[selectedSpacing], selectedPosition);
         }
       });
       previous.replaceWith(fingers.node);
-      resizer = fingeringResize(fingers.node, changeScale, rect => {
-        if (fingers.contact) return true;
-        if (personal && configuration) fitInPanel(fingers.node,configuration,personal,rect);
-        return fingers.node.hasAttribute('data-personal');
-      });
-      resizer.outline.append(flip, restore);
+      arrangement = fingerArrangement(fingers.node, custom);
       fingers.node.dataset.instrument = config?.instrument ?? '';
       fingers.node.dataset.hand = config?.hand ?? 'right';
       fingers.node.dataset.control = config?.control ?? 'valve';
@@ -242,30 +214,28 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     dock(bounds?: Bounds, schedule?: () => void) {
       invalidate = schedule;
       if (bounds && schedule && configuration && options.active()) {
-        const result = dock.layout(configuration,fingers,bounds,schedule);
+        const result = dock.layout(configuration,fingers,bounds);
         if (result && node.dataset.gripPosition !== result.edge) node.dataset.gripPosition = result.edge;
+        placing?.refit();
         return result;
       }
       if (dock.active) { dock.clear(); loadLayout(); }
     },
-    node: fingeringPanel, configure, reset, tip, finishAdjustingInput,
+    node: fingeringPanel, configure, reset,
+    showTip: tip.show,
+    /** The round behind the tip or the hand screen is gone. */
+    closeTip() { tip.close(); stopPlacing(true); },
     update: policy.update.bind(policy),
     get attackStart() { return policy.attackStart; },
     sync() {
       const active = options.active();
       fingeringPanel.hidden = !active;
-      if (!active) finishAdjustingInput();
+      if (!active) stopPlacing(true);
       else if (!dock.active && !fingers.contact && activeScaleKey !== scaleKey()) loadLayout();
       syncFingeringControls();
     },
-    focus() { (options.paused() ? dock.active ? dock.control : resize : fingers.node.querySelector('button'))?.focus(); },
+    focus,
     keydown(event: KeyboardEvent) {
-      if (resizing) {
-        if (event.key === 'Escape') { event.preventDefault(); editSize(false); resize.focus(); return true; }
-        if (event.target === resize || event.target === move || event.target === flip || event.target === restore) return false;
-        if (event.key === ' ' || configuration?.fingers.some(f => f.key === event.key.toLowerCase())) { event.preventDefault(); return true; }
-        return false;
-      }
       // Space is the flashcard Open action even when a valve has focus.
       // Leave unrelated buttons (Pause, Finish, etc.) their native activation.
       const button = event.target instanceof HTMLElement ? event.target.closest('button') : null;
@@ -278,7 +248,8 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     },
     keyup(event: KeyboardEvent) { fingers.keyup(event); },
     dispose() {
-      invalidate = undefined; dock.clear(); tip.close(); reset(); resizer.dispose();
+      stopPlacing(true); invalidate = undefined; dock.clear(); tip.close(); reset(); arrangement.dispose();
+      window.removeEventListener('class-pause', classPause, true);
       orientation.removeEventListener('change', orientationChanged);
     },
   };

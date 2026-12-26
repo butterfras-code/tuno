@@ -1,13 +1,9 @@
-import { button } from '../ui/components.ts';
-import { automatic, readFit, place, type Bounds, type Fit, type Placement } from './hand-geometry.ts';
-import { editHand } from './hand-editor.ts';
+import { acceptHand, automatic, readFit, place, placeWithin, type Bounds, type Fit, type Placement } from './hand-geometry.ts';
+import { device } from './hand-stage.ts';
 import type { HandChart } from './fingering-layout.ts';
 import type { fingeringInput } from './fingering-input.ts';
 
 type Surface = ReturnType<typeof fingeringInput>;
-export function device() {
-  return { width: innerWidth, height: innerHeight, touch: matchMedia('(any-pointer: coarse)').matches };
-}
 
 /** Set individual centers once, in CSS pixels, independent of legacy panel scaling. */
 function paint(node: HTMLElement, g: Placement, left: number, top: number, scale = 1) {
@@ -20,34 +16,25 @@ function paint(node: HTMLElement, g: Placement, left: number, top: number, scale
   });
 }
 
-// Games still own their panel. Reconcile a personal fit inside its actual rectangle.
+/** Games and Challenge keep a strip of their own. False when this hand has no usable place there. */
 export function fitInPanel(node: HTMLElement, chart: HandChart, fit: Fit, rect: DOMRect) {
-  const bounds = { width: rect.width, height: rect.height, reading:{width:0,height:0},
-    safe: {bottom:0,left:0,right:0}, top:0, touch:true };
-  const g = place(chart,bounds,fit);
-  node.toggleAttribute('data-personal',!!g);
-  if (g) paint(node,g,0,0,rect.width/node.offsetWidth);
+  const spot = placeWithin(chart,device(),fit,rect);
+  node.toggleAttribute('data-personal',!!spot);
+  // offsetWidth is a whole number, so a scale this close to 1 is only rounding.
+  const scale = rect.width/node.offsetWidth;
+  if (spot) paint(node,spot,0,0,Math.abs(scale-1) < .01 ? 1 : scale);
+  return !!spot;
 }
 
-export function handDock(beforeEdit: () => () => void) {
-  let current: { chart: HandChart; surface: Surface; bounds: Bounds; fit: Fit; depth: number; invalidate(): void } | undefined;
-  let close: (() => void) | undefined;
-  const control = button('Fit to my hand', () => {
-    if (!current || close || current.surface.contact) return;
-    const {chart,bounds,fit,invalidate} = current;
-    const resume = beforeEdit();
-    close = editHand(chart,bounds,fit,() => { close = undefined; invalidate(); resume(); });
-  });
-  control.classList.add('hand-fit');
-  control.hidden = true;
+export function handDock() {
+  let current: { surface: Surface; bounds: Bounds; fit: Fit; depth: number } | undefined;
   function clear() {
-    control.hidden = true;
     current?.surface.node.removeAttribute('data-docked');
     current = undefined;
-    close?.();
   }
-  function layout(chart: HandChart, surface: Surface, bounds: Bounds, invalidate: () => void) {
+  function layout(chart: HandChart, surface: Surface, bounds: Bounds) {
     if (current?.surface === surface && surface.contact) return {edge:current.fit.edge,depth:current.depth};
+    acceptHand(chart,bounds);
     const auto = automatic(chart,bounds);
     let fit = readFit(chart,bounds) ?? auto;
     let g = place(chart,bounds,fit);
@@ -66,10 +53,8 @@ export function handDock(beforeEdit: () => () => void) {
       node.style.setProperty('--dock-'+name,value+'px');
     }
     paint(node,g,left,top);
-    control.hidden = false;
-    control.title = g.changes.join(' ');
-    current = {chart,surface,bounds,fit,depth:g.depth,invalidate};
+    current = {surface,bounds,fit,depth:g.depth};
     return {edge:fit.edge,depth:g.depth};
   }
-  return {control,layout,clear, get active() { return !!current; }};
+  return {layout,clear, get active() { return !!current; }, get bounds() { return current?.bounds; }, get fit() { return current?.fit; }};
 }
