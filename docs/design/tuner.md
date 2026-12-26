@@ -43,6 +43,10 @@ The trail draws a small dog from above. Its colors and tail markings are separat
 
 Houses, mailboxes, trees, bushes and a fence are flat planes with one softer brown outline, lighter than the buddy's ink, so the pitch is seen first. No two houses match, and what stands between them changes. Leaves, tufts and light on the lawn take their colors from the `--s-*` values for each theme in [tuner.css](../../src/ui/tuner/tuner.css); winter's are frosted. Slabs vary in color and their joints bow a little. The sidewalk's long edges are the accuracy and are always straight and exact. Its width does not change when the target moves. The maintainer decided this on December 26, 2026.
 
+## The strip in Tone
+
+The small tuner beside the reference tone is Dial's scale laid flat, in [strip.ts](../../src/ui/tuner/strip.ts). It shares the colors, marker, house, accuracy bands and `result.inTune` with the Tuner. The house stands above the middle and never moves, because the target returns to the center when someone leaves the Tuner. There is no Trail, dragging or treat here. The buddy's portrait sits beside the strip: at the right on phones and computers, and small on the top line where the card is narrow. **Show Uno** hides it.
+
 ## Checks
 
-`node scripts/tuner-gauge-browser-check.mjs` reads the marker, needle, bands and house against the drawn ticks at every supported size, and exercises dragging, keys, reset, leaving, steady notes, overlaps, the words measured from a moved house, and the nose staying on the pitch as the buddy turns and walks. Repeat with `TUNO_BROWSER=firefox`. Run the animation, tuner control and practice visibility checks too.
+`node scripts/tuner-gauge-browser-check.mjs` reads the marker, needle, bands and house against the drawn ticks at every supported size, and exercises dragging, keys, reset, leaving, steady notes, overlaps, the words measured from a moved house, and the nose staying on the pitch as the buddy turns and walks. Repeat with `TUNO_BROWSER=firefox`. Run the animation, tuner control and practice visibility checks too. `node scripts/tone-strip-browser-check.mjs` does the same for Tone's strip: marker, bands, words, and nothing covering anything else.

@@ -530,23 +530,33 @@ img { display: block; max-width: 100%; }
 .mini-status, .mini-feedback { margin: 0; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; }
 .mini-status { text-align: right; color: var(--color-muted); }
 .mini-feedback { text-align: left; }
-.mini-lane { position: relative; height: 26px; flex-shrink: 0; margin: 0 14px; align-self: stretch; }
-.mini-gradient { position: absolute; inset: 8px 0; border-radius: 8px; background: linear-gradient(to right, var(--color-lavender), var(--color-cream) 25%, var(--color-center) 50%, var(--color-cream) 75%, var(--color-lavender)); }
-.mini-center { position: absolute; left: 50%; top: 4px; bottom: 4px; width: 10px; transform: translateX(-50%); border-radius: 5px; background: var(--color-teal); }
-.mini-tick { position: absolute; top: 7px; height: 12px; border-left: 1px solid var(--color-line); }
-.mini-marker { position: absolute; top: 50%; width: 36px; height: 10px; transform: translate(-50%, -50%) rotate(90deg); transition: left 140ms ease-out; }
-.mini-flat, .mini-sharp { position: absolute; top: 4px; font-size: 12px; color: var(--color-muted); }
-.mini-flat { left: -14px; }
-.mini-sharp { right: -14px; }
 /* The buddy and the controls both change the space left for the mic. */
 @media (min-width: 651px) and (max-width: 900px) {
   .tone-heading .mini-pitch { padding-inline: 8px; }
+}
+@media (min-width: 651px) {
+  /* The buddy sits in the card, beside the strip. */
+  .tone-heading { position: relative; }
+  .tone-heading .tone-friend { position: absolute; right: 14px; top: 20px; width: 78px; height: 78px; }
+  .tone-heading:has(.tone-friend:not([hidden])) .mini-pitch { padding-right: 98px; }
+}
+@media (min-width: 651px) and (max-width: 1100px) {
+  /* A narrow card has room for them only on the top line. */
+  .tone-heading .tone-friend { right: 10px; top: 2px; width: 26px; height: 26px; }
+  .tone-heading:has(.tone-friend:not([hidden])) .mini-pitch { padding-right: 8px; }
+  .tone-heading:has(.tone-friend:not([hidden])) .eyebrow { padding-right: 34px; }
+}
+@media (min-width: 981px) and (max-width: 1100px) {
+  .tone-heading .tone-friend { top: 4px; width: 34px; height: 34px; }
 }
 @container tone-meter (max-width: 250px) {
   .mini-readout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
   .mini-readout .mini-note { font-size: 22px; }
   .mini-status, .mini-feedback { font-size: 10px; }
   .mini-feedback:empty { display: none; }
+  /* With no pitch yet, the mic and the dash stay on one line. */
+  .mini-readout:has(.mini-feedback:empty) { flex-wrap: nowrap; }
+  .mini-readout:has(.mini-feedback:empty) .mini-note { font-size: 16px; }
   .mini-mic-button { min-height: 26px; padding: 2px 7px; font-size: 10px; gap: 3px; max-width: 100%; }
   .mini-mic-button .control-icon { width: 11px; height: 11px; }
 }
@@ -554,7 +564,16 @@ img { display: block; max-width: 100%; }
   .tone-heading .mini-pitch { container: tone-meter / inline-size; display: flex; flex-direction: column; gap: 0; width: calc(100% - 70px); height: 60px; margin-top: 0; }
   .mini-readout .mini-note { margin: 0; }
   .mini-status, .mini-feedback { font-size: 10px; }
-  .mini-lane { height: 22px; }
+  .mini-pitch .eyebrow { display: none; }
+}
+
+@media (max-width: 650px) {
+  @container tone-meter (max-width: 250px) {
+    /* On the smallest phones the icon alone keeps the note and its cents on one line. */
+    .mini-readout { flex-wrap: nowrap; }
+    .mini-feedback { white-space: nowrap; }
+    .mini-mic-button[aria-pressed='true'] .mini-mic-label { display: none; }
+  }
 }
 
 /* Rest remains awake while listening; microphone-off has its own night scene. */
