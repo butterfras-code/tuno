@@ -1,4 +1,5 @@
 /** Reader for ranges with individual note choices, version 1. Nothing in the released app creates one yet.
+ * saved-range.ts reads version 2, from saved work only.
  *
  * A collection keeps a configured span and key, then adds or removes spellings in every octave.
  * The notes it resolves to are part of the format: the same stored source must always give the same written
@@ -10,7 +11,8 @@ import type { PresetSource } from './presets.ts';
 import { UnknownFormat } from './unknown-format.ts';
 
 export interface Collection {
-  readonly version: 1;
+  /** 2 only in a range from saved work: a key past seven signs, or added doubles. */
+  readonly version: 1 | 2;
   /** The start is the tonic. Unlinked, the start is any note and only the signature sets the others. */
   readonly linked: boolean;
   /** Adds every natural, sharp or flat spelling inside the span. */
@@ -21,6 +23,16 @@ export interface Collection {
 }
 export class EmptyCollection extends Error {
   constructor() { super('Choose at least one note in this range.'); }
+}
+/** The version a range claims, before anything else about it is known. */
+export function collectionVersion(source: unknown): unknown {
+  const rule = source && typeof source === 'object' ? (source as { collection?: unknown }).collection : undefined;
+  return rule && typeof rule === 'object' ? (rule as { version?: unknown }).version : undefined;
+}
+/** Says so first, because such a range may differ in any other field too. */
+export function refuseLater(source: unknown, known: number) {
+  const version = collectionVersion(source);
+  if (Number.isInteger(version) && (version as number) > known) throw new UnknownFormat('This range needs a newer version.');
 }
 const fields = ['version', 'linked', 'bulk', 'include', 'exclude'];
 

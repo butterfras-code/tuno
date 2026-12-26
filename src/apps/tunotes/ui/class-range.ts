@@ -6,7 +6,8 @@ import { unreadMessages } from '../persistence/unread.ts';
 import { captureRange, type RangeSelection } from '../sharing.ts';
 import { rangePicker } from './range-picker.ts';
 
-import { personalRange, rememberRange } from '../persistence/class-range.ts';
+import { isVersion2 } from '../domain/saved-range.ts';
+import { personalChoice, personalRange, rememberRange } from '../persistence/class-range.ts';
 export { personalRange };
 
 function savedInstrument() {
@@ -51,15 +52,22 @@ export function personalRangePicker(
   };
 }
 
+/** The student's own choice when no class can read it. */
+function waiting(store: NotesStore) {
+  const profile = store.profile(), id = profile?.defaultPresetId ?? store.data.configuration.presetId;
+  const source = personalChoice(store)?.range.source ?? findPresetSource(id, store.data.customPresets, 'catalog');
+  return source && isVersion2(source) ? source.name : undefined;
+}
 export function chooseClassRange(store: NotesStore, label: string, proceed: (range: RangeSelection) => void, direct = false) {
   const node = el('section', 'card class-range'),
     summary = el('p');
   let selected = personalRange(store);
   const instrument = savedInstrument();
+  const kept = selected ? undefined : waiting(store);
   const refresh = () => {
     summary.textContent = selected
       ? [!selected.source.instrument && instrument?.name, selected.source.name].filter(Boolean).join(' · ')
-      : 'Choose your instrument and note range.';
+      : (kept ? `“${kept}” can’t be used in a class yet. ` : '') + 'Choose your instrument and note range.';
     start.disabled = !selected;
     change.textContent = selected ? 'Change' : 'Choose instrument';
   };

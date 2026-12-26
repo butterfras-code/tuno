@@ -1,0 +1,482 @@
+{
+ "about": "Entered by hand from docs/architecture/range-collections.md#version-2, by reading music. Never written by the app.",
+ "rows": [
+  {
+   "id": "g-sharp",
+   "about": "G♯ major, one octave",
+   "source": {
+    "id": "custom-g-sharp",
+    "name": "G♯ major",
+    "clef": "treble",
+    "range": [
+     "G#3",
+     "G#4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "G",
+      "accidental": 1,
+      "octave": 4
+     },
+     "fifths": 8,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "G♯3 A♯3 B♯3 C♯4 D♯4 E♯4 F𝄪4 G♯4"
+  },
+  {
+   "id": "no-double",
+   "about": "A key past seven signs whose notes have no double",
+   "source": {
+    "id": "custom-no-double",
+    "name": "Three notes",
+    "clef": "treble",
+    "range": [
+     "G#3",
+     "B#3"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "G",
+      "accidental": 1,
+      "octave": 4
+     },
+     "fifths": 8,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "G♯3 A♯3 B♯3"
+  },
+  {
+   "id": "d-sharp",
+   "about": "D♯ major in bass clef. B♯3 stays in octave 3 and C𝄪4 in octave 4",
+   "source": {
+    "id": "custom-d-sharp",
+    "name": "D♯ major",
+    "clef": "bass",
+    "range": [
+     "D#3",
+     "D#4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "D",
+      "accidental": 1,
+      "octave": 4
+     },
+     "fifths": 9,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "D♯3 E♯3 F𝄪3 G♯3 A♯3 B♯3 C𝄪4 D♯4"
+  },
+  {
+   "id": "a-sharp",
+   "about": "A♯ major that ends on a double sharp",
+   "source": {
+    "id": "custom-a-sharp",
+    "name": "A♯ major",
+    "clef": "treble",
+    "range": [
+     "A#3",
+     "G##4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "A",
+      "accidental": 1,
+      "octave": 4
+     },
+     "fifths": 10,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "A♯3 B♯3 C𝄪4 D♯4 E♯4 F𝄪4 G𝄪4"
+  },
+  {
+   "id": "b-sharp",
+   "about": "B♯ major, the last key. Every octave number follows its letter",
+   "source": {
+    "id": "custom-b-sharp",
+    "name": "B♯ major",
+    "clef": "treble",
+    "range": [
+     "B#3",
+     "B#4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "B",
+      "accidental": 1,
+      "octave": 4
+     },
+     "fifths": 12,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "B♯3 C𝄪4 D𝄪4 E♯4 F𝄪4 G𝄪4 A𝄪4 B♯4"
+  },
+  {
+   "id": "f-flat",
+   "about": "F♭ major, the first key",
+   "source": {
+    "id": "custom-f-flat",
+    "name": "F♭ major",
+    "clef": "treble",
+    "range": [
+     "Fb4",
+     "Fb5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "F",
+      "accidental": -1,
+      "octave": 4
+     },
+     "fifths": -8,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": true,
+     "include": [],
+     "exclude": []
+    }
+   },
+   "notes": "F♭4 G♭4 A♭4 B𝄫4 C♭5 D♭5 E♭5 F♭5"
+  },
+  {
+   "id": "choices",
+   "about": "The example in the specification: G added and A♯ removed",
+   "source": {
+    "id": "custom-choices",
+    "name": "G♯ study",
+    "clef": "treble",
+    "range": [
+     "G#3",
+     "G#4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "G",
+      "accidental": 1,
+      "octave": 4
+     },
+     "fifths": 8,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": true,
+     "include": [
+      "G"
+     ],
+     "exclude": [
+      "A♯"
+     ]
+    }
+   },
+   "notes": "G♯3 B♯3 C♯4 D♯4 E♯4 F𝄪4 G4 G♯4"
+  },
+  {
+   "id": "crossing",
+   "about": "Doubles beside both Cs. C𝄫4 sounds like B♭3, C𝄫5 like B♭4 and B𝄪4 like C♯5",
+   "source": {
+    "id": "custom-crossing",
+    "name": "Around C",
+    "clef": "treble",
+    "range": [
+     "C4",
+     "C5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": true,
+     "include": [
+      "C𝄫",
+      "B𝄪"
+     ],
+     "exclude": []
+    }
+   },
+   "notes": "C𝄫4 C4 D4 E4 F4 G4 A4 C𝄫5 B4 C5 B𝄪4"
+  },
+  {
+   "id": "unlinked",
+   "about": "Starts on C♭ in C major, with F𝄪 added",
+   "source": {
+    "id": "custom-unlinked",
+    "name": "From C♭",
+    "clef": "treble",
+    "range": [
+     "Cb4",
+     "Cb5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": false,
+     "include": [
+      "F𝄪"
+     ],
+     "exclude": []
+    }
+   },
+   "notes": "C♭4 D4 E4 F4 F𝄪4 G4 A4 B4 C♭5"
+  },
+  {
+   "id": "black-key",
+   "about": "A♭ major with B𝄫 added. A linked black-key start limits added notes by sound",
+   "source": {
+    "id": "custom-black-key",
+    "name": "A♭ and B𝄫",
+    "clef": "treble",
+    "range": [
+     "Ab3",
+     "Ab4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "A",
+      "accidental": -1,
+      "octave": 4
+     },
+     "fifths": -4,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": true,
+     "include": [
+      "B𝄫"
+     ],
+     "exclude": []
+    }
+   },
+   "notes": "A♭3 B𝄫3 B♭3 C4 D♭4 E♭4 F4 G4 A♭4 B𝄫4"
+  },
+  {
+   "id": "bulk",
+   "about": "Trumpet, G♯ major with every natural but C and F",
+   "source": {
+    "id": "custom-bulk",
+    "name": "Trumpet sharps",
+    "clef": "treble",
+    "range": [
+     "G#4",
+     "D#5"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "G",
+      "accidental": 1,
+      "octave": 4
+     },
+     "fifths": 8,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": true,
+     "bulk": [
+      0
+     ],
+     "include": [],
+     "exclude": [
+      "C",
+      "F"
+     ]
+    },
+    "instrument": "trumpet-bb"
+   },
+   "notes": "G♯4 A4 A♯4 B4 B♯4 C♯5 D5 D♯5 E5"
+  },
+  {
+   "id": "waiting",
+   "about": "A choice outside the span is kept for when the range grows",
+   "source": {
+    "id": "custom-waiting",
+    "name": "C and later G𝄪",
+    "clef": "treble",
+    "range": [
+     "C4",
+     "E4"
+    ],
+    "content": "lines-and-spaces",
+    "key": {
+     "tonic": {
+      "letter": "C",
+      "accidental": 0,
+      "octave": 4
+     },
+     "fifths": 0,
+     "mode": "major"
+    },
+    "accidentals": "key-only",
+    "collection": {
+     "version": 2,
+     "linked": true,
+     "include": [
+      "G𝄪"
+     ],
+     "exclude": []
+    }
+   },
+   "notes": "C4 D4 E4"
+  }
+ ],
+ "history": {
+  "context": {
+   "fingerprint": "[\"custom-choices\",2,\"treble\",\"G#\",\"key-only\",[\"G♯3\",\"B♯3\",\"C♯4\",\"D♯4\",\"E♯4\",\"F𝄪4\",\"G4\",\"G♯4\"],\"practice\",false,\"letters\"]",
+   "version": 1,
+   "updated": 1797000000000,
+   "notes": {
+    "F𝄪4": [
+     {
+      "pitch": {
+       "letter": "F",
+       "accidental": 2,
+       "octave": 4
+      },
+      "answer": {
+       "letter": "F",
+       "accidental": 2
+      },
+      "correct": true,
+      "responseMs": 900,
+      "activity": "practice",
+      "preset": "custom-choices"
+     },
+     {
+      "pitch": {
+       "letter": "F",
+       "accidental": 2,
+       "octave": 4
+      },
+      "answer": {
+       "letter": "G",
+       "accidental": -1
+      },
+      "correct": false,
+      "responseMs": 900,
+      "activity": "practice",
+      "preset": "custom-choices"
+     }
+    ],
+    "G4": [
+     {
+      "pitch": {
+       "letter": "G",
+       "accidental": 0,
+       "octave": 4
+      },
+      "answer": {
+       "letter": "F",
+       "accidental": 2
+      },
+      "correct": false,
+      "responseMs": 900,
+      "activity": "practice",
+      "preset": "custom-choices"
+     }
+    ],
+    "B♯3": [
+     {
+      "pitch": {
+       "letter": "B",
+       "accidental": 1,
+       "octave": 3
+      },
+      "answer": {
+       "letter": "B",
+       "accidental": 1
+      },
+      "correct": true,
+      "responseMs": 900,
+      "activity": "practice",
+      "preset": "custom-choices"
+     }
+    ]
+   }
+  },
+  "result": {
+   "version": 1,
+   "context": "[\"custom-choices\",2,\"treble\",\"G#\",\"key-only\",[\"G♯3\",\"B♯3\",\"C♯4\",\"D♯4\",\"E♯4\",\"F𝄪4\",\"G4\",\"G♯4\"],\"practice\",false,\"letters\"]",
+   "attempts": 4,
+   "correct": 2,
+   "first20": 2,
+   "interrupted": false,
+   "at": 1797000000000,
+   "activeMs": 5000
+  }
+ }
+}

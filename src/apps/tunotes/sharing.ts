@@ -3,6 +3,7 @@ import { bool, choice, list, record, text } from '../../shared/sharing/activity-
 import type { ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { commonNotes, restoreInstrument, matchingCatalogPreset, normalizePreset, generatedPresetName, presets, selectedPitches } from './domain/presets.ts';
 import type { Preset, PresetSource } from './domain/presets.ts';
+import { refuseLater } from './domain/collection.ts';
 import { expansionPlan } from './engine/adaptive.ts';
 import { pitchLabel, parsePitch, spelling, storable } from './domain/notation.ts';
 import { defaultTimed, validateRules } from './engine/challenge.ts';
@@ -36,7 +37,7 @@ export function captureRange(preset: Preset, adaptive: boolean, showKeySignature
   return validateRange({source:portableSource(preset),pool:preset.pool.map(p => pitchLabel(storable(p))),expansionPools:plan(preset, adaptive).map(pool => pool.map(pitchLabel)),adaptive,showKeySignature},legacySpellings,plan);
 }
 export function validateRangeSource(source: unknown, legacySpellings = false): Preset {
-  const s = record(source,sourceKeys); text(s.id,80); text(s.name,80);
+  const s = record(source,sourceKeys); refuseLater(s,1); text(s.id,80); text(s.name,80);
   if (!/^[a-zA-Z0-9_-]+$/.test(s.id as string)) throw new Error('Invalid range identity.');
   if (list(s.range,2).length !== 2) throw new Error('A range needs two boundaries.');
   list(s.range,2).forEach(v => text(v,3));

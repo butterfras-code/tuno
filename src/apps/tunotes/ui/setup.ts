@@ -3,9 +3,10 @@ import { names as brandNames } from '../../../shared/brand/names.ts';
 import { el, recommendAction } from '../../../shared/ui/components.ts';
 import { clefForPitch, fitsStorage, runningPreset, modifiersFor, rangeSpan, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
 import type { Preset, PresetSource } from '../domain/presets.ts';
+import { elsewhere, isVersion2, openSaved } from '../domain/saved-range.ts';
 import { customized } from '../domain/collection.ts';
 import { storedSource } from '../domain/tug-range.ts';
-import { pitchLabel, spelling, chromatic, diatonic } from '../domain/notation.ts';
+import { pitchLabel, spelling, theoretical, chromatic, diatonic } from '../domain/notation.ts';
 import { titleCase, presetPicker } from './preset-picker.ts';
 import { customConfigurator } from './custom-configurator.ts';
 import { rangePicker } from './range-picker.ts';
@@ -36,7 +37,7 @@ export function renderRangeEndpoints(preview: HTMLElement, preset: Preset, showS
 export type RangeNotationPreference = { get: () => boolean; set: (value: boolean) => void };
 
 export function soloSetup(store: NotesStore, personal: boolean, game?: 'memory' | 'yard-guard') {
-  const setup = presetSetup(store, game ? game + '-' : '', undefined, game !== 'memory', !!game, undefined, personal);
+  const setup = presetSetup(store, game ? game + '-' : '', undefined, game !== 'memory', !!game, undefined, personal, !game);
   const trigger = setup.rangeTrigger;
   let start: HTMLButtonElement | undefined;
   function present() {
@@ -56,8 +57,9 @@ export function soloSetup(store: NotesStore, personal: boolean, game?: 'memory' 
 }
 
 export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: CopyPlayers, allowAdaptive = true, allSpellings = false,
-  notation?: RangeNotationPreference, personal = false) {
-  const normalize = (source: PresetSource) => normalizePreset(source, { legacySpellings: allSpellings });
+  notation?: RangeNotationPreference, personal = false, written = false) {
+  /** Practice and Challenge are `written`: they also open saved ranges with a key past seven signs or doubles. */
+  const normalize = (source: PresetSource) => (written ? openSaved : normalizePreset)(source, { legacySpellings: allSpellings });
   const node = el('div','preset-setup');
   const overview = el('div','preset-overview');
   let current: Preset | undefined, currentSource: PresetSource | undefined;
@@ -176,6 +178,12 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     current: () => storedSource(draftPicker?.source ?? currentSource ?? defaultPreset),
     saved: () => store.data.customPresets,
     unread: () => unreadMessages(store.data,brandNames.tunotes),
+    written,
+    customNotice: () => {
+      const source = draftPicker?.source ?? currentSource;
+      if (!source?.key || !isVersion2(source) || !theoretical(source.key)) return undefined;
+      return `Custom can’t edit ${spelling(source.key.tonic)} major yet. It starts a new range in ${spelling(storedSource(source).key!.tonic)} major, without individual note choices. The saved range stays.`;
+    },
     apply: (source,showKeySignature,save) => {
       if (draftPicker) draftPicker.choose(source,showKeySignature,save);
       else applyRange(source,showKeySignature,save);
@@ -228,9 +236,13 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (focus) (returnFocus?.isConnected && returnFocus.getClientRects().length ? returnFocus : picker).focus();
   }
   function selectPreset(id: string) {
-    const source = findPresetSource(id, store.data.customPresets, 'custom'), unread = source ? undefined : unreadPreset(store.data,id);
-    currentSource = source ?? defaultPreset;
-    standIn = unread ? `${unreadMessage(unread, brandNames.tunotes)} Using ${defaultPreset.name} for now.` : '';
+    const found = findPresetSource(id, store.data.customPresets, 'custom');
+    settle(found, found ? undefined : unreadPreset(store.data,id));
+  }
+  function settle(found: PresetSource | undefined, unread?: Parameters<typeof unreadMessage>[0]) {
+    const later = found && !written && isVersion2(found) ? elsewhere(found) : unread && unreadMessage(unread, brandNames.tunotes);
+    currentSource = !later && found || defaultPreset;
+    standIn = later ? `${later} Using ${defaultPreset.name} for now.` : '';
     try { current = normalize(currentSource); selectionError = ''; }
     catch (error) { current = undefined; selectionError = (error as Error).message; }
     closeEditor(false);
@@ -263,10 +275,12 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (!choice) {
       const profile = personal ? store.profile() : undefined;
       selectPreset(profile?.defaultPresetId ?? store.data.configuration.presetId);
+      established = personal && !standIn && isVersion2(currentSource);
       return;
     }
     store.data.configuration.showKeySignature = choice.range.showKeySignature;
     const preset = restoredPreset(store, choice);
+    if (!written && isVersion2(preset)) { settle(preset); return; }
     if (choice.explicit) returning = preset;
     established = choice.explicit || preset.id !== defaultPreset.id;
     loadRange(preset);

@@ -1,11 +1,11 @@
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { syllables, acceptsSolfege } from '../domain/solfege.ts';
-import type { Letter } from '../domain/notation.ts';
+import type { Alteration, Letter } from '../domain/notation.ts';
 import { validateAuto, type AutoSettings } from '../engine/auto-every.ts';
 import { applyObservation, changes } from './operations.ts';
 import type { Mutation, Operation, Repository, SavedState } from './operations.ts';
 import { UnknownFormat } from '../domain/unknown-format.ts';
-import { collectionRule } from '../domain/collection.ts';
+import { collectionRule, refuseLater } from '../domain/collection.ts';
 import { sift, stored, unreadPreset } from './unread.ts';
 import type { Unread } from './unread.ts';
 import { migrateLegacyFingering } from './legacy-fingering.ts';
@@ -17,7 +17,8 @@ import { ALGORITHM_VERSION, activePool, expansionPlan } from '../engine/adaptive
 import type { Learning } from '../engine/adaptive.ts';
 import { fitsStorage, catalogInstrumentId, normalizePreset, presets, earlierFingerprint, fingerprint } from '../domain/presets.ts';
 import type { PresetSource, Preset } from '../domain/presets.ts';
-import { chromatic, keySignature, keyName, parsePitch, pitchLabel, letters } from '../domain/notation.ts';
+import { isVersion2, readVersion2, writtenContext } from '../domain/saved-range.ts';
+import { chromatic, keySignature, keyName, parsePitch, parseSpelledPitch, pitchCode, pitchLabel, letters } from '../domain/notation.ts';
 import type { ContinueAfter, Observation, Practice } from '../engine/practice.ts';
 export const STORAGE_KEY = 'tunotes:data:v1';
 export const MAX_BYTES = 5 * 1024 * 1024;
@@ -41,6 +42,8 @@ function array(v: unknown, max: number): unknown[] { if (!Array.isArray(v) || v.
 function id(v: unknown) { const s = string(v,80); if (!/^[a-zA-Z0-9_-]+$/.test(s)) fail('Invalid ID.'); return s; }
 function unique(values: string[]) { if (new Set(values).size !== values.length) fail('Duplicate IDs or contexts.'); }
 function source(v: unknown): PresetSource {
+  refuseLater(v,2);
+  if (isVersion2(v)) return readVersion2(v);
   const o = object(v,['id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','collection','instrument']);
   const range = array(o.range,2); if (range.length !== 2) fail('A range needs two boundaries.');
   const key = object(o.key,['tonic','fifths','mode']); const tonic = object(key.tonic,['letter','accidental','octave']);
@@ -62,11 +65,12 @@ function source(v: unknown): PresetSource {
   // Keep earlier saved configurations/history importable even if their spelling pool is no longer playable.
   normalizePreset(result, { legacySpellings: true }); return result;
 }
-function observation(v: unknown, version: number): Observation {
+/** `signs` is 1, or 2 in an entry that may hold double sharps and flats. */
+function observation(v: unknown, version: number, signs: 1 | 2): Observation {
   const o = object(v,['pitch','answer','correct','responseMs','activity','preset']);
   const p = object(o.pitch,['letter','accidental','octave']);
   if (!letters.includes(p.letter as never) || !['practice','challenge'].includes(String(o.activity))) fail('Invalid observation.');
-  const pitch = parsePitch(`${p.letter}${integer(p.accidental,-1,1) === 1 ? '#' : p.accidental === -1 ? 'b' : ''}${integer(p.octave,0,8)}`);
+  const pitch = parseSpelledPitch(pitchCode({ letter: p.letter as Letter, accidental: integer(p.accidental,-signs,signs) as Alteration, octave: integer(p.octave,0,8) }));
   const a = object(o.answer,['letter','accidental','kind','mask','code','note','matchOctave','instrument','syllable','doLetter']);
   const correct = boolean(o.correct);
   let answer: Observation['answer'];
@@ -98,7 +102,7 @@ function observation(v: unknown, version: number): Observation {
   } else {
     object(a,['letter','accidental']);
     if (!letters.includes(a.letter as never)) fail('Invalid observation.');
-    answer = { letter: a.letter as typeof pitch.letter, accidental: integer(a.accidental,-1,1) as typeof pitch.accidental };
+    answer = { letter: a.letter as typeof pitch.letter, accidental: integer(a.accidental,-signs,signs) as Alteration };
     if (correct !== (pitch.letter === answer.letter && pitch.accidental === answer.accidental)) fail('Inconsistent observation.');
   }
   return { pitch, answer, correct, responseMs: number(o.responseMs), activity: o.activity as Observation['activity'], preset: id(o.preset) };
@@ -143,10 +147,10 @@ function history(value: unknown, validPresets: Set<string>, version: number): Co
     if (learning.algorithmVersion === ALGORITHM_VERSION && learning.expansionCount > (builtin ? expansionPlan(builtin).length : 0)) fail('Expansion exceeds approved bounds.');
   }
   const allowed: string[] = builtin ? activePool(builtin,learning && learning.algorithmVersion !== ALGORITHM_VERSION ? { algorithmVersion: ALGORITHM_VERSION, expansionCount: expansionPlan(builtin).length } : learning).map(pitchLabel) : parts[5];
-  const entries = Object.entries(c.notes); if (entries.length > 189) fail('Too many tracked pitches.');
+  const entries = Object.entries(c.notes); if (entries.length > contextNotes[parts[1] as 1 | 2]) fail('Too many tracked pitches.');
   const notes: Record<string,Observation[]> = {};
   for (const [label, records] of entries) {
-    const values = array(records,10).map(value => observation(value, version));
+    const values = array(records,10).map(value => observation(value, version, parts[1]));
     if (!allowed.includes(label) || !values.length || values.some(r => pitchLabel(r.pitch) !== label || r.preset !== parts[0] || r.activity !== parts[6])) fail('Note history references the wrong pitch or preset.');
     notes[label] = values;
   }
@@ -202,12 +206,14 @@ export function readSnapshot(input: unknown): Snapshot { return snapshot(input,'
 export function readProfile(input: unknown, base: Snapshot) {
   return profile(input,new Set([...presets, ...base.customPresets].map(p => p.id).concat(base.unread?.flatMap(entry => entry.id ?? []) ?? [])),7,'saved');
 }
+/** Every staff step of nine octaves with three signs, or with five. */
+const contextNotes = { 1: 189, 2: 315 };
 function validateContext(value: string, validPresets: Set<string>) {
   const parts: unknown = JSON.parse(value);
   if (!Array.isArray(parts) || ![9,10].includes(parts.length)) fail('Invalid practice context.');
   const [preset,version,clef,key,policy,pool,activity,adaptive,input] = parts;
   if (!validPresets.has(id(preset))) fail('History refers to a missing preset.');
-  if (version !== 1 || !['treble','bass','alto','tenor','treble-8'].includes(String(clef)) || !['key-only','sharps','flats','both'].includes(String(policy)) || !['practice','challenge'].includes(String(activity)) || typeof adaptive !== 'boolean' || input !== 'letters') fail('Unsupported practice context.');
+  if (version !== 1 && version !== 2 || !['treble','bass','alto','tenor','treble-8'].includes(String(clef)) || !['key-only','sharps','flats','both'].includes(String(policy)) || !['practice','challenge'].includes(String(activity)) || typeof adaptive !== 'boolean' || input !== 'letters') fail('Unsupported practice context.');
   if (parts.length === 10) {
     const extra = object(parts[9],['version','clefs','modifiers']);
     const clefs = array(extra.clefs,4).map(v => string(v));
@@ -215,9 +221,13 @@ function validateContext(value: string, validPresets: Set<string>) {
     if (extra.version !== 2 || !clefs.length || clefs.some(c => !['treble','bass','alto','tenor'].includes(c)) || modifiers.some(m => !['key','flat','natural','sharp'].includes(m))) fail('Invalid graphical practice context.');
     unique(clefs); unique(modifiers);
   }
-  if (key !== 'none') keySignature(string(key));
-  const pitches = array(pool,189).map(v => string(v,5));
+  if (version === 1 && key !== 'none') keySignature(string(key));
+  const pitches = array(pool,contextNotes[version as 1 | 2]).map(v => string(v,5));
   if (!pitches.length) fail('Empty context pool.'); unique(pitches);
+  if (version === 2) {
+    if (policy !== 'key-only' || parts.length !== 9) fail('Unsupported practice context.');
+    writtenContext(key,pitches); return value;
+  }
   pitches.forEach(v => { const p = parsePitch(v.replace('♯','#').replace('♭','b')); if (pitchLabel(p) !== v) fail('Invalid pitch label.'); });
   return value;
 }

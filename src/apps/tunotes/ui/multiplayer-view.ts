@@ -4,6 +4,7 @@ import { expansionPlan } from '../engine/adaptive.ts';
 import { rosterIcon } from './roster-icon.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { captureRange, rangePreset } from '../sharing.ts';
+import { isVersion2 } from '../domain/saved-range.ts';
 import { savedContext } from '../persistence/operations.ts';
 import type { NotesActivity } from '../sharing.ts';
 import { pauseSurface } from './pause.ts';
@@ -256,7 +257,8 @@ export function multiplayerView(store: NotesStore) {
   }
   function profilePreset(id: string): Preset {
     // A default this version cannot read stays with the profile. The player starts on the first range.
-    return normalizePreset(findPresetSource(id, store.data.customPresets, 'catalog') ?? defaultPreset);
+    const source = findPresetSource(id, store.data.customPresets, 'catalog');
+    return normalizePreset(source && !isVersion2(source) ? source : defaultPreset);
   }
   function pairFits() {
     const viewport = node.closest<HTMLElement>('.play-viewport');

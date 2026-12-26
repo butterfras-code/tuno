@@ -2,8 +2,9 @@
 export async function waitNotesSaved(page) {
   await page.locator('.notes-saving-notice[aria-busy="false"]').waitFor({ state: 'attached' });
 }
-export async function readNotesData(page, select = data => data) {
-  await waitNotesSaved(page);
+/** Games have no saving notice, so `wait: false` reads the store as it is. */
+export async function readNotesData(page, select = data => data, { wait = true } = {}) {
+  if (wait) await waitNotesSaved(page);
   const data = await page.evaluate(async () => {
     const opening = indexedDB.open('tunotes-progress', 1);
     const db = await new Promise((resolve, reject) => { opening.onsuccess = () => resolve(opening.result); opening.onerror = () => reject(opening.error); });
