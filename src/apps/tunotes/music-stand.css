@@ -45,7 +45,6 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   .interaction-selector { width: min(760px,100%); margin-inline: auto; }
   .fingering-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin: 0; gap: 4px; }
   .fingering-actions .control { min-height: 44px; margin: 0; padding: 4px 8px; font-size: 14px; }
-  &:has([data-docked]) .fingering-layout-tools { display: none; }
   .fingering-start-tip { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%,-50%); z-index: 8; width: min(540px,95%); max-height: 90dvh; }
   .keyboard-answers { max-width: 1180px; margin: auto; }
   .piano { height: clamp(108px,21dvh,255px); min-width: 0; }

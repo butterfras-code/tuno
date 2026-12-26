@@ -4,7 +4,7 @@ const dismissalKey = 'tunotes:fingering-tip-dismissed';
 let dismissed = false;
 
 /** Keep the real panel in its layout while the owning activity holds its clock. */
-export function fingeringStartTip(workspace: HTMLElement, panel: HTMLElement, edit: (active: boolean) => void) {
+export function fingeringStartTip(workspace: HTMLElement, place: (done: () => void) => void) {
   const heading = 'Make it feel like your instrument';
   const cover = el('div','fingering-start-tip');
   cover.setAttribute('role','dialog');
@@ -13,12 +13,12 @@ export function fingeringStartTip(workspace: HTMLElement, panel: HTMLElement, ed
   const copy = el('div','fingering-tip-copy');
   copy.append(
     el('h2','',heading),
-    el('p','','Fit the pads to your hand, or play with the keys shown.'),
+    el('p','','Rest your hand where you want to play, or use the keys shown.'),
     el('p','','Hold the answer and release to enter Open.'),
   );
   const actions = el('div','fingering-tip-actions');
   const play = button('Play',finish,true);
-  actions.append(play, button('Adjust input',adjust), button('Don’t show again',() => {
+  actions.append(play, button('Move my hand',() => { const begin = resume; close(); place(() => begin?.()); }), button('Don’t show again',() => {
     dismissed = true;
     try { localStorage.setItem(dismissalKey,'true'); } catch { /* Remember for this visit. */ }
     finish();
@@ -55,24 +55,10 @@ export function fingeringStartTip(workspace: HTMLElement, panel: HTMLElement, ed
       finish();
     }
   }
-  function adjust() {
-    cover.remove();
-    panel.setAttribute('role','dialog');
-    panel.setAttribute('aria-modal','true');
-    panel.setAttribute('aria-label','Adjust input');
-    isolate(panel);
-    edit(true);
-  }
   function close() {
     resume = undefined;
     releaseScope();
     cover.remove();
-    if (panel.hasAttribute('aria-modal')) {
-      panel.removeAttribute('role');
-      panel.removeAttribute('aria-label');
-      panel.removeAttribute('aria-modal');
-      edit(false);
-    }
   }
   function finish() {
     const begin = resume;
@@ -90,7 +76,6 @@ export function fingeringStartTip(workspace: HTMLElement, panel: HTMLElement, ed
       play.focus();
       return true;
     },
-    get adjusting() { return scope === panel; },
-    finish, close,
+    close,
   };
 }

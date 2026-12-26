@@ -231,6 +231,12 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
           return Boolean(chart && game?.phase === 'playing' && acceptsFingering(chart, game.currentPitch, code));
         },
       },
+      beforeFit() {
+        if (game?.phase !== 'playing') return () => {};
+        const own = session;
+        pauseRun(); renderPlay();
+        return () => { if (own === session && game?.phase === 'paused') { resumeRun(); renderPlay(); } };
+      },
       guidance: () => false,
       disableGuidance() {},
       showKeySignature: () => store.data.configuration.showKeySignature,
@@ -589,7 +595,6 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     closeAudio();
     clearUpgradePulses();
     keys.reset();
-    entry.finishAdjustingInput();
     entry.reset();
     game = undefined;
     pausedByRange = false;
@@ -694,7 +699,6 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     if (!game) return;
     stopLoop();
     keys.reset();
-    entry.finishAdjustingInput();
     entry.reset();
     entry.node.inert = true;
     result.hidden = false;
@@ -778,7 +782,6 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
 
   function resumeRun() {
     if (!game) return;
-    entry.finishAdjustingInput();
     game.resume();
     lastFrameAt = performance.now();
     entry.update({ ...game.preset, pool: game.activePool }, { session, prompt }, false);

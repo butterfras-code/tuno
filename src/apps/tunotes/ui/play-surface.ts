@@ -1,5 +1,5 @@
 import type { createFingeringPanel } from '../../../shared/input/fingering-panel.ts';
-import { device } from '../../../shared/input/hand-dock.ts';
+import { device } from '../../../shared/input/hand-stage.ts';
 import { button, el } from '../../../shared/ui/components.ts';
 
 /** Fit a flexible play layout to the space left by the real navigation/footer.
