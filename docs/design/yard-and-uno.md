@@ -2,6 +2,8 @@
 
 Use this handoff for the December 2026 visual refresh. It supersedes the early Figma motion and palette notes for the launcher and tUno. The repository contains the artwork and animation source needed to continue. No design subscription or previous chat is needed.
 
+[The buddy contract](buddy-contract.md) lists the Storybook animations every buddy should have and the gaps that remain.
+
 ## Navigation in the environment
 
 Keep the landscape visible around the workspace and between controls. Use the [integrated application shell](../architecture/application-shell.md) for new routes. Preserve the offset wordmark for Home and the illustrated tuning fork for the tuner. Keep the activity title as text unless it opens the compact selector. The selected shortcut and live classroom actions stay solid. Apply translucency only to secondary surfaces. Check all four scenes, keyboard focus and the first touch.

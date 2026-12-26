@@ -1,5 +1,7 @@
 # Companion motion in practice
 
+[What every buddy can do](buddy-contract.md) lists the stock acts, each buddy's specials and how to add one.
+
 ## From answer to reaction
 
 [NotesProgress](../../src/apps/tunotes/engine/progress.ts) owns earned milestones, streaks and the next treat. The default ten-correct benchmark gives a look at two, a wag at four, a nod at six and raised paws at eight. Streaks of five, ten and twenty can also request a nod. The first treat leads to happy. Later treats can start directly from happy. A miss keeps the earned posture and the staff supplies the correction. There is no disappointed pose.

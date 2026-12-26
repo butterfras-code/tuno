@@ -25,6 +25,6 @@ He is as big as Uno and very athletic: lean, with ribs that show when he barks, 
 
 ## Changing him
 
-A scene that keeps one set of elements is patched in place. When he changes drawing, as when he stands up, the two drawings must have a different number of elements so the host knows to start over. The performer must keep one set throughout, because tuNotes holds a node inside his head. `tests/trooper-story.test.mjs` checks all of this, along with paint references and unique IDs.
+Every live drawing of him has a [name](buddy-contract.md#named-drawings). One name keeps one set of elements and is patched in place. When he stands up he is a new drawing with a new name, and the host starts over. Keep the companion scene one drawing throughout. `tests/buddy-companions.test.mjs` and `tests/buddy-drawings.test.mjs` check the shapes. `tests/trooper-story.test.mjs` checks paint references and unique IDs. The [contract](buddy-contract.md) lists his stock acts and specials.
 
 With reduced motion he holds a still pose for each state. On UnoMet his tail moves only if someone chooses a moving mode, and his head stays still.
