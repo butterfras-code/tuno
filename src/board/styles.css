@@ -615,11 +615,8 @@ button:disabled {
   min-height: 0;
 }
 .time {
-  color: inherit;
-  border: 0;
-  padding: 0;
-  touch-action: manipulation;
-  background: none;
+  display: flex;
+  justify-content: center;
   font-variant-numeric: tabular-nums;
   font-size: min(calc(146cqw / var(--digits)), 42cqh);
   line-height: 0.94;
@@ -631,17 +628,183 @@ button:disabled {
   font: 1000 clamp(18px, 6cqw, 48px)/1 var(--font-heading);
   color: var(--color-accent);
 }
-[data-kind='timer'] .widget-body > .b-row:first-child {
+/* Set the time in place. A countdown always keeps room for its presets, arrows and note, so the
+   digits and Start stay where they are when it starts, pauses and ends. The digits fill what is left. */
+.time [hidden] {
+  display: none;
+}
+.unit {
+  display: grid;
+  justify-items: stretch;
+}
+.pair {
+  position: relative;
+  text-align: center;
+}
+.digits {
+  display: block;
+}
+.typed {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0.12em;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
+  cursor: text;
+  opacity: 0;
+}
+.typed:focus {
+  opacity: 1;
+  background: var(--color-surface);
+}
+.pair:has(.typed:focus) .digits {
+  visibility: hidden;
+}
+.settable .pair:hover {
+  border-radius: 0.12em;
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+.step {
+  height: var(--arrow);
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.step svg {
+  width: calc(var(--arrow) * 0.62);
+  height: calc(var(--arrow) * 0.62);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.step:hover {
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+.step[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+.time:not(.settable) :is(.step, .typed),
+.presets.away {
+  visibility: hidden;
+}
+.widget-body:not(.countdown) :is(.step, .typed) {
+  display: none;
+}
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.countdown {
+  display: grid;
+  grid-template:
+    'presets' auto
+    'face' minmax(0, 1fr)
+    'note' var(--note)
+    'actions' auto / minmax(0, 1fr);
+  --note: clamp(20px, 5.5cqw, 52px);
+}
+.countdown .presets {
+  grid-area: presets;
   width: 100%;
   gap: 3px;
 }
-[data-kind='timer'] .widget-body > .b-row:first-child button {
+.countdown .presets button {
   font-size: clamp(12px, 4cqw, 20px);
   padding: 3px;
   flex: 1;
-  min-height: 36px;
+  min-height: 44px;
   white-space: nowrap;
   border: none;
+}
+.countdown .time {
+  grid-area: face;
+  align-self: stretch;
+  container-type: size;
+  align-items: center;
+}
+.countdown .time > * {
+  --arrow: clamp(44px, 20cqh, 96px);
+  font-size: min(calc(204cqw / var(--digits)), calc((100cqh - 2 * var(--arrow)) / 0.94));
+}
+.countdown .timer-status {
+  grid-area: note;
+  align-self: center;
+  line-height: 1;
+}
+.countdown.done .timer-status {
+  font-size: var(--note);
+}
+.countdown .timer-actions {
+  grid-area: actions;
+}
+.countdown .timer-actions .ui-control {
+  min-height: 44px;
+}
+/* A short timer puts its buttons beside the digits. Presets and Reset are never needed together. */
+@container (width <= 420px) and (height < 325px), (width > 420px) and (height < 385px),
+  (width > 640px) and (height < 480px), (width > 900px) and (height < 600px) {
+  .countdown {
+    grid-template:
+      'face .' minmax(0, 1fr)
+      'face start' auto
+      'face slot' auto
+      'face .' minmax(0, 1fr)
+      'note note' var(--note) / minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 4px;
+    --note: clamp(16px, 7cqh, 40px);
+    padding-bottom: 6px;
+  }
+  .countdown .presets {
+    grid-area: slot;
+    width: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .countdown .presets button {
+    font-size: clamp(12px, 3.4cqw, 30px);
+    min-width: 46px;
+    padding-inline: 5px;
+  }
+  .countdown .timer-actions {
+    display: contents;
+  }
+  .countdown .control--transport {
+    grid-area: start;
+    min-width: 0;
+    padding-inline: 6px;
+  }
+  .countdown .reset {
+    grid-area: slot;
+    align-self: start;
+    justify-self: stretch;
+  }
+  .countdown .presets:not(.away) ~ .timer-actions .reset {
+    visibility: hidden;
+  }
 }
 .picked {
   width: 100%;
@@ -1243,7 +1406,7 @@ button:disabled {
   .widget-body {
     padding-bottom: 4cqh;
   }
-  [data-kind='timer'] .widget-body > .b-row:first-child button {
+  .countdown .presets button {
     font-size: clamp(18px, 3cqw, 36px);
     min-height: clamp(48px, 7cqw, 85px);
   }
@@ -1974,15 +2137,64 @@ button:disabled {
   transform: none;
 }
 
-.board-dialog.alarm-alert {
-  text-align: center;
-  padding: clamp(16px, 4vmin, 36px);
+/* Time's up fills the screen like a celebration, in cool colors and without rays, confetti or a tilt. */
+.alarm-alert {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 3vmin 4vw max(3vmin, env(safe-area-inset-bottom));
+  border: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 62%, #fbfffa 0 22%, #cdeae6 58%, #7fc3c4);
+  color: #123f4a;
+  cursor: pointer;
+}
+.alarm-alert[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5dvh;
+}
+.alarm-alert::backdrop {
+  background: none;
+}
+.alarm-titles {
+  flex: none;
+  max-width: 100%;
 }
 .alarm-alert h2 {
   margin: 0;
-  font-size: clamp(24px, 5vmin, 40px);
+  text-align: center;
+  text-wrap: balance;
+  font: 1000 clamp(24px, min(calc(186vw / var(--length)), calc(46dvh / var(--lines))), 60vh) / 1.02
+    var(--font-heading);
+  letter-spacing: -0.045em;
+  text-shadow: 0 0.04em white;
+}
+/* Upright phones have height to spare, so the words can stack and grow. */
+@media (max-aspect-ratio: 3/4) {
+  .alarm-alert h2 {
+    font-size: clamp(24px, min(calc(270vw / var(--length)), calc(22dvh / var(--lines))), 60vh);
+  }
+}
+.alarm-alert .uno {
+  flex: 0 1 auto;
+  width: min(80vw, 52dvh);
+  height: min(80vw, 52dvh);
+  min-height: 0;
+  filter: drop-shadow(0 10px 0 #123f4a1c);
 }
 .alarm-alert .control--primary {
-  min-height: 72px;
-  font-size: clamp(22px, 4vmin, 32px);
+  flex: none;
+  min-height: clamp(56px, 11vmin, 120px);
+  min-width: min(80vw, 7em);
+  font-size: clamp(24px, 5.4vmin, 60px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .alarm-alert[open] {
+    animation: arrive 0.4s ease-out;
+  }
 }

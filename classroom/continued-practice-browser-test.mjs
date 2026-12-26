@@ -1,5 +1,5 @@
 // Practice through a whole Hot Dog round, including after a student's last miss. Build first and run Wrangler.
-// node classroom/continued-practice-browser-test.mjs [turns] [recovery] [sole] [out] [ending] [inputs] [hands] [handoff] [held] [lessons] [traffic]
+// node classroom/continued-practice-browser-test.mjs [turns] [recovery] [sole] [out] [ending] [methods] [inputs] [hands] [handoff] [held] [lessons] [traffic]
 // `traffic` starts its own metered server. The others use CLASSROOM_URL. No arguments run every part.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -15,8 +15,6 @@ import { captureRange } from '../src/apps/tunotes/sharing.ts';
 import { normalizePreset, presets } from '../src/apps/tunotes/domain/presets.ts';
 import { chromatic, keySignature, spelling } from '../src/apps/tunotes/domain/notation.ts';
 import { familiarName, reinforcement } from '../src/apps/tunotes/domain/enharmonic.ts';
-import { fingeringFor, acceptsFingering } from '../src/apps/tunotes/domain/fingering.ts';
-import { parseFingering } from '../src/shared/input/fingering-code.ts';
 import { room, settings, until } from './team-rehearsal.mjs';
 
 const kind = process.env.TUNO_BROWSER ?? 'chromium';
@@ -411,62 +409,122 @@ async function practiceNote(p) {
   const [, letter, sign, octave] = /practice note ([A-G])(?: (sharp|flat))? (\d)/.exec(await shownNote(p));
   return { letter, accidental: sign === 'sharp' ? 1 : sign === 'flat' ? -1 : 0, octave: Number(octave) };
 }
+// What each student last used on their own. The relay never follows it.
 const solfege = (system) => ({ 'tunotes:input-method': 'solfege', 'tunotes:do-system': system });
 const hands = (value) => ({ 'tunotes:input-method': 'instrument', 'tunotes:input-instrument': value });
+const mic = { 'tunotes:input-method': 'mic' };
 const inputs = [
   { id: 'names-flute', instrument: 'flute' },
   { id: 'names-alto-sax', instrument: 'alto-sax' },
   { id: 'fixed-do-clarinet', instrument: 'clarinet', storage: solfege('fixed') },
   { id: 'movable-do-horn', instrument: 'horn', storage: solfege('movable') },
-  { id: 'valves-trumpet', instrument: 'trumpet', storage: hands('trumpet-bb'), hand: 'trumpet-bb' },
-  { id: 'valves-tuba', instrument: 'tuba', storage: hands('tuba-3'), hand: 'tuba' },
-  { id: 'fingers-violin', instrument: 'violin', storage: hands('violin'), hand: 'violin' },
+  { id: 'valves-trumpet', instrument: 'trumpet', storage: hands('trumpet-bb') },
+  { id: 'valves-tuba', instrument: 'tuba', storage: hands('tuba-3') },
+  { id: 'fingers-violin', instrument: 'violin', storage: hands('violin') },
   { id: 'piano-mallets', instrument: 'keyboards', storage: hands('piano') },
 ];
-/** Answer one practice note with the student's own controls. `down` leaves a fingering held. */
-async function play(p, { hand, storage }, pitch, down) {
-  if (hand) {
-    const chart = fingeringFor(hand), { fingers } = parseFingering(chart.pitches[chromatic(pitch)][0]);
-    const keys = chart.fingers.filter((f) => fingers[f.position].length).map((f) => f.key);
-    if (!keys.length) await p.keyboard.press(' ');
-    for (const k of keys) await p.keyboard.down(k);
-    await p.waitForTimeout(420);
-    if (!down) for (const k of keys) await p.keyboard.up(k);
-    return keys;
-  }
-  if (storage?.['tunotes:input-instrument'] === 'piano')
-    await p.locator('.keyboard-answers button').nth(chromatic(pitch) % 12).tap();
-  else {
-    const accidental = storage ? 0 : pitch.accidental; // Solfège names the line or space.
-    await p.locator(`.answers button[data-letter="${pitch.letter}"][data-accidental="${accidental}"]:visible`).first().tap();
+/** Answer one practice note by name, on the screen. */
+const play = (p, pitch) => p.locator(`.answers button[data-letter="${pitch.letter}"][data-accidental="${pitch.accidental}"]:visible`).first().tap();
+/** Note names are on screen, and no other way to answer is. */
+async function namesOnly(p, where) {
+  const shown = await p.evaluate(() => {
+    const seen = (selector) => [...document.querySelectorAll('.ts-task ' + selector)].filter((n) => n.offsetParent && getComputedStyle(n).visibility !== 'hidden');
+    return { method: document.querySelector('.ts-task .note-entry').dataset.inputMethod,
+      names: seen('.answers .answer').map((n) => n.textContent.trim()[0]).sort().filter((x, i, all) => x !== all[i - 1]).join(''),
+      others: seen(':is(.fingering-panel, .fingering-valve, .piano-key, .notes-mic-controls, .solfege-systems)').length };
+  });
+  assert.deepEqual(shown, { method: 'names', names: 'ABCDEFG', others: 0 }, where);
+}
+const soloChoice = (p) => p.evaluate(() => ['input-method', 'input-instrument', 'do-system'].map((k) => localStorage.getItem('tunotes:' + k)));
+/** Get five right in the Doghouse, on the screen or the keyboard. */
+async function comeBack(p, answer) {
+  await mode(p, 'dog');
+  for (let i = 0; i < 5; i++) {
+    const { self, note } = await relayOf(p);
+    await p.waitForFunction(() => !document.querySelector('.answers button:not(:disabled)[aria-disabled=true]'), undefined, { polling: 30 });
+    await answer(p, note);
+    await p.waitForFunction((n) => view.classMode.relay.self.progress === n || view.classMode.relay.self.status === 'earned', self.progress + 1, { polling: 30 });
   }
 }
+/** Whatever a student last used on their own, a miss leads to the same note names as the turn. Solo tuNotes keeps their choice. */
+async function methods(port) {
+  const last = [
+    { id: 'trumpet', instrument: 'trumpet', storage: hands('trumpet-bb'), solo: 'fingering' },
+    { id: 'solfege', instrument: 'clarinet', storage: solfege('fixed'), solo: 'solfege' },
+    { id: 'piano', instrument: 'flute', storage: hands('piano'), solo: 'keyboard' },
+    { id: 'mic', instrument: 'horn', storage: mic, solo: 'mic' },
+  ];
+  const c = await classroom(port, 7), pages = await Promise.all(last.map((x) => open(c.url, x)));
+  try {
+    const before = await Promise.all(pages.map(soloChoice));
+    await c.start(pages, 3);
+    const results = await Promise.allSettled(pages.map(async (p, i) => {
+      const { id } = last[i];
+      await mode(p, 'turn', { timeout: 40000 });
+      await namesOnly(p, id + ' turn');
+      await turn(p, false);
+      await mode(p, 'dog');
+      await namesOnly(p, id + ' Doghouse');
+      if (id === 'trumpet') for (const [width, height] of [[390, 844], [320, 568]]) {
+        await p.setViewportSize({ width, height });
+        await p.waitForTimeout(150);
+        await p.screenshot({ path: `${output}/doghouse-names-${kind}-${width}x${height}.png` });
+        await namesOnly(p, `${id} Doghouse at ${width}`);
+      }
+      await comeBack(p, play);
+      const { self } = await relayOf(p);
+      assert.ok(['earned', 'returning', 'playing', 'waiting'].includes(self.status), id + ' ' + self.status);
+      await btn(p, 'Continue').click({ timeout: 2500 }).catch(() => {}); // A close cue may skip the moment.
+      await turn(p);
+      assert.equal((await relayOf(p)).self.returns, 1, id);
+      // Practice while waiting uses the same controls, so nothing changes under the student.
+      await free(p);
+      if (!await practising(p)) await btn(p, 'Practice').press('Enter');
+      await mode(p, 'practice');
+      await namesOnly(p, id + ' practice');
+    }));
+    const failed = results.filter((x) => x.status === 'rejected').map((x) => x.reason);
+    if (failed.length) throw new AggregateError(failed, failed.map((x) => x.message).join('\n'));
+    c.teacher.send('end');
+    await Promise.all(pages.map(async (p, i) => {
+      const { id, solo } = last[i];
+      await p.locator('.ts-yard').waitFor({ state: 'detached' });
+      assert.deepEqual(await soloChoice(p), before[i], id);
+      await p.goto(new URL('/notes/', c.url).href);
+      await p.waitForFunction((x) => document.querySelector('.practice-view .note-entry')?.dataset.inputMethod === x, solo, { polling: 30, timeout: 8000 });
+      assert.deepEqual(await soloChoice(p), before[i], id + ' after opening tuNotes');
+    }));
+    console.log('PASS methods: note names in turns, the Doghouse and practice after fingering, solfège, piano and mic; solo choices kept');
+  } finally { await c.close(); await Promise.all(pages.map((p) => p.context().close())); }
+}
 const said = (p, text) => p.waitForFunction((x) => new RegExp(x).test(document.querySelector('.ts-foot span').textContent), text, { polling: 30, timeout: 3000 });
-/** Every piano key stays inside the answer panel, which clips. 750 × 342 is a notched 844 × 390 phone in its safe area. */
-async function wholePiano(p, screen) {
-  for (const [width, height] of [[1366, 650], [390, 844], [932, 430], [844, 390], [750, 342], [740, 360], [667, 375], [568, 320]]) {
+/** Every note name stays inside the answer panel, which clips. 750 × 342 is a notched 844 × 390 phone in its safe area.
+ * At 568 × 320 the 44-pixel buttons at both ends lose just under 2 pixels, in turns as well. */
+async function wholeNames(p, screen) {
+  for (const [width, height] of [[1366, 650], [390, 844], [320, 568], [932, 430], [844, 390], [750, 342], [740, 360], [667, 375], [568, 320]]) {
     await p.setViewportSize({ width, height });
     await p.waitForTimeout(150);
     const cut = await p.evaluate(() => {
       const panel = document.querySelector('.ts-task > .note-entry').getBoundingClientRect();
-      const keys = [...document.querySelectorAll('.ts-task .piano-key')].filter((n) => n.offsetParent);
-      return [keys.length, keys.flatMap((n, i) => {
+      const names = [...document.querySelectorAll('.ts-task .answers .answer')].filter((n) => n.offsetParent);
+      return [names.length, names.flatMap((n) => {
         const b = n.getBoundingClientRect();
-        return b.left < panel.left - 1 || b.right > panel.right + 1 || b.top < panel.top - 1 || b.bottom > panel.bottom + 1 ? [i] : [];
+        return b.left < panel.left - 2 || b.right > panel.right + 2 || b.top < panel.top - 2 || b.bottom > panel.bottom + 2 ? [n.textContent] : [];
       })];
     });
-    await p.screenshot({ path: `${output}/piano-${screen}-${width}x${height}.png` });
-    assert.deepEqual(cut, [13, []], `${screen} piano at ${width}×${height}`);
+    await p.screenshot({ path: `${output}/names-${screen}-${width}x${height}.png` });
+    assert.deepEqual(cut, [17, []], `${screen} names at ${width}×${height}`);
   }
 }
-/** The Doghouse uses the same keys. */
-async function doghousePiano(port) {
+/** The Doghouse shows the same names, also for a student who last played piano keys. */
+async function doghouseNames(port) {
   const c = await classroom(port, 7), p = await open(c.url, inputs.find((x) => x.id === 'piano-mallets'));
   try {
     await c.start([p], 3);
     await turn(p, false);
     await mode(p, 'dog');
-    await wholePiano(p, 'doghouse');
+    await namesOnly(p, 'Doghouse');
+    await wholeNames(p, 'doghouse');
   } finally { await c.close(); await p.context().close(); }
 }
 async function inputRound(port, chosen) {
@@ -475,25 +533,25 @@ async function inputRound(port, chosen) {
   try {
     await c.start(pages, 0);
     await Promise.all(pages.map(async (p, i) => {
-      const { id, hand } = chosen[i];
+      const { id } = chosen[i];
       await turn(p, false);
       await status(p, 'out');
       const before = (await commands(p)).length;
       await btn(p, 'Practice').click();
       await mode(p, 'practice');
+      await namesOnly(p, id);
       const pool = (await relayOf(p)).range, preset = presets.find((x) => x.id === pool.source.id);
       const again = 'Try .+ again', spot = async () => (await practiceNote(p));
-      // Wrong keeps the note and names it. Right moves on. Both use this student's own range.
+      // Wrong keeps the note and names it. Right moves on. Both use this student's own range and note names.
       for (let n = 0; n < 3; n++) {
         const note = await spot();
         assert.ok(preset.pool.some((x) => spelling(x) === spelling(note) && x.octave === note.octave), id + ' left the range');
-        const other = preset.pool.find((x) => x.letter !== note.letter && chromatic(x) % 12 !== chromatic(note) % 12
-          && (!hand || !acceptsFingering(fingeringFor(hand), note, fingeringFor(hand).pitches[chromatic(x)][0])));
-        await play(p, chosen[i], other);
+        const other = preset.pool.find((x) => x.letter !== note.letter && chromatic(x) % 12 !== chromatic(note) % 12);
+        await play(p, other);
         await said(p, again);
         assert.deepEqual(await spot(), note);
         await p.waitForTimeout(120);
-        await play(p, chosen[i], note);
+        await play(p, note);
         await said(p, 'Correct!');
       }
       assert.equal((await commands(p)).length, before, id + ' sent something');
@@ -509,7 +567,7 @@ async function inputRound(port, chosen) {
           // The answer panel clips its contents, so judge the part a finger can reach.
           const panel = document.querySelector('.ts-task > .note-entry').getBoundingClientRect();
           const reach = (n) => { const b = n.getBoundingClientRect(); return { left: b.left, right: b.right, top: Math.max(b.top, panel.top), bottom: Math.min(b.bottom, panel.bottom) }; };
-          const pads = [...document.querySelectorAll('.ts-task .answers .answer, .ts-task .keyboard-answers button, .ts-task .fingering-valve')].filter(seen);
+          const pads = [...document.querySelectorAll('.ts-task .answers .answer')].filter(seen);
           const overlap = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
           return {
             foot: foot.map((b) => [b.textContent, inside(b), Math.round(b.getBoundingClientRect().height)]),
@@ -527,7 +585,7 @@ async function inputRound(port, chosen) {
         assert.ok(layout.pads && !layout.out && !layout.covered && layout.wide <= 1, at);
         assert.ok(layout.staff[1] >= 60, at);
       }
-      if (id === 'piano-mallets') await wholePiano(p, 'practice');
+      if (id === 'piano-mallets') await wholeNames(p, 'practice');
     }));
   } finally { await c.close(); await Promise.all(pages.map((p) => p.context().close())); }
 }
@@ -583,44 +641,58 @@ async function handoff(port) {
   } finally { await c.close(); await p.context().close(); }
 }
 
-/** A fingering held across the Doghouse, its last note and a turn never answers anything by being let go. */
+/** A key held across the Doghouse, its last note and a turn never answers anything by repeating or being let go.
+ * This student last used valves, so the valve keys must do nothing either. */
 async function held(port) {
-  const c = await classroom(port, 7), me = { instrument: 'trumpet', storage: hands('trumpet-bb'), hand: 'trumpet-bb' }, p = await open(c.url, me);
+  const c = await classroom(port, 7), p = await open(c.url, { instrument: 'trumpet', storage: hands('trumpet-bb') });
   try {
     await c.start([p], 3);
     await free(p);
     await btn(p, 'Practice').click();
     await mode(p, 'practice');
-    // Held into the cue: the turn is answered by note name, and the valves stay out of it.
+    const asked = await shownNote(p);
+    for (const k of ['j', 'k', 'l', ' ']) { await p.keyboard.down(k); await p.waitForTimeout(200); await p.keyboard.up(k); }
+    await p.waitForTimeout(300);
+    if (await practising(p)) {
+      assert.equal(await shownNote(p), asked);
+      assert.doesNotMatch(await feedback(p), /Try|Correct/, 'a valve key answered a practice note');
+    }
+    // Held into the cue: a letter and a valve key stay out of the turn that follows.
     await p.waitForFunction(() => view.classMode.relay.self.distance === 2 || document.querySelector('.ts-next'), undefined, { polling: 30, timeout: 20000 });
     await p.keyboard.down('j');
+    await p.keyboard.down('f');
     await mode(p, 'turn', { timeout: 20000 });
+    await p.keyboard.down('f'); // Playwright marks this as a repeat.
+    await p.keyboard.up('f');
     await p.keyboard.up('j');
     await p.waitForTimeout(450);
     assert.equal((await relayOf(p)).self.status, 'playing');
     await turn(p, false);
-    await mode(p, 'dog');
-    let keys = [];
-    for (let i = 0; i < 5; i++) {
-      const { self, note } = await relayOf(p);
+    let key;
+    await comeBack(p, async (p, note) => {
       await p.waitForTimeout(120);
-      for (const k of keys) await p.keyboard.up(k);
+      if (key) { await p.keyboard.down(key); await p.keyboard.up(key); }
       await p.waitForTimeout(80);
-      keys = await play(p, me, note, true);
-      await p.waitForFunction((n) => view.classMode.relay.self.progress === n || view.classMode.relay.self.status !== 'recovering', self.progress + 1, { polling: 30, timeout: 3000 });
-    }
-    // The last fingering is still down while the return is celebrated and practice comes back.
+      const arrow = note.accidental === 1 ? 'ArrowUp' : note.accidental === -1 ? 'ArrowDown' : undefined;
+      if (arrow) await p.keyboard.down(arrow);
+      key = note.letter.toLowerCase();
+      await p.keyboard.down(key);
+      if (arrow) await p.keyboard.up(arrow);
+    });
+    assert.equal((await relayOf(p)).self.errors ?? 0, 0);
+    // The last letter is still down while the return is celebrated and practice comes back.
     // Near the front of the line the next turn can come first. It must be left alone in the same way.
     await p.waitForFunction(() => ['practice', 'turn'].includes(document.querySelector('.ts-yard').dataset.mode) && !document.querySelector('dialog[open]'), undefined, { polling: 30, timeout: 25000 });
     const came = await practising(p) ? 'practice' : 'turn';
-    for (const k of keys) await p.keyboard.up(k);
+    await p.keyboard.down(key);
+    await p.keyboard.up(key);
     await p.waitForTimeout(500);
     if (came === 'turn') assert.equal((await relayOf(p)).self.status, 'playing');
-    else if (await practising(p)) assert.doesNotMatch(await feedback(p), /Try|Correct/, 'letting go answered a practice note');
+    else if (await practising(p)) assert.doesNotMatch(await feedback(p), /Try|Correct/, 'a held key answered a practice note');
     const list = await commands(p);
     const { points } = (await relayOf(p)).self;
     assert.deepEqual([list.filter((x) => x === 'relayAnswer').length, list.filter((x) => x === 'relayPractice').length], [points + 1, 5]);
-    console.log('PASS held: valves held into a turn and out of the Doghouse answered nothing · then ' + came);
+    console.log('PASS held: keys held into a turn and out of the Doghouse answered nothing · then ' + came);
   } finally { await c.close(); await p.context().close(); }
 }
 
@@ -766,13 +838,14 @@ try {
   if (wants('sole')) await sole(port);
   if (wants('out')) await out(port);
   if (wants('ending')) await ending(port);
+  if (wants('methods')) await methods(port);
   if (wants('inputs')) {
     await inputRound(port, inputs.slice(0, 4));
-    console.log('PASS inputs: flute, alto saxophone, clarinet and horn by name and solfège at', viewportProfiles.length, 'sizes');
+    console.log('PASS inputs: flute, alto saxophone, clarinet and horn answer by name at', viewportProfiles.length, 'sizes');
   }
   if (wants('hands')) {
-    await Promise.all([inputRound(port, inputs.slice(4)), doghousePiano(port)]);
-    console.log('PASS hands: trumpet, tuba, violin and piano controls at', viewportProfiles.length, 'sizes');
+    await Promise.all([inputRound(port, inputs.slice(4)), doghouseNames(port)]);
+    console.log('PASS hands: students who last used trumpet, tuba, violin and piano controls answer by name at', viewportProfiles.length, 'sizes');
   }
   if (wants('handoff')) await handoff(port);
   if (wants('held')) await held(port);

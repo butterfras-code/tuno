@@ -74,6 +74,8 @@ const strokes = (art) => `<g stroke-linejoin="round" stroke-linecap="round">${ar
 /** Her bed. The near half of its rim is drawn over her, so `picture` adds that at the same strength. */
 export const cushion = (opacity = 1) => `<g id="daisy-bed" opacity="${opacity}">${back}</g>`;
 export const bedOnly = true;
+// Where a nod turns, at the base of her skull. Her head is mirrored when she faces left.
+export const NECK = '370px 960px';
 export const FRAME = { practice: '-190 -560 1640 1640', bed: '-190 -560 1640 1640' };
 export const { headMatrix, biteMatrix, aim, origin } = matrices(false);
 export const picture = (pose, frame, bed = '') =>

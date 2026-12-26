@@ -9,3 +9,4 @@ export const headMatrix: Companion['headMatrix'];
 export const biteMatrix: Companion['biteMatrix'];
 export const aim: Companion['aim'];
 export const origin: Companion['origin'];
+export const listen: NonNullable<Companion['listen']>;

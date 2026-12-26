@@ -27,6 +27,11 @@ export const TUNER_ACCURACIES = [
   { value: 'intermediate', label: 'INT', enterCents: 12, leaveCents: 18 },
   { value: 'advanced', label: 'ADV', enterCents: 8, leaveCents: 12 },
 ] as const;
+export const TUNER_VIEWS = [
+  { value: 'dial', label: 'Dial' },
+  { value: 'trail', label: 'Trail' },
+] as const;
+export type TunerView = typeof TUNER_VIEWS[number]['value'];
 export type TunerLimits = Readonly<{ enterCents: number; leaveCents: number }>;
 export type TunerAccuracy = typeof TUNER_ACCURACIES[number]['value'];
 export const LIMITS = {
@@ -36,5 +41,7 @@ export const LIMITS = {
   subdivision: { min: 1, max: 7 },
   octave: { min: 1, max: 6 },
   tempo: { min: 30, max: 240 },
+  /** How far the tuning target can sit from the center of a note, in cents. */
+  tunerTarget: { min: -40, max: 40 },
 } as const;
 export const beatAccentCount = 7;

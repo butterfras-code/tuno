@@ -165,7 +165,8 @@ function mountStory(onBed, tuner, pose, story, redrawn) {
     get treat() {
       return art.root.querySelector('.treat');
     },
-    show: (m, flight, source) => art.draw(markup(story.aim(m, flight, source))),
+    show: (m, flight, source, _tailOnly, lean) =>
+      art.draw(markup(story.aim(lean && story.listen ? story.listen(m, lean) : m, flight, source))),
   };
 }
 
@@ -243,6 +244,9 @@ export function performer(stage, flat, reduced, onBed, tuner = false, buddy = ac
     flight = -1,
     source,
     preview,
+    lean,
+    leaned = 0,
+    leanShown,
     heldBefore = false;
   function cancel() {
     cancelAnimationFrame(raf);
@@ -254,7 +258,7 @@ export function performer(stage, flat, reduced, onBed, tuner = false, buddy = ac
     const next = tracks[family()].at(now);
     pose = next.pose;
     flight = next.flight;
-    art.show(pose, flight, source, next.held && heldBefore);
+    art.show(pose, flight, source, next.held && heldBefore, lean);
     heldBefore = Boolean(next.held);
   }
   const bitePoint = (m) => new DOMPoint().matrixTransform(flat ? art.matrix(art.bite) : story.biteMatrix(m));
@@ -300,7 +304,7 @@ export function performer(stage, flat, reduced, onBed, tuner = false, buddy = ac
           const t = (now - began) / 190;
           raf = t < 1 ? requestAnimationFrame(lid) : 0;
           const blink = t < 1 ? Math.max(open.blink, Math.sin(Math.PI * Math.max(0, t))) : open.blink;
-          art.show({ ...open, blink }, flight, source);
+          art.show({ ...open, blink }, flight, source, false, lean);
           if (t >= 1) doze(value);
         };
         lid(began);
@@ -395,7 +399,7 @@ export function performer(stage, flat, reduced, onBed, tuner = false, buddy = ac
     animate(start + elapsed);
     if (handoff) {
       rebase(handoff, flight);
-      art.show(pose, flight, source);
+      art.show(pose, flight, source, false, lean);
     }
   }
   function resume() {
@@ -413,6 +417,20 @@ export function performer(stage, flat, reduced, onBed, tuner = false, buddy = ac
     },
     get art() {
       return art;
+    },
+    /** Tips his head with the pitch, see `Lean`. Answers whether this drawing can. */
+    lean(next) {
+      const able = !flat && Boolean(story.listen);
+      lean = able ? next : undefined;
+      const wanted = JSON.stringify(lean);
+      // A gesture under way draws him anyway. Between gestures this is the only thing moving.
+      const now = performance.now();
+      if (able && wanted !== leanShown && !raf && now - leaned >= 30) {
+        leaned = now;
+        leanShown = wanted;
+        art.show(pose, flight, source, false, lean);
+      }
+      return able;
     },
     play,
     theme,

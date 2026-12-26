@@ -38,32 +38,6 @@ img { display: block; max-width: 100%; }
 .practice-surface { background: var(--color-surface); border-radius: var(--radius-surface); }
 .practice-view { padding: var(--space-5) 28px; min-height: 546px; }
 .view-heading { display: grid; gap: var(--space-1); }
-.tuner-body { display: grid; grid-template-columns: minmax(0, 1fr) 160px minmax(0, 1fr); align-items: start; gap: 42px; padding: 40px 22px 16px; }
-.pitch-readout { padding-top: 18px; }
-.pitch-readout .eyebrow { font-size: 12px; }
-.pitch-note { font: 700 80px/1.3 var(--font-heading); margin: var(--space-1) 0; }
-.pitch-detail { font-size: 18px; font-variant-numeric: tabular-nums; }
-.pitch-feedback { font: 700 21px/1.3 var(--font-heading); color: var(--color-teal); margin-top: var(--space-1); }
-.pitch-readout .small { margin-top: var(--space-4); }
-.pitch-lane { position: relative; width: 160px; height: 350px; }
-.lane-gradient { position: absolute; inset: 0 66px; border-radius: 14px; background: linear-gradient(var(--color-lavender), var(--color-cream) 25%, var(--color-center) 50%, var(--color-cream) 75%, var(--color-lavender)); }
-.lane-label { position: absolute; left: 0; width: 100%; text-align: center; font-size: 11px; color: var(--color-muted); }
-.lane-label--sharp { top: -30px; }
-.lane-label--flat { bottom: -30px; }
-.lane-tick { position: absolute; left: 56px; width: 48px; height: 1px; background: var(--color-line); }
-.lane-tick span { position: absolute; left: 57px; top: 0; transform: translateY(-50%); font-size: 12px; color: var(--color-muted); }
-.lane-tick--center span { left: 96px; }
-/* The lane is 100 cents tall, so a limit of N cents each way is 2N% of it at every size.
-   Pill: where in tune begins. Tint on the bar: how far a note already in tune can drift. */
-.lane-center, .lane-stay { position: absolute; top: 50%; transform: translateY(-50%); transition: height 200ms ease-out; }
-.lane-center { left: 12px; right: 12px; height: calc(var(--enter-cents) * 2%); border-radius: 16px; }
-.lane-stay { inset-inline: 66px; height: calc(var(--leave-cents) * 2%); background: color-mix(in srgb, var(--color-teal) 30%, transparent); }
-.lane-center::after { content: ''; position: absolute; top: 50%; left: -12px; right: -12px; transform: translateY(-50%); border-top: 2px solid var(--color-teal); }
-.pitch-marker { position: absolute; left: 23px; width: 114px; height: 30px; transform: translateY(-50%); transition: top 140ms ease-out; }
-.tuner-friend { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-
-.friend-caption { font: 700 17px/1.3 var(--font-heading); text-align: center; }
-.tuner-body--no-friend { grid-template-columns: minmax(0, 1fr) 160px; max-width: 650px; margin: auto; }
 .sample-panel { border-top: 1px solid var(--color-line); padding-top: var(--space-3); margin-top: var(--space-3); }
 .sample-panel summary { font: 700 14px var(--font-heading); width: fit-content; padding: var(--space-2) 0; }
 .sample-panel p { margin: var(--space-2) 0; }
@@ -107,11 +81,6 @@ img { display: block; max-width: 100%; }
 @media (max-width: 950px) {
   .app-header { gap: var(--space-4); }
   .brand { flex-basis: 100%; }
-  .tuner-body { gap: var(--space-4); padding-inline: 0; grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr); }
-  .pitch-lane { transform: scale(.875); transform-origin: top left; }
-  .tuner-friend .uno { width: 240px; height: 260px; }
-  .pitch-note { font-size: 64px; }
-  .pitch-detail { font-size: 16px; }
   .tool-strip { gap: var(--space-3); }
   .tool-card { padding: var(--space-3); }
 }
@@ -172,33 +141,6 @@ img { display: block; max-width: 100%; }
   .tuner-options { gap: 8px; flex-wrap: nowrap; }
   .tuner-options .control { min-width: 0; white-space: nowrap; }
   .tuner-options .control:first-child { overflow: hidden; text-overflow: ellipsis; }
-  .tuner-body, .tuner-body--no-friend { display: grid; grid-template-columns: 117px minmax(0, 1fr); grid-template-rows: 74px 300px; gap: 20px 12px; padding: 12px 2px 0; max-width: none; margin: 0; }
-  .pitch-readout { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr 1fr; column-gap: 16px; padding: 0 2px; align-items: center; }
-  .pitch-readout > .eyebrow, .pitch-readout > .small { display: none; }
-  .pitch-note { grid-row: 1 / 3; font-size: 52px; margin: 0; }
-  .pitch-detail { grid-row: 1; grid-column: 2; font-size: 15px; align-self: end; }
-  .pitch-feedback { grid-row: 2; grid-column: 2; font-size: 14px; margin: 2px 0 0; align-self: start; }
-  .pitch-lane { width: 117px; height: 255px; transform: none; }
-  .lane-gradient, .lane-stay { inset-inline: 48px; }
-  .lane-label { font-size: 8px; }
-  .lane-label--sharp { top: -18px; }
-  .lane-label--flat { bottom: -22px; }
-  .lane-tick { left: 41px; width: 35px; }
-  .lane-tick span { left: 41px; font-size: 9px; }
-  .lane-tick--center span { display: none; }
-  .lane-center { left: 9px; right: 9px; border-radius: 12px; }
-  .lane-center::after { left: -9px; right: -9px; }
-  .pitch-marker { left: 17px; width: 83px; height: 22px; }
-  .tuner-friend { position: relative; display: flex; align-items: stretch; gap: 0; min-width: 0; margin-top: -12px; }
-  .tuner-friend .uno { width: 220px; height: 220px; max-width: none; align-self: center; margin-top: 12px; }
-  .tuner-friend .friend-caption { display: none; }
-  .hold-feedback { font: 700 19px/1.3 var(--font-heading); }
-  .hold-caption { font-size: 13px; margin: 8px 0 10px; }
-  .hold-progress { appearance: none; border: 0; width: 100%; height: 7px; border-radius: 4px; overflow: hidden; background: var(--color-tint); }
-  .hold-progress::-webkit-progress-bar { background: var(--color-tint); }
-  .hold-progress::-webkit-progress-value { background: var(--color-accent); border-radius: 4px; }
-  .hold-progress::-moz-progress-bar { background: var(--color-accent); border-radius: 4px; }
-  .tuner-body--no-friend .pitch-lane { grid-column: 1 / -1; justify-self: center; }
 
   /* Reference tone and its two in-place pickers. */
   #view-tone { padding: 0; }
@@ -226,10 +168,6 @@ img { display: block; max-width: 100%; }
   .tagline { font-size: 10px; }
   .app-header > .control { padding-inline: 8px; }
   .tuner-options .control { padding-inline: 8px; font-size: 14px; }
-  .tuner-body { grid-template-columns: 100px minmax(0, 1fr); gap: 20px 4px; }
-  .pitch-lane { transform: scale(.85); transform-origin: top left; }
-  .tuner-friend .uno { width: 180px; height: 220px; }
-  .hold-feedback { font-size: 16px; }
   .tool-card { padding-right: 12px; grid-template-columns: minmax(0, 1fr) 76px 58px; }
   .tool-card:first-child { grid-template-columns: minmax(0, 1fr) 70px; }
   .accuracy-icon { display: none; }
@@ -256,11 +194,6 @@ img { display: block; max-width: 100%; }
 .tempo-drag-area { position: absolute; grid-column: 2 / 3; grid-row: 1 / 2; top: 0; left: 0; width: calc(100% + 24px); height: 100%; z-index: 2; padding: 0; border: 0; background: transparent; touch-action: none; cursor: ns-resize; }
 .tempo-drag-label { position: absolute; top: 50%; left: 5px; transform: translate(-50%, -50%); writing-mode: vertical-rl; padding-block: var(--space-1); padding-inline: var(--space-2); background: var(--color-surface); color: var(--color-muted); font: 400 11px/1.3 var(--font-body); pointer-events: none; }
 .pet-head:focus-visible, .pet-body:focus-visible, .tempo-drag-area:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
-.hold-caption { font-size: 13px; margin: 8px 0 10px; }
-.hold-progress { appearance: none; border: 0; width: 100%; max-width: 236px; height: 7px; border-radius: 4px; overflow: hidden; background: var(--color-tint); }
-.hold-progress::-webkit-progress-bar { background: var(--color-tint); }
-.hold-progress::-webkit-progress-value { background: var(--color-accent); border-radius: 4px; }
-.hold-progress::-moz-progress-bar { background: var(--color-accent); border-radius: 4px; }
 
 .pet-tempo[data-tail-motion='edges'][data-beat='left'] { box-shadow: inset 4px 0 var(--color-teal); }
 .pet-tempo[data-tail-motion='edges'][data-beat='right'] { box-shadow: inset -4px 0 var(--color-teal); }
@@ -367,11 +300,7 @@ img { display: block; max-width: 100%; }
 .metronome--numbered .pulse-friend { width: 228px; height: 228px; }
 .metronome--numbered .pulse-friend .pet-tempo { left: -23.66px; top: -37.86px; }
 .metronome--numbered .pulse-friend .uno { width: 275.32px; height: 275.32px; }
-.friend-caption, .pitch-readout > .small { display: none; }
 .tuner-options > .desktop-only { display: none; }
-.tuner-body { grid-template-columns: minmax(0, 334px) 160px minmax(0, 1fr); gap: 42px; padding-top: 40px; }
-.tuner-friend { padding-top: 5px; }
-.lane-tick--center span { left: 57px; }
 @media (min-width: 651px) and (max-width: 1000px) {
   .app { padding-inline: 24px; }
   .app-header { flex-wrap: wrap; }
@@ -436,17 +365,11 @@ img { display: block; max-width: 100%; }
   .metronome--numbered .pulse-friend { width: 100%; height: 176px; }
   .metronome--numbered .pulse-friend .pet-tempo { left: -18.27px; top: -29.23px; width: calc(100% + 36.54px); height: 212.53px; }
   .metronome--numbered .pulse-friend .uno { width: 100%; height: 100%; }
-  .tuner-body { grid-template-columns: 117px minmax(0, 1fr); gap: 20px 12px; padding: 12px 2px 0; }
-  .tuner-friend { padding-top: 0; }
-  .tuner-friend .uno { width: min(220px, calc(100% + 30px)); max-width: 220px; }
-  .tuner-friend .hold-caption, .tuner-friend .hold-progress, .hold-feedback { margin-left: 10px; width: calc(100% - 10px); }
-  .tuner-friend .hold-caption { font-size: 12px; }
 }
 @media (max-width: 370px) {
   .meter-field select.control, .metronome-heading .beat-mode, .subdivision-field select.control { font-size: 13px; padding-inline: var(--space-1); }
   .focus-navigation .control { font-size: 14px; }
   .tuner-options .control { font-size: 13px; padding-inline: 8px; }
-  .tuner-body { grid-template-columns: 100px minmax(0, 1fr); gap: 20px 4px; }
   .compact-tool > .control { font-size: 12px; }
   .compact-tool > .tool-status { font-size: 10px; }
   .tempo-pet-hint, .metronome--numbered .tempo-pet-hint { font-size: 10px; }
@@ -478,8 +401,6 @@ img { display: block; max-width: 100%; }
   .beat button[aria-pressed='true'] { background: transparent; color: inherit; }
 }
 @media (min-width: 651px) and (max-width: 1000px) {
-  .tuner-body { grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr); gap: 16px; }
-  .tuner-friend .uno { width: 100%; max-width: 240px; }
   .keyboard-heading { gap: 24px; justify-content: space-between; }
 }
 /* The tempo readout and hint occupy separate grid tracks at every width. */
@@ -530,11 +451,6 @@ img { display: block; max-width: 100%; }
   .metronome--numbered .pulse-friend { width: 241.68px; height: 241.68px; }
   .metronome--numbered .pulse-friend .uno { left: -25.08px; top: -40.128px; width: 291.84px; height: 291.84px; }
   .beat button[aria-pressed='true'] { background: transparent; color: inherit; }
-}
-@media (min-width: 1001px) {
-  .tuner-friend { width: 300px; justify-self: end; margin-right: 14px; gap: 0; }
-  .tuner-friend .hold-caption { align-self: start; margin: 11px 0 9px 19px; font: 700 17px/22px var(--font-heading); }
-  .tuner-friend .hold-progress { align-self: start; margin-left: 19px; height: 8px; }
 }
 .volume-popup::backdrop { background: transparent; }
 .volume-popup input::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--color-accent) var(--volume-percent), var(--color-tint) var(--volume-percent)); }
@@ -614,23 +530,33 @@ img { display: block; max-width: 100%; }
 .mini-status, .mini-feedback { margin: 0; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; }
 .mini-status { text-align: right; color: var(--color-muted); }
 .mini-feedback { text-align: left; }
-.mini-lane { position: relative; height: 26px; flex-shrink: 0; margin: 0 14px; align-self: stretch; }
-.mini-gradient { position: absolute; inset: 8px 0; border-radius: 8px; background: linear-gradient(to right, var(--color-lavender), var(--color-cream) 25%, var(--color-center) 50%, var(--color-cream) 75%, var(--color-lavender)); }
-.mini-center { position: absolute; left: 50%; top: 4px; bottom: 4px; width: 10px; transform: translateX(-50%); border-radius: 5px; background: var(--color-teal); }
-.mini-tick { position: absolute; top: 7px; height: 12px; border-left: 1px solid var(--color-line); }
-.mini-marker { position: absolute; top: 50%; width: 36px; height: 10px; transform: translate(-50%, -50%) rotate(90deg); transition: left 140ms ease-out; }
-.mini-flat, .mini-sharp { position: absolute; top: 4px; font-size: 12px; color: var(--color-muted); }
-.mini-flat { left: -14px; }
-.mini-sharp { right: -14px; }
 /* The buddy and the controls both change the space left for the mic. */
 @media (min-width: 651px) and (max-width: 900px) {
   .tone-heading .mini-pitch { padding-inline: 8px; }
+}
+@media (min-width: 651px) {
+  /* The buddy sits in the card, beside the strip. */
+  .tone-heading { position: relative; }
+  .tone-heading .tone-friend { position: absolute; right: 14px; top: 20px; width: 78px; height: 78px; }
+  .tone-heading:has(.tone-friend:not([hidden])) .mini-pitch { padding-right: 98px; }
+}
+@media (min-width: 651px) and (max-width: 1100px) {
+  /* A narrow card has room for them only on the top line. */
+  .tone-heading .tone-friend { right: 10px; top: 2px; width: 26px; height: 26px; }
+  .tone-heading:has(.tone-friend:not([hidden])) .mini-pitch { padding-right: 8px; }
+  .tone-heading:has(.tone-friend:not([hidden])) .eyebrow { padding-right: 34px; }
+}
+@media (min-width: 981px) and (max-width: 1100px) {
+  .tone-heading .tone-friend { top: 4px; width: 34px; height: 34px; }
 }
 @container tone-meter (max-width: 250px) {
   .mini-readout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
   .mini-readout .mini-note { font-size: 22px; }
   .mini-status, .mini-feedback { font-size: 10px; }
   .mini-feedback:empty { display: none; }
+  /* With no pitch yet, the mic and the dash stay on one line. */
+  .mini-readout:has(.mini-feedback:empty) { flex-wrap: nowrap; }
+  .mini-readout:has(.mini-feedback:empty) .mini-note { font-size: 16px; }
   .mini-mic-button { min-height: 26px; padding: 2px 7px; font-size: 10px; gap: 3px; max-width: 100%; }
   .mini-mic-button .control-icon { width: 11px; height: 11px; }
 }
@@ -638,7 +564,16 @@ img { display: block; max-width: 100%; }
   .tone-heading .mini-pitch { container: tone-meter / inline-size; display: flex; flex-direction: column; gap: 0; width: calc(100% - 70px); height: 60px; margin-top: 0; }
   .mini-readout .mini-note { margin: 0; }
   .mini-status, .mini-feedback { font-size: 10px; }
-  .mini-lane { height: 22px; }
+  .mini-pitch .eyebrow { display: none; }
+}
+
+@media (max-width: 650px) {
+  @container tone-meter (max-width: 250px) {
+    /* On the smallest phones the icon alone keeps the note and its cents on one line. */
+    .mini-readout { flex-wrap: nowrap; }
+    .mini-feedback { white-space: nowrap; }
+    .mini-mic-button[aria-pressed='true'] .mini-mic-label { display: none; }
+  }
 }
 
 /* Rest remains awake while listening; microphone-off has its own night scene. */
@@ -688,24 +623,6 @@ span.control-icon {
 .stop-all-button:hover:not(:disabled) { border-color: var(--color-destructive); }
 .stop-all-button .control-icon { width: 14px; height: 14px; }
 
-.tuner-friend--sleeping .uno { cursor: pointer; }
-.hold-status { margin: 0; }
-@media (min-width: 1001px) {
-  .tuner-friend .hold-caption { width: 236px; display: flex; justify-content: center; text-align: center; }
-}
-.wake-uno-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid var(--color-accent);
-  background: var(--color-tint);
-  color: var(--color-ink);
-  font: 700 15px/1.2 var(--font-heading);
-}
-
 .mini-mic-button {
   display: inline-flex;
   align-items: center;
@@ -737,11 +654,6 @@ span.control-icon {
 @media (max-width: 650px) {
   .tuner-mic-label { display: none; }
   .tuner-options .tuner-mic { min-block-size: 48px; padding: 0; }
-  .tuner-body:not(.tuner-body--no-friend) .pitch-readout--idle .pitch-feedback { display: none; }
-  .tuner-body:not(.tuner-body--no-friend) .pitch-readout--idle .pitch-detail { grid-row: 1 / 3; align-self: center; }
-  .tuner-friend .uno { height: 200px; margin-top: 4px; }
-  .tuner-friend .hold-caption { margin: 6px 0 4px 10px; }
-  .wake-uno-button { min-height: 44px; padding: 6px 12px; font-size: 13px; }
   .mini-mic-button { min-height: 24px; padding: 2px 7px; font-size: 10px; gap: 4px; }
   .mini-mic-button .control-icon { width: 11px; height: 11px; }
 }

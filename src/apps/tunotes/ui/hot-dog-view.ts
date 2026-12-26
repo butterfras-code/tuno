@@ -20,6 +20,7 @@ import type { NotesStore } from '../persistence/store.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { hotDogSetup } from './hot-dog-setup.ts';
 import { noteEntry } from './note-entry.ts';
+import { gameStand } from './game-stand.ts';
 import { renderStaff } from './staff.ts';
 import './hot-dog.css';
 
@@ -39,7 +40,14 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
     const attack = entry.isFingering ? pending() : undefined;
     keys.finishLetter();
     submit(answer, token.prompt, attack);
-  }, {fingering:true, shared:true, submitOnPress:true, guidance:() => false, disableGuidance() {},
+  }, {fingering:true, shared:true, submitOnPress:true,
+    beforeFit() {
+      if (!game || held) return () => {};
+      const own = session;
+      pause();
+      return () => { if (own === session) resume(); };
+    },
+    guidance:() => false, disableGuidance() {},
     currentPitch:() => game?.pitch, showKeySignature:() => store.data.configuration.showKeySignature,
     fingeringTiming:{settleMs:memoryTiming.fingeringSettle, boundFromFirstPress:true,
       matches(code): boolean { return !!game && !!entry.inputFingering && acceptsFingering(entry.inputFingering, game.pitch, code); }},
@@ -112,6 +120,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   back.addEventListener('click', event => { event.preventDefault(); exit.ask(() => location.assign(back.href)); });
   const playActions = el('div', 'relay-actions'); playActions.append(back, exit.button);
   play.append(board,handoff,playActions,exit.dialog);
+  const stand = gameStand(play, entry);
 
   function continueTurn(skipFuture: boolean) {
     if (!game || held || game.phase !== 'handoff') return;
@@ -132,7 +141,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   node.append(setup.node,play,result,notice,cancel);
 
   function stop() {
-    held = false; exit.dismiss(); entry.closeFingeringTip(); setup.closeInput();
+    held = false; exit.dismiss(); entry.closeHandScreen(); setup.closeInput();
     session++; preparing = false; cancel.hidden = true;
     clearInterval(timer); click?.stop(); click = undefined; scheduledRole = undefined;
     if (audio) { audio.onstatechange = null; void audio.close().catch(() => {}); audio = undefined; }
@@ -306,14 +315,21 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
         preparing = false;
         scheduleBeat(); timer = window.setInterval(() => tick(),10);
       };
-      const fingerSeat = players.find(p => p.input !== 'names' && p.input !== 'mic' && p.input !== 'piano' && !p.input.endsWith('-do'));
-      if (fingerSeat) {
-        entry.update(fingerSeat.preset,{session,prompt:0},true);
-        entry.selectInstrument(fingerSeat.input);
+      // Every instrument in this game gets its hand before the first beat.
+      const fingerSeats = players.filter((p,i) => p.input !== 'names' && p.input !== 'mic' && p.input !== 'piano' && !p.input.endsWith('-do')
+        && players.findIndex(other => other.input === p.input) === i);
+      const placeNext = () => {
+        if (session !== own) return;
+        const seat = fingerSeats.shift();
+        if (!seat) { begin(); return; }
+        entry.update(seat.preset,{session,prompt:0},true);
+        entry.selectInstrument(seat.input);
         entry.node.hidden = false; micHint.hidden = true;
-        if (entry.showFingeringTip(begin)) return;
-      }
-      begin();
+        title.textContent = seat.name;
+        stand.fit();
+        if (!entry.placeFirstHand(placeNext)) placeNext();
+      };
+      placeNext();
     } catch (error) { if (session === own) showSetup(error instanceof Error ? error.message : 'Audio unavailable. Try again.'); }
   }
   const leave = () => { if (game || preparing) showSetup(); };
@@ -331,5 +347,5 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   window.addEventListener('pagehide',leave,{signal:events.signal});
   document.addEventListener('visibilitychange',() => { if (document.hidden) leave(); },{signal:events.signal});
   showSetup();
-  return {node, capture:setup.capture, endDemo: () => showSetup(), beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); setup.dispose(); entry.dispose(); dog.dispose(); }};
+  return {node, capture:setup.capture, endDemo: () => showSetup(), beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); setup.dispose(); stand.dispose(); entry.dispose(); dog.dispose(); }};
 }

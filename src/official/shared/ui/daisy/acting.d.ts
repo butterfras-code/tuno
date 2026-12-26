@@ -9,6 +9,7 @@ export const headMatrix: Companion['headMatrix'];
 export const biteMatrix: Companion['biteMatrix'];
 export const aim: Companion['aim'];
 export const origin: Companion['origin'];
+export const NECK: string;
 export const bedOnly: boolean;
 export const cushion: NonNullable<Companion['cushion']>;
 export const seated: Companion;

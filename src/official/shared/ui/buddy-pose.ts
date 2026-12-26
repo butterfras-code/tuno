@@ -106,7 +106,7 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
       head.setAttribute('transform','translate('+(x-target.x)+' '+(y-target.y)+')');
       portrait.setAttribute('transform','translate('+(target.x-x)+' '+(target.y-y)+')');
     });
-    return {id,flat,draw:controller.draw,remove(){controller.stop();remove()}};
+    return {id,flat,lean:controller.lean,draw:controller.draw,remove(){controller.stop();remove()}};
   }
   // Storybook Trooper and Daisy perform themselves, in ./trooper and ./daisy. Past Percy's own pose everyone here is Classic.
   const {root,part} = flat ? welcome(id,true) : drawing(Percy);
@@ -126,7 +126,7 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
   }
   if(!flat && id==='Percy'){
     const percy=percyPose(part,head,treat,body,portrait,target,reduced);
-    return {id,flat,draw:percy.draw,remove(){percy.remove();remove()}};
+    return {id,flat,lean:undefined,draw:percy.draw,remove(){percy.remove();remove()}};
   }
   const local = new DOMPoint(-4,21).matrixTransform(part('muzzle').transform.baseVal.consolidate()!.matrix)
     .matrixTransform(part('portrait').transform.baseVal.consolidate()!.matrix);
@@ -164,5 +164,5 @@ export function buddyPose(id:Friend, flat:boolean, head:SVGElement, treat:SVGEle
     for(const eye of eyes) eye(t*(id==='Trooper'?3:1),gaze,opening);
     jaw(opening,smilePhase);
   }
-  return {draw,remove,id,flat};
+  return {draw,remove,id,flat,lean:undefined};
 }

@@ -1,6 +1,7 @@
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { community, names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
+import { adjustHand } from './hand-stage-helpers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -287,21 +288,18 @@ try {
   const play = page.locator('.yard-play');
   assert.equal(await play.locator('.note-entry').getAttribute('data-input-method'), 'fingering');
 
-  const tip = play.getByRole('dialog',{name:'Make it feel like your instrument'});
-  await tip.waitFor();
+  const handStep = page.getByRole('dialog',{name:'Rest your hand',exact:true});
+  await handStep.waitFor();
   assert.ok(await play.locator('.yard-pause-overlay').isVisible());
-  await tip.getByRole('button',{name:'Adjust input'}).click();
-  const guide = play.getByRole('dialog',{name:'Adjust input',exact:true});
-  await guide.getByRole('slider',{name:'Finger arrangement size'}).press('ArrowLeft');
-  assert.ok(await play.locator('.yard-pause-overlay').isVisible());
-  assert.equal(await play.locator('.fingering-valve:enabled').count(),0);
-  await guide.getByRole('button',{name:'Done & play'}).click();
+  await adjustHand(page, { leave: 'Play', sliders: [['Target size','ArrowLeft']], async during() {
+    assert.ok(await play.locator('.yard-pause-overlay').isVisible());
+    assert.equal(await play.locator('.fingering-valve:enabled').count(),0);
+  } });
   const overlay = play.locator('.yard-pause-overlay');
   const valves = play.locator('.fingering-valve');
   const open = play.getByRole('button', { name: 'Open (Space)' });
-  const adjust = play.getByRole('button', { name: 'Adjust Input' });
-  const size = play.getByRole('slider', { name: 'Finger arrangement size' });
-  const position = play.getByRole('group', { name: 'Finger arrangement position' });
+  const move = play.getByRole('button', { name: 'Move my hand', exact: true });
+  const placing = page.getByRole('dialog', { name: 'Move my hand', exact: true });
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);
     await play.getByRole('button', { name: 'Pause' }).click();
@@ -311,21 +309,21 @@ try {
     const pitch = await play.locator('.queue-note--active').getAttribute('data-pitch');
 
     assert.ok(await play.locator('.queue-note--active').isHidden());
-    await adjust.click();
-    await size.press('Home');
-    await size.press('ArrowLeft');
-    await position.press('ArrowRight');
-    assert.equal(await play.locator('.fingering-valve:visible').count(), 3);
-    assert.equal(await play.locator('.fingering-valve:enabled').count(), 0);
-    assert.equal(await open.isDisabled(), true);
     const flipped = await play.locator('.fingering-input').getAttribute('data-flipped');
-    await play.locator('.fingering-flip').click();
+    await adjustHand(page, { reverse: true, sliders: [['Target size','Home'],['Along edge','End']], async during() {
+      assert.equal(await play.locator('.fingering-valve:enabled').count(), 0);
+      assert.equal(await open.isDisabled(), true);
+      await capture(profile, 'paused-move-hand');
+    } });
     assert.notEqual(await play.locator('.fingering-input').getAttribute('data-flipped'), flipped);
-    await capture(profile, 'paused-adjust-input');
-
+    assert.equal(await play.locator('.fingering-valve:visible').count(), 3);
+    await capture(profile, 'paused-hand-moved');
+    // Leaving with Escape keeps the game paused too.
+    await adjustHand(page, { leave: 'Back' });
     await page.keyboard.press('Escape');
+    await placing.waitFor({ state: 'detached' });
     await overlay.waitFor({ state: 'visible' });
-    await size.waitFor({ state: 'hidden' });
+    assert.equal(await play.locator('.fingering-valve:enabled').count(), 0);
     assert.equal(await open.isDisabled(), true);
     await overlay.getByRole('heading', { name: 'Paused' }).focus();
     await page.keyboard.press('j');
@@ -334,29 +332,23 @@ try {
     assert.equal(await play.locator('.yard-hud-treats').textContent(), treats);
     assert.equal(await play.locator('.queue-note--active').getAttribute('data-pitch'), pitch);
     const orientation = profile.viewport.width > profile.viewport.height ? 'landscape' : 'portrait';
-    const layout = await page.evaluate(orientation => ({
-      scale: JSON.parse(localStorage.getItem(`tunotes:finger-scale:${orientation}`)),
-      position: JSON.parse(localStorage.getItem(`tunotes:finger-position:${orientation}`)),
-    }), orientation);
-    assert.ok(layout.scale.x < 1 && layout.position.x > 0.5);
+    const layout = await page.evaluate(orientation => Object.entries(localStorage).filter(([key]) => key.startsWith('tunotes:hand-fit:') && key.includes(`:${orientation}:`)).map(([, value]) => JSON.parse(value)), orientation);
+    assert.ok(layout.some(fit => fit.size === 48 && fit.along > 50), JSON.stringify(layout));
 
-    await adjust.click();
     await overlay.getByRole('button', { name: 'Resume' }).click();
     await overlay.waitFor({ state: 'hidden' });
-    await size.waitFor({ state: 'hidden' });
     assert.equal(await open.isEnabled(), true);
     assert.equal(await valves.first().isEnabled(), true);
   }
 
   await page.setViewportSize(viewportProfiles[1].viewport);
   await play.getByRole('button', { name: 'Pause' }).click();
-  await adjust.click();
+  await move.click(); await placing.getByRole('button', { name: 'Cancel', exact: true }).click(); await placing.waitFor({ state: 'detached' });
   await play.getByRole('button', { name: 'Return to setup' }).click();
   await page.getByRole('dialog', { name: 'Return to setup?' }).getByRole('button', { name: 'Return to setup' }).click();
   await startBtn.click();
-  await tip.waitFor();
-  await tip.getByRole('button',{name:'Don’t show again'}).click();
-  await size.waitFor({ state: 'hidden' });
+  await valves.first().waitFor();
+  assert.equal(await handStep.count(), 0, 'the hand step comes once');
   assert.equal(await open.isEnabled(), true);
 
   // Switch mid-game to Bass — Lines + Spaces (outside trumpet chart) -> falls back to Note Names with warning.

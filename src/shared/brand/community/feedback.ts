@@ -31,5 +31,10 @@ export function animatedUno(_prefix = '', _personal = true, _fixed?: Buddy, _sce
   }
   pose('sleep');
   return { node, head, tail: null as SVGGElement | null, svg, pose, settle: (instant = false) => pose('sleep', instant), touch: () => false,
+    lean(value: { cents: number; amount: number } | null) {
+      head.style.transformOrigin = '649px 577px';
+      head.style.rotate = `${value && node.dataset.pose !== 'sleep' ? value.cents * .4 * value.amount : 0}deg`;
+    },
+    seat: { head: [.5, .5], ground: [.5, .92], rise: 0, awake: 1.05, asleep: .8 },
     specials: [] as readonly string[], performs: (_act: string) => false, live: true, onRedraw(_listener: () => void) {}, mouth: () => new DOMPoint(649,585), dispose() {} };
 }
