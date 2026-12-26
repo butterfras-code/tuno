@@ -331,6 +331,7 @@ The maintainer settled a new Tuner look over four rounds of private prototypes a
 - **AI assistance.** Claude wrote the path code, layout and motion under that direction.
 - **Later revision.** The same day the maintainer asked for Ollie to be drawn from above and for smaller paw prints. Claude wrote his path code from the project's existing Ollie drawings, with no new reference.
 - **Trail redrawn.** Later on December 26 the maintainer asked for a cuter Uno from above and for storybook scenery. Claude wrote new path code for the dog and its walk, five houses, mailboxes, bushes, a tree, a picket fence, tufts, flowers and sidewalk slabs. They replace the first dog and scenery. Uno's markings follow the project's existing drawings. The maintainer approved a finished picture of Uno from above and one of the whole Trail in the Sunny Yard before either was built in.
-- **Awaiting review.** The drawing of Ollie from above is new. Percy, Trooper and Daisy reuse the new dog from above in their own colors. The maintainer asked for other buddies eventually and has not reviewed these colors, the framing of the other buddies in the dial, or the night, winter and Classic colors.
+- **Approved.** On December 26, 2026 the maintainer reviewed pictures of Percy, Trooper, Daisy and Ollie from above, and of Trail's evening, winter and Classic colors, and approved them.
+- **Awaiting review.** The framing of the other buddies in the dial, and the dial's evening, winter and Classic colors.
 - **References.** None beyond the project's own artwork. No photograph, tracing, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant. Not proposed for separate licensing.
