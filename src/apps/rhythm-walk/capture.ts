@@ -3,6 +3,8 @@ import { createScore } from '../../music/score.ts';
 import { assessmentPolicy, holdPolicy } from './assessment-policy.ts';
 import type { AssessmentPolicy, HoldPolicy } from './assessment-policy.ts';
 import { sourcePolicy } from './shared/meter.ts';
+import { isCountIn } from './evidence.ts';
+import { largestOffset, takeEstimate } from './offset.ts';
 import type { TimingOffset } from './offset.ts';
 import { planPassage, prototypeTiming } from './timing.ts';
 import type { Plan, TimingPolicy } from './timing.ts';
@@ -42,6 +44,10 @@ export class Capture {
   private clock: ClockEvidence | undefined;
   private owner: string | null = null;
   private result: AttemptRecord | null = null;
+  private delayOf: ((soFar: AttemptRecord) => number) | undefined;
+  private measured: { attacks: number; seconds: number } | undefined;
+  /** Set once the usual end has passed while a late ending may still arrive. */
+  private openUntil: number | undefined;
   readonly playStyle: PlayStyle;
   readonly evaluationPolicy: EvaluationPolicy;
   readonly assessmentPolicy: AssessmentPolicy;
@@ -53,14 +59,36 @@ export class Capture {
     this.bpm = bpm; this.metronome = metronome;
     this.plan = planPassage(this.exercise.score.measures, bpm, this.policy, sourcePolicy(this.exercise.score.measures[0]!).pulse);
     // Finish at the written ending plus a short release/calibration allowance.
-    // Analytical tempo fitting must never extend the recording deadline.
+    // Analytical tempo fitting must never extend the recording deadline. Only a measured sound
+    // delay can, through `allowLateSound`.
     this.plan.captureEnd = this.plan.duration + this.policy.releaseGrace + Math.max(0, timingOffset?.seconds ?? 0);
   }
   setClockEvidence(clock: ClockEvidence) { this.clock = { ...clock }; }
+  /** Sound can arrive later than the take expected, and judging can correct for that afterwards. The
+   * ending must then still be on the recording. `delayOf` measures the delay from the presses so far. */
+  allowLateSound(delayOf: (soFar: AttemptRecord) => number) { this.delayOf = delayOf; }
+  /** When recording closes. It stays open past the usual end only for what a correction could need:
+   * a last attack still to come, or the release of a held note. Tempo never extends it. */
+  private deadline() {
+    const { captureEnd, duration, notes } = this.plan;
+    if (!this.delayOf) return captureEnd;
+    const attacks = this.events.filter(e => e.accepted && e.action === 'down' && !isCountIn(e, this.policy.attackWindow, this.timingOffset)).length;
+    let end = captureEnd;
+    if (notes.length >= takeEstimate.minimumAttacks && attacks < notes.length) end = Math.max(end, notes.at(-1)!.start + largestOffset);
+    if (this.owner !== null && this.playStyle === 'hold') {
+      if (this.measured?.attacks !== attacks) this.measured = { attacks, seconds: this.delayOf(this.record('completed', captureEnd)) };
+      end = Math.max(end, duration + this.policy.releaseGrace + this.measured.seconds);
+    }
+    return end;
+  }
   get heldBy() { return this.owner; }
   phase(time: number): Phase { return this.result ? this.result.status === 'completed' ? 'reviewing' : 'interrupted' : time < 0 ? 'count-in' : 'performing'; }
   advance(time: number): AttemptRecord | null {
-    if (!this.result && time >= this.plan.captureEnd) this.end('completed', this.plan.captureEnd);
+    if (!this.result && time >= this.plan.captureEnd) {
+      const deadline = this.deadline();
+      this.openUntil = Math.max(deadline, this.openUntil ?? 0);
+      if (time >= deadline) this.end('completed', Math.min(time, this.openUntil));
+    }
     return this.result;
   }
   input(action: 'down' | 'up', source: string, time: number, timestampMs: number, repeat = false): InputEvent {
@@ -73,11 +101,14 @@ export class Capture {
     return event;
   }
   interrupt(reason: string, time: number): AttemptRecord {
-    // A completed capture remains completed even if focus is lost during review.
+    // A completed capture remains completed even if focus is lost during review. So does a take
+    // past its usual end that was only waiting for a late ending.
+    if (!this.result && this.openUntil !== undefined) this.end('completed', Math.min(time, this.openUntil));
     if (!this.result) this.end('interrupted', time, reason);
     return this.result!;
   }
-  private end(status: AttemptRecord['status'], endedAt: number, reason?: string) {
-    this.result = structuredClone({ version: 1 as const, assessmentPolicy: this.assessmentPolicy, ...(this.assessmentPolicy.version === 2 ? { holdPolicy: { ...holdPolicy } } : {}), playStyle: this.playStyle, evaluationPolicy: this.evaluationPolicy, ...(this.timingOffset ? { timingOffset: this.timingOffset } : {}), ...(this.clock ? { clock: this.clock } : {}), exercise: this.exercise, policy: this.policy, plan: this.plan, bpm: this.bpm, metronome: this.metronome, events: this.events, status, endedAt, ...(reason ? { reason } : {}) });
+  private end(status: AttemptRecord['status'], endedAt: number, reason?: string) { this.result = this.record(status, endedAt, reason); }
+  private record(status: AttemptRecord['status'], endedAt: number, reason?: string): AttemptRecord {
+    return structuredClone({ version: 1 as const, assessmentPolicy: this.assessmentPolicy, ...(this.assessmentPolicy.version === 2 ? { holdPolicy: { ...holdPolicy } } : {}), playStyle: this.playStyle, evaluationPolicy: this.evaluationPolicy, ...(this.timingOffset ? { timingOffset: this.timingOffset } : {}), ...(this.clock ? { clock: this.clock } : {}), exercise: this.exercise, policy: this.policy, plan: this.plan, bpm: this.bpm, metronome: this.metronome, events: this.events, status, endedAt, ...(reason ? { reason } : {}) });
   }
 }

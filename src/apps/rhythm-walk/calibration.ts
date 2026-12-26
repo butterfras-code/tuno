@@ -4,9 +4,9 @@ import { activityClickSettings } from '../../shared/audio/click-preferences.ts';
 import { followAudioClock, inputAudioTime } from './timing.ts';
 import { calibrationCount, calibrationPulse, calibrationWarmup, estimateTapOffset, readOffset } from './offset.ts';
 import type { InputKind, TimingOffset } from './offset.ts';
-import { judgeTake } from './take-offset.ts';
+import { judgeTake, possibleDelay } from './take-offset.ts';
 import type { TakeTiming, VisitTiming } from './take-offset.ts';
-import type { AttemptRecord } from './capture.ts';
+import type { AttemptRecord, Capture } from './capture.ts';
 const storageKey = 'tuno.rhythm-walk.timing.v1';
 /** Owns the visit's timing. Each finished take is judged; a tap-along calibration is never replaced for the student. */
 export function createTimingPanel(options: { audio: () => Promise<AudioContext>; busy: (active: boolean) => void }) {
@@ -31,6 +31,7 @@ export function createTimingPanel(options: { audio: () => Promise<AudioContext>;
   let anchor = { performanceMs: 0, audioSeconds: 0 };
   let clicks: ReturnType<typeof scheduleClick>[] = [], timer: ReturnType<typeof setInterval> | undefined;
   let externalLock = false;
+  const visit = (): VisitTiming => ({ ...(offset ? { saved: offset } : {}), recent, ...(unconfirmed ? { unconfirmed } : {}) });
   function persist() { try { if (offset) sessionStorage.setItem(storageKey, JSON.stringify(offset)); else sessionStorage.removeItem(storageKey); } catch { /* Session memory remains usable. */ } }
   function describe() {
     reset.disabled = !offset || active || externalLock;
@@ -100,9 +101,11 @@ export function createTimingPanel(options: { audio: () => Promise<AudioContext>;
     panel, setLocked,
     cancel: () => stop('Calibration cancelled. Previous timing kept.'),
     current: () => offset ? { ...offset } : undefined,
+    /** Keep recording long enough for the ending of a take that `judge` may correct. */
+    allowLateSound: (capture: Capture) => { if (automatic.checked) capture.allowLateSound(record => possibleDelay(record, visit())); },
     /** Score a finished take with the timing that fits it, and keep what it taught. */
     judge: (record: AttemptRecord): TakeTiming => {
-      const judged = judgeTake(record, { ...(offset ? { saved: offset } : {}), recent, ...(unconfirmed ? { unconfirmed } : {}) }, automatic.checked);
+      const judged = judgeTake(record, visit(), automatic.checked);
       ({ recent, unconfirmed } = judged.visit);
       if (judged.visit.saved !== offset) { offset = judged.visit.saved; if (offset) input.value = offset.input; persist(); }
       if (record.microphone || record.status !== 'completed') return judged;
