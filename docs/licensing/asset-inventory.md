@@ -321,3 +321,16 @@ The maintainer chose the four-note warm-up from a private mockup and asked for i
 - **Source.** Rings, round valves and dashed trails are plain CSS and SVG shapes in [hand-stage.ts](../../src/shared/input/hand-stage.ts) and its stylesheet. Uno's poses are the existing ones.
 - **AI assistance.** Claude designed and wrote them. No photograph, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant.
+
+## Tuner street and gauges · December 26, 2026
+
+The maintainer settled a new Tuner look over four rounds of private prototypes and asked for both views to be built.
+
+- **Source.** [tuner-art.ts](../../src/official/ui/tuner-art.ts) holds new SVG path code for the houses, mailboxes, bushes, tree, fence, blue house, gloved hand, paw print, treat and the small dog seen from above. The blue house follows the one in the project's Sunny Yard background, and the treat follows the existing biscuit. The [dial](../../src/ui/tuner/dial.ts) and [street layout](../../src/ui/tuner/trail.ts) are application code shared by both editions. The [community version](../../src/shared/brand/community/tuner-art.ts) is a separate set of plain shapes.
+- **Human decisions.** The maintainer chose the head tilt and the paw trail from several directions, asked for the sidewalk, houses, blue house at the center, leash and gloved hand, set their sizes and places, and had the dog from above made smaller, simpler and shorter in the ear. A glove was chosen so that no person is drawn.
+- **AI assistance.** Claude wrote the path code, layout and motion under that direction.
+- **Later revision.** The same day the maintainer asked for Ollie to be drawn from above and for smaller paw prints. Claude wrote his path code from the project's existing Ollie drawings, with no new reference.
+- **Trail redrawn.** Later on December 26 the maintainer asked for a cuter Uno from above and for storybook scenery. Claude wrote new path code for the dog and its walk, five houses, mailboxes, bushes, a tree, a picket fence, tufts, flowers and sidewalk slabs. They replace the first dog and scenery. Uno's markings follow the project's existing drawings. The maintainer approved a finished picture of Uno from above and one of the whole Trail in the Sunny Yard before either was built in.
+- **Approved.** On December 26, 2026 the maintainer reviewed pictures of Percy, Trooper, Daisy and Ollie from above, and of Trail's evening, winter and Classic colors, and approved them. The same day they approved pictures of the other buddies' framing in the dial and the dial's evening, winter and Classic colors.
+- **References.** None beyond the project's own artwork. No photograph, tracing, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant. Not proposed for separate licensing.

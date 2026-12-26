@@ -1,0 +1,48 @@
+# The Tuner's Dial and Trail
+
+The Tuner has one stage with two views. **Dial** is the default. **Trail** is behind the View button, which is remembered on this device. Both show the same pitch, target and accuracy, and the words sit in the same place, so switching moves only the gauge.
+
+It should feel like using a tuner first. The needle, the numbers and the scale are exact and immediate. Only the buddy moves gently.
+
+| Part | File |
+| --- | --- |
+| Layout for every size, shared helpers | [room.ts](../../src/ui/tuner/room.ts) |
+| Curved scale, needle and paw marker | [dial.ts](../../src/ui/tuner/dial.ts) |
+| Street, leash, paw prints and the eight-second memory | [trail.ts](../../src/ui/tuner/trail.ts) |
+| Words, buddy, treat bar, target handle and the clock | [stage.ts](../../src/ui/tuner/stage.ts) |
+| Colors for the four themes and high contrast | [tuner.css](../../src/ui/tuner/tuner.css) |
+| Houses, blue house, buddy from above, glove, print and treat | [tuner-art.ts](../../src/official/ui/tuner-art.ts), with a [neutral version](../../src/shared/brand/community/tuner-art.ts) |
+
+A gauge redraws its fixed parts only when the size, target, accuracy, buddy or view changes. On other frames it moves the needle, marker, leash and street. Colors come from CSS properties, so a theme change needs no redraw.
+
+## Accuracy
+
+Each preset has two limits in [tool-options.ts](../../src/music/tool-options.ts). The solid green band on the dial and the light middle of the sidewalk are where a note gets in tune. The paler green beside it and the tan border of the sidewalk are where a note already in tune is lost. Words, check mark, lit windows and treat all read `result.inTune` from the shared clock in [tuner-animation.ts](../../src/practice/tuner-animation.ts). Never compare cents again in a view.
+
+## The target
+
+The blue house marks the target. Drag it up to 40 cents either way to tune somewhere other than the center of a note, such as a sharp F♯ on a clarinet mouthpiece and barrel, or a lowered third in a chord.
+
+- The scale stays true. Hints, head tilt, note choice and treat follow the target.
+- Once the house is moved, words measure from it in both views: “15 cents below target”, “4 cents above target”, or “On target” only when the note rounds to the house itself. `fromTarget` in [state.ts](../../src/practice/state.ts) is the one source for the big reading, the hint, the Pitch box and the sample summary. Within 5 cents the hint says to hold steady; farther off it says which way to go, even inside the green band or on the sidewalk. With the house at 0 the usual sharp and flat return.
+- A tap does nothing. Within 2.5 cents of the center it settles on the center. **Reset** appears only while it is moved.
+- The handle is a slider for the keyboard: arrows move 1 cent, Page Up and Page Down 5, Home and End go to the limits.
+- It survives stopping the microphone and changing views. It returns to the center when someone leaves the Tuner, and it is never saved or shared.
+
+## Steady notes
+
+`steadyPitch` in [pitch.ts](../../src/music/pitch.ts) keeps the note already showing until the pitch is more than 62 cents from it, measured from the target. Halfway to the next note is 50, so a pitch on the line does not flip between two names. The held note lives in the shared store, so the tool strip and Show & Tail agree. Silence lets go of it. tuNotes uses its own microphone rules and is unchanged.
+
+## Buddies
+
+The dial uses the same performer as before, so naps, sitting pretty, the catch and the smile are the existing drawings. `lean` on that performer tips the head with the pitch. Storybook Uno has a listening pose that faces the player. Ollie's rig bends his neck and chest with his head. The other drawings have a stiff neck, so their head turns about the middle of the skull and tucks in slightly to keep the top of the neck covered. `seat` says how to frame each drawing. Measure it again when a buddy is redrawn.
+
+The trail draws a small dog from above. Its colors and tail markings are separate from its shape, so Uno, Percy, Trooper and Daisy share it. The nose is the tip of the needle: the buddy turns and bobs around it, so it stays on the exact pitch. The feet swing a little as the street moves. With reduced motion the buddy neither turns nor steps. Ollie has his own drawing, with upright ears, stripes, whiskers and a ringed tail that goes up in tune. He is orange in Classic. The paw prints are small and faint on purpose: the buddy and the leash are the reading, and the trail is only its memory.
+
+## The street
+
+Houses, mailboxes, trees, bushes and a fence are flat planes with one softer brown outline, lighter than the buddy's ink, so the pitch is seen first. No two houses match, and what stands between them changes. Leaves, tufts and light on the lawn take their colors from the `--s-*` values for each theme in [tuner.css](../../src/ui/tuner/tuner.css); winter's are frosted. Slabs vary in color and their joints bow a little. The sidewalk's long edges are the accuracy and are always straight and exact. Its width does not change when the target moves. The maintainer decided this on December 26, 2026.
+
+## Checks
+
+`node scripts/tuner-gauge-browser-check.mjs` reads the marker, needle, bands and house against the drawn ticks at every supported size, and exercises dragging, keys, reset, leaving, steady notes, overlaps, the words measured from a moved house, and the nose staying on the pitch as the buddy turns and walks. Repeat with `TUNO_BROWSER=firefox`. Run the animation, tuner control and practice visibility checks too.

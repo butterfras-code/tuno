@@ -213,5 +213,8 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
    if(previewContact) return previewContact.matrixTransform((head as SVGGraphicsElement).transform.baseVal.getItem(0).matrix.inverse());
    return new DOMPoint(649,577+biteOffset(getTheme()==='classic'));
  }
- return {play, redraw, mouth, dispose(){cancelAnimationFrame(frame);friend?.remove()}};
+ return {play, redraw, mouth,
+   /** Tips the head of a drawing that bends its own neck. False when this one does not. */
+   lean(degrees:number){friend?.lean?.(degrees);return Boolean(friend?.lean)},
+    dispose(){cancelAnimationFrame(frame);friend?.remove()}};
 }

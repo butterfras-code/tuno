@@ -37,8 +37,8 @@ try {
               if (document.documentElement.scrollHeight > innerHeight + 1) issues.push('page overflow');
             }
             if (state === 'tune') {
-              const label = box('.lane-label--sharp');
-              if (label.top < box('.tuner-options').bottom) issues.push('SHARP overlaps options');
+              const label = box('.tuner-home');
+              if (label.top < box('.tuner-options').bottom) issues.push('The dial overlaps options');
             }
             if (state === 'tempo' && box('.tempo-nudges button').height < 48) issues.push('tempo target');
             if (['tune','tempo','rhythm'].includes(state)) {

@@ -165,6 +165,32 @@ export function perform({ value, from, duration, reward, contact, lead, raised, 
   };
 }
 
+// Listening in the Tuner he faces us and tips his head the way the pitch leans.
+// `cents` leans from -50 to 50, `glad` is 1 when it is in tune and `amount` is how much of this he shows.
+// Lying down or sitting pretty comes first, and a biscuit in his mouth keeps his mouth.
+export function listen(pose, { cents, glad, amount }) {
+  const t = amount * (1 - pose.down) * (1 - pose.beg);
+  if (t <= 0.001) return pose;
+  const b = Math.max(-50, Math.min(50, cents)),
+    chewing = pose.treat[3] > 0 || pose.flying,
+    mixed = (open, tuned) => between(open, tuned, glad);
+  const facing = {
+    ...pose,
+    turn: 0,
+    gaze: mixed([(b / 50) * 4, -4], [0, -3]),
+    head: 9 + b * 0.58,
+    headX: b * 0.5,
+    headY: 0,
+    earL: mixed(b * 0.22, 9),
+    earR: mixed(b * 0.22, -9),
+    browL: mixed(5 + b * 0.05, 11),
+    browR: mixed(5 - b * 0.05, 11),
+    mouth: chewing ? pose.mouth : mixed(0.36, 1),
+    tag: -b * 0.2,
+  };
+  return blend(pose, facing, t);
+}
+
 // For one still picture: sitting tall with the biscuit he just caught.
 export const shown = (value) =>
   value === 'catch' ? full(quick(CONTACT + 1650, 1, catchPose)) : state(value);

@@ -13,7 +13,7 @@ The theme and buddy subscriptions choose between them. The public entrances rema
 
 | Site and role | Decision |
 | --- | --- |
-| Tune and Show & Tail tuner, interactive | Use the full figure including sleep on the compact cushion, live lift, listening, sit-pretty, biscuit and smile. Leave the pitch lane, marker, thresholds and captions to the tuner. |
+| Tune and Show & Tail tuner, interactive | Use the full figure including sleep on the compact cushion, live lift, listening, sit-pretty, biscuit and smile. In the Tuner he also faces the player and tips his head with the pitch. Leave the [gauges](tuner.md), marker, thresholds and captions to the tuner. |
 | Tone, static | Use the seated portrait in the mobile listening slot. Preserve the existing no-character layouts. |
 | UnoMet and board metronome, interactive | Use the slight Storybook turn toward the player (B), instrument tail, head tap, drag gaze and accent. Keep the small control's dedicated tap-head icon, keyboard access, body mode cycling and compact controls. |
 | Appearance and board buddy picker, navigation | Use a cropped portrait. Keep the original controls, names and stored IDs. |

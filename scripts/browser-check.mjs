@@ -35,8 +35,7 @@ try {
     await page.waitForFunction(() => !document.hidden);
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.locator('.pitch-note').innerText(), '—');
-    assert.equal(await page.locator('.pitch-marker').isVisible(), false);
-    assert.equal(await page.locator('.pitch-marker').evaluate((marker) => getComputedStyle(marker).transitionDuration), '0.14s');
+    assert.equal(await page.locator('.tuner-coin-group').isVisible(), false);
     assert.equal(await page.getByRole('button', { name: 'Start listening' }).first().isEnabled(), true);
     assert.equal(await page.getByRole('button', { name: 'Stop all audio', exact: true }).isVisible(), false);
     assert.equal(await page.getByRole('button', { name: 'Wake Uno!', exact: true }).isVisible(), true);
@@ -125,7 +124,7 @@ try {
     assert.equal(await page.getByRole('button', { name: 'Select C4', exact: true }).isVisible(), true);
     await selectTool('Tuner');
     assert.equal(await page.locator('.pitch-note').innerText(), '—');
-    assert.equal(await page.locator('.pitch-marker').isVisible(), false);
+    assert.equal(await page.locator('.tuner-coin-group').isVisible(), false);
 
     await stopAllAudio();
     // Inject a browser permission rejection, then recover through the same UI.
@@ -186,7 +185,7 @@ try {
     assert.deepEqual(await page.evaluate(() => window.inputConstraints), { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
     assert.ok(settlingMs <= 500, `${mode}: settling ${settlingMs} ms`);
     await setReference(442);
-    await page.waitForFunction(() => Math.abs(parseFloat(document.querySelector('.pitch-marker').style.top) - (50 - 1200 * Math.log2(440 / 442))) < 0.5);
+    await page.waitForFunction(() => document.querySelector('.pitch-detail').textContent === '−8 cents · in tune');
     assert.equal(await page.locator('.pitch-note').innerText(), 'B4', 'Calibration and written transposition apply to live input in both formats');
     await setReference(440);
     await selectTool('Reference tone');
@@ -222,7 +221,7 @@ try {
     await selectTool('Tuner');
     assert.equal(await page.getByRole('button', { name: 'Stop metronome', exact: true }).isVisible(), true);
     await page.evaluate(() => { window.silenceStarted = performance.now(); window.testInput.gain.gain.value = 0; });
-    await page.waitForFunction(() => document.querySelector('.pitch-marker').hidden, { }, { timeout: 500 });
+    await page.waitForFunction(() => !document.querySelector('.pitch-cents').textContent, { }, { timeout: 500 });
     const silenceClearMs = await page.evaluate(() => performance.now() - window.silenceStarted);
     assert.ok(silenceClearMs <= 500);
     const stopAll = page.getByRole('button', { name: 'Stop all audio', exact: true });
@@ -245,7 +244,7 @@ try {
     assert.equal(await page.locator('.pitch-note').innerText(), 'B4');
     await page.evaluate(() => window.testInput.destination.stream.getAudioTracks()[0].dispatchEvent(new Event('ended')));
     await page.getByText('Microphone disconnected. Reconnect it and start listening again.', { exact: true }).waitFor();
-    assert.equal(await page.locator('.pitch-marker').isVisible(), false);
+    assert.equal(await page.locator('.tuner-coin-group').isVisible(), false);
     await stopAllAudio();
     // Keep the synthetic input source alive for the visibility fixture below.
     const stoppedClicks = await page.evaluate(() => window.scheduledClicks.length);
@@ -425,7 +424,11 @@ try {
       for (const focus of ['Tuner', 'Reference tone', 'Metronome']) {
         await selectTool(focus);
         const bounds = await page.locator('.practice-view:visible').boundingBox();
-        assert.ok(bounds.height <= 485, `${mode}: ${focus} mobile practice view must fit the design at ${width}px`);
+        // The Tuner's stage is taller, and still leaves the quick tools on screen.
+        if (focus === 'Tuner') {
+          const strip = await page.locator('.tool-strip').boundingBox();
+          assert.ok(strip.y + strip.height <= 844, `${mode}: the Tuner leaves room for the quick tools at ${width}px`);
+        } else assert.ok(bounds.height <= 485, `${mode}: ${focus} mobile practice view must fit the design at ${width}px`);
         const navigation = await page.locator('.practice-navigation').boundingBox();
         assert.ok(navigation.height <= 64, `${mode}: integrated navigation must stay compact at ${width}px`);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -446,13 +449,13 @@ try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
     await selectTool('Tuner');
-    // Mobile idle tuner shows a single "Ready when you are." prompt while Uno is visible, and restores readout feedback when Uno is hidden.
-    assert.equal(await page.locator('#view-tuner .hold-feedback').isVisible(), true);
-    assert.equal(await page.locator('#view-tuner .pitch-feedback').isVisible(), false);
+    // Mobile idle tuner shows "Ready when you are." whether or not Uno is visible.
+    assert.equal(await page.locator('#view-tuner .pitch-feedback').innerText(), 'Ready when you are.');
     await page.getByRole('button', { name: 'Show Uno', exact: true }).click();
     assert.equal(await page.locator('.tuner-friend').isVisible(), false);
     assert.equal(await page.locator('#view-tuner .pitch-feedback').isVisible(), true);
-    assert.equal(await page.locator('.pitch-lane').isVisible(), true);
+    assert.equal(await page.locator('.tuner-rim').isVisible(), true);
+    assert.equal(await page.getByRole('button', { name: 'Wake Uno!', exact: true }).isVisible(), false);
     // Mobile direct /tone/ load must reveal the default selected key (B♭3) inside the keyboard viewport.
     await page.evaluate(() => localStorage.clear());
     const directTone = await context.newPage();

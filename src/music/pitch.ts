@@ -65,3 +65,24 @@ export function identifyPitch(frequencyHz: number, a4Hz = DEFAULT_A4_HZ, offset 
     cents: (69 + semitonesFromA4 - concertNote) * 100,
   };
 }
+
+/** A note already showing is kept until the pitch is this far from it. Halfway to the next note is 50. */
+export const NOTE_HOLD_CENTS = 62;
+
+/**
+ * The note for a pitch that is still sounding. A pitch on the line between two notes would flip back
+ * and forth, so the note in `held` stays until the pitch is clearly past the line. A real change of
+ * note lands well past it and shows at once.
+ * `target` moves the point being aimed for, in cents from the note's center. The note is chosen by its
+ * distance from the target, and `cents` is still measured from the note's center.
+ */
+export function steadyPitch(frequencyHz: number, a4Hz: number, offset: number, held: number | null, target = 0): PitchReading {
+  const fromTarget = centsBetween(frequencyHz, a4Hz) + 6900 - target;
+  const concertNote = held !== null && Math.abs(fromTarget - held * 100) <= NOTE_HOLD_CENTS
+    ? held : Math.round(fromTarget / 100);
+  return {
+    concertNote,
+    writtenNote: concertToWritten(concertNote, offset),
+    cents: fromTarget + target - concertNote * 100,
+  };
+}

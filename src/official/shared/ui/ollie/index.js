@@ -94,7 +94,8 @@ export function ollie(flat) {
     let tap = -Infinity,
       look = 0,
       accent = 0,
-      beat = null;
+      beat = null,
+      lean = 0;
     function draw(now) {
       const still = reduced.matches;
       const active = beat !== null;
@@ -177,6 +178,8 @@ export function ollie(flat) {
           c.forward += accent * 0.24;
         }
       }
+      // His neck and chest bend with this tilt, so his head stays on his shoulders.
+      if (lean) c = { ...c, tilt: c.tilt + lean };
       const mouth = paint(c, active);
       land?.(mouth);
     }
@@ -262,6 +265,12 @@ export function ollie(flat) {
       },
       accent(v) {
         accent = v;
+      },
+      /** Tips his head by this many degrees over whatever he is doing. */
+      lean(v) {
+        if (v === lean) return;
+        lean = v;
+        if (!frame) draw(performance.now());
       },
       stop() {
         disposed = true;
