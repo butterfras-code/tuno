@@ -2,6 +2,7 @@ import type { Act } from '../../../shared/ui/celebration.ts';
 import { buddies, type Buddy } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
 import { animatedUno } from './expectant-uno.ts';
+import { HELD, LENGTH as ZOOMIES, zoomies } from './daisy/zoomies.js';
 import { play } from './percy-wrestle.js';
 import { specials, type Special } from './storybook/contract.ts';
 import { LENGTH, wiggle } from './trooper/wiggle.js';
@@ -70,6 +71,32 @@ function wiggles(): Act {
   };
 }
 
+// Daisy gets the zoomies: past, round the back of the room, past again, and a skid in the middle.
+function dash(): Act {
+  const art = actor(zoomies(reduced.matches ? HELD : 0));
+  delete art.root.dataset.uno;
+  const node = document.createElement('div');
+  node.className = 'wide-act';
+  node.append(art.root);
+  let began = 0;
+  const film = ticker(node, (now) => {
+    const t = Math.min(ZOOMIES, now - began);
+    // The scene is 3200 by 1900, and she runs right off both sides of the screen it is on.
+    const scale = Math.min(node.clientWidth / 3200, node.clientHeight / 1900);
+    art.draw(zoomies(reduced.matches ? HELD : t, scale ? innerWidth / 2 / scale : undefined));
+    return !reduced.matches && t < ZOOMIES;
+  });
+  return {
+    node,
+    duration: reduced.matches ? 5000 : ZOOMIES + 300,
+    start() {
+      began = performance.now();
+      film.request();
+    },
+    dispose: film.dispose,
+  };
+}
+
 // Uno catches a biscuit on his bed, shakes it, lies down with it, finishes it and smiles.
 function bigTreat(): Act {
   const dog = animatedUno('signature-', false, 'Uno', 'board');
@@ -114,7 +141,7 @@ function encore(id: Buddy): Act {
 }
 
 // The specials that make a celebration. A buddy without one still has the stock celebration.
-const performances: Partial<Record<Special, () => Act>> = { biscuit: bigTreat, wrestle, wiggle: wiggles };
+const performances: Partial<Record<Special, () => Act>> = { biscuit: bigTreat, wrestle, wiggle: wiggles, zoomies: dash };
 const own = (id: Buddy) => specials[id].map((act) => performances[act]).find(Boolean);
 /** The buddies with an approved signature performance. The others join when theirs is drawn. */
 export const signatures: readonly Buddy[] = buddies.filter(own);

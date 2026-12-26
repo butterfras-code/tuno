@@ -52,9 +52,9 @@ Check [tuNotes](http://127.0.0.1:5173/notes/?theme=classic) and [Uno234](http://
 
 ## Classic Yard Pack
 
-Yard Guard uses the **Classic** drawings of Percy B, Daisy B and, in tUno Classic, Trooper A in the [official Yard Pack](../../src/official/assets/yard-pack/). Percy and Daisy keep theirs in every theme. Keep their graphic contours, warm flat colors and small eye highlights. Percy has a broad chest, folded ears, orange collar and spotted tongue. Trooper has a fine white nose streak, bib, white toes and crossed resting forelegs. Daisy has a lighter frame, high ears, harness and listening tilt.
+Yard Guard uses the **Classic** drawings of Percy B and, in tUno Classic, Daisy B and Trooper A in the [official Yard Pack](../../src/official/assets/yard-pack/). Percy keeps his in every theme. Keep their graphic contours, warm flat colors and small eye highlights. Percy has a broad chest, folded ears, orange collar and spotted tongue. Trooper has a fine white nose streak, bib, white toes and crossed resting forelegs. Daisy has a lighter frame, high ears, harness and listening tilt.
 
-**Storybook** Uno and Trooper guard with their own figures ([Uno](uno.md), [Trooper](trooper.md)) and go home on their own feet. The **pixel art** [Rhythm Craft crew](../../src/official/apps/rhythm-craft/art/crew.ts) has its own grid and frame constraints.
+**Storybook** Uno, Trooper and Daisy guard with their own figures ([Uno](uno.md), [Trooper](trooper.md), [Daisy](daisy.md)) and go home on their own feet. The **pixel art** [Rhythm Craft crew](../../src/official/apps/rhythm-craft/art/crew.ts) has its own grid and frame constraints.
 
 Edit the SVGs directly. Each `-beg.svg` contains both foreleg sets, the tail, head and jaw. The standalone file shows raised paws. In play the grounded set appears until patience drops below the existing threshold. Each `-rest.svg` faces left and follows the active drawing when mirrored. Keep the contact shadow at y=273 in the 300-unit square. Use the `-line.svg` drawings and [Percy profile](../../src/official/assets/yard-pack/percy-profile.svg) as independent references. They are outside the game import graph. Check matching contours after changing a pose.
 

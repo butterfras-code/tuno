@@ -14,6 +14,8 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let sequence = 0;
 const actor = (id: Buddy) => animatedUno('board-' + sequence++ + '-', false, id, 'board');
 let sound = false;
+// How long a buddy goes on smiling after a treat before settling down.
+const SMILE = 1800;
 export function cast(layer: HTMLElement, board: Board, changed: () => void) {
   type Visitor = { place: (region?: Rect) => void; dispose: () => void };
   const visitors = new Map<Buddy, Visitor>();
@@ -43,10 +45,11 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
     clear();
     for (const id of available.filter((id) => board.cast.includes(id))) {
       const pet = actor(id);
-      // Buddies who live a quiet minute between visits also perform the long catch.
+      // Buddies who live a quiet minute between visits also finish their own catch.
       const performs = () => pet.performs('minute');
-      // Percy sleeps between visits, so he needs time to get up before he greets anyone.
-      const pace = () => (pet.live && !performs() && pet.performs('sleep') ? 2.4 : 1);
+      // Uno and Trooper are quick to their feet. The others may be lying down, and need time to get up before they greet anyone.
+      const quick = id === 'Uno' || id === 'Trooper';
+      const pace = () => (pet.live && !quick && pet.performs('sleep') ? 2.4 : 1);
       const b = el('button', 'pet');
       b.ariaLabel = companionNames[id];
       b.type = 'button';
@@ -98,15 +101,16 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         if (!pet.live) pet.pose('rest', true);
         const slow = pace();
         // Uno catches the biscuit, shakes it, lies down with it and finishes it. Trooper crunches an ice cube.
+        // Daisy's biscuit is one snap, so she goes back to her minute sooner.
         // Another tap can start a new one as soon as he has it.
         if (tapped && performs()) {
           if (pet.node.dataset.pose === 'catch') pet.pose('beg');
           pet.pose('catch');
           play = window.setTimeout(() => (busy = false), 2650);
-          rest = window.setTimeout(() => pet.settle(), reduce.matches ? 2650 : 10600);
+          rest = window.setTimeout(() => pet.settle(), reduce.matches ? 2650 : Math.min(10600, pet.lasts + SMILE));
           return;
         }
-        pet.pose(tapped ? 'catch' : id === 'Uno' || id === 'Trooper' ? 'wag' : 'beg');
+        pet.pose(tapped ? 'catch' : quick ? 'wag' : 'beg');
         play = window.setTimeout(() => pet.pose('happy'), (tapped ? 1450 : 960) * slow);
         rest = window.setTimeout(
           () => {
@@ -133,8 +137,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         pause();
         schedule();
       }
-      // Hold or rub his head while he rests and he leans into your hand. A quick tap is still a treat.
-      // Only a press counts, so a passing pointer never moves him.
+      // Hold or rub a buddy who likes petting while they rest and they lean into your hand. A quick tap is still a treat.
+      // Only a press counts, so a passing pointer never moves them.
       let petting = false,
         petted = false,
         pressed = 0,
@@ -181,7 +185,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
             return;
           }
           position(r);
-          if (wasHidden) schedule();
+          // They are alive, and can be petted, from the moment they arrive.
+          if (wasHidden) awake();
         },
         dispose() {
           pause();

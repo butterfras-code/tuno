@@ -10,12 +10,13 @@ import { guards } from './storybook/guards.ts';
 import { can, specials, type Lean, type Special, type StockAct } from './storybook/contract.ts';
 import { napping as trooperNapping } from './trooper/stills.js';
 import { napping as percyNapping } from './percy/acting.js';
+import { napping as daisyNapping } from './daisy/acting.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
 import type {NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
 
-const naps:Partial<Record<Buddy,()=>string>> = {Trooper:trooperNapping,Percy:percyNapping};
+const naps:Partial<Record<Buddy,()=>string>> = {Trooper:trooperNapping,Percy:percyNapping,Daisy:daisyNapping};
 const napImages:Partial<Record<Buddy,string>> = {};
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
@@ -78,7 +79,7 @@ const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
  Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.47,.29],ground:[.5,.93],rise:.05,awake:2.1,asleep:1.15}},
  Percy:{storybook:{head:[.558,.237],ground:[.49,.925],rise:.01,awake:2.2,asleep:1.2},classic:{head:[.45,.33],ground:[.5,.93],rise:.01,awake:1.35,asleep:1.05}},
  Trooper:{storybook:{head:[.468,.33],ground:[.528,.8755],rise:.01,awake:2.5,asleep:1.48},classic:{head:[.5,.33],ground:[.55,.935],rise:.01,awake:1.65,asleep:.95}},
- Daisy:{storybook:{head:[.48,.38],ground:[.49,.945],rise:.015,awake:2.4,asleep:.85},classic:{head:[.51,.4],ground:[.5,.93],rise:.03,awake:1.35,asleep:.95}},
+ Daisy:{storybook:{head:[.604,.242],ground:[.506,.955],rise:.01,awake:2.2,asleep:1.3},classic:{head:[.51,.4],ground:[.5,.93],rise:.03,awake:1.35,asleep:.95}},
  Ollie:{storybook:{head:[.385,.26],ground:[.49,.74],rise:.02,awake:1.65,asleep:1.1},classic:{head:[.41,.33],ground:[.5,.745],rise:.02,awake:1.4,asleep:1.1}},
 };
 
@@ -197,7 +198,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    },
    /** How to frame the drawing showing now. */
    get seat(){return seats[who!][classic ? 'classic' : 'storybook']},
-   /** Between greetings Storybook Uno and Trooper live a quiet minute. Everyone else naps, and Percy breathes while he does. */
+   /** Between greetings Storybook Uno, Trooper and Daisy live a quiet minute. Everyone else naps, and Percy goes on breathing. */
    settle(instant=false){
      if(!uno || classic){this.pose('sleep',instant);return}
      if(current==='idle')return;
@@ -207,6 +208,8 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    },
    /** A hand on a buddy living that minute, at a point on the page, or nothing when it lifts. True while he feels it. */
    touch:(point:{x:number;y:number}|null,first=false)=>current==='idle' && !!uno && uno.touch(point,first),
+   /** How long the act under way has left, in milliseconds. A quiet minute has no end. */
+   get lasts(){return uno?.lasts??0},
    dispose(){stopBuddy();unsubscribe();reduced.removeEventListener('change',changed);(guard??active()).dispose()}
  };
 }

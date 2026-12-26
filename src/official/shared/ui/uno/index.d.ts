@@ -28,6 +28,8 @@ export function performer(
   /** Tips his head with the pitch. False when this drawing has no listening pose. */
   lean(value?: Lean): boolean;
   art: ReturnType<typeof rig>;
+  /** Milliseconds this act has left, or Infinity. */
+  readonly lasts: number;
   play(
     value: UnoPose | 'idle',
     instant?: boolean,
