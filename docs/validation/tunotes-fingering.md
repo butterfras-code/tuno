@@ -71,11 +71,47 @@ The fingering browser check exercises all three placements and Flip across the p
 Validation for the compact controls: Node 24.22.1; `npm run check` (514 tests, typecheck, build); expanded fingering checks in Chromium and Firefox; viewport smoke checks in both engines; existing Chromium note-input checks; and `git diff --check` passed. After final landscape spacing changes, focused Practice/Challenge checks at 844 × 390, 667 × 375, 1280 × 600, and 1280 × 720 passed in both engines, including count/control separation and companion containment. Reviewed screenshots are under `dist/validation/grip-*` (generated, not committed).
 
 
+## Lifting for Open in solo Practice
+
+Owner decision, December 2026 ([B03](../pedagogy.md#b03-in-detail)). This applies to Practice outside a class. [Release to open](#release-to-open) below still describes Challenge, the games and Class Mode.
+
+When a player lets go, compared with when the next note appears:
+
+| Pace | Next note appears | A hand that lets go as soon as the answer counts |
+| --- | --- | --- |
+| Normal | At once, with the fingers still down | Always lifts after the note appears |
+| Correct Only | 250 ms after a right answer, 800 ms after a miss | Has usually let go already |
+| Auto Every | At the end of the current note, up to 8 seconds later | Has let go already |
+
+An open note counts when the hand is up, by one of three routes:
+
+| The hand | Counts |
+| --- | --- |
+| Let go of the previous answer at least 300 ms after the open note appeared | 350 ms after the lift, as before |
+| Let go sooner than that, or before the note appeared | Once the note has been showing for 1 second |
+| Tried another finger on the open note and let go | 1 second after that lift |
+
+Auto Every sets its own pace, so the second and third routes wait for three quarters of the note instead of 1 second. With **Show next note**, the student has already seen the note, so any lift near the change counts after 350 ms. The hand must always be up for at least 350 ms.
+
+A hand that let go before the note appeared counts only when the student fingered the note just before it, right or wrong. Losing focus, hiding the page, pausing, moving the panel and changing input all forget that. After one of those, a press and lift, Open or Space answers.
+
+Effect on scores and history:
+
+- The answer is an ordinary right answer. It feeds accuracy, streaks, treats, adaptive practice and the invitation in the same way.
+- History keeps the real time from the note appearing, so these open notes record about 1 second. The average response time can rise for a student who lets go early.
+- A student who stops playing can be credited for one open note at most, directly after their last fingered answer. A student who never plays is never credited.
+
+Order: a round starts on a fingered note, and no two open notes are neighbors, wherever the notes allow it. The shuffled bag puts the open note back for later, so notes stay evenly shared. Adaptive practice removes the open notes before it weighs the rest. Correct Only still repeats a missed open note. A note already previewed by Auto Every keeps its place if the student changes input. If the new input can't play the current note, its replacement is fingered. The short run on slipped notes and the notes Adaptive adds follow the same order and lift rule. Nothing counts once a round has finished.
+
+What is open comes from the chart: the first listed fingering for winds, and any open string for strings. The viola chart lists fourth finger before the open G, D and A strings. Both answers are right, and lifting now works for them in solo Practice. Horn notes with only an open alternate never answer themselves.
+
+Tests: `tests/tunotes-open-lift.test.ts`, `scripts/notes-open-lift-browser-check.mjs`, and `OUTRO_ONLY=lift` in `scripts/round-outro-rehearsal.mjs` for the rope result screen. The browser check uses real touches in Chromium. Firefox automation cannot hold a touch, so it holds a mouse pointer. No phone, tablet or student has tried the timing yet.
+
 ## Release to open
 
 After a held fingering submits an answer, releasing all fingers on the immediately next card submits Open after the normal 350 ms settling window, provided that card's primary fingering in the selected chart is the all-zero mask. Primary means the first chart entry; an open alternate alone does not enable this shortcut. Partial releases may roll into the full release within the settling window. Adding a finger cancels the release shortcut.
 
-The first card, repeated open cards, and release before the next card appears still need Open or Space. Both explicit controls remain available. Cancelled pointers, lost focus, rotation, Move/Flip, instrument changes, pauses, and stale prompts cannot submit open. A hold retained through feedback can release once the next card is active; a release during feedback is not queued.
+Outside solo Practice, the first card, repeated open cards, and release before the next card appears still need Open or Space. Both explicit controls remain available. Cancelled pointers, lost focus, rotation, Move/Flip, instrument changes, pauses, and stale prompts cannot submit open. A hold retained through feedback can release once the next card is active; a release during feedback is not queued.
 
 Policy tests cover the settling boundary, synchronous advancement, delayed advancement, interrupted releases, stale sessions/prompts, explicit Open, and repeated open cards. The browser fixture exercises keyboard and pointer releases through the production note-entry and scoring engine, plus pointer cancellation and layout cleanup.
 
@@ -134,7 +170,7 @@ Validation: Node 24.22.1 and `npm run check` passed (538 tests, typecheck, hoste
 
 ## Consecutive primary fingerings
 
-Practice and Challenge select a different primary fingering for the next prompt whenever the active pool permits it. This applies only while Instrument input uses a fingering chart, and follows the selected instrument and valve configuration even when these differ from the preset. Alternate fingerings remain valid answers. Adaptive selection filters its candidates before weighting; shuffled selection defers matching cards and, when necessary, inserts a different-fingering card from the pool so deferred notes still appear. Pools containing only one primary fingering retain repeats, and Until correct retains the current note after a mistake. Note Names and piano selection retain their existing behavior.
+Practice and Challenge select a different primary fingering for the next prompt whenever the active pool permits it. This applies only while Instrument input uses a fingering chart, and follows the selected instrument and valve configuration even when these differ from the preset. Alternate fingerings remain valid answers. Adaptive selection filters its candidates before weighting; shuffled selection defers matching cards and, when necessary, inserts a different-fingering card from the pool so deferred notes still appear. Solo Practice also starts on a fingered note and separates every pair of open notes. Pools containing only one primary fingering retain repeats, and Until correct retains the current note after a mistake. Note Names and piano selection retain their existing behavior.
 
 Regression coverage includes shared-fingering pitches across octaves, depleted bags, adaptive selection, single-fingering pools, input-mode switching, and a browser fixture using the active input chart. Existing held-finger and release-to-open checks continue to cover direct transitions.
 
@@ -259,3 +295,9 @@ smoke checks passed all 12 profiles. Reviewed primary-profile horn screenshots,
 short landscape Practice/Challenge, and four-valve layouts. `git diff --check`
 passed. Physical-device comfort, native Safari, and real browser zoom remain
 unverified.
+
+## Fingering warm-up
+
+Automated coverage: `tests/fingering-warm-up.test.ts` plays every instrument with and without lights and never sends an explicit Open. It reaches Open by a normal lift, one finger at a time, a wrong finger, an early lift, Show me and lost focus. `scripts/notes-warm-up-browser-check.mjs` covers first use by each route, Skip, replay, the places it must stay closed, unchanged saved choices and layout at every viewport profile in Chromium and Firefox.
+
+Playtest with students before release: whether they lift without being told twice, whether the hand picture helps, whether 700 ms feels right on the open note, and whether four notes are enough. Real phones, Chromebooks, Safari and screen readers are untested.

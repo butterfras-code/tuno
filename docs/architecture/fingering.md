@@ -21,6 +21,20 @@ The solver reserves gesture margins, checks square hit boxes for separation and 
 
 The local key `tunotes:hand-fit:v1` includes instrument, finger count, orientation, touch capability and short-landscape context. Only explicit application changes the preference. Store edge distances and spacing in CSS pixels and position along the edge as a percentage. Classroom messages, links and musical backups carry no hand geometry. Legacy panel adjustments retain their original storage. They cannot reliably distinguish a saved automatic size from a deliberate choice.
 
+## Fingering warm-up
+
+The first time a student uses fingerings in solo Practice, four notes come before the round: hold, change with a shared finger, lift to Open, hold again. Then the same four without the lights. Nothing is scored, saved or timed.
+
+- `engine/fingering-warm-up.ts` holds the four notes for each instrument and the rules. Every open note follows a held one, so there is always something to lift. The first note is never open and two never come in a row.
+- Held notes use the shared `FingeringPolicy` with its Practice timing. Open has its own rule here: the note has been on screen for 700 ms and every finger has been up for 120 ms, however that happened. Scored Open is unchanged.
+- `persistence/fingering-warm-up.ts` decides who sees it. It opens by itself once per browser and skipping counts. A dismissed tip, a saved hand fit or arrangement, or an earlier fingering answer also counts as having used fingerings.
+- It never opens by itself in a class, shared activity, demo, Challenge or game. Those keep the text tip. Try fingerings on setup replays it.
+- When the rope's result screen starts a round with fingerings for the first time, the rope closes and the warm-up comes before that round. A short run of tricky notes keeps the text tip instead, and the warm-up waits for the next ordinary round. `scripts/round-outro-rehearsal.mjs` covers both.
+- Input, notes and presets are saved only when the student goes on to practice. When the notes don't fit the instrument, the last screen offers a set that does beside Keep my notes.
+- The hand under the pads is decoration. Short screens and a flipped arrangement leave it out, and the pad numbers and hand label carry the same information.
+
+Add an instrument by giving it four notes that follow the open-note rule. `tests/fingering-warm-up.test.ts` checks every instrument.
+
 ## Migration inventory
 
 | Host | Current boundary and next independent slice |

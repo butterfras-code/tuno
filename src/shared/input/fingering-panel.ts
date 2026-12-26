@@ -5,7 +5,7 @@ import { fingeringInput } from './fingering-input.ts';
 import { arrangementDirection } from './valve-arrangement.ts';
 import { fingerSpacing, spacingPresets } from './fingering-layout.ts';
 import type { FingerSpacing, HandChart } from './fingering-layout.ts';
-import { FingeringPolicy, type FingeringTiming } from './fingering-policy.ts';
+import { FingeringPolicy, type FingeringTiming, type OpenWait } from './fingering-policy.ts';
 import { el } from '../ui/components.ts';
 import { fingeringStartTip } from './fingering-start-tip.ts';
 import { fingerHeld, type FingeringCode } from './fingering-code.ts';
@@ -21,10 +21,11 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
   instrument(): string;
   submit(code: FingeringCode, token: PromptToken): void;
   timing?: FingeringTiming;
+  openWait?: OpenWait;
   beforeFit?: () => () => void;
 }) {
   function reset() { fingers.reset(); policy.cancel(); }
-  const policy = new FingeringPolicy(options.submit, options.timing);
+  const policy = new FingeringPolicy(options.submit, options.timing, options.openWait);
   let configuration: HandChart | undefined;
   let fingers = fingeringInput([], (code, intentional) => policy.change(code, intentional));
   const fingeringPanel = el('div', 'fingering-panel'); fingeringPanel.hidden = true;

@@ -3,7 +3,8 @@ import { musicalSeconds, quarterPulse } from '../../../music/tempo.ts';
 import { pitchedEvent, quarterBeats, validateAuto } from './auto-every.ts';
 import type { AutoSettings } from './auto-every.ts';
 import { handCode, validFingering, canonicalFingering } from '../../../shared/input/fingering-code.ts';
-import { acceptsNote, fingeringFor } from '../domain/fingering.ts';
+import type { OpenHand } from '../../../shared/input/fingering-policy.ts';
+import { acceptsNote, fingeringFor, isOpenNote } from '../domain/fingering.ts';
 import type { FingeringConfiguration, NoteAnswer } from '../domain/fingering.ts';
 import { ALGORITHM_VERSION, activePool, initialAdaptive, learn, observe, selectAdaptive } from './adaptive.ts';
 import type { CanAnswer, Learning, NoteHistory, AdaptiveState } from './adaptive.ts';
@@ -48,6 +49,12 @@ export class ShuffledBag {
 }
 export interface PromptToken { readonly session: number; readonly prompt: number }
 export interface Observation { readonly pitch: SpelledPitch; readonly answer: NoteAnswer | { readonly kind: 'unanswered' }; readonly correct: boolean; readonly responseMs: number; readonly activity: 'practice' | 'challenge'; readonly preset: string }
+/** An open note must be readable this long before a hand that was already up answers it. */
+export const OPEN_READ_MS = 1000;
+/** Auto Every has its own pace: an open hand answers after this share of the note. */
+export const AUTO_OPEN_SHARE = 0.75;
+/** A finger lifted sooner than this was finishing the previous note, not reading this one. */
+export const LIFT_READ_MS = 300;
 let nextSession = 0;
 export type ContinueAfter = 'instant' | 'delay' | 'click' | 'correct' | 'auto';
 export class Practice {
@@ -66,11 +73,29 @@ export class Practice {
   get savedLearning(): Learning { return { algorithmVersion: ALGORITHM_VERSION, expansionCount: this.learning.expansionCount }; }
   private readonly inputFingering: () => FingeringConfiguration | undefined;
   private readonly canAnswer?: CanAnswer;
+  /** Solo Practice: students answer open notes by lifting their fingers. */
+  readonly liftForOpen: boolean;
+  /** How much longer an open hand must stay up to answer the current note. */
+  openWait(hand: OpenHand) {
+    if (!this.liftForOpen) return;
+    const seen = this.activeMs - (this.earlyNext ? this.deadline : this.promptStart);
+    // Looking ahead shows the note for the whole of the previous one.
+    const previewed = !!this.auto?.lookahead && (this.earlyNext || this.prompt > 1);
+    if (hand === 'released' && (previewed || seen >= LIFT_READ_MS)) return 0;
+    if (this.auto) return AUTO_OPEN_SHARE * this.beats * this.pulseMs - seen;
+    // Fingers were still searching, so give the student the full time to try again.
+    return hand === 'touched' ? OPEN_READ_MS : OPEN_READ_MS - seen;
+  }
   private nextPitch() {
     const config = this.inputFingering();
     const previous = this.pitch && config?.pitches[chromatic(this.pitch)]?.[0];
     const eligible = (pitch: SpelledPitch) => {
       const next = config?.pitches[chromatic(pitch)]?.[0];
+      if (this.liftForOpen && config) {
+        // Start with fingers down and return to them after every open note, so there is something to lift.
+        const open = isOpenNote(config,pitch), lifted = !this.pitch || !config.pitches[chromatic(this.pitch)] || isOpenNote(config,this.pitch);
+        if (open || lifted) return open !== lifted;
+      }
       return previous === undefined || next === undefined || handCode(next) !== handCode(previous);
     };
     if (!this.adaptive) return this.bag.next(eligible);
@@ -162,8 +187,9 @@ export class Practice {
   bestStreak = 0;
   interrupted = false;
   private endTime: number | undefined;
-  constructor(preset: Preset, selfPaced = false, clock = () => performance.now(), random = Math.random, options: { auto?: AutoSettings; inputFingering?: () => FingeringConfiguration | undefined; canAnswer?: CanAnswer; activity?: 'practice' | 'challenge'; continueAfter?: ContinueAfter; adaptive?: boolean; notes?: NoteHistory; learning?: Learning } = {}) {
+  constructor(preset: Preset, selfPaced = false, clock = () => performance.now(), random = Math.random, options: { auto?: AutoSettings; inputFingering?: () => FingeringConfiguration | undefined; canAnswer?: CanAnswer; liftForOpen?: boolean; activity?: 'practice' | 'challenge'; continueAfter?: ContinueAfter; adaptive?: boolean; notes?: NoteHistory; learning?: Learning } = {}) {
     this.inputFingering = options.inputFingering ?? (() => undefined); this.canAnswer = options.canAnswer;
+    this.liftForOpen = options.liftForOpen ?? false;
     this.activity = options.activity ?? 'practice'; this.adaptive = options.adaptive ?? false; this.random = random; this.learning = initialAdaptive(options.notes,options.learning);
     this.continueAfter = options.continueAfter ?? (selfPaced ? 'click' : 'delay');
     this.preset = preset; this.selfPaced = this.continueAfter === 'click'; this.clock = clock; this.origin = clock();
