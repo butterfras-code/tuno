@@ -145,9 +145,9 @@ async function exercise(theme) {
       // much smaller than the treat, in the drawing's own units.
       const held = (path,x,y,slack) => [0,slack,-slack].some(dy => path.isPointInFill(new DOMPoint(x,y+dy)));
       const classic = document.documentElement.dataset.theme === 'classic';
-      if (node.dataset.buddy==='Trooper' && !classic) {
+      if (['Trooper','Percy'].includes(node.dataset.buddy) && !classic) {
         const center = new DOMPoint().matrixTransform(node.querySelector('.treat > g').getScreenCTM());
-        return {dog:'Trooper',inside:[...node.querySelectorAll('[id$="-jaw"] path')].some(path => {
+        return {dog:node.dataset.buddy,inside:[...node.querySelectorAll('[id$="-jaw"] path')].some(path => {
           if (!path.checkVisibility()) return false;
           const {x,y} = center.matrixTransform(path.getScreenCTM().inverse());
           return held(path,x,y,6);
@@ -209,9 +209,9 @@ async function exercise(theme) {
   const expression = () => dog.evaluate(node => node.dataset.buddy==='Ollie' ? {
     jaw:node.querySelector('[id$="-Muzzle-and-jaw-Mouth"]').getAttribute('d'),
     gaze:[...node.querySelectorAll('[id$="-pupil"]')].map(eye=>eye.getAttribute('d')),
-  } : node.dataset.buddy==='Trooper' && document.documentElement.dataset.theme!=='classic' ? {
+  } : ['Trooper','Percy'].includes(node.dataset.buddy) && document.documentElement.dataset.theme!=='classic' ? {
     jaw:[...node.querySelectorAll('[id$="-jaw"] path')].map(path=>path.getAttribute('d')).join(),
-    gaze:[...node.querySelectorAll('[id$="-gaze-near"],[id$="-gaze-far"]')].map(eye=>eye.getAttribute('transform')),
+    gaze:[...node.querySelectorAll('[id$="-gaze-near"],[id$="-gaze-far"],[id*="-gaze-eye-"]')].map(eye=>eye.getAttribute('transform')),
   } : ({
     jaw:node.querySelector('.buddy-jaw').getAttribute('transform'),
     gaze:[...node.querySelectorAll('.buddy-gaze')].map(eye=>eye.getAttribute('transform')),
@@ -222,20 +222,17 @@ async function exercise(theme) {
     assert.equal((await mouths.getAttribute('d')).endsWith('Z'),open,theme+' jaw aperture');
   };
   const percyArm = () => dog.evaluate(node => {
-    const arm = node.querySelector('.buddy-body').querySelector('[id$="-expectant-leg-left"], [id$="-raised-far-foreleg"]');
-    const collar = node.querySelector('.buddy-body').querySelector('[id$="-expectant-collar"], [id$="-equipment"]');
+    // Storybook Percy's foreleg hangs from his ribcage. tests/percy-story.test.mjs follows its joints.
+    const drawn = node.querySelector('[id$="-far-back-place"]');
+    if (drawn) return { attached:true, shoulder:[], toes:drawn.getBoundingClientRect().bottom };
+    const arm = node.querySelector('.buddy-body').querySelector('[id$="-raised-far-foreleg"]');
+    const collar = node.querySelector('.buddy-body').querySelector('[id$="-equipment"]');
     const upper = arm.querySelector('path');
-    const chest = node.querySelector('[id$="-expectant-chest"] > path');
     // The far arm overlaps the chest at its shoulder.
-    const attached = chest
-      ? chest.isPointInFill(upper.getPointAtLength(0).matrixTransform(upper.getScreenCTM()).matrixTransform(chest.getScreenCTM().inverse()))
-      : upper.getBoundingClientRect().left < collar.getBoundingClientRect().left;
+    const attached = upper.getBoundingClientRect().left < collar.getBoundingClientRect().left;
     const shoulder = upper.getScreenCTM();
     const toes = arm.querySelector('.offered-paw path:last-child').getBoundingClientRect();
-    // The highlight begins on the upper arm. An elbow-only rotation would
-    // leave this point still even though the paw reached its destination.
-    const upperArm = chest && upper.nextElementSibling.getPointAtLength(0);
-    return { attached, upperArm:upperArm && [upperArm.x,upperArm.y], shoulder:[shoulder.a,shoulder.b,shoulder.c,shoulder.d,shoulder.e,shoulder.f], toes:toes.bottom };
+    return { attached, shoulder:[shoulder.a,shoulder.b,shoulder.c,shoulder.d,shoulder.e,shoulder.f], toes:toes.bottom };
   });
   for (const buddy of ['Percy','Trooper','Daisy','Ollie']) {
     await nextTreat(16); await tick(130);
@@ -269,17 +266,13 @@ async function exercise(theme) {
       const lowered = await percyArm();
       assert.ok(raised.attached && lowered.attached,'Percy’s shoulder stays attached');
       assert.deepEqual(raised.shoulder,lowered.shoulder,'Percy keeps his shoulder seated');
-      if (raised.upperArm) {
-        assert.ok(raised.upperArm[0] < lowered.upperArm[0] && raised.upperArm[1] < lowered.upperArm[1],
-          'Storybook Percy carries his upper arm forward and up');
-      }
       assert.ok(raised.toes < lowered.toes,'Percy lowers his paw after the catch');
     }
     assert.notEqual(recovered.jaw,catching.jaw);
-    const drawn = buddy==='Trooper' && await page.locator('html').getAttribute('data-theme')!=='classic';
+    const drawn = ['Trooper','Percy'].includes(buddy) && await page.locator('html').getAttribute('data-theme')!=='classic';
     if (buddy==='Ollie' || drawn) assert.notDeepEqual(recovered.gaze,catching.gaze);
     else assert.deepEqual(recovered.gaze,['translate(0 0)','translate(0 0)']);
-    // Storybook Trooper crunches his ice cube before it is gone.
+    // Storybook Trooper crunches his ice cube before it is gone, and Percy his biscuit.
     if (drawn) await tick(3200);
     assert.equal(await dog.locator('.treat').isVisible(),false);
     await choose('Uno');

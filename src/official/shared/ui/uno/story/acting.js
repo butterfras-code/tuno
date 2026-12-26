@@ -5,6 +5,7 @@ import { caught, CATCH, CONTACT } from './catch.js';
 import { headPlace, uno } from './figure.js';
 import { minute } from './minute.js';
 import { quick, QUICK } from './quick.js';
+import { finish, toss } from '../../storybook/shared.js';
 
 const clamp = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x);
 const ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
@@ -102,18 +103,7 @@ const gulp = (from, time) => {
 // One performance. `at(time)` is pure, so a theme change or an interruption can ask again.
 //   at -> { pose, flight }   flight is 0..1 while a biscuit is in the air, otherwise -1.
 export function perform({ value, from, duration, reward, contact, lead, raised, quiet, long, carry }) {
-  if (carry) {
-    // He keeps the biscuit he just caught, finishes it, and then smiles.
-    const over = Math.max(0, carry.end - carry.offset),
-      last = carry.at(carry.end).pose;
-    return {
-      end: over + 390,
-      at(time) {
-        if (time < over) return carry.at(time + carry.offset);
-        return { pose: blend(last, state('happy'), ease((time - over) / 390)), flight: -1 };
-      },
-    };
-  }
+  if (carry) return finish(carry, (last, t) => blend(last, state('happy'), ease(t)));
   const wake = from.down > 0.001;
   if (value === 'idle') {
     // Start the minute where he already is, so nothing jumps.
@@ -186,25 +176,7 @@ export function headMatrix(pose) {
   const [x, y] = headPlace(pose).bite;
   return biteMatrix(pose).translate(-x, -y);
 }
-// Send a biscuit from a point on the page into his mouth. Both ends may move while it flies.
-const ARC = 250;
-export function aim(pose, flight, source) {
-  if (!source || flight < 0 || flight >= 1) return pose;
-  const left = 1 - flight,
-    local = source.matrixTransform(biteMatrix(pose).inverse());
-  const [, , spin, size] = pose.treat;
-  return {
-    ...pose,
-    treat: [left * local.x, left * local.y - 4 * left * flight * ARC, spin, size],
-  };
-}
-// The starting point that puts the biscuit exactly at `center` at this moment of the flight.
-export function origin(pose, flight, center) {
-  const matrix = biteMatrix(pose),
-    local = center.matrixTransform(matrix.inverse()),
-    left = 1 - flight;
-  return new DOMPoint(local.x / left, (local.y + 4 * left * flight * ARC) / left).matrixTransform(matrix);
-}
+export const { aim, origin } = toss(biteMatrix, 250);
 
 export const FRAME = { practice: '-305 -215 1310 1310', bed: '-385 -220 1430 1430' };
 export function picture(pose, frame, cushion = '') {

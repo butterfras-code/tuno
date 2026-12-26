@@ -29,7 +29,9 @@ test('the list of gaps is true for every buddy', () => {
     assert.deepEqual(missing(id).filter((act) => noPlace(id).includes(act)), [], `${id}: a gap has a place to be filled`);
     for (const act of stockActs) {
       const listed = missing(id).includes(act) || noPlace(id).includes(act);
-      // A buddy in a cast owes that scene in full, and a filled gap comes off the list.
+      // A buddy in a cast owes that scene in full, and a filled gap comes off the list. Only the quiet minute can wait:
+      // a companion without one naps instead.
+      if (act === 'minute' && casts.companion[id]) continue;
       if (casts[stock[act]][id]) assert.ok(!listed, `${id} performs ${act} now. Take it off the list.`);
       // Nothing else stands in for these, so a buddy outside the cast has a gap to declare.
       else if (act === 'minute' || stock[act] === 'guard') assert.ok(listed, `${id} cannot ${act}, and the list does not say so`);

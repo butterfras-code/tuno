@@ -4,7 +4,7 @@ import { getBuddy,subscribeBuddy } from '../../../shared/theme/buddy.ts';
 import { portrait } from '../../../official/shared/ui/buddies.ts';
 import { getTheme, subscribeTheme } from '../../../shared/theme/state.ts';
 import classicSit from '../../../official/assets/character/classic/sit.svg';
-import { animatedUno as poseDog, restPortrait } from '../../../official/shared/ui/expectant-uno.ts';
+import { animatedUno as poseDog, hasFigure, restPortrait } from '../../../official/shared/ui/expectant-uno.ts';
 import { group } from '../../../shared/ui/dog-artwork.ts';
 import type { UnoPose } from '../../../shared/ui/uno-pose.ts';
 
@@ -92,7 +92,7 @@ const portraits = new Map<string,string>();
 export function resultPortrait(pose: 'rest' | 'treat' | 'happy') {
   const classic = getTheme()==='classic';
   const id = getBuddy();
-  if (id!=='Uno' && (id!=='Trooper' || classic) && pose==='happy') return portrait(id);
+  if (id!=='Uno' && (classic || !hasFigure(id)) && pose==='happy') return portrait(id);
   if (pose === 'rest') return restPortrait(id);
   const value = pose === 'treat' ? 'catch' : 'happy';
   const key = id + (classic ? 'classic-'+value : value);

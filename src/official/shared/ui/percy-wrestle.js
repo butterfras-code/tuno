@@ -105,6 +105,8 @@ function face(b,gaze,r){
  q('M255 530Q221 568 270 588Q237 559 255 530Z','#5d5159',.48)+
  [[382,460],[364,469],[366,451]].map(([x,y])=>e(x,y,3,3,dark)).join('')
 }
+// His pig's own colors, for a drawing that shows it without the wrestle.
+export const paints=(...ids)=>ids.map(id=>defs.match(new RegExp(`<(\\w+) id="${id}".*?</\\1>`))[0]).join('');
 export function pig(w,placement=T(417,466)+R(-27)){
  const edge='#491728'
  const body='M10 -35 C43 -43 44 -96 127 -110 Q250 -150 387 -125 C493 -107 523 -12 484 65 Q463 109 409 116 C290 127 248 108 162 95 Q76 85 47 55 L12 46Z'

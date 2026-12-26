@@ -8,18 +8,21 @@ import { watchdog } from './uno/story/watch.js';
 import { companions } from './storybook/companions.ts';
 import { guards } from './storybook/guards.ts';
 import { can, specials, type Special, type StockAct } from './storybook/contract.ts';
-import { napping } from './trooper/stills.js';
+import { napping as trooperNapping } from './trooper/stills.js';
+import { napping as percyNapping } from './percy/acting.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
 import type {NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
 
-let trooperNap: string | undefined;
+const naps:Partial<Record<Buddy,()=>string>> = {Trooper:trooperNapping,Percy:percyNapping};
+const napImages:Partial<Record<Buddy,string>> = {};
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
  if (id==='Uno') return portraitUno(classic,false,true);
  if (id==='Ollie') return sleepingOllie(classic);
- if (id==='Trooper' && !classic) return trooperNap ??= 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(napping());
+ const asleep = classic ? undefined : naps[id];
+ if (asleep) return napImages[id] ??= 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(asleep());
  return classic ? resting[id] : portrait(id);
 }
 
@@ -60,6 +63,9 @@ function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
  }
  return {head,tail,root:svg,...animate};
 }
+
+/** Whether this buddy has a live Storybook figure, so a result picture can be taken from it. */
+export const hasFigure=(id:Buddy)=>id in companions;
 
 /** Whether this buddy has a Storybook watch of their own for Yard Guard. */
 export const standsWatch=(id:Buddy)=>id in guards;
@@ -135,6 +141,8 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    get specials(){return specials[who!]},
    /** Whether the drawing showing now performs this Storybook act. Classic has its own, older set, so there it is no. */
    performs:(act:StockAct|Special)=>!classic && can(who!,act),
+   /** Sleeps and wakes as one live drawing, so he gets up from where he is. The others swap to a picture of a nap. */
+   get live(){return !!uno},
    /** Told when the drawing was replaced in place, so whoever holds a part can take it again. */
    onRedraw(listener:()=>void){redrawn=listener},
    mouth:()=>active().mouth(),
@@ -146,7 +154,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
      if(guard)return guard.pose(value);
      active().play(value,instant||(!uno && value==='sleep'),reward);
    },
-   /** Between greetings Storybook Uno and Trooper live a quiet minute. Everyone else naps. */
+   /** Between greetings Storybook Uno and Trooper live a quiet minute. Everyone else naps, and Percy breathes while he does. */
    settle(instant=false){
      if(!uno || classic){this.pose('sleep',instant);return}
      if(current==='idle')return;
