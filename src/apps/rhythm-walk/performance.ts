@@ -259,13 +259,13 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
   function offset(value: number | null) { return value === null ? 'no release observed' : Math.abs(value) < .0005 ? 'on time (0 ms)' : `${Math.round(Math.abs(value) * 1000)} ms ${value < 0 ? 'early' : 'late'}`; }
   function finish(record: AttemptRecord) {
     options.follow(null, 0);
-    const correction = record.microphone ? undefined : record.timingOffset ?? timing.consider(record);
-    if (correction) record = { ...record, timingOffset: correction };
+    const judged = timing.judge(record);
+    record = judged.record;
     clearCountIn(); pulse.hidden = true;
     result = record; transport = null; pointer = null; lock(false); pulse.classList.remove('lit'); pad.setAttribute('aria-pressed', 'false');
     download.hidden = false;
     download.textContent = record.microphone ? 'Download mic evidence' : 'Download timing evidence';
-    const assessment = assessAttempt(record);
+    const { assessment } = judged;
     treatBag.finish(record, assessment); renderFeedback(record.status === 'interrupted');
     results?.panel.remove();
     results = createResults(record, assessment, () => { void begin(); }, options.next, options.nextIssue());
@@ -281,7 +281,8 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
       status.textContent = 'Interrupted'; evidence.append(el('p', '', `${record.reason}. Timing evidence retained; this attempt is not graded.`)); return;
     }
     status.textContent = 'Reviewing';
-    if (record.timingOffset) evidence.append(el('p', '', `${Math.round(record.timingOffset.seconds * 1000)} ms timing offset subtracted for ${record.timingOffset.input === 'keyboard' ? 'keyboard' : 'touch / mouse'}. This fixed session correction changes neither spacing nor hold lengths. Other input methods remain uncorrected.`));
+    if (record.timingOffset) evidence.append(el('p', '', `${Math.round(record.timingOffset.seconds * 1000)} ms timing offset subtracted for ${record.timingOffset.input === 'keyboard' ? 'keyboard' : 'touch / mouse'}. This one correction changes neither spacing nor hold lengths. Other input methods remain uncorrected.${{ saved: '', unmatched: ' The take did not line up with it.', first: ' Measured from this take and saved for this visit.', updated: ' The saved offset did not fit, so this take was measured and the new offset saved.', take: ' The known offset did not fit, so this take uses its own measurement.', recent: ' The saved offset did not fit, so this take uses an earlier measurement from this visit.' }[judged.source]}`));
+    if (record.clock?.slips) evidence.append(el('p', '', 'The sound clock slipped during this take, so the clocks were matched again.'));
     const holdStyle = (record.playStyle ?? 'hold') === 'hold';
     evidence.append(el('p', '', `${record.microphone ? 'Mic Beta' : holdStyle ? 'Tap + Hold' : 'Tap'} · ${evaluation.evidenceAvailable ? `${evaluation.matches.length} matched attacks · ${evaluation.missing.length} missing · ${evaluation.extra.length} extra.` : 'Musical assessment unavailable; target-relative evidence below is ungraded.'} ${holdStyle ? 'Review attacks, duration and releases below.' : 'Review attacks below. Releases are not graded.'}`));
     if (holdStyle) evidence.append(el('p', 'note', record.assessmentPolicy?.version !== 2 ? 'Legacy attempt: expected dashed end sections retain the saved target-time lift allowance. Hold feedback retains the original release policy.' : 'Expected bars show written duration at target tempo. Sustain is assessed from your own attack at the labeled assessment tempo. Lift between separate notes; hold through ties.'));
@@ -421,6 +422,12 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     }
     transport?.interrupt(reason);
   }
+  /** A clear pad with Timing setup open over it. */
+  function checkTiming() {
+    ready();
+    pad.focus({ preventScroll: true });
+    dialog.showModal();
+  }
   function reset() {
     cancel('Exercise changed');
     treatBag.clear(); delete options.treatBag.dataset.exerciseId; renderFeedback();
@@ -453,6 +460,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     cancel,
     start: begin,
     ready,
+    checkTiming,
     record: () => result,
     syncResults: () => results?.sync(options.nextIssue()),
     successful: () => !!treatBag.completed && result === treatBag.completed.record && successfulTake(result, treatBag.completed.assessment),

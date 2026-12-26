@@ -10,9 +10,12 @@ The canonical written passage supplies attacks, rests, sounding chains and pulse
 Capture preserves raw DOM timestamps, mapped times, input ownership, rejected events,
 count-in regions and completion status. The fixed input-specific session correction
 subtracts the same constant from press and release, preserving elapsed duration.
-Automatic first-session calibration and manual calibration retain their existing rules.
+Each take is judged with the offset that fits it, under the
+[session timing rules](timing-calibration.md#every-take-is-judged). Until December 26, 2026 the
+first measurement was kept for the whole visit; a phone whose delay moved then left good
+playing unscored. Takes the saved offset explains are scored exactly as before.
 
-Assessment fits an analytical starting displacement. It never changes that session
+Assessment fits an analytical starting displacement. It never changes that
 correction, rewrites received timestamps, shifts individual notes, snaps bars, or
 stretches sections. Displacement cannot distinguish learner timing from residual device
 or clock delay; results make no attribution. Expected timelines remain at target time.
@@ -225,6 +228,8 @@ retry. Count results stay independent. **See details** explains limitations and
 **Perform → Timing evidence** preserves precise event diagnostics.
 
 1. Handle interrupted, rest-only, silent, unavailable and unmatched attempts first.
+   An unscored pad take says the app could not line up the taps (or notes) with the sound,
+   and offers **Check timing**. It does not name a cause or a student mistake.
    Sparse evidence can assess particular notes using target timing without
    establishing a performed tempo.
 2. Recognize measured strengths using the existing top tiers. Highlight matching
