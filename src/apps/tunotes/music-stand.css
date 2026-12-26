@@ -122,6 +122,23 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .horn-side { margin: 0; font-size: 12px; }
     .control-row .control, .fingering-actions .control { padding-inline: 5px; font-size: 13px; }
   }
+  /* One row of buttons gives the notes the other row. A class or the metronome adds buttons that need both. */
+  &[data-tight][data-tight][data-compact] .play-stage.practice-view:not(.challenge-active, .class-practice, :has(.practice-sound-toggle:not([hidden]))) {
+    grid-template-columns: auto minmax(0,1fr) 68px;
+    grid-template-areas: 'title title friend' 'counts counts friend' 'paper paper paper' 'feedback feedback feedback' 'actions entry entry';
+    grid-template-rows: auto auto minmax(76px,1fr) auto auto;
+    &:has(> .practice-companion .change-buddy) { grid-template-columns: auto minmax(0,1fr) 88px; }
+    .practice-play > .control-row, .fingering-actions { flex-wrap: nowrap; }
+    .practice-play > .control-row { position: relative; }
+    .practice-sound-toggle + .control:not([hidden]) + .control { display: none; } /* Finish waits behind Continue. */
+    .practice-help { position: static; }
+    .practice-help[open] p { left: 0; right: auto; }
+    .practice-help summary { font-size: 0; min-width: 24px; text-align: center; }
+    .practice-help summary::after { content: '?'; font-size: 16px; }
+    .note-entry { align-self: center; }
+    .fingering-actions .control { flex: 1 1 0; justify-content: center; text-align: center; white-space: normal; line-height: 1.15; }
+    .horn-side { flex: none; width: 24px; }
+  }
   footer.suite-footer, &[data-fold] .interaction-selector { display: none; }
   &[data-tools] footer.suite-footer, &[data-tools][data-fold] .interaction-selector {
     display: grid; position: fixed; left: 50%; top: var(--tools-top); z-index: 30; transform: translateX(-50%);

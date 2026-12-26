@@ -55,7 +55,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
   const clear = () => {
     closeTools(); dock?.();
     home.classList.remove('music-stand');
-    for (const name of ['short','hand','compact','display','fold','slim']) home.removeAttribute('data-'+name);
+    for (const name of ['short','hand','compact','display','fold','slim','tight']) home.removeAttribute('data-'+name);
     stage?.classList.remove('play-stage','play-stage--compact','play-stage--short','play-stage--turn-wide');
     stage?.style.removeProperty('width'); stage?.style.removeProperty('height'); stage?.style.removeProperty('transform'); stage?.style.removeProperty('top');
     stage?.style.removeProperty('--play-scale');
@@ -100,6 +100,8 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
       home.toggleAttribute('data-short',height < 330 && width >= 440);
       home.toggleAttribute('data-compact',width < 720);
       home.toggleAttribute('data-slim',width < 300);
+      // A hand that needs half of a small phone. The buttons share one row so the notes stay readable.
+      home.toggleAttribute('data-tight',hand?.edge === 'bottom' && height < 290 && width >= 300 && width < 440);
       home.toggleAttribute('data-fold',height < 505 || width < 800 && height < 680);
       return;
     }
