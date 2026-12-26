@@ -63,13 +63,11 @@ export function drawIndex(length: number, random: () => number): number {
   if (!Number.isFinite(value) || value < 0 || value >= 1) throw new Error('Random source must return a number in [0, 1).');
   return Math.floor(value * length);
 }
-export function generateFigures(profile: FigureProfile, pool: CountMeter[], measures: number, random: () => number, minimumAttacks = 4, restCap: Fraction = fraction(15, 100)) {
-  const plans = new Map(pool.map(m => [m, figurePlan(profile, m)]));
-  const meter = pool[pool.length === 1 ? 0 : drawIndex(pool.length, random)]!;
-  const plan = plans.get(meter)!;
+/** The figures that can come next in an exercise of this length, under the rest limit and the minimum of attacks. */
+export function figurePassage(profile: FigureProfile, meter: CountMeter, measures: number, minimumAttacks: number, restCap: Fraction) {
+  const plan = figurePlan(profile, meter);
   const attackCount = (f: typeof rhythmFigures[FigureId]) => f.events.filter(e => e.kind !== 'rest').length;
   const restCost = (f: typeof rhythmFigures[FigureId]) => f.events.reduce((sum, e) => e.kind === 'rest' ? add(sum, duration(e)) : sum, fraction(0));
-  let remaining = multiply(multiply(plan.policy.length, fraction(measures)), restCap);
   const capacity = new Map<string, number>();
   function maxAttacks(position: Fraction): number {
     if (compare(position, plan.policy.length) === 0) return 0;
@@ -79,18 +77,25 @@ export function generateFigures(profile: FigureProfile, pool: CountMeter[], meas
   }
   const perBar = maxAttacks(fraction(0));
   if (perBar * measures < minimumAttacks) throw new Error('These figures cannot supply at least four attacks.');
-  let attacks = 0;
+  const choicesAt = (position: Fraction, bar: number, remaining: Fraction, attacks: number) => plan.choicesAt(position).filter(f =>
+    !(bar === 0 && compare(position, fraction(0)) === 0 && f.events[0]!.kind === 'rest') &&
+    compare(restCost(f), remaining) <= 0 && attacks + attackCount(f) + maxAttacks(add(position, f.duration)) + (measures - bar - 1) * perBar >= minimumAttacks);
+  return { choicesAt, attackCount, restCost, policy: plan.policy, budget: multiply(multiply(plan.policy.length, fraction(measures)), restCap) };
+}
+export function generateFigures(profile: FigureProfile, pool: CountMeter[], measures: number, random: () => number, minimumAttacks = 4, restCap: Fraction = fraction(15, 100)) {
+  for (const meter of pool) figurePlan(profile, meter);
+  const meter = pool[pool.length === 1 ? 0 : drawIndex(pool.length, random)]!;
+  const { choicesAt, attackCount, restCost, policy, budget } = figurePassage(profile, meter, measures, minimumAttacks, restCap);
+  let remaining = budget, attacks = 0;
   const passage = Array.from({ length: measures }, (_, bar): RhythmMeasure => {
-    const plan = plans.get(meter)!, written: RhythmEvent[] = [];
-    for (let position = fraction(0); compare(position, plan.policy.length) < 0;) {
-      const choices = plan.choicesAt(position).filter(f =>
-        !(bar === 0 && compare(position, fraction(0)) === 0 && f.events[0]!.kind === 'rest') &&
-        compare(restCost(f), remaining) <= 0 && attacks + attackCount(f) + maxAttacks(add(position, f.duration)) + (measures - bar - 1) * perBar >= minimumAttacks), choice = choices[drawIndex(choices.length, random)]!;
+    const written: RhythmEvent[] = [];
+    for (let position = fraction(0); compare(position, policy.length) < 0;) {
+      const choices = choicesAt(position, bar, remaining, attacks), choice = choices[drawIndex(choices.length, random)]!;
       attacks += attackCount(choice);
       remaining = subtract(remaining, restCost(choice));
       written.push(...structuredClone(choice.events)); position = add(position, choice.duration);
     }
-    return { meter: plan.policy.meter, notes: written };
+    return { meter: policy.meter, notes: written };
   });
   return score(passage);
 }

@@ -76,6 +76,7 @@ body:has(>.landscape) .rhythm-app { --honey-edge:#b57b29 }
 #editor .interaction-body { background:var(--panel) }
 #editor .custom-exercise-dialog::backdrop { background:var(--color-backdrop) }
 #editor .rhythm-preset-card { background:var(--sheet); box-shadow:0 3px var(--panel) }
+#editor .rhythm-preset-card.is-selected:has(.level-meter) { background:var(--color-tint) }
 #editor .rhythm-preset-card.is-selected { box-shadow:0 3px var(--color-accent) }
 #editor .rhythm-preset-heading, #editor .custom-exercise-header h2, #editor .rhythm-help h3,
 #editor .feedback-snapshot h2, .rhythm-craft-shell .rc-section-title {

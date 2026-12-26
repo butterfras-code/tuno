@@ -11,6 +11,8 @@ import type { RelaySettings } from '../../apps/tunotes/arcade-sharing.ts';
 import '../../apps/rhythm-craft/blueprint.css';
 import { renderBlueprint } from '../../apps/rhythm-craft/blueprint.ts';
 import { craftPlaybackPlan, createCraftPlayer } from '../../apps/rhythm-craft/playback.ts';
+import { chosenMeter, shortLevelLabel } from '../../apps/rhythm-walk/shared/teaching-presets.ts';
+import type { RhythmActivity } from '../../apps/rhythm-walk/sharing.ts';
 import { describeRhythmCraft, hydrateCraftPuzzle, type RhythmCraftActivity } from '../../apps/rhythm-craft/sharing.ts';
 import { classActivities, type ClassActivity } from './activities.ts';
 import { mountLandscape } from '../../official/site/landscape.ts';
@@ -140,6 +142,8 @@ let endTeacherDemo: (() => void) | undefined;
 let stageTeacherNext: (() => void) | undefined;
 let stopLaunchSummary: (() => void) | undefined;
 let refreshLaunchSummary: (() => void) | undefined;
+/** After a change in a dialog, which is outside the activity that the launch panel listens to. */
+export const refreshClassLaunch = () => refreshLaunchSummary?.();
 let pendingLaunch: { round: string; activity: ClassActivity; status: HTMLElement; control: HTMLButtonElement } | undefined;
 let roomRangePolicy: { code: string; value: 'personal' | 'assigned' } | undefined;
 function savedRangePolicy(code: string): 'personal' | 'assigned' {
@@ -230,6 +234,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
         detail = (id === 'challenge' ? describeRules(notes.rules) + ' · ' : '') +
           (collective && id === 'practice' || range.value === 'assigned' ? 'Your range · ' + notes.ranges[0]!.source.name + ' · ' + rangeSpan(notes.ranges[0]!.source, notes.ranges[0]!.pool) : 'Each student’s range');
       } else if (id === 'rhythm-craft') detail = describeRhythmCraft(value as RhythmCraftActivity);
+      else if (id === 'rhythm') detail = shortLevelLabel((value as RhythmActivity).preferences.generation) + ' · ' + detail;
       const current = room.state?.classMode;
       const replacing = current?.mode !== 'lobby';
       if (replacing) detail += current?.collective || current?.held?.collective || current?.mode === 'rhythm'
@@ -264,6 +269,9 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
         selectionSummary.textContent = delivery !== 'demo' && !(delivery === 'live' && id === 'practice') && range.value === 'personal'
           ? 'Each student chooses their own range.'
           : ['Range · ' + selected.source.name + ' · ' + rangeSpan(selected.source, selected.pool), classNotesLeftOut(capture!() as NotesActivity)].filter(Boolean).join(' · ');
+      } else if (id === 'rhythm') {
+        const { generation } = (value as RhythmActivity).preferences;
+        selectionSummary.textContent = chosenMeter(generation) ? 'Rhythms · ' + shortLevelLabel(generation) : '';
       } else selectionSummary.textContent = '';
       action.disabled = launching || !!pendingLaunch || !room?.connected;
     } catch (error) {
@@ -537,6 +545,7 @@ function teacherToolbar(
     liveHeading.textContent = mode.mode === 'lobby' ? 'Waiting room' : classActivities[mode.mode].name;
     if (mode.mode === 'metronome' && mode.tools) liveHeading.append(' · ' + mode.tools.tempo + ' BPM');
     if (mode.mode === 'rhythm-craft' && mode.rhythmCraft) liveHeading.append(' · ' + describeRhythmCraft(mode.rhythmCraft));
+    if (mode.independentRhythm) liveHeading.append(' · ' + shortLevelLabel(mode.independentRhythm.preferences.generation));
     liveHeading.hidden = onLive || !!mode.collective;
     notation.hidden = answered.hidden = summaryDetail.hidden = !mode.collective;
     list.hidden = mode.mode === 'rhythm';

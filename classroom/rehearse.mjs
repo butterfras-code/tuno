@@ -63,6 +63,7 @@ export const rehearsals = [
   'shared-shell-browser-test.mjs',
   'projector-lobby-browser-test.mjs',
   'round-readiness-browser-test.mjs',
+  'time-signature-browser-test.mjs',
   'collection-range-browser-test.mjs',
   'lesson-survival-test.mjs',
   'practice-invitation-browser-test.mjs',

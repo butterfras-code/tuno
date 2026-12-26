@@ -105,8 +105,9 @@ server read this form. Any other change to `meters` still customizes the level. 
 keep their existing form, `customized: true` with changed `meters`.
 
 Pages from before this form refuse it in a link or a class. In saved settings they keep the meter and customize the level.
-Classes use the [format name](../architecture/class-formats.md) `level-meter-1`. Release the pages and the class
-server that read this form to production before anything sends it.
+Classes use the [format name](../architecture/class-formats.md) `level-meter-1`. The pages and the class server that
+read this form had to be in production before anything sent it. They have been since 2026-12-26 (`81ce5ca`).
+In Uno234 this is the [Time signature row](settings.md) on the selected level. I and II have no row and stay in 4/4.
 
 ## Implementation and persistence
 

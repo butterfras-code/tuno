@@ -28,6 +28,8 @@ export function teacherScreen(
     configure: () => void;
     next: () => void;
     generate: () => void;
+    /** Names the rhythms that the next round will use. */
+    level: () => string;
   },
 ) {
   const header = el('header', 'teacher-header'),
@@ -124,6 +126,8 @@ export function teacherScreen(
   const projector = group('Projector', 'teacher-projection', discussion, preview);
   const next = group('Next exercise', 'teacher-next-exercise', row(prepare, generate));
   next.append(el('p', 'teacher-next-hint', 'Generate a private preview without changing student screens.'));
+  const level = el('p', 'teacher-next-hint');
+  next.append(level);
   controls.append(responses, projector, next);
   const seats = new Map<string, HTMLButtonElement>();
   let current: View;
@@ -133,6 +137,7 @@ export function teacherScreen(
       count = members.filter((m) => m.submitted).length;
     // Join information is available on demand; it never covers the teaching controls.
     current = state;
+    level.textContent = `Next round: ${actions.level()}.`;
     filters.update(state);
     filters.node.hidden = roster.hidden;
     const total = members.filter(participating).length;
