@@ -171,7 +171,9 @@ async function live({ id, viewport, hasTouch }, view) {
   const words = view === 'Dial' ? await drag(45, 12) : await drag(0, -25), moved = await now();
   assert.ok(moved > 5 && moved < 40, `${id} ${view}: dragging toward sharp raises the target, ${moved}`);
   assert.match(words, /^Target \+\d+$/, 'the words follow the drag');
-  await drag(...(view === 'Dial' ? [2000, 900] : [0, -2000]));
+  // Far past the end, but inside the window: Firefox reports a pointer sent outside it at the top left.
+  const held = await target.boundingBox(), hx = held.x + held.width / 2, hy = held.y + held.height / 2;
+  await drag(...(view === 'Dial' ? [viewport.width - 4 - hx, Math.min(250, viewport.height - 4 - hy)] : [0, 4 - hy]));
   assert.equal(await now(), 40, 'the target stops at 40 cents');
   await target.focus();
   for (const [key, value] of [['Home', -40], ['PageUp', -35], ['ArrowUp', -34], ['ArrowLeft', -35], ['End', 40]]) {
@@ -225,8 +227,8 @@ try {
   // A few pages at a time keeps the microphone timing honest.
   const jobs = profiles.map(profile => () => atEverySize(profile));
   await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
-  await Promise.all(['Dial', 'Trail'].map(view => live(profiles.find(profile => profile.id === 'chromebook'), view)));
-  await Promise.all(['Dial', 'Trail'].map(view => live(profiles.find(profile => profile.id === 'phone'), view)));
+  // Firefox delivers one page's mouse to the others open beside it, so these take turns.
+  for (const id of ['chromebook', 'phone']) for (const view of ['Dial', 'Trail']) await live(profiles.find(profile => profile.id === id), view);
 } finally {
   await browser.close();
   await host.close();
