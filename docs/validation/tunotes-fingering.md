@@ -295,3 +295,9 @@ smoke checks passed all 12 profiles. Reviewed primary-profile horn screenshots,
 short landscape Practice/Challenge, and four-valve layouts. `git diff --check`
 passed. Physical-device comfort, native Safari, and real browser zoom remain
 unverified.
+
+## Fingering warm-up
+
+Automated coverage: `tests/fingering-warm-up.test.ts` plays every instrument with and without lights and never sends an explicit Open. It reaches Open by a normal lift, one finger at a time, a wrong finger, an early lift, Show me and lost focus. `scripts/notes-warm-up-browser-check.mjs` covers first use by each route, Skip, replay, the places it must stay closed, unchanged saved choices and layout at every viewport profile in Chromium and Firefox.
+
+Playtest with students before release: whether they lift without being told twice, whether the hand picture helps, whether 700 ms feels right on the open note, and whether four notes are enough. Real phones, Chromebooks, Safari and screen readers are untested.

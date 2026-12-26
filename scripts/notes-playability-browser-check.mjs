@@ -58,8 +58,9 @@ async function begin(page) {
   if (await page.locator('.preview-start').isVisible()) await page.locator('.preview-start').click();
   await page.locator('.practice-view[data-screen="playing"] .practice-play').waitFor();
 }
-/** Short screens keep the input choices behind Tools. */
+/** Short screens keep the input choices behind Tools, once the first layout has settled. */
 async function changeInput(page, name) {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   if (!await button(page, name).isVisible()) await button(page, 'Tools').click();
   await button(page, name).click();
 }
