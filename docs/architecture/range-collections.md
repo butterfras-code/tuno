@@ -1,8 +1,8 @@
 # Ranges with individual note choices
 
-A collection is a range that also adds or removes single spellings, such as “C major, C4 to C5, with F♯ and without B”. tuNotes can **read** version 1 and [version 2](#version-2). No released screen creates either, and nothing sends one. Chromatic Tug will be the first writer.
+A collection is a range that also adds or removes single spellings, such as “C major, C4 to C5, with F♯ and without B”. tuNotes reads version 1 and [version 2](#version-2). [Chromatic Tug](chromatic-tug.md#saving) writes both where it is open. Nothing sends one.
 
-The code for version 1 is `src/apps/tunotes/domain/collection.ts`. It exports the format, its validation and its notes. Version 2 has its own reader, `src/apps/tunotes/domain/saved-range.ts`. Editing helpers belong to the screen that edits.
+The code for version 1 is `src/apps/tunotes/domain/collection.ts`. It exports the format, its validation and its notes. `src/apps/tunotes/domain/saved-range.ts` reads version 2, and its `storedForm()` is the only writer of both. Editing helpers belong to the screen that edits.
 
 ## Format, version 1
 
@@ -78,7 +78,7 @@ A range is version 2 if, and only if, at least one of these is true:
 1. Its key has more than seven signs. This holds even when none of its notes has a double sign: G♯ A♯ B♯ in G♯ major needs the key.
 2. `include` names a double sharp or flat. This holds even when the span leaves that note out, because the choice comes back when the range grows.
 
-**Everything else is version 1.** A double in `exclude` alone does not count. In an ordinary key it removes nothing, so it is left out, as Chromatic Tug already does. In a key past seven signs the key itself decides.
+**Everything else is version 1.** A double in `exclude` alone does not count. In an ordinary key it removes nothing, so it is left out. In a key past seven signs the key itself decides.
 
 **One range has one stored form.** The version, the end note, the tonic and the order of the lists all follow from the range. A reader does not repair another form. It keeps the record, does not open it and says “can’t be opened”. That includes a version 2 record that version 1 could hold. Such a record can only come from a mistake, and accepting it would give one range two forms with two histories.
 
@@ -89,9 +89,9 @@ A choice that has no effect now, such as removing D♭ in G♯ major, is still a
 | Place | Version 2 |
 |---|---|
 | Saved ranges, profile defaults, the selected range, backups | Opened with the exact spelling |
-| The range a guest chose last (`tunotes:class-personal-range`) | Opened by Practice and Challenge. Nothing writes one there yet |
+| The range a guest chose last (`tunotes:class-personal-range`) | Opened by Practice and Challenge. Written there where Tug is open |
 | Recent instruments | They hold catalog names only, so no range is stored there |
-| Practice and Challenge | Played, like the same range from Chromatic Tug. **Nothing about the round is recorded**, and choosing it lasts for the visit |
+| Practice and Challenge | Played, and recorded under the range where Tug is open. Where it is closed, **nothing about the round is recorded**, and choosing it lasts for the visit |
 | Custom editor | Starts a new range in the ordinary key and says so. The saved range stays |
 | Uno Says, Yard Guard, Hot Dog Relay, local multiplayer, worksheets | Listed with the reason and not opened. Theoretical keys have never been offered there |
 | Links, class launches, projector demos, lessons, relay turns, the class server | [Refused](#nothing-sends-one-yet) |
@@ -108,26 +108,26 @@ A history or result entry names its key and lists its notes. An entry with a key
 
 Only an entry with `2` may hold doubles in `pitch` and `answer`, and an entry that does not need `2` may not have it. Answers keep the written name. Whether the student used a [familiar partner](musical-model.md#contextual-answers) is not stored. That would be a new field, and needs its own reader first.
 
-**This version reads such entries and writes none.** `fitsStorage()` is false for every version 2 range, and it stops results and history as before.
+Where Tug is open, rounds write such entries. Where it is closed, they are read and kept, and `NotesStore.records()` stops new ones.
 
 ### Kept, never converted
 
 - A record that exists is kept in saved work, exports and imports with the same content. Fields are written in the usual order, as for version 1.
 - A record that cannot be opened is kept exactly as found.
-- Nothing makes a version 2 record. Chromatic Tug still says that these ranges can’t be saved. A changed copy of a version 2 range is an unsaved one.
+- Only an explicit save, or a round on the range being tried, makes a version 2 record. A changed copy of a version 2 range is an unsaved one until the student saves it.
 
 ### Pages that do not know version 2
 
 | Page | With a version 2 record in saved work |
 |---|---|
-| Production `82e9a5a` | **Opens none of the student’s saved work.** It predates step 1 of the [order of release](#order-of-release). It plays from memory and says that progress can’t be saved. The stored data is not changed unless someone chooses to delete all data. An import with such a record is refused, and the earlier data stays |
-| `dev` before this change | Keeps it, skips it and uses everything else. For a key past seven signs it says “can’t be opened”, not “needs a newer version” |
+| `82e9a5a`, on tuno.cc until 2026-12-26 | **Opens none of the student’s saved work.** It predates step 1 of the [order of release](#order-of-release). It plays from memory and says that progress can’t be saved. The stored data is not changed unless someone chooses to delete all data. An import with such a record is refused, and the earlier data stays |
+| Pages with step 1 only, never on tuno.cc | Keeps it, skips it and uses everything else. For a key past seven signs it says “can’t be opened”, not “needs a newer version” |
 
-Version 1 collections have the same effect in production. So nothing may write either version until a release with step 1 and this reader has replaced production on the devices that share saved work. A forgotten old tab is enough to show the first row.
+Version 1 collections have the same effect there. `81ce5ca`, on tuno.cc since 2026-12-26, opens and keeps both. A forgotten tab from before it is enough to show the first row. The student loses only what they do in that old tab. [What each release did](../validation/tunotes-collections.md).
 
 ## Nothing sends one yet
 
-`requireSendable()` in `src/shared/sharing/activity-link.ts` stops links, class launches, projector demos and prepared lessons. The class server repeats the check. Saving, exporting and importing a range that already exists is allowed: it preserves the student's work. In Hot Dog Relay a student's own range still goes to the class server, which deals from it and returns it only to that student.
+`requireSendable()` in `src/shared/sharing/activity-link.ts` stops links, class launches, projector demos and prepared lessons. The class server repeats the check. Saving, exporting and importing a range that already exists is allowed: it preserves the student's work. In Hot Dog Relay a student's own range goes to the class server, which deals from it and returns it only to that student. Where Tug is open, `personalRange()` keeps a range with note choices out of every class activity, including this one, and the student chooses another.
 
 The class server is deployed separately from the site. Deploy it with this change, or its repeat check is missing and the relay refuses such a range.
 
@@ -138,10 +138,12 @@ Before removing it, every page that can receive a range has to refuse what it ca
 1. Keep unreadable rows safe. Done in slice 3a.
 2. Read version 1. Done in slice 3b.
 3. Read version 2. Done in slice 9D.
-4. Turn on writing, after all three are released and students have had time to update. **None of them is in production `82e9a5a`.**
+4. Turn on writing. Done for beta in slice 9E, with [one switch](chromatic-tug.md#where-it-is-open). All three readers reached tuno.cc on 2026-12-26. tuno.cc waits for the maintainer.
 
 ## Protection
 
 - `tests/tunotes-collections.test.ts`, with ranges and links [written by Chromatic Tug's own code](../../tests/fixtures/musical-model/README.md).
 - `tests/saved-range-v2.test.ts`, with [version 2 records entered by hand](../../tests/fixtures/musical-model/README.md) from this page, not made by the reader.
+- `tests/tug-saving.test.ts` and `scripts/tug-saving-rehearsal.mjs` for writing, renaming, deleting, history, backups and failed saves.
+- `scripts/tug-releases-rehearsal.mjs`, with real builds of earlier releases, offline copies and two tabs in turn. `classroom/tug-class-browser-test.mjs` for the class.
 - `scripts/notes-collections-browser-check.mjs`, `scripts/notes-written-ranges-browser-check.mjs` and `classroom/collection-range-browser-test.mjs`.

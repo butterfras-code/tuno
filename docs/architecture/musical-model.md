@@ -51,7 +51,7 @@ A place is a letter and an octave: F♯4 does not change F5. A row of prompts re
 
 ### Double sharps and double flats
 
-Every staff can draw and describe 𝄪 and 𝄫: prompts, previews, queues, range cards, Chromatic Tug's staff and worksheets, in all five clefs. The answer board and every engine can ask and accept one. The Chromatic Tug preview can choose one, as part of a [theoretical key](#theoretical-keys). **Nothing in the app can save or send one yet.** Every stored format takes `WrittenPitch`, which ends at one sharp or flat.
+Every staff can draw and describe 𝄪 and 𝄫: prompts, previews, queues, range cards, Chromatic Tug's staff and worksheets, in all five clefs. The answer board and every engine can ask and accept one. [Chromatic Tug](chromatic-tug.md#where-it-is-open) can choose one, as part of a [theoretical key](#theoretical-keys), and save it as a [version 2 range](range-collections.md#version-2). **Nothing can send one yet.** Links and class messages take `WrittenPitch`, which ends at one sharp or flat.
 
 - **One new sign replaces the old one.** After F𝄪, F♯ prints ♯ and F prints ♮. The older ♮♯ and ♮♮ are not used.
 - **Clear space.** `signRoom()` moves the note right to make room for the wider sign. A double sign keeps the space that single signs have. Drawings without one did not change.
@@ -60,7 +60,7 @@ Every staff can draw and describe 𝄪 and 𝄫: prompts, previews, queues, rang
 
 ## Theoretical keys
 
-G♯ major has eight sharps: six single and F𝄪. D♯ major has nine and A♯ major ten. A♭, E♭ and B♭ major have the same sounds and are easier to read, so nobody meets the sharp versions by accident. A student can choose one in the Chromatic Tug preview, which only the local development build shows.
+G♯ major has eight sharps: six single and F𝄪. D♯ major has nine and A♯ major ten. A♭, E♭ and B♭ major have the same sounds and are easier to read, so nobody meets the sharp versions by accident. A student can choose one in Chromatic Tug, [where it is open](chromatic-tug.md#where-it-is-open).
 
 - **The key follows the written start.** `majorKey()` gives G♯ the key of G♯ major. No range borrows the signature of A♭ under a G♯ start. All 21 notes with at most one sharp or flat have a key inside the two-sharp limit, including E♯, B♯ and F♭.
 - **Every scale has seven letters.** G♯ A♯ B♯ C♯ D♯ E♯ F𝄪. **Key signature** and **On notes** print the same notes.
@@ -68,7 +68,7 @@ G♯ major has eight sharps: six single and F𝄪. D♯ major has nine and A♯ 
 - **`printedSignature()` places them** for every staff and for worksheets. Each letter keeps its usual line or space in each clef. A double flat gets 14 more units, because it reaches further left. The 15 ordinary signatures print exactly as before.
 - **Moving prefers ordinary keys** (R21) and **a chosen spelling stays** (R22).
 - **Note choices follow a respelling.** Removing G from A♭ major removes F𝄪 from G♯ major. The note editor shows a row for double signs only when the key or a choice uses one.
-- **It is played, not saved.** `runningPreset()` accepts what tUno does not save. `normalizePreset()` still refuses it, so links and class messages cannot contain one. Saved work and backups can hold one as a [version 2 range](range-collections.md#version-2), but nothing writes that yet. `fitsStorage()` is false for these keys, even for three notes without a double sign. The saved range, history and results stay as they were, the Tug says so, and a reload returns to the saved range.
+- **It is saved, not sent.** Saved work, history and backups hold one as a [version 2 range](range-collections.md#version-2). `fitsStorage()` is false for these keys, even for three notes without a double sign: version 1 cannot hold them. `normalizePreset()` still refuses them, so links and class messages cannot contain one.
 - **Custom edits version 1 ranges**, so `storedSource()` opens it with the ordinary key and the same sounds. It does the same for a saved version 2 range, says so, and leaves the saved range alone.
 
 ## Names on screen and in speech
@@ -165,6 +165,7 @@ Every link, class message and version 1 range holds at most one sharp or flat, a
 | `tests/tunotes-collections.test.ts` | Ranges with individual note choices: exact notes, safe refusal, no growth, nothing sent |
 | `tests/saved-range-v2.test.ts` | Version 2 ranges: hand-written notes, one stored form, refusal, mixed and damaged records, two tabs, failed import, nothing sent |
 | `scripts/notes-written-ranges-browser-check.mjs` | Version 2 ranges on screen: Practice, Custom, My Presets, games, backup |
+| `scripts/tug-releases-rehearsal.mjs` | What earlier releases do with ranges saved from Chromatic Tug. Run by hand; not in the suite |
 | `scripts/saved-range-releases-rehearsal.mjs` | What an older release does with a version 2 range. Run by hand; not in the suite |
 | `scripts/notes-double-accidentals-browser-check.mjs` | 𝄪 and 𝄫: clear space in every clef and key, speech, text, 12 screen sizes, print and download |
 | `tests/accidentals.test.ts` | Printed signs in both contexts, checked by reading every line back |
@@ -172,7 +173,7 @@ Every link, class message and version 1 range holds at most one sharp or flat, a
 | `tests/contextual-answers.test.ts` | R20: all 35 × 35 name pairs, families, records, every engine, Shift, and refusal to store a double accidental |
 | `tests/theoretical-keys.test.ts` | R21 and R22, signatures in five clefs, 21 major scales written both ways, note choices, and refusal to store one |
 | `scripts/notes-theoretical-keys-browser-check.mjs` | Signatures on every staff with clear space, and Practice in G♯ major at four sizes |
-| `scripts/chromatic-tug-keys-rehearsal.mjs` | The whole path in Chromatic Tug, and that nothing is saved. Needs `npm run dev:official` |
+| `scripts/chromatic-tug-keys-rehearsal.mjs` | The whole path in Chromatic Tug, and that the choice returns. Needs [a build with Tug open](chromatic-tug.md#where-it-is-open) |
 | `scripts/notes-contextual-answers-browser-check.mjs` | The board in place at seven sizes, speech, taps, keys, focus, piano, solfège and Uno Says |
 | `tests/musical-spelling.test.ts` | All 35 spellings in nine octaves, 21 major scales, transposition, naming and refusals. Agreement between module and adapter |
 

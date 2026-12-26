@@ -26,6 +26,7 @@ import {
   doubled,
   normalizePreset,
   runningPreset,
+  workingRange,
   type PresetSource,
   type Preset,
 } from './presets.ts';
@@ -128,7 +129,7 @@ export function rangeSource(base: PresetSource, span: Span): PresetSource {
       : { ...last, accidental: first.accidental };
 
   return {
-    id: 'custom-current',
+    id: workingRange,
     name: 'Custom', // Normalization names the resolved pool, including any overrides.
     clef: base.clef,
     ...(base.instrument ? { instrument: base.instrument } : {}),
@@ -136,8 +137,8 @@ export function rangeSource(base: PresetSource, span: Span): PresetSource {
     accidentals: 'key-only',
     range: [pitchCode(first), pitchCode(high)],
     key,
-    // Without a key that uses 𝄪, a removed F𝄪 changes nothing. Dropping it lets the range be saved.
-    // A changed copy of a saved version 2 range is an unsaved range.
+    // Without a key that uses 𝄪, a removed F𝄪 changes nothing, so it is dropped.
+    // A changed copy of a saved range is an unsaved one. `storedForm` gives it a version when it leaves the dialog.
     collection: theoretical(key) ? { ...rule, version: 1 } : { ...rule, version: 1, exclude: rule.exclude.filter(name => !doubled(name)) },
   };
 }

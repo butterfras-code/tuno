@@ -1,9 +1,10 @@
 /** The Practice result screen that matches Chromatic Tug: every kind of round, the rope, a temporary short run, and layout.
- * Run against the local development build only: npm run dev:official (or npm run dev). TUNO_BROWSER=firefox runs it there.
+ * Needs a build with Chromatic Tug open: see `tugHost`. TUNO_BROWSER=firefox runs it there.
  * OUTRO_ONLY=<name> runs the parts that start with it. OUTRO_SCREENSHOTS=<folder> keeps the pictures for review. */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
+import { tugHost } from './test-host.mjs';
 import { answerName, notesMode, openData, printedNote, readyForAnswer } from './notes-setup-helpers.mjs';
 import { readNotesData, waitNotesSaved } from './notes-storage-helpers.mjs';
 import { openMethods } from './notes-hand-checks.mjs';
@@ -18,7 +19,7 @@ import { normalizePreset, presets } from '../src/apps/tunotes/domain/presets.ts'
 
 const engine = process.env.TUNO_BROWSER || 'chromium', folder = process.env.OUTRO_SCREENSHOTS;
 if (folder) await mkdir(folder, { recursive: true });
-const browser = await ({ chromium, firefox })[engine].launch();
+const browser = await ({ chromium, firefox })[engine].launch(), host = await tugHost();
 const errors = [];
 const profile = id => viewportProfiles.find(item => item.id === id);
 const preset = id => presets.find(item => item.id === id);
@@ -36,7 +37,7 @@ async function catches(page, want, message) {
   assert.deepEqual(await pressed(page), want, message);
 }
 
-async function open(range, { view = profile('chromebook'), theme = 'sunny', motion = 'reduce', query = '?tug' } = {}) {
+async function open(range, { view = profile('chromebook'), theme = 'sunny', motion = 'reduce', query = '' } = {}) {
   const context = await browser.newContext({ viewport: view.viewport, hasTouch: view.hasTouch, reducedMotion: motion, serviceWorkers: 'block' });
   const page = await context.newPage(); page.setDefaultTimeout(10000);
   page.on('pageerror', error => errors.push(error.message));
@@ -53,7 +54,7 @@ async function open(range, { view = profile('chromebook'), theme = 'sunny', moti
       return new AudioContext().createMediaStreamDestination().stream;
     } } });
   }, { theme, saved: JSON.stringify(captureRange(range, false, true)), id: range.id });
-  await page.goto(`http://127.0.0.1:5173/notes/${query}`);
+  await page.goto(`${host.origin}/notes/${query}`);
   await notesMode(page, 'Practice');
   return page;
 }
@@ -225,7 +226,7 @@ const scenes = {
     }
     await run.context().close();
   },
-  async promptNoRoom() { // The prompt is answered, but the round cannot start. Setup says why.
+  async promptNoRoom() { // A full list of saved ranges has no place for the range being tried. The round still starts, and the list stays.
     const page = await open(preset('violin-starter'));
     await waitNotesSaved(page);
     await page.evaluate(async source => {
@@ -238,8 +239,8 @@ const scenes = {
     await begin(page); await answer(page, 20); await finish(page);
     await goal(page, 'top').click(); await goal(page, 'low').click(); await shown(page).getByLabel('Change how to answer').selectOption('My violin');
     await ask(page); await reply(page, 'allow');
-    await page.locator('.practice-view[data-screen="setup"]').waitFor();
-    assert.equal(await setup(page), 'Invalid or oversized collection.'); assert.equal(await shown(page).count(), 0);
+    await playing(page); assert.equal(await shown(page).count(), 0);
+    assert.deepEqual(await readNotesData(page, data => [data.customPresets.length, data.customPresets.every(range => range.name.startsWith('Full'))]), [100, true]);
     await page.context().close();
   },
   async history() { // A profile keeps the notes and the result, without a preset for them.
@@ -371,19 +372,15 @@ const scenes = {
     await warmUp(middle).getByRole('button', { name: 'Skip', exact: true }).click(); await playing(middle);
     assert.match(await middle.locator('#practice-counts').textContent(), /2 attempts/); await finish(middle); await middle.context().close();
 
-    // A link to something else is never interrupted, with the switch or without it.
-    for (const query of ['?tug', '']) {
-      const link = new URL(await activityUrl('http://127.0.0.1:5173/notes/', notesAdapter, { mode: 'practice', ranges: [captureRange(range, false, false)], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' }));
-      const guest = await open(range, { query: '' }); await guest.evaluate(() => { localStorage.setItem('tunotes:input-method', 'instrument'); localStorage.setItem('tunotes:input-instrument', 'trumpet-bb'); });
-      if (query) link.searchParams.set('tug', '');
+    // A link to something else is never interrupted.
+    {
+      const link = new URL(await activityUrl(`${host.origin}/notes/`, notesAdapter, { mode: 'practice', ranges: [captureRange(range, false, false)], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' }));
+      const guest = await open(range); await guest.evaluate(() => { localStorage.setItem('tunotes:input-method', 'instrument'); localStorage.setItem('tunotes:input-instrument', 'trumpet-bb'); });
       await guest.goto(link.href); await begin(guest); await guest.waitForTimeout(300);
       assert.equal(await warmUp(guest).count(), 0); assert.equal(await seen(guest), null); await guest.context().close();
     }
   },
-  async elsewhere() { // Without the switch, and in Challenge, today's results stay.
-    const page = await open(preset('trumpet-bb-starter'), { query: '' });
-    await begin(page); await answer(page, 3); await page.getByRole('button', { name: 'Finish', exact: true }).click(); await page.locator('.practice-results').waitFor();
-    assert.equal(await page.locator('.tug-outro').count(), 0); await page.context().close();
+  async elsewhere() { // In Challenge, today's results stay. chromatic-tug-gate.mjs checks a build without this screen.
     const other = await open(preset('trumpet-bb-starter')); await notesMode(other, 'Challenge');
     await other.getByRole('button', { name: 'Start Challenge', exact: true }).click(); await other.getByRole('button', { name: 'Ready', exact: true }).click();
     await other.getByRole('button', { name: 'Finish', exact: true }).click(); await other.locator('.practice-view[data-screen="results"]').waitFor();
@@ -424,4 +421,4 @@ try {
   await Promise.all(Array.from({ length: 4 }, work));
   assert.deepEqual(errors, []); assert.deepEqual(failed, []);
   console.log(`Round outro rehearsal passed in ${engine}.`);
-} finally { await browser.close(); }
+} finally { await browser.close(); await host.close(); }

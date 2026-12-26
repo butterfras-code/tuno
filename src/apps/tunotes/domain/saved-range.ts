@@ -1,11 +1,11 @@
 /** Saved ranges from this device: version 1 through `normalizePreset`, and version 2, which also holds keys past seven signs, 𝄪 and 𝄫.
  *
- * Reads only. Nothing in the app writes version 2 yet. Links, class messages and the class server keep `normalizePreset`,
+ * `storedForm` is the only writer. Links, class messages and the class server keep `normalizePreset`,
  * so do not import this file in anything they use. The specification is docs/architecture/range-collections.md#version-2.
  */
 import { collectionPool, collectionVersion, EmptyCollection, step, type Collection } from './collection.ts';
 import { chromatic, diatonic, letters, majorKey, parsePitch, parseSpelledPitch, parseSpelling, pitchCode, pitchLabel, theoretical, type Clef } from './notation.ts';
-import { catalogInstrumentId, doubled, generatedPresetName, normalizePreset, presets, type Preset, type PresetSource } from './presets.ts';
+import { catalogInstrumentId, doubled, generatedPresetName, normalizePreset, presets, unnamed, type Preset, type PresetSource } from './presets.ts';
 import { UnknownFormat } from './unknown-format.ts';
 
 export const isVersion2 = (source: unknown) => collectionVersion(source) === 2;
@@ -79,7 +79,25 @@ function open(input: unknown) {
 export function openSaved(input: PresetSource, options?: Parameters<typeof normalizePreset>[1]): Preset {
   if (!isVersion2(input)) return normalizePreset(input, options);
   const { source, pool } = open(input);
-  return Object.freeze({ ...source, name: ['custom-current', 'custom-shared'].includes(source.id) ? generatedPresetName(source, pool) : source.name, version: 1, key: source.key!, pool });
+  return Object.freeze({ ...source, name: unnamed(source.id) ? generatedPresetName(source, pool) : source.name, version: 1, key: source.key!, pool });
+}
+const ordered = (names: readonly string[]) => [...names].sort((a, b) => rank(a) - rank(b));
+/** The one form in which a range from Chromatic Tug is kept: version 2 only when version 1 cannot hold it, with the same notes and spelling.
+ * A range without note choices, such as one from Custom, already has its form. Throws when the range cannot be opened again. */
+export function storedForm(source: PresetSource): PresetSource {
+  const { collection: rule, key: signature } = source;
+  if (!rule || !signature) return source;
+  const { tonic: { letter, accidental }, fifths } = signature, tonic = { letter, accidental, octave: 4 }, past = theoretical(signature);
+  // Without a key that has one, a removed double changes nothing. Neither version stores it.
+  const include = ordered(rule.include), exclude = ordered(past ? rule.exclude : rule.exclude.filter(name => !doubled(name)));
+  const bulk = [...rule.bulk ?? []].sort((a, b) => a - b);
+  const result: PresetSource = {
+    id: source.id, name: source.name, clef: source.clef, range: [source.range[0], source.range[1]], content: 'lines-and-spaces',
+    key: { tonic, fifths, mode: 'major' }, accidentals: 'key-only',
+    collection: { version: past || include.some(doubled) ? 2 : 1, linked: rule.linked, ...(bulk.length ? { bulk } : {}), include, exclude },
+    ...(source.instrument === undefined ? {} : { instrument: source.instrument }),
+  };
+  return { ...result, name: openSaved(result).name };
 }
 /** Why a screen that only knows ordinary keys passes over this range. Show it as text only: names can come from a file. */
 export const elsewhere = (source: PresetSource) => `“${source.name}” can be played in Practice and Challenge, not here yet.`;

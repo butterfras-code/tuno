@@ -1,7 +1,7 @@
 /** What the rope on the Chromatic Tug result screen can offer after a round. No screen code.
  * Every range made here is an ordinary one: none carries individual note choices. See docs/architecture/round-outro.md. */
 import { chromatic, diatonic, keyAccidental, keyName, parsePitch, pitchAt, pitchCode, pitchLabel, spelling, type SpelledPitch } from '../domain/notation.ts';
-import { clefForPitch, hasNameButton, normalizePreset, presets, type Preset, type PresetSource } from '../domain/presets.ts';
+import { clefForPitch, hasNameButton, normalizePreset, presets, workingRange, type Preset, type PresetSource } from '../domain/presets.ts';
 import { customized } from '../domain/collection.ts';
 import { editable, stops } from '../domain/tug-range.ts';
 import { naturalAt } from '../domain/tug-edits.ts';
@@ -38,7 +38,7 @@ export function moreNotes(preset: Preset, practiced: Preset['pool'] = preset.poo
       if (diatonic(first) + size > 63) continue;
       const last = naturalAt(diatonic(first) + size - 1);
       const high = { ...last, accidental: keyAccidental(last.letter, preset.key) };
-      const next = between(preset, 'custom-current', `${pitchLabel(first)}–${pitchLabel(high)} · ${spelling(preset.key.tonic)} major`, first, high);
+      const next = between(preset, workingRange, `${pitchLabel(first)}–${pitchLabel(high)} · ${spelling(preset.key.tonic)} major`, first, high);
       if (next && next.pool.length === size && chromatic(next.pool.at(-1)!) <= top && covers(next, practiced)) wider.push(next);
     }
     wider.push(...presets.filter(item => preset.instrument && item.instrument === preset.instrument && keyName(item.key) === keyName(preset.key) && covers(item, practiced)));

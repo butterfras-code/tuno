@@ -1,15 +1,16 @@
-// Run against the local development build only.
+// Needs a build with Chromatic Tug open: see `tugHost`. Chromium only: it uses its touch protocol.
 import assert from 'node:assert/strict';
 import { chromium } from './test-browsers.mjs';
+import { tugHost } from './test-host.mjs';
 import { openRange, notesMode } from './notes-setup-helpers.mjs';
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(), host = await tugHost();
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.setDefaultTimeout(4500);
-  await page.goto('http://127.0.0.1:5173/notes/?tug');
+  await page.goto(host.origin + '/notes/');
   await notesMode(page, 'Practice');
   await openRange(page);
   const tug = page.locator('.chromatic-tug[open]');
@@ -433,7 +434,7 @@ try {
   await button('⇄ G♯').click();
   assert.equal(await notes(), 'G♯3 A♯3 B♯3 C♯4 D♯4 E♯4 Fdouble♯4 G♯4 A♯4 B♯4 C♯5 D♯5 E♯5');
   assert.equal(await tug.locator('.staff .key-accidental').count(), 7);
-  assert.match(await tug.locator('.tug-message').innerText(), /can’t be saved/);
+  assert.equal(await tug.locator('.tug-message').isVisible(), false);
   assert.ok(await button('Practice →').isEnabled());
   await button('⇄ A♭').click();
   assert.equal(await notes(), flat);
@@ -528,5 +529,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('Chromatic Tug practice checks passed.');
 } finally {
-  await browser.close();
+  await browser.close(); await host.close();
 }

@@ -27,6 +27,7 @@ import { notePreview } from './note-preview.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
 import { fingerprint, fitsStorage } from '../domain/presets.ts';
+import { storedForm } from '../domain/saved-range.ts';
 import { savedContext } from '../persistence/operations.ts';
 import type { Context } from '../persistence/store.ts';
 import { actionButton, el } from '../../../shared/ui/components.ts';
@@ -142,7 +143,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   function refreshSettingsSummary() {
     const pacingLabel = { instant: 'Instant', delay: 'Delay', click: 'Click/Tap', correct: 'Until correct', auto: `Every ${quarterBeats(auto.value)} beats at ${auto.bpm} BPM` }[pace];
     const preset = selected();
-    node.classList.toggle('has-note-collection', !!preset?.collection);
     setupUI.summary([...(preset ? [`${pitchLabel(preset.pool[0]!)}–${pitchLabel(preset.pool.at(-1)!)}`] : []), ...(activity === 'challenge' ? [rulesUI.summary()] : [pacingLabel, showIntro ? 'Intro on' : 'Intro off']), ...(useAdaptation ? ['Adaptive'] : [])].join(' · '));
   }
   refreshPreferences(); refreshSettingsSummary();
@@ -323,8 +323,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     else if (notes) {
       const { pool, version, ...source } = notes.preset;
       shortRun = undefined;
-      if (fitsStorage(notes.preset)) presetsUI.applyRange(source,presetsUI.showKeySignature(),false);
-      else presetsUI.tryRange(source,presetsUI.showKeySignature());
+      presetsUI.applyRange(storedForm(source),presetsUI.showKeySignature(),false);
     }
     if (way?.kind === 'fingering') answers.setMethod('instrument');
     // New notes keep their usual introduction. The rest were just played.
@@ -592,8 +591,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       return;
     }
     if (!presetsUI.saveConfiguration(pace === 'click')) return;
-    // Results name the range they belong to, so a range too unusual to save has none to keep.
-    profileId = shortRun && !fitsStorage(shortRun.home) ? undefined : store.profile()?.id;
+    // Results name the range they belong to. A short run counts for the range it came from.
+    profileId = shortRun && !store.records(shortRun.home) ? undefined : store.profile()?.id;
     closePreview(); closeWarmUp(); answerNotice.clear(); autoClock.stop(); if (session) { session.finish(); store.endRound(session); } session = undefined;
     const useAdaptive = useAdaptation;
     const learned = shortRun?.home ?? preset;
@@ -632,7 +631,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (classHold) pauseClass();
   }
   const practiceLabel = () => continuing() ? 'Continue' : 'Start Practice';
-  if ((CHROMATIC_TUG_PREVIEW || (!HOSTED_OFFLINE_ENABLED && new URLSearchParams(location.search).has('tug'))) && personal && !namesOnly) {
+  // Where Tug is open is decided in scripts/chromatic-tug-switch.mjs.
+  if (CHROMATIC_TUG_OPEN && personal && !namesOnly) {
     void import('./chromatic-tug.ts').then(({chromaticTug}) => chromaticTug(presetsUI,answers,start,()=>activity==='practice'&&!activeRoom(),()=>useAdaptation));
     void import('./round-outro.ts').then(({roundOutro}) => {
       if (disposed) return;

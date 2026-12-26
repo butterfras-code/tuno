@@ -1,5 +1,5 @@
-/** Reader for ranges with individual note choices, version 1. Nothing in the released app creates one yet.
- * saved-range.ts reads version 2, from saved work only.
+/** Reader for ranges with individual note choices, version 1.
+ * saved-range.ts reads version 2, from saved work only, and holds the one writer for both.
  *
  * A collection keeps a configured span and key, then adds or removes spellings in every octave.
  * The notes it resolves to are part of the format: the same stored source must always give the same written

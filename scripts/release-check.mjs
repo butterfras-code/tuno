@@ -30,6 +30,8 @@ if (community) {
 }
 assert.deepEqual(Object.keys(manifestRelease.apps).sort(), ['rhythm', 'tuno', 'tunotes']);
 assert.equal(manifestRelease.build, manifestRelease.apps.tuno.build);
+// The files must agree with what this build says about Chromatic Tug. See scripts/chromatic-tug-switch.mjs.
+assert.equal((await readFile(new URL('hosted/notes/app.js', dist), 'utf8')).includes('tug-outro'), manifestRelease.chromaticTug);
 assert.deepEqual(manifestRelease.checksums, manifestRelease.apps.tuno.checksums);
 for (const [id, release] of Object.entries(manifestRelease.apps)) {
   const hosted = `hosted/${release.hostedDirectory ? release.hostedDirectory + '/' : ''}`;

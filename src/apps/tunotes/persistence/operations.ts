@@ -7,6 +7,8 @@ import { earlierFingerprint, fingerprint, type Preset } from '../domain/presets.
 export type Mutation =
   | { kind: 'configuration'; patch: Partial<Snapshot['configuration']> }
   | { kind: 'presets'; before: Snapshot['customPresets']; after: Snapshot['customPresets'] }
+  /** A range the student chose to delete, with its own history. `presets` never deletes: a range missing from an older tab proves nothing. */
+  | { kind: 'preset-removal'; presetId: string }
   | { kind: 'profile'; profileId: string; create?: Profile; remove?: true; patch?: Partial<Profile> }
   | { kind: 'observation'; profileId: string; fingerprint: string; earlier?: string; observation: Observation; learning?: Learning; at: number }
   | { kind: 'result'; profileId: string; roundId: string; result: Result };
@@ -47,6 +49,15 @@ export function changes(before: Snapshot, after: Snapshot): Mutation[] {
 export function savedContext(profile: Profile | undefined, preset: Preset, adaptive: boolean, activity: 'practice' | 'challenge') {
   const find = (id: string | undefined) => id === undefined ? undefined : profile?.contexts.find(c => c.fingerprint === id);
   return find(fingerprint(preset, adaptive, activity)) ?? find(earlierFingerprint(preset, adaptive, activity));
+}
+/** Takes one range's history out of a profile, and returns which results stayed. */
+export function forgetPreset(profile: Profile, presetId: string, fallback: string) {
+  const own = (context: string) => JSON.parse(context)[0] === presetId;
+  profile.contexts = profile.contexts.filter(context => !own(context.fingerprint));
+  const kept = profile.results.map(result => !own(result.context));
+  profile.results = profile.results.filter((_, i) => kept[i]);
+  if (profile.defaultPresetId === presetId) profile.defaultPresetId = fallback;
+  return kept;
 }
 export function applyObservation(profile: Profile, mutation: Extract<Mutation, { kind: 'observation' }>) {
   let context = profile.contexts.find(c => c.fingerprint === mutation.fingerprint);

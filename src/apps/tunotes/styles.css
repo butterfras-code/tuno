@@ -142,6 +142,8 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .range-picker-instruments { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .range-picker-instruments .range-picker-choice.control { min-height: 112px; padding: 12px; gap: 8px; font-size: 16px; }
 .range-picker-instruments .range-picker-instrument-icon { width: 48px; height: 48px; flex-shrink: 0; }
+.range-picker-own { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.range-picker-own[hidden] { display: none; }
 .range-picker-presets { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .range-picker-presets .range-picker-choice.control { min-height: 180px; padding: 8px; gap: 4px; justify-content: flex-start; }
 .range-picker-presets .range-picker-choice strong { font-size: 17px; }

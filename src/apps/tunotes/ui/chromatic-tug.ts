@@ -12,8 +12,10 @@ import {
   clefs,
   instruments,
   vocalRanges,
-  fitsStorage,
+  presets,
   runningPreset,
+  unnamed,
+  workingRange,
   type PresetSource,
   type Preset,
 } from '../domain/presets.ts';
@@ -48,6 +50,7 @@ import {
   starts,
   type Span,
 } from '../domain/tug-range.ts';
+import { storedForm } from '../domain/saved-range.ts';
 import { UnknownFormat } from '../domain/unknown-format.ts';
 import { customized, EmptyCollection } from '../domain/collection.ts';
 import { encodeInput } from '../domain/input.ts';
@@ -98,7 +101,7 @@ function stepper(field: HTMLElement, name: Target, step: (d: number) => void) {
   };
   return box;
 }
-type Draft = { source: PresetSource; signature: boolean; method: string; save: boolean; adaptive?: boolean };
+type Draft = { source: PresetSource; signature: boolean; method: string; adaptive?: boolean };
 export function chromaticTug(
   setup: ReturnType<typeof soloSetup>,
   answers: ReturnType<typeof noteEntry>,
@@ -112,7 +115,6 @@ export function chromaticTug(
     source: startingPreset('vocal-soprano'),
     method: 'movable-do',
     signature: true,
-    save: false,
   });
   let draft = fresh(),
     opening = draft,
@@ -161,7 +163,7 @@ export function chromaticTug(
       return;
     }
     const source = startingPreset(id);
-    load({ source, signature: true, method: defaultMethod(source), save: false });
+    load({ source, signature: true, method: defaultMethod(source) });
   };
   mode.onchange = () => subject(context()[0]!.id);
   part.onchange = () => subject(part.value);
@@ -179,14 +181,15 @@ export function chromaticTug(
         const custom = save || source.id === 'custom-current';
         if (custom && draft.source.instrument && source.clef === draft.source.clef)
           source = { ...source, instrument: draft.source.instrument };
+        if (save) source = setup.saveRange(source, source.name);
         const p = runningPreset(source);
         load({
           source,
           signature,
-          save,
           adaptive: adaptive ?? draft.adaptive,
           method: !custom && source.instrument !== draft.source.instrument ? defaultMethod(p) : draft.method,
         });
+        if (save) void confirmSaved(`Saved “${source.name}” in My Presets.`);
       },
     });
   });
@@ -253,7 +256,7 @@ export function chromaticTug(
     const motion = effect ?? (chromatic(next.first) !== chromatic(span.first) ? 'pitch'
       : next.key.fifths !== span.key.fifths ? 'key' : 'notes');
     span = next;
-    draft = { ...draft, source: rangeSource(draft.source, span), save: false };
+    draft = { ...draft, source: rangeSource(draft.source, span) };
     render(motion);
   }
   function setPitch(p: WrittenPitch) {
@@ -402,6 +405,80 @@ export function chromaticTug(
     practice = control('Practice →', () => finish(true));
   practice.classList.add('control--primary');
   const cancel = control('Cancel', () => dialog.close());
+  const store = control('Save…', () => openNaming());
+  store.classList.add('tug-save');
+  store.setAttribute('aria-haspopup', 'dialog');
+  let note: { text: string; draft: Draft } | undefined;
+  /** Says what happened, or why it is not on this device. */
+  async function confirmSaved(done: string) {
+    const { source } = draft;
+    const problem = await setup.saved();
+    if (draft.source !== source) return;
+    note = { text: problem || done, draft };
+    if (!dialog.open) return;
+    render();
+    message.parentElement!.scrollIntoView({ block: 'nearest' }); // The message can push the buttons below a short screen.
+  }
+  /** Names a new range, or renames and deletes a saved one. */
+  const naming = el('dialog', 'key-picker-dialog preset-name-dialog tug-naming');
+  function openNaming() {
+    const saved = setup.presetById(draft.source.id);
+    if (!current) return;
+    const title = el('h3', '', saved ? 'Saved range' : 'Save range');
+    title.id = 'tug-naming-title';
+    naming.setAttribute('aria-labelledby', title.id);
+    const name = el('input', 'control');
+    name.maxLength = 80;
+    name.setAttribute('aria-label', 'Range name');
+    name.value = saved?.name ?? storedForm({ ...ownSource(current), id: workingRange }).name;
+    const problem = el('p', 'muted');
+    problem.setAttribute('role', 'alert');
+    const commit = () => {
+      try {
+        const row = saved ? setup.renameRange(saved.id, name.value) : setup.saveRange(applied(), name.value);
+        // A new name is not a change to the notes, so Undo has nothing to take back.
+        draft = { ...draft, source: row };
+        naming.close();
+        void confirmSaved(saved ? `Renamed to “${row.name}”.` : `Saved “${row.name}” in My Presets.`);
+      } catch (error) {
+        problem.textContent = (error as Error).message;
+        name.focus();
+      }
+    };
+    name.onkeydown = (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      commit();
+    };
+    const confirm = control(saved ? 'Rename' : 'Save', commit);
+    confirm.classList.add('control--primary');
+    const actions = row('naming-actions', control('Cancel', () => naming.close()), confirm);
+    if (saved) {
+      const remove = control('Delete…', () => {
+        const question = el('p', '', `Delete “${saved.name}”? Its scores and practice history on this device go too. This can’t be undone.`);
+        const keep = control('Keep range', () => naming.close());
+        const go = control('Delete range', () => {
+          setup.deleteRange(saved.id);
+          if (draft.source.id === saved.id) draft = { ...draft, source: { ...draft.source, id: workingRange } };
+          naming.close();
+          void confirmSaved(`Deleted “${saved.name}”.`);
+        });
+        go.classList.add('control--destructive');
+        title.textContent = 'Delete range';
+        naming.replaceChildren(title, question, row('naming-actions', keep, go));
+        keep.focus();
+      });
+      remove.classList.add('control--destructive');
+      actions.prepend(remove);
+    }
+    naming.replaceChildren(title, name, problem, actions);
+    naming.showModal();
+    name.focus();
+    name.select();
+  }
+  naming.onclose = () => {
+    if (dialog.open) render(), store.focus({ preventScroll: true });
+  };
   dialog.append(
     row('top', el('strong', '', 'Choose Notes'), last, undo, reset),
     row('who', row('subject', 'I', mode, part, '.'), row('method', 'I’ll answer with', method, '.'), toolbox),
@@ -413,7 +490,8 @@ export function chromaticTug(
     grid.node,
     prompt,
     yard,
-    row('actions', cancel, message, apply, practice),
+    row('actions', cancel, message, store, apply, practice),
+    naming,
   );
   setup.node.append(dialog);
   let drag:
@@ -562,11 +640,15 @@ export function chromaticTug(
     method.value = draft.method;
     apply.disabled = practice.disabled = !allowed;
     message.textContent = !p ? ''
-        : allowed ? fitsStorage(p) ? '' : 'You can practice this range now. It can’t be saved or shared yet.'
+        : note?.draft === draft ? note.text
+        : allowed ? setup.unrecorded(source.id) ? 'Your list of saved ranges is full. You can play this one, but its score won’t be kept.' : ''
         : draft.method === 'movable-do'
           ? 'Movable do needs notes in the key. Restore them or choose another answer method.'
           : 'These fingerings don’t cover every note. Choose another answer method.';
     message.hidden = !message.textContent;
+    store.hidden = presets.some((preset) => preset.id === source.id);
+    store.disabled = !p;
+    store.textContent = setup.presetById(source.id) ? 'Rename…' : 'Save…';
     undo.disabled = !history.length;
     regular.hidden = simple;
     phrase.hidden = yard.hidden = prompt.hidden = !simple;
@@ -643,12 +725,18 @@ export function chromaticTug(
     placeKeys();
     paint();
   }
+  const ownSource = ({ pool, version, ...source }: Preset): PresetSource => source;
+  /** What leaves this dialog: a built-in or saved range as it is, and anything else in its one stored form. */
+  function applied() {
+    const source = ownSource(current!), { id } = source;
+    if (presets.some((preset) => preset.id === id)) return source;
+    // A preset that was deleted meanwhile is an unsaved range.
+    return setup.presetById(id) ?? storedForm(unnamed(id) ? source : { ...source, id: workingRange });
+  }
   function finish(play: boolean) {
     if (!current || apply.disabled) return;
-    const { pool, version, ...source } = current;
     try {
-      if (fitsStorage(current)) setup.applyRange(source, draft.signature, draft.save, draft.adaptive);
-      else setup.tryRange(source, draft.signature, draft.adaptive);
+      setup.applyRange(applied(), draft.signature, false, draft.adaptive);
     } catch (error) {
       message.hidden = false;
       message.textContent = (error as Error).message;
@@ -689,7 +777,6 @@ export function chromaticTug(
           source: existing,
           method: encodeInput(input.mode, input.selectedInstrument.value, answers.solfege.preferredSystem),
           signature: setup.showKeySignature(),
-          save: false,
         }
       : fresh();
     last.disabled = !existing;

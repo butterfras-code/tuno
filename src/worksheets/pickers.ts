@@ -25,7 +25,7 @@ export async function noteChooser(change: (preset: Preset, signature: boolean) =
     const source = findPresetSource(id, store.data.customPresets, 'catalog');
     if (source) apply(source, show);
   }, {
-    current: () => current, apply, saved: () => store.data.customPresets, showKeySignature: () => signature,
+    current: () => current, apply, saved: () => store.myRanges(), showKeySignature: () => signature,
   }, undefined, false);
   picker.trigger.textContent = 'Choose notes';
   document.querySelector('.notes-home')!.append(picker.dialog);

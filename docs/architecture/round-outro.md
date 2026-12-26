@@ -1,8 +1,8 @@
-# Practice result screen preview
+# Practice result screen
 
-The Practice result screen that matches Chromatic Tug: one sentence, one staff and one rope. It sits behind the same switch as [Chromatic Tug](chromatic-tug.md) and only follows a personal Practice round. Challenge, Multi Player, games, Class Mode, shared links and hosted builds keep the existing results.
+The Practice result screen that matches Chromatic Tug: one sentence, one staff and one rope. It opens with [the same switch as Chromatic Tug](chromatic-tug.md#where-it-is-open) and only follows a personal Practice round. Challenge, Multi Player, games, Class Mode, shared links and tuno.cc keep the existing results.
 
-Run `npm run dev:official`, open [the local preview](http://127.0.0.1:5173/notes/?tug&theme=sunny), then play a round. Run `node scripts/round-outro-rehearsal.mjs` against that server for every kind of round, the rope and the layout. `TUNO_BROWSER=firefox` runs it in Firefox and `OUTRO_SCREENSHOTS=<folder>` keeps pictures.
+Run `npm run dev:official`, open [tuNotes](http://127.0.0.1:5173/notes/?theme=sunny), then play a round. Run `node scripts/round-outro-rehearsal.mjs` [on a build made as beta makes it](chromatic-tug.md#where-it-is-open) for every kind of round, the rope and the layout. `TUNO_BROWSER=firefox` runs it in Firefox and `OUTRO_SCREENSHOTS=<folder>` keeps pictures.
 
 ## Parts
 
@@ -42,4 +42,4 @@ A run such as "Just A4 to C5" is an ordinary continuous range with no note colle
 
 - Its answers join the per-note history of the range it came from, so Adaptive still learns from them.
 - Its result is saved with that range's ID and the run's own notes. The saved format already allows this. Five easy notes therefore never raise the best score of the whole range.
-- A range that cannot be saved, such as one in a key past seven signs, has no saved history for its short run either.
+- This includes ranges with note choices and keys past seven signs. A range that has no place in a full list has no saved history for its short run either.

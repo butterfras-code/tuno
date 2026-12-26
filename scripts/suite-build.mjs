@@ -51,12 +51,12 @@ async function writeLauncher(dev, sourceUrl) {
 }
 
 /** Static directory entries work on Pages, ordinary hosts, refresh and bookmarks. */
-export async function buildSuite(dev, sourceUrl) {
+export async function buildSuite(dev, sourceUrl, tugOpen = false) {
   const options = { entryPoints: { launcher: 'src/site/main.ts', 'board/app': 'src/board/main.ts', 'resources/worksheets/app': 'src/worksheets/main.ts' }, bundle: true, outdir: out.pathname,
     loader: { '.png': 'dataurl', '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' }, format: 'iife', target: 'es2022', minify: !dev,
     banner: browserBanner,
     metafile: true,
-    define: { ...brandDefines, HOSTED_OFFLINE_ENABLED: String(!dev) },
+    define: { ...brandDefines, HOSTED_OFFLINE_ENABLED: String(!dev), CHROMATIC_TUG_OPEN: String(tugOpen) },
     plugins: [...brandPlugins, { name: 'launcher-html', setup(build) {
       build.onLoad({ filter: /site[/\\]main\.ts$/ }, async args => ({
         contents: await readFile(args.path, 'utf8'), loader: 'ts',
