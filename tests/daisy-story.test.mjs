@@ -219,6 +219,11 @@ test('her side wag sweeps the floor from one side of her to the other', () => {
   for (let i = 0; i < 40; i++) assert.ok(Math.min(...tail(Math.floor(i / 20), (i % 20) / 20).y) > 960, `it stays down on the floor (${i})`);
 });
 
+test('the page cannot move her head off her neck on the beat', () => {
+  // The host puts `uno-head` on this group, and the stylesheet changes where that class turns from. It must place nothing itself.
+  for (const pose of [{}, { look: 1, dial: 40 }, { playing: true, tap: 1 }]) assert.match(beat(pose), /<g id="daisy-head"><g transform="translate/);
+});
+
 // How far her head moves, turns and faces, and her ears fold, between two moments.
 const apart = (a, b) => {
   const [p, q] = [headPlace(a), headPlace(b)];

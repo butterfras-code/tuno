@@ -71,6 +71,9 @@ try {
           const tail = part('beat-tail','tail'), tips = [];
           const planted = () => { const b = part('haunch-near','hind-near').getBoundingClientRect(); return b.bottom; };
           const reference = planted();
+          // Her muzzle hangs over the front of her chest. A page rule once pushed her whole head back off her neck.
+          const jaw = part('jaw')?.getBoundingClientRect(), chest = part('torso','body').getBoundingClientRect();
+          if (svg.dataset.drawing === 'daisy/beat' && (jaw.x+jaw.width/2-chest.x)/chest.width > .3) throw Error('Head came off the neck');
           for (const start = performance.now(); performance.now()-start < 850;) {
             await new Promise(requestAnimationFrame);
             if (Math.abs(planted()-reference)>1) throw Error('Moved off the seat');

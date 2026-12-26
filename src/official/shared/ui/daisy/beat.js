@@ -4,12 +4,12 @@
 // arrives at each side on the beat.
 import { full } from '../storybook/napper.js';
 import { bendy } from '../uno/story/tail.js';
-import { C, G, INK, P, S, band, clip, curve, ease, f1, ink, mix, trace } from './ink.js';
+import { C, G, INK, P, S, band, clip, curve, ease, f1, hex, ink, mix, trace } from './ink.js';
 import { flower, HEAD } from './figure.js';
 import { head, ROLL } from './head.js';
 import { limb, outline } from './run.js';
 
-export const BOX = '-330 -50 1440 1440';
+export const BOX = '-380 -145 1540 1540';
 // Her body is measured in its own units: 600 is the middle of her chest and 1875 is the floor under her near front paw.
 const at = ([x, y, c]) => [290 + (x - 600) * 0.7, 1310 + (y - 1875) * 0.7, c],
   T = (p) => p.map(at),
@@ -17,22 +17,26 @@ const at = ([x, y, c]) => [290 + (x - 600) * 0.7, 1310 + (y - 1875) * 0.7, c],
 const inked = (d, fill) => P(d, INK, `stroke="${INK}" stroke-width="14"`) + P(d, fill);
 
 // ---- the sitting body, back to front
-// The far hind leg is folded beside her belly. All we see of it is a shadowed thigh and four toes between her front legs.
-const SEAT = curve(T([[470, 1300], [800, 1260], [830, 1500], [800, 1690], [600, 1700], [520, 1640], [470, 1500]]));
+// Between her front legs we see her belly behind her chest, down to the floor she sits on, and the inside of her far thigh.
+// That thigh starts narrow at her groin and widens out to a knee on the far side of her front leg, so her hips are as wide as they
+// should be. The foot is under the knee.
+const KNEE = [[420, 1396], [386, 1476], [371, 1560], [382, 1640], [410, 1694]],
+  BELLY = curve(T([[500, 1300], [820, 1260], [850, 1500], [840, 1660], [760, 1696], [690, 1689], [630, 1684], [580, 1692], [530, 1704], [500, 1640]])),
+  FAR_THIGH = curve(T([[470, 1376], [560, 1400], [616, 1450], [636, 1530], [626, 1610], [598, 1684], [530, 1704], [430, 1704], ...KNEE.toReversed()]));
 const paw = (x, y, w, h) =>
   curve([[-0.5, -0.1], [-0.44, -0.62], [-0.1, -0.95], [0.26, -0.88], [0.48, -0.5], [0.52, -0.08], [0.36, 0.06], [0.1, 0.1], [-0.2, 0.1], [-0.42, 0.06]].map(([a, b]) => at([x + a * w, y + b * h])));
 const toes = (x, y, w, h) =>
   [-0.24, 0.02, 0.27].map((a) => ink(T([[x + (a + 0.03) * w, y - h * 0.45], [x + (a - 0.01) * w, y - h * 0.16], [x + a * w, y + h * 0.09]]), [1, 6, 8])).join('');
-const FAR_FOOT = [628, 1712, 128, 82],
+const FAR_FOOT = [426, 1722, 146, 88],
   FOOT = [902, 1738, 172, 104];
 // Neck, shoulders and ribs in one outline, then her back sloping down to the rump.
 const TORSO = curve(
-  T([[440, 600], [430, 720], [388, 830], [366, 930], [346, 1020], [346, 1130], [366, 1230], [410, 1330], [470, 1390], [600, 1378], [720, 1400], [830, 1440], [930, 1430], [925, 1340], [890, 1200], [856, 1090], [818, 975], [782, 870], [748, 760], [720, 600]]),
+  T([[440, 600], [430, 720], [388, 830], [366, 930], [346, 1020], [346, 1130], [366, 1230], [410, 1330], [470, 1376], [556, 1414], [640, 1430], [722, 1414], [830, 1440], [930, 1430], [925, 1340], [890, 1200], [856, 1090], [818, 975], [782, 870], [748, 760], [720, 600]]),
 );
 const HAUNCH = curve(T([[812, 1250], [880, 1236], [950, 1290], [1004, 1390], [1030, 1510], [1022, 1630], [980, 1704], [900, 1712], [820, 1690], [790, 1560], [785, 1380]]));
 // Straight forelegs, from the shoulder to flat paws: down one side, round the paw and up the other.
 const FAR_EDGE = [[345, 1130], [364, 1230], [396, 1330], [430, 1470], [453, 1590], [457, 1660], [430, 1706], [398, 1752], [392, 1800], [416, 1826], [462, 1834], [506, 1822], [532, 1776], [543, 1690], [543, 1590], [544, 1480], [552, 1390], [566, 1340]],
-  NEAR_EDGE = [[706, 1290], [724, 1370], [734, 1480], [734, 1590], [730, 1680], [706, 1736], [682, 1790], [684, 1840], [712, 1870], [764, 1878], [810, 1864], [834, 1812], [836, 1740], [828, 1640], [836, 1530], [862, 1420], [888, 1310], [889, 1200], [856, 1090], [826, 990]];
+  NEAR_EDGE = [[706, 1290], [724, 1370], [734, 1480], [734, 1590], [730, 1680], [706, 1736], [682, 1790], [684, 1840], [712, 1870], [764, 1878], [810, 1864], [834, 1812], [836, 1740], [828, 1640], [836, 1530], [862, 1420], [888, 1310], [889, 1200], [856, 1090], [818, 975]];
 const FAR_LEG = curve(T([...FAR_EDGE, [500, 1290], [420, 1210]])),
   NEAR_LEG = curve(T([...NEAR_EDGE, [800, 1080], [740, 1210]]));
 // The inside line fades out at the chest and the outside one runs on from her shoulder, so each leg grows out of her body.
@@ -49,7 +53,32 @@ const buckle = (() => {
     box = 'x="-21" y="-27" width="42" height="54" rx="8" fill="none"';
   return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(-52)"><rect ${box} stroke="${INK}" stroke-width="16"/><rect ${box} stroke="#d9b25c" stroke-width="7"/></g>`;
 })();
-const HIND_FAR = inked(SEAT, C.deep) + inked(paw(...FAR_FOOT), C.shade) + toes(...FAR_FOOT);
+const FAR_COAT = hex(C.shade, C.coat, 0.5);
+const HIND_FAR =
+  // The shadow she sits in, so no pale floor shows under her.
+  `<ellipse cx="${f1(at([640, 0])[0])}" cy="${f1(at([0, 1690])[1])}" rx="130" ry="34" fill="${INK}" opacity=".3"/>` +
+  inked(BELLY, C.shade) +
+  clip(
+    'beat-belly',
+    BELLY,
+    // Her chest throws a soft shadow on it.
+    S(T([[460, 1280], [820, 1280], [800, 1436], [720, 1456], [640, 1466], [560, 1452], [460, 1420]]), C.deep),
+  ) +
+  P(FAR_THIGH, C.shade) +
+  clip(
+    'beat-far-thigh',
+    FAR_THIGH,
+    // The inside of her thigh turns from the light toward her belly, under the shadow of her chest. Her knee catches it again.
+    S(T([[330, 1360], [580, 1380], [604, 1500], [592, 1590], [548, 1660], [500, 1740], [330, 1740]]), FAR_COAT) +
+      S(T([[460, 1280], [820, 1280], [800, 1436], [720, 1456], [640, 1466], [560, 1452], [460, 1420]]), C.deep) +
+      S(T([[414, 1450], [396, 1530], [398, 1596], [420, 1570], [434, 1500], [440, 1440]]), C.coat),
+  ) +
+  // Ink only round her knee, and a short fold up from the floor where her thigh meets her belly. A fold running across would look like
+  // the edge of a cushion.
+  ink(T(KNEE), [9, 10.5, 10.5, 10.5, 9]) +
+  ink(T([[594, 1688], [620, 1628], [634, 1570], [632, 1520]]), [9, 8, 5, 1]) +
+  inked(paw(...FAR_FOOT), FAR_COAT) +
+  toes(...FAR_FOOT);
 const CHEST =
   inked(TORSO, C.coat) +
   clip(
@@ -62,7 +91,7 @@ const CHEST =
       S(T([[640, 960], [690, 1000], [676, 1062], [610, 1112], [560, 1080], [580, 1000]]), C.lit) +
       // Her pale throat, and the shadow of her chin on it.
       S(T([[500, 640], [496, 860], [530, 1000], [574, 1070], [606, 1000], [640, 860], [650, 640]]), C.cream) +
-      S(T([[380, 600], [402, 800], [470, 868], [580, 886], [700, 866], [806, 800], [840, 600]]), C.deep) +
+      S(T([[380, 600], [396, 770], [462, 836], [572, 856], [694, 836], [800, 770], [840, 600]]), C.deep) +
       strap(UNDER) +
       strap(LEFT, [0.16, 0.4], [0.6, 0.78, C.lime]) +
       strap(RIGHT, [0.2, 0.44], [0.8, 1]),
@@ -197,7 +226,8 @@ export function beat({ playing = false, still = false, index = 0, fraction = 0, 
     tail(spine) +
     SITTING +
     `<g transform="translate(${f1(vx)} ${f1(vy + 14)}) rotate(${f1(pose.swing)})"><circle r="14" fill="none" stroke="${INK}" stroke-width="13"/><circle r="14" fill="none" stroke="${C.metal}" stroke-width="6"/>${flower('translate(0 58)')}</g>` +
-    `<g id="daisy-head" transform="translate(${f1(hx + pose.head[0])} ${f1(hy + pose.head[1])}) rotate(${pose.head[2].toFixed(2)}) scale(${HEAD.scale}) translate(-400 -740)">${face}</g>` +
+    // The page has a rule for `uno-head` that moves where a transform starts from. The inner group is out of its reach, so her head stays on her neck.
+    `<g id="daisy-head"><g transform="translate(${f1(hx + pose.head[0])} ${f1(hy + pose.head[1])}) rotate(${pose.head[2].toFixed(2)}) scale(${HEAD.scale}) translate(-400 -740)">${face}</g></g>` +
     puff +
     '</g></svg>'
   );
