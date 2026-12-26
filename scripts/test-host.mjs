@@ -5,15 +5,24 @@ import { createServer as httpsServer } from 'node:https';
 import { readFile, readdir, mkdtemp, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, relative, resolve as resolvePath, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const contentType = (name) => name.endsWith('.js') ? 'text/javascript'
   : name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png'
   : name.endsWith('.pdf') ? 'application/pdf' : name.endsWith('.webp') ? 'image/webp'
   : name.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/html';
+/** The build that checks use. TUNO_HOSTED names another hosted folder, such as a beta build kept beside the ordinary one. */
+export const hostedFolder = () => process.env.TUNO_HOSTED ? pathToFileURL(resolvePath(process.env.TUNO_HOSTED) + sep) : new URL('../dist/hosted/', import.meta.url);
+/** A build with Chromatic Tug open: CF_PAGES=1 CF_PAGES_BRANCH=dev npm run build:official. TUNO_URL uses a running site instead. */
+export async function tugHost() {
+  if (process.env.TUNO_URL) return { origin: new URL(process.env.TUNO_URL).origin, close: async () => {} };
+  const release = JSON.parse(readFileSync(new URL('../release.json', hostedFolder()), 'utf8'));
+  if (!release.chromaticTug) throw new Error('Chromatic Tug is closed in this build. Build it as beta does: CF_PAGES=1 CF_PAGES_BRANCH=dev npm run build:official');
+  const host = await hostBuild(); return { origin: new URL(host.url).origin, close: () => host.close() };
+}
 export async function hostBuild({ tls = false } = {}) {
-  const root = new URL('../dist/hosted/', import.meta.url);
+  const root = hostedFolder();
   // Index only build outputs. Most checks never request the large coloring PDFs.
   // A mutable deployment fixture gets a complete snapshot on first access.
   const pending = new Map(), files = new Map();

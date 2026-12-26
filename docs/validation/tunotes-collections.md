@@ -11,4 +11,28 @@ tuNotes reads the [collection format](../architecture/range-collections.md), ver
 
 ## Not covered
 
-Physical devices were not tested. Nobody has judged these ranges as a musician or in a class. No screen offers them yet.
+Physical devices were not tested. Nobody has judged these ranges as a musician or in a class. No screen offered them then.
+
+# Saving ranges from Chromatic Tug — 2026-12-26
+
+Chromatic Tug [saves both versions](../architecture/chromatic-tug.md#saving) on beta. It is closed on tuno.cc.
+
+## Earlier releases
+
+`scripts/tug-releases-rehearsal.mjs` used real builds of two releases, with their own offline copies, in Chromium and Firefox. This build saved a G♯ major range (version 2) and an F major one (version 1).
+
+| | `82e9a5a`, on tuno.cc until 2026-12-26 | `81ce5ca`, on tuno.cc since then |
+| --- | --- | --- |
+| An offline copy with offline work updates, then saves from the Tug | All earlier work is there | All earlier work is there |
+| Opens a store with Tug ranges | “Progress couldn’t be saved on this device. You can keep playing. Your progress is still in memory.” and “No saved profiles”. It starts on the first built-in range | Everything opens, with no message. The Tug ranges are kept |
+| A round played there | Not kept. The stored work does not change | Kept |
+| Imports a backup with Tug ranges | Refused: “Backup contains unsupported fields.” The earlier data stays | Accepted, with the Tug ranges |
+| Returns to this build | Everything opens again | Everything opens |
+| Two tabs in turn, the older one open first | The older tab says the same after the first Tug range is saved. Nothing is lost | Both save. Nothing is lost |
+| A guest's last range from the Tug | Starts on the first built-in range. The choice returns in this build | Opens it |
+
+In both, an older tab that has a range in use writes that range back when it plays. A rename made meanwhile returns to the old name, and a deleted range comes back without its history. For `82e9a5a` this needs a store without note choices, because it cannot save otherwise. This is why [the notes of a preset are never changed in place](../architecture/chromatic-tug.md#saving).
+
+## Not covered
+
+Physical devices were not tested. Nobody has judged the flow as a musician or with students.

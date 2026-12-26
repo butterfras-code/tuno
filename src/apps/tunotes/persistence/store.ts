@@ -2,7 +2,7 @@ import { names as brandNames } from '../../../shared/brand/names.ts';
 import { syllables, acceptsSolfege } from '../domain/solfege.ts';
 import type { Alteration, Letter } from '../domain/notation.ts';
 import { validateAuto, type AutoSettings } from '../engine/auto-every.ts';
-import { applyObservation, changes } from './operations.ts';
+import { applyObservation, changes, forgetPreset } from './operations.ts';
 import type { Mutation, Operation, Repository, SavedState } from './operations.ts';
 import { UnknownFormat } from '../domain/unknown-format.ts';
 import { collectionRule, refuseLater } from '../domain/collection.ts';
@@ -15,7 +15,7 @@ import { Challenge, validateRules } from '../engine/challenge.ts';
 import type { ChallengeRules, ChallengeEnd } from '../engine/challenge.ts';
 import { ALGORITHM_VERSION, activePool, expansionPlan } from '../engine/adaptive.ts';
 import type { Learning } from '../engine/adaptive.ts';
-import { fitsStorage, catalogInstrumentId, normalizePreset, presets, earlierFingerprint, fingerprint } from '../domain/presets.ts';
+import { fitsStorage, catalogInstrumentId, normalizePreset, presets, isWorking, unnamed, earlierFingerprint, fingerprint } from '../domain/presets.ts';
 import type { PresetSource, Preset } from '../domain/presets.ts';
 import { isVersion2, readVersion2, writtenContext } from '../domain/saved-range.ts';
 import { chromatic, keySignature, keyName, parsePitch, parseSpelledPitch, pitchCode, pitchLabel, letters } from '../domain/notation.ts';
@@ -113,7 +113,7 @@ function exposure(value: unknown) {
   if (!result.shown && (result.skipped || result.completed)) fail('Invalid preview exposure.');
   return result;
 }
-const RESULTS = 100, CONTEXTS = 128;
+const RESULTS = 100, CONTEXTS = 128, RANGES = 100;
 function result(value: unknown, validPresets: Set<string>): Result {
   const r = object(value,['version','context','attempts','correct','first20','interrupted','at','activeMs','preview','challenge']);
   if (r.version !== 1) fail('Unsupported result version.');
@@ -185,9 +185,9 @@ function snapshot(input: unknown, origin: Origin): Snapshot {
   }
   if (version < 7 && origin === 'saved') origin = 'older';
   const lenient = origin === 'saved';
-  const ranges = sift(array(o.customPresets,100),lenient,source,row => row.id,presets.map(p => p.id));
+  const ranges = sift(array(o.customPresets,RANGES),lenient,source,row => row.id,presets.map(p => p.id));
   const customPresets = ranges.rows, unread = lenient ? ranges.unread : o.unread as Unread[] | undefined;
-  if (customPresets.length + (unread?.length ?? 0) > 100) fail('Invalid or oversized collection.');
+  if (customPresets.length + (unread?.length ?? 0) > RANGES) fail('Invalid or oversized collection.');
   const validPresets = new Set([...presets.map(p => p.id), ...customPresets.map(p => p.id), ...unread?.flatMap(entry => entry.id ?? []) ?? []]);
   const profiles = array(o.profiles,32).map(value => profile(value,validPresets,version,origin).read);
   unique(profiles.map(p => p.id));
@@ -237,6 +237,8 @@ export const serialize = (data: Snapshot) => JSON.stringify(stored(data));
 export interface StorageAdapter { getItem(key: string): string | null; setItem(key: string,value: string): void; removeItem(key: string): void }
 export class NotesStore {
   data = emptySnapshot(); message = ''; durable = true;
+  /** Ranges from Chromatic Tug are written and recorded. Closed, they are read and played as before. See scripts/chromatic-tug-switch.mjs. */
+  tugRanges = typeof CHROMATIC_TUG_OPEN !== 'undefined' && CHROMATIC_TUG_OPEN;
   private storage: StorageAdapter | undefined;
   private saved: string | null = null;
   private writeAllowed = true;
@@ -352,6 +354,40 @@ export class NotesStore {
     }
   }
   private write(raw: string) { this.requireCurrent(); this.storage!.setItem(STORAGE_KEY, raw); this.saved = raw; }
+  private hasRange(id: string) { return presets.some(p => p.id === id) || this.data.customPresets.some(p => p.id === id); }
+  /** Whether rounds on this range join history and results. Both name a range that must be in the store. */
+  records(preset: Preset) { return fitsStorage(preset) ? !isWorking(preset.id) || this.hasRange(preset.id) : this.tugRanges && this.hasRange(preset.id); }
+  /** What a screen lists under My Presets. */
+  myRanges() { return this.tugRanges ? this.data.customPresets.filter(p => !isWorking(p.id)) : this.data.customPresets; }
+  /** One of the student's presets, by ID. */
+  savedRange(id: string): PresetSource | undefined { return unnamed(id) ? undefined : this.data.customPresets.find(p => p.id === id); }
+  get rangesFull() { return this.data.customPresets.length + (this.data.unread?.length ?? 0) >= RANGES; }
+  private requireName(name: string) { const text = name.trim(); if (!text) fail('Enter a name.'); return string(text,80); }
+  /** Always adds a range. An older open tab writes back the range it knows, so notes are never edited in place. */
+  savePreset(source: PresetSource, name: string): PresetSource {
+    const row = { ...source, id: `custom-${crypto.randomUUID()}`, name: this.requireName(name) };
+    if (this.rangesFull) fail(`You have ${RANGES} saved ranges, which is the limit. Delete one to save another.`);
+    this.update(data => { data.customPresets.push(row); });
+    return this.savedRange(row.id)!;
+  }
+  renamePreset(id: string, name: string): PresetSource {
+    const text = this.requireName(name);
+    if (!this.savedRange(id)) fail('This range is no longer saved.');
+    this.update(data => { data.customPresets = data.customPresets.map(p => p.id === id ? { ...p, name: text } : p); });
+    return this.savedRange(id)!;
+  }
+  /** Deletes a preset with its own scores and history, in one stored step. */
+  removePreset(id: string) {
+    if (!this.savedRange(id)) return;
+    const fallback = emptySnapshot().configuration.presetId;
+    this.update(data => {
+      data.customPresets = data.customPresets.filter(p => p.id !== id);
+      for (const profile of data.profiles) forgetPreset(profile,id,fallback);
+      if (data.configuration.presetId === id) data.configuration.presetId = fallback;
+    },true);
+    this.enqueue({ kind: 'preset-removal', presetId: id });
+    void this.flush();
+  }
   update(change: (data: Snapshot) => void, deferred = false) {
     const before = this.repository ? structuredClone(this.durableData()) : undefined;
     const previous = this.data;
@@ -473,7 +509,7 @@ export class NotesStore {
     return Math.max(10,...(this.data.profiles.find(p => p.id === profileId)?.results.filter(r => ids.includes(r.context) && r.challenge?.end === 'completed' && !r.interrupted && r.attempts > 0 && JSON.stringify(r.challenge.rules) === JSON.stringify(rules)).slice(-5).map(r => r.correct) ?? []));
   }
   observe(profileId: string | undefined, preset: Preset, observation: Observation, adaptive = false, learning?: Learning, round?: Practice) {
-    if (!profileId || !fitsStorage(preset) || round && this.roundGenerations.has(round) && this.roundGenerations.get(round) !== this.generation) return;
+    if (!profileId || !this.records(preset) || round && this.roundGenerations.has(round) && this.roundGenerations.get(round) !== this.generation) return;
     const p = this.data.profiles.find(p => p.id === profileId); if (!p) return;
     const earlier = earlierFingerprint(preset,adaptive,observation.activity);
     const mutation: Extract<Mutation, { kind: 'observation' }> = {
@@ -500,7 +536,7 @@ export class NotesStore {
     void this.flush();
   }
   private captureResult(profileId: string | undefined, session: Practice, final: boolean) {
-    if (!fitsStorage(session.preset) || this.roundGenerations.has(session) && this.roundGenerations.get(session) !== this.generation) return;
+    if (!this.records(session.preset) || this.roundGenerations.has(session) && this.roundGenerations.get(session) !== this.generation) return;
     const p = this.data.profiles.find(p => p.id === profileId); if (!p) return;
     const result: Result = { version: 1, context: fingerprint(session.preset,session.adaptive,session.activity), attempts: session.attempts, correct: session.correct, first20: session.first20Correct, interrupted: !final || session.interrupted, at: this.roundResults.get(session)?.at ?? Date.now(), activeMs: session instanceof Challenge ? Math.floor(session.activeMs) : session.activeMs, ...(session instanceof Challenge ? { challenge: { rules: session.rules, end: session.end ?? 'partial', bestStreak: session.bestStreak } } : {}), preview: session.preview };
     const previous = this.roundResults.get(session);

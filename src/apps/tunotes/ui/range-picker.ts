@@ -35,7 +35,7 @@ export type CopyPlayers = () => readonly { id: string; name: string; preset: Pre
 
 /** Guided visual range and exercise chooser. `written` also opens saved ranges with keys past seven signs and doubles.
  * Without it they are listed with the reason. `customNotice` says what Custom changes when it cannot start from the current range. */
-export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; unread?: () => readonly string[]; written?: boolean; customNotice?: () => string | undefined; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true, preferences?: { recent: true; forget?: () => Promise<void> }) {
+export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; unread?: () => readonly string[]; written?: boolean; refuses?: (source: PresetSource) => boolean; customNotice?: () => string | undefined; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true, preferences?: { recent: true; forget?: () => Promise<void> }) {
   let screen: 'home' | 'Clef' | 'Instrument' | 'Custom' | 'Presets' | 'Adaptive' | 'Players' | 'Vocal' = 'home';
   let instrumentOnly = false;
   let contextName: string | undefined;
@@ -44,6 +44,8 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   let selectedInstrument: { id: string; name: string } | undefined;
   let pendingPreset: string | undefined;
   let showSignature = false;
+  /** A saved range that this screen names but cannot use. */
+  const passedOver = (source: PresetSource) => custom.refuses?.(source) ?? (!custom.written && isVersion2(source));
   const hasSaved = () => custom.saved().length > 0 || !!custom.unread?.().length;
   const dialog = el('dialog','range-picker-dialog'); dialog.id = `${idPrefix}range-picker-dialog`;
   const heading = el('h3','','Select range'); heading.id = `${idPrefix}range-picker-title`; heading.tabIndex = -1;
@@ -122,12 +124,12 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   adaptivePanel.append(pendingName,adaptiveDescription,adaptiveChoices);
   function renderPresets() {
     presetChoices.replaceChildren();
-    const available = myPresets ? custom.saved().filter(p => custom.written || !isVersion2(p)).map(p => openSaved(p,{legacySpellings:true})) : presets.filter(preset => selectedInstrument ? preset.instrument === selectedInstrument.id : !preset.instrument && preset.clef === selectedClef);
+    const available = myPresets ? custom.saved().filter(p => !passedOver(p)).map(p => openSaved(p,{legacySpellings:true})) : presets.filter(preset => selectedInstrument ? preset.instrument === selectedInstrument.id : !preset.instrument && preset.clef === selectedClef);
     const vocal = !myPresets && selectedInstrument?.id.startsWith('vocal-');
     notation.hidden = !!vocal || !available.some(p => !p.keyless && p.key.fifths !== 0);
     updateNotation();
     if (!myPresets && selectedInstrument && stringIds.has(selectedInstrument.id)) available.sort((a,b) => diatonic(a.pool[0]!)-diatonic(b.pool[0]!));
-    const unread = myPresets ? [...custom.written ? [] : custom.saved().filter(isVersion2).map(elsewhere), ...custom.unread?.() ?? []] : [];
+    const unread = myPresets ? [...custom.saved().filter(passedOver).map(elsewhere), ...custom.unread?.() ?? []] : [];
     unreadPresets.replaceChildren(...unread.map(message => el('li','',message))); unreadPresets.hidden = !unread.length;
     emptyPresets.hidden = available.length > 0 || unread.length > 0;
     emptyPresets.textContent = available.length ? '' : myPresets ? 'No saved presets yet.' : `Range presets for ${selectedInstrument!.name} are coming soon.`;
@@ -235,7 +237,8 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     }
   }
   const edit = control('Custom', () => { customEditor.load(custom.current(),showSignature,custom.customNotice?.()); show('Custom'); });
-  edit.hidden = true; presetPanel.prepend(edit);
+  const mine = control('My Presets', () => { myPresets = true; mine.hidden = true; renderPresets(); show('Presets'); });
+  const own = el('div','range-picker-own'); own.hidden = true; own.append(edit,mine); presetPanel.prepend(own);
   const panels = { home, Vocal: voices, Clef: clefPanel, Instrument: instrumentPanel, Custom: customPanel, Presets: presetPanel, Adaptive: adaptivePanel, Players: playerPanel };
   function show(nextScreen: keyof typeof panels, focus = true) {
     screen = nextScreen;
@@ -329,7 +332,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     const rect = dialog.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
   });
-  dialog.addEventListener('close',() => { customEditor.closePopovers(); window.removeEventListener('resize',position); (opener ?? trigger).focus(); opener = undefined; edit.hidden = true; });
+  dialog.addEventListener('close',() => { customEditor.closePopovers(); window.removeEventListener('resize',position); (opener ?? trigger).focus(); opener = undefined; own.hidden = true; });
   onUnmount(trigger,() => { window.removeEventListener('resize',position); dialog.close(); });
   return { trigger,dialog,
     setEntry(fn: () => boolean) { entry = fn; },
@@ -337,7 +340,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
       opener = from;
       open();
       if (!source) return;
-      edit.hidden = false;
+      own.hidden = false; mine.hidden = !hasSaved();
       myPresets = false;
       selectedClef = source.clef;
       const voice = vocalRanges.find(v => 'vocal-' + v.name.toLowerCase() === source.instrument);

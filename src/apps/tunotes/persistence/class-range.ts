@@ -1,5 +1,5 @@
 import { canonical } from '../../../shared/canonical.ts';
-import { defaultPreset, findPresetSource, normalizePreset, presets, type Preset, type PresetSource } from '../domain/presets.ts';
+import { defaultPreset, findPresetSource, normalizePreset, presets, isWorking, workingRange, type Preset, type PresetSource } from '../domain/presets.ts';
 import { isVersion2, openSaved } from '../domain/saved-range.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import { bool, record } from '../../../shared/sharing/activity-link.ts';
@@ -48,15 +48,27 @@ export function confirmedProfileDefault(store: NotesStore) {
 export function rememberRange(store: NotesStore, preset: Preset, signature: boolean) {
   if (store.profile()) return confirmProfileDefault(store, preset.id);
   try {
-    // Written as older pages read it, and completed when read back.
-    const selected = captureRange(preset, false, signature), range = commonRange(selected).range ?? selected;
-    const recent = recentRanges().filter(p => p.instrument !== preset.instrument);
-    if (preset.instrument) recent.unshift(preset);
+    const range = isVersion2(preset) ? store.tugRanges ? writtenSelection(preset, signature) : undefined : ordinarySelection(preset, signature);
+    if (!range) return;
+    // The shortcuts hold built-in ranges only. One from Chromatic Tug leaves its instrument's shortcut in place.
+    const kept = store.tugRanges && !!preset.collection;
+    const recent = recentRanges().filter(p => kept || p.instrument !== preset.instrument);
+    if (preset.instrument && !kept) recent.unshift(preset);
     localStorage.removeItem(localIdKey);
     localStorage.setItem(personalKey, JSON.stringify(range));
     if (range.source.id === 'custom-shared') localStorage.setItem(localIdKey, preset.id);
     localStorage.setItem(recentKey, JSON.stringify(recent.map(p => p.id)));
   } catch { /* Storage and ranges compatible with only one game stay optional. */ }
+}
+
+/** Written as older pages read it, and completed when read back. */
+function ordinarySelection(preset: Preset, signature: boolean) {
+  const selected = captureRange(preset, false, signature);
+  return commonRange(selected).range ?? selected;
+}
+/** The same for a version 2 range. Only `savedSelection` opens it, on this device. */
+function writtenSelection(preset: Preset, showKeySignature: boolean): RangeSelection {
+  return {source:ownSource(openSaved({...ownSource(preset),id:'custom-shared'})),pool:preset.pool.map(pitchLabel),expansionPools:[],adaptive:false,showKeySignature};
 }
 
 interface PersonalChoice {
@@ -65,7 +77,7 @@ interface PersonalChoice {
   explicit: boolean;
 }
 
-/** The stored form of a version 2 choice is the ordinary one. It stays on this device: `validateRange` refuses it. */
+/** A stored version 2 choice stays on this device: `validateRange` refuses it. */
 function savedSelection(raw: unknown): RangeSelection {
   const source = (raw as RangeSelection | null)?.source;
   if (!isVersion2(source)) return completeRange(validateRange(raw));
@@ -107,9 +119,12 @@ export function personalChoice(store: NotesStore): PersonalChoice | undefined {
   }
 }
 
+/** No class or link can read a version 2 range yet. With Chromatic Tug open, no range with note choices goes to a class. */
+export const staysHere = (store: NotesStore, source: PresetSource) => isVersion2(source) || store.tugRanges && !!source.collection;
+
 export function personalRange(store: NotesStore): RangeSelection | undefined {
   const range = personalChoice(store)?.range;
-  return isVersion2(range?.source) ? undefined : range; // No class or link can read it yet. The student chooses another.
+  return range && staysHere(store, range.source) ? undefined : range; // The student chooses another.
 }
 
 export function restoredPreset(store: NotesStore, {range, localId}: PersonalChoice) {
@@ -127,7 +142,8 @@ export function restoredPreset(store: NotesStore, {range, localId}: PersonalChoi
       match = preset;
     } catch { /* Legacy spelling. */ }
   }
-  return match ?? openSaved({...range.source, id: 'custom-current'});
+  // A range from Chromatic Tug returns to its own place, not over the student's Custom range.
+  return match ?? openSaved({...range.source, id: store.tugRanges && (localId !== undefined && isWorking(localId) || range.source.collection) ? workingRange : 'custom-current'});
 }
 
 export function clearNoteChoices() {

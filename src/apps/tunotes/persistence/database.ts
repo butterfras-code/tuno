@@ -1,6 +1,6 @@
 import { emptySnapshot, MAX_BYTES, readProfile, readSnapshot, validateSnapshot } from './store.ts';
 import type { Profile, Snapshot } from './store.ts';
-import { applyObservation } from './operations.ts';
+import { applyObservation, forgetPreset } from './operations.ts';
 import { rowId, stored, storedProfile, unreadPreset } from './unread.ts';
 import type { Repository, SavedState } from './operations.ts';
 import { presets } from '../domain/presets.ts';
@@ -50,7 +50,8 @@ export async function openRepository(factory: IDBFactory, initial: () => Snapsho
       try {
         const state = await request<State>(tx.objectStore('meta').get('state'));
         const valid = operations.filter(op => { if (op.generation === state.generation) return true; ignored = true; return false; });
-        const ids = [...new Set(valid.flatMap(op => 'profileId' in op.mutation ? [op.mutation.profileId] : []))];
+        // Deleting a range also takes its history out of every profile.
+        const ids = [...new Set([...valid.flatMap(op => 'profileId' in op.mutation ? [op.mutation.profileId] : []), ...valid.some(op => op.mutation.kind === 'preset-removal') ? state.profileIds : []])];
         const table = tx.objectStore('profiles');
         const rows = new Map(await Promise.all(ids.map(async id => [id, await request<Row | undefined>(table.get(id))] as const)));
         const originalBytes = new Map(ids.map(id => [id, rows.get(id)?.bytes ?? 0]));
@@ -73,11 +74,20 @@ export async function openRepository(factory: IDBFactory, initial: () => Snapsho
           const m = op.mutation;
           if (m.kind === 'configuration') { Object.assign(state.configuration, m.patch); continue; }
           if (m.kind === 'presets') {
-            // Custom definitions are independently added/edited. Deletion of referenced definitions is not exposed by the UI.
+            // Custom definitions are independently added/edited. Deletion has its own operation.
             for (const p of m.after) if (JSON.stringify(m.before.find(v => v.id === p.id)) !== JSON.stringify(p)) {
               if (unreadPreset(before, p.id)) { ignored = true; continue; }
               const index = state.customPresets.findIndex(v => !asideRanges.has(v) && rowId(v) === p.id);
               if (index < 0) state.customPresets.push(p); else state.customPresets[index] = p;
+            }
+            continue;
+          }
+          if (m.kind === 'preset-removal') {
+            // A row that this version cannot read stays, even with the same ID.
+            state.customPresets = state.customPresets.filter(p => asideRanges.has(p) || rowId(p) !== m.presetId);
+            for (const row of rows.values()) if (row) {
+              const kept = forgetPreset(row.value, m.presetId, emptySnapshot().configuration.presetId);
+              row.resultIds = row.resultIds.filter((_, i) => kept[i]);
             }
             continue;
           }

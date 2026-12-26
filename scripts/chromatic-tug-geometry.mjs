@@ -1,9 +1,10 @@
-// Run with npm run dev:official. Measure the actual SVGs in viewport coordinates.
+// Needs a build with Chromatic Tug open: see `tugHost`. Measure the actual SVGs in viewport coordinates.
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
+import { tugHost } from './test-host.mjs';
 import { notesMode, openRange } from './notes-setup-helpers.mjs';
 
-const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch();
+const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch(), host = await tugHost();
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, hasTouch: true });
   const errors = [];
@@ -23,7 +24,7 @@ try {
     }
     window.listenerCounts = () => [visible.size, motion.size];
   });
-  await page.goto('http://127.0.0.1:5173/notes/?tug&theme=sunny');
+  await page.goto(host.origin + '/notes/?theme=sunny');
   await notesMode(page, 'Practice');
   const dialog = page.locator('.chromatic-tug[open]');
   const button = name => dialog.getByRole('button', { name, exact: true });
@@ -224,5 +225,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('Tug geometry, lifecycle and chromatic feedback passed.');
 } finally {
-  await browser.close();
+  await browser.close(); await host.close();
 }

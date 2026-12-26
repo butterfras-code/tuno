@@ -352,7 +352,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
         const { pool: _pool, version: _version, ...rest } = currentRunPreset;
         return rest;
       },
-      saved: () => store.data.customPresets,
+      saved: () => store.myRanges(),
       unread: () => unreadMessages(store.data, brandNames.tunotes),
       apply: (source, showSignature, save) => {
         const normalized = normalizePreset(source, { legacySpellings: true });

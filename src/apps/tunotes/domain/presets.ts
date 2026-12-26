@@ -7,7 +7,7 @@ export type Content = 'lines' | 'spaces' | 'lines-and-spaces';
 export type Policy = 'key-only' | 'sharps' | 'flats' | 'both';
 export type Modifier = 'key' | 'flat' | 'natural' | 'sharp';
 export interface PresetSource {
-  /** Individual note choices. Read only: no released screen creates them yet. */
+  /** Individual note choices, made in Chromatic Tug. */
   readonly collection?: Collection;
   readonly editorVersion?: 2; readonly modifiers?: readonly Modifier[]; readonly availableClefs?: readonly Clef[]; readonly endpointClefs?: readonly [Clef, Clef];
   readonly id: string; readonly name: string; readonly clef: Clef; readonly range: readonly [string, string]; readonly content: Content;
@@ -16,12 +16,19 @@ export interface PresetSource {
 }
 export interface Preset extends PresetSource { readonly version: 1; readonly key: KeySignature; readonly pool: readonly SpelledPitch[] }
 export const doubled = (name: string) => /[𝄪𝄫]/u.test(name);
+/** The one range that Chromatic Tug is trying out. It has its own place, so it never replaces the student's Custom range,
+ * and it is not one of their presets. Only an explicit save makes a preset. */
+export const workingRange = 'custom-tug';
+/** With an unread range in that place, `freeId` gives it a longer one. */
+export const isWorking = (id: string) => id === workingRange || id === `${workingRange}-local`;
+/** Ranges without a name of their own. They are named by their notes. */
+export const unnamed = (id: string) => id === 'custom-current' || id === 'custom-shared' || isWorking(id);
 /** A key past seven signs, or a double among the note choices. Only `runningPreset` reads such a source. */
 export function beyondStorage({ key, collection }: PresetSource) {
   return !!key && !!collection && (theoretical(key) || [...collection.include, ...collection.exclude].some(doubled));
 }
 /** Version 1 saved ranges, history, results, links and class messages hold one sharp or flat and at most seven signs.
- * A range with 𝄪 or 𝄫, or in a key past seven signs, is played and never stored. */
+ * A range with 𝄪 or 𝄫, or in a key past seven signs, needs version 2. It is never sent. `NotesStore.records` says when it is recorded. */
 export function fitsStorage(preset: Preset) {
   return !theoretical(preset.key) && !beyondStorage(preset) && preset.pool.every(p => Math.abs(p.accidental) < 2);
 }
@@ -95,7 +102,7 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
     const collection = collectionRule(source.collection);
     const pool = collectionPool(source, key, collection);
     if (!pool.length) throw new EmptyCollection();
-    const name = source.id === 'custom-current' || source.id === 'custom-shared' ? generatedPresetName(source, pool) : source.name;
+    const name = unnamed(source.id) ? generatedPresetName(source, pool) : source.name;
     return Object.freeze({ ...source, name, collection, accidentals: policy, range: Object.freeze([...source.range]) as readonly [string, string], version: 1, key, pool });
   }
   const pool: WrittenPitch[] = [];
@@ -142,7 +149,7 @@ export function runningPreset(source: PresetSource, options?: Parameters<typeof 
   const pool = collectionPool(source, key, collection);
   if (!pool.length) throw new EmptyCollection();
   // A saved range keeps the name that its owner gave it.
-  const name = collection.version === 2 && source.id !== 'custom-current' && source.id !== 'custom-shared' ? source.name : generatedPresetName(source, pool);
+  const name = collection.version === 2 && !unnamed(source.id) ? source.name : generatedPresetName(source, pool);
   return Object.freeze({ ...source, name, accidentals: 'key-only', version: 1, key, pool });
 }
 export const clefs: readonly Clef[] = ['treble','bass','alto','tenor'];
@@ -363,7 +370,7 @@ export const defaultPreset = presets[2]!;
 export function fingerprint(p: Preset, adaptive = false, activity: 'practice' | 'challenge' = 'practice') {
   // Keep the original C-based history IDs for the unkeyed staff catalog.
   const contextKey = p.keyless && p.editorVersion !== 2 && !unkeyedStaffIds.has(p.id) ? 'none' : keyName(p.key);
-  // An entry that holds what version 1 cannot says 2. Such entries are read and not written yet: see `fitsStorage`.
+  // An entry that holds what version 1 cannot says 2.
   const version = theoretical(p.key) || p.pool.some(note => Math.abs(note.accidental) > 1) ? 2 : p.version;
   const parts: unknown[] = [p.id, version, p.clef, contextKey, p.accidentals, p.pool.map(pitchLabel), activity, adaptive, 'letters'];
   if (p.editorVersion === 2) parts.push({ version: 2, clefs: clefs.filter(c => p.availableClefs!.includes(c)), modifiers: ['key','flat','natural','sharp'].filter(m => p.modifiers!.includes(m as Modifier)) });

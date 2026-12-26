@@ -967,11 +967,6 @@
   }
 }
 
-/* Keep the reader-first sending guard visible in the personal Practice UI. */
-#app:has(.practice-view.has-note-collection:not([hidden])) .activity-share {
-  display: none;
-}
-
 .tug-unavailable {
   display: grid;
   place-items: center;
@@ -981,4 +976,17 @@
   text-align: center;
   color: var(--music-ink);
   font-size: .92em;
+}
+
+.tug-naming :is(h3, p) {
+  margin: 4px;
+}
+.tug-naming-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+#app .chromatic-tug .tug-naming .control--destructive {
+  background: var(--color-destructive);
+  color: var(--color-on-accent);
 }

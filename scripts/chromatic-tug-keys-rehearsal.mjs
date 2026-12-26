@@ -1,31 +1,31 @@
-/** Theoretical keys in Chromatic Tug: defaults, deliberate respelling, undo, linking, note edits, and Practice without saving.
- * Run against the local development build only: npm run dev:official. TUNO_BROWSER=firefox runs it there.
+/** Theoretical keys in Chromatic Tug: defaults, deliberate respelling, undo, linking, note edits, and Practice with the choice kept.
+ * Needs a build with Chromatic Tug open: see `tugHost`. TUNO_BROWSER=firefox runs it there.
  * KEYS_SCREENSHOTS=<folder> keeps the pictures for review. */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
+import { tugHost } from './test-host.mjs';
 import { openRange, notesMode } from './notes-setup-helpers.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium', folder = process.env.KEYS_SCREENSHOTS;
 if (folder) await mkdir(folder, { recursive: true });
-const browser = await ({ chromium, firefox })[engine].launch();
+const browser = await ({ chromium, firefox })[engine].launch(), host = await tugHost();
 const symbols = text => text.replaceAll(' double sharp', '𝄪').replaceAll(' double flat', '𝄫').replaceAll(' sharp', '♯').replaceAll(' flat', '♭');
 async function rehearse(id, viewport, hasTouch) {
   const page = await (await browser.newContext({ viewport, hasTouch })).newPage(), errors = [];
   page.on('pageerror', error => errors.push(error.message)); page.setDefaultTimeout(8000);
-  const saved = () => page.evaluate(() => JSON.stringify(localStorage));
-  await page.goto('http://127.0.0.1:5173/notes/?tug'); await notesMode(page, 'Practice'); await openRange(page);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')));
+  await page.goto(host.origin + '/notes/'); await notesMode(page, 'Practice'); await openRange(page);
   const tug = page.locator('.chromatic-tug[open]'), button = name => tug.getByRole('button', { name, exact: true });
   const pitch = tug.getByLabel('Starting pitch', { exact: true }), size = tug.getByLabel('Range size'), key = button('Major key');
   const notes = async () => symbols(await tug.locator('.staff').getAttribute('aria-label')).replace(/ (?=\d)/g, '').replaceAll(', ', ' ');
   const signs = () => tug.locator('.staff').evaluate(svg => [svg.querySelectorAll('.key-accidental').length, svg.querySelectorAll('.note-accidental').length]);
   const shot = async name => { if (folder) { await page.waitForTimeout(1500); await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: `${folder}/${engine}-${id}-${name}.png` }); } };
 
-  // An ordinary range is saved first. Nothing below may replace it.
+  // An ordinary range is used first.
   await pitch.selectOption('G4'); await size.fill('8'); await size.press('Enter');
   await tug.getByLabel('Answer method').selectOption('names'); await button('Apply').click(); await tug.waitFor({ state: 'hidden' });
   await page.waitForFunction(() => localStorage.getItem('tunotes:class-personal-range')?.includes('G4'));
-  const before = await saved();
   await openRange(page);
   await button('Increase pitch').click();
   assert.equal(await key.innerText(), 'A♭ major', 'moving up from G major prefers the ordinary key');
@@ -33,7 +33,7 @@ async function rehearse(id, viewport, hasTouch) {
   await button('⇄ G♯').click();
   assert.equal(await key.innerText(), 'G♯ major');
   assert.equal(await notes(), 'G♯4 A♯4 B♯4 C♯5 D♯5 E♯5 F𝄪5 G♯5'); assert.deepEqual(await signs(), [7, 0]);
-  assert.match(await tug.locator('.tug-message').innerText(), /can’t be saved or shared/); await shot('2-g-sharp-signature');
+  assert.equal(await tug.locator('.tug-message').isVisible(), false); await shot('2-g-sharp-signature');
   await button('On notes').click(); await page.waitForTimeout(1400);
   assert.deepEqual(await signs(), [0, 8], 'every note has its own sign'); await shot('3-g-sharp-on-notes');
   await button('Key signature').click(); await page.waitForTimeout(1400);
@@ -71,7 +71,7 @@ async function rehearse(id, viewport, hasTouch) {
   await picker.getByRole('button', { name: 'Custom', exact: true }).click(); await picker.getByText(/individual note choices/).first().waitFor();
   await page.keyboard.press('Escape'); await tug.locator('.tug-presets:focus').waitFor(); assert.equal(await key.innerText(), 'G♯ major');
 
-  // Practice works, and the saved range, history and settings stay as they were.
+  // Practice works, sharing says why it cannot, and the choice returns.
   await button('Practice →').click(); await page.locator('.practice-play .staff').first().waitFor();
   assert.match(await page.locator('.practice-play h2').first().innerText(), /G♯ major/);
   assert.equal(await page.locator('.practice-play .staff .key-accidental').count(), 7); await shot('6-practice');
@@ -79,13 +79,12 @@ async function rehearse(id, viewport, hasTouch) {
   assert.match(await page.locator('.keyboard-help').last().innerText(), /Shift \+ ↑ \+ letter = 𝄪/); await page.locator('.practice-play details.practice-help summary').click();
   await page.getByRole('button', { name: 'Finish', exact: true }).click(); await page.locator('.tug-outro[open]').waitFor();
   await page.getByRole('button', { name: 'Done', exact: true }).click(); await shot('7-setup');
-  assert.equal(await page.getByRole('button', { name: 'Share activity' }).isVisible(), false, 'ranges with note choices have no share button');
-  assert.equal(await saved(), before, 'nothing about the range reached storage');
+  assert.equal((await saved()).source.collection.version, 2);
   await page.reload(); await notesMode(page, 'Practice'); await openRange(page);
-  assert.equal(await key.innerText(), 'G major', 'the saved range is still there');
+  assert.equal(await key.innerText(), 'G♯ major', 'the last choice returns'); assert.match(await notes(), /^G♯4 A♯4 B♯4 C♯5 D♯5 E♯5 F𝄪5 G♯5$/);
   assert.deepEqual(errors, []); await page.context().close();
 }
 try {
   await Promise.all([rehearse('chromebook', { width: 1366, height: 650 }, false), rehearse('phone', { width: 390, height: 844 }, true)]);
   console.log(`${engine}: theoretical keys rehearsed in Chromatic Tug on a Chromebook and a phone`);
-} finally { await browser.close(); }
+} finally { await browser.close(); await host.close(); }

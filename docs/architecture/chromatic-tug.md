@@ -1,6 +1,52 @@
-# Chromatic Tug preview
+# Chromatic Tug
 
-Run `npm run dev:official`, open [the local preview](http://127.0.0.1:5173/notes/?tug&theme=sunny), then use Practice → Choose Notes. Run `node scripts/chromatic-tug-dev-rehearsal.mjs` and `node scripts/chromatic-tug-geometry.mjs` against that server. Repeat the geometry check with `TUNO_BROWSER=firefox`. The conditional import in [practice-view.ts](../../src/apps/tunotes/ui/practice-view.ts) is limited to personal Practice outside a room. The Cloudflare Pages preview for `feature/tunotes-chromatic-tug` enables it by default at `/notes/`. Hosted dev and production always keep the standard chooser, even with `?tug`. Run `node scripts/chromatic-tug-gate.mjs` against an ordinary hosted build, or add `--local` to check the default local route while the dev server runs. Both checks apply a classic custom range and verify that no collection field is written. The existing configurator remains available through Presets / Custom. Changes stay in the dialog until Apply or Practice.
+## Where it is open
+
+[`scripts/chromatic-tug-switch.mjs`](../../scripts/chromatic-tug-switch.mjs) is the only place that decides. It covers the chooser, its [result screen](round-outro.md) and saving from it.
+
+| Place | Tug |
+| --- | --- |
+| tuno.cc (`main`) | Closed. **To open it, change `production` to `true`** |
+| beta.tuno.cc (`dev`) | Open |
+| The preview of a branch listed in the switch | Open |
+| `npm run dev` | Open |
+| Any other branch, a local hosted build, or a deployment that cannot be named | Closed |
+
+Cloudflare Pages builds each branch separately, so `CF_PAGES` and `CF_PAGES_BRANCH` tell the same commit apart. The class Worker serves no pages and has no part in this. A closed build leaves the screens out of its files. `release.json` says which it is, as `chromaticTug`, and the address `?tug` changes nothing.
+
+`tests/chromatic-tug-switch.test.mjs` checks every place and that a closed build contains none of the code. `scripts/chromatic-tug-gate.mjs open|closed` checks one build, or a deployed site with `TUNO_URL`.
+
+The screen belongs to personal Practice outside a room. Students in a class and setups with note names only keep the ordinary chooser. That chooser is also in the Tug, under **Presets / Custom**. Changes stay in the dialog until Apply, Practice or Save.
+
+Make a build as beta does for the rehearsals. Each starts its own server:
+
+```sh
+CF_PAGES=1 CF_PAGES_BRANCH=dev npm run build:official
+node scripts/tug-saving-rehearsal.mjs
+node scripts/chromatic-tug-keys-rehearsal.mjs
+node scripts/chromatic-tug-geometry.mjs
+node scripts/chromatic-tug-redraw.mjs
+node scripts/chromatic-tug-dev-rehearsal.mjs
+node scripts/round-outro-rehearsal.mjs
+```
+
+`TUNO_BROWSER=firefox` runs them in Firefox, except the `dev` one. `TUNO_HOSTED=<folder>` uses another build, and `TUNO_URL=http://127.0.0.1:5173` a running dev server.
+
+## Saving
+
+| Step | What happens |
+| --- | --- |
+| Try a range | It is played from one working place, `custom-tug`. It is recorded there and returns as the last range used. It is not a preset, and it never replaces the student's Custom range |
+| Save… | Adds a preset with a name. Nothing else makes one. The short runs of the result screen stay temporary |
+| Change a saved range | The changed notes are an unsaved range. Saving them adds another preset |
+| Rename… | Changes the name only |
+| Delete… | After a question, removes the preset with its scores and history, in one stored step |
+
+**The notes of a preset are never changed in place.** A page from an earlier release that is still open writes back the range it knows. In place, that would silently undo the student's edit. For the same reason, such a page can bring back an old name or a deleted range, without its history. It loses nothing.
+
+A list with 100 ranges is full. A range that is not saved can still be played, but it has no place, so its score is not kept, and the Tug says so. When storage fails, the Tug shows the store's own message and the stored work stays as it was.
+
+`storedForm()` in [saved-range.ts](../../src/apps/tunotes/domain/saved-range.ts) is the only writer. See [the stored form](range-collections.md#version-2).
 
 ## Written span and collection
 
@@ -20,18 +66,18 @@ The two range fields retain the logical span even when an endpoint is excluded. 
 
 The [Slice 3b contract](range-collections.md) owns validation, staff steps, pitch order and answerability. [Editing helpers](../../src/apps/tunotes/domain/tug-edits.ts) change rules only. A linked change between supported enharmonic tonics exchanges the corresponding inclusion and exclusion names. Bulk rows keep their named accidentals. The three-position F♯4 and G♭4 examples preserve sound. The preview matches respelled notes by sound, moves pitches on transposition, fades changed key context and reveals new selections. Reduced motion skips these transitions.
 
-A draft may be empty or ahead of the reader. Undo restores its configured fields without requiring a playable pool. The preview explains the block and disables Apply and Practice until normalization succeeds. D♯, G♯ and A♯ major require true tonic storage, double accidentals in exercises and compatible answers. The compact staff can already draw and describe them, but the dialog never asks it to. No borrowed signature leaves the dialog. All 15 conventional major keys use the shared single-accidental model. The answer board can now include E♯, B♯, C♭ and F♭ from the key or from individual choices. The staff uses the shared printed-accidental rule for a continuous range. Never remove an unsupported note to make a range playable.
+A draft may be empty or ahead of the reader. Undo restores its configured fields without requiring a playable pool. The preview explains the block and disables Apply and Practice until normalization succeeds. No borrowed signature leaves the dialog. G♯, D♯ and A♯ major keep their own tonic and double sharps. All 15 conventional major keys use the shared single-accidental model. The answer board can now include E♯, B♯, C♭ and F♭ from the key or from individual choices. The staff uses the shared printed-accidental rule for a continuous range. Never remove an unsupported note to make a range playable.
 
 An incompatible method stays selected with an explanation. Existing fingering, microphone, solfège and activity sequencing policies still apply. An edited collection has no implicit expansion.
 
 ## Compatibility and rollout
 
 - Saved sources use schema 7. Keep instrument IDs, ordering, fingerprints and unreadable records through the shared store. The classic editor starts a separate range when it cannot edit individual choices. Protected IDs remain reserved.
-- The writer is for local development and this feature branch’s Pages preview only. Keep released creation off until compatible readers have reached supported clients and Workers, offline upgrades are verified, and musical acceptance is complete.
-- Keep the shared sending guard for links, launches, demonstrations and prepared lessons until classroom capability negotiation is approved. A successful local round trip does not establish mixed-version safety.
+- Readers for both stored versions reached tuno.cc on 2026-12-26 in `81ce5ca`. Writing is on for beta only. The [release check](../validation/tunotes-collections.md) covers pages from before that release. Opening it on tuno.cc is the maintainer's decision.
+- Keep the shared sending guard for links, launches, demonstrations and prepared lessons until sending is approved. With Tug open, a student's own range with note choices also stays out of class activities and Hot Dog Relay. The student is told and chooses another.
 
 The [asset inventory](../licensing/asset-inventory.md#chromatic-tug-local-study) records the official study. Clicking or tapping the character advances to the next visible ruler stop without changing the starting pitch. At the last stop the character reacts without changing the range or undo history. The scene owns input, timing, tension and rope geometry. The round toy rotates with the braid around an upright number. The grid shares the count row with Done and the restore action while editing. Short landscape screens place the pitch grid and yard side by side. The glowing rainbow travels toward the handle when the resolved written notes include a spelling outside the current key. Exclusions alone leave a diatonic rope plain. An addition that becomes diatonic or moves out of range stays saved and can bring back the rainbow when it becomes chromatic again. Reduced motion keeps the colors and glow still. The pose supplies the jaw anchor and layers. Official builds currently use Percy regardless of buddy preference. Uno, Trooper, Daisy and Ollie need dedicated tug poses with tested anchor paths, and the two art families need separate review. Community uses Pip.
 
 ## Result screen
 
-The same switch shows [a matching result screen](round-outro.md) after personal Practice. It reuses the scene with fixed goals in place of the ruler.
+The same switch opens [a matching result screen](round-outro.md) after personal Practice. It reuses the scene with fixed goals in place of the ruler.

@@ -75,11 +75,13 @@ export function tugScore() {
       bottom = Math.max(195, staffY(Math.min(...pos)) + 36);
     // Extra space goes before each note with a wide sign. The other notes keep even steps.
     const rooms = shown.map((_, i) => shown.slice(0, i + 1).reduce((sum, n) => sum + room(n), 0)), wide = rooms.at(-1)!;
-    const labelH = labels ? 35 : 0,
+    const contentWidth = 125 + sig + shown.length * 58 + wide + (gap ? 48 : 0),
+      labelH = labels ? 35 : 0,
       h = bottom - top + labelH,
-      scale = Math.min(node.clientHeight / h, width / (125 + sig + shown.length * 58 + wide + (gap ? 48 : 0)));
-    const zoom = Math.max(0.37, scale),
-      w = Math.max(width / zoom, 125 + sig + shown.length * 58 + wide + (gap ? 48 : 0));
+      scale = Math.min(node.clientHeight / h, width / contentWidth);
+    const minZoom = 0.37,
+      zoom = Math.max(minZoom, scale),
+      w = Math.max(width / zoom, contentWidth);
     const s = svg('svg', {
       viewBox: `0 ${top} ${w} ${h}`,
       role: 'img',
@@ -87,7 +89,10 @@ export function tugScore() {
       class: 'staff',
       'data-music': 'staff',
     });
-    s.style.minWidth = Math.floor(w * zoom) + 'px';
+    // CSS fills the available width. Only enforce the minimum readable scale:
+    // feeding rounded clientWidth back as a minimum can toggle a scrollbar
+    // and repeatedly resize the score at fractional display scales.
+    s.style.minWidth = Math.floor(contentWidth * minZoom) + 'px';
     lines(s, w);
     const clef = entries[0]!.clef;
     s.append(clefGlyph(clef, 'translate(-28 0)'));
