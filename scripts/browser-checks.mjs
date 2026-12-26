@@ -16,6 +16,7 @@ export const browserChecks = [
   { file: 'layout-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'tuner-control-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'tuner-gauge-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'tone-strip-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'action-control-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'tempo-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'animation-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

@@ -1,5 +1,6 @@
 /* The Tuner's stage. Sizes come from room.ts; this file has the colors, the words and the controls. */
-.tuner-stage {
+/* The small strip in Tone shares the colors. */
+:is(.tuner-stage, .tuner-strip) {
   --t-line: #2b1d18; --t-face: #fff8dc; --t-on-face: #2b1d18; --t-good: #356139; --t-on-good: #fffdf0;
   --t-needle: #d64028; --t-coin: #ffce55; --t-coin-edge: #b57b29; --t-text: var(--color-ink);
   --t-ground: #edf2ce; --t-hill: #cfdfa6; --t-hill-near: #b3cc85; --t-shade: var(--stroke);
@@ -8,24 +9,26 @@
   --s-hedge: #5a8a4d; --s-hedge-mid: #6f9f58; --s-hedge-light: #93bb6c; --s-shrub: #6d9650; --s-shrub-mid: #86ad5f; --s-shrub-light: #abc97a;
   --s-tuft: #6fa055; --s-light: #fff9c9; --s-ground: #4f7a45;
   --t-bar: #fffdf2; --t-fill: #356139; --t-bar-edge: var(--t-coin-edge);
+}
+.tuner-stage {
   position: relative; height: clamp(300px, 49.5vh, 520px); overflow: hidden;
   border-top: 1px solid var(--stroke); color: var(--t-text); background: var(--t-ground);
 }
 /* At night the dial and the street stay lit, and the yard around them goes dark. */
-[data-theme=under] .tuner-stage {
+[data-theme=under] :is(.tuner-stage, .tuner-strip) {
   --t-face: #f3e6c1; --t-walk: #efe3c1; --t-walk-edge: #cdbb8c; --t-joint: #b6a475; --t-grass: #83a56b; --t-limit: #2f5130;
   --t-ground: #1b302a; --t-hill: #223d33; --t-hill-near: #2a4a3b; --t-shade: #0b1714;
   --t-bar: #0e1f1a; --t-fill: #b9dc88; --t-bar-edge: #c9d9cf;
   --s-hedge: #3f6b45; --s-hedge-mid: #4f7d4e; --s-hedge-light: #6b965c; --s-shrub: #4b7349; --s-shrub-mid: #5f8a53; --s-shrub-light: #7ea365;
   --s-tuft: #55804f; --s-light: #e9e6a4; --s-ground: #23452f;
 }
-[data-theme=wonderland] .tuner-stage {
+[data-theme=wonderland] :is(.tuner-stage, .tuner-strip) {
   --t-good: #17634c; --t-needle: #b8263c; --t-coin: #ffd485; --t-ground: #e4ede9; --t-hill: #f3f7f5; --t-hill-near: #fffefa;
   --t-grass: #f1f6f3; --t-limit: #4d7a6b; --t-walk: #f3e3c6; --t-walk-edge: #d9c199; --t-joint: #bfa577;
   --s-hedge: #6f9a88; --s-hedge-mid: #a9c8bb; --s-hedge-light: #fbfdfb; --s-shrub: #86aa99; --s-shrub-mid: #bcd5ca; --s-shrub-light: #ffffff;
   --s-tuft: #a9c6b9; --s-light: #cfe0da; --s-ground: #7fa598;
 }
-[data-theme=classic] .tuner-stage {
+[data-theme=classic] :is(.tuner-stage, .tuner-strip) {
   --t-line: #432e50; --t-face: #fffdf7; --t-on-face: #432e50; --t-good: #276762; --t-needle: #c2452f; --t-coin: #ffce52; --t-coin-edge: #b77a25;
   --t-ground: #faf3e7; --t-hill: #f1e4d2; --t-hill-near: #e8d6bf; --t-grass: #c3d3a4; --t-limit: #56704a; --t-walk: #fffaf0; --t-walk-edge: #e3cfb4; --t-joint: #cdb596;
   --s-hedge: #6f8f5c; --s-hedge-mid: #86a56c; --s-hedge-light: #a9c086; --s-shrub: #7f9a62; --s-shrub-mid: #98b176; --s-shrub-light: #b9cb93;
@@ -67,7 +70,7 @@
 .tuner-coin { fill: var(--t-coin); stroke: var(--t-line); stroke-width: 3px; }
 .tuner-coin-paw { fill: var(--t-line); }
 .tuner-coin-check { fill: none; stroke: var(--t-line); stroke-width: 6.5px; }
-.tuner-stage:not([data-tuned=true]) .tuner-coin-check, [data-tuned=true] .tuner-coin-paw { display: none; }
+:is(.tuner-stage, .tuner-strip):not([data-tuned=true]) .tuner-coin-check, [data-tuned=true] .tuner-coin-paw { display: none; }
 .tuner-glass { fill: var(--t-glass); }
 [data-tuned=true] .tuner-glass { fill: #ffd967; }
 .tuner-plate { fill: var(--t-face); stroke: var(--t-line); stroke-width: 2.6px; }
@@ -186,6 +189,21 @@
   #app #view-tuner .tuner-options { padding-inline: 8px; gap: 6px; }
   #app #view-tuner .tuner-options :is(.control, .ui-control) { padding-inline: 7px; font-size: 14px; }
 }
+/* Dial's scale laid flat, beside the reference tone. */
+.tuner-strip { position: relative; flex-shrink: 0; align-self: stretch; height: 34px; margin: 0 15px; }
+.tuner-strip .tuner-art { overflow: visible; }
+.strip-flat, .strip-sharp { position: absolute; top: 14px; font-size: 12px; line-height: 16px; font-weight: 800; color: var(--color-ink); }
+.strip-flat { left: -14px; }
+.strip-sharp { right: -14px; }
+.strip-face { fill: var(--t-face); }
+.strip-stay { fill: var(--t-good); opacity: .4; }
+.strip-enter { fill: var(--t-good); }
+.strip-rim { fill: none; stroke: var(--t-line); stroke-width: 1.7px; }
+.strip-tick { stroke: var(--t-line); stroke-width: 1.4px; }
+.strip-tick--lit, .strip-center { stroke: var(--t-on-good); }
+.strip-center { stroke-width: 2px; }
+.strip-marker .tuner-coin { stroke-width: 1.6px; }
+
 /* High contrast: plain ground behind the words, the player's own text color, and the gauge in its own colors. */
 @media (forced-colors: active) {
   .tuner-stage { --t-text: CanvasText; --t-bar: Canvas; --t-fill: Highlight; --t-bar-edge: CanvasText; background: Canvas; }
