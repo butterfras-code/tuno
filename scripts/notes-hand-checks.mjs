@@ -1,6 +1,7 @@
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { choosePreset,startPractice,notesMode } from './notes-setup-helpers.mjs';
+import { adjustHand } from './hand-stage-helpers.mjs';
 
 export async function openMethods(page) {
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -68,9 +69,9 @@ export async function checkPersonalFit(browser, host, engine) {
     }
     await launch();
     const initial = await checkDock(page,'bottom');
-    const fit = page.getByRole('button',{name:'Fit to my hand',exact:true});
-    const editor = page.locator('.hand-editor');
-    const click = name => editor.getByRole('button',{name,exact:true}).click();
+    const fit = page.getByRole('button',{name:'Move my hand',exact:true});
+    const editor = page.getByRole('dialog',{name:'Move my hand',exact:true});
+    const click = name => editor.getByRole('button',{name,exact:true}).filter({visible:true}).click();
     const centers = (selector='.fingering-valve') => page.locator(selector).evaluateAll(items=>items.map(el=>{
       const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];
     }));
@@ -79,10 +80,10 @@ export async function checkPersonalFit(browser, host, engine) {
       actual.forEach((p,i)=>assert.ok(Math.hypot(p[0]-expected[i][0],p[1]-expected[i][1])<=1,JSON.stringify({actual,expected})));
     };
     const settle = () => page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-    await fit.click(); await click('Right'); await click('Reverse order');
-    await editor.locator('summary').click();
-    await editor.getByRole('slider',{name:/Target size/}).press('ArrowLeft');
-    await click('Test'); await page.keyboard.press('j'); await click('Apply'); await settle();
+    // Sides, order and size without resting a hand. Trying the pads there is not an answer.
+    await adjustHand(page,{side:'Right',reverse:true,sliders:[['Target size','ArrowLeft']],leave:'Back'});
+    await page.keyboard.press('j'); await page.waitForTimeout(450); await click('Done'); await editor.waitFor({state:'detached'}); await settle();
+    assert.match(await page.locator('#practice-counts').innerText(),/0 attempts/);
     const right = await checkDock(page,'right');
     assert.ok(right.centers[0][1]<right.centers[1][1]);
     await launch(); closeTo(await centers(),right.centers);
@@ -95,33 +96,33 @@ export async function checkPersonalFit(browser, host, engine) {
     const inherited = await centers();
     assert.ok(inherited[0][1]<inherited[1][1], 'Challenge retains personal finger order');
     await launch();
-    await fit.click(); await click('Reset to automatic'); await click('Apply'); await settle();
+    await adjustHand(page,{reset:true}); await settle();
     closeTo(await centers(),initial.centers);
     if (engine !== 'chromium') return;
     const cdp = await page.context().newCDPSession(page);
     const touch = (points=[],type=points.length?'touchStart':'touchEnd') => cdp.send('Input.dispatchTouchEvent',
       {type,touchPoints:points.map(([x,y],id)=>({id,x,y}))});
     await page.setViewportSize({width:844,height:390}); await settle();
-    await fit.click();
-    const apply = editor.getByRole('button',{name:'Apply',exact:true});
-    const samples = editor.locator('.hand-sample');
-    const color = () => samples.first().evaluate(p=>getComputedStyle(p).backgroundColor);
-    const originalColor = await color();
+    const stage = editor.locator('.hand-stage'), phase = want => page.waitForFunction(want => document.querySelector('.hand-stage')?.dataset.phase === want,want);
+    const color = () => editor.locator('.hand-valve').first().evaluate(p=>getComputedStyle(p).backgroundColor);
     const high = [[785,216],[785,165],[785,114]];
-    await touch(high.slice(0,1));
-    assert.equal(await editor.locator('.hand-contact').count(),1);
-    assert.ok(await apply.isDisabled());
-    await touch();
-    await touch([[785,216],[785,186],[785,114]]);
-    assert.ok(await apply.isDisabled());
+    await fit.click(); await phase('rest');
+    // One finger is only one finger: nothing to accept yet, and the thumb is never mentioned for a trumpet.
+    await touch(high.slice(0,1)); await page.waitForTimeout(500);
+    assert.equal(await editor.locator('.hand-dot').count(),1);
+    assert.equal(await stage.getAttribute('data-phase'),'rest');
+    assert.equal(await editor.getByRole('button',{name:'Done',exact:true}).filter({visible:true}).count(),0,'No hand, nothing to accept');
     assert.doesNotMatch(await editor.innerText(),/thumb/i);
-    await touch();
-    await touch(high);
-    assert.ok(await apply.isEnabled());
-    assert.notEqual(await color(),originalColor);
-    closeTo(await centers('.hand-sample'),high);
-    await touch();
-    await click('Apply'); await settle();
+    await touch(); await click('Cancel'); await editor.waitFor({state:'detached'}); await settle();
+    async function rest(points) {
+      await fit.click(); await phase('rest');
+      await touch(points); await page.waitForTimeout(500); await touch(); await phase('play'); await page.waitForTimeout(500);
+    }
+    await rest(high);
+    closeTo(await centers('.hand-valve'),high);
+    const originalColor = await color();
+    await touch(high); await page.waitForTimeout(60); assert.notEqual(await color(),originalColor,'a held pad shows it');
+    await touch(); await page.waitForTimeout(250); await click('Done'); await editor.waitFor({state:'detached'}); await settle();
     const actual = await checkDock(page,'right',3);
     closeTo(actual.centers,high);
     assert.equal(actual.diameter,48);
@@ -129,11 +130,10 @@ export async function checkPersonalFit(browser, host, engine) {
     await page.setViewportSize(viewport); await settle();
     const curve = [[597,696],[697,680],[793,703]];
     for (const points of [[[600,700],[700,700],[800,700]],curve]) {
-      await fit.click();
-      await touch(points); closeTo(await centers('.hand-sample'),points); await touch();
-      await click('Test'); await touch(points);
+      await rest(points); closeTo(await centers('.hand-valve'),points);
+      await touch(points); await page.waitForTimeout(60);
       assert.notEqual(await color(),originalColor);
-      await touch(); await click('Apply'); await settle();
+      await touch(); await page.waitForTimeout(250); await click('Done'); await editor.waitFor({state:'detached'}); await settle();
       closeTo(await centers(),points);
     }
     assert.match(await page.locator('#practice-counts').innerText(),/0 attempts/);

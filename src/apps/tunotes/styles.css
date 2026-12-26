@@ -1304,7 +1304,6 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 
 .range-picker-step { margin: 12px 0 0; font-size: 16px; overflow-wrap: anywhere; }
 
-/* Resize adjusts both hand axes independently while keeping the graphics proportional. */
 .fingering-panel { width: 100%; max-width: none; margin: 0 auto; text-align: center; }
 /* Coordinates use finger-local axes; only this mapping changes for a hand column.
    The available hand area bounds the requested size. */
@@ -1365,24 +1364,12 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   background: var(--color-surface); color: var(--color-ink); text-align: center;
 }
 /* Keep onboarding readable when the notation stage scales down on small displays. */
-.fingering-tip-copy, .fingering-tip-actions, .fingering-edit-hints, .fingering-panel[aria-modal] .fingering-layout-tools { zoom: max(1, calc(1 / var(--play-scale, 1))); }
+.fingering-tip-copy, .fingering-tip-actions { zoom: max(1, calc(1 / var(--play-scale, 1))); }
 .fingering-tip-copy { flex: 0 1 24rem; min-width: 0; }
 #home .fingering-start-tip h2 { margin: 0; padding: 0; min-height: 0; font-size: 1.1rem; line-height: 1.2; }
 .fingering-start-tip p { margin: .2rem 0 0; line-height: 1.25; }
 .fingering-tip-actions { max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3rem; }
 #home .fingering-tip-actions .control { min-width: 48px; min-height: 48px; padding: .25rem .4rem; font-size: 14px; }
-.fingering-edit-hints { display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem .55rem; font-size: .8rem; line-height: 1.2; }
-.fingering-edit-hints span { display: inline-flex; align-items: center; gap: .2rem; }
-.fingering-edit-hints b, .fingering-panel[aria-modal] :is(.fingering-resize-handle,.fingering-position-handle) {
-  border-radius: 50%; box-shadow: inset 0 0 0 2px var(--color-teal); background: var(--color-surface); color: var(--color-ink);
-}
-.fingering-edit-hints b { display: grid; place-items: center; width: 1.5em; height: 1.5em; flex: none; }
-.fingering-panel[aria-modal] :is(.fingering-open,.horn-side) { display: none; }
-.fingering-panel[aria-modal] .fingering-resize-handle { width: 28px; }
-#home .fingering-panel[aria-modal] .fingering-resize { min-height: 44px; padding: .25rem .4rem; background: var(--color-accent); color: var(--color-surface); }
-@media (max-width: 600px) {
-  #home .play-stage--grip .fingering-edit-hints { grid-column: 1 / -1; }
-}
 
 .keyboard-answers { max-width: 760px; margin: auto; min-width: 0; }
 /* Every key fits the panel. A phone held sideways puts the keys beside the music, in less than half the screen. */
@@ -1558,9 +1545,8 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .fingering-input[data-control='finger'] .fingering-valve[aria-pressed='true'] .valve-moving > span { transform: translateY(4px); }
 
 
-/* Grip controls share the Open action row; visual order never changes finger identity. */
-.fingering-layout-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
-.fingering-layout-tools .control { min-width: 0; min-height: 24px; padding: 2px 4px; font-size: 12px; border-color: transparent; background: transparent; box-shadow: none; }
+/* Setting up the pads shares the Open action row. */
+.fingering-actions .move-hand { min-width: 0; padding: 4px 10px; font-size: 14px; }
 .fingering-actions { flex-wrap: wrap; gap: 4px 8px; }
 #home .play-stage--grip .note-entry[data-grip-position='left'] .fingering-actions { grid-column: 2; }
 #home .play-stage--grip .note-entry[data-grip-position='right'] .fingering-actions { grid-column: 1; }
@@ -1573,15 +1559,16 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   #home.is-playing:has(.play-stage--grip) { padding-right: max(8px, env(safe-area-inset-right)); }
   #home.is-playing:has(.play-stage--grip .note-entry[data-grip-position='left']) { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
   #home .play-stage--grip .input-workspace { display: flex; flex-direction: column; gap: 4px; padding: 0; }
-  #home .play-stage--grip:has(.note-entry[data-grip-position]) .interaction-selector { grid-auto-flow: column; grid-template-columns: 44px minmax(0, 1fr); align-self: stretch; margin: 0; }
+  #home .play-stage--grip:has(.note-entry[data-grip-position]) .interaction-selector { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: stretch; margin: 0; }
+  /* Half a phone is left for the question, so the music takes all of it. */
+  #home .play-stage--grip .challenge-scene[data-phase='playing'] .challenge-dog { display: none; }
+  #home .play-stage--grip .challenge-scene[data-phase='playing'] .challenge-notation { right: 0; top: 72px; }
   #home .play-stage--grip .interaction-selector .control { padding: 2px; }
   #home .play-stage--grip .interaction-body { flex: 1; min-height: 0; padding: 0 4px; }
   #home .play-stage--grip .fingering-panel { display: flex; flex-direction: column; gap: 0; }
   #home .play-stage--grip .fingering-input { flex: 1; height: auto; }
-  #home .play-stage--grip .fingering-actions { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; align-self: center; margin: 0; gap: 0; }
-  #home .play-stage--grip .fingering-layout-tools { display: contents; }
-  #home .play-stage--grip .fingering-layout-tools .control { padding-inline: 0; font-size: 11px; }
-  #home .play-stage--grip .fingering-open { white-space: normal; }
+  #home .play-stage--grip .fingering-actions { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; align-self: center; margin: 0; gap: 2px; }
+  #home .play-stage--grip .fingering-actions .control { min-width: 0; min-height: 44px; padding: 4px 2px; font-size: 12px; line-height: 1.15; white-space: normal; }
   #home .play-stage--grip .practice-play > .control-row { flex-wrap: wrap; }
   #home.is-playing:has(.play-stage--grip) > .app-header { flex-wrap: wrap; }
 }
@@ -1601,8 +1588,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 #home .play-stage--bottom .fingering-panel { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); height: 100%; align-items: center; gap: 2px 6px; }
 #home .play-stage--bottom .fingering-input { grid-column: 1; grid-row: 2; }
 #home .play-stage--bottom .fingering-actions { grid-column: 2; grid-row: 2; }
-#home .play-stage--bottom .fingering-actions { flex-wrap: nowrap; flex-direction: row; gap: 0; margin: 0; }
-#home .play-stage--bottom .fingering-layout-tools { flex-wrap: nowrap; }
+#home .play-stage--bottom .fingering-actions { flex-wrap: nowrap; flex-direction: row; gap: 4px; margin: 0; }
 #home .play-stage--bottom .fingering-input { flex: 1; min-width: 0; height: 100%; }
 #home .play-stage--bottom .horn-side { display: none; }
 #home .play-stage--bottom .fingering-open { min-height: 44px; padding: 4px; font-size: 13px; white-space: nowrap; }
@@ -1630,31 +1616,11 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   #home .play-stage.challenge-active:not(.play-stage--short):has(.note-entry[data-input-method='fingering']) .challenge-scene[data-phase='playing'] .challenge-dog .uno { width: 64px; margin-inline: auto; }
 }
 
-/* Resize handles are available only in explicit edit mode, with playing disabled. */
-.fingering-resize-outline { position: absolute; left: calc(50% + var(--hand-offset-x, 0px)); top: calc(50% + var(--hand-offset-y, 0px)); transform: translate(-50%, -50%); border: 2px dashed var(--color-accent); border-radius: 12px; pointer-events: auto; touch-action: none; cursor: move; user-select: none; }
-.fingering-resize-outline[hidden] { display: none; }
-.fingering-resize-handle { position: absolute; right: 0; bottom: 0; width: min(28px, 30%); height: 28px; display: grid; place-items: center; transform: scale(calc(1 / var(--play-scale, 1))); transform-origin: bottom right; border: 0; border-radius: 4px; background: transparent; color: var(--color-accent); font-size: 24px; cursor: nwse-resize; touch-action: none; user-select: none; pointer-events: auto; }
-.fingering-resize-handle:focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; }
 @media (min-width: 601px) {
   #home.is-playing:has(.play-stage--grip) .notes-workspace-header .focus-navigation { min-width: min-content; grid-template-columns: repeat(4, minmax(min-content, 1fr)); }
 }
 
-.fingering-position-handle { position: absolute; left: 0; top: 0; width: 28px; height: 28px; display: grid; place-items: center; font-size: 22px; color: var(--color-accent); background: transparent; pointer-events: none; }
-.fingering-resize-outline:focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; }
-
-.fingering-resize { display: grid; place-items: center; }
-.fingering-resize > span { grid-area: 1 / 1; }
-
-.fingering-tool-icon { font-size: 24px; line-height: 1; }
-.fingering-resize > span { min-width: 0; white-space: normal; }
-
-/* Keep edit actions on the transparent arrangement boundary. */
 #home .note-entry[data-input-method='fingering'] .interaction-body { padding-top: 2px; padding-bottom: 2px; }
-.fingering-resize-outline { background: transparent; }
-#home .fingering-resize-outline .control { position: absolute; width: min(28px, 30%); min-width: 0; height: 28px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 4px; background: transparent; color: var(--color-accent); box-shadow: none; transform: scale(calc(1 / var(--play-scale, 1))); }
-.fingering-resize-outline .fingering-restore { left: 0; bottom: 0; transform-origin: bottom left; font-size: 24px; }
-.fingering-resize-outline .fingering-flip { right: 0; top: 0; transform-origin: top right; }
-.fingering-position-handle { transform: scale(calc(1 / var(--play-scale, 1))); transform-origin: top left; }
 
 /* Compact tuner input: transposition labels wrap without widening the play surface. */
 .notes-mic { display: grid; gap: 6px; width: 100%; min-width: 0; text-align: center; }

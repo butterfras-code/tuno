@@ -1,5 +1,6 @@
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { checkDock, checkPersonalFit, openMethods } from './notes-hand-checks.mjs';
+import { adjustHand } from './hand-stage-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -61,15 +62,6 @@ const chooseMethod = async (page, value) => {
   await picker.locator(`[data-instrument="${current==='piano' ? 'trumpet-bb' : current}"]`).click();
   await acknowledgeTip(page);
 };
-async function withAdjustment(page, action) {
-  const opened = await page.getByRole('button',{name:'Adjust Input',exact:true}).isVisible();
-  if (opened) await page.getByRole('button',{name:'Adjust Input',exact:true}).click();
-  await action();
-  if (opened) await page.getByRole('button',{name:'Done',exact:true}).click();
-}
-async function adjustmentClick(page, name) {
-  await withAdjustment(page, () => page.getByRole('button',{name,exact:typeof name === 'string'}).click());
-}
 async function checkBottomMusic(page, context) {
   await page.locator('.fingering-input[data-docked]').waitFor();
   const regions = await page.locator('.practice-play > :is(.practice-play-header,.counts,.staff-panel,.control-row)').evaluateAll(elements => elements.map(element => {
@@ -89,13 +81,13 @@ async function checkHand(page, context) {
   const geometry = await page.locator('.fingering-panel').evaluate(panel => {
     const root = panel.querySelector('.fingering-input');
     const rect = el => { const r = el.getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}; };
-    return { targetSize: Number(getComputedStyle(root).getPropertyValue('--finger-target-size')) || 64, stepX: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-x')), stepY: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-y')), scale: Number(getComputedStyle(root).getPropertyValue('--hand-scale') || 1), vertical: !!root.closest('.play-stage--grip'), flipped: root.dataset.flipped === 'true',
-      controls: [...panel.querySelectorAll('button')].filter(el => el.checkVisibility() && !(el.classList.contains('fingering-valve') && panel.querySelector('.fingering-resize-outline:not([hidden])'))).map(el => ({...rect(el),label:el.getAttribute('aria-label') || el.textContent, finger:el.classList.contains('fingering-valve')})),
+    return { personal: root.hasAttribute('data-personal'), targetSize: Number(getComputedStyle(root).getPropertyValue('--finger-target-size')) || 64, stepX: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-x')), stepY: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-y')), scale: Number(getComputedStyle(root).getPropertyValue('--hand-scale') || 1), vertical: !!root.closest('.play-stage--grip'), flipped: root.dataset.flipped === 'true',
+      controls: [...panel.querySelectorAll('button')].filter(el => el.checkVisibility()).map(el => ({...rect(el),label:el.getAttribute('aria-label') || el.textContent, finger:el.classList.contains('fingering-valve')})),
       fingers: [...root.querySelectorAll('.fingering-valve')].map(rect) };
   });
   const { controls, fingers, vertical, flipped, scale } = geometry;
   for (const [i,a] of controls.entries()) {
-    assert.ok(!a.finger || a.w >= 47 && a.h >= 47 && Math.abs(a.w - geometry.targetSize * scale) < 0.75, `${context}: touch target ${JSON.stringify(a)}`);
+    assert.ok(!a.finger || a.w >= 47 && a.h >= 47 && (geometry.personal || Math.abs(a.w - geometry.targetSize * scale) < 0.75), `${context}: touch target ${JSON.stringify(a)}`);
     for (const b of controls.slice(i+1)) {
       const overlapX = Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
       const overlapY = Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
@@ -104,7 +96,8 @@ async function checkHand(page, context) {
   }
   const axis = vertical ? 'y' : 'x', cross = vertical ? 'x' : 'y';
   const distance = Math.abs(fingers[1][axis]-fingers[0][axis]);
-  assert.ok(Math.abs(distance - (vertical ? geometry.stepY : geometry.stepX)) < 0.75, `${context}: spacing follows the resized arrangement, got ${distance}`);
+  if (geometry.personal) { const next = Math.abs(fingers[2][axis]-fingers[1][axis]); assert.ok(distance >= 47 && Math.abs(distance-next) < 1, `${context}: fingers keep an even step, got ${distance} and ${next}`); }
+  else assert.ok(Math.abs(distance - (vertical ? geometry.stepY : geometry.stepX)) < 0.75, `${context}: spacing follows the resized arrangement, got ${distance}`);
   if (await page.locator('.fingering-trigger').count()) {
     const [one,two,,thumb] = fingers;
     assert.ok((thumb[axis]-one[axis])*(two[axis]-one[axis]) < 0, `${context}: trigger follows valve 1`);
@@ -115,7 +108,7 @@ async function checkHand(page, context) {
     const handedness = (two.x-one.x)*(thumb.y-one.y) - (two.y-one.y)*(thumb.x-one.x);
     assert.ok(handedness < 0, `${context}: horn retains left-hand geometry`);
     const thumbReach = vertical ? Math.hypot(geometry.stepX, 0.75 * geometry.stepY) : Math.hypot(0.75 * geometry.stepX, geometry.stepY);
-    assert.ok(Math.abs(Math.hypot(thumb.x-one.x,thumb.y-one.y) - thumbReach) < 0.75, `${context}: thumb reach follows the resized arrangement`);
+    if (!geometry.personal) assert.ok(Math.abs(Math.hypot(thumb.x-one.x,thumb.y-one.y) - thumbReach) < 0.75, `${context}: thumb reach follows the resized arrangement`);
     const position = await page.locator('.note-entry').getAttribute('data-grip-position');
     const below = position === 'left' ? !flipped : flipped;
     if (vertical) assert.ok(below ? thumb.y > one.y && one.y > two.y && thumb.x < one.x : thumb.y < one.y && one.y < two.y && thumb.x > one.x, `${context}: horn thumb follows panel position and override`);
@@ -125,75 +118,52 @@ async function checkHand(page, context) {
   }
   return {distance, target:fingers[0].w};
 }
-async function checkResize(page, context) {
+/** The sizes behind "Move my hand": they change the pads and nothing else, and nothing done there is an answer. */
+async function checkSizes(page, context, side) {
   await page.clock.runFor(100);
-  const root = page.locator('.fingering-input');
-  const before = await root.locator('.fingering-valve').first().boundingBox();
-  assert.equal(await page.getByRole('button',{name:'Flip finger order',exact:true}).count(),0);
-  assert.equal(await page.getByRole('button',{name:/^Spacing:/}).count(),0);
+  const root = page.locator('.fingering-input'), first = root.locator('.fingering-valve').first();
+  assert.equal(await page.getByRole('button',{name:/^(Flip finger order|Spacing:|Move Panel:|Adjust Input|Fit to my hand)/}).count(),0,'One way in');
+  await adjustHand(page,{reset:true,side}); await page.clock.runFor(100);
   const counts = await page.locator('#practice-counts').textContent();
-  const panelBefore = await page.locator('.note-entry').boundingBox();
-  const staffBefore = await page.locator('.staff-panel').boundingBox();
-  await page.getByRole('button', {name:'Adjust Input',exact:true}).click();
-  assert.ok(await page.getByRole('button',{name:'Flip finger order',exact:true}).isVisible());
-  assert.equal(await page.getByRole('button',{name:/^Spacing:/}).count(),0, 'Free resize replaces the spacing button');
-  const handle = page.getByRole('slider', {name:'Finger arrangement size'});
-  if (context === 'horn-f classroom left') {
-    const grip = await handle.boundingBox();
-    await page.mouse.move(grip.x + grip.width/2, grip.y + grip.height/2);
-    await page.mouse.down();
-    await page.mouse.move(grip.x + grip.width/2 + 40, grip.y + grip.height/2 + 40, {steps:8});
-    await page.mouse.up(); await page.clock.runFor(100);
-    assert.ok(Number(await page.locator('.note-entry').getAttribute('data-hand-scale')) > 1, 'Dragging enlarges the arrangement');
-    const savedSize = await page.evaluate(()=>JSON.parse(localStorage.getItem('tunotes:finger-scale:landscape')));
-    assert.equal(Math.min(savedSize.x, savedSize.y), Number(await page.locator('.note-entry').getAttribute('data-hand-scale')), 'Drag completion saves both axes');
-  }
-  await handle.press('End');
-  await page.clock.runFor(100);
-  await checkHand(page, `${context} fill`);
-  assert.deepEqual(await page.locator('.note-entry').boundingBox(), panelBefore, `${context}: resize must not grow the panel`);
-  assert.deepEqual(await page.locator('.staff-panel').boundingBox(), staffBefore, `${context}: resize must not take staff space`);
+  const before = await first.boundingBox(), panelBefore = await page.locator('.note-entry').boundingBox(), staffBefore = await page.locator('.staff-panel').boundingBox();
+  const within = async label => {
+    const area = await root.boundingBox();
+    for (const button of await root.locator('.fingering-valve').all()) {
+      const r = await button.boundingBox();
+      assert.ok(r.x >= area.x-1 && r.y >= area.y-1 && r.x+r.width <= area.x+area.width+1 && r.y+r.height <= area.y+area.height+1, `${context} ${label}: every pad stays inside its area`);
+    }
+    assert.deepEqual(await page.locator('.note-entry').boundingBox(), panelBefore, `${context} ${label}: the panel must not grow`);
+    assert.deepEqual(await page.locator('.staff-panel').boundingBox(), staffBefore, `${context} ${label}: pads must not take staff space`);
+  };
+  await adjustHand(page,{side,sliders:[['Finger spacing','End'],['Target size','End']],async during(dialog) {
+    assert.equal(await root.locator('.fingering-valve:enabled').count(),0,'Moving a hand disables playing');
+    await page.keyboard.press('e'); await page.keyboard.press('Space');
+    assert.equal(await root.getAttribute('data-code'),'00000|00000');
+    assert.equal(await page.locator('#practice-counts').textContent(),counts);
+    assert.ok(await dialog.getByRole('button',{name:'Reverse order',exact:true}).isVisible());
+  }});
+  await page.clock.runFor(100); await checkHand(page,`${context} fill`); await within('fill');
   const navigationLabels = await page.locator('.focus-navigation > button').evaluateAll(buttons => buttons.map(button => {
     const range = document.createRange(); range.selectNodeContents(button);
     const r = range.getBoundingClientRect(); return {left:r.left, right:r.right, top:r.top, bottom:r.bottom};
   }));
   for (const [index, a] of navigationLabels.entries()) for (const b of navigationLabels.slice(index+1)) {
-    assert.ok(Math.min(a.right,b.right)-Math.max(a.left,b.left) < 1 || Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top) < 1, `${context}: resizing must not overlap navigation labels`);
-  }
-
-  assert.equal(await root.locator('.fingering-valve:enabled').count(), 0, 'Resize disables playing');
-  await page.keyboard.press('e'); await page.keyboard.press('Space');
-  assert.equal(await root.getAttribute('data-code'), '00000|00000');
-  assert.equal(await page.locator('#practice-counts').textContent(), counts);
-  const area = await root.boundingBox();
-  for (const button of await root.locator('.fingering-valve').all()) {
-    const r = await button.boundingBox();
-    assert.ok(r.x >= area.x-1 && r.y >= area.y-1 && r.x+r.width <= area.x+area.width+1 && r.y+r.height <= area.y+area.height+1, `${context}: resized control stays inside its area`);
+    assert.ok(Math.min(a.right,b.right)-Math.max(a.left,b.left) < 1 || Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top) < 1, `${context}: larger pads must not overlap navigation labels`);
   }
   await reviewScreenshot(page, {path:`dist/validation/resize-${context.replaceAll(' ','-')}-${name}.png`});
-  const large = await root.locator('.fingering-valve').first().boundingBox();
-  assert.ok(large.width >= before.width-1, `${context}: fill never shrinks the hand`);
-  await handle.press('Home'); await page.clock.runFor(100);
-  const placement = page.getByRole('group', {name:'Finger arrangement position',exact:true});
-  const initial = await root.locator('.fingering-valve').first().boundingBox();
-  // Drag to the upper-left edges with real pointer capture, then restore the center.
-  const moveHandle = await root.locator('.fingering-position-handle').boundingBox();
-  await page.mouse.move(moveHandle.x + moveHandle.width/2, moveHandle.y + moveHandle.height/2);
-  await page.mouse.down(); await page.mouse.move(area.x + 1, area.y + 1, {steps:3}); await page.mouse.up();
-  await page.clock.runFor(50);
-  const moved = await root.locator('.fingering-valve').first().boundingBox();
-  assert.ok(moved.x <= initial.x+1 && moved.y <= initial.y+1, `${context}: drag repositions toward the edge`);
-  const all = await root.locator('.fingering-valve').evaluateAll(buttons => buttons.map(button => {
-    const r=button.getBoundingClientRect(); return {x:r.x,y:r.y,right:r.right,bottom:r.bottom};
-  }));
-  assert.ok(Math.abs(Math.min(...all.map(r=>r.x))-area.x) < 1 && Math.abs(Math.min(...all.map(r=>r.y))-area.y) < 1, `${context}: controls can reach the input edges`);
-  assert.ok(all.every(r=>r.x>=area.x-1 && r.y>=area.y-1 && r.right<=area.x+area.width+1 && r.bottom<=area.y+area.height+1));
-  await reviewScreenshot(page, {path:`dist/validation/position-${context.replaceAll(' ','-')}-${name}.png`});
-  await placement.press('Home'); await page.clock.runFor(50);
-  assert.deepEqual(await root.locator('.fingering-valve').first().boundingBox(),initial, `${context}: Home centers the hand`);
-  await page.getByRole('button', {name:'Done',exact:true}).click();
-  await handle.waitFor({state:'hidden'});
-  assert.equal(await handle.count(), 0, 'Handle is hidden outside resize mode');
+  const large = await first.boundingBox();
+  // Along either edge and as near or far as the strip allows, every pad stays inside it.
+  const spots = [];
+  for (const key of ['Home','End']) {
+    await adjustHand(page,{side,sliders:[['Finger spacing','Home'],['Target size','Home'],['Along edge',key],['Nearest center',key]]});
+    await page.clock.runFor(50); await checkHand(page,`${context} ${key}`); await within(key); spots.push(await first.boundingBox());
+    await reviewScreenshot(page, {path:`dist/validation/position-${context.replaceAll(' ','-')}-${key.toLowerCase()}-${name}.png`});
+  }
+  assert.ok(large.width > spots[0].width, `${context}: the largest pads are larger than the smallest`);
+  assert.ok(Math.hypot(spots[0].x-spots[1].x,spots[0].y-spots[1].y) > 4, `${context}: the pads can move along their strip`);
+  await adjustHand(page,{reset:true,side}); await page.clock.runFor(50);
+  assert.deepEqual(await first.boundingBox(),before, `${context}: Reset puts the pads back`);
+  assert.equal(await page.locator('.hand-first').count(),0,'The hand screen is gone');
   assert.equal(await root.locator('.fingering-valve:enabled').count(),0,'Paused Challenge stays disabled');
   await checkHand(page, `${context} reset size`);
 }
@@ -361,8 +331,6 @@ async function checkInstrumentLayouts(instruments) {
       assert.ok(three.x < two.x && two.x < one.x && trigger.x > one.x && trigger.y > one.y, `${profile.id}: horn opens as 3–2–1 with the trigger at bottom right`);
       await reviewScreenshot(screen, {path:`dist/validation/horn-default-${profile.id}-${name}.png`});
     }
-    const move = screen.getByRole('button',{name:/^Move Panel:/});
-    const flip = screen.locator('.fingering-flip');
     const keys=instrument==='horn-f' ? ['e','w','v'] : strings.includes(instrument) ? ['f','d'] : ['j','k'];
     for(const key of keys) await screen.keyboard.down(key);
     assert.equal(await screen.locator('.fingering-input').getAttribute('data-code'),instrument==='horn-f' ? '00111|00000' : strings.includes(instrument) ? '00110|00000' : '00000|01100');
@@ -389,9 +357,9 @@ async function checkInstrumentLayouts(instruments) {
       await screen.clock.fastForward(3000);
       await screen.clock.runFor(100);
       await chooseMethod(screen,'fingering');
-      for (let step = 0; step < 3; step++) {
-        await move.click(); await screen.clock.runFor(100);
-        const position = await screen.locator('.note-entry').getAttribute('data-grip-position');
+      for (const position of ['right','left','bottom']) {
+        await adjustHand(screen,{side:position}); await screen.clock.runFor(100);
+        assert.equal(await screen.locator('.note-entry').getAttribute('data-grip-position'),position,'The game takes the side');
         await reviewScreenshot(screen, {path:`dist/validation/grip-challenge-${profile.id}-${position}-${name}.png`});
         const scene = await screen.locator('.challenge-scene').boundingBox();
         const finish = await screen.getByRole('button',{name:'Finish',exact:true}).boundingBox();
@@ -400,14 +368,12 @@ async function checkInstrumentLayouts(instruments) {
         const prompt = await screen.locator('.challenge-notation .notehead').getAttribute('transform');
         await screen.getByRole('button',{name:'Pause',exact:true}).click();
         assert.equal(await screen.locator('.challenge-cue').evaluate(cue=>cue===document.activeElement),true);
-        if (profile.id === 'classroom') await checkResize(screen, instrument+' classroom '+position);
-        await screen.getByRole('button',{name:'Adjust Input',exact:true}).click();
-        const size = screen.getByRole('slider',{name:'Finger arrangement size'});
-        await size.press('ArrowLeft');
-        await flip.focus();
-        await screen.keyboard.press('Space');
-        await screen.getByRole('button',{name:'Reset arrangement',exact:true}).press('Space');
-        assert.equal(await flip.getAttribute('aria-pressed'),'false','Reset restores the default order while paused');
+        if (profile.id === 'classroom') await checkSizes(screen, instrument+' classroom '+position, position);
+        const order = () => screen.locator('.fingering-input').getAttribute('data-flipped');
+        await adjustHand(screen,{side:position,reverse:true,sliders:[['Target size','ArrowLeft']]});
+        assert.equal(await order(),'true','Reverse order reaches a paused Challenge');
+        await adjustHand(screen,{reset:true,side:position});
+        assert.equal(await order(),'false','Reset restores the default order while paused');
         assert.equal(await screen.locator('.fingering-valve:enabled').count(),0);
         assert.equal(await screen.getByRole('button',{name:'Open (Space)',exact:true}).isDisabled(),true);
         const resume = screen.getByRole('button',{name:'Resume',exact:true});
@@ -435,12 +401,13 @@ async function checkInstrumentLayouts(instruments) {
           }
           await resizePausedStage(profile.viewport);
         }
+        // Escape leaves the sizes, then the hand screen. Both leave the round paused.
+        const placing = screen.getByRole('dialog',{name:'Move my hand',exact:true});
+        await adjustHand(screen,{leave:'Back'});
         await screen.keyboard.press('Escape');
-        await size.waitFor({state:'hidden'});
+        await placing.waitFor({state:'detached'});
         assert.equal(await screen.locator('.fingering-valve:enabled').count(),0);
-        await screen.getByRole('button',{name:'Adjust Input',exact:true}).click();
         await resume.click();
-        await size.waitFor({state:'hidden'});
         assert.equal(await screen.locator('.fingering-valve:enabled').count(),4);
         assert.equal(await screen.locator('.challenge-notation .notehead').getAttribute('transform'),prompt);
       }
@@ -451,88 +418,79 @@ async function checkInstrumentLayouts(instruments) {
 
 }
 
-async function checkArcadeStringLayouts() {
-  for (const game of ['memory', 'hot-dog', 'yard-guard']) {
-    const screen = await browser.newPage({ viewport: viewportProfiles[0].viewport });
-    screen.setDefaultTimeout(10000);
-    screen.on('pageerror', error => errors.push(error.message));
-    try {
-      await screen.goto(new URL(`/notes/?game=${game}`, host.url).href);
-      if (game === 'hot-dog') {
-        await screen.getByRole('button', { name: 'Choose Notes for all', exact: true }).click();
-        await screen.getByRole('button', { name: 'Choose range', exact: true }).click();
-      } else {
-        await screen.getByRole('button', { name: 'Choose notes', exact: true }).click();
+/** Every game and size starts a fresh game from the tip, so each one also shows that Start keeps the chosen side. */
+async function checkArcadeStringLayout(game, profile) {
+  const screen = await browser.newPage({ viewport: profile.viewport });
+  screen.setDefaultTimeout(10000);
+  screen.on('pageerror', error => errors.push(error.message));
+  try {
+    await screen.goto(new URL(`/notes/?game=${game}`, host.url).href);
+    if (game === 'hot-dog') {
+      await screen.getByRole('button', { name: 'Choose Notes for all', exact: true }).click();
+      await screen.getByRole('button', { name: 'Choose range', exact: true }).click();
+    } else {
+      await screen.getByRole('button', { name: 'Choose notes', exact: true }).click();
+    }
+    const picker = screen.locator('.range-picker-dialog[open]');
+    await picker.getByRole('button', { name: 'Orchestra instruments', exact: true }).click();
+    await picker.getByRole('button', { name: 'Violin', exact: true }).click();
+    await picker.locator('[data-preset-id="violin-starter"]').click();
+    if (game === 'hot-dog') {
+      await screen.getByRole('dialog', { name: 'Choose Notes for All' }).getByRole('button', { name: 'Use notes' }).click();
+    } else if (game === 'yard-guard') {
+      await picker.getByRole('button', { name: 'Keep this range', exact: true }).click();
+    }
+    await screen.getByRole('button', { name: /^Input method:/ }).click();
+    const input = screen.getByRole('dialog', { name: 'Answer with' });
+    await input.locator('[data-input-tile="instrument"]').click();
+    await input.locator('[data-instrument="violin"]').click();
+    await input.getByRole('button', { name: 'Close input options' }).click();
+    await screen.getByRole('button', { name: game === 'hot-dog' ? 'Start Relay' : 'Start game', exact: true }).click();
+    const entry = screen.locator('.arcade-fingering-layout > .note-entry:visible');
+    const stimulus = screen.locator('.arcade-fingering-stimulus').filter({ visible: true });
+    const tip = screen.getByRole('dialog', { name: 'Make it feel like your instrument' });
+    await tip.waitFor();
+    assert.equal(await entry.getAttribute('data-grip-position'), 'bottom');
+    await tip.getByRole('button', { name: 'Move my hand', exact: true }).click();
+    for (const side of ['right', 'left']) {
+      await adjustHand(screen, { side });
+      if (side === 'right') await stimulus.locator(game === 'yard-guard' ? '.queue-note--active' : '.notehead').first().waitFor();
+      const context = `${game} ${profile.id} ${side}`;
+      assert.equal(await entry.getAttribute('data-grip-position'), side, `${context}: the game keeps the selected side`);
+      const inputBox = await entry.boundingBox();
+      const musicBox = await stimulus.boundingBox();
+      assert.ok(side === 'left' ? inputBox.x + inputBox.width <= musicBox.x : musicBox.x + musicBox.width <= inputBox.x,
+        `${context}: fingering panel sits beside the notation`);
+      const pads = await entry.locator('.fingering-valve').evaluateAll(buttons => buttons.map(button => {
+        const {x, y, width, height} = button.getBoundingClientRect();
+        return {x, y, width, height};
+      }));
+      assert.equal(pads.length, 4, context);
+      for (const [index, pad] of pads.entries()) {
+        assert.ok(pad.width >= 47 && pad.height >= 47, `${context}: usable touch target`);
+        if (index) assert.ok(Math.abs(pad.x - pads[0].x) < 1 && pad.y >= pads[index - 1].y + pads[index - 1].height - 1,
+          `${context}: 1–2–3–4 runs from top to bottom`);
       }
-      const picker = screen.locator('.range-picker-dialog[open]');
-      await picker.getByRole('button', { name: 'Orchestra instruments', exact: true }).click();
-      await picker.getByRole('button', { name: 'Violin', exact: true }).click();
-      await picker.locator('[data-preset-id="violin-starter"]').click();
-      if (game === 'hot-dog') {
-        await screen.getByRole('dialog', { name: 'Choose Notes for All' }).getByRole('button', { name: 'Use notes' }).click();
-      } else if (game === 'yard-guard') {
-        await picker.getByRole('button', { name: 'Keep this range', exact: true }).click();
-      }
-      await screen.getByRole('button', { name: /^Input method:/ }).click();
-      const input = screen.getByRole('dialog', { name: 'Answer with' });
-      await input.locator('[data-input-tile="instrument"]').click();
-      await input.locator('[data-instrument="violin"]').click();
-      await input.getByRole('button', { name: 'Close input options' }).click();
-      await screen.getByRole('button', { name: game === 'hot-dog' ? 'Start Relay' : 'Start game', exact: true }).click();
-      await screen.getByRole('dialog', { name: 'Make it feel like your instrument' })
-        .getByRole('button', { name: 'Adjust input', exact: true }).click();
-      const move = screen.getByRole('button', { name: /^Move Panel:/ });
-      const entry = screen.locator('.arcade-fingering-layout > .note-entry:visible');
-      const stimulus = screen.locator('.arcade-fingering-stimulus').filter({ visible: true });
-      for (const profile of viewportProfiles) {
-        await screen.setViewportSize(profile.viewport);
-        await screen.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-        assert.equal(await entry.getAttribute('data-grip-position'), 'bottom');
-        for (const side of ['right', 'left']) {
-          await move.click();
-          await screen.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-          const context = `${game} ${profile.id} ${side}`;
-          assert.equal(await entry.getAttribute('data-grip-position'), side, context);
-          const inputBox = await entry.boundingBox();
-          const musicBox = await stimulus.boundingBox();
-          assert.ok(side === 'left' ? inputBox.x + inputBox.width <= musicBox.x : musicBox.x + musicBox.width <= inputBox.x,
-            `${context}: fingering panel sits beside the notation`);
-          const pads = await entry.locator('.fingering-valve').evaluateAll(buttons => buttons.map(button => {
-            const {x, y, width, height} = button.getBoundingClientRect();
-            return {x, y, width, height};
-          }));
-          assert.equal(pads.length, 4, context);
-          for (const [index, pad] of pads.entries()) {
-            assert.ok(pad.width >= 47 && pad.height >= 47, `${context}: usable touch target`);
-            if (index) assert.ok(Math.abs(pad.x - pads[0].x) < 1 && pad.y >= pads[index - 1].y + pads[index - 1].height - 1,
-              `${context}: 1–2–3–4 runs from top to bottom`);
-          }
-          assert.ok(await screen.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${context}: horizontal overflow`);
-          await screen.evaluate(() => scrollTo(0, 0));
-          await reviewScreenshot(screen, { path: `dist/validation/${game}-violin-${profile.id}-${side}-${name}.png`, fullPage: true });
-        }
-        await move.click();
-      }
-      await screen.setViewportSize(primaryViewports.find(profile => profile.id === 'phone').viewport);
-      await move.click();
-      await screen.getByRole('button', { name: 'Done & play', exact: true }).click();
-      await stimulus.locator(game === 'yard-guard' ? '.queue-note--active' : '.notehead').first().waitFor();
-      assert.equal(await entry.getAttribute('data-grip-position'), 'right', `${game}: Start keeps the selected side`);
-      if (game === 'hot-dog') {
+      assert.ok(await screen.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${context}: horizontal overflow`);
+      if (game === 'hot-dog' && side === 'right' && profile.id === 'phone') {
         const stage = await stimulus.locator('.relay-stage').boundingBox();
         const staff = await stimulus.locator('.relay-staff').boundingBox();
         assert.ok(staff.width >= stage.width - 10, 'Hot Dog notation uses the full stage width beside a phone grip');
       }
       await screen.evaluate(() => scrollTo(0, 0));
-      await reviewScreenshot(screen, { path: `dist/validation/${game}-violin-phone-playing-${name}.png`, fullPage: true });
-      console.log(`${game}: string fingerboard on either side across ${viewportProfiles.length} profiles`);
-    } catch (error) {
-      await captureFailure(browser, error);
-      throw error;
-    } finally {
-      await screen.close();
+      await reviewScreenshot(screen, { path: `dist/validation/${game}-violin-${profile.id}-${side}-${name}.png`, fullPage: true });
     }
+    console.log(`${game} ${profile.id}: string fingerboard on either side`);
+  } catch (error) {
+    await captureFailure(browser, error);
+    throw error;
+  } finally {
+    await screen.close();
   }
+}
+async function checkArcadeStringLayouts() {
+  const runs = ['memory', 'hot-dog', 'yard-guard'].flatMap(game => viewportProfiles.map(profile => () => checkArcadeStringLayout(game, profile)));
+  await Promise.all(Array.from({ length: 4 }, async () => { while (runs.length) await runs.shift()(); }));
 }
 
 async function checkShared() {
@@ -655,24 +613,26 @@ async function checkShared() {
     await valve.evaluate(el=>el.addEventListener('pointerdown',event=>{ window.fixture.pointerId=event.pointerId; },{once:true}));
     await valve.hover(); await page.mouse.down(); await settle(); assert.equal(await correct(),1);
     if (action==='cancel') await valve.dispatchEvent('pointercancel',{pointerId:await page.evaluate(()=>window.fixture.pointerId)});
-    if (action==='move') await page.getByRole('button',{name:/^Move Panel:/}).dispatchEvent('pointerdown');
+    if (action==='move') await page.getByRole('button',{name:'Move my hand',exact:true}).dispatchEvent('pointerdown');
     await page.mouse.up(); await settle();
     assert.equal(await attempts(),action==='release' ? 2 : 1,action);
   }
   await start();
   // Layout actions during the settling window cancel held state and grading.
-  for (const label of [/^Move Panel:/, 'Adjust Input']) {
-    await page.keyboard.down('j');
-    await page.getByRole('button',{name:label}).dispatchEvent('pointerdown');
-    await settle(); assert.equal(await attempts(),0); assert.equal(await code(),'00000|00000');
-    await page.keyboard.up('j');
-  }
-  const flipControl = page.getByRole('button',{name:'Flip finger order',exact:true});
+  await page.keyboard.down('j');
+  await page.getByRole('button',{name:'Move my hand',exact:true}).dispatchEvent('pointerdown');
+  await settle(); assert.equal(await attempts(),0); assert.equal(await code(),'00000|00000');
+  await page.keyboard.up('j');
+  // The same while the hand screen is open: keys and clicks there try the pads, and never answer.
   const priorFlip = await page.locator('.fingering-input').getAttribute('data-flipped');
-  await withAdjustment(page, async () => { await flipControl.focus(); await page.keyboard.press('Space'); });
+  await page.keyboard.down('j');
+  await adjustHand(page,{async during(dialog) {
+    await page.keyboard.up('j'); await page.keyboard.down('j'); await settle(); await page.keyboard.up('j');
+    await dialog.getByRole('button',{name:'Reverse order',exact:true}).focus(); await page.keyboard.press('Space');
+  }});
   assert.notEqual(await page.locator('.fingering-input').getAttribute('data-flipped'),priorFlip);
-  await settle(); assert.equal(await attempts(),0,'Space on Flip must not submit Open');
-  await page.locator('.fingering-flip').blur();
+  await settle(); assert.equal(await attempts(),0,'Space on Reverse order must not submit Open'); assert.equal(await code(),'00000|00000');
+  await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.down('j'); await page.waitForTimeout(90); await page.keyboard.down('k');
   assert.equal(await code(),'00000|01100'); assert.equal(await attempts(),0);
   await settle(); assert.equal(await correct(),1);
@@ -766,10 +726,10 @@ async function checkShared() {
   }
   if (name === 'chromium') {
     const cdp = await page.context().newCDPSession(page);
-    for (const viewport of [{width:1366,height:650},{width:360,height:740}]) for (const sizeKey of ['Home','ArrowDown','ArrowRight']) {
+    for (const viewport of [{width:1366,height:650},{width:360,height:740}]) for (const slider of [['Target size','Home'],['Target size','ArrowDown'],['Finger spacing','ArrowRight']]) {
       await page.setViewportSize(viewport);
       await page.evaluate(()=>window.fixture.start('D4','correct','horn-f'));
-      await withAdjustment(page, () => page.getByRole('slider',{name:'Finger arrangement size'}).press(sizeKey));
+      await adjustHand(page,{sliders:[slider]});
       const points = [];
       for (const [id,label] of ['Valve 1','Valve 2','Thumb trigger — B♭ side'].entries()) {
         const r = await page.getByRole('button',{name:label,exact:true}).boundingBox();
@@ -814,9 +774,9 @@ async function checkShared() {
     assert.equal(await control.locator('kbd').textContent(),key,`${label}: visible shortcut matches the mirrored keyboard`);
     assert.equal(await control.getAttribute('aria-keyshortcuts'),key);
   }
-  // All horn key chords reach the held state, regardless of trigger press order or Flip.
+  // All horn key chords reach the held state, regardless of trigger press order or finger order.
   for (const triggerFirst of [true,false]) {
-    await adjustmentClick(page, 'Flip finger order');
+    await adjustHand(page,{reverse:true});
     for (let bits=0;bits<8;bits++) {
       await page.evaluate(()=>window.fixture.start('C4','correct','horn-f'));
       const valves=['e','w','q'].filter((_,i)=>bits & (1<<i));
@@ -936,23 +896,26 @@ async function checkShared() {
     const write = Storage.prototype.setItem;
     window.fixture.restoreStorage = () => { Storage.prototype.setItem = write; };
     Storage.prototype.setItem = function(key,value) {
-      if (key.startsWith('tunotes:finger-spacing') || key.startsWith('tunotes:finger-scale:') || key.startsWith('tunotes:finger-position:')) throw new DOMException('Fixture storage denial','QuotaExceededError');
+      if (key.startsWith('tunotes:finger-spacing') || key.startsWith('tunotes:finger-scale:') || key.startsWith('tunotes:finger-position:') || key.startsWith('tunotes:hand-fit:')) throw new DOMException('Fixture storage denial','QuotaExceededError');
       return write.call(this,key,value);
     };
   });
   try {
     const selected = await page.locator('.fingering-input').getAttribute('data-spacing');
-    await page.getByRole('button',{name:'Adjust Input',exact:true}).click();
-    await page.getByRole('slider',{name:'Finger arrangement size'}).press('ArrowDown');
-    const selectedSize = await page.locator('.note-entry').getAttribute('data-hand-scale');
-    await page.getByRole('button',{name:'Done',exact:true}).click();
-    await page.setViewportSize({width:800,height:360});
+    const pads = () => page.locator('.fingering-valve').evaluateAll(buttons => buttons.map(button => { const {x,y,width} = button.getBoundingClientRect(); return [x,y,width].map(Math.round); }));
+    const saved = await page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => key.startsWith('tunotes:hand-fit:'))));
+    const before = await pads();
+    await adjustHand(page,{side:'left',sliders:[['Target size','Home']]});
+    const selectedPads = await pads(); assert.notDeepEqual(selectedPads,before);
+    assert.equal(await page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => key.startsWith('tunotes:hand-fit:')))),saved,'the fixture really refused the write');
+    await page.setViewportSize({width:360,height:800});
     await page.waitForTimeout(100);
     assert.equal(await page.locator('.fingering-input').getAttribute('data-spacing'),selected,'Session spacing survives failed storage writes and rotation');
     await page.setViewportSize(originalViewport);
     await page.waitForTimeout(100);
     assert.equal(await page.locator('.fingering-input').getAttribute('data-spacing'),selected);
-    assert.equal(await page.locator('.note-entry').getAttribute('data-hand-scale'),selectedSize,'Session size survives failed writes and rotation');
+    assert.equal(await page.locator('.note-entry').getAttribute('data-grip-position'),'left','Session side survives failed writes and rotation');
+    assert.deepEqual(await pads(),selectedPads,'Session size and places survive failed writes and rotation');
   } finally { await page.evaluate(()=>window.fixture.restoreStorage()); }
   console.log(`${name}: fingering keyboard, touch, scoring, repeated notes, open, cancellation, and method switching passed`);
 }

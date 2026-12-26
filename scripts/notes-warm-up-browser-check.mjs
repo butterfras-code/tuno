@@ -26,7 +26,7 @@ const errors = [], failures = [];
 const lessons = inputInstruments.filter(item => item.instrument).map(item => warmUpLesson(item.value));
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const warmUp = page => page.locator('.warm-up');
-const says = page => page.locator('.warm-up-prompt > span').first().innerText();
+const says = page => page.locator('.hand-prompt > span').first().innerText();
 const played = page => page.locator('.warm-up-note.is-done').count();
 const playing = page => page.locator('.practice-view[data-screen="playing"] .practice-play').waitFor();
 const method = page => page.locator('.note-entry').getAttribute('data-input-method');
@@ -62,13 +62,13 @@ async function hand(page, lesson, touch) {
   const cdp = touch && await page.context().newCDPSession(page), points = new Map();
   const finger = label => lesson.chart.fingers.findIndex(f => f.label === label);
   const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...points.values()] });
-  const held = () => page.locator('.warm-up .fingering-valve[aria-pressed="true"]').count();
+  const held = () => page.locator('.warm-up .hand-valve[aria-pressed="true"]').count();
   return {
     async down(...labels) {
       for (const label of labels) {
         const index = finger(label);
         if (!cdp) { await page.keyboard.down(lesson.chart.fingers[index].key); continue; }
-        const box = await page.locator('.warm-up .fingering-valve').nth(index).boundingBox();
+        const box = await page.locator('.warm-up .hand-valve').nth(index).boundingBox();
         points.set(label, { x: box.x + box.width / 2, y: box.y + box.height / 2, id: index }); await send('touchStart');
       }
     },
@@ -110,7 +110,7 @@ try {
       await playAll(page, lesson, touch);
       assert.equal(await says(page), 'You played all four.');
       await button(page, 'Try it without the lights').click();
-      assert.equal(await page.locator('.warm-up-cue:not(:empty)').count(), 0);
+      assert.equal(await page.locator('.hand-cue:not(:empty)').count(), 0);
       await playAll(page, lesson, touch);
       assert.equal(await says(page), 'You’re ready.');
       await warmUp(page).getByRole('button', { name: 'Start Practice', exact: true }).click(); await toPractice(page);
@@ -128,11 +128,11 @@ try {
       await start(page); await warmUp(page).waitFor();
       const h = await hand(page, lesson);
       assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H2');
-      assert.equal(await page.locator('.warm-up-prompt').getAttribute('role'), 'status');
+      assert.equal(await page.locator('.hand-prompt').getAttribute('role'), 'status');
       assert.match(await page.locator('.warm-up-staff').getAttribute('aria-label'), value === 'trumpet-bb' ? /^treble clef\. Note 1 of 4, first space from bottom\.$/ : /^bass clef\. Note 1 of 4, /);
       await page.keyboard.down('j'); await page.waitForTimeout(60); await page.keyboard.up('j');
       assert.equal(await says(page), 'Hold it a little longer.');
-      await h.down('3'); await page.waitForFunction(() => document.querySelector('.warm-up-prompt').textContent.startsWith('Not yet. Lift 3. Hold 1.'));
+      await h.down('3'); await page.waitForFunction(() => document.querySelector('.hand-prompt').textContent.startsWith('Not yet. Lift 3. Hold 1.'));
       await page.screenshot({ path: `${output}/miss-${value}-chromebook.png` });
       await h.up('3'); assert.equal(await played(page), 0);
       await page.keyboard.press('Space'); await page.waitForTimeout(500); assert.equal(await played(page), 0, 'Space is not an answer');
@@ -144,11 +144,11 @@ try {
       await page.waitForTimeout(1200); assert.equal(await played(page), 3, 'resting fingers do not answer a held note');
       await h.down('1', '3'); await h.lands(4); await h.up('1', '3');
       await button(page, 'Try it without the lights').click();
-      await h.down('2'); await page.waitForFunction(() => document.querySelector('.warm-up-prompt').textContent === 'Not yet. Try again.');
+      await h.down('2'); await page.waitForFunction(() => document.querySelector('.hand-prompt').textContent === 'Not yet. Try again.');
       await h.up('2'); await button(page, 'Show me').click(); assert.equal(await says(page), 'Hold 1.');
-      assert.equal(await page.locator('.warm-up-cue:not(:empty)').innerText(), '↓ Hold');
+      assert.equal(await page.locator('.hand-cue:not(:empty)').innerText(), '↓ Hold');
       // Tab reaches a pad, which holds with Space like any finger.
-      await page.locator('.warm-up .fingering-valve').first().focus(); await page.keyboard.down('Space'); await h.lands(1); await page.keyboard.up('Space');
+      await page.locator('.warm-up .hand-valve').first().focus(); await page.keyboard.down('Space'); await h.lands(1); await page.keyboard.up('Space');
       await button(page, 'Skip').click(); await toPractice(page);
       assert.match(await counts(page), /0 correct \/ 0 attempts/);
       await page.context().close();
@@ -245,8 +245,8 @@ try {
         const layout = await page.evaluate(() => {
           const box = node => { const { left, top, right, bottom, width, height } = node.getBoundingClientRect(); return { left, top, right, bottom, width, height, name: node.textContent }; };
           const shown = selector => [...document.querySelectorAll(selector)].filter(node => node.checkVisibility({ visibilityProperty: true })).map(box);
-          const parts = shown('.warm-up-head h2, .warm-up button, .warm-up-prompt, .warm-up-paper, .warm-up-which, .warm-up-other');
-          return { wide: document.documentElement.scrollWidth - innerWidth, bottom: Math.max(...parts.map(part => part.bottom)) - innerHeight, pads: shown('.warm-up .fingering-valve'), controls: shown('.warm-up button'),
+          const parts = shown('.warm-up-head h2, .warm-up button, .hand-prompt, .warm-up-paper, .warm-up-which, .warm-up-other');
+          return { wide: document.documentElement.scrollWidth - innerWidth, bottom: Math.max(...parts.map(part => part.bottom)) - innerHeight, pads: shown('.warm-up .hand-valve'), controls: shown('.warm-up button'),
             outside: parts.filter(part => part.left < -1 || part.right > innerWidth + 1).map(part => part.name), paper: shown('.warm-up-paper')[0].height,
             overlap: parts.flatMap((a, i) => parts.slice(i + 1).filter(b => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(b => `${a.name} / ${b.name}`)) };
         });

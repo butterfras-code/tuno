@@ -2,6 +2,7 @@ import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
+import { hand, handFits, handSizes } from './hand-stage-helpers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { warmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
@@ -16,9 +17,8 @@ const host = await hostBuild();
 const output = `dist/validation/hand-first-${engine}`;
 await mkdir(output, { recursive: true });
 const errors = [], failures = [], scenes = [];
-const sizes = { tall: [390, 844], wide: [844, 390], small: [360, 640], fold: [400, 650], keys: [1366, 650] };
+const sizes = handSizes, fits = handFits;
 const saved = instrument => ({ 'tunotes:input-method': 'instrument', 'tunotes:input-instrument': instrument });
-const fits = page => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith('tunotes:hand-fit:')));
 
 async function open(size, { instrument = 'trumpet-bb', touch = size !== 'keys', query = '?touches', stored = {}, reducedMotion = 'reduce', viewport, ask = false } = {}) {
   const [width, height] = viewport ?? sizes[size];
@@ -32,71 +32,7 @@ async function open(size, { instrument = 'trumpet-bb', touch = size !== 'keys', 
     await page.getByRole('dialog', { name: 'What do you play?' }).locator(`[data-instrument="${instrument}"]`).click();
   } else await page.locator('#notes-practice .start-split-main').click();
   await page.locator('.hand-first').waitFor(); await page.evaluate(() => document.fonts.ready);
-  return hand(page, warmUpLesson(instrument), touch);
-}
-/** Fingers, by number. The page is asked only what a student could see. */
-async function hand(page, lesson, touch) {
-  const cdp = engine === 'chromium' && touch ? await page.context().newCDPSession(page) : undefined, points = new Map(), labels = lesson.chart.fingers.map(finger => finger.label);
-  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-  const script = (type, list) => page.evaluate(([type, list]) => {
-    const from = window.touchTargets ??= new Map();
-    for (const { id, x, y, radiusX } of list) {
-      if (type === 'pointerdown') from.set(id, document.elementFromPoint(x, y));
-      from.get(id)?.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 100 + id, pointerType: 'touch', button: type === 'pointermove' ? -1 : 0, clientX: x, clientY: y, width: radiusX * 2, height: radiusX * 2 }));
-    }
-  }, [type, list]);
-  const h = {
-    page, plan: lesson, now: [],
-    wait: ms => page.waitForTimeout(ms),
-    shot: name => page.screenshot({ path: `${output}/${name}.png` }),
-    tap: name => page.locator('.hand-first').getByRole('button', { name, exact: true }).click(),
-    async down(id, x, y, radius = 12) { const point = { id, x, y, radiusX: radius, radiusY: radius }; points.set(id, point); await (cdp ? send('touchStart', [...points.values()]) : script('pointerdown', [point])); },
-    async up(...ids) { const gone = ids.map(id => points.get(id)).filter(Boolean); for (const id of ids) points.delete(id); if (gone.length) await (cdp ? send('touchEnd', points.size ? gone : []) : script('pointerup', gone)); },
-    async cancel() { const gone = [...points.values()]; points.clear(); await (cdp ? send('touchCancel', []) : script('pointercancel', gone)); },
-    async rest(spots, ms = 420) { let i = 0; for (const [x, y] of spots) { await h.down(i++, x, y); await h.wait(30); } await h.wait(ms); },
-    async lift() { for (const id of [...points.keys()]) await h.up(id); await h.wait(80); },
-    async hand(spots) { await h.rest(spots); await h.lift(); await h.phase('play'); await h.sound(); },
-    phase: want => page.waitForFunction(want => document.querySelector('.hand-stage')?.dataset.phase === want, want),
-    says: async pattern => { const text = await h.text(); assert.match(text, pattern); },
-    text: async () => `${await page.locator('.warm-up-prompt > span').first().textContent()} / ${await page.locator('.hand-sub').textContent()}`,
-    index: () => page.locator('.warm-up-note.is-done').count(),
-    readout: async () => (await page.locator('.touch-readout').textContent()).replaceAll('\u00a0', ' '),
-    order: async want => assert.equal((await h.readout()).match(/(?:to right|to bottom) ([123T ]+)/)?.[1].trim(), want),
-    async at(label) { const box = await page.locator('.hand-valve').nth(labels.indexOf(label)).boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; },
-    async hold(...list) { for (const label of list) await h.down(10 + labels.indexOf(label), ...await h.at(label)); },
-    let: (...list) => h.up(...list.map(label => 10 + labels.indexOf(label))),
-    lands: count => page.waitForFunction(count => document.querySelectorAll('.warm-up-note.is-done').length === count, count),
-    async lesson(seen = async () => {}) {
-      for (let i = await h.index(); i < 4; i++) {
-        const { hold } = lesson.notes[i];
-        assert.doesNotMatch(await page.locator('.hand-stage').innerText(), /\bpress\b|\btap\b|space/i, 'nothing to press while playing');
-        assert.equal(await page.locator('.hand-first').getByRole('button', { name: /open/i }).count(), 0, 'no Open button');
-        await h.sound(); await seen(i);
-        await h.let(...h.now.filter(label => !hold.includes(label))); await h.hold(...hold.filter(label => !h.now.includes(label))); h.now = [...hold];
-        await h.lands(i + 1);
-      }
-      await h.let(...h.now); h.now = []; await h.phase('done');
-    },
-    /** Every settled layout: large targets, on screen, apart, and nothing over the music or the valves. */
-    async sound() {
-      const found = await page.evaluate(() => {
-        const box = node => { const { left, top, right, bottom } = node.getBoundingClientRect(); return { name: node.className || node.textContent, left, top, right, bottom }; };
-        const shown = selector => [...document.querySelectorAll(selector)].filter(node => node.checkVisibility({ visibilityProperty: true }) && !node.classList.contains('is-away'));
-        const pads = shown('.hand-valve').map((node, i) => ({ ...box(node), name: `valve ${i}` })), paper = shown('.warm-up-paper').map(box), controls = shown('.hand-first button:not(.hand-valve)');
-        const parts = [...pads, ...paper, ...[...shown('.hand-words'), ...shown('.hand-stage > .uno'), ...shown('.touch-readout'), ...controls, ...shown('.warm-up-other')].map(box)], problems = [];
-        for (const part of parts) if (part.left < -1 || part.top < -1 || part.right > innerWidth + 1 || part.bottom > innerHeight + 1) problems.push(`${part.name} is off the screen`);
-        parts.forEach((a, i) => parts.slice(i + 1).forEach(b => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1 && !(pads.includes(a) && pads.includes(b))) problems.push(`${a.name} meets ${b.name}`); }));
-        pads.forEach((a, i) => { if (a.right - a.left < 47.9) problems.push(`${a.name} is small`); pads.slice(i + 1).forEach(b => { if (Math.hypot(a.left + a.right - b.left - b.right, a.top + a.bottom - b.top - b.bottom) / 2 < 47.9) problems.push(`${a.name} and ${b.name} are close`); }); });
-        for (const node of controls) { if (node.getBoundingClientRect().height < 47.5) problems.push(`${node.textContent} is short`); if (node.scrollWidth > node.clientWidth + 1) problems.push(`${node.textContent} is squeezed`); }
-        const words = document.querySelector('.hand-words'); if (words.scrollWidth > words.clientWidth + 1) problems.push('the words are cut off');
-        for (const { top, bottom } of paper) if (bottom - top < 110) problems.push(`the staff is ${Math.round(bottom - top)} tall`);
-        if (document.documentElement.scrollWidth > innerWidth) problems.push('the page scrolls sideways');
-        return problems;
-      });
-      assert.deepEqual(found, []);
-    },
-  };
-  return h;
+  return hand(page, warmUpLesson(instrument), touch, engine, output);
 }
 const scene = (name, size, run, options) => { if (`${size} ${name}`.includes(only)) scenes.push(async () => {
   let h;
@@ -110,7 +46,7 @@ const horn = { tall: [[290, 600], [205, 570], [125, 600], [330, 700]], wide: [[3
 for (const size of ['tall', 'wide', 'small', 'fold']) {
   scene('trumpet', size, async h => {
     assert.equal(await h.page.evaluate(() => document.activeElement.tagName), 'H2');
-    assert.equal(await h.page.locator('.warm-up-prompt').getAttribute('role'), 'status');
+    assert.equal(await h.page.locator('.hand-prompt').getAttribute('role'), 'status');
     assert.equal(await h.page.evaluate(() => localStorage.getItem('tunotes:fingering-warm-up')), 'seen');
     await h.says(/^Rest your three fingers where you want to play\./); assert.ok(await h.page.getByRole('button', { name: 'Skip', exact: true }).isVisible());
     await h.shot(`${size}-1-invite`); await h.rest(low[size]); await h.says(/lift your hand/); await h.shot(`${size}-2-resting`);
@@ -126,6 +62,18 @@ for (const instrument of ['euphonium-3', 'tuba-3']) scene(instrument, 'tall', as
 scene('horn with the other hand', 'tall', async h => { await h.hand([[110, 600], [195, 570], [280, 600], [60, 700]]); await h.order('T 1 2 3'); assert.match(await h.readout(), /right hand/); }, { instrument: 'horn-f' });
 scene('horn, four in a row', 'tall', async h => { await h.hand([[60, 600], [150, 596], [240, 598], [330, 602]]); await h.order('3 2 1 T'); await h.tap('Swap 1 and 3'); await h.order('T 1 2 3'); await h.lesson(); }, { instrument: 'horn-f' });
 scene('swap', 'tall', async h => { await h.hand(low.tall); await h.hold('3'); await h.wait(500); await h.says(/Swap 1 and 3/); await h.shot('swap'); await h.let('3'); await h.wait(250); await h.tap('Swap 1 and 3'); await h.order('3 2 1'); await h.lesson(); });
+
+// ---- Four valves and strings (B04)
+const four = { tall: [[65, 640], [150, 605], [235, 600], [320, 630]], wide: [[520, 300], [600, 280], [680, 280], [760, 300]], small: [[55, 520], [138, 490], [220, 488], [300, 515]], fold: [[65, 520], [155, 490], [245, 488], [335, 515]] };
+for (const size of ['tall', 'wide', 'small', 'fold']) for (const [instrument, order] of [['euphonium-4', '1 2 3 4'], ['violin', '4 3 2 1']]) scene(instrument, size, async h => {
+  await h.says(/^Rest your four fingers/); await h.hand(four[size]); await h.order(order); await h.shot(`${size}-${instrument}-play`); await h.lesson(); await h.sound();
+}, { instrument, ask: true });
+for (const [instrument, order] of [['tuba-4', '1 2 3 4'], ['viola', '4 3 2 1'], ['cello', '4 3 2 1'], ['double-bass', '4 3 2 1']]) scene(instrument, 'tall', async h => { await h.hand(four.tall); await h.order(order); await h.says(/1 is your index finger|Hold/); await h.lesson(); await h.shot(`other-${instrument}`); }, { instrument, ask: true });
+scene('violin beside the screen', 'tall', async h => { await h.hand([[60, 300], [84, 380], [82, 460], [50, 540]]); await h.order('1 2 3 4'); assert.match(await h.readout(), /left edge.*top to bottom/); await h.lesson(); }, { instrument: 'violin', ask: true });
+scene('four valves on the right', 'tall', async h => { await h.hand([[330, 300], [306, 380], [308, 460], [340, 540]]); await h.order('4 3 2 1'); await h.tap('Swap 1 and 4'); await h.order('1 2 3 4'); await h.lesson(); }, { instrument: 'euphonium-4', ask: true });
+scene('four valves one at a time', 'tall', async h => { await taps(h, [70, 150, 235, 320]); await h.phase('play'); await h.order('1 2 3 4'); await h.lesson(); }, { instrument: 'tuba-4', ask: true });
+scene('five fingers on four valves', 'tall', async h => { for (const [i, x] of [40, 110, 185, 260, 335].entries()) await h.down(i, x, 600); await h.wait(300); await h.says(/That’s five. Euphonium uses four/); await h.lift(); await h.wait(200); await h.hand(four.tall); }, { instrument: 'euphonium-4', ask: true });
+scene('violin keys', 'keys', async h => { await h.phase('play'); await h.sound(); await h.says(/F, D, S, A or click/); await h.shot('keys-violin'); }, { instrument: 'violin', ask: true });
 
 // ---- One finger at a time
 const taps = async (h, xs, y = 600) => { for (const x of xs) { await h.down(1, x, y); await h.up(1); await h.wait(40); } };
@@ -193,41 +141,50 @@ scene('Escape is Skip', 'keys', async h => { await h.phase('play'); await h.page
 scene('horn keys', 'keys', async h => { await h.phase('play'); await h.sound(); await h.shot('keys-horn'); }, { instrument: 'horn-f' });
 
 // ---- Into Practice, and the test readout
-const intoPractice = async h => {
-  await h.tap('Skip'); await h.page.locator('.practice-play:visible, .preview-start:visible').first().waitFor();
+const onward = async h => { for (let i = 1; i < 4; i++) { const { hold } = h.plan.notes[i], up = h.now.filter(label => !hold.includes(label)); await h.let(...up); await h.hold(...hold.filter(label => !h.now.includes(label))); h.now = [...hold]; await h.lands(i + 1); } await h.let(...h.now); h.now = []; await h.phase('done'); return intoPractice(h, /^(Start Practice|Practice )/); };
+const intoPractice = async (h, way = /^Skip$/) => {
+  await h.page.locator('.hand-first').getByRole('button', { name: way }).click(); await h.page.locator('.practice-play:visible, .preview-start:visible').first().waitFor();
   if (await h.page.locator('.preview-start').isVisible()) await h.page.locator('.preview-start').click();
   await h.page.locator('.practice-view[data-screen="playing"] .practice-play .fingering-valve').first().waitFor(); await h.wait(300);
   const boxes = await h.page.locator('.practice-play .fingering-valve').evaluateAll(nodes => nodes.map(node => { const b = node.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }));
   return boxes;
 };
-for (const [instrument, hands] of [['trumpet-bb', { ...low, 'wide left': [[90, 300], [170, 280], [250, 300]] }], ['horn-f', horn]]) for (const [where, spots] of Object.entries(hands)) scene(`carries into Practice from ${where} on ${instrument}`, where.split(' ')[0], async h => {
+for (const [instrument, hands] of [['trumpet-bb', { ...low, 'wide left': [[90, 300], [170, 280], [250, 300]] }], ['horn-f', { ...horn, 'tall top': [[125, 170], [205, 200], [290, 170], [80, 110]] }], ['euphonium-4', four], ['violin', four]]) for (const [where, spots] of Object.entries(hands)) scene(`carries into Practice from ${where} on ${instrument}`, where.split(' ')[0], async h => {
   await h.hand(spots); const names = h.plan.chart.fingers.map(finger => finger.label), before = []; for (const name of names) before.push(await h.at(name));
   await h.hold('1'); await h.lands(1); await h.let('1'); await h.wait(250);
-  const valves = await intoPractice(h); await h.shot(`practice-${where}-${instrument}`);
+  const valves = instrument === 'trumpet-bb' || instrument === 'horn-f' ? await intoPractice(h) : await onward(h); await h.shot(`practice-${where}-${instrument}`);
   const off = valves.map(([x, y], i) => Math.round(Math.hypot(x - before[i][0], y - before[i][1]))); console.log(`  ${where} ${instrument}: Practice valves are ${off.join(', ')} px from the warm-up's.`);
-  assert.equal((await fits(h.page)).length, 1); assert.ok(Math.max(...off) <= 52, `${off}`);
+  assert.equal((await fits(h.page)).length, 1); if (where === 'tall top') assert.ok(valves.every(([x], i) => Math.abs(x - before[i][0]) <= 52), 'a hand at the top plays the same shape below the music'); else assert.ok(Math.max(...off) <= 52, `${off}`);
   const [panel, staff] = await Promise.all(['.staff-panel', '.staff-panel .staff'].map(part => h.page.locator(part).first().boundingBox()));
   // A horn hand on a sideways phone takes half the screen. Practice then uses its smallest staff.
-  assert.ok(panel.height >= (where === 'wide' && instrument === 'horn-f' ? 75 : 100) && staff.y >= panel.y - 1 && staff.y + staff.height <= panel.y + panel.height + 1, `the music is cut off: ${JSON.stringify([panel, staff])}`);
-}, { instrument });
+  assert.ok(panel.height >= 100 && staff.y >= panel.y - 1 && staff.y + staff.height <= panel.y + panel.height + 1, `the music is cut off: ${JSON.stringify([panel, staff])}`);
+}, { instrument, ask: !['trumpet-bb', 'horn-f'].includes(instrument) });
 const own = JSON.stringify({ edge: 'bottom', size: 60, pitch: 80, reach: 60, along: 40, flip: false }), ownKey = 'tunotes:hand-fit:v1:trumpet-bb:3:portrait:touch:regular';
-scene('keeps the student’s own Fit to my hand', 'tall', async h => { await h.hand(low.tall); await h.hold('1'); await h.lands(1); await h.let('1'); await h.wait(250); await h.tap('Skip'); await h.page.locator('#notes-practice .start-split-main').click(); await h.page.locator('.practice-play:visible, .preview-start:visible').first().waitFor(); if (await h.page.locator('.preview-start').isVisible()) await h.page.locator('.preview-start').click(); await h.page.locator('.practice-play .fingering-valve').first().waitFor(); await h.wait(300); assert.deepEqual(await fits(h.page), [[ownKey, own]]); }, { ask: true, stored: { [ownKey]: own } });
-scene('Skip without playing leaves Practice alone', 'tall', async h => { await h.hand(low.tall); await h.wait(250); await intoPractice(h); assert.deepEqual(await fits(h.page), []); });
+const start = async h => { await h.page.locator('#notes-practice .start-split-main').click(); await h.page.locator('.practice-play:visible, .preview-start:visible').first().waitFor(); if (await h.page.locator('.preview-start').isVisible()) await h.page.locator('.preview-start').click(); await h.page.locator('.practice-play .fingering-valve').first().waitFor(); await h.wait(300); };
+scene('the newest hand replaces an earlier fit and keeps its target size', 'tall', async h => {
+  await h.hand(low.tall); const at = await h.at('1'); await h.wait(250); await h.tap('Skip'); await start(h);
+  const [[key, value]] = await fits(h.page), box = await h.page.locator('.practice-play .fingering-valve').first().boundingBox();
+  assert.equal(key, ownKey); assert.equal(JSON.parse(value).size, 60); assert.ok(JSON.parse(value).shape); assert.ok(Math.hypot(box.x + box.width / 2 - at[0], box.y + box.height / 2 - at[1]) < 2);
+}, { ask: true, stored: { [ownKey]: own } });
+scene('an earlier fit stays until a hand is placed', 'tall', async h => { await h.tap('Skip'); await start(h); assert.deepEqual(await fits(h.page), [[ownKey, own]]); }, { ask: true, stored: { [ownKey]: own } });
+scene('Place them for me saves nothing', 'tall', async h => { await h.tap('Place them for me'); await h.phase('play'); await intoPractice(h); assert.deepEqual(await fits(h.page), []); });
 scene('no readout without the address', 'tall', async h => { assert.equal(await h.page.locator('.touch-readout').count(), 0); await h.shot('plain-1-invite'); await h.hand(low.tall); await h.shot('plain-2-play'); }, { query: '' });
 scene('works beside ?tug', 'tall', async h => { assert.equal(await h.page.locator('.touch-readout').count(), 1); await h.hand(low.tall); await h.lesson(); }, { query: '?tug&touches' });
 
 // ---- Every size and theme
-for (const { id, viewport: { width, height } } of viewportProfiles) for (const instrument of ['trumpet-bb', 'horn-f']) scene(`size ${id} ${instrument}`, 'any', async h => {
+for (const { id, viewport: { width, height } } of viewportProfiles) for (const instrument of ['trumpet-bb', 'horn-f', 'violin']) scene(`size ${id} ${instrument}`, 'any', async h => {
   const x = width / 2, y = height * .74, gap = Math.min(85, width * .22), three = [[x - gap, y], [x, y - 22], [x + gap, y - 4]];
-  await h.shot(`size-${id}-${instrument}-1-invite`); await h.hand(instrument === 'horn-f' ? [...three.reverse(), [x + gap + 34, Math.min(height - 20, y + 74)]] : three); await h.shot(`size-${id}-${instrument}-2-play`);
+  await h.shot(`size-${id}-${instrument}-1-invite`); await h.hand(instrument === 'violin' ? [-1.5, -.5, .5, 1.5].map(i => [x + i * gap * .95, y - 10]) : instrument === 'horn-f' ? [...three.reverse(), [x + gap + 34, Math.min(height - 20, y + 74)]] : three); await h.shot(`size-${id}-${instrument}-2-play`);
   await h.lesson(); await h.sound(); await h.shot(`size-${id}-${instrument}-3-done`);
-}, { instrument, viewport: [width, height], query: '' });
+}, { instrument, viewport: [width, height], query: '', ask: instrument === 'violin' });
 for (const theme of ['sunny', 'under', 'wonderland', 'classic']) scene(`theme ${theme}`, 'tall', async h => { await h.rest(low.tall); await h.shot(`theme-${theme}-1`); await h.lift(); await h.phase('play'); await h.hold('2'); await h.wait(500); await h.shot(`theme-${theme}-2`); await h.let('2'); }, { query: `?theme=${theme}` });
 
 try {
+  // TUNO_SHARD=1/3 plays every third scene, so separate processes can share the work.
+  const [part, parts] = (process.env.TUNO_SHARD ?? '1/1').split('/').map(Number); scenes.splice(0, scenes.length, ...scenes.filter((_, i) => i % parts === part - 1));
   const total = scenes.length;
   // Each has its own browser context, so several can play at once.
-  await Promise.all(Array.from({ length: 6 }, async () => { while (scenes.length) await scenes.shift()(); }));
+  await Promise.all(Array.from({ length: 10 }, async () => { while (scenes.length) await scenes.shift()(); }));
   console.log(`${engine}: ${total - failures.length} of ${total} scenes passed.`);
   assert.deepEqual(errors, []);
   if (failures.length) throw failures[0];

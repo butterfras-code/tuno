@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { adjustHand } from './hand-stage-helpers.mjs';
 import { choosePreset, startPractice, notesMode, configureMultiplayerNotes, openRange, openCustom, rangeDialog, setKey, setModifiers } from './notes-setup-helpers.mjs';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -10,23 +11,15 @@ async function fingering(page, instrument, count) {
   await page.getByRole('button', { name: /^Choose instrument/ }).click();
   await page.getByRole('dialog', { name: 'Choose instrument', exact: true }).locator(`[data-instrument="${instrument}"]`).click();
   await page.locator('.warm-up').getByRole('button', { name: 'Skip', exact: true }).click();
-  // Use the real layout controls, including Flip, rather than altering CSS for a shot.
-  for (let attempt = 0; attempt < 3 && await page.locator('.note-entry:visible').getAttribute('data-grip-position') !== 'right'; attempt++) {
-    await page.getByRole('button', { name: /^Move Panel:/ }).click();
-  }
+  // Use the real control rather than altering CSS for a shot.
+  await adjustHand(page, { side: 'Right' });
   await settle(page);
   const valves = page.locator('.fingering-valve:visible');
   assert.equal(await valves.count(), count);
   const ascending = instrument === 'violin';
   const positions = () => valves.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().y));
   let ys = await positions();
-  if ((ys[0] < ys[1]) !== ascending) {
-    await button(page, 'Adjust Input').click();
-    await button(page, 'Flip finger order').click();
-    await button(page, 'Done').click();
-    await settle(page);
-    ys = await positions();
-  }
+  if ((ys[0] < ys[1]) !== ascending) { await adjustHand(page, { reverse: true }); await settle(page); ys = await positions(); }
   assert.ok(ys.every((y, i) => !i || (ascending ? y > ys[i - 1] : y < ys[i - 1])), `${instrument}: incorrect finger order`);
   const viewport = page.viewportSize();
   const input = await page.locator('.note-entry:visible').boundingBox();

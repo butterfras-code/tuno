@@ -6,8 +6,8 @@ import { MIN, settleHand } from '../src/shared/input/hand-space.ts';
 const tall = { width: 390, height: 844 }, wide = { width: 844, height: 390 };
 const at = (...points: [number, number][]): XY[] => points.map(([x, y]) => ({ x, y }));
 /** Labels in reading order: left to right, or top to bottom for a side grip. */
-const reads = (points: XY[], size = tall, usual: 'left' | 'right' = 'right', thumb?: number) => {
-  const hand = readHand(points, size, usual, thumb), side = hand.edge === 'left' || hand.edge === 'right';
+const reads = (points: XY[], size = tall, usual: 'left' | 'right' = 'right', thumb?: number, strings = false) => {
+  const hand = readHand(points, size, usual, thumb, strings), side = hand.edge === 'left' || hand.edge === 'right';
   return [hand.edge, hand.hand, hand.order.map((touch, i) => ({ label: i === thumb ? 'T' : String(i + 1), k: side ? points[touch]!.y : points[touch]!.x })).sort((a, b) => a.k - b.k).map(item => item.label).join('')].join(' ');
 };
 
@@ -31,6 +31,17 @@ test('a horn thumb is found by where it sits, and shows which hand it is', () =>
   assert.equal(flat.flat, true, 'four in a row is only a guess'); assert.deepEqual(flat.order, [2, 1, 0, 3]);
 });
 
+test('four valves and four string fingers read like three, whatever lands first (B04)', () => {
+  const row = at([70, 640], [150, 605], [230, 600], [310, 630]), side = at([300, 300], [284, 380], [286, 460], [310, 540]), left = side.map(p => ({ x: 390 - p.x, y: p.y }));
+  for (const order of [[0, 1, 2, 3], [3, 1, 0, 2], [2, 3, 1, 0]]) {
+    const land = (points: XY[]) => order.map(i => points[i]!);
+    assert.equal(reads(land(row)), 'bottom right 1234'); assert.equal(reads(land(side)), 'right right 4321');
+    // Strings use the left hand. Beside the screen the index finger is at the top on either side.
+    assert.equal(reads(land(row), tall, 'left', undefined, true), 'bottom left 4321');
+    assert.equal(reads(land(side), tall, 'left', undefined, true), 'right left 1234'); assert.equal(reads(land(left), tall, 'left', undefined, true), 'left left 1234');
+  }
+});
+
 test('one touch far from the hand is a stray, and a neighboring fourth finger is not', () => {
   assert.deepEqual(withoutStray(at([370, 90], [110, 640], [195, 610], [280, 635]), 3), [1, 2, 3]);
   assert.equal(withoutStray(at([70, 600], [150, 600], [230, 600], [310, 600]), 3), undefined);
@@ -48,8 +59,8 @@ test('valves stay put when they can, and never move without a reason', () => {
 test('wherever a hand lands, valves are big enough, on screen and clear of the music', () => {
   for (const [width, height] of [[390, 844], [844, 390], [360, 640], [400, 650], [320, 568], [640, 360]] as const) {
     const stage = { left: 0, top: 0, right: width, bottom: height };
-    for (let x = 0; x <= width; x += width / 8) for (let y = 0; y <= height; y += height / 8) for (const f of [{ x: 0, y: -1 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: -.7, y: -.7 }]) {
-      const raw = [-1, 0, 1].map(i => ({ x: x - f.y * i * 70, y: y + f.x * i * 70 }));
+    for (let x = 0; x <= width; x += width / 8) for (let y = 0; y <= height; y += height / 8) for (const f of [{ x: 0, y: -1 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: -.7, y: -.7 }]) for (const spread of [[-1, 0, 1], [-1.5, -.5, .5, 1.5]]) {
+      const raw = spread.map(i => ({ x: x - f.y * i * 70, y: y + f.x * i * 70 }));
       const { points, size, region } = settleHand(raw, f, stage), where = `${width}x${height} ${x},${y} ${f.x},${f.y}`;
       assert.ok(size >= MIN, where);
       for (const [i, p] of points.entries()) {

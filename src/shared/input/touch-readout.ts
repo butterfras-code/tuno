@@ -1,4 +1,4 @@
-import { el } from '../../../shared/ui/components.ts';
+import { el } from '../ui/components.ts';
 
 /**
  * For testing hands on real phones: /notes/?touches shows what the phone reports while a hand rests.

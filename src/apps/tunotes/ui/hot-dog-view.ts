@@ -39,7 +39,14 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
     const attack = entry.isFingering ? pending() : undefined;
     keys.finishLetter();
     submit(answer, token.prompt, attack);
-  }, {fingering:true, shared:true, submitOnPress:true, guidance:() => false, disableGuidance() {},
+  }, {fingering:true, shared:true, submitOnPress:true,
+    beforeFit() {
+      if (!game || held) return () => {};
+      const own = session;
+      pause();
+      return () => { if (own === session) resume(); };
+    },
+    guidance:() => false, disableGuidance() {},
     currentPitch:() => game?.pitch, showKeySignature:() => store.data.configuration.showKeySignature,
     fingeringTiming:{settleMs:memoryTiming.fingeringSettle, boundFromFirstPress:true,
       matches(code): boolean { return !!game && !!entry.inputFingering && acceptsFingering(entry.inputFingering, game.pitch, code); }},

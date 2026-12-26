@@ -158,7 +158,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const resume = current?.state === 'running';
       if (resume) pause.click();
       return () => {
-        if (resume && current === session && !disposed && !document.hidden && !classHold && session?.state === 'paused') pause.click();
+        if (resume && current === session && !disposed && !document.hidden && !classHold && session?.state === 'paused') { pause.click(); if (!(session instanceof Challenge)) answers.focus(); }
       };
     },
     fingering: !namesOnly, allowMic: !namesOnly, shared, onMethodChange: () => { resetGestures(); queueMicrotask(() => { if (session && !play.hidden) { session.keepAnswerable(); render(); } showFingeringTip(); }); },

@@ -26,7 +26,7 @@ export class HandSensor {
   private most = 0; private liftedAt = -Infinity;
   private extraTimer?: ReturnType<typeof setTimeout>; private slowTimer?: ReturnType<typeof setTimeout>;
   private readonly options: {
-    need: number; usual: Side; thumb?: number;
+    need: number; usual: Side; thumb?: number; /** Fingers on a fingerboard. */ strings?: boolean;
     size: () => { width: number; height: number };
     changed: () => void; rested: (hand: RestedHand) => void;
   };
@@ -113,16 +113,16 @@ export class HandSensor {
   }
   private touchIgnored() { return [...this.touches.values()].at(-1)?.ignored; }
   private capture(since = performance.now()) {
-    const { need, size, usual, thumb } = this.options, live = this.live;
+    const { need, size, usual, thumb, strings } = this.options, live = this.live;
     const items = [...this.tapped, ...live], points = items.map(item => ({ ...item.p }));
-    const hand = readHand(points, size(), usual, thumb), labels = items.map(item => item.label);
+    const hand = readHand(points, size(), usual, thumb, strings), labels = items.map(item => item.label);
     const inOrder = this.most === 1 && live.length === 1 && this.tapped.every(spot => spot.label !== undefined);
     if (inOrder) {
       const open = labels.indexOf(undefined);
       if (open >= 0) labels[open] = this.free()[0];
       hand.order = Array.from({ length: need }, (_, i) => labels.indexOf(i)); hand.flat = false;
-      const a = points[hand.order[0]!]!, b = points[hand.order[2]!]!;
-      hand.hand = (b.x - a.x) * -hand.f.y + (b.y - a.y) * hand.f.x >= 0 ? 'right' : 'left';
+      const a = points[hand.order[0]!]!, b = points[hand.order[need - (thumb === undefined ? 1 : 2)]!]!;
+      if (!strings) hand.hand = (b.x - a.x) * -hand.f.y + (b.y - a.y) * hand.f.x >= 0 ? 'right' : 'left';
     }
     this.captured = { items, points, hand, since, inOrder };
     this.trouble = '';

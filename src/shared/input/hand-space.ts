@@ -20,7 +20,7 @@ export function regions(ps: readonly XY[], pad: number, f: XY, stage: Box): Regi
 }
 export const need = (stage: Box) => ({ width: Math.min(340, stage.right - stage.left), height: 264 });
 /** How big the music could be there. Reading above the hand wins a near tie. */
-const worth = (r: Region) => Math.min((r.right - r.left) / 461, Math.max(0, r.bottom - r.top - 128) / 170, 1.5) * (r.place === 'above' ? 1.25 : r.place === 'below' ? .85 : 1);
+export const worth = (r: Region) => Math.min((r.right - r.left) / 461, Math.max(0, r.bottom - r.top - 128) / 170, 1.5) * (r.place === 'above' ? 1.25 : r.place === 'below' ? .85 : 1);
 
 export interface Settled { points: XY[]; size: number; region: Region; moved: boolean[] }
 /** The least movement that gives 48 px targets, clear edges and room to read the music. */

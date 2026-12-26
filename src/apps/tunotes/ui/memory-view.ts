@@ -104,6 +104,12 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     keys.finishLetter(); // A tap or focused-button activation follows any earlier typed letter.
     scoreAnswer(answer, useMic ? entry.micAttackStart : undefined);
   }, { shared: !!assigned, fingering: true, submitOnPress: true,
+    beforeFit() {
+      if (!game || game.phase === 'setup') return () => {};
+      const own = generation;
+      hold();
+      return () => { if (own === generation) release(); };
+    },
     currentPitch: () => game?.phase === 'response' ? game.pitch : undefined,
     // The whole reply, so the board never shows which of the hidden notes is the uncommon one.
     question: () => game?.phase === 'response' ? game.sequence : [],
@@ -157,16 +163,18 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     picker.present();
   });
   let heldAt = 0, classPaused = false;
-  const exit = endRun(() => showSetup(), () => {
+  function hold() {
     heldAt = performance.now();
     cancelAnimationFrame(frame);
     keys.reset(); entry.resetGestures(); stopTone();
-  }, () => {
+  }
+  function release() {
     if (!game || classPaused) return;
     game.deadline += performance.now() - heldAt;
     if (game.phase === 'watch') { game.deadline = performance.now() + game.timing.note; render(); }
     frame = requestAnimationFrame(tick);
-  });
+  }
+  const exit = endRun(() => showSetup(), hold, release);
   const fingeringLayout = el('div','arcade-fingering-layout');
   const stimulus = el('div','arcade-fingering-stimulus');
   stimulus.append(panel,clock);
@@ -340,9 +348,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     if (setup.inert) { showSetup(); return; }
     if (!game || exit.dialog.open) return;
     classPaused = true;
-    heldAt = performance.now();
-    cancelAnimationFrame(frame);
-    keys.reset(); entry.resetGestures(); stopTone();
+    hold();
   }, options);
   window.addEventListener('class-resume', () => {
     if (!classPaused) return;

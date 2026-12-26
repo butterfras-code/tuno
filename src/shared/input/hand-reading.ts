@@ -52,12 +52,14 @@ function pointing(ps: readonly XY[], size: { width: number; height: number }, us
 }
 const along = (ps: readonly XY[], index: number[], way: XY) => [...index].sort((a, b) => dot(ps[a]!, way) - dot(ps[b]!, way));
 
-/** `thumb` is the chart index of a thumb, if the instrument has one. Fingers keep chart order 0, 1, 2. */
-export function readHand(ps: readonly XY[], size: { width: number; height: number }, usual: Side, thumb?: number): HandReading {
+/** `thumb` is the chart index of a thumb, if the instrument has one. The other fingers keep chart order from the index finger. */
+export function readHand(ps: readonly XY[], size: { width: number; height: number }, usual: Side, thumb?: number, strings = false): HandReading {
   const all = ps.map((_, i) => i);
   if (thumb === undefined) {
-    const f = pointing(ps, size, usual);
-    return { order: along(ps, all, across(f, usual)), f, edge: from(f), hand: usual, flat: false };
+    const f = pointing(ps, size, usual), edge = from(f);
+    // Beside the screen, a string player's fingers follow the fingerboard: index at the top on either side (B04).
+    const way = strings && (edge === 'left' || edge === 'right') ? { x: 0, y: 1 } : across(f, usual);
+    return { order: along(ps, all, way), f, edge, hand: usual, flat: false };
   }
   // The thumb is the touch that leaves the other three in the best row, and sits clear of that row.
   const best = all.map(i => {
