@@ -12,7 +12,6 @@ import {
   LIMITS,
   type Meter,
 } from '../practice/state.ts';
-import { TUNER_FEEDBACK } from '../practice/feedback.ts';
 import { TUNER_ACCURACIES, type TunerAccuracy } from '../music/tool-options.ts';
 import { noteName } from '../music/pitch.ts';
 import { CLICK_SOUNDS, type ClickSound } from '../music/click-sounds.ts';
@@ -193,15 +192,30 @@ export function music() {
     const buddy = quick('Tuner buddy', select([...choices, { value: 'off', label: 'Hide buddy' }]));
     buddy.value = d.buddy === 'off' ? 'off' : community ? 'Uno' : (d.buddy ?? getBuddy());
     let dog: ReturnType<typeof animatedUno> | undefined;
-    const animation = tunerAnimation(
-      store,
-      (result, live) => {
-        dog?.pose(live ? result.pose : 'sleep');
-        hold.hidden = !live;
-        hold.value = live ? result.progress : 0;
-      },
-      () => !!dog,
-    );
+    function describePitch(inTune: boolean) {
+      const s = store.get(),
+        pitch = pitchReading(s),
+        on = !['idle', 'error', 'interrupted'].includes(s.micStatus),
+        cents = Math.round(pitch?.cents ?? 0);
+      note.classList.toggle('tuned', !!pitch && inTune);
+      const message = pitch
+        ? (cents > 0 ? '+' : '') + cents + ' ¢ · ' + (inTune ? 'In tune' : pitch.cents < 0 ? 'Flat' : 'Sharp')
+        : s.micStatus === 'idle'
+          ? 'Mic off · A4 = ' + s.a4 + ' Hz'
+          : s.micStatus === 'requesting'
+            ? 'Allow microphone access'
+            : on
+              ? 'Listening · Play a note'
+              : 'Mic off · ' + (s.audioError || 'Try again');
+      if (info.textContent !== message) info.textContent = message;
+    }
+    // Runs with the buddy hidden too, so the words follow the same in-tune state.
+    const animation = tunerAnimation(store, (result, live) => {
+      describePitch(result.inTune);
+      dog?.pose(live ? result.pose : 'sleep');
+      hold.hidden = !live;
+      hold.value = live ? result.progress : 0;
+    });
     function choose() {
       dog?.dispose();
       dog = undefined;
@@ -253,7 +267,7 @@ export function music() {
     a4.onchange = trans.onchange = accuracy.onchange = update;
     controls.append(reference, trans, accuracy, buddy);
     const unsub = store.subscribe((s) => {
-      if (dog) animation.wake();
+      animation.wake();
       const pitch = pitchReading(s),
         on = !['idle', 'error', 'interrupted'].includes(s.micStatus);
       if (mic.ariaPressed !== String(on)) mic.ariaPressed = String(on);
@@ -263,22 +277,11 @@ export function music() {
       if (note.textContent !== name) note.textContent = name;
       if (needle.hidden === !!pitch) needle.hidden = !pitch;
       const cents = Math.round(pitch?.cents ?? 0);
-      const tolerance =
-        TUNER_FEEDBACK.leaveCents * TUNER_ACCURACIES.find((a) => a.value === s.tunerAccuracy)!.scale;
-      track.style.setProperty('--tolerance', tolerance + '%');
+      const { enterCents, leaveCents } = TUNER_ACCURACIES.find((a) => a.value === s.tunerAccuracy)!;
+      track.style.setProperty('--tolerance', enterCents + '%');
+      track.style.setProperty('--stay', leaveCents + '%');
       needle.style.left = clamp(50 + cents, 1, 99) + '%';
-      const tuned = !!pitch && Math.abs(pitch.cents) <= tolerance;
-      note.classList.toggle('tuned', tuned);
-      const message = pitch
-        ? (cents > 0 ? '+' : '') + cents + ' ¢ · ' + (tuned ? 'In tune' : cents < 0 ? 'Flat' : 'Sharp')
-        : s.micStatus === 'idle'
-          ? 'Mic off · A4 = ' + s.a4 + ' Hz'
-          : s.micStatus === 'requesting'
-            ? 'Allow microphone access'
-            : on
-              ? 'Listening · Play a note'
-              : 'Mic off · ' + (s.audioError || 'Try again');
-      if (info.textContent !== message) info.textContent = message;
+      if (!pitch) describePitch(false);
     });
     dispose(() => {
       unsub();

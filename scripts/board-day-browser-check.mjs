@@ -1329,6 +1329,67 @@ try {
         assert.equal(await buddy.inputValue(), 'off');
       }
     });
+  // The words, highlight, band and treat follow one in-tune state, buddy or not.
+  await scenario('tuner-limits', async () => {
+    await click('Tuner');
+    await p.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const ac = new AudioContext(),
+          osc = ac.createOscillator(),
+          gain = ac.createGain(),
+          dest = ac.createMediaStreamDestination();
+        osc.connect(gain).connect(dest);
+        osc.start();
+        gain.gain.value = 0;
+        await ac.resume();
+        window.cents = (value) => {
+          gain.gain.value = value === null ? 0 : 0.6;
+          if (value !== null) osc.frequency.value = 440 * 2 ** (value / 1200);
+        };
+        return dest.stream;
+      };
+    });
+    await click('Start mic');
+    await p.waitForFunction(() => typeof window.cents === 'function');
+    const hear = async (value, delay = 700) => {
+      await p.evaluate((v) => window.cents(v), value);
+      await p.waitForTimeout(delay);
+    };
+    const reading = () => widget('tuner').locator('.reading').textContent();
+    const tuned = () => widget('tuner').locator('.pitch.tuned').count();
+    const progress = () => widget('tuner').locator('progress').evaluate((bar) => bar.value);
+    const limits = { beginner: [18, 25], intermediate: [12, 18], advanced: [8, 12] };
+    for (const buddy of ['Uno', 'off']) {
+      await widget('tuner').hover();
+      await label('Tuner buddy').selectOption(buddy);
+      for (const [name, [enter, leave]] of Object.entries(limits)) {
+        await hear(null, 400);
+        await widget('tuner').hover();
+        await label('Accuracy').selectOption(name);
+        const band = await p
+          .locator('.tune-track')
+          .evaluate((track) => ['--tolerance', '--stay'].map((key) => track.style.getPropertyValue(key)));
+        assert.deepEqual(band, [enter + '%', leave + '%']);
+        const between = (enter + leave) / 2;
+        // Arrive from outside: a tone switched on here could pass through the first limit.
+        await hear(-leave - 6, 400);
+        await hear(-between);
+        assert.match(await reading(), /Flat/, name + ' has not entered');
+        assert.equal(await tuned(), 0);
+        if (buddy !== 'off') assert.equal(await progress(), 0);
+        if (buddy !== 'off') await shot('limits-' + name + '-outside');
+        await hear(0, 500);
+        await hear(-between);
+        assert.match(await reading(), /In tune/, name + ' stays in');
+        assert.equal(await tuned(), 1);
+        if (buddy !== 'off') assert((await progress()) > 0);
+        if (buddy !== 'off') await shot('limits-' + name + '-inside');
+        await hear(leave + 4);
+        assert.match(await reading(), /Sharp/, name + ' has left');
+        assert.equal(await tuned(), 0);
+      }
+    }
+  });
   await scenario('accidentals', async () => {
     await click('Whiteboard');
     await widget('whiteboard').hover();
