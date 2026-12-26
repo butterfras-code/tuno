@@ -75,6 +75,8 @@ penalties; skipping alternating notes cannot produce a perfect interpretation.
 
 Capture ends at `target duration + 300 ms + max(0, fixed session offset)`.
 The deadline never scales with performed tempo or the analytical search bounds.
+A late sound that judging may correct can hold it open a little longer, for the ending only;
+see [late endings](timing-calibration.md#late-endings).
 Final holds and rests retain their complete written duration; an unreleased input
 stays unreleased at the deadline. Slower unfinished attempts are completed and
 scored from captured evidence, including missing notes. Reliable slower-tempo
