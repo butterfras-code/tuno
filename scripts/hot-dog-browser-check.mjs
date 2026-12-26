@@ -279,11 +279,9 @@ try {
   await namesDialog.getByLabel('Player 2').fill('Robin');
   await namesDialog.getByRole('button',{name:'Done'}).click();
   await go.click();
-  const tip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
-  await tip.waitFor();
-  assert.equal(await play.locator('.notehead').count(),0,'no turn starts under the fingering splash');
-  await tip.getByRole('button',{name:'Move my hand'}).click();
-  await adjustHand(page,{sliders:[['Along edge','ArrowRight']],during: async () => assert.equal(await play.locator('.notehead').count(),0)});
+  await page.getByRole('dialog',{name:'Rest your hand',exact:true}).waitFor();
+  assert.equal(await play.locator('.notehead').count(),0,'no turn starts under the hand screen');
+  await adjustHand(page,{leave:'Play',sliders:[['Along edge','ArrowRight']],during: async () => assert.equal(await play.locator('.notehead').count(),0)});
   await play.locator('.notehead').waitFor();
   await page.getByRole('heading',{name:'Casey',exact:true}).waitFor();
   await page.keyboard.down('j'); await page.keyboard.down('k');

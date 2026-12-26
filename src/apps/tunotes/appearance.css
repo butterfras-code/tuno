@@ -181,13 +181,13 @@ html[data-theme=wonderland] .answer-input .answer-unavailable .answer-bone path 
 }
 
 /* Reserve room beside the title without reducing staff or answer height. */
-#home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom,.previewing):has(.change-buddy) > .practice-companion{
+#home .play-stage--short:not(.challenge-active,.previewing):has(.change-buddy) > .practice-companion{
  display:block;position:absolute;left:calc(50% - 94px);right:auto;top:0;width:56px;height:52px;margin:0
 }
-#home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom) .practice-companion .uno{width:52px;height:52px}
+#home .play-stage--short:not(.challenge-active) .practice-companion .uno{width:52px;height:52px}
 #home .play-stage--short .practice-companion .change-buddy{top:0;right:-31px}
 #home .play-stage--short .practice-companion .treat-progress{display:none}
-#home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom):has(.change-buddy) .practice-play > :is(h2,.counts){padding-right:90px}
+#home .play-stage--short:not(.challenge-active):has(.change-buddy) .practice-play > :is(h2,.counts){padding-right:90px}
 /* Keep the live Challenge shortcut with the score, outside the flight path. */
 #home .play-stage .challenge-scene[data-phase=playing] .challenge-hud:has(.change-buddy){padding-right:48px}
 .challenge-scene .challenge-hud .change-buddy{top:0;right:0;z-index:1}

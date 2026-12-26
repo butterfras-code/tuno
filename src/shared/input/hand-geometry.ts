@@ -19,7 +19,10 @@ export interface Fit {
   size: number;
   pitch: number;
   reach: number;
+  /** Percent along the edge, for a window of another size. */
   along: number;
+  /** The exact middle in CSS pixels, for the window it was measured in. Hosts with different navigation agree on it. */
+  at?: { middle: number; length: number };
   flip: boolean;
   // Chart order, in units of pitch relative to the midpoint and nearest center.
   shape?: Point[];
@@ -72,7 +75,9 @@ function limits(b: Bounds, edge: Edge, fullEdge = false) {
   const start = bottom ? b.safe.left + 8 : (fullEdge ? b.sideNavigation?.top ?? b.top : b.top) + 6;
   const end = bottom ? b.width - b.safe.right - 8 : b.height - b.safe.bottom - 12;
   const near = Math.max(14, b.safe[edge] + 10);
-  const far = bottom ? b.height - b.top - b.reading.height
+  // The clock, the score and the buttons share the reading region, so a high hand leaves them room too.
+  const free = b.height - b.top - b.reading.height;
+  const far = bottom ? phone(b) ? Math.min(free, 118) : Math.max(Math.min(free, 240), free - 200)
     : b.width - Math.max(b.reading.width, fullEdge ? b.sideNavigation?.width ?? 0 : 0);
   return { start, end, near, far };
 }
@@ -90,7 +95,7 @@ export function place(chart: HandChart, b: Bounds, fit: Fit): Placement | undefi
     separation = Math.min(separation, Math.max(Math.abs(a[0]-other[0]), Math.abs(a[1]-other[1])) * pitch);
   }
   if (separation < 48-1e-8 || pitch <= 0 || end-start < 48 || far-near < 48) return;
-  const middle = start + fit.along * (end-start)/100;
+  const middle = fit.at && Math.abs(fit.at.length-(fit.edge === 'bottom' ? b.width : b.height)) < 120 ? clamp(fit.at.middle,start,end) : start + fit.along * (end-start)/100;
   const room = 2 * Math.min(middle-start-u.span*pitch/2, end-middle-u.span*pitch/2,
     fit.reach-near, far-fit.reach-v.span*pitch);
   const size = Math.min(fit.size, Math.max(48,separation-4),
@@ -124,7 +129,7 @@ function measure(chart: HandChart, b: Bounds, edge: Edge, points: readonly Point
   if (apart < 1) return;
   const grow = Math.max(1,52/apart), pitch = clamp(u.span*grow/range(pattern(chart,base),0).span,48,165), center = (u.min+u.max)/2;
   return { ...base, flip: reversed(chart,b,edge,points),
-    along: clamp(100*(center-start)/(end-start),0,100), reach: Math.max(0,v.min), pitch,
+    along: clamp(100*(center-start)/(end-start),0,100), at: { middle: center, length: edge === 'bottom' ? b.width : b.height }, reach: Math.max(0,v.min), pitch,
     shape: spots.map(([x,y]) => [(x-center)*grow/pitch,(y-v.min)*grow/pitch]) };
 }
 /** Do the fingers run the other way from this instrument's usual order? */
@@ -143,35 +148,11 @@ export function fitTo(chart: HandChart, b: Bounds, from: Edge | 'top', points: r
   const edge = phone(b) && level === 'bottom' ? points.reduce((sum,p) => sum+p[0],0) > points.length*b.width/2 ? 'right' : 'left' : level;
   const spot = measure(chart,b,edge,points);
   if (!spot) return;
-  // The title and buttons share the reading region, so a deep hand on a small phone leaves a tiny staff.
-  // Sliding the whole hand toward its edge gives the music that room back.
-  const {near,far} = limits(b,edge,spot.fullEdge), deepest = edge === 'bottom' ? far-200 : phone(b) ? b.width-470 : far;
+  // A deep hand slides toward its edge as a whole, so its shape stays and the music gets room.
+  const {near,far} = limits(b,edge,spot.fullEdge), deepest = edge !== 'bottom' && phone(b) ? b.width-470 : far;
   const reach = Math.min(spot.reach,Math.max(near+spot.size/2,deepest-spot.size/2-depthOf(chart,spot)));
   const fit: Fit = { ...spot, reach, flip: reversed(chart,b,level,points), from: level };
   return place(chart,b,fit) ? fit : undefined;
-}
-
-/**
- * Challenge and the games keep the pads in a strip of their own, so a hand can never cover the question or the clock.
- * The hand chooses the strip and keeps its order, spacing and curve there, as near to its own spot as the strip allows.
- */
-export function placeWithin(chart: HandChart, screen: Device, fit: Fit, strip: { left: number; top: number; width: number; height: number }): Placement | undefined {
-  const open = { top: 0, reading: { width: 0, height: 0 }, safe: { bottom: 0, left: 0, right: 0 } }, edge = fit.from ?? fit.edge;
-  const points = place(chart,{ ...screen, ...open },fit)?.points.map(([x,y]): Point => [x-strip.left,y-strip.top]);
-  if (!points) return;
-  const b: Bounds = { width: strip.width, height: strip.height, touch: false, ...open }, [along,across] = edge === 'bottom' ? [b.width,b.height] : [b.height,b.width];
-  const spots = points.map(p => axes(p,b,edge)), u = range(spots,0), v = range(spots,1), middle = (u.min+u.max)/2;
-  const apart = (at: Point[]) => Math.min(...at.flatMap((a,i) => at.slice(i+1).map(c => Math.max(Math.abs(a[0]-c[0]),Math.abs(a[1]-c[1])))));
-  const grow = Math.max(1,52/apart(spots));
-  // The largest pads that fit. Each way is squeezed only as much as the strip needs, so a shallow strip does not also
-  // crowd the fingers together.
-  for (let size = fit.size; size >= 48; size = size > 48 ? Math.max(48,size-2) : 0) {
-    const x = Math.min(grow,(along-size)/(u.span||1)), y = Math.min(grow,(across-size)/(v.span||1));
-    if (x < 0 || y < 0) continue;
-    const start = clamp(middle,size/2+u.span*x/2,along-size/2-u.span*x/2), low = clamp(v.min,size/2,across-size/2-v.span*y);
-    const inside = spots.map((p): Point => [start+(p[0]-middle)*x,low+(p[1]-v.min)*y]);
-    if (apart(inside) >= (size > 48 ? size+4 : 48-1e-6)) return { points: inside.map(([x,y]) => screenPoint(x,y,b,edge)), size, depth: Math.ceil(low+v.span*y+size/2), changes: [] };
-  }
 }
 
 type Hand = { edge: Edge | 'top'; points: readonly Point[] };
@@ -225,8 +206,25 @@ export function readFit(chart: HandChart, b: Device): Fit | undefined {
       && f.size >= 48 && f.size <= 124 && f.pitch >= 48 && f.pitch <= 165
       && f.along >= 0 && f.along <= 100 && f.reach >= 0
       && (f.from === undefined || ['left','right','bottom'].includes(f.from))
+      && (f.at === undefined || Number.isFinite(f.at?.middle) && Number.isFinite(f.at?.length))
       && (f.fullEdge === undefined || typeof f.fullEdge === 'boolean')
       && (f.shape === undefined || Array.isArray(f.shape) && f.shape.length === chart.fingers.length
         && f.shape.every(pair => Array.isArray(pair) && pair.length === 2 && pair.every(n => Number.isFinite(n) && Math.abs(n)<100)))) return f;
   } catch { /* Invalid or unavailable storage selects automatic placement. */ }
+}
+
+/** A first hand was rested, placed automatically or skipped, so nothing asks again. A turned screen is another place to rest. */
+const steps = new Set<string>();
+const step = (chart: HandChart, way: string) => ['tunotes:hand-step',chart.instrument,chart.fingers.length,way].join(':');
+export function markHandStep(chart: HandChart, ways: readonly string[] = ['portrait','landscape']) {
+  for (const way of ways) {
+    steps.add(step(chart,way));
+    try { localStorage.setItem(step(chart,way),'done'); } catch { /* Remember for this visit. */ }
+  }
+}
+export function handStepDone(chart: HandChart, b: Device) {
+  const id = step(chart,b.width > b.height ? 'landscape' : 'portrait');
+  if (steps.has(id) || readFit(chart,b)) return true;
+  // Someone who dismissed the earlier tip already knows where Move my hand is.
+  try { return !!localStorage.getItem(id) || localStorage.getItem('tunotes:fingering-tip-dismissed') === 'true'; } catch { return false; }
 }

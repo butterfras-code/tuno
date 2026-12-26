@@ -157,7 +157,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     workspace.append(source,section);
     home.replaceChildren(createAppHeader(name,''),workspace,footer);
     root.append(home);
-    const stopFitting = playSurface(home,practice.options);
+    const stopFitting = playSurface(home,practice.options,practice.dock);
     window.addEventListener('class-pause',practice.pauseClass);
     window.addEventListener('class-resume',practice.resumeClass);
     if (room?.role === 'projector') await practice.startWarmup();

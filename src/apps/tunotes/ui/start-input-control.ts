@@ -222,6 +222,8 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
       ? preferredTop
       : Math.max(8, bounds.top - popHeight - 8);
     popover.style.top = `${top}px`;
+    // A list longer than the room below scrolls, so its last instruments stay reachable.
+    popover.style.maxHeight = `${window.innerHeight - top - 8}px`;
   }
 
   popover.addEventListener('beforetoggle', event => {

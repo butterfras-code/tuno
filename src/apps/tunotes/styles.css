@@ -842,7 +842,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 #home .play-stage--short .practice-play > .control-row { grid-column: 1 / -1; grid-row: 4; }
 /* A wrapped score changes the staff row's center. Keep the keys centered in
    their own column. */
-#home .play-stage--short:not(.challenge-active,.play-stage--grip,.play-stage--bottom) .practice-play:has(> .note-entry[data-input-method='names']) {
+#home .play-stage--short:not(.challenge-active) .practice-play:has(> .note-entry[data-input-method='names']) {
   & > .note-entry { grid-row: 1 / -1; }
   & > .control-row { grid-column: 1; }
 }
@@ -917,7 +917,6 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 @media (max-width: 700px) {
   #home.is-playing .notes-fullscreen { max-width: 104px; padding: 8px; font-size: 13px; }
 }
-
 
 /* Parallel Custom path: both endpoints remain visible at every screen size. */
 .visual-custom-range { display: grid; gap: 12px; padding: 12px; background: var(--color-canvas); border: 1px solid var(--color-line); border-radius: var(--radius-control); }
@@ -1456,21 +1455,9 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   --bone-fill: color-mix(in srgb, var(--color-accent) 80%, var(--color-ink));
 }
 
-/* Reserve the complete hand footprint, including thumb keys, beside the music. */
-#home { --hand-column: 100px; --grip-width: calc(var(--hand-column) + 120px); --hand-depth: 112px; }
-#home:has(.play-stage .note-entry .fingering-trigger) { --hand-column: 168px; }
-#home:has(.play-stage .note-entry .fingering-trigger), .note-entry:has(.fingering-trigger) { --hand-depth: 168px; }
-/* A phone held like a brass instrument: valve 1 nearest the bottom finger. */
-#home .play-stage--grip .practice-play { grid-template-columns: minmax(0, 1fr); }
-#home .play-stage--grip .note-entry { position: fixed; align-self: stretch; grid-column: auto; grid-row: auto; top: max(4px, env(safe-area-inset-top)); bottom: max(4px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); width: var(--grip-width); min-height: 0; z-index: 2; }
-#home .play-stage--grip .practice-play > .control-row { grid-column: 1; }
-#home .play-stage--grip .input-workspace { height: 100%; min-height: 0; }
-#home .play-stage--grip .interaction-selector .control { font-size: 12px; padding: 6px; }
-#home .play-stage--grip .interaction-body { min-height: 0; padding: 6px; }
-#home .play-stage--grip .fingering-panel { display: grid; grid-template-columns: minmax(0, 1fr) var(--hand-column); grid-template-rows: auto minmax(0, 1fr); height: 100%; gap: 2px 6px; }
-#home .play-stage--grip .fingering-input {
-  grid-column: 2; grid-row: 2; min-height: 0; height: 100%;
-}
+/* Room for pads in the page, where no activity docks the hand. */
+#home { --hand-depth: 112px; }
+.note-entry:has(.fingering-trigger) { --hand-depth: 168px; }
 .note-entry:is([data-grip-position='left'], [data-grip-position='right']) .fingering-input {
   --layout-width: var(--span-across); --layout-height: var(--span-along);
 }
@@ -1480,63 +1467,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
   --y: calc(var(--along) * var(--direction) * var(--flip));
 }
 
-/* Side panels in arcade games sit beside the notation, within the game board. */
 .arcade-fingering-layout, .arcade-fingering-stimulus { display: contents; }
-.arcade-fingering-layout:has(> .note-entry[data-input-method='fingering']:not([hidden]):is([data-grip-position='left'], [data-grip-position='right'])) {
-  --arcade-hand-width: min(42%, 112px);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--arcade-hand-width);
-  gap: 8px;
-  align-items: start;
-}
-.arcade-fingering-layout:has(> .note-entry[data-input-method='fingering']:not([hidden]) .fingering-trigger) {
-  --arcade-hand-width: min(46%, 168px);
-}
-.arcade-fingering-layout:has(> .note-entry[data-input-method='fingering']:not([hidden])[data-grip-position='left']) {
-  grid-template-columns: var(--arcade-hand-width) minmax(0, 1fr);
-}
-.arcade-fingering-layout:has(> .note-entry[data-input-method='fingering']:not([hidden]):is([data-grip-position='left'], [data-grip-position='right'])) > .arcade-fingering-stimulus {
-  display: block;
-  container-type: inline-size;
-  min-width: 0;
-  grid-row: 1;
-}
-.arcade-fingering-layout > .note-entry[data-input-method='fingering']:is([data-grip-position='left'], [data-grip-position='right']) {
-  grid-row: 1;
-  min-width: 0;
-  margin-bottom: 0;
-}
-.arcade-fingering-layout > .note-entry[data-input-method='fingering'][data-grip-position='left'] { grid-column: 1; }
-.arcade-fingering-layout > .note-entry[data-input-method='fingering'][data-grip-position='right'] { grid-column: 2; }
-.arcade-fingering-layout > .note-entry:is([data-grip-position='left'], [data-grip-position='right']) .fingering-input {
-  height: calc((var(--span-along) + 1) * 64px);
-}
-.arcade-fingering-layout > .note-entry:is([data-grip-position='left'], [data-grip-position='right']) .fingering-actions {
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 0;
-}
-#home .play-stage--grip .fingering-actions { grid-column: 1; grid-row: 2; flex-direction: column; align-self: end; margin: 0; gap: 4px; }
-#home .play-stage--grip .fingering-open { min-height: 44px; font-size: 12px; padding: 4px; white-space: nowrap; }
-#home .play-stage--grip .horn-side { display: none; }
-#home .play-stage--grip .practice-play > :is(h2, .counts, .staff-panel, .feedback, .control-row, .challenge-scene) { grid-column: 1; }
-#home .play-stage--grip:has(.note-entry[data-grip-position='left']) .note-entry { right: auto; left: max(8px, env(safe-area-inset-left)); }
-#home .play-stage--grip:has(.note-entry[data-grip-position='left']) .fingering-panel { grid-template-columns: var(--hand-column) minmax(0, 1fr); }
-#home .play-stage--grip .note-entry[data-grip-position='left'] .fingering-input { grid-column: 1; }
-/* Let four valves use the full height; keep the selector beside the column. */
-#home .play-stage--grip .input-workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--hand-column); grid-template-rows: minmax(0, 1fr); gap: 6px; }
-#home .play-stage--grip .interaction-selector { grid-column: 1; grid-row: 1; grid-auto-flow: row; grid-auto-columns: auto; align-self: start; margin: 6px 0 0 6px; z-index: 1; }
-#home .play-stage--grip .interaction-body { grid-column: 1 / -1; grid-row: 1; }
-#home .play-stage--grip:has(.note-entry[data-grip-position='left']) .input-workspace { grid-template-columns: var(--hand-column) minmax(0, 1fr); }
-#home .play-stage--grip:has(.note-entry[data-grip-position='left']) .interaction-selector { grid-column: 2; margin: 6px 6px 0 0; }
-
-/* Reserve the hand column beside the entire app, including its compact header. */
-#home.is-playing:has(.play-stage--grip) { padding-right: calc(var(--grip-width) + 8px + max(8px, env(safe-area-inset-right))); padding-top: 4px; gap: 4px; }
-#home.is-playing:has(.play-stage--grip .note-entry[data-grip-position='left']) { padding-right: max(8px, env(safe-area-inset-right)); padding-left: calc(var(--grip-width) + 8px + max(8px, env(safe-area-inset-left))); }
-/* The fixed hand column occupies a whole edge. Center both shell rows on the usable area. */
-@media (min-width:601px) {
-  #home.is-playing:has(.play-stage--grip) .shell-bar { width:100%; margin-inline:0 }
-}
 /* String fingers use simple fingertip pads, sharing the held-input interactions. */
 .fingering-input[data-flipped='true'] { --flip: -1; }
 .fingering-input[data-control='finger'] .valve-outline { overflow: visible; width: 48px; height: 48px; }
@@ -1544,80 +1475,16 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 .fingering-input[data-control='finger'] :is(.valve-stem,.valve-casing) { display: none; }
 .fingering-input[data-control='finger'] .fingering-valve[aria-pressed='true'] .valve-moving > span { transform: translateY(4px); }
 
-
 /* Setting up the pads shares the Open action row. */
 .fingering-actions .move-hand { min-width: 0; padding: 4px 10px; font-size: 14px; }
 .fingering-actions { flex-wrap: wrap; gap: 4px 8px; }
-#home .play-stage--grip .note-entry[data-grip-position='left'] .fingering-actions { grid-column: 2; }
-#home .play-stage--grip .note-entry[data-grip-position='right'] .fingering-actions { grid-column: 1; }
 
 /* Narrow portrait screens keep a slim column, with tools below the finger targets. */
-@media (max-width: 600px) {
-  #home { --grip-width: min(148px, calc(100vw - 160px)); }
-  #home:has(.play-stage .note-entry .fingering-trigger) { --grip-width: min(176px, calc(100vw - 160px)); }
-  #home .play-stage--grip .note-entry { width: var(--grip-width); top: var(--grip-top, 112px); }
-  #home.is-playing:has(.play-stage--grip) { padding-right: max(8px, env(safe-area-inset-right)); }
-  #home.is-playing:has(.play-stage--grip .note-entry[data-grip-position='left']) { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
-  #home .play-stage--grip .input-workspace { display: flex; flex-direction: column; gap: 4px; padding: 0; }
-  #home .play-stage--grip:has(.note-entry[data-grip-position]) .interaction-selector { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: stretch; margin: 0; }
-  /* Half a phone is left for the question, so the music takes all of it. */
-  #home .play-stage--grip .challenge-scene[data-phase='playing'] .challenge-dog { display: none; }
-  #home .play-stage--grip .challenge-scene[data-phase='playing'] .challenge-notation { right: 0; top: 72px; }
-  #home .play-stage--grip .interaction-selector .control { padding: 2px; }
-  #home .play-stage--grip .interaction-body { flex: 1; min-height: 0; padding: 0 4px; }
-  #home .play-stage--grip .fingering-panel { display: flex; flex-direction: column; gap: 0; }
-  #home .play-stage--grip .fingering-input { flex: 1; height: auto; }
-  #home .play-stage--grip .fingering-actions { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; align-self: center; margin: 0; gap: 2px; }
-  #home .play-stage--grip .fingering-actions .control { min-width: 0; min-height: 44px; padding: 4px 2px; font-size: 12px; line-height: 1.15; white-space: normal; }
-  #home .play-stage--grip .practice-play > .control-row { flex-wrap: wrap; }
-  #home.is-playing:has(.play-stage--grip) > .app-header { flex-wrap: wrap; }
-}
-@media (max-width: 600px) {
-  #home.is-playing:has(.play-stage--grip) { grid-template-columns: minmax(0, 1fr); }
-  #home.is-playing:has(.play-stage--grip) .notes-workspace > .play-viewport { width: calc(100% - var(--grip-width) - 8px); }
-  #home.is-playing:has(.play-stage--grip .note-entry[data-grip-position='left']) .notes-workspace > .play-viewport { margin-left: calc(var(--grip-width) + 8px); }
-}
-/* Bottom means below the music, including short landscape screens. */
-#home.is-playing:has(.play-stage.play-stage--bottom) { padding-bottom: calc(var(--hand-depth) + 8px + env(safe-area-inset-bottom)); }
-#home .play-stage--bottom .practice-play { display: grid; grid-template-columns: minmax(0, 1fr); }
-#home .play-stage--bottom .practice-play > :is(h2,.counts,.staff-panel,.feedback,.control-row,.challenge-scene) { grid-column: 1; }
-#home .play-stage--bottom .note-entry { position: fixed; bottom: max(4px, env(safe-area-inset-bottom)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); height: var(--hand-depth); z-index: 2; }
-#home .play-stage--bottom .input-workspace { height: 100%; grid-template-columns: min(30vw, 216px) minmax(0, 1fr); gap: 6px; }
-#home .play-stage--bottom .interaction-selector { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: center; }
-#home .play-stage--bottom .interaction-body { padding: 0 4px; min-height: 0; }
-#home .play-stage--bottom .fingering-panel { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); height: 100%; align-items: center; gap: 2px 6px; }
-#home .play-stage--bottom .fingering-input { grid-column: 1; grid-row: 2; }
-#home .play-stage--bottom .fingering-actions { grid-column: 2; grid-row: 2; }
-#home .play-stage--bottom .fingering-actions { flex-wrap: nowrap; flex-direction: row; gap: 4px; margin: 0; }
-#home .play-stage--bottom .fingering-input { flex: 1; min-width: 0; height: 100%; }
-#home .play-stage--bottom .horn-side { display: none; }
-#home .play-stage--bottom .fingering-open { min-height: 44px; padding: 4px; font-size: 13px; white-space: nowrap; }
-#home .play-stage--bottom:not(.challenge-active) .practice-play { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr); }
-#home .play-stage--bottom:not(.challenge-active) .practice-play > :is(h2,.counts) { min-height: 0; padding-right: 0; }
-#home .play-stage--bottom:not(.challenge-active) .practice-play > h2 { font-size: 16px; }
-#home .play-stage--bottom:not(.challenge-active) .counts { font-size: 12px; }
-#home .play-stage--bottom:not(.challenge-active) .practice-play > .staff-panel { grid-column: 2; grid-row: 1 / 4; min-height: 0; }
-#home .play-stage--bottom:not(.challenge-active) .practice-play > .control-row { grid-column: 3; grid-row: 1 / 4; align-self: end; max-width: 200px; }
-#home .play-stage--bottom:not(.challenge-active) .practice-help summary { min-height: 24px; padding: 0; font-size: 12px; }
-#home .play-stage--bottom.practice-view:not(.challenge-active):not(.previewing) > .practice-companion { display: none; }
-/* Keep Challenge actions beside the scene when the thumb row needs more height. */
-#home .play-stage--bottom .challenge-scene[data-phase='playing'] .challenge-notation { top: 28px; right: 64px; }
-#home .play-stage--bottom .challenge-scene[data-phase='playing'] .challenge-dog { top: 28px; width: 48px; right: 8px; }
-#home .play-stage--bottom.challenge-active .practice-play { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr); }
-#home .play-stage--bottom.challenge-active .practice-play > .challenge-scene { grid-column: 1; grid-row: 1 / 4; }
-#home .play-stage--bottom.challenge-active .practice-play > .control-row { grid-column: 2; grid-row: 1 / 4; align-self: end; }
-@media (max-width: 360px) {
-  #home.is-playing:has(.play-stage--grip) .notes-workspace-header .focus-navigation { flex-basis: 100%; }
-}
 #home .play-stage.challenge-active:not(.play-stage--short):has(.note-entry[data-input-method='fingering']) .challenge-scene[data-phase='playing'] { min-height: max(160px, calc(82px / var(--play-scale, 1))); }
 
 @media (max-height: 800px) {
   #home .play-stage.challenge-active:not(.play-stage--short):has(.note-entry[data-input-method='fingering']) .challenge-scene[data-phase='playing'] .challenge-dog { top: 40px; width: 120px; }
   #home .play-stage.challenge-active:not(.play-stage--short):has(.note-entry[data-input-method='fingering']) .challenge-scene[data-phase='playing'] .challenge-dog .uno { width: 64px; margin-inline: auto; }
-}
-
-@media (min-width: 601px) {
-  #home.is-playing:has(.play-stage--grip) .notes-workspace-header .focus-navigation { min-width: min-content; grid-template-columns: repeat(4, minmax(min-content, 1fr)); }
 }
 
 #home .note-entry[data-input-method='fingering'] .interaction-body { padding-top: 2px; padding-bottom: 2px; }
@@ -1723,7 +1590,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 /* Reserve the space between the cue and the rules for the buddy.
    Let wrapped instructions take priority over the illustration. */
 #home .play-stage .challenge-scene[data-phase=ready],
-#home .play-stage:not(.play-stage--bottom) .challenge-scene[data-phase=paused] {
+#home .play-stage .challenge-scene[data-phase=paused] {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   justify-items: center;
@@ -1746,23 +1613,7 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 #home .play-stage--compact .challenge-scene:is([data-phase='ready'],[data-phase='countdown'],[data-phase='paused']) .challenge-dog { top: 68px; width: clamp(72px, 24vw, 104px); }
 #home .play-stage--compact .challenge-interlude .challenge-cue { font-size: 32px; }
 #home .play-stage--compact .challenge-interlude .muted { font-size: 13px; margin: auto 0 6px; }
-#home .play-stage:not(.play-stage--short):not(.play-stage--compact):not(.play-stage--bottom) .challenge-scene:is([data-phase='ready'],[data-phase='countdown'],[data-phase='paused']) .challenge-dog { top: 76px; width: 112px; }
-#home .play-stage--bottom .challenge-scene:is([data-phase='ready'],[data-phase='countdown'],[data-phase='paused']) .challenge-dog { top: 44px; width: 52px; }
-#home .play-stage--bottom .challenge-interlude { padding-bottom: 6px; }
-#home .play-stage--bottom .challenge-interlude .challenge-cue { font-size: 24px; }
-#home .play-stage--bottom .challenge-interlude .muted { font-size: 12px; margin: auto 0 4px; }
-#home .play-stage--bottom .challenge-scene[data-phase='paused'] { min-height: 0; }
-#home .play-stage--bottom .challenge-scene[data-phase='paused'] :is(.challenge-hud,.challenge-dog) { display: none; }
-#home .play-stage--bottom .challenge-scene[data-phase='paused'] .challenge-interlude { height: 100%; flex-direction: row; justify-content: center; gap: 12px; padding: 4px 12px; }
-#home .play-stage--bottom .challenge-scene[data-phase='paused'] .challenge-cue { min-height: 0; margin: 0; padding: 0; }
-#home .play-stage--bottom .challenge-scene[data-phase='paused'] .challenge-interlude .muted { margin: 0; }
-@media (max-height: 360px) {
-  #home.is-playing:has(.play-stage--bottom .challenge-scene[data-phase='paused']) { padding-block: 0 calc(var(--hand-depth) + 4px + env(safe-area-inset-bottom)); row-gap: 0; }
-  #home .play-stage--bottom:has(.challenge-scene[data-phase='paused']) { padding-block: 0; }
-  #home .play-stage--bottom:has(.challenge-scene[data-phase='paused']) .practice-play { grid-template-rows: minmax(0,1fr); }
-  #home .play-stage--bottom:has(.challenge-scene[data-phase='paused']) .practice-play > :is(.challenge-scene,.control-row) { grid-row: 1; }
-  #home .play-stage--bottom .challenge-scene[data-phase='paused'] .challenge-interlude { padding-block: 0; }
-}
+#home .play-stage:not(.play-stage--short):not(.play-stage--compact) .challenge-scene:is([data-phase='ready'],[data-phase='countdown'],[data-phase='paused']) .challenge-dog { top: 76px; width: 112px; }
 
 .answer-input .answer.answer-unavailable, .keyboard-answers .piano-key:disabled { opacity: .45; cursor: default; }
 
@@ -1969,14 +1820,6 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
       & > .note-entry { grid-column: 2; grid-row: 2 / span 4; align-self: center; }
     }
   }
-}
-
-/* Leave the Challenge prompt and Resume action clear of the two-row horn grip. */
-@media (max-height: 450px) {
-  #home.is-playing:has(.play-stage--bottom.challenge-active .fingering-trigger),
-  #home .play-stage--bottom.challenge-active .note-entry:has(.fingering-trigger) { --hand-depth: 132px; }
-  #home .play-stage--bottom.challenge-active { padding-block: 2px; }
-  #home .play-stage--bottom.challenge-active .input-workspace { padding-block: 0; }
 }
 
 .result-empty { font: 800 clamp(20px, 4vw, 34px)/1.15 var(--font-heading); }

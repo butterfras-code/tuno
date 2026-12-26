@@ -26,6 +26,7 @@ import {
 } from '../engine/microphone.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { noteEntry } from './note-entry.ts';
+import { gameStand } from './game-stand.ts';
 import { startInputControl } from './start-input-control.ts';
 import { button, soloSetup } from './setup.ts';
 import { renderStaff, renderStaffQueue } from './staff.ts';
@@ -180,13 +181,14 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   stimulus.append(panel,clock);
   fingeringLayout.append(stimulus,entry.node);
   play.append(top, fingeringLayout, exit.button, exit.dialog);
+  const stand = gameStand(play, entry);
   node.append(setup, play, result, notice);
 
   function stopTone() {
     if (voice) { voice.oscillator.stop(); voice = undefined; }
   }
   function reset() {
-    exit.dismiss(); entry.closeFingeringTip();
+    exit.dismiss(); entry.closeHandScreen();
     generation++;
     keys.reset();
     game = undefined;
@@ -239,8 +241,9 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     const { preset, sequence, index } = game;
     const notes = sequence.slice(0, index).map(pitch => ({ pitch, clef: clefForPitch(preset, pitch) }));
     const svg = renderStaffQueue(notes, preset.key, preset.keyless, store.data.configuration.showKeySignature, { responseClef: preset.clef });
-    svg.style.minWidth = svg.viewBox.baseVal.width * 0.45 + 'px';
     staff.replaceChildren(svg);
+    // Long answers scroll to the newest note. Beside a hand on a small phone the staff is a little smaller, so the clef shows first.
+    svg.style.minWidth = svg.viewBox.baseVal.width * (staff.clientWidth < 300 ? 0.36 : 0.45) + 'px';
     staff.scrollLeft = staff.scrollWidth;
   }
   function render() {
@@ -326,7 +329,8 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
         render(); heading.focus(); frame = requestAnimationFrame(tick);
       };
       entry.node.inert = false;
-      if (!entry.showFingeringTip(begin)) begin();
+      stand.fit();
+      if (!entry.placeFirstHand(begin)) begin();
     } catch (error) { if (own === generation) showSetup(error instanceof Error ? error.message : 'Audio unavailable. Start again when ready.'); }
   }
   const events = new AbortController();
@@ -364,5 +368,5 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
       showKeySignature:!!store.data.configuration.showKeySignature, micOffset:state.mic.transpositionOffset};
   }
   showSetup();
-  return { node, capture, beforeLeave(leave: () => void) { if (game) exit.ask(leave); else leave(); }, dispose() { events.abort(); reset(); split.dispose(); entry.dispose(); dog.dispose(); } };
+  return { node, capture, beforeLeave(leave: () => void) { if (game) exit.ask(leave); else leave(); }, dispose() { events.abort(); reset(); split.dispose(); stand.dispose(); entry.dispose(); dog.dispose(); } };
 }

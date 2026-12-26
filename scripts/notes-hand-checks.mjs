@@ -91,7 +91,7 @@ export async function checkPersonalFit(browser, host, engine) {
     await notesMode(page,'Challenge');
     await page.getByRole('button',{name:'Start Challenge',exact:true}).click();
     await page.getByRole('button',{name:'Ready',exact:true}).click();
-    await page.locator('.challenge-active [data-grip-position=right] .fingering-input[data-personal]').waitFor();
+    await page.locator('.challenge-active [data-grip-position=right] .fingering-input[data-docked]').waitFor();
     await settle();
     const inherited = await centers();
     assert.ok(inherited[0][1]<inherited[1][1], 'Challenge retains personal finger order');

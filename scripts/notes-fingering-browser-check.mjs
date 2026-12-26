@@ -33,19 +33,14 @@ async function acknowledgeTip(page) {
     await warmUp.getByRole('button',{name:'Skip',exact:true}).click();
     await warmUp.waitFor({state:'detached'});
   }
-  const tip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
-  if (await tip.isVisible()) {
-    assert.ok(await tip.evaluate(cover => {
-      if (cover.closest('.music-stand')) {
-        const r = cover.getBoundingClientRect();
-        return r.x >= 0 && r.y >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && !!document.querySelector('.interaction-body[inert]');
-      }
-      const panel = cover.closest('.input-workspace').getBoundingClientRect();
-      const bounds = cover.getBoundingClientRect();
-      return ['top','bottom','left','right'].every(edge => Math.abs(panel[edge] - bounds[edge]) < 1);
-    }), 'the introduction isolates input and remains reachable');
-    await tip.getByRole('button',{name:'Don’t show again'}).click();
-    assert.equal(await page.evaluate(() => localStorage.getItem('tunotes:fingering-tip-dismissed')),'true');
+  // Challenge and a shared activity open the hand step alone, on the full screen.
+  const step = page.getByRole('dialog',{name:'Rest your hand',exact:true});
+  if (await step.isVisible()) {
+    const size = await step.boundingBox(), view = page.viewportSize();
+    assert.ok(size.x <= 0 && size.y <= 0 && size.width >= view.width && size.height >= view.height, 'the hand step covers the screen');
+    await (await step.getByRole('button',{name:'Skip',exact:true}).count() ? step.getByRole('button',{name:'Skip',exact:true}) : step.getByRole('button',{name:'Play',exact:true})).click();
+    await step.waitFor({state:'detached'});
+    assert.equal(await page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith('tunotes:hand-step:'))),true);
   }
 }
 const chooseMethod = async (page, value) => {
@@ -81,7 +76,7 @@ async function checkHand(page, context) {
   const geometry = await page.locator('.fingering-panel').evaluate(panel => {
     const root = panel.querySelector('.fingering-input');
     const rect = el => { const r = el.getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}; };
-    return { personal: root.hasAttribute('data-personal'), targetSize: Number(getComputedStyle(root).getPropertyValue('--finger-target-size')) || 64, stepX: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-x')), stepY: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-y')), scale: Number(getComputedStyle(root).getPropertyValue('--hand-scale') || 1), vertical: !!root.closest('.play-stage--grip'), flipped: root.dataset.flipped === 'true',
+    return { personal: root.hasAttribute('data-docked'), targetSize: Number(getComputedStyle(root).getPropertyValue('--finger-target-size')) || 64, stepX: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-x')), stepY: parseFloat(getComputedStyle(root).getPropertyValue('--finger-step-y')), scale: Number(getComputedStyle(root).getPropertyValue('--hand-scale') || 1), vertical: ['left','right'].includes(root.dataset.docked), flipped: root.dataset.flipped === 'true',
       controls: [...panel.querySelectorAll('button')].filter(el => el.checkVisibility()).map(el => ({...rect(el),label:el.getAttribute('aria-label') || el.textContent, finger:el.classList.contains('fingering-valve')})),
       fingers: [...root.querySelectorAll('.fingering-valve')].map(rect) };
   });
@@ -125,15 +120,17 @@ async function checkSizes(page, context, side) {
   assert.equal(await page.getByRole('button',{name:/^(Flip finger order|Spacing:|Move Panel:|Adjust Input|Fit to my hand)/}).count(),0,'One way in');
   await adjustHand(page,{reset:true,side}); await page.clock.runFor(100);
   const counts = await page.locator('#practice-counts').textContent();
-  const before = await first.boundingBox(), panelBefore = await page.locator('.note-entry').boundingBox(), staffBefore = await page.locator('.staff-panel').boundingBox();
+  const before = await first.boundingBox(), staffBefore = await page.locator('.challenge-scene').boundingBox();
   const within = async label => {
     const area = await root.boundingBox();
     for (const button of await root.locator('.fingering-valve').all()) {
       const r = await button.boundingBox();
       assert.ok(r.x >= area.x-1 && r.y >= area.y-1 && r.x+r.width <= area.x+area.width+1 && r.y+r.height <= area.y+area.height+1, `${context} ${label}: every pad stays inside its area`);
     }
-    assert.deepEqual(await page.locator('.note-entry').boundingBox(), panelBefore, `${context} ${label}: the panel must not grow`);
-    assert.deepEqual(await page.locator('.staff-panel').boundingBox(), staffBefore, `${context} ${label}: pads must not take staff space`);
+    // The activity makes room for the pads, and the notes stay large and clear of them.
+    const staff = await page.locator('.challenge-scene').boundingBox();
+    assert.ok(area.x >= staff.x+staff.width-1 || area.x+area.width <= staff.x+1 || area.y >= staff.y+staff.height-1, `${context} ${label}: pads must not cover the staff`);
+    assert.ok(staff.width >= 150 && staff.height >= Math.min(120,staffBefore.height*.7), `${context} ${label}: the staff keeps its room ${JSON.stringify([staff,staffBefore])}`);
   };
   await adjustHand(page,{side,sliders:[['Finger spacing','End'],['Target size','End']],async during(dialog) {
     assert.equal(await root.locator('.fingering-valve:enabled').count(),0,'Moving a hand disables playing');
@@ -267,7 +264,7 @@ async function checkInstrumentLayouts(instruments) {
     await phone.goto(new URL('/notes/',host.url).href);
     await choosePreset(phone,`${instrument}-starter`); await startPractice(phone);
     await chooseMethod(phone,'fingering');
-    if (['tuba','euphonium'].includes(instrument)) await selectInstrument(phone,`${instrument}-4`);
+    if (['tuba','euphonium'].includes(instrument)) { await selectInstrument(phone,`${instrument}-4`); await phone.getByRole('dialog',{name:'Rest your hand',exact:true}).waitFor(); await acknowledgeTip(phone); }
     for (const viewport of [{width:844,height:390},{width:667,height:375}]) {
       await phone.setViewportSize(viewport);
       await checkDock(phone,left?'left':'right');
@@ -320,7 +317,7 @@ async function checkInstrumentLayouts(instruments) {
     // Chromium full-page capture resets touch emulation, including maxTouchPoints.
     await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-setup-${name}.png`,fullPage:!profile.hasTouch});
     await startPractice(screen); await chooseMethod(screen,'fingering');
-    if (['tuba','euphonium'].includes(instrument)) await selectInstrument(screen,`${instrument}-4`);
+    if (['tuba','euphonium'].includes(instrument)) { await selectInstrument(screen,`${instrument}-4`); await screen.getByRole('dialog',{name:'Rest your hand',exact:true}).waitFor(); await acknowledgeTip(screen); }
     console.log(`Checking ${instrument} ${profile.id}`);
     const edge = profile.id === 'phone-landscape' ? instrument === 'horn-f' ? 'left' : 'right' : 'bottom';
     await checkDock(screen,edge);
@@ -351,8 +348,8 @@ async function checkInstrumentLayouts(instruments) {
     if (instrument === 'horn-f') {
       await notesMode(screen,'Challenge');
       await screen.getByRole('button',{name:'Start Challenge',exact:true}).click();
-      await screen.getByRole('dialog',{name:'Make it feel like your instrument'}).waitFor(); // Challenge keeps the tip.
-      await acknowledgeTip(screen);
+      await screen.getByRole('button',{name:'Ready',exact:true}).waitFor();
+      assert.equal(await screen.getByRole('dialog',{name:'Rest your hand',exact:true}).count(),0,'Practice already had this hand');
       await screen.clock.install();
       await screen.getByRole('button',{name:'Ready',exact:true}).click();
       await screen.clock.fastForward(3000);
@@ -449,17 +446,15 @@ async function checkArcadeStringLayout(game, profile) {
     await screen.getByRole('button', { name: game === 'hot-dog' ? 'Start Relay' : 'Start game', exact: true }).click();
     const entry = screen.locator('.arcade-fingering-layout > .note-entry:visible');
     const stimulus = screen.locator('.arcade-fingering-stimulus').filter({ visible: true });
-    const tip = screen.getByRole('dialog', { name: 'Make it feel like your instrument' });
-    await tip.waitFor();
-    assert.equal(await entry.getAttribute('data-grip-position'), 'bottom');
-    await tip.getByRole('button', { name: 'Move my hand', exact: true }).click();
+    await screen.getByRole('dialog', { name: 'Rest your hand', exact: true }).waitFor();
     for (const side of ['right', 'left']) {
-      await adjustHand(screen, { side });
+      let shown; const during = async dialog => { await screen.waitForTimeout(500); shown = await dialog.locator('.hand-valve').evaluateAll(pads => pads.map(pad => { const b = pad.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, b.width]; })); };
+      await adjustHand(screen, { side, during, leave: side === 'right' ? 'Play' : 'Done' });
       if (side === 'right') await stimulus.locator(game === 'yard-guard' ? '.queue-note--active' : '.notehead').first().waitFor();
       const context = `${game} ${profile.id} ${side}`;
       assert.equal(await entry.getAttribute('data-grip-position'), side, `${context}: the game keeps the selected side`);
-      const inputBox = await entry.boundingBox();
-      const musicBox = await stimulus.boundingBox();
+      const inputBox = await entry.locator('.fingering-input').boundingBox();
+      const musicBox = await stimulus.locator({ memory: '.memory-stage', 'hot-dog': '.relay-stage', 'yard-guard': '.yard-queue-panel' }[game]).boundingBox();
       assert.ok(side === 'left' ? inputBox.x + inputBox.width <= musicBox.x : musicBox.x + musicBox.width <= inputBox.x,
         `${context}: fingering panel sits beside the notation`);
       const pads = await entry.locator('.fingering-valve').evaluateAll(buttons => buttons.map(button => {
@@ -469,6 +464,7 @@ async function checkArcadeStringLayout(game, profile) {
       assert.equal(pads.length, 4, context);
       for (const [index, pad] of pads.entries()) {
         assert.ok(pad.width >= 47 && pad.height >= 47, `${context}: usable touch target`);
+        assert.ok(Math.hypot(pad.x + pad.width / 2 - shown[index][0], pad.y + pad.height / 2 - shown[index][1]) <= 2 && Math.abs(pad.width - shown[index][2]) <= 2, `${context}: pad ${index + 1} plays where the hand screen showed it: ${JSON.stringify({shown, pads})}`);
         if (index) assert.ok(Math.abs(pad.x - pads[0].x) < 1 && pad.y >= pads[index - 1].y + pads[index - 1].height - 1,
           `${context}: 1–2–3–4 runs from top to bottom`);
       }
@@ -625,13 +621,13 @@ async function checkShared() {
   await settle(); assert.equal(await attempts(),0); assert.equal(await code(),'00000|00000');
   await page.keyboard.up('j');
   // The same while the hand screen is open: keys and clicks there try the pads, and never answer.
-  const priorFlip = await page.locator('.fingering-input').getAttribute('data-flipped');
+  const flips = () => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith('tunotes:hand-fit:')).map(([,value]) => JSON.parse(value).flip));
   await page.keyboard.down('j');
   await adjustHand(page,{async during(dialog) {
     await page.keyboard.up('j'); await page.keyboard.down('j'); await settle(); await page.keyboard.up('j');
     await dialog.getByRole('button',{name:'Reverse order',exact:true}).focus(); await page.keyboard.press('Space');
   }});
-  assert.notEqual(await page.locator('.fingering-input').getAttribute('data-flipped'),priorFlip);
+  assert.deepEqual(await flips(),[true],'the reversed hand is kept');
   await settle(); assert.equal(await attempts(),0,'Space on Reverse order must not submit Open'); assert.equal(await code(),'00000|00000');
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.down('j'); await page.waitForTimeout(90); await page.keyboard.down('k');
@@ -903,7 +899,8 @@ async function checkShared() {
   });
   try {
     const selected = await page.locator('.fingering-input').getAttribute('data-spacing');
-    const pads = () => page.locator('.fingering-valve').evaluateAll(buttons => buttons.map(button => { const {x,y,width} = button.getBoundingClientRect(); return [x,y,width].map(Math.round); }));
+    // No activity docks this bare entry, so the hand screen says where the pads are.
+    const pads = async () => { let found; await adjustHand(page,{leave:'Cancel',async during(dialog) { await page.waitForTimeout(500); found = await dialog.locator('.hand-valve').evaluateAll(buttons => buttons.map(button => { const {x,y,width} = button.getBoundingClientRect(); return [x,y,width].map(Math.round); })); }}); return found; };
     const saved = await page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => key.startsWith('tunotes:hand-fit:'))));
     const before = await pads();
     await adjustHand(page,{side:'left',sliders:[['Target size','Home']]});
@@ -915,7 +912,7 @@ async function checkShared() {
     await page.setViewportSize(originalViewport);
     await page.waitForTimeout(100);
     assert.equal(await page.locator('.fingering-input').getAttribute('data-spacing'),selected);
-    assert.equal(await page.locator('.note-entry').getAttribute('data-grip-position'),'left','Session side survives failed writes and rotation');
+    assert.ok(selectedPads.every(([x]) => x < 200),`Session side survives failed writes and rotation: ${JSON.stringify(selectedPads)}`);
     assert.deepEqual(await pads(),selectedPads,'Session size and places survive failed writes and rotation');
   } finally { await page.evaluate(()=>window.fixture.restoreStorage()); }
   console.log(`${name}: fingering keyboard, touch, scoring, repeated notes, open, cancellation, and method switching passed`);

@@ -2,10 +2,8 @@ import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
-import { adjustHand, hand, handFits, handSizes } from './hand-stage-helpers.mjs';
-import { choosePreset } from './notes-setup-helpers.mjs';
+import { adjustHand, handFits, handPage, handSizes, spots } from './hand-stage-helpers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { warmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
 
 // "Move my hand" in the middle of every activity with fingering pads. The hand decides where the pads go, the activity
 // waits exactly as it was, and nothing done on the hand screen can be scored.
@@ -16,68 +14,7 @@ const host = await hostBuild(), output = `dist/validation/move-hand-${engine}`;
 await mkdir(output, { recursive: true });
 const errors = [], failures = [], scenes = [];
 const sizes = { ...handSizes, tablet: [1024, 768], phone320: [320, 568], class: [1920, 1080] };
-
-
-/** Fingers across the bottom, or down a side. The thumb of a horn hand sits below its index finger. */
-function spots(instrument, [w, h], where = 'bottom') {
-  const count = ['trumpet-bb', 'horn-f'].includes(instrument) ? 3 : 4, gap = Math.min(82, (Math.min(w, 1000) - 100) / count), rise = [0, -18, -16, 6];
-  if (where === 'bottom') {
-    const middle = w > h ? w * .68 : w / 2, list = Array.from({ length: count }, (_, i) => [middle + (i - (count - 1) / 2) * gap, h * .76 + rise[i]]);
-    return instrument === 'horn-f' ? [...list.reverse(), [list[0][0] + 30, Math.min(h - 26, h * .76 + 78)]] : list;
-  }
-  const step = Math.min(80, (h - 130) / count), x = i => where === 'right' ? w - 74 + rise[i] : 74 - rise[i];
-  const list = Array.from({ length: count }, (_, i) => [x(i), h * .56 + (i - (count - 1) / 2) * step]);
-  // A left hand's index finger and thumb are at the top on the right side, and at the bottom on the left.
-  if (instrument === 'horn-f') return where === 'right' ? [...list, [w - 30, list[0][1] - 62]] : [...list.reverse(), [30, list[0][1] + 62]];
-  return list;
-}
-async function open(size, { instrument = 'trumpet-bb', touch = size !== 'keys' && size !== 'class', path = '/notes/', stored = {} } = {}) {
-  const [width, height] = sizes[size];
-  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, ...(touch && engine === 'chromium' ? { isMobile: true } : {}), reducedMotion: 'reduce', serviceWorkers: 'block' });
-  const page = await context.newPage(); page.setDefaultTimeout(8000); page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(stored => { if (!sessionStorage.ready) { sessionStorage.ready = '1'; for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value); } },
-    { 'tunotes:input-method': 'instrument', 'tunotes:input-instrument': instrument, 'tunotes:fingering-tip-dismissed': 'true', ...stored });
-  await page.goto(new URL(path, host.url).href);
-  const h = await hand(page, warmUpLesson(instrument), touch, engine, output);
-  h.size = sizes[size]; h.instrument = instrument;
-  h.choose = async () => { // Notes this instrument can finger.
-    if (['trumpet-bb', 'horn-f'].includes(instrument)) return;
-    const strings = instrument === 'violin', id = `${strings ? 'violin' : 'euphonium'}-starter`;
-    if (!path.includes('game=')) { await choosePreset(page, id); return chooseInput(); }
-    await page.getByRole('button', { name: 'Choose notes', exact: true }).click(); const picker = page.locator('.range-picker-dialog[open]');
-    await picker.getByRole('button', { name: `${strings ? 'Orchestra' : 'Band'} instruments`, exact: true }).click();
-    await picker.getByRole('button', { name: strings ? 'Violin' : 'Euphonium (bass clef)', exact: true }).click();
-    await picker.locator(`[data-preset-id="${id}"]`).click();
-    if (path.includes('yard')) await picker.getByRole('button', { name: 'Keep this range', exact: true }).click();
-    await chooseInput();
-  };
-  const chooseInput = async () => {
-    await page.getByRole('button', { name: /^Input method:/ }).filter({ visible: true }).click(); const input = page.getByRole('dialog', { name: 'Answer with' });
-    await input.locator('[data-input-tile="instrument"]').click(); await input.locator(`[data-instrument="${instrument}"]`).click(); await input.getByRole('button', { name: 'Close input options' }).click();
-  };
-  h.frames = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
-  h.move = async () => { await page.locator('.fingering-panel:visible').getByRole('button', { name: 'Move my hand', exact: true }).click(); await page.locator('.hand-first').waitFor(); await h.wait(200); };
-  h.done = async (label = 'Done') => { await h.tap(label); await page.locator('.hand-first').waitFor({ state: 'detached' }); await h.frames(); };
-  h.pads = selector => page.locator(selector).evaluateAll(nodes => nodes.map(node => { const b = node.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, b.width]; }));
-  h.valves = () => h.pads('.fingering-panel:not([hidden]) .fingering-valve');
-  h.place = async (where = 'bottom') => { await h.move(); await h.phase('rest'); await h.hand(spots(instrument, h.size, where)); await h.says(/^Try your/); return h.pads('.hand-valve'); };
-  /** The pads as they are in the activity: large enough, on screen, apart, touchable, and over nothing else. */
-  h.fits = async (over = []) => {
-    const problems = await page.evaluate(over => {
-      const root = document.querySelector('.fingering-panel:not([hidden]) .fingering-input'), pads = [...root.querySelectorAll('.fingering-valve')], out = [];
-      const boxes = pads.map(node => node.getBoundingClientRect()), others = over.flatMap(selector => [...document.querySelectorAll(selector)]).filter(node => node.checkVisibility({ visibilityProperty: true })).map(node => [node.className || node.textContent, node.getBoundingClientRect()]);
-      boxes.forEach((a, i) => {
-        if (a.width < 47.9) out.push(`pad ${i} is ${a.width}`);
-        if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) out.push(`pad ${i} is off the screen`);
-        if (!document.elementFromPoint((a.left + a.right) / 2, (a.top + a.bottom) / 2)?.closest('.fingering-valve')) out.push(`pad ${i} is covered`);
-        for (const [name, b] of [...boxes.slice(i + 1).map((b, j) => [`pad ${i + j + 1}`, b]), ...others]) if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) out.push(`pad ${i} covers ${name}`);
-      });
-      return out;
-    }, over);
-    assert.deepEqual(problems, []);
-  };
-  return h;
-}
+const open = handPage({ browser, host, engine, output, errors, sizes });
 const scene = (title, size, run, options) => { if (`${size} ${title}`.includes(only)) scenes.push(async () => {
   let h; const from = performance.now();
   try { h = await open(size, options); await run(h); await h.page.context().close(); console.log(`${engine}: ${size} ${title} passed. ${Math.round(performance.now() - from)} ms`); }
@@ -168,15 +105,15 @@ scene('an earlier layout stays, until Reset', 'tall', async h => {
 }, { stored: legacy });
 scene('a new hand replaces an earlier layout', 'tall', async h => { await challenge(h); await h.place('left'); await h.done(); assert.equal(await grip(h), 'left'); await h.fits(['.challenge-scene']); }, { stored: legacy });
 
-// ---- Challenge and the games keep their own strip
+// ---- Challenge and the games play the same hand
 const texts = (h, ...selectors) => Promise.all(selectors.map(selector => h.page.locator(selector).first().textContent()));
-/** Same side and finger order as the hand, held still meanwhile, and nothing covered. */
+/** The very pads of the hand screen, held still meanwhile, and nothing covered. */
 async function inGame(h, where, { state, over, label }) {
   const { page } = h, held = await state(h); await h.move(); await h.wait(350); const waiting = await state(h);
-  await h.phase('rest'); await h.hand(spots(h.instrument, h.size, where)); const preview = await h.pads('.hand-valve'); await h.says(/game keeps your side/); if (where === 'bottom') await h.shot(`${label}-1-hand`);
+  await h.phase('rest'); await h.hand(spots(h.instrument, h.size, where)); const preview = await h.pads('.hand-valve'); if (preview.some(([x, y]) => spots(h.instrument, h.size, where).every(spot => Math.hypot(x - spot[0], y - spot[1]) > 6))) await h.says(/moved/); if (where === 'bottom') await h.shot(`${label}-1-hand`);
   await h.hold('1', '2'); await h.wait(700); await h.let('1', '2'); await h.wait(150); assert.deepEqual(await state(h), waiting, 'the activity waits');
-  await h.done(); await h.shot(`${label}-2-${where}`); const pads = await h.valves(), axis = where === 'bottom' ? 0 : 1;
-  assert.equal(await grip(h), where); assert.equal(order(pads, axis), order(preview, axis)); await h.fits(over); return { held, waiting };
+  await h.done(); await h.shot(`${label}-2-${where}`); const pads = await h.valves();
+  close(pads, preview, 2); assert.ok(pads.every((pad, i) => Math.abs(pad[2] - preview[i][2]) <= 2), 'the same size'); assert.equal(await grip(h), await h.page.locator('.fingering-input:visible').getAttribute('data-docked')); await h.fits(over); return { held, waiting };
 }
 for (const [size, instrument] of [['tall', 'trumpet-bb'], ['tall', 'horn-f'], ['small', 'violin'], ['wide', 'trumpet-bb'], ['wide', 'horn-f'], ['tablet', 'euphonium-4'], ['fold', 'horn-f'], ['phone320', 'trumpet-bb']]) {
   scene(`Challenge ${instrument}`, size, async h => {
@@ -213,11 +150,6 @@ scene('a hand from a game reaches Practice', 'tall', async h => {
   await h.page.getByRole('button', { name: 'Start game', exact: true }).click(); await h.page.locator('.yard-play .fingering-valve:enabled').first().waitFor(); await h.move(); await h.phase('rest'); await h.hand(spots('trumpet-bb', h.size)); await h.done();
   await h.page.goto(new URL('/notes/', host.url).href); await practice(h); close((await h.valves()), spots('trumpet-bb', h.size).map(p => [...p]), 2);
 }, { path: '/notes/?game=yard-guard' });
-scene('the tip opens the same screen, then the game begins', 'tall', async h => {
-  const { page } = h; await page.getByRole('button', { name: 'Start game', exact: true }).click(); const tip = page.getByRole('dialog', { name: 'Make it feel like your instrument' }); await tip.waitFor(); await h.shot('tip');
-  assert.match(await tip.innerText(), /Rest your hand where you want to play/); await tip.getByRole('button', { name: 'Move my hand' }).click(); await h.phase('rest'); assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'setup');
-  await h.hand(spots('trumpet-bb', h.size)); await h.done(); await page.locator('.memory-view:not([data-phase="setup"])').waitFor();
-}, { path: '/notes/?game=memory', stored: { 'tunotes:fingering-tip-dismissed': 'false' } });
 scene('nothing offers the old controls', 'tall', async h => { await challenge(h); assert.equal(await h.page.getByRole('button', { name: /Fit to my hand|Adjust Input|Move Panel|Flip/ }).count(), 0); });
 
 try {

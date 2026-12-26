@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { acceptHand, automatic, fitTo, place, placeWithin, readFit, rememberHand, saveFit, type Bounds, type Point } from '../src/shared/input/hand-geometry.ts';
+import { acceptHand, automatic, fitTo, handStepDone, markHandStep, place, readFit, rememberHand, saveFit, type Bounds, type Point } from '../src/shared/input/hand-geometry.ts';
 import { trumpetFingering as trumpet, hornFingering as horn, euphoniumFourValveFingering as four, fingeringFor } from '../src/apps/tunotes/domain/fingering.ts';
 
 const tablet: Bounds = { width:1400, height:780, top:136, reading:{width:196,height:118}, touch:true, safe:{left:0,right:0,bottom:0} };
@@ -121,33 +121,26 @@ test('the newest hand wins, and a chosen target size outlives it', () => {
   saveFit(trumpet,b); assert.equal(readFit(trumpet,b),undefined);
 });
 
-test('games keep a hand’s side and order inside their own strip', () => {
-  for (const chart of [trumpet,horn,four,violin]) for (const flip of [false,true]) for (const [screen,edge,strip] of [
-    [{width:390,height:844,touch:true},'bottom',{left:8,top:640,width:374,height:chart.thumb ? 168 : 112}],
-    [{width:390,height:844,touch:true},'right',{left:270,top:180,width:112,height:560}],
-    [{width:320,height:568,touch:true},'bottom',{left:4,top:420,width:312,height:chart.thumb ? 168 : 112}],
-    [{width:844,height:390,touch:true},'left',{left:0,top:20,width:chart.thumb ? 168 : 112,height:330}],
-    [{width:1024,height:768,touch:true},'bottom',{left:20,top:600,width:984,height:112}],
-  ] as const) {
-    if (chart.thumb && strip.width === 112) continue; // The horn's strips are wider.
-    if (chart.thumb && strip.height === 112) continue;
-    const open: Bounds = {...screen,top:0,reading:{width:196,height:118},safe:{left:0,right:0,bottom:0}};
-    const rested = place(chart,open,{...automatic(chart,open),edge,flip})!.points, fit = fitTo(chart,open,edge,rested)!;
-    const within = placeWithin(chart,screen,fit,strip), name = JSON.stringify([chart.instrument,flip,edge,screen.width]);
-    assert.ok(within,name); const {points,size} = within;
-    assert.ok(size >= 48,name);
-    assert.ok(points.every(([x,y]) => x-size/2 >= -.01 && x+size/2 <= strip.width+.01 && y-size/2 >= -.01 && y+size/2 <= strip.height+.01),name+JSON.stringify(within));
-    for (const [i,p] of points.entries()) for (const q of points.slice(i+1)) assert.ok(Math.max(Math.abs(p[0]-q[0]),Math.abs(p[1]-q[1])) >= size-.01,name);
-    const axis = edge === 'bottom' ? 0 : 1, fingers = chart.fingers.length-(chart.thumb ? 1 : 0);
-    for (let i = 1; i < fingers; i++) assert.equal(points[i]![axis] > points[i-1]![axis],rested[i]![axis] > rested[i-1]![axis],name);
+test('a rested hand comes back to the very same pixels, on any side of a phone', () => {
+  for (const chart of [trumpet,horn,four,violin]) for (const flip of [false,true]) for (const [width,height,top] of [[390,844,120],[412,760,120],[360,640,120],[844,390,114],[800,360,114],[1024,768,140]] as const) for (const edge of ['bottom','left','right'] as const) {
+    const b: Bounds = {...tablet,width,height,top}, name = JSON.stringify([chart.instrument,flip,width,edge]);
+    const first = place(chart,b,{...automatic(chart,b),edge,flip}); if (!first) continue;
+    const saved = JSON.parse(JSON.stringify(fitTo(chart,b,edge,first.points))), shown = place(chart,b,saved)!;
+    assert.ok(saved.at,name);
+    // Along the bottom of a sideways phone the hand slides to leave room for the music. The hand screen shows that place.
+    if (edge !== 'bottom' || height > width || height > 600) near(shown.points,first.points,1);
+    near(place(chart,b,JSON.parse(JSON.stringify(fitTo(chart,b,edge,shown.points))))!.points,shown.points,1);
   }
 });
 
-test('a strip with room keeps large pads, and a chosen size reaches it', () => {
-  const screen = { ...tablet, width: 1366, height: 650, touch: false }, auto = automatic(trumpet,screen);
-  assert.equal(placeWithin(trumpet,screen,auto,{ left: 400, top: 500, width: 536, height: 112 })!.size,auto.size);
-  assert.ok(placeWithin(trumpet,screen,{ ...auto, size: 124, pitch: 165 },{ left: 400, top: 500, width: 536, height: 112 })!.size > auto.size);
-  assert.ok(placeWithin(trumpet,screen,{ ...auto, edge: 'right' },{ left: 1290, top: 300, width: 74, height: 192 })!.size >= 56);
+test('the hand step is asked once for each instrument and way up', () => {
+  const values = new Map<string,string>();
+  Object.assign(globalThis,{localStorage:{getItem:(k:string) => values.get(k) ?? null,setItem:(k:string,v:string) => values.set(k,v),removeItem:(k:string) => values.delete(k)}});
+  const upright = {width:391,height:844,touch:true}, sideways = {width:844,height:391,touch:true};
+  assert.equal(handStepDone(trumpet,upright),false);
+  markHandStep(trumpet,['portrait']); assert.equal(handStepDone(trumpet,upright),true); assert.equal(handStepDone(trumpet,sideways),false,'a turned phone is another place to rest');
+  markHandStep(trumpet); assert.equal(handStepDone(trumpet,sideways),true); assert.equal(handStepDone(four,upright),false,'another instrument is another hand');
+  values.set('tunotes:fingering-tip-dismissed','true'); assert.equal(handStepDone(four,upright),true,'nobody who dismissed the old tip is asked');
 });
 
 test('fits saved by the earlier editor still load', () => {

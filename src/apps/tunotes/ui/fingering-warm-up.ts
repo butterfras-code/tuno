@@ -1,6 +1,6 @@
 import { FingeringWarmUp, type WarmUpLesson } from '../engine/fingering-warm-up.ts';
 import { device, handStage } from '../../../shared/input/hand-stage.ts';
-import { rememberHand } from '../../../shared/input/hand-geometry.ts';
+import { markHandStep, rememberHand } from '../../../shared/input/hand-geometry.ts';
 import { settleHand } from '../../../shared/input/hand-space.ts';
 import { actionButton, button, el } from '../../../shared/ui/components.ts';
 import type { inputInstruments } from '../domain/input.ts';
@@ -68,7 +68,8 @@ export function fingeringWarmUp(lesson: WarmUpLesson, options: {
     stage.release(); choices = true; stage.draw(); (alone.hidden ? next : alone).focus({ preventScroll: true });
   }
   function leave(go: () => void) {
-    // The hand a student placed is the one they play with from now on.
+    // The hand a student placed is the one they play with from now on. This was their hand step, even if they skipped it.
+    markHandStep(chart, stage.hands.length ? stage.hands.map(({ width, height }) => width > height ? 'landscape' : 'portrait') : undefined);
     for (const { points, hand, width, height } of stage.hands)
       rememberHand(chart, { width, height, touch: device().touch }, { edge: hand.edge, points: settleHand(points, hand.f, { left: 0, top: 0, right: width, bottom: height }).points.map(({ x, y }) => [x, y]) });
     go();

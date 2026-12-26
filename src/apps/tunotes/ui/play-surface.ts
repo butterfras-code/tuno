@@ -55,8 +55,8 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
   const clear = () => {
     closeTools(); dock?.();
     home.classList.remove('music-stand');
-    for (const name of ['short','hand','compact','display','fold']) home.removeAttribute('data-'+name);
-    stage?.classList.remove('play-stage','play-stage--compact','play-stage--short','play-stage--grip','play-stage--bottom','play-stage--turn-wide');
+    for (const name of ['short','hand','compact','display','fold','slim','tight']) home.removeAttribute('data-'+name);
+    stage?.classList.remove('play-stage','play-stage--compact','play-stage--short','play-stage--turn-wide');
     stage?.style.removeProperty('width'); stage?.style.removeProperty('height'); stage?.style.removeProperty('transform'); stage?.style.removeProperty('top');
     stage?.style.removeProperty('--play-scale');
     viewport?.classList.remove('play-viewport');
@@ -76,15 +76,21 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
       if (stage) window.scrollTo(0,0);
     }
     if (!stage || !viewport) return;
-    if (dock && stage.matches('.practice-view:not(.challenge-active)')) {
+    const challenge = stage.matches('.practice-view.challenge-active');
+    // Challenge stands around a hand as Practice does. Its other inputs keep the scaled stage below.
+    const stands = !!dock && stage.matches('.practice-view') && (!challenge || !!stage.querySelector('.note-entry:not([hidden])[data-input-method="fingering"]'));
+    if (!stands && home.classList.contains('music-stand')) { const kept = [stage, viewport] as const; clear(); kept[0].classList.add('play-stage'); kept[1].classList.add('play-viewport'); }
+    if (stands) {
+      stage.style.width = stage.style.height = stage.style.transform = ''; stage.classList.remove('play-stage--compact','play-stage--short');
       home.classList.add('music-stand');
+      home.style.setProperty('--stand-top',home.offsetTop+'px');
       home.toggleAttribute('data-display',classroom);
       const style = getComputedStyle(insets);
       const top = header.getBoundingClientRect().bottom;
       const safe = {left:parseFloat(style.paddingLeft),right:parseFloat(style.paddingRight),bottom:parseFloat(style.paddingBottom)};
-      const hand = dock({...device(),height:home.clientHeight,safe,top,
-        sideNavigation:innerWidth >= 560 ? {top:parseFloat(getComputedStyle(home).paddingTop),width:370} : undefined,
-        reading:{width:196,height:118}},schedule);
+      const hand = dock({...device(),height:home.offsetTop+home.clientHeight,safe,top,
+        sideNavigation:innerWidth >= 560 ? {top:home.offsetTop+parseFloat(getComputedStyle(home).paddingTop),width:370} : undefined,
+        reading:{width:196,height:118}},schedule,challenge);
       home.toggleAttribute('data-hand',!!hand);
       for (const edge of ['bottom','left','right'] as const) {
         home.style.setProperty('--reserve-'+edge,(hand?.edge === edge ? hand.depth : 0)+'px');
@@ -93,19 +99,15 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
       const width = viewport.clientWidth, height = viewport.clientHeight;
       home.toggleAttribute('data-short',height < 330 && width >= 440);
       home.toggleAttribute('data-compact',width < 720);
+      home.toggleAttribute('data-slim',width < 300);
+      // A hand that needs half of a small phone. The buttons share one row so the notes stay readable.
+      home.toggleAttribute('data-tight',hand?.edge === 'bottom' && height < 290 && width >= 300 && width < 440);
       home.toggleAttribute('data-fold',height < 505 || width < 800 && height < 680);
       return;
     }
     const multiplayer = stage.classList.contains('multiplayer-round');
-    const grip = !multiplayer && Boolean(stage.querySelector('.note-entry:not([hidden])[data-input-method="fingering"]:is([data-grip-position="left"], [data-grip-position="right"])'));
-    const bottom = !multiplayer && Boolean(stage.querySelector('.note-entry:not([hidden])[data-input-method="fingering"][data-grip-position="bottom"]'))
-      && matchMedia('(orientation: landscape) and (max-height: 600px)').matches;
-    // Reserve the full-height hand column before measuring the remaining staff area.
-    stage.classList.toggle('play-stage--grip',grip);
-    stage.classList.toggle('play-stage--bottom',bottom);
     const warning = viewport.querySelector<HTMLElement>('.multiplayer-fit-warning:not([hidden])');
     const inset = warning ? warning.offsetHeight+16 : 0;
-    stage.style.setProperty('--grip-top', `${viewport.getBoundingClientRect().top}px`);
     const width = viewport.clientWidth, height = viewport.clientHeight-inset;
     if (!width || !height) return;
     stage.style.top = `${inset}px`;
@@ -115,28 +117,27 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
     // Base the split on the usable play area after navigation and browser chrome.
     const turnWide = stage.classList.contains('multiplayer-round--turns') && width >= 540 && height < 470 && width >= 1.5 * height;
     stage.classList.toggle('play-stage--turn-wide',turnWide);
-    const compact = turnWide || !grip && !pairs && width < 700;
-    const challenge = stage.classList.contains('challenge-active');
+    const compact = turnWide || !pairs && width < 700;
     // Challenge reserves a scene and feedback above the shared input panel.
     // Switch to the side-by-side layout before that stack runs out of height.
     const shortHeight = challenge ? 680 : 500;
-    const short = !multiplayer && (grip || width >= 700 && height < shortHeight);
+    const short = !multiplayer && width >= 700 && height < shortHeight;
     stage.classList.toggle('play-stage--short',short);
     stage.classList.toggle('play-stage--compact',compact);
     // The staff flexes above the reserved answer rows. Below these sizes the
     // entire surface still fits, with the multiplayer warning left actionable.
-    const minWidth = turnWide ? 640 : grip ? 560 : head ? portrait ? 440 : 1120 : pairs ? 960 : compact ? 344 : 700;
+    const minWidth = turnWide ? 640 : head ? portrait ? 440 : 1120 : pairs ? 960 : compact ? 344 : 700;
     const physicalInput = Boolean(stage.querySelector('.note-entry[data-input-method="fingering"], .note-entry[data-input-method="keyboard"]'));
     // Thumb controls need a second row without shrinking their fixed touch targets.
     const inputMinHeight = stage.querySelector('.note-entry .fingering-trigger') ? 800 : 710;
-    const minHeight = turnWide ? 282 : grip ? 240 : head ? portrait ? 1120 : 600 : short ? 280 : compact ? physicalInput ? inputMinHeight : 600 : challenge ? 600 : 560;
+    const minHeight = turnWide ? 282 : head ? portrait ? 1120 : 600 : short ? 280 : compact ? physicalInput ? inputMinHeight : 600 : challenge ? 600 : 560;
     const preferredWidth = classroom ? 1000 : 1280;
     const preferredHeight = classroom ? 650 : 800;
     const grow = Math.max(1,Math.min(width/preferredWidth,height/preferredHeight));
-    const scale = grip || bottom ? 1 : Math.min(grow,width/minWidth,height/minHeight);
+    const scale = Math.min(grow,width/minWidth,height/minHeight);
     stage.style.width = `${width/scale}px`;
     stage.style.height = `${height/scale}px`;
-    stage.style.transform = grip || bottom ? 'none' : `scale(${scale})`;
+    stage.style.transform = `scale(${scale})`;
     // Hand distances and touch targets stay physical even when the notation grows.
     stage.style.setProperty('--play-scale', String(scale));
   };

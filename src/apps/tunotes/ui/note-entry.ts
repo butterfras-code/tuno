@@ -221,7 +221,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   }
   const interactionBody = el('div', 'interaction-body');
   let configuration: ReturnType<typeof fingeringFor>;
-  const hand = createFingeringPanel(node, interaction, {
+  const hand = createFingeringPanel(node, {
     beforeFit: options.beforeFit, enabled: options.fingering, disableFingeringWhenLocked: options.disableFingeringWhenLocked,
     active: () => supported && method === 'fingering', paused: () => inputPaused,
     locked: () => Boolean(lastUpdate?.[2]), instrument: () => selectedInstrument.value,
@@ -263,7 +263,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       const hadInstrument = presetInstrument !== undefined;
       initialized = true; presetInstrument = preset.instrument;
       microphone.setInstrument(preset.instrument);
-      if (preset.instrument || hadInstrument || !instrumentChosen) {
+      // A choice already made for this instrument stays: a euphonium with four valves keeps its fourth after a reload.
+      const kept = instrumentChosen && preset.instrument && selectedInstrument.instrument === preset.instrument;
+      if (!kept && (preset.instrument || hadInstrument || !instrumentChosen)) {
         selectedInstrument = instruments.find(item => item.instrument === preset.instrument) ?? pianoInstrument;
       }
     }
@@ -354,8 +356,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   node.append(feedback.node);
   return {
     ...answers, dock: hand.dock, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
-    showFingeringTip(begin: () => void) { return supported && method === 'fingering' && hand.showTip(begin); },
-    closeFingeringTip: hand.closeTip,
+    /** The full-screen hand step before a first round. `begin` runs once it closes. False when there is nothing to ask. */
+    placeFirstHand(begin: () => void) { return supported && method === 'fingering' && hand.placeFirst(begin); },
+    closeHandScreen: hand.stopPlacing,
     get isSolfege() { return method === 'solfege'; },
     getInputState,
     solfege: {
