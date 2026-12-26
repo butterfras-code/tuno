@@ -37,7 +37,15 @@ The [rehearsal](../classroom/mixed-version-rehearsal.mjs) builds the real previo
 
 It covers ordinary activities, Team Survival, C♭ major by note names, late arrivals, reconnects, projectors, an old teacher page, a page left open since before the release, a new site with the old class server, and the class server changing in the middle of a round.
 
-**Going back.** A site rollback is safe at any time. The class server is different. Once a release can send a new format, its rooms can hold that data for eight hours, and a class server from before the format check would send it to every page. So go back by turning the *sending* off in a new commit and keep `format-needs.ts` and `Room.view()` as they are. Do not redeploy an older class server. The deployment workflow deploys the class server with every push, so reverting the branch to an old commit counts as redeploying one.
+**Going back: the site.** Never go back to a site from before `81ce5ca`, released on 2026-12-26, once people can save ranges from Chromatic Tug. That release is the first on tuno.cc that opens and keeps them. The one before it, `82e9a5a`, opens none of a student's saved work when one such range is on the device. The data stays there and opens again after an update, but rounds played meanwhile are lost.
+
+- **tuno.cc:** this applies from the first release with `production` set to `true` in [the Tug switch](architecture/chromatic-tug.md#where-it-is-open). Before that, a site rollback is safe.
+- **beta:** it applies now, because saving is on there.
+- **A problem with Tug itself:** close the switch in a new release instead of going back. Ranges that were already saved stay on the device and can still be played. While it is closed, rounds on version 2 ranges are not recorded.
+
+Before a rollback, run `node scripts/tug-releases-rehearsal.mjs <hosted folder of the target release>` on a build made as beta makes it. It opens saved work with old and new ranges in that release, returns to this one, and fails if anything stored was lost. A pass is not enough: `82e9a5a` passes. Also read what it prints about the older page, and do not go back if that page cannot open the saved work. [Earlier results](validation/tunotes-collections.md#earlier-releases) cover both releases above.
+
+**Going back: the class server.** This has its own rule. Once a release can send a new format, its rooms can hold that data for eight hours, and a class server from before the format check would send it to every page. So go back by turning the *sending* off in a new commit and keep `format-needs.ts` and `Room.view()` as they are. Do not redeploy an older class server. The deployment workflow deploys the class server with every push, so reverting the branch to an old commit counts as redeploying one.
 
 ## Deployment handoff
 
