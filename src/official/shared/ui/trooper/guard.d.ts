@@ -1,3 +1,4 @@
+import type { Guard } from '../storybook/contract.ts';
+export const guard: Guard['guard'];
 export const GONE: number;
-export function guard(state?: object): string;
-export function leaves(ms: number, clock?: number): object;
+export const leaves: Guard['leaves'];

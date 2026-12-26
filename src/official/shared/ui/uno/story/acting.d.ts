@@ -1,0 +1,11 @@
+import type { Companion } from '../../storybook/contract.ts';
+export const FRAME: Companion['FRAME'];
+export const asleep: Companion['asleep'];
+export const state: Companion['state'];
+export const shown: Companion['shown'];
+export const perform: Companion['perform'];
+export const picture: Companion['picture'];
+export const headMatrix: Companion['headMatrix'];
+export const biteMatrix: Companion['biteMatrix'];
+export const aim: Companion['aim'];
+export const origin: Companion['origin'];

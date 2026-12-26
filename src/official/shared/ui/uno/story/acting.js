@@ -208,5 +208,5 @@ export function origin(pose, flight, center) {
 
 export const FRAME = { practice: '-305 -215 1310 1310', bed: '-385 -220 1430 1430' };
 export function picture(pose, frame, cushion = '') {
-  return uno({ ...pose, bed: cushion }, '', frame);
+  return uno({ ...pose, bed: cushion }, '', frame, 'uno/companion');
 }

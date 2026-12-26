@@ -90,5 +90,6 @@ export function beat({
     },
     'Uno keeping the beat with his tail',
     BOX,
+    'uno/beat',
   );
 }

@@ -1,1 +1,2 @@
-export function drummer(sticks?: object): string;
+import type { Drummer } from '../storybook/contract.ts';
+export const drummer: Drummer;

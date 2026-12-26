@@ -32,11 +32,12 @@ export function metronome(beat = uno) {
     };
   };
   const lids = blinks(() => clock.request());
-  const art = actor(beat(pose(now())));
-  const head = art.part('head');
-  head.classList.add('uno-head');
-  // The figure places his head on every frame, so nothing may ease it a second time.
-  head.style.transition = 'none';
+  const art = actor(beat(pose(now())), ({ part }) => {
+    const head = part('head');
+    head.classList.add('uno-head');
+    // The figure places his head on every frame, so nothing may ease it a second time.
+    head.style.transition = 'none';
+  });
   function draw(t = now()) {
     drawn = t;
     art.draw(beat(pose(t)));

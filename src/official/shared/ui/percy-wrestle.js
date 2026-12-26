@@ -76,12 +76,13 @@ function tail(u,roll) {
  return shade+p(edge,'#352e35',dark,9)+q(upper,'#645865',.55)+q(lower,'#1b161a',.57)
 }
 function eye(x,y,ang,size,blink,gaze,flip=1){
+ const id=flip===-1?'eye-far':'eye-near' // the same name wherever his head goes
  const shape='M-31 21 Q-36 -33 -6 -32Q19 -34 36 1Q10 22 -31 21Z'
  let contents=q(shape,'#ffe7d4')+g(T(gaze,0),e(10,-11,22,27,'@eye','#321b16',3)+e(9,-15,15,20,'#251210')+e(3,-23,6,6,'#fff9e8')+e(19,-12,2.6,2.6,'#ffe5bb'))
  return g(T(x,y)+R(ang)+S(size*flip,size),
  q('M-44 31Q-52 -52 -3 -45 Q33 -44 42 2 Q17 -17 -44 31Z','#1f181d',.62)+
  (flip===-1?'':q('M-58 -17 C-70 -63 -20 -97 21 -65 Q-36 -77 -58 -17Z','#a18471',.79))+
- g(T(0,9*blink)+S(1,1-blink*.99),'<clipPath id="eye'+x+'">'+q(shape,'#fff')+'</clipPath><g clip-path="url(#eye'+x+')">'+contents+'</g>'+p(shape,none,black,5))+
+ g(T(0,9*blink)+S(1,1-blink*.99),'<clipPath id="'+id+'">'+q(shape,'#fff')+'</clipPath><g clip-path="url(#'+id+')">'+contents+'</g>'+p(shape,none,black,5))+
  p('M-33 '+(21-14*blink)+'Q-36 '+(-33+29*blink)+' -6 '+(-32+27*blink)+' Q19 '+(-34+28*blink)+' 37 '+(1+6*blink),none,black,8))
 }
 const nose=g(R(-42,374,388),p('M328 368 C330 337 417 342 425 372 Q428 401 386 421 Q368 432 344 410 Q323 388 328 368Z','@nose',black,7)+
@@ -190,5 +191,5 @@ export function play(f,transparent=false){
  out+=g(T(fx,fy)+R(142+rot+tilt)+S(1.13,.86),paw)
  const dx=32*c,dy=-17+56*c
  out+=g(T(dx,dy),arm(px-dx,py-dy,r,lag))
- return '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="-64 -60 1664 1040" stroke-linecap="round" stroke-linejoin="round"><defs>'+defs+'</defs>'+(transparent?'':'<rect x="-64" y="-60" width="1664" height="1040" fill="url(#bg)"/>')+out+'</svg>'
+ return '<svg xmlns="http://www.w3.org/2000/svg" data-drawing="percy/wrestle" width="1600" height="1000" viewBox="-64 -60 1664 1040" stroke-linecap="round" stroke-linejoin="round"><defs>'+defs+'</defs>'+(transparent?'':'<rect x="-64" y="-60" width="1664" height="1040" fill="url(#bg)"/>')+out+'</svg>'
 }
