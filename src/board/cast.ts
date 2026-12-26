@@ -45,6 +45,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       const pet = actor(id);
       // Buddies who live a quiet minute between visits also perform the long catch.
       const performs = () => pet.performs('minute');
+      // Percy sleeps between visits, so he needs time to get up before he greets anyone.
+      const pace = () => (pet.live && !performs() && pet.performs('sleep') ? 2.4 : 1);
       const b = el('button', 'pet');
       b.ariaLabel = companionNames[id];
       b.type = 'button';
@@ -93,7 +95,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         clearTimeout(play);
         clearTimeout(rest);
         fade?.cancel();
-        if (id !== 'Uno' && !performs()) pet.pose('rest', true);
+        if (!pet.live) pet.pose('rest', true);
+        const slow = pace();
         // Uno catches the biscuit, shakes it, lies down with it and finishes it. Trooper crunches an ice cube.
         // Another tap can start a new one as soon as he has it.
         if (tapped && performs()) {
@@ -104,14 +107,14 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
           return;
         }
         pet.pose(tapped ? 'catch' : id === 'Uno' || id === 'Trooper' ? 'wag' : 'beg');
-        play = window.setTimeout(() => pet.pose('happy'), tapped ? 1450 : 960);
+        play = window.setTimeout(() => pet.pose('happy'), (tapped ? 1450 : 960) * slow);
         rest = window.setTimeout(
           () => {
             pet.settle();
             busy = false;
             if (!tapped && !reduce.matches && Math.random() < 0.38) visit();
           },
-          tapped ? 2650 : 1800,
+          (tapped ? 2650 : 1800) * slow,
         );
       }
       function schedule() {

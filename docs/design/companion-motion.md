@@ -8,11 +8,11 @@
 
 Practice, Challenge and each multiplayer lane keep one [notes companion](../../src/apps/tunotes/ui/notes-uno.ts) for the active exercise. Moving between setup and play reuses it. Replacing a lane disposes it. A new answer supersedes the flight even when the underlying milestone is unchanged. The old Practice loop suppressed later poses until a deadline, while multiplayer could hold catch until the next event. Both now use a single cancellable 450 ms recovery per dog. Pause, another pose and disposal clear it. A treat takes precedence over a simultaneous streak nod. The staff, announcements, scoring and input use their own clocks.
 
-The seated SVG stays visible at rest. Yard Guard's Classic Uno and recruits still swap to a resting image when stunned. Storybook Uno and Trooper stay one live drawing there and in the tuner. Uno Says and Hot Dog share the seated transitions and coalesce overlapping nods. Yard Guard owns its bark transform and measures the live muzzle. Its recruits and the Uno234 drummer have separate motion systems. Keep wrist contact in the drummer's attack handler.
+The seated SVG stays visible at rest. Yard Guard's Classic Uno and recruits still swap to a resting image when stunned. Storybook Uno and Trooper stay one live drawing there and in the tuner, and so does Percy in the tuner. Uno Says and Hot Dog share the seated transitions and coalesce overlapping nods. Yard Guard owns its bark transform and measures the live muzzle. Its recruits and the Uno234 drummer have separate motion systems. Keep wrist contact in the drummer's attack handler.
 
 ## Drawing and timing
 
-This section covers Classic and the other buddies. Storybook Uno and Trooper follow the same pose, reward and interruption rules through their own figures ([Uno](uno.md#the-storybook-figure), [Trooper](trooper.md)).
+This section covers Classic and the other buddies. Storybook Uno, Trooper and Percy follow the same pose, reward and interruption rules through their own figures ([Uno](uno.md#the-storybook-figure), [Trooper](trooper.md), [Percy](percy.md)).
 
 The existing `pose(value, instant = false)` accepts an optional third [NoteReward](../../src/shared/ui/uno-pose.ts) argument for catch. Its duration is visual time in milliseconds. A marker identifies the score element. With no marker the note preview supplies its own toy and raises the paws before measuring the muzzle. With no reward argument the tuner follows its detector and longer catch. Instant poses remain useful for serialized result portraits. The community renderer can display its static star.
 
@@ -27,7 +27,9 @@ The existing `pose(value, instant = false)` accepts an optional third [NoteRewar
 
 ## Storybook Percy
 
-[Percy's seated master](../../src/official/assets/character/percy-expectant.svg) is shared by Tune, Tone, the picker, tuNotes, UnoMet and the cropped drummer. Edit this SVG directly. The older Welcome drawing still supplies Rhythm Craft's construction costume. Keep that game's head and equipment IDs intact. Classic and Yard Guard retain their own art.
+In the tuner, tuNotes and Show & Tail Percy is now [his own figure](percy.md). The seated master and the notes below still apply to Tone, the picker, UnoMet and Uno234.
+
+[Percy's seated master](../../src/official/assets/character/percy-expectant.svg) is shared by Tone, the picker, UnoMet and the cropped drummer. Edit this SVG directly. The older Welcome drawing still supplies Rhythm Craft's construction costume. Keep that game's head and equipment IDs intact. Classic and Yard Guard retain their own art.
 
 - The torso faces left with the far foreleg on screen left. Only the head is reflected about x = 198. The [pose adapter](../../src/official/shared/ui/percy-pose.ts) puts the upper muzzle in front of the shared treat and the jaw behind it. Both rotate with the existing head and gesture. The mouth at (320,184) in head coordinates maps to (649,585) before that gesture. Keep the treat outside the reflection. When fitting a new buddy, preserve its foot line while adjusting the viewBox around that anchor.
 - The [far foreleg](../../src/official/shared/ui/percy-paw.ts) follows the shared eased lift in both directions. The chest edge rolls forward and the highlight shifts toward the supporting side before toe clearance. The shoulder moves from (110,382) to (101,370), with the elbow behind the chest. Project the elbow-to-wrist segment in depth early, then rotate the full-size paw around the wrist. On descent this restores contact before unloading. Keep the supporting leg outside that transform. A visible instance has an independent breath and blink cycle. Hold the idle head phase through contact so a preview toy can use its single muzzle measurement. Cancel the observer and visual frame when removing the drawing.

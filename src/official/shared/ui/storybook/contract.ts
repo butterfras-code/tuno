@@ -46,8 +46,9 @@ export const specials: Record<Buddy, readonly Special[]> = {
 
 /** Stock acts a buddy cannot do in Storybook yet. Take an act off this list when you draw it. */
 export const gaps: Partial<Record<Buddy, readonly StockAct[]>> = {
-  // Percy and Daisy sit awake in place of a nap. In Yard Guard they are still their Classic sprites.
-  Percy: ['sleep', 'minute', 'watch', 'bark', 'bonk', 'leave'],
+  // Percy and Daisy are still their Classic sprites in Yard Guard. Percy naps between visits on Show & Tail,
+  // which is not yet a quiet minute. Daisy sits awake in place of a nap.
+  Percy: ['minute', 'watch', 'bark', 'bonk', 'leave'],
   Daisy: ['sleep', 'minute', 'watch', 'bark', 'bonk', 'leave'],
   Ollie: ['minute'],
 };
@@ -114,6 +115,8 @@ export interface Companion {
   NECK?: string;
   /** His own bed, when he does not use Uno's. */
   cushion?(opacity: number | string): string;
+  /** He needs his bed to lie down. Where the page has none, as in tuNotes, he sits instead. */
+  bedOnly?: boolean;
   asleep: Pose;
   state(value: UnoPose | 'idle'): Pose;
   /** The still pose for reduced motion and result pictures. */

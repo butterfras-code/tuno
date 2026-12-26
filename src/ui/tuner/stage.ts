@@ -118,7 +118,8 @@ export function tunerStage(store: PracticeStore, audio: AudioController, micIcon
   }
   function resize() {
     const w = node.clientWidth, h = node.clientHeight;
-    if (!w || !h) return;
+    // Without its stylesheet the layers stack up, and every redraw would make the stage taller.
+    if (!w || !h || getComputedStyle(ground.svg).position !== 'absolute') return;
     room = roomFor(w, h);
     for (const { svg } of [ground, back, front]) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     const hill = (name: string, a: number, b: number, c: number, d: number) =>

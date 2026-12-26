@@ -226,7 +226,9 @@ function classicTrack({ value, from, duration, contact, lead, raised, quiet, rew
 export function performer(stage, flat, reduced, onBed, tuner = false, story = acting, redrawn = () => {}) {
   // Keep the same camera throughout a session.
   const mount = (m) => (flat ? mountClassic(onBed, tuner, m) : mountStory(onBed, tuner, m, story, redrawn));
-  const resting = { classic: expression('sleep'), story: story.asleep };
+  // A buddy who lies down only on his bed stays seated where the page has none.
+  const seated = Boolean(story.bedOnly) && !onBed && !tuner;
+  const resting = { classic: expression('sleep'), story: seated ? story.state('rest') : story.asleep };
   const family = () => (flat ? 'classic' : 'story');
   let pose = resting[family()],
     art = mount(pose);
@@ -309,8 +311,9 @@ export function performer(stage, flat, reduced, onBed, tuner = false, story = ac
       3600 + Math.random() * 2400,
     );
   }
-  function play(value, instant = false, reward, elapsed = 0, handoff) {
+  function play(asked, instant = false, reward, elapsed = 0, handoff) {
     cancel();
+    const value = seated && !flat && (asked === 'sleep' || asked === 'idle') ? 'rest' : asked;
     const still = instant || reduced.matches,
       begun = performance.now() - elapsed,
       catching = value === 'catch';

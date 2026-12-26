@@ -3,6 +3,7 @@ import resting from './pip.svg';
 import type { NoteReward, UnoPose } from '../../ui/uno-pose.ts';
 
 export const standsWatch = (_id: Buddy) => false;
+export const hasFigure = (_id: Buddy) => false;
 export function restPortrait(_id: Buddy) { return resting; }
 
 // Keep the score-to-reward anchor in the same coordinate space as notes-uno.
@@ -35,5 +36,5 @@ export function animatedUno(_prefix = '', _personal = true, _fixed?: Buddy, _sce
       head.style.rotate = `${value && node.dataset.pose !== 'sleep' ? value.cents * .4 * value.amount : 0}deg`;
     },
     seat: { head: [.5, .5], ground: [.5, .92], rise: 0, awake: 1.05, asleep: .8 },
-    specials: [] as readonly string[], performs: (_act: string) => false, onRedraw(_listener: () => void) {}, mouth: () => new DOMPoint(649,585), dispose() {} };
+    specials: [] as readonly string[], performs: (_act: string) => false, live: true, onRedraw(_listener: () => void) {}, mouth: () => new DOMPoint(649,585), dispose() {} };
 }

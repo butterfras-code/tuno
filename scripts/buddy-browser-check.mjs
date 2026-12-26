@@ -170,7 +170,7 @@ try {
       for(const id of ids){
         await pick(page,id,shortcut);
         assert.equal(await dog.getAttribute('data-buddy'),id);
-        assert.equal(await dog.locator('.buddy-face').count(),id==='Uno'||(id==='Trooper'&&theme!=='classic')?0:1);
+        assert.equal(await dog.locator('.buddy-face').count(),id==='Uno'||(['Trooper','Percy'].includes(id)&&theme!=='classic')?0:1);
         assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
         assert.deepEqual(await state(),before);
         assert(await original.evaluate(node=>node.isConnected));

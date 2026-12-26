@@ -5,6 +5,7 @@ import { bed, napping } from './nap.js';
 import { pet } from './pet.js';
 import { chips, CONTACT, FULL, hop, ice, QUICK, quick, TOSS } from './treat.js';
 import { ease } from './time.js';
+import { finish, toss } from '../storybook/shared.js';
 
 const still = {
   down: 0,
@@ -122,18 +123,7 @@ function idle(from, wake) {
 
 // One performance. at(time) -> { pose, flight }. flight is 0..1 while his treat is in the air, otherwise -1.
 export function perform({ value, from, duration, reward, contact, lead, quiet, long, carry }) {
-  if (carry) {
-    // He finishes the cube he just caught, and then smiles.
-    const over = Math.max(0, carry.end - carry.offset),
-      last = carry.at(carry.end).pose;
-    return {
-      end: over + 390,
-      at(time) {
-        if (time < over) return carry.at(time + carry.offset);
-        return { pose: blend(last, state('happy'), ease((time - over) / 390)), flight: -1 };
-      },
-    };
-  }
+  if (carry) return finish(carry, (last, t) => blend(last, state('happy'), ease(t)));
   const wake = from.down > 0.001;
   if (value === 'idle') return idle(from, wake);
   if (value === 'sleep')
@@ -203,22 +193,8 @@ export function headMatrix(pose) {
     .translate(-60, -130);
 }
 export const biteMatrix = (pose) => headMatrix(pose).translate(...LIPS);
-const ARC = 190;
 // With no starting point on the page, it is tossed in from the left.
-export function aim(pose, flight, source) {
-  if (flight < 0 || flight >= 1) return pose;
-  const left = 1 - flight,
-    local = (source ?? new DOMPoint(-460, 420)).matrixTransform(biteMatrix(pose).inverse());
-  const [, , turn, size] = pose.treat;
-  return { ...pose, treat: [left * local.x, left * local.y - 4 * left * flight * ARC, turn, size] };
-}
-// The starting point that puts the cube exactly at `center` at this moment of the flight.
-export function origin(pose, flight, center) {
-  const matrix = biteMatrix(pose),
-    local = center.matrixTransform(matrix.inverse()),
-    left = 1 - flight;
-  return new DOMPoint(local.x / left, (local.y + 4 * left * flight * ARC) / left).matrixTransform(matrix);
-}
+export const { aim, origin } = toss(biteMatrix, 190, [-460, 420]);
 
 // ---- the drawing
 export const NECK = '60px 130px';

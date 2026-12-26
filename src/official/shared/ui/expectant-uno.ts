@@ -8,18 +8,21 @@ import { watchdog } from './uno/story/watch.js';
 import { companions } from './storybook/companions.ts';
 import { guards } from './storybook/guards.ts';
 import { can, specials, type Lean, type Special, type StockAct } from './storybook/contract.ts';
-import { napping } from './trooper/stills.js';
+import { napping as trooperNapping } from './trooper/stills.js';
+import { napping as percyNapping } from './percy/acting.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
 import type {NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
 
-let trooperNap: string | undefined;
+const naps:Partial<Record<Buddy,()=>string>> = {Trooper:trooperNapping,Percy:percyNapping};
+const napImages:Partial<Record<Buddy,string>> = {};
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
  if (id==='Uno') return portraitUno(classic,false,true);
  if (id==='Ollie') return sleepingOllie(classic);
- if (id==='Trooper' && !classic) return trooperNap ??= 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(napping());
+ const asleep = classic ? undefined : naps[id];
+ if (asleep) return napImages[id] ??= 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(asleep());
  return classic ? resting[id] : portrait(id);
 }
 
@@ -61,6 +64,9 @@ function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
  return {head,tail,root:svg,...animate};
 }
 
+/** Whether this buddy has a live Storybook figure, so a result picture can be taken from it. */
+export const hasFigure=(id:Buddy)=>id in companions;
+
 /** Whether this buddy has a Storybook watch of their own for Yard Guard. */
 export const standsWatch=(id:Buddy)=>id in guards;
 
@@ -70,7 +76,7 @@ export const standsWatch=(id:Buddy)=>id in guards;
 type Seat={head:[number,number];ground:[number,number];rise:number;awake:number;asleep:number};
 const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
  Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.47,.29],ground:[.5,.93],rise:.05,awake:2.1,asleep:1.15}},
- Percy:{storybook:{head:[.44,.2],ground:[.56,.945],rise:.01,awake:2.05,asleep:.8},classic:{head:[.45,.33],ground:[.5,.93],rise:.01,awake:1.35,asleep:1.05}},
+ Percy:{storybook:{head:[.558,.237],ground:[.49,.925],rise:.01,awake:2.2,asleep:1.2},classic:{head:[.45,.33],ground:[.5,.93],rise:.01,awake:1.35,asleep:1.05}},
  Trooper:{storybook:{head:[.468,.33],ground:[.528,.8755],rise:.01,awake:2.5,asleep:1.48},classic:{head:[.5,.33],ground:[.55,.935],rise:.01,awake:1.65,asleep:.95}},
  Daisy:{storybook:{head:[.48,.38],ground:[.49,.945],rise:.015,awake:2.4,asleep:.85},classic:{head:[.51,.4],ground:[.5,.93],rise:.03,awake:1.35,asleep:.95}},
  Ollie:{storybook:{head:[.385,.26],ground:[.49,.74],rise:.02,awake:1.65,asleep:1.1},classic:{head:[.41,.33],ground:[.5,.745],rise:.02,awake:1.4,asleep:1.1}},
@@ -169,6 +175,8 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    get specials(){return specials[who!]},
    /** Whether the drawing showing now performs this Storybook act. Classic has its own, older set, so there it is no. */
    performs:(act:StockAct|Special)=>!classic && can(who!,act),
+   /** Sleeps and wakes as one live drawing, so he gets up from where he is. The others swap to a picture of a nap. */
+   get live(){return !!uno},
    /** Told when the drawing was replaced in place, so whoever holds a part can take it again. */
    onRedraw(listener:()=>void){redrawn=listener},
    mouth:()=>active().mouth(),
@@ -189,7 +197,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    },
    /** How to frame the drawing showing now. */
    get seat(){return seats[who!][classic ? 'classic' : 'storybook']},
-   /** Between greetings Storybook Uno and Trooper live a quiet minute. Everyone else naps. */
+   /** Between greetings Storybook Uno and Trooper live a quiet minute. Everyone else naps, and Percy breathes while he does. */
    settle(instant=false){
      if(!uno || classic){this.pose('sleep',instant);return}
      if(current==='idle')return;

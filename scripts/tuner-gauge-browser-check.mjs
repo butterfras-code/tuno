@@ -251,9 +251,11 @@ async function wording({ id, viewport, hasTouch }, view) {
     40: [[-5, '45 cents below target', 'A little higher.'], [40, 'On target', 'Right there.']],
   };
   for (const [target, readings] of Object.entries(rows)) {
+    const reset = page.getByRole('button', { name: /^Reset the target/ });
+    if (await reset.isVisible()) await reset.click();
     await page.locator('.tuner-target').focus();
-    await page.getByRole('button', { name: /^Reset the target/ }).click({ timeout: 300 }).catch(() => {});
     for (let i = 0; i < Math.abs(target); i++) await page.keyboard.press(target > 0 ? 'ArrowUp' : 'ArrowDown');
+    await page.waitForFunction(value => document.querySelector('.tuner-target').getAttribute('aria-valuenow') === value, String(+target));
     for (const [cents, words, hint] of readings) {
       const said = await read(cents), name = `${id} ${view}: house ${target}, note ${cents}`;
       assert.equal(said.big, words, name); assert.equal(said.hint, hint, `${name} hint`);
