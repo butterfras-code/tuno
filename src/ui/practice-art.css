@@ -31,14 +31,21 @@ html:not([data-theme=sunny]) #app .suite-header .tagline{color:#ffdc93}
 #app .pitch-readout .eyebrow,#app .lane-label,#app .tempo-reading .muted{letter-spacing:.1em;font-weight:900}
 #app .pitch-note,#app .tempo-input{font-family:Nunito,var(--font-heading);font-weight:1000;letter-spacing:-.045em}
 #app .lane-gradient,#app .mini-gradient{box-shadow:inset 0 1px 4px #34242342}
-#app .lane-center{border:2px solid var(--color-teal);background:color-mix(in srgb,var(--color-teal) 18%,transparent)}
+#app .lane-center{border:2px solid var(--color-teal);background:color-mix(in srgb,var(--color-teal) 10%,transparent)}
 #app .lane-tick{background:var(--color-muted)}
 #app .lane-tick span{font-weight:800}
 /* Keep the zero legible where the tuning guide crosses it. */
-html[data-theme=wonderland] #app .lane-tick--center span{
+#app .pitch-lane{isolation:isolate}
+#app .lane-tick--center span{
  z-index:1;background:var(--color-surface);color:var(--color-ink);box-shadow:0 0 0 2px var(--color-surface)
 }
-#app .pitch-marker{filter:drop-shadow(0 2px 1px #37221355)}
+#app .pitch-marker{z-index:2;filter:drop-shadow(0 2px 1px #37221355)}
+/* High contrast removes backgrounds: keep the bar, its tint and the ticks on a plain lane. */
+@media(forced-colors:active){
+ #app .pitch-lane{background:Canvas}
+ #app .lane-gradient,#app .lane-stay{forced-color-adjust:none}
+ #app .lane-tick{background:CanvasText}
+}
 #app .tool-strip{margin-top:18px}
 @media(min-width:701px){
  #app .practice-navigation a.control{flex-direction:row;gap:9px;font-size:17px}

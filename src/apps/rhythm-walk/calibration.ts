@@ -2,13 +2,16 @@ import { button, el, field, select } from '../../shared/ui/components.ts';
 import { scheduleClick } from '../../shared/audio/click.ts';
 import { activityClickSettings } from '../../shared/audio/click-preferences.ts';
 import { followAudioClock, inputAudioTime } from './timing.ts';
-import { calibrationCount, calibrationPulse, calibrationWarmup, estimateOffset, estimateTapOffset, readOffset } from './offset.ts';
+import { calibrationCount, calibrationPulse, calibrationWarmup, estimateTapOffset, readOffset } from './offset.ts';
 import type { InputKind, TimingOffset } from './offset.ts';
+import { judgeTake } from './take-offset.ts';
+import type { TakeTiming, VisitTiming } from './take-offset.ts';
 import type { AttemptRecord } from './capture.ts';
 const storageKey = 'tuno.rhythm-walk.timing.v1';
-/** Session correction is explicit evidence, never silently refitted on Retry. */
+/** Owns the visit's timing. Each finished take is judged; a tap-along calibration is never replaced for the student. */
 export function createTimingPanel(options: { audio: () => Promise<AudioContext>; busy: (active: boolean) => void }) {
   let offset: TimingOffset | undefined;
+  let recent: VisitTiming['recent'] = [], unconfirmed: TimingOffset | undefined;
   try { offset = readOffset(sessionStorage.getItem(storageKey)); } catch { /* In-memory fallback. */ }
   const panel = el('section', 'calibration'); panel.setAttribute('aria-label', 'Timing setup');
   const message = el('p'); message.setAttribute('aria-live', 'polite');
@@ -16,13 +19,13 @@ export function createTimingPanel(options: { audio: () => Promise<AudioContext>;
   const input = select([{ value: 'pointer', label: 'Touch / mouse' }, { value: 'keyboard', label: 'Keyboard (Space)' }]);
   input.value = offset?.input ?? (matchMedia('(pointer: coarse)').matches ? 'pointer' : 'keyboard');
   const calibrate = button('Tap-along calibration', () => { void begin(); });
-  const reset = button('Reset timing', () => { offset = undefined; persist(); describe(); });
+  const reset = button('Reset timing', () => { offset = undefined; recent = []; unconfirmed = undefined; persist(); describe(); });
   const cancel = button('Cancel calibration', () => stop('Calibration cancelled. Previous timing kept.')); cancel.hidden = true;
   const pad = button('Calibration pad'); pad.className = 'pad'; pad.hidden = true; pad.setAttribute('aria-pressed', 'false');
   const progress = el('p'); progress.setAttribute('aria-live', 'polite'); progress.hidden = true;
   const controls = el('div', 'actions'); controls.append(field('Calibration input', input), calibrate, reset, cancel);
-  panel.append(el('h2', '', 'Timing setup'), message, field('Estimate offset automatically from a consistent performance', automatic), controls,
-    el('p', 'note', 'One measurement per session. Use the same input and audio output. Recalibrate after changing headphones, speakers, or input method. An estimate includes your tapping tendency as well as device delay.'), progress, pad);
+  panel.append(el('h2', '', 'Timing setup'), message, field('Measure the delay automatically from steady playing', automatic), controls,
+    el('p', 'note', 'The delay is checked again when a take does not line up. A tap-along calibration stays until you change it. Recalibrate after changing headphones, speakers, or input method. An estimate includes your tapping tendency as well as device delay.'), progress, pad);
   let active = false, generation = 0, held: string | null = null;
   let taps: number[] = [], firstClick = 0, context: AudioContext | undefined;
   let anchor = { performanceMs: 0, audioSeconds: 0 };
@@ -63,7 +66,7 @@ export function createTimingPanel(options: { audio: () => Promise<AudioContext>;
         if (progress.textContent !== text) progress.textContent = text;
         if (time >= (calibrationCount - 1) * calibrationPulse + .4) {
           const estimated = estimateTapOffset(taps, input.value as InputKind);
-          if (estimated.ok) { offset = estimated.offset; persist(); }
+          if (estimated.ok) { offset = estimated.offset; recent = []; unconfirmed = undefined; persist(); }
           stop(estimated.ok ? 'Calibration complete. Start an exercise when ready.' : estimated.reason);
         }
       }, 25);
@@ -97,12 +100,17 @@ export function createTimingPanel(options: { audio: () => Promise<AudioContext>;
     panel, setLocked,
     cancel: () => stop('Calibration cancelled. Previous timing kept.'),
     current: () => offset ? { ...offset } : undefined,
-    consider: (record: AttemptRecord): TimingOffset | undefined => {
-      if (offset || !automatic.checked || record.status !== 'completed') return offset;
-      const estimated = estimateOffset(record);
-      if (estimated.ok) { offset = estimated.offset; input.value = offset.input; persist(); describe(); }
-      else message.textContent = estimated.reason;
-      return offset;
+    /** Score a finished take with the timing that fits it, and keep what it taught. */
+    judge: (record: AttemptRecord): TakeTiming => {
+      const judged = judgeTake(record, { ...(offset ? { saved: offset } : {}), recent, ...(unconfirmed ? { unconfirmed } : {}) }, automatic.checked);
+      ({ recent, unconfirmed } = judged.visit);
+      if (judged.visit.saved !== offset) { offset = judged.visit.saved; if (offset) input.value = offset.input; persist(); }
+      if (record.microphone || record.status !== 'completed') return judged;
+      describe();
+      if (judged.source === 'updated') message.textContent += ' Your last take measured a different delay, so this replaced the old one.';
+      else if (offset?.method === 'tap' && (judged.source === 'take' || judged.source === 'recent')) message.textContent += ' Your last take did not fit it, so that take used its own timing. Calibrate again if the sound has changed.';
+      else if (judged.reason && !offset) message.textContent = judged.reason;
+      return judged;
     },
   };
 }

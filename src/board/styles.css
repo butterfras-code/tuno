@@ -875,10 +875,14 @@ button:disabled {
   margin-bottom: 5px;
   width: 90%;
   border-radius: 10px;
+  /* Solid: where in tune begins. Paler edges: where a note already in tune stays in. */
+  --stay-color: color-mix(in srgb, var(--color-teal) 45%, var(--color-line));
   background: linear-gradient(
     90deg,
-    var(--color-line) calc(50% - var(--tolerance)),
+    var(--color-line) calc(50% - var(--stay)),
+    var(--stay-color) 0 calc(50% - var(--tolerance)),
     var(--color-teal) 0 calc(50% + var(--tolerance)),
+    var(--stay-color) 0 calc(50% + var(--stay)),
     var(--color-line) 0
   );
   position: relative;

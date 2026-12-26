@@ -3,7 +3,6 @@ import { onUnmount } from '../../shared/ui/unmount.ts';
 import type { AudioController } from '../../audio/controller.ts';
 import { animatedUno } from '../../official/shared/ui/expectant-uno.ts';
 import { tunerAnimation } from '../../practice/tuner-animation.ts';
-import { TUNER_FEEDBACK } from '../../practice/feedback.ts';
 import micAsset from '../../assets/mic.svg';
 import boneAsset from '../../official/assets/pitch-bone.svg';
 import wonderlandBoneAsset from '../../official/assets/pitch-bone-wonderland.svg';
@@ -11,7 +10,8 @@ import { pickAsset } from '../../shared/theme/assets.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
 
 const pitchBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as const;
-import { displayedHz, LIMITS, pitchReading, TRANSPOSITIONS, TUNER_ACCURACIES } from '../../practice/state.ts';
+import { displayedHz, LIMITS, pitchReading, TRANSPOSITIONS } from '../../practice/state.ts';
+import { TUNER_ACCURACIES } from '../../music/tool-options.ts';
 import type { PracticeStore, Settings } from '../../practice/state.ts';
 import { button, el, micStatusText, field, numberInput, pitchText, responsiveLabel, row, view, selectorPopover, volumePopover } from '../components.ts';
 
@@ -60,7 +60,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     tick.append(el('span', '', cents > 0 ? `+${cents}` : String(cents).replace('-', '−')));
     lane.append(tick);
   }
-  lane.append(el('div', 'lane-center'), el('span', 'lane-label lane-label--flat', 'FLAT'));
+  lane.append(el('div', 'lane-stay'), el('div', 'lane-center'), el('span', 'lane-label lane-label--flat', 'FLAT'));
   const marker = el('img', 'pitch-marker');
   Object.assign(marker, { src: pickAsset(pitchBones), width: 114, height: 30, alt: '' });
   marker.hidden = true;
@@ -97,13 +97,29 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     const holdText = live ? `Hold a note to give ${buddyName()} a treat` : '';
     if (holdStatus.textContent !== holdText) holdStatus.textContent = holdText;
   };
-  const animation = tunerAnimation(store, (result, live, accuracy) => {
+  const describePitch = (inTune: boolean, live: boolean) => {
+    const state = store.get();
+    const reading = pitchReading(state);
+    const { direction } = pitchText(state);
+    const sharp = reading !== null && reading.cents > 0;
+    const encouragementText = !reading ? 'Ready when you are.'
+      : inTune ? (live ? 'Hold steady.' : 'Right there.')
+      : sharp ? 'A little lower.' : 'A little higher.';
+    if (encouragement.textContent !== encouragementText) encouragement.textContent = encouragementText;
+    if (reading && inTune) {
+      const cents = `${reading.cents < 0 ? '−' : sharp ? '+' : ''}${Math.abs(reading.cents).toFixed(0)}`;
+      responsiveLabel(feedback, live ? 'Right there. Hold steady.' : 'Right there.', `${cents} cents · In tune`);
+    } else {
+      // The smoothed number can still read zero for a moment after the note has left.
+      const text = direction === 'In tune' ? encouragementText : direction;
+      responsiveLabel(feedback, text, text);
+    }
+  };
+  const animation = tunerAnimation(store, (result, live) => {
     const reading = pitchReading(store.get());
     dog.pose(live ? result.pose : 'sleep');
     hold.value = live ? result.progress : 0;
-    const encouragementText = reading && Math.abs(reading.cents) <= TUNER_FEEDBACK.leaveCents * accuracy.scale ? 'Hold steady.'
-      : reading ? (reading.cents > 0 ? 'A little lower.' : 'A little higher.') : 'Ready when you are.';
-    if (encouragement.textContent !== encouragementText) encouragement.textContent = encouragementText;
+    describePitch(result.inTune, live);
     syncHoldPrompt(live);
     marker.hidden = !reading;
     if (reading) marker.style.top = `${50 - reading.cents}%`;
@@ -151,9 +167,6 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     responsiveLabel(detail, text.detail, displayedHz(state) === null ? 'No pitch yet' : `${displayedHz(state)!.toFixed(1)} Hz`);
     const reading = pitchReading(state);
     readout.classList.toggle('pitch-readout--idle', reading === null);
-    const centered = reading !== null && Math.abs(reading.cents) <= TUNER_FEEDBACK.leaveCents * TUNER_ACCURACIES.find(option => option.value === state.tunerAccuracy)!.scale;
-    const cents = reading ? `${reading.cents < 0 ? '−' : reading.cents > 0 ? '+' : ''}${Math.abs(reading.cents).toFixed(0)}` : '';
-    responsiveLabel(feedback, centered ? 'Right there. Hold steady.' : text.direction, centered ? `${cents} cents · In tune` : text.direction);
     summary.textContent = state.micStatus === 'idle' ? text.summary : 'Stop listening to explore manual samples.';
     input.disabled = check.disabled = clear.disabled = state.micStatus !== 'idle';
     const transposeLabel = TRANSPOSITIONS.find(option => option.value === state.transposition)!.label;
@@ -173,7 +186,13 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     friend.hidden = !state.showUno;
     body.classList.toggle('tuner-body--no-friend', !state.showUno);
     // Missing evidence clears immediately, without waiting for the next paint.
-    if (!pitchReading(state)) marker.hidden = true;
+    if (!reading) {
+      marker.hidden = true;
+      describePitch(false, false);
+    }
+    const { enterCents, leaveCents } = TUNER_ACCURACIES.find(option => option.value === state.tunerAccuracy)!;
+    lane.style.setProperty('--enter-cents', String(enterCents));
+    lane.style.setProperty('--leave-cents', String(leaveCents));
     animation.wake();
   });
   onUnmount(node, () => {

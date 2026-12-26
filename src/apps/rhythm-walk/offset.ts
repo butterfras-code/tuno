@@ -14,17 +14,18 @@ function assess(deltas: number[], input: InputKind, method: TimingOffset['method
     return { ok: false, reason: 'Timing varies or drifts too much to infer a constant offset. Try tap-along calibration.' };
   return { ok: true, offset: { version: 1, seconds, input, method, samples: deltas.length, spread } };
 }
-/** Estimate only from completed, sufficiently dense, consistent and unambiguous patterns. */
-export function estimateOffset(record: AttemptRecord): OffsetResult {
-  const fail = (reason: string): OffsetResult => ({ ok: false, reason });
-  if (record.microphone) return fail('Microphone timing is separate from pad calibration.');
-  if (record.status !== 'completed') return fail('Complete an exercise before estimating timing.');
+/** The presses one estimate may use, or the reason there are none. */
+function attacks(record: AttemptRecord): { expected: number[]; actual: number[]; input: InputKind } | string {
+  if (record.microphone) return 'Microphone timing is separate from pad calibration.';
+  if (record.status !== 'completed') return 'Complete an exercise before estimating timing.';
   const downs = record.events.filter(e => e.accepted && e.action === 'down' && e.region !== 'outside' && e.time >= -.4);
-  if (new Set(downs.map(e => inputKind(e.source))).size !== 1) return fail('Use one input method, then calibrate it.');
-  const expected = record.plan.notes.map(n => n.start), actual = downs.map(e => e.time);
-  if (Math.min(expected.length, actual.length) < 6) return fail('Not enough attacks to estimate timing. Use Quarter steps or tap-along calibration.');
-  if (Math.min(expected.length, actual.length) / Math.max(expected.length, actual.length) < .8) return fail('Too many missing or extra taps to estimate timing. Try tap-along calibration.');
-  const candidates: { offset: number; pairs: [number, number][]; cost: number }[] = [];
+  if (new Set(downs.map(e => inputKind(e.source))).size !== 1) return 'Use one input method, then calibrate it.';
+  return { expected: record.plan.notes.map(n => n.start), actual: downs.map(e => e.time), input: inputKind(downs[0]!.source) };
+}
+type Candidate = { offset: number; pairs: [number, number][]; cost: number };
+/** Every constant shift within 400 ms that lines some presses up, best first. */
+function shifts(expected: number[], actual: number[]) {
+  const candidates: Candidate[] = [];
   for (const e of expected) for (const a of actual) {
     const initial = a - e;
     if (Math.abs(initial) > .4) continue;
@@ -34,13 +35,47 @@ export function estimateOffset(record: AttemptRecord): OffsetResult {
     const aligned = alignAttacks(expected, actual, .08, offset);
     candidates.push({ offset, ...aligned });
   }
-  candidates.sort((a, b) => b.pairs.length - a.pairs.length || a.cost - b.cost);
-  const best = candidates[0];
+  return candidates.sort((a, b) => b.pairs.length - a.pairs.length || a.cost - b.cost);
+}
+const competes = (c: Candidate, best: Candidate) => Math.abs(c.offset - best.offset) > .1 && c.pairs.length >= best.pairs.length - 1 && c.cost / c.pairs.length <= best.cost / best.pairs.length + .02;
+/** Estimate only from completed, sufficiently dense, consistent and unambiguous patterns. */
+export function estimateOffset(record: AttemptRecord): OffsetResult {
+  const fail = (reason: string): OffsetResult => ({ ok: false, reason });
+  const evidence = attacks(record);
+  if (typeof evidence === 'string') return fail(evidence);
+  const { expected, actual, input } = evidence;
+  if (Math.min(expected.length, actual.length) < 6) return fail('Not enough attacks to estimate timing. Use Quarter steps or tap-along calibration.');
+  if (Math.min(expected.length, actual.length) / Math.max(expected.length, actual.length) < .8) return fail('Too many missing or extra taps to estimate timing. Try tap-along calibration.');
+  const candidates = shifts(expected, actual), best = candidates[0];
   if (!best || best.pairs.length < 6 || best.pairs.length / Math.max(expected.length, actual.length) < .8)
     return fail('Too few taps follow the expected pattern. Try tap-along calibration.');
-  if (candidates.some(c => Math.abs(c.offset - best.offset) > .1 && c.pairs.length >= best.pairs.length - 1 && c.cost / c.pairs.length <= best.cost / best.pairs.length + .02))
+  if (candidates.some(c => competes(c, best)))
     return fail('More than one timing alignment fits. Try tap-along calibration.');
-  return assess(best.pairs.map(([i, j]) => actual[j]! - expected[i]!), inputKind(downs[0]!.source), 'estimated');
+  return assess(best.pairs.map(([i, j]) => actual[j]! - expected[i]!), input, 'estimated');
+}
+/** Provisional limits for a take the known offset cannot explain. */
+export const takeEstimate = Object.freeze({ minimumAttacks: 4, denseAttacks: 6, shortSpread: .05, shortMaximum: .35, nearer: .06 });
+/** A second look at a take that would otherwise go unscored: every written note was played once,
+ * and one constant shift explains all of them. Four or five notes need closer agreement, and
+ * only a late shift, which is the direction a sound delay takes. `known` is the best offset so
+ * far (zero without one). An incomplete alternative that is clearly farther from it, such as
+ * coming in a beat early and leaving out a note, does not make the complete one ambiguous. */
+export function estimateCompleteTake(record: AttemptRecord, known = 0): OffsetResult {
+  const fail = (reason: string): OffsetResult => ({ ok: false, reason });
+  const evidence = attacks(record);
+  if (typeof evidence === 'string') return fail(evidence);
+  const { expected, actual, input } = evidence;
+  if (expected.length < takeEstimate.minimumAttacks || actual.length !== expected.length) return fail('Not enough evidence in this take to measure its timing.');
+  const candidates = shifts(expected, actual), best = candidates[0];
+  if (!best || best.pairs.length !== expected.length) return fail('Too few taps follow the expected pattern. Try tap-along calibration.');
+  const distance = (c: Candidate) => Math.abs(c.offset - known);
+  if (candidates.some(c => competes(c, best) && !(c.pairs.length < expected.length && distance(c) >= distance(best) + takeEstimate.nearer)))
+    return fail('More than one timing alignment fits. Try tap-along calibration.');
+  const result = assess(best.pairs.map(([i, j]) => actual[j]! - expected[i]!), input, 'estimated');
+  if (result.ok && expected.length < takeEstimate.denseAttacks
+    && (result.offset.spread > takeEstimate.shortSpread || result.offset.seconds < 0 || result.offset.seconds > takeEstimate.shortMaximum))
+    return fail('Not enough evidence in this take to measure its timing.');
+  return result;
 }
 export const calibrationPulse = .75;
 export const calibrationWarmup = 4;

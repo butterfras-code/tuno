@@ -292,6 +292,13 @@ g[data-counting-feedback=edited] { outline-color:var(--music-pending) }
 @media (max-width:980px) {
   .performance-guide .rhythm-grade { grid-column:1/-1 }
   .performance-guide .feedback-action { grid-row:1 }
+  /* The timing check sits under Try again, beside the message. */
+  .performance-guide:has(.timing-check) > .feedback-guide { grid-row:1/3 }
+  .performance-guide .timing-check { grid-row:2 }
+}
+@media (min-width:981px) {
+  /* An unscored take leaves the score column free. */
+  .performance-guide .timing-check { grid-column:2; justify-self:end }
 }
 /* The next exercise keeps the lead. An invitation sits below it. */
 .play-invitation {

@@ -1,18 +1,27 @@
 /** Presentation timing, deliberately independent of pitch detection and display smoothing. */
 export type FeedbackEvidence = { note: number; cents: number } | null;
+import type { TunerLimits } from '../music/tool-options.ts';
 import type { UnoPose } from '../shared/ui/uno-pose.ts';
 export type { UnoPose } from '../shared/ui/uno-pose.ts';
 export const TUNER_FEEDBACK = {
-  enterCents: 6,
-  leaveCents: 10,
+  holdMs: 2500,
   graceMs: 220,
+  /** Progress lost per ms outside after the grace. Two makes even in-and-out swings lose ground. */
+  drainRate: 2,
 } as const;
 
+/** The one in-or-out rule: enter at the first limit, stay until past the second. */
+export const isInTune = (cents: number, limits: TunerLimits, already = false) =>
+  Math.abs(cents) <= (already ? limits.leaveCents : limits.enterCents);
+
 export function createTunerFeedback() {
+  const { holdMs, graceMs, drainRate } = TUNER_FEEDBACK;
   let previous: number | null = null;
-  let zone = false;
+  /** Remembered through a brief dropout, so an unreliable frame does not ask for a fresh entry. */
+  let entered = false;
   let held = 0;
   let badSince: number | null = null;
+  let missingSince: number | null = null;
   let outSince: number | null = null;
   let silentSince: number | null = null;
   let note: number | null = null;
@@ -24,32 +33,39 @@ export function createTunerFeedback() {
   let reward = 0;
   return {
     reset() {
-      previous = null; zone = false; held = 0; badSince = silentSince = outSince = null;
+      previous = null; entered = false; held = 0; badSince = missingSince = silentSince = outSince = null;
       note = rewardedNote = caughtAt = null; pose = 'rest'; wasGood = false;
     },
-    update(now: number, evidence: FeedbackEvidence, silent = false, toleranceScale = 1) {
-      const dt = previous === null ? 0 : Math.max(0, now - previous);
+    update(now: number, evidence: FeedbackEvidence, silent: boolean, limits: TunerLimits) {
+      const last = previous ?? now;
+      const dt = Math.max(0, now - last);
       previous = now;
       if (dt > 250) { held = 0; wasGood = false; }
-      if (evidence && evidence.note !== note) {
-        note = evidence.note; noteSince = now; held = 0; zone = false; wasGood = false;
+      // The time since the last update belongs to the state it was in. Outside, only
+      // the part after the grace drains. Missing evidence never drains; see below.
+      if (outSince !== null && badSince !== null) {
+        held = Math.max(0, held - drainRate * Math.max(0, now - Math.max(last, badSince + graceMs)));
       }
-      if (evidence === null) noteSince = now;
+      if (evidence && evidence.note !== note) {
+        note = evidence.note; noteSince = now; held = 0; entered = false; wasGood = false;
+      }
+      if (evidence === null) { noteSince = now; missingSince ??= now; }
+      // Silence and lost pitch pause briefly, then end the hold.
+      if (missingSince !== null && now - missingSince > graceMs) { held = 0; entered = false; }
+      if (evidence !== null) {
+        missingSince = null;
+        entered = isInTune(evidence.cents, limits, entered);
+      }
+      const inTune = evidence !== null && entered;
       if (silent) silentSince ??= now;
       else silentSince = null;
-      zone = evidence !== null && Math.abs(evidence.cents) <= (zone ? TUNER_FEEDBACK.leaveCents : TUNER_FEEDBACK.enterCents) * toleranceScale;
-      if (evidence !== null && !zone) outSince ??= now;
+      if (evidence !== null && !inTune) outSince ??= now;
       else outSince = null;
-      if (zone) {
-        if (badSince !== null && now - badSince > TUNER_FEEDBACK.graceMs) held = 0;
-        if (wasGood) held += dt;
+      if (inTune) {
+        if (wasGood) held = Math.min(holdMs, held + dt);
         badSince = null;
-      } else {
-        badSince ??= now;
-        // Brief wobbles pause the hold; they never contribute time toward a treat.
-        if (now - badSince > TUNER_FEEDBACK.graceMs) held = 0;
-      }
-      wasGood = zone;
+      } else badSince ??= now;
+      wasGood = inTune;
       if (rewardedNote !== null && (
         (silentSince !== null && now - silentSince >= 500)
         || (outSince !== null && now - outSince >= 700)
@@ -58,14 +74,14 @@ export function createTunerFeedback() {
       if (caughtAt !== null && now - caughtAt < 1100) pose = 'catch';
       else {
         caughtAt = null;
-        if (rewardedNote !== null && zone) pose = 'happy';
-        else if (zone && held >= 2500 && rewardedNote === null) {
-          rewardedNote = note; caughtAt = now; pose = 'catch'; reward++;
-        } else if (zone && held >= 1200) pose = 'beg';
-        else if (zone && held >= 250) pose = 'wag';
-        else if (badSince !== null && now - badSince >= 400) pose = 'rest';
+        if (inTune) {
+          if (rewardedNote !== null) pose = 'happy';
+          else if (held >= holdMs) {
+            rewardedNote = note; caughtAt = now; pose = 'catch'; reward++;
+          } else pose = held >= 1200 ? 'beg' : held >= 250 ? 'wag' : 'rest';
+        } else if (badSince !== null && now - badSince > graceMs) pose = 'rest';
       }
-      return { pose, progress: rewardedNote !== null && zone ? 1 : Math.min(1, held / 2500), reward };
+      return { inTune, pose, progress: rewardedNote !== null && inTune ? 1 : held / holdMs, reward };
     },
   };
 }

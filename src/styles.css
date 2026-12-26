@@ -53,8 +53,12 @@ img { display: block; max-width: 100%; }
 .lane-tick { position: absolute; left: 56px; width: 48px; height: 1px; background: var(--color-line); }
 .lane-tick span { position: absolute; left: 57px; top: 0; transform: translateY(-50%); font-size: 12px; color: var(--color-muted); }
 .lane-tick--center span { left: 96px; }
-.lane-center { position: absolute; left: 12px; right: 12px; top: 50%; height: 32px; transform: translateY(-50%); border-radius: 16px; background: var(--color-teal); }
-.lane-center::after { content: ''; position: absolute; top: 50%; left: -12px; right: -12px; border-top: 1px solid var(--color-teal); }
+/* The lane is 100 cents tall, so a limit of N cents each way is 2N% of it at every size.
+   Pill: where in tune begins. Tint on the bar: how far a note already in tune can drift. */
+.lane-center, .lane-stay { position: absolute; top: 50%; transform: translateY(-50%); transition: height 200ms ease-out; }
+.lane-center { left: 12px; right: 12px; height: calc(var(--enter-cents) * 2%); border-radius: 16px; }
+.lane-stay { inset-inline: 66px; height: calc(var(--leave-cents) * 2%); background: color-mix(in srgb, var(--color-teal) 30%, transparent); }
+.lane-center::after { content: ''; position: absolute; top: 50%; left: -12px; right: -12px; transform: translateY(-50%); border-top: 2px solid var(--color-teal); }
 .pitch-marker { position: absolute; left: 23px; width: 114px; height: 30px; transform: translateY(-50%); transition: top 140ms ease-out; }
 .tuner-friend { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 
@@ -175,14 +179,14 @@ img { display: block; max-width: 100%; }
   .pitch-detail { grid-row: 1; grid-column: 2; font-size: 15px; align-self: end; }
   .pitch-feedback { grid-row: 2; grid-column: 2; font-size: 14px; margin: 2px 0 0; align-self: start; }
   .pitch-lane { width: 117px; height: 255px; transform: none; }
-  .lane-gradient { inset-inline: 48px; }
+  .lane-gradient, .lane-stay { inset-inline: 48px; }
   .lane-label { font-size: 8px; }
   .lane-label--sharp { top: -18px; }
   .lane-label--flat { bottom: -22px; }
   .lane-tick { left: 41px; width: 35px; }
   .lane-tick span { left: 41px; font-size: 9px; }
   .lane-tick--center span { display: none; }
-  .lane-center { left: 9px; right: 9px; height: 24px; background: color-mix(in srgb, var(--color-teal) 22%, transparent); }
+  .lane-center { left: 9px; right: 9px; border-radius: 12px; }
   .lane-center::after { left: -9px; right: -9px; }
   .pitch-marker { left: 17px; width: 83px; height: 22px; }
   .tuner-friend { position: relative; display: flex; align-items: stretch; gap: 0; min-width: 0; margin-top: -12px; }
@@ -368,7 +372,6 @@ img { display: block; max-width: 100%; }
 .tuner-body { grid-template-columns: minmax(0, 334px) 160px minmax(0, 1fr); gap: 42px; padding-top: 40px; }
 .tuner-friend { padding-top: 5px; }
 .lane-tick--center span { left: 57px; }
-.lane-center { background: color-mix(in srgb, var(--color-teal) 22%, transparent); }
 @media (min-width: 651px) and (max-width: 1000px) {
   .app { padding-inline: 24px; }
   .app-header { flex-wrap: wrap; }

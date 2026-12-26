@@ -1,15 +1,14 @@
-import { createTunerFeedback } from './feedback.ts';
-import { rawPitchReading, TUNER_ACCURACIES, type PracticeStore } from './state.ts';
+import { createTunerFeedback, isInTune } from './feedback.ts';
+import { pitchReading, rawPitchReading, TUNER_ACCURACIES, type PracticeStore } from './state.ts';
 
-// One clock and evidence policy for the practice tuner and classroom display.
+// One clock, evidence policy and in-tune state for the practice tuner and classroom display.
+// Words and styling must come from `result.inTune`, never from comparing cents again.
 export function tunerAnimation(
   store: PracticeStore,
   render: (
     result: ReturnType<ReturnType<typeof createTunerFeedback>['update']>,
     live: boolean,
-    accuracy: { scale: number },
   ) => void,
-  enabled = () => true,
 ) {
   const animation = createTunerFeedback();
   let frame = 0;
@@ -32,13 +31,15 @@ export function tunerAnimation(
       now,
       reliable ? { note: rawReading.concertNote, cents: rawReading.cents } : null,
       live && fresh && state.micStatus === 'no-signal',
-      accuracy.scale,
+      accuracy,
     );
-    render(result, live, accuracy);
-    if (!document.hidden && live && enabled()) frame = requestAnimationFrame(animate);
+    // A typed sample has no hold: it is simply in tune or not, always judged afresh.
+    const sample = live ? null : pitchReading(state);
+    render(sample ? { ...result, inTune: isInTune(sample.cents, accuracy) } : result, live);
+    if (!document.hidden && live) frame = requestAnimationFrame(animate);
   }
   const wake = () => {
-    if (!frame && !document.hidden && enabled()) frame = requestAnimationFrame(animate);
+    if (!frame && !document.hidden) frame = requestAnimationFrame(animate);
   };
   const visibilityChanged = () => {
     if (document.hidden) {

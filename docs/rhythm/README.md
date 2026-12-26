@@ -64,7 +64,7 @@ The rules live in [invitation.ts](../../src/apps/rhythm-walk/invitation.ts). Thi
 - Default generated length is two measures, configurable 1–4. 6/8 uses six numbered eighth counts, grouped 123 / 456, and two dotted-quarter performance pulses.
 - Each written rest is a separate inferred unit. Rest and duration indications are independent evidence. All exposed count positions are required; optional-subdivision and endpoint grading have been removed.
 - Performance capture ends at the written ending plus 300 ms and any positive fixed calibration offset. Slower playing does not extend the deadline; unfinished notes remain part of the feedback.
-- Timing normalization estimates one constant, input-specific offset and reuses it for the tab session. Manual tap-along is the fallback; retries do not refit the offset or stretch time. Raw evidence is retained.
+- Timing normalization estimates one constant, input-specific offset and reuses it while it explains each take. A take it cannot explain [is measured again](timing-calibration.md#every-take-is-judged). Manual tap-along is the fallback and is never replaced automatically. Time is never stretched. Raw evidence is retained.
 - Browser defaults survive reloads; linked counting and edits stay session-only until explicitly saved as defaults. Exercise responses/results do not survive reloads. Calibration uses a separate session store. Prototype routes are compatible entry points, not a production release.
 
 ## Document authority
