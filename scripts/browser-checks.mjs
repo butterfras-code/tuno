@@ -52,6 +52,7 @@ export const browserChecks = [
   { file: 'notes-saved-presets-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-unread-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-collections-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'notes-written-ranges-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-accidentals-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-double-accidentals-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-contextual-answers-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

@@ -1,6 +1,6 @@
 import { canonical } from '../../../shared/canonical.ts';
 import { commonName, namedInKey } from './answer-layout.ts';
-import { EmptyCollection, collectionPool, collectionRule, type Collection } from './collection.ts';
+import { EmptyCollection, collectionPool, collectionRule, refuseLater, type Collection } from './collection.ts';
 import { diatonic, parsePitch, pitchAt, staffPosition, storable, theoretical, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
 import type { Accidental, Clef, KeySignature, SpelledPitch, WrittenPitch } from './notation.ts';
 export type Content = 'lines' | 'spaces' | 'lines-and-spaces';
@@ -63,7 +63,9 @@ export function restoreInstrument(source: PresetSource): PresetSource {
   return { ...source, instrument: 'keyboards', name };
 }
 
+/** Version 1 only. Links, class messages and the class server depend on that. `openSaved` in saved-range.ts also reads version 2. */
 export function normalizePreset(source: PresetSource, options: { legacySpellings?: boolean } = {}): Preset {
+  refuseLater(source, 1);
   if (!source.id || !source.name || !['treble', 'bass', 'alto', 'tenor', 'treble-8'].includes(source.clef)) throw new Error('Preset needs an ID, name and supported clef.');
   source = restoreInstrument(source);
   if (!['lines', 'spaces', 'lines-and-spaces'].includes(source.content)) throw new Error('Choose lines, spaces or both.');
@@ -139,7 +141,9 @@ export function runningPreset(source: PresetSource, options?: Parameters<typeof 
   if (!key || !collection || !beyondStorage(source)) return normalizePreset(source, options);
   const pool = collectionPool(source, key, collection);
   if (!pool.length) throw new EmptyCollection();
-  return Object.freeze({ ...source, name: generatedPresetName(source, pool), accidentals: 'key-only', version: 1, key, pool });
+  // A saved range keeps the name that its owner gave it.
+  const name = collection.version === 2 && source.id !== 'custom-current' && source.id !== 'custom-shared' ? source.name : generatedPresetName(source, pool);
+  return Object.freeze({ ...source, name, accidentals: 'key-only', version: 1, key, pool });
 }
 export const clefs: readonly Clef[] = ['treble','bass','alto','tenor'];
 /** Stable assignment keeps each note in the most readable enabled clef. */
@@ -359,7 +363,9 @@ export const defaultPreset = presets[2]!;
 export function fingerprint(p: Preset, adaptive = false, activity: 'practice' | 'challenge' = 'practice') {
   // Keep the original C-based history IDs for the unkeyed staff catalog.
   const contextKey = p.keyless && p.editorVersion !== 2 && !unkeyedStaffIds.has(p.id) ? 'none' : keyName(p.key);
-  const parts: unknown[] = [p.id, p.version, p.clef, contextKey, p.accidentals, p.pool.map(pitchLabel), activity, adaptive, 'letters'];
+  // An entry that holds what version 1 cannot says 2. Such entries are read and not written yet: see `fitsStorage`.
+  const version = theoretical(p.key) || p.pool.some(note => Math.abs(note.accidental) > 1) ? 2 : p.version;
+  const parts: unknown[] = [p.id, version, p.clef, contextKey, p.accidentals, p.pool.map(pitchLabel), activity, adaptive, 'letters'];
   if (p.editorVersion === 2) parts.push({ version: 2, clefs: clefs.filter(c => p.availableClefs!.includes(c)), modifiers: ['key','flat','natural','sharp'].filter(m => p.modifiers!.includes(m as Modifier)) });
   return JSON.stringify(parts);
 }

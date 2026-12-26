@@ -1,5 +1,8 @@
 import { canonical } from '../../../shared/canonical.ts';
-import { defaultPreset, findPresetSource, normalizePreset, presets, type Preset } from '../domain/presets.ts';
+import { defaultPreset, findPresetSource, normalizePreset, presets, type Preset, type PresetSource } from '../domain/presets.ts';
+import { isVersion2, openSaved } from '../domain/saved-range.ts';
+import { pitchLabel } from '../domain/notation.ts';
+import { bool, record } from '../../../shared/sharing/activity-link.ts';
 import { captureRange, commonRange, completeRange, portableSource, validateRange, type RangeSelection } from '../sharing.ts';
 import type { NotesStore } from './store.ts';
 import { unreadPreset } from './unread.ts';
@@ -62,13 +65,24 @@ interface PersonalChoice {
   explicit: boolean;
 }
 
+/** The stored form of a version 2 choice is the ordinary one. It stays on this device: `validateRange` refuses it. */
+function savedSelection(raw: unknown): RangeSelection {
+  const source = (raw as RangeSelection | null)?.source;
+  if (!isVersion2(source)) return completeRange(validateRange(raw));
+  const value = record(raw,['source','pool','expansionPools','adaptive','showKeySignature']), preset = openSaved(source!);
+  const pool = preset.pool.map(pitchLabel);
+  if (JSON.stringify(value.pool) !== JSON.stringify(pool) || JSON.stringify(value.expansionPools) !== '[]') throw new Error('This range definition is no longer supported with the same notes.');
+  return {source:ownSource(preset),pool,expansionPools:[],adaptive:bool(value.adaptive),showKeySignature:bool(value.showKeySignature)};
+}
+function ownSource({pool, version, ...source}: Preset): PresetSource { return source; }
+/** For setup screens on this device. A range that goes to a class comes from `personalRange`. */
 export function personalChoice(store: NotesStore): PersonalChoice | undefined {
   const profile = store.profile();
   if (!profile) {
     try {
       const saved = localStorage.getItem(personalKey);
       if (saved) return {
-        range: completeRange(validateRange(JSON.parse(saved))),
+        range: savedSelection(JSON.parse(saved)),
         localId: localStorage.getItem(localIdKey) ?? undefined,
         explicit: true,
       };
@@ -85,6 +99,7 @@ export function personalChoice(store: NotesStore): PersonalChoice | undefined {
     if (unreadPreset(store.data, id)) return undefined; // The setup screen explains this choice. Do not pass it over for another.
     const preset = findPresetSource(id, store.data.customPresets, 'catalog') ??
       (id === yard.presetId ? yard.customSource : undefined);
+    if (isVersion2(preset)) return undefined; // The same: the setup screen opens it, or says why not.
     if (preset) try {
       const range = captureRange(normalizePreset(preset), false, !!store.data.configuration.showKeySignature);
       return {range, localId:id, explicit:false};
@@ -93,24 +108,26 @@ export function personalChoice(store: NotesStore): PersonalChoice | undefined {
 }
 
 export function personalRange(store: NotesStore): RangeSelection | undefined {
-  return personalChoice(store)?.range;
+  const range = personalChoice(store)?.range;
+  return isVersion2(range?.source) ? undefined : range; // No class or link can read it yet. The student chooses another.
 }
 
 export function restoredPreset(store: NotesStore, {range, localId}: PersonalChoice) {
-  if (range.source.id !== 'custom-shared') return normalizePreset(range.source);
+  if (range.source.id !== 'custom-shared') return openSaved(range.source);
   // Never redirect progress to a different preset if the original was edited or removed.
   const definition = JSON.stringify(canonical(range.source));
   let match: Preset | undefined;
   for (const source of store.data.customPresets) {
     if (localId !== undefined && source.id !== localId) continue;
     try {
-      const preset = normalizePreset(source);
-      if (JSON.stringify(canonical(portableSource(preset))) !== definition) continue;
+      const preset = openSaved(source);
+      const portable = isVersion2(source) ? ownSource(openSaved({...source, id: 'custom-shared'})) : portableSource(preset);
+      if (JSON.stringify(canonical(portable)) !== definition) continue;
       if (match) { match = undefined; break; } // A legacy snapshot must have exactly one match.
       match = preset;
     } catch { /* Legacy spelling. */ }
   }
-  return match ?? normalizePreset({...range.source, id: 'custom-current'});
+  return match ?? openSaved({...range.source, id: 'custom-current'});
 }
 
 export function clearNoteChoices() {

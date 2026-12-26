@@ -1,9 +1,10 @@
+import { elsewhere, isVersion2, openSaved } from '../domain/saved-range.ts';
 import { recentRanges } from '../persistence/class-range.ts';
 import { buddyName } from '../../../shared/theme/buddy.ts';
 import { ensembleIcons, instrumentIcon, voiceIcon } from './catalog-icons.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { control, titleCase } from './preset-picker.ts';
-import { clefs, bandInstruments, instruments, presets, vocalRanges, stringInstruments, normalizePreset } from '../domain/presets.ts';
+import { clefs, bandInstruments, instruments, presets, vocalRanges, stringInstruments } from '../domain/presets.ts';
 import type { Clef } from '../domain/notation.ts';
 import { renderStaff, renderRangeStaff } from './staff.ts';
 import { C_MAJOR, parsePitch, diatonic, chromatic } from '../domain/notation.ts';
@@ -32,8 +33,9 @@ export const instrumentIcons: Readonly<Record<typeof instruments[number]['id'],s
 };
 export type CopyPlayers = () => readonly { id: string; name: string; preset: PresetSource }[];
 
-/** Guided visual range and exercise chooser. */
-export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; unread?: () => readonly string[]; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true, preferences?: { recent: true; forget?: () => Promise<void> }) {
+/** Guided visual range and exercise chooser. `written` also opens saved ranges with keys past seven signs and doubles.
+ * Without it they are listed with the reason. `customNotice` says what Custom changes when it cannot start from the current range. */
+export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptive: boolean, showKeySignature: boolean) => void, custom: { current: () => PresetSource; apply: (source: PresetSource, showSignature: boolean, save: boolean) => void; saved: () => readonly PresetSource[]; unread?: () => readonly string[]; written?: boolean; customNotice?: () => string | undefined; showKeySignature: () => boolean }, copyPlayers?: CopyPlayers, allowAdaptive = true, preferences?: { recent: true; forget?: () => Promise<void> }) {
   let screen: 'home' | 'Clef' | 'Instrument' | 'Custom' | 'Presets' | 'Adaptive' | 'Players' | 'Vocal' = 'home';
   let instrumentOnly = false;
   let contextName: string | undefined;
@@ -120,12 +122,12 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   adaptivePanel.append(pendingName,adaptiveDescription,adaptiveChoices);
   function renderPresets() {
     presetChoices.replaceChildren();
-    const available = myPresets ? custom.saved().map(p => normalizePreset(p,{legacySpellings:true})) : presets.filter(preset => selectedInstrument ? preset.instrument === selectedInstrument.id : !preset.instrument && preset.clef === selectedClef);
+    const available = myPresets ? custom.saved().filter(p => custom.written || !isVersion2(p)).map(p => openSaved(p,{legacySpellings:true})) : presets.filter(preset => selectedInstrument ? preset.instrument === selectedInstrument.id : !preset.instrument && preset.clef === selectedClef);
     const vocal = !myPresets && selectedInstrument?.id.startsWith('vocal-');
     notation.hidden = !!vocal || !available.some(p => !p.keyless && p.key.fifths !== 0);
     updateNotation();
     if (!myPresets && selectedInstrument && stringIds.has(selectedInstrument.id)) available.sort((a,b) => diatonic(a.pool[0]!)-diatonic(b.pool[0]!));
-    const unread = myPresets ? custom.unread?.() ?? [] : [];
+    const unread = myPresets ? [...custom.written ? [] : custom.saved().filter(isVersion2).map(elsewhere), ...custom.unread?.() ?? []] : [];
     unreadPresets.replaceChildren(...unread.map(message => el('li','',message))); unreadPresets.hidden = !unread.length;
     emptyPresets.hidden = available.length > 0 || unread.length > 0;
     emptyPresets.textContent = available.length ? '' : myPresets ? 'No saved presets yet.' : `Range presets for ${selectedInstrument!.name} are coming soon.`;
@@ -232,7 +234,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
       shortcuts.append(clear);
     }
   }
-  const edit = control('Custom', () => { customEditor.load(custom.current(),showSignature); show('Custom'); });
+  const edit = control('Custom', () => { customEditor.load(custom.current(),showSignature,custom.customNotice?.()); show('Custom'); });
   edit.hidden = true; presetPanel.prepend(edit);
   const panels = { home, Vocal: voices, Clef: clefPanel, Instrument: instrumentPanel, Custom: customPanel, Presets: presetPanel, Adaptive: adaptivePanel, Players: playerPanel };
   function show(nextScreen: keyof typeof panels, focus = true) {
@@ -267,7 +269,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
       choices.append(vocalChoice);
       continue;
     }
-    const tile = control('',() => { if (name === 'Custom') customEditor.load(custom.current(),custom.showKeySignature()); show(name); });
+    const tile = control('',() => { if (name === 'Custom') customEditor.load(custom.current(),custom.showKeySignature(),custom.customNotice?.()); show(name); });
     tile.classList.add('range-picker-choice');
     if (name === 'Clef') {
       tile.append(clefIcon('treble',true));

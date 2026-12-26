@@ -137,7 +137,8 @@ export function rangeSource(base: PresetSource, span: Span): PresetSource {
     range: [pitchCode(first), pitchCode(high)],
     key,
     // Without a key that uses 𝄪, a removed F𝄪 changes nothing. Dropping it lets the range be saved.
-    collection: theoretical(key) ? rule : { ...rule, exclude: rule.exclude.filter(name => !doubled(name)) },
+    // A changed copy of a saved version 2 range is an unsaved range.
+    collection: theoretical(key) ? { ...rule, version: 1 } : { ...rule, version: 1, exclude: rule.exclude.filter(name => !doubled(name)) },
   };
 }
 /** The range that Custom starts from. It edits stored ranges, so G♯ major opens as A♭ major. */

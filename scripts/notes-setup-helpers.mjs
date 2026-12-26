@@ -1,5 +1,5 @@
 import { presets, stringInstruments } from '../src/apps/tunotes/domain/presets.ts';
-import { keyAccidental, keySignature, pitchAt, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
+import { keyAccidental, majorKey, parseSpelling, pitchAt, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { waitNotesSaved } from './notes-storage-helpers.mjs';
 export const rangeDialog = page => page.locator('.range-picker-dialog[open]');
 export async function configureMultiplayerNotes(page) {
@@ -158,12 +158,13 @@ export async function printedNote(page, staff = '.practice-play .staff') {
   }));
   const [, clef, key] = /^(\S+) clef, (?:([A-G](?: sharp| flat)?) major|no key signature)/.exec(seen.label);
   const natural = pitchAt(Math.round((140 - seen.y) / 10), clef);
-  const signature = key && !seen.label.includes('accidentals on notes') ? keySignature(key.replace(' sharp', '#').replace(' flat', 'b')) : undefined;
-  const accidental = seen.mark ? seen.mark.startsWith('M -4 -17') ? 1 : seen.mark.startsWith('M -5 -22') ? -1 : 0 : signature ? keyAccidental(natural.letter, signature) : 0;
+  const signature = key && !seen.label.includes('accidentals on notes') ? majorKey(parseSpelling(key.replace(' sharp', '#').replace(' flat', 'b'))) : undefined;
+  const double = /double (sharp|flat) before the note/.exec(seen.label)?.[1];
+  const accidental = double ? double === 'sharp' ? 2 : -2 : seen.mark ? seen.mark.startsWith('M -4 -17') ? 1 : seen.mark.startsWith('M -5 -22') ? -1 : 0 : signature ? keyAccidental(natural.letter, signature) : 0;
   return pitchLabel({ ...natural, accidental });
 }
-/** The accessible name of the button that answers a note: F♯5 is on “F sharp”, and E♯5 shares “F or E sharp”. */
+/** The accessible name of the button that answers a note: F♯5 is on “F sharp”, E♯5 shares “F or E sharp” and F𝄪5 “G or F double sharp”. */
 export const answerName = label => {
-  const name = label.replace(/\d$/, ''), partner = { 'E♯': 'F or ', 'B♯': 'C or ', 'C♭': 'B or ', 'F♭': 'E or ' }[name] ?? '';
-  return partner + name.replace('♯', ' sharp').replace('♭', ' flat');
+  const name = label.replace(/\d$/, ''), partner = { 'E♯': 'F or ', 'B♯': 'C or ', 'C♭': 'B or ', 'F♭': 'E or ', 'C𝄪': 'D or ', 'F𝄪': 'G or ', 'G𝄪': 'A or ', 'B𝄫': 'A or ' }[name] ?? '';
+  return partner + name.replace('♯', ' sharp').replace('♭', ' flat').replace('𝄪', ' double sharp').replace('𝄫', ' double flat');
 };

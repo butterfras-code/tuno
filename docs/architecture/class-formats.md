@@ -88,7 +88,7 @@ You need one when released pages would refuse the new data, misread it or drop p
 
 **Never rename, reuse or redefine a name.** Double accidentals, for example, need their own name. `uncommon-names-1` will always mean these four notes.
 
-`requiredFormats()` reports `unregistered` for a collection version it does not know. No page can declare that, so nobody receives it.
+`requiredFormats()` reports `unregistered` for a collection version it does not know. That includes [version 2](range-collections.md#version-2), which only saved work can hold. No page can declare that, so nobody receives it.
 
 ## Retiring names
 

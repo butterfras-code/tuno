@@ -32,9 +32,9 @@ Keep them separate. Vocabulary never chooses the next note. An input may hide a 
 | `transpose` B𝄪4 up a major second | Refused: it needs a triple sharp |
 | `spellSound(61)` in D♭ major, then in A major | D♭4, then C♯4 |
 
-`notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental that reaches a stored format is refused.
+`notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental is refused everywhere except in [version 2 saved ranges](range-collections.md#version-2), which have their own reader.
 
-Not included yet: double accidentals in saved data, minor scales, and spelled instrument intervals in the catalog.
+Not included yet: saving or sending double accidentals, minor scales, and spelled instrument intervals in the catalog.
 
 ## Printed signs
 
@@ -68,8 +68,8 @@ G♯ major has eight sharps: six single and F𝄪. D♯ major has nine and A♯ 
 - **`printedSignature()` places them** for every staff and for worksheets. Each letter keeps its usual line or space in each clef. A double flat gets 14 more units, because it reaches further left. The 15 ordinary signatures print exactly as before.
 - **Moving prefers ordinary keys** (R21) and **a chosen spelling stays** (R22).
 - **Note choices follow a respelling.** Removing G from A♭ major removes F𝄪 from G♯ major. The note editor shows a row for double signs only when the key or a choice uses one.
-- **It is played, not saved.** `runningPreset()` accepts what no stored format can hold. `normalizePreset()` still refuses it, so saved work, links, backups and class messages cannot contain one. `fitsStorage()` is false for these keys, even for three notes without a double sign. The saved range, history and results stay as they were, the Tug says so, and a reload returns to the saved range.
-- **Custom edits stored ranges**, so `storedSource()` opens it with the ordinary key and the same sounds.
+- **It is played, not saved.** `runningPreset()` accepts what tUno does not save. `normalizePreset()` still refuses it, so links and class messages cannot contain one. Saved work and backups can hold one as a [version 2 range](range-collections.md#version-2), but nothing writes that yet. `fitsStorage()` is false for these keys, even for three notes without a double sign. The saved range, history and results stay as they were, the Tug says so, and a reload returns to the saved range.
+- **Custom edits version 1 ranges**, so `storedSource()` opens it with the ordinary key and the same sounds. It does the same for a saved version 2 range, says so, and leaves the saved range alone.
 
 ## Names on screen and in speech
 
@@ -148,11 +148,11 @@ What was made earlier keeps working:
 
 ## One accidental at a time
 
-Every saved range, history record, link and class message holds at most one sharp or flat. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change. Drawing and running exercises have had theirs: a `Preset` pool, a question and an answer use the wider `Spelling`. Storage has not. `storable()` and `fitsStorage()` stand between them: a range with 𝄪 or 𝄫, or in a key past seven signs, can be played in memory, and is never saved, recorded or sent.
+Every link, class message and version 1 range holds at most one sharp or flat, and so does every history record that tUno writes. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change. Drawing and running exercises have had theirs: a `Preset` pool, a question and an answer use the wider `Spelling`. Storage has not. `storable()` and `fitsStorage()` stand between them: a range with 𝄪 or 𝄫, or in a key past seven signs, can be played, and is never saved, recorded or sent. `openSaved()` is the one reader for such a range, and only for the student’s own storage.
 
 `tests/musical-spelling.test.ts` lists every file that may use the spelling module directly. Add a file there only with the change that opens that screen or format. Readers come first: a released version must be able to keep an unfamiliar range safely before any version writes one. Saved ranges, results and history now meet that rule: an unfamiliar row is [set aside, kept unchanged and never simplified](../architecture.md#tunotes-writer-ownership). Links and class messages do not. They refuse it.
 
-[Ranges with individual note choices](range-collections.md) are the first new format. This version reads them. Nothing writes or sends them.
+[Ranges with individual note choices](range-collections.md) are the first new format, in two versions. Version 2 adds 𝄪, 𝄫 and keys past seven signs. This release reads both. Nothing writes or sends either.
 
 ## Safety net
 
@@ -163,6 +163,9 @@ Every saved range, history record, link and class message holds at most one shar
 | `tests/musical-model-boundaries.test.ts` | The one-accidental contract, staff descriptions, exercise names, and known defects labelled as defects |
 | `tests/tunotes-unread.test.ts` | Saved work this version cannot read survives play, save, reload, export, import and a second tab |
 | `tests/tunotes-collections.test.ts` | Ranges with individual note choices: exact notes, safe refusal, no growth, nothing sent |
+| `tests/saved-range-v2.test.ts` | Version 2 ranges: hand-written notes, one stored form, refusal, mixed and damaged records, two tabs, failed import, nothing sent |
+| `scripts/notes-written-ranges-browser-check.mjs` | Version 2 ranges on screen: Practice, Custom, My Presets, games, backup |
+| `scripts/saved-range-releases-rehearsal.mjs` | What an older release does with a version 2 range. Run by hand; not in the suite |
 | `scripts/notes-double-accidentals-browser-check.mjs` | 𝄪 and 𝄫: clear space in every clef and key, speech, text, 12 screen sizes, print and download |
 | `tests/accidentals.test.ts` | Printed signs in both contexts, checked by reading every line back |
 | `tests/uncommon-accidentals.test.ts` | E♯, B♯, C♭ and F♭: complete keys, buttons, answers, earlier links and history, and what a class receives |
