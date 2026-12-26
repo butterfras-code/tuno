@@ -1,0 +1,202 @@
+// Storybook Daisy. She stays one size whatever she does, her bones keep their length, and her eyes and jaw keep the shape measured from her photographs.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { asleep, FRAME, napping, perform, picture, seated, shown, state } from '../src/official/shared/ui/daisy/acting.js';
+import { area, bodyAt, depth, farLeg, nearLeg } from '../src/official/shared/ui/daisy/figure.js';
+import { head } from '../src/official/shared/ui/daisy/head.js';
+import { BODY, FORE, GAITS, HIND, runner } from '../src/official/shared/ui/daisy/run.js';
+import { HELD, LENGTH, place, zoomies } from '../src/official/shared/ui/daisy/zoomies.js';
+import { beat } from '../src/official/shared/ui/daisy/beat.js';
+import { drummer } from '../src/official/shared/ui/daisy/drum.js';
+import * as foreman from '../src/official/shared/ui/daisy/foreman.js';
+import { guard, leaves } from '../src/official/shared/ui/daisy/guard.js';
+import { picker, welcome } from '../src/official/shared/ui/daisy/stills.js';
+import { sound } from './story-drawing.mjs';
+
+const act = (value, from, more = {}) => perform({ duration: 460, contact: 333, lead: 0, raised: 1, quiet: false, value, from, ...more });
+const far = ([a, b], [c, d]) => Math.hypot(a - c, b - d);
+
+test('her body stays one size from sitting to asleep and back', () => {
+  const sitting = state('rest'),
+    size = area(bodyAt(0));
+  for (const [value, from] of [['sleep', sitting], ['wag', asleep]]) {
+    const story = act(value, from);
+    for (let t = 0; t <= story.end; t += 40) {
+      const { pose } = story.at(t),
+        now = area(bodyAt(depth(pose), pose.breath)) / size;
+      assert.ok(now > 0.85 && now < 1.12, `${value} at ${t}: ${now.toFixed(2)} of her sitting size`);
+    }
+  }
+});
+
+test('her elbows go forward as she lies down', () => {
+  // The far one gives a little as she lifts that paw to step it out.
+  for (const [side, leg, give, ahead] of [['near', nearLeg, 1.5, 8], ['far', farLeg, 16, 100]]) {
+    const start = leg(0, 0).j[1][0];
+    let most = start;
+    for (let t = 0; t <= 1; t += 0.02) {
+      const x = leg(t, 0).j[1][0];
+      assert.ok(x > most - give, `${side} elbow goes back at ${t.toFixed(2)}`);
+      most = Math.max(most, x);
+    }
+    assert.ok(most > start + ahead, `${side} elbow finishes ahead`);
+  }
+});
+
+test('she takes her time lying down, and gets up sooner than that', () => {
+  const nap = act('sleep', state('rest')),
+    wake = act('wag', asleep);
+  assert.ok(nap.end > 4000 && nap.end < 8000);
+  assert.ok(wake.end < 2000);
+  const last = nap.at(nap.end).pose;
+  for (const joint of ['down', 'nap', 'blink']) assert.equal(last[joint], 1, joint);
+  for (const joint of ['down', 'nap']) assert.equal(wake.at(wake.end).pose[joint], 0, joint);
+});
+
+test('her biscuit lands once, and she finishes it', () => {
+  for (const [from, lead] of [[state('beg'), 0], [state('rest'), 460], [asleep, 460]]) {
+    const story = act('catch', from, { lead });
+    assert.equal(story.at(story.contact).flight, 1);
+    assert.equal(story.at(story.contact).pose.down, 0, 'she is up before it lands');
+    assert.equal(story.at(story.end).pose.treat[3], 0);
+  }
+});
+
+// Measured from her photographs. Along the line through both eyes, each one climbs about 30 degrees from the corner by her nose
+// to the corner by her cheekbone, and the eye on the far side of her face looks narrower.
+test('her eyes slant up from her nose to her cheekbones, by the same amount on both sides', () => {
+  const eyes = (k) =>
+    Object.fromEntries(
+      [...head({ k }).matchAll(/id="daisy-eyeset-(near|far)" transform="translate\((\S+) (\S+)\) rotate\((\S+)\) scale\((\S+) 1\) rotate\((\S+)\)"/g)].map(([, eye, ...v]) => {
+        const [x, y, roll, away, tilt] = v.map(Number);
+        // `far` is the eye on the left of the page, so its outer corner points left.
+        const side = eye === 'far' ? -1 : 1,
+          a = (tilt * Math.PI) / 180;
+        return [eye, { x, y, roll, away, climb: (Math.atan2(-side * Math.sin(a), Math.cos(a) * away) * 180) / Math.PI }];
+      }),
+    );
+  for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+    const { near, far } = eyes(k);
+    for (const eye of [near, far]) assert.ok(eye.climb > 25 && eye.climb < 42, `${k}: climbs ${eye.climb.toFixed(0)}`);
+    assert.ok(Math.abs((Math.atan2(near.y - far.y, near.x - far.x) * 180) / Math.PI - near.roll) < 3, 'the slant is measured from the line through her eyes');
+  }
+  assert.ok(eyes(1).far.away < 0.85 * eyes(1).near.away);
+  assert.ok(eyes(0).near.away < 0.85 * eyes(0).far.away);
+});
+
+test('her lower jaw is much narrower than her muzzle, and turns with it', () => {
+  const xs = (d) => d.match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2 === 0);
+  const span = (v) => [Math.min(...v), Math.max(...v)];
+  for (const k of [0, 0.25, 0.5, 0.75, 1])
+    for (const mouth of [0, 0.4, 1]) {
+      const svg = head({ k, mouth });
+      const jaw = span(xs(svg.match(/id="daisy-jaw"><path d="([^"]+)"/)[1]));
+      // Her muzzle is the skull below her nose.
+      const skull = svg.match(/id="daisy-in-skull"><path d="([^"]+)"/)[1].match(/-?[\d.]+/g).map(Number);
+      const muzzle = span(skull.filter((_, i) => i % 2 === 0 && skull[i + 1] > 980));
+      const wide = (jaw[1] - jaw[0]) / (muzzle[1] - muzzle[0]);
+      assert.ok(wide < 0.72, `${k}/${mouth}: ${wide.toFixed(2)} of her muzzle`);
+      assert.ok(jaw[0] > muzzle[0] && jaw[1] < muzzle[1], `${k}/${mouth}: under her muzzle`);
+    }
+});
+
+test('she is as big on her feet as she is sitting down', () => {
+  const path = (d) => { const n = d.match(/-?[\d.]+/g).map(Number); return n.flatMap((v, i) => (i % 2 ? [] : [[v, n[i + 1]]])); };
+  const trunk = path(runner({ rest: 1 }).svg.match(/id="daisy-in-runtrunk"><path d="([^"]+)"/)[1]);
+  const ratio = (area(trunk) * BODY ** 2) / area(bodyAt(0));
+  // Her neck and thigh are separate pieces when she runs, and part of her body when she sits.
+  assert.ok(ratio > 0.85 && ratio < 1.15, ratio.toFixed(2));
+});
+
+test('running, her leg bones never stretch and no paw goes through the floor', () => {
+  for (const gait of Object.keys(GAITS))
+    for (let phase = 0; phase < 1; phase += 0.02) {
+      const { legs } = runner({ gait, phase });
+      legs.forEach(([top, joint, low, paw], i) => {
+        const [a, b] = i < 2 ? FORE : HIND;
+        assert.ok(Math.abs(far(top, joint) - a) < 1.5, `${gait} ${phase.toFixed(2)} leg ${i}: upper bone ${far(top, joint).toFixed(0)}`);
+        assert.ok(Math.abs(far(joint, low) - b) < 1.5, `${gait} ${phase.toFixed(2)} leg ${i}: lower bone ${far(joint, low).toFixed(0)}`);
+        assert.ok(paw[1] <= 2, `${gait} ${phase.toFixed(2)} leg ${i} is under the floor`);
+      });
+    }
+});
+
+// She is a dog, not a horse: paws lie flat with the toes forward, and fold back when they lift.
+test('her paws land flat, peel off heel first and fold back in the air', () => {
+  for (const [gait, g] of Object.entries(GAITS))
+    for (let i = 0; i < 4; i++)
+      for (let p = 0; p < 1; p += 0.02) {
+        const run = runner({ gait, phase: p - g.legs[i] + 1 }),
+          toe = run.toes[i],
+          [, joint, low, paw] = run.legs[i],
+          name = `${gait} leg ${i} at ${p.toFixed(2)}`;
+        if (p < g.down * 0.6) assert.ok(Math.abs(toe) < 1, `${name}: flat on the ground, not on tiptoe`);
+        const air = (p - g.down) / (1 - g.down);
+        if (air > 0.3 && air < 0.4) {
+          assert.ok(toe > 80, `${name}: toes folded back`);
+          assert.ok(paw[0] > low[0], `${name}: the paw trails behind the ${i < 2 ? 'wrist' : 'hock'}`);
+        }
+        // The leg comes down into her heel and the foot is all in front of it, so the paw never bends back past a right angle and a bit.
+        const leg = Math.atan2(paw[1] - low[1], paw[0] - low[0]),
+          foot = Math.atan2(Math.sin((toe * Math.PI) / 180), -Math.cos((toe * Math.PI) / 180));
+        assert.ok(Math.cos(leg - foot) > -0.35, `${name}: the foot sticks out behind the leg`);
+        // Elbows point back, knees forward and hocks back.
+        const [top] = run.legs[i],
+          side = (joint[0] - top[0]) * (low[1] - top[1]) - (joint[1] - top[1]) * (low[0] - top[0]);
+        assert.ok(i < 2 ? side > 0 : side < 0, `${name}: bends the right way`);
+      }
+});
+
+test('her gallop goes round her body, and she is off the ground twice in every stride', () => {
+  const { legs: at, down } = GAITS.gallop;
+  const order = ['far fore', 'near fore', 'far hind', 'near hind'].map((name, i) => [at[i], name]).sort(([a], [b]) => a - b).map(([, name]) => name);
+  assert.deepEqual(order, ['far hind', 'near hind', 'near fore', 'far fore']);
+  const lands = (i) => (1 - at[i]) % 1;
+  let flights = 0,
+    was = true;
+  for (let p = 0; p <= 1; p += 0.005) {
+    const grounded = at.some((_, i) => (((p + at[i]) % 1) + 1) % 1 < down);
+    if (was && !grounded) flights++;
+    was = grounded;
+  }
+  assert.equal(flights, 2, String(at.map((_, i) => lands(i))));
+});
+
+test('the zoomies go out of sight on both sides and finish sitting in the middle', () => {
+  // A phone, a laptop and a very wide board.
+  for (const half of [900, 2222, 2950]) {
+    let last = place(0, half),
+      crossings = 0;
+    for (let t = 0; t <= LENGTH; t += 16) {
+      const at = place(t, half),
+        gone = Math.abs(at.x - 1600) > half + 1050;
+      // She turns round and changes size only where nobody can see her.
+      if (at.right !== last.right || at.y !== last.y) {
+        assert.ok(gone, `${half}: turns in sight at ${t}`);
+        crossings++;
+      } else if (!gone) assert.ok(Math.abs(at.x - last.x) < 100, `${half}: jumps at ${t}`);
+      last = at;
+    }
+    assert.equal(crossings, 3);
+  }
+  assert.equal(place(LENGTH).act, 'sit');
+  assert.ok(Math.abs(place(LENGTH).x - 1600) < 100);
+  assert.equal(place(HELD).act, 'sit', 'the still picture shows her sitting');
+});
+
+test('every picture of her is whole, with her harness and her daisy tag', () => {
+  const art = { tool: '<path d="M0 0"/>', helmet: '<path d="M0 0"/>' };
+  const pictures = {
+    nap: napping(), welcome: welcome(), picker: picker(), beat: beat({ playing: true }), drum: drummer(), guard: guard(), home: leaves(2200, 9000).moving,
+    foreman: foreman.foreman(art), zoomies: zoomies(700), 'zoomies still': zoomies(HELD),
+  };
+  for (const value of ['rest', 'wag', 'beg', 'catch', 'happy', 'sleep']) {
+    pictures[value] = picture(shown(value), FRAME.practice);
+    pictures[value + ' seated'] = seated.picture(shown(value), seated.FRAME.practice);
+  }
+  for (const [name, svg] of Object.entries(pictures)) {
+    sound(svg, name);
+    assert.match(svg, /#6a4f8c/, `${name}: her purple harness`);
+    assert.match(svg, /M-8 -12H-1C16 -12 16 12 -1 12H-8Z/, `${name}: the D on her tag`);
+  }
+});

@@ -10,12 +10,13 @@ import { guards } from './storybook/guards.ts';
 import { can, specials, type Special, type StockAct } from './storybook/contract.ts';
 import { napping as trooperNapping } from './trooper/stills.js';
 import { napping as percyNapping } from './percy/acting.js';
+import { napping as daisyNapping } from './daisy/acting.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
 import type {NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
 
-const naps:Partial<Record<Buddy,()=>string>> = {Trooper:trooperNapping,Percy:percyNapping};
+const naps:Partial<Record<Buddy,()=>string>> = {Trooper:trooperNapping,Percy:percyNapping,Daisy:daisyNapping};
 const napImages:Partial<Record<Buddy,string>> = {};
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
@@ -154,7 +155,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
      if(guard)return guard.pose(value);
      active().play(value,instant||(!uno && value==='sleep'),reward);
    },
-   /** Between greetings Storybook Uno and Trooper live a quiet minute. Everyone else naps, and Percy breathes while he does. */
+   /** Between greetings Storybook Uno and Trooper live a quiet minute. Everyone else naps, and Percy and Daisy go on breathing. */
    settle(instant=false){
      if(!uno || classic){this.pose('sleep',instant);return}
      if(current==='idle')return;

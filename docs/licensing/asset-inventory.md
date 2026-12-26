@@ -99,7 +99,7 @@ Percy keeps his spotted tongue and offers a paw, Trooper keeps both paws down an
 | --- | --- | --- |
 | Percy | [Welcome](../../src/official/assets/character/percy-welcome.svg) | [Expectant](../../src/official/assets/character/percy-expectant.svg) |
 | Trooper | Replaced 2026-12-25 by [his own figure](../../src/official/shared/ui/trooper/) | Replaced |
-| Daisy | [Welcome](../../src/official/assets/character/daisy-welcome.svg) | [Expectant](../../src/official/assets/character/daisy-expectant.svg) |
+| Daisy (not shown since 2026-12-26) | [Welcome](../../src/official/assets/character/daisy-welcome.svg) | [Expectant](../../src/official/assets/character/daisy-expectant.svg) |
 
 Justin requested a second pass to preserve head volume across poses, broaden Percy’s chest and paws, shorten Daisy’s neck, enlarge her head by about 8% and soften the shading. Codex revised the contours and gradients, differentiated Daisy’s seated build from Trooper’s and compared both poses in measured metronome and tuner frames.
 
@@ -120,6 +120,16 @@ The earlier authorization above covers the existing practice family. No addition
 ### Percy's nap and figure · 2026-12-26
 
 The maintainer asked for Percy to be brought up to the standard of Uno and Trooper, starting with a nap. Claude wrote [his figure and acting](../../src/official/shared/ui/percy/) as code-generated vector paths over eight private studies. The sitting pose starts from the points of the editable [seated drawing](../../src/official/assets/character/percy-expectant.svg) recorded above. The lying and sleeping poses are new. The maintainer accepted the sleeping pose, asked for a slim collar and a small tag with a P in every pose, sent back four versions of the movement for the way his chest and body changed size and his forelegs moved, and approved the eighth. For the app Claude added the offered paw, open mouth, biscuit and greetings in the same drawing, following the poses he already had. The maintainer reviewed those additions in the app artwork on December 26, 2026 and accepted them. The plush pig is the one from his [wrestle](../../src/official/shared/ui/percy-wrestle.js), and the ink, curve and limb helpers are Uno's and Trooper's. No photograph, third-party artwork, font or runtime dependency was used. The community edition is unchanged. The existing GPL-3.0-only terms apply, and the open questions in the Percy entry above apply here too.
+
+### Daisy's figure · 2026-12-26
+
+The maintainer asked for Daisy to be redrawn from photographs to the standard of Uno and Trooper. Claude wrote [her figure and every scene](../../src/official/shared/ui/daisy/) as code-generated vector paths over a series of private studies.
+
+- **Sources.** The maintainer supplied three private photographs and three private videos of Daisy as likeness and movement references, a shop picture of her flamingo toy, and four pictures of other dogs in beds. The dogs in beds were used only for how a paw and wrist rest on the edge of a bed. Nothing was traced or embedded. All of it stays outside the repository and the builds.
+- **Human decisions.** The maintainer directed her character, the boxy muzzle and dingo look, the daisy tag with a D, the fit of the harness and waist, the size and plainness of the toy, the anatomy of her legs and paws, and the slant of her eyes. The maintainer approved the sitting pose for now and accepted the nap. The running, drumming, metronome, Rhythm Craft and Yard Guard scenes are awaiting review. Daisy's own person has the last word on the likeness.
+- **AI assistance.** Claude drew all shapes and motion. The drum, sticks and arms are Trooper's, moved to a [shared file](../../src/official/shared/ui/storybook/drum-kit.js) without changing his drawing.
+- **Third parties.** The flamingo is modeled on a commercially sold plush toy. The drawing is simplified and carries no brand or label. Rights in the toy's design have not been checked. The photographers, and any rights in the reference pictures, are unverified.
+- **Permissions.** The existing GPL-3.0-only terms apply. No font or runtime dependency was added, and the community edition is unchanged. The earlier Storybook drawings of Daisy stay in the repository.
 
 ### Super celebrations · 2026-12-24
 

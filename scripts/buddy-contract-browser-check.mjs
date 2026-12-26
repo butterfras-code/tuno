@@ -136,7 +136,7 @@ const checks = {
       const root = stage.querySelector('svg');
       return ['head', 'eyes', 'hat-mount', 'tool-mount'].map((name) => root.querySelectorAll('.rcb-' + name).length).join(' ');
     });
-    for (const id of ['Uno', 'Trooper']) {
+    for (const id of ['Uno', 'Trooper', 'Daisy']) {
       await page.evaluate((id) => {
         window.stage = renderConstructionBuddy(id, 'house', 'storybook');
         window.mood = (value) => renderConstructionBuddy(id, 'house', 'storybook', value, stage);

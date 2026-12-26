@@ -51,7 +51,7 @@ export function beatDog(){
      stopIdle=cat.stop;
      return;
    }
-   buddy=id==='Trooper' ? welcome(id,true) : welcome(id,family);
+   buddy=id==='Trooper' || id==='Daisy' ? welcome(id,true) : welcome(id,family);
    const {root,part,parts}=buddy;
    root.classList.add('buddy-beat');
    root.setAttribute('viewBox','-12 -12 344 344');

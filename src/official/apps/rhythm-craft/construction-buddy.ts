@@ -4,7 +4,6 @@ import { onSite } from '../../shared/ui/uno/story/on-site.js';
 import { foremen } from '../../shared/ui/storybook/foremen.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import percyStory from '../../assets/character/percy-welcome.svg' with { type: 'text' };
-import daisyStory from '../../assets/character/daisy-welcome.svg' with { type: 'text' };
 
 import unoClassicSit from '../../assets/character/classic/sit.svg' with { type: 'text' };
 import unoClassicHappy from '../../assets/character/classic/happy.svg' with { type: 'text' };
@@ -96,21 +95,13 @@ function toolSvg(pathId: CraftPathId, classic: boolean): string {
  * Gives each dog a believable closed-bite chin behind the tool shaft instead of
  * overlaying a tool across a wide-open tongue/mouth.
  */
-function grippedLowerJawStory(buddy: Buddy): string {
-  if (buddy === 'Percy') {
-    // Preserve Percy's broad chin and signature friendly slight underbite teeth
-    return `
-      <g class="rcb-grip-jaw">
-        <path fill="#201820" stroke="#171317" stroke-width="2.8" d="M-38 22 Q2 66 42 20 Q2 32 -38 22 Z"/>
-        <path fill="#4a262c" d="M-32 25 Q2 48 36 24 Q2 34 -32 25 Z"/>
-        <path fill="#ffecd5" stroke="#171317" stroke-width="1.3" d="M-21 38 L-15 31 L-11 40 Z M17 39 L22 30 L27 37 Z"/>
-      </g>`;
-  }
-  // Daisy: delicate golden-cream chin
+function grippedLowerJawStory(): string {
+  // Preserve Percy's broad chin and signature friendly slight underbite teeth
   return `
     <g class="rcb-grip-jaw">
-      <path fill="#f7e4cf" stroke="#45281b" stroke-width="2.2" d="M-20 44 Q2 65 23 44 Q2 50 -20 44 Z"/>
-      <path fill="#472824" d="M-16 45 Q2 55 19 45 Z"/>
+      <path fill="#201820" stroke="#171317" stroke-width="2.8" d="M-38 22 Q2 66 42 20 Q2 32 -38 22 Z"/>
+      <path fill="#4a262c" d="M-32 25 Q2 48 36 24 Q2 34 -32 25 Z"/>
+      <path fill="#ffecd5" stroke="#171317" stroke-width="1.3" d="M-21 38 L-15 31 L-11 40 Z M17 39 L22 30 L27 37 Z"/>
     </g>`;
 }
 
@@ -159,7 +150,7 @@ interface StorybookSpec {
   readonly sparkleCoords: readonly [number, number, number, number];
 }
 
-const STORYBOOK_SPECS: Record<Exclude<Buddy, 'Uno' | 'Trooper' | 'Ollie'>, StorybookSpec> = {
+const STORYBOOK_SPECS: Record<'Percy', StorybookSpec> = {
   Percy: {
     raw: percyStory,
     headId: 'percy-welcome-head',
@@ -173,22 +164,6 @@ const STORYBOOK_SPECS: Record<Exclude<Buddy, 'Uno' | 'Trooper' | 'Ollie'>, Story
     viewBox: '-12 -38 648 648',
     headPivot: '0 57',
     sparkleCoords: [48, 52, 564, 58],
-  },
-  Daisy: {
-    raw: daisyStory,
-    headId: 'daisy-welcome-head',
-    earsId: 'daisy-welcome-ears',
-    eyesId: 'daisy-welcome-eyes',
-    mouthId: 'daisy-welcome-mouth',
-    muzzleId: 'daisy-welcome-muzzle',
-    // Upright ears: place hard hat before #daisy-welcome-ears so her tall golden ears
-    // emerge naturally around the hard hat crown without being chopped or buried.
-    hatBeforeEars: true,
-    hatTransform: 'translate(1 -48) rotate(4) scale(0.45 0.40)',
-    toolTransform: 'translate(6 49) rotate(6) scale(0.42)',
-    viewBox: '-2 74 568 574',
-    headPivot: '0 57',
-    sparkleCoords: [44, 148, 496, 152],
   },
 };
 
@@ -360,7 +335,7 @@ export function renderConstructionBuddy(
       // Replace wide-open mouth with anatomically gripped lower jaw so the tool sits
       // physically between lower jaw (behind) and upper muzzle/lips (in front).
       if (mouth) {
-        mouth.innerHTML = grippedLowerJawStory(buddy);
+        mouth.innerHTML = grippedLowerJawStory();
       }
       if (muzzle) {
         muzzle.insertAdjacentHTML(

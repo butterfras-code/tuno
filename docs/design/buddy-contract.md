@@ -12,12 +12,12 @@ Every buddy should have the same stock set of Storybook animations. Each can als
 | `foreman` | `moods` | Rhythm Craft | [foremen.ts](../../src/official/shared/ui/storybook/foremen.ts) |
 | `guard` | `watch`, `bark`, `bonk`, `leave` (go home) | Yard Guard | [guards.ts](../../src/official/shared/ui/storybook/guards.ts) |
 
-Uno and Trooper are in every table. Percy is in the companion table. The rest of his set, and all of Daisy's and Ollie's, still run through older code outside the tables. `gaps` lists the stock acts they lack:
+Uno, Trooper and Daisy are in every table. Percy is in the companion table. The rest of his set, and all of Ollie's, still run through older code outside the tables. `gaps` lists the stock acts they lack:
 
 | Buddy | Missing |
 | --- | --- |
 | Percy | `minute` and all four Yard Guard acts. Between visits on Show & Tail he naps and breathes, which is not yet a quiet minute. |
-| Daisy | `sleep`, `minute` and all four Yard Guard acts |
+| Daisy | `minute`. Between visits on Show & Tail she naps and breathes, like Percy. |
 | Ollie | `minute`. The Yard Guard acts do not apply to him, so they are in `notApplicable`. |
 
 The tests fail if a gap appears without being listed, or stays listed after it is filled.
@@ -29,6 +29,7 @@ The tests fail if a gap appears without being listed, or stays listed after it i
 | Uno | `biscuit`, the long biscuit on his bed |
 | Trooper | `wiggle` (Mr. Wiggle Buttz) and `petting` (leaning into a hand on his head) |
 | Percy | `wrestle`, with his pig |
+| Daisy | `zoomies`, flat out round the whole screen |
 
 A screen asks what a buddy can do and is ready for a no. It never checks for a name to find out:
 
@@ -44,6 +45,8 @@ Shared code reaches these through the dog object or a registered [artwork role](
 | Shared host | Looks after |
 | --- | --- |
 | [shared.js](../../src/official/shared/ui/storybook/shared.js) | The path of a tossed treat into a moving mouth, and finishing a treat before the smile |
+| [napper.js](../../src/official/shared/ui/storybook/napper.js) | Lying down with a favorite toy, sleeping, getting up, greeting and catching. Percy and Daisy bring their own faces and joints. |
+| [drum-kit.js](../../src/official/shared/ui/storybook/drum-kit.js) | The snare, the sticks and a pair of arms, for Trooper and Daisy |
 | [actor.js](../../src/official/shared/ui/uno/story/actor.js) | Mounting a drawing, patching it, replacing it, the frame clock and blinks |
 | [performer](../../src/official/shared/ui/uno/index.js) | Start, end, interruption, treat timing, reduced motion and disposal for the companion acts |
 | [watch.js](../../src/official/shared/ui/uno/story/watch.js), [on-site.js](../../src/official/shared/ui/uno/story/on-site.js), [metronome.js](../../src/official/shared/ui/uno/story/metronome.js), [drumming.js](../../src/official/shared/ui/uno/story/drumming.js) | The same for Yard Guard, Rhythm Craft, UnoMet and Uno234 |
@@ -52,7 +55,7 @@ Each buddy keeps their own drawings, joints and acting. Never copy one animal's 
 
 ## Named drawings
 
-Every live drawing writes its name on its `<svg>`, such as `data-drawing="trooper/companion"`. The slash matters: the host renames anything that starts with `uno-`, `trooper-` or `percy-`.
+Every live drawing writes its name on its `<svg>`, such as `data-drawing="trooper/companion"`. The slash matters: the host renames anything that starts with `uno-`, `trooper-`, `percy-` or `daisy-`.
 
 - The same name means the same elements, nested the same way, in the same order and with the same attributes. The host patches it in place.
 - A new name is a new drawing. The host replaces the contents and keeps the root. Trooper standing up is `trooper/foreman/standing`.
@@ -77,7 +80,7 @@ Replacing a drawing discards its parts. `actor(markup, mounted)` calls `mounted`
 
 To fill a gap, or bring a buddy into a scene:
 
-1. Draw the act in the buddy's own folder, with every piece present in every pose. Give each live drawing a name such as `daisy/companion`.
+1. Draw the act in the buddy's own folder, with every piece present in every pose. Give each live drawing a name such as `ollie/companion`.
 2. Export what the scene's type in `contract.ts` asks for. For a companion, `perform` returns `end` and `at(time)`, starting from the pose it was given. `shown` is the still pose for reduced motion.
 3. Add the buddy to the scene's table. They now owe that scene in full. Only `minute` can wait: a companion without one naps in its place and keeps it on `gaps`.
 4. Take the act off `gaps`.

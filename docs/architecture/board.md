@@ -49,7 +49,7 @@ Open **Show & Tail** from **Class** or **Teacher Resources**. Wide Home screens 
 
 Use one editing tab per origin. Every save checks the library revision inside its write transaction. A stale editor sees a warning to download its work before reloading, even when the other tab edited a different board. On startup a valid departure draft is applied atomically against its matching revision or recovered separately after a conflict. No content is merged. Abrupt termination before the browser commits a write can still lose recent edits. An unreadable active record is retained while the next readable board opens. When local storage cannot open, a temporary library works for the tab and the warning reminds the teacher to download a copy. A failed switch keeps the source on screen. Individual files are capped at 8 MiB and backups at 64 MiB. Each board supports 24 tools, with limits of 500 names per picker and 2,000 strokes or 100,000 points per drawing. File validation precedes confirmation. Imported strings only reach text and form controls, apart from parsed HTTPS links. QR generation runs locally.
 
-[Characters](../../src/board/cast.ts) use fixed members of the existing companion rig. They do not change the practice buddy preference. Future artwork priorities are walk and turn cycles, side-on resting or peeking poses, and signature performances for Trooper, Daisy and Ollie. [Resting spots](../../src/board/yard.ts) prioritize a clear footprint, individual preferences and room for other visitors. Idle gestures use independent timers. A change of spot fades between poses. The cast rests out of sight in the reading view, when a tool is enlarged or when there is no space. Reduced motion suppresses spontaneous activity.
+[Characters](../../src/board/cast.ts) use fixed members of the existing companion rig. They do not change the practice buddy preference. Future artwork priorities are walk and turn cycles, side-on resting or peeking poses, and a signature performance for Ollie. [Resting spots](../../src/board/yard.ts) prioritize a clear footprint, individual preferences and room for other visitors. Idle gestures use independent timers. A change of spot fades between poses. The cast rests out of sight in the reading view, when a tool is enlarged or when there is no space. Reduced motion suppresses spontaneous activity.
 
 ## Celebration integration
 
@@ -61,8 +61,9 @@ There are two levels. Standard is the treat catch every caller gets by default. 
 | --- | --- | --- | --- |
 | Uno | The board catch: he catches, shakes, lies down and finishes a biscuit, 9 seconds | Three treats, 7 seconds | Pip gathers three stars, 6.5 seconds |
 | Percy | [The approved pig wrestle](../../src/official/shared/ui/percy-wrestle.js), 7 seconds | Three treats, 7 seconds | Not in this edition |
+| Daisy | [Zoomies](../design/daisy.md), 9 seconds | Three treats, 7 seconds | Not in this edition |
 
-Daisy and Ollie join the Super rotation when each has an approved signature drawing. Until then they appear in Standard. Messages praise effort and joining in as well as playing (P05, P08). Offer no rank, score or count, and keep names out of storage.
+Ollie joins the Super rotation when he has an approved signature drawing. Until then he appears in Standard. Messages praise effort and joining in as well as playing (P05, P08). Offer no rank, score or count, and keep names out of storage.
 
 ## Checks
 

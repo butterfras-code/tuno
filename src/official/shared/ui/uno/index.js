@@ -222,7 +222,8 @@ function classicTrack({ value, from, duration, contact, lead, raised, quiet, rew
 
 // `story` is the dog who performs: the Companion in ../storybook/contract.ts. Only Uno has a Classic rig.
 // `redrawn` is told when a Storybook drawing has been replaced in place, so whoever holds a part can take it again.
-export function performer(stage, flat, reduced, onBed, tuner = false, story = acting, redrawn = () => {}) {
+export function performer(stage, flat, reduced, onBed, tuner = false, buddy = acting, redrawn = () => {}) {
+  const story = (!onBed && !tuner && buddy.seated) || buddy;
   // Keep the same camera throughout a session.
   const mount = (m) => (flat ? mountClassic(onBed, tuner, m) : mountStory(onBed, tuner, m, story, redrawn));
   // A buddy who lies down only on his bed stays seated where the page has none.
