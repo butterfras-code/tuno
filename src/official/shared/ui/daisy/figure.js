@@ -100,12 +100,14 @@ const FLOWER=nine.map(i=>petal(i,`fill="${INK}" stroke="${INK}" stroke-width="13
 export const flower=place=>`<g transform="${place}">${FLOWER}<path d="M-8 -12H-1C16 -12 16 12 -1 12H-8Z" fill="none" stroke="${INK}" stroke-width="6.5" stroke-linejoin="round"/></g>`;
 /** How far down she is, as one number: 0 sitting, 1 lying with her head up, 2 asleep. */
 const depth=({down,nap})=>ease(down)+cl(nap);
+// `lean` tips everything above her planted feet, in degrees. Her head goes with it.
+const slant=pose=>Math.tan((pose.lean??0)*Math.PI/180);
 /** Where her head is: x, y, turn in degrees, and which way it faces. Dogs who face left count forward as negative, so she does too. */
 export function headPlace(pose,left=false){
   const [dx,dy,turn]=pose.head,t=depth(pose),u=cl(t),v=cl(t-1),lift=pose.breath*3;
   if(left)return [194.3+dx,408.4+dy-lift,turn,1];
-  const hp=swing([[801,-163]],[[1002,240]],u)[0];
-  return [mix(hp[0],892,ease(v))-dx,mix(hp[1],584,ease(v))+dy-lift*(1-v)+lift*v,mix(mix(0,9,u),-22,ease(v))-turn,ease(v*1.1)];
+  const hp=swing([[801,-163]],[[1002,240]],u)[0],y=mix(hp[1],584,ease(v))+dy-lift*(1-v)+lift*v;
+  return [mix(hp[0],892,ease(v))-dx+slant(pose)*(550-y),y,mix(mix(0,9,u),-22,ease(v))-turn,cl(ease(v*1.1)+(pose.turn??0))];
 }
 export const HEAD={scale:.485,middle:[400,740],lips:k=>[mix(800-LIPS[0],LIPS[0],k),LIPS[1]],treat:TREAT};
 export {area,nearO as nearLeg,farO as farLeg,depth};
@@ -134,16 +136,16 @@ export function daisy(pose,{left=false,bed=0,withToy=false,hat='',held='',tail='
     G('hind-near',S(leg,C.coat)+clip('leg',curve(leg),S(LS1(u),C.shade)+S(LS2(u),C.shade)+S(LL(u),C.lit)+S(THL(u),C.lit))+ink(HIP(u),[8,6,1])+ink(leg.slice(0,25),[8,11,13,14,15,14,13,12,11,11,12,12,13,13,13,12,11,11,12,13,13,12,10,6,1])+T1.map(f=>ink(f(u),[1,5,6])).join(''));});
   const brush=tail||keep('tail',f3(pose.wag),()=>tailArt(tailO(1,pose.wag)));
   const hd=headPlace(pose,left),facing=hd[3],out=left?1:-1;
-  const face=keep('head',JSON.stringify([facing,pose.blink,pose.gaze,pose.ear,pose.brow,pose.mouth,pose.tongue,pose.treat,pose.ears])+hat+held,()=>{const [a,b]=pose.ears??[0,0],e=pose.ear;
+  const face=keep('head',JSON.stringify([pose.yawn,pose.fold,facing,pose.blink,pose.gaze,pose.ear,pose.brow,pose.mouth,pose.tongue,pose.treat,pose.ears])+hat+held,()=>{const [a,b]=pose.ears??[0,0],e=pose.ear;
     // `ear` brings both ears up and together. They are big, so a little goes a long way.
-    return head({k:facing,lid:pose.blink,ears:left?[ROLL+e*.7+a,-e+b]:[e+b,-e*.7-a],gaze:[pose.gaze[0]*out,pose.gaze[1]],brow:pose.brow,mouth:pose.mouth,tongue:pose.tongue,treat:pose.treat,hat,held});});
-  const flip=art=>`<g transform="matrix(${left?'-1 0 0 1 995 571':'1 0 0 1 0 0'})">${art}</g>`;
+    return head({k:facing,lid:pose.blink,ears:left?[ROLL+e*.7+a,-e+b]:[e+b,-e*.7-a],gaze:[pose.gaze[0]*out,pose.gaze[1]],brow:pose.brow,mouth:pose.mouth,tongue:pose.tongue,treat:pose.treat,hat,held,yawn:pose.yawn??0,fold:pose.fold??0});});
+  const sl=slant(pose),flip=art=>`<g transform="matrix(${left?'-1 0 0 1 995 571':`1 0 ${(-sl).toFixed(4)} 1 ${(sl*700).toFixed(1)} 0`})">${art}</g>`;
   return flip(behind+G('leg-far',farArt('b'))+
       G('body',P(d,C.coat)+clip('body',d,S(left?CHESTLIT:LIT(u),C.lit)+S(FLANK(u,ev),C.shade)+S(SH1(u),C.shade)+S(left?BACKSHADE:SH2(u),C.shade)+S(DEEP(u,ev),C.deep)+S(SITC,C.cream,`opacity="${f3(Math.max(0,1-u/.6))}"`)+harness)+ink([...body.slice(20),...body.slice(0,21)],[12,14,14,14,14,14,14,14,14,14,13,13,13,12,11,10,12])+buckle+tag)+
       G('leg-near',nearArt+clip('shoulder',d,S(SHO(u,ev),C.lit)))+hind+G('tail',brush))+
     (bed?`<g opacity="${bed}">${front}</g>`:'')+
     flip(`<mask id="daisy-curtain" maskUnits="userSpaceOnUse" x="-60" y="-540" width="1420" height="1600"><rect x="-60" y="-540" width="1420" height="1600" fill="#fff"/><path d="${d}" fill="#000" stroke="#000" stroke-width="10"/><path d="${nd}" fill="#000" stroke="#000" stroke-width="10"/><rect x="${f1(mix(1110,960,ease((v-.45)/.5)))}" y="300" width="500" height="600" fill="#fff" display="${shown(v>.45)}"/></mask><g id="daisy-arm" display="${shown(t>.25)}" mask="url(#daisy-curtain)">${farArt('f')}</g>`)+
-    (withToy?`<g transform="translate(0 ${f1(3*ev-3)})">${toy}</g>`:'')+over+
+    (withToy?`<g transform="translate(${f1(pose.toy?.[0]??0)} ${f1(3*ev-3+(pose.toy?.[1]??0))}) rotate(${f1(pose.toy?.[2]??0)} 900 860)">${toy}</g>`:'')+over+
     G('head',face,`translate(${f1(hd[0])} ${f1(hd[1])}) rotate(${hd[2].toFixed(2)}) scale(${HEAD.scale}) translate(-400 -740)`);
 }
 /** Her tail as an outline from tailO, with its white tip. */

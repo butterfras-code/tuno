@@ -31,7 +31,7 @@ export type Scene = (typeof stock)[keyof typeof stock];
 export type StockAct = keyof typeof stock;
 export const stockActs = Object.keys(stock) as StockAct[];
 
-/** Acts that belong to one buddy. A screen asks for them and is ready for a no. */
+/** Acts beyond the stock set. Most belong to one buddy, and a few may share petting. A screen asks for them and is ready for a no. */
 export type Special = 'biscuit' | 'wiggle' | 'petting' | 'wrestle' | 'zoomies';
 export const specials: Record<Buddy, readonly Special[]> = {
   // Catches a biscuit on his bed, shakes it, lies down with it and finishes it.
@@ -40,16 +40,15 @@ export const specials: Record<Buddy, readonly Special[]> = {
   Percy: ['wrestle'],
   // Mr. Wiggle Buttz, and leaning into a hand on his head.
   Trooper: ['wiggle', 'petting'],
-  // Runs flat out round the whole screen, skids, and sits down as if nothing happened.
-  Daisy: ['zoomies'],
+  // Runs flat out round the whole screen, skids, and sits down as if nothing happened. Holds out for a second under a hand, then leans in.
+  Daisy: ['zoomies', 'petting'],
   Ollie: [],
 };
 
 /** Stock acts a buddy cannot do in Storybook yet. Take an act off this list when you draw it. */
 export const gaps: Partial<Record<Buddy, readonly StockAct[]>> = {
-  // Percy is still his Classic sprite in Yard Guard. He and Daisy nap between visits on Show & Tail, which is not yet a quiet minute.
+  // Percy is still his Classic sprite in Yard Guard. He naps between visits on Show & Tail, which is not yet a quiet minute.
   Percy: ['minute', 'watch', 'bark', 'bonk', 'leave'],
-  Daisy: ['minute'],
   Ollie: ['minute'],
 };
 /** Acts with no place for this buddy. Ollie is not in the Yard Guard pack. */

@@ -17,7 +17,6 @@ Uno, Trooper and Daisy are in every table. Percy is in the companion table. The 
 | Buddy | Missing |
 | --- | --- |
 | Percy | `minute` and all four Yard Guard acts. Between visits on Show & Tail he naps and breathes, which is not yet a quiet minute. |
-| Daisy | `minute`. Between visits on Show & Tail she naps and breathes, like Percy. |
 | Ollie | `minute`. The Yard Guard acts do not apply to him, so they are in `notApplicable`. |
 
 The tests fail if a gap appears without being listed, or stays listed after it is filled.
@@ -29,13 +28,16 @@ The tests fail if a gap appears without being listed, or stays listed after it i
 | Uno | `biscuit`, the long biscuit on his bed |
 | Trooper | `wiggle` (Mr. Wiggle Buttz) and `petting` (leaning into a hand on his head) |
 | Percy | `wrestle`, with his pig |
-| Daisy | `zoomies`, flat out round the whole screen |
+| Daisy | `zoomies`, flat out round the whole screen, and `petting` (she holds out for a second, then leans in) |
+
+`petting` is the one special that buddies share. Each answers a hand in their own way.
 
 A screen asks what a buddy can do and is ready for a no. It never checks for a name to find out:
 
 - `can(id, act)` answers for the Storybook drawings.
 - `dog.performs(act)` answers for the drawing showing now, so it is always no in Classic and in the community edition.
 - `dog.specials` lists the acts that belong to this buddy.
+- `dog.lasts` says how long the act under way has left.
 - `signature(id)` plays the buddy's special celebration, or the stock one of three treats.
 
 Shared code reaches these through the dog object or a registered [artwork role](../architecture/branding.md). It must not import the contract itself, because that would pull official code into the community build.
@@ -45,7 +47,7 @@ Shared code reaches these through the dog object or a registered [artwork role](
 | Shared host | Looks after |
 | --- | --- |
 | [shared.js](../../src/official/shared/ui/storybook/shared.js) | The path of a tossed treat into a moving mouth, and finishing a treat before the smile |
-| [napper.js](../../src/official/shared/ui/storybook/napper.js) | Lying down with a favorite toy, sleeping, getting up, greeting and catching. Percy and Daisy bring their own faces and joints. |
+| [napper.js](../../src/official/shared/ui/storybook/napper.js) | Lying down with a favorite toy, sleeping, getting up, greeting and catching. Percy and Daisy bring their own faces and joints. A buddy may also bring `live`, a quiet minute that can feel a hand. |
 | [drum-kit.js](../../src/official/shared/ui/storybook/drum-kit.js) | The snare, the sticks and a pair of arms, for Trooper and Daisy |
 | [actor.js](../../src/official/shared/ui/uno/story/actor.js) | Mounting a drawing, patching it, replacing it, the frame clock and blinks |
 | [performer](../../src/official/shared/ui/uno/index.js) | Start, end, interruption, treat timing, reduced motion and disposal for the companion acts |

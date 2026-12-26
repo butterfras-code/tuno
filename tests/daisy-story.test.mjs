@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { asleep, FRAME, napping, perform, picture, seated, shown, state } from '../src/official/shared/ui/daisy/acting.js';
-import { area, bodyAt, depth, farLeg, nearLeg } from '../src/official/shared/ui/daisy/figure.js';
+import { area, bodyAt, depth, farLeg, headPlace, nearLeg } from '../src/official/shared/ui/daisy/figure.js';
 import { head } from '../src/official/shared/ui/daisy/head.js';
 import { BODY, FORE, GAITS, HIND, runner } from '../src/official/shared/ui/daisy/run.js';
 import { HELD, LENGTH, place, zoomies } from '../src/official/shared/ui/daisy/zoomies.js';
+import { busy, LENGTH as MINUTE, minutePose } from '../src/official/shared/ui/daisy/minute.js';
+import { pet } from '../src/official/shared/ui/daisy/pet.js';
 import { beat } from '../src/official/shared/ui/daisy/beat.js';
 import { drummer } from '../src/official/shared/ui/daisy/drum.js';
 import * as foreman from '../src/official/shared/ui/daisy/foreman.js';
@@ -199,4 +201,104 @@ test('every picture of her is whole, with her harness and her daisy tag', () => 
     assert.match(svg, /#6a4f8c/, `${name}: her purple harness`);
     assert.match(svg, /M-8 -12H-1C16 -12 16 12 -1 12H-8Z/, `${name}: the D on her tag`);
   }
+});
+
+test('she sits on all four legs to keep the beat', () => {
+  for (const mode of ['bounce', 'sides', 'edges'])
+    for (const leg of ['leg-near', 'leg-far', 'hind-near', 'hind-far']) assert.ok(beat({ playing: true, mode }).includes(`id="daisy-${leg}"`), `${mode} is missing ${leg}`);
+});
+
+test('her side wag sweeps the floor from one side of her to the other', () => {
+  const tail = (index, fraction) => {
+    const svg = beat({ playing: true, mode: 'sides', index, fraction });
+    const d = svg.slice(svg.indexOf('<g id="daisy-beat-tail"')).match(/ d="([^"]+)"/)[1].match(/-?[\d.]+/g).map(Number);
+    return { x: d.filter((_, i) => i % 2 === 0), y: d.filter((_, i) => i % 2) };
+  };
+  assert.ok(Math.max(...tail(0, 0).x) > 800, 'on one beat it reaches out past her haunch');
+  assert.ok(Math.min(...tail(1, 0).x) < 100, 'on the next it shows past her far front leg');
+  for (let i = 0; i < 40; i++) assert.ok(Math.min(...tail(Math.floor(i / 20), (i % 20) / 20).y) > 960, `it stays down on the floor (${i})`);
+});
+
+// How far her head moves, turns and faces, and her ears fold, between two moments.
+const apart = (a, b) => {
+  const [p, q] = [headPlace(a), headPlace(b)];
+  return { head: far(p, q), turn: Math.abs(p[2] - q[2]), face: Math.abs(p[3] - q[3]), fold: Math.abs(a.fold - b.fold) };
+};
+const smooth = (a, b, when) => {
+  for (const [part, most] of Object.entries({ head: 14, turn: 2.5, face: 0.04, fold: 0.1 }))
+    assert.ok(apart(a, b)[part] < most, `${part} jumps ${when}: ${apart(a, b)[part].toFixed(2)}`);
+};
+
+test('her quiet minute joins itself, never jumps and keeps her one size', () => {
+  smooth(minutePose(MINUTE - 1), minutePose(0), 'at the join');
+  assert.deepEqual(minutePose(MINUTE), minutePose(0));
+  const size = area(bodyAt(0));
+  let down = false,
+    asleep = false,
+    yawned = false;
+  for (let t = 0; t < MINUTE; t += 16) {
+    const pose = minutePose(t),
+      now = area(bodyAt(depth(pose), pose.breath)) / size;
+    smooth(pose, minutePose(t + 16), `at ${t}`);
+    assert.ok(now > 0.85 && now < 1.12, `${now.toFixed(2)} of her size at ${t}`);
+    down ||= pose.down === 1;
+    asleep ||= pose.nap === 1 && pose.blink === 1;
+    yawned ||= pose.yawn > 0.95;
+  }
+  assert.ok(down && asleep && yawned);
+});
+
+test('she holds out for a second under a hand, then leans in, and lying down she stays down', () => {
+  const press = (dog, ms) => {
+    let was = dog.pose();
+    for (let t = 0; t < ms; t += 16) {
+      const [x, y] = headPlace(was);
+      dog.step(16, [x, y]);
+      const now = dog.pose();
+      smooth(was, now, `under a hand at ${t}`);
+      was = now;
+    }
+    return was;
+  };
+  const leave = (dog, ms) => {
+    for (let t = 0; t < ms; t += 16) {
+      const was = dog.pose();
+      dog.step(16, null);
+      smooth(was, dog.pose(), `after a hand at ${t}`);
+    }
+    return dog.pose();
+  };
+  const dog = pet();
+  const wary = press(dog, 800);
+  assert.ok(wary.lean === 0 && wary.fold < 0.2 && wary.blink < 0.5, 'not yet');
+  const melted = press(dog, 1500);
+  assert.ok(melted.lean < -5 && melted.fold > 0.8 && melted.blink > 0.95, 'there it is');
+  leave(dog, 500);
+  // A second stroke before she has straightened up needs no more persuading.
+  assert.ok(press(dog, 700).fold > 0.8);
+  const after = leave(dog, 4000);
+  assert.ok(after.lean === 0 && after.fold < 0.1);
+  for (const t of [31500, 46000]) {
+    const lying = pet();
+    lying.state.t = t;
+    const petted = press(lying, 2400);
+    assert.equal(petted.down, 1, `${t}: she does not get up`);
+    assert.ok(petted.fold > 0.5 && petted.blink === 1 && Math.abs(petted.lean) < 1e-9, `${t}: ears and a sigh`);
+  }
+  // A hand never leaves her halfway through something.
+  const yawning = pet();
+  yawning.state.t = 23600;
+  press(yawning, 6000);
+  assert.ok(!busy(yawning.state.t));
+  assert.ok(!pet().feels([-150, -500]) && !pet().feels(null), 'only a hand on her counts');
+});
+
+test('a hand on the board reaches her through the act, and she starts asleep if she was asleep', () => {
+  const idle = act('idle', asleep);
+  assert.equal(idle.end, Infinity);
+  assert.equal(idle.at(2000).pose.nap, 1);
+  const [x, y] = headPlace(idle.at(2000).pose);
+  assert.equal(idle.touch({ x, y }), true);
+  assert.equal(idle.touch(null), false);
+  assert.equal(act('idle', state('rest')).at(1000).pose.down, 0);
 });

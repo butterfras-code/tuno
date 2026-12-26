@@ -22,6 +22,13 @@ const plain = {
   wag: 0,
   swing: 0,
   squash: 0,
+  // Daisy only, so far. Each ear alone, ears laid back, a yawn, which way the head points, a lean, and a toy pushed along.
+  ears: [0, 0],
+  fold: 0,
+  yawn: 0,
+  turn: 0,
+  lean: 0,
+  toy: [0, 0, 0],
 };
 export const full = (pose) => ({ down: 0, nap: 0, ...plain, treat: [0, 0, 0, 0], ...pose });
 const between = (a, b, t) => (Array.isArray(b) ? b.map((v, i) => a[i] + (v - a[i]) * t) : a + (b - a) * t);
@@ -64,9 +71,9 @@ const DOWN = 2500,
 /**
  * `states` are the faces for rest, wag, beg and happy. `bite(ms)` is the catch, counted from the moment the treat arrives, and
  * `reaching(flight)` the wait for it. `look` is a glance at the toy before lying down: gaze and head at full strength.
- * `dozing(t)` is the sleep that goes on while the page is watched.
+ * While the page is watched, `live(asleep)` is a quiet minute that can feel a hand. Without one, `dozing(t)` is the sleep that goes on.
  */
-export function napper({ states, bite, reaching, look: toy, dozing }) {
+export function napper({ states, bite, reaching, look: toy, dozing, live }) {
   const asleep = full({ down: 1, nap: 1, blink: 1 });
   const state = (value) => (value === 'sleep' || value === 'idle' ? asleep : (states[value] ?? states.rest));
   // For one still picture: the treat is between the teeth.
@@ -102,12 +109,40 @@ export function napper({ states, bite, reaching, look: toy, dozing }) {
       },
     };
   }
+  // The quiet minute. It has its own clock, so a page that was hidden picks up where it left off.
+  function living(from) {
+    const napping = from.nap > 0.5,
+      dog = live(napping),
+      wake = !napping && from.down > 0.001;
+    let seen = 0,
+      hand = null;
+    return {
+      end: Infinity,
+      at(time) {
+        const ms = Math.min(120, Math.max(0, time - seen)),
+          steps = Math.ceil(ms / 16);
+        seen = Math.max(seen, time);
+        for (let i = 0; i < steps; i++) dog.step(ms / steps, hand);
+        const to = dog.pose(),
+          k = ease(time / 900);
+        const pose = wake
+          ? rise(from, to, time, UP * Math.max(0.35, from.down))
+          : { ...blend(from, to, k), down: between(from.down, to.down, k), nap: between(from.nap, to.nap, k) };
+        return { pose: { ...pose, ...gulp(from, time) }, flight: -1 };
+      },
+      touch(point) {
+        hand = point && [point.x, point.y];
+        return dog.feels(hand);
+      },
+    };
+  }
   // One performance. at(time) -> { pose, flight }. flight is 0..1 while the treat is in the air, otherwise -1.
   function perform({ value, from, duration, contact, lead, quiet, carry }) {
     if (carry) return finish(carry, (last, t) => blend(last, states.happy, ease(t)));
     const wake = from.down > 0.001 || from.nap > 0.001,
       // A short way up takes less time.
       up = UP * Math.max(0.35, from.down);
+    if (value === 'idle' && live) return living(from);
     if (value === 'sleep' || value === 'idle') {
       const nap = settle(from);
       if (value === 'sleep') return { end: nap.end, at: (time) => ({ pose: nap.at(Math.min(time, nap.end)), flight: -1 }) };

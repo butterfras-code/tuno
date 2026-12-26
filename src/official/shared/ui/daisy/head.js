@@ -49,6 +49,9 @@ const sPh=stroke(M([[190,972],[186,1022]]),[[190,972],[186,1022]],[8,10],[8,10])
 // ---- lower jaw, facing left: a wedge about half as wide as her muzzle. Shut, only her pale chin shows under her lips.
 const JAW=[[[96,1000],[108,1050],[142,1080],[190,1098],[240,1104],[286,1096],[318,1070],[290,1000]],[[96,1010],[108,1104],[146,1170],[200,1202],[258,1194],[308,1148],[350,1082],[370,1010]]];
 const GAP=[[[108,1006],[118,1040],[150,1060],[196,1076],[250,1082],[290,1078],[310,1060],[290,1000]],[[112,1010],[124,1086],[156,1138],[204,1164],[252,1156],[294,1118],[332,1066],[350,1010]]];
+// Wide open in a yawn: the jaw swings down and back from its hinge, still narrower than her muzzle, and her tongue curls up at the tip.
+const YAWN={jaw:[[112,1000],[122,1130],[150,1250],[206,1312],[276,1306],[340,1236],[386,1130],[404,1000]],gap:[[126,1000],[140,1124],[166,1220],[210,1266],[268,1260],[322,1204],[362,1112],[384,1000]],
+  tongue:[[176,1236],[150,1180],[168,1136],[204,1152],[250,1180],[306,1150],[318,1200],[262,1262]]};
 // Which point of the mirrored jaw each point of the jaw came from, so it turns with her face.
 const SIDES=[6,5,4,3,2,1,0,7];
 // Her tongue rests inside, then comes out over her lip.
@@ -77,13 +80,14 @@ function eye(id,x,y,r,roll,away,side,{lid,gaze,brow}){
 }
 const freckles=[[366,968],[398,1000],[352,1014],[88,948],[80,980]],freckles0=[[712,948],[720,980],[694,1000],[402,1000],[448,1014]];
 /** `ears` are degrees added to the ear on screen left and the one on screen right. `hat` is anything she wears, `held` anything in her lips. */
-export function head({k=0,lid=0,ears=[0,0],gaze=[0,0],brow=0,mouth=0,tongue=0,treat=[0,0,0,0],hat='',held=''}={}){
-  const ear=(E,id,[cx,cy],a)=>{const o=E.o(k);return `<g transform="rotate(${a.toFixed(2)} ${cx} ${cy})">`+F(o,C.coat)+clip(id,poly(o),F(E.i(k),C.earIn)+F(E.p(k),C.earPale)+F(E.d(k),C.earDeep))+ink(o.slice(0,28),[8,15,17,14,16,19,17,14,8],INK,true)+'</g>';};
+export function head({k=0,lid=0,ears=[0,0],gaze=[0,0],brow=0,mouth=0,tongue=0,treat=[0,0,0,0],hat='',held='',yawn=0,fold=0}={}){
+  // `fold` lays an ear back: it swings out and down, and shortens as it turns away from us.
+  const ear=(E,id,[cx,cy],a)=>{const o=E.o(k),s=id==='ear-l'?-1:1,g=1-.24*fold;return `<g transform="translate(${(-s*52*fold).toFixed(1)} ${(46*fold).toFixed(1)}) rotate(${(a+s*fold*(s<0?46*(1-k)+34*k:46*k+62*(1-k))).toFixed(2)} ${cx} ${cy}) translate(${cx} ${cy}) scale(${g.toFixed(3)}) translate(${-cx} ${-cy})">`+F(o,C.coat)+clip(id,poly(o),F(E.i(k),C.earIn)+F(E.p(k),C.earPale)+F(E.d(k),C.earDeep))+ink(o.slice(0,28),[8,15,17,14,16,19,17,14,8],INK,true)+'</g>';};
   const sk=skull(k),sd=poly(sk),face=(p,order)=>{const m=M(p);return between(order?order.map(i=>m[i]):m,p,k);};
-  const jaw=curve(face(between(JAW[0],JAW[1],mouth),SIDES)),gap=curve(face(between(GAP[0],GAP[1],mouth),SIDES)),lick=face(between(TONGUE[0],TONGUE[1],tongue).map(([x,y])=>[x,y-(1-mouth)*70]),[3,2,1,0,7,6,5,4]);
-  const g=[14*Math.min(1,4*(1-k)),14*Math.min(1,4*k)],n36=[...sk,...sk],edge=(a,b,w)=>ink(n36.slice(a,b+1),w,INK,true),e={lid,gaze,brow},[tx,ty,tr,left]=treat,n=nose(k);
+  const wide=(p,q)=>yawn?between(p,q,yawn):p,jaw=curve(face(wide(between(JAW[0],JAW[1],mouth),YAWN.jaw),SIDES)),gap=curve(face(wide(between(GAP[0],GAP[1],mouth),YAWN.gap),SIDES)),lick=face(between(TONGUE[0],TONGUE[1],tongue).map(([x,y])=>[x,y-(1-mouth)*70]),[3,2,1,0,7,6,5,4]),curl=face(YAWN.tongue);
+  const bare=Math.min(1,fold*2),g=[Math.max(14*Math.min(1,4*(1-k)),14*bare),Math.max(14*Math.min(1,4*k),14*bare)],n36=[...sk,...sk],edge=(a,b,w)=>ink(n36.slice(a,b+1),w,INK,true),e={lid,gaze,brow},[tx,ty,tr,left]=treat,n=nose(k);
   return ear(lEar,'ear-l',[f(mix(170,UPAT[0],k)),f(mix(600,UPAT[1],k))],ears[0])+ear(rEar,'ear-r',[f(mix(560,640,k)),f(mix(470,640,k))],ears[1])+
-    `<g id="daisy-jaw">`+P(jaw,C.cream,`stroke="${INK}" stroke-width="13"`)+P(gap,'#43191f',`display="${shown(mouth>.01)}"`)+clip('gap',jaw,S(lick,'#d9706c',`stroke="#7b3038" stroke-width="8" display="${shown(mouth>.01)}"`))+
+    `<g id="daisy-jaw">`+P(jaw,C.cream,`stroke="${INK}" stroke-width="13"`)+P(gap,'#43191f',`display="${shown(mouth>.01)}"`)+clip('gap',gap,S(lick,'#d9706c',`stroke="#7b3038" stroke-width="8" display="${shown(mouth>.01&&yawn<.3)}"`)+S(curl,'#d9706c',`stroke="#7b3038" stroke-width="8" display="${shown(yawn>=.3)}"`)+`<g fill="#fbf3e2" stroke="#7b3038" stroke-width="4" display="${shown(yawn>=.3)}">`+P(curve(face([[146,1190,1],[158,1138],[174,1206,1]])),'#fbf3e2')+P(curve(face([[318,1204,1],[336,1144],[350,1160,1]])),'#fbf3e2')+'</g>')+
       `<g display="${shown(tongue>.05)}">`+S(lick,'#d9706c',`stroke="#7b3038" stroke-width="8"`)+`<g opacity="${Math.max(0,tongue*2-1).toFixed(2)}">`+ink(face([[236,1130],[222,1190],[204,1250]]),[1,8,2],'#b04f52')+'</g>'+'</g></g>'+
     // Between her jaw and her upper lip, so it goes through her mouth.
     `<g id="daisy-held">${held}</g>`+F(sk,C.coat)+clip('skull',sd,planes.map(([s,c])=>F(s(k),c==='side'?hex('#c98a42','#b87636',k):c)).join(''))+F(tick(k),C.white)+

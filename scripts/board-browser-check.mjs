@@ -66,6 +66,8 @@ try {
     for (const id of ['Trooper', 'Daisy', 'Ollie']) await p.getByLabel(id, { exact: true }).check();
     await p.keyboard.press('Escape');
     await p.keyboard.press('Escape');
+    for (const id of ['Trooper', 'Daisy'])
+      assert.equal(await button(p, id).locator('.uno').getAttribute('data-pose'), 'idle', id + ' is alive on arrival');
     await button(p, 'Percy').tap();
     await p.waitForTimeout(780);
     await shot(p, 'friends');
@@ -92,6 +94,30 @@ try {
     assert.equal(await pose(), 'idle', 'petting is not a treat');
     await p.mouse.click(x, y);
     assert.equal(await pose(), 'catch', 'a tap is a treat');
+    // Daisy holds out for a second, then leans in. A quick tap is a treat for her too, and she goes back to her minute.
+    const daisy = button(p, 'Daisy');
+    const hers = () => daisy.locator('.uno').getAttribute('data-pose');
+    // How far everything above her planted feet has tipped.
+    const leaning = () => daisy.locator('[id$="body"]').first().evaluate((n) => Math.abs(n.parentElement.transform.baseVal.consolidate().matrix.c));
+    await daisy.click();
+    assert.equal(await hers(), 'catch', 'a tap is a treat for Daisy');
+    await p.waitForFunction((n) => n.querySelector('.uno').dataset.pose === 'idle', await daisy.elementHandle(), { timeout: 8000 });
+    await p.waitForTimeout(1200);
+    const face = await daisy.locator('[id$="-jaw"]').first().boundingBox();
+    const [fx, fy] = [face.x + face.width / 2, face.y - face.height / 2];
+    await p.mouse.move(fx, fy);
+    await p.waitForTimeout(400);
+    assert.equal(await leaning(), 0, 'she does not mind the pointer');
+    await p.mouse.down();
+    await p.waitForTimeout(500);
+    assert.equal(await leaning(), 0, 'she holds out at first');
+    await p.waitForTimeout(1900);
+    assert.ok((await leaning()) > 0.08, 'then she leans in');
+    await shot(p, 'petting-daisy');
+    await p.mouse.up();
+    assert.equal(await hers(), 'idle', 'petting is not a treat');
+    await p.waitForTimeout(1800);
+    assert.equal(await leaning(), 0, 'and sits up again');
   }
   await click(p, 'Announcement');
   await widget(p, 'announcement').locator('textarea').fill('Get out your instrument, pencil, and page 42.');

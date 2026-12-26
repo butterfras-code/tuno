@@ -24,16 +24,21 @@ Her eyes are small and dark with no pale corners. Measured from her photographs,
 | Scene | File | What is hers |
 | --- | --- | --- |
 | Tuner, tuNotes, Show & Tail | [acting.js](../../src/official/shared/ui/daisy/acting.js) | She offers a paw. She naps on her flamingo and one ear stays on duty. |
-| UnoMet | [beat.js](../../src/official/shared/ui/daisy/beat.js) | Bounce brings her tail down on the floor. Sides swings it like a pendulum. |
+| UnoMet | [beat.js](../../src/official/shared/ui/daisy/beat.js) | She sits three-quarters on, chest and front paws toward us, with her harness in a V. Bounce brings her tail down on the floor. Sides sweeps it flat across the floor behind her, from beside her haunch to past her far front leg. It never lifts, which would read as up and down. |
 | Uno234 | [drum.js](../../src/official/shared/ui/daisy/drum.js) | The snare, sticks and arms come from the shared [drum kit](../../src/official/shared/ui/storybook/drum-kit.js). |
 | Rhythm Craft | [foreman.js](../../src/official/shared/ui/daisy/foreman.js) | The hat sits between her ears. |
 | Yard Guard | [guard.js](../../src/official/shared/ui/daisy/guard.js) | She trots home with her tail up. |
+| Show & Tail, between greetings | [minute.js](../../src/official/shared/ui/daisy/minute.js), [pet.js](../../src/official/shared/ui/daisy/pet.js) | [Her quiet minute](#her-quiet-minute) and being petted. |
 | Super celebration | [zoomies.js](../../src/official/shared/ui/daisy/zoomies.js) | Past, round the back of the room, past again, a skid, a cloud of dust, and she is sitting there. |
 
 [run.js](../../src/official/shared/ui/daisy/run.js) draws her on her feet. Her ribs and pelvis are two solid pieces that hinge at the loin, and each paw is placed first. Her gait comes from private video of her at full gallop. She runs low, her front legs reach out almost flat, and all four paws bunch under her belly. The leg comes down into the heel and the whole foot is in front of it. Paws lie flat with the toes forward, peel off heel first and fold back in the air. Wrists and hocks always lead the paw. Her gallop is a dog's: the feet land round her body and she leaves the ground twice in each stride. `BODY` makes her as big on her feet as she is sitting. The sitting and running drawings never fade through each other in the zoomies. The dust covers the change.
 
 The zoomies are told how much floor shows on each side, so she leaves the screen completely on a phone or a wide board. With reduced motion the scene is one picture of her sitting.
 
-## Still to come
+## Her quiet minute
 
-Her only [gap](buddy-contract.md#the-stock-set) is the quiet minute. Between visits on Show & Tail she naps and breathes.
+Between greetings on Show & Tail she lives [one minute](../../src/official/shared/ui/daisy/minute.js) that joins itself. An ear hears something first, then her eyes go, and her head follows when it has decided to. She tips her head and holds it too long, looks away on purpose and gets caught glancing back, yawns, lies down, pulls her flamingo closer, falls asleep with one ear on duty and gets up again. She already sits with her head tipped, so a deliberate tilt goes the other way to show.
+
+Press on her anywhere and she can be [petted](../../src/official/shared/ui/daisy/pet.js). She gives you a sideways look for about a second, then her ears fold back, her eyes close and she leans in. When the hand leaves she looks round to see why. Lying down or asleep she only folds her ears and sighs. Her minute waits while she is petted, but she finishes a yawn, lying down or getting up first, so a hand never holds her halfway. No hand is drawn. A quick tap is still a treat, and moving the pointer over her does nothing. With reduced motion she sleeps.
+
+She has no [gaps](buddy-contract.md#the-stock-set).

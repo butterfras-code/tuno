@@ -8,7 +8,7 @@
   touch-action: manipulation;
   filter: drop-shadow(0 5px 4px #170e0b30);
 }
-/* A finger rubbing Trooper's head must not scroll the page or select him. */
+/* A finger petting a buddy must not scroll the page or select them. */
 .pet[data-pettable] {
   touch-action: pinch-zoom;
   user-select: none;

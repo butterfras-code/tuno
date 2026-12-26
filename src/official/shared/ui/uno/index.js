@@ -418,6 +418,10 @@ export function performer(stage, flat, reduced, onBed, tuner = false, buddy = ac
     get art() {
       return art;
     },
+    /** How long this act has left. */
+    get lasts() {
+      return tracks ? Math.max(0, tracks[family()].end - (performance.now() - start)) : 0;
+    },
     /** Tips his head with the pitch, see `Lean`. Answers whether this drawing can. */
     lean(next) {
       const able = !flat && Boolean(story.listen);

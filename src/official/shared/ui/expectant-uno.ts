@@ -198,7 +198,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    },
    /** How to frame the drawing showing now. */
    get seat(){return seats[who!][classic ? 'classic' : 'storybook']},
-   /** Between greetings Storybook Uno and Trooper live a quiet minute. Everyone else naps, and Percy and Daisy go on breathing. */
+   /** Between greetings Storybook Uno, Trooper and Daisy live a quiet minute. Everyone else naps, and Percy goes on breathing. */
    settle(instant=false){
      if(!uno || classic){this.pose('sleep',instant);return}
      if(current==='idle')return;
@@ -208,6 +208,8 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    },
    /** A hand on a buddy living that minute, at a point on the page, or nothing when it lifts. True while he feels it. */
    touch:(point:{x:number;y:number}|null,first=false)=>current==='idle' && !!uno && uno.touch(point,first),
+   /** How long the act under way has left, in milliseconds. A quiet minute has no end. */
+   get lasts(){return uno?.lasts??0},
    dispose(){stopBuddy();unsubscribe();reduced.removeEventListener('change',changed);(guard??active()).dispose()}
  };
 }

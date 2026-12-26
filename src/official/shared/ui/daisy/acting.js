@@ -5,6 +5,7 @@ import { bump, CHEW, full, napper, span } from '../storybook/napper.js';
 import { toss } from '../storybook/shared.js';
 import { back } from './bed.js';
 import { daisy, HEAD, headPlace } from './figure.js';
+import { pet } from './pet.js';
 
 // `gaze`, `head` and `ears` are written for a dog facing left. The figure turns them round when she faces right.
 const states = {
@@ -14,14 +15,6 @@ const states = {
   beg: full({ beg: 1, gaze: [-5, -4], head: [2, -6, 8], ear: 7, brow: 5 }),
   happy: full({ gaze: [-1, 0], head: [-2, -8, 4], ear: -9, brow: 3, mouth: 0.72, tongue: 1 }),
 };
-// Slow, even breaths on the board. One ear stays on duty and turns toward a sound now and then.
-const BREATH = 3700,
-  EAR = 5 * BREATH;
-const dozing = (t) => ({
-  breath: Math.sin((t / BREATH) * 2 * Math.PI),
-  ear: t < BREATH ? 0 : 10 * bump(t % EAR, 1800, 2020) + 7 * bump(t % EAR, 2090, 2300),
-});
-
 // ---- catching. `ms` counts from the moment the biscuit reaches her mouth. One snap, a few chews, and a grin.
 function bite(ms) {
   const shut = span(ms, 0, 80),
@@ -51,7 +44,7 @@ const { asleep, state, shown, perform } = napper({
   states,
   bite,
   reaching,
-  dozing,
+  live: pet,
   // Her flamingo is under her chin, a little ahead of her.
   look: { gaze: [-4, 7], head: [0, 14, -9] },
 });
