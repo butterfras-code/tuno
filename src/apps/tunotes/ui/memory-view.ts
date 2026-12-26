@@ -241,8 +241,9 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     const { preset, sequence, index } = game;
     const notes = sequence.slice(0, index).map(pitch => ({ pitch, clef: clefForPitch(preset, pitch) }));
     const svg = renderStaffQueue(notes, preset.key, preset.keyless, store.data.configuration.showKeySignature, { responseClef: preset.clef });
-    svg.style.minWidth = svg.viewBox.baseVal.width * 0.45 + 'px';
     staff.replaceChildren(svg);
+    // Long answers scroll to the newest note. Beside a hand on a small phone the staff is a little smaller, so the clef shows first.
+    svg.style.minWidth = svg.viewBox.baseVal.width * (staff.clientWidth < 300 ? 0.36 : 0.45) + 'px';
     staff.scrollLeft = staff.scrollWidth;
   }
   function render() {

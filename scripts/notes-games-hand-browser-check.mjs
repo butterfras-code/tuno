@@ -62,6 +62,8 @@ async function readable(h, game) {
       if (getComputedStyle(node).pointerEvents !== 'none' && top && !node.contains(top) && !top.contains(node)) out.push(`${selector} is under ${top.className || top.tagName}`);
       for (let p = node.parentElement; p; p = p.parentElement) if (['auto', 'hidden', 'scroll', 'clip'].includes(getComputedStyle(p).overflowY)) { const c = p.getBoundingClientRect(); if (b.bottom > c.bottom + 2 || b.top < c.top - 2 || b.right > c.right + 2 || b.left < c.left - 2) out.push(`${selector} is cut off by ${p.className || p.id}`); }
     }
+    // The music starts at its clef: no staff is wider than its frame.
+    for (const staff of document.querySelectorAll('.staff')) if (staff.checkVisibility({ visibilityProperty: true })) { const a = staff.getBoundingClientRect(), b = staff.parentElement.getBoundingClientRect(); if (a.left < b.left - 1 || a.right > b.right + 1) out.push(`the staff is cut off: ${Math.round(a.width)} in ${Math.round(b.width)}`); }
     if (root.scrollHeight > innerHeight + 1 || root.scrollWidth > innerWidth + 1) out.push(`the page scrolls: ${root.scrollWidth} by ${root.scrollHeight}`);
     return [...new Set(out)];
   }, game.see), []);
