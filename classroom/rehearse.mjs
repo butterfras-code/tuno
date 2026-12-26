@@ -66,6 +66,7 @@ export const rehearsals = [
   'collection-range-browser-test.mjs',
   'lesson-survival-test.mjs',
   'practice-invitation-browser-test.mjs',
+  'hand-browser-test.mjs',
   'board-browser-test.mjs',
   'submission-smoke.mjs',
   'doghouse-staff-browser-test.mjs',

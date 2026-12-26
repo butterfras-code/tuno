@@ -286,11 +286,10 @@ try {
   const play = page.locator('.yard-play');
   assert.equal(await play.locator('.note-entry').getAttribute('data-input-method'), 'fingering');
 
-  const tip = play.getByRole('dialog',{name:'Make it feel like your instrument'});
-  await tip.waitFor();
+  const handStep = page.getByRole('dialog',{name:'Rest your hand',exact:true});
+  await handStep.waitFor();
   assert.ok(await play.locator('.yard-pause-overlay').isVisible());
-  await tip.getByRole('button',{name:'Move my hand'}).click();
-  await adjustHand(page, { sliders: [['Target size','ArrowLeft']], async during() {
+  await adjustHand(page, { leave: 'Play', sliders: [['Target size','ArrowLeft']], async during() {
     assert.ok(await play.locator('.yard-pause-overlay').isVisible());
     assert.equal(await play.locator('.fingering-valve:enabled').count(),0);
   } });
@@ -346,8 +345,8 @@ try {
   await play.getByRole('button', { name: 'Return to setup' }).click();
   await page.getByRole('dialog', { name: 'Return to setup?' }).getByRole('button', { name: 'Return to setup' }).click();
   await startBtn.click();
-  await tip.waitFor();
-  await tip.getByRole('button',{name:'Don’t show again'}).click();
+  await valves.first().waitFor();
+  assert.equal(await handStep.count(), 0, 'the hand step comes once');
   assert.equal(await open.isEnabled(), true);
 
   // Switch mid-game to Bass — Lines + Spaces (outside trumpet chart) -> falls back to Note Names with warning.

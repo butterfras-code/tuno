@@ -31,7 +31,8 @@ const played = page => page.locator('.warm-up-note.is-done').count();
 const playing = page => page.locator('.practice-view[data-screen="playing"] .practice-play').waitFor();
 const method = page => page.locator('.note-entry').getAttribute('data-input-method');
 const counts = page => page.locator('#practice-counts').textContent();
-const tip = page => page.getByRole('dialog', { name: 'Make it feel like your instrument' });
+/** Before a game, Challenge or a shared activity: the same hand screen, without the lesson. */
+const handStep = page => page.getByRole('dialog', { name: 'Rest your hand', exact: true });
 
 async function open({ url = '/notes/', viewport = { width: 1366, height: 650 }, touch = false, stored = {} } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: touch, reducedMotion: 'reduce', serviceWorkers: 'block' });
@@ -117,7 +118,7 @@ try {
       assert.match(await counts(page), /0 correct \/ 0 attempts/);
       assert.equal(await page.locator('.practice-play-header h2').textContent(), lesson.starter.name);
       assert.equal(await page.locator('.practice-play .fingering-valve').count(), lesson.chart.fingers.length);
-      assert.equal(await tip(page).count(), 0, 'the old tip does not follow');
+      assert.equal(await handStep(page).count(), 0, 'the hand step does not follow');
       await page.context().close();
     })),
     // Once with valves placed for keys, once with fixed pads.
@@ -153,7 +154,7 @@ try {
       assert.match(await counts(page), /0 correct \/ 0 attempts/);
       await page.context().close();
     })),
-    // Games keep the short tip too: notes-memory, hot-dog and yard-guard checks open it there.
+    // Games open the hand step alone: notes-games-hand covers it.
     scene('once, and never where it does not belong', async () => {
       const saved = { 'tunotes:input-method': 'instrument', 'tunotes:input-instrument': 'trumpet-bb' };
       const never = async (what, options) => {
@@ -161,31 +162,31 @@ try {
         assert.equal(await warmUp(page).count(), 0, what); return page;
       };
       await Promise.all([
-        async () => { // Skipping is seen: no second warm-up and no tip, now or after a reload.
+        async () => { // Skipping is seen: no second warm-up and no hand step, now or after a reload.
           const page = await open({ stored: saved });
           await start(page); await button(page, 'Skip').click(); await toPractice(page);
-          assert.equal(await tip(page).count(), 0);
+          assert.equal(await handStep(page).count(), 0);
           await button(page, 'Finish').click(); await button(page, 'Retry').click(); await toPractice(page); assert.equal(await warmUp(page).count(), 0);
           await page.reload(); await start(page); await toPractice(page);
-          assert.equal(await warmUp(page).count() + await tip(page).count(), 0); await page.context().close();
+          assert.equal(await warmUp(page).count() + await handStep(page).count(), 0); await page.context().close();
         },
         async () => { const page = await never('the old tip was dismissed', { stored: { ...saved, 'tunotes:fingering-tip-dismissed': 'true' } }); await page.context().close(); },
         async () => { const page = await never('note names', {}); await page.context().close(); },
         async () => { const page = await never('piano', { stored: { 'tunotes:input-method': 'instrument', 'tunotes:input-instrument': 'piano' } }); assert.equal(await method(page), 'keyboard'); await page.context().close(); },
-        async () => { // Challenge keeps the short tip, and spends nothing: Practice still opens the warm-up.
+        async () => { // Challenge opens the hand step alone, and spends nothing: Practice still opens the warm-up.
           const page = await open({ stored: saved });
           await notesMode(page, 'Challenge'); assert.equal(await page.locator('.try-fingerings').isVisible(), false);
-          await button(page, 'Start Challenge').click(); await tip(page).waitFor(); assert.equal(await warmUp(page).count(), 0);
+          await button(page, 'Start Challenge').click(); await handStep(page).waitFor(); assert.equal(await warmUp(page).count(), 0);
           await button(page, 'Play').click(); await notesMode(page, 'Practice');
           assert.equal(await page.locator('.try-fingerings').isVisible(), true);
           await start(page); await warmUp(page).waitFor();
           await page.context().close();
         },
-        async () => { // A shared activity keeps the short tip.
+        async () => { // A shared activity opens the hand step alone.
           const range = captureRange(presets.find(p => p.id === 'trumpet-bb-starter'), false, false);
           const link = await activityUrl(new URL('/notes/', host.url).href, notesAdapter, { mode: 'practice', ranges: [range], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' });
           const page = await open({ url: link }); assert.equal(await page.locator('.try-fingerings').isVisible(), false);
-          await pick(page, 'trumpet-bb'); await button(page, 'Start Practice').click(); await tip(page).waitFor();
+          await pick(page, 'trumpet-bb'); await button(page, 'Start Practice').click(); await handStep(page).waitFor();
           assert.equal(await warmUp(page).count(), 0); assert.equal(await page.evaluate(() => localStorage.getItem('tunotes:fingering-warm-up')), null);
           await page.context().close();
         },
@@ -200,7 +201,7 @@ try {
       await warmUp(page).waitFor(); await playAll(page, warmUpLesson('trumpet-bb'));
       await button(page, 'Back to Practice').click(); await toPractice(page);
       assert.match(await counts(page), /1 correct \/ 1 attempts/); assert.equal(await printedNote(page), before, 'the same note is waiting');
-      assert.equal(await page.locator('.practice-pause:visible').count(), 0); assert.equal(await tip(page).count(), 0);
+      assert.equal(await page.locator('.practice-pause:visible').count(), 0); assert.equal(await handStep(page).count(), 0);
       await page.keyboard.down('j'); await page.waitForTimeout(450); await page.keyboard.up('j'); assert.match(await counts(page), /\/ 2 attempts/, 'the round goes on');
       await page.context().close();
     }),
@@ -213,7 +214,7 @@ try {
       await page.context().close();
     }),
     scene('Try fingerings from setup', async () => {
-      const page = await open(), stored = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => key !== 'tunotes:fingering-warm-up').sort()));
+      const page = await open(), stored = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => key !== 'tunotes:fingering-warm-up' && !key.startsWith('tunotes:hand-step:')).sort()));
       const notes = () => page.locator('#preset-summary').textContent(), before = [await stored(), await notes()];
       const ask = async name => { await button(page, 'Try fingerings').click(); await page.getByRole('dialog', { name: 'What do you play?' }).getByRole('button', { name, exact: true }).click(); await warmUp(page).waitFor(); };
       await button(page, 'Try fingerings').click(); await page.screenshot({ path: `${output}/ask-chromebook.png` }); await page.keyboard.press('Escape');

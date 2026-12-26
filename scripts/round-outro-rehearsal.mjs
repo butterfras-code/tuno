@@ -356,10 +356,10 @@ const scenes = {
     assert.equal(await page.locator('.note-entry').getAttribute('data-input-method'), 'fingering');
     await finish(page); assert.equal(await warmUp(page).count(), 0); await page.context().close();
 
-    // A short run keeps the short tip. The warm-up is still there for the next ordinary round.
+    // A short run opens the hand step alone. The warm-up is still there for the next ordinary round.
     const run = await round(range, 20, { E4: 2, F4: 2, G4: 2 });
     await goal(run, 'top').click(); await begin(run, button(run, 'Practice →')); assert.equal(await title(run), 'Tricky notes: E4 to G4');
-    await fingerings(run); await run.getByRole('dialog', { name: 'Make it feel like your instrument' }).waitFor();
+    await fingerings(run); await run.getByRole('dialog', { name: 'Rest your hand', exact: true }).waitFor();
     assert.equal(await warmUp(run).count(), 0); assert.equal(await seen(run), null); assert.equal(await title(run), 'Tricky notes: E4 to G4');
     await run.getByRole('button', { name: 'Play', exact: true }).click();
     await run.getByRole('button', { name: 'Finish', exact: true }).click(); await shown(run).waitFor(); assert.equal(await warmUp(run).count(), 0);

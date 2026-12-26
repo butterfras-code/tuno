@@ -18,15 +18,15 @@ export function fingerArrangementOffset(width: number, height: number, handWidth
   return { x: (bounded(position.x) - 0.5) * Math.max(0, width - handWidth), y: (bounded(position.y) - 0.5) * Math.max(0, height - handHeight) };
 }
 
-/** Lays out the usual arrangement in whatever space the panel has. `custom` places a student's own hand instead. */
-export function fingerArrangement(node: HTMLElement, custom: (rect: DOMRect) => boolean) {
+/** Lays out the usual arrangement in whatever space the panel has, where no host docks the hand. `held` keeps pads still under fingers. */
+export function fingerArrangement(node: HTMLElement, held: () => boolean) {
   let requested: FingerSize = { x: 1, y: 1 }, spacing = 84, frame = 0, position: FingerPosition = { x: 0.5, y: 0.5 };
   const fit = () => {
     frame = 0;
     if (!node.isConnected) return;
     const rect = node.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    if (node.hasAttribute('data-docked') || custom(rect)) return;
+    if (node.hasAttribute('data-docked') || held()) return;
     const style = getComputedStyle(node);
     const widthSpan = Number(style.getPropertyValue('--layout-width'));
     const heightSpan = Number(style.getPropertyValue('--layout-height'));

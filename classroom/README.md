@@ -115,6 +115,7 @@ node classroom/waiting-practice-browser-test.mjs
 node classroom/continued-practice-browser-test.mjs
 node classroom/student-practice-browser-test.mjs
 node classroom/practice-invitation-browser-test.mjs
+node classroom/hand-browser-test.mjs
 node classroom/collection-range-browser-test.mjs
 node classroom/uncommon-range-browser-test.mjs
 node classroom/update-recovery-browser-test.mjs
@@ -142,6 +143,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `seasonal-contrast-browser-test.mjs` | WCAG AA contrast of the words on view, measured against the pixels behind them, for teacher, student and projector in every class activity. Four primary viewports, Christmas Blanket. Set `TUNO_THEMES=sunny,under,classic` for the other themes. Add part of a group's name to run one group. Supports Firefox. | `dist/validation/seasonal-contrast-<engine>/` |
 | `mixed-version-rehearsal.mjs` | Pages and class servers of the real previous release with the candidate's. Starts its own servers. Supports Firefox. See [releasing](../docs/releasing.md#classes-with-mixed-releases). | None. Results in `dist/validation/mixed-version/` |
 | `practice-invitation-browser-test.mjs` | Strong rounds in lobby and assigned practice end without an invitation to change the input. Supports Firefox. | None |
+| `hand-browser-test.mjs` | A student rests a hand on three phone sizes. Assigned Yard Guard, Uno Says, Challenge and Practice then play with exactly those pads, below the class bar. All but Uno Says also go through Eyes up. Supports Firefox. | `dist/validation/class-hand/` |
 | `teacher-input-browser-test.mjs` | Live, independent and demo split controls across four themes and 12 profiles, including keyboard and touch selection. | `dist/validation/teacher-input-<engine>/` or `TUNO_EVIDENCE_DIR` |
 | `receipt-browser-test.mjs` | Local only. Teacher, projector, seven students, held sends and replies, retry, closure, preview isolation, focus and cancellation. Add `--layouts` for four themes across the 12 profiles and enlarged text. Supports Firefox. | `dist/validation/receipts/` or `TUNO_EVIDENCE_DIR` |
 | `browser-test.mjs` | Uno234 rounds, permissions, stale/closed submissions, timer, projection, responsive layouts and offline solo practice | `dist/validation/classroom/` |

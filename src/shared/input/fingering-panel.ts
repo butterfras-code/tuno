@@ -1,5 +1,5 @@
-import { handDock, fitInPanel } from './hand-dock.ts';
-import { automatic, readFit, type Bounds, type Fit } from './hand-geometry.ts';
+import { handDock } from './hand-dock.ts';
+import { automatic, handStepDone, readFit, type Bounds, type Fit } from './hand-geometry.ts';
 import { moveHand, type Way } from './hand-mover.ts';
 import { device } from './hand-stage.ts';
 import { fingerArrangement, type FingerPosition, type FingerSize } from './finger-arrangement.ts';
@@ -9,12 +9,11 @@ import { fingerSpacing, spacingPresets } from './fingering-layout.ts';
 import type { FingerSpacing, HandChart } from './fingering-layout.ts';
 import { FingeringPolicy, type FingeringTiming, type OpenWait } from './fingering-policy.ts';
 import { button, el } from '../ui/components.ts';
-import { fingeringStartTip } from './fingering-start-tip.ts';
 import { fingerHeld, type FingeringCode } from './fingering-code.ts';
 import type { PromptToken } from './fingering-policy.ts';
 
 /** Hosts supply prompt identity and scoring. No note pool or pitch data enters this surface. */
-export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement, options: {
+export function createFingeringPanel(node: HTMLElement, options: {
   enabled?: boolean;
   disableFingeringWhenLocked?: boolean;
   active(): boolean;
@@ -37,7 +36,6 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
   open.addEventListener('keydown', e => { if (e.repeat && (e.key === ' ' || e.key === 'Enter')) e.preventDefault(); });
   const side = el('p','muted horn-side','F side'); side.hidden = true;
   let invalidate: (() => void) | undefined;
-  let personal: Fit | undefined;
   const dock = handDock();
   let activeScaleKey = '';
   let selectedScale: FingerSize = { x: 1, y: 1 };
@@ -46,12 +44,8 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
   const handPositions = new Map<string, FingerPosition>();
   const handPositionKey = () => activeScaleKey.replace('finger-scale:', 'finger-position:');
   const scaleKey = () => `tunotes:finger-scale:${orientation.matches ? 'landscape' : 'portrait'}`;
-  let arrangement = fingerArrangement(fingers.node, custom);
-  function custom(rect: DOMRect) {
-    if (fingers.contact) return true;
-    if (personal && configuration) return fitInPanel(fingers.node,configuration,personal,rect);
-    return fingers.node.hasAttribute('data-personal');
-  }
+  const held = () => fingers.contact;
+  let arrangement = fingerArrangement(fingers.node, held);
 
   // ---- Resting a hand. One way in, for every activity.
   let placing: ReturnType<typeof moveHand> | undefined;
@@ -59,16 +53,15 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
   moveButton.classList.add('move-hand');
   // Reaching for the button must not let a held fingering settle into an answer.
   moveButton.addEventListener('pointerdown', reset);
-  const tip = fingeringStartTip(interaction, startPlacing);
-  function startPlacing(resume: () => void) {
+  function startPlacing(resume: () => void, first = false) {
     if (!configuration || placing || fingers.contact) return resume();
     reset();
     placing = moveHand(configuration, {
-      home: node.closest<HTMLElement>('#home') ?? document.body, bounds: () => dock.bounds, forget,
-      current: b => dock.fit ?? personal ?? readFit(configuration!,b) ?? { ...automatic(configuration!,b), edge: position, flip: flipped },
+      home: node.closest<HTMLElement>('#home') ?? document.body, first, bounds: () => dock.bounds, forget,
+      current: b => dock.fit ?? readFit(configuration!,b) ?? earlier(b) ?? automatic(configuration!,b),
       finish() {
         placing = undefined;
-        if (dock.active) invalidate?.(); else loadLayout();
+        loadLayout(); if (dock.active) invalidate?.();
         resume();
         // The way in may be further down a long game. Show the question again, then as many pads as fit.
         if (!dock.active) { node.parentElement?.scrollIntoView({ block: 'start' }); fingers.node.scrollIntoView({ block: 'nearest' }); }
@@ -76,6 +69,24 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
         if ([document.body,moveButton].includes(document.activeElement as HTMLButtonElement)) focus();
       },
     });
+  }
+  /**
+   * The first time an instrument is played this way up, before any clock starts. False when a hand was already placed,
+   * skipped or set up with the earlier tools. The activity underneath should already be laid out, so the pads shown are
+   * the pads played.
+   */
+  function placeFirst(begin: () => void) {
+    const b = device();
+    if (!configuration || !placing && (handStepDone(configuration,b) || earlier(b))) return false;
+    if (!placing) startPlacing(begin,true);
+    return true;
+  }
+  /** A side, order or smaller size from the earlier panel tools. */
+  function earlier(b: Pick<Bounds, 'width' | 'height' | 'touch'>): Fit | undefined {
+    const scale = Math.min(selectedScale.x,selectedScale.y);
+    if (!configuration || position === 'bottom' && !flipped && scale >= 1) return;
+    const auto = automatic(configuration,b as Bounds);
+    return { ...auto, edge: position, flip: flipped, size: Math.max(48,Math.min(124,auto.size * Math.min(1,scale))) };
   }
   /** The activity is going away or needs the screen. A hand already placed is kept. `quiet` leaves the activity held. */
   function stopPlacing(quiet = false) {
@@ -162,9 +173,6 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
       localStorage.setItem(key, JSON.stringify({ position }));
       localStorage.setItem(spacingKey, selectedSpacing);
     } catch { /* Session-only preferences. */ }
-    fingers.node.removeAttribute('data-personal');
-    personal = configuration && readFit(configuration, device());
-    if (personal) { position = personal.from ?? personal.edge; flipped = personal.flip; }
     applyLayout();
   }
   /** Automatic again, this way up. Layouts from the earlier panel tools go too. */
@@ -202,7 +210,7 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
         }
       });
       previous.replaceWith(fingers.node);
-      arrangement = fingerArrangement(fingers.node, custom);
+      arrangement = fingerArrangement(fingers.node, held);
       fingers.node.dataset.instrument = config?.instrument ?? '';
       fingers.node.dataset.hand = config?.hand ?? 'right';
       fingers.node.dataset.control = config?.control ?? 'valve';
@@ -211,10 +219,12 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     }
   }
   return {
-    dock(bounds?: Bounds, schedule?: () => void) {
+    /** `keepEarlier` also honors a side or order from the older panel tools. */
+    dock(bounds?: Bounds, schedule?: () => void, keepEarlier = false) {
       invalidate = schedule;
       if (bounds && schedule && configuration && options.active()) {
-        const result = dock.layout(configuration,fingers,bounds);
+        if (!fingers.contact && activeScaleKey !== scaleKey()) loadLayout();
+        const result = dock.layout(configuration,fingers,bounds,keepEarlier ? earlier(bounds) : undefined);
         if (result && node.dataset.gripPosition !== result.edge) node.dataset.gripPosition = result.edge;
         placing?.refit();
         return result;
@@ -222,9 +232,9 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
       if (dock.active) { dock.clear(); loadLayout(); }
     },
     node: fingeringPanel, configure, reset,
-    showTip: tip.show,
-    /** The round behind the tip or the hand screen is gone. */
-    closeTip() { tip.close(); stopPlacing(true); },
+    placeFirst,
+    /** The round behind the hand screen is gone. */
+    stopPlacing() { stopPlacing(true); },
     update: policy.update.bind(policy),
     get attackStart() { return policy.attackStart; },
     sync() {
@@ -248,7 +258,7 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     },
     keyup(event: KeyboardEvent) { fingers.keyup(event); },
     dispose() {
-      stopPlacing(true); invalidate = undefined; dock.clear(); tip.close(); reset(); arrangement.dispose();
+      stopPlacing(true); invalidate = undefined; dock.clear(); reset(); arrangement.dispose();
       window.removeEventListener('class-pause', classPause, true);
       orientation.removeEventListener('change', orientationChanged);
     },

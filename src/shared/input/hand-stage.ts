@@ -33,7 +33,7 @@ export interface PlayView {
 export interface StageHost {
   label: string; heading: string;
   /** The way out that is always there. */
-  leave: { label: string; go: () => void };
+  leave: { label: string; go: () => void; /** Offered only until a hand is placed. */ resting?: boolean };
   companion?: Companion;
   view(): PlayView;
   /** A hand has just been placed. */
@@ -362,7 +362,7 @@ export function handStage(chart: HandChart, host: StageHost) {
     const adjusting = open && !!panel && !panel.hidden;
     for (const [item, shown] of [
       [swapButton, open && !!view?.swap && byHand()], [oneButton, open && touch && !view?.finished && !!view?.oneFinger && (offerOne || oneFinger)],
-      [autoButton, phase === 'rest'], [moveButton, open && touch && !view?.finished], [leaveButton, !choices && !view?.finished],
+      [autoButton, phase === 'rest'], [moveButton, open && touch && !view?.finished], [leaveButton, !choices && !view?.finished && !(playing && host.leave.resting)],
       [actions, playing && (choices || !paper) && !adjusting], [paper?.node, playing], [padLayer, open], [words, !adjusting],
     ] as const) if (item) item.hidden = !shown;
     if (!open) for (const item of tools) item.hidden = true;
