@@ -303,12 +303,12 @@ On the same day the maintainer asked for the three home page poses to be redrawn
 
 This removed `uno-basking.svg`, `uno-resting.svg`, `uno-sleeping.svg` and the U9C path modules. `uno-welcome.svg` stays as the source of the install icons. `uno-expectant.svg` still supplies the coordinate space for the other buddies.
 
-## Fingering warm-up hand · December 25, 2026 · awaiting approval
+## Fingering warm-up hand · December 25, 2026
 
 The maintainer chose the four-note warm-up from a private mockup and asked for its plain hand diagram, not a character.
 
 - **Source.** [warm-up-hand.ts](../../src/apps/tunotes/ui/warm-up-hand.ts) draws a palm-down hand from strokes, positioned by the app's own pad layout. It lives in application code and both editions share it.
-- **Human decisions.** The maintainer asked for a simple diagram under the pads. **The final look has not been approved.** The warm-up works without it.
+- **Human decisions.** The maintainer asked for a simple diagram under the pads. The maintainer approved the final look on December 26, 2026. The warm-up works without it.
 - **AI assistance.** Claude wrote the path code.
 - **References.** None. No photograph, tracing, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant.
