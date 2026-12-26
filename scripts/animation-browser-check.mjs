@@ -395,9 +395,27 @@ await runHostedModes(async (host, url, mode) => {
     await page.evaluate(() => { window.signal.gain.gain.value = 0.2; });
     await pose('catch');
     assert.ok(await page.evaluate(() => window.flights.size <= 1), 'reduced motion catch is static');
-    // Exercise the real detector and reward loop just outside each former entry
-    // window. Changing accuracy resets the hold, so each level must earn afresh.
-    for (const [label, cents] of [['ADV', 6], ['INT', -6.7], ['BEG', 7.6]]) {
+    // Every painted frame: the words may say "Hold steady" only while the treat is
+    // filling or full. The observer runs until the microphone stops.
+    await page.evaluate(() => {
+      const bar = document.querySelector('.hold-progress'), words = document.querySelector('.pitch-feedback'), short = document.querySelector('.hold-feedback');
+      let last = null;
+      window.disagreements = []; window.steadyFrames = 0;
+      const look = () => {
+        const steady = /Hold steady/.test(words.textContent);
+        const next = { steady, value: bar.value };
+        if (steady) window.steadyFrames++;
+        if (steady !== /Hold steady/.test(short.textContent)) window.disagreements.push(['words', words.textContent, short.textContent]);
+        if (last?.steady && steady && next.value < last.value && next.value > 0) window.disagreements.push(['draining', last.value, next.value]);
+        if (last && !last.steady && !steady && next.value > last.value) window.disagreements.push(['filling', last.value, next.value]);
+        last = next;
+        window.watching = requestAnimationFrame(look);
+      };
+      look();
+    });
+    // Exercise the real detector and reward loop outside each former entry window.
+    // Changing accuracy resets the hold, so each level must earn afresh.
+    for (const [label, cents] of [['ADV', 7], ['INT', -10.5], ['BEG', 16.5]]) {
       await page.evaluate(cents => { window.signal.oscillator.frequency.value = 440 * 2 ** (cents / 1200); }, cents);
       await page.getByRole('button', { name: 'Tuner accuracy', exact: true }).click();
       await page.getByRole('menuitemradio', { name: label, exact: true }).click();
@@ -406,6 +424,33 @@ await runHostedModes(async (host, url, mode) => {
       assert.match(await page.locator('.pitch-feedback').textContent(), /Hold steady\./, `${label}: feedback matches the relaxed window`);
       await pose('happy');
     }
+    const cents = value => page.evaluate(value => { window.signal.oscillator.frequency.value = 440 * 2 ** (value / 1200); }, value);
+    const accuracy = async label => {
+      await page.getByRole('button', { name: 'Tuner accuracy', exact: true }).click();
+      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
+    };
+    // Between the limits: a note that never entered stays out, and nothing fills.
+    await cents(-15.5); await page.waitForTimeout(300); await accuracy('INT'); await page.waitForTimeout(900);
+    assert.match(await page.locator('.pitch-feedback').textContent(), /cents flat/, 'between the limits is not in tune yet');
+    assert.equal(await page.locator('.hold-progress').evaluate(bar => bar.value), 0);
+    // The same pitch keeps filling once the note has entered.
+    await cents(0); await page.waitForTimeout(400); await cents(-15.5); await page.waitForTimeout(500);
+    assert.match(await page.locator('.pitch-feedback').textContent(), /Hold steady/, 'in tune lasts until the second limit');
+    // Leaving drains the treat gradually instead of emptying it.
+    await page.waitForFunction(() => document.querySelector('.hold-progress').value > 0.7);
+    await page.evaluate(() => {
+      const bar = document.querySelector('.hold-progress'); window.levels = [];
+      const read = () => { window.levels.push(bar.value); if (window.levels.length < 400 && bar.value > 0) requestAnimationFrame(read); else window.drained = true; };
+      window.signal.oscillator.frequency.value = 440 * 2 ** (35 / 1200); read();
+    });
+    await page.waitForFunction(() => window.drained);
+    const levels = await page.evaluate(() => window.levels);
+    assert.ok(levels.filter(value => value > 0.1 && value < 0.6).length >= 5, `a wobble drains gradually: ${levels.map(value => value.toFixed(2))}`);
+    assert.match(await page.locator('.pitch-feedback').textContent(), /cents sharp/);
+    assert.equal(await page.locator('.tuner-friend .uno').getAttribute('data-pose'), 'rest');
+    await page.evaluate(() => cancelAnimationFrame(window.watching));
+    assert.ok(await page.evaluate(() => window.steadyFrames > 50));
+    assert.deepEqual(await page.evaluate(() => window.disagreements), [], 'words and treat agree on every frame');
     await page.getByRole('button', { name: 'Stop listening', exact: true }).first().click();
     await pose('sleep');
     await page.waitForTimeout(950);
