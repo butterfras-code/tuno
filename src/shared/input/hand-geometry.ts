@@ -159,15 +159,18 @@ export function placeWithin(chart: HandChart, screen: Device, fit: Fit, strip: {
   const open = { top: 0, reading: { width: 0, height: 0 }, safe: { bottom: 0, left: 0, right: 0 } }, edge = fit.from ?? fit.edge;
   const points = place(chart,{ ...screen, ...open },fit)?.points.map(([x,y]): Point => [x-strip.left,y-strip.top]);
   if (!points) return;
-  const b: Bounds = { width: strip.width, height: strip.height, touch: false, ...open }, {start,end,near,far} = limits(b,edge);
-  const spots = points.map(p => axes(p,b,edge)), u = range(spots,0), v = range(spots,1);
-  // Each way is squeezed only as much as the strip needs, so a shallow strip does not also crowd the fingers together.
-  for (const pad of [fit.size,48]) {
-    const squeeze = (room: number, span: number) => clamp((room-pad)/(span||1),0,1), middle = (u.min+u.max)/2;
-    const x = squeeze(end-start,u.span), y = squeeze(far-near,v.span);
-    const inside = measure(chart,b,edge,spots.map(p => screenPoint(middle+(p[0]-middle)*x,v.min+(p[1]-v.min)*y,b,edge)));
-    const result = inside && place(chart,b,{ ...inside, size: fit.size });
-    if (result) return result;
+  const b: Bounds = { width: strip.width, height: strip.height, touch: false, ...open }, [along,across] = edge === 'bottom' ? [b.width,b.height] : [b.height,b.width];
+  const spots = points.map(p => axes(p,b,edge)), u = range(spots,0), v = range(spots,1), middle = (u.min+u.max)/2;
+  const apart = (at: Point[]) => Math.min(...at.flatMap((a,i) => at.slice(i+1).map(c => Math.max(Math.abs(a[0]-c[0]),Math.abs(a[1]-c[1])))));
+  const grow = Math.max(1,52/apart(spots));
+  // The largest pads that fit. Each way is squeezed only as much as the strip needs, so a shallow strip does not also
+  // crowd the fingers together.
+  for (let size = fit.size; size >= 48; size = size > 48 ? Math.max(48,size-2) : 0) {
+    const x = Math.min(grow,(along-size)/(u.span||1)), y = Math.min(grow,(across-size)/(v.span||1));
+    if (x < 0 || y < 0) continue;
+    const start = clamp(middle,size/2+u.span*x/2,along-size/2-u.span*x/2), low = clamp(v.min,size/2,across-size/2-v.span*y);
+    const inside = spots.map((p): Point => [start+(p[0]-middle)*x,low+(p[1]-v.min)*y]);
+    if (apart(inside) >= (size > 48 ? size+4 : 48-1e-6)) return { points: inside.map(([x,y]) => screenPoint(x,y,b,edge)), size, depth: Math.ceil(low+v.span*y+size/2), changes: [] };
   }
 }
 

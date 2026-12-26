@@ -36,6 +36,7 @@ export const rehearsals = [
   'suite-browser-test.mjs',
   'continued-practice-browser-test.mjs hands',
   'continued-practice-browser-test.mjs held',
+  'continued-practice-browser-test.mjs moving',
   'continued-practice-browser-test.mjs inputs',
   'hot-dog-browser-test.mjs',
   'mixed-version-rehearsal.mjs',

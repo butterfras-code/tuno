@@ -242,6 +242,11 @@ try {
       const h = await hand(page, lesson);
       const look = async state => { for (const { id, viewport } of viewportProfiles) {
         await page.setViewportSize(viewport); await page.evaluate(() => { scrollTo(0, 0); return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); });
+        // Another way up asks for the hand again, with every spot reachable, and the lesson waits where it was.
+        if (await page.locator('.hand-stage[data-phase="rest"]').count()) {
+          assert.deepEqual(await page.locator('.hand-first button, .hand-words').evaluateAll(nodes => nodes.filter(node => node.checkVisibility({ visibilityProperty: true })).map(node => node.getBoundingClientRect()).filter(b => b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1)), [], `${value} ${state} ${id}: resting again fits`);
+          await button(page, 'Place them for me').click(); await page.waitForTimeout(500);
+        }
         const layout = await page.evaluate(() => {
           const box = node => { const { left, top, right, bottom, width, height } = node.getBoundingClientRect(); return { left, top, right, bottom, width, height, name: node.textContent }; };
           const shown = selector => [...document.querySelectorAll(selector)].filter(node => node.checkVisibility({ visibilityProperty: true })).map(box);
@@ -260,10 +265,12 @@ try {
         assert.ok(layout.paper >= 110, `${context}: the staff keeps room (${layout.paper})`);
         if ([...primaryViewports.map(profile => profile.id), 'phone-landscape', 'phone-small'].includes(id)) assert.ok(layout.bottom <= 1, `${context}: fits without scrolling (${layout.bottom})`);
       } };
-      await look('hold'); await page.setViewportSize({ width: 1366, height: 650 });
-      await h.down(...lesson.notes[0].hold); await h.lands(1); await look('change'); await page.setViewportSize({ width: 1366, height: 650 });
-      const added = lesson.notes[1].hold.filter(label => !lesson.notes[0].hold.includes(label));
-      await h.down(...added); await h.lands(2); await look('lift'); await page.setViewportSize({ width: 1366, height: 650 });
+      // The pads settle in their first places again before a finger looks for them.
+      const back = async () => { await page.setViewportSize({ width: 1366, height: 650 }); await page.waitForTimeout(500); };
+      await look('hold'); await back();
+      await h.down(...lesson.notes[0].hold); await h.lands(1); await look('change'); await back();
+      // Turning the screen lets go of everything, as a real hand does. Take the new note whole.
+      await h.up(...lesson.notes[0].hold); await h.down(...lesson.notes[1].hold); await h.lands(2); await look('lift'); await back();
       await h.up(...lesson.notes[1].hold); await h.lands(3);
       await h.down(...lesson.notes[3].hold); await h.lands(4); await h.up(...lesson.notes[3].hold); await look('done');
       await button(page, 'Try it without the lights').click(); await look('alone');

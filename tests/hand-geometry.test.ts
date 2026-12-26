@@ -143,6 +143,13 @@ test('games keep a hand’s side and order inside their own strip', () => {
   }
 });
 
+test('a strip with room keeps large pads, and a chosen size reaches it', () => {
+  const screen = { ...tablet, width: 1366, height: 650, touch: false }, auto = automatic(trumpet,screen);
+  assert.equal(placeWithin(trumpet,screen,auto,{ left: 400, top: 500, width: 536, height: 112 })!.size,auto.size);
+  assert.ok(placeWithin(trumpet,screen,{ ...auto, size: 124, pitch: 165 },{ left: 400, top: 500, width: 536, height: 112 })!.size > auto.size);
+  assert.ok(placeWithin(trumpet,screen,{ ...auto, edge: 'right' },{ left: 1290, top: 300, width: 74, height: 192 })!.size >= 56);
+});
+
 test('fits saved by the earlier editor still load', () => {
   const values = new Map([['tunotes:hand-fit:v1:violin:4:portrait:touch:regular',JSON.stringify({edge:'right',size:70,pitch:90,reach:60,along:40,flip:true,shape:[[-1.5,0],[-.5,.2],[.5,.2],[1.5,0]],fullEdge:false})]]);
   Object.assign(globalThis,{localStorage:{getItem:(k:string) => values.get(k) ?? null,setItem:(k:string,v:string) => values.set(k,v),removeItem:(k:string) => values.delete(k)}});

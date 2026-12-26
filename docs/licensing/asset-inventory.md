@@ -308,14 +308,16 @@ This removed `uno-basking.svg`, `uno-resting.svg`, `uno-sleeping.svg` and the U9
 The maintainer chose the four-note warm-up from a private mockup and asked for its plain hand diagram, not a character.
 
 - **Source.** [warm-up-hand.ts](../../src/apps/tunotes/ui/warm-up-hand.ts) draws a palm-down hand from strokes, positioned by the app's own pad layout. It lives in application code and both editions share it.
-- **Human decisions.** The maintainer asked for a simple diagram under the pads. **The final look has not been approved.** The warm-up works without it.
+- **Human decisions.** The maintainer asked for a simple diagram under the pads. **The final look has not been approved.**
+- **Use.** None since December 26, 2026. Every instrument now starts from the student's own hand. The file is kept, and removing it is the maintainer's decision.
 - **AI assistance.** Claude wrote the path code.
 - **References.** None. No photograph, tracing, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant.
 
-## Hand-first fingering warm-up · December 26, 2026 · awaiting approval
+## Resting-hand setup · December 26, 2026 · direction approved
 
-- **What changed.** For three-valve instruments and horn the warm-up starts from the student's own resting hand, so those instruments no longer show the drawn hand. Four valves and strings still show it, unchanged. **Leaving it out here, the design and its wording have not been approved.**
-- **Source.** Rings, round valves and dashed trails are plain CSS and SVG shapes in [hand-first-warm-up.ts](../../src/apps/tunotes/ui/hand-first-warm-up.ts) and its stylesheet. Uno's poses are the existing ones.
+- **What changed.** The warm-up and the Move my hand screen start from the student's own resting hand, for every instrument. The drawn hand above is no longer shown.
+- **Human decisions.** After trying the warm-up on a phone the maintainer wrote: “I like it and it should replace fit to my hand everywhere and be the primary input configuration experience.” The Adjust step and the wording added since then have not been reviewed.
+- **Source.** Rings, round valves and dashed trails are plain CSS and SVG shapes in [hand-stage.ts](../../src/shared/input/hand-stage.ts) and its stylesheet. Uno's poses are the existing ones.
 - **AI assistance.** Claude designed and wrote them. No photograph, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant.

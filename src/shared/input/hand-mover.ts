@@ -7,7 +7,7 @@ import { device, handStage, setHand, type Placed } from './hand-stage.ts';
 import { actionButton, button, el } from '../ui/components.ts';
 
 export type Way = 'portrait' | 'landscape';
-export const wayOf = (b: { width: number; height: number }): Way => b.width > b.height ? 'landscape' : 'portrait';
+const wayOf = (b: { width: number; height: number }): Way => b.width > b.height ? 'landscape' : 'portrait';
 interface Draft { placed: Placed; fit: Fit; changed: boolean; adjusted: boolean }
 
 /**

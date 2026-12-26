@@ -159,6 +159,7 @@ async function checkSizes(page, context, side) {
     await page.clock.runFor(50); await checkHand(page,`${context} ${key}`); await within(key); spots.push(await first.boundingBox());
     await reviewScreenshot(page, {path:`dist/validation/position-${context.replaceAll(' ','-')}-${key.toLowerCase()}-${name}.png`});
   }
+  assert.ok(large.width >= before.width-1, `${context}: the largest size never shrinks the pads ${JSON.stringify([large.width,before.width,await root.boundingBox()])}`);
   assert.ok(large.width > spots[0].width, `${context}: the largest pads are larger than the smallest`);
   assert.ok(Math.hypot(spots[0].x-spots[1].x,spots[0].y-spots[1].y) > 4, `${context}: the pads can move along their strip`);
   await adjustHand(page,{reset:true,side}); await page.clock.runFor(50);

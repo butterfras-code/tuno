@@ -7,7 +7,6 @@ import { settleHand, type Box, type Settled } from './hand-space.ts';
 import { HeldFingers } from './held-fingers.ts';
 import { button, el } from '../ui/components.ts';
 import { touchReadout } from './touch-readout.ts';
-import './hand-stage.css';
 
 export function device() {
   return { width: innerWidth, height: innerHeight, touch: matchMedia('(any-pointer: coarse)').matches };
@@ -251,6 +250,8 @@ export function handStage(chart: HandChart, host: StageHost) {
   // ---- Keys. The screen underneath hears none of them.
   const keydown = (event: KeyboardEvent) => {
     event.stopPropagation();
+    // A key is meant, unlike a back gesture right after a touch.
+    if (event.key === 'Escape') lastTouch = -Infinity;
     if (event.altKey || event.ctrlKey || event.metaKey || phase === 'play' && host.view().choices) return;
     const focused = pads.findIndex(pad => pad.node === event.target);
     const i = focused >= 0 && (event.key === ' ' || event.key === 'Enter') ? focused : chart.fingers.findIndex(finger => finger.key === event.key.toLowerCase());

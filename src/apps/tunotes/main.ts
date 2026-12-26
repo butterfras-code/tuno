@@ -27,6 +27,7 @@ import './multiplayer-toolbar.css';
 import { mountLandscape } from '../../official/site/landscape.ts';
 import './appearance.css';
 import '../../shared/input/hand-dock.css';
+import '../../shared/input/hand-stage.css';
 import './music-stand.css';
 import { el } from '../../shared/ui/components.ts';
 import { hotDogView } from './ui/hot-dog-view.ts';

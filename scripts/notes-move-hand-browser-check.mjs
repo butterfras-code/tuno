@@ -202,6 +202,13 @@ for (const [size, instrument] of [['tall', 'trumpet-bb'], ['tall', 'horn-f'], ['
     assert.match(waiting[1], /Round 1/); assert.equal((await texts(h, '.relay-players h2'))[0], waiting[2], 'the same turn');
   }, { instrument, path: '/notes/?game=hot-dog' });
 }
+// The teacher's pause arrives as class-pause. The hand screen goes first, so the game it pauses is the running one.
+for (const [game, start, clock] of [['yard-guard', '.yard-play .fingering-valve:enabled', '.yard-hud-timer'], ['memory', '.memory-view[data-phase="response"] .fingering-valve:enabled', '.memory-clock']]) scene(`a class pause during ${game}`, 'tall', async h => {
+  const { page } = h, time = async () => page.locator(clock).evaluate(node => node.textContent + (node.style.cssText ?? '') + (node.value ?? '')); await page.getByRole('button', { name: 'Start game', exact: true }).click(); await page.locator(start).first().waitFor(); await h.move(); await h.phase('rest'); await h.hand(spots('trumpet-bb', h.size, 'left')); await h.wait(200);
+  await page.evaluate(() => window.dispatchEvent(new Event('class-pause'))); await page.locator('.hand-first').waitFor({ state: 'detached' }); await h.frames();
+  assert.equal((await handFits(page)).length, 1, 'the hand is kept'); assert.equal(await grip(h), 'left'); const waiting = await time(); await h.wait(1300); assert.equal(await time(), waiting, 'the game is paused');
+  await page.evaluate(() => window.dispatchEvent(new Event('class-resume'))); await page.waitForFunction(([clock, waiting]) => { const node = document.querySelector(clock); return node.textContent + (node.style.cssText ?? '') + (node.value ?? '') !== waiting; }, [clock, waiting]); assert.ok(await page.locator('.fingering-valve:enabled').count(), 'and goes on');
+}, { path: `/notes/?game=${game}` });
 scene('a hand from a game reaches Practice', 'tall', async h => {
   await h.page.getByRole('button', { name: 'Start game', exact: true }).click(); await h.page.locator('.yard-play .fingering-valve:enabled').first().waitFor(); await h.move(); await h.phase('rest'); await h.hand(spots('trumpet-bb', h.size)); await h.done();
   await h.page.goto(new URL('/notes/', host.url).href); await practice(h); close((await h.valves()), spots('trumpet-bb', h.size).map(p => [...p]), 2);

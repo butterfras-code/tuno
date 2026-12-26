@@ -18,6 +18,7 @@ import { familiarName, reinforcement } from '../src/apps/tunotes/domain/enharmon
 import { fingeringFor, acceptsFingering } from '../src/apps/tunotes/domain/fingering.ts';
 import { parseFingering } from '../src/shared/input/fingering-code.ts';
 import { room, settings, until } from './team-rehearsal.mjs';
+import { adjustHand } from '../scripts/hand-stage-helpers.mjs';
 
 const kind = process.env.TUNO_BROWSER ?? 'chromium';
 const output = 'dist/validation/continued-practice';
@@ -624,6 +625,55 @@ async function held(port) {
   } finally { await c.close(); await p.context().close(); }
 }
 
+/** "Move my hand" during practice and the Doghouse: it answers nothing, and never covers a turn or outlasts a pause. */
+async function moving(port) {
+  const c = await classroom(port, 7), p = await open(c.url, { instrument: 'trumpet', storage: hands('trumpet-bb') });
+  const screen = p.getByRole('dialog', { name: 'Move my hand', exact: true }), gone = (options) => screen.waitFor({ state: 'detached', ...options });
+  const answers = async () => (await commands(p)).filter((x) => /^relay(Answer|Practice)$/.test(x)).length;
+  const grip = () => p.locator('.ts-task > .note-entry').getAttribute('data-grip-position');
+  try {
+    await c.start([p], 3);
+    await free(p);
+    await btn(p, 'Practice').click();
+    // Straight after a turn there is the longest wait for the next one.
+    await turn(p);
+    await mode(p, 'practice', { timeout: 12000 });
+    const note = await shownNote(p), before = await answers();
+    await adjustHand(p, { side: 'left', async during() { await p.keyboard.down('j'); await p.waitForTimeout(450); await p.keyboard.up('j'); } });
+    assert.equal(await grip(), 'left');
+    assert.equal(await practising(p), 1);
+    assert.deepEqual([await shownNote(p), await answers()], [note, before], 'the same note waits, with nothing sent');
+    await p.screenshot({ path: output + '/moved-hand.png' });
+    // Left open, it closes by itself before the turn and keeps the hand.
+    await adjustHand(p, { side: 'right', leave: 'Back' });
+    await gone({ timeout: 40000 });
+    assert.equal((await relayOf(p)).self.status !== 'playing' && !(await p.locator('[data-mode=turn]').count()), true, 'closed before the turn');
+    assert.equal(await grip(), 'right');
+    assert.equal(await p.locator('.move-hand').evaluateAll((all) => all.some((x) => x.checkVisibility() && !x.disabled)), false, 'not offered with a turn this close');
+    await turn(p, false);
+    // The Doghouse waits on the same question.
+    await mode(p, 'dog');
+    const { self } = await relayOf(p), sent = await answers();
+    await adjustHand(p, { side: 'bottom' });
+    assert.equal(await grip(), 'bottom');
+    assert.deepEqual([(await relayOf(p)).self.prompt, await answers()], [self.prompt, sent]);
+    // Eyes up: the teacher's pause comes first, and the hand already placed is kept.
+    await adjustHand(p, { side: 'left', leave: 'Back' });
+    c.teacher.send('pause');
+    await gone();
+    await p.locator('dialog.eyes-up[open]').waitFor();
+    assert.equal(await grip(), 'left');
+    await p.keyboard.down('j'); await p.waitForTimeout(450); await p.keyboard.up('j');
+    assert.equal(await answers(), sent, 'nothing is answered while the class is paused');
+    c.teacher.send('resume');
+    await p.locator('dialog.eyes-up[open]').waitFor({ state: 'hidden' });
+    await p.locator('.ts-task .fingering-valve:enabled').first().waitFor();
+    await play(p, { hand: 'trumpet-bb' }, (await relayOf(p)).note);
+    await p.waitForFunction((n) => view.classMode.relay.self.progress === n, self.progress + 1, { polling: 30, timeout: 4000 });
+    console.log('PASS moving: a new hand in practice, near a turn, in the Doghouse and through a pause');
+  } finally { await c.close(); await p.context().close(); }
+}
+
 /** F for E♯ is right and earns its lesson, C for B♯ another. Practice, turns and the Doghouse each show only their own. */
 async function lessons(port) {
   const scale = captureRange(normalizePreset({ id: 'custom-sharp', name: 'C♯ scale', clef: 'treble', range: ['C4', 'C5'],
@@ -776,6 +826,7 @@ try {
   }
   if (wants('handoff')) await handoff(port);
   if (wants('held')) await held(port);
+  if (wants('moving')) await moving(port);
   if (wants('lessons')) await lessons(port);
   if (wants('traffic')) await traffic();
   assert.deepEqual(errors, []);

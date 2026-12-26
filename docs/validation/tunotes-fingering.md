@@ -1,6 +1,6 @@
 # Musical keyboard and brass fingering input
 
-> For solo Practice use [Music Stand and Personal Fit](../architecture/fingering.md). The historical Move Panel, Adjust Input and bottom-default checks below apply to undocked hosts such as Challenge.
+> Placing the controls is now one step everywhere: [Move my hand](../architecture/fingering.md#fit-and-stability). The dated notes below describe the Move Panel, Flip, Spacing, Resize and Adjust Input tools it replaced, and the checks run on them at the time. Students no longer see those tools. Current coverage is under [Fingering warm-up and Move my hand](#fingering-warm-up-and-move-my-hand).
 
 Practice and single-player Challenge offer Note Names and Instrument pills. Note Names remains the default. Clicking the Instrument pill opens a popover for Piano, B♭ Trumpet, Horn in F (Dbl), Euphonium – 3V/4V, and B♭ Tuba – 3V/4V. After selection the pill displays the instrument name; clicking it opens the picker again. Escape or clicking outside dismisses the picker. The preset instrument is selected initially; students can choose any chart covering the current written-note range. Charts outside that range remain listed but disabled. Fingering supports B♭ trumpet, three- or four-valve B♭ tuba and bass-clef euphonium, and F/B♭ double horn. Tuba and euphonium valve counts are separate instrument popover choices. J/K/L (E/W/Q for horn) or simultaneous pointer contacts hold valves 1/2/3; semicolon holds valve 4 in four-valve mode; Space or Open explicitly submits no valves. Horn adds a held T thumb pad adjacent to valve 1, with a live F-side/B♭-side label. The horn rests in F; V holds the trigger to select B♭. Multiplayer retains its existing note-name controls and player keyboard mappings.
 
@@ -296,10 +296,17 @@ short landscape Practice/Challenge, and four-valve layouts. `git diff --check`
 passed. Physical-device comfort, native Safari, and real browser zoom remain
 unverified.
 
-## Fingering warm-up
+## Fingering warm-up and Move my hand
 
 Automated coverage: `tests/fingering-warm-up.test.ts` plays every instrument with and without lights and never sends an explicit Open. It reaches Open by a normal lift, one finger at a time, a wrong finger, an early lift, Show me and lost focus. `scripts/notes-warm-up-browser-check.mjs` covers first use by each route, Skip, replay, the places it must stay closed, unchanged saved choices and layout at every viewport profile in Chromium and Firefox.
 
-Three-valve instruments and horn start from a resting hand. `tests/hand-reading.test.ts`, `tests/hand-sensor.test.ts` and `tests/hand-geometry.test.ts` cover order, layout, touches and the move into Practice. `scripts/notes-hand-first-browser-check.mjs` plays about 90 scenes: every viewport profile, awkward spots, extra fingers, a palm, interruptions, turning, one finger, keys, mouse, themes and a saved fit. Chromium receives simulated multi-touch. Firefox receives scripted pointer events. Neither shows what a real phone does with three or four resting fingers, so use `/notes/?touches` on real devices: iPhone and Android, upright and sideways, trumpet and horn.
+Every instrument starts from a resting hand. `tests/hand-reading.test.ts`, `tests/hand-sensor.test.ts` and `tests/hand-geometry.test.ts` cover order, layout, touches, saved fits and the move into Practice and a game's strip.
 
-Playtest with students before release: whether they lift without being told twice, whether the hand picture helps, whether 700 ms feels right on the open note, and whether four notes are enough. Real phones, Chromebooks, Safari and screen readers are untested.
+- `scripts/notes-hand-first-browser-check.mjs` plays 135 warm-up scenes: every viewport profile, three and four fingers, awkward spots, extra fingers, a palm, interruptions, turning, one finger, keys, mouse and themes.
+- `scripts/notes-move-hand-browser-check.mjs` opens Move my hand in Practice, Challenge, Uno Says, Yard Guard and Hot Dog Relay. Each scene checks that nothing is answered, the activity waits, the pads land where they should and nothing is covered. It includes Adjust, earlier layouts, the tip, the keyboard alone and a class pause.
+- `scripts/notes-fingering-browser-check.mjs` covers sizes, spacing, order, Reset, rotation, refused storage and real held chords after an adjustment. The yard-guard and hot-dog checks cover pausing around it.
+- `classroom/continued-practice-browser-test.mjs moving` covers class relay practice, a turn coming up, the Doghouse and Eyes up.
+
+Name part of a scene to run only that one. `TUNO_SHARD=1/4` splits either hand check. Chromium receives simulated multi-touch and Firefox receives scripted pointer events. Neither shows what a real phone does with three or four resting fingers, so use `/notes/?touches` on real devices: iPhone and Android, upright and sideways, trumpet, horn, a four-valve instrument and violin.
+
+Playtest with students before release: whether they lift without being told twice, whether resting a hand is clear without help, whether 700 ms feels right on the open note, and whether four notes are enough. Real phones, Chromebooks, Safari and screen readers are untested.
