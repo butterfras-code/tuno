@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { adjustHand } from './hand-stage-helpers.mjs';
+import { openMethods } from './notes-hand-checks.mjs';
 import { choosePreset, startPractice, notesMode, configureMultiplayerNotes, openRange, openCustom, rangeDialog, setKey, setModifiers } from './notes-setup-helpers.mjs';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -8,6 +9,7 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
 async function fingering(page, instrument, count) {
   await choosePreset(page, instrument === 'violin' ? 'violin-starter' : 'trumpet-bb-starter');
   await startPractice(page);
+  await openMethods(page); // Behind Tools on small screens.
   await page.getByRole('button', { name: /^Choose instrument/ }).click();
   await page.getByRole('dialog', { name: 'Choose instrument', exact: true }).locator(`[data-instrument="${instrument}"]`).click();
   await page.locator('.warm-up').getByRole('button', { name: 'Skip', exact: true }).click();
@@ -22,7 +24,7 @@ async function fingering(page, instrument, count) {
   if ((ys[0] < ys[1]) !== ascending) { await adjustHand(page, { reverse: true }); await settle(page); ys = await positions(); }
   assert.ok(ys.every((y, i) => !i || (ascending ? y > ys[i - 1] : y < ys[i - 1])), `${instrument}: incorrect finger order`);
   const viewport = page.viewportSize();
-  const input = await page.locator('.note-entry:visible').boundingBox();
+  const input = await valves.first().boundingBox();
   assert.ok(input.x >= viewport.width / 2, `${instrument}: input must be on the right`);
   for (const valve of await valves.all()) {
     const box = await valve.boundingBox();
