@@ -93,7 +93,16 @@ The preview-only transport descriptions above record the initial visual pass. Mi
 
 The additional [Pet tempo and head poses storyboard (`32:393`)](https://www.figma.com/design/ubcjXuq2G1t6Fv8dfkJhKR/tUno?node-id=32-393) supplies the forward/nod/left-facing head behavior omitted from the initial handoff. The descriptions below reflect the current tUno artwork and controls.
 
-- Tuner: base entry at ±6 cents, leave beyond ±10; scale both edges by Beginner 1.38, Intermediate 1.2, Advanced 1.1. Wag at 250 ms, beg at 1.2 s, catch at 2.5 s. Up to 220 ms unreliable/out-of-zone input pauses progress; longer gaps reset it. Rest follows 400 ms invalid/out-of-zone input. One reward per sustained note, rearmed by 500 ms silence, 700 ms out of tune, or a different reliable note stable for 250 ms. Manual samples never earn treats. Evidence older than 250 ms cannot advance progress.
+- Tuner: each preset has two limits, sharp or flat, set in `TUNER_ACCURACIES` (`src/music/tool-options.ts`). A note becomes in tune within the first and stays in tune until it passes the second.
+
+  | Preset | Treat starts filling | Stays in tune |
+  | --- | --- | --- |
+  | Beginner (BEG) | 18 cents | 25 cents |
+  | Intermediate (INT) | 12 cents | 18 cents |
+  | Advanced (ADV) | 8 cents | 12 cents |
+
+  The words, in-tune styling, Uno and the treat all read one in-or-out state from `src/practice/feedback.ts`. “Hold steady” appears only while the note is in tune. A new note starts fresh at the first limit.
+- Tuner treat: Wag at 250 ms, beg at 1.2 s, catch at 2.5 s in tune. Up to 220 ms out of tune only pauses progress. After that the treat drains at twice the speed it fills and Uno rests, so a one-second miss costs about 1.6 seconds and even half-second swings in and out lose ground. Time outside never adds progress. Missing or unreliable pitch pauses for up to 220 ms, keeping the note’s place, then ends the hold. One reward per sustained note, rearmed by 500 ms silence, 700 ms out of tune, or a different reliable note stable for 250 ms. Manual samples never earn treats, so they say “Right there” within the first limit. Evidence older than 250 ms cannot advance progress.
 - Pitch marker: 80 ms exponential smoothing, separate from immediate numerical readings and the character state machine. Missing evidence hides the marker immediately.
 - Character: Matched paths carry the seated torso and paws into sit pretty. Uno opens his jaw as the treat approaches. The pitch marker stays visible.
 - Metronome: The vertical tail lands down on each audio beat and rises halfway through. The horizontal motion sweeps behind the body between alternating sides, starting left. A double-tap on the body cycles both wags and green edges. Subdivisions and bar lines do not reset the phase.
