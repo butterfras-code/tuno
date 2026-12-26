@@ -255,7 +255,8 @@ export function createToneSource(
   const allowBloom = options.bloom ?? (defaultBloomEnabled() || !(context instanceof OfflineAudioContext));
   const oscillator = context.createOscillator();
   const trimGain = context.createGain();
-  oscillator.frequency.setValueAtTime(frequency, startTime);
+  // Set now, not scheduled, so the pitch is right from the first sample and can be read at once.
+  oscillator.frequency.value = frequency;
   trimGain.connect(destination);
 
   let currentSound: ToneSound | undefined;
