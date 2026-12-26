@@ -101,6 +101,9 @@ await runHostedModes(async (host, url, mode) => {
     assert.equal(await pet.getAttribute('data-tail-motion'), 'sides', 'body double taps switch the tail');
     assert.equal(await nods(), beforeBody, 'body taps never nod');
     assert.equal(await tempo.inputValue(), beforeBodyTempo, 'body taps never set tempo');
+    // Chromium shows a tapped button as pressed for a moment. When that ends it also
+    // drops a Space press in progress, so let it end before using the keyboard.
+    await page.waitForFunction(() => !document.querySelector('.pet-body').matches(':active'));
     await body.press('Enter');
     assert.equal(await pet.getAttribute('data-tail-motion'), 'edges', 'keyboard reaches green edges');
     await body.press('Space');
@@ -133,7 +136,10 @@ await runHostedModes(async (host, url, mode) => {
         await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 60 }] });
         assert.equal(await tempo.inputValue(), '116');
         assert.equal(await pet.locator('.uno-looking').count(), 1);
+        // Chromium can report the cancel as sent before the page has received it.
+        await page.evaluate(() => { window.cancelled = false; addEventListener('pointercancel', () => { window.cancelled = true; }, { once: true }); });
         await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+        await page.waitForFunction(() => window.cancelled);
         assert.equal(await pet.locator('.uno-looking').count(), 0, 'touch cancellation restores the head');
         await touch.detach();
       }
@@ -387,7 +393,22 @@ await runHostedModes(async (host, url, mode) => {
     assert.ok(await page.evaluate(() => window.flights.size > 3), 'treat travels to Uno');
     await page.evaluate(() => window.flights.clear());
     await page.evaluate(() => { window.signal.gain.gain.value = 0; });
-    await pose('rest'); await page.waitForTimeout(250);
+    await pose('rest');
+    // The same note earns another treat only after 500 ms of unbroken silence, and
+    // he rests well before that. Time the silence the tuner reports, frame by frame.
+    await page.evaluate(() => new Promise(done => {
+      const level = document.querySelector('.pitch-readout > .small');
+      let since = null, last = performance.now();
+      (function listen() {
+        const now = performance.now();
+        // A long gap between frames restarts the tuner's own count too.
+        if (!level.textContent.startsWith('Play a note') || now - last > 200) since = null;
+        else since ??= now;
+        last = now;
+        if (since !== null && now - since >= 600) done();
+        else requestAnimationFrame(listen);
+      })();
+    }));
     assert.equal(await page.locator('.tuner-friend .pitch-dog > svg').first().isVisible(), true, 'silence while listening leaves Uno awake');
     assert.equal(await page.locator('.tuner-friend .pitch-dog > img').isVisible(), false);
     assert.equal(await page.locator('.pitch-marker').isVisible(), false);
