@@ -1,4 +1,5 @@
-export function attitude(mood: string): object;
-export function lively(mood: string): number;
-export function lasts(mood: string): number;
-export function foreman(scene: object): string;
+import type { Foreman } from '../storybook/contract.ts';
+export const attitude: Foreman['attitude'];
+export const lively: Foreman['lively'];
+export const foreman: Foreman['foreman'];
+export const lasts: NonNullable<Foreman['lasts']>;

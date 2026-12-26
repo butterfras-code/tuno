@@ -1,13 +1,12 @@
 import type { Act } from '../../../shared/ui/celebration.ts';
-import type { Buddy } from '../../../shared/theme/buddy.ts';
+import { buddies, type Buddy } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
 import { animatedUno } from './expectant-uno.ts';
 import { play } from './percy-wrestle.js';
+import { specials, type Special } from './storybook/contract.ts';
 import { LENGTH, wiggle } from './trooper/wiggle.js';
 import { actor, ticker } from './uno/story/actor.js';
 
-// The buddies with an approved signature performance. The others join when theirs is drawn.
-export const signatures: readonly Buddy[] = ['Uno', 'Percy', 'Trooper'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Percy rolls over and wrestles his pig. One approved loop lasts five seconds.
@@ -85,7 +84,7 @@ function bigTreat(): Act {
   };
 }
 
-// Classic has neither scene. Its own drawings catch three treats instead.
+// The stock celebration: three treats. Classic uses it too, because it has none of the scenes above.
 function encore(id: Buddy): Act {
   const dog = animatedUno('signature-', false, id);
   let cues: number[] = [];
@@ -114,7 +113,13 @@ function encore(id: Buddy): Act {
   };
 }
 
+// The specials that make a celebration. A buddy without one still has the stock celebration.
+const performances: Partial<Record<Special, () => Act>> = { biscuit: bigTreat, wrestle, wiggle: wiggles };
+const own = (id: Buddy) => specials[id].map((act) => performances[act]).find(Boolean);
+/** The buddies with an approved signature performance. The others join when theirs is drawn. */
+export const signatures: readonly Buddy[] = buddies.filter(own);
+
 export function signature(id: Buddy): Act {
-  if (getTheme() === 'classic') return encore(id);
-  return id === 'Percy' ? wrestle() : id === 'Trooper' ? wiggles() : bigTreat();
+  const act = getTheme() === 'classic' ? undefined : own(id);
+  return act ? act() : encore(id);
 }

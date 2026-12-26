@@ -6,7 +6,7 @@ import drum from '../../assets/character/classic/drum.svg' with {type:'text'};
 import { classicDrawing } from './classic.ts';
 import { getTheme, subscribeTheme } from '../../../shared/theme/state.ts';
 import { drumming } from './uno/story/drumming.js';
-import { drummer as trooperDrums } from './trooper/drum.js';
+import { drummers } from './storybook/drummers.ts';
 
 // The launcher and Uno234 share a 320 × 204 drawing stage.
 export function dog(source:string,x:number,y:number,width:number,height:number){
@@ -91,12 +91,12 @@ export function createDrummer() {
     replacement?.remove();
     for (const [node,color] of paints) node.setAttribute('fill',color);
     paints.clear();
-    const playsHimself=!flat && (id==='Uno' || id==='Trooper');
-    friends.classList.toggle('drum-friends',id==='Uno' || playsHimself);
+    const drawn=flat ? undefined : drummers[id];
+    friends.classList.toggle('drum-friends',id==='Uno' || !!drawn);
     own?.dispose();own=undefined;
-    if(playsHimself){own=id==='Uno' ? drumming() : drumming(trooperDrums);holder.append(own.root)}
+    if(drawn){own=drumming(drawn);holder.append(own.root)}
     for(const part of seated)part.style.display=id==='Uno'?'':'none';
-    if(id==='Uno' || (id==='Trooper' && !flat))return;
+    if(id==='Uno' || drawn)return;
     const {root,parts}=id==='Trooper' ? buddyDrawing(id,true) : buddyDrawing(id,flat);
     for(const key of ['tail','haunches','forelegs','raised-paws','near-haunch','far-haunch','leg-left','leg-right','paw-left','paw-right','contact'])
       parts.get(key)?.remove();

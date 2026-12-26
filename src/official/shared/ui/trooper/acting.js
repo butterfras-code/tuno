@@ -268,7 +268,7 @@ export function picture(pose, frame, cushion = '') {
   if (up > 0) seated = sitting(pose);
   if (lying > 0) curled = napping({ breath: pose.breath, nose: -16 * (1 - ease((d - 0.4) / 0.6)) });
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${frame}" role="img"><title>Trooper</title>\n${cushion}` +
+    `<svg xmlns="http://www.w3.org/2000/svg" data-drawing="trooper/companion" viewBox="${frame}" role="img"><title>Trooper</title>\n${cushion}` +
     layer(seated, up, 1 - 0.34 * ease(d / 0.56)) +
     layer(curled, lying, 1 + 0.14 * (1 - ease((d - 0.45) / 0.55))) +
     '</svg>'

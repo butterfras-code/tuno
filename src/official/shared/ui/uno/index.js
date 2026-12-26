@@ -141,19 +141,30 @@ const classicShow = (art, draw) => (m, flight, source, tailOnly) => {
   draw(m);
   art.reward(flight, source);
 };
-function mountStory(onBed, tuner, pose, story) {
+function mountStory(onBed, tuner, pose, story, redrawn) {
   const frame = onBed || tuner ? story.FRAME.bed : story.FRAME.practice;
   const soft = story.cushion ?? cushion;
   const pad = (m) => (tuner ? soft(smooth(m.down / 0.75).toFixed(3)) : onBed ? soft(1) : '');
   const markup = (m) => story.picture(m, frame, pad(m));
-  const art = actor(markup(pose));
+  let mounted = false;
+  const art = actor(markup(pose), () => {
+    if (mounted) redrawn();
+    mounted = true;
+  });
   // Where a gesture turns his head, in the head's own space.
   if (story.NECK) art.root.dataset.neck = story.NECK;
   return {
     ...art,
-    head: art.part('head'),
-    tail: art.part('tail'),
-    treat: art.root.querySelector('.treat'),
+    // Looked up when asked for, because a new drawing brings new parts.
+    get head() {
+      return art.part('head');
+    },
+    get tail() {
+      return art.part('tail');
+    },
+    get treat() {
+      return art.root.querySelector('.treat');
+    },
     show: (m, flight, source) => art.draw(markup(story.aim(m, flight, source))),
   };
 }
@@ -209,10 +220,11 @@ function classicTrack({ value, from, duration, contact, lead, raised, quiet, rew
   };
 }
 
-// `story` is the dog who performs: a module that answers the same questions as Uno's acting.js. Only Uno has a Classic rig.
-export function performer(stage, flat, reduced, onBed, tuner = false, story = acting) {
+// `story` is the dog who performs: the Companion in ../storybook/contract.ts. Only Uno has a Classic rig.
+// `redrawn` is told when a Storybook drawing has been replaced in place, so whoever holds a part can take it again.
+export function performer(stage, flat, reduced, onBed, tuner = false, story = acting, redrawn = () => {}) {
   // Keep the same camera throughout a session.
-  const mount = (m) => (flat ? mountClassic : mountStory)(onBed, tuner, m, story);
+  const mount = (m) => (flat ? mountClassic(onBed, tuner, m) : mountStory(onBed, tuner, m, story, redrawn));
   const resting = { classic: expression('sleep'), story: story.asleep };
   const family = () => (flat ? 'classic' : 'story');
   let pose = resting[family()],

@@ -121,7 +121,8 @@ export function headPlace(pose) {
     shift: -30 * D,
   };
 }
-export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
+// `drawing` names a live drawing. Every pose under one name keeps the same elements, order and attributes.
+export function uno(pose = {}, title = '', box = '-385 -210 1430 1430', drawing = '') {
   const q = { ...rest, ...pose };
   const G = (id, body, pivot, t = '') =>
     `<g id="uno-${id}"${pivot ? ` data-pivot="${pivot}"` : ''}${t ? ` transform="${t}"` : ''}>${body}</g>\n`;
@@ -1194,7 +1195,7 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430') {
   if (q.parts) return { tail, hind, torso, legL, legR, collar, head, jaw, muzzle };
   const lift = ((q.liftL[1] < 0 ? 0.6 : 1) * (1 - B)).toFixed(2);
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" role="img">${title ? `<title>${title}</title>` : ''}
+    `<svg xmlns="http://www.w3.org/2000/svg"${drawing ? ` data-drawing="${drawing}"` : ''} viewBox="${box}" role="img">${title ? `<title>${title}</title>` : ''}
 <defs><linearGradient id="uno-coat" x2=".4" y2="1"><stop stop-color="#3c373c"/><stop offset=".56" stop-color="#262228"/><stop offset="1" stop-color="#211c1c"/></linearGradient><linearGradient id="uno-leg-coat" gradientTransform="translate(0 ${upY.toFixed(1)})" gradientUnits="userSpaceOnUse" x1="0" y1="600" x2="0" y2="780"><stop stop-color="#262228"/><stop offset="1" stop-color="#31292b"/></linearGradient><linearGradient id="uno-head-coat" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2=".4" y2="1" gradientTransform="matrix(363 0 0 470 -181 -218)"><stop stop-color="#3c373c"/><stop offset=".56" stop-color="#262228"/><stop offset="1" stop-color="#211c1c"/></linearGradient><linearGradient id="uno-bridge" x2="0" y2="1"><stop stop-color="#322c30" stop-opacity="0"/><stop offset=".5" stop-color="#322c30"/></linearGradient><linearGradient id="uno-silver" x2=".85" y2=".45"><stop stop-color="#8f7564"/><stop offset=".38" stop-color="#ccb09a"/><stop offset=".68" stop-color="#998070"/><stop offset="1" stop-color="#b99e87"/></linearGradient><linearGradient id="uno-leather" x2="0" y2="1"><stop stop-color="#ff5a32"/><stop offset=".5" stop-color="#d93d23"/><stop offset="1" stop-color="#912516"/></linearGradient><linearGradient id="uno-nose-fill" x2=".25" y2="1"><stop stop-color="#59463d"/><stop offset="1" stop-color="#251b19"/></linearGradient><linearGradient id="uno-tongue-fill" x2="0" y2="1"><stop stop-color="#884637"/><stop offset="1" stop-color="#ff9580"/></linearGradient><radialGradient id="uno-iris" cy=".9"><stop stop-color="#ec9b47"/><stop offset=".65" stop-color="#a65021"/><stop offset="1" stop-color="#542c1b"/></radialGradient><radialGradient id="uno-shade"><stop stop-color="#1d1010" stop-opacity=".4"/><stop offset="1" stop-color="#201818" stop-opacity="0"/></radialGradient>${q.defs}</defs>
 <g stroke-linejoin="round" stroke-linecap="round">
 ` +

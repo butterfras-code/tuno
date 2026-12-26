@@ -1,7 +1,7 @@
 import { ollie } from '../../shared/ui/ollie/index.js';
 import { hardHat, hardHatBrim, hardHatDome } from '../../shared/ui/hard-hat.ts';
 import { onSite } from '../../shared/ui/uno/story/on-site.js';
-import * as trooper from '../../shared/ui/trooper/foreman.js';
+import { foremen } from '../../shared/ui/storybook/foremen.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import percyStory from '../../assets/character/percy-welcome.svg' with { type: 'text' };
 import daisyStory from '../../assets/character/daisy-welcome.svg' with { type: 'text' };
@@ -264,11 +264,11 @@ function sparkleMarkup(coords: readonly [number, number, number, number], scale:
   </g>`;
 }
 
-// Storybook Uno and Trooper stay on site between moods, so they turn to look instead of being replaced.
+// A foreman who stays on site between moods turns to look instead of being replaced.
 const working = new WeakMap<Element, ReturnType<typeof onSite>>();
 const sparkles = (mood: BuddyMood) => mood === 'excited' || mood === 'celebrate' || mood === 'happy';
 
-const live = (buddy: Buddy, classic: boolean) => !classic && (buddy === 'Uno' || buddy === 'Trooper');
+const live = (buddy: Buddy, classic: boolean) => (classic ? undefined : foremen[buddy]);
 
 function onDuty(buddy: Buddy, pathId: CraftPathId, mood: BuddyMood, previous?: Element | null): HTMLElement | undefined {
   const present = previous instanceof HTMLElement && previous.dataset.tool === pathId && previous.dataset.buddy === buddy;
@@ -327,9 +327,9 @@ export function renderConstructionBuddy(
     wrap.append(root);
     return wrap;
   }
-  if (live(buddy, classic)) {
-    const kit = [toolSvg(pathId, false), hardHat(false)] as const;
-    const dog = buddy === 'Uno' ? onSite(...kit) : onSite(...kit, trooper);
+  const foreman = live(buddy, classic);
+  if (foreman) {
+    const dog = onSite(toolSvg(pathId, false), hardHat(false), foreman);
     dog.root.classList.add('rc-buddy-svg');
     wrap.dataset.live = '';
     wrap.append(dog.root);

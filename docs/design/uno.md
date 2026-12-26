@@ -37,7 +37,7 @@ Normal frames use a fixed square per family and scene. A long practice chew, the
 
 ## The Storybook figure
 
-`uno(pose, title, box)` in [figure.js](../../src/official/shared/ui/uno/story/figure.js) returns a complete SVG for one pose. It always writes the same elements with the same attributes in the same order, so [actor.js](../../src/official/shared/ui/uno/story/actor.js) can mount it once and patch only what changed. A part that is not showing is drawn with zero opacity or `display="none"`. Never leave an element or an attribute out for one pose. `tests/uno-story.test.mjs` compares every live drawing across its whole range.
+`uno(pose, title, box)` in [figure.js](../../src/official/shared/ui/uno/story/figure.js) returns a complete SVG for one pose. It always writes the same elements with the same attributes in the same order, so [actor.js](../../src/official/shared/ui/uno/story/actor.js) can mount it once and patch only what changed. A part that is not showing is drawn with zero opacity or `display="none"`. Never leave an element or an attribute out for one pose. Each live drawing has a name, and [the buddy contract](buddy-contract.md#named-drawings) explains what the name promises and how it is tested.
 
 | File | Owns |
 | --- | --- |

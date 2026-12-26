@@ -105,6 +105,7 @@ export function beat({
   const [sx, sy] = spine(0.75),
     long = flat ? Math.abs(tip[0] - spine(0.4)[0]) * 0.56 : 150 - 40 * (1 - floor);
   return trooper({
+    drawing: 'trooper/beat',
     title: 'Trooper keeping the beat with his tail',
     box: BOX,
     behind: `<ellipse cx="${f1(sx)}" cy="${f1(flat ? sy + 16 : 922)}" rx="${f1(long)}" ry="20" fill="#5b3a33" opacity="${(0.2 * floor).toFixed(2)}"/>`,

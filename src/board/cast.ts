@@ -3,8 +3,7 @@ import { signature, signatures } from '../official/shared/ui/signature.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { community, companionNames } from '../shared/brand/names.ts';
-import { buddies, buddyFamily, type Buddy } from '../shared/theme/buddy.ts';
-import { getTheme } from '../shared/theme/state.ts';
+import { buddies, type Buddy } from '../shared/theme/buddy.ts';
 import { dialog, el, sym, toggle } from './ui.ts';
 import { arm, ring } from './alarm.ts';
 import { restingPlace } from './yard.ts';
@@ -44,9 +43,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
     clear();
     for (const id of available.filter((id) => board.cast.includes(id))) {
       const pet = actor(id);
-      // These two perform the long catch and live a quiet minute between visits.
-      const performs = () =>
-        !community && (id === 'Uno' || id === 'Trooper') && buddyFamily(getTheme()) !== 'classic';
+      // Buddies who live a quiet minute between visits also perform the long catch.
+      const performs = () => pet.performs('minute');
       const b = el('button', 'pet');
       b.ariaLabel = companionNames[id];
       b.type = 'button';
@@ -132,7 +130,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         pause();
         schedule();
       }
-      // Hold or rub Trooper's head while he rests and he leans into your hand. A quick tap is still a treat.
+      // Hold or rub his head while he rests and he leans into your hand. A quick tap is still a treat.
       // Only a press counts, so a passing pointer never moves him.
       let petting = false,
         petted = false,
@@ -142,7 +140,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         if (petting) pet.touch(null);
         petting = false;
       }
-      if (id === 'Trooper' && !community) {
+      if (pet.specials.includes('petting')) {
         b.dataset.pettable = '';
         b.onpointerdown = (e) => {
           petted = false;
