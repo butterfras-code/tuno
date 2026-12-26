@@ -216,6 +216,10 @@ const countingFeedback = (): CountingFeedbackContext => ({
     selectResponsePanel('perform');
     void performance.start();
   },
+  checkTiming: () => {
+    selectResponsePanel('perform');
+    performance.checkTiming();
+  },
 });
 const performance = createPerformance({
   microphone: !room && !preparing,

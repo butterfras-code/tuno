@@ -13,6 +13,11 @@ export function tempoDescription(difference: number, _a: Assessment) {
 export function steadinessDescription(variation: number, _a: Assessment) {
   return variation <= rewardPolicy.steadiness[0] ? 'Steady' : variation <= rewardPolicy.steadiness[1] ? 'Mostly steady' : 'Uneven';
 }
+/** Pad input arrived, but no steady alignment with the clicks was found. The cause is unknown. */
+export function unalignedTake(record: AttemptRecord, a: Assessment) {
+  return record.status === 'completed' && !record.microphone && a.expectedAttacks > 0 && a.capturedAttacks > 0 && a.rhythm === null
+    && a.capturedAttacks <= a.policy.maximumCapturedAttacks;
+}
 /** One evidence-backed summary and at most one concrete musical suggestion. */
 export function musicalFeedback(record: AttemptRecord, a: Assessment) {
   if (record.status !== 'completed') return {summary:'This attempt was interrupted.', suggestion:'Try again when you’re ready.'};
@@ -22,6 +27,10 @@ export function musicalFeedback(record: AttemptRecord, a: Assessment) {
   const action = record.microphone ? 'clap' : 'tap';
   const hint = record.microphone ? 'Try clapping once when each note starts.' : 'Try tapping once when each note starts.';
   if (!a.capturedAttacks) return {summary:`No ${action}s recorded.`, suggestion:hint};
+  if (unalignedTake(record, a)) return {
+    summary: `We couldn’t line up your ${holdStyle ? 'notes' : 'taps'} with the sound.`,
+    suggestion: 'Some phones and headphones play sound late. Try again, or do a quick timing check.',
+  };
   if (a.rhythm === null) return {summary:'We couldn’t clearly assess this attempt.',suggestion:`Try again with one ${action} for each note.`};
   if (!a.matchedNotes) return {summary:`No ${action}s matched the written notes.`,suggestion:hint};
   const rhythmStrong = a.rhythm >= rewardPolicy.rhythm[0];
@@ -245,6 +254,11 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     const retry = actionButton(advance ? 'alternative' : 'cta', 'Try again', counting.retryPerformance);
     retry.classList.add('feedback-action');
     guide.append(retry);
+    if (counting.checkTiming && !state.previous && !interrupted && unalignedTake(record, assessment)) {
+      const check = actionButton('alternative', 'Check timing', counting.checkTiming);
+      check.classList.add('feedback-action', 'timing-check');
+      guide.append(check);
+    }
   }
   host.insertBefore(guide,list);
   // Same assessment snapshot as the performance review, never re-score for layout.
