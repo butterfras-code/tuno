@@ -8,6 +8,7 @@ import type { inputInstruments } from '../domain/input.ts';
 import { animatedUno } from './notes-uno.ts';
 import { instrumentIcon } from './catalog-icons.ts';
 import { instrumentIcons } from './range-picker.ts';
+import { handFirstWarmUp, restsHand } from './hand-first-warm-up.ts';
 import { warmUpHand } from './warm-up-hand.ts';
 import { warmUpStaff } from './warm-up-staff.ts';
 import './fingering-warm-up.css';
@@ -19,13 +20,18 @@ function flipped({ chart, value }: WarmUpLesson) {
   try { return localStorage.getItem(`tunotes:arrangement-v2:${value}:bottom:${screen.width > screen.height ? 'landscape' : 'portrait'}`) === 'true'; } catch { return false; }
 }
 
-/** The whole-screen first try. It owns no round: nothing here is scored, saved or timed. */
-export function fingeringWarmUp(lesson: WarmUpLesson, options: {
+export interface WarmUpOptions {
   skip: () => void;
   next: { label: string; go: () => void };
   /** Shown at the end when the student's own notes do not fit these fingerings. */
   other?: { message: string; label: string; go: () => void };
-}) {
+}
+/** The whole-screen first try. It owns no round: nothing here is scored, saved or timed. */
+export function fingeringWarmUp(lesson: WarmUpLesson, options: WarmUpOptions) {
+  return restsHand(lesson.chart) ? handFirstWarmUp(lesson, options) : padWarmUp(lesson, options);
+}
+/** Four valves and strings: fixed pads over a drawn hand. */
+function padWarmUp(lesson: WarmUpLesson, options: WarmUpOptions) {
   const { chart, notes, starter } = lesson;
   const keyboard = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const node = el('section', 'warm-up ui-controls'); node.setAttribute('aria-label', `${lesson.label} fingering warm-up`);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { automatic, capture, place, readFit, saveFit, type Bounds, type Point } from '../src/shared/input/hand-geometry.ts';
+import { acceptHand, automatic, capture, fitTo, offerHand, place, readFit, saveFit, type Bounds, type Point } from '../src/shared/input/hand-geometry.ts';
 import { trumpetFingering as trumpet, hornFingering as horn, euphoniumFourValveFingering as four, fingeringFor } from '../src/apps/tunotes/domain/fingering.ts';
 
 const tablet: Bounds = { width:1400, height:780, top:136, reading:{width:196,height:118}, touch:true, safe:{left:0,right:0,bottom:0} };
@@ -76,4 +76,37 @@ test('a handprint spends padding and pad size before moving the hand', () => {
   assert.equal(adjusted.size,62);
   const overlap: Point[] = [[608,230],[608,183],[608,114]];
   assert.equal(place(trumpet,landscape,capture(trumpet,landscape,fit,overlap)!),undefined);
+});
+
+test('a hand from the warm-up lands in the same place in Practice, in the same finger order', () => {
+  const portrait = {...tablet,width:390,height:844,top:110};
+  const near = (a: readonly Point[], b: readonly Point[]) => a.every(([x,y],i) => Math.hypot(x-b[i]![0],y-b[i]![1]) < 1);
+  for (const [chart,edge,points] of [
+    [trumpet,'bottom',[[110,640],[195,610],[280,635]]], [trumpet,'bottom',[[280,635],[195,610],[110,640]]],
+    [trumpet,'right',[[300,560],[286,480],[300,400]]], [horn,'bottom',[[290,600],[205,570],[125,600],[330,700]]],
+  ] as [typeof trumpet, 'bottom' | 'right', Point[]][]) {
+    const fit = fitTo(chart,portrait,edge,points)!;
+    assert.ok(near(place(chart,portrait,fit)!.points,points),JSON.stringify([points,place(chart,portrait,fit)]));
+    assert.equal(fit.edge,edge);
+  }
+  // A sideways phone holds the same spot from its nearer side, so Practice keeps its music.
+  const sideways = {...phone,width:844,height:390,sideNavigation:{top:0,width:370}};
+  for (const [chart,edge,points] of [[trumpet,'right',[[600,300],[680,280],[760,300]]], [horn,'left',[[250,230],[170,210],[90,235],[290,320]]]] as [typeof trumpet, string, Point[]][]) {
+    const fit = fitTo(chart,sideways,'bottom',points)!;
+    assert.equal(fit.edge,edge); assert.ok(near(place(chart,sideways,fit)!.points,points),JSON.stringify(place(chart,sideways,fit)));
+  }
+  // Round valves may sit closer on a diagonal than square pads can.
+  const tight = place(trumpet,portrait,fitTo(trumpet,portrait,'bottom',[[150,640],[188,602],[226,564]])!)!;
+  assert.ok(Math.abs(tight.points[0]![0]-tight.points[1]![0]) >= 48);
+});
+
+test('Practice takes a warm-up spot once, and never over a fit the student made', () => {
+  const b = {...tablet,width:391,height:845,top:110}, first: Point[] = [[110,640],[195,610],[280,635]], second: Point[] = [[100,700],[180,690],[260,700]];
+  offerHand(trumpet,b,{edge:'bottom',points:first}); assert.equal(readFit(trumpet,b),undefined,'offering saves nothing');
+  acceptHand(trumpet,b); assert.equal(readFit(trumpet,b)!.from,'warm-up');
+  offerHand(trumpet,b,{edge:'bottom',points:second}); acceptHand(trumpet,b);
+  assert.ok(Math.abs(place(trumpet,b,readFit(trumpet,b)!)!.points[0]![1]-700) < 1,'a newer warm-up replaces it');
+  const own = {...automatic(trumpet,b),pitch:80}; saveFit(trumpet,b,own);
+  offerHand(trumpet,b,{edge:'bottom',points:first}); acceptHand(trumpet,b); assert.deepEqual(readFit(trumpet,b),own);
+  saveFit(trumpet,b);
 });

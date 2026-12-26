@@ -59,7 +59,7 @@ export function editHand(chart: HandChart, bounds: Bounds, initial: Fit, finish:
     keys.clear(); draw();
   });
   const apply = button('Apply', () => {
-    saveFit(chart,bounds,reset ? undefined : draft);
+    saveFit(chart,bounds,reset ? undefined : { ...draft, from: undefined });
     dialog.close();
   },true);
   const cancel = button('Cancel', () => dialog.close());

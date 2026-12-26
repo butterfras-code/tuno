@@ -14,7 +14,8 @@ import { inputInstruments } from '../src/apps/tunotes/domain/input.ts';
 import { warmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
 
 // The first fingering warm-up: https://github.com/butterfras-code/tuno/issues/128. Rules and per-instrument
-// sequences are covered faster in tests/fingering-warm-up.test.ts. This plays the real screen.
+// sequences are covered faster in tests/fingering-warm-up.test.ts. This plays the real screen. Three valves and horn start
+// from a resting hand, covered in notes-hand-first-browser-check.mjs. Here Uno places their valves.
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const only = process.argv[2];
 const browser = await ({ chromium, firefox })[engine].launch();
@@ -57,6 +58,7 @@ async function toPractice(page) {
 }
 /** Holds pads with real keys, or with several real touches at once in Chromium. */
 async function hand(page, lesson, touch) {
+  if (touch && await page.locator('.hand-stage[data-phase="rest"]').count()) await page.getByRole('button', { name: 'Place them for me', exact: true }).click();
   const cdp = touch && await page.context().newCDPSession(page), points = new Map();
   const finger = label => lesson.chart.fingers.findIndex(f => f.label === label);
   const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...points.values()] });
@@ -118,18 +120,20 @@ try {
       assert.equal(await tip(page).count(), 0, 'the old tip does not follow');
       await page.context().close();
     })),
-    scene('mistakes and help', async () => {
-      const lesson = warmUpLesson('trumpet-bb'), page = await open({ stored: { 'tunotes:input-method': 'instrument', 'tunotes:input-instrument': 'trumpet-bb' } });
+    // Once with valves placed for keys, once with fixed pads.
+    ...['trumpet-bb', 'euphonium-4'].map(value => scene(`mistakes and help on ${value}`, async () => {
+      const lesson = warmUpLesson(value), page = await open({ stored: { 'tunotes:input-method': 'instrument', 'tunotes:input-instrument': value } });
+      if (value !== 'trumpet-bb') { await choosePreset(page, lesson.starter.id); await pick(page, value); }
       // A saved choice is enough.
       await start(page); await warmUp(page).waitFor();
       const h = await hand(page, lesson);
       assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H2');
       assert.equal(await page.locator('.warm-up-prompt').getAttribute('role'), 'status');
-      assert.match(await page.locator('.warm-up-staff').getAttribute('aria-label'), /^treble clef\. Note 1 of 4, first space from bottom\.$/);
+      assert.match(await page.locator('.warm-up-staff').getAttribute('aria-label'), value === 'trumpet-bb' ? /^treble clef\. Note 1 of 4, first space from bottom\.$/ : /^bass clef\. Note 1 of 4, /);
       await page.keyboard.down('j'); await page.waitForTimeout(60); await page.keyboard.up('j');
       assert.equal(await says(page), 'Hold it a little longer.');
       await h.down('3'); await page.waitForFunction(() => document.querySelector('.warm-up-prompt').textContent.startsWith('Not yet. Lift 3. Hold 1.'));
-      await page.screenshot({ path: `${output}/miss-chromebook.png` });
+      await page.screenshot({ path: `${output}/miss-${value}-chromebook.png` });
       await h.up('3'); assert.equal(await played(page), 0);
       await page.keyboard.press('Space'); await page.waitForTimeout(500); assert.equal(await played(page), 0, 'Space is not an answer');
       // Losing the window on the open note still counts as fingers up.
@@ -148,7 +152,7 @@ try {
       await button(page, 'Skip').click(); await toPractice(page);
       assert.match(await counts(page), /0 correct \/ 0 attempts/);
       await page.context().close();
-    }),
+    })),
     // Games keep the short tip too: notes-memory, hot-dog and yard-guard checks open it there.
     scene('once, and never where it does not belong', async () => {
       const saved = { 'tunotes:input-method': 'instrument', 'tunotes:input-instrument': 'trumpet-bb' };
@@ -227,7 +231,7 @@ try {
       await choosePreset(page, 'flute-starter'); assert.equal(await page.locator('.try-fingerings').isVisible(), false);
       await page.context().close();
     }),
-    ...['trumpet-bb', 'horn-f', 'violin', 'tuba-4'].map(value => scene(`every size on ${value}`, async () => {
+    ...['euphonium-4', 'violin', 'tuba-4'].map(value => scene(`every size on ${value}`, async () => {
       const lesson = warmUpLesson(value);
       const page = await open({ touch: engine === 'chromium' }); await choosePreset(page, lesson.starter.id);
       await page.screenshot({ path: `${output}/setup-chromebook.png` });

@@ -31,7 +31,18 @@ The first time a student uses fingerings in solo Practice, four notes come befor
 - It never opens by itself in a class, shared activity, demo, Challenge or game. Those keep the text tip. Try fingerings on setup replays it.
 - When the rope's result screen starts a round with fingerings for the first time, the rope closes and the warm-up comes before that round. A short run of tricky notes keeps the text tip instead, and the warm-up waits for the next ordinary round. `scripts/round-outro-rehearsal.mjs` covers both.
 - Input, notes and presets are saved only when the student goes on to practice. When the notes don't fit the instrument, the last screen offers a set that does beside Keep my notes.
-- The hand under the pads is decoration. Short screens and a flipped arrangement leave it out, and the pad numbers and hand label carry the same information.
+- For four valves and strings, the hand under the pads is decoration. Short screens and a flipped arrangement leave it out, and the pad numbers and hand label carry the same information.
+
+### Starting from the student's hand
+
+Three-valve instruments and horn start from a resting hand (design and wording await the maintainer's approval). Four valves, strings and their drawn hand are unchanged. The lesson, its rules and its timing are the same for both.
+
+- `shared/input/hand-reading.ts` turns fingertips into finger order, hand and screen edge. `hand-sensor.ts` collects touches that land together, in turn or as single taps, and gives every surprise a next step: too few or many fingers, a palm, or a phone that takes over. `hand-space.ts` settles the valves (48 px, clear of edges) and chooses the space for the words, staff and Uno. None of the three knows about the DOM's layout or the lesson.
+- `ui/hand-first-warm-up.ts` is a full-screen modal dialog, so page controls cannot catch a resting hand. That covers the footer tools until the warm-up closes. Escape is Skip. A cancel that arrives with fingers down is a phone's back gesture and is ignored.
+- Raw fingertips stay where they work. Valves move only for target size, a screen edge or music the hand would cover, and the screen says so. Each way up keeps its own spot.
+- With a mouse or One finger, a valve stays down until the next note does not need it. Open therefore never needs a press.
+- After at least one note, the spot goes to Practice through `offerHand`. The dock converts it with its own bounds the next time it lays out (`acceptHand`) and saves it as an ordinary fit marked `from: 'warm-up'`. It never replaces a fit the student applied, applying a fit removes the mark, and games ignore marked fits. On a sideways phone a hand near the bottom is held from the nearer side, because a strip along the bottom would clip the music. A tall hand on a small upright phone slides toward its edge to keep the staff readable. A hand at the top of the screen is not offered, because Practice has no top edge.
+- `/notes/?touches` adds a readout for testing hands on real phones. It stores and sends nothing.
 
 Add an instrument by giving it four notes that follow the open-note rule. `tests/fingering-warm-up.test.ts` checks every instrument.
 

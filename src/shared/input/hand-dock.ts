@@ -1,5 +1,5 @@
 import { button } from '../ui/components.ts';
-import { automatic, readFit, place, type Bounds, type Fit, type Placement } from './hand-geometry.ts';
+import { acceptHand, automatic, readFit, place, type Bounds, type Fit, type Placement } from './hand-geometry.ts';
 import { editHand } from './hand-editor.ts';
 import type { HandChart } from './fingering-layout.ts';
 import type { fingeringInput } from './fingering-input.ts';
@@ -48,6 +48,7 @@ export function handDock(beforeEdit: () => () => void) {
   }
   function layout(chart: HandChart, surface: Surface, bounds: Bounds, invalidate: () => void) {
     if (current?.surface === surface && surface.contact) return {edge:current.fit.edge,depth:current.depth};
+    acceptHand(chart,bounds);
     const auto = automatic(chart,bounds);
     let fit = readFit(chart,bounds) ?? auto;
     let g = place(chart,bounds,fit);

@@ -312,3 +312,10 @@ The maintainer chose the four-note warm-up from a private mockup and asked for i
 - **AI assistance.** Claude wrote the path code.
 - **References.** None. No photograph, tracing, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant.
+
+## Hand-first fingering warm-up · December 26, 2026 · awaiting approval
+
+- **What changed.** For three-valve instruments and horn the warm-up starts from the student's own resting hand, so those instruments no longer show the drawn hand. Four valves and strings still show it, unchanged. **Leaving it out here, the design and its wording have not been approved.**
+- **Source.** Rings, round valves and dashed trails are plain CSS and SVG shapes in [hand-first-warm-up.ts](../../src/apps/tunotes/ui/hand-first-warm-up.ts) and its stylesheet. Uno's poses are the existing ones.
+- **AI assistance.** Claude designed and wrote them. No photograph, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant.

@@ -24,6 +24,8 @@ export interface Fit {
   // Chart order, in units of pitch relative to the midpoint and nearest center.
   shape?: Point[];
   fullEdge?: boolean;
+  /** Carried over from the fingering warm-up. Only a later warm-up may replace it, never the other way round. */
+  from?: 'warm-up';
 }
 export interface Placement {
   points: Point[];
@@ -132,6 +134,43 @@ export function capture(chart: HandChart, b: Bounds, fit: Fit, contacts: Point[]
   if (end <= start) return;
   return { ...fit, fullEdge, along: clamp(100*(center-start)/(end-start),0,100), reach: v.min, pitch,
     shape: ordered.map(([x,y]) => [(x-center)/pitch, (y-v.min)/pitch]) };
+}
+
+/** A hand already placed on this screen, in chart order. The host's own bounds turn it into a fit. */
+export function fitTo(chart: HandChart, b: Bounds, on: Edge, points: readonly Point[]): Fit | undefined {
+  // A strip along the bottom of a sideways phone would leave no room for the music. The same spot, held from the side, does.
+  const edge = phone(b) && on === 'bottom' ? points.reduce((sum,p) => sum+p[0],0) > points.length*b.width/2 ? 'right' : 'left' : on;
+  const fullEdge = edge !== 'bottom' && b.sideNavigation !== undefined;
+  const base: Fit = { ...automatic(chart,b), edge, flip:false, fullEdge };
+  const spots = points.map(p => axes(p,b,edge)), expected = pattern(chart,base);
+  const u = range(spots,0), v = range(spots,1), {start,end,near,far} = limits(b,edge,fullEdge);
+  if (spots.length !== chart.fingers.length || end <= start || spots.some(([x,y]) => !Number.isFinite(x+y))) return;
+  // Practice pads are square, so diagonal neighbors may need a little more room than round valves.
+  let apart = Infinity;
+  for (const [i,a] of spots.entries()) for (const c of spots.slice(i+1)) apart = Math.min(apart,Math.max(Math.abs(a[0]-c[0]),Math.abs(a[1]-c[1])));
+  if (apart < 1) return;
+  const grow = Math.max(1,52/apart), pitch = clamp(u.span*grow/range(expected,0).span,48,165), center = (u.min+u.max)/2;
+  // The title and buttons share the reading region, so a tall hand on a small phone leaves a tiny staff.
+  // Sliding the whole hand toward its edge gives the music that room back.
+  const reach = edge === 'bottom' ? Math.min(v.min,Math.max(near+base.size/2,far-200-base.size/2-v.span*grow)) : v.min;
+  const fit: Fit = { ...base, flip: (spots[2]![0]-spots[0]![0])*(expected[2]![0]-expected[0]![0]) < 0,
+    along: clamp(100*(center-start)/(end-start),0,100), reach: Math.max(0,reach), pitch, from:'warm-up',
+    shape: spots.map(([x,y]) => [(x-center)*grow/pitch,(y-v.min)*grow/pitch]) };
+  return place(chart,b,fit) ? fit : undefined;
+}
+
+const offers = new Map<string, { edge: Edge; points: readonly Point[] }>();
+/** Remember where a student's hand went, for the next time they practice on this instrument, this way up. */
+export function offerHand(chart: HandChart, b: Device, hand: { edge: Edge; points: readonly Point[] }) { offers.set(key(chart,b),hand); }
+/** Practice asks once it knows its own bounds. A fit the student made with Fit to my hand always stays. */
+export function acceptHand(chart: HandChart, b: Bounds) {
+  const id = key(chart,b), offer = offers.get(id);
+  if (!offer) return;
+  offers.delete(id);
+  const saved = readFit(chart,b);
+  if (saved && saved.from !== 'warm-up') return;
+  const fit = fitTo(chart,b,offer.edge,offer.points);
+  if (fit) saveFit(chart,b,fit);
 }
 
 const session = new Map<string, Fit | undefined>();

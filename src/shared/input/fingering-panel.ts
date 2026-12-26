@@ -186,6 +186,8 @@ export function createFingeringPanel(node: HTMLElement, interaction: HTMLElement
     } catch { /* Session-only preferences. */ }
     fingers.node.removeAttribute('data-personal');
     personal = configuration && readFit(configuration, device());
+    // A spot carried over from the warm-up belongs to Practice's dock. Games keep their own panel.
+    if (personal?.from === 'warm-up') personal = undefined;
     if (personal) { position = personal.edge; flipped = personal.flip; }
     applyLayout();
   }
