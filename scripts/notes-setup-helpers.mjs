@@ -2,6 +2,11 @@ import { presets, stringInstruments } from '../src/apps/tunotes/domain/presets.t
 import { keyAccidental, majorKey, parseSpelling, pitchAt, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { waitNotesSaved } from './notes-storage-helpers.mjs';
 export const rangeDialog = page => page.locator('.range-picker-dialog[open]');
+/** Whether Chromatic Tug is on the setup screen. The page counts as loaded a moment before tuNotes draws it, so wait for that first. */
+export async function tugOnScreen(page) {
+  await page.locator('.activity-setup-toolbar:visible').first().waitFor();
+  return await page.locator('.tug-inline:visible').count() > 0;
+}
 export async function startRound(page, style) {
   const start = page.getByRole('button',{name:'Start round',exact:true});
   const inline = await page.locator('.multiplayer-setup .tug-inline:visible').isVisible();

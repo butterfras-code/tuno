@@ -2,8 +2,10 @@ import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
+import { tugOnScreen } from './notes-setup-helpers.mjs';
 import { handFits, handPage, spots } from './hand-stage-helpers.mjs';
 import { hostBuild } from './test-host.mjs';
+import { shard } from './shard.mjs';
 
 // What a student sees on the hand screen is what they play, in every activity with fingerings. Each scene starts with a
 // browser that remembers nothing, and compares the center and size of every pad before and after Done.
@@ -134,7 +136,7 @@ scene('one hand plays everywhere', 'mid', async h => {
     await playing(h, game); await good(h, game, shown);
   }
   await h.page.goto(new URL('/notes/', host.url).href); const intro = h.page.getByRole('button',{name:'Meet your notes',exact:true});
-  await (await h.page.locator('.tug-inline:visible').count() ? intro : h.page.locator('#notes-practice .start-split-main')).click();
+  await (await tugOnScreen(h.page) ? intro : h.page.locator('#notes-practice .start-split-main')).click();
   await h.page.locator('.preview-start').click(); await h.page.locator('.practice-play .fingering-input[data-docked]').waitFor(); await h.frames(); same(await h.valves(), shown);
 }, { path: games.yard.path });
 scene('a browser that refuses to save still keeps the hand', 'tall', async h => {
@@ -162,9 +164,9 @@ scene('two players, two instruments, both before the first beat', 'tall', async 
 }, { path: games.relay.path });
 
 try {
-  const [part, parts] = (process.env.TUNO_SHARD ?? '1/1').split('/').map(Number); scenes.splice(0, scenes.length, ...scenes.filter((_, i) => i % parts === part - 1));
+  const { parts, mine } = shard(); scenes.splice(0, scenes.length, ...scenes.filter(mine));
   const total = scenes.length;
-  await Promise.all(Array.from({ length: 6 }, async () => { while (scenes.length) await scenes.shift()(); }));
+  await Promise.all(Array.from({ length: parts > 1 ? 4 : 6 }, async () => { while (scenes.length) await scenes.shift()(); }));
   console.log(`${engine}: ${total - failures.length} of ${total} scenes passed.`);
   assert.deepEqual(errors, []);
   if (failures.length) throw failures[0];

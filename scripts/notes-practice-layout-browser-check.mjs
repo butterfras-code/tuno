@@ -1,4 +1,4 @@
-import { practiceResult, startPractice, readyForAnswer, openCustom, setToggle, choosePreset } from './notes-setup-helpers.mjs';
+import { tugOnScreen, practiceResult, startPractice, readyForAnswer, openCustom, setToggle, choosePreset } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -27,7 +27,7 @@ try {
       if (height >= 768 && ['playing','paused'].includes(state)) assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight),true,`${width} ${state}: page should fit`);
     };
     await check('setup');
-    const inline = await page.locator('.tug-inline:visible').isVisible();
+    const inline = await tugOnScreen(page);
     const trigger = page.getByRole('button',{name:inline ? 'Expand notes' : 'Choose Notes',exact:true});
     const setupChoose = await trigger.boundingBox();
     const setupStart = await page.locator('.activity-setup-toolbar:visible .start-split').boundingBox();

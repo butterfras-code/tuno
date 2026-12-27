@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hand, handFits, handSizes } from './hand-stage-helpers.mjs';
 import { hostBuild } from './test-host.mjs';
+import { shard } from './shard.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { warmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
 
@@ -181,10 +182,10 @@ for (const theme of ['sunny', 'under', 'wonderland', 'classic']) scene(`theme ${
 
 try {
   // TUNO_SHARD=1/3 plays every third scene, so separate processes can share the work.
-  const [part, parts] = (process.env.TUNO_SHARD ?? '1/1').split('/').map(Number); scenes.splice(0, scenes.length, ...scenes.filter((_, i) => i % parts === part - 1));
+  const { parts, mine } = shard(); scenes.splice(0, scenes.length, ...scenes.filter(mine));
   const total = scenes.length;
   // Each has its own browser context, so several can play at once.
-  await Promise.all(Array.from({ length: 10 }, async () => { while (scenes.length) await scenes.shift()(); }));
+  await Promise.all(Array.from({ length: parts > 1 ? 6 : 10 }, async () => { while (scenes.length) await scenes.shift()(); }));
   console.log(`${engine}: ${total - failures.length} of ${total} scenes passed.`);
   assert.deepEqual(errors, []);
   if (failures.length) throw failures[0];

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { practiceResult, notesMode, choosePreset, printedNote, startPractice } from './notes-setup-helpers.mjs';
+import { tugOnScreen, practiceResult, notesMode, choosePreset, printedNote, startPractice } from './notes-setup-helpers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -38,7 +38,7 @@ try {
     page.setDefaultTimeout(6000);
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(new URL('/notes/',host.url).href);
-    const inline = await page.locator('.tug-inline:visible').isVisible();
+    const inline = await tugOnScreen(page);
     await choosePreset(page,'trombone-starter',false,{commit:!inline});
     const method=page.locator('.tug-inline:visible').getByLabel('Answer method',{exact:true});
     const lesson=page.locator('.slide-lesson'), sheet=page.locator('.slide-place');

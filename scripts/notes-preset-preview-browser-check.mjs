@@ -2,13 +2,13 @@ import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { applyDraft, notesMode, openRange, rangeDialog } from './notes-setup-helpers.mjs';
+import { tugOnScreen, applyDraft, notesMode, openRange, rangeDialog } from './notes-setup-helpers.mjs';
 const engine=process.env.TUNO_BROWSER || 'chromium';
 const browser=await ({chromium,firefox})[engine].launch(),host=await hostBuild();
 try {
  for(const activity of ['Practice','Challenge','Multi Player']) for(const [width,height] of [[320,667],[768,1024],[1366,768],[844,390]]) {
   const page=await browser.newPage({viewport:{width,height}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(new URL('/notes/',host.url).href);await notesMode(page,activity);
-  const inline=await page.locator('.tug-inline:visible').isVisible();
+  const inline=await tugOnScreen(page);
   const preview=page.locator(inline ? '.tug-inline:visible .tug-score' : '.preset-preview:visible');
   const summary=page.locator('.activity-setup:visible .preset-summary'),initial=await summary.textContent();
   await openRange(page);const dialog=rangeDialog(page);

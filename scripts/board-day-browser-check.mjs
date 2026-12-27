@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
+import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { holdCelebrations, verifySurface } from './board-geometry.mjs';
 import jsQR from 'jsqr';
@@ -13,6 +14,7 @@ const out = process.env.BOARD_CAPTURE || 'dist/validation/day-' + engine,
   video = !!process.env.BOARD_VIDEO;
 await mkdir(out, { recursive: true });
 const size = { width: 1366, height: 768 };
+const { mine } = shard();
 let p;
 const button = (name, scope = p) => scope.getByRole('button', { name, exact: true });
 const label = (name) =>
@@ -36,6 +38,7 @@ async function ready() {
 }
 async function scenario(id, run, theme = 'sunny', dpr = 1) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) return;
+  if (!mine()) return;
   const ctx = await browser.newContext({
     viewport: size,
     deviceScaleFactor: dpr,
