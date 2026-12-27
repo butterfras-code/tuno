@@ -3,7 +3,7 @@ import { renderRangeStaff } from './staff.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
-import { clefs, bandInstruments, instruments, stringInstruments, vocalRanges, presets } from '../domain/presets.ts';
+import { clefs, bandInstruments, instruments, stringInstruments, vocalRanges, vocalStarters, presets } from '../domain/presets.ts';
 import type { PresetSource } from '../domain/presets.ts';
 
 export const titleCase = (text: string) => text[0]!.toUpperCase() + text.slice(1);
@@ -83,6 +83,7 @@ export function presetPicker(customs: () => readonly PresetSource[], select: (id
     } else {
       let lastLevel = '';
       for (const p of presets.filter(p => category === 'clef' ? !p.instrument && p.clef === item : p.instrument === item)) {
+        if (vocalStarters.includes(p)) continue; // Only the solo Practice range picker offers these.
         const choice = control(p.name.split(' — ')[1] ?? p.name,() => {
           if (category !== 'vocal') { choose(p.id); return; }
           rollback = undefined; dialog.close(); select(p.id); preview?.notation.apply(true);
