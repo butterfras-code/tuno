@@ -58,8 +58,10 @@ function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
  // Several tuNotes lanes can coexist. Keep each drawing's paint servers local.
  if(prefix){
    for(const item of svg.querySelectorAll('[id]')) item.id=prefix+item.id;
-   for(const item of svg.querySelectorAll('[fill^="url(#"]'))
-     item.setAttribute('fill',item.getAttribute('fill')!.replace('url(#','url(#'+prefix));
+   for(const attr of ['fill','clip-path']) {
+     for(const item of svg.querySelectorAll(`[${attr}^="url(#"]`))
+       item.setAttribute(attr,item.getAttribute(attr)!.replace('url(#','url(#'+prefix));
+   }
    svg.removeAttribute('aria-labelledby');
  }
  return {head,tail,root:svg,...animate};
