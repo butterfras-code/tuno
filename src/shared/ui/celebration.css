@@ -52,7 +52,8 @@
 }
 .celebration .wide-act {
   width: 96vw;
-  height: min(60vw, 76vh);
+  /* A scene may say how tall it is for its width. */
+  height: min(96vw * var(--tall, 0.625), 76vh);
   min-height: 0;
   z-index: 1;
 }
@@ -88,6 +89,11 @@
   font: 900 9vmin/1 var(--font-heading);
   background: none;
   color: #347263;
+}
+/* Some performances have an ending. What celebrates it comes afterwards, and its own entrance starts then. */
+.celebration.waiting :is(h2, .celebration-message, i) {
+  visibility: hidden;
+  animation: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .celebration[open] {

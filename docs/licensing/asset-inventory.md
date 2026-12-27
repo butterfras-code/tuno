@@ -290,6 +290,16 @@ Justin selected the two Buddy Studio interpretations and approved the later Stor
 
 Justin requested current-family artwork for inactive practice tools. Codex drew the [curled bodies, folded paws and ringed tails](../../src/official/shared/ui/ollie/sleep.js) using the project's Pass H tabby markings, colors and contour weights. The head, whiskers, closed eyelids and Storybook paint definitions come from the existing rig. Stopped UnoMet retains the seated drawing for tap tempo. No additional photographs, third-party assets or license changes. The new sleeping compositions await visual review.
 
+### Ollie's daydream
+
+The maintainer asked for a Super celebration in which Ollie sits up, turns into a tiger twice his size, roars, and shrinks back mid-roar, surprised that it did not last. Claude wrote [the tiger](../../src/official/shared/ui/ollie/tiger.js), [the timing](../../src/official/shared/ui/ollie/dream.js) and [his faces](../../src/official/shared/ui/ollie/dream-poses.js).
+
+- **Source.** Original vector paths in project code. The tiger's outlines start from [Ollie's own](../../src/official/shared/ui/ollie/outlines.js), read from the seated rig. His open mouth is new and drawn to fit that rig.
+- **Human decisions.** The maintainer set the story and the tiger's size, asked earlier for the message to follow the animation, reviewed the stills on December 26, 2026 and approved the film the same day. They set aside an earlier idea with a ball of yarn, which is not in the project.
+- **AI assistance.** Claude drew the tiger, wrote the change between the two animals and proposed the look at his paws and the timing.
+- **References and permissions.** Thumbnails of tigers in a public image search were looked at for general anatomy. Nothing was traced, copied or saved to the project. No photograph, third-party artwork or font was added. The existing GPL grant applies.
+- **Correction.** One neck stripe in [Storybook.svg](../../src/official/shared/ui/ollie/Storybook.svg) reached just past his outline. Its top edge was moved in.
+
 ## Uno Practice and Classic B · U8A
 
 The owner approved the U7.2 private study for integration and directed a production review before any merge. The official [editable geometry and motion](../../src/official/shared/ui/uno/) derive from the project's existing Uno Practice artwork, owner-directed private vector studies and the existing practice reward. The owner chose the three-quarter likeness and Balanced Classic proportions and directed corrections to the profile, chest, collar, wrists and tail marking. Codex assisted with SVG construction, expressive motion, production adaptation, comparison renders and tests. The [role map](../design/uno.md) identifies retained illustrations and adaptations.

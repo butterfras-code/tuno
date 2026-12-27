@@ -943,6 +943,8 @@ try {
       await shot('levels-' + id);
       for (const [level, control] of Object.entries({ standard: both[0], super: both[1] })) {
         await control.click();
+        // Some performances bring the message in themselves.
+        await stage.locator('h2').waitFor();
         assert.match(await stage.locator('h2').innerText(), new RegExp(', ' + long + '!$'));
         await p.waitForTimeout(620);
         await fits(level + ' ' + id);
