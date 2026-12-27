@@ -66,6 +66,7 @@ export const rehearsals = [
   'round-readiness-browser-test.mjs',
   'time-signature-browser-test.mjs',
   'collection-range-browser-test.mjs',
+  'tug-class-browser-test.mjs',
   'lesson-survival-test.mjs',
   'practice-invitation-browser-test.mjs',
   'hand-browser-test.mjs',

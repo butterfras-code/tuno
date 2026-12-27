@@ -102,6 +102,7 @@ export function microphoneInput(
   }
   let active = false, locked = true, token: PromptToken | undefined, identity = '', lastFrame = -1;
   let exercise: Preset | undefined;
+  let listeningToReference = false;
   let lastLive = false, lastRequesting = false, lastError = '', lastBlocked = false;
   const getSnapshot = (): MicSnapshot => ({
     live: lastLive,
@@ -116,7 +117,7 @@ export function microphoneInput(
   });
   const notify = () => onStateChange?.(getSnapshot());
   const updateStatusMessage = () => {
-    const message = lastError || (lastRequesting
+    const message = lastError || (listeningToReference ? 'Listen to Do…' : lastRequesting
       ? 'Allow microphone access to begin.'
       : lastLive
         ? showMicPitch && !showMicPitch()
@@ -158,7 +159,7 @@ export function microphoneInput(
     lastError = state.audioError;
     toggle.setAttribute('aria-label', live ? 'Stop mic' : 'Start mic'); toggle.title = live ? 'Stop mic' : 'Start mic'; toggle.setAttribute('aria-pressed', String(live));
     if (!live) { lastBlocked = false; policy.clear(); clearPitch(); hold.value = 0; }
-    if (!live || state.pitchUpdatedAt === lastFrame) { updateStatusMessage(); notify(); return; }
+    if (listeningToReference || !live || state.pitchUpdatedAt === lastFrame) { updateStatusMessage(); notify(); return; }
     lastFrame = state.pitchUpdatedAt;
     const result = policy.update(state.pitchUpdatedAt, state.micStatus === 'listening' ? state.liveHz : null, Number(select.value), active && !locked && !document.hidden, state.micStatus === 'no-signal', state.rms);
     lastBlocked = result.blocked;
@@ -179,6 +180,17 @@ export function microphoneInput(
   const visibility = () => { if (document.hidden) stop(); };
   document.addEventListener('visibilitychange', visibility);
   return { node, stop, disarm, clearSubmission, start: audio.start, get attackStart() { return policy.attackStart; }, toggle: toggleCapture, setTransposition, getSnapshot, focus: () => toggle.focus(),
+    referencePlaying(value: boolean) {
+      // Forget both partial evidence and the sounding pitch that beginWindow
+      // would latch. The singer may start on exactly the same Do.
+      listeningToReference = value;
+      policy.clear();
+      lastBlocked = false;
+      hold.value = 0;
+      clearPitch();
+      updateStatusMessage();
+      notify();
+    },
     setLocked(value: boolean) {
       locked = value;
       if (value) { lastBlocked = false; policy.reset(); hold.value = 0; }

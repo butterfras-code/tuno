@@ -25,9 +25,7 @@ await withCheckoutLock(async signal => {
   console.log(`Browser verification (${focused ? 'focused' : 'full'}): reports ${directory}`);
   try {
     if (build) {
-      // Build the beta configuration when the plan includes the Tug-only Watch clip.
-      const env = plan.some(job => job.file === 'watch-browser-check.mjs') ? { CF_PAGES: '1', CF_PAGES_BRANCH: 'dev' } : {};
-      const built = await runJobs([{ check: 'build', command: 'npm', args: ['run', 'build:official'], env, exclusive: true }], { directory: join(directory, 'build'), pool });
+      const built = await runJobs([{ check: 'build', command: 'npm', args: ['run', 'build:official'], exclusive: true }], { directory: join(directory, 'build'), pool });
       if (built[0].result !== 'passed') { results = built; throw Error(`Build failed. See ${built[0].log}`); }
     }
     // Fail before scheduling browser checks when there is no build to serve.

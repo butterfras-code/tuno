@@ -255,7 +255,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     if (phase === 'watch' && index === 0) entry.clearMicSubmission();
     entry.node.inert = !responding;
     entry.update(preset, token, !responding);
-    entry.hint(entry.isSolfege ? 'Repeat the notes in order. ' + entry.solfege.context : 'Repeat the notes in order.', entry.isSolfege ? 'Press 1–7 for Do through Ti.' : 'Press ↓ for ♭ or ↑ for ♯, just before or after the letter.');
+    entry.hint(entry.isSolfege ? 'Repeat the notes in order. ' + entry.solfege.context : 'Repeat the notes in order.', entry.isSolfege ? entry.solfege.shortcut : 'Press ↓ for ♭ or ↑ for ♯, just before or after the letter.');
     node.dataset.phase = phase;
     clock.hidden = !responding;
     if (phase !== 'over') staff.replaceChildren();
@@ -364,7 +364,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   }, options);
   function capture(): MemorySettings {
     const state = entry.getInputState();
-    return {range:gameNotes(pool.selected(),encodeInput(state.mode,state.selectedInstrument.value,entry.solfege.preferredSystem)),
+    return {range:gameNotes(pool.selected(),encodeInput(state.mode,state.selectedInstrument.value,entry.solfege.system)),
       showKeySignature:!!store.data.configuration.showKeySignature, micOffset:state.mic.transpositionOffset};
   }
   showSetup();

@@ -1,6 +1,6 @@
 /** Proves in a browser whether Chromatic Tug and its result screen are open in one build, and that the page works either way.
- *   node scripts/chromatic-tug-gate.mjs closed        an ordinary build, or the one that tuno.cc gets
- *   node scripts/chromatic-tug-gate.mjs open          a build made as beta makes it: see `tugHost`
+ *   node scripts/chromatic-tug-gate.mjs closed        a tuno.cc build after its switch was closed
+ *   node scripts/chromatic-tug-gate.mjs open          every other build
  *   TUNO_URL=<address> node scripts/chromatic-tug-gate.mjs open       a deployed site */
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';

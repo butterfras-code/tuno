@@ -1,5 +1,5 @@
 import { names as brandNames } from '../../../shared/brand/names.ts';
-import { syllableFor, movableReady } from '../domain/solfege.ts';
+import { pitchSyllable, movableReady } from '../domain/solfege.ts';
 import { pitchLabel, spelling } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 import { acceptsNote, type NoteAnswer } from '../domain/fingering.ts';
@@ -73,8 +73,8 @@ export class HotDog {
     if (reason) {
       const {input,preset} = this.player;
       const solfege = answer && 'kind' in answer && answer.kind === 'solfege' ? answer : undefined;
-      const tonic = solfege?.doLetter ?? (input === 'movable-do' && movableReady(preset) ? preset.key.tonic.letter : 'C');
-      const expected = solfege || input === 'movable-do' || input === 'fixed-do' ? syllableFor(this.pitch.letter,tonic) : pitchLabel(this.pitch);
+      const movable = solfege ? solfege.doAccidental !== undefined : input === 'movable-do' && movableReady(preset);
+      const expected = solfege || input === 'movable-do' || input === 'fixed-do' ? pitchSyllable(this.pitch,movable ? preset.key : undefined) : pitchLabel(this.pitch);
       const entered = solfege?.syllable ?? (answer && !('kind' in answer) ? spelling(answer) : undefined);
       this.eliminated.push({seat:this.active,reason,expected,...(entered ? {entered} : {})});
       this.survivors = this.survivors.filter(i => i !== this.active);

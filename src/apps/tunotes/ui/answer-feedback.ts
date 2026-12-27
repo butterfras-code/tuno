@@ -66,7 +66,12 @@ export function answerFeedback() {
       const b = mark.getBoundingClientRect();
       return box.left < b.right+2 && box.right > b.left-2 && box.top < b.bottom+2 && box.bottom > b.top-2;
     });
-    if (overlaps) {
+    // A resize can leave praise at its old screen coordinates, behind the
+    // sound controls or beyond the staff. Refit it to the new music area.
+    const paper = staff.getBoundingClientRect();
+    const outside = staff.parentElement?.querySelector('.staff-audio:not([hidden])') &&
+      (box.left < paper.left || box.right > paper.right || box.top < paper.top || box.bottom > paper.bottom);
+    if (overlaps || outside) {
       anchor = undefined;
       layer.removeAttribute('transform');
       place(staff);

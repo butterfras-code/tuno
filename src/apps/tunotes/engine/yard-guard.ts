@@ -2,7 +2,7 @@ import { disjointFingeringNeighbors, acceptsNote, type FingeringConfiguration, t
 import { pitchLabel, spelling, type SpelledPitch } from '../domain/notation.ts';
 import { clefForPitch, type Preset } from '../domain/presets.ts';
 import { observe, weight, type NoteHistory } from './adaptive.ts';
-import { yardExpansionPlan } from './yard-expansion.ts';
+import { movableYardPlan, yardExpansionPlan } from './yard-expansion.ts';
 export { yardExpansionPlan } from './yard-expansion.ts';
 import type { Observation } from './practice.ts';
 
@@ -184,6 +184,7 @@ export function poolMultiplier(poolSize: number): number {
 export interface YardGuardOptions {
   preset: Preset;
   namesOnly?: boolean;
+  movable?: boolean;
   timerMode?: YardTimerMode;
   adaptive?: boolean;
   chart?: FingeringConfiguration;
@@ -240,7 +241,7 @@ export class YardGuard {
     this.timerMode = options.timerMode ?? '2m';
     this.adaptive = options.adaptive ?? false;
     this.random = options.random ?? Math.random;
-    this.plan = this.adaptive ? yardExpansionPlan(this.preset, this.chart, options.namesOnly) : [];
+    this.plan = !this.adaptive ? [] : options.movable ? movableYardPlan(this.preset) : yardExpansionPlan(this.preset, this.chart, options.namesOnly);
 
     this.dogs = YARD_CONFIG.slotX.map((x, slot) => ({
       slot,
@@ -410,12 +411,12 @@ export class YardGuard {
   }
 
   /** Replace preset/chart mid-run, revalidating the queue in place and rescaling multiplier. */
-  setRange(preset: Preset, chart?: FingeringConfiguration, namesOnly = !chart) {
+  setRange(preset: Preset, chart?: FingeringConfiguration, namesOnly = !chart, movable = false) {
     this.preset = preset;
     this.chart = chart;
     this.expansionCount = 0;
     this.sinceExpansion = 0;
-    this.plan = this.adaptive ? yardExpansionPlan(preset, chart, namesOnly) : [];
+    this.plan = !this.adaptive ? [] : movable ? movableYardPlan(preset) : yardExpansionPlan(preset, chart, namesOnly);
     const allowed = new Set(this.activePool.map(pitchLabel));
     for (let i = 0; i < this.queue.length; i++) {
       if (!allowed.has(pitchLabel(this.queue[i]!))) {

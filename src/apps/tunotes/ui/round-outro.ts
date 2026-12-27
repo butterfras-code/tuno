@@ -1,10 +1,8 @@
-import { noteFrequency, writtenToConcert } from '../../../music/pitch.ts';
-import { createReferenceTone } from '../../../shared/audio/tone.ts';
-import { mixedOutput } from '../../../shared/audio/mix.ts';
+import { notePlayer } from './note-player.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
-import { chromatic, pitchLabel, type SpelledPitch } from '../domain/notation.ts';
+import { pitchLabel, type SpelledPitch } from '../domain/notation.ts';
 import type { InputMode } from '../domain/input.ts';
 import { describeRound, inOrder, type FinishedRound, type NextRound, type RoundContext } from '../engine/next-round.ts';
 import type { Observation } from '../engine/practice.ts';
@@ -41,29 +39,13 @@ export function roundOutro(actions: { practice: (next: NextRound) => void; done:
   sentence.setAttribute('aria-describedby', `${told.id} outro-mic`);
   dialog.setAttribute('aria-labelledby', praise.id);
 
-  let audio: AudioContext | undefined, voice: ReturnType<typeof createReferenceTone> | undefined;
-  function sound(pitch: SpelledPitch) {
-    try {
-      audio ??= new AudioContext();
-      void audio.resume();
-      const now = audio.currentTime;
-      if (voice) { voice.gain.gain.cancelScheduledValues(now); voice.gain.gain.setTargetAtTime(0, now, .01); voice.oscillator.stop(now + .06); }
-      const tone = createReferenceTone(audio, noteFrequency(writtenToConcert(chromatic(pitch), round!.transpose)), 'sweet', mixedOutput(audio));
-      voice = tone;
-      tone.gain.gain.setValueAtTime(0, now);
-      tone.gain.gain.linearRampToValueAtTime(.2, now + .015);
-      tone.gain.gain.setValueAtTime(.2, now + .5);
-      tone.gain.gain.linearRampToValueAtTime(0, now + .8);
-      tone.oscillator.onended = () => { tone.dispose(); if (voice === tone) voice = undefined; };
-      tone.oscillator.stop(now + .82);
-    } catch { /* The words still explain the note. */ }
-  }
+  const player = notePlayer();
   const score = outroScore(pitch => {
     if (!round) return;
     const label = pitchLabel(pitch);
     score.select(label);
     say(told, practiced.has(label) ? aboutNote(pitch, round.tally) : [{ b: label }, ' is new.']);
-    sound(pitch);
+    player.play(pitch, round.transpose);
   });
   const paper = el('div', 'tug-paper'); paper.append(score.node, told);
 
@@ -247,7 +229,7 @@ export function roundOutro(actions: { practice: (next: NextRound) => void; done:
     if (drag && handle.hasPointerCapture(drag.id)) handle.releasePointerCapture(drag.id);
     drag = undefined; round = undefined; waiting = false;
     scene.stop(); observer.disconnect(); unsubscribe(); unsubscribe = () => {};
-    void audio?.close(); audio = voice = undefined;
+    player.dispose();
     if (dialog.open) dialog.close();
   }
   onUnmount(dialog, close);

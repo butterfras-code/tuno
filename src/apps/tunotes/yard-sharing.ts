@@ -4,7 +4,7 @@ import { bool, choice, record, type ActivityAdapter } from '../../shared/sharing
 import { commonName } from './domain/answer-layout.ts';
 import { inputInstruments, instrumentAvailability, nonMicInputs } from './domain/input.ts';
 import { commonNotes, type Preset } from './domain/presets.ts';
-import { yardExpansionPlan } from './engine/yard-expansion.ts';
+import { movableYardPlan, yardExpansionPlan } from './engine/yard-expansion.ts';
 import { captureRange, resolveSharedPreset, validateRange, type RangeSelection } from './sharing.ts';
 
 export interface YardSettings {
@@ -19,6 +19,7 @@ export interface YardSettings {
 function expansionFor(input: YardSettings['input']) {
   return (preset: Preset, adaptive: boolean) => {
     if (!adaptive) return [];
+    if (input === 'movable-do') return movableYardPlan(preset);
     const names = input === 'names', playable = names ? commonNotes(preset) : preset;
     if (!playable) throw new Error('Choose at least one playable note.');
     if (names && preset.key.fifths === -7) return [];

@@ -1,6 +1,6 @@
 import { trombone, type SlideLayouts } from './trombone.ts';
 import { inputInstruments, practiceInstruments, decodeInput, instrumentAvailability, type InputMode } from '../domain/input.ts';
-import { movableReady, syllableFor, type DoSystem } from '../domain/solfege.ts';
+import { movableReady, referenceDo, degreeAnswer, pitchSyllable, degreeOf, type DoSystem } from '../domain/solfege.ts';
 import { letters } from '../domain/notation.ts';
 import { microphoneInput, type MicSnapshot } from './microphone-input.ts';
 import { micGap, micGapNotice, type MicGap } from './mic-gap.ts';
@@ -17,7 +17,7 @@ import type { FingeringTiming, OpenWait } from '../../../shared/input/fingering-
 import { el } from '../../../shared/ui/components.ts';
 import { reinforcement } from '../domain/enharmonic.ts';
 import { missingAccidentalHint } from '../domain/keyboard-guidance.ts';
-import { spelling } from '../domain/notation.ts';
+import { spelling, spokenSpelling } from '../domain/notation.ts';
 import type { Alteration, Letter, SpelledPitch } from '../domain/notation.ts';
 import type { Practice, PromptToken } from '../engine/practice.ts';
 import { answerControls } from './answers.ts';
@@ -82,9 +82,18 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const allowsMovable = options.movableDoAllowed ?? movableReady;
   const canMove = () => !!currentPreset && allowsMovable(currentPreset);
   const effectiveSystem = () => canMove() ? system : 'fixed';
-  function answerLabel(pitch: SpelledPitch) {
+  let voiceFeedback = false;
+  const singing = () => method === 'mic' && voiceFeedback && canMove();
+  function answerLabel(pitch: SpelledPitch, spoken = false) {
+    if (singing()) {
+      const syllable = pitchSyllable(pitch, currentPreset!.key);
+      return spoken ? syllable + ', ' + spokenSpelling(pitch) : syllable + ' (' + spelling(pitch) + ')';
+    }
     const tonic = doLetter();
-    return tonic ? syllableFor(pitch.letter, tonic) : spelling(pitch);
+    return tonic ? pitchSyllable(pitch,movableKey()) : spelling(pitch);
+  }
+  function showMiss(pitch: SpelledPitch) {
+    feedback.show(`That was ${answerLabel(pitch)}.`, false, 1000, `That was ${answerLabel(pitch,true)}.`);
   }
   /** The right sound under another name is close, so say what the staff showed. */
   function missed(session: Practice) {
@@ -96,6 +105,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     return again ? 'Try again' : `That was ${answerLabel(pitch)}.`;
   }
   const doLetter = () => method === 'solfege' ? effectiveSystem() === 'fixed' ? 'C' : currentPreset?.key.tonic.letter : undefined;
+  const movableKey = () => effectiveSystem() === 'movable' ? currentPreset?.key : undefined;
   const question = () => {
     if (options.question) return options.question();
     const pitch = options.currentPitch?.();
@@ -103,8 +113,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   };
   const answers = answerControls((value,token) => {
     const tonic = doLetter();
-    accept(tonic ? {kind:'solfege',syllable:syllableFor(value.letter,tonic),doLetter:tonic} : value,token);
-  }, {...options,doLetter,question});
+    accept(tonic ? degreeAnswer(value,movableKey()) : value,token);
+  }, {...options,doLetter,movable: () => !!movableKey(),question});
   const feedback = answerFeedback();
   const status = el('p', 'feedback'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const statusText = el('span');
@@ -262,6 +272,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const chosenRange = (preset: Preset) => options.chosenRange?.() ?? preset;
   /** Whether the current input has a way to give this written note. */
   function canAnswer(pitch: SpelledPitch) {
+    if (method === 'solfege') return !!degreeOf(pitch,movableKey());
     if (method === 'mic') return !currentPreset || microphoneHears({ ...currentPreset, pool: [pitch] }, microphone.soundOffset);
     const chart = method === 'fingering' ? fingeringFor(selectedInstrument.instrument, selectedInstrument.valves) : undefined;
     return !chart || !!chart.pitches[chromatic(pitch)];
@@ -388,19 +399,33 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     /** The full-screen hand step before a first round. `begin` runs once it closes. False when there is nothing to ask. */
     placeFirstHand(begin: () => void) { return supported && method === 'fingering' && panel().placeFirst(begin); },
     closeHandScreen() { slide?.stopPlacing(); hand.stopPlacing(); },
+    referencePlaying: microphone.referencePlaying,
+    setVoiceFeedback(value: boolean) { voiceFeedback = value; }, showMiss,
+    get isMic() { return method === 'mic'; },
     get isSolfege() { return method === 'solfege'; },
     getInputState,
     solfege: {
       get preferredSystem() { return system; },
       get system() { return effectiveSystem(); },
+      get reference() { return currentPreset && canMove() ? referenceDo(currentPreset) : undefined; },
       get movableAvailable() { return canMove(); },
+      get shortcut() {
+        return answers.alteredDegrees() ? '1–7 · ↑ raise · ↓ lower' : 'Tap a syllable or press 1–7.';
+      },
+      get help() {
+        return 'Tap a syllable or press 1–7 for Do through Ti. ' + (effectiveSystem() === 'fixed'
+          ? 'Fixed Do follows the written letter. C is Do even with an accidental.'
+          : 'Do follows the written major key. Hold ↑ to raise a degree or ↓ to lower it. For example, ↑ + 4 is Fi and ↓ + 5 is Se.');
+      },
       get context() {
         const key = currentPreset && !currentPreset.keyless ? spelling(currentPreset.key.tonic) + ' major' : 'No key signature';
+        if (system === 'movable' && !canMove() && currentPreset && !currentPreset.keyless)
+          return key + ' · Fixed Do (unsupported alteration)';
         return key + ' · ' + (effectiveSystem() === 'fixed' ? 'Fixed Do' : 'Movable Do');
       },
       setSystem,
     },
-    answerLabel, canAnswer,
+    answerLabel: (pitch: SpelledPitch) => answerLabel(pitch), canAnswer,
     setMethod: selectMode,
     selectInstrument: (value: string) => selectInstrumentByValue(value, false),
     startMic: microphone.start, micState: microphone.getSnapshot, clearMicSubmission: microphone.clearSubmission,
@@ -442,15 +467,16 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     /** The chart the student chose, known before the first note is drawn. */
     get chosenFingering() { return method === 'fingering' ? fingeringFor(selectedInstrument.instrument,selectedInstrument.valves) : undefined; },
     get isFingering() { return supported && method === 'fingering'; },
-    syllableIndex(index: number) {
+    syllableIndex(index: number, offset: Alteration) {
       const tonic = doLetter();
-      if (tonic && index >= 0 && index < 7) answers.letter(letters[(letters.indexOf(tonic)+index)%7]!);
+      if (tonic && index >= 0 && index < 7) answers.letter(letters[(letters.indexOf(tonic)+index)%7]!,offset);
     },
-    syllableKey(event: KeyboardEvent, fresh: boolean) {
+    syllableKey(event: KeyboardEvent, fresh: boolean, arrows: ReadonlySet<string>) {
       const tonic = doLetter();
       if (!tonic || !/^[1-7]$/.test(event.key)) return false;
       event.preventDefault();
-      if (fresh) answers.letter(letters[(letters.indexOf(tonic)+Number(event.key)-1)%7]!);
+      if (fresh && arrows.size <= 1) answers.letter(letters[(letters.indexOf(tonic)+Number(event.key)-1)%7]!,
+        arrows.has('ArrowUp') ? 1 : arrows.has('ArrowDown') ? -1 : 0);
       return true;
     },
     heldKeydown(event: KeyboardEvent) {
@@ -484,11 +510,16 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       } else answers.letter(letter, accidental);
     },
     respond(session: Practice, reward: { treat: boolean; text: string }, previousAnnouncement?: string, classroomPractice = false) {
-      if (session.last!.correct) feedback.celebrate(reward, session.announcement !== previousAnnouncement ? session.announcement : '', reinforcement(session.last!.pitch, session.lastEquivalent));
+      if (session.last!.correct) {
+        const label = singing() ? answerLabel(session.last!.pitch) + '!' : '';
+        feedback.celebrate(reward, session.announcement !== previousAnnouncement ? session.announcement : '',
+          label ? { text: label, spoken: answerLabel(session.last!.pitch, true) + '!' } : reinforcement(session.last!.pitch, session.lastEquivalent));
+      }
       else if (classroomPractice && !session.auto) {
         const name = answerLabel(session.last!.pitch);
         feedback.guide(session.continueAfter === 'correct' ? `Try ${name} again.` : `That was ${name}.`);
-      } else feedback.show(missed(session), false);
+      } else if (singing() && session.continueAfter !== 'correct') showMiss(session.last!.pitch);
+      else feedback.show(missed(session), false);
       // Toasts keep their own lifetime while zero-delay prompts advance immediately.
       if (!session.selfPaced) session.advance(session.token);
     },

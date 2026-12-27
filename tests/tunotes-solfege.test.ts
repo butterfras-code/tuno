@@ -12,7 +12,7 @@ test('each UIL card contains every in-key pitch within the published sounding bo
     ['Tenor','treble-8','A3 F#4','A3 F#4','E3 F4'],
     ['Bass','bass','C3 B3','C3 B3','Ab2 C4'],
   ] as const;
-  assert.equal(new Set(vocalPresets.map(p => p.id)).size,36);
+  assert.equal(new Set(vocalPresets.filter(p => p.id.includes('-uil-')).map(p => p.id)).size,36);
   for (const [voice,clef,...ranges] of fixtures) for (const [i,bounds] of ranges.entries()) {
     const [low,high] = bounds.split(' ').map(n => chromatic(parsePitch(n)));
     const cards = vocalPresets.filter(p => p.name.startsWith(voice+' — UIL '+(i+1)+' in '));

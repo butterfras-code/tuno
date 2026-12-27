@@ -30,9 +30,9 @@ export function arcadeKeys(entry: ReturnType<typeof noteEntry>, enabled: () => b
     const fresh = gate.down(event.code || event.key, event.repeat);
     shift = event.shiftKey;
     if (!enabled() || event.timeStamp < openedAt() || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (entry.syllableKey(event,fresh)) return;
+    if (entry.syllableKey(event,fresh,arrows)) return;
     if (entry.isFingering) { if (fresh) entry.heldKeydown(event); return; }
-    if (entry.getInputState().mode !== 'names') return;
+    if (!entry.isSolfege && entry.getInputState().mode !== 'names') return;
     if (event.key === 'Shift') { showModifier(); return; }
     if (['ArrowUp','ArrowRight','ArrowDown'].includes(event.key)) {
       event.preventDefault();
@@ -43,7 +43,7 @@ export function arcadeKeys(entry: ReturnType<typeof noteEntry>, enabled: () => b
       }
       return;
     }
-    if (/^[a-g]$/i.test(event.key)) {
+    if (!entry.isSolfege && /^[a-g]$/i.test(event.key)) {
       event.preventDefault();
       if (!fresh) return;
       finishLetter();

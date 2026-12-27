@@ -1,4 +1,5 @@
 import './trombone.css';
+import { notePlayer } from './note-player.ts';
 import { autoControls } from './auto-controls.ts';
 import { createThemeControl } from '../../../shared/theme/control.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
@@ -17,7 +18,7 @@ import { activitySetup } from './activity-setup.ts';
 import { challengeScene } from './challenge-scene.ts';
 import { defaultTimed, Challenge } from '../engine/challenge.ts';
 import { challengeSetup } from './challenge-setup.ts';
-import { movableReady } from '../domain/solfege.ts';
+import { movableReady, referenceDo } from '../domain/solfege.ts';
 import { activePool, expansionPlan, recommendation, strongRound } from '../engine/adaptive.ts';
 import { broaderPreset, invitations, type Invitation } from '../engine/invitation.ts';
 import type { NextRound } from '../engine/next-round.ts';
@@ -84,6 +85,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   options.append(el('h2', '', 'Options'));
   const savedPace = () => store.data.configuration.continueAfter === 'auto' ? 'auto' : store.data.configuration.continueAfter === 'correct' ? 'correct' : 'instant';
   let auto = store.data.configuration.auto ?? defaultAuto;
+  let listeningSince: number | undefined, listeningMs = 0;
+  const player = notePlayer();
+  const soloPractice = () => !namesOnly && !demo && activity === 'practice' && !activeRoom();
+  let noteSounds = false;
+  try { noteSounds = storage?.getItem('tunotes:note-sounds') === 'true'; } catch { /* Session only. */ }
   const autoClock = new AutoEveryClock();
   const saveAuto = () => {
     if (!shared) store.update(data => { data.configuration.auto = auto; data.configuration.continueAfter = pace; data.configuration.selfPaced = false; });
@@ -157,7 +163,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   /** A teacher showing Practice to the class. Nothing opens by itself. */
   let demo = false;
   /** Fingering help belongs to one person's own Practice. Classes, shared links, Challenge and games only ask for a hand. */
-  const ownPractice = () => personal && !namesOnly && !demo && activity === 'practice' && !activeRoom();
+  const ownPractice = () => personal && soloPractice();
   const slideLayouts: SlideLayouts = new Map();
   const answers = noteEntry((answer, token) => submit(answer, token), {
     movableDoAllowed: preset => {
@@ -175,6 +181,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     slidePractice: personal && !namesOnly ? {enabled:ownPractice,layouts:slideLayouts} : undefined,
     fingering: !namesOnly, allowMic: !namesOnly, shared,
     onMethodChange: () => {
+      player.stop();
       resetGestures();
       queueMicrotask(() => {
         if (session && !play.hidden) {
@@ -192,10 +199,22 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     guidance: () => { try { return storage ? storage.getItem(guidanceKey) !== 'false' : keyboardGuidance; } catch { return keyboardGuidance; } }, showKeySignature: () => store.data.configuration.showKeySignature,
     disableGuidance: () => setGuidance(false),
   });
+  // Expanded Tug edits a draft without changing the round's input until Apply.
+  const setupHear = actionButton('primary', 'Hear Do', () => {
+    const draft = tug?.selection();
+    playReference(draft ? referenceDo(draft) : answers.solfege.reference, 0);
+  });
+  setupHear.setAttribute('aria-label', 'Hear Do');
+  setupHear.classList.add('reference-do', 'ui-controls');
+  presetsUI.companion.after(setupHear);
+  function showSetupReference(preset?: Preset) {
+    setupHear.hidden = !soloPractice() || !preset?.instrument?.startsWith('vocal-') || !answers.solfege.movableAvailable;
+  }
   const syncSetupInput = () => {
     if (tug && !setup.hidden) { tug.sync(); return; }
     const preset = selected();
     if (preset) answers.syncPreset(preset);
+    if (!tug) showSetupReference(preset);
   };
   const dataUI = localData(store, () => {
     showSetup(); guestContexts.clear(); guestAdaptive = false; presetsUI.refresh();
@@ -491,6 +510,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         dog.look(false);
       }
     }
+    sounds.hidden = !soloPractice() || answers.isMic || paused;
+    sounds.setAttribute('aria-pressed', String(noteSounds));
     soundButton.hidden = !session.auto;
     soundButton.setAttribute('aria-label',auto.sound ? 'Metronome on' : 'Metronome off');
     soundButton.setAttribute('aria-pressed',String(auto.sound));
@@ -505,25 +526,31 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const upcoming = session.upcomingEvent && !session.countingIn ? session.upcomingEvent : undefined;
       const upcomingClef = upcoming ? clefForPitch(session.preset, upcoming.pitch) : undefined;
       const sameClefUpcoming = upcoming && upcomingClef === clef ? { pitch: upcoming.pitch, clef: upcomingClef, value: upcoming.written } : undefined;
-      staff.replaceChildren(renderStaff(session.pitch, clef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, session.currentEvent?.written, sameClefUpcoming,
+      staff.querySelectorAll(':scope > svg').forEach(svg => svg.remove());
+      staff.prepend(renderStaff(session.pitch, clef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, session.currentEvent?.written, sameClefUpcoming,
         studentPractice && !isChallenge ? { reference: session.activePreset, hideLabels: !labeled } : 'normal'));
       if (upcoming && upcomingClef && upcomingClef !== clef) {
         const preview = renderStaff(upcoming.pitch, upcomingClef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, upcoming.written);
         preview.classList.add('upcoming-note'); preview.setAttribute('aria-label','Next note, ' + preview.getAttribute('aria-label'));
-        staff.append(preview);
+        staff.querySelector('svg')!.after(preview);
       }
     }
     const countingInLocked = Boolean(session.auto && session.countingIn && !session.inputOpen);
     staff.classList.toggle('staff-counting-in', countingInLocked);
     const solfege = answers.isSolfege;
-    answers.hint(solfege && !countingInLocked ? answers.solfege.context + ' · Tap a syllable or press 1–7.' : countingInLocked ? 'Count in — get ready…' : undefined);
     answerNotice.mount(staff.querySelector('svg')!);
     if (waiting || (paused && (!studentPractice || isChallenge))) answerNotice.clear();
     staff.hidden = !isChallenge && paused;
     const locked = !session.inputOpen || waiting;
     answers.update(session.activePreset, session.inputToken, locked, session.earlyNext);
+    const movable = soloPractice() && answers.solfege.movableAvailable;
+    hear.hidden = paused || !movable || !(answers.isMic || answers.isSolfege);
+    ear.hidden = sounds.hidden && hear.hidden;
+    answers.setVoiceFeedback(soloPractice() && !!session.preset.instrument?.startsWith('vocal-'));
+    answers.hint(solfege && !countingInLocked ? answers.solfege.context + ' · ' + answers.solfege.shortcut : countingInLocked ? 'Count in — get ready…' : undefined);
     const slide = answers.inputFingering?.instrument === 'trombone';
-    const help = slide ? slideHelp : otherHelp;
+    const help = solfege ? answers.solfege.help : slide ? slideHelp : otherHelp;
+    doubleHelp.hidden = solfege || !session.preset.pool.some(p => Math.abs(p.accidental) === 2);
     if (helpCopy.textContent !== help) helpCopy.textContent = help;
     showModifier();
     continueButton.hidden = !(session.selfPaced && session.state === 'feedback');
@@ -538,6 +565,15 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   };
   const persistOutcome = () => {
     if (!session) return;
+    const { answer, correct, pitch } = session.last!;
+    const mic = 'kind' in answer && answer.kind === 'keyboard' && answer.matchOctave;
+    const skipped = 'kind' in answer && answer.kind === 'unanswered';
+    if (soloPractice() && noteSounds && !mic && !skipped && (correct || session.continueAfter !== 'correct')) {
+      const instrument = 'kind' in answer && answer.kind === 'fingering' ? answer.instrument : undefined;
+      const played = instrument ?? session.preset.instrument;
+      const offset = instruments.find(item => item.id === played)?.transpose ?? 0;
+      player.play(pitch, offset, .24);
+    }
     outro?.record(session.last!,answers.getInputState().mode);
     // A short run has its own results, and its notes keep building the history of the range they came from.
     const learned = shortRun?.home ?? session.preset;
@@ -553,7 +589,12 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     persistOutcome();
     if (session) {
       progress.update(session.correct,session.streak,session.attempts);
+      const missed = session.last!.answer;
+      const answered = !('kind' in missed && missed.kind === 'unanswered');
       if (studentPractice) answerNotice.guide(`That was ${answers.answerLabel(session.pitch)}.`);
+      else if (soloPractice() && answered && (answers.isMic ? session.preset.instrument?.startsWith('vocal-') : noteSounds)) {
+        answers.showMiss(session.pitch);
+      }
     }
   }, previousAnnouncement => { render(); showAnswer(previousAnnouncement); });
   const showAnswer = (previousAnnouncement?: string) => {
@@ -620,6 +661,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   };
   async function launch(intro: boolean): Promise<void> {
     if (startButton.disabled) return;
+    if (noteSounds && soloPractice() && !answers.isMic) player.enable();
     startControl.close();
     if (activity === 'practice' && pace === 'auto') {
       if (!automatic.bpm.reportValidity()) { automatic.bpm.focus(); return; }
@@ -658,9 +700,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (disposed) return;
       outro?.close(); closePreview();
       resultRecorded = false;
-      const clock = pace === 'auto' ? autoClock.now : () => performance.now();
+      const clock = pace === 'auto' ? autoClock.now : () => (listeningSince ?? performance.now()) - listeningMs;
       const solo = !activeRoom();
       session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, canAnswer: answers.canAnswer, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', clock, Math.random, { inputFingering: () => solo ? answers.chosenFingering : answers.inputFingering, liftForOpen: solo, canAnswer: answers.canAnswer, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
+      if (session.auto && reference) autoClock.listen(session.pulseMs);
       store.beginRound(session, profileId);
       outro?.begin();
       session.preview = exposure;
@@ -673,7 +716,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       heading.textContent = `${rules ? `${store.profile()?.name ?? 'Player 1'} · ` : ''}${session.preset.name}`; dog.pose('rest'); dog.look(false);
       node.dataset.screen = 'playing';
       if (shared) reportStudentStatus('working', classRound);
-      doubleHelp.hidden = !preset.pool.some(p => Math.abs(p.accidental) === 2);
       setup.hidden = true; result.hidden = true; play.hidden = false; render(); if (rules) scene.focus(); else heading.focus();
       showHandStep();
     };
@@ -692,7 +734,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     void import('./chromatic-tug.ts').then(({ chromaticTug }) => {
       if (disposed) return;
       tug = chromaticTug(presetsUI, {
-        answers, practice: start, canPractice: ownPractice, adapt: () => useAdaptation,
+        answers, practice: start, canPractice: ownPractice, adapt: () => useAdaptation, reference: setupHear,
         lesson: () => {
           if (ownPractice() && !startButton.disabled && tug?.commit()) void launch(true);
         },
@@ -764,6 +806,62 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   soundButton.classList.add('practice-sound-toggle');
   const soundDot = el('span','practice-sound-dot'); soundDot.setAttribute('aria-hidden','true');
   soundButton.append(soundDot,el('span','','Metronome'));
+  let reference: OscillatorNode | undefined;
+  function endReference() {
+    if (listeningSince === undefined) return;
+    listeningMs += performance.now() - listeningSince;
+    listeningSince = reference = undefined;
+    autoClock.resumeListeningClock();
+    answers.referencePlaying(false);
+    hear.textContent = setupHear.textContent = 'Hear Do';
+  }
+  function playReference(pitch: typeof answers.solfege.reference, offset: number) {
+    if (!soloPractice() || !pitch) return;
+    const tone = player.play(pitch, offset);
+    if (!tone) return;
+    reference = tone;
+    listeningSince ??= performance.now();
+    if (session?.auto) autoClock.listen(session.pulseMs);
+    answers.referencePlaying(true);
+    hear.textContent = setupHear.textContent = 'Listen…';
+    // Start the room and analyser tail at actual playback completion, even on a slow device.
+    const release = () => {
+      if (tone === reference) endReference();
+    };
+    // A blocked AudioContext may never advance to the scheduled stop.
+    const stalled = setTimeout(() => {
+      if (tone !== reference) return;
+      player.dispose();
+      setTimeout(release, 350);
+    }, 2500);
+    tone.addEventListener('ended', () => {
+      clearTimeout(stalled);
+      setTimeout(release, 350);
+    });
+  }
+  const hear = actionButton('primary', 'Hear Do', () => {
+    const offset = answers.isMic ? Number(answers.micState().transpositionOffset)
+      : instruments.find(item => item.id === session?.preset.instrument)?.transpose ?? 0;
+    playReference(answers.solfege.reference, offset);
+  });
+  hear.setAttribute('aria-label', 'Hear Do');
+  const sounds = actionButton('transport', 'Sound', () => {
+    noteSounds = !noteSounds;
+    try { storage?.setItem('tunotes:note-sounds', String(noteSounds)); } catch { /* Session only. */ }
+    if (noteSounds) player.enable(); else player.stop();
+    sounds.setAttribute('aria-pressed', String(noteSounds));
+  });
+  sounds.setAttribute('aria-label', 'Sound after answers');
+  sounds.title = 'Play the note after answering';
+  const speaker = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  speaker.setAttribute('viewBox', '0 0 24 24');
+  speaker.setAttribute('aria-hidden', 'true');
+  speaker.innerHTML = '<path fill="currentColor" d="M2 9h4l6-5v16l-6-5H2z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15 8q4 4 0 8m3-11q7 7 0 14"/>';
+  sounds.prepend(speaker);
+  sounds.classList.add('control--compact');
+  const ear = el('div','staff-audio ui-controls');
+  ear.append(sounds, hear);
+  staff.append(ear);
   const controls = el('div', 'control-row'); controls.append(pause, soundButton, continueButton, button('Finish', finish));
   const keyboardHelp = el('details', 'practice-help');
   const slideHelp = 'Hold a key from 1 to 7 or slide to a number and stay there. First is in. One position can play several notes. The spacing is only a guide to the order.';
@@ -801,7 +899,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (event.key === 'Escape') answers.heldKeydown(event);
       return;
     }
-    if (answers.syllableKey(event,fresh) || answers.isMusicalKeyboard) return;
+    if (answers.syllableKey(event,fresh,arrows) || answers.isMusicalKeyboard) return;
     if (answers.isFingering) { answers.heldKeydown(event); return; }
     if (event.key === 'Shift') { showModifier(); return; }
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); if (fresh) arrows.add(event.key); showModifier(); return; }
@@ -817,7 +915,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const keyup = (event: KeyboardEvent) => { shift = event.shiftKey; answers.heldKeyup(event); gate.up(event.code || event.key); arrows.delete(event.key); showModifier(); };
   // Key releases outside the page may never reach document; repeats remain gated.
   const resetGestures = () => { gate.reset(); arrows.clear(); shift = false; answers.resetGestures(); answers.modifier(); };
-  const resetInput = () => { gate.reset(); arrows.clear(); shift = false; answers.reset(); answers.modifier(); };
+  const resetInput = () => { endReference(); player.stop(); gate.reset(); arrows.clear(); shift = false; answers.reset(); answers.modifier(); };
   const visibility = () => { if (document.hidden) { resetInput(); store.flush(); syncAuto(); autoClock.stop(); session?.pause(); if (session?.state === 'finished') finish(); else render(); } };
   window.addEventListener('blur', resetGestures);
   document.addEventListener('keydown', keydown); document.addEventListener('keyup', keyup); document.addEventListener('visibilitychange', visibility);
@@ -840,7 +938,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (session.advance(session.token) || session instanceof Challenge) { if ((session as Practice).state === 'finished') finish(); else render(); }
   }, 25);
   const dispose = () => {
-    if (disposed) return; disposed = true; autoClock.dispose(); answerNotice.clear(); closePreview(); startControl.dispose(); answers.dispose(); store.flush(); dataUI.dispose(); clearInterval(timer); warmUp?.dispose(); stopWatching(); dog.dispose();
+    if (disposed) return; disposed = true; endReference(); player.dispose(); autoClock.dispose(); answerNotice.clear(); closePreview(); startControl.dispose(); answers.dispose(); store.flush(); dataUI.dispose(); clearInterval(timer); warmUp?.dispose(); stopWatching(); dog.dispose();
     document.removeEventListener('keydown', keydown); document.removeEventListener('keyup', keyup); document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('blur', resetGestures);
   };
@@ -895,7 +993,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (!rules) throw new Error('Fix the challenge rules before sharing.');
       const selectedPace = setup.hidden && session ? session.continueAfter : pace;
       const automatic = activity === 'practice' && selectedPace === 'auto';
-      return {mode:activity,...(answers.isSolfege ? {solfege:answers.solfege.preferredSystem} : {}),ranges:[range],...(automatic ? {auto} : {}),pace:automatic ? 'auto' : selectedPace === 'correct' ? 'correct' : 'instant',intro:showIntro,rules,format:'turns'};
+      return {mode:activity,...(answers.isSolfege ? {solfege:answers.solfege.system} : {}),ranges:[range],...(automatic ? {auto} : {}),pace:automatic ? 'auto' : selectedPace === 'correct' ? 'correct' : 'instant',intro:showIntro,rules,format:'turns'};
     },
     loadActivity: (value: NotesActivity) => {
       if (value.solfege && !namesOnly) {

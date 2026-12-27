@@ -49,7 +49,7 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   .piano { height: clamp(108px,21dvh,255px); min-width: 0; }
   .answer-input { max-width: 960px; margin: auto; }
   .note-entry[data-input-method=solfege] .answer-input { max-width: 720px; }
-  .note-entry[data-input-method=solfege] .answer { min-height: clamp(48px,8dvh,74px); }
+  .degrees-only .answer { min-height: clamp(48px,8dvh,74px); }
   .notes-mic { max-width: 660px; margin: auto; }
   .notes-mic-pitch { font-size: clamp(22px,4dvh,42px); }
   .notes-mic-meter { height: 12px; }
@@ -167,6 +167,11 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px 2px; }
   .answer { min-width: min(44px,100%); padding-inline: 0; grid-column: var(--answer-compact-column) !important; }
   .answer[data-repeat=true] { display: none; }
+  .note-entry:has(.altered-degrees) {
+    .answer-preview { display: none; }
+    .answer-scroll, .answers { padding-block: 0; }
+    .interaction-body { padding: 0; }
+  }
   .practice-play-header { margin: 0; }
 }
 /* A dedicated 44px lane keeps the picker outside both the face and
@@ -232,5 +237,42 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     &[data-phase='paused'] .challenge-hud { display: none; }
     .challenge-interlude { display: flex; flex-flow: row wrap; place-content: center; align-items: center; gap: 4px 16px; height: auto; padding: 4px 8px; }
     .challenge-interlude .muted { margin: 0; text-align: left; }
+  }
+}
+
+/* A dedicated column keeps the buttons outside both notation viewports.
+   On a shallow staff the pair sits side by side instead of taking a second row. */
+#home .practice-play > .staff-panel:has(> .staff-audio:not([hidden])) {
+  container: practice-paper / size;
+  grid-template-columns: minmax(0,1fr) auto;
+  background: var(--color-surface);
+  &:has(> .upcoming-note) { grid-template-columns: repeat(2,minmax(0,1fr)) auto; }
+  .staff-audio {
+    display: flex; flex-direction: column; align-self: start; gap: 4px; padding: 5px;
+  }
+  .staff-audio .ui-control {
+    min-width: 72px; min-height: 48px; padding: 3px 6px; font-size: 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    border: 1px solid var(--color-teal);
+  }
+  .staff-audio svg { width: 19px; height: 19px; }
+  .staff-audio [aria-pressed=false] svg path:last-child { display: none; }
+  @container practice-paper (height < 112px) {
+    .staff-audio { flex-direction: row; }
+    .staff-audio .ui-control { min-width: 60px; padding-inline: 3px; font-size: 13px; }
+  }
+}
+#home .reference-do {
+  grid-column: 1; justify-self: center; min-height: 48px; border-color: var(--color-teal);
+}
+@media (max-width: 600px) {
+  #home .preset-preview-scene .reference-do { display: block; margin: 8px auto 0; }
+}
+/* At 320px the full help label forces a second row over the score.
+   Use the same help affordance as landscape Practice. */
+@media (max-width: 345px) {
+  #home.is-playing.music-stand[data-compact] .practice-play:has(.staff-audio:not([hidden])) {
+    .practice-help summary { font-size: 0; min-width: 32px; text-align: center; }
+    .practice-help summary::after { content: '?'; font-size: 16px; }
   }
 }

@@ -78,7 +78,77 @@ async function scoreAcrossActivities() {
   await page.close();
 }
 
+async function chromaticPractice({id,viewport,hasTouch}) {
+  const page = await browser.newPage({viewport,hasTouch,reducedMotion:'reduce'});
+  page.setDefaultTimeout(8000);
+  const press = locator => hasTouch ? locator.tap() : locator.click();
+  await page.goto(new URL('/notes/?theme='+({phone:'under','fold8-cover':'wonderland',chromebook:'classic'}[id] ?? 'sunny'),host.url).href);
+  await notesMode(page,'Practice');
+  await openRange(page);
+  const dialog = rangeDialog(page);
+  for (const name of ['Vocal','Soprano']) await press(dialog.getByRole('button',{name,exact:true}));
+  const card = dialog.locator('[data-preset-id="vocal-soprano-chromatic-c"]');
+  await card.scrollIntoViewIfNeeded();
+  await reviewScreenshot(page,{path:output+'/'+id+'-pools.png'});
+  await press(card);
+  await press(page.getByRole('button',{name:/^Input method:/}));
+  const popover = page.locator('.input-config-popover:popover-open');
+  await press(popover.locator('[data-input-tile=solfege]'));
+  await press(popover.getByRole('button',{name:'Movable Do'}));
+  await press(popover.getByRole('button',{name:'Close input options'}));
+  await startPractice(page);
+  const play = page.locator('.practice-play:visible');
+  const board = play.locator('.answers .answer');
+  await board.first().waitFor();
+  const rows = [['Di','Ri','','Fi','Si','Li',''],['Do','Re','Mi','Fa','Sol','La','Ti'],['','Ra','Me','','Se','Le','Te']];
+  assert.deepEqual(await board.allTextContents(),rows.flat().filter(Boolean));
+  await reviewScreenshot(page,{path:output+'/'+id+'-chromatic.png'});
+  const system = await play.locator('.solfege-systems').boundingBox();
+  const pause = await play.getByRole('button',{name:'Pause',exact:true}).boundingBox();
+  assert.ok(system.y >= pause.y+pause.height-1 || system.x >= pause.x+pause.width,id+' system clear of pause');
+  const boxes = await board.evaluateAll(keys => keys.map(b => {
+    const {x,y,width,height} = b.getBoundingClientRect();
+    return {name:b.getAttribute('aria-label'),x,y,width,height,disabled:b.disabled};
+  }));
+  for (const b of boxes) {
+    const row = rows.find(r => r.includes(b.name));
+    const center = boxes.find(k => k.name === rows[1][row.indexOf(b.name)]);
+    assert.ok(!b.disabled && Math.abs(b.x+b.width/2-center.x-center.width/2)<1 && b.x>=0 && b.x+b.width<=viewport.width+1 &&
+      b.y>=0 && b.y+b.height<=viewport.height+1, id+' '+JSON.stringify(b));
+  }
+  const staff = play.locator('.staff:visible').first();
+  const seen = new Set();
+  const count = ['chromebook','phone'].includes(id) ? 25 : 3;
+  for (let i=0;i<count;i++) {
+    const degree = await trebleDegree(staff.locator('.notehead').first());
+    const description = await staff.getAttribute('aria-label');
+    const row = description.includes('sharp before') ? 0 : description.includes('flat before') ? 2 : 1;
+    const name = rows[row][degree];
+    seen.add(name);
+    if (hasTouch) await play.getByRole('button',{name,exact:true}).tap();
+    else {
+      const arrow = row === 0 ? 'ArrowUp' : row === 2 ? 'ArrowDown' : '';
+      if (arrow) await page.keyboard.down(arrow);
+      await page.keyboard.press(String(degree+1));
+      if (arrow) await page.keyboard.up(arrow);
+    }
+    assert.ok((await play.locator('#practice-counts').textContent()).includes((i+1)+' correct / '+(i+1)+' attempts'),id+' '+description+' '+name);
+  }
+  if (count===25) {
+    assert.equal(seen.size,17);
+    // A wrong answer should name the printed function, even with an enharmonic alternative.
+    const degree = await trebleDegree(staff.locator('.notehead').first());
+    const description = await staff.getAttribute('aria-label');
+    const row = description.includes('sharp before') ? 0 : description.includes('flat before') ? 2 : 1;
+    const expected = rows[row][degree];
+    await press(play.getByRole('button',{name:expected === 'Fi' ? 'Se' : 'Fi',exact:true}));
+    assert.match(await play.locator('.answer-feedback-announcement').textContent(),new RegExp('That was '+expected));
+  }
+  await page.close();
+}
+
 try {
+  for (const profile of viewportProfiles) await chromaticPractice(profile);
   await scoreAcrossActivities();
   for (const {id,viewport,hasTouch} of viewportProfiles) {
     const page = await browser.newPage({viewport,hasTouch,reducedMotion:'reduce'});
@@ -155,7 +225,7 @@ try {
         await rangeDialog(page).getByRole('button',{name:'Accept',exact:true}).click();
         assert.ok(await start.isDisabled());
         assert.equal(await page.locator('.tug-method select').inputValue(),'movable-do');
-        assert.match(await page.locator('.tug-message:visible').innerText(),/Movable do needs notes in the key/);
+        assert.match(await page.locator('.tug-message:visible').innerText(),/Movable do needs a key/);
       } else {
         await useRange(page);
         assert.ok(await start.isEnabled());

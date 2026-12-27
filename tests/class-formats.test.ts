@@ -84,7 +84,7 @@ test('class launches of notes still leave the uncommon names out, so they need n
 });
 
 /** New since the baseline, with the format that `requiredFormats` reports for it. */
-const registered: Record<string, string> = { collection: 'range-collection-1' };
+const registered: Record<string, string> = { collection: 'range-collection-1', drill: 'chromatic-solfege-1' };
 const advice = `Released pages do not know this. Give it a name in formats.ts, find it in format-needs.ts, and list it in this test. See docs/architecture/class-formats.md.`;
 test('every field, choice and activity that a class can send is in the baseline or has a format name', () => {
   assert.deepEqual(Object.keys(classActivities).filter(id => !baseline.activities[id]), [], 'New activity. ' + advice);

@@ -5,7 +5,7 @@ import { names, chromaticTug } from './built-brand.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 
-if (!chromaticTug) throw Error('Chromatic Tug is closed in this build. Run CF_PAGES=1 CF_PAGES_BRANCH=dev npm run build:official before checking Watch.');
+if (!chromaticTug) throw Error('Chromatic Tug is closed in this build. Run npm run build:official before checking Watch.');
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[engine].launch();
 const host = await hostBuild();

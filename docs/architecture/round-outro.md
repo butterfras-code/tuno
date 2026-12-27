@@ -2,7 +2,7 @@
 
 The Practice result screen that matches Chromatic Tug: one sentence, one staff and one rope. It opens with [the same switch as Chromatic Tug](chromatic-tug.md#where-it-is-open) and only follows a personal Practice round. Challenge, Multi Player, games, Class Mode and shared links keep the existing results.
 
-Run `npm run dev:official`, open [tuNotes](http://127.0.0.1:5173/notes/?theme=sunny), then play a round. Run `node scripts/round-outro-rehearsal.mjs` [on a build made as beta makes it](chromatic-tug.md#where-it-is-open) for every kind of round, the rope and the layout. `TUNO_BROWSER=firefox` runs it in Firefox and `OUTRO_SCREENSHOTS=<folder>` keeps pictures.
+Run `npm run dev:official`, open [tuNotes](http://127.0.0.1:5173/notes/?theme=sunny), then play a round. Run `node scripts/round-outro-rehearsal.mjs` after `npm run build:official` for every kind of round, the rope and the layout. `TUNO_BROWSER=firefox` runs it in Firefox and `OUTRO_SCREENSHOTS=<folder>` keeps pictures.
 
 ## Parts
 

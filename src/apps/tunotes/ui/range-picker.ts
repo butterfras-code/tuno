@@ -4,7 +4,7 @@ import { buddyName } from '../../../shared/theme/buddy.ts';
 import { ensembleIcons, instrumentIcon, voiceIcon } from './catalog-icons.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { control, titleCase } from './preset-picker.ts';
-import { clefs, bandInstruments, instruments, presets, vocalRanges, stringInstruments } from '../domain/presets.ts';
+import { clefs, bandInstruments, instruments, presets, vocalRanges, vocalStarters, stringInstruments } from '../domain/presets.ts';
 import type { Clef } from '../domain/notation.ts';
 import { renderStaff, renderRangeStaff } from './staff.ts';
 import { C_MAJOR, parsePitch, diatonic, chromatic } from '../domain/notation.ts';
@@ -135,6 +135,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     emptyPresets.textContent = available.length ? '' : myPresets ? 'No saved presets yet.' : `Range presets for ${selectedInstrument!.name} are coming soon.`;
     let lastLevel = '';
     for (const preset of available) {
+      if (vocalStarters.includes(preset) && !(preferences && contextName === 'Practice')) continue;
       const ordered = [...preset.pool].sort((a,b) => diatonic(a)-diatonic(b) || chromatic(a)-chromatic(b));
       const low = ordered[0]!, high = ordered.at(-1)!;
       const level = preset.name.split(' — ')[1]?.split(' in ')[0] ?? '';

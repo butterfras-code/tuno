@@ -1,7 +1,7 @@
 /** Which formats a class payload uses. The class server and the teacher's page read the payload itself, after its
  * validator accepted it. They never rely on a label from the sender. Student pages do not need this module. */
 import { commonName, namedInKey } from '../../apps/tunotes/domain/answer-layout.ts';
-import type { Accidental, KeySignature, Letter } from '../../apps/tunotes/domain/notation.ts';
+import { keyAccidental, type Accidental, type KeySignature, type Letter } from '../../apps/tunotes/domain/notation.ts';
 import { narrowedMeter } from '../../apps/rhythm-walk/shared/teaching-presets.ts';
 import type { GenerationSettings } from '../../apps/rhythm-walk/shared/generation.ts';
 import type { ClassFormat } from './formats.ts';
@@ -25,8 +25,18 @@ function needsUncommonNames(source: Node, notes: readonly unknown[], input: unkn
 function find(value: unknown, input: unknown, found: Set<FormatNeed>) {
   if (!object(value)) return;
   if (typeof value.input === 'string') input = value.input;
+  if (value.solfege === 'movable') input = 'movable-do';
+  if (value.drill !== undefined) found.add('chromatic-solfege-1');
   if (value.collection !== undefined) found.add(object(value.collection) && value.collection.version === 1 ? 'range-collection-1' : 'unregistered');
   const notes = value.pool ?? value.notes;
+  if (input === 'movable-do' && object(value.source) && Array.isArray(notes)) {
+    const key = value.source.key as KeySignature | undefined;
+    const expansion = value.adaptive && Array.isArray(value.expansionPools) ? value.expansionPools.flat() : [];
+    if (key && [...notes,...expansion].some(label => {
+      const [letter, sign] = String(label);
+      return keyAccidental(letter as Letter,key) !== (sign === '♯' ? 1 : sign === '♭' ? -1 : 0);
+    })) found.add('chromatic-solfege-1');
+  }
   if (object(value.source) && Array.isArray(notes) && needsUncommonNames(value.source, notes, input)) found.add('uncommon-names-1');
   // Only Uno234 keeps its settings under `preferences`. Baseline pages refuse the whole exercise. Rhythm Craft has always read its own form.
   if (object(value.preferences) && object(value.preferences.generation) && narrowedMeter(value.preferences.generation as unknown as GenerationSettings)) found.add('level-meter-1');
