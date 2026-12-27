@@ -9,7 +9,7 @@ import { HeldFingers } from '../src/shared/input/held-fingers.ts';
 import { FINGERING_SETTLE_MS, FingeringPolicy } from '../src/shared/input/fingering-policy.ts';
 import { Practice } from '../src/apps/tunotes/engine/practice.ts';
 import { Challenge, defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
-import { fitFingerArrangement, fingerArrangementOffset } from '../src/shared/input/fingering-resize.ts';
+import { fitFingerArrangement, fingerArrangementOffset } from '../src/shared/input/finger-arrangement.ts';
 import { fingerLayout, fingerSpacing } from '../src/shared/input/fingering-layout.ts';
 
 test('hand layouts keep thumb offsets relative to their anchor for every spacing', () => {

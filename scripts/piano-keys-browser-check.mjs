@@ -1,0 +1,140 @@
+/** Every screen with a piano: the keys fit their panel, each finger lands on the key it sees, and a tap plays that key.
+ * The live class has its own copy of this in classroom/continued-practice-browser-test.mjs, because it needs a room.
+ * PIANO_SCREENSHOTS=<folder> keeps the pictures for review. */
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { keySignature } from '../src/apps/tunotes/domain/notation.ts';
+import { captureRange, notesAdapter, resolveSharedPreset } from '../src/apps/tunotes/sharing.ts';
+import { captureYardRange, yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
+import { gameNotes, memoryAdapter, relayAdapter } from '../src/apps/tunotes/arcade-sharing.ts';
+import { activityUrl } from '../src/shared/sharing/activity-link.ts';
+import { openMethods } from './notes-hand-checks.mjs';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { captureFailure } from './verification-screenshots.mjs';
+import { primaryViewports } from './viewport-profiles.mjs';
+
+const engine = process.env.TUNO_BROWSER || 'chromium', folder = process.env.PIANO_SCREENSHOTS;
+if (folder) await mkdir(folder, { recursive: true });
+const browser = await ({ chromium, firefox })[engine].launch(), host = await hostBuild(), errors = [];
+const landscape = [[932, 430], [915, 412], [844, 390], [740, 360], [667, 375], [568, 320],
+  // An 844 × 390 phone with a notch. The page doesn't ask for the area beside it, so the browser takes 47px from each side.
+  [750, 342]].map(([width, height]) => ({ id: `landscape-${width}`, viewport: { width, height } }));
+// Upright and sideways come first, while every game is still waiting for an answer.
+const sizes = [...primaryViewports, ...landscape].sort((a, b) => first(b) - first(a));
+function first({ viewport }) { return Number([390, 844].includes(viewport.width)); }
+const frames = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+// All twelve notes, so no key is switched off.
+const notes = resolveSharedPreset({ id: 'custom-shared', name: 'All keys', clef: 'treble', range: ['C4', 'C5'], content: 'lines-and-spaces', key: keySignature('C'), accidentals: 'both', exactRange: true });
+const lesson = mode => activityUrl(host.url, notesAdapter, { mode, ranges: [captureRange(notes, false, true)], pace: 'instant', intro: false, rules: { goal: 'timed', seconds: 60, scoring: 'adjusted' }, format: 'turns' });
+const screens = {
+  tone: { url: new URL('/tone/', host.url).href },
+  practice: { url: await lesson('practice'), start: 'Start Practice', choose: true },
+  challenge: { url: await lesson('challenge'), start: /^Start/, choose: true },
+  'uno-says': { url: await activityUrl(host.url, memoryAdapter, { range: gameNotes(notes, 'piano'), showKeySignature: true, micOffset: '0' }), start: /^Start game/ },
+  'yard-guard': { url: await activityUrl(host.url, yardAdapter, { expansionModel: 'yard-v1', input: 'piano', timerMode: 'endless', muted: true, range: captureYardRange(notes, 'piano', false, true) }), start: /^Start game/ },
+  'hot-dog': { url: await activityUrl(host.url, relayAdapter, { players: 2, seats: [{ ...gameNotes(notes, 'piano'), instrument: '' }], showKeySignature: true, speed: 'Classic' }), start: /^Start relay/i },
+};
+
+/** Keys past the edge of anything that clips them, and points on a drawn key that belong to a different key. */
+const layout = page => page.evaluate(() => {
+  const piano = [...document.querySelectorAll('.piano')].find(el => el.checkVisibility());
+  const keys = [...piano.children].filter(key => key.checkVisibility());
+  const clip = { left: 0, right: innerWidth, top: -Infinity, bottom: Infinity };
+  for (let el = piano.parentElement; el !== document.body; el = el.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(el), box = el.getBoundingClientRect();
+    if (overflowX !== 'visible') { clip.left = Math.max(clip.left, box.left); clip.right = Math.min(clip.right, box.right); }
+    if (overflowY !== 'visible') { clip.top = Math.max(clip.top, box.top); clip.bottom = Math.min(clip.bottom, box.bottom); }
+  }
+  const cut = [], stray = []; let covered = 0;
+  keys.forEach((key, i) => {
+    const box = key.getBoundingClientRect(), black = key.classList.contains('piano-key--black');
+    if (box.left < clip.left - 1 || box.right > clip.right + 1 || box.top < clip.top - 1 || box.bottom > clip.bottom + 1) cut.push(i);
+    // A white key shows its whole width only below the black keys.
+    for (const down of black ? [.1, .5, .95] : [.75, .95]) for (const across of [.1, .5, .9]) {
+      const x = box.left + box.width * across, y = box.top + box.height * down;
+      if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight || x < clip.left || x > clip.right) continue;
+      const found = document.elementsFromPoint(x, y).map(el => el.closest('.piano-key')).find(Boolean);
+      if (!found) covered++;
+      else if (found !== key) stray.push([i, across, down, keys.indexOf(found)]);
+    }
+  });
+  return { count: keys.length, black: keys.filter(key => key.classList.contains('piano-key--black')).length, cut, stray, covered };
+});
+const visibleKeys = page => page.locator('.piano-key').filter({ visible: true });
+/** Where a finger goes: the middle of a black key, or the front of a white one. */
+async function tapKey(page, key) {
+  await key.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await key.boundingBox(), black = await key.evaluate(el => el.classList.contains('piano-key--black'));
+  await page.touchscreen.tap(x + width / 2, y + height * (black ? .5 : .85));
+}
+const signs = { 'M -4 -17': 1, 'M -5 -22': -1 };
+/** The sounding note on the staff, from where its notehead and sign are drawn. */
+const written = page => page.locator('.practice-play .staff').first().evaluate((svg, signs) => {
+  const y = Number(/translate\(\S+ (\S+)\)/.exec(svg.querySelector('.notehead').getAttribute('transform'))[1]);
+  const step = (140 - y) / 10 + 2, mark = svg.querySelector('.note-accidental')?.getAttribute('d').slice(0, 8);
+  return ([0, 2, 4, 5, 7, 9, 11][step % 7] + (signs[mark] ?? 0) + 12) % 12;
+}, signs);
+
+async function check([name, { url, start, choose }]) {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, reducedMotion: 'reduce' }), page = await context.newPage();
+  page.setDefaultTimeout(10000); page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url);
+  if (start) await page.getByRole('button', { name: start }).first().click();
+  if (choose) {
+    await openMethods(page);
+    await page.getByRole('button', { name: /^Choose instrument/ }).click();
+    await page.locator('.instrument-picker [data-instrument="piano"]').click();
+  }
+  await visibleKeys(page).first().waitFor();
+  // Uno Says holds the keys until its notes have been shown.
+  await page.waitForFunction(() => [...document.querySelectorAll('.piano-key')].some(key => key.checkVisibility() && !key.closest('[inert]')));
+  const failures = [];
+  for (const { id, viewport } of sizes) {
+    await page.setViewportSize(viewport); await frames(page); await page.waitForTimeout(150);
+    const { count, black, cut, stray, covered } = await layout(page);
+    // A narrow Tone keyboard scrolls sideways on purpose, with two more keys and "Swipe keys to explore".
+    const swipes = name === 'tone' && viewport.width <= 650;
+    assert.deepEqual([count, black], swipes ? [15, 6] : [13, 5], `${name} at ${id}`);
+    if (cut.length && !swipes) failures.push(`${name} at ${id}: keys ${cut} are cut off`);
+    if (stray.length) failures.push(`${name} at ${id}: touch lands on another key ${JSON.stringify(stray)}`);
+    // A finished game puts its result over the keys, which is fine once the first two sizes are done.
+    if (covered && first({ viewport })) failures.push(`${name} at ${id}: ${covered} points on the keys are covered`);
+    if (folder) await page.screenshot({ path: join(folder, `${engine}-${name}-${id}.png`) });
+  }
+
+  // Real taps, upright and sideways. The app must play the key under the finger, black or white.
+  if (name === 'tone' || name === 'practice') for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport); await frames(page);
+    const keys = visibleKeys(page), total = await keys.count();
+    for (const sustain of name === 'tone' ? ['on', 'off'] : ['']) {
+      if (sustain) {
+        const button = page.getByRole('button', { name: /^Sustain/ });
+        if (await button.textContent() !== `Sustain ${sustain}`) await button.click();
+      }
+      for (let i = 0; i < total; i++) {
+        const at = `${name} ${viewport.width}×${viewport.height} ${sustain && 'sustain ' + sustain} key ${i}`;
+        if (sustain) {
+          await tapKey(page, keys.nth(i));
+          await page.waitForFunction(i => [...document.querySelectorAll('.piano-key')].findIndex(key => key.ariaPressed === 'true') === i, i, { timeout: 3000 }).catch(() => failures.push(`${at} did not play`));
+        } else {
+          const read = async () => (await page.locator('#practice-counts').textContent()).match(/(\d+) correct \/ (\d+) attempts/).slice(1).map(Number);
+          const [correct, attempts] = await read(), right = await written(page) === i % 12;
+          await tapKey(page, keys.nth(i)); await frames(page);
+          const after = await read();
+          if (after[0] !== correct + right || after[1] !== attempts + 1) failures.push(`${at}: ${[correct, attempts]} became ${after}, expected ${right ? 'right' : 'wrong'}`);
+        }
+      }
+    }
+  }
+  await context.close();
+  return failures;
+}
+try {
+  assert.deepEqual((await Promise.all(Object.entries(screens).map(check))).flat(), []);
+  assert.deepEqual(errors, []);
+  console.log(`${engine}: piano keys fit and answer to their own touch on ${Object.keys(screens).length} screens at ${sizes.length} sizes.`);
+} catch (error) { await captureFailure(browser, error); throw error; }
+finally { await browser.close(); await host.close(); }

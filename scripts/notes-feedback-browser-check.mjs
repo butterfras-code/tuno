@@ -114,16 +114,16 @@ try {
       for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(before[key] - after[key]) < 0.5, `Feedback ${key} stays fixed through the fade: ${before[key]} vs ${after[key]}`);
     };
     for (let index = 0; index < 4; index++) {
-      const transform = await page.locator('.staff .notehead').getAttribute('transform');
+      const transform = await page.locator('.practice-play .staff .notehead').getAttribute('transform');
       const y = Number(/translate\([^ ]+ ([^)]+)\)/.exec(transform)[1]);
       const letter = 'CDEFGAB'[(30 + (140 - y) / 10 + 70) % 7].toLowerCase();
       await page.keyboard.press(letter);
       await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.answer-feedback')).opacity) > 0.6);
       const before = await bounds();
-      viewBoxes.add(await page.locator('.staff').getAttribute('viewBox'));
-      await page.waitForFunction(previous => document.querySelector('.staff .notehead').getAttribute('transform') !== previous, transform);
+      viewBoxes.add(await page.locator('.practice-play .staff').getAttribute('viewBox'));
+      await page.waitForFunction(previous => document.querySelector('.practice-play .staff .notehead').getAttribute('transform') !== previous, transform);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      viewBoxes.add(await page.locator('.staff').getAttribute('viewBox'));
+      viewBoxes.add(await page.locator('.practice-play .staff').getAttribute('viewBox'));
       const settled = await bounds();
       const clear = box => page.locator('.practice-play .staff').evaluate((svg,b) =>
         [...svg.children].filter(n => !n.classList.contains('answer-feedback-layer')).every(n => {

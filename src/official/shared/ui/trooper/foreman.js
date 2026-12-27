@@ -35,13 +35,14 @@ export function foreman({ tool, helmet, pose = plain, mood = 'idle', bounce = 0,
       open = ease((t - 700) / 420) * (1 - ease((t - 6420) / 480));
     return wiggle(
       Math.min(END, t),
-      { cap: hat(helmet, 0, -4 * Math.abs(sway), 2 * sway), held: grip(tool, 2 * sway) },
+      { drawing: 'trooper/foreman', cap: hat(helmet, 0, -4 * Math.abs(sway), 2 * sway), held: grip(tool, 2 * sway) },
       { mouth: 0.2, lick: 0, teeth: 0 },
     ).replace(/viewBox="[^"]*"/, `viewBox="${FORE.map((v, i) => (v + (WIDE[i] - v) * open).toFixed(1)).join(' ')}"`);
   }
   const sway = bounce * Math.sin(time * 0.0075),
     up = Math.abs(sway);
   return trooper({
+    drawing: 'trooper/foreman',
     title: 'Foreman Trooper',
     box: FORE.map((v) => v.toFixed(1)).join(' '),
     headTurn: pose.turn + 4 * sway,

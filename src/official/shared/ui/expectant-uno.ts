@@ -5,20 +5,25 @@ import {getTheme,subscribeTheme} from '../../../shared/theme/state.ts';
 import { sleepingOllie } from './ollie/index.js';
 import { performer, portraitUno } from './uno/index.js';
 import { watchdog } from './uno/story/watch.js';
-import * as trooper from './trooper/acting.js';
-import * as trooperGuard from './trooper/guard.js';
-import { napping } from './trooper/stills.js';
+import { companions } from './storybook/companions.ts';
+import { guards } from './storybook/guards.ts';
+import { can, specials, type Lean, type Special, type StockAct } from './storybook/contract.ts';
+import { napping as trooperNapping } from './trooper/stills.js';
+import { napping as percyNapping } from './percy/acting.js';
+import { napping as daisyNapping } from './daisy/acting.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
 import type {NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
 
-let trooperNap: string | undefined;
+const naps:Partial<Record<Buddy,()=>string>> = {Trooper:trooperNapping,Percy:percyNapping,Daisy:daisyNapping};
+const napImages:Partial<Record<Buddy,string>> = {};
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
  if (id==='Uno') return portraitUno(classic,false,true);
  if (id==='Ollie') return sleepingOllie(classic);
- if (id==='Trooper' && !classic) return trooperNap ??= 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(napping());
+ const asleep = classic ? undefined : naps[id];
+ if (asleep) return napImages[id] ??= 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(asleep());
  return classic ? resting[id] : portrait(id);
 }
 
@@ -53,12 +58,33 @@ function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
  // Several tuNotes lanes can coexist. Keep each drawing's paint servers local.
  if(prefix){
    for(const item of svg.querySelectorAll('[id]')) item.id=prefix+item.id;
-   for(const item of svg.querySelectorAll('[fill^="url(#"]'))
-     item.setAttribute('fill',item.getAttribute('fill')!.replace('url(#','url(#'+prefix));
+   for(const attr of ['fill','clip-path']) {
+     for(const item of svg.querySelectorAll(`[${attr}^="url(#"]`))
+       item.setAttribute(attr,item.getAttribute(attr)!.replace('url(#','url(#'+prefix));
+   }
    svg.removeAttribute('aria-labelledby');
  }
  return {head,tail,root:svg,...animate};
 }
+
+/** Whether this buddy has a live Storybook figure, so a result picture can be taken from it. */
+export const hasFigure=(id:Buddy)=>id in companions;
+
+/** Whether this buddy has a Storybook watch of their own for Yard Guard. */
+export const standsWatch=(id:Buddy)=>id in guards;
+
+// How a page frames each drawing as a bust, in fractions of the drawing's own square. `head` is the middle of the
+// head and `ground` is under the feet, asleep. `rise` is how far sitting pretty lifts the head. `awake` and `asleep`
+// are sizes that bring every head and every nap close to Uno's.
+// `reach` is how far a tail goes to the side of the head's middle, where that is far enough to leave a narrow page.
+type Seat={head:[number,number];ground:[number,number];rise:number;awake:number;asleep:number;reach?:number};
+const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
+ Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.47,.29],ground:[.5,.93],rise:.05,awake:2.1,asleep:1.15}},
+ Percy:{storybook:{head:[.558,.237],ground:[.49,.925],rise:.01,awake:2.2,asleep:1.2,reach:.545},classic:{head:[.45,.33],ground:[.5,.93],rise:.01,awake:1.35,asleep:1.05}},
+ Trooper:{storybook:{head:[.468,.33],ground:[.528,.8755],rise:.01,awake:2.5,asleep:1.48,reach:.465},classic:{head:[.5,.33],ground:[.55,.935],rise:.01,awake:1.65,asleep:.95}},
+ Daisy:{storybook:{head:[.604,.242],ground:[.506,.955],rise:.01,awake:2.2,asleep:1.3},classic:{head:[.51,.4],ground:[.5,.93],rise:.03,awake:1.35,asleep:.95}},
+ Ollie:{storybook:{head:[.385,.26],ground:[.49,.74],rise:.02,awake:1.65,asleep:1.1},classic:{head:[.41,.33],ground:[.5,.745],rise:.02,awake:1.4,asleep:1.1}},
+};
 
 let sequence=0;
 export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'practice'|'tuner'|'board'|'guard'='practice'){
@@ -72,6 +98,29 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
  let uno:ReturnType<typeof performer>|undefined, who:Buddy|undefined, friend:ReturnType<typeof pack>|undefined;
  let guard:ReturnType<typeof watchdog>|undefined;
  const active=()=>uno??friend!;
+ let redrawn=()=>{};
+ // A drawing with no listening pose of its own has its head turned for it.
+ const tip=document.createElementNS('http://www.w3.org/2000/svg','g');
+ function tilt(degrees:number){
+   const {head,root}=parts() as {head:SVGGElement;root:SVGSVGElement};
+   if(!degrees && !tip.isConnected)return;
+   if(!head.contains(tip)){
+     tip.replaceChildren(...head.children);
+     head.append(tip);
+     const family=root.dataset.uno;
+     tip.style.transformOrigin=root.dataset.neck ?? (family==='classic' ? '0px 70px' : '10px 60px');
+   }
+   // The pack turns about the middle of the skull and tucks in a little, so the top of a neck that cannot bend stays hidden.
+   if(friend){
+     const {x,y,width}=root.viewBox.baseVal, middle=seats[who!][getTheme()==='classic' ? 'classic' : 'storybook'].head;
+     tip.style.rotate='';
+     const tuck=width/1000, list=(...values:number[])=>values.map(value=>value.toFixed(1)).join(' ');
+     tip.setAttribute('transform',`translate(${list(Math.max(0,-degrees)*tuck*1.1,Math.abs(degrees)*tuck*.6)}) rotate(${list(degrees,x+width*middle[0],y+width*middle[1])})`);
+   }else{
+     tip.style.rotate=degrees.toFixed(1)+'deg';
+     tip.removeAttribute('transform');
+   }
+ }
  const parts=()=>uno?.art??guard??friend!;
  let launch=0, rewardInFlight:NoteReward|undefined;
  function refresh(){
@@ -82,23 +131,24 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    const center=transfer ? stage.querySelector<SVGGElement>('.treat > g')?.getScreenCTM() : null;
    const point=center ? new DOMPoint().matrixTransform(center) : undefined;
    stage.dataset.buddy=id;
-   // Uno performs in every theme, Trooper in Storybook. The others share the pack drawing.
-   const story = id==='Trooper' && !flat;
+   // A companion performs in Storybook. Uno has a Classic rig too. The others share the pack drawing.
+   const story = flat ? undefined : companions[id];
+   const watch = flat ? undefined : guards[id];
    if(who!==id){uno?.dispose();uno=undefined;guard?.dispose();guard=undefined}
    who=id;
    stage.dataset.pose=current;
-   if((id==='Uno' || story) && scene==='guard' && !flat){
+   if(watch && scene==='guard'){
      // They have their own watch pose, bark and way home. The game still sends the same cues.
      nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
-     guard??=story ? watchdog(stage,reduced,trooperGuard) : watchdog(stage,reduced);
+     guard??=watchdog(stage,reduced,watch,()=>redrawn());
      if(current!=='idle')guard.pose(current);
    }else if((id==='Uno' || story) && scene!=='guard'){
      // These rigs draw sleep in their SVG. Only the pack needs a separate image.
      nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
      if(!uno){
-       uno=performer(stage,flat,reduced,scene==='board',scene==='tuner',story ? trooper : undefined);
+       uno=performer(stage,flat,reduced,scene==='board',scene==='tuner',companions[id],()=>redrawn());
        uno.play(current,!transfer,rewardInFlight,elapsed,point);
      }else if(classic!==flat)uno.theme(flat);
    }else{
@@ -125,6 +175,14 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    get svg(){return parts().root},
    /** Yard Guard only, and only while the Storybook drawing is showing. */
    get guard(){return guard},
+   /** Acts only this buddy has, whatever the theme. */
+   get specials(){return specials[who!]},
+   /** Whether the drawing showing now performs this Storybook act. Classic has its own, older set, so there it is no. */
+   performs:(act:StockAct|Special)=>!classic && can(who!,act),
+   /** Sleeps and wakes as one live drawing, so he gets up from where he is. The others swap to a picture of a nap. */
+   get live(){return !!uno},
+   /** Told when the drawing was replaced in place, so whoever holds a part can take it again. */
+   onRedraw(listener:()=>void){redrawn=listener},
    mouth:()=>active().mouth(),
    pose(value:UnoPose, instant=false, reward?:NoteReward){
      if(value===current && !reward)return;
@@ -134,7 +192,16 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
      if(guard)return guard.pose(value);
      active().play(value,instant||(!uno && value==='sleep'),reward);
    },
-   /** Between greetings Storybook Uno and Trooper live a quiet minute. Everyone else naps. */
+   /** Tuner only. Tips his head with the pitch, or lets him be with null. */
+   lean(value:Lean|null){
+     const own=uno?.lean(value??undefined);
+     const free=value && ['rest','wag','happy'].includes(current);
+     const degrees=own||!free ? 0 : value.cents*.4*value.amount;
+     tilt(friend?.lean(degrees) ? 0 : degrees);
+   },
+   /** How to frame the drawing showing now. */
+   get seat(){return seats[who!][classic ? 'classic' : 'storybook']},
+   /** Between greetings Storybook Uno, Trooper and Daisy live a quiet minute. Everyone else naps, and Percy goes on breathing. */
    settle(instant=false){
      if(!uno || classic){this.pose('sleep',instant);return}
      if(current==='idle')return;
@@ -144,6 +211,8 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    },
    /** A hand on a buddy living that minute, at a point on the page, or nothing when it lifts. True while he feels it. */
    touch:(point:{x:number;y:number}|null,first=false)=>current==='idle' && !!uno && uno.touch(point,first),
+   /** How long the act under way has left, in milliseconds. A quiet minute has no end. */
+   get lasts(){return uno?.lasts??0},
    dispose(){stopBuddy();unsubscribe();reduced.removeEventListener('change',changed);(guard??active()).dispose()}
  };
 }

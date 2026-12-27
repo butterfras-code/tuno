@@ -220,11 +220,11 @@ try {
   await page.locator('.memory-pool button').filter({hasText:/^G4$/}).click();
   await page.evaluate(() => { Math.random = () => 0; });
   await page.getByRole('button', {name:/Start game/}).click();
-  const fingerTip = page.getByRole('dialog',{name:'Make it feel like your instrument'});
-  await fingerTip.waitFor();
+  const handStep = page.getByRole('dialog',{name:'Rest your hand',exact:true});
+  await handStep.waitFor();
   await reachDeadline(page, 5000);
   assert.equal(await page.locator('.memory-view').getAttribute('data-phase'),'setup');
-  await fingerTip.getByRole('button',{name:'Play',exact:true}).click();
+  await handStep.getByRole('button',{name:'Play',exact:true}).click();
   await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
   await page.clock.runFor(1600);
   for (const order of ['jl', 'lj']) {
@@ -239,8 +239,8 @@ try {
     assert.equal(await page.locator('.memory-view').getAttribute('data-phase'), 'over', 'wrong valves released ' + order);
     assert.match(await page.locator('.memory-result').textContent(), /fingering 1 \+ 3.*Expected E4/);
     await page.getByRole('button', {name:'Play again'}).click();
-    await fingerTip.getByRole('button',{name:'Play',exact:true}).click();
     await page.locator('.memory-view[data-phase="watch"] .memory-staff .notehead').waitFor();
+    assert.equal(await handStep.count(),0,'the hand step comes once');
     await page.clock.runFor(1600);
   }
   await page.keyboard.down('j');

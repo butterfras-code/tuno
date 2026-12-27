@@ -7,6 +7,8 @@ import { createAudioController } from '../src/audio/controller.ts';
 test('audio cancellation, coexistence, settings, disconnect and interruption', async () => {
   const parameter = () => ({ value: 0, setValueAtTime(v: number) { this.value = v; }, linearRampToValueAtTime(v: number) { this.value = v; }, setTargetAtTime(v: number) { this.value = v; }, exponentialRampToValueAtTime(v: number) { this.value = v; }, cancelScheduledValues() {} });
   const oscillators: { frequency: ReturnType<typeof parameter>; stopped: boolean }[] = [];
+  let filtersCreated = 0;
+  let filtersDisconnected = 0;
   const worklets: FakeWorklet[] = [];
   class FakeWorklet {
     disconnected = false;
@@ -37,6 +39,7 @@ test('audio cancellation, coexistence, settings, disconnect and interruption', a
     createWaveShaper() { return { connect() {} }; }
     createPeriodicWave() { return {}; }
     createGain() { return { gain: parameter(), connect() {}, disconnect() {} }; }
+    createBiquadFilter() { filtersCreated++; return { type: 'lowpass', frequency: parameter(), Q: parameter(), gain: parameter(), connect() {}, disconnect() { filtersDisconnected++; } }; }
     createOscillator() {
       const osc = { frequency: parameter(), stopped: false, onended: null as (() => void) | null, type: 'sine', setPeriodicWave() { this.type = 'custom'; }, addEventListener() {}, connect() {}, disconnect() {}, start() {}, stop() { this.stopped = true; this.onended?.(); } };
       oscillators.push(osc); return osc;
@@ -239,6 +242,31 @@ test('audio cancellation, coexistence, settings, disconnect and interruption', a
     assert.equal(worklets.length, existingWorklets, 'late module load cannot create a canceled voice');
     canceledAudio.dispose();
     ac = existingContext;
+    // Live toneSound switching reuses the single oscillator and disconnects replaced filters cleanly.
+    const switchStore = createPracticeStore();
+    const switchAudio = createAudioController(switchStore);
+    const oscBeforeSwitch = oscillators.length;
+    const filtersBeforeSwitch = filtersCreated;
+    const disconnectsBeforeSwitch = filtersDisconnected;
+    switchStore.dispatch({ type: 'tone-sound', value: 'rich' });
+    await switchAudio.playTone();
+    assert.equal(oscillators.length, oscBeforeSwitch + 1, 'initial rich voice creates one oscillator');
+    assert.equal(filtersCreated - filtersBeforeSwitch, 5, 'rich creates 3 peaking + 2 lowpass filters');
+    switchStore.dispatch({ type: 'tone-sound', value: 'sweet' });
+    assert.equal(oscillators.length, oscBeforeSwitch + 1, 'switching to sweet reuses the active oscillator');
+    assert.equal(filtersDisconnected - disconnectsBeforeSwitch, 5, 'switching to sweet disconnects rich filters');
+    assert.equal(filtersCreated - filtersBeforeSwitch, 9, 'sweet creates 2 peaking + 2 lowpass filters');
+    switchStore.dispatch({ type: 'tone-sound', value: 'clear' });
+    assert.equal(oscillators.length, oscBeforeSwitch + 1, 'switching to clear reuses the active oscillator');
+    assert.equal(filtersDisconnected - disconnectsBeforeSwitch, 9, 'switching to clear disconnects sweet filters');
+    assert.equal(filtersCreated - filtersBeforeSwitch, 12, 'clear creates 1 peaking + 2 lowpass filters');
+    switchStore.dispatch({ type: 'tone-sound', value: 'sine' });
+    assert.equal(oscillators.length, oscBeforeSwitch + 1, 'switching to sine reuses the active oscillator');
+    assert.equal(filtersDisconnected - disconnectsBeforeSwitch, 12, 'switching to sine disconnects clear filters');
+    switchStore.dispatch({ type: 'tone-sound', value: 'rich' });
+    switchAudio.stopTone();
+    assert.equal(filtersDisconnected - disconnectsBeforeSwitch, 17, 'stopping disconnects active rich filters');
+    switchAudio.dispose();
   } finally {
     audio.dispose();
     if (originalRaf) Object.defineProperty(globalThis, 'requestAnimationFrame', originalRaf); else Reflect.deleteProperty(globalThis, 'requestAnimationFrame');

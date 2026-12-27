@@ -1,11 +1,12 @@
 import { confirmProfileDefault, confirmedProfileDefault, clearNoteChoices, forgetNotes, personalChoice, rememberRange, restoredPreset } from '../persistence/class-range.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { el, recommendAction } from '../../../shared/ui/components.ts';
-import { clefForPitch, fitsStorage, runningPreset, modifiersFor, rangeSpan, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets } from '../domain/presets.ts';
+import { clefForPitch, isWorking, modifiersFor, rangeSpan, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets, unnamed, workingRange } from '../domain/presets.ts';
 import type { Preset, PresetSource } from '../domain/presets.ts';
+import { elsewhere, isVersion2, openSaved } from '../domain/saved-range.ts';
 import { customized } from '../domain/collection.ts';
 import { storedSource } from '../domain/tug-range.ts';
-import { pitchLabel, spelling, chromatic, diatonic } from '../domain/notation.ts';
+import { pitchLabel, spelling, theoretical, chromatic, diatonic } from '../domain/notation.ts';
 import { titleCase, presetPicker } from './preset-picker.ts';
 import { customConfigurator } from './custom-configurator.ts';
 import { rangePicker } from './range-picker.ts';
@@ -36,14 +37,15 @@ export function renderRangeEndpoints(preview: HTMLElement, preset: Preset, showS
 export type RangeNotationPreference = { get: () => boolean; set: (value: boolean) => void };
 
 export function soloSetup(store: NotesStore, personal: boolean, game?: 'memory' | 'yard-guard') {
-  const setup = presetSetup(store, game ? game + '-' : '', undefined, game !== 'memory', !!game, undefined, personal);
+  const setup = presetSetup(store, game ? game + '-' : '', undefined, game !== 'memory', !!game, undefined, personal, !game);
   const trigger = setup.rangeTrigger;
   let start: HTMLButtonElement | undefined;
   function present() {
     if (!start) return;
     const established = setup.established() || (personal && confirmedProfileDefault(store));
-    const ready = established && !start.disabled;
-    trigger.textContent = established ? 'Change notes' : game ? 'Choose notes' : 'Choose Notes';
+    const inline = setup.node.classList.contains('has-tug');
+    const ready = (inline || established) && !start.disabled;
+    trigger.textContent = inline ? 'Expand notes' : established ? 'Change notes' : game ? 'Choose notes' : 'Choose Notes';
     recommendAction(trigger, !ready);
     recommendAction(start, ready);
   }
@@ -56,8 +58,9 @@ export function soloSetup(store: NotesStore, personal: boolean, game?: 'memory' 
 }
 
 export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: CopyPlayers, allowAdaptive = true, allSpellings = false,
-  notation?: RangeNotationPreference, personal = false) {
-  const normalize = (source: PresetSource) => normalizePreset(source, { legacySpellings: allSpellings });
+  notation?: RangeNotationPreference, personal = false, written = false) {
+  /** Practice and Challenge are `written`: they also open saved ranges with a key past seven signs or doubles. */
+  const normalize = (source: PresetSource) => (written ? openSaved : normalizePreset)(source, { legacySpellings: allSpellings });
   const node = el('div','preset-setup');
   const overview = el('div','preset-overview');
   let current: Preset | undefined, currentSource: PresetSource | undefined;
@@ -69,7 +72,11 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   let rangeChoice = () => {};
   let established = false;
   function commitChoice() {
-    standIn = '';
+    if (standIn) {
+      standIn = '';
+      standInNotice.hidden = true;
+      standInNotice.textContent = '';
+    }
     if (personal && current) rememberRange(store, current, showKeySignature());
     if (current) established = true;
     rangeChoice();
@@ -83,7 +90,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
       if (save) { data.customPresets.push(save); data.configuration.presetId = save.id; }
     });
   }
-  const pickerUI = presetPicker(() => store.data.customPresets,id => {
+  const pickerUI = presetPicker(() => store.myRanges(),id => {
     if (id === 'custom') openEditor(defaultPreset); else selectPreset(id);
   },idPrefix,true,'Preset',{
     begin: () => {
@@ -155,14 +162,18 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (adaptive !== undefined) adaptiveChoice(adaptive);
     commitChoice();
   }
-  /** Uses a range that no saved format can hold yet, until another choice or a reload. The saved choice stays as it is. */
-  function tryRange(source: PresetSource, signature: boolean, adaptive?: boolean) {
-    const running = runningPreset(source);
-    applyNotation(signature);
-    currentSource = source; current = running; selectionError = ''; standIn = ''; closeEditor(false);
-    if (adaptive !== undefined) adaptiveChoice(adaptive);
-    established = true;
-    rangeChoice();
+  /** Shows the new name at once when the range is in use. */
+  function renameRange(id: string, name: string) {
+    const source = store.renamePreset(id,name);
+    if (currentSource?.id === id) { currentSource = source; current = normalize(source); renderOverview(); }
+    return source;
+  }
+  /** Its scores go with it. A range in use stays in use, as one that is not saved. */
+  function deleteRange(id: string) {
+    store.removePreset(id);
+    if (currentSource?.id !== id) return;
+    currentSource = {...currentSource,id:workingRange}; current = normalize(currentSource);
+    renderOverview(); commitChoice();
   }
   const rangePickerUI = rangePicker(idPrefix,(id,enabled,showKeySignature) => {
     if (draftPicker) {
@@ -174,8 +185,14 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     selectPreset(id); adaptiveChoice(enabled); commitChoice();
   },{
     current: () => storedSource(draftPicker?.source ?? currentSource ?? defaultPreset),
-    saved: () => store.data.customPresets,
+    saved: () => store.myRanges(),
     unread: () => unreadMessages(store.data,brandNames.tunotes),
+    written,
+    customNotice: () => {
+      const source = draftPicker?.source ?? currentSource;
+      if (!source?.key || !isVersion2(source) || !theoretical(source.key)) return undefined;
+      return `Custom can’t edit ${spelling(source.key.tonic)} major yet. It starts a new range in ${spelling(storedSource(source).key!.tonic)} major, without individual note choices. The saved range stays.`;
+    },
     apply: (source,showKeySignature,save) => {
       if (draftPicker) draftPicker.choose(source,showKeySignature,save);
       else applyRange(source,showKeySignature,save);
@@ -211,7 +228,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (!current) summary.textContent = selectionError;
     if (current) {
       pickerUI.set(current.id,current.name); summary.textContent = describe(current);
-      renderRangeEndpoints(preview,current,showKeySignature());
+      if (!node.classList.contains('has-tug')) renderRangeEndpoints(preview,current,showKeySignature());
     }
     changed();
   }
@@ -228,17 +245,29 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (focus) (returnFocus?.isConnected && returnFocus.getClientRects().length ? returnFocus : picker).focus();
   }
   function selectPreset(id: string) {
-    const source = findPresetSource(id, store.data.customPresets, 'custom'), unread = source ? undefined : unreadPreset(store.data,id);
-    currentSource = source ?? defaultPreset;
-    standIn = unread ? `${unreadMessage(unread, brandNames.tunotes)} Using ${defaultPreset.name} for now.` : '';
+    const found = findPresetSource(id, store.data.customPresets, 'custom');
+    settle(found, found ? undefined : unreadPreset(store.data,id));
+  }
+  function settle(found: PresetSource | undefined, unread?: Parameters<typeof unreadMessage>[0]) {
+    const later = found && !written && isVersion2(found) ? elsewhere(found) : unread && unreadMessage(unread, brandNames.tunotes);
+    currentSource = !later && found || defaultPreset;
+    standIn = later ? `${later} Using ${defaultPreset.name} for now.` : '';
     try { current = normalize(currentSource); selectionError = ''; }
     catch (error) { current = undefined; selectionError = (error as Error).message; }
     closeEditor(false);
   }
-  function persistCurrent() {
+  /** The working range has no place in a full list. It can still be played, without a record. */
+  const noRoom = (id: string) => store.tugRanges && isWorking(id) && store.rangesFull && !store.data.customPresets.some(p => p.id === id);
+  function persistCurrent(create = false) {
     if (!currentSource || !current || editing) return false;
-    if (!fitsStorage(current)) return true; // Played, never saved. See `tryRange`.
+    if (!store.tugRanges && isVersion2(current)) return true; // Played, never recorded.
     if (!presets.some(p => p.id === current!.id)) {
+      if (store.tugRanges && !create) {
+        if (store.savedRange(currentSource.id)) return true; // Practice never rewrites a preset.
+        // A preset deleted in another tab is still in use here. It does not return to the list.
+        if (!unnamed(currentSource.id)) { currentSource = {...currentSource,id:workingRange}; current = normalize(currentSource); }
+      }
+      if (noRoom(currentSource.id)) return true;
       const id = freeId(store.data,currentSource.id);
       if (id !== currentSource.id) { currentSource = {...currentSource,id}; current = normalize(currentSource); }
       const source = currentSource;
@@ -263,10 +292,12 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (!choice) {
       const profile = personal ? store.profile() : undefined;
       selectPreset(profile?.defaultPresetId ?? store.data.configuration.presetId);
+      established = personal && !standIn && isVersion2(currentSource);
       return;
     }
     store.data.configuration.showKeySignature = choice.range.showKeySignature;
     const preset = restoredPreset(store, choice);
+    if (!written && isVersion2(preset)) { settle(preset); return; }
     if (choice.explicit) returning = preset;
     established = choice.explicit || preset.id !== defaultPreset.id;
     loadRange(preset);
@@ -275,7 +306,12 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   const savedRange = refresh();
   rangePickerUI.dialog.addEventListener('close', () => { draftPicker = undefined; });
   return { node,picker,savedRange,
-    rangeEntry: rangePickerUI.setEntry, showKeySignature, applyRange, tryRange,
+    rangeEntry: rangePickerUI.setEntry, showKeySignature, applyRange, renameRange, deleteRange,
+    presetById: (id: string) => store.savedRange(id),
+    saveRange: (source: PresetSource, name: string) => store.savePreset(source,name),
+    unrecorded: (id: string) => !!store.profile() && noRoom(presets.some(p => p.id === id) || store.savedRange(id) || id === 'custom-current' ? id : workingRange),
+    /** Resolves to the reason when changes are not on this device. */
+    saved: async () => { await store.flush(); return store.durable ? '' : store.message; },
     browse(from: HTMLElement, draft: NonNullable<typeof draftPicker>, all = false) {
       draftPicker = draft;
       rangePickerUI.browse(from, all ? undefined : draft.source);
@@ -297,15 +333,15 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     saveForRoster: () => {
       if (editing || !currentSource) return undefined;
       try {
-        if (currentSource.id === 'custom-current') { currentSource = {...currentSource,id:`custom-${crypto.randomUUID()}`}; current = normalize(currentSource); }
-        if (!persistCurrent()) return undefined;
+        if (currentSource.id === 'custom-current' || isWorking(currentSource.id)) { currentSource = {...currentSource,id:`custom-${crypto.randomUUID()}`}; current = normalize(currentSource); }
+        if (!persistCurrent(true)) return undefined;
         renderOverview(); return current;
       } catch (error) { summary.textContent = (error as Error).message; return undefined; }
     },
     saveConfiguration: (selfPaced: boolean) => {
       try {
         if (!persistCurrent()) return false;
-        store.update(data => { if (!standIn && fitsStorage(current!)) data.configuration.presetId = current!.id; data.configuration.selfPaced = selfPaced; }); return true;
+        store.update(data => { if (!standIn && store.records(current!)) data.configuration.presetId = current!.id; data.configuration.selfPaced = selfPaced; }); return true;
       } catch (error) { summary.textContent = (error as Error).message; return false; }
     }
   };
@@ -341,7 +377,7 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
   const heading = el('h3');
   const name = el('input','control'); name.maxLength = 40; name.setAttribute('aria-label','Profile name'); name.placeholder = 'Profile name';
   const nameLabel = el('label','setting','Name'); nameLabel.append(name);
-  const profilePreset = presetPicker(() => store.data.customPresets,id => {
+  const profilePreset = presetPicker(() => store.myRanges(),id => {
     const p = selectedProfile(); if (!p) return;
     store.saveProfileDefault(p.id,id); confirmProfileDefault(store,id); refresh();
     showSaved();

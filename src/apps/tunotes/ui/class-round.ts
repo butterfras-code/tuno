@@ -2,7 +2,7 @@ import { names as brandNames } from '../../../shared/brand/names.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { activeRoom, namespace, reportStudentStatus, type ChallengeResult } from '../../../shared/classroom/connection.ts';
 import { classDoLetter } from '../class-prompt.ts';
-import { syllableFor } from '../domain/solfege.ts';
+import { degreeAnswer, movableReady, degreeOf } from '../domain/solfege.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { Challenge, describeRules } from '../engine/challenge.ts';
 import { clefForPitch, rangeSpan } from '../domain/presets.ts';
@@ -79,6 +79,8 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     challenge = new Challenge(preset, mode.notes!.rules, () => simulatedTime, random, {
       adaptive: range!.adaptive,
+      canAnswer: mode.notes!.solfege === 'movable' && movableReady(preset)
+        ? pitch => !!degreeOf(pitch,preset.key) : undefined,
     });
     challenge.startPlaying();
     for (const input of attempt.answers) {
@@ -88,12 +90,16 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
     }
     persist();
   }
-  const tonic = preset && classDoLetter(mode.notes?.solfege, preset);
+  // A personal Challenge range can differ from the teacher's assigned key.
+  const personalFixed = preset && mode.rangePolicy === 'personal' && mode.notes?.solfege === 'movable' && !movableReady(preset);
+  if (personalFixed) caption.append(' · Fixed Do (your range has no key or includes unsupported alterations)');
+  const tonic = preset && classDoLetter(personalFixed ? 'fixed' : mode.notes?.solfege, preset);
+  const movableKey = !personalFixed && mode.notes?.solfege === 'movable' ? preset?.key : undefined;
   let lesson: { prompt: number; taught?: Reinforcement } | undefined;
   const controls = answerControls(
     (value, token) => {
       const answer = tonic
-        ? { kind: 'solfege' as const, syllable: syllableFor(value.letter, tonic), doLetter: tonic }
+        ? degreeAnswer(value,movableKey)
         : value;
       if (!room.connected || room.state?.round !== round || room.state.classMode?.paused) return;
       if (challenge && attempt) {
@@ -111,12 +117,12 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
           round,
           prompt: token.prompt,
           // The class compares written names, so an everyday partner travels as the written name.
-          answer: tonic ? syllableFor(value.letter, tonic) : spelling(asWritten(asked, value)),
+          answer: 'kind' in answer ? answer.syllable : spelling(asWritten(asked, value)),
         });
       }
     },
     {
-      doLetter: () => tonic,
+      doLetter: () => tonic, movable: () => !!movableKey,
       question: () => {
         const pitch = challenge?.pitch ?? room.state?.classMode?.prompt?.pitch;
         return pitch ? [pitch] : [];
@@ -241,20 +247,24 @@ export function classRound(home: HTMLElement, room: Room, selection?: RangeSelec
   function keydown(event: KeyboardEvent) {
     if (!preset || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]'))
       return;
-    if (event.key.startsWith('Arrow')) held.add(event.key);
+    if (['ArrowUp','ArrowDown','ArrowRight'].includes(event.key)) {
+      event.preventDefault(); held.add(event.key);
+      controls.modifier(held.size === 1 ? held.has('ArrowUp') ? 1 : held.has('ArrowDown') ? -1 : 0 : undefined);
+    }
+    if (held.size > 1) return;
     const letter = event.key.toUpperCase() as Letter;
     if (tonic && !event.repeat && /^[1-7]$/.test(event.key)) {
       event.preventDefault();
-      controls.letter(letters[(letters.indexOf(tonic) + Number(event.key) - 1) % 7]!);
+      controls.letter(letters[(letters.indexOf(tonic) + Number(event.key) - 1) % 7]!, held.has('ArrowUp') ? 1 : held.has('ArrowDown') ? -1 : 0);
     } else if (!tonic && !event.repeat && /^[A-G]$/.test(letter)) {
       event.preventDefault();
       controls.letter(letter, held.has('ArrowUp') ? 1 : held.has('ArrowDown') ? -1 : 0);
     }
   }
-  const clearModifiers = () => held.clear();
+  const clearModifiers = () => { held.clear(); controls.modifier(); };
   window.addEventListener('blur', clearModifiers);
   window.addEventListener('class-pause', clearModifiers);
-  const keyup = (event: KeyboardEvent) => held.delete(event.key);
+  const keyup = (event: KeyboardEvent) => { if (held.delete(event.key)) controls.modifier(); };
   window.addEventListener('keydown', keydown);
   window.addEventListener('keyup', keyup);
   const off = room.subscribe((event) => {

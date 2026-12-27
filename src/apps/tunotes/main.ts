@@ -26,7 +26,8 @@ import './mode-selectors.css';
 import './multiplayer-toolbar.css';
 import { mountLandscape } from '../../official/site/landscape.ts';
 import './appearance.css';
-import '../../shared/input/hand-editor.css';
+import '../../shared/input/hand-dock.css';
+import '../../shared/input/hand-stage.css';
 import './music-stand.css';
 import { el } from '../../shared/ui/components.ts';
 import { hotDogView } from './ui/hot-dog-view.ts';
@@ -156,7 +157,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     workspace.append(source,section);
     home.replaceChildren(createAppHeader(name,''),workspace,footer);
     root.append(home);
-    const stopFitting = playSurface(home,practice.options);
+    const stopFitting = playSurface(home,practice.options,practice.dock);
     window.addEventListener('class-pause',practice.pauseClass);
     window.addEventListener('class-resume',practice.resumeClass);
     if (room?.role === 'projector') await practice.startWarmup();
@@ -262,7 +263,11 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
       else practice.leave();
       if (index < 2) { practice.setActivity(index === 1 ? 'challenge' : 'practice'); views[index]!.append(practice.node); }
       if (index === 2) {
-        if (!multiplayer) { multiplayer = multiplayerView(practice.store); multiplayerPanel.append(multiplayer.node); }
+        if (!multiplayer) {
+          const seed = CHROMATIC_TUG_OPEN && linked.kind === 'none' && !room ? practice.multiplayerSeed() : undefined;
+          multiplayer = multiplayerView(practice.store, seed);
+          multiplayerPanel.append(multiplayer.node);
+        }
       }
       if (index < 2 || index === 3) practice.enter();
       practice.node.hidden = index >= 2;

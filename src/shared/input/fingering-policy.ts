@@ -8,6 +8,11 @@ export interface FingeringTiming {
   settleMs: number;
   boundFromFirstPress?: boolean;
 }
+/** How the hand came to be open while an open note is showing: it let go of the previous answer,
+ * it pressed something else and let go, or it had already let go when the note appeared. */
+export type OpenHand = 'released' | 'touched' | 'resting';
+/** Milliseconds the hand must stay open from now to answer Open. Undefined leaves only the immediate release of a held answer. */
+export type OpenWait = (hand: OpenHand) => number | undefined;
 /** A caller may score matching chords on contact while partial chords settle. */
 export class FingeringPolicy {
   private token?: PromptToken;
@@ -15,16 +20,30 @@ export class FingeringPolicy {
   private timer?: ReturnType<typeof setTimeout>;
   private code = OPEN_FINGERING;
   private submitted?: PromptToken;
+  private primaryOpen = false;
+  /** The last note answered with fingers down. Leaving, pausing or switching input forgets it. */
+  private answered?: PromptToken;
   private releaseOpen = false;
   private submit: (code: FingeringCode, token: PromptToken) => void;
   private timing?: FingeringTiming;
+  private openWait?: OpenWait;
   attackStart?: number;
   private formingChord?: { incompatible?: FingeringCode };
-  constructor(submit: (code: FingeringCode, token: PromptToken) => void, timing?: FingeringTiming) {
-    this.submit = submit; this.timing = timing;
+  constructor(submit: (code: FingeringCode, token: PromptToken) => void, timing?: FingeringTiming, openWait?: OpenWait) {
+    this.submit = submit; this.timing = timing; this.openWait = openWait;
   }
   private clearTimer() { clearTimeout(this.timer); this.timer = undefined; }
-  cancel() { this.attackStart = undefined; this.formingChord = undefined; this.clearTimer(); this.submitted = undefined; this.releaseOpen = false; }
+  cancel() { this.attackStart = undefined; this.formingChord = undefined; this.clearTimer(); this.submitted = this.answered = undefined; this.releaseOpen = false; }
+  /** Let an open hand answer an open note. Any press, lock or interruption clears the timer. */
+  private awaitOpen(hand: OpenHand) {
+    const wait = this.openWait?.(hand), token = this.token!;
+    if (wait === undefined) return false;
+    this.timer = setTimeout(() => {
+      this.timer = this.answered = undefined;
+      this.submit(OPEN_FINGERING, token);
+    }, Math.max(FINGERING_SETTLE_MS, wait));
+    return true;
+  }
   update(token: PromptToken, locked: boolean, primaryOpen = false, overlap = false) {
     const changed = token.session !== this.token?.session || token.prompt !== this.token?.prompt;
     if (locked || changed && (!overlap || this.timing?.isPartial)) { this.attackStart = undefined; this.clearTimer(); this.formingChord = undefined; }
@@ -36,7 +55,9 @@ export class FingeringPolicy {
       this.submitted = undefined;
     }
     if (locked || !primaryOpen) this.releaseOpen = false;
-    this.token = token; this.locked = locked;
+    this.token = token; this.locked = locked; this.primaryOpen = primaryOpen;
+    if (!locked && primaryOpen && !this.timer && isOpenFingering(this.code)
+      && this.answered?.session === token.session && this.answered.prompt + 1 === token.prompt) this.awaitOpen('resting');
   }
   change(code: FingeringCode, intentional = true) {
     code = canonicalFingering(code);
@@ -45,10 +66,12 @@ export class FingeringPolicy {
     const addedFinger = fingerPositions.some(name => next.fingers[name].some(id => !previous.fingers[name].includes(id)));
     const previousCode = this.code;
     this.code = code; this.clearTimer();
+    if (!intentional) this.answered = undefined;
     if (!intentional || addedFinger) { this.submitted = undefined; this.releaseOpen = false; }
     const releasedOpen = this.releaseOpen && isOpenFingering(code);
     if (isOpenFingering(code)) { this.releaseOpen = false; this.submitted = undefined; }
     if (!intentional || this.locked || !this.token) { this.attackStart = undefined; this.formingChord = undefined; return; }
+    if (isOpenFingering(code) && this.primaryOpen && this.awaitOpen(releasedOpen ? 'released' : 'touched')) return;
     if (this.timing?.boundFromFirstPress && addedFinger) this.attackStart ??= performance.now();
     if (isOpenFingering(code) && !releasedOpen) {
       const unfinished = this.formingChord;
@@ -69,7 +92,7 @@ export class FingeringPolicy {
     const commit = () => {
       this.formingChord = undefined;
       this.timer = undefined;
-      this.submitted = isOpenFingering(code) ? undefined : token;
+      this.submitted = this.answered = isOpenFingering(code) ? undefined : token;
       this.submit(code, token);
       this.attackStart = undefined;
     };

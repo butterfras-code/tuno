@@ -20,7 +20,7 @@ export function wiggle(t,extra={},on={}){
   // his hips draw a circle against the tail, tipping and twisting as they go. It dies away up his back, a beat later at each rib
   const hips=k=>{const e=Math.pow(clamp((k-.28)/.72),1.5),a=(n-.13*(1-k))*TAU;return {x:-37*amp*e*Math.cos(a),y:17*amp*e*Math.sin(a),roll:15*amp*e*Math.cos(a+.5),yaw:17*amp*e*Math.sin(a+.5)};},
     a0=n*TAU,steps=[{x:0,lift:.32*clamp(Math.sin(a0)-.25)*amp},{x:0,lift:.32*clamp(-Math.sin(a0)-.25)*amp}];
-  return trooper({...extra,look:{...look,...on},bend:.045*amp*Math.cos(n*TAU-1)-.1*back,rise:96*up-20*squat*(stand?1:0),hop:46*pulse(t,1080,1230,110,130),
+  return trooper({drawing:'trooper/wiggle',...extra,look:{...look,...on},bend:.045*amp*Math.cos(n*TAU-1)-.1*back,rise:96*up-20*squat*(stand?1:0),hop:46*pulse(t,1080,1230,110,130),
     headTurn:keys(t,[[0,2],[480,2],[600,-6],[1000,-4],[1300,0]])-2.6*amp*Math.cos(n*TAU-1.2)+9*back,headAt:[keys(t,[[760,0],[980,0],[1200,0]])+16*back,34*squat-12*pulse(t,560,900,130)+3*amp*Math.sin(n*TAU-1.2)],breath:.5+.5*Math.sin(t/260)-1.5*squat,
     wag:t<1100?keys(t,[[500,2],[1100,12]])*Math.sin(t/60):16*Math.sin(n*TAU)*keys(t,[[6300,1],[7700,.55]]),
     rear:stand?rear({swing:VIEW,shoulder:16,tail:-n,whirl,steps,hips}).svg:''});}

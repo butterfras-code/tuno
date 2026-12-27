@@ -4,6 +4,7 @@ import { expansionPlan } from '../engine/adaptive.ts';
 import { rosterIcon } from './roster-icon.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { captureRange, rangePreset } from '../sharing.ts';
+import { isVersion2, storedForm } from '../domain/saved-range.ts';
 import { savedContext } from '../persistence/operations.ts';
 import type { NotesActivity } from '../sharing.ts';
 import { pauseSurface } from './pause.ts';
@@ -48,7 +49,15 @@ const modifierCodes = [['Digit1','Digit2','Digit3'],['Digit8','Digit9','Digit0']
 const accuracy = (s: Challenge) => s.accuracy === null ? '—' : `${Math.round(s.accuracy * 100)}%`;
 const seconds = (ms: number) => (Math.floor(ms) / 1000).toFixed(2);
 
-export function multiplayerView(store: NotesStore) {
+interface SoloSelection {
+  preset: Preset | undefined;
+  signature: boolean;
+  adaptive: boolean;
+  solfege: DoSystem | undefined;
+}
+
+export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
+  let tug: ReturnType<typeof import('./chromatic-tug.ts').chromaticTug> | undefined;
   const node = el('section','multiplayer-view'); node.setAttribute('aria-label','Multi Player'); node.hidden = true;
   let keyboardGuidance = true;
   const setup = el('section','multiplayer-setup');
@@ -87,13 +96,13 @@ export function multiplayerView(store: NotesStore) {
   refreshFormat();
   const formatGroup = el('div','multiplayer-style-panel'); formatGroup.append(format.node);
   const roundSetup = el('section','multiplayer-round-setup');
-  let adaptive = store.profile()?.adaptive ?? false;
+  let adaptive = solo?.adaptive ?? store.profile()?.adaptive ?? false;
   const setAdaptation = (enabled: boolean) => { adaptive = enabled; updateSetupSummary(); };
   presetUI.onAdaptiveChoice(setAdaptation);
   roundSetup.append(rules.node);
   const setupError = el('p','feedback'); setupError.setAttribute('role','alert');
   const setupFullscreen = button('Enter fullscreen',toggleFullscreen); setupFullscreen.classList.add('multiplayer-setup-fullscreen');
-  const start = actionButton('cta', 'Start round', () => startRound(true));
+  const start = actionButton('cta', 'Start round', () => startRound(!tug));
   start.setAttribute('aria-haspopup','dialog'); start.classList.add('multiplayer-start');
   const styleDialog = el('dialog','key-picker-dialog multiplayer-style-dialog');
   styleDialog.setAttribute('aria-labelledby','multiplayer-style-title');
@@ -108,12 +117,14 @@ export function multiplayerView(store: NotesStore) {
   roundInput.setAttribute('aria-label','Answer with');
   roundInput.append(new Option('Note names','names'),new Option('Solfège','solfege'));
   inputLabel.append(roundInput);
-  let preferredSystem: DoSystem = 'movable';
+  let preferredSystem: DoSystem = solo?.solfege ?? 'movable';
+  if (solo?.solfege) roundInput.value = 'solfege';
   const inputPreference = 'tunotes:multiplayer-answer-method';
   const systemPreference = 'tunotes:do-system';
   try {
-    if (localStorage.getItem(inputPreference) === 'solfege') roundInput.value = 'solfege';
-    if (localStorage.getItem(systemPreference) === 'fixed') preferredSystem = 'fixed';
+    const remembered = localStorage.getItem(inputPreference);
+    if (remembered === 'solfege' || remembered === 'names') roundInput.value = remembered;
+    if (!solo?.solfege && localStorage.getItem(systemPreference) === 'fixed') preferredSystem = 'fixed';
   } catch { /* Session-only settings. */ }
   const systems = segments<DoSystem>('Solfège system',[['fixed','Fixed Do'],['movable','Movable Do']],value => {
     preferredSystem = value;
@@ -122,13 +133,14 @@ export function multiplayerView(store: NotesStore) {
   });
   const inputHint = el('p','muted');
   roundSetup.append(inputLabel,systems.node,inputHint);
-  const supportsMovable = (preset: Preset) => movableReady(preset,adaptive ? expansionPlan(preset) : []);
+  const setupAdaptive = () => tug?.adaptive() ?? adaptive;
+  const supportsMovable = (preset: Preset) => movableReady(preset,setupAdaptive() ? expansionPlan(preset) : []);
   function refreshInput() {
     const available = players.some(player => supportsMovable(player.preset));
     systems.node.hidden = inputHint.hidden = roundInput.value !== 'solfege';
     systems.update([available ? preferredSystem : 'fixed']);
     systems.buttons[1]!.disabled = !available;
-    inputHint.textContent = 'Each player uses their written key. Keyless and chromatic ranges use Fixed Do.';
+    inputHint.textContent = 'Each player uses their written key. Keyless ranges and unsupported alterations use Fixed Do.';
   }
   roundInput.onchange = () => {
     try { localStorage.setItem(inputPreference,roundInput.value); } catch { /* Session-only settings. */ }
@@ -256,7 +268,8 @@ export function multiplayerView(store: NotesStore) {
   }
   function profilePreset(id: string): Preset {
     // A default this version cannot read stays with the profile. The player starts on the first range.
-    return normalizePreset(findPresetSource(id, store.data.customPresets, 'catalog') ?? defaultPreset);
+    const source = findPresetSource(id, store.data.customPresets, 'catalog');
+    return normalizePreset(source && !isVersion2(source) ? source : defaultPreset);
   }
   function pairFits() {
     const viewport = node.closest<HTMLElement>('.play-viewport');
@@ -277,7 +290,7 @@ export function multiplayerView(store: NotesStore) {
     start.dataset.notesRemaining = String(remaining);
     start.title = remaining ? `Choose notes for ${remaining} more ${remaining === 1 ? 'player' : 'players'} before starting.` : 'Start round';
     copyToAll.disabled = players.length < 2 || !players.find(player => player.id === selectedId)?.notesChosen;
-    setupUI.summary(`${players.length} ${players.length === 1 ? 'player' : 'players'} · ${selectedFormat === 'turns' ? 'Pass and Play' : selectedFormat === 'pairs' ? 'Side by Side' : 'Head to Head'} · ${rules.summary()}${adaptive ? ' · Adapt Range on' : ''}`);
+    setupUI.summary(`${players.length} ${players.length === 1 ? 'player' : 'players'} · ${selectedFormat === 'turns' ? 'Pass and Play' : selectedFormat === 'pairs' ? 'Side by Side' : 'Head to Head'} · ${rules.summary()}${setupAdaptive() ? ' · Adapt Range on' : ''}`);
   }
   rules.onChange(updateSetupSummary);
   function focusSelectedPlayer() { roster.querySelector<HTMLElement>('.multiplayer-player-tab[aria-pressed="true"]')?.focus(); }
@@ -334,8 +347,8 @@ export function multiplayerView(store: NotesStore) {
     const current = players.find(p => p.id === selectedId) ?? players[0]!; selectedId = current.id;
     const playerName = current.name.trim() || `Player ${players.indexOf(current)+1}`;
     presetUI.rangeContext(playerName);
-    presetUI.rangeTrigger.replaceChildren(el('span','','Choose Notes'));
-    presetUI.rangeTrigger.setAttribute('aria-label',`Choose Notes — ${playerName}`);
+    presetUI.rangeTrigger.replaceChildren(el('span','',tug ? 'Expand notes' : 'Choose Notes'));
+    presetUI.rangeTrigger.setAttribute('aria-label',`${tug ? 'Expand notes' : 'Choose Notes'} — ${playerName}`);
     updateSetupSummary();
     playerMenu.hidePopover(); roster.replaceChildren(); playerMenu.replaceChildren();
     players.forEach((player,index) => {
@@ -382,6 +395,7 @@ export function multiplayerView(store: NotesStore) {
     });
     add.disabled = players.length >= MAX_PLAYERS; roster.append(add);
     presetUI.loadRange(current.preset);
+    tug?.sync(true);
     refreshSetupInfo();
   }
   playerMenu.addEventListener('beforetoggle',event => {
@@ -405,8 +419,13 @@ export function multiplayerView(store: NotesStore) {
     updateSetupSummary();
   });
   function commitEditor() {
+    if (tug && !tug.commit()) return false;
     if (!presetUI.selected()) return false;
-    if (!presets.some(p => p.id === presetUI.selected()!.id)) return Boolean(presetUI.saveForRoster());
+    if (!presets.some(p => p.id === presetUI.selected()!.id)) {
+      const saved = presetUI.saveForRoster();
+      if (!saved && tug) setupError.textContent = 'Could not keep these notes for the round. Choose another range.';
+      return !!saved;
+    }
     return true;
   }
 
@@ -635,8 +654,9 @@ export function multiplayerView(store: NotesStore) {
     const keys = ['Q–U = A–G · hold 1/2/3','Z–M = A–G · hold 8/9/0'];
     active.forEach((lane,index) => {
       if (lane.answers.isSolfege) lane.answers.hint(lane.answers.solfege.context);
+      const modifiers = index === 0 ? ' · 1 lower / 3 raise' : ' · 8 lower / 0 raise';
       lane.keyHelp.textContent = lane.answers.isSolfege
-        ? `${seats[index]}: ${index === 0 ? 'Q–U' : 'Z–M'} = Do–Ti · ${lane.answers.solfege.system === 'fixed' ? 'Fixed' : 'Movable'} Do`
+        ? `${seats[index]}: ${index === 0 ? 'Q–U' : 'Z–M'} = Do–Ti · ${lane.answers.solfege.system === 'fixed' ? 'Fixed' : 'Movable'} Do${lane.answers.alteredDegrees() ? modifiers : ''}`
         : `${seats[index]}: ${keys[index]} for ♭/♮/♯.`;
     });
   }
@@ -666,9 +686,12 @@ export function multiplayerView(store: NotesStore) {
     if (lane.session.phase !== 'playing' || lane.session.state !== 'running' || event.timeStamp < lane.inputSince) return;
     const letters = panelIndex === 0 ? leftLetters : rightLetters;
     const index = letters.indexOf(code.slice(3));
-    if (lane.answers.isSolfege) { lane.answers.syllableIndex(index); return; }
     const letter = letterNames[index];
     const codes = modifierCodes[panelIndex]!; const pressed = codes.filter(v => set.has(v));
+    if (lane.answers.isSolfege) {
+      if (pressed.length < 2) lane.answers.syllableIndex(index,pressed[0] === codes[0] ? -1 : pressed[0] === codes[2] ? 1 : 0);
+      return;
+    }
     if (letter && pressed.length < 2) lane.answers.keyboard(letter,pressed[0] === codes[0] ? -1 : pressed[0] === codes[2] ? 1 : 0,pressed.length > 0,lane.session, hint =>
       hint.replace(/[↓→↑]/, arrow => codes[arrow === '↓' ? 0 : arrow === '↑' ? 2 : 1]!.replace('Digit','')).replace(` + ${letter} `, ` + ${letters[letterNames.indexOf(letter)]} `));
   };
@@ -705,12 +728,46 @@ export function multiplayerView(store: NotesStore) {
   window.addEventListener('orientationchange',resize);
   const surfaceResize = new ResizeObserver(resize); surfaceResize.observe(node);
   renderSetup();
+  if (CHROMATIC_TUG_OPEN && solo) {
+    // Seed once. After that, this roster owns its selections, even across tab switches.
+    const initial = solo.preset;
+    start.disabled = true;
+    void import('./chromatic-tug.ts').then(({ chromaticTug }) => {
+      if (disposed) return;
+      tug = chromaticTug(presetUI, {
+        adapt: () => adaptive,
+        preview: (preset, valid) => {
+          const player = players.find(p => p.id === selectedId)!;
+          if (valid && preset) {
+            player.preset = normalizePreset(storedForm(preset));
+            player.notesChosen = true;
+          }
+          start.disabled = !valid;
+          updateSetupSummary();
+        },
+      });
+      tug.top.append(setupUtilities);
+      start.removeAttribute('aria-haspopup');
+      if (!pairFits()) selectedFormat = 'turns';
+      refreshFormat();
+      roundSetup.prepend(formatGroup);
+      renderSetup();
+      if (initial) tug.sync(true, { preset: initial, signature: solo.signature });
+      else {
+        players[0]!.notesChosen = false;
+        setupError.textContent = 'Your solo selection is empty. Choose notes here for Player 1.';
+        updateSetupSummary();
+      }
+    });
+  }
   return { node,
     captureActivity: (): NotesActivity => {
-      if (!presetUI.selected()) throw new Error('Apply a valid note range before sharing.');
+      if (!presetUI.selected() || tug && !tug.valid()) throw new Error('Apply a valid note range before sharing.');
       const roundRules = setup.hidden ? rulesValue : rules.read();
       if (!roundRules) throw new Error('Fix the round rules before sharing.');
-      return {mode:'multiplayer',...(roundInput.value === 'solfege' ? {solfege:preferredSystem} : {}),ranges:players.map(player => captureRange(player.preset,adaptive,store.data.configuration.showKeySignature ?? false)),pace:'instant',intro:false,rules:roundRules,format:selectedFormat};
+      const signature = tug?.signature() ?? store.data.configuration.showKeySignature ?? false;
+      const ranges = players.map(player => captureRange(player.preset, setupAdaptive(), signature));
+      return {mode:'multiplayer',...(roundInput.value === 'solfege' ? {solfege:preferredSystem} : {}),ranges,pace:'instant',intro:false,rules:roundRules,format:selectedFormat};
     },
     loadActivity: (value: NotesActivity) => {
       roundInput.value = value.solfege ? 'solfege' : 'names';
@@ -723,7 +780,7 @@ export function multiplayerView(store: NotesStore) {
       selectedId = players[0]!.id; adaptive = value.ranges[0]!.adaptive;
       store.data.configuration.showKeySignature = value.ranges[0]!.showKeySignature;
       selectedFormat = value.format; linkedStyle = true; rules.load(value.rules); refreshFormat(); renderSetup();
-    }, enter: () => { node.hidden = false; renderSetup(); renderRound(); }, leave: (pauseOnly = false) => {
+    }, enter: () => { node.hidden = false; if (!tug) renderSetup(); renderRound(); }, leave: (pauseOnly = false) => {
     styleDialog.close(); closePlayerEditor(); leaveFullscreen(); resetInput(); if (pauseOnly) { active.forEach(l => l.session.pause()); renderRound(); } else if (!round.hidden) finishRound(); store.flush(); node.hidden = true;
   }, dispose: () => {
     if (disposed) return; disposed = true; surfaceResize.disconnect(); styleDialog.close(); closePlayerEditor(); setupDog.dispose(); leaveFullscreen(); clearInterval(timer); active.forEach(l => { l.feedback.clear(); l.dog.dispose(); });

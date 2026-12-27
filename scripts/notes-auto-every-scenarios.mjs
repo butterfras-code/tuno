@@ -82,7 +82,7 @@ export async function checkAutoEvery(browser,host) {
     await page.waitForFunction(() => document.querySelector('.practice-play .counts')?.textContent.includes('2 correct'));
     assert.equal(await current.getAttribute('aria-label'),preview);
     await play.getByRole('button',{name:'Finish',exact:true}).click();
-    const results = page.locator('.practice-results:visible');
+    const results = page.locator('.practice-results:visible,.tug-outro:modal');
     await results.waitFor();
     await layouts('results');
     assert.deepEqual(errors,[]);

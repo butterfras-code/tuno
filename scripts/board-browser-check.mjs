@@ -6,6 +6,7 @@ import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { community, names } from './built-brand.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
+import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium';
 const out = process.env.BOARD_CAPTURE || 'dist/validation/board-' + engine;
@@ -22,8 +23,8 @@ const widget = (p, k) => p.locator('[data-kind="' + k + '"]');
 const url = base + '/board/?theme=sunny';
 const shot = async (p, name) => {
   await p.evaluate(() => document.fonts.ready);
-  await p.waitForTimeout(180);
-  await p.screenshot({ path: out + '/' + name + '.png' });
+  if (savesPictures()) await p.waitForTimeout(180);
+  await reviewScreenshot(p, { path: out + '/' + name + '.png' });
 };
 async function page(context) {
   const p = await context.newPage();
@@ -66,6 +67,8 @@ try {
     for (const id of ['Trooper', 'Daisy', 'Ollie']) await p.getByLabel(id, { exact: true }).check();
     await p.keyboard.press('Escape');
     await p.keyboard.press('Escape');
+    for (const id of ['Trooper', 'Daisy'])
+      assert.equal(await button(p, id).locator('.uno').getAttribute('data-pose'), 'idle', id + ' is alive on arrival');
     await button(p, 'Percy').tap();
     await p.waitForTimeout(780);
     await shot(p, 'friends');
@@ -92,6 +95,30 @@ try {
     assert.equal(await pose(), 'idle', 'petting is not a treat');
     await p.mouse.click(x, y);
     assert.equal(await pose(), 'catch', 'a tap is a treat');
+    // Daisy holds out for a second, then leans in. A quick tap is a treat for her too, and she goes back to her minute.
+    const daisy = button(p, 'Daisy');
+    const hers = () => daisy.locator('.uno').getAttribute('data-pose');
+    // How far everything above her planted feet has tipped.
+    const leaning = () => daisy.locator('[id$="body"]').first().evaluate((n) => Math.abs(n.parentElement.transform.baseVal.consolidate().matrix.c));
+    await daisy.click();
+    assert.equal(await hers(), 'catch', 'a tap is a treat for Daisy');
+    await p.waitForFunction((n) => n.querySelector('.uno').dataset.pose === 'idle', await daisy.elementHandle(), { timeout: 8000 });
+    await p.waitForTimeout(1200);
+    const face = await daisy.locator('[id$="-jaw"]').first().boundingBox();
+    const [fx, fy] = [face.x + face.width / 2, face.y - face.height / 2];
+    await p.mouse.move(fx, fy);
+    await p.waitForTimeout(400);
+    assert.equal(await leaning(), 0, 'she does not mind the pointer');
+    await p.mouse.down();
+    await p.waitForTimeout(500);
+    assert.equal(await leaning(), 0, 'she holds out at first');
+    await p.waitForTimeout(1900);
+    assert.ok((await leaning()) > 0.08, 'then she leans in');
+    await shot(p, 'petting-daisy');
+    await p.mouse.up();
+    assert.equal(await hers(), 'idle', 'petting is not a treat');
+    await p.waitForTimeout(1800);
+    assert.equal(await leaning(), 0, 'and sits up again');
   }
   await click(p, 'Announcement');
   await widget(p, 'announcement').locator('textarea').fill('Get out your instrument, pencil, and page 42.');
@@ -282,11 +309,11 @@ try {
     };
   });
   await click(q, 'Start mic');
-  await q.locator('.pitch').filter({ hasText: 'A4' }).waitFor();
+  await q.locator('.pitch-note').filter({ hasText: 'A4' }).waitFor();
   await widget(q, 'tuner').hover();
   await q.getByLabel('Transposition').selectOption('2');
   assert.equal(await q.locator('dialog[open]').count(), 0);
-  await q.locator('.pitch').filter({ hasText: 'B4' }).waitFor();
+  await q.locator('.pitch-note').filter({ hasText: 'B4' }).waitFor();
   await shot(q, 'listening');
   await verifySurface(q, 'synthetic mic');
   await click(q, 'Stop mic');
@@ -326,9 +353,13 @@ try {
     await a.mouse.up();
   };
   const initial = await timer.boundingBox();
-  await timer.locator('.time').tap();
-  await a.getByLabel('Seconds').waitFor();
-  await button(a, 'Cancel edit').tap();
+  await timer.locator('.pair').last().tap();
+  assert(await a.getByLabel('Seconds', { exact: true }).evaluate((n) => n === document.activeElement));
+  await a.keyboard.press('Escape');
+  await button(a, 'Add 1 minute').tap();
+  await timer.getByRole('group', { name: '03:00', exact: true }).waitFor();
+  await button(a, 'Remove 1 minute').tap();
+  await timer.getByRole('group', { name: '02:00', exact: true }).waitFor();
   await timer.getByLabel('Alarm sound').selectOption('Chime');
   assert.equal(await timer.getByLabel('Alarm sound').inputValue(), 'Chime');
   await timer.getByLabel('Alarm sound').selectOption('Silent');
@@ -348,15 +379,18 @@ try {
   await click(a, 'Lock layout');
   await drag(move, 20, 30);
   assert.deepEqual(await timer.boundingBox(), edited);
-  await click(a, 'Custom');
+  // A locked layout still takes a new time, in place.
+  await a.getByLabel('Minutes', { exact: true }).fill('0');
   assert.equal(await a.locator('dialog[open]').count(), 0);
+  assert(await button(a, 'Start').isDisabled());
   await a.keyboard.press('Escape');
-  await click(a, 'Custom');
-  await a.getByLabel('Minutes').fill('0');
-  await a.getByLabel('Seconds').fill('1');
-  await click(a, 'Apply');
+  await timer.getByRole('group', { name: '02:00', exact: true }).waitFor();
+  await a.getByLabel('Minutes', { exact: true }).fill('0');
+  await a.getByLabel('Seconds', { exact: true }).fill('1');
   await click(a, 'Start');
-  await a.getByText('Time’s up!').waitFor();
+  await a.getByRole('dialog', { name: 'Time’s up!' }).waitFor();
+  await click(a, 'Dismiss');
+  await timer.getByText('Time’s up!').waitFor();
   await timer.hover();
   await a.getByLabel('Timer mode').selectOption('up');
   await click(a, 'Start');

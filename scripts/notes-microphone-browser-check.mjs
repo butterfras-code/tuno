@@ -1,9 +1,9 @@
+import { practiceResult, choosePreset, startPractice, setPacing } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
-import { choosePreset, startPractice, setPacing } from './notes-setup-helpers.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 
 const name = process.env.TUNO_BROWSER || 'chromium';
@@ -48,7 +48,7 @@ try {
   };
   const editSetup = async () => {
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
-    await page.getByRole('button', { name: 'Edit setup', exact: true }).click();
+    await practiceResult(page, 'Edit setup').click();
   };
   for (const [instrument, offset] of [
     ['trumpet-bb', 2], ['clarinet-bb', 2], ['alto-sax', 9], ['horn-f', 7],
@@ -153,7 +153,7 @@ try {
   assert.equal(await page.evaluate(() => window.micTest.streams.every(s => s.getTracks().every(t => t.readyState === 'ended'))), true, 'finishing disposes capture');
 
   // Pre-configure input from the split-Start popover and carry a live mic into Challenge Ready -> Go! without scoring early.
-  await page.getByRole('button', { name: 'Edit setup', exact: true }).click();
+  await practiceResult(page, 'Edit setup').click();
   await page.getByRole('navigation', { name: 'tuNotes modes' }).getByRole('button', { name: 'Challenge', exact: true }).click();
   const splitToggle = page.locator('.activity-setup-toolbar:visible .start-split-toggle');
   await splitToggle.click();
@@ -163,7 +163,7 @@ try {
   await inputDialog.locator('[data-input-tile="names"]').click();
   assert.match(await inputDialog.locator('.input-popover-note:visible').textContent(), /↑.*♯.*↓.*♭.*→.*♮/, 'Names hint documents real arrow-key shortcuts');
   await inputDialog.locator('[data-input-tile="instrument"]').click();
-  assert.equal(await inputDialog.locator('.input-inst-option').count(), 11, 'Fingering grid matches the 11 real instruments');
+  assert.equal(await inputDialog.locator('.input-inst-option:visible').count(), 11, 'Challenge retains its 11 input choices');
   await inputDialog.locator('[data-input-tile="mic"]').click();
   const setupSelect = inputDialog.getByLabel('Transposition', { exact: true });
   await setupSelect.selectOption('2');

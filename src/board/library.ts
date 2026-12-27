@@ -2,9 +2,23 @@ import { arrange } from './geometry.ts';
 import { fresh, nextClass, portable, tools, restoreBoard, type Board, type Kind } from './model.ts';
 
 export type Entry = { id: string; name: string };
-export type Library = { entries: Entry[]; visible: Kind[]; revision: string };
+export type Library = { entries: Entry[]; visible: Kind[]; revision: string; putAway?: Kind[] };
 export type Named = { name: string; board: Board };
 export const kinds = Object.keys(tools) as Kind[];
+// Earlier versions refuse a library that lists a tool they do not know. Newer tools are in the dock until a
+// teacher puts them away, and only that choice is stored, where earlier versions do not look.
+const newer: readonly Kind[] = ['ticket'];
+export const docked = ({ visible, putAway = [] }: Library) =>
+  kinds.filter((k) => (newer.includes(k) ? !putAway.includes(k) : visible.includes(k)));
+export function dock(library: Library, shown: readonly Kind[]): Library {
+  const { putAway: _, ...rest } = library;
+  const away = newer.filter((k) => !shown.includes(k));
+  return {
+    ...rest,
+    visible: kinds.filter((k) => shown.includes(k) && !newer.includes(k)),
+    ...(away.length ? { putAway: away } : {}),
+  };
+}
 export const titleLimit = 80;
 export function uniqueName(value: string, entries: Entry[]) {
   const base =
@@ -25,7 +39,7 @@ export function entry(name: string, others: Entry[] = []): Entry {
   return { id: crypto.randomUUID(), name: uniqueName(name, others) };
 }
 export function initialLibrary(): Library {
-  return { entries: [entry('My board')], visible: kinds, revision: crypto.randomUUID() };
+  return { entries: [entry('My board')], visible: kinds.filter((k) => !newer.includes(k)), revision: crypto.randomUUID() };
 }
 function validTitle(name: unknown): name is string {
   return typeof name === 'string' && name.length <= titleLimit && !!name.trim() && !/[\x00-\x1f]/.test(name);
@@ -40,7 +54,8 @@ export function checkLibrary(l: Library) {
     new Set(l.entries.map((e) => e.id)).size !== l.entries.length ||
     !Array.isArray(l.visible) ||
     !l.visible.every((k) => kinds.includes(k)) ||
-    new Set(l.visible).size !== l.visible.length
+    new Set(l.visible).size !== l.visible.length ||
+    (l.putAway !== undefined && !Array.isArray(l.putAway))
   )
     throw Error('Invalid library');
   return l;
@@ -91,7 +106,11 @@ export function imported(raw: unknown, filename: string): Named[] {
   const input = raw as { format: string; version: number; boards: Named[] };
   const parse = (value: unknown) => {
     const board = restoreBoard(value);
-    for (const { data } of board.items) if (data.kind === 'timer') data.since = 0;
+    for (const { data } of board.items) {
+      if (data.kind !== 'timer') continue;
+      data.since = 0;
+      delete data.missedAt;
+    }
     return board;
   };
   if (input?.format === 'tuno.boards') {

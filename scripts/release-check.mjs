@@ -30,6 +30,8 @@ if (community) {
 }
 assert.deepEqual(Object.keys(manifestRelease.apps).sort(), ['rhythm', 'tuno', 'tunotes']);
 assert.equal(manifestRelease.build, manifestRelease.apps.tuno.build);
+// The files must agree with what this build says about Chromatic Tug. See scripts/chromatic-tug-switch.mjs.
+assert.equal((await readFile(new URL('hosted/notes/app.js', dist), 'utf8')).includes('tug-outro'), manifestRelease.chromaticTug);
 assert.deepEqual(manifestRelease.checksums, manifestRelease.apps.tuno.checksums);
 for (const [id, release] of Object.entries(manifestRelease.apps)) {
   const hosted = `hosted/${release.hostedDirectory ? release.hostedDirectory + '/' : ''}`;
@@ -96,6 +98,8 @@ if (community) {
   for (const file of [
     'src/official/site/yard.ts', 'src/official/shared/ui/expectant-uno.ts',
     'src/official/ui/beat-dog.ts', 'src/official/shared/ui/drummer.ts',
+    ...['contract', 'companions', 'beats', 'drummers', 'foremen', 'guards'].map(
+      name => `src/official/shared/ui/storybook/${name}.ts`),
     'src/official/shared/ui/uno/classic.js', 'src/official/shared/ui/uno/neck.js', 'src/official/shared/ui/uno/sternum.js',
     ...['figure', 'actor', 'acting', 'minute', 'metronome', 'watch', 'drumming', 'on-site', 'stills'].map(
       name => `src/official/shared/ui/uno/story/${name}.js`),

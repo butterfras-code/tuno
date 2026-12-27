@@ -1,11 +1,11 @@
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { syllables, acceptsSolfege } from '../domain/solfege.ts';
-import type { Letter } from '../domain/notation.ts';
+import type { Alteration, Letter } from '../domain/notation.ts';
 import { validateAuto, type AutoSettings } from '../engine/auto-every.ts';
-import { applyObservation, changes } from './operations.ts';
+import { applyObservation, changes, forgetPreset } from './operations.ts';
 import type { Mutation, Operation, Repository, SavedState } from './operations.ts';
 import { UnknownFormat } from '../domain/unknown-format.ts';
-import { collectionRule } from '../domain/collection.ts';
+import { collectionRule, refuseLater } from '../domain/collection.ts';
 import { sift, stored, unreadPreset } from './unread.ts';
 import type { Unread } from './unread.ts';
 import { migrateLegacyFingering } from './legacy-fingering.ts';
@@ -15,9 +15,10 @@ import { Challenge, validateRules } from '../engine/challenge.ts';
 import type { ChallengeRules, ChallengeEnd } from '../engine/challenge.ts';
 import { ALGORITHM_VERSION, activePool, expansionPlan } from '../engine/adaptive.ts';
 import type { Learning } from '../engine/adaptive.ts';
-import { fitsStorage, catalogInstrumentId, normalizePreset, presets, earlierFingerprint, fingerprint } from '../domain/presets.ts';
+import { fitsStorage, catalogInstrumentId, normalizePreset, presets, isWorking, unnamed, earlierFingerprint, fingerprint } from '../domain/presets.ts';
 import type { PresetSource, Preset } from '../domain/presets.ts';
-import { chromatic, keySignature, keyName, parsePitch, pitchLabel, letters } from '../domain/notation.ts';
+import { isVersion2, readVersion2, writtenContext } from '../domain/saved-range.ts';
+import { chromatic, keySignature, keyName, parsePitch, parseSpelledPitch, pitchCode, pitchLabel, letters } from '../domain/notation.ts';
 import type { ContinueAfter, Observation, Practice } from '../engine/practice.ts';
 export const STORAGE_KEY = 'tunotes:data:v1';
 export const MAX_BYTES = 5 * 1024 * 1024;
@@ -41,12 +42,15 @@ function array(v: unknown, max: number): unknown[] { if (!Array.isArray(v) || v.
 function id(v: unknown) { const s = string(v,80); if (!/^[a-zA-Z0-9_-]+$/.test(s)) fail('Invalid ID.'); return s; }
 function unique(values: string[]) { if (new Set(values).size !== values.length) fail('Duplicate IDs or contexts.'); }
 function source(v: unknown): PresetSource {
-  const o = object(v,['id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','collection','instrument']);
+  refuseLater(v,2);
+  if (isVersion2(v)) return readVersion2(v);
+  const o = object(v,['drill','id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','collection','instrument']);
   const range = array(o.range,2); if (range.length !== 2) fail('A range needs two boundaries.');
   const key = object(o.key,['tonic','fifths','mode']); const tonic = object(key.tonic,['letter','accidental','octave']);
   const canonical = keySignature(keyName({ fifths: integer(key.fifths,-7,7), tonic: { letter: 'C', accidental: 0 }, mode: 'major' }));
   if (key.mode !== 'major' || tonic.letter !== canonical.tonic.letter || tonic.accidental !== canonical.tonic.accidental || tonic.octave !== undefined && tonic.octave !== 4) fail('Invalid key signature.');
   const result: PresetSource = { id: id(o.id), name: string(o.name,80), clef: string(o.clef) as PresetSource['clef'], range: [string(range[0],3),string(range[1],3)], content: string(o.content) as PresetSource['content'], key: canonical, accidentals: string(o.accidentals) as PresetSource['accidentals'], ledgerBelow: o.ledgerBelow === undefined ? undefined : integer(o.ledgerBelow,0,4), ledgerAbove: o.ledgerAbove === undefined ? undefined : integer(o.ledgerAbove,0,4) };
+  if (o.drill !== undefined) Object.assign(result,{drill:string(o.drill)});
   if (o.collection !== undefined) Object.assign(result,{collection:collectionRule(o.collection)});
   if (o.instrument !== undefined) {
     const instrument = catalogInstrumentId(id(o.instrument));
@@ -62,22 +66,24 @@ function source(v: unknown): PresetSource {
   // Keep earlier saved configurations/history importable even if their spelling pool is no longer playable.
   normalizePreset(result, { legacySpellings: true }); return result;
 }
-function observation(v: unknown, version: number): Observation {
+/** `signs` is 1, or 2 in an entry that may hold double sharps and flats. */
+function observation(v: unknown, version: number, signs: 1 | 2): Observation {
   const o = object(v,['pitch','answer','correct','responseMs','activity','preset']);
   const p = object(o.pitch,['letter','accidental','octave']);
   if (!letters.includes(p.letter as never) || !['practice','challenge'].includes(String(o.activity))) fail('Invalid observation.');
-  const pitch = parsePitch(`${p.letter}${integer(p.accidental,-1,1) === 1 ? '#' : p.accidental === -1 ? 'b' : ''}${integer(p.octave,0,8)}`);
-  const a = object(o.answer,['letter','accidental','kind','mask','code','note','matchOctave','instrument','syllable','doLetter']);
+  const pitch = parseSpelledPitch(pitchCode({ letter: p.letter as Letter, accidental: integer(p.accidental,-signs,signs) as Alteration, octave: integer(p.octave,0,8) }));
+  const a = object(o.answer,['letter','accidental','kind','mask','code','note','matchOctave','instrument','syllable','doLetter','doAccidental']);
   const correct = boolean(o.correct);
   let answer: Observation['answer'];
   if (a.kind === 'unanswered') {
     object(a,['kind']); if (correct || o.activity !== 'practice') fail('Invalid unanswered note.');
     answer = {kind:'unanswered'};
   } else if (a.kind === 'solfege') {
-    object(a,['kind','syllable','doLetter']);
+    object(a,['kind','syllable','doLetter','doAccidental']);
     const syllable = syllables.find(value => value === a.syllable);
     if (!syllable || !letters.includes(a.doLetter as Letter)) fail('Invalid solfège answer.');
-    answer = {kind:'solfege',syllable:syllable!,doLetter:a.doLetter as Letter};
+    answer = {kind:'solfege',syllable:syllable!,doLetter:a.doLetter as Letter,
+      ...(a.doAccidental === undefined ? {} : {doAccidental:integer(a.doAccidental,-1,1) as -1|0|1})};
     if (correct !== acceptsSolfege(pitch,answer)) fail('Invalid solfège observation.');
   } else if (a.kind === 'fingering') {
     const field = version < 7 ? 'mask' : 'code';
@@ -98,7 +104,7 @@ function observation(v: unknown, version: number): Observation {
   } else {
     object(a,['letter','accidental']);
     if (!letters.includes(a.letter as never)) fail('Invalid observation.');
-    answer = { letter: a.letter as typeof pitch.letter, accidental: integer(a.accidental,-1,1) as typeof pitch.accidental };
+    answer = { letter: a.letter as typeof pitch.letter, accidental: integer(a.accidental,-signs,signs) as Alteration };
     if (correct !== (pitch.letter === answer.letter && pitch.accidental === answer.accidental)) fail('Inconsistent observation.');
   }
   return { pitch, answer, correct, responseMs: number(o.responseMs), activity: o.activity as Observation['activity'], preset: id(o.preset) };
@@ -109,7 +115,7 @@ function exposure(value: unknown) {
   if (!result.shown && (result.skipped || result.completed)) fail('Invalid preview exposure.');
   return result;
 }
-const RESULTS = 100, CONTEXTS = 128;
+const RESULTS = 100, CONTEXTS = 128, RANGES = 100;
 function result(value: unknown, validPresets: Set<string>): Result {
   const r = object(value,['version','context','attempts','correct','first20','interrupted','at','activeMs','preview','challenge']);
   if (r.version !== 1) fail('Unsupported result version.');
@@ -143,10 +149,10 @@ function history(value: unknown, validPresets: Set<string>, version: number): Co
     if (learning.algorithmVersion === ALGORITHM_VERSION && learning.expansionCount > (builtin ? expansionPlan(builtin).length : 0)) fail('Expansion exceeds approved bounds.');
   }
   const allowed: string[] = builtin ? activePool(builtin,learning && learning.algorithmVersion !== ALGORITHM_VERSION ? { algorithmVersion: ALGORITHM_VERSION, expansionCount: expansionPlan(builtin).length } : learning).map(pitchLabel) : parts[5];
-  const entries = Object.entries(c.notes); if (entries.length > 189) fail('Too many tracked pitches.');
+  const entries = Object.entries(c.notes); if (entries.length > contextNotes[parts[1] as 1 | 2]) fail('Too many tracked pitches.');
   const notes: Record<string,Observation[]> = {};
   for (const [label, records] of entries) {
-    const values = array(records,10).map(value => observation(value, version));
+    const values = array(records,10).map(value => observation(value, version, parts[1]));
     if (!allowed.includes(label) || !values.length || values.some(r => pitchLabel(r.pitch) !== label || r.preset !== parts[0] || r.activity !== parts[6])) fail('Note history references the wrong pitch or preset.');
     notes[label] = values;
   }
@@ -181,9 +187,9 @@ function snapshot(input: unknown, origin: Origin): Snapshot {
   }
   if (version < 7 && origin === 'saved') origin = 'older';
   const lenient = origin === 'saved';
-  const ranges = sift(array(o.customPresets,100),lenient,source,row => row.id,presets.map(p => p.id));
+  const ranges = sift(array(o.customPresets,RANGES),lenient,source,row => row.id,presets.map(p => p.id));
   const customPresets = ranges.rows, unread = lenient ? ranges.unread : o.unread as Unread[] | undefined;
-  if (customPresets.length + (unread?.length ?? 0) > 100) fail('Invalid or oversized collection.');
+  if (customPresets.length + (unread?.length ?? 0) > RANGES) fail('Invalid or oversized collection.');
   const validPresets = new Set([...presets.map(p => p.id), ...customPresets.map(p => p.id), ...unread?.flatMap(entry => entry.id ?? []) ?? []]);
   const profiles = array(o.profiles,32).map(value => profile(value,validPresets,version,origin).read);
   unique(profiles.map(p => p.id));
@@ -202,12 +208,14 @@ export function readSnapshot(input: unknown): Snapshot { return snapshot(input,'
 export function readProfile(input: unknown, base: Snapshot) {
   return profile(input,new Set([...presets, ...base.customPresets].map(p => p.id).concat(base.unread?.flatMap(entry => entry.id ?? []) ?? [])),7,'saved');
 }
+/** Every staff step of nine octaves with three signs, or with five. */
+const contextNotes = { 1: 189, 2: 315 };
 function validateContext(value: string, validPresets: Set<string>) {
   const parts: unknown = JSON.parse(value);
   if (!Array.isArray(parts) || ![9,10].includes(parts.length)) fail('Invalid practice context.');
   const [preset,version,clef,key,policy,pool,activity,adaptive,input] = parts;
   if (!validPresets.has(id(preset))) fail('History refers to a missing preset.');
-  if (version !== 1 || !['treble','bass','alto','tenor','treble-8'].includes(String(clef)) || !['key-only','sharps','flats','both'].includes(String(policy)) || !['practice','challenge'].includes(String(activity)) || typeof adaptive !== 'boolean' || input !== 'letters') fail('Unsupported practice context.');
+  if (version !== 1 && version !== 2 || !['treble','bass','alto','tenor','treble-8'].includes(String(clef)) || !['key-only','sharps','flats','both'].includes(String(policy)) || !['practice','challenge'].includes(String(activity)) || typeof adaptive !== 'boolean' || input !== 'letters') fail('Unsupported practice context.');
   if (parts.length === 10) {
     const extra = object(parts[9],['version','clefs','modifiers']);
     const clefs = array(extra.clefs,4).map(v => string(v));
@@ -215,9 +223,13 @@ function validateContext(value: string, validPresets: Set<string>) {
     if (extra.version !== 2 || !clefs.length || clefs.some(c => !['treble','bass','alto','tenor'].includes(c)) || modifiers.some(m => !['key','flat','natural','sharp'].includes(m))) fail('Invalid graphical practice context.');
     unique(clefs); unique(modifiers);
   }
-  if (key !== 'none') keySignature(string(key));
-  const pitches = array(pool,189).map(v => string(v,5));
+  if (version === 1 && key !== 'none') keySignature(string(key));
+  const pitches = array(pool,contextNotes[version as 1 | 2]).map(v => string(v,5));
   if (!pitches.length) fail('Empty context pool.'); unique(pitches);
+  if (version === 2) {
+    if (policy !== 'key-only' || parts.length !== 9) fail('Unsupported practice context.');
+    writtenContext(key,pitches); return value;
+  }
   pitches.forEach(v => { const p = parsePitch(v.replace('♯','#').replace('♭','b')); if (pitchLabel(p) !== v) fail('Invalid pitch label.'); });
   return value;
 }
@@ -227,6 +239,8 @@ export const serialize = (data: Snapshot) => JSON.stringify(stored(data));
 export interface StorageAdapter { getItem(key: string): string | null; setItem(key: string,value: string): void; removeItem(key: string): void }
 export class NotesStore {
   data = emptySnapshot(); message = ''; durable = true;
+  /** Ranges from Chromatic Tug are written and recorded. Closed, they are read and played as before. See scripts/chromatic-tug-switch.mjs. */
+  tugRanges = typeof CHROMATIC_TUG_OPEN !== 'undefined' && CHROMATIC_TUG_OPEN;
   private storage: StorageAdapter | undefined;
   private saved: string | null = null;
   private writeAllowed = true;
@@ -342,6 +356,40 @@ export class NotesStore {
     }
   }
   private write(raw: string) { this.requireCurrent(); this.storage!.setItem(STORAGE_KEY, raw); this.saved = raw; }
+  private hasRange(id: string) { return presets.some(p => p.id === id) || this.data.customPresets.some(p => p.id === id); }
+  /** Whether rounds on this range join history and results. Both name a range that must be in the store. */
+  records(preset: Preset) { return fitsStorage(preset) ? !isWorking(preset.id) || this.hasRange(preset.id) : this.tugRanges && this.hasRange(preset.id); }
+  /** What a screen lists under My Presets. */
+  myRanges() { return this.tugRanges ? this.data.customPresets.filter(p => !isWorking(p.id)) : this.data.customPresets; }
+  /** One of the student's presets, by ID. */
+  savedRange(id: string): PresetSource | undefined { return unnamed(id) ? undefined : this.data.customPresets.find(p => p.id === id); }
+  get rangesFull() { return this.data.customPresets.length + (this.data.unread?.length ?? 0) >= RANGES; }
+  private requireName(name: string) { const text = name.trim(); if (!text) fail('Enter a name.'); return string(text,80); }
+  /** Always adds a range. An older open tab writes back the range it knows, so notes are never edited in place. */
+  savePreset(source: PresetSource, name: string): PresetSource {
+    const row = { ...source, id: `custom-${crypto.randomUUID()}`, name: this.requireName(name) };
+    if (this.rangesFull) fail(`You have ${RANGES} saved ranges, which is the limit. Delete one to save another.`);
+    this.update(data => { data.customPresets.push(row); });
+    return this.savedRange(row.id)!;
+  }
+  renamePreset(id: string, name: string): PresetSource {
+    const text = this.requireName(name);
+    if (!this.savedRange(id)) fail('This range is no longer saved.');
+    this.update(data => { data.customPresets = data.customPresets.map(p => p.id === id ? { ...p, name: text } : p); });
+    return this.savedRange(id)!;
+  }
+  /** Deletes a preset with its own scores and history, in one stored step. */
+  removePreset(id: string) {
+    if (!this.savedRange(id)) return;
+    const fallback = emptySnapshot().configuration.presetId;
+    this.update(data => {
+      data.customPresets = data.customPresets.filter(p => p.id !== id);
+      for (const profile of data.profiles) forgetPreset(profile,id,fallback);
+      if (data.configuration.presetId === id) data.configuration.presetId = fallback;
+    },true);
+    this.enqueue({ kind: 'preset-removal', presetId: id });
+    void this.flush();
+  }
   update(change: (data: Snapshot) => void, deferred = false) {
     const before = this.repository ? structuredClone(this.durableData()) : undefined;
     const previous = this.data;
@@ -463,7 +511,7 @@ export class NotesStore {
     return Math.max(10,...(this.data.profiles.find(p => p.id === profileId)?.results.filter(r => ids.includes(r.context) && r.challenge?.end === 'completed' && !r.interrupted && r.attempts > 0 && JSON.stringify(r.challenge.rules) === JSON.stringify(rules)).slice(-5).map(r => r.correct) ?? []));
   }
   observe(profileId: string | undefined, preset: Preset, observation: Observation, adaptive = false, learning?: Learning, round?: Practice) {
-    if (!profileId || !fitsStorage(preset) || round && this.roundGenerations.has(round) && this.roundGenerations.get(round) !== this.generation) return;
+    if (!profileId || !this.records(preset) || round && this.roundGenerations.has(round) && this.roundGenerations.get(round) !== this.generation) return;
     const p = this.data.profiles.find(p => p.id === profileId); if (!p) return;
     const earlier = earlierFingerprint(preset,adaptive,observation.activity);
     const mutation: Extract<Mutation, { kind: 'observation' }> = {
@@ -490,7 +538,7 @@ export class NotesStore {
     void this.flush();
   }
   private captureResult(profileId: string | undefined, session: Practice, final: boolean) {
-    if (!fitsStorage(session.preset) || this.roundGenerations.has(session) && this.roundGenerations.get(session) !== this.generation) return;
+    if (!this.records(session.preset) || this.roundGenerations.has(session) && this.roundGenerations.get(session) !== this.generation) return;
     const p = this.data.profiles.find(p => p.id === profileId); if (!p) return;
     const result: Result = { version: 1, context: fingerprint(session.preset,session.adaptive,session.activity), attempts: session.attempts, correct: session.correct, first20: session.first20Correct, interrupted: !final || session.interrupted, at: this.roundResults.get(session)?.at ?? Date.now(), activeMs: session instanceof Challenge ? Math.floor(session.activeMs) : session.activeMs, ...(session instanceof Challenge ? { challenge: { rules: session.rules, end: session.end ?? 'partial', bestStreak: session.bestStreak } } : {}), preview: session.preview };
     const previous = this.roundResults.get(session);

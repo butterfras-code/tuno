@@ -1,13 +1,15 @@
 import type { Act } from '../../../shared/ui/celebration.ts';
-import type { Buddy } from '../../../shared/theme/buddy.ts';
+import { buddies, type Buddy } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
 import { animatedUno } from './expectant-uno.ts';
+import { HELD, LENGTH as ZOOMIES, zoomies } from './daisy/zoomies.js';
+import { BOX, cast, dream, HELD as ROAR, LENGTH as DREAM, REVEAL } from './ollie/dream.js';
+import { onStage } from './ollie/index.js';
 import { play } from './percy-wrestle.js';
+import { specials, type Special } from './storybook/contract.ts';
 import { LENGTH, wiggle } from './trooper/wiggle.js';
 import { actor, ticker } from './uno/story/actor.js';
 
-// The buddies with an approved signature performance. The others join when theirs is drawn.
-export const signatures: readonly Buddy[] = ['Uno', 'Percy', 'Trooper'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Percy rolls over and wrestles his pig. One approved loop lasts five seconds.
@@ -71,6 +73,65 @@ function wiggles(): Act {
   };
 }
 
+// Daisy gets the zoomies: past, round the back of the room, past again, and a skid in the middle.
+function dash(): Act {
+  const art = actor(zoomies(reduced.matches ? HELD : 0));
+  delete art.root.dataset.uno;
+  const node = document.createElement('div');
+  node.className = 'wide-act';
+  node.append(art.root);
+  let began = 0;
+  const film = ticker(node, (now) => {
+    const t = Math.min(ZOOMIES, now - began);
+    // The scene is 3200 by 1900, and she runs right off both sides of the screen it is on.
+    const scale = Math.min(node.clientWidth / 3200, node.clientHeight / 1900);
+    art.draw(zoomies(reduced.matches ? HELD : t, scale ? innerWidth / 2 / scale : undefined));
+    return !reduced.matches && t < ZOOMIES;
+  });
+  return {
+    node,
+    duration: reduced.matches ? 5000 : ZOOMIES + 300,
+    start() {
+      began = performance.now();
+      film.request();
+    },
+    dispose: film.dispose,
+  };
+}
+
+// Ollie puffs himself into a tiger and roars. It does not last, and he is the last to know. The message waits until he does.
+function daydream(): Act {
+  const art = actor(dream(reduced.matches ? ROAR : 0));
+  delete art.root.dataset.uno;
+  // Between the two he is his own live drawing, in the place the scene keeps for him.
+  const himself = onStage(art.part('slot') as SVGGElement);
+  const show = (t: number) => {
+    himself.play(cast(t));
+    art.draw(dream(t));
+  };
+  const node = document.createElement('div');
+  node.className = 'wide-act';
+  node.style.setProperty('--tall', String(BOX[3]! / BOX[2]!));
+  node.append(art.root);
+  let began = 0;
+  const film = ticker(node, (now) => {
+    const t = Math.min(DREAM, now - began);
+    show(reduced.matches ? ROAR : t);
+    return !reduced.matches && t < DREAM;
+  });
+  show(reduced.matches ? ROAR : 0);
+  return {
+    node,
+    duration: reduced.matches ? 5000 : DREAM + 300,
+    reveal: reduced.matches ? 0 : REVEAL,
+    start() {
+      began = performance.now();
+      film.request();
+    },
+    dispose: film.dispose,
+  };
+}
+
 // Uno catches a biscuit on his bed, shakes it, lies down with it, finishes it and smiles.
 function bigTreat(): Act {
   const dog = animatedUno('signature-', false, 'Uno', 'board');
@@ -85,7 +146,7 @@ function bigTreat(): Act {
   };
 }
 
-// Classic has neither scene. Its own drawings catch three treats instead.
+// The stock celebration: three treats. Classic uses it too, because it has none of the scenes above.
 function encore(id: Buddy): Act {
   const dog = animatedUno('signature-', false, id);
   let cues: number[] = [];
@@ -114,7 +175,13 @@ function encore(id: Buddy): Act {
   };
 }
 
+// The specials that make a celebration. A buddy without one still has the stock celebration.
+const performances: Partial<Record<Special, () => Act>> = { biscuit: bigTreat, wrestle, wiggle: wiggles, zoomies: dash, daydream };
+const own = (id: Buddy) => specials[id].map((act) => performances[act]).find(Boolean);
+/** The buddies with an approved signature performance. The others join when theirs is drawn. */
+export const signatures: readonly Buddy[] = buddies.filter(own);
+
 export function signature(id: Buddy): Act {
-  if (getTheme() === 'classic') return encore(id);
-  return id === 'Percy' ? wrestle() : id === 'Trooper' ? wiggles() : bigTreat();
+  const act = getTheme() === 'classic' ? undefined : own(id);
+  return act ? act() : encore(id);
 }

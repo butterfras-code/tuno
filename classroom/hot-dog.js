@@ -2,7 +2,8 @@
 // and server time. Client clocks are for presentation only.
 import { validateGameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { selectedPitches } from '../src/apps/tunotes/domain/presets.ts';
-import { spelling } from '../src/apps/tunotes/domain/notation.ts';
+import { keyAccidental, spelling } from '../src/apps/tunotes/domain/notation.ts';
+import { degrees, movableReady, syllables } from '../src/apps/tunotes/domain/solfege.ts';
 import { acceptsNote } from '../src/apps/tunotes/domain/fingering.ts';
 import { inputInstruments, instrumentAvailability } from '../src/apps/tunotes/domain/input.ts';
 import { resolveSharedPreset } from '../src/apps/tunotes/sharing.ts';
@@ -300,7 +301,12 @@ export function relayCommand(s, actor, cmd, online, now = Date.now(), random = M
     const a = cmd.answer,
       range = material(r.ranges[name]);
     check(a && typeof a === 'object' && JSON.stringify(a).length < 512);
-    if (a.kind === 'solfege') check(['C', range.key.tonic.letter].includes(a.doLetter));
+    if (a.kind === 'solfege') {
+      const tonic = range.key.tonic;
+      if (a.doAccidental === undefined)
+        check(degrees.includes(a.syllable) && (a.doLetter === 'C' || a.doLetter === tonic.letter && range.pool.every(p => p.accidental === keyAccidental(p.letter,range.key))));
+      else check(movableReady(range) && a.doLetter === tonic.letter && a.doAccidental === tonic.accidental && syllables.includes(a.syllable));
+    }
     else if (a.kind === 'fingering') {
       const input = inputInstruments.find(
         (x) =>

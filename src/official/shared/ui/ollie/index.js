@@ -4,6 +4,7 @@ import { mount, rig, glintWidth } from './renderer.js';
 import { calibrate, preset, mix } from './model.js';
 import { perform, schedule } from './score.js';
 import { sleepingBody } from './sleep.js';
+import { maw } from './dream.js';
 import { joint } from './anatomy.js';
 import { smooth, clamp } from './engine.js';
 
@@ -21,6 +22,28 @@ function drawing(flat) {
   root.setAttribute('viewBox', '-30 0 500 500');
   root.dataset.ollie = style;
   return { root, style, prefix, ...rig(root, style, prefix) };
+}
+
+/** His live Storybook drawing in a slot that another scene keeps for him. `play` takes what `cast` in dream.js answers. */
+export function onStage(slot) {
+  const prefix = 'ollie-' + ++serial + '-',
+    root = mount(document.createElement('div'), story, prefix);
+  slot.append(...root.childNodes);
+  const { render, id } = rig(slot, 'Storybook', prefix),
+    still = preset('Storybook', 0),
+    pivots = calibrate('Storybook'),
+    mouth = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  id('Head-Eyes').before(mouth);
+  let open = 0;
+  return {
+    play(now) {
+      if (!now.on) return;
+      render({ ...still, ...now.pose }, pivots);
+      if (now.mouth === open) return;
+      open = now.mouth;
+      mouth.innerHTML = open > 0.02 ? maw(open, prefix) : '';
+    },
+  };
 }
 
 const sleepers = new Map();
@@ -94,7 +117,8 @@ export function ollie(flat) {
     let tap = -Infinity,
       look = 0,
       accent = 0,
-      beat = null;
+      beat = null,
+      lean = 0;
     function draw(now) {
       const still = reduced.matches;
       const active = beat !== null;
@@ -177,6 +201,8 @@ export function ollie(flat) {
           c.forward += accent * 0.24;
         }
       }
+      // His neck and chest bend with this tilt, so his head stays on his shoulders.
+      if (lean) c = { ...c, tilt: c.tilt + lean };
       const mouth = paint(c, active);
       land?.(mouth);
     }
@@ -262,6 +288,12 @@ export function ollie(flat) {
       },
       accent(v) {
         accent = v;
+      },
+      /** Tips his head by this many degrees over whatever he is doing. */
+      lean(v) {
+        if (v === lean) return;
+        lean = v;
+        if (!frame) draw(performance.now());
       },
       stop() {
         disposed = true;

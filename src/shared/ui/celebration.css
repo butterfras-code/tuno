@@ -49,10 +49,12 @@
   width: min(100vw, 76vh);
   height: min(100vw, 76vh);
   min-height: 0;
+  flex-shrink: 1;
 }
 .celebration .wide-act {
   width: 96vw;
-  height: min(60vw, 76vh);
+  /* A scene may say how tall it is for its width. */
+  height: min(96vw * var(--tall, 0.625), 76vh);
   min-height: 0;
   z-index: 1;
 }
@@ -88,6 +90,11 @@
   font: 900 9vmin/1 var(--font-heading);
   background: none;
   color: #347263;
+}
+/* Some performances have an ending. What celebrates it comes afterwards, and its own entrance starts then. */
+.celebration.waiting :is(h2, .celebration-message, i) {
+  visibility: hidden;
+  animation: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .celebration[open] {
@@ -139,15 +146,15 @@
   }
 }
 
-:where(.celebration, .ts-yard, .pet, .pitch-friend) .pitch-dog > img,
-:where(.celebration, .ts-yard, .pet, .pitch-friend) .pitch-dog .grin,
-:where(.celebration, .ts-yard, .pet, .pitch-friend) .pitch-dog[data-pose='sleep'] > svg {
+:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend) .pitch-dog > img,
+:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend) .pitch-dog .grin,
+:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend) .pitch-dog[data-pose='sleep'] > svg {
   display: none;
 }
-:where(.celebration, .ts-yard, .pet, .pitch-friend) .pitch-dog[data-pose='happy'] .grin {
+:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend) .pitch-dog[data-pose='happy'] .grin {
   display: inline;
 }
-:where(.celebration, .ts-yard, .pet, .pitch-friend) .pitch-dog[data-pose='sleep'] > img {
+:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend) .pitch-dog[data-pose='sleep'] > img {
   display: block;
   width: 100%;
   height: 100%;

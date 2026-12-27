@@ -1,0 +1,2745 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Blind Tone Preset Study · Round 2 Polish</title>
+<style>
+  :root {
+    --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --radius: 10px;
+    --background: #ffffff;
+    --foreground: #142026;
+    --card: #f6f8f9;
+    --secondary: #ebf0f2;
+    --border: #d5dfe3;
+    --muted-foreground: #50656f;
+    --primary: #0b6e69;
+    --primary-foreground: #ffffff;
+    --accent: #c96f16;
+    --accent-surface: #fdf3e6;
+    --success: #1b7f4b;
+    --warning: #b86a0c;
+    --destructive: #b42318;
+    --ring: #0b6e69;
+    --chart-1: #0b6e69;
+    --chart-2: #d17a22;
+    --chart-3: #3b6ea5;
+    --chart-4: #7b5ea7;
+    --chart-5: #2c8c5e;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: #11181c;
+      --foreground: #e6eef2;
+      --card: #1a2429;
+      --secondary: #223036;
+      --border: #31434c;
+      --muted-foreground: #9cb1bc;
+      --primary: #2bb0a6;
+      --primary-foreground: #091817;
+      --accent: #f0a448;
+      --accent-surface: #2e2417;
+      --success: #3fb97a;
+      --warning: #e5a045;
+      --destructive: #f06d62;
+      --ring: #2bb0a6;
+      --chart-1: #2bb0a6;
+      --chart-2: #f0a448;
+      --chart-3: #6ba1db;
+      --chart-4: #a98ed1;
+      --chart-5: #55c48c;
+    }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.4;
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--foreground);
+    border-radius: calc(var(--radius) - 3px);
+    padding: 6px 10px;
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+    line-height: 1.25;
+  }
+
+  button:hover:not(:disabled) {
+    border-color: var(--primary);
+  }
+
+  button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  button:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+
+  .study {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* 1. Preset Tabs */
+  .preset-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .preset-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 8px 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    text-align: left;
+  }
+
+  .preset-tab.is-active {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+    background: var(--secondary);
+  }
+
+  .preset-tab-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 4px;
+  }
+
+  .preset-tab-name {
+    font-weight: 700;
+    font-size: 13.5px;
+    color: var(--foreground);
+  }
+
+  .preset-tab-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .badge-count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+
+  .preset-tab.is-active .badge-count {
+    background: var(--card);
+    color: var(--foreground);
+  }
+
+  .badge-fav {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  /* Intro hint strip */
+  .context-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: calc(var(--radius) - 2px);
+    background: var(--card);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+
+  .context-strip strong {
+    color: var(--foreground);
+    font-weight: 600;
+  }
+
+  .context-status {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--primary);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* 2. Blind Sample Grid */
+  .samples-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .sample-card {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 9px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+    min-width: 0;
+  }
+
+  .sample-card.is-selected {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+  }
+
+  .sample-card.is-playing {
+    box-shadow: 0 0 0 2px var(--primary);
+  }
+
+  .sample-card.is-fav {
+    background: var(--accent-surface);
+    border-color: var(--accent);
+  }
+
+  .sample-card.is-fav.is-selected {
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+
+  .sample-card.is-fav.is-playing {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+
+  .sample-play-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    width: 100%;
+    padding: 6px 8px;
+    font-weight: 700;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 3px);
+  }
+
+  .sample-card.is-selected .sample-play-btn {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .sample-letter {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .sample-key {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(127, 127, 127, 0.16);
+    color: inherit;
+    font-weight: 600;
+  }
+
+  .sample-card.is-selected .sample-key {
+    background: rgba(255, 255, 255, 0.22);
+    color: var(--primary-foreground);
+  }
+
+  .sample-rating {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+  }
+
+  .star-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 3px 0;
+    font-size: 13px;
+    line-height: 1;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted-foreground);
+    border-radius: 4px;
+    text-align: center;
+  }
+
+  .star-btn.is-on {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .star-btn:hover:not(:disabled) {
+    border-color: var(--border);
+    background: var(--secondary);
+  }
+
+  .fav-btn {
+    width: 100%;
+    padding: 4px 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    color: var(--foreground);
+  }
+
+  .fav-btn.is-on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+
+  .tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+
+  .tag-chip {
+    padding: 2px 5px;
+    font-size: 10.5px;
+    line-height: 1.2;
+    border-radius: 999px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted-foreground);
+  }
+
+  .tag-chip.is-on {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+    font-weight: 600;
+  }
+
+  /* Panels */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .bar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+    font-weight: 700;
+    padding: 7px 14px;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+    border-color: var(--primary);
+  }
+
+  .btn-primary.is-playing {
+    background: var(--destructive);
+    border-color: var(--destructive);
+    color: #ffffff;
+  }
+
+  .segmented {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 3px);
+    overflow: hidden;
+    background: var(--secondary);
+  }
+
+  .segmented button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 6px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+
+  .segmented button + button {
+    border-left: 1px solid var(--border);
+  }
+
+  .segmented button.is-on {
+    background: var(--card);
+    color: var(--foreground);
+  }
+
+  .divider-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    margin-right: 2px;
+  }
+
+  .chip-btn {
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: calc(var(--radius) - 4px);
+    background: var(--secondary);
+  }
+
+  .chip-btn.is-on {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .chip-btn.is-ref.is-on {
+    background: var(--chart-3);
+    border-color: var(--chart-3);
+    color: #ffffff;
+  }
+
+  .spacer { flex: 1 1 auto; }
+
+  .vol-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+
+  .vol-control input[type="range"] {
+    width: 84px;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+
+  .vol-val {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--foreground);
+    min-width: 34px;
+    text-align: right;
+  }
+
+  /* Pitch bar + Piano */
+  .pitch-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .current-pitch {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 13.5px;
+  }
+
+  .current-pitch .hz {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+
+  .oct-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .oct-controls button {
+    padding: 3px 8px;
+    font-weight: 700;
+  }
+
+  .oct-label {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    min-width: 48px;
+    text-align: center;
+    color: var(--foreground);
+  }
+
+  .pitch-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .pitch-chip {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3px 7px;
+    font-size: 11.5px;
+    font-weight: 700;
+    min-width: 46px;
+    border-radius: 6px;
+    background: var(--secondary);
+    line-height: 1.15;
+  }
+
+  .pitch-chip small {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+
+  .pitch-chip.is-on {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .pitch-chip.is-on small {
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  /* Compact 13-key Piano */
+  .piano-wrap {
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .piano {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    height: 68px;
+    gap: 2px;
+    min-width: 280px;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .key-white {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0 2px 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: #ffffff;
+    color: #26353d;
+    border: 1px solid #b8c6cc;
+    border-radius: 0 0 6px 6px;
+    height: 100%;
+  }
+
+  .key-white:hover:not(:disabled) {
+    background: #eaf4f3;
+    border-color: var(--primary);
+  }
+
+  .key-white.is-active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .key-black {
+    position: absolute;
+    top: 0;
+    z-index: 2;
+    width: 8.6%;
+    height: 60%;
+    padding: 0;
+    font-size: 9px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 4px;
+    background: #1d2a30;
+    color: #d6e2e7;
+    border: 1px solid #0e171b;
+    border-radius: 0 0 5px 5px;
+    transform: translateX(-50%);
+  }
+
+  .key-black:hover:not(:disabled) {
+    background: #2f444e;
+    border-color: var(--primary);
+  }
+
+  .key-black.is-active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+
+  .shortcut-hint {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    font-family: var(--font-mono);
+  }
+
+  /* Spectrum Drawer */
+  .drawer-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+
+  .drawer-toggle span strong {
+    color: var(--foreground);
+  }
+
+  .spectrum-box {
+    padding: 12px 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .spectrum-box canvas {
+    display: block;
+    width: 100%;
+    height: 130px;
+    border-radius: 6px;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+  }
+
+  .spectrum-legend {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--muted-foreground);
+  }
+
+  /* Notes & Reveal Footer */
+  .notes-area {
+    width: 100%;
+    min-height: 48px;
+    resize: vertical;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 3px);
+    background: var(--secondary);
+    color: var(--foreground);
+    font-size: 12.5px;
+  }
+
+  .reveal-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .reveal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    min-width: 580px;
+  }
+
+  th, td {
+    padding: 7px 9px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  tr:last-child td { border-bottom: 0; }
+
+  th {
+    background: var(--secondary);
+    font-weight: 700;
+    color: var(--foreground);
+    white-space: nowrap;
+  }
+
+  .arch-badge {
+    display: inline-block;
+    padding: 2px 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    border-radius: 999px;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }
+
+  .arch-current {
+    background: var(--secondary);
+    border-color: var(--border);
+    color: var(--foreground);
+  }
+
+  .arch-pw {
+    background: rgba(59, 110, 165, 0.14);
+    border-color: var(--chart-3);
+    color: var(--chart-3);
+  }
+
+  .arch-anchor {
+    background: rgba(201, 111, 22, 0.14);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .arch-r2 {
+    background: rgba(11, 110, 105, 0.14);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  .spec-mono {
+    font-family: var(--font-mono);
+    font-size: 10.8px;
+    color: var(--muted-foreground);
+    word-break: break-word;
+  }
+
+  .report-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .report-textarea {
+    width: 100%;
+    min-height: 110px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 8px 10px;
+    border-radius: calc(var(--radius) - 3px);
+    border: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--foreground);
+    resize: vertical;
+  }
+
+  .toast {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--success);
+  }
+
+  @media (max-width: 680px) {
+    .samples-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .samples-grid .sample-card:last-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 460px) {
+    .preset-tabs {
+      grid-template-columns: 1fr;
+    }
+    .samples-grid {
+      grid-template-columns: 1fr;
+    }
+    .samples-grid .sample-card:last-child {
+      grid-column: auto;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="study" id="app"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ------------------------------------------------------------------
+   * 1. Music & Pitch Helpers
+   * ------------------------------------------------------------------ */
+  const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const WHITE_SEMITONES = [0, 2, 4, 5, 7, 9, 11, 12];
+  const BLACK_KEYS = [
+    { semitone: 1, leftPct: 12.5 },
+    { semitone: 3, leftPct: 25.0 },
+    { semitone: 6, leftPct: 50.0 },
+    { semitone: 8, leftPct: 62.5 },
+    { semitone: 10, leftPct: 75.0 },
+  ];
+  const QUICK_PITCHES = [
+    { midi: 34, label: 'Bb1' },
+    { midi: 41, label: 'F2' },
+    { midi: 46, label: 'Bb2' },
+    { midi: 53, label: 'F3' },
+    { midi: 58, label: 'Bb3' },
+    { midi: 60, label: 'C4' },
+    { midi: 65, label: 'F4' },
+    { midi: 69, label: 'A4' },
+    { midi: 70, label: 'Bb4' },
+    { midi: 72, label: 'C5' },
+    { midi: 77, label: 'F5' },
+  ];
+  const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+  const IMPRESSION_TAGS = ['Authentic', 'Warm', 'Buzzy', 'Dull', 'Harsh'];
+
+  function midiToHz(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  function midiToName(midi) {
+    const oct = Math.floor(midi / 12) - 1;
+    return NOTE_NAMES[((midi % 12) + 12) % 12] + oct;
+  }
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  /* ------------------------------------------------------------------
+   * 2. Exact Candidate Specifications (3 presets × 5 blind candidates)
+   * ------------------------------------------------------------------ */
+  const PRESETS = [
+    {
+      id: 'rich',
+      label: 'Rich',
+      target: 'Bassoon',
+      defaultMidi: 46, // Bb2 (116.54 Hz)
+      candidates: [
+        {
+          id: 'r2-rich-anchor-resonant',
+          preset: 'rich',
+          name: 'R1 Winner: Singing Tenor Bassoon',
+          arch: 'R1 Anchor',
+          archClass: 'arch-anchor',
+          summary: 'Exact Round 1 Top Pick (rich-formant-resonant) baseline anchor',
+          imag: [0, 0.78, 0.95, 0.85, 0.72, 0.58, 0.45, 0.36, 0.28, 0.21, 0.15, 0.11, 0.08, 0.055, 0.038, 0.024, 0.014],
+          filters: [
+            { type: 'peaking', freq: 500, gainDb: 8.5, Q: 2.5 },
+            { type: 'peaking', freq: 860, gainDb: -6.5, Q: 1.7 },
+            { type: 'peaking', freq: 1260, gainDb: 5.5, Q: 3.2 },
+          ],
+          lowpasses: [{ base: 1900, slope: 1.4, min: 2000, max: 3200, Q: 0.70 }],
+          bloom: { sec: 0.028, startRatio: 0.38 },
+          gainRampSec: 0.015,
+        },
+        {
+          id: 'r2-rich-velvet-resonant',
+          preset: 'rich',
+          name: 'Woody Singing Bassoon',
+          arch: 'R2 Blend',
+          archClass: 'arch-r2',
+          summary: 'Resonant projection + smoother reed + dual-pole buzz-free rolloff',
+          imag: [0, 0.86, 0.94, 0.84, 0.70, 0.54, 0.40, 0.30, 0.22, 0.16, 0.11, 0.075, 0.045, 0.025, 0.012],
+          filters: [
+            { type: 'peaking', freq: 485, gainDb: 8.0, Q: 2.3 },
+            { type: 'peaking', freq: 840, gainDb: -6.0, Q: 1.6 },
+            { type: 'peaking', freq: 1160, gainDb: 4.0, Q: 2.2 },
+          ],
+          lowpasses: [
+            { base: 1550, slope: 1.3, min: 1650, max: 2600, Q: 0.65 },
+            { base: 2100, slope: 1.5, min: 2200, max: 3400, Q: 0.62 },
+          ],
+          bloom: { sec: 0.032, startRatio: 0.42 },
+          gainRampSec: 0.017,
+        },
+        {
+          id: 'r2-rich-heckel-warm',
+          preset: 'rich',
+          name: 'Heckel Concert Bassoon',
+          arch: 'R2 Blend',
+          archClass: 'arch-r2',
+          summary: 'Concert warmth + Velvet authenticity + fuller vocal core',
+          imag: [0, 0.95, 0.92, 0.80, 0.65, 0.48, 0.35, 0.25, 0.18, 0.125, 0.085, 0.055, 0.032, 0.016, 0.008],
+          filters: [
+            { type: 'peaking', freq: 450, gainDb: 7.8, Q: 2.0 },
+            { type: 'peaking', freq: 800, gainDb: -5.5, Q: 1.5 },
+            { type: 'peaking', freq: 1110, gainDb: 4.2, Q: 2.1 },
+          ],
+          lowpasses: [
+            { base: 1420, slope: 1.3, min: 1520, max: 2450, Q: 0.62 },
+            { base: 1950, slope: 1.4, min: 2050, max: 3100, Q: 0.60 },
+          ],
+          bloom: { sec: 0.036, startRatio: 0.45 },
+          gainRampSec: 0.019,
+        },
+        {
+          id: 'r2-rich-noble-drone',
+          preset: 'rich',
+          name: 'Noble Dark Bassoon',
+          arch: 'R2 Blend',
+          archClass: 'arch-r2',
+          summary: 'Velvet authenticity lifted in singing projection, zero buzz',
+          imag: [0, 0.90, 0.92, 0.78, 0.62, 0.44, 0.31, 0.22, 0.15, 0.10, 0.065, 0.04, 0.022, 0.01],
+          filters: [
+            { type: 'peaking', freq: 440, gainDb: 8.2, Q: 2.2 },
+            { type: 'peaking', freq: 780, gainDb: -6.0, Q: 1.6 },
+            { type: 'peaking', freq: 1080, gainDb: 5.6, Q: 2.0 },
+          ],
+          lowpasses: [
+            { base: 1320, slope: 1.25, min: 1420, max: 2300, Q: 0.62 },
+            { base: 1800, slope: 1.4, min: 1900, max: 2900, Q: 0.58 },
+          ],
+          bloom: { sec: 0.038, startRatio: 0.46 },
+          gainRampSec: 0.020,
+        },
+        {
+          id: 'r2-rich-french-singing',
+          preset: 'rich',
+          name: 'Lyrical Projecting Bassoon',
+          arch: 'R2 Blend',
+          archClass: 'arch-r2',
+          summary: 'Focused 495 Hz + clean reed for classroom/small speakers without buzz',
+          imag: [0, 0.82, 0.96, 0.86, 0.72, 0.55, 0.40, 0.30, 0.22, 0.15, 0.10, 0.065, 0.038, 0.02, 0.01],
+          filters: [
+            { type: 'peaking', freq: 495, gainDb: 8.5, Q: 2.4 },
+            { type: 'peaking', freq: 850, gainDb: -6.5, Q: 1.7 },
+            { type: 'peaking', freq: 1210, gainDb: 4.5, Q: 2.4 },
+          ],
+          lowpasses: [
+            { base: 1650, slope: 1.35, min: 1750, max: 2750, Q: 0.66 },
+            { base: 2200, slope: 1.5, min: 2300, max: 3500, Q: 0.62 },
+          ],
+          bloom: { sec: 0.030, startRatio: 0.40 },
+          gainRampSec: 0.016,
+        },
+      ],
+    },
+    {
+      id: 'sweet',
+      label: 'Sweet',
+      target: 'Clarinet',
+      defaultMidi: 58, // Bb3 (233.08 Hz)
+      candidates: [
+        {
+          id: 'r2-sweet-anchor-chalumeau',
+          preset: 'sweet',
+          name: 'R1 Winner: Woody Chalumeau Clarinet',
+          arch: 'R1 Anchor',
+          archClass: 'arch-anchor',
+          summary: 'Exact Round 1 Top Pick (sweet-formant-chalumeau) baseline anchor',
+          imag: [0, 1.0, 0.04, 0.46, 0.05, 0.24, 0.10, 0.12, 0.065, 0.06, 0.035, 0.03, 0.018, 0.015, 0.008, 0.006],
+          filters: [
+            { type: 'peaking', freq: 520, gainDb: 2.5, Q: 1.1 },
+            { type: 'peaking', freq: 1480, gainDb: 4.5, Q: 2.1 },
+            { type: 'peaking', freq: 2900, gainDb: -3.0, Q: 1.4 },
+          ],
+          lowpasses: [{ base: 1900, slope: 1.8, min: 2100, max: 3400, Q: 0.65 }],
+          bloom: { sec: 0.032, startRatio: 0.45 },
+          gainRampSec: 0.018,
+        },
+        {
+          id: 'r2-sweet-clean-chalumeau',
+          preset: 'sweet',
+          name: 'Clean Woody Chalumeau',
+          arch: 'R2 Blend',
+          archClass: 'arch-r2',
+          summary: 'R1 hollow woody H1/H3/H5 core, H7 whistling ring eliminated',
+          imag: [0, 1.0, 0.035, 0.45, 0.03, 0.21, 0.015, 0.020, 0.008, 0.010],
+          filters: [
+            { type: 'peaking', freq: 560, gainDb: 3.0, Q: 1.2 },
+            { type: 'peaking', freq: 1100, gainDb: 2.0, Q: 1.4 },
+          ],
+          lowpasses: [
+            { base: 0, slope: 5.8, min: 1300, max: 2500, Q: 0.65 },
+            { base: 0, slope: 7.2, min: 1700, max: 3100, Q: 0.60 },
+          ],
+          bloom: { sec: 0.032, startRatio: 0.48 },
+          gainRampSec: 0.018,
+        },
+        {
+          id: 'r2-sweet-luminous-wood',
+          preset: 'sweet',
+          name: 'Luminous Wooden Clarinet',
+          arch: 'R2 Blend',
+          archClass: 'arch-r2',
+          summary: 'Richer H3/H5 singing hollow wood, zero H7 ring',
+          imag: [0, 1.0, 0.03, 0.48, 0.025, 0.23, 0.012, 0.015, 0.005, 0.006],
+          filters: [
+            { type: 'peaking', freq: 500, gainDb: 2.5, Q: 1.1 },
+            { type: 'peaking', freq: 1020, gainDb: 2.8, Q: 1.3 },
+          ],
+          lowpasses: [
+            { base: 0, slope: 5.4, min: 1250, max: 2350, Q: 0.64 },
+            { base: 0, slope: 6.8, min: 1650, max: 2900, Q: 0.60 },
+          ],
+          bloom: { sec: 0.030, startRatio: 0.46 },
+          gainRampSec: 0.017,
+        },
+        {
+          id: 'r2-sweet-velvet-alive',
+          preset: 'sweet',
+          name: 'Velvet Clarinet Plus',
+          arch: 'R2 Blend',
+          archClass: 'arch-r2',
+          summary: 'R1 Velvet smoothness with lifted H3/H5 presence, no dullness or ring',
+          imag: [0, 1.0, 0.03, 0.40, 0.025, 0.175, 0.014, 0.018, 0.006, 0.008],
+          filters: [
+            { type: 'peaking', freq: 600, gainDb: 3.0, Q: 1.2 },
+            { type: 'peaking', freq: 1180, gainDb: 1.8, Q: 1.3 },
+          ],
+          lowpasses: [
+            { base: 1550, slope: 1.4, min: 1650, max: 2650, Q: 0.60 },
+            { base: 2100, slope: 1.5, min: 2200, max: 3200, Q: 0.58 },
+          ],
+          bloom: { sec: 0.036, startRatio: 0.50 },
+          gainRampSec: 0.020,
+        },
+        {
+          id: 'r2-sweet-dark-boehm',
+          preset: 'sweet',
+          name: 'Dark Orchestral Boehm',
+          arch: 'R2 Blend',
+          archClass: 'arch-r2',
+          summary: 'Silky low-fatigue wooden clarinet, pure H1/H3/H5',
+          imag: [0, 1.0, 0.025, 0.43, 0.02, 0.26, 0.010, 0.012, 0.004, 0.005],
+          filters: [
+            { type: 'peaking', freq: 460, gainDb: 3.2, Q: 1.1 },
+            { type: 'peaking', freq: 920, gainDb: 1.5, Q: 1.2 },
+          ],
+          lowpasses: [
+            { base: 0, slope: 5.5, min: 1180, max: 2200, Q: 0.62 },
+            { base: 0, slope: 6.7, min: 1550, max: 2800, Q: 0.58 },
+          ],
+          bloom: { sec: 0.038, startRatio: 0.52 },
+          gainRampSec: 0.021,
+        },
+      ],
+    },
+    {
+      id: 'clear',
+      label: 'Clear',
+      target: 'Trumpet / Oboe',
+      defaultMidi: 69, // A4 (440.00 Hz)
+      candidates: [
+        {
+          id: 'r2-clear-anchor-oboe',
+          preset: 'clear',
+          name: 'R1 Top Pick: Oboe-Leaning Singing Reed',
+          arch: 'R1 Anchor',
+          archClass: 'arch-anchor',
+          summary: 'Exact Round 1 Top Pick (clear-formant-oboe) baseline anchor',
+          imag: [0, 0.92, 0.52, 0.76, 0.68, 0.54, 0.40, 0.30, 0.22, 0.16, 0.12, 0.085, 0.06, 0.04, 0.026, 0.016, 0.01],
+          filters: [
+            { type: 'peaking', freq: 480, gainDb: -4.0, Q: 1.2 },
+            { type: 'peaking', freq: 1160, gainDb: 8.0, Q: 2.8 },
+            { type: 'peaking', freq: 2680, gainDb: 3.0, Q: 3.0 },
+          ],
+          lowpasses: [{ base: 3000, slope: 1.5, min: 3400, max: 4700, Q: 0.65 }],
+          bloom: { sec: 0.020, startRatio: 0.42 },
+          gainRampSec: 0.012,
+        },
+        {
+          id: 'r2-clear-anchor-trumpet',
+          preset: 'clear',
+          name: 'R1 Co-Winner: Trumpet-Leaning Golden Hybrid',
+          arch: 'R1 Anchor',
+          archClass: 'arch-anchor',
+          summary: 'Exact Round 1 Co-Winner (clear-formant-trumpet) baseline anchor',
+          imag: [0, 1.0, 0.84, 0.68, 0.54, 0.40, 0.30, 0.22, 0.16, 0.11, 0.075, 0.05, 0.032, 0.02, 0.012, 0.007, 0.004],
+          filters: [
+            { type: 'peaking', freq: 1380, gainDb: 5.5, Q: 1.45 },
+            { type: 'peaking', freq: 2350, gainDb: 2.5, Q: 2.1 },
+          ],
+          lowpasses: [{ base: 2500, slope: 1.7, min: 2900, max: 4400, Q: 0.70 }],
+          bloom: { sec: 0.034, startRatio: 0.26 },
+          gainRampSec: 0.014,
+        },
+        {
+          id: 'r2-clear-warm-oboe',
+          preset: 'clear',
+          name: 'Smooth Singing Oboe–Trumpet',
+          arch: 'R2 Blend',
+          archClass: 'arch-r2',
+          summary: 'Oboe 1180 Hz pitch core + warm un-scooped body, harsh 2.6 kHz spike removed',
+          imag: [0, 0.96, 0.68, 0.74, 0.62, 0.46, 0.32, 0.22, 0.14, 0.09, 0.055, 0.032, 0.018, 0.01],
+          filters: [
+            { type: 'peaking', freq: 1180, gainDb: 6.8, Q: 2.4 },
+            { type: 'peaking', freq: 2300, gainDb: 1.0, Q: 1.6 },
+          ],
+          lowpasses: [
+            { base: 2350, slope: 1.45, min: 2600, max: 3900, Q: 0.65 },
+            { base: 3100, slope: 1.6, min: 3400, max: 4800, Q: 0.60 },
+          ],
+          bloom: { sec: 0.026, startRatio: 0.34 },
+          gainRampSec: 0.014,
+        },
+        {
+          id: 'r2-clear-golden-center',
+          preset: 'clear',
+          name: 'Golden Trumpet–Oboe Center',
+          arch: 'R2 Blend',
+          archClass: 'arch-r2',
+          summary: 'True 50/50 blend: trumpet warm brass body & bloom + focused 1240 Hz singing reed peak, silky top',
+          imag: [0, 1.0, 0.78, 0.72, 0.58, 0.43, 0.30, 0.21, 0.14, 0.09, 0.055, 0.032, 0.018, 0.009],
+          filters: [
+            { type: 'peaking', freq: 1240, gainDb: 6.2, Q: 2.0 },
+          ],
+          lowpasses: [
+            { base: 2250, slope: 1.5, min: 2500, max: 3800, Q: 0.66 },
+            { base: 3000, slope: 1.6, min: 3300, max: 4600, Q: 0.60 },
+          ],
+          bloom: { sec: 0.030, startRatio: 0.30 },
+          gainRampSec: 0.014,
+        },
+        {
+          id: 'r2-clear-cornet-reed',
+          preset: 'clear',
+          name: 'Velvet Cornet–Oboe',
+          arch: 'R2 Blend',
+          archClass: 'arch-r2',
+          summary: 'Rounder, low-fatigue brass-oboe blend with 680 Hz cushion & 1200 Hz singing core',
+          imag: [0, 1.0, 0.74, 0.68, 0.52, 0.37, 0.25, 0.17, 0.11, 0.068, 0.04, 0.022, 0.012],
+          filters: [
+            { type: 'peaking', freq: 680, gainDb: 1.2, Q: 1.0 },
+            { type: 'peaking', freq: 1200, gainDb: 5.8, Q: 1.9 },
+          ],
+          lowpasses: [
+            { base: 2050, slope: 1.45, min: 2300, max: 3550, Q: 0.64 },
+            { base: 2750, slope: 1.6, min: 3000, max: 4300, Q: 0.60 },
+          ],
+          bloom: { sec: 0.032, startRatio: 0.32 },
+          gainRampSec: 0.015,
+        },
+      ],
+    },
+  ];
+
+  const REFERENCES = {
+    sine: { id: 'ref-sine', name: 'Sine Reference', oscType: 'sine', filters: [], lowpasses: [], bloom: null, gainRampSec: 0.012 },
+    triangle: { id: 'ref-triangle', name: 'Triangle Reference', oscType: 'triangle', filters: [], lowpasses: [], bloom: null, gainRampSec: 0.012 },
+  };
+
+  const ALL_CANDIDATES = {};
+  for (const preset of PRESETS) {
+    for (const c of preset.candidates) ALL_CANDIDATES[c.id] = c;
+  }
+  ALL_CANDIDATES['ref-sine'] = REFERENCES.sine;
+  ALL_CANDIDATES['ref-triangle'] = REFERENCES.triangle;
+
+  /* ------------------------------------------------------------------
+   * 3. Exact Mixed Output Soft-Limiter (mirrors src/shared/audio/mix.ts)
+   * ------------------------------------------------------------------ */
+  const limiterOutputs = new WeakMap();
+  function mixedOutput(context) {
+    const existing = limiterOutputs.get(context);
+    if (existing) return existing;
+    const input = context.createGain();
+    input.gain.value = 0.5;
+    const limiter = context.createWaveShaper();
+    const curve = new Float32Array(4097);
+    for (let i = 0; i < 4097; i++) {
+      const sample = i / 1024 - 2;
+      const excess = Math.abs(sample) - 0.999;
+      curve[i] = excess <= 0
+        ? sample
+        : Math.sign(sample) * (0.999 + 0.00099 * Math.tanh(excess / 0.00099));
+    }
+    limiter.curve = curve;
+    input.connect(limiter);
+    limiter.connect(context.destination);
+    limiterOutputs.set(context, input);
+    return input;
+  }
+
+  /* ------------------------------------------------------------------
+   * 4. Analytical RBJ Biquad Magnitude & K-Weighted Loudness Normalization
+   * ------------------------------------------------------------------ */
+  const TARGET_KRMS = 0.14;
+  const RAW_GAIN = 0.2;
+  const MAX_EST_PEAK = 0.85;
+  const normPeakCache = new Map();
+  const waveCache = new WeakMap();
+
+  function biquadCoeffs(type, freq, Q, gainDb, sampleRate) {
+    const w0 = 2 * Math.PI * clamp(freq, 10, sampleRate * 0.49) / sampleRate;
+    const cosw = Math.cos(w0);
+    const sinw = Math.sin(w0);
+    const alpha = sinw / (2 * Math.max(Q, 0.05));
+    const A = Math.pow(10, (gainDb || 0) / 40);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === 'peaking') {
+      b0 = 1 + alpha * A;
+      b1 = -2 * cosw;
+      b2 = 1 - alpha * A;
+      a0 = 1 + alpha / A;
+      a1 = -2 * cosw;
+      a2 = 1 - alpha / A;
+    } else if (type === 'lowpass') {
+      b0 = (1 - cosw) / 2;
+      b1 = 1 - cosw;
+      b2 = (1 - cosw) / 2;
+      a0 = 1 + alpha;
+      a1 = -2 * cosw;
+      a2 = 1 - alpha;
+    } else if (type === 'highpass') {
+      b0 = (1 + cosw) / 2;
+      b1 = -(1 + cosw);
+      b2 = (1 + cosw) / 2;
+      a0 = 1 + alpha;
+      a1 = -2 * cosw;
+      a2 = 1 - alpha;
+    } else if (type === 'highshelf') {
+      // Matches Web Audio BiquadFilterNode highshelf (slope S = 1, ignores Q)
+      const alphaShelf = (sinw / 2) * Math.SQRT2;
+      const twoSqrtAAlpha = 2 * Math.sqrt(A) * alphaShelf;
+      b0 = A * ((A + 1) + (A - 1) * cosw + twoSqrtAAlpha);
+      b1 = -2 * A * ((A - 1) + (A + 1) * cosw);
+      b2 = A * ((A + 1) + (A - 1) * cosw - twoSqrtAAlpha);
+      a0 = (A + 1) - (A - 1) * cosw + twoSqrtAAlpha;
+      a1 = 2 * ((A - 1) - (A + 1) * cosw);
+      a2 = (A + 1) - (A - 1) * cosw - twoSqrtAAlpha;
+    } else {
+      return { b0: 1, b1: 0, b2: 0, a1: 0, a2: 0 };
+    }
+    return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 };
+  }
+
+  function biquadMag(type, freq, Q, gainDb, sampleRate, evalFreq) {
+    const c = biquadCoeffs(type, freq, Q, gainDb, sampleRate);
+    const w = 2 * Math.PI * evalFreq / sampleRate;
+    const cw = Math.cos(w), sw = Math.sin(w);
+    const c2w = Math.cos(2 * w), s2w = Math.sin(2 * w);
+    const nr = c.b0 + c.b1 * cw + c.b2 * c2w;
+    const ni = -(c.b1 * sw + c.b2 * s2w);
+    const dr = 1 + c.a1 * cw + c.a2 * c2w;
+    const di = -(c.a1 * sw + c.a2 * s2w);
+    return Math.hypot(nr, ni) / Math.max(Math.hypot(dr, di), 1e-12);
+  }
+
+  // ITU-R BS.1770 K-weighting approximation: highshelf 1681 Hz +4 dB Q 0.7071 + highpass 38 Hz Q 0.5
+  function kWeightMag(freq, sampleRate) {
+    const stage1 = biquadMag('highshelf', 1681, 0.7071, 4.0, sampleRate, freq);
+    const stage2 = biquadMag('highpass', 38, 0.50, 0, sampleRate, freq);
+    return stage1 * stage2;
+  }
+
+  function getPeriodicWaveNormPeak(imag) {
+    const key = imag.join(',');
+    let cached = normPeakCache.get(key);
+    if (cached !== undefined) return cached;
+    const N = 512;
+    let peak = 0;
+    for (let n = 0; n < N; n++) {
+      const phase = (2 * Math.PI * n) / N;
+      let sum = 0;
+      for (let k = 1; k < imag.length; k++) {
+        if (imag[k]) sum += imag[k] * Math.sin(k * phase);
+      }
+      const abs = Math.abs(sum);
+      if (abs > peak) peak = abs;
+    }
+    cached = peak > 1e-6 ? peak : 1;
+    normPeakCache.set(key, cached);
+    return cached;
+  }
+
+  function getCandidateAmplitudes(candidate, maxHarmonic) {
+    if (candidate.oscType === 'sine') {
+      return [0, 1];
+    }
+    if (candidate.oscType === 'triangle') {
+      const amps = [0];
+      for (let k = 1; k <= maxHarmonic; k++) {
+        if (k % 2 === 1) {
+          amps.push((8 / (Math.PI * Math.PI)) / (k * k));
+        } else {
+          amps.push(0);
+        }
+      }
+      return amps;
+    }
+    const peak = getPeriodicWaveNormPeak(candidate.imag);
+    return candidate.imag.map((v, k) => (k === 0 ? 0 : v / peak));
+  }
+
+  function lowpassFreqFor(lp, hz) {
+    return clamp(lp.base + hz * lp.slope, lp.min, lp.max);
+  }
+
+  function computeLoudnessTrim(candidate, hz, sampleRate, matchLoudness) {
+    if (!matchLoudness) return RAW_GAIN;
+    const nyquist = sampleRate * 0.5;
+    const maxHarmonic = candidate.oscType === 'triangle'
+      ? Math.min(63, Math.floor(nyquist / Math.max(hz, 20)))
+      : (candidate.imag ? candidate.imag.length - 1 : 1);
+    const baseAmps = getCandidateAmplitudes(candidate, maxHarmonic);
+    const lps = candidate.lowpasses || [];
+    const lpFreqs = lps.map(lp => lowpassFreqFor(lp, hz));
+
+    let kPower = 0;
+    let peakEst = 0;
+    for (let k = 1; k < baseAmps.length; k++) {
+      const f = k * hz;
+      if (f >= nyquist) break;
+      let mag = baseAmps[k];
+      if (!mag) continue;
+      for (const flt of candidate.filters) {
+        mag *= biquadMag(flt.type, flt.freq, flt.Q, flt.gainDb, sampleRate, f);
+      }
+      for (let j = 0; j < lps.length; j++) {
+        mag *= biquadMag('lowpass', lpFreqs[j], lps[j].Q, 0, sampleRate, f);
+      }
+      const km = mag * kWeightMag(f, sampleRate);
+      kPower += km * km;
+      peakEst += mag;
+    }
+    const kRms = Math.sqrt(0.5 * kPower);
+    let trim = TARGET_KRMS / Math.max(kRms, 1e-4);
+    if (peakEst * trim > MAX_EST_PEAK) {
+      trim = MAX_EST_PEAK / peakEst;
+    }
+    return trim;
+  }
+
+  function getPeriodicWave(context, candidate) {
+    let map = waveCache.get(context);
+    if (!map) {
+      map = new Map();
+      waveCache.set(context, map);
+    }
+    let wave = map.get(candidate.id);
+    if (!wave) {
+      const real = new Float32Array(candidate.imag.length);
+      const imag = new Float32Array(candidate.imag);
+      wave = context.createPeriodicWave(real, imag);
+      map.set(candidate.id, wave);
+    }
+    return wave;
+  }
+
+  /* ------------------------------------------------------------------
+   * 5. Web Audio Voice Builder (shared by live playback & offline test)
+   * ------------------------------------------------------------------ */
+  function createVoice(context, candidate, hz, destination, options = {}) {
+    const startTime = options.startTime ?? context.currentTime;
+    const matchLoudness = options.matchLoudness !== false;
+    const applyBloom = options.applyBloom !== false;
+    const volumeScale = options.volumeScale ?? 1;
+    const osc = context.createOscillator();
+    osc.frequency.setValueAtTime(hz, startTime);
+
+    if (candidate.oscType) {
+      osc.type = candidate.oscType;
+    } else {
+      osc.setPeriodicWave(getPeriodicWave(context, candidate));
+    }
+
+    let head = osc;
+    const nodes = [osc];
+    const lowpassNodes = [];
+    const lps = candidate.lowpasses || [];
+
+    for (const flt of candidate.filters) {
+      const node = context.createBiquadFilter();
+      node.type = flt.type;
+      node.frequency.setValueAtTime(flt.freq, startTime);
+      node.Q.setValueAtTime(flt.Q, startTime);
+      if (flt.gainDb !== undefined) node.gain.setValueAtTime(flt.gainDb, startTime);
+      head.connect(node);
+      head = node;
+      nodes.push(node);
+    }
+
+    for (let j = 0; j < lps.length; j++) {
+      const lp = lps[j];
+      const lpTarget = lowpassFreqFor(lp, hz);
+      const lpNode = context.createBiquadFilter();
+      lpNode.type = 'lowpass';
+      // Web Audio BiquadFilterNode lowpass.Q is specified in dB, not linear Q
+      lpNode.Q.setValueAtTime(20 * Math.log10(Math.max(lp.Q, 0.05)), startTime);
+      if (j === 0 && applyBloom && candidate.bloom) {
+        const startFreq = clamp(lpTarget * candidate.bloom.startRatio, 80, context.sampleRate * 0.48);
+        lpNode.frequency.setValueAtTime(startFreq, startTime);
+        lpNode.frequency.exponentialRampToValueAtTime(lpTarget, startTime + candidate.bloom.sec);
+      } else {
+        lpNode.frequency.setValueAtTime(lpTarget, startTime);
+      }
+      head.connect(lpNode);
+      head = lpNode;
+      nodes.push(lpNode);
+      lowpassNodes.push(lpNode);
+    }
+
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, startTime);
+    head.connect(gain);
+    gain.connect(destination);
+    nodes.push(gain);
+
+    const trim = computeLoudnessTrim(candidate, hz, context.sampleRate, matchLoudness);
+    const targetGain = trim * volumeScale;
+
+    return {
+      osc,
+      gain,
+      lowpassNodes,
+      candidate,
+      nodes,
+      trim,
+      targetGain,
+      start(at = startTime, rampSec = candidate.gainRampSec || 0.014) {
+        gain.gain.cancelScheduledValues(at);
+        gain.gain.setValueAtTime(0, at);
+        gain.gain.linearRampToValueAtTime(targetGain, at + rampSec);
+        osc.start(at);
+      },
+      setPitch(newHz, at = context.currentTime, tc = 0.01, newVolScale = volumeScale) {
+        osc.frequency.setTargetAtTime(newHz, at, tc);
+        for (let j = 0; j < lowpassNodes.length; j++) {
+          const newLp = lowpassFreqFor(lps[j], newHz);
+          lowpassNodes[j].frequency.setTargetAtTime(newLp, at, tc);
+        }
+        const newTrim = computeLoudnessTrim(candidate, newHz, context.sampleRate, matchLoudness);
+        gain.gain.setTargetAtTime(newTrim * newVolScale, at, tc);
+      },
+      setGain(newVolScale, at = context.currentTime, tc = 0.015, newMatch = matchLoudness, currentHz = hz) {
+        const newTrim = computeLoudnessTrim(candidate, currentHz, context.sampleRate, newMatch);
+        gain.gain.setTargetAtTime(newTrim * newVolScale, at, tc);
+      },
+      stop(at = context.currentTime, fadeSec = 0.022) {
+        try {
+          gain.gain.cancelScheduledValues(at);
+          gain.gain.setValueAtTime(gain.gain.value, at);
+          gain.gain.linearRampToValueAtTime(0, at + fadeSec);
+          osc.stop(at + fadeSec + 0.008);
+        } catch {
+          // Already stopped
+        }
+        osc.onended = () => {
+          for (const node of nodes) {
+            try { node.disconnect(); } catch {}
+          }
+        };
+      },
+    };
+  }
+
+  /* ------------------------------------------------------------------
+   * 6. Shuffling & Persistent Study State
+   * ------------------------------------------------------------------ */
+  function cryptoShuffle(list) {
+    const arr = list.slice();
+    const rand = new Uint32Array(arr.length);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      crypto.getRandomValues(rand);
+    } else {
+      for (let i = 0; i < arr.length; i++) rand[i] = Math.floor(Math.random() * 0xffffffff);
+    }
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = rand[i] % (i + 1);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  const state = {
+    activePresetId: 'rich',
+    playMode: 'drone', // 'drone' | 'note'
+    volume: 65, // 0..100
+    loudnessMatch: true,
+    isPlaying: false,
+    activeRef: null, // null | 'sine' | 'triangle'
+    activePhrase: null, // null | 'scale' | 'octaves' | 'articulated' | 'craft'
+    spectrumOpen: false,
+    revealed: { rich: false, sweet: false, clear: false },
+    showReport: false,
+    toast: '',
+    // per preset state
+    presets: {},
+  };
+
+  function initPresetState(preset) {
+    const order = cryptoShuffle(preset.candidates.map(c => c.id));
+    const evals = {};
+    for (const c of preset.candidates) {
+      evals[c.id] = { stars: 0, tags: [] };
+    }
+    return {
+      order,
+      selectedLetterIdx: 0,
+      favCandidateId: null,
+      midi: preset.defaultMidi,
+      octave: Math.floor(preset.defaultMidi / 12) - 1,
+      notes: '',
+      evals,
+    };
+  }
+
+  for (const preset of PRESETS) {
+    state.presets[preset.id] = initPresetState(preset);
+  }
+
+  function currentPreset() {
+    return PRESETS.find(p => p.id === state.activePresetId);
+  }
+
+  function currentPState() {
+    return state.presets[state.activePresetId];
+  }
+
+  function selectedCandidate() {
+    if (state.activeRef) return REFERENCES[state.activeRef];
+    const ps = currentPState();
+    return ALL_CANDIDATES[ps.order[ps.selectedLetterIdx]];
+  }
+
+  /* ------------------------------------------------------------------
+   * 7. Live Audio Controller + Analyser
+   * ------------------------------------------------------------------ */
+  let audioCtx = null;
+  let busGain = null;
+  let analyser = null;
+  let activeVoice = null;
+  let phraseVoices = [];
+  let phraseTimer = null;
+  let noteTimer = null;
+  let spectrumRaf = 0;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      const out = mixedOutput(audioCtx);
+      busGain = audioCtx.createGain();
+      busGain.gain.value = 1;
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.78;
+      busGain.connect(analyser);
+      analyser.connect(out);
+    }
+    if (audioCtx.state === 'suspended') {
+      return audioCtx.resume();
+    }
+    return Promise.resolve();
+  }
+
+  function volScale() {
+    return state.volume / 100;
+  }
+
+  function clearTimers() {
+    if (phraseTimer) { clearTimeout(phraseTimer); phraseTimer = null; }
+    if (noteTimer) { clearTimeout(noteTimer); noteTimer = null; }
+  }
+
+  function stopPhraseVoices() {
+    if (!audioCtx || !phraseVoices.length) { phraseVoices = []; return; }
+    const now = audioCtx.currentTime;
+    for (const v of phraseVoices) v.stop(now, 0.018);
+    phraseVoices = [];
+    state.activePhrase = null;
+  }
+
+  function stopAudio(keepPlayingFlag = false) {
+    clearTimers();
+    stopPhraseVoices();
+    if (activeVoice && audioCtx) {
+      activeVoice.stop(audioCtx.currentTime, 0.022);
+      activeVoice = null;
+    }
+    if (!keepPlayingFlag) {
+      state.isPlaying = false;
+      state.activePhrase = null;
+    }
+  }
+
+  async function startCurrentVoice(options = {}) {
+    await ensureAudio();
+    clearTimers();
+    stopPhraseVoices();
+    const candidate = selectedCandidate();
+    const hz = midiToHz(currentPState().midi);
+    const now = audioCtx.currentTime;
+    const isHotSwap = !!activeVoice && options.hotSwap;
+
+    if (activeVoice) {
+      activeVoice.stop(now, 0.022);
+      activeVoice = null;
+    }
+
+    const voice = createVoice(audioCtx, candidate, hz, busGain, {
+      startTime: now,
+      matchLoudness: state.loudnessMatch,
+      applyBloom: !isHotSwap,
+      volumeScale: volScale(),
+    });
+    voice.start(now, isHotSwap ? 0.022 : (candidate.gainRampSec || 0.014));
+    activeVoice = voice;
+    state.isPlaying = true;
+    state.activePhrase = null;
+
+    if (state.playMode === 'note' && !options.hold) {
+      noteTimer = setTimeout(() => {
+        if (activeVoice === voice) {
+          stopAudio(false);
+          renderStatusAndButtons();
+        }
+      }, 1200);
+    }
+
+    if (state.spectrumOpen) startSpectrumLoop();
+    renderStatusAndButtons();
+  }
+
+  async function playPhrase(kind) {
+    await ensureAudio();
+    clearTimers();
+    stopPhraseVoices();
+    if (activeVoice) {
+      activeVoice.stop(audioCtx.currentTime, 0.02);
+      activeVoice = null;
+    }
+
+    const candidate = selectedCandidate();
+    const ps = currentPState();
+    const rootMidi = ps.midi;
+    const now = audioCtx.currentTime + 0.03;
+    const vScale = volScale();
+    const voices = [];
+    let endOffset = 0;
+
+    const scheduleNote = (midi, onset, dur, ampMult = 1, applyBloom = true, staccato = false, accent = false) => {
+      const hz = midiToHz(midi);
+      const voice = createVoice(audioCtx, candidate, hz, busGain, {
+        startTime: onset,
+        matchLoudness: state.loudnessMatch,
+        applyBloom,
+        volumeScale: vScale * ampMult,
+      });
+      const playDur = staccato ? dur * 0.46 : dur;
+      const ramp = Math.min(candidate.gainRampSec || 0.014, playDur * 0.2);
+      const rel = Math.min(0.02, playDur * 0.22);
+      const peak = voice.targetGain * (accent ? 1.55 : 1.0);
+      voice.gain.gain.cancelScheduledValues(onset);
+      voice.gain.gain.setValueAtTime(0, onset);
+      voice.gain.gain.linearRampToValueAtTime(peak, onset + (accent ? 0.006 : ramp));
+      if (accent) {
+        voice.gain.gain.setValueAtTime(peak, onset + Math.min(0.035, playDur * 0.2));
+        voice.gain.gain.linearRampToValueAtTime(voice.targetGain, onset + Math.min(0.14, playDur * 0.65));
+      }
+      voice.gain.gain.setValueAtTime(accent ? voice.targetGain : peak, onset + Math.max(ramp + 0.005, playDur - rel));
+      voice.gain.gain.linearRampToValueAtTime(0, onset + playDur);
+      voice.osc.start(onset);
+      voice.osc.stop(onset + playDur + 0.012);
+      voice.osc.onended = () => {
+        for (const node of voice.nodes) { try { node.disconnect(); } catch {} }
+      };
+      voices.push(voice);
+    };
+
+    if (kind === 'scale') {
+      // 5-note legato major pentachord from current note
+      const steps = [0, 2, 4, 5, 7, 5, 4, 2, 0];
+      const stepDur = 0.32;
+      steps.forEach((st, i) => {
+        scheduleNote(clamp(rootMidi + st, 24, 96), now + i * stepDur, stepDur * 1.02, 1, i === 0);
+      });
+      endOffset = steps.length * stepDur + 0.08;
+    } else if (kind === 'octaves') {
+      const octNotes = [clamp(rootMidi - 12, 24, 96), rootMidi, clamp(rootMidi + 12, 24, 96), rootMidi];
+      const stepDur = 0.58;
+      octNotes.forEach((m, i) => {
+        scheduleNote(m, now + i * stepDur, stepDur * 0.92, 1, true);
+      });
+      endOffset = octNotes.length * stepDur + 0.08;
+    } else if (kind === 'articulated') {
+      // 2 staccato, 1 accented, 1 sustained
+      scheduleNote(rootMidi, now, 0.30, 1, true, true, false);
+      scheduleNote(rootMidi, now + 0.32, 0.30, 1, true, true, false);
+      scheduleNote(rootMidi, now + 0.64, 0.42, 0.9, true, false, true);
+      scheduleNote(clamp(rootMidi + 7, 24, 96), now + 1.12, 0.95, 1, true, false, false);
+      endOffset = 2.15;
+    } else if (kind === 'craft') {
+      // Dual-octave F3 (53) + F4 (65) mirroring src/apps/rhythm-craft/playback.ts
+      const pattern = [
+        { start: 0.0, dur: 0.5, staccato: false, accent: true },
+        { start: 0.5, dur: 0.25, staccato: true, accent: false },
+        { start: 0.75, dur: 0.25, staccato: true, accent: false },
+        { start: 1.0, dur: 0.5, staccato: false, accent: false },
+        { start: 1.5, dur: 0.5, staccato: false, accent: true },
+        { start: 2.0, dur: 1.0, staccato: false, accent: false },
+      ];
+      for (const hit of pattern) {
+        scheduleNote(53, now + hit.start, hit.dur, 0.55, true, hit.staccato, hit.accent);
+        scheduleNote(65, now + hit.start, hit.dur, 0.55, true, hit.staccato, hit.accent);
+      }
+      endOffset = 3.08;
+    }
+
+    phraseVoices = voices;
+    state.isPlaying = true;
+    state.activePhrase = kind;
+    if (state.spectrumOpen) startSpectrumLoop();
+    renderStatusAndButtons();
+
+    phraseTimer = setTimeout(() => {
+      if (state.activePhrase === kind) {
+        phraseVoices = [];
+        state.activePhrase = null;
+        state.isPlaying = false;
+        renderStatusAndButtons();
+      }
+    }, Math.ceil(endOffset * 1000));
+  }
+
+  /* ------------------------------------------------------------------
+   * 8. Live Spectrum Canvas (Blind FFT + Harmonic Bars)
+   * ------------------------------------------------------------------ */
+  let spectrumCanvas = null;
+  function startSpectrumLoop() {
+    if (spectrumRaf) return;
+    const draw = () => {
+      if (!state.spectrumOpen || !spectrumCanvas) {
+        spectrumRaf = 0;
+        return;
+      }
+      const ctx = spectrumCanvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const w = spectrumCanvas.clientWidth || 680;
+      const h = spectrumCanvas.clientHeight || 130;
+      if (spectrumCanvas.width !== Math.round(w * dpr) || spectrumCanvas.height !== Math.round(h * dpr)) {
+        spectrumCanvas.width = Math.round(w * dpr);
+        spectrumCanvas.height = Math.round(h * dpr);
+      }
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const style = getComputedStyle(document.documentElement);
+      const primary = style.getPropertyValue('--primary').trim() || '#0b6e69';
+      const accent = style.getPropertyValue('--accent').trim() || '#c96f16';
+      const muted = style.getPropertyValue('--muted-foreground').trim() || '#50656f';
+      const border = style.getPropertyValue('--border').trim() || '#d5dfe3';
+
+      // Grid lines
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1;
+      for (const frac of [0.25, 0.5, 0.75]) {
+        const y = Math.round(h * frac) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      if (analyser && audioCtx && state.isPlaying) {
+        const freqData = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(freqData);
+        const nyquist = audioCtx.sampleRate / 2;
+        const maxFreq = 5000;
+        const minFreq = 50;
+        const logMin = Math.log10(minFreq);
+        const logMax = Math.log10(maxFreq);
+
+        // Log-frequency FFT curve
+        ctx.beginPath();
+        ctx.strokeStyle = primary;
+        ctx.lineWidth = 2;
+        for (let i = 1; i < freqData.length; i++) {
+          const f = (i * nyquist) / freqData.length;
+          if (f < minFreq) continue;
+          if (f > maxFreq) break;
+          const x = ((Math.log10(f) - logMin) / (logMax - logMin)) * w;
+          const y = h - 8 - (freqData[i] / 255) * (h - 18);
+          if (i === 1 || ((i - 1) * nyquist) / freqData.length < minFreq) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Highlight fundamental + harmonics H1..H12
+        const f0 = midiToHz(currentPState().midi);
+        for (let k = 1; k <= 12; k++) {
+          const fh = f0 * k;
+          if (fh < minFreq || fh > maxFreq) continue;
+          const bin = Math.round((fh / nyquist) * freqData.length);
+          const amp = freqData[clamp(bin, 0, freqData.length - 1)] / 255;
+          const x = ((Math.log10(fh) - logMin) / (logMax - logMin)) * w;
+          const barH = Math.max(2, amp * (h - 18));
+          ctx.fillStyle = k === 1 ? accent : 'rgba(11, 110, 105, 0.35)';
+          ctx.fillRect(x - 2, h - 8 - barH, 4, barH);
+        }
+      } else {
+        ctx.fillStyle = muted;
+        ctx.font = '12px ui-monospace, SFMono-Regular, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Press Play or a sample to inspect live spectrum (blind)', w / 2, h / 2 + 4);
+      }
+
+      ctx.restore();
+      spectrumRaf = requestAnimationFrame(draw);
+    };
+    spectrumRaf = requestAnimationFrame(draw);
+  }
+
+  /* ------------------------------------------------------------------
+   * 9. Evaluation Report Generator
+   * ------------------------------------------------------------------ */
+  function buildReportMarkdown() {
+    const lines = ['# tUno Blind Tone Preset Study (Round 2) — Evaluation Report', ''];
+    for (const preset of PRESETS) {
+      const ps = state.presets[preset.id];
+      const revealed = state.revealed[preset.id];
+      lines.push(`## ${preset.label} (target: ${preset.target})`);
+      lines.push('');
+      lines.push('| Blind | Candidate | Arch | Rating | Top Pick | Tags |');
+      lines.push('| --- | --- | --- | --- | --- | --- |');
+      ps.order.forEach((cid, idx) => {
+        const c = ALL_CANDIDATES[cid];
+        const ev = ps.evals[cid];
+        const letter = LETTERS[idx];
+        const stars = ev.stars ? '★'.repeat(ev.stars) + '☆'.repeat(5 - ev.stars) : '—';
+        const fav = ps.favCandidateId === cid ? '★ Top Pick' : '';
+        const tags = ev.tags.length ? ev.tags.join(', ') : '—';
+        if (revealed) {
+          lines.push(`| ${letter} | ${c.name} (\`${c.id}\`) | ${c.arch} | ${stars} | ${fav} | ${tags} |`);
+        } else {
+          lines.push(`| ${letter} | *(unrevealed)* | — | ${stars} | ${fav} | ${tags} |`);
+        }
+      });
+      if (ps.notes.trim()) {
+        lines.push('');
+        lines.push(`**Notes:** ${ps.notes.trim()}`);
+      }
+      lines.push('');
+    }
+    lines.push(`_Loudness Match setting at export: ${state.loudnessMatch ? 'Equal Loudness (K-weighted)' : 'Raw Gain (0.2)'}_`);
+    return lines.join('\n');
+  }
+
+  /* ------------------------------------------------------------------
+   * 10. UI Rendering
+   * ------------------------------------------------------------------ */
+  const app = document.getElementById('app');
+
+  function el(tag, attrs = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'className') node.className = v;
+      else if (k === 'textContent') node.textContent = v;
+      else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (v !== false && v !== null && v !== undefined) node.setAttribute(k, v === true ? '' : String(v));
+    }
+    for (const child of children) {
+      if (child === null || child === undefined || child === false) continue;
+      node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
+    }
+    return node;
+  }
+
+  function renderPresetMeta() {
+    const tabBtns = app.querySelectorAll('.preset-tab');
+    tabBtns.forEach((btn) => {
+      const pid = btn.getAttribute('data-preset');
+      const ps = state.presets[pid];
+      const rated = Object.values(ps.evals).filter(e => e.stars > 0 || e.tags.length > 0).length;
+      const countEl = btn.querySelector('.badge-count');
+      if (countEl) countEl.textContent = `${rated}/5`;
+      const favEl = btn.querySelector('.badge-fav');
+      if (favEl) {
+        const favIdx = ps.favCandidateId ? ps.order.indexOf(ps.favCandidateId) : -1;
+        favEl.textContent = favIdx >= 0 ? `★ ${LETTERS[favIdx]}` : '';
+      }
+    });
+  }
+
+  function renderStatusAndButtons() {
+    const playBtn = app.querySelector('[data-role="play-btn"]');
+    if (playBtn) {
+      playBtn.textContent = state.isPlaying ? '■ Stop' : '▶ Play';
+      playBtn.classList.toggle('is-playing', state.isPlaying);
+      playBtn.setAttribute('aria-pressed', String(state.isPlaying));
+    }
+    const statusEl = app.querySelector('[data-role="status-label"]');
+    if (statusEl) {
+      const ps = currentPState();
+      const pitchStr = `${midiToName(ps.midi)} (${midiToHz(ps.midi).toFixed(1)} Hz)`;
+      if (state.isPlaying) {
+        const who = state.activeRef
+          ? `Ref: ${state.activeRef === 'sine' ? 'Sine' : 'Triangle'}`
+          : `Sample ${LETTERS[ps.selectedLetterIdx]}`;
+        const mode = state.activePhrase ? ` · ${state.activePhrase}` : (state.playMode === 'drone' ? ' · Drone' : ' · Note');
+        statusEl.textContent = `Playing ${who}${mode} @ ${pitchStr}`;
+      } else {
+        const who = state.activeRef
+          ? `Ref: ${state.activeRef === 'sine' ? 'Sine' : 'Triangle'}`
+          : `Sample ${LETTERS[ps.selectedLetterIdx]}`;
+        statusEl.textContent = `Ready · ${who} @ ${pitchStr}`;
+      }
+    }
+    app.querySelectorAll('.sample-card').forEach((card) => {
+      const idx = Number(card.getAttribute('data-letter-idx'));
+      const selected = !state.activeRef && idx === currentPState().selectedLetterIdx;
+      card.classList.toggle('is-selected', selected);
+      card.classList.toggle('is-playing', selected && state.isPlaying);
+    });
+    app.querySelectorAll('[data-ref-btn]').forEach((btn) => {
+      btn.classList.toggle('is-on', state.activeRef === btn.getAttribute('data-ref-btn'));
+    });
+    app.querySelectorAll('[data-phrase-btn]').forEach((btn) => {
+      btn.classList.toggle('is-on', state.activePhrase === btn.getAttribute('data-phrase-btn'));
+    });
+  }
+
+  function renderFull() {
+    const preset = currentPreset();
+    const ps = currentPState();
+    const isRevealed = state.revealed[preset.id];
+    const currentHz = midiToHz(ps.midi);
+
+    // 1. Preset Tabs
+    const tabsRow = el('div', { className: 'preset-tabs', role: 'tablist', 'aria-label': 'Tone presets' },
+      PRESETS.map((p) => {
+        const pst = state.presets[p.id];
+        const rated = Object.values(pst.evals).filter(e => e.stars > 0 || e.tags.length > 0).length;
+        const favIdx = pst.favCandidateId ? pst.order.indexOf(pst.favCandidateId) : -1;
+        return el('button', {
+          type: 'button',
+          role: 'tab',
+          'aria-selected': String(p.id === preset.id),
+          'data-preset': p.id,
+          className: `preset-tab${p.id === preset.id ? ' is-active' : ''}`,
+          onClick: () => {
+            if (state.activePresetId === p.id) return;
+            const wasPlaying = state.isPlaying && !state.activePhrase;
+            state.activePresetId = p.id;
+            state.activeRef = null;
+            if (wasPlaying) {
+              startCurrentVoice({ hotSwap: true });
+            } else {
+              stopAudio(false);
+            }
+            renderFull();
+          },
+        }, [
+          el('div', { className: 'preset-tab-top' }, [
+            el('span', { className: 'preset-tab-name', textContent: `${p.label}` }),
+            el('span', { className: 'badge-count', textContent: `${rated}/5` }),
+          ]),
+          el('div', { className: 'preset-tab-meta' }, [
+            el('span', { textContent: p.target }),
+            el('span', { className: 'badge-fav', textContent: favIdx >= 0 ? `★ ${LETTERS[favIdx]}` : '' }),
+          ]),
+        ]);
+      })
+    );
+
+    // Context strip
+    const contextStrip = el('div', { className: 'context-strip' }, [
+      el('span', {}, [
+        'Round 2 blind polish: ',
+        el('strong', { textContent: `${preset.label} → ${preset.target}` }),
+        ' · 5 randomized samples (includes Round 1 anchor).',
+      ]),
+      el('span', { className: 'context-status', 'data-role': 'status-label' }),
+    ]);
+
+    // 2. Blind Sample Cards A–E
+    const cardsGrid = el('div', { className: 'samples-grid' },
+      ps.order.map((cid, idx) => {
+        const letter = LETTERS[idx];
+        const ev = ps.evals[cid];
+        const isFav = ps.favCandidateId === cid;
+        const isSelected = !state.activeRef && ps.selectedLetterIdx === idx;
+        const cand = ALL_CANDIDATES[cid];
+
+        const playCardBtn = el('button', {
+          type: 'button',
+          className: 'sample-play-btn',
+          'aria-label': `Select and play Sample ${letter}`,
+          onClick: () => {
+            const wasSame = !state.activeRef && ps.selectedLetterIdx === idx;
+            state.activeRef = null;
+            ps.selectedLetterIdx = idx;
+            if (wasSame && state.isPlaying && !state.activePhrase && state.playMode === 'drone') {
+              stopAudio(false);
+              renderStatusAndButtons();
+            } else {
+              startCurrentVoice({ hotSwap: state.isPlaying && !state.activePhrase && state.playMode === 'drone' });
+            }
+          },
+        }, [
+          el('span', { className: 'sample-letter', textContent: `Sample ${letter}` }),
+          el('span', { className: 'sample-key', textContent: String(idx + 1) }),
+        ]);
+
+        const starsRow = el('div', { className: 'sample-rating', role: 'group', 'aria-label': `Rate Sample ${letter}` },
+          [1, 2, 3, 4, 5].map((n) =>
+            el('button', {
+              type: 'button',
+              className: `star-btn${ev.stars >= n ? ' is-on' : ''}`,
+              'aria-label': `${n} star${n > 1 ? 's' : ''} for Sample ${letter}`,
+              'aria-pressed': String(ev.stars === n),
+              textContent: ev.stars >= n ? '★' : '☆',
+              onClick: () => {
+                ev.stars = ev.stars === n ? 0 : n;
+                renderFull();
+              },
+            })
+          )
+        );
+
+        const favBtn = el('button', {
+          type: 'button',
+          className: `fav-btn${isFav ? ' is-on' : ''}`,
+          'aria-pressed': String(isFav),
+          textContent: isFav ? '★ Top Pick' : '☆ Top Pick',
+          onClick: () => {
+            ps.favCandidateId = isFav ? null : cid;
+            renderFull();
+          },
+        });
+
+        const tagsRow = el('div', { className: 'tags-row' },
+          IMPRESSION_TAGS.map((tag) => {
+            const on = ev.tags.includes(tag);
+            return el('button', {
+              type: 'button',
+              className: `tag-chip${on ? ' is-on' : ''}`,
+              'aria-pressed': String(on),
+              textContent: tag,
+              onClick: () => {
+                if (on) ev.tags = ev.tags.filter(t => t !== tag);
+                else ev.tags.push(tag);
+                renderFull();
+              },
+            });
+          })
+        );
+
+        return el('div', {
+          className: `sample-card${isSelected ? ' is-selected' : ''}${isSelected && state.isPlaying ? ' is-playing' : ''}${isFav ? ' is-fav' : ''}`,
+          'data-letter-idx': String(idx),
+        }, [
+          playCardBtn,
+          starsRow,
+          favBtn,
+          tagsRow,
+          isRevealed ? el('div', {
+            style: 'font-size:11px;font-weight:700;border-top:1px solid var(--border);padding-top:4px;color:var(--foreground);',
+            textContent: cand.name,
+          }) : null,
+        ]);
+      })
+    );
+
+    // 3. Playback & Test Bar
+    const playBtn = el('button', {
+      type: 'button',
+      className: `btn-primary${state.isPlaying ? ' is-playing' : ''}`,
+      'data-role': 'play-btn',
+      textContent: state.isPlaying ? '■ Stop' : '▶ Play',
+      onClick: () => {
+        if (state.isPlaying) {
+          stopAudio(false);
+          renderStatusAndButtons();
+        } else {
+          startCurrentVoice({ hotSwap: false });
+        }
+      },
+    });
+
+    const modeSeg = el('div', { className: 'segmented', role: 'group', 'aria-label': 'Playback mode' }, [
+      el('button', {
+        type: 'button',
+        className: state.playMode === 'drone' ? 'is-on' : '',
+        'aria-pressed': String(state.playMode === 'drone'),
+        textContent: 'Drone',
+        onClick: () => { state.playMode = 'drone'; clearTimers(); renderFull(); },
+      }),
+      el('button', {
+        type: 'button',
+        className: state.playMode === 'note' ? 'is-on' : '',
+        'aria-pressed': String(state.playMode === 'note'),
+        textContent: '1.2s Note',
+        onClick: () => { state.playMode = 'note'; renderFull(); },
+      }),
+    ]);
+
+    const volRange = el('input', {
+      type: 'range',
+      min: '0',
+      max: '100',
+      step: '1',
+      value: String(state.volume),
+      'aria-label': 'Master volume',
+      onInput: (e) => {
+        state.volume = Number(e.target.value);
+        const vLabel = app.querySelector('[data-role="vol-val"]');
+        if (vLabel) vLabel.textContent = `${state.volume}%`;
+        if (activeVoice && audioCtx) {
+          activeVoice.setGain(volScale(), audioCtx.currentTime, 0.015, state.loudnessMatch, midiToHz(ps.midi));
+        }
+      },
+    });
+
+    const loudnessBtn = el('button', {
+      type: 'button',
+      className: `chip-btn${state.loudnessMatch ? ' is-on' : ''}`,
+      'aria-pressed': String(state.loudnessMatch),
+      title: 'Match perceived loudness (ITU-R BS.1770 K-weighting) vs raw constant gain 0.2',
+      textContent: state.loudnessMatch ? 'Equal Loudness: ON' : 'Raw Gain (0.2)',
+      onClick: () => {
+        state.loudnessMatch = !state.loudnessMatch;
+        if (activeVoice && audioCtx) {
+          activeVoice.setGain(volScale(), audioCtx.currentTime, 0.015, state.loudnessMatch, midiToHz(ps.midi));
+        }
+        renderFull();
+      },
+    });
+
+    const reshuffleBtn = el('button', {
+      type: 'button',
+      className: 'chip-btn',
+      textContent: 'Reshuffle',
+      title: 'Re-randomize A–E order for this preset and hide reveal',
+      onClick: () => {
+        ps.order = cryptoShuffle(ps.order);
+        state.revealed[preset.id] = false;
+        state.activeRef = null;
+        if (state.isPlaying && !state.activePhrase) {
+          startCurrentVoice({ hotSwap: true });
+        }
+        state.toast = 'Order reshuffled (blind)';
+        renderFull();
+        setTimeout(() => { state.toast = ''; const t = app.querySelector('[data-role="toast"]'); if (t) t.textContent = ''; }, 1800);
+      },
+    });
+
+    const playbackPanel = el('div', { className: 'panel' }, [
+      el('div', { className: 'bar-row' }, [
+        playBtn,
+        modeSeg,
+        el('div', { className: 'spacer' }),
+        el('label', { className: 'vol-control' }, [
+          'Vol',
+          volRange,
+          el('span', { className: 'vol-val', 'data-role': 'vol-val', textContent: `${state.volume}%` }),
+        ]),
+        loudnessBtn,
+        reshuffleBtn,
+      ]),
+      el('div', { className: 'bar-row' }, [
+        el('span', { className: 'divider-label', textContent: 'Phrases' }),
+        ...[
+          { id: 'scale', label: 'Scale' },
+          { id: 'octaves', label: 'Octaves' },
+          { id: 'articulated', label: 'Articulated' },
+          { id: 'craft', label: 'Rhythm Craft (F3+F4)' },
+        ].map(ph =>
+          el('button', {
+            type: 'button',
+            className: `chip-btn${state.activePhrase === ph.id ? ' is-on' : ''}`,
+            'data-phrase-btn': ph.id,
+            textContent: ph.label,
+            onClick: () => playPhrase(ph.id),
+          })
+        ),
+        el('div', { className: 'spacer' }),
+        el('span', { className: 'divider-label', textContent: 'Ear reset' }),
+        el('button', {
+          type: 'button',
+          className: `chip-btn is-ref${state.activeRef === 'sine' ? ' is-on' : ''}`,
+          'data-ref-btn': 'sine',
+          'aria-pressed': String(state.activeRef === 'sine'),
+          textContent: 'Ref: Sine',
+          onClick: () => {
+            if (state.activeRef === 'sine' && state.isPlaying && !state.activePhrase) {
+              state.activeRef = null;
+              stopAudio(false);
+              renderStatusAndButtons();
+            } else {
+              state.activeRef = 'sine';
+              startCurrentVoice({ hotSwap: state.isPlaying && !state.activePhrase });
+            }
+          },
+        }),
+        el('button', {
+          type: 'button',
+          className: `chip-btn is-ref${state.activeRef === 'triangle' ? ' is-on' : ''}`,
+          'data-ref-btn': 'triangle',
+          'aria-pressed': String(state.activeRef === 'triangle'),
+          textContent: 'Ref: Triangle',
+          onClick: () => {
+            if (state.activeRef === 'triangle' && state.isPlaying && !state.activePhrase) {
+              state.activeRef = null;
+              stopAudio(false);
+              renderStatusAndButtons();
+            } else {
+              state.activeRef = 'triangle';
+              startCurrentVoice({ hotSwap: state.isPlaying && !state.activePhrase });
+            }
+          },
+        }),
+      ]),
+    ]);
+
+    // 4. Pitch Bar & Compact 13-key Keyboard
+    const setPitch = (newMidi, triggerPlay = false) => {
+      const clamped = clamp(newMidi, 24, 96);
+      ps.midi = clamped;
+      ps.octave = clamp(Math.floor(clamped / 12) - 1, 1, 6);
+      if (activeVoice && audioCtx && state.isPlaying && !state.activePhrase && state.playMode === 'drone') {
+        activeVoice.setPitch(midiToHz(clamped), audioCtx.currentTime, 0.01, volScale());
+      } else if (triggerPlay) {
+        startCurrentVoice({ hold: state.playMode === 'note' });
+      }
+      renderFull();
+    };
+
+    const pitchChips = el('div', { className: 'pitch-chips' },
+      QUICK_PITCHES.map((qp) =>
+        el('button', {
+          type: 'button',
+          className: `pitch-chip${ps.midi === qp.midi ? ' is-on' : ''}`,
+          'aria-pressed': String(ps.midi === qp.midi),
+          onClick: () => setPitch(qp.midi, state.isPlaying && state.playMode === 'note'),
+        }, [
+          qp.label,
+          el('small', { textContent: `${Math.round(midiToHz(qp.midi))}Hz` }),
+        ])
+      )
+    );
+
+    const whiteKeys = WHITE_SEMITONES.map((st) => {
+      const noteMidi = (ps.octave + 1) * 12 + st;
+      const isDisabled = noteMidi > 96;
+      const isActive = ps.midi === noteMidi;
+      const keyLabel = (st === 0 || st === 12) ? midiToName(noteMidi) : midiToName(noteMidi).replace(/\d+$/, '');
+      const btn = el('button', {
+        type: 'button',
+        className: `key-white${isActive ? ' is-active' : ''}`,
+        disabled: isDisabled,
+        'aria-label': `Play ${midiToName(noteMidi)}`,
+        'aria-pressed': String(isActive),
+        textContent: keyLabel,
+      });
+      btn.addEventListener('pointerdown', (e) => {
+        if (isDisabled || e.button !== 0) return;
+        e.preventDefault();
+        ps.midi = noteMidi;
+        if (state.playMode === 'drone' && state.isPlaying && activeVoice && audioCtx && !state.activePhrase) {
+          activeVoice.setPitch(midiToHz(noteMidi), audioCtx.currentTime, 0.01, volScale());
+          renderFull();
+        } else {
+          startCurrentVoice({ hold: state.playMode === 'note', hotSwap: state.isPlaying && !state.activePhrase && state.playMode === 'drone' });
+          renderFull();
+        }
+      });
+      const release = () => {
+        if (state.playMode === 'note' && state.isPlaying && !state.activePhrase) {
+          stopAudio(false);
+          renderStatusAndButtons();
+        }
+      };
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      return btn;
+    });
+
+    const blackKeys = BLACK_KEYS.map(({ semitone, leftPct }) => {
+      const noteMidi = (ps.octave + 1) * 12 + semitone;
+      const isDisabled = noteMidi > 96;
+      const isActive = ps.midi === noteMidi;
+      const btn = el('button', {
+        type: 'button',
+        className: `key-black${isActive ? ' is-active' : ''}`,
+        style: `left:${leftPct}%`,
+        disabled: isDisabled,
+        'aria-label': `Play ${midiToName(noteMidi)}`,
+        'aria-pressed': String(isActive),
+        textContent: midiToName(noteMidi).replace(/\d+$/, ''),
+      });
+      btn.addEventListener('pointerdown', (e) => {
+        if (isDisabled || e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        ps.midi = noteMidi;
+        if (state.playMode === 'drone' && state.isPlaying && activeVoice && audioCtx && !state.activePhrase) {
+          activeVoice.setPitch(midiToHz(noteMidi), audioCtx.currentTime, 0.01, volScale());
+          renderFull();
+        } else {
+          startCurrentVoice({ hold: state.playMode === 'note', hotSwap: state.isPlaying && !state.activePhrase && state.playMode === 'drone' });
+          renderFull();
+        }
+      });
+      const release = () => {
+        if (state.playMode === 'note' && state.isPlaying && !state.activePhrase) {
+          stopAudio(false);
+          renderStatusAndButtons();
+        }
+      };
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      return btn;
+    });
+
+    const pitchPanel = el('div', { className: 'panel' }, [
+      el('div', { className: 'pitch-header' }, [
+        el('div', { className: 'current-pitch' }, [
+          `Concert ${midiToName(ps.midi)}`,
+          el('span', { className: 'hz', textContent: `${currentHz.toFixed(2)} Hz` }),
+        ]),
+        el('div', { className: 'oct-controls' }, [
+          el('button', {
+            type: 'button',
+            disabled: ps.octave <= 1,
+            'aria-label': 'Lower octave',
+            textContent: '− Oct',
+            onClick: () => setPitch(clamp(ps.midi - 12, 24, 96)),
+          }),
+          el('span', { className: 'oct-label', textContent: `Oct ${ps.octave}` }),
+          el('button', {
+            type: 'button',
+            disabled: ps.octave >= 6,
+            'aria-label': 'Raise octave',
+            textContent: '+ Oct',
+            onClick: () => setPitch(clamp(ps.midi + 12, 24, 96)),
+          }),
+        ]),
+      ]),
+      pitchChips,
+      el('div', { className: 'piano-wrap' }, [
+        el('div', { className: 'piano', role: 'group', 'aria-label': 'Playable concert-pitch keyboard' }, [
+          ...whiteKeys,
+          ...blackKeys,
+        ]),
+      ]),
+      el('div', {
+        className: 'shortcut-hint',
+        textContent: 'Keys 1–5 switch A–E · Space play/stop · ←/→ semitone · ↑/↓ octave',
+      }),
+    ]);
+
+    // 5. Optional Live Spectrum Drawer (collapsed by default)
+    const specToggle = el('button', {
+      type: 'button',
+      className: 'drawer-toggle',
+      'aria-expanded': String(state.spectrumOpen),
+      onClick: () => {
+        state.spectrumOpen = !state.spectrumOpen;
+        renderFull();
+        if (state.spectrumOpen) startSpectrumLoop();
+      },
+    }, [
+      el('span', {}, [el('strong', { textContent: 'Live Spectrum' }), ' (blind — ear-first, hidden by default)']),
+      el('span', { textContent: state.spectrumOpen ? 'Hide ▲' : 'Show ▼' }),
+    ]);
+
+    let specDrawer = null;
+    if (state.spectrumOpen) {
+      spectrumCanvas = el('canvas', { 'aria-label': 'Live FFT spectrum analyzer' });
+      specDrawer = el('div', { className: 'spectrum-box' }, [
+        spectrumCanvas,
+        el('div', { className: 'spectrum-legend' }, [
+          el('span', { textContent: '50 Hz' }),
+          el('span', { textContent: 'Orange = f₀ · Teal bars = H2–H12' }),
+          el('span', { textContent: '5 kHz' }),
+        ]),
+      ]);
+    } else {
+      spectrumCanvas = null;
+    }
+
+    // 6. Notes, Reveal & Copy Report Footer
+    const notesInput = el('textarea', {
+      className: 'notes-area',
+      placeholder: `Optional listening notes for ${preset.label} (${preset.target})…`,
+      'aria-label': `Listening notes for ${preset.label}`,
+      onInput: (e) => {
+        ps.notes = e.target.value;
+        const rep = app.querySelector('[data-role="report-ta"]');
+        if (rep) rep.value = buildReportMarkdown();
+      },
+    });
+    notesInput.value = ps.notes;
+
+    const revealOneBtn = el('button', {
+      type: 'button',
+      className: isRevealed ? 'chip-btn is-on' : 'chip-btn',
+      'data-role': 'reveal-preset-btn',
+      textContent: isRevealed ? `Hide ${preset.label} Identities` : `Reveal ${preset.label} Identities`,
+      onClick: () => {
+        state.revealed[preset.id] = !state.revealed[preset.id];
+        if (state.revealed[preset.id]) state.showReport = true;
+        renderFull();
+      },
+    });
+
+    const allRevealed = PRESETS.every(p => state.revealed[p.id]);
+    const revealAllBtn = el('button', {
+      type: 'button',
+      className: 'chip-btn',
+      'data-role': 'reveal-all-btn',
+      textContent: allRevealed ? 'Hide All' : 'Reveal All Identities',
+      onClick: () => {
+        const next = !allRevealed;
+        for (const p of PRESETS) state.revealed[p.id] = next;
+        if (next) state.showReport = true;
+        renderFull();
+      },
+    });
+
+    const anyRevealed = PRESETS.some(p => state.revealed[p.id]);
+    const footerChildren = [
+      notesInput,
+      el('div', { className: 'reveal-bar' }, [
+        el('div', { className: 'reveal-actions' }, [revealOneBtn, revealAllBtn]),
+        state.toast ? el('span', { className: 'toast', 'data-role': 'toast', textContent: state.toast }) : el('span', { className: 'toast', 'data-role': 'toast' }),
+      ]),
+    ];
+
+    if (isRevealed) {
+      const table = el('div', { className: 'table-scroll' }, [
+        el('table', {}, [
+          el('thead', {}, [
+            el('tr', {}, [
+              el('th', { textContent: 'Blind' }),
+              el('th', { textContent: 'Identity' }),
+              el('th', { textContent: 'Type' }),
+              el('th', { textContent: 'Your Score' }),
+              el('th', { textContent: 'Acoustic Specs' }),
+            ]),
+          ]),
+          el('tbody', {},
+            ps.order.map((cid, idx) => {
+              const c = ALL_CANDIDATES[cid];
+              const ev = ps.evals[cid];
+              const isFav = ps.favCandidateId === cid;
+              const filterSpec = c.filters.length
+                ? c.filters.map(f => `${f.freq}Hz ${f.gainDb > 0 ? '+' : ''}${f.gainDb}dB Q${f.Q}`).join('; ')
+                : 'None';
+              const lps = c.lowpasses || [];
+              const lpSpec = lps.length
+                ? lps.map((lp, j) => `LP${lps.length > 1 ? j + 1 : ''} ${lp.base ? lp.base + '+' : ''}${lp.slope}·f₀ (${lp.min}–${lp.max}Hz Q${lp.Q})`).join(' + ')
+                : 'None';
+              const bloomSpec = c.bloom ? `${Math.round(c.bloom.sec * 1000)}ms ${c.bloom.startRatio}×→1×` : 'None';
+              return el('tr', {}, [
+                el('td', {}, [
+                  el('strong', { textContent: LETTERS[idx] }),
+                  isFav ? el('span', { style: 'color:var(--accent);margin-left:4px;', textContent: '★' }) : null,
+                ]),
+                el('td', {}, [
+                  el('strong', { textContent: c.name }),
+                  el('div', { className: 'spec-mono', textContent: c.id }),
+                ]),
+                el('td', {}, [
+                  el('span', { className: `arch-badge ${c.archClass}`, textContent: c.arch }),
+                ]),
+                el('td', {}, [
+                  el('div', { textContent: ev.stars ? '★'.repeat(ev.stars) + '☆'.repeat(5 - ev.stars) : '—' }),
+                  ev.tags.length ? el('div', { style: 'font-size:10.5px;color:var(--muted-foreground);', textContent: ev.tags.join(', ') }) : null,
+                ]),
+                el('td', { className: 'spec-mono' }, [
+                  el('div', { textContent: c.summary }),
+                  el('div', { textContent: `H[1..${c.imag.length - 1}]: [${c.imag.slice(1).join(', ')}]` }),
+                  el('div', { textContent: `EQ: ${filterSpec} · ${lpSpec} · Bloom: ${bloomSpec}` }),
+                ]),
+              ]);
+            })
+          ),
+        ]),
+      ]);
+      footerChildren.push(table);
+    }
+
+    if (anyRevealed || state.showReport) {
+      const reportTa = el('textarea', {
+        className: 'report-textarea',
+        readonly: true,
+        'data-role': 'report-ta',
+        'aria-label': 'Evaluation report markdown',
+      });
+      reportTa.value = buildReportMarkdown();
+
+      const copyBtn = el('button', {
+        type: 'button',
+        className: 'btn-primary',
+        textContent: 'Copy Evaluation Report',
+        onClick: async () => {
+          const text = buildReportMarkdown();
+          reportTa.value = text;
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+            } else {
+              reportTa.select();
+              document.execCommand('copy');
+            }
+            state.toast = 'Report copied to clipboard';
+          } catch {
+            reportTa.select();
+            state.toast = 'Selected report — press Ctrl/Cmd+C';
+          }
+          const t = app.querySelector('[data-role="toast"]');
+          if (t) t.textContent = state.toast;
+        },
+      });
+
+      footerChildren.push(el('div', { className: 'report-box' }, [
+        el('div', { className: 'bar-row' }, [
+          copyBtn,
+          el('span', { style: 'font-size:11.5px;color:var(--muted-foreground);', textContent: 'Paste this back into chat so we can lock in your picks.' }),
+        ]),
+        reportTa,
+      ]));
+    }
+
+    const footerPanel = el('div', { className: 'panel' }, footerChildren);
+
+    app.replaceChildren(
+      tabsRow,
+      contextStrip,
+      cardsGrid,
+      playbackPanel,
+      pitchPanel,
+      specToggle,
+      ...(specDrawer ? [specDrawer] : []),
+      footerPanel
+    );
+    renderStatusAndButtons();
+    renderPresetMeta();
+    if (state.spectrumOpen) startSpectrumLoop();
+  }
+
+  /* ------------------------------------------------------------------
+   * 11. Keyboard Shortcuts
+   * ------------------------------------------------------------------ */
+  window.addEventListener('keydown', (e) => {
+    const tag = e.target && e.target.tagName;
+    if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    if (e.key >= '1' && e.key <= '5') {
+      e.preventDefault();
+      const idx = Number(e.key) - 1;
+      const ps = currentPState();
+      state.activeRef = null;
+      ps.selectedLetterIdx = idx;
+      startCurrentVoice({ hotSwap: state.isPlaying && !state.activePhrase && state.playMode === 'drone' });
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      if (state.isPlaying) {
+        stopAudio(false);
+        renderStatusAndButtons();
+      } else {
+        startCurrentVoice({ hotSwap: false });
+      }
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      const ps = currentPState();
+      const next = clamp(ps.midi + (e.key === 'ArrowRight' ? 1 : -1), 24, 96);
+      ps.midi = next;
+      ps.octave = clamp(Math.floor(next / 12) - 1, 1, 6);
+      if (activeVoice && audioCtx && state.isPlaying && !state.activePhrase) {
+        activeVoice.setPitch(midiToHz(next), audioCtx.currentTime, 0.01, volScale());
+      }
+      renderFull();
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const ps = currentPState();
+      const next = clamp(ps.midi + (e.key === 'ArrowUp' ? 12 : -12), 24, 96);
+      ps.midi = next;
+      ps.octave = clamp(Math.floor(next / 12) - 1, 1, 6);
+      if (activeVoice && audioCtx && state.isPlaying && !state.activePhrase) {
+        activeVoice.setPitch(midiToHz(next), audioCtx.currentTime, 0.01, volScale());
+      }
+      renderFull();
+    }
+  });
+
+  /* ------------------------------------------------------------------
+   * 12. Test Hook for Offline Chromium Verification
+   * ------------------------------------------------------------------ */
+  window.__toneStudy = {
+    PRESETS,
+    ALL_CANDIDATES,
+    REFERENCES,
+    midiToHz,
+    midiToName,
+    mixedOutput,
+    createVoice,
+    computeLoudnessTrim,
+    getPeriodicWaveNormPeak,
+    getState() {
+      return {
+        activePresetId: state.activePresetId,
+        revealed: { ...state.revealed },
+        isPlaying: state.isPlaying,
+        loudnessMatch: state.loudnessMatch,
+        presets: state.presets,
+      };
+    },
+    buildReportMarkdown,
+    async renderCandidateOffline(candidateId, midi, sampleRate = 48000, durationSec = 0.6, matchLoudness = true, volumeScale = 1.0) {
+      const candidate = ALL_CANDIDATES[candidateId];
+      if (!candidate) throw new Error('Unknown candidate: ' + candidateId);
+      const length = Math.round(sampleRate * durationSec);
+      const oac = new OfflineAudioContext(1, length, sampleRate);
+      const out = mixedOutput(oac);
+      const hz = midiToHz(midi);
+      const voice = createVoice(oac, candidate, hz, out, {
+        startTime: 0,
+        matchLoudness,
+        applyBloom: false,
+        volumeScale,
+      });
+      voice.start(0, 0.005);
+      const rendered = await oac.startRendering();
+      const samples = rendered.getChannelData(0);
+
+      // Compute steady-state peak (full clip) and harmonic DFT amplitudes over second half
+      let peak = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const a = Math.abs(samples[i]);
+        if (a > peak) peak = a;
+      }
+
+      const startIdx = Math.round(sampleRate * 0.15);
+      const winLen = samples.length - startIdx;
+      const steady = samples.subarray(startIdx);
+
+      // Run exact BS.1770 K-weighting over steady window in a second offline context
+      const kCtx = new OfflineAudioContext(1, winLen, sampleRate);
+      const buf = kCtx.createBuffer(1, winLen, sampleRate);
+      buf.copyToChannel(steady, 0);
+      const src = kCtx.createBufferSource();
+      src.buffer = buf;
+      const shelf = kCtx.createBiquadFilter();
+      shelf.type = 'highshelf';
+      shelf.frequency.value = 1681;
+      shelf.gain.value = 4.0;
+      shelf.Q.value = 0.7071;
+      const hp = kCtx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 38;
+      // Web Audio highpass.Q is in dB: 20 * log10(0.50) = -6.0206 dB
+      hp.Q.value = 20 * Math.log10(0.50);
+      src.connect(shelf);
+      shelf.connect(hp);
+      hp.connect(kCtx.destination);
+      src.start(0);
+      const kOut = (await kCtx.startRendering()).getChannelData(0);
+
+      let kSumSq = 0;
+      let rmsSumSq = 0;
+      const settle = Math.round(sampleRate * 0.05);
+      const mLen = kOut.length - settle;
+      for (let i = settle; i < kOut.length; i++) {
+        kSumSq += kOut[i] * kOut[i];
+        rmsSumSq += steady[i] * steady[i];
+      }
+      const kRms = Math.sqrt(kSumSq / mLen);
+      const kDb = 20 * Math.log10(Math.max(kRms, 1e-12));
+      const rmsDb = 20 * Math.log10(Math.max(Math.sqrt(rmsSumSq / mLen), 1e-12));
+
+      // DFT harmonics H1..H12 using integer number of cycles for zero leakage
+      const cycles = Math.floor((mLen * hz) / sampleRate);
+      const dftLen = Math.round((cycles * sampleRate) / hz);
+      const harmonics = [];
+      for (let k = 1; k <= 12; k++) {
+        const fh = k * hz;
+        if (fh >= sampleRate * 0.5) { harmonics.push(0); continue; }
+        let re = 0, im = 0;
+        const w = (2 * Math.PI * fh) / sampleRate;
+        for (let i = 0; i < dftLen; i++) {
+          const s = steady[settle + i];
+          re += s * Math.cos(w * i);
+          im += s * Math.sin(w * i);
+        }
+        harmonics.push((2 * Math.hypot(re, im)) / dftLen);
+      }
+
+      return {
+        candidateId,
+        midi,
+        hz,
+        peak,
+        kRms,
+        kDb,
+        rmsDb,
+        trim: voice.trim,
+        harmonics,
+      };
+    },
+  };
+
+  renderFull();
+})();
+</script>
+</body>
+</html>

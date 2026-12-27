@@ -43,6 +43,8 @@ export function pianoKeyboard(options: {
       if (!options.sustain?.()) event.preventDefault();
     }, { passive: false });
     key.addEventListener('pointerdown', event => {
+      // A touch on a momentary key sends no click, so its suppression could outlast it and swallow the first sustained tap.
+      suppressClick = false;
       if (options.enabled?.() === false || event.button !== 0 || options.sustain?.()) return;
       suppressClick = true;
       key.setPointerCapture(event.pointerId);

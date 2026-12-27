@@ -9,6 +9,7 @@ So each page says what it can read. It names **formats**, not a version number.
 | `range-collection-1` | Ranges with individual note choices ([format](range-collections.md)) | Ask notes the teacher removed, skip notes the teacher added, or show nothing |
 | `uncommon-names-1` | E♯, B♯, C♭ and F♭ to read and answer by name | Refuse a tuNotes range. In Uno Says and Yard Guard, leave the notes out without a word |
 | `team-survival-1` | Hot Dog Relay as Team Survival ([rules](../doghouse.md)) | Show a relay with no note and no buttons |
+| `chromatic-solfege-1` | Vocal drill ranges or movable Do with altered notes, including adaptive additions | Refuse the range or grade by letter alone |
 | `level-meter-1` | A UIL level in one chosen time signature, with its figure and rest rules on ([stored form](../rhythm/uil-presets.md#one-time-signature)) | Refuse the exercise |
 
 **The baseline** is every class message that production release `82e9a5a` reads. A page that declares nothing reads the baseline. It is recorded in `tests/fixtures/classroom/baseline-82e9a5a.json` and never grows.
@@ -88,7 +89,7 @@ You need one when released pages would refuse the new data, misread it or drop p
 
 **Never rename, reuse or redefine a name.** Double accidentals, for example, need their own name. `uncommon-names-1` will always mean these four notes.
 
-`requiredFormats()` reports `unregistered` for a collection version it does not know. No page can declare that, so nobody receives it.
+`requiredFormats()` reports `unregistered` for a collection version it does not know. That includes [version 2](range-collections.md#version-2), which only saved work can hold. No page can declare that, so nobody receives it.
 
 ## Retiring names
 

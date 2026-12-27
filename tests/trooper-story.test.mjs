@@ -1,78 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { perform, picture, state, asleep } from '../src/official/shared/ui/trooper/acting.js';
+import { perform, state } from '../src/official/shared/ui/trooper/acting.js';
 import { beat } from '../src/official/shared/ui/trooper/beat.js';
-import { drummer } from '../src/official/shared/ui/trooper/drum.js';
-import { attitude, foreman, lasts } from '../src/official/shared/ui/trooper/foreman.js';
-import { guard, leaves, GONE } from '../src/official/shared/ui/trooper/guard.js';
-import { wiggle, LENGTH } from '../src/official/shared/ui/trooper/wiggle.js';
+import { foreman } from '../src/official/shared/ui/trooper/foreman.js';
+import { guard } from '../src/official/shared/ui/trooper/guard.js';
 import * as stills from '../src/official/shared/ui/trooper/stills.js';
+import { sound } from './story-drawing.mjs';
 
-// The live drawings patch attributes in place. He changes drawing when he lies down, stands or walks, and the
-// actor starts over there. Everywhere else the elements and their attributes have to stay the same.
-const shape = (svg) =>
-  [...svg.matchAll(/<([a-zA-Z]+)([^>]*)>/g)]
-    .map(([, name, attributes]) => name + ' ' + [...attributes.matchAll(/([\w:-]+)="/g)].map(([, key]) => key).join(' '))
-    .join('\n');
-function sound(name, frames, drawings) {
-  const shapes = new Set();
-  for (const [i, frame] of frames.entries()) {
-    assert.doesNotMatch(frame, /NaN|undefined|Infinity/, `${name} ${i}`);
-    const ids = [...frame.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
-    assert.equal(new Set(ids).size, ids.length, `${name} ${i} ids are unique`);
-    for (const [, id] of frame.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(id), `${name} ${i} missing paint ${id}`);
-    shapes.add(shape(frame));
-  }
-  assert.ok(shapes.size <= drawings, `${name} uses ${shapes.size} drawings`);
-  // Two drawings with as many elements as each other could be patched into one another by mistake.
-  const counts = [...shapes].map((s) => s.split('\n').length);
-  assert.equal(new Set(counts).size, counts.length, `${name} drawings can be told apart: ${counts}`);
-}
 const steps = (n, fn) => Array.from({ length: n }, (_, i) => fn(i / (n - 1)));
 
-test('Storybook Trooper is a sound drawing at every moment of every live scene', () => {
-  const call = { duration: 600, contact: 333, lead: 0, raised: 1, quiet: false };
-  const cues = [];
-  for (const from of [asleep, state('rest'), state('beg'), state('happy')])
-    for (const value of ['sleep', 'rest', 'wag', 'beg', 'catch', 'happy', 'idle'])
-      for (const long of [false, true]) {
-        const story = perform({ ...call, value, long, from, reward: long ? undefined : { duration: 450 } });
-        const end = Math.min(story.end, 61000);
-        cues.push(...steps(value === 'idle' ? 61 : 23, (t) => picture(story.at(t * end).pose, '0 0 1 1')));
-      }
-  // tuNotes keeps its own node inside his head, so this one can never start over.
-  sound('performer', cues, 1);
-  sound(
-    'metronome',
-    ['bounce', 'sides', 'edges'].flatMap((mode) =>
-      steps(21, (t) =>
-        beat({ playing: t > 0, mode, index: Math.floor(t * 4), fraction: (t * 4) % 1, accent: t, tap: t, look: t, dial: 60 * t }),
-      ),
-    ),
-    1,
-  );
-  sound('drummer', steps(21, (t) => drummer({ left: t, right: 1 - t, blink: t })), 1);
-  sound(
-    'guard',
-    steps(41, (t) =>
-      guard({ clock: 4000 * t, tired: t, dizzy: 1 - t, joy: t, bark: t < 0.5 ? 800 * t : -1, bonk: t < 0.5 ? -1 : 900 * t }),
-    ),
-    1,
-  );
-  const going = steps(60, (t) => leaves(t * (GONE - 1), 3000 * t));
-  sound('going home, seated', going.map((frame) => frame.seated), 2);
-  sound('going home, walking', going.map((frame) => frame.moving), 3);
-  sound('wiggle', steps(80, (t) => wiggle(t * LENGTH)), 3);
-  sound(
-    'foreman',
-    ['idle', 'focused', 'anticipate', 'encourage', 'happy', 'excited', 'celebrate'].flatMap((mood) =>
-      steps(9, (t) =>
-        foreman({ tool: '<path d="M0 0"/>', helmet: '<path d="M0 0"/>', pose: attitude(mood), mood, bounce: t, time: lasts(mood) * t, blink: t }),
-      ),
-    ),
-    3,
-  );
-  sound('stills', Object.values(stills).map((draw) => draw()), 3);
+test('Every still picture of Storybook Trooper is complete', () => {
+  for (const [name, draw] of Object.entries(stills)) sound(draw(), name);
 });
 
 test('Trooper settles from every cue, and his treat lands once', () => {

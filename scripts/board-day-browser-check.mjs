@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
+import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { holdCelebrations, verifySurface } from './board-geometry.mjs';
 import jsQR from 'jsqr';
 import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
+import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 
 const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium',
@@ -13,6 +15,7 @@ const out = process.env.BOARD_CAPTURE || 'dist/validation/day-' + engine,
   video = !!process.env.BOARD_VIDEO;
 await mkdir(out, { recursive: true });
 const size = { width: 1366, height: 768 };
+const { mine } = shard();
 let p;
 const button = (name, scope = p) => scope.getByRole('button', { name, exact: true });
 const label = (name) =>
@@ -25,8 +28,9 @@ async function click(name, scope) {
 }
 const shot = async (id) => {
   await p.evaluate(() => document.fonts.ready);
-  await p.waitForTimeout(220);
-  await p.screenshot({ path: out + '/' + id + '.png' });
+  if (savesPictures()) await p.waitForTimeout(220);
+  const options = { path: out + '/' + id + '.png' };
+  await (/^fail/i.test(id) ? p.screenshot(options) : reviewScreenshot(p, options));
 };
 const menu = () => click('Board menu');
 async function ready() {
@@ -36,6 +40,7 @@ async function ready() {
 }
 async function scenario(id, run, theme = 'sunny', dpr = 1) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) return;
+  if (!mine()) return;
   const ctx = await browser.newContext({
     viewport: size,
     deviceScaleFactor: dpr,
@@ -362,6 +367,8 @@ try {
     await click('Set alarm');
     await p.evaluate(() => (window.now += 86400000));
     await p.getByText('Alarm!', { exact: true }).waitFor();
+    await button('Dismiss').click();
+    await p.locator('.alarm-alert').waitFor({ state: 'detached' });
     assert.equal(await p.evaluate(() => window.notes), stopped);
     await timer.hover();
     await sound.selectOption('Beep');
@@ -520,7 +527,7 @@ try {
     await back();
     await quiet();
 
-    // Cancelled and Silent alarms stay quiet.
+    // Cancelled alarms show nothing. Silent ones show their screen without a sound.
     await label('Alarm time').fill('10:40');
     await click('Set alarm');
     await click('Cancel alarm');
@@ -532,6 +539,9 @@ try {
     await click('Set alarm');
     await trip(1800000);
     await p.getByText('Alarm!', { exact: true }).waitFor();
+    await alert.getByText(/^Alarm · 11:00/).waitFor();
+    await unheard();
+    await dismiss();
     await quiet();
 
     // The next day the alarm names its day and sits above the offer to start the next class.
@@ -589,9 +599,7 @@ try {
   await scenario('alarm-late', async () => {
     // Browser timers follow this clock too, so the one-minute limit can be checked.
     await p.clock.install({ time: new Date(2026, 8, 8, 10, 0, 0) });
-    await p.reload();
-    await ready();
-    await p.evaluate(() => {
+    await p.addInitScript(() => {
       let away = false;
       Object.defineProperty(document, 'hidden', { get: () => away });
       Object.defineProperty(document, 'visibilityState', { get: () => (away ? 'hidden' : 'visible') });
@@ -606,6 +614,8 @@ try {
         return start.apply(this, args);
       };
     });
+    await p.reload();
+    await ready();
     const alert = p.locator('.alarm-alert');
     const dismissal = button('Dismiss', alert);
     const stop = button('Stop alarm', alert);
@@ -616,6 +626,12 @@ try {
       hour = 60 * minute;
     const now = () => p.evaluate(() => Date.now());
     const until = async (time) => p.clock.fastForward(time - (await now()));
+    // Long enough for a sound to start or repeat. It repeats on the page's clock; a first one waits on the real one.
+    const silence = async () => {
+      await p.waitForTimeout(150);
+      await p.clock.runFor(1600);
+      await p.waitForTimeout(100);
+    };
     // Returning after the board's own class gap also offers the next class underneath.
     const close = async (control) => {
       await control.click();
@@ -624,12 +640,12 @@ try {
       if (await offer.count()) await offer.click();
       await ready();
       const before = await notes();
-      await p.waitForTimeout(1600);
+      await silence();
       assert.equal(await notes(), before, 'Closing the pop-up ends the sound');
     };
     const quiet = async (before) => {
       await dismissal.waitFor();
-      await p.waitForTimeout(1600);
+      await silence();
       assert.equal(await stop.count(), 0);
       assert.equal(await notes(), before, 'A long-missed finish makes no sound');
     };
@@ -640,10 +656,10 @@ try {
       await p.waitForFunction((before) => window.notes > before, before);
     };
     const views = async (id) => {
-      for (const { id: name, viewport } of primaryViewports) {
+      for (const { id: name, viewport } of [...primaryViewports, { id: 'display', viewport: size }]) {
         const { width, height } = viewport;
         await p.setViewportSize({ width, height });
-        for (const part of [alert, alert.getByRole('button')]) {
+        for (const part of [alert, alert.locator('.alarm-titles'), alert.getByRole('button')]) {
           const box = await part.boundingBox();
           assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, id + name);
         }
@@ -669,12 +685,15 @@ try {
     };
     const countDown = async (timer) => {
       const restart = button('Restart', timer);
-      if (await restart.count()) await restart.click();
-      else {
-        await click('1 min', timer);
-        await click('Start', timer);
-      }
-      return (await now()) + minute;
+      const again = await restart.count();
+      if (!again) await click('1 min', timer);
+      const start = again ? restart : button('Start', timer);
+      // Record the click itself, before the test driver can cross a minute boundary.
+      await start.evaluate((node) => {
+        node.addEventListener('click', () => { window.started = Date.now(); }, { once: true });
+      });
+      await start.click();
+      return (await p.evaluate(() => window.started)) + minute;
     };
     await click('Timer');
     await click('More tools');
@@ -749,10 +768,12 @@ try {
       await rings(before);
       await alert.getByText('Time’s up!').waitFor();
       await alert.getByText(/^Alarm · /).waitFor();
-      await close(stop);
+      await stop.click();
+      assert.equal(await dismissal.count(), 1, 'Stopping the live alarm keeps the missed countdown');
+      await close(dismissal);
     }
 
-    // An alarm that comes due under a quiet pop-up takes it over, then ends as alarms do.
+    // A live alarm can end three ways. Each leaves the missed countdown waiting.
     for (const ending of ['stop', 'leave', 'minute']) {
       await choose(first, 'alarm', 'Bells');
       await choose(second, 'down', 'Chime');
@@ -771,16 +792,54 @@ try {
       assert(await stop.evaluate((node) => node === document.activeElement));
       if (ending === 'stop') {
         await views('joined');
-        await close(stop);
-        continue;
-      }
-      if (ending === 'leave') await leave();
+        await stop.click();
+      } else if (ending === 'leave') await leave();
       else await p.clock.fastForward(minute);
-      await alert.waitFor({ state: 'detached' });
       if (ending === 'leave') await back();
-      await button('Continue').click();
-      await ready();
+      assert.equal(await dismissal.count(), 1, ending + ' keeps the missed countdown');
+      assert.equal(await alert.getByText(/^Alarm · /).count(), 0);
+      await quiet(await notes());
+      await close(dismissal);
     }
+
+    // Two missed notices share the screen one at a time. A reload must neither
+    // replay a sound nor bring back a notice the teacher already dismissed.
+    await choose(first, 'down', 'Chime');
+    await choose(second, 'alarm', 'Bells');
+    await p.waitForTimeout(1500);
+    const boxes = () => Promise.all([first.boundingBox(), second.boundingBox()]);
+    const original = await boxes();
+    due = await countDown(first);
+    await setAlarm(second, 5 * minute);
+    before = await notes();
+    await leave();
+    await until(due + 24 * hour);
+    await back();
+    await quiet(before);
+    const title = alert.locator('h2');
+    const countdown = await title.innerText();
+    assert.match(countdown, /^Time’s up! · /);
+    const [time, day] = await p.evaluate((due) => [
+      new Date(due).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+      new Date(due).toLocaleDateString([], { weekday: 'short' }),
+    ], due);
+    assert(countdown.includes(time) && countdown.includes(day), countdown);
+    await views('missed');
+    await p.reload();
+    await quiet(0);
+    assert.equal(await title.innerText(), countdown);
+    await dismissal.click();
+    await quiet(0);
+    assert.match(await title.innerText(), /^Alarm · /);
+    await p.reload();
+    await quiet(0);
+    assert.match(await title.innerText(), /^Alarm · /);
+    await close(dismissal);
+    await p.reload();
+    await ready();
+    assert.equal(await alert.count(), 0);
+    assert.equal(await notes(), 0);
+    assert.deepEqual(await boxes(), original);
   });
   await scenario('celebrations', async () => {
     const stage = p.locator('.celebration');
@@ -938,6 +997,8 @@ try {
       await shot('levels-' + id);
       for (const [level, control] of Object.entries({ standard: both[0], super: both[1] })) {
         await control.click();
+        // Some performances bring the message in themselves.
+        await stage.locator('h2').waitFor();
         assert.match(await stage.locator('h2').innerText(), new RegExp(', ' + long + '!$'));
         await p.waitForTimeout(620);
         await fits(level + ' ' + id);
@@ -1048,7 +1109,7 @@ try {
       };
     });
     await click('Start mic');
-    await p.locator('.pitch').filter({ hasText: 'B4' }).waitFor();
+    await p.locator('.pitch-note').filter({ hasText: 'B4' }).waitFor();
     await p.mouse.move(1, 1);
     await shot('first-period');
     await verifySurface(p, 'first period');
@@ -1242,6 +1303,11 @@ try {
     await switchBoard('Concert band');
     assert(!(await label('Announcement').inputValue()).startsWith('From home'));
   });
+  const pickBuddy = async (id) => {
+    await widget('tuner').hover();
+    await widget('tuner').locator('.choose-buddy').click();
+    await widget('tuner').locator('.pick[data-id=' + id + ']').click();
+  };
   for (const standalone of [false, true])
     await scenario(standalone ? 'practice-buddy' : 'display-buddy', async () => {
       if (standalone) await p.goto(new URL('/tune/?theme=sunny', host.url).href);
@@ -1264,7 +1330,7 @@ try {
           return dest.stream;
         };
       });
-      const face = p.locator(standalone ? '.tuner-friend .pitch-dog' : '.pitch-friend .pitch-dog');
+      const face = p.locator('.tuner-friend .pitch-dog');
       const snap = async (name) => shot((standalone ? 'practice-' : 'display-') + name);
       if (standalone) await p.locator('.tuner-mic').click();
       else await click('Start mic');
@@ -1278,7 +1344,7 @@ try {
       await set(432);
       await snap('flat');
       if (!standalone) {
-        await p.getByText(/¢ · Flat/).waitFor();
+        await p.getByText(/cents flat/).waitFor();
         const resize = widget('tuner').locator('.resize');
         await widget('tuner').hover();
         for (let i = 0; i < 9; i++) await resize.press('ArrowLeft');
@@ -1290,9 +1356,9 @@ try {
       await set(448);
       await snap('sharp');
       for (const hz of [446, 444, 442, 441, 440]) await set(hz, 180);
-      await p.locator((standalone ? '.tuner-friend' : '.pitch-friend') + ' [data-pose=beg]').waitFor();
+      await p.locator('.tuner-friend [data-pose=beg]').waitFor();
       await snap('beg');
-      await p.locator((standalone ? '.tuner-friend' : '.pitch-friend') + ' [data-pose=happy]').waitFor();
+      await p.locator('.tuner-friend [data-pose=happy]').waitFor();
       await snap('happy');
       await set(0, 1400);
       await snap('lost');
@@ -1311,13 +1377,13 @@ try {
           await p.setViewportSize({ width, height });
           await snap(width === 768 ? '768-' + height : String(width));
         }
-        const buddy = label('Tuner buddy');
-        if ((await buddy.locator('option').count()) > 2) {
-          await buddy.selectOption('Percy');
+        const buddy = widget('tuner').locator('.choose-buddy');
+        if (await widget('tuner').locator('.pick[data-id=Percy]').count()) {
+          await pickBuddy('Percy');
           await snap('percy');
         }
-        await buddy.selectOption('off');
-        assert.equal(await face.count(), 0);
+        await pickBuddy('off');
+        assert(await face.isHidden());
         assert.equal(await p.evaluate(() => window.track.readyState), 'live');
         await button('Tuner').tap();
         assert(await widget('tuner').isHidden());
@@ -1326,9 +1392,74 @@ try {
         await button('Start mic').waitFor();
         await p.reload();
         await ready();
-        assert.equal(await buddy.inputValue(), 'off');
+        assert.equal(await buddy.getAttribute('data-id'), 'off');
       }
     });
+  // The words, highlight, band and treat follow one in-tune state, buddy or not.
+  await scenario('tuner-limits', async () => {
+    await click('Tuner');
+    await p.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const ac = new AudioContext(),
+          osc = ac.createOscillator(),
+          gain = ac.createGain(),
+          dest = ac.createMediaStreamDestination();
+        osc.connect(gain).connect(dest);
+        osc.start();
+        gain.gain.value = 0;
+        await ac.resume();
+        window.cents = (value) => {
+          gain.gain.value = value === null ? 0 : 0.6;
+          if (value !== null) osc.frequency.value = 440 * 2 ** (value / 1200);
+        };
+        return dest.stream;
+      };
+    });
+    await click('Start mic');
+    await p.waitForFunction(() => typeof window.cents === 'function');
+    const hear = async (value, delay = 700) => {
+      await p.evaluate((v) => window.cents(v), value);
+      await p.waitForTimeout(delay);
+    };
+    const reading = () => widget('tuner').locator('.pitch-unit').textContent();
+    const tuned = () => widget('tuner').locator('.tuner-stage[data-tuned=true]').count();
+    const progress = () => widget('tuner').locator('progress').evaluate((bar) => bar.value);
+    const limits = { beginner: [18, 25], intermediate: [12, 18], advanced: [8, 12] };
+    for (const buddy of ['Uno', 'off']) {
+      await widget('tuner').hover();
+      await pickBuddy(buddy);
+      for (const [name, [enter, leave]] of Object.entries(limits)) {
+        await hear(null, 400);
+        await widget('tuner').hover();
+        await label('Accuracy').selectOption(name);
+        // The lit part of the scale is redrawn on the next frame.
+        await p.waitForFunction(
+          (edge) =>
+            Math.max(
+              ...[...document.querySelectorAll('.tuner-tick[data-inside]')].map((t) => Math.abs(+t.dataset.cents)),
+            ) === edge,
+          Math.floor((enter - 1) / 5) * 5,
+        );
+        const between = (enter + leave) / 2;
+        // Arrive from outside: a tone switched on here could pass through the first limit.
+        await hear(-leave - 6, 400);
+        await hear(-between);
+        assert.match(await reading(), /flat/, name + ' has not entered');
+        assert.equal(await tuned(), 0);
+        if (buddy !== 'off') assert.equal(await progress(), 0);
+        if (buddy !== 'off') await shot('limits-' + name + '-outside');
+        await hear(0, 500);
+        await hear(-between);
+        assert.match(await reading(), /in tune/, name + ' stays in');
+        assert.equal(await tuned(), 1);
+        if (buddy !== 'off') assert((await progress()) > 0);
+        if (buddy !== 'off') await shot('limits-' + name + '-inside');
+        await hear(leave + 4);
+        assert.match(await reading(), /sharp/, name + ' has left');
+        assert.equal(await tuned(), 0);
+      }
+    }
+  });
   await scenario('accidentals', async () => {
     await click('Whiteboard');
     await widget('whiteboard').hover();
@@ -2010,16 +2141,14 @@ try {
       await label('Announcement').fill(
         'Take a deep breath and play the first four measures with a steady pulse. Listen for matching articulation and release together.',
       );
-      await click('Custom');
+      const reads = (time) => widget('timer').getByRole('group', { name: time, exact: true }).waitFor();
       await label('Minutes').fill('0');
       await label('Seconds').fill('7');
-      await click('Apply');
-      assert.equal(await p.locator('.time').innerText(), '00:07');
-      await p.locator('.time').click();
-      await label('Minutes').fill('131');
+      await reads('00:07');
+      await label('Minutes').fill('71');
       await label('Seconds').fill('3');
-      await click('Apply');
-      assert.equal(await p.locator('.time').innerText(), '02:11:03');
+      await label('Hours').fill('2');
+      await reads('02:11:03');
       await menu();
       await click('Arrange');
       await ready();

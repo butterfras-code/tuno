@@ -1,9 +1,9 @@
+import { startRound, practiceResult, openData, notesMode, startPractice as startNewPractice, readyForAnswer, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { openData, notesMode, startPractice as startNewPractice, readyForAnswer, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import { readNotesData, waitNotesSaved } from './notes-storage-helpers.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 
@@ -31,7 +31,7 @@ async function clear(page) {
 }
 async function startPractice(page) {
   await notesMode(page, 'Practice');
-  const edit = page.getByRole('button', { name: 'Edit setup', exact: true });
+  const edit = practiceResult(page, 'Edit setup');
   if (await edit.isVisible()) await edit.click();
   await startNewPractice(page);
 }
@@ -111,9 +111,7 @@ try {
       await page.setViewportSize({ width: 390, height: 844 }); await notesMode(page, 'Multi Player');
       await page.getByRole('button', { name: 'Add player', exact: true }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
-      await configureMultiplayerNotes(page); await page.getByRole('button', { name: 'Start round', exact: true }).click();
-      await page.getByRole('group', { name: 'Play Style' }).getByRole('button', { name: 'Head to Head', exact: true }).click();
-      await page.getByRole('button', { name: 'Continue to round', exact: true }).click();
+      await configureMultiplayerNotes(page); await startRound(page,'Head to Head');
       await page.locator('.multiplayer-round--head-to-head').waitFor();
       assert.equal(await notice(page).isVisible(), true); await screenshot(page, 'head-to-head-memory-390');
     }

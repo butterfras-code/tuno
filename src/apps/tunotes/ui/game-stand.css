@@ -1,0 +1,117 @@
+/* A game around a resting hand. game-stand.ts measures the hand; the game divides what is left. Nothing scrolls. */
+html body #home.game-stand.game-stand.game-stand {
+  box-sizing: border-box; display: flex; flex-direction: column; gap: 4px;
+  width: 100%; max-width: none; height: calc(100dvh - var(--stand-top,0px)); min-height: 0; margin: 0; overflow: hidden;
+  padding: max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right),var(--reserve-right)) max(4px,env(safe-area-inset-bottom),var(--reserve-bottom)) max(6px,env(safe-area-inset-left),var(--reserve-left));
+}
+#home.game-stand {
+  > .app-header { flex: none; margin: 0; }
+  .shell-bar { width: 100%; margin-inline: 0; }
+  /* Every game keeps its own way out. */
+  &[data-fold] > .app-header, > footer.suite-footer { display: none !important; }
+  :is(.memory-view,.relay,.yard-guard-view) { flex: 1; display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); width: 100%; max-width: 78rem; min-height: 0; margin: 0 auto; }
+  :is(.memory-play,.yard-play) { box-sizing: border-box; min-width: 0; min-height: 0; padding: 6px; }
+  :is(.arcade-fingering-layout,.arcade-fingering-stimulus) { display: contents; }
+
+  /* The entry is only its two buttons here. The pads are docked. */
+  .note-entry { min-width: 0; margin: 0; }
+  :is(.input-workspace,.interaction-body) { min-width: 0; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  .fingering-panel { padding: 0; margin: 0; max-width: none; }
+  .fingering-actions { flex-flow: row nowrap; align-items: stretch; justify-content: center; gap: 4px; margin: 0; }
+  .fingering-actions .control { flex: 1 1 0; justify-content: center; text-align: center; min-width: 48px; min-height: 48px; margin: 0; padding: 2px 8px; font-size: 14px; line-height: 1.1; white-space: normal; }
+  .horn-side { align-self: center; margin: 0; font-size: 12px; }
+  .answer-preview, .keyboard-tip { display: none; }
+}
+
+/* Yard Guard: the yard, the notes and the clock first. */
+#home.game-stand {
+  .yard-play { display: grid; }
+  .yard-play-grid {
+    min-height: 0; gap: 4px;
+    grid-template: 'yard yard' minmax(84px,1fr) 'queue queue' auto 'notice notice' auto 'more more' auto 'entry hud' auto / minmax(0,1fr) auto;
+  }
+  .yard-arena, .yard-reading { display: contents; }
+  .yard-stage-wrap { grid-area: yard; min-height: 0; }
+  .yard-scene { position: absolute; inset: 0; height: 100%; max-height: none; aspect-ratio: auto; }
+  .yard-dog-slot { width: clamp(2.6rem,11.5%,6.2rem); }
+  .yard-queue-panel { grid-area: queue; padding: 3px 6px; align-content: center; }
+  .yard-queue-staff .staff-queue { height: clamp(4.2rem,14dvh,10rem); }
+  .yard-notice { grid-area: notice; text-align: center; }
+  .yard-play .note-entry { grid-area: entry; align-self: center; }
+  .yard-upgrades { grid-area: more; }
+  .yard-hud-actions { grid-area: hud; flex-wrap: nowrap; gap: 4px; }
+  /* Range, Sound and Return wait behind Pause, in the place of the upgrades nobody can buy meanwhile. */
+  &[data-fold] {
+    .yard-hud-actions { display: contents; }
+    .yard-hud-actions .control { min-width: 0; }
+    .yard-pause-btn { grid-area: hud; align-self: center; }
+    .yard-hud-actions > :not(.yard-pause-btn) { display: none; }
+    .yard-play[data-paused] {
+      .yard-upgrades { display: none; }
+      .yard-play-grid { grid-template: 'yard yard yard' minmax(84px,1fr) 'queue queue queue' auto 'notice notice notice' auto 'range sound leave' auto 'entry entry hud' auto / minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); }
+      .yard-hud-actions > .control { display: flex; justify-content: center; padding-inline: 4px; text-align: center; white-space: normal; }
+      .yard-hud-actions > .control:not(.yard-pause-btn) { min-height: 48px; }
+      .yard-range-btn { grid-area: range; } .yard-mute-btn { grid-area: sound; } .yard-leave-btn { grid-area: leave; }
+    }
+  }
+  &[data-wide] .yard-play-grid {
+    grid-template: 'queue yard' minmax(0,1fr) 'notice yard' auto 'entry yard' auto 'hud yard' auto 'more more' auto / minmax(0,1fr) minmax(0,1fr);
+    column-gap: 8px;
+  }
+  &[data-wide] .yard-queue-staff { align-self: stretch; min-height: 0; }
+  &[data-wide] .yard-queue-staff .staff-queue { height: 100%; }
+  &[data-wide][data-fold] .yard-play-grid {
+    grid-template: 'queue queue yard' minmax(0,1fr) 'notice notice yard' auto 'entry hud yard' auto 'more more more' auto / minmax(0,1fr) auto minmax(0,1.1fr);
+  }
+  &[data-wide][data-fold] .yard-play[data-paused] .yard-play-grid {
+    grid-template: 'queue queue yard' minmax(0,1fr) 'notice notice yard' auto 'entry hud yard' auto 'range sound leave' auto / minmax(0,1fr) auto minmax(0,1.1fr);
+  }
+  &[data-slim] {
+    .yard-upgrades { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .yard-queue-title, .yard-hud-mult { display: none; }
+    .yard-queue-head, .yard-hud-stats { justify-content: center; }
+  }
+}
+
+/* Uno Says */
+#home.game-stand {
+  .memory-play:not(.relay-play) {
+    display: grid; gap: 4px;
+    grid-template: 'head head' auto 'stage stage' minmax(90px,1fr) 'clock clock' auto 'entry leave' auto / minmax(0,1fr) auto;
+    .memory-heading { grid-area: head; }
+    .memory-heading h2 { font-size: clamp(20px,5dvh,34px); }
+    .memory-stage { grid-area: stage; height: auto; min-height: 0; margin: 0; }
+    .memory-clock { grid-area: clock; }
+    .note-entry { grid-area: entry; }
+    > .control { grid-area: leave; align-self: center; min-height: 48px; white-space: normal; }
+  }
+  &[data-slim] .memory-play:not(.relay-play) .memory-heading h2 { font-size: 20px; }
+  &[data-slim] .memory-play:not(.relay-play) > .control { max-width: 88px; padding-inline: 6px; font-size: 14px; }
+}
+
+/* Hot Dog Relay */
+#home.game-stand {
+  .relay .relay-play { display: grid; grid-template-rows: minmax(0,1fr) auto; gap: 4px; padding: 6px; }
+  .relay-play > .relay-handoff { align-content: center; padding: 6px; }
+  .relay-play > div:first-child:not([hidden]) { display: grid; min-height: 0; gap: 4px; align-content: stretch; grid-template: 'bar' auto 'players' auto 'stage' minmax(60px,1fr) 'message' auto 'entry' auto / minmax(0,1fr); }
+  .relay-bar { grid-area: bar; float: none; position: static; margin: 0; gap: 2px 8px; }
+  .relay-bar .relay-stats { margin: 0; font-size: 14px; }
+  .tempo-badge { max-height: 40px; }
+  .relay-players { grid-area: players; min-height: 0; margin: 0; padding: 2px 0 0; gap: 0 8px; }
+  .relay-players h2 { font-size: clamp(18px,4dvh,34px); }
+  .relay-stage { grid-area: stage; min-height: 0; grid-template: minmax(0,1fr) / minmax(2.5rem,.6fr) minmax(0,4fr) minmax(3.6rem,.8fr); }
+  .relay-staff, .relay-play .relay-staff .staff { height: 100%; min-height: 0; max-height: none; }
+  .relay-feedback { grid-area: message; margin: 0; min-height: 1.4em; }
+  .relay-play .note-entry { grid-area: entry; }
+  .relay-actions { flex-wrap: nowrap; gap: 6px; }
+  .relay-actions .control { justify-content: center; }
+  &[data-fold] .relay-actions > a { display: none; }
+  /* The next player and the result of a turn, in the middle of the music and never over the pads. */
+  .relay-elimination { left: calc((100% + var(--reserve-left) - var(--reserve-right)) / 2); top: calc((100% - var(--reserve-bottom)) / 2); width: min(26rem,calc(100% - var(--reserve-left) - var(--reserve-right) - 1rem)); }
+  &[data-slim] .relay-stage { grid-template: minmax(0,1fr) auto / minmax(0,1fr) minmax(0,1fr); }
+  &[data-slim] .relay-staff { grid-area: 1 / 1 / 2 / -1; }
+  &[data-slim] .relay-stage .uno { grid-area: 2 / 1; width: 2.5rem; justify-self: center; }
+  &[data-slim] .relay-beats { grid-area: 2 / 2; }
+  &[data-wide][data-fold] .relay-play > div:first-child:not([hidden]) { grid-template: 'players bar' auto 'stage stage' minmax(60px,1fr) 'message entry' auto / minmax(0,1fr) auto; }
+  &[data-wide][data-fold] .relay-players { border: 0; }
+}

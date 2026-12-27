@@ -1,3 +1,4 @@
+import { stageScale } from '../src/ui/tuner/room.ts';
 import { placement, ledgers, geometry } from '../src/board/stamps.ts';
 import { templates, starter, duplicate, imported, uniqueName } from '../src/board/library.ts';
 import { sheet } from '../src/board/paper.ts';
@@ -165,7 +166,8 @@ test('Arrange and adaptive projection keep dense boards usable, deterministic an
       assert.equal(boxes.size, n);
       for (const [i, r] of boxes) {
         assert(r.x >= -1e-5 && r.y >= -1e-5 && r.x + r.w <= W + 1e-5 && (stacked || r.y + r.h <= H + 1e-5));
-        assert(r.w >= tools[i.data.kind].minW - 1e-5 && r.h >= tools[i.data.kind].minH - 1e-5);
+        // The narrowest phone gives a ticket its whole width.
+        assert(r.w >= Math.min(W, tools[i.data.kind].minW) - 1e-5 && r.h >= tools[i.data.kind].minH - 1e-5);
         for (const [other, p] of boxes) if (other !== i) assert(!intersects(p, r), n + ' at ' + W + 'x' + H);
       }
       if (n <= 8 && W >= 1320) assert(!stacked);
@@ -332,11 +334,25 @@ test('engraved stamps share the logical sheet and tuNotes ledger positions', () 
   assert.equal(placement('half', 1, 5000, 0, true, 0.48, 'up').down, false);
   assert.deepEqual(placement('bass', 32, 2456, 0, false, 0.48, 'auto').points, [32, 2456]);
 });
+test('timers and metronomes keep their own buddy, and write it only once it is chosen', () => {
+  for (const kind of ['timer', 'metronome', 'tuner'] as const) {
+    const plain = { ...fresh(), items: [{ box: { x: 0, y: 0, w: 0.5, h: 0.5 }, data: tools[kind].initial() }] };
+    assert(!('buddy' in validate(structuredClone(plain)).items[0]!.data));
+    const chosen = structuredClone(plain);
+    Object.assign(chosen.items[0]!.data, { buddy: 'Ollie' });
+    assert.deepEqual(validate(portable(chosen, false)), chosen);
+    assert.deepEqual(duplicate(chosen, 'clean'), chosen);
+    Object.assign(chosen.items[0]!.data, { buddy: 'Bob' });
+    assert.throws(() => validate(chosen));
+  }
+  const note = { ...fresh(), items: [{ box: { x: 0, y: 0, w: 0.5, h: 0.5 }, data: { ...tools.announcement.initial(), buddy: 'Uno' } }] };
+  assert.throws(() => validate(note), 'A widget without a buddy does not accept one');
+});
 test('board files accept only known stamp identities and buddy preferences', () => {
   const board = sample();
   for (const item of board.items) {
     const d = item.data;
-    if (d.kind === 'tuner') d.buddy = 'Percy';
+    if (d.kind === 'tuner') Object.assign(d, { buddy: 'Percy', view: 'trail' });
     if (d.kind === 'whiteboard') d.strokes.push(placement('eighth', 2222, 5000, 0, true, 0.48, 'auto'));
   }
   assert.deepEqual(validate(portable(board, true)), board);
@@ -346,7 +362,8 @@ test('board files accept only known stamp identities and buddy preferences', () 
   for (const item of board.items) {
     const d = item.data;
     if (d.kind === 'tuner')
-      assert.throws(() => validate({ ...board, items: [{ ...item, data: { ...d, buddy: 'Bob' } }] }));
+      for (const invalid of [{ buddy: 'Bob' }, { view: 'needle' }])
+        assert.throws(() => validate({ ...board, items: [{ ...item, data: { ...d, ...invalid } }] }));
     if (d.kind === 'whiteboard')
       for (const invalid of [
         { stamp: '<svg>' },
@@ -418,6 +435,25 @@ test('a finish missed by more than an hour returns quietly', () => {
   assert.equal(missedQuietly(3600000), false);
   assert.equal(missedQuietly(3600001), true);
 });
+test('unacknowledged finishes belong only to the saved board', () => {
+  const board = fresh();
+  const item = place([], 'timer', 1200, 600);
+  board.items.push(item);
+  const data = item.data;
+  if (data.kind !== 'timer') throw Error();
+  data.elapsed = data.duration;
+  data.bell = true;
+  data.missedAt = Date.now() - 7200000;
+  assert.deepEqual(validate(structuredClone(board)), board);
+  assert(!('missedAt' in portable(board, true).items[0]!.data));
+  assert(!('missedAt' in imported(structuredClone(board), 'Timer')[0]!.board.items[0]!.data));
+  for (const invalid of [{ missedAt: -1 }, { missedAt: 'now' }, { since: Date.now() }, { up: true }]) {
+    assert.throws(() => validate({ ...board, items: [{ ...item, data: { ...data, ...invalid } }] }));
+  }
+  nextClass(board);
+  assert(!('missedAt' in data));
+});
+
 test('alarm files retain preferences without arming or accepting arbitrary sounds', () => {
   const board = fresh();
   const item = place([], 'timer', 1200, 600);
@@ -457,4 +493,12 @@ test('picker attendance is validated, omitted with names and reset for next clas
   nextClass(b);
   assert.deepEqual(picker.used, []);
   assert.equal(picker.out, undefined);
+});
+
+test('the tuner stage is enlarged on a projector, reduced in the smallest panel, and never distorted', () => {
+  assert.equal(stageScale(382, 296), 1);
+  assert(stageScale(3780, 1800) > 3);
+  assert(stageScale(1000, 1100) > 1.5);
+  const smallest = stageScale(tools.tuner.minW, tools.tuner.minH - 44);
+  assert(smallest > 0.65 && smallest < 1);
 });

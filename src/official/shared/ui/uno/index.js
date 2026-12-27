@@ -141,20 +141,32 @@ const classicShow = (art, draw) => (m, flight, source, tailOnly) => {
   draw(m);
   art.reward(flight, source);
 };
-function mountStory(onBed, tuner, pose, story) {
+function mountStory(onBed, tuner, pose, story, redrawn) {
   const frame = onBed || tuner ? story.FRAME.bed : story.FRAME.practice;
   const soft = story.cushion ?? cushion;
   const pad = (m) => (tuner ? soft(smooth(m.down / 0.75).toFixed(3)) : onBed ? soft(1) : '');
   const markup = (m) => story.picture(m, frame, pad(m));
-  const art = actor(markup(pose));
+  let mounted = false;
+  const art = actor(markup(pose), () => {
+    if (mounted) redrawn();
+    mounted = true;
+  });
   // Where a gesture turns his head, in the head's own space.
   if (story.NECK) art.root.dataset.neck = story.NECK;
   return {
     ...art,
-    head: art.part('head'),
-    tail: art.part('tail'),
-    treat: art.root.querySelector('.treat'),
-    show: (m, flight, source) => art.draw(markup(story.aim(m, flight, source))),
+    // Looked up when asked for, because a new drawing brings new parts.
+    get head() {
+      return art.part('head');
+    },
+    get tail() {
+      return art.part('tail');
+    },
+    get treat() {
+      return art.root.querySelector('.treat');
+    },
+    show: (m, flight, source, _tailOnly, lean) =>
+      art.draw(markup(story.aim(lean && story.listen ? story.listen(m, lean) : m, flight, source))),
   };
 }
 
@@ -209,11 +221,15 @@ function classicTrack({ value, from, duration, contact, lead, raised, quiet, rew
   };
 }
 
-// `story` is the dog who performs: a module that answers the same questions as Uno's acting.js. Only Uno has a Classic rig.
-export function performer(stage, flat, reduced, onBed, tuner = false, story = acting) {
+// `story` is the dog who performs: the Companion in ../storybook/contract.ts. Only Uno has a Classic rig.
+// `redrawn` is told when a Storybook drawing has been replaced in place, so whoever holds a part can take it again.
+export function performer(stage, flat, reduced, onBed, tuner = false, buddy = acting, redrawn = () => {}) {
+  const story = (!onBed && !tuner && buddy.seated) || buddy;
   // Keep the same camera throughout a session.
-  const mount = (m) => (flat ? mountClassic : mountStory)(onBed, tuner, m, story);
-  const resting = { classic: expression('sleep'), story: story.asleep };
+  const mount = (m) => (flat ? mountClassic(onBed, tuner, m) : mountStory(onBed, tuner, m, story, redrawn));
+  // A buddy who lies down only on his bed stays seated where the page has none.
+  const seated = Boolean(story.bedOnly) && !onBed && !tuner;
+  const resting = { classic: expression('sleep'), story: seated ? story.state('rest') : story.asleep };
   const family = () => (flat ? 'classic' : 'story');
   let pose = resting[family()],
     art = mount(pose);
@@ -228,6 +244,9 @@ export function performer(stage, flat, reduced, onBed, tuner = false, story = ac
     flight = -1,
     source,
     preview,
+    lean,
+    leaned = 0,
+    leanShown,
     heldBefore = false;
   function cancel() {
     cancelAnimationFrame(raf);
@@ -239,7 +258,7 @@ export function performer(stage, flat, reduced, onBed, tuner = false, story = ac
     const next = tracks[family()].at(now);
     pose = next.pose;
     flight = next.flight;
-    art.show(pose, flight, source, next.held && heldBefore);
+    art.show(pose, flight, source, next.held && heldBefore, lean);
     heldBefore = Boolean(next.held);
   }
   const bitePoint = (m) => new DOMPoint().matrixTransform(flat ? art.matrix(art.bite) : story.biteMatrix(m));
@@ -285,7 +304,7 @@ export function performer(stage, flat, reduced, onBed, tuner = false, story = ac
           const t = (now - began) / 190;
           raf = t < 1 ? requestAnimationFrame(lid) : 0;
           const blink = t < 1 ? Math.max(open.blink, Math.sin(Math.PI * Math.max(0, t))) : open.blink;
-          art.show({ ...open, blink }, flight, source);
+          art.show({ ...open, blink }, flight, source, false, lean);
           if (t >= 1) doze(value);
         };
         lid(began);
@@ -293,8 +312,9 @@ export function performer(stage, flat, reduced, onBed, tuner = false, story = ac
       3600 + Math.random() * 2400,
     );
   }
-  function play(value, instant = false, reward, elapsed = 0, handoff) {
+  function play(asked, instant = false, reward, elapsed = 0, handoff) {
     cancel();
+    const value = seated && !flat && (asked === 'sleep' || asked === 'idle') ? 'rest' : asked;
     const still = instant || reduced.matches,
       begun = performance.now() - elapsed,
       catching = value === 'catch';
@@ -379,7 +399,7 @@ export function performer(stage, flat, reduced, onBed, tuner = false, story = ac
     animate(start + elapsed);
     if (handoff) {
       rebase(handoff, flight);
-      art.show(pose, flight, source);
+      art.show(pose, flight, source, false, lean);
     }
   }
   function resume() {
@@ -397,6 +417,24 @@ export function performer(stage, flat, reduced, onBed, tuner = false, story = ac
     },
     get art() {
       return art;
+    },
+    /** How long this act has left. */
+    get lasts() {
+      return tracks ? Math.max(0, tracks[family()].end - (performance.now() - start)) : 0;
+    },
+    /** Tips his head with the pitch, see `Lean`. Answers whether this drawing can. */
+    lean(next) {
+      const able = !flat && Boolean(story.listen);
+      lean = able ? next : undefined;
+      const wanted = JSON.stringify(lean);
+      // A gesture under way draws him anyway. Between gestures this is the only thing moving.
+      const now = performance.now();
+      if (able && wanted !== leanShown && !raf && now - leaned >= 30) {
+        leaned = now;
+        leanShown = wanted;
+        art.show(pose, flight, source, false, lean);
+      }
+      return able;
     },
     play,
     theme,

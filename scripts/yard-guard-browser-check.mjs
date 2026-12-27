@@ -1,6 +1,7 @@
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { community, names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
+import { adjustHand } from './hand-stage-helpers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -21,26 +22,28 @@ function buttonLabelForPitch(pitchLabel) {
 // Use copies so both orientations can be checked regardless of recruitment order,
 // without racing the live game's pose updates or changing its simulation.
 async function checkPackArtwork(play) {
-  // Storybook Trooper is one live drawing, like Uno. He keeps his place, his direction and his bark label.
-  const trooper = play.locator('.yard-pack-dog[data-member="Trooper"]');
-  assert.equal(await trooper.locator('svg[data-uno=storybook]').count(), 1);
-  assert.equal(await trooper.locator('.yard-pack-rest').count(), 0);
-  await trooper.evaluate(dog => {
-    const svg = dog.querySelector('svg'), label = dog.querySelector('.yard-bark-callout');
-    const [slot, art] = [dog, svg].map(node => node.getBoundingClientRect());
-    if (Math.abs(slot.width - art.width) > 1 || Math.abs(slot.left - art.left) > 1) throw Error('Trooper left his place');
-    const right = svg.classList.contains('yard-face-right');
-    if ((svg.getScreenCTM().a < 0) !== right) throw Error('Trooper active direction');
-    const hidden = label.hidden, text = label.textContent;
-    label.hidden = false;
-    label.textContent = 'A';
-    const x = label.getBoundingClientRect();
-    if ((x.left + x.width / 2 > slot.left + slot.width / 2) !== right) throw Error('Trooper bark label is behind him');
-    label.hidden = hidden;
-    label.textContent = text;
-  });
-  const recruits = play.locator('.yard-pack-dog:not([data-member="Uno"], [data-member="Trooper"])');
-  assert.equal(await recruits.count(), 2);
+  // Storybook Trooper and Daisy are live drawings, like Uno. They keep their place, their direction and their bark label.
+  for (const member of ['Trooper', 'Daisy']) {
+    const guard = play.locator('.yard-pack-dog[data-member="' + member + '"]');
+    assert.equal(await guard.locator('svg[data-uno=storybook]').count(), 1);
+    assert.equal(await guard.locator('.yard-pack-rest').count(), 0);
+    await guard.evaluate((dog, member) => {
+      const svg = dog.querySelector('svg'), label = dog.querySelector('.yard-bark-callout');
+      const [slot, art] = [dog, svg].map(node => node.getBoundingClientRect());
+      if (Math.abs(slot.width - art.width) > 1 || Math.abs(slot.left - art.left) > 1) throw Error(member + ' left their place');
+      const right = svg.classList.contains('yard-face-right');
+      if ((svg.getScreenCTM().a < 0) !== right) throw Error(member + ' active direction');
+      const hidden = label.hidden, text = label.textContent;
+      label.hidden = false;
+      label.textContent = 'A';
+      const x = label.getBoundingClientRect();
+      if ((x.left + x.width / 2 > slot.left + slot.width / 2) !== right) throw Error(member + ' bark label is behind them');
+      label.hidden = hidden;
+      label.textContent = text;
+    }, member);
+  }
+  const recruits = play.locator('.yard-pack-dog:not([data-member="Uno"], [data-member="Trooper"], [data-member="Daisy"])');
+  assert.equal(await recruits.count(), 1);
   await recruits.evaluateAll(dogs => {
     for (const source of dogs) {
       const dog = source.cloneNode(true);
@@ -64,7 +67,7 @@ async function checkPackArtwork(play) {
           if (shown('.pack-grounded-paws') || !shown('.pack-raised-paws') || !shown('.pack-bark-jaw')
               || shown('.pack-quiet-jaw')) throw Error(name + ' raised paws and bark');
           // Project yardDog's launch point back into the drawn mouth, including head rotation.
-          const origin = new DOMPoint(name === 'Daisy' ? 99 : 92, 120);
+          const origin = new DOMPoint(92, 120);
           for (const angle of [0, 12]) {
             active.querySelector('.yard-bark-head').style.transform = 'rotate(' + angle + 'deg)';
             const point = origin.matrixTransform(face.getScreenCTM());
@@ -285,21 +288,18 @@ try {
   const play = page.locator('.yard-play');
   assert.equal(await play.locator('.note-entry').getAttribute('data-input-method'), 'fingering');
 
-  const tip = play.getByRole('dialog',{name:'Make it feel like your instrument'});
-  await tip.waitFor();
+  const handStep = page.getByRole('dialog',{name:'Rest your hand',exact:true});
+  await handStep.waitFor();
   assert.ok(await play.locator('.yard-pause-overlay').isVisible());
-  await tip.getByRole('button',{name:'Adjust input'}).click();
-  const guide = play.getByRole('dialog',{name:'Adjust input',exact:true});
-  await guide.getByRole('slider',{name:'Finger arrangement size'}).press('ArrowLeft');
-  assert.ok(await play.locator('.yard-pause-overlay').isVisible());
-  assert.equal(await play.locator('.fingering-valve:enabled').count(),0);
-  await guide.getByRole('button',{name:'Done & play'}).click();
+  await adjustHand(page, { leave: 'Play', sliders: [['Target size','ArrowLeft']], async during() {
+    assert.ok(await play.locator('.yard-pause-overlay').isVisible());
+    assert.equal(await play.locator('.fingering-valve:enabled').count(),0);
+  } });
   const overlay = play.locator('.yard-pause-overlay');
   const valves = play.locator('.fingering-valve');
   const open = play.getByRole('button', { name: 'Open (Space)' });
-  const adjust = play.getByRole('button', { name: 'Adjust Input' });
-  const size = play.getByRole('slider', { name: 'Finger arrangement size' });
-  const position = play.getByRole('group', { name: 'Finger arrangement position' });
+  const move = play.getByRole('button', { name: 'Move my hand', exact: true });
+  const placing = page.getByRole('dialog', { name: 'Move my hand', exact: true });
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);
     await play.getByRole('button', { name: 'Pause' }).click();
@@ -309,21 +309,21 @@ try {
     const pitch = await play.locator('.queue-note--active').getAttribute('data-pitch');
 
     assert.ok(await play.locator('.queue-note--active').isHidden());
-    await adjust.click();
-    await size.press('Home');
-    await size.press('ArrowLeft');
-    await position.press('ArrowRight');
-    assert.equal(await play.locator('.fingering-valve:visible').count(), 3);
-    assert.equal(await play.locator('.fingering-valve:enabled').count(), 0);
-    assert.equal(await open.isDisabled(), true);
     const flipped = await play.locator('.fingering-input').getAttribute('data-flipped');
-    await play.locator('.fingering-flip').click();
+    await adjustHand(page, { reverse: true, sliders: [['Target size','Home'],['Along edge','End']], async during() {
+      assert.equal(await play.locator('.fingering-valve:enabled').count(), 0);
+      assert.equal(await open.isDisabled(), true);
+      await capture(profile, 'paused-move-hand');
+    } });
     assert.notEqual(await play.locator('.fingering-input').getAttribute('data-flipped'), flipped);
-    await capture(profile, 'paused-adjust-input');
-
+    assert.equal(await play.locator('.fingering-valve:visible').count(), 3);
+    await capture(profile, 'paused-hand-moved');
+    // Leaving with Escape keeps the game paused too.
+    await adjustHand(page, { leave: 'Back' });
     await page.keyboard.press('Escape');
+    await placing.waitFor({ state: 'detached' });
     await overlay.waitFor({ state: 'visible' });
-    await size.waitFor({ state: 'hidden' });
+    assert.equal(await play.locator('.fingering-valve:enabled').count(), 0);
     assert.equal(await open.isDisabled(), true);
     await overlay.getByRole('heading', { name: 'Paused' }).focus();
     await page.keyboard.press('j');
@@ -332,29 +332,23 @@ try {
     assert.equal(await play.locator('.yard-hud-treats').textContent(), treats);
     assert.equal(await play.locator('.queue-note--active').getAttribute('data-pitch'), pitch);
     const orientation = profile.viewport.width > profile.viewport.height ? 'landscape' : 'portrait';
-    const layout = await page.evaluate(orientation => ({
-      scale: JSON.parse(localStorage.getItem(`tunotes:finger-scale:${orientation}`)),
-      position: JSON.parse(localStorage.getItem(`tunotes:finger-position:${orientation}`)),
-    }), orientation);
-    assert.ok(layout.scale.x < 1 && layout.position.x > 0.5);
+    const layout = await page.evaluate(orientation => Object.entries(localStorage).filter(([key]) => key.startsWith('tunotes:hand-fit:') && key.includes(`:${orientation}:`)).map(([, value]) => JSON.parse(value)), orientation);
+    assert.ok(layout.some(fit => fit.size === 48 && fit.along > 50), JSON.stringify(layout));
 
-    await adjust.click();
     await overlay.getByRole('button', { name: 'Resume' }).click();
     await overlay.waitFor({ state: 'hidden' });
-    await size.waitFor({ state: 'hidden' });
     assert.equal(await open.isEnabled(), true);
     assert.equal(await valves.first().isEnabled(), true);
   }
 
   await page.setViewportSize(viewportProfiles[1].viewport);
   await play.getByRole('button', { name: 'Pause' }).click();
-  await adjust.click();
+  await move.click(); await placing.getByRole('button', { name: 'Cancel', exact: true }).click(); await placing.waitFor({ state: 'detached' });
   await play.getByRole('button', { name: 'Return to setup' }).click();
   await page.getByRole('dialog', { name: 'Return to setup?' }).getByRole('button', { name: 'Return to setup' }).click();
   await startBtn.click();
-  await tip.waitFor();
-  await tip.getByRole('button',{name:'Don’t show again'}).click();
-  await size.waitFor({ state: 'hidden' });
+  await valves.first().waitFor();
+  assert.equal(await handStep.count(), 0, 'the hand step comes once');
   assert.equal(await open.isEnabled(), true);
 
   // Switch mid-game to Bass — Lines + Spaces (outside trumpet chart) -> falls back to Note Names with warning.

@@ -1,15 +1,16 @@
 import { ollie } from '../shared/ui/ollie/index.js';
-import { getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
+import { getBuddy, subscribeBuddy, type Buddy } from '../../shared/theme/buddy.ts';
 import { percyTail } from '../shared/ui/percy-tail.ts';
 import { percyIdle } from '../shared/ui/percy-pose.ts';
 import { buddyTail } from './buddy-tail.ts';
 import { welcome } from '../shared/ui/buddies.ts';
 import { beatUno } from '../shared/ui/uno/beat.js';
 import { metronome } from '../shared/ui/uno/story/metronome.js';
-import { beat as trooperBeat } from '../shared/ui/trooper/beat.js';
+import { beats } from '../shared/ui/storybook/beats.ts';
 import { getTheme, subscribeTheme } from '../../shared/theme/state.ts';
 
-export function beatDog(){
+/** `who` picks the buddy. It follows the practice buddy unless a screen has its own; call `recast` when that changes. */
+export function beatDog(who:()=>Buddy=getBuddy){
  const node=document.createElement('div');
  node.className='uno uno-animated pulse-dog';
  node.setAttribute('aria-hidden','true');
@@ -32,10 +33,11 @@ export function beatDog(){
    buddy?.root.remove();
    buddy=undefined;
    drawTail=undefined;
-   const id=getBuddy();
+   const id=who();
    node.dataset.buddy=id;
-   if(id==='Uno' || (id==='Trooper' && !family)) {
-     uno=id==='Uno' ? beatUno(family) : metronome(trooperBeat);
+   const beat=family?undefined:beats[id];
+   if(id==='Uno' || beat) {
+     uno=beat ? metronome(beat) : beatUno(true);
      node.append(uno.root);
      return;
    }
@@ -50,7 +52,7 @@ export function beatDog(){
      stopIdle=cat.stop;
      return;
    }
-   buddy=id==='Trooper' ? welcome(id,true) : welcome(id,family);
+   buddy=id==='Trooper' || id==='Daisy' ? welcome(id,true) : welcome(id,family);
    const {root,part,parts}=buddy;
    root.classList.add('buddy-beat');
    root.setAttribute('viewBox','-12 -12 344 344');
@@ -84,7 +86,7 @@ export function beatDog(){
    node.append(root);
  }
  select();
- const stopBuddy=subscribeBuddy(select);
+ const stopBuddy=subscribeBuddy(()=>{if(who()!==node.dataset.buddy)select()});
  const stopTheme=subscribeTheme(theme=>{
    if(family===(theme==='classic'))return;
    family=theme==='classic';
@@ -126,6 +128,7 @@ export function beatDog(){
  reduced.addEventListener('change',reset);
  return {
    node,nod:dip,
+   recast(){if(who()!==node.dataset.buddy)select()},
    look(active:boolean,angle=0){
      node.classList.toggle('uno-looking',active&&!reduced.matches);
      // Tempo drags only change the vertical gaze, never the neck position.

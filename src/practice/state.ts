@@ -1,10 +1,10 @@
 import { DEFAULT_CLICK_VOLUME } from '../shared/audio/click-preferences.ts';
-import { DEFAULT_A4_HZ, identifyPitch, noteFrequency } from '../music/pitch.ts';
+import { DEFAULT_A4_HZ, noteFrequency, steadyPitch } from '../music/pitch.ts';
 import { CLICK_SOUNDS, DEFAULT_CLICK_SOUND, type ClickSound } from '../music/click-sounds.ts';
 import { TONE_SOUNDS, type ToneSound } from '../music/tone-sounds.ts';
 
-import { LIMITS, METERS, TRANSPOSITIONS, TUNER_ACCURACIES, beatAccentCount, type Focus, type Meter, type TunerAccuracy } from '../music/tool-options.ts';
-export { LIMITS, METERS, TOOLS, TRANSPOSITIONS, TUNER_ACCURACIES, type Focus, type Meter, type TunerAccuracy } from '../music/tool-options.ts';
+import { LIMITS, METERS, TRANSPOSITIONS, TUNER_ACCURACIES, TUNER_VIEWS, beatAccentCount, type Focus, type Meter, type TunerAccuracy, type TunerView } from '../music/tool-options.ts';
+export { LIMITS, METERS, TOOLS, TRANSPOSITIONS, TUNER_ACCURACIES, type Focus, type Meter, type TunerAccuracy, type TunerView } from '../music/tool-options.ts';
 
 export type Settings = Readonly<{ a4: number; transposition: number; showUno: boolean }>;
 export type MicStatus = 'idle' | 'requesting' | 'listening' | 'no-signal' | 'unreliable' | 'error' | 'interrupted';
@@ -12,6 +12,11 @@ export type AudioState = Readonly<{ micStatus: MicStatus; pitchUpdatedAt: number
 export type PracticeState = Settings & AudioState & Readonly<{
   focus: Focus;
   tunerAccuracy: TunerAccuracy;
+  tunerView: TunerView;
+  /** Cents from the note's center to aim for. It belongs to this visit to the Tuner: never saved or shared. */
+  tunerTarget: number;
+  /** The note now showing, so a pitch between two notes does not flip between them. */
+  heldNote: number | null;
   manualHz: number | null;
   toneNote: number;
   octave: number;
@@ -31,6 +36,8 @@ export type Action =
   | { type: 'audio'; value: Partial<AudioState> }
   | { type: 'focus'; value: Focus }
   | { type: 'tuner-accuracy'; value: TunerAccuracy }
+  | { type: 'tuner-view'; value: TunerView }
+  | { type: 'tuner-target'; value: number }
   | { type: 'pitch'; value: number | null }
   | { type: 'settings'; value: Settings }
   | { type: 'tone-note'; value: number }
@@ -51,10 +58,18 @@ function inRange(value: number, min: number, max: number, integer = false): bool
   return Number.isFinite(value) && value >= min && value <= max && (!integer || Number.isInteger(value));
 }
 
+/** Silence lets go of the note. A moment of unclear sound does not. */
+function hold(state: PracticeState, next: Partial<AudioState>): { heldNote?: number | null } {
+  const status = next.micStatus ?? state.micStatus;
+  if (status !== 'listening' && status !== 'unreliable') return { heldNote: null };
+  if (!next.displayHz) return {};
+  return { heldNote: steadyPitch(next.displayHz, state.a4, 0, state.heldNote, state.tunerTarget).concertNote };
+}
+
 export function createPracticeStore() {
   let state: PracticeState = Object.freeze({
     micStatus: 'idle', pitchUpdatedAt: 0, liveHz: null, displayHz: null, rms: 0, quality: 0, tonePlaying: false, metronomePlaying: false, currentBeat: null, currentPart: 0, audioError: '',
-    focus: 'tuner', tunerAccuracy: 'beginner', manualHz: null, a4: DEFAULT_A4_HZ, transposition: 0,
+    focus: 'tuner', tunerAccuracy: 'beginner', tunerView: 'dial', tunerTarget: 0, heldNote: null, manualHz: null, a4: DEFAULT_A4_HZ, transposition: 0,
     showUno: true, toneNote: 58, octave: 3, sustain: true, toneVolume: 40, toneSound: 'rich',
     tempo: 96, meter: 'free', numbered: false, subdivision: 1, accent: true, beatAccents: Array.from({length: beatAccentCount}, (_, i) => i === 0), clickVolume: DEFAULT_CLICK_VOLUME, clickSound: DEFAULT_CLICK_SOUND,
   });
@@ -69,11 +84,19 @@ export function createPracticeStore() {
     dispatch(action: Action) {
       let patch: Partial<PracticeState>;
       switch (action.type) {
-        case 'audio': patch = action.value; break;
-        case 'focus': patch = { focus: action.value }; break;
+        case 'audio': patch = { ...action.value, ...hold(state, action.value) }; break;
+        case 'focus':
+          // Nobody comes back to a target they forgot about.
+          patch = { focus: action.value, ...(action.value === 'tuner' ? {} : { tunerTarget: 0 }) }; break;
         case 'tuner-accuracy':
           if (!TUNER_ACCURACIES.some((accuracy) => accuracy.value === action.value)) return;
           patch = { tunerAccuracy: action.value }; break;
+        case 'tuner-view':
+          if (!TUNER_VIEWS.some((view) => view.value === action.value)) return;
+          patch = { tunerView: action.value }; break;
+        case 'tuner-target':
+          if (!inRange(action.value, LIMITS.tunerTarget.min, LIMITS.tunerTarget.max, true)) return;
+          patch = { tunerTarget: action.value }; break;
         case 'pitch':
           if (action.value !== null && !inRange(action.value, LIMITS.frequency.min, LIMITS.frequency.max)) return;
           patch = { manualHz: action.value }; break;
@@ -122,12 +145,22 @@ export function createPracticeStore() {
 }
 export type PracticeStore = ReturnType<typeof createPracticeStore>;
 export const displayedHz = (state: PracticeState) => state.micStatus === 'idle' ? state.manualHz : state.displayHz;
+const readPitch = (state: PracticeState, hz: number) =>
+  steadyPitch(hz, state.a4, state.transposition, state.heldNote, state.tunerTarget);
 export const pitchReading = (state: PracticeState) => {
   const hz = displayedHz(state);
-  return hz === null ? null : identifyPitch(hz, state.a4, state.transposition);
+  return hz === null ? null : readPitch(state, hz);
+};
+/** Whole cents from a moved target, for every place that puts the pitch into words. Null while the usual sharp and flat apply. */
+export const fromTarget = (state: PracticeState) => {
+  const reading = state.tunerTarget !== 0 ? pitchReading(state) : null;
+  if (!reading) return null;
+  const off = Math.round(reading.cents - state.tunerTarget) || 0, cents = Math.abs(off);
+  const unit = off ? `${cents === 1 ? 'cent' : 'cents'} ${off > 0 ? 'above' : 'below'} target` : 'On target';
+  return { off, cents, unit, words: off ? `${cents} ${unit}` : unit };
 };
 export const rawPitchReading = (state: PracticeState) => state.liveHz === null
   ? null
-  : identifyPitch(state.liveHz, state.a4, state.transposition);
+  : readPitch(state, state.liveHz);
 export const toneHz = (state: PracticeState) => noteFrequency(state.toneNote, state.a4);
 export const meterInfo = (state: PracticeState) => METERS.find((meter) => meter.value === state.meter)!;

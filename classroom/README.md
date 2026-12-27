@@ -78,7 +78,15 @@ Wrangler watches Worker changes. For client changes, stop Wrangler, run `npm run
 
 ### Classroom integration checks
 
-Keep Wrangler running in one terminal. In another, from the root:
+To run all of them, stop Wrangler and use one command. It starts its own class servers, runs up to four rehearsals side by side and stops the servers afterwards. Logs go to `dist/validation/rehearsals/`.
+
+```sh
+npm run build:official
+node classroom/rehearse.mjs
+node classroom/rehearse.mjs roster leave
+```
+
+The last line runs only the rehearsals with those words in their names. To run one by hand, keep Wrangler running in one terminal. In another, from the root:
 
 ```sh
 npx playwright install chromium
@@ -100,6 +108,7 @@ node classroom/teacher-ux-browser-test.mjs
 node classroom/projector-lobby-browser-test.mjs
 node classroom/teacher-clarity-browser-test.mjs
 node classroom/teacher-back-browser-test.mjs
+node classroom/time-signature-browser-test.mjs
 node classroom/shared-shell-browser-test.mjs
 node classroom/survival-lifecycle-test.mjs
 node classroom/survival-bell-test.mjs
@@ -107,9 +116,11 @@ node classroom/waiting-practice-browser-test.mjs
 node classroom/continued-practice-browser-test.mjs
 node classroom/student-practice-browser-test.mjs
 node classroom/practice-invitation-browser-test.mjs
+node classroom/hand-browser-test.mjs
 node classroom/collection-range-browser-test.mjs
 node classroom/uncommon-range-browser-test.mjs
 node classroom/update-recovery-browser-test.mjs
+node classroom/seasonal-contrast-browser-test.mjs
 ```
 
 The readiness, teacher Input, teacher UX, clarity and Back checks also support Firefox.
@@ -121,6 +132,7 @@ TUNO_BROWSER=firefox node classroom/teacher-input-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-ux-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-clarity-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/teacher-back-browser-test.mjs
+TUNO_BROWSER=firefox node classroom/time-signature-browser-test.mjs
 TUNO_BROWSER=firefox node classroom/shared-shell-browser-test.mjs
 ```
 
@@ -130,8 +142,10 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | --- | --- | --- |
 | `round-readiness-browser-test.mjs` | Local teacher, projector and seven independent editors. Empty, submitted, timed and paused rounds, private previews, stale readiness, draft recovery, reconnects and shared tabs. Set `TUNO_STUDENTS=40` for a larger local run. | None |
 | `update-recovery-browser-test.mjs` | Pages too old for the activity. One automatic load, rejoining with the same seat, practice while waiting, projector, teacher status and a second teacher tab. Four primary viewports. Supports Firefox. See [class formats](../docs/architecture/class-formats.md). | `dist/validation/update-recovery/` |
-| `mixed-version-rehearsal.mjs` | Pages and class servers of the real previous release with the candidate's. Starts its own servers. Supports Firefox. See [releasing](../docs/releasing.md#classes-with-mixed-releases). | None. Results in `dist/validation/mixed-version/` |
+| `seasonal-contrast-browser-test.mjs` | WCAG AA contrast of the words on view, measured against the pixels behind them, for teacher, student and projector in every class activity. Four primary viewports, Christmas Blanket. Set `TUNO_THEMES=sunny,under,classic` for the other themes. Add part of a group's name to run one group. Supports Firefox. | `dist/validation/seasonal-contrast-<engine>/` |
+| `mixed-version-rehearsal.mjs` | Mixes the candidate with a named release. Checks accepted answers or safe waiting according to that release’s formats. Starts its own servers. The group runner pins the baseline. For a release, run both browsers with explicit `--previous <SHA>` for the baseline and verified production commit. See [releasing](../docs/releasing.md#classes-with-mixed-releases). | None. Results in `dist/validation/mixed-version/` |
 | `practice-invitation-browser-test.mjs` | Strong rounds in lobby and assigned practice end without an invitation to change the input. Supports Firefox. | None |
+| `hand-browser-test.mjs` | A student rests a hand on three phone sizes. Assigned Yard Guard, Uno Says, Challenge and Practice then play with exactly those pads, below the class bar. All but Uno Says also go through Eyes up. Supports Firefox. | `dist/validation/class-hand/` |
 | `teacher-input-browser-test.mjs` | Live, independent and demo split controls across four themes and 12 profiles, including keyboard and touch selection. | `dist/validation/teacher-input-<engine>/` or `TUNO_EVIDENCE_DIR` |
 | `receipt-browser-test.mjs` | Local only. Teacher, projector, seven students, held sends and replies, retry, closure, preview isolation, focus and cancellation. Add `--layouts` for four themes across the 12 profiles and enlarged text. Supports Firefox. | `dist/validation/receipts/` or `TUNO_EVIDENCE_DIR` |
 | `browser-test.mjs` | Uno234 rounds, permissions, stale/closed submissions, timer, projection, responsive layouts and offline solo practice | `dist/validation/classroom/` |
@@ -146,14 +160,16 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 | `projector-lobby-browser-test.mjs` | Projector Appearance, room continuity, code clearance and all themes across 12 profiles | `dist/validation/projector-lobby-<engine>/` |
 | `shared-shell-browser-test.mjs` | Live rhythm to independent Mutt Merge, appearance, same-room navigation and launch visibility across 12 profiles and a zoom-equivalent viewport | `dist/validation/shared-shell/` |
 | `teacher-back-browser-test.mjs` | Setup Back, browser history, home and live controls through an open and closed Uno234 round, student work, projector continuity and explicit room end | None |
+| `time-signature-browser-test.mjs` | A UIL level kept to 3/4 by the teacher: names in the launch panel and confirmation, nine live rounds and independent practice. Supports Firefox. | None |
 | `teacher-clarity-browser-test.mjs` | Navigation, delayed range loading, launch readiness, reconnect and private preview | `screenshots/teacher-clarity-<engine>/` (or `TUNO_EVIDENCE_DIR`) |
 | `roster-browser-test.mjs` | Teacher removal, cancellation, shared tabs, offline recovery, stale credentials, projection privacy and rejoin | `dist/validation/class-roster/` |
 | `leave-browser-test.mjs` | Student exit, shared tabs, fresh rejoin, relay handoff and Uno234 Submit focus in Holiday Max | `dist/validation/class-leave/` |
 | `student-practice-browser-test.mjs` | Student welcome, theme and buddy continuity, label toggle, pacing, teacher handoff, reconnect and independent completion after closure | `dist/validation/student-practice/` |
-| `collection-range-browser-test.mjs` | Ranges with individual note choices: refused by the teacher screen and the server, explained on a page that cannot read one, exact on a page that can | `dist/validation/collection-ranges/` |
+| `collection-range-browser-test.mjs` | Ranges with individual note choices: refused by the teacher screen and the server, explained on a page that cannot read one, exact on a page that can. Runs with Chromatic Tug closed or open. With it open, a student's own range with note choices is refused instead of played. | `dist/validation/collection-ranges/` |
+| `tug-class-browser-test.mjs` | With Chromatic Tug open, no range with note choices leaves the teacher's or a student's page, and both are told why. Four primary viewports. Supports Firefox. | `dist/validation/tug-class/` |
 | `uncommon-range-browser-test.mjs` | E♯, B♯, C♭ and F♭: named for the teacher, left out by the page and the server, complete in a student’s own range, answerable in the relay. F for E♯ is reinforced after a scored turn, in the Doghouse and when the teacher reveals a note, never before | `dist/validation/uncommon-range/` |
 | `waiting-practice-browser-test.mjs` | Lobby range selection, private relay practice, network isolation, on-deck handoff and final three | `dist/validation/waiting-practice/` |
-| `continued-practice-browser-test.mjs` | Private relay practice for a whole round: the student’s choice, the last miss, the Doghouse, lessons such as “E♯ sounds like F”, stale presses, eight instruments and controls, and zero server traffic. Name parts to run them side by side | `dist/validation/continued-practice/` |
+| `continued-practice-browser-test.mjs` | Private relay practice for a whole round: the student’s choice, the last miss, the Doghouse, lessons such as “E♯ sounds like F”, stale presses, note names for every student whatever they last used alone (fingering, solfège, piano or mic), eight instruments, every name in reach on phones held either way, and zero server traffic. Name parts to run them side by side | `dist/validation/continued-practice/` |
 | `survival-lifecycle-test.mjs` and `survival-bell-test.mjs` | Reconnection, duplicate answers, recoveries, departures and hard stop | Terminal |
 
 The lobby greets the student with the room nickname. The existing room bar keeps it visible during activities. The lobby and independent practice open the shared Appearance picker. Theme and buddy choices stay on the device. A teacher launch still replaces the warm-up while the picker is open.
@@ -182,7 +198,7 @@ For another local port, start Wrangler with `npm --prefix classroom run dev -- -
 - `src/apps/rhythm-walk/classroom*.ts`: rhythm classroom entry, teacher controls and score presentation.
 - `src/apps/rhythm-craft/entry.ts` and `sharing.ts`: Rhythm Craft entry/configuration and validated share/class payloads.
 - `src/shared/classroom/projector-demo.ts` and `teacher-roster.ts`: projector demo validation and teacher-only response/readiness summaries.
-- `src/apps/tunotes/ui/doghouse.ts`, `engine/doghouse.ts` and `engine/waiting-practice.ts`: input preferences, local practice and when a relay student gets it. `classroom/hot-dog.js` owns competitive relay and reentry state.
+- `src/apps/tunotes/engine/doghouse.ts` and `engine/waiting-practice.ts`: local practice and when a relay student gets it. `relayInput` in `ui/class-hot-dog.ts` is the one answer method for turns, the Doghouse and practice. `classroom/hot-dog.js` owns competitive relay and reentry state.
 - `classroom/worker.js`: room protocol, role authorization, durable storage, alarms and live relay. `classroom/wrangler.jsonc`: local bindings, migrations and deployed environments.
 
 ## Cloudflare setup for the maintainer

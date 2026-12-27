@@ -12,7 +12,8 @@ import { captureCountingPreferences } from '../../../music/counting/preferences.
 import type { CountingPreferences } from '../../../music/counting/preferences.ts';
 import { defaultGeneration, generationIssue, ingredients, selectedSixteenthPatterns } from './generation.ts';
 import type { GenerationSettings } from './generation.ts';
-import { generationLevels, teachingPresetLabel, resolveTeachingPreset, applyTeachingPreset, customizeTeachingPreset } from './teaching-presets.ts';
+import type { CountMeter } from './meter.ts';
+import { generationLevels, teachingPresetLabel, resolveTeachingPreset, applyLevelMeter, applyTeachingPreset, customizeTeachingPreset } from './teaching-presets.ts';
 
 /** Fixed count labels for the compact notation selectors. */
 function addSelectorCounts(example: SVGElement, counts: readonly (readonly [number, string])[]) {
@@ -35,6 +36,8 @@ function unavailableReason(reason: string): string {
 
 export function createSettingsPage(callbacks: {
   startLabel?: string;
+  /** Show the Time signature row on the selected level. */
+  levelMeters?: boolean;
   initialGeneration: GenerationSettings;
   back: () => void;
   start: (value: CountingPreferences) => void;
@@ -261,6 +264,15 @@ export function createSettingsPage(callbacks: {
     syncGenerationControls();
     generationChanged(false);
   }
+  function applySelectedMeter(meter?: CountMeter) {
+    const definition = generationLevels.find(p => p.id === generation.teachingPreset?.id);
+    const result = definition && applyLevelMeter(generation, definition, meter);
+    if (!result?.supported) return;
+    generation = result.settings;
+    generation.sixteenthPatterns = selectedSixteenthPatterns(generation);
+    syncGenerationControls();
+    generationChanged(false);
+  }
   function syncGenerationControls() {
     controls.sync(generation);
   }
@@ -312,6 +324,7 @@ export function createSettingsPage(callbacks: {
   renderTeachingPreset();
   const presetChooser = rhythmPresetPicker({ editor: exerciseControls, details: teachingDetails, current: () => generation,
     choose: (id, scope) => { instrumentScope.value = scope; applySelectedLevel(id); },
+    ...(callbacks.levelMeters ? { chooseMeter: applySelectedMeter } : {}),
   });
   available.append(intro, preview, tip, activeControls, saveActions);
   function showExample() {

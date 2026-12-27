@@ -3,10 +3,11 @@ import { musicalSeconds, quarterPulse } from '../../../music/tempo.ts';
 import { pitchedEvent, quarterBeats, validateAuto } from './auto-every.ts';
 import type { AutoSettings } from './auto-every.ts';
 import { handCode, validFingering, canonicalFingering } from '../../../shared/input/fingering-code.ts';
-import { acceptsNote, fingeringFor } from '../domain/fingering.ts';
+import type { OpenHand } from '../../../shared/input/fingering-policy.ts';
+import { acceptsNote, fingeringFor, isOpenNote, primarySlide, slideRestriction, validInstrumentFingering } from '../domain/fingering.ts';
 import type { FingeringConfiguration, NoteAnswer } from '../domain/fingering.ts';
 import { ALGORITHM_VERSION, activePool, initialAdaptive, learn, observe, selectAdaptive } from './adaptive.ts';
-import type { Learning, NoteHistory, AdaptiveState } from './adaptive.ts';
+import type { CanAnswer, Learning, NoteHistory, AdaptiveState } from './adaptive.ts';
 import { chromatic, diatonic, pitchLabel, sameAnswer, spelling } from '../domain/notation.ts';
 import type { SpelledPitch, Spelling } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
@@ -48,6 +49,12 @@ export class ShuffledBag {
 }
 export interface PromptToken { readonly session: number; readonly prompt: number }
 export interface Observation { readonly pitch: SpelledPitch; readonly answer: NoteAnswer | { readonly kind: 'unanswered' }; readonly correct: boolean; readonly responseMs: number; readonly activity: 'practice' | 'challenge'; readonly preset: string }
+/** An open note must be readable this long before a hand that was already up answers it. */
+export const OPEN_READ_MS = 1000;
+/** Auto Every has its own pace: an open hand answers after this share of the note. */
+export const AUTO_OPEN_SHARE = 0.75;
+/** A finger lifted sooner than this was finishing the previous note, not reading this one. */
+export const LIFT_READ_MS = 300;
 let nextSession = 0;
 export type ContinueAfter = 'instant' | 'delay' | 'click' | 'correct' | 'auto';
 export class Practice {
@@ -62,20 +69,58 @@ export class Practice {
   announcement = '';
   readonly misses: Record<string,number> = {};
   private readonly random: () => number;
-  get activePreset(): Preset { return this.adaptive ? { ...this.preset, pool: activePool(this.preset,this.savedLearning) } : this.preset; }
+  get activePreset(): Preset { return this.adaptive ? { ...this.preset, pool: activePool(this.preset,this.savedLearning,this.canAnswer) } : this.preset; }
   get savedLearning(): Learning { return { algorithmVersion: ALGORITHM_VERSION, expansionCount: this.learning.expansionCount }; }
   private readonly inputFingering: () => FingeringConfiguration | undefined;
+  private readonly canAnswer?: CanAnswer;
+  /** Solo Practice: students answer open notes by lifting their fingers. */
+  readonly liftForOpen: boolean;
+  /** How much longer an open hand must stay up to answer the current note. */
+  openWait(hand: OpenHand) {
+    if (!this.liftForOpen) return;
+    const seen = this.activeMs - (this.earlyNext ? this.deadline : this.promptStart);
+    // Looking ahead shows the note for the whole of the previous one.
+    const previewed = !!this.auto?.lookahead && (this.earlyNext || this.prompt > 1);
+    if (hand === 'released' && (previewed || seen >= LIFT_READ_MS)) return 0;
+    if (this.auto) return AUTO_OPEN_SHARE * this.beats * this.pulseMs - seen;
+    // Fingers were still searching, so give the student the full time to try again.
+    return hand === 'touched' ? OPEN_READ_MS : OPEN_READ_MS - seen;
+  }
   private nextPitch() {
     const config = this.inputFingering();
     const previous = this.pitch && config?.pitches[chromatic(this.pitch)]?.[0];
     const eligible = (pitch: SpelledPitch) => {
       const next = config?.pitches[chromatic(pitch)]?.[0];
+      if (this.liftForOpen && config) {
+        // Start with fingers down and return to them after every open note, so there is something to lift.
+        const open = isOpenNote(config,pitch), lifted = !this.pitch || !config.pitches[chromatic(this.pitch)] || isOpenNote(config,this.pitch);
+        if (open || lifted) return open !== lifted;
+      }
       return previous === undefined || next === undefined || handCode(next) !== handCode(previous);
     };
     if (!this.adaptive) return this.bag.next(eligible);
     const pool = this.activePreset.pool;
     const alternatives = pool.filter(eligible);
     const next = selectAdaptive(this.learning,alternatives.length ? alternatives : pool,this.random); this.learning = next.state; return next.pitch;
+  }
+  private asks(pitch: SpelledPitch) { return this.activePreset.pool.some(p => pitchLabel(p) === pitchLabel(pitch)); }
+  /** After a change of input, replace an unanswered note that the new input cannot play. */
+  keepAnswerable() {
+    if (this.state === 'finished') return;
+    // A lookahead drawn in Note Names may repeat the current slide position.
+    if (this.nextPreview && this.inputFingering()?.instrument === 'trombone'
+        && (!primarySlide(this.nextPreview) || primarySlide(this.nextPreview) === primarySlide(this.pitch))) {
+      this.nextPreview = this.nextPitch();
+      this.earlyAnswer = undefined;
+    }
+    if (!this.adaptive) return;
+    const answered = this.state === 'feedback' || this.state === 'paused' && this.resumeState === 'feedback';
+    if (!answered && !this.asks(this.pitch)) {
+      this.pitch = this.nextPitch(); this.prompt++;
+      this.pendingWrong = undefined; this.earlyAnswer = undefined;
+      if (!this.auto) this.promptStart = this.activeMs;
+    }
+    if (this.nextPreview && !this.asks(this.nextPreview)) this.nextPreview = this.nextPitch();
   }
   private readonly clock: () => number;
   private readonly bag: ShuffledBag;
@@ -149,11 +194,16 @@ export class Practice {
   bestStreak = 0;
   interrupted = false;
   private endTime: number | undefined;
-  constructor(preset: Preset, selfPaced = false, clock = () => performance.now(), random = Math.random, options: { auto?: AutoSettings; inputFingering?: () => FingeringConfiguration | undefined; activity?: 'practice' | 'challenge'; continueAfter?: ContinueAfter; adaptive?: boolean; notes?: NoteHistory; learning?: Learning } = {}) {
-    this.inputFingering = options.inputFingering ?? (() => undefined);
+  constructor(preset: Preset, selfPaced = false, clock = () => performance.now(), random = Math.random, options: { auto?: AutoSettings; inputFingering?: () => FingeringConfiguration | undefined; canAnswer?: CanAnswer; liftForOpen?: boolean; activity?: 'practice' | 'challenge'; continueAfter?: ContinueAfter; adaptive?: boolean; notes?: NoteHistory; learning?: Learning } = {}) {
+    this.inputFingering = options.inputFingering ?? (() => undefined); this.canAnswer = options.canAnswer;
+    this.liftForOpen = options.liftForOpen ?? false;
     this.activity = options.activity ?? 'practice'; this.adaptive = options.adaptive ?? false; this.random = random; this.learning = initialAdaptive(options.notes,options.learning);
     this.continueAfter = options.continueAfter ?? (selfPaced ? 'click' : 'delay');
     this.preset = preset; this.selfPaced = this.continueAfter === 'click'; this.clock = clock; this.origin = clock();
+    if (this.inputFingering()?.instrument === 'trombone') {
+      const reason = slideRestriction(preset.pool);
+      if (reason) throw new Error(reason);
+    }
     this.bag = new ShuffledBag(preset.pool, random); this.pitch = this.nextPitch();
     if (this.continueAfter === 'auto') {
       this.auto = validateAuto(options.auto);
@@ -180,6 +230,8 @@ export class Practice {
     const now = this.activeMs;
     const config = fingeringFor('kind' in answer && answer.kind === 'fingering' ? answer.instrument ?? this.preset.instrument : this.preset.instrument, 4);
     if ('kind' in answer && answer.kind === 'fingering' && (!config || !config.pitches[chromatic(this.pitch)])) return false;
+    if ('kind' in answer && answer.kind === 'fingering' && config?.instrument === 'trombone'
+        && !validInstrumentFingering(config,answer.code)) return false;
     const correct = this.accepts(this.pitch,answer);
     answer = this.normalizedAnswer(answer);
     if (this.auto && !correct) { this.pendingWrong = { ...answer }; return true; }
@@ -198,7 +250,7 @@ export class Practice {
     this.records.push(Object.freeze({ pitch: this.pitch, answer: Object.freeze({ ...answer }), correct, responseMs, activity: this.activity, preset: this.preset.id }));
     if (this.adaptive) {
       const previousPool = this.activePreset.pool;
-      const next = learn(this.learning,this.records.at(-1)!,this.preset,this.currentFocusPrompt); this.learning = next.state;
+      const next = learn(this.learning,this.records.at(-1)!,this.preset,this.currentFocusPrompt,this.canAnswer); this.learning = next.state;
       if (next.added.length) {
         const low = Math.min(...previousPool.map(diatonic)), high = Math.max(...previousPool.map(diatonic));
         const notes = next.added.map(pitch => {
@@ -246,7 +298,7 @@ export class Practice {
   protected feedbackDuration(correct: boolean) { return this.continueAfter === 'instant' ? 0 : correct ? 250 : 800; }
   advance(token: PromptToken, explicit = false) {
     if (this.auto || this.state !== 'feedback' || !this.matches(token) || (this.selfPaced ? !explicit : this.activeMs < this.feedbackEnd)) return false;
-    if (this.continueAfter !== 'correct' || this.last?.correct) this.pitch = this.nextPitch();
+    if (this.continueAfter !== 'correct' || this.last?.correct || !this.asks(this.pitch)) this.pitch = this.nextPitch();
     this.prompt++; this.promptStart = this.activeMs; this.state = 'running'; return true;
   }
   pause() {

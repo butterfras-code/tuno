@@ -1,10 +1,14 @@
 import { clefForPitch, type Preset } from './domain/presets.ts';
 import { spelling, pitchLabel, storable, type WrittenPitch } from './domain/notation.ts';
-import { movableReady, syllableFor, type DoSystem } from './domain/solfege.ts';
+import { movableReady, pitchSyllable, type DoSystem } from './domain/solfege.ts';
 import { rangePreset, type RangeSelection } from './sharing.ts';
 
 export function classDoLetter(system: DoSystem | undefined, preset: Preset) {
-  if (system) return system === 'movable' && movableReady(preset) ? preset.key.tonic.letter : 'C';
+  if (system === 'fixed') return 'C';
+  if (system === 'movable') {
+    if (!movableReady(preset)) throw Error('Choose a key and supported movable Do spellings.');
+    return preset.key.tonic.letter;
+  }
 }
 
 export function nextClassPrompt(
@@ -24,6 +28,6 @@ export function nextClassPrompt(
     key: preset.key,
     keyless: !!preset.keyless,
     signature: range.showKeySignature,
-    answer: tonic ? syllableFor(pitch.letter, tonic) : spelling(pitch),
+    answer: tonic ? pitchSyllable(pitch,system === 'movable' ? preset.key : undefined) : spelling(pitch),
   };
 }

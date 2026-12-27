@@ -7,7 +7,7 @@ import { noteFrequency } from '../../music/pitch.ts';
 import { createTimeline } from '../../music/rhythm.ts';
 import { scheduleClick } from '../../shared/audio/click.ts';
 import { activityClickSettings } from '../../shared/audio/click-preferences.ts';
-import { setToneSound } from '../../shared/audio/tone.ts';
+import { createToneSource } from '../../shared/audio/tone.ts';
 import { measureOffset, placedEventDuration, type CraftPuzzle, type DynamicMark, type EventExpression, type WorkspaceState } from './model.ts';
 
 export { TONE_SOUNDS };
@@ -79,17 +79,11 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
   }
   for (const attack of plan.attacks) {
     const gain = context.createGain();
-    // Balanced F3/F4 octaves share one envelope; split the existing level so
-    // adding the second pitch preserves playback headroom and dynamics.
-    const oscillators = [53, 65].map(note => {
-      const oscillator = context.createOscillator();
-      setToneSound(context, oscillator, sound);
-      oscillator.frequency.value = noteFrequency(note);
-      oscillator.connect(gain);
-      return oscillator;
-    });
     gain.connect(output);
     const onset = start + seconds(attack.start);
+    // Balanced F3/F4 octaves share one envelope; split the existing level so
+    // adding the second pitch preserves playback headroom and dynamics.
+    const sources = [53, 65].map(note => createToneSource(context, noteFrequency(note), sound, gain, { startTime: onset, bloom: false }));
     const last = attack.segments.at(-1)!;
     const end = start + seconds(add(last.start, last.duration)) -
       (attack.staccato ? seconds(last.duration) * 0.54 : 0);
@@ -113,14 +107,14 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
     }
     gain.gain.setValueAtTime(levels[last.dynamic] / 2, end - release);
     gain.gain.linearRampToValueAtTime(0, end);
-    let remaining = oscillators.length;
-    for (const oscillator of oscillators) {
-      oscillator.onended = () => {
-        oscillator.disconnect();
+    let remaining = sources.length;
+    for (const source of sources) {
+      source.oscillator.onended = () => {
+        source.dispose();
         if (--remaining === 0) gain.disconnect();
       };
-      oscillator.start(onset); oscillator.stop(end);
-      voices.push(oscillator);
+      source.oscillator.start(onset); source.oscillator.stop(end);
+      voices.push(source.oscillator);
     }
   }
   return { duration, stop() { for (const voice of voices) { try { voice.stop(); } catch { /* Already ended. */ } } } };

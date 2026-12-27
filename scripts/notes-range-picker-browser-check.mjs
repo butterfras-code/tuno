@@ -6,7 +6,7 @@ import { readNotesData } from './notes-storage-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { notesMode, startPractice, setPacing } from './notes-setup-helpers.mjs';
+import { openRange, applyDraft, notesMode, startPractice, setPacing } from './notes-setup-helpers.mjs';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
 import { keySignature } from '../src/apps/tunotes/domain/notation.ts';
 
@@ -19,7 +19,8 @@ try {
   for (const theme of themes) {
     const page = await browser.newPage({reducedMotion:'reduce'});
     await page.goto(new URL('/notes/?theme=' + theme, host.url).href);
-    for (const name of ['Choose Notes','Band instruments','Flute'])
+    await openRange(page);
+    for (const name of ['Band instruments','Flute'])
       await page.getByRole('button',{name,exact:true}).click();
     const tile = page.locator('[data-preset-id="flute-starter"]');
     const staff = tile.locator('.range-preset-staff');
@@ -62,11 +63,10 @@ try {
     const summary = page.locator('#preset-summary');
     const original = await summary.textContent();
     const open = async (name = 'Choose Notes') => {
-      await page.getByRole('button',{name,exact:true}).click();
-      await page.getByRole('button',{name:'Custom',exact:true}).click();
+      await openRange(page); await page.getByRole('button',{name:'Custom',exact:true}).click();
     };
-    const notesTab = page.getByRole('button',{name:'Choose Notes',exact:true});
-    await notesTab.click();
+    const notesTab = page.getByRole('button',{name:await page.locator('.tug-inline:visible').count() ? 'Presets and Custom' : 'Choose Notes',exact:true});
+    await openRange(page);
     const badges = page.locator('.range-picker-home .range-badge:visible');
     assert.equal(await badges.count(),5);
     assert(await badges.evaluateAll(nodes => nodes.every(badge => {
@@ -230,13 +230,13 @@ try {
     await open();
     assert.match(await low.getAttribute('aria-valuetext'),/^E 4/,'reopening reloads committed range');
     await dialog.getByRole('button',{name:'Lowest note: move up',exact:true}).click();
-    await dialog.getByRole('button',{name:'Accept',exact:true}).click();
+    await dialog.getByRole('button',{name:'Accept',exact:true}).click(); await applyDraft(page);
     assert.match(await summary.textContent(),/F4–F5/);
     await open('Change notes');
     assert.match(await low.getAttribute('aria-valuetext'),/^F 4/,'configurator receives applied draft');
     await spaces.click();
     await practiceClefs.getByRole('button',{name:'Bass',exact:true}).click();
-    await dialog.getByRole('button',{name:'Accept',exact:true}).click();
+    await dialog.getByRole('button',{name:'Accept',exact:true}).click(); await applyDraft(page);
     assert.match(await summary.textContent(),/ · Lines · /,'content selection applies to practice');
     assert.match(await summary.textContent(),/Treble \/ Bass/,'practice clefs apply');
     await open('Change notes');
@@ -255,7 +255,7 @@ try {
   const page = await browser.newPage();
   await page.addInitScript(value => localStorage.setItem('tunotes:data:v1',JSON.stringify(value)),data);
   await page.goto(new URL('/notes/',host.url).href);
-  await page.getByRole('button',{name:'Change notes',exact:true}).click();
+  await openRange(page);
   await page.getByRole('button',{name:'Custom',exact:true}).click();
   const content = page.locator('.range-picker-dialog[open]').getByRole('group',{name:'Staff content',exact:true});
   assert.equal(await content.getByRole('button',{name:'Lines',exact:true}).getAttribute('aria-pressed'),'false','existing content loads');
@@ -263,7 +263,7 @@ try {
   assert.equal(await page.getByRole('group',{name:'Key signature',exact:true}).getByRole('button',{name:'Key',exact:true}).getAttribute('aria-pressed'),'true','saved key setting loads');
   assert.equal(await page.getByRole('group',{name:'Additional spellings',exact:true}).getByRole('button',{name:'Flat',exact:true}).getAttribute('aria-pressed'),'true','saved accidental inclusion loads');
   await page.getByRole('button',{name:'Lowest note: move up',exact:true}).click();
-  await page.getByRole('button',{name:'Accept',exact:true}).click();
+  await page.getByRole('button',{name:'Accept',exact:true}).click(); await applyDraft(page);
   assert.match(await page.locator('#preset-summary').textContent(),/G Major.*Spaces.*flats/);
   await startPractice(page);
   const persisted = await readNotesData(page, data => data.customPresets.find(p=>p.id==='custom-current'));
@@ -274,8 +274,7 @@ try {
   keyPage.on('pageerror',error => errors.push(error.message));
   await keyPage.goto(new URL('/notes/',host.url).href);
   const openCustom = async (name = 'Choose Notes') => {
-    await keyPage.getByRole('button',{name,exact:true}).click();
-    await keyPage.getByRole('button',{name:'Custom',exact:true}).click();
+    await openRange(keyPage); await keyPage.getByRole('button',{name:'Custom',exact:true}).click();
   };
   await openCustom();
   const range = keyPage.locator('.range-picker-dialog[open]');
@@ -288,7 +287,7 @@ try {
   assert.equal(await range.isVisible(),true,'Escape closes only the key popover');
   await keyOptions.getByRole('button',{name:'Key',exact:true}).click();
   await keyPicker.getByRole('button',{name:'B♭/g',exact:true}).click();
-  await range.getByRole('button',{name:'Accept',exact:true}).click();
+  await range.getByRole('button',{name:'Accept',exact:true}).click(); await applyDraft(keyPage);
   assert.match(await keyPage.locator('#preset-summary').textContent(),/B♭ Major/,'chosen key applies');
   await openCustom('Change notes');
   assert.match(await keyOptions.textContent(),/B♭\/g/,'chosen key reloads');
@@ -298,7 +297,7 @@ try {
   assert.equal(await keyPicker.getByRole('button',{name:'B♭/g',exact:true}).count(),1);
   await keyPage.keyboard.press('Escape');
   assert.equal(await keyOptions.getByRole('button',{name:'No Key',exact:true}).getAttribute('aria-pressed'),'true');
-  await range.getByRole('button',{name:'Accept',exact:true}).click();
+  await range.getByRole('button',{name:'Accept',exact:true}).click(); await applyDraft(keyPage);
   assert.match(await keyPage.locator('#preset-summary').textContent(),/No key signature/);
   await startPractice(keyPage);
   const keySaved = await readNotesData(keyPage, data => data.customPresets.find(p=>p.id==='custom-current'));
@@ -308,7 +307,7 @@ try {
   const previewPage = await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
   previewPage.on('pageerror',error => errors.push(error.message));
   await previewPage.goto(new URL('/notes/',host.url).href);
-  await previewPage.getByRole('button',{name:'Choose Notes',exact:true}).click();
+  await openRange(previewPage);
   assert.deepEqual(await previewPage.locator('.range-picker-choice[data-ensemble] strong').allTextContents(),['Band','Orchestra'],'Band and Orchestra have individual cards');
   await previewPage.getByRole('button',{name:'Orchestra instruments',exact:true}).click();
   assert.equal(await previewPage.getByRole('button',{name:'Orchestra',exact:true}).getAttribute('aria-pressed'),'true','Orchestra shortcut opens Orchestra catalog');
@@ -344,11 +343,11 @@ try {
     assert.ok(spacing.clear && spacing.aligned,'signature clears notes and endpoint labels stay aligned');
   }
   await fluteCards.first().click();
-  await previewPage.getByRole('button',{name:'Keep this range',exact:true}).click();
+  await previewPage.getByRole('button',{name:'Keep this range',exact:true}).click(); await applyDraft(previewPage);
   assert.equal(await readNotesData(previewPage, data => data.configuration.showKeySignature),true,'notation applies with chosen preset');
-  assert.equal(await previewPage.locator('.preset-preview:visible .key-accidental').count(),2,'overview uses chosen notation');
+  assert.equal(await previewPage.locator(':is(.preset-preview,.tug-score):visible .key-accidental').count(),await previewPage.locator('.tug-inline:visible').count() ? 1 : 2,'overview uses chosen notation');
   const openFlute = async () => {
-    await previewPage.getByRole('button',{name:'Change notes',exact:true}).click();
+    await openRange(previewPage);
     await previewPage.getByRole('button',{name:'Band instruments',exact:true}).click();
     await previewPage.getByRole('button',{name:'Flute',exact:true}).click();
   };
@@ -359,15 +358,15 @@ try {
   await previewPage.getByRole('button',{name:'Close range selection',exact:true}).click();
   assert.equal(await readNotesData(previewPage, data => data.configuration.showKeySignature),true,'cancel preserves notation preference');
   await openFlute(); await eachNote.click(); await fluteCards.first().click();
-  await previewPage.getByRole('button',{name:'Keep this range',exact:true}).click();
+  await previewPage.getByRole('button',{name:'Keep this range',exact:true}).click(); await applyDraft(previewPage);
   assert.equal(await readNotesData(previewPage, data => data.configuration.showKeySignature),false);
-  assert.equal(await previewPage.locator('.preset-preview:visible .key-accidental').count(),0,'selected preset overview follows accidentals on notes');
-  await previewPage.getByRole('button',{name:'Change notes',exact:true}).click();
+  assert.equal(await previewPage.locator(':is(.preset-preview,.tug-score):visible .key-accidental').count(),0,'selected preset overview follows accidentals on notes');
+  await openRange(previewPage);
   await previewPage.getByRole('button',{name:'Clef',exact:true}).click();
   await previewPage.getByRole('button',{name:'Treble',exact:true}).click();
   assert.equal(await notation.isVisible(),false,'selector hides when presets have no nonzero key signatures');
   await previewPage.getByRole('button',{name:'Close range selection',exact:true}).click();
-  await previewPage.getByRole('button',{name:'Start Practice',exact:true}).click();
+  await previewPage.getByRole('button',{name:await previewPage.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice',exact:true}).click();
   const intro = previewPage.locator('.note-preview:visible');
   await intro.waitFor();
   assert.equal(await intro.locator('.key-accidental').count(),0,'practice uses accidentals on notes');
@@ -400,8 +399,8 @@ try {
   assert.notEqual(await liveStaff.getAttribute('aria-label'),retryPitch,'Correct Only advances after correct answer');
   for (const mode of ['Challenge','Multi Player']) {
     await notesMode(modesPage,mode);
-    const notes = modesPage.locator('.activity-setup-toolbar:visible').getByRole('button',{name:/^Choose Notes(?: — .+)?$/});
-    await notes.click();
+    const notes = modesPage.getByRole('button',{name:await modesPage.locator('.tug-inline:visible').count() ? 'Presets and Custom' : /^Choose Notes(?: — .+)?$/});
+    await openRange(modesPage);
     assert.equal(await modesPage.locator('.range-picker-dialog[open]').count(),1,`${mode}: Notes opens range chooser`);
     await modesPage.getByRole('button',{name:'Close range selection',exact:true}).click();
     assert.equal(await notes.evaluate(n=>document.activeElement===n),true,`${mode}: focus returns to Notes`);

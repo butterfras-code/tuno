@@ -4,7 +4,7 @@ import { PREFERENCES_KEY } from '../shared/audio/click-preferences.ts';
 export { PREFERENCES_KEY };
 type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 const fields = {
-  tunerAccuracy: 'tuner-accuracy', toneNote: 'tone-note', octave: 'octave',
+  tunerAccuracy: 'tuner-accuracy', tunerView: 'tuner-view', toneNote: 'tone-note', octave: 'octave',
   sustain: 'sustain', toneVolume: 'tone-volume', toneSound: 'tone-sound',
   tempo: 'tempo', meter: 'meter', numbered: 'numbered', subdivision: 'subdivision',
   accent: 'accent', clickVolume: 'click-volume', clickSound: 'click-sound',

@@ -1,0 +1,22 @@
+/* Way in, on setup */
+.try-fingerings { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-block: 12px; }
+.try-fingerings[hidden] { display: none; }
+.try-fingerings .control { min-height: 48px; padding-inline: 16px; border: 2px solid var(--color-teal); background: var(--color-surface); color: var(--color-ink); font-weight: 800; }
+.try-fingerings .muted { font-size: 14px; }
+.warm-up-ask { width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; padding: 16px; overflow-y: auto; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-ink); }
+.warm-up-ask::backdrop { background: var(--color-backdrop); }
+.warm-up-ask-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.warm-up-ask-head h3 { margin: 0; font: 800 22px/1.2 var(--font-heading); }
+.warm-up-ask-head .control { min-width: 48px; min-height: 48px; }
+.warm-up-ask-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.warm-up-ask-choices .control { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-width: 0; min-height: 56px; padding: 4px 10px; font-size: 16px; line-height: 1.2; text-align: left; white-space: normal; }
+.warm-up-ask-choices .range-picker-instrument-icon { flex: none; width: 32px; height: 36px; }
+
+/* The first try. The rest of its screen is the shared hand stage. */
+#home .warm-up-staff { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; max-height: none; min-height: 0; margin: 0; }
+.warm-up-now { fill: color-mix(in srgb, #397a78 16%, transparent); stroke: #2c6664; stroke-width: 2; }
+.warm-up-now.is-missed { fill: color-mix(in srgb, #99482d 12%, transparent); stroke: #99482d; stroke-dasharray: 6 5; }
+.warm-up-note.is-later { opacity: .45; }
+.warm-up-note.is-done { color: #245f5d; }
+.warm-up-name { fill: currentColor; font: 800 17px var(--font-heading); text-anchor: middle; }
+.warm-up-other { flex-basis: 100%; margin: 0; text-align: center; }

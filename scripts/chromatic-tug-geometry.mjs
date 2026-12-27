@@ -1,9 +1,10 @@
-// Run with npm run dev:official. Measure the actual SVGs in viewport coordinates.
+// Needs a build with Chromatic Tug open: see `tugHost`. Measure the actual SVGs in viewport coordinates.
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
-import { notesMode, openRange } from './notes-setup-helpers.mjs';
+import { tugHost } from './test-host.mjs';
+import { notesMode, expandRange as openRange } from './notes-setup-helpers.mjs';
 
-const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch();
+const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch(), host = await tugHost();
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, hasTouch: true });
   const errors = [];
@@ -23,9 +24,9 @@ try {
     }
     window.listenerCounts = () => [visible.size, motion.size];
   });
-  await page.goto('http://127.0.0.1:5173/notes/?tug&theme=sunny');
+  await page.goto(host.origin + '/notes/?theme=sunny');
   await notesMode(page, 'Practice');
-  const dialog = page.locator('.chromatic-tug[open]');
+  const dialog = page.locator('.chromatic-tug:modal');
   const button = name => dialog.getByRole('button', { name, exact: true });
   const field = name => dialog.getByLabel(name, { exact: true });
   const handle = dialog.locator('.tug-handle');
@@ -36,7 +37,7 @@ try {
     assert.equal(await handle.locator('text').textContent(), String(n));
     assert.equal(await button(String(n)).getAttribute('aria-pressed'), 'true');
     await page.waitForFunction(() => {
-      const yard = document.querySelector('.chromatic-tug[open] .tug-yard');
+      const yard = document.querySelector('.chromatic-tug:modal .tug-yard');
       const center = selector => {
         const box = yard.querySelector(selector).getBoundingClientRect();
         return box.left + box.width / 2;
@@ -55,6 +56,7 @@ try {
     assert.ok(distances[0] < 1.5 && distances[1] < 3, 'Knot and mouth errors in px ' + distances);
   }
   await open();
+  await button('↻ Reset').click();
   await button('8').click();
   await geometry(8);
   await close('Apply');
@@ -91,10 +93,7 @@ try {
   const mounted = await page.evaluate(() => window.listenerCounts());
   for (const n of [12, 15, 5]) {
     await close('Cancel');
-    await page.waitForFunction(([v,m]) => {
-      const [a,b] = window.listenerCounts();
-      return a === v - 1 && b === m - 1;
-    }, mounted);
+    assert.deepEqual(await page.evaluate(() => window.listenerCounts()), mounted, "The same live editor stays mounted inline");
     await open();
     await geometry(8);
     assert.deepEqual(await page.evaluate(() => window.listenerCounts()), mounted);
@@ -224,5 +223,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('Tug geometry, lifecycle and chromatic feedback passed.');
 } finally {
-  await browser.close();
+  await browser.close(); await host.close();
 }

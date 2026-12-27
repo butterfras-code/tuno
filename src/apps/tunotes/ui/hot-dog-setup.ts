@@ -14,6 +14,8 @@ import { multiplayerPresetSetup } from './multiplayer-preset-setup.ts';
 import { memoryPool } from './memory-pool.ts';
 import { renderRangeEndpoints } from './setup.ts';
 import { rosterIcon } from './roster-icon.ts';
+import { micGap } from './mic-gap.ts';
+import { highestRise, soundsHigher } from '../engine/microphone.ts';
 import { startInputControl } from './start-input-control.ts';
 
 type NoteAssignment = 'Quick Play' | 'Custom Play';
@@ -255,7 +257,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
   const preview = el('div','relay-preview');
   preview.append(rangePreview, createArcadeArtwork('hot-dog'));
   const selection = el('p','relay-selection muted'); selection.setAttribute('role','status');
-  node.append(actions,players,preview,selection,how,pace,picker.node,editor,namesDialog);
+  node.append(actions,split.micGap,players,preview,selection,how,pace,picker.node,editor,namesDialog);
 
   function save() {
     if (assigned) return;
@@ -349,7 +351,8 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     const requested = decodeInput(seat.input).mode;
     const mode = requested === 'instrument' && !chosen ? 'names' : requested;
     const transposition = instruments.find(item => item.id === seat.instrument);
-    return {...state, mode, selectedInstrument:instrumentChoice, instrumentChosen:!!chosen,
+    const range = selectedRange(seat), maybeBells = soundsHigher(range?.instrument);
+    return {...state, mode, micGap:range && micGap(range,(instruments.find(item => item.id === range.instrument)?.transpose ?? 0) - (maybeBells ? highestRise : 0),instrumentChoice.value !== 'piano',maybeBells), selectedInstrument:instrumentChoice, instrumentChosen:!!chosen,
       instruments:state.instruments.map(item => ({...item,selected:item === instrumentChoice})),
       mic:{...state.mic,live:false,transpositionShort:transposition?.transpose ? transposition.name : 'Concert pitch'}};
   }
@@ -369,7 +372,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     if (!method.value) method.value = seat.input = 'names';
     seat.pool.showInput(seat.input);
     copy.disabled = !playingRange(seat);
-    editorStatus.textContent = '';
+    editorStatus.textContent = seat.input === 'mic' ? state.micGap?.text ?? '' : '';
     copyStatus.textContent = '';
   }
   function edit(seat: number) {

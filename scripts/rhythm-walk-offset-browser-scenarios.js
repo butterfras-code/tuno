@@ -49,7 +49,7 @@ window.__offsetCheck = (async () => {
       assert(record.events.find(e => e.action === 'down' && e.accepted).time > .2, 'raw timestamps retained');
       assert(Math.abs(record.timingOffset.seconds - .25) < .025, 'estimated session correction');
       assert(panel.textContent.includes('Saved for this session'), 'session status');
-      if (scenario === 'reuse') assert(record.timingOffset.seconds === before.seconds, 'later performance never recenters saved correction');
+      if (scenario === 'reuse') assert(record.timingOffset.seconds === before.seconds, 'a take the saved correction explains never recenters it');
       return { passed: scenario, correction: record.timingOffset };
     }
     if (scenario === 'manual' || scenario === 'manual-pointer') {

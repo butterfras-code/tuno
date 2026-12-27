@@ -1,8 +1,6 @@
+import { chooseSaved, practiceResult, startPractice, readyForAnswer, notesMode, openData, setToggle, setPacing, choosePreset, setEndpoint, setModifiers, setKey, useRange, saveCustom } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
-import { startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
-import { notesMode, openData, setToggle, setPacing } from './notes-setup-helpers.mjs';
-import { choosePreset, setEndpoint, setModifiers, setKey, useRange, saveCustom } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { build } from 'esbuild';
@@ -114,10 +112,12 @@ try {
   await readyForAnswer(page);
   await starts.first().click(); await count(page,4);
   results.push('Tonic-to-tonic targets with half-key offsets; F-major B-flat default; out-of-pool natural is ignored; positions stable across prompts; mouse drag between notes cancels; outside release and pause cancel');
-  await page.getByRole('button', { name: 'Finish', exact: true }).first().click(); await page.getByRole('button', { name: 'Edit setup', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Finish', exact: true }).first().click(); await practiceResult(page, 'Edit setup').click();
   await choosePreset(page,'custom');
   await setEndpoint(page,'Lowest note','Db4'); await setEndpoint(page,'Highest note','G4'); await setKey(page,'C'); await setModifiers(page,['key','flat','natural','sharp']); await saveCustom(page,'Input range');
   await openData(page); await page.getByRole('button',{name:'Add profile',exact:true}).first().click(); await page.getByLabel('Profile name',{exact:true}).fill('Input fixture'); await page.getByLabel('Profile name',{exact:true}).press('Enter');
+  // A new profile has its own default. Pick this exercise from My Presets.
+  await chooseSaved(page,'Input range');
   await startPractice(page);
   const submitted=[];
   let n=0;
@@ -175,9 +175,9 @@ try {
     await button(touch,'B',-1).tap(); await count(touch,1);
     await readyForAnswer(touch);
     await touch.waitForFunction(() => document.querySelector('.answer[data-letter="B"][data-accidental="-1"]').getAttribute('aria-disabled') === 'false',null,{timeout:3000});
-    await touch.getByRole('button',{name:'Finish',exact:true}).first().tap(); await touch.getByRole('button',{name:'Edit setup',exact:true}).first().tap();
+    await touch.getByRole('button',{name:'Finish',exact:true}).first().tap(); await practiceResult(touch, 'Edit setup').tap();
     await setPacing(touch,'Normal');
-    assert.ok(await touch.getByRole('button',{name:'Change notes',exact:true}).isVisible());
+    assert.ok(await touch.getByRole('button',{name:await touch.locator('.tug-inline:visible').count() ? 'Expand notes' : 'Change notes',exact:true}).isVisible());
     await startPractice(touch,{returning:true});
     await count(touch,0);
     from=await center(button(touch,'B')); to=await center(button(touch,'B',-1));

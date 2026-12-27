@@ -5,15 +5,24 @@ import { createServer as httpsServer } from 'node:https';
 import { readFile, readdir, mkdtemp, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, relative, resolve as resolvePath, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const contentType = (name) => name.endsWith('.js') ? 'text/javascript'
   : name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png'
   : name.endsWith('.pdf') ? 'application/pdf' : name.endsWith('.webp') ? 'image/webp'
   : name.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/html';
+/** The build that checks use. TUNO_HOSTED names another hosted folder, such as a beta build kept beside the ordinary one. */
+export const hostedFolder = () => process.env.TUNO_HOSTED ? pathToFileURL(resolvePath(process.env.TUNO_HOSTED) + sep) : new URL('../dist/hosted/', import.meta.url);
+/** A build with Chromatic Tug open, as every build has it unless tuno.cc's switch was closed. TUNO_URL uses a running site instead. */
+export async function tugHost() {
+  if (process.env.TUNO_URL) return { origin: new URL(process.env.TUNO_URL).origin, close: async () => {} };
+  const release = JSON.parse(readFileSync(new URL('../release.json', hostedFolder()), 'utf8'));
+  if (!release.chromaticTug) throw new Error('Chromatic Tug is closed in this build. Run npm run build:official again.');
+  const host = await hostBuild(); return { origin: new URL(host.url).origin, close: () => host.close() };
+}
 export async function hostBuild({ tls = false } = {}) {
-  const root = new URL('../dist/hosted/', import.meta.url);
+  const root = hostedFolder();
   // Index only build outputs. Most checks never request the large coloring PDFs.
   // A mutable deployment fixture gets a complete snapshot on first access.
   const pending = new Map(), files = new Map();
@@ -37,7 +46,9 @@ export async function hostBuild({ tls = false } = {}) {
     certificate = { key: await readFile(join(certDirectory, 'key.pem')), cert: await readFile(join(certDirectory, 'cert.pem')) };
   }
   let available = true;
-  const handler = (request, response) => {
+  let gate;
+  const handler = async (request, response) => {
+    await gate?.(request);
     if (!available) { response.destroy(); return; }
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const redirect = asset('_redirects').toString().split('\n').map((line) => line.trim().split(/\s+/)).find(([from]) => from === pathname);
@@ -56,6 +67,8 @@ export async function hostBuild({ tls = false } = {}) {
       return files;
     },
     setAvailable(value) { available = value; },
+    /** Hold chosen requests: called with each one, answered when the returned promise settles. */
+    setGate(value) { gate = value; },
     certificateSpki: tls ? createHash('sha256').update(new X509Certificate(certificate.cert).publicKey.export({ type: 'spki', format: 'der' })).digest('base64') : undefined,
     url: `${tls ? 'https' : 'http'}://127.0.0.1:${server.address().port}/tune/`,
     async close() {

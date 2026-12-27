@@ -1,8 +1,6 @@
+import { tugOnScreen, practiceResult, startPractice, readyForAnswer, notesMode, openData, setToggle, setPacing, choosePreset } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { community } from './built-brand.mjs';
-import { startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
-import { notesMode, openData, setToggle, setPacing } from './notes-setup-helpers.mjs';
-import { choosePreset } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -12,7 +10,7 @@ const name = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[name].launch();
 const host = await hostBuild();
 const results = [];
-const expected = page => page.locator('.staff').getAttribute('aria-label').then(label => {
+const expected = page => page.locator('.practice-play .staff').getAttribute('aria-label').then(label => {
   const positions = ['first line','first space','second line','second space','third line','third space','fourth line','fourth space','fifth line'];
   const position = positions.findIndex(value => label.includes(value));
   return (label.startsWith('treble') ? 'EFGABCDEF' : 'GABCDEFG A'.replaceAll(' ', ''))[position];
@@ -50,12 +48,13 @@ async function loop(page, mode) {
   page.setDefaultTimeout(10000);
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   assert.match(await page.locator('#preset-summary').textContent(),/E4–F5/);
-  assert.equal(await page.getByRole('button',{name:'Choose Notes',exact:true}).getAttribute('aria-haspopup'),'dialog');
+  const inline = await tugOnScreen(page);
+  assert.equal(await page.getByRole('button',{name:inline ? 'Expand notes' : 'Choose Notes',exact:true}).getAttribute('aria-haspopup'),'dialog');
   await setPacing(page,'Normal');
   await startPractice(page);
   assert.equal(await page.locator('.answers .answer-natural').allTextContents().then(a => a.join('')), 'CDEFGABC');
   assert.equal(await page.locator('h2:focus').count(), 1);
-  const seen = new Set([await page.locator('.staff').getAttribute('aria-label')]);
+  const seen = new Set([await page.locator('.practice-play .staff').getAttribute('aria-label')]);
   const answer = await expected(page);
   assert.ok(answer);
   await page.keyboard.down(answer.toLowerCase());
@@ -63,7 +62,7 @@ async function loop(page, mode) {
   await readyForAnswer(page);
   await page.keyboard.down(answer.toLowerCase()); // held through feedback must not submit again
   await count(page, 1); await page.keyboard.up(answer.toLowerCase());
-  seen.add(await page.locator('.staff').getAttribute('aria-label'));
+  seen.add(await page.locator('.practice-play .staff').getAttribute('aria-label'));
   const wrongFor = await expected(page); const wrong = wrongFor === 'A' ? 'B' : 'A';
   await page.getByRole('button', { name: wrong, exact: true }).first().click();
   await count(page, 2); assert.match(await page.locator('.answer-feedback-announcement').textContent(), new RegExp(`That was ${wrongFor}`));
@@ -79,12 +78,12 @@ async function loop(page, mode) {
   await page.getByRole('button', { name: 'A', exact: true }).first().dispatchEvent('click', { detail: 1 }); await count(page, 2);
   await page.evaluate(() => document.dispatchEvent(window.oldPress)); await count(page, 2); await page.keyboard.up('a');
   await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
-  await page.keyboard.press('a'); await count(page, 2); assert.equal(await page.locator('.staff').isVisible(), false);
+  await page.keyboard.press('a'); await count(page, 2); assert.equal(await page.locator('.practice-play .staff').isVisible(), false);
   assert.equal(await page.locator('.notes-pause button:focus').textContent(),'Resume');
-  const pausedPitch = await page.locator('.staff').getAttribute('aria-label');
+  const pausedPitch = await page.locator('.practice-play .staff').getAttribute('aria-label');
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('.practice-play button:focus').textContent(),'Pause');
-  assert.equal(await page.locator('.staff').getAttribute('aria-label'),pausedPitch);
+  assert.equal(await page.locator('.practice-play .staff').getAttribute('aria-label'),pausedPitch);
   // Visibility event fixture: browser hidden state is injected; does not claim physical OS/tab acceptance.
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });
   assert.equal(await page.getByRole('button', { name: 'Resume', exact: true }).first().count(), 1);
@@ -92,7 +91,7 @@ async function loop(page, mode) {
   assert.equal(await page.getByRole('button', { name: 'Resume', exact: true }).first().count(), 1);
   await page.getByRole('button', { name: 'Resume', exact: true }).first().click();
   for (let i = 0; i < 10; i++) {
-    const current = await expected(page); seen.add(await page.locator('.staff').getAttribute('aria-label'));
+    const current = await expected(page); seen.add(await page.locator('.practice-play .staff').getAttribute('aria-label'));
     if (i === 6) assert.equal(seen.size, 9);
     await page.keyboard.press(current.toLowerCase());
     if (i < 9) await readyForAnswer(page);
@@ -101,24 +100,48 @@ async function loop(page, mode) {
   await page.waitForFunction(() => document.querySelector('.uno').dataset.pose === 'happy');
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click();
   assert.deepEqual(await page.locator('#result-summary p').allTextContents(), ['11 correct / 12 attempts','Accuracy 92%','Best streak 10']);
-  assert.equal(await page.locator('h2:focus').textContent(), 'Practice results');
+  if (inline) {
+    const result = page.locator('.tug-outro[open]');
+    assert.match(await result.locator('h2:focus').textContent(), /11 of 12 notes/);
+    const more = result.getByRole('button',{name:'Round details',exact:true});
+    await more.click();
+    assert.deepEqual(await result.locator('.outro-details:visible dt').allTextContents(),['Points','Accuracy','Best streak','Average answer','Practice time','Treats']);
+    const values = await result.locator('.outro-details dd').allTextContents();
+    assert.deepEqual(values.slice(0,3),['10.08','92%','10']);
+    assert.equal(values[5],'1');
+    await more.click();
+  } else assert.equal(await page.locator('h2:focus').textContent(), 'Practice results');
   assert.equal(await page.locator('#practice-result-score').textContent(), '10.08');
   for (const width of [360,768,1280]) {
     await page.setViewportSize({width,height:900});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
     await reviewScreenshot(page, {path:`dist/validation/notes-results-${name}-${width}.png`,fullPage:true});
   }
+  if (inline) {
+    const result = page.locator('.tug-outro[open]');
+    const paper = await result.locator('.tug-paper').boundingBox(), yard = await result.locator('.tug-yard').boundingBox();
+    assert.ok(paper.y + paper.height <= yard.y, 'Result notation clears the rope');
+  } else {
   const statsBox = await page.locator('.practice-results .practice-result-stats').boundingBox();
   const rewardBox = await page.locator('.practice-results .result-reward').boundingBox();
   assert.ok(statsBox.x + statsBox.width <= rewardBox.x,'Stats sit to the left of Uno on desktop');
   assert.match(await page.locator('.practice-results .result-treats').textContent(), /^1 treat earned this session$/);
   assert.equal(await page.locator('.practice-results .result-uno').getAttribute('alt'), community ? 'Star earned' : 'Uno sitting with a treat');
-  await page.getByRole('button', { name: 'Retry', exact: true }).first().click(); await page.locator('.practice-results').waitFor({state:'hidden'}); if(await page.locator('.note-preview').isVisible()) await page.locator('.note-preview').getByRole('button',{name:'Start Practice',exact:true}).click(); await count(page, 0);
+  }
+  async function retry() {
+    await practiceResult(page,'Retry').click();
+    await page.locator('.practice-results:visible,.tug-outro[open]').waitFor({state:'hidden'});
+    await page.locator('.practice-play:visible,.preview-start:visible').waitFor();
+    if (await page.locator('.note-preview').isVisible()) await page.locator('.preview-start').click();
+    await readyForAnswer(page);
+    await count(page,0);
+  }
+  await retry();
   await lostKeyup(page);
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click();
-  await page.getByRole('button', { name: 'Retry', exact: true }).first().click(); await page.locator('.practice-results').waitFor({state:'hidden'}); if(await page.locator('.note-preview').isVisible()) await page.locator('.note-preview').getByRole('button',{name:'Start Practice',exact:true}).click(); await count(page, 0);
+  await retry();
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click();
-  await page.getByRole('button', { name: 'Edit setup', exact: true }).first().click();
+  await practiceResult(page, 'Edit setup').click();
   await choosePreset(page,'bass-spaces'); await setPacing(page,'Normal');
   await startPractice(page);
   const bass = await expected(page); await page.keyboard.press(bass.toLowerCase()); await running(page);
@@ -139,9 +162,9 @@ async function loop(page, mode) {
   await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click();
-  await page.getByRole('button', { name: 'Edit setup', exact: true }).first().click();
+  await practiceResult(page, 'Edit setup').click();
   await page.evaluate(() => { document.documentElement.style.zoom = ''; });
-  const chooser=page.getByRole('button',{name:/^(?:Choose Notes|Change notes)(?: — .+)?$/});
+  const chooser=page.getByRole('button',{name:/^(?:Choose Notes|Change notes|Expand notes)(?: — .+)?$/});
   await page.keyboard.press('Tab');await chooser.focus();assert.notEqual(await chooser.evaluate(node=>getComputedStyle(node).outlineStyle),'none');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('button',{name:'Continue',exact:true}).click(); await readyForAnswer(page);

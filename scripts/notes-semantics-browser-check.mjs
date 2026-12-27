@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
+import { tugOnScreen } from './notes-setup-helpers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { viewportProfiles, primaryViewports } from './viewport-profiles.mjs';
 const engine = process.env.TUNO_BROWSER ?? 'chromium';
@@ -44,11 +45,12 @@ try {
    await page.setViewportSize({width:1280,height:720});
   }
  }
- const choose=page.getByRole('button',{name:'Choose Notes',exact:true});
+ const inline=await tugOnScreen(page);
+ const choose=page.getByRole('button',{name:inline?'Expand notes':'Choose Notes',exact:true});
  assert.equal(await choose.getAttribute('aria-selected'),null);
  assert.equal(await choose.getAttribute('aria-haspopup'),'dialog');
  await choose.focus(); await page.keyboard.press('Enter');
- const dialog=page.locator('dialog.range-picker-dialog[open]'); await dialog.waitFor();
+ const dialog=page.locator(inline?'dialog.chromatic-tug:modal':'dialog.range-picker-dialog[open]'); await dialog.waitFor();
  assert.equal(await choose.getAttribute('aria-controls'),await dialog.getAttribute('id'));
  await page.keyboard.press('Escape');
  await page.addScriptTag({content:fixture.outputFiles[0].text}); await page.evaluate(()=>mountRound());

@@ -90,6 +90,7 @@ try {
   }));
   await btn(chair,'Practice').click();
   await chair.locator('[data-mode=practice] .answers:visible').waitFor();
+  assert.equal(await chair.locator('.ts-task .note-entry').getAttribute('data-input-method'),'names');
   await chair.locator('.answers button:visible:not([aria-disabled=true])').first().tap();
   await teacher.getByRole('button',{name:'Eyes up',exact:true}).click();
   await chair.locator('dialog.eyes-up[open]').waitFor();

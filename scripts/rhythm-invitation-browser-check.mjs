@@ -25,8 +25,8 @@ const exerciseId = page => page.locator('.passage').getAttribute('data-exercise-
 const written = page => page.locator('.count-slot').allTextContents();
 const quarters = '/rhythm/?fixture=quarters';
 
-async function open(path = quarters, { viewport = { width: 1366, height: 650 }, preferences = {}, reducedMotion, prepare, offline } = {}) {
-  const context = await browser.newContext({ viewport, hasTouch: true, reducedMotion });
+async function open(path = quarters, { viewport = { width: 1366, height: 650 }, preferences = {}, mobile = false, reducedMotion, prepare, offline } = {}) {
+  const context = await browser.newContext({ viewport, hasTouch: true, isMobile: mobile && engine === 'chromium', reducedMotion });
   if (offline) await prepareOfflineContext(context, new URL('/rhythm/', host.url).href);
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -39,7 +39,7 @@ async function open(path = quarters, { viewport = { width: 1366, height: 650 }, 
     AudioContext.prototype.createOscillator = function (...args) {
       const node = create.apply(this, args), start = node.start.bind(node), context = this;
       node.start = time => {
-        window.take ??= { first: time, audio: context.currentTime, performance: performance.now(), context };
+        window.take ??= { first: time, context };
         return start(time);
       };
       return node;
@@ -73,11 +73,18 @@ async function tap(page, { beats = 8, hold = false } = {}) {
   await page.locator('.performance-surface .pad').focus();
   await page.keyboard.press('Space');
   await page.waitForFunction(() => window.take && window.take.context.currentTime > window.take.first + 4 / 3 + .02);
-  await page.evaluate(({ beats, hold }) => {
-    const pad = document.querySelector('.performance-surface .pad'), { first, audio, performance: anchor } = window.take;
+  await page.evaluate(async ({ beats, hold }) => {
+    const pad = document.querySelector('.performance-surface .pad'), { first, context } = window.take;
+    // A busy browser's audio clock loses time for good, and the app follows it. Place the taps on
+    // the clock as it is now. It moves in jumps, so use the latest edge of several readings.
+    let lead = -Infinity;
+    for (let i = 0; i < 10; i++) {
+      lead = Math.max(lead, context.currentTime * 1000 - performance.now());
+      await new Promise(resolve => setTimeout(resolve, 15));
+    }
     const send = (type, time) => {
       const event = new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'timeStamp', { value: anchor + (first + 4 / 3 + time + .015 - audio) * 1000 });
+      Object.defineProperty(event, 'timeStamp', { value: (first + 4 / 3 + time + .05) * 1000 - lead });
       pad.dispatchEvent(event);
     };
     for (let beat = 0; beat < beats; beat++) { send('keydown', beat / 3); send('keyup', beat / 3 + (hold ? .28 : .1)); }
@@ -120,6 +127,72 @@ const scenarios = {};
 const wantsTap = /wants to hear it!$/, wantsHold = /wants to hear it again!$/;
 
 try {
+  for (const correct of [false, true]) {
+    scenarios[correct ? 'phone after Fix next count' : 'phone first try'] = async () => {
+      const page = await open(quarters, { mobile: true, viewport: primaryViewports.find(p => p.id === 'phone').viewport,
+        preferences: { preset: 'quarters', bpm: 92 } });
+      const settings = () => page.evaluate(() => {
+        const { mode, ...saved } = JSON.parse(localStorage.getItem('tuno.rhythm-walk.preferences.v1'));
+        return saved;
+      });
+      const id = await exerciseId(page);
+      if (correct) {
+        await count(page, ['1', '2', '3', '4', '1', '2', '1', '1']);
+        await btn(page, 'Fix next count').tap();
+        assert(await focused(page.locator('.count-slot').nth(6)));
+        await page.keyboard.press('3');
+        await page.locator('.count-slot').last().focus();
+        await page.keyboard.press('4');
+        await page.locator('.count-check').tap();
+      } else await count(page);
+      await offers(page, wantsTap, 'Now tap it!');
+      const answers = await written(page), before = await settings();
+      await page.evaluate(() => {
+        window.mic = false;
+        navigator.mediaDevices.getUserMedia = async () => { window.mic = true; throw Error('Unexpected microphone'); };
+        document.addEventListener('click', event => window.actions.push(event.target.textContent), true);
+      });
+      for (const method of ['touch', 'Perform', 'mouse', 'keyboard', 'programmatic']) {
+        const target = btn(page, method === 'Perform' ? 'Perform' : 'Now tap it!');
+        await page.evaluate(() => {
+          window.take = undefined;
+          window.actions = [];
+        });
+        // Keep the original screen coordinate. Locator actions can retry or scroll past a miss.
+        const point = await target.evaluate(node => {
+          const { x, y, width, height } = node.getBoundingClientRect();
+          return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+        });
+        for (const delay of [0, 50, 250]) {
+          if (delay) await page.waitForTimeout(delay);
+          const sample = await target.evaluate((node, { x, y }) => {
+            const hit = document.elementFromPoint(x, y);
+            return { matched: node.contains(hit), hit: hit?.className, scrollY, focus: document.activeElement.className,
+              animations: node.getAnimations().length, height: innerHeight,
+              bottomPadding: getComputedStyle(node.closest('.shared-interaction')).paddingBottom };
+          }, point);
+          (report.samples ??= []).push({ correct, method, point, sample });
+          assert(sample.matched, JSON.stringify({ method, point, sample }));
+        }
+        if (method === 'mouse') await page.mouse.click(point.x, point.y);
+        else if (method === 'keyboard') { await target.focus(); await page.keyboard.press('Enter'); }
+        else if (method === 'programmatic') await target.evaluate(node => node.click());
+        else await page.touchscreen.tap(point.x, point.y);
+        await page.waitForTimeout(100);
+        assert.deepEqual(await page.evaluate(() => window.actions), [method === 'Perform' ? 'Perform' : 'Now tap it!']);
+        assert.equal(await page.evaluate(() => window.mic), false);
+        assert.deepEqual(await settings(), before);
+        if (method === 'Perform') assert.equal(await btn(page, 'Perform').getAttribute('aria-pressed'), 'true');
+        else await readyToTap(page, id, answers);
+        await btn(page, 'Counts').tap();
+        await btn(page, 'Feedback').tap();
+      }
+      await btn(page, 'Not now').tap();
+      assert(await focused(page.locator('.feedback-snapshot')));
+      assert.equal(await invite(page).count(), 0);
+    };
+  }
+
   scenarios['count, tap, then hold'] = async () => {
     const page = await open();
     await page.evaluate(() => { window.take = undefined; });

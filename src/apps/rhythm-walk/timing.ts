@@ -50,3 +50,24 @@ export function inputAudioTime(timestampMs: number, anchor: { performanceMs: num
 export function followAudioClock<T extends { performanceMs: number; audioSeconds: number }>(anchor: T, now: T): T {
   return Math.abs(inputAudioTime(now.performanceMs, anchor) - now.audioSeconds) > 0.04 ? now : anchor;
 }
+/** Watches both clocks through a take and pairs them again after a real slip. The audio clock moves
+ * in jumps on many devices, so one reading can be far behind. A slip counts only when every reading
+ * in the last moment is more than 40 ms away on the same side; the latest edge of the jumps then
+ * becomes the new pairing. Ordinary jumps never move it. */
+export function createClockFollower(start: { performanceMs: number; audioSeconds: number }) {
+  const lead = (r: { performanceMs: number; audioSeconds: number }) => r.audioSeconds - r.performanceMs / 1000;
+  let anchor = start, readings: { performanceMs: number; audioSeconds: number }[] = [], slips = 0;
+  return {
+    anchor: () => anchor,
+    /** How many times the clocks were paired again. */
+    slips: () => slips,
+    read(now: { performanceMs: number; audioSeconds: number }) {
+      readings = [...readings.filter(r => now.performanceMs - r.performanceMs <= 160), now];
+      if (readings.length < 4) return;
+      const moves = readings.map(r => lead(r) - lead(anchor));
+      if (Math.max(...moves) >= -.04 && Math.min(...moves) <= .04) return;
+      anchor = readings.reduce((a, b) => lead(b) > lead(a) ? b : a);
+      readings = [now]; slips++;
+    },
+  };
+}

@@ -3,6 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 
 const host = await hostBuild();
 const out = 'dist/validation/mic';
@@ -103,7 +104,7 @@ try {
       for (const { id, viewport } of viewportProfiles) {
         await page.setViewportSize(viewport);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id);
-        await page.screenshot({ path: `${out}/${engine.name()}-${id}.png`, fullPage: true });
+        await reviewScreenshot(page, { path: `${out}/${engine.name()}-${id}.png`, fullPage: true });
       }
       await page.locator('#results details').first().locator('summary').click();
       assert.equal(await page.locator('#comparison tr').count(), 5);
@@ -133,7 +134,7 @@ try {
         await page.setViewportSize(viewport);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
           [...document.querySelectorAll('.play-style-option')].every(b => b.scrollWidth <= b.clientWidth + 1)), id);
-        await page.screenshot({ path: `${out}/uno-${engine.name()}-${id}.png`, fullPage: true });
+        await reviewScreenshot(page, { path: `${out}/uno-${engine.name()}-${id}.png`, fullPage: true });
       }
       await page.locator('.score-tempo input').fill('180');
       await page.getByRole('checkbox', { name: 'Metronome during exercise' }).check();
@@ -146,7 +147,7 @@ try {
       for (const { id, viewport } of viewportProfiles) {
         await page.setViewportSize(viewport);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id);
-        await page.screenshot({ path: `${out}/feedback-${engine.name()}-${id}.png`, fullPage: true });
+        await reviewScreenshot(page, { path: `${out}/feedback-${engine.name()}-${id}.png`, fullPage: true });
       }
       await control('Perform').click();
       await page.locator('.timing-evidence summary').click();

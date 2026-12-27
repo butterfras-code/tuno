@@ -13,8 +13,8 @@ The theme and buddy subscriptions choose between them. The public entrances rema
 
 | Site and role | Decision |
 | --- | --- |
-| Tune and Show & Tail tuner, interactive | Use the full figure including sleep on the compact cushion, live lift, listening, sit-pretty, biscuit and smile. Leave the pitch lane, marker, thresholds and captions to the tuner. |
-| Tone, static | Use the seated portrait in the mobile listening slot. Preserve the existing no-character layouts. |
+| Tune and Show & Tail tuner, interactive | Use the full figure including sleep on the compact cushion, live lift, listening, sit-pretty, biscuit and smile. In the Tuner he also faces the player and tips his head with the pitch. Leave the [gauges](tuner.md), marker, thresholds and captions to the tuner. |
+| Tone, static | Use the seated portrait beside the small tuner on every screen, at the maintainer's request on December 26, 2026. Hiding the buddy gives the strip the space. |
 | UnoMet and board metronome, interactive | Use the slight Storybook turn toward the player (B), instrument tail, head tap, drag gaze and accent. Keep the small control's dedicated tap-head icon, keyboard access, body mode cycling and compact controls. |
 | Appearance and board buddy picker, navigation | Use a cropped portrait. Keep the original controls, names and stored IDs. |
 | tuNotes, interactive and static | Practice setup and play, intro toy, Challenge, pass-and-play setup and lanes, and serialized results use the full figure. After a score treat he keeps chewing until he finishes it. The next cue always interrupts him. At small sizes reserve space beside the portrait for the 44 px shortcut. In live Challenge the shortcut travels with the score. The layout can omit a companion at short heights. |
@@ -22,14 +22,14 @@ The theme and buddy subscriptions choose between them. The public entrances rema
 | Class Hot Dog and shared celebrations, classroom | Update existing companion and dialog actors. Selection, scoring, audio, room state, dismissal and projector content remain with the host. |
 | Yard Guard, sprite and results | Storybook Uno sits on watch, barks from his own mouth, takes a bonk and shakes it off, and trots home when his patience runs out. Storybook Trooper [does the same](trooper.md). Classic and the other recruits keep their sprites. The game still owns facing, health, projectiles and timing. |
 | Uno234 and Rhythm Craft, activity | Storybook Uno plays the snare with both paws and blinks between strokes. As foreman he turns from one mood to the next with the tool in his teeth. [Trooper](trooper.md) has his own drawings. Other buddies keep their grips. |
-| Show & Tail visitors, classroom | Keep the bolster under Uno throughout an appearance. Between greetings Storybook Uno lives a quiet minute: he watches the room, yawns, lies down and naps. A tap throws him a biscuit that he catches, shakes, lies down with and finishes. [Trooper](trooper.md) has his own minute and likes to be petted. Other visitors nap. Board placement, collision handling, busy guards, timers, relocation and interaction priority stay with the board. |
+| Show & Tail visitors, classroom | Keep the bolster under Uno throughout an appearance. Between greetings Storybook Uno lives a quiet minute: he watches the room, yawns, lies down and naps. A tap throws him a biscuit that he catches, shakes, lies down with and finishes. [Trooper](trooper.md) and [Daisy](daisy.md#her-quiet-minute) have their own minutes and like to be petted. Other visitors nap. Board placement, collision handling, busy guards, timers, relocation and interaction priority stay with the board. |
 | Launcher cards, Play Time and resource badges, yard backgrounds | Storybook stills of the same figure from [stills.js](../../src/official/shared/ui/uno/story/stills.js). Keep each scene’s props and lighting. |
 | Mutt Merge, Yard Sweeper, navigation icons, Show & Tail emblem, holiday costumes | Retain the authored sprites and icons. |
 | Logos, install icons, worksheet and coloring resources, decorative art | Retain the existing branding and print assets. No new character slots. |
 
 ## Motion contract
 
-The host's six states are unchanged. `sleep` is the floor or bed pose. `rest` is seated and present. `wag` supplies recognition and a listening tilt. `beg` means sit pretty with folded wrists. `catch` receives the ordinary practice biscuit or preview toy. `happy` returns to the open smile. Wake and settle are transitions. Reduced motion evaluates a still endpoint and keeps the host's timing. In UnoMet a user can explicitly choose a moving mode even when edges are the accessibility default.
+The host's six states are unchanged. `sleep` is the floor or bed pose. `rest` is seated and present. `wag` supplies recognition and a listening tilt. `beg` means sit pretty with folded wrists. `catch` receives the ordinary practice biscuit or preview toy. `happy` returns to the open smile. Wake and settle are transitions. Reduced motion evaluates a still endpoint and keeps the host's timing. In UnoMet a user can explicitly choose a moving mode even when edges are the accessibility default. His tail then moves and his head stays still. The drawing's own transforms place his head, so a reduced-motion style must never cancel them. `scripts/reduced-motion-browser-check.mjs` checks this for every buddy.
 
 The marker reaches the jaw at 74% of its 450 ms slot. The external preview measures the future bite for its own 750 ms flight. Unmarked flight uses 450 ms after any needed lift. A pose interruption starts from current joint channels. A family change replaces the local drawing and projects an in-flight reward through its new coordinates. The old pack actor still owns its established coordinate space. Instance-local resource IDs isolate clips and paint.
 
@@ -37,7 +37,7 @@ Normal frames use a fixed square per family and scene. A long practice chew, the
 
 ## The Storybook figure
 
-`uno(pose, title, box)` in [figure.js](../../src/official/shared/ui/uno/story/figure.js) returns a complete SVG for one pose. It always writes the same elements with the same attributes in the same order, so [actor.js](../../src/official/shared/ui/uno/story/actor.js) can mount it once and patch only what changed. A part that is not showing is drawn with zero opacity or `display="none"`. Never leave an element or an attribute out for one pose. `tests/uno-story.test.mjs` compares every live drawing across its whole range.
+`uno(pose, title, box)` in [figure.js](../../src/official/shared/ui/uno/story/figure.js) returns a complete SVG for one pose. It always writes the same elements with the same attributes in the same order, so [actor.js](../../src/official/shared/ui/uno/story/actor.js) can mount it once and patch only what changed. A part that is not showing is drawn with zero opacity or `display="none"`. Never leave an element or an attribute out for one pose. Each live drawing has a name, and [the buddy contract](buddy-contract.md#named-drawings) explains what the name promises and how it is tested.
 
 | File | Owns |
 | --- | --- |

@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 // Test actual layout boxes, including the scrollport under the fixed dock.
 // A stacked item can be below the fold but must be reachable by scrolling.
 export async function verifySurface(page, label) {
-  const defects = await page.evaluate(() => {
+  // A tool that was just added gets its size in the browser's next layout, before anyone sees it. Look again for up to a
+  // second before calling it a defect. Wait out here: some checks stop the page's clock, and its animation frames with it.
+  let defects = await surfaceDefects(page);
+  for (let i = 0; defects.length && i < 10; i++) { await page.waitForTimeout(100); defects = await surfaceDefects(page); }
+  assert.deepEqual(defects, [], label + ': ' + defects.join(', '));
+}
+const surfaceDefects = (page) =>
+  page.evaluate(() => {
     const area = document.querySelector('.board-area'),
       dock = document.querySelector('.dock');
     const stacked = area.classList.contains('stacked'),
@@ -40,7 +47,7 @@ export async function verifySurface(page, label) {
           issues.push(kind + ' ' + node.className + ' width ' + node.scrollWidth + '/' + node.clientWidth);
       }
       for (const node of widget.querySelectorAll(
-        '.widget-body .control--transport,.widget-body .control--primary,.paper,.time,.beats,.tap-friend,.pitch',
+        '.widget-body .control--transport,.widget-body .control--primary,.paper,.time,.beats,.tap-friend,.pitch-note,.tuner-stage',
       )) {
         if (!node.checkVisibility()) continue;
         const c = node.getBoundingClientRect();
@@ -50,17 +57,21 @@ export async function verifySurface(page, label) {
     }
     return issues;
   });
-  assert.deepEqual(defects, [], label + ': ' + defects.join(', '));
-}
 
 /**
  * A celebration ends by itself after 3.6 s, and a slow screenshot can use all of that. From
  * here on, keep each one open until the check dismisses it. Only its closing timers are
- * dropped: they are the only ones of 3 s or more set while a celebration is opening.
+ * dropped: they are the only ones of 3 s or more set while a celebration is opening. A
+ * message that waits for the end of a performance comes at once, so its layout is checked too.
  */
 export const holdCelebrations = (page) =>
   page.evaluate(() => {
     const later = window.setTimeout;
-    window.setTimeout = (run, ms, ...args) =>
-      ms >= 3000 && document.querySelector('.celebration[open]') ? 0 : later(run, ms, ...args);
+    window.setTimeout = (run, ms, ...args) => {
+      const stage = document.querySelector('.celebration[open]');
+      if (ms < 3000 || !stage) return later(run, ms, ...args);
+      if (!stage.classList.contains('waiting') || stage.dataset.held) return 0;
+      stage.dataset.held = 'true';
+      return later(run, 0, ...args);
+    };
   });

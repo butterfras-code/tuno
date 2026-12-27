@@ -13,7 +13,19 @@
 | UnoMet | Audio supplies phase. Both visualizations return to the low endpoint on the beat. Side mode alternates the reach of the curl on its own side so the foreground tail stays in front of the paws. Edge mode leaves the tail at rest. The sideways Unimpressed glance is confined to metronome idle. |
 | Uno234 Perform | The seated head and bib fit behind the existing drum and moving grips. Strike timing and wrist paths stay in the drummer. |
 | Rhythm Craft | The seated illustration faces the work area. Hat, eyelids and tool remain local to the head. Other construction crew art is fixed. |
+| Super celebration on Show & Tail | [His daydream](#his-daydream): a tiger twice his size, and then himself again. |
 | Launcher, logos, arcade badges, Yard Guard, fixed game casts and coloring sheets | No selectable seated Ollie at those sites. Yard Guard's pack has Uno, Percy, Daisy and Trooper. The old Yard Pack Ollie illustration no longer supplies a live buddy. |
+
+## His daydream
+
+He sits up with an idea, puffs himself into a tiger in three breaths, roars, and shrinks back in the middle of it. He goes on roaring with his eyes shut. Then he looks at us, and at his paws, and only then does the message come. The pause before his eyes open is the joke, so shorten anything else first.
+
+- [dream.js](../../src/official/shared/ui/ollie/dream.js) holds the timing. `REVEAL` is when the message may come. `HELD` is the roar, which is the one picture for reduced motion.
+- [dream-poses.js](../../src/official/shared/ui/ollie/dream-poses.js) holds his faces, as settings of the seated rig.
+- [tiger.js](../../src/official/shared/ui/ollie/tiger.js) draws the animal at any size between the two. Every outline starts as his own and travels point by point to the tiger's. He keeps his green eyes and the M on his forehead. His tail uncurls along the floor and comes up behind him.
+- [outlines.js](../../src/official/shared/ui/ollie/outlines.js) is his own shape at the start and the end, written by [ollie-outlines.mjs](../../scripts/ollie-outlines.mjs). Run that script after any change to the rig or his faces. With `--check` it only compares.
+
+While he is himself the scene shows his live rig, not a copy. It hands over in a fifth of a second while both have the same outline.
 
 ## Moving contact
 
@@ -25,7 +37,7 @@ Generated idle schedules are seeded per mount and renewed each minute. The activ
 
 1. Approve the working version in the private Studio. Incorporate chosen manual adjustments into the model and calibration first. Private snapshots, original photos, Penpot files and review movies stay outside Git.
 2. From the repository root run `node scripts/import-ollie.mjs /absolute/path/to/buddy-studio`. The importer reads local sources only. It copies deterministic neutral construction SVGs, keeps pivot entries, inlines model data and extracts the generated idle schedule. The corrected ear shell and upright Classic curl come from the anatomy and renderer modules. A neutral SVG alone cannot reproduce the working design.
-3. Review the generated diff, especially the SVG path names, source coordinates, ear overlap, tail return and jaw origin. The importer targets the Pass G module structure. Review it when Studio changes its source layout. Keep suite behavior in the handwritten index adapter and its declaration. Repeating the transfer should produce an identical diff.
+3. Run `node scripts/ollie-outlines.mjs` so the tiger still starts from his real outline. Review the generated diff, especially the SVG path names, source coordinates, ear overlap, tail return and jaw origin. The importer targets the Pass G module structure. Review it when Studio changes its source layout. Keep suite behavior in the handwritten index adapter and its declaration. Repeating the transfer should produce an identical diff.
 4. Run `npm run check`, then `node scripts/ollie-browser-check.mjs` and repeat with `TUNO_BROWSER=firefox`. Set `TUNO_EVIDENCE_DIR` outside the repo to preserve evidence across builds. Set `OLLIE_FRAMES=1` for a sequence sampled at approximately 25 fps. Check contact, ears, planted paws, the two tail silhouettes and small-size contrast visually. Run the buddy, notes-motion, animation, drummer, board, viewport and Rhythm Craft browser checks. Rehearse student practice against the local classroom Worker.
 5. Check the community build separately. Log new references, permissions, assistance and artistic decisions in the [asset inventory](../licensing/asset-inventory.md).
 

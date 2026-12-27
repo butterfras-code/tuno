@@ -1,24 +1,26 @@
-// Run against the local development build only.
+// Needs a build with Chromatic Tug open: see `tugHost`. Chromium only: it uses its touch protocol.
 import assert from 'node:assert/strict';
 import { chromium } from './test-browsers.mjs';
-import { openRange, notesMode } from './notes-setup-helpers.mjs';
+import { tugHost } from './test-host.mjs';
+import { expandRange as openRange, notesMode } from './notes-setup-helpers.mjs';
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(), host = await tugHost();
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.setDefaultTimeout(4500);
-  await page.goto('http://127.0.0.1:5173/notes/?tug');
+  await page.goto(host.origin + '/notes/');
   await notesMode(page, 'Practice');
   await openRange(page);
-  const tug = page.locator('.chromatic-tug[open]');
+  const tug = page.locator('.chromatic-tug:modal');
   const picker = page.locator('.range-picker-dialog[open]');
   const button = (name) => tug.getByRole('button', { name, exact: true });
   // The staff is described in words: “F sharp 4, G 4”.
   const notes = async () => (await tug.locator('.staff').getAttribute('aria-label')).replaceAll(', ', '|').replaceAll(' sharp ', '♯').replaceAll(' flat ', '♭').replaceAll(' ', '').replaceAll('|', ' ');
   const buddy = tug.getByRole('button', { name: /^(Percy|Pip), / });
   const five = 'F4 G4 A4 B♭4 C5';
+  await button('↻ Reset').click();
   assert.equal(await notes(), five);
   await button('Major key').click();
   await tug.locator('[data-key=Cb]').click();
@@ -333,6 +335,11 @@ try {
   await picker.locator('[data-preset-id="treble-lines"]').click();
   await picker.getByRole('button', { name: 'Keep this range', exact: true }).click();
   const disjoint = await notes();
+  // A disjoint reading preset cannot keep Movable Do. Require an explicit answer change.
+  const retained = tug.getByLabel('Answer method', { exact: true });
+  assert.equal(await retained.inputValue(), 'movable-do');
+  assert.ok(await button('Apply').isDisabled());
+  await retained.selectOption('names');
   await button('Labels').click();
   await button('Apply').click();
   await openRange(page);
@@ -433,7 +440,7 @@ try {
   await button('⇄ G♯').click();
   assert.equal(await notes(), 'G♯3 A♯3 B♯3 C♯4 D♯4 E♯4 Fdouble♯4 G♯4 A♯4 B♯4 C♯5 D♯5 E♯5');
   assert.equal(await tug.locator('.staff .key-accidental').count(), 7);
-  assert.match(await tug.locator('.tug-message').innerText(), /can’t be saved/);
+  assert.equal(await tug.locator('.tug-message').isVisible(), false);
   assert.ok(await button('Practice →').isEnabled());
   await button('⇄ A♭').click();
   assert.equal(await notes(), flat);
@@ -467,7 +474,7 @@ try {
     return staff.right <= yard.left + 1 && yard.bottom <= innerHeight && node.scrollHeight === node.clientHeight;
   }));
   await button('Apply').click();
-  await page.getByText(/A♭ Major · A♭3–F5/).first().waitFor();
+  assert.equal(await page.locator('.tug-inline .staff').getAttribute('aria-label'), 'A flat 3, B flat 3, C 4, D flat 4, E flat 4, F 4, G 4, A flat 4, B flat 4, C 5, D flat 5, E flat 5, F 5');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')));
   assert.equal(saved.source.name, 'A♭3–F5 · A♭ major');
   assert.equal(saved.showKeySignature, true);
@@ -479,10 +486,13 @@ try {
   assert.equal(await method.inputValue(), 'trumpet-bb');
   await button('Cancel').click();
   await tug.waitFor({ state: 'hidden' });
+  await notesMode(page, 'Options');
+  await page.waitForTimeout(160);
   const closedRope = page.locator('.chromatic-tug .rope > path').first();
   const stopped = await closedRope.getAttribute('d');
   await page.waitForTimeout(160);
   assert.equal(await closedRope.getAttribute('d'), stopped);
+  await notesMode(page, 'Practice');
   await page.setViewportSize({ width: 1366, height: 768 });
   await openRange(page);
   await button('↻ Reset').click();
@@ -497,12 +507,12 @@ try {
   assert.ok(await tug.evaluate((node) => node.clientHeight === node.scrollHeight));
   await button('Apply').click();
   const verifyApplied = async () => {
-    await page.getByText('F4–F♯5 · F major', { exact: true }).first().waitFor();
+    await page.locator('.tug-inline .tug-top strong').filter({hasText:'F4–F♯5 · F major'}).waitFor();
     const range = await page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')));
     assert.equal(range.source.name, 'F4–F♯5 · F major');
     assert.deepEqual(range.source.range, ['F4', 'F5']);
     assert.equal(range.pool.join(' '), edited);
-    assert.deepEqual(await page.locator('.range-endpoint output:visible').allInnerTexts(), ['F4', 'F♯5']);
+    assert.match(await page.locator('.tug-inline .staff').getAttribute('aria-label'), /^F 4, .*F sharp 5$/);
   };
   await verifyApplied();
   await page.reload();
@@ -528,5 +538,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('Chromatic Tug practice checks passed.');
 } finally {
-  await browser.close();
+  await browser.close(); await host.close();
 }

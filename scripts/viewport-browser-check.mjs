@@ -43,7 +43,7 @@ try {
           if (route !== '/' && route !== '/arcade/') {
             await page.getByRole('button', {name:'More',exact:true}).click();
             await page.locator('footer').getByRole('button', { name: 'About', exact: true }).click();
-            const dialog = page.getByRole('dialog');
+            const dialog = page.getByRole('dialog').and(page.locator('#about-information:modal'));
             await dialog.waitFor();
             const bounds = await dialog.boundingBox();
             const { width, height } = profile.viewport;

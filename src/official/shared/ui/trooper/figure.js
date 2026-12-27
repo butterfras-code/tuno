@@ -1,5 +1,6 @@
 // Trooper sitting, in Storybook. He is drawn here, from separate parts; every pose is this one figure.
-// Keep the elements and their order the same for every pose, because the live drawings patch attributes in place.
+// Every pose under one `drawing` name keeps the same elements, order and attributes, because the live drawings are
+// patched in place. Hide a piece that is not wanted. On his feet he is a different drawing, so his name says so.
 const INK='#2a1512';
 const nums=/-?\d*\.?\d+/g;
 export const C={coat:'#c27c3e',lit:'#e2a562',shade:'#94552a',deep:'#6c3820',bounce:'#ac6a41',mask:'#2b2124',maskLit:'#564549',white:'#f8ecd9',whiteShade:'#cbb5a8',pink:'#c98471'};
@@ -172,7 +173,7 @@ export const headPlace=({headAt=[0,0],headTurn=0,bend=0,lean=0,breath=0,rise=0,b
 export function onHead([x,y],{headAt=[0,0],headTurn=0,bend=0}={}){const h=905-320,k=h/600,dx=-bend*150*Math.pow(k,1.55),dy=bend*(18+13),a=(headTurn-9*bend)*Math.PI/180,X=x-60,Y=y-130;
   return [place.x+headAt[0]+dx+60+X*Math.cos(a)-Y*Math.sin(a),place.y+FACE.drop+headAt[1]+dy+130+X*Math.sin(a)+Y*Math.cos(a)];}
 // headAt/headTurn/headBig move his head; wag in degrees; breath 0..1; rib 0..1 shows the ripple over his ribs when he barks
-export function trooper({title='Trooper',behind='',tailArt='',treat=null,crumbs='',box='-385 -210 1430 1430',eyes={},face={},uid='',look={},headAt=[0,0],headTurn=0,headBig=1,wag=0,breath=0,rib=0,lean=0,front='',over='',bend=0,close=1,rise=0,beg=0,rear='',hop=0,arms='',tap=[0,0],held='',cap=''}={}){
+export function trooper({drawing='',title='Trooper',behind='',tailArt='',treat=null,crumbs='',box='-385 -210 1430 1430',eyes={},face={},uid='',look={},headAt=[0,0],headTurn=0,headBig=1,wag=0,breath=0,rib=0,lean=0,front='',over='',bend=0,close=1,rise=0,beg=0,rear='',hop=0,arms='',tap=[0,0],held='',cap=''}={}){
   // tailArt: drawn instead of his resting tail. behind: under everything. treat: [x, y, turn, size] from his lips, in head space. crumbs: over everything
   // arms: drawn instead of his front legs. tap: how far each front foot [far, near] is off the floor. held: between his lips. cap: on his head
   // rear: a standing back end drawn behind him. rise: how far his front legs have straightened to stand (units)
@@ -202,7 +203,7 @@ export function trooper({title='Trooper',behind='',tailArt='',treat=null,crumbs=
   const foot='M512 884C494 900 458 910 439 929C426 945 431 962 447 963C455 973 473 975 485 968C497 974 513 971 521 961C556 956 602 942 628 924C642 912 642 896 628 886C592 874 544 872 512 884Z';
   const clip=(id,d,b)=>`<clipPath id="trooper-${uid}c-${id}"><path d="${Z(d)}"/></clipPath><g clip-path="url(#trooper-${uid}c-${id})">${b}</g>`;
   const tail='M590 778C634 806 674 862 740 882C812 899 892 854 924 758C928 743 941 745 940 760C928 862 842 922 756 911C684 900 640 864 590 840Z';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" role="img"><title>${title}</title>
+  return `<svg xmlns="http://www.w3.org/2000/svg"${drawing?` data-drawing="${drawing}${rear?'/standing':''}"`:''} viewBox="${box}" role="img"><title>${title}</title>
 <g stroke-linejoin="round" stroke-linecap="round"${` transform="translate(430 ${(960-hop).toFixed(1)}) scale(${close.toFixed(4)}) translate(-430 -960)"`}>`+
   G('shadow',`<ellipse cx="430" cy="958" rx="370" ry="42" fill="#5b3a33" opacity=".16"/><ellipse cx="${(318-(tap[1]?.reach||0)*.8-(tap[1]?.lift||0)*.4).toFixed(1)}" cy="1000" rx="${(86-(tap[1]?.lift||0)*.35).toFixed(1)}" ry="15" fill="#5b3a33" opacity="${(.22-(tap[1]?.lift||0)*.0016).toFixed(3)}"/><ellipse cx="400" cy="932" rx="150" ry="17" fill="#5b3a33" opacity=".2"/>`)+
   behind+(rear?`<path d="${Z(torso)}" fill="${INK}" stroke="${INK}" stroke-width="15"/>`+rear:(tailArt||G('tail',P(tail,C.shade)+clip('tail',tail,P('M590 766C640 806 682 864 744 884C812 896 890 850 924 752L884 748C856 838 806 880 744 876Z',C.coat)+

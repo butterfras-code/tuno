@@ -5,6 +5,7 @@ import { generationCapabilities } from './capabilities.ts';
 import type { GenerationCapabilities } from './capabilities.ts';
 import { generationIssue, ingredients, figureIngredients, selectedSixteenthPatterns } from './generation.ts';
 import type { GenerationSettings } from './generation.ts';
+import { meters } from './meter.ts';
 import type { CountMeter } from './meter.ts';
 
 const sourceUrl = 'https://www.uiltexas.org/music/concert-sight-reading/band-sight-reading-criteria';
@@ -87,6 +88,42 @@ export function narrowedMeter(settings: GenerationSettings): CountMeter | undefi
   const usual = definition?.recommended.meters ?? [], [meter, ...others] = settings.meters ?? [];
   if (!definition || settings.teachingPreset!.customized || usual.length < 2 || !meter || others.length || !usual.includes(meter)) return;
   return matchesTeachingPreset({ ...settings, meters: usual }, definition) ? meter : undefined;
+}
+const offered = new Map<string, readonly CountMeter[]>();
+/** The time signatures a level can be kept to. A UIL level stays within its own. An Uno level gets each one that its
+ * own notes can fill, never with notes added. Levels with a single possibility have nothing to choose. */
+export function levelMeters(definition: TeachingPresetDefinition): readonly CountMeter[] {
+  if (!offered.has(definition.id)) {
+    const list = definition.source ? definition.recommended.meters! : meters.filter(meter => !generationIssue({ ...definition.recommended, meters: [meter], measures: 4 }));
+    offered.set(definition.id, list.length > 1 ? list : []);
+  }
+  return offered.get(definition.id)!;
+}
+/** The level's chosen time signature. Undefined for a level as it comes, and for real customizations. */
+export function chosenMeter(settings: GenerationSettings): CountMeter | undefined {
+  const definition = unoPresets.find(p => p.id === settings.teachingPreset?.id);
+  if (!definition) return narrowedMeter(settings);
+  const usual = definition.recommended.meters!, [meter, ...others] = settings.meters ?? [];
+  if (!settings.teachingPreset!.customized || !meter || others.length || !levelMeters(definition).includes(meter) || usual.length === 1 && usual[0] === meter) return;
+  return matchesTeachingPreset({ ...settings, meters: usual }, definition) ? meter : undefined;
+}
+/** A fresh copy of the level, kept to one time signature or, without one, as it comes. */
+export function applyLevelMeter(current: GenerationSettings, definition: TeachingPresetDefinition, meter?: CountMeter): PresetResolution {
+  const result = applyTeachingPreset(current, definition);
+  const usual = definition.recommended.meters!;
+  if (!result.supported || !meter || usual.length === 1 && usual[0] === meter) return result;
+  if (!levelMeters(definition).includes(meter)) return { supported: false, reasons: [`${definition.label} does not use ${meter}.`] };
+  const settings = { ...result.settings, meters: [meter] };
+  return { supported: true, settings: definition.source ? settings : customizeTeachingPreset(settings) };
+}
+/** Names the level and its chosen time signature, such as "UIL III · 3/4". */
+export function shortLevelLabel(settings: GenerationSettings): string {
+  const meter = chosenMeter(settings), level = generationLevels.find(p => p.id === settings.teachingPreset?.id);
+  return meter ? `${level!.label} · ${meter}` : !level || settings.teachingPreset!.customized ? 'Custom' : level.label;
+}
+export function levelLabel(settings: GenerationSettings): string {
+  const label = teachingPresetLabel(settings.teachingPreset && { ...settings.teachingPreset, customized: settings.teachingPreset.customized && !chosenMeter(settings) });
+  return label.replace(/^[^·]+?(?= · |$)/, name => chosenMeter(settings) ? shortLevelLabel(settings) : name);
 }
 function scopedSettings(definition: TeachingPresetDefinition, scope: InstrumentScope): GenerationSettings {
   const settings = structuredClone(definition.recommended);

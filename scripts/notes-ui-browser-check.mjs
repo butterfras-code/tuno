@@ -1,18 +1,18 @@
+import { tugOnScreen, practiceResult, startPractice, readyForAnswer, notesMode, setToggle, setPacing, openData, choosePreset } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
-import { startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
-import { notesMode, setToggle, setPacing, openData, choosePreset } from './notes-setup-helpers.mjs';
 const browser = await ({chromium,firefox})[process.env.TUNO_BROWSER || 'chromium'].launch();
 const host = await hostBuild();
 try {
   const page = await browser.newPage(); const errors=[]; page.on('pageerror',e=>errors.push(e.message));
   await page.goto(new URL('/notes/', host.url).href);
-  await page.locator('.preset-preview .notehead').first().waitFor();
-  assert.equal(await page.locator('.preset-preview .notehead').count(),2);
+  const inline = await tugOnScreen(page);
+  await page.locator(inline ? '.tug-score .notehead' : '.preset-preview .notehead').first().waitFor();
+  assert.equal(await page.locator(inline ? '.tug-score .notehead' : '.preset-preview .notehead').count(),inline ? 9 : 2);
   assert.match(await page.locator('#preset-summary').textContent(),/No key signature · E4–F5/);
   assert.equal(await page.locator('#adaptive, #meet-notes').count(),0);
   await setPacing(page,'Correct Only');await page.reload();
@@ -46,7 +46,7 @@ try {
   assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
   await notesMode(page,'Practice'); assert.equal(await page.getByRole('button',{name:'Resume',exact:true}).isVisible(),true);
   await page.getByRole('button',{name:'Resume',exact:true}).click();
-  await page.getByRole('button',{name:'Finish',exact:true}).click(); await page.getByRole('button',{name:'Edit setup',exact:true}).click();
+  await page.getByRole('button',{name:'Finish',exact:true}).click(); await practiceResult(page, 'Edit setup').click();
   await mkdir('dist/validation',{recursive:true});
   for (const width of [360,768,1280]) {
     await page.setViewportSize({width,height:900});
@@ -54,8 +54,8 @@ try {
       await notesMode(page,mode);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       if (mode === 'Practice') {
-        const preview = await page.locator('.preset-preview').boundingBox();
-        const scene = await page.locator('.preset-preview-scene').boundingBox();
+        const preview = await page.locator(inline ? '.tug-inline .tug-score' : '.preset-preview').boundingBox();
+        const scene = await page.locator(inline ? '.tug-inline' : '.preset-preview-scene').boundingBox();
         assert.ok(preview.width > 0 && preview.x >= scene.x - 1 && preview.x + preview.width <= scene.x + scene.width + 1, 'Range preview fits its responsive setup scene');
         const start=await page.getByRole('button',{name:'Start Practice',exact:true}).boundingBox();
         assert.ok(start.width >= 44 && start.height >= 44);

@@ -2,6 +2,8 @@ import type { Buddy } from '../../theme/buddy.ts';
 import resting from './pip.svg';
 import type { NoteReward, UnoPose } from '../../ui/uno-pose.ts';
 
+export const standsWatch = (_id: Buddy) => false;
+export const hasFigure = (_id: Buddy) => false;
 export function restPortrait(_id: Buddy) { return resting; }
 
 // Keep the score-to-reward anchor in the same coordinate space as notes-uno.
@@ -28,5 +30,11 @@ export function animatedUno(_prefix = '', _personal = true, _fixed?: Buddy, _sce
     reward.style.display = value === 'catch' ? 'inline' : 'none';
   }
   pose('sleep');
-  return { node, head, tail: null as SVGGElement | null, svg, pose, settle: (instant = false) => pose('sleep', instant), touch: () => false, mouth: () => new DOMPoint(649,585), dispose() {} };
+  return { node, head, tail: null as SVGGElement | null, svg, pose, settle: (instant = false) => pose('sleep', instant), touch: () => false,
+    lean(value: { cents: number; amount: number } | null) {
+      head.style.transformOrigin = '649px 577px';
+      head.style.rotate = `${value && node.dataset.pose !== 'sleep' ? value.cents * .4 * value.amount : 0}deg`;
+    },
+    seat: { head: [.5, .5], ground: [.5, .92], rise: 0, awake: 1.05, asleep: .8 } as { head: number[]; ground: number[]; rise: number; awake: number; asleep: number; reach?: number },
+    specials: [] as readonly string[], performs: (_act: string) => false, live: true, lasts: 0, onRedraw(_listener: () => void) {}, mouth: () => new DOMPoint(649,585), dispose() {} };
 }

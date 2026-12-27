@@ -81,6 +81,10 @@ On 2026-12-12, Justin Butterfras directed two refinements to existing project ar
 
 Both render from editable sources at runtime. No raster exports are required. Run `npm run dev` and inspect `/arcade/?theme=wonderland` and `/tempo/`. The [animation check](../../scripts/animation-browser-check.mjs) verifies the head proportions after a build.
 
+### Eye corrections · 2026-12-27
+
+The maintainer requested eye-only corrections that preserve each buddy’s design. Codex adjusted catchlights, pupil placement, iris edges and lid clipping in the existing project vectors and Classic catch animation. This includes the earlier [choir SVG](../../src/official/resources/classic/sing-the-songs-of-your-people.svg). The approved replacement PDF and its derivatives are unchanged. No new artwork, outside references or permissions were introduced. The existing grant and provenance limitations still apply.
+
 ### Practice buddies · 2026-12-13
 
 The practice buddies depict Justin Butterfras’s real dogs. Justin supplied personal photographs, directed the iterative character studies in ChatGPT, selected the likenesses and poses, and approved the six Storybook drawings.
@@ -99,7 +103,7 @@ Percy keeps his spotted tongue and offers a paw, Trooper keeps both paws down an
 | --- | --- | --- |
 | Percy | [Welcome](../../src/official/assets/character/percy-welcome.svg) | [Expectant](../../src/official/assets/character/percy-expectant.svg) |
 | Trooper | Replaced 2026-12-25 by [his own figure](../../src/official/shared/ui/trooper/) | Replaced |
-| Daisy | [Welcome](../../src/official/assets/character/daisy-welcome.svg) | [Expectant](../../src/official/assets/character/daisy-expectant.svg) |
+| Daisy (not shown since 2026-12-26) | [Welcome](../../src/official/assets/character/daisy-welcome.svg) | [Expectant](../../src/official/assets/character/daisy-expectant.svg) |
 
 Justin requested a second pass to preserve head volume across poses, broaden Percy’s chest and paws, shorten Daisy’s neck, enlarge her head by about 8% and soften the shading. Codex revised the contours and gradients, differentiated Daisy’s seated build from Trooper’s and compared both poses in measured metronome and tuner frames.
 
@@ -116,6 +120,20 @@ Justin Butterfras supplied the Percy handoff, drawn with AI assistance from his 
 Codex adapted the supplied vectors and motion equations into the [editable seated drawing](../../src/official/assets/character/percy-expectant.svg), [pose and jaw](../../src/official/shared/ui/percy-pose.ts) and [articulated tail](../../src/official/shared/ui/percy-tail.ts). On December 21, 2026, Codex refined the [offered foreleg](../../src/official/shared/ui/percy-paw.ts) from the maintainer’s shoulder, wrist and weight-transfer direction, retaining the previous corrected version for local comparison. No new external references or permissions were introduced. The shared tUno bone and reward clock are unchanged. The [delivery](../../studio/characters/delivery.mjs) and [v4 wrestling scene](../../src/official/shared/ui/percy-wrestle.js) were local Workshop adaptations only (see the next entry for the scene’s later use). See the [assembly and review notes](../design/companion-motion.md#storybook-percy). Existing community roles continue to use neutral art.
 
 The earlier authorization above covers the existing practice family. No additional third-party artwork was identified in the handoff. Ownership of individual AI outputs, photographic rights and independent rights in the toy design have not been verified. This records the requested local review. No separate licensing, change to the current GPL grant or publication is authorized by this record.
+
+### Percy's nap and figure · 2026-12-26
+
+The maintainer asked for Percy to be brought up to the standard of Uno and Trooper, starting with a nap. Claude wrote [his figure and acting](../../src/official/shared/ui/percy/) as code-generated vector paths over eight private studies. The sitting pose starts from the points of the editable [seated drawing](../../src/official/assets/character/percy-expectant.svg) recorded above. The lying and sleeping poses are new. The maintainer accepted the sleeping pose, asked for a slim collar and a small tag with a P in every pose, sent back four versions of the movement for the way his chest and body changed size and his forelegs moved, and approved the eighth. For the app Claude added the offered paw, open mouth, biscuit and greetings in the same drawing, following the poses he already had. The maintainer reviewed those additions in the app artwork on December 26, 2026 and accepted them. The plush pig is the one from his [wrestle](../../src/official/shared/ui/percy-wrestle.js), and the ink, curve and limb helpers are Uno's and Trooper's. No photograph, third-party artwork, font or runtime dependency was used. The community edition is unchanged. The existing GPL-3.0-only terms apply, and the open questions in the Percy entry above apply here too.
+
+### Daisy's figure · 2026-12-26
+
+The maintainer asked for Daisy to be redrawn from photographs to the standard of Uno and Trooper. Claude wrote [her figure and every scene](../../src/official/shared/ui/daisy/) as code-generated vector paths over a series of private studies.
+
+- **Sources.** The maintainer supplied three private photographs and three private videos of Daisy as likeness and movement references, a shop picture of her flamingo toy, and four pictures of other dogs in beds. The dogs in beds were used only for how a paw and wrist rest on the edge of a bed. No photograph was auto-traced or embedded. For her three-quarter metronome body, Claude read outline positions by eye from an enlargement of one of those photographs with a grid over it, then adjusted and simplified them. All of it stays outside the repository and the builds.
+- **Human decisions.** The maintainer directed her character, the boxy muzzle and dingo look, the daisy tag with a D, the fit of the harness and waist, the size and plainness of the toy, the anatomy of her legs and paws, and the slant of her eyes. The maintainer approved the sitting pose for now and accepted the nap. The maintainer accepted the running, and Daisy's own person approved the likeness. The maintainer then asked for a three-quarter metronome pose and a side-to-side tail, then sent back the flat dark shape under her chest and a head that sat off her neck, and then a gap under her belly and a far hind leg that turned inward and made her hips look crooked, and then a fold that looked like a cushion under her. The maintainer accepted the corrected pose as final, and accepted the drumming, Rhythm Craft and Yard Guard scenes. The maintainer agreed the outline of her quiet minute, reviewed stills and a clip of the minute and of her being petted, and asked for both to go into the app.
+- **AI assistance.** Claude drew all shapes and motion. The drum, sticks and arms are Trooper's, moved to a [shared file](../../src/official/shared/ui/storybook/drum-kit.js) without changing his drawing.
+- **Third parties.** The flamingo is modeled on a commercially sold plush toy. The drawing is simplified and carries no brand or label. Rights in the toy's design have not been checked. The photographers, and any rights in the reference pictures, are unverified.
+- **Permissions.** The existing GPL-3.0-only terms apply. No font or runtime dependency was added, and the community edition is unchanged. The earlier Storybook drawings of Daisy stay in the repository.
 
 ### Super celebrations · 2026-12-24
 
@@ -249,6 +267,10 @@ The maintainer requested the existing cast behind teaching tools and as the focu
 
 The teacher requested engraved double accidentals. Claude Code wrote the two paths in [staff.ts](../../src/apps/tunotes/ui/staff.ts) and the two-glyph text font [accidentals.ttf](../../src/assets/fonts/accidentals.ttf), generated by [accidental-font.py](../../scripts/accidental-font.py). The double flat repeats the project's own flat path. The double sharp is a new cross with square tips, one staff space tall, following ordinary engraving proportions. No outline was copied from a font. The font file is named tUno Accidentals. The style sheet assigns it to the Nunito families for these two characters only, and the Nunito files are unchanged. Same project GPL grant, pending final maintainer art review.
 
+### Entry Ticket
+
+Justin requested the Entry Ticket and approved its dashed notehead for a wrong answer. Claude wrote the ticket line icon in [board controls](../../src/board/ui.ts) and the paper, stub and notched edge in [ticket styles](../../src/board/ticket.css) as CSS geometry, for both editions. The staff, answer bones, instrument icons and buddies are the existing drawings listed elsewhere here. No third-party reference was used. The mock-up’s bite is a placeholder and is not in the app; its drawing needs Justin’s approval.
+
 ## Show & Tail musical stamps
 
 The teacher requested engraved notation for both editions. Codex extracted thirteen unmodified outlines from Steinberg Media Technologies GmbH’s [Bravura OpenType font](https://github.com/steinbergmedia/bravura/blob/master/redist/otf/Bravura.otf) (SHA-256 `cdf0f893ee1fdb64b7f6713d71ee0dcfc349c0ac01429a8e451b01a9e79f5f3b`). The outlines in [stamp-paths.ts](../../src/board/stamp-paths.ts) retain the [SIL OFL 1.1 and copyright notice](../../src/assets/fonts/notation-OFL.txt), also available in the app. Bravura is a reserved font name. No replacement font is distributed. The character artwork and its existing grant are unchanged.
@@ -259,6 +281,15 @@ To regenerate, load the matching OTF with Python fontTools TTFont. For each code
 
 The maintainer supplied the Chromatic Tug reference (snapshot 8f6287c) with editable Percy geometry. The requested placement on the left, braced stance, jaw anchor and layered rope informed the official tug pose. The drawing faces right after mirroring. Codex adapted the supplied rig, scoped its IDs, and connected the scene to range controls. The revision restores the supplied idle and reaction choreography and adds procedurally drawn highlights, twists and six colored strands following the jaw-to-handle curve. Codex implemented these details from the maintainer’s direction and reference. Following the maintainer’s marked poses, Codex placed the visible orange band and gold tag under Percy’s jaw. The cheek and ear hide the upper strap as he braces. Codex also adjusted the torso shading, gaze and tail tip using the supplied artwork. The maintainer requested a movable rope end with a knot or handle. Codex drew an original SVG loop with a knotted binding and ribbed grip for both editions, using the existing braid colors and theme accents. Following the maintainer’s refinement brief, Codex replaced the grip with a circular SVG toy using repeated twisted strands, a bound joint and an upright number. The existing theme landscape fades into a quieter ground behind the unchanged pose with a procedural contact shadow. At the maintainer’s request, Codex animated the colored strands toward the handle and added a soft glow using the same SVG paths. [The preview notes](../architecture/chromatic-tug.md) cover pose and integration boundaries. Community uses the existing Pip asset. No reference fonts, yard or third-party illustrations were imported. Original authorship, earlier AI assistance, reference permissions and separate licensing clearance remain unverified. Review before publishing. The existing GPL grant is unchanged.
 
+### Practice result screen
+
+The matching result screen adds two small drawings: a rope loop around a note that slipped, in [`outro-score.ts`](../../src/apps/tunotes/ui/outro-score.ts), and gold sparks when the rope catches both offers, in [`round-outro.css`](../../src/apps/tunotes/ui/round-outro.css).
+
+- **Source.** Both are project code. The loop reuses the colors and layers of the Chromatic Tug rope. The flying notes are a text character.
+- **Human decisions.** The maintainer chose the design from playable studies and directed the loop, the gold in place of a rainbow and the hidden catch.
+- **AI assistance.** Claude wrote the path and style code.
+- **References and permissions.** No photograph, third-party artwork, font or runtime dependency was added. The existing GPL grant applies. The screen shows the existing Percy and Pip tug drawings.
+
 ### Ollie seated revision · Pass H
 
 Justin selected the two Buddy Studio interpretations and approved the later Storybook ear overlap and exposed dark Classic tail tip. The [official seated rig](../design/ollie.md) derives from the earlier Ollie studies above. Codex assisted with the editable vector construction, procedural anatomy, expression interpolation, local transfer and suite choreography. The existing tUno bone, drum, hat and tools are reused. No additional third-party art or private reference files were imported. The earlier paw-offering and fixed Storybook contact notes describe the legacy drawings. The new contact follows the evaluated mouth. Existing GPL terms and the recorded reference permissions remain unchanged. Separate licensing was not assessed.
@@ -266,6 +297,16 @@ Justin selected the two Buddy Studio interpretations and approved the later Stor
 ### Ollie at rest
 
 Justin requested current-family artwork for inactive practice tools. Codex drew the [curled bodies, folded paws and ringed tails](../../src/official/shared/ui/ollie/sleep.js) using the project's Pass H tabby markings, colors and contour weights. The head, whiskers, closed eyelids and Storybook paint definitions come from the existing rig. Stopped UnoMet retains the seated drawing for tap tempo. No additional photographs, third-party assets or license changes. The new sleeping compositions await visual review.
+
+### Ollie's daydream
+
+The maintainer asked for a Super celebration in which Ollie sits up, turns into a tiger twice his size, roars, and shrinks back mid-roar, surprised that it did not last. Claude wrote [the tiger](../../src/official/shared/ui/ollie/tiger.js), [the timing](../../src/official/shared/ui/ollie/dream.js) and [his faces](../../src/official/shared/ui/ollie/dream-poses.js).
+
+- **Source.** Original vector paths in project code. The tiger's outlines start from [Ollie's own](../../src/official/shared/ui/ollie/outlines.js), read from the seated rig. His open mouth is new and drawn to fit that rig.
+- **Human decisions.** The maintainer set the story and the tiger's size, asked earlier for the message to follow the animation, reviewed the stills on December 26, 2026 and approved the film the same day. They set aside an earlier idea with a ball of yarn, which is not in the project.
+- **AI assistance.** Claude drew the tiger, wrote the change between the two animals and proposed the look at his paws and the timing.
+- **References and permissions.** Thumbnails of tigers in a public image search were looked at for general anatomy. Nothing was traced, copied or saved to the project. No photograph, third-party artwork or font was added. The existing GPL grant applies.
+- **Correction.** One neck stripe in [Storybook.svg](../../src/official/shared/ui/ollie/Storybook.svg) reached just past his outline. Its top edge was moved in.
 
 ## Uno Practice and Classic B · U8A
 
@@ -287,9 +328,46 @@ The maintainer accepted a redrawn Storybook Uno on December 24, 2026 and asked f
 - **Human decisions.** Over 21 private rounds the maintainer directed likeness, proportions, skull and jaw structure, foreshortening, the sit-pretty wrists, gait, biscuit and pacing, and approved each performance.
 - **AI assistance.** Claude wrote the path construction, animation functions, production adaptation and tests under that direction.
 - **References.** The maintainer supplied private photographs and two private videos of Uno for proportion and gait. They were studied by eye and by measurement. None of them, and no crop, overlay or tracing file, is in this repository. General public material on canine posture and gait informed anatomy and was not copied.
-- **Later revision.** On December 24, 2026 the maintainer chose a smaller head and, from annotated direction and side-by-side drawings, a new barking mouth. Both are edits to the same path code with the same AI assistance. No new reference or source was added. On December 25, 2026 the maintainer noted that his tail joined him too low, and Claude redrew every sitting tail from the end of his spine.
+- **Later revision.** On December 24, 2026 the maintainer chose a smaller head and, from annotated direction and side-by-side drawings, a new barking mouth. Both are edits to the same path code with the same AI assistance. No new reference or source was added. On December 25, 2026 the maintainer noted that his tail joined him too low, and Claude redrew every sitting tail from the end of his spine. The same day Claude found, and the maintainer asked to fix, a square block of shade that showed on his throat when he lifted his head. The shade and the edge of the white throat were reshaped in the same path code.
 - **Permissions.** The code is distributed under the existing GPL grant. No font, external illustration or runtime dependency was added. Authorship of the earlier Uno face carries the uncertainty recorded above. Separate licensing of the character or choreography still needs an explicit maintainer decision.
 
 On the same day the maintainer asked for the three home page poses to be redrawn because his body still looked tubular. `lounge.js` was rebuilt against private photographs of him lying down, compared by overlay outside the repository. The velvet pillow is new project artwork, prompted by a private photograph of him asleep with his chin propped up. Claude wrote the path code. The photographs stay private.
 
 This removed `uno-basking.svg`, `uno-resting.svg`, `uno-sleeping.svg` and the U9C path modules. `uno-welcome.svg` stays as the source of the install icons. `uno-expectant.svg` still supplies the coordinate space for the other buddies.
+
+## Fingering warm-up hand · December 25, 2026 · awaiting approval
+
+The maintainer chose the four-note warm-up from a private mockup and asked for its plain hand diagram, not a character.
+
+- **Source.** [warm-up-hand.ts](../../src/apps/tunotes/ui/warm-up-hand.ts) draws a palm-down hand from strokes, positioned by the app's own pad layout. It lives in application code and both editions share it.
+- **Human decisions.** The maintainer asked for a simple diagram under the pads. **The final look has not been approved.**
+- **Use.** None since December 26, 2026. Every instrument now starts from the student's own hand. The file is kept, and removing it is the maintainer's decision.
+- **AI assistance.** Claude wrote the path code.
+- **References.** None. No photograph, tracing, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant.
+
+## Resting-hand setup · December 26, 2026 · direction approved
+
+- **What changed.** The warm-up and the Move my hand screen start from the student's own resting hand, for every instrument. The drawn hand above is no longer shown.
+- **Human decisions.** After trying the warm-up on a phone the maintainer wrote: “I like it and it should replace fit to my hand everywhere and be the primary input configuration experience.” The Adjust step and the wording added since then have not been reviewed.
+- **Source.** Rings, round valves and dashed trails are plain CSS and SVG shapes in [hand-stage.ts](../../src/shared/input/hand-stage.ts) and its stylesheet. Uno's poses are the existing ones.
+- **AI assistance.** Claude designed and wrote them. No photograph, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant.
+
+## Tuner street and gauges · December 26, 2026
+
+The maintainer settled a new Tuner look over four rounds of private prototypes and asked for both views to be built.
+
+- **Source.** [tuner-art.ts](../../src/official/ui/tuner-art.ts) holds new SVG path code for the houses, mailboxes, bushes, tree, fence, blue house, gloved hand, paw print, treat and the small dog seen from above. The blue house follows the one in the project's Sunny Yard background, and the treat follows the existing biscuit. The [dial](../../src/ui/tuner/dial.ts) and [street layout](../../src/ui/tuner/trail.ts) are application code shared by both editions. The [community version](../../src/shared/brand/community/tuner-art.ts) is a separate set of plain shapes.
+- **Human decisions.** The maintainer chose the head tilt and the paw trail from several directions, asked for the sidewalk, houses, blue house at the center, leash and gloved hand, set their sizes and places, and had the dog from above made smaller, simpler and shorter in the ear. A glove was chosen so that no person is drawn.
+- **AI assistance.** Claude wrote the path code, layout and motion under that direction.
+- **Tone's strip.** Also on December 26, Claude laid the dial's scale flat for the [small tuner in Tone](../../src/ui/tuner/strip.ts). It reuses this section's house, paw print and marker, with no new drawing or reference. It replaces the bone marker there. The maintainer approved a picture of it and asked for the buddy to sit beside it on computers as well as phones.
+- **Later revision.** The same day the maintainer asked for Ollie to be drawn from above and for smaller paw prints. Claude wrote his path code from the project's existing Ollie drawings, with no new reference.
+- **Trail redrawn.** Later on December 26 the maintainer asked for a cuter Uno from above and for storybook scenery. Claude wrote new path code for the dog and its walk, five houses, mailboxes, bushes, a tree, a picket fence, tufts, flowers and sidewalk slabs. They replace the first dog and scenery. Uno's markings follow the project's existing drawings. The maintainer approved a finished picture of Uno from above and one of the whole Trail in the Sunny Yard before either was built in.
+- **Approved.** On December 26, 2026 the maintainer reviewed pictures of Percy, Trooper, Daisy and Ollie from above, and of Trail's evening, winter and Classic colors, and approved them. The same day they approved pictures of the other buddies' framing in the dial and the dial's evening, winter and Classic colors.
+- **References.** None beyond the project's own artwork. No photograph, tracing, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant. Not proposed for separate licensing.
+
+## Trombone position indicator · December 26, 2026
+
+Justin requested a small moving slide for keyboard and touch. Codex wrote the schematic SVG paths in [trombone.ts](../../src/apps/tunotes/ui/trombone.ts) and [CSS movement](../../src/apps/tunotes/ui/trombone.css) for both editions. The bell stays fixed while the outer slide travels. The existing instrument picker icon was inspected for context. No path data was taken from it, a photograph or the educational charts. The graphic uses simple tubing, a bell flare and a brace. It is a functional input indicator under the existing project terms. No separate licensing or independent rights clearance is claimed.

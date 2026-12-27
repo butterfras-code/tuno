@@ -17,8 +17,12 @@ try {
       const NativeAudioContext = window.AudioContext;
       window.AudioContext = class extends NativeAudioContext {
         constructor(...args) { super(...args); window.followAudio = this; }
+        // The audio clock moves in jumps, so keep the reading the app used instead of taking another.
+        get currentTime() { return window.followTime = super.currentTime; }
       };
     });
+    // The app opens the audio device before it counts in, which can take a moment.
+    const countIn = () => page.getByText('Count-in — release before the start', { exact: true }).waitFor({ state: 'attached' });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.goto(new URL(`/prototypes/rhythm-walk/?fixture=${fixture}`, host.url).href);
     await page.getByRole('button', { name: 'Perform', exact: true }).click();
@@ -34,6 +38,7 @@ try {
     assert.equal(overflow, width < 1000);
     await page.locator('.passage-scroll').evaluate(el => { el.scrollLeft = el.scrollWidth; });
     await page.getByRole('button', { name: 'Performance pad', exact: true }).click();
+    await countIn();
     await page.waitForTimeout(200);
     assert.equal(await page.locator('.passage-scroll').evaluate(el => el.scrollLeft), 0, 'Count-in resets to beginning');
     await page.evaluate(() => {
@@ -48,7 +53,7 @@ try {
         started ||= active;
         const scroll = document.querySelector('.passage-scroll');
         const pad = document.querySelector('.pad').getBoundingClientRect();
-        window.followSamples.push({ t: window.followAudio.currentTime * 1000, x: scroll.scrollLeft, page: scrollY, pad: pad.top, overview: parseFloat(document.querySelector('.rhythm-overview-window').style.left), expected: 100 * scroll.scrollLeft / scroll.scrollWidth });
+        window.followSamples.push({ t: window.followTime * 1000, x: scroll.scrollLeft, page: scrollY, pad: pad.top, overview: parseFloat(document.querySelector('.rhythm-overview-window').style.left), expected: 100 * scroll.scrollLeft / scroll.scrollWidth });
         requestAnimationFrame(sample);
       };
       requestAnimationFrame(sample);
@@ -78,13 +83,22 @@ try {
     assert.equal(await page.locator('.passage-scroll').evaluate(el => el.scrollLeft), end, 'Completion stops following');
     await page.getByRole('button', { name: 'Perform', exact: true }).click();
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await countIn();
     await page.waitForTimeout(200);
     assert.equal(await page.locator('.passage-scroll').evaluate(el => el.scrollLeft), 0, 'Retry resets scrolling');
-    await page.waitForTimeout(1800);
-    // Freeze only the exposed playback clock: input must never move the viewport.
-    await page.evaluate(() => {
-      Object.defineProperty(window.followAudio, 'currentTime', { configurable: true, value: window.followAudio.currentTime });
-    });
+    // Freeze only the exposed playback clock, half a second into the music: input must never move the viewport.
+    await page.evaluate(() => new Promise(resolve => {
+      const audio = window.followAudio, status = document.querySelector('.performance-surface .status');
+      let started;
+      const freeze = () => {
+        const now = audio.currentTime;
+        if (status.textContent === 'Performing') started ??= now;
+        if (!(now >= started + .5)) { requestAnimationFrame(freeze); return; }
+        Object.defineProperty(audio, 'currentTime', { configurable: true, value: now });
+        resolve();
+      };
+      freeze();
+    }));
     await page.waitForTimeout(100);
     const viewport = () => page.evaluate(() => ({
       x: document.querySelector('.passage-scroll').scrollLeft,
@@ -137,7 +151,13 @@ try {
     const partialPad = await page.getByRole('button', { name: 'Performance pad', exact: true }).boundingBox();
     await page.mouse.click(partialPad.x + partialPad.width / 2, Math.max(5, partialPad.y + partialPad.height - 20));
     assert.deepEqual(await viewport(), partial, 'Pointer refocus must not scroll a partially visible pad');
-    await page.evaluate(() => { delete window.followAudio.currentTime; });
+    // Continue from the frozen time. Jumping to the real time could end the round before Stop is pressed.
+    await page.evaluate(() => {
+      const audio = window.followAudio, frozen = audio.currentTime;
+      delete audio.currentTime;
+      const behind = audio.currentTime - frozen;
+      Object.defineProperty(audio, 'currentTime', { configurable: true, get: () => Reflect.get(Object.getPrototypeOf(audio), 'currentTime', audio) - behind });
+    });
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
     const stopped = await page.locator('.passage-scroll').evaluate(el => el.scrollLeft);
     await page.waitForTimeout(200);

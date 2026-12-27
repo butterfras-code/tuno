@@ -4,7 +4,7 @@ import wonderlandBoneAsset from '../official/assets/volume-bone-wonderland.svg';
 import unoAsset from '../official/assets/uno-happy.svg';
 import wonderlandUnoAsset from '../official/assets/uno-happy-wonderland.svg';
 import { noteName } from '../music/pitch.ts';
-import { pitchReading, displayedHz } from '../practice/state.ts';
+import { fromTarget, pitchReading, displayedHz } from '../practice/state.ts';
 import type { PracticeState } from '../practice/state.ts';
 import { pickAsset } from '../shared/theme/assets.ts';
 import { subscribeTheme, type ThemeId } from '../shared/theme/state.ts';
@@ -38,14 +38,17 @@ export function micStatusText(status: PracticeState['micStatus']) {
 
 export function pitchText(state: PracticeState) {
   const reading = pitchReading(state);
-  if (!reading) return { note: '—', detail: 'No pitch selected', direction: 'Ready when you are.', summary: 'Activate Mic' };
+  if (!reading) return { note: '—', detail: 'No pitch selected', direction: 'Ready when you are.', brief: [''], summary: 'Activate Mic' };
   const cents = Math.abs(reading.cents) < 0.05 ? 0 : reading.cents;
   const signed = `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${Math.abs(cents).toFixed(1)}`;
-  const direction = cents === 0 ? 'In tune' : `${Math.abs(cents).toFixed(1)} cents ${cents > 0 ? 'sharp' : 'flat'}`;
+  const aimed = fromTarget(state);
+  const direction = aimed ? aimed.words : cents === 0 ? 'In tune' : `${Math.abs(cents).toFixed(1)} cents ${cents > 0 ? 'sharp' : 'flat'}`;
   return {
     note: noteName(reading.writtenNote),
     detail: `${displayedHz(state)!.toFixed(1)} Hz · ${signed} cents`,
     direction,
+    /** For the small box in the bottom strip. */
+    brief: aimed ? aimed.off ? [`${aimed.cents}¢`, `${aimed.off > 0 ? 'above' : 'below'} target`] : ['', aimed.unit] : [`${signed}¢`],
     summary: `Concert ${noteName(reading.concertNote)} · Written ${noteName(reading.writtenNote)} · ${direction}`,
   };
 }

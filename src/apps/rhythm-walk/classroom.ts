@@ -6,6 +6,7 @@ import { button, el, row } from '../../shared/ui/components.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
 import { canonical } from '../../shared/sharing/activity-link.ts';
 import { generateExercise } from './shared/generation.ts';
+import { shortLevelLabel } from './shared/teaching-presets.ts';
 import type { RhythmActivity } from './sharing.ts';
 import { classroomScore } from './classroom-score.ts';
 
@@ -186,8 +187,9 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
     prepared.hidden = false;
     sessionStorage.setItem(previewKey, JSON.stringify({round: state!.round, exercise}));
   }
+  const nextPreferences = () => JSON.parse(sessionStorage.getItem(pendingKey(code!)) ?? 'null') ?? state!.exercise.preferences;
   function generateNext() {
-    const preferences = JSON.parse(sessionStorage.getItem(pendingKey(code!)) ?? 'null') ?? state!.exercise.preferences;
+    const preferences = nextPreferences();
     return { score: generateExercise(preferences.generation), preferences };
   }
   async function launchNext() {
@@ -269,6 +271,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
           },
           next: launchNext,
           generate: () => previewNext(generateNext()),
+          level: () => shortLevelLabel(nextPreferences().generation),
         });
         if (s.classMode) {
           registerLiveAction(teacher.primary);

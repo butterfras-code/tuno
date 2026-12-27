@@ -45,6 +45,8 @@ export interface CountingFeedbackContext {
   nextIssue: string | null;
   showPerformance?: () => void;
   retryPerformance: () => void;
+  /** Open Timing setup after a take that could not be lined up with the sound. */
+  checkTiming?: () => void;
   invitation?: (state: TreatBagState, interrupted: boolean, counting: CountingFeedbackContext) => HTMLElement | null;
 }
 

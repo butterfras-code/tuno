@@ -76,8 +76,8 @@ async function exercise(page, theme, hasTouch) {
   const wake = page.locator('.wake-uno-button');
   const stopAll = page.getByRole('button', { name: 'Stop all audio', exact: true });
   assert(await wake.evaluate(el => {
-    const show = getComputedStyle(document.querySelector('.tuner-options .control--toggle'));
-    return ['backgroundColor', 'color', 'boxShadow'].every(key => getComputedStyle(el)[key] === show[key]);
+    const mic = getComputedStyle(document.querySelector('.tuner-mic'));
+    return ['backgroundColor', 'color', 'boxShadow'].every(key => getComputedStyle(el)[key] === mic[key]);
   }));
   await checkMask(wake, 'Wake');
   await check(page, 'cta');

@@ -1,5 +1,6 @@
 import { el } from '../../../shared/ui/components.ts';
 import { MIC_TOLERANCE_CENTS, microphoneTranspositions } from '../engine/microphone.ts';
+import { micGapNotice } from './mic-gap.ts';
 import type { InputMode, noteEntry } from './note-entry.ts';
 
 type EntryController = ReturnType<typeof noteEntry>;
@@ -195,6 +196,11 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   const micStatus = el('p', 'muted input-mic-status');
   micStatus.setAttribute('role', 'status');
   micBox.append(micTop, micScale, micMeter, micStatus);
+  const chooseInstead = (mode: InputMode) => { entry.setMethod(mode); tileButtons.get(mode)!.focus(); };
+  const gapNotice = micGapNotice(chooseInstead);
+  /** The same words on the setup screen, for games that hide the input choices once they start. */
+  const setupGap = micGapNotice(mode => { entry.setMethod(mode); toggle.focus(); }, false);
+  micPanel.append(gapNotice.node);
   if (options?.micInstructions) micPanel.append(el('p', 'input-popover-note', options.micInstructions));
   else micPanel.append(transField, micBox);
 
@@ -216,6 +222,8 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
       ? preferredTop
       : Math.max(8, bounds.top - popHeight - 8);
     popover.style.top = `${top}px`;
+    // A list longer than the room below scrolls, so its last instruments stay reachable.
+    popover.style.maxHeight = `${window.innerHeight - top - 8}px`;
   }
 
   popover.addEventListener('beforetoggle', event => {
@@ -261,7 +269,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
       button.setAttribute('aria-pressed',String(button.dataset.system === entry.solfege.system));
       button.disabled = button.dataset.system === 'movable' && !entry.solfege.movableAvailable;
     }
-    systemHint.textContent = entry.solfege.movableAvailable ? (entry.solfege.system === 'fixed' ? 'Fixed Do follows the note letter, including accidentals.' : 'Movable Do follows the written major key.') + ' Press 1–7 for Do through Ti.' : 'Fixed Do follows the written letter. Choose a diatonic major range to use Movable Do.';
+    systemHint.textContent = entry.solfege.movableAvailable ? (entry.solfege.system === 'fixed' ? 'Fixed Do follows the note letter, including accidentals.' : 'Movable Do follows the key. Hold ↑ to raise or ↓ to lower.') + ' Press 1–7 for Do through Ti.' : 'Fixed Do follows the written letter. Movable Do needs a key and a supported syllable for every note.';
     if (state.mode === 'solfege') {
       metaSpan.hidden = false; metaSpan.textContent = entry.solfege.system === 'fixed' ? 'Fixed Do' : 'Movable Do';
       toggle.setAttribute('aria-label','Input method: Solfège, ' + metaSpan.textContent);
@@ -303,6 +311,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
     for (const item of state.instruments) {
       const btn = instButtons.get(item.value);
       if (!btn) continue;
+      btn.hidden = !!item.hidden;
       btn.disabled = item.disabled;
       btn.setAttribute('aria-pressed', String(item.selected));
       const reasonEl = btn.querySelector<HTMLElement>('.input-inst-reason')!;
@@ -311,6 +320,8 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
     }
     instHint.hidden = !state.anyInstrumentDisabled;
 
+    const gap = state.mode === 'mic' && !perPlayer ? state.micGap : undefined;
+    gapNotice.show(gap); setupGap.show(gap);
     if (transSelect.value !== state.mic.transpositionOffset) {
       transSelect.value = state.mic.transpositionOffset;
     }
@@ -329,7 +340,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   sync();
 
   return {
-    node,
+    node, micGap: setupGap.node,
     setLabel(text: string) { labelSpan.textContent = text; },
     setDisabled(disabled: boolean) { startButton.disabled = disabled; toggle.disabled = disabled; },
     close() { if (popover.matches(':popover-open')) popover.hidePopover(); },

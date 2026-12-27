@@ -1,13 +1,24 @@
+import { degreeOf, degreeName } from './solfege.ts';
 import { canonical } from '../../../shared/canonical.ts';
 import { commonName, namedInKey } from './answer-layout.ts';
-import { EmptyCollection, collectionPool, collectionRule, type Collection } from './collection.ts';
+import { EmptyCollection, collectionPool, collectionRule, refuseLater, type Collection } from './collection.ts';
 import { diatonic, parsePitch, pitchAt, staffPosition, storable, theoretical, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
 import type { Accidental, Clef, KeySignature, SpelledPitch, WrittenPitch } from './notation.ts';
 export type Content = 'lines' | 'spaces' | 'lines-and-spaces';
 export type Policy = 'key-only' | 'sharps' | 'flats' | 'both';
 export type Modifier = 'key' | 'flat' | 'natural' | 'sharp';
+const drills = {
+  natural: ['La minor · natural', []],
+  harmonic: ['La minor · harmonic (Si)', ['Si']],
+  ascending: ['La minor · melodic up (Fi Si)', ['Fi','Si']],
+  descending: ['La minor · melodic down (natural)', []],
+  chromatic: ['Fully chromatic', ['Di','Ri','Fi','Si','Li','Ra','Me','Se','Le','Te']],
+  altered: ['UIL Level 5 tones (Fi Si Di Te)', ['Fi','Si','Di','Te']],
+} as const;
+type Drill = keyof typeof drills;
 export interface PresetSource {
-  /** Individual note choices. Read only: no released screen creates them yet. */
+  readonly drill?: Drill;
+  /** Individual note choices, made in Chromatic Tug. */
   readonly collection?: Collection;
   readonly editorVersion?: 2; readonly modifiers?: readonly Modifier[]; readonly availableClefs?: readonly Clef[]; readonly endpointClefs?: readonly [Clef, Clef];
   readonly id: string; readonly name: string; readonly clef: Clef; readonly range: readonly [string, string]; readonly content: Content;
@@ -16,12 +27,19 @@ export interface PresetSource {
 }
 export interface Preset extends PresetSource { readonly version: 1; readonly key: KeySignature; readonly pool: readonly SpelledPitch[] }
 export const doubled = (name: string) => /[𝄪𝄫]/u.test(name);
+/** The one range that Chromatic Tug is trying out. It has its own place, so it never replaces the student's Custom range,
+ * and it is not one of their presets. Only an explicit save makes a preset. */
+export const workingRange = 'custom-tug';
+/** With an unread range in that place, `freeId` gives it a longer one. */
+export const isWorking = (id: string) => id === workingRange || id === `${workingRange}-local`;
+/** Ranges without a name of their own. They are named by their notes. */
+export const unnamed = (id: string) => id === 'custom-current' || id === 'custom-shared' || isWorking(id);
 /** A key past seven signs, or a double among the note choices. Only `runningPreset` reads such a source. */
 export function beyondStorage({ key, collection }: PresetSource) {
   return !!key && !!collection && (theoretical(key) || [...collection.include, ...collection.exclude].some(doubled));
 }
 /** Version 1 saved ranges, history, results, links and class messages hold one sharp or flat and at most seven signs.
- * A range with 𝄪 or 𝄫, or in a key past seven signs, is played and never stored. */
+ * A range with 𝄪 or 𝄫, or in a key past seven signs, needs version 2. It is never sent. `NotesStore.records` says when it is recorded. */
 export function fitsStorage(preset: Preset) {
   return !theoretical(preset.key) && !beyondStorage(preset) && preset.pool.every(p => Math.abs(p.accidental) < 2);
 }
@@ -63,7 +81,9 @@ export function restoreInstrument(source: PresetSource): PresetSource {
   return { ...source, instrument: 'keyboards', name };
 }
 
+/** Version 1 only. Links, class messages and the class server depend on that. `openSaved` in saved-range.ts also reads version 2. */
 export function normalizePreset(source: PresetSource, options: { legacySpellings?: boolean } = {}): Preset {
+  refuseLater(source, 1);
   if (!source.id || !source.name || !['treble', 'bass', 'alto', 'tenor', 'treble-8'].includes(source.clef)) throw new Error('Preset needs an ID, name and supported clef.');
   source = restoreInstrument(source);
   if (!['lines', 'spaces', 'lines-and-spaces'].includes(source.content)) throw new Error('Choose lines, spaces or both.');
@@ -89,11 +109,15 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
   if (!Number.isInteger(selectedKey.fifths) || Math.abs(selectedKey.fifths) > 7 || selectedKey.mode !== 'major' || keySignature(keyName(selectedKey)).tonic.letter !== selectedKey.tonic.letter || keySignature(keyName(selectedKey)).tonic.accidental !== selectedKey.tonic.accidental) throw new Error('Invalid major key.');
   if (!['key-only','sharps','flats','both'].includes(policy)) throw new Error('Invalid accidental policy.');
   for (const limit of [source.ledgerBelow, source.ledgerAbove]) if (limit !== undefined && (!Number.isInteger(limit) || limit < 0 || limit > 4)) throw new Error('Ledger limits must be 0–4.');
+  const drill = source.drill;
+  if (drill !== undefined && (typeof drill !== 'string' || !Object.hasOwn(drills,drill) || keyless ||
+      policy !== 'both' || source.collection || source.editorVersion || !source.exactRange))
+    throw Error('Invalid vocal practice pool.');
   if (source.collection !== undefined) {
     const collection = collectionRule(source.collection);
     const pool = collectionPool(source, key, collection);
     if (!pool.length) throw new EmptyCollection();
-    const name = source.id === 'custom-current' || source.id === 'custom-shared' ? generatedPresetName(source, pool) : source.name;
+    const name = unnamed(source.id) ? generatedPresetName(source, pool) : source.name;
     return Object.freeze({ ...source, name, collection, accidentals: policy, range: Object.freeze([...source.range]) as readonly [string, string], version: 1, key, pool });
   }
   const pool: WrittenPitch[] = [];
@@ -124,7 +148,16 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
     for (const accidental of exactRange && source.editorVersion !== 2 ? [...alterations].sort((a,b) => a-b) : alterations) {
       const pitch = { ...natural, accidental };
       if ((source.editorVersion === 2 || exactRange) && (chromatic(pitch) < chromatic(low) || chromatic(pitch) > chromatic(high))) continue;
-      if (options.legacySpellings || namedInKey(pitch, key)) pool.push(Object.freeze(pitch));
+      if (drill) {
+        const value = degreeOf(pitch,key);
+        const extras: readonly string[] = drills[drill][1];
+        if (!value) continue;
+        const syllable = degreeName(value,key.tonic.letter)!;
+        if (accidental !== inKey && !extras.includes(syllable)) continue;
+        if (syllable === 'Sol' && (drill === 'harmonic' || drill === 'ascending')) continue;
+        if (syllable === 'Fa' && drill === 'ascending') continue;
+      }
+      if ((!drill && options.legacySpellings) || namedInKey(pitch, key)) pool.push(Object.freeze(pitch));
     }
   }
   if (!pool.length) throw new Error('These settings produce an empty pool. Widen the range or change content or modifiers.');
@@ -139,7 +172,9 @@ export function runningPreset(source: PresetSource, options?: Parameters<typeof 
   if (!key || !collection || !beyondStorage(source)) return normalizePreset(source, options);
   const pool = collectionPool(source, key, collection);
   if (!pool.length) throw new EmptyCollection();
-  return Object.freeze({ ...source, name: generatedPresetName(source, pool), accidentals: 'key-only', version: 1, key, pool });
+  // A saved range keeps the name that its owner gave it.
+  const name = collection.version === 2 && !unnamed(source.id) ? source.name : generatedPresetName(source, pool);
+  return Object.freeze({ ...source, name, accidentals: 'key-only', version: 1, key, pool });
 }
 export const clefs: readonly Clef[] = ['treble','bass','alto','tenor'];
 /** Stable assignment keeps each note in the most readable enabled clef. */
@@ -331,7 +366,7 @@ export const vocalRanges = [
   {name:'Bass', clef:'bass', parts:['Bass 2','Bass','Bass'], ranges:[['C3','B3'],['C3','B3'],['Ab2','C4']]},
 ] as const;
 const uilKeys = [['F','G'],['F','G'],['Bb','F','C','G','D']] as const;
-export const vocalPresets = vocalRanges.flatMap(voice => uilKeys.flatMap((keys,index) => keys.map(name => {
+const uilPresets = vocalRanges.flatMap(voice => uilKeys.flatMap((keys,index) => keys.map(name => {
   const key = keySignature(name);
   const [low,high] = voice.ranges[index]!.map(parsePitch) as [WrittenPitch,WrittenPitch];
   // Resolve to in-key endpoints before normalizing an exact range (which preserves
@@ -353,13 +388,41 @@ export const vocalPresets = vocalRanges.flatMap(voice => uilKeys.flatMap((keys,i
     clef: voice.clef, instrument, range, exactRange:true, content:'lines-and-spaces', key,
   });
 })));
-export const presets: readonly Preset[] = Object.freeze([...staffPresets, ...ledgerPresets, ...instrumentPresets, ...instrumentRangePresets, ...vocalPresets]);
+// Append after the complete UIL catalog so existing range positions stay stable.
+const starters = {
+  Soprano: ['F', 'F4', 'C5'], Alto: ['C', 'C4', 'G4'],
+  Tenor: ['Bb', 'Bb3', 'F4'], Bass: ['C', 'C3', 'G3'],
+} as const;
+export const vocalStarters = vocalRanges.map(({ name, clef }) => {
+  const [tonic, low, high] = starters[name];
+  const instrument = 'vocal-' + name.toLowerCase();
+  const key = keySignature(tonic);
+  return normalizePreset({
+    id: instrument + '-do-sol', name: name + ' — Do to Sol in ' + spelling(key.tonic),
+    clef, instrument, range: [low, high], exactRange: true, content: 'lines-and-spaces', key,
+  });
+});
+export const vocalPresets = [...uilPresets, ...vocalStarters];
+// Random drills use the broadest existing SATB bounds. C major has all 17 everyday spellings.
+export const vocalDrills = vocalRanges.flatMap(voice => (Object.keys(drills) as Drill[]).flatMap(drill =>
+  (drill === 'chromatic' ? ['C'] : ['C','F','G']).map(name => {
+    const instrument = 'vocal-' + voice.name.toLowerCase();
+    return normalizePreset({
+      id: instrument + '-' + drill + '-' + name.toLowerCase(), instrument, drill,
+      name: voice.name + ' — ' + drills[drill][0] + ' in ' + name + ' · random pool',
+      clef:voice.clef, range:voice.ranges[2], exactRange:true, content:'lines-and-spaces',
+      key:keySignature(name), accidentals:'both',
+    });
+  })));
+export const presets: readonly Preset[] = Object.freeze([...staffPresets, ...ledgerPresets, ...instrumentPresets, ...instrumentRangePresets, ...vocalPresets, ...vocalDrills]);
 if (new Set(presets.map(p => p.id)).size !== presets.length) throw new Error('Duplicate catalog preset IDs.');
 export const defaultPreset = presets[2]!;
 export function fingerprint(p: Preset, adaptive = false, activity: 'practice' | 'challenge' = 'practice') {
   // Keep the original C-based history IDs for the unkeyed staff catalog.
   const contextKey = p.keyless && p.editorVersion !== 2 && !unkeyedStaffIds.has(p.id) ? 'none' : keyName(p.key);
-  const parts: unknown[] = [p.id, p.version, p.clef, contextKey, p.accidentals, p.pool.map(pitchLabel), activity, adaptive, 'letters'];
+  // An entry that holds what version 1 cannot says 2.
+  const version = theoretical(p.key) || p.pool.some(note => Math.abs(note.accidental) > 1) ? 2 : p.version;
+  const parts: unknown[] = [p.id, version, p.clef, contextKey, p.accidentals, p.pool.map(pitchLabel), activity, adaptive, 'letters'];
   if (p.editorVersion === 2) parts.push({ version: 2, clefs: clefs.filter(c => p.availableClefs!.includes(c)), modifiers: ['key','flat','natural','sharp'].filter(m => p.modifiers!.includes(m as Modifier)) });
   return JSON.stringify(parts);
 }

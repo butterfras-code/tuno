@@ -5,7 +5,7 @@ import { acceptsSpelling } from './enharmonic.ts';
 import { chromatic } from './notation.ts';
 import type { Spelling, SpelledPitch } from './notation.ts';
 
-import { OPEN_FINGERING, fingerPositions, parseFingering, handCode, validFingering } from '../../../shared/input/fingering-code.ts';
+import { OPEN_FINGERING, fingerPositions, isOpenFingering, parseFingering, handCode, validFingering } from '../../../shared/input/fingering-code.ts';
 import type { FingeringCode, FingerName } from '../../../shared/input/fingering-code.ts';
 export { OPEN_FINGERING, validFingering } from '../../../shared/input/fingering-code.ts';
 export type { FingeringCode } from '../../../shared/input/fingering-code.ts';
@@ -22,6 +22,7 @@ export interface KeyboardAnswer { readonly kind: 'keyboard'; readonly note: numb
 export type NoteAnswer = SolfegeAnswer | Spelling | FingeringAnswer | KeyboardAnswer;
 /** Instrument validation is separate from syntax and pitch acceptance. */
 export function validInstrumentFingering(config: FingeringConfiguration, code: FingeringCode): boolean {
+  if (config.instrument === 'trombone') return slideCodes.includes(code);
   try {
     const state = parseFingering(code);
     if (state.string !== undefined && !config.strings?.includes(state.string)) return false;
@@ -77,7 +78,28 @@ export const trumpetFingering: FingeringConfiguration = {
   ],
   pitches: Object.fromEntries(chart.map((valves, i) => [54 + i, valves.map(v => codes[v]!)])),
 };
+// One mutually exclusive right-hand control, never a valve combination or Open.
+// Bass-clef concert pitches. Primary first. See docs/validation/trombone.md.
+export const slideCodes = Array.from({ length: 7 }, (_, i) => `00000|0${i+1}000`);
+const slideChart: Record<number, number[]> = {
+  46: [1], 48: [6], 50: [4], 51: [3], 53: [1,6], 55: [4], 57: [2,6], 58: [1,5],
+};
+export const tromboneFingering: FingeringConfiguration = {
+  instrument: 'trombone', fingers: [],
+  pitches: Object.fromEntries(Object.entries(slideChart).map(([pitch, positions]) =>
+    [pitch, positions.map(position => slideCodes[position-1]!)])),
+};
+export function primarySlide(pitch: SpelledPitch) {
+  return slideChart[chromatic(pitch)]?.[0];
+}
+export function slideRestriction(pool: readonly SpelledPitch[]) {
+  const positions = new Set(pool.map(primarySlide));
+  if (positions.has(undefined)) return 'Use notes from the B♭ scale, B♭2–B♭3.';
+  return positions.size < 2 ? 'Choose notes with at least two different slide positions.' : '';
+}
+
 export function fingeringFor(instrument?: string, valves: 3 | 4 = 3) {
+  if (instrument === 'trombone') return tromboneFingering;
   if (valves === 4 && instrument === 'euphonium') return euphoniumFourValveFingering;
   if (valves === 4 && instrument === 'tuba') return tubaFourValveFingering;
   return [trumpetFingering, euphoniumFingering, tubaFingering, hornFingering, ...stringFingerings].find(config => config.instrument === instrument);
@@ -136,6 +158,13 @@ export const hornFingering: FingeringConfiguration = {
   pitches: Object.fromEntries(hornChart.map((choices,i) => [36+i, choices.map(choice =>
     `0${choice.includes('3') ? 1 : 0}${choice.includes('2') ? 1 : 0}${choice.includes('1') ? 1 : 0}${choice.includes('T') ? 1 : 0}|00000`)])),
 };
+
+/** Notes students answer by lifting their fingers in solo Practice. Winds go by the first fingering in the chart.
+ * Strings include every open string, even where the chart lists fourth finger first, as it does for viola. */
+export function isOpenNote(chart: FingeringConfiguration, pitch: SpelledPitch) {
+  const choices = chart.pitches[chromatic(pitch)] ?? [];
+  return (chart.control === 'finger' ? choices : choices.slice(0, 1)).some(isOpenFingering);
+}
 
 /** Keyboard answers use written pitch class unless octave matching is requested. */
 export function acceptsKeyboard(pitch: SpelledPitch, answer: KeyboardAnswer): boolean {

@@ -1,6 +1,6 @@
 import { mixedOutput } from '../shared/audio/mix.ts';
 import { names as brandNames } from '../shared/brand/names.ts';
-import { createReferenceTone, setToneSound } from '../shared/audio/tone.ts';
+import { createReferenceTone, type ReferenceTone } from '../shared/audio/tone.ts';
 import { detectPitch } from './detector.ts';
 import { createTapTempo } from '../music/rhythm.ts';
 import { prepareMetronome } from './metronome.ts';
@@ -19,8 +19,7 @@ export function createAudioController(store: PracticeStore) {
   let stream: MediaStream | undefined;
   let source: MediaStreamAudioSourceNode | undefined;
   let analyser: AnalyserNode | undefined;
-  let oscillator: OscillatorNode | undefined;
-  let gain: GainNode | undefined;
+  let toneVoice: ReferenceTone | undefined;
   let micGeneration = 0;
   let toneGeneration = 0;
   let tonePending = false;
@@ -46,7 +45,7 @@ export function createAudioController(store: PracticeStore) {
     if (!context) {
       context = new AudioContext();
       context.onstatechange = () => {
-        if (context?.state !== 'running' && (stream || oscillator || tonePending || metronome || metronomePending || store.get().micStatus === 'requesting')) {
+        if (context?.state !== 'running' && (stream || toneVoice || tonePending || metronome || metronomePending || store.get().micStatus === 'requesting')) {
           stopAll();
           update({ micStatus: 'interrupted', audioError: 'Audio interrupted. Start listening, play a tone, or start the metronome to resume.' });
         }
@@ -112,27 +111,27 @@ export function createAudioController(store: PracticeStore) {
     tonePending = false;
     heldToneNote = undefined;
     clearTimeout(toneTimer);
-    if (oscillator && gain && context) {
-      const oldOsc = oscillator, oldGain = gain;
-      oldGain.gain.cancelScheduledValues(context.currentTime);
-      oldGain.gain.setValueAtTime(oldGain.gain.value, context.currentTime);
-      oldGain.gain.linearRampToValueAtTime(0, context.currentTime + 0.02);
-      oldOsc.onended = () => { oldOsc.disconnect(); oldGain.disconnect(); };
-      oldOsc.stop(context.currentTime + 0.025);
+    if (toneVoice && context) {
+      const oldVoice = toneVoice;
+      oldVoice.gain.gain.cancelScheduledValues(context.currentTime);
+      oldVoice.gain.gain.setValueAtTime(oldVoice.gain.gain.value, context.currentTime);
+      oldVoice.gain.gain.linearRampToValueAtTime(0, context.currentTime + 0.02);
+      oldVoice.oscillator.onended = () => oldVoice.dispose();
+      oldVoice.oscillator.stop(context.currentTime + 0.025);
     }
-    oscillator = undefined;
-    gain = undefined;
+    toneVoice = undefined;
     update({ tonePlaying: false });
   }
   function syncTone() {
-    if (!oscillator || !gain || !context) return;
-    setToneSound(context, oscillator, store.get().toneSound);
-    oscillator.frequency.setTargetAtTime(toneHz(store.get()), context.currentTime, 0.01);
-    gain.gain.setTargetAtTime(store.get().toneVolume / 100 * 0.2, context.currentTime, 0.01);
+    if (!toneVoice || !context) return;
+    const state = store.get();
+    toneVoice.setSound(state.toneSound, 0.01);
+    toneVoice.setFrequency(toneHz(state), context.currentTime, 0.01);
+    toneVoice.gain.gain.setTargetAtTime(state.toneVolume / 100 * 0.2, context.currentTime, 0.01);
   }
   function scheduleRelease() {
     clearTimeout(toneTimer);
-    if (oscillator && !store.get().sustain && heldToneNote === undefined) toneTimer = setTimeout(stopTone, 1200);
+    if (toneVoice && !store.get().sustain && heldToneNote === undefined) toneTimer = setTimeout(stopTone, 1200);
   }
   async function playTone() {
     const generation = ++toneGeneration;
@@ -142,10 +141,8 @@ export function createAudioController(store: PracticeStore) {
       const ac = audioContext();
       await ac.resume();
       if (generation !== toneGeneration) return;
-      if (!oscillator) {
-        const voice = createReferenceTone(ac, toneHz(store.get()), store.get().toneSound, mixedOutput(ac));
-        oscillator = voice.oscillator;
-        gain = voice.gain;
+      if (!toneVoice) {
+        toneVoice = createReferenceTone(ac, toneHz(store.get()), store.get().toneSound, mixedOutput(ac), { bloom: true });
       }
       syncTone();
       scheduleRelease();
@@ -296,7 +293,7 @@ export function createAudioController(store: PracticeStore) {
     tapTempo: () => { tapListeners.forEach(listener => listener()); const tempo = tap(performance.now()); if (tempo !== null) store.dispatch({ type: 'tempo', value: tempo }); },
     toggleMic: () => stream || store.get().micStatus === 'requesting' ? stopMic() : void startMic(),
     pressToneKey(note: number) {
-      if (store.get().sustain && store.get().toneNote === note && (oscillator || tonePending)) { stopTone(); return; }
+      if (store.get().sustain && store.get().toneNote === note && (toneVoice || tonePending)) { stopTone(); return; }
       heldToneNote = store.get().sustain ? undefined : note;
       store.dispatch({ type: 'tone-note', value: note });
       void playTone();
@@ -304,7 +301,7 @@ export function createAudioController(store: PracticeStore) {
     releaseToneKey(note: number) {
       if (!store.get().sustain && heldToneNote === note) stopTone();
     },
-    toggleTone: () => oscillator || tonePending ? stopTone() : void playTone(),
+    toggleTone: () => toneVoice || tonePending ? stopTone() : void playTone(),
     dispose() { stopAll(); unsubscribe(); pulseListeners.clear(); tapListeners.clear(); if (context) { context.onstatechange = null; void context.close(); } },
   };
 }

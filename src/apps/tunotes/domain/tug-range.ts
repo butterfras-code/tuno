@@ -26,14 +26,17 @@ import {
   doubled,
   normalizePreset,
   runningPreset,
+  workingRange,
   type PresetSource,
   type Preset,
 } from './presets.ts';
-import { instrumentAvailability, inputInstruments } from './input.ts';
+import { instrumentAvailability, practiceInstruments } from './input.ts';
 import { movableReady } from './solfege.ts';
 import { commonName } from './answer-layout.ts';
 
 export { pitchCode };
+/** The sizes on the ruler. The result screen grows a range to the same ones. */
+export const stops = [5, 8, 12, 15, 22];
 export const starts = Array.from({ length: 63 }, (_, i) => naturalAt(i))
   .flatMap((n) => ([-1, 0, 1] as const).map((accidental) => ({ ...n, accidental })).filter(commonName))
   .sort((a, b) => chromatic(a) - chromatic(b));
@@ -126,7 +129,7 @@ export function rangeSource(base: PresetSource, span: Span): PresetSource {
       : { ...last, accidental: first.accidental };
 
   return {
-    id: 'custom-current',
+    id: workingRange,
     name: 'Custom', // Normalization names the resolved pool, including any overrides.
     clef: base.clef,
     ...(base.instrument ? { instrument: base.instrument } : {}),
@@ -134,8 +137,9 @@ export function rangeSource(base: PresetSource, span: Span): PresetSource {
     accidentals: 'key-only',
     range: [pitchCode(first), pitchCode(high)],
     key,
-    // Without a key that uses 𝄪, a removed F𝄪 changes nothing. Dropping it lets the range be saved.
-    collection: theoretical(key) ? rule : { ...rule, exclude: rule.exclude.filter(name => !doubled(name)) },
+    // Without a key that uses 𝄪, a removed F𝄪 changes nothing, so it is dropped.
+    // A changed copy of a saved range is an unsaved one. `storedForm` gives it a version when it leaves the dialog.
+    collection: theoretical(key) ? { ...rule, version: 1 } : { ...rule, version: 1, exclude: rule.exclude.filter(name => !doubled(name)) },
   };
 }
 /** The range that Custom starts from. It edits stored ranges, so G♯ major opens as A♭ major. */
@@ -166,17 +170,13 @@ export function availableMethods(p: Preset, expansion: readonly (readonly Spelle
   if (movableReady(p, expansion)) methods.set('movable-do', 'Movable do');
   methods.set('names', 'Note names');
   methods.set('fixed-do', 'Fixed do');
-  for (const item of inputInstruments) {
+  for (const item of practiceInstruments) {
     if (item.instrument && item.instrument !== p.instrument) continue;
-    if (!instrumentAvailability(item, p).disabled)
-      methods.set(
-        item.value,
-        item.instrument
-          ? item.instrument === 'tuba' || item.instrument === 'euphonium'
-            ? item.valves + 'V fingers'
-            : 'Fingerings'
-          : 'Piano keys',
-      );
+    if (instrumentAvailability(item, p).disabled) continue;
+    if (!item.instrument) methods.set(item.value, 'Piano keys');
+    else if (item.instrument === 'trombone') methods.set(item.value, 'Slide positions');
+    else if (item.instrument === 'tuba' || item.instrument === 'euphonium') methods.set(item.value, item.valves + 'V fingers');
+    else methods.set(item.value, 'Fingerings');
   }
   methods.set('mic', 'Mic');
   return methods;
@@ -185,7 +185,7 @@ export function defaultMethod(p: Preset) {
   const available = availableMethods(p);
   if (p.instrument?.startsWith('vocal-') && available.has('movable-do')) return 'movable-do';
   return (
-    inputInstruments.find((i) => i.instrument && i.instrument === p.instrument && available.has(i.value))?.value ??
+    practiceInstruments.find((i) => i.instrument && i.instrument === p.instrument && available.has(i.value))?.value ??
     'names'
   );
 }

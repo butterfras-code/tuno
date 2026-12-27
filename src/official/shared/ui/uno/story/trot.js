@@ -654,7 +654,7 @@ export function trot(
     ])}" fill="none" stroke="${S}" stroke-width="8"/></g>`;
   const gone = (1 - smooth((st - 0.82) / 0.13)).toFixed(2);
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" role="img"><title>Uno on the move</title>${uno({}).match(/<defs>[\s\S]*?<\/defs>/)[0]}
+    `<svg xmlns="http://www.w3.org/2000/svg" data-drawing="uno/trot" viewBox="${box}" role="img"><title>Uno on the move</title>${uno({}).match(/<defs>[\s\S]*?<\/defs>/)[0]}
 <g stroke-linejoin="round" stroke-linecap="round"><ellipse cx="${f1(600 - 60 * st)}" cy="${GROUND + 2}" rx="${f1(400 + 30 * (1 - st))}" ry="30" fill="url(#uno-shade)"/>` +
     tail +
     far(fh) +

@@ -7,7 +7,8 @@ import { GONE, leaves } from './yard.js';
 const uno = { guard, leaves, GONE };
 // He is already dizzy when the game sends him home, so his part starts there.
 const LEAVE = 500;
-export function watchdog(stage, reduced, { guard, leaves, GONE } = uno) {
+// `redrawn` is told when his drawing has been replaced in place, as when Trooper stands up.
+export function watchdog(stage, reduced, { guard, leaves, GONE } = uno, redrawn = () => {}) {
   const now = () => performance.now();
   const want = { tired: 0, dizzy: 0, joy: 0 },
     have = { ...want };
@@ -17,9 +18,13 @@ export function watchdog(stage, reduced, { guard, leaves, GONE } = uno) {
     left0 = -Infinity,
     cheered = -Infinity,
     last = now(),
-    walk;
+    walk,
+    mounted = false;
   const age = (since, limit) => (now() - since < limit ? now() - since : -1);
-  const art = actor(draw());
+  const art = actor(draw(), () => {
+    if (mounted) redrawn();
+    mounted = true;
+  });
   art.root.style.overflow = 'visible';
   stage.prepend(art.root);
   function draw() {

@@ -22,7 +22,7 @@ try {
    if(mode==='Multi Player') {
     const full=setup.locator('.multiplayer-setup-fullscreen');
     if(await full.isVisible()) {
-     const fullBox=await full.boundingBox(), preview=await setup.locator('.preset-preview-scene').boundingBox();
+     const fullBox=await full.boundingBox(), preview=await setup.locator('.preset-preview-scene:visible,.tug-score:visible').boundingBox();
      assert.ok(fullBox.y+fullBox.height<=preview.y,'fullscreen appears above note preview');
     }
    }
@@ -76,12 +76,27 @@ try {
    }
    if(mode==='Multi Player') {
     assert.equal(await page.getByRole('tab',{name:'Play Style',exact:true}).count(),0,'Setup does not duplicate play style');
-    assert.equal(await page.getByRole('group',{name:'Play Style',exact:true}).isVisible(),false);
+    const inline=await setup.locator('.tug-inline').isVisible();
+    const styles=page.getByRole('group',{name:'Play Style',exact:true});
+    assert.equal(await styles.isVisible(),inline);
     await page.getByRole('spinbutton',{name:'Duration (seconds)',exact:true}).fill('14');
     await action.click();
     await page.waitForFunction(() => document.activeElement?.value === '14');
     assert.equal(await page.getByRole('spinbutton',{name:'Duration (seconds)',exact:true}).evaluate(n=>n===document.activeElement),true);
     await page.getByRole('spinbutton',{name:'Duration (seconds)',exact:true}).fill('60');
+    if (inline) {
+      const initial=await styles.locator('button[aria-pressed=true]').getAttribute('aria-label');
+      assert.equal(initial,width<960?'Pass and Play':'Side by Side');
+      for(const name of ['Pass and Play','Head to Head']) {
+        const choice=styles.getByRole('button',{name,exact:true});
+        await choice.click();
+        assert.equal(await choice.getAttribute('aria-pressed'),'true');
+        assert.equal(await page.locator('.multiplayer-round').isVisible(),false);
+        const bounds=await choice.boundingBox();
+        assert.ok(bounds.x>=0 && bounds.y>=0 && bounds.x+bounds.width<=width+1 && bounds.y+bounds.height<=height+1);
+      }
+      await action.click();
+    } else {
     await action.click();
     const chooser=page.getByRole('dialog',{name:'Choose a play style'});
     assert.equal(await chooser.isVisible(),true);
@@ -101,6 +116,7 @@ try {
     await action.click();
     await chooser.getByRole('button',{name:'Head to Head',exact:true}).click();
     await chooser.getByRole('button',{name:'Continue to round',exact:true}).click();
+    }
     await page.locator('.multiplayer-round--head-to-head').waitFor();
     assert.equal(await page.locator('.multiplayer-round--head-to-head').isVisible(),true);
     await page.getByRole('button',{name:'End round',exact:true}).click();
@@ -124,7 +140,7 @@ try {
    assert.ok(Math.abs(editorBox.x-setupBox.x)<1&&Math.abs(editorBox.width-setupBox.width)<1,'desktop setup uses the full width without a roster sidebar');
   }
   await page.getByRole('button',{name:'Edit Player 2',exact:true}).click();await page.getByLabel('Player 2 name').fill('A'.repeat(40));await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();
-  assert.equal(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),`Choose Notes — ${'A'.repeat(40)}`);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),`${await page.locator(".tug-inline:visible").count() ? "Expand notes" : "Choose Notes"} — ${'A'.repeat(40)}`);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await openRange(page);
   const playerTitle=rangeDialog(page).getByRole('heading',{name:`Choose Notes for ${'A'.repeat(40)}`,exact:true});
   assert.equal(await playerTitle.isVisible(),true);

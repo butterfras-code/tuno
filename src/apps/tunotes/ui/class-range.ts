@@ -6,7 +6,7 @@ import { unreadMessages } from '../persistence/unread.ts';
 import { captureRange, type RangeSelection } from '../sharing.ts';
 import { rangePicker } from './range-picker.ts';
 
-import { personalRange, rememberRange } from '../persistence/class-range.ts';
+import { personalChoice, personalRange, rememberRange, restoredPreset, staysHere } from '../persistence/class-range.ts';
 export { personalRange };
 
 function savedInstrument() {
@@ -35,7 +35,8 @@ export function personalRangePicker(
     {
       current: () => current()?.source ?? defaultPreset,
       apply: (s, signature) => use(normalizePreset(s), signature),
-      saved: () => store.data.customPresets,
+      saved: () => store.myRanges(),
+      refuses: source => staysHere(store, source),
       unread: () => unreadMessages(store.data, brandNames.tunotes),
       showKeySignature: () => !!current()?.showKeySignature,
     },
@@ -51,15 +52,24 @@ export function personalRangePicker(
   };
 }
 
+/** The student's own choice when no class can read it. */
+function waiting(store: NotesStore) {
+  const profile = store.profile(), id = profile?.defaultPresetId ?? store.data.configuration.presetId;
+  const choice = personalChoice(store);
+  // With Chromatic Tug open, a saved range goes by the name that its owner gave it.
+  const source = (choice && store.tugRanges ? restoredPreset(store, choice) : choice?.range.source) ?? findPresetSource(id, store.data.customPresets, 'catalog');
+  return source && staysHere(store, source) ? source.name : undefined;
+}
 export function chooseClassRange(store: NotesStore, label: string, proceed: (range: RangeSelection) => void, direct = false) {
   const node = el('section', 'card class-range'),
     summary = el('p');
   let selected = personalRange(store);
   const instrument = savedInstrument();
+  const kept = selected ? undefined : waiting(store);
   const refresh = () => {
     summary.textContent = selected
       ? [!selected.source.instrument && instrument?.name, selected.source.name].filter(Boolean).join(' · ')
-      : 'Choose your instrument and note range.';
+      : (kept ? `“${kept}” can’t be used in a class yet. ` : '') + 'Choose your instrument and note range.';
     start.disabled = !selected;
     change.textContent = selected ? 'Change' : 'Choose instrument';
   };

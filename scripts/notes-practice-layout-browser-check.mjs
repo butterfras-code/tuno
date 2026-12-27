@@ -1,10 +1,9 @@
+import { tugOnScreen, practiceResult, startPractice, readyForAnswer, openCustom, setToggle, choosePreset } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
-import { startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
-import { openCustom, setToggle, choosePreset } from './notes-setup-helpers.mjs';
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[engine].launch();
 const host = await hostBuild();
@@ -28,14 +27,16 @@ try {
       if (height >= 768 && ['playing','paused'].includes(state)) assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight),true,`${width} ${state}: page should fit`);
     };
     await check('setup');
-    const setupChoose = await page.getByRole('button',{name:'Choose Notes',exact:true}).boundingBox();
+    const inline = await tugOnScreen(page);
+    const trigger = page.getByRole('button',{name:inline ? 'Expand notes' : 'Choose Notes',exact:true});
+    const setupChoose = await trigger.boundingBox();
     const setupStart = await page.locator('.activity-setup-toolbar:visible .start-split').boundingBox();
-    await page.getByRole('button',{name:'Start Practice',exact:true}).click();
+    await page.getByRole('button',{name:inline ? 'Meet your notes' : 'Start Practice',exact:true}).click();
     await page.waitForSelector('.note-preview');
     const introBack = await page.getByRole('button',{name:'Back to setup',exact:true}).boundingBox();
     const introStart = await page.getByRole('button',{name:'Start Practice',exact:true}).boundingBox();
     for (const coordinate of ['x','y','width','height']) {
-      assert.ok(Math.abs(introBack[coordinate] - setupChoose[coordinate]) < 1,`${width}: intro Back to setup replaces Choose Notes ${coordinate}`);
+      assert.ok(Math.abs(introBack[coordinate] - setupChoose[coordinate]) < 1,`${width}: intro Back to setup replaces Choose Notes ${coordinate} ${JSON.stringify({introBack,setupChoose})}`);
       assert.ok(Math.abs(introStart[coordinate] - setupStart[coordinate]) < 1,`${width}: intro Start Practice keeps setup ${coordinate}`);
     }
     const reviewButtons = await page.locator('.preview-actions button:visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
@@ -58,7 +59,9 @@ try {
       const notation = await page.locator('.staff-panel > .staff').boundingBox();
       const companion = await page.locator('.practice-companion').boundingBox();
       assert.ok(companion.y + companion.height <= notation.y + 1,`${width}: Uno sits above the notation`);
-      assert.ok(Math.abs(notation.width - staff.width) < 1,`${width}: notation uses the full play width`);
+      const audio = await page.locator('.staff-audio').boundingBox();
+      assert.ok(Math.abs(notation.x + notation.width - audio.x) < 1 && Math.abs(notation.width + audio.width - staff.width) < 1,
+        `${width}: notation fills the play width up to the reserved sound controls`);
       assert.ok(Math.abs(notation.y + notation.height - staff.y - staff.height) < 1,`${width}: notation sits at the bottom of the staff area`);
     }
     const finish = await page.getByRole('button',{name:'Finish',exact:true}).boundingBox();
@@ -78,8 +81,8 @@ try {
     await page.getByRole('button',{name:'Resume',exact:true}).click();
     await page.getByRole('button',{name:'Finish',exact:true}).click();
     await check('results');
-    await page.getByRole('button',{name:'Edit setup',exact:true}).click();
-    assert.equal(await page.getByRole('button',{name:'Choose Notes',exact:true}).evaluate(node => node === document.activeElement),true);
+    await practiceResult(page, 'Edit setup').click();
+    assert.equal(await (inline ? page.locator('.tug-inline .tug-handle') : trigger).evaluate(node => node === document.activeElement),true);
     // All spellings must remain reachable in the phone's letter-column layout,
     // including tonic spellings which repeat at octave endpoints.
     if (width === 360) {
@@ -91,7 +94,7 @@ try {
         assert.deepEqual([...new Set(visible)].sort(),[...new Set(all)].sort());
         assert.equal(new Set(visible).size,visible.length);
         await page.getByRole('button',{name:'Finish',exact:true}).click();
-        await page.getByRole('button',{name:'Edit setup',exact:true}).click();
+        await practiceResult(page, 'Edit setup').click();
       }
       const rangeSummary = await page.locator('#preset-summary').textContent();
       await openCustom(page);

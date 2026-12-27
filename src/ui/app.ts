@@ -205,6 +205,13 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
     quickVolume.trigger.textContent = `${state.toneVolume}%`;
     volumeInput.value = String(state.toneVolume);
     subdivPicker.update(state.subdivision);
-    if (pitchText(state).note !== '—') summaries[0]!.status.textContent = `${pitchText(state).note} · ${pitchText(state).detail.split(' · ')[1]!.replace(' cents', '¢')}`;
+    const { note, brief: [cents, aim] } = pitchText(state), pitch = summaries[0]!.status;
+    pitch.classList.toggle('tool-status--aimed', Boolean(aim));
+    if (note !== '—') {
+      const text = cents ? `${note} · ${cents}` : note;
+      // Measured from a moved target the reading is longer, so it takes two lines.
+      if (aim) pitch.replaceChildren(el('span', '', text), ' ', el('span', '', aim));
+      else pitch.textContent = text;
+    }
   });
 }

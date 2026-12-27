@@ -6,7 +6,7 @@ import type { NoteAnswer } from '../domain/fingering.ts';
 import { instruments, type Preset } from '../domain/presets.ts';
 import { chromatic, pitchLabel, soundLabel, type SpelledPitch } from '../domain/notation.ts';
 import type { PromptToken } from '../engine/practice.ts';
-import { MIC_HOLD_MS, MIC_TOLERANCE_CENTS, MicrophoneHold, type MicrophoneHoldOptions, microphoneTranspositions } from '../engine/microphone.ts';
+import { MIC_HOLD_MS, MIC_TOLERANCE_CENTS, MicrophoneHold, type MicrophoneHoldOptions, highestRise, malletRise, microphoneTranspositions, soundsHigher } from '../engine/microphone.ts';
 
 export type MicSnapshot = Readonly<{
   live: boolean;
@@ -79,18 +79,30 @@ export function microphoneInput(
     displayed = reading;
     // The written note takes the exercise's name. A transposed sound keeps the tuner's usual name.
     const asked = currentPitch?.();
-    const written = reading && (asked && chromatic(asked) === reading.writtenNote ? pitchLabel(asked) : soundLabel(reading.writtenNote, exercise));
+    const note = reading && writtenNote(reading.writtenNote, asked);
+    const written = note !== null && (asked && chromatic(asked) === note ? pitchLabel(asked) : soundLabel(note, exercise));
     pitch.textContent = reading ? `${written} · ${Math.round(reading.cents)}¢` : '—';
-    pitch.title = reading ? `Written pitch · sounding ${reading.concertNote === reading.writtenNote ? written : noteName(reading.concertNote)}` : 'Written pitch';
+    pitch.title = reading ? `Written pitch · sounding ${reading.concertNote === note ? written : noteName(reading.concertNote)}` : 'Written pitch';
     setCents(reading?.cents ?? null);
   }
   const hold = el('progress', 'notes-mic-hold'); hold.max = 1; hold.value = 0; hold.setAttribute('aria-label', 'Stable pitch hold');
   const status = el('p', 'muted notes-mic-status', `Start mic, then hold a note for ${holdMs} ms within ±${MIC_TOLERANCE_CENTS} cents.`); status.setAttribute('role', 'status');
   node.append(controls, pitch, scale, meter, hold, status);
-  const policy = new MicrophoneHold(holdOptions);
-  let attackToken: PromptToken | undefined;
+  const policy = new MicrophoneHold(holdOptions && { ...holdOptions, expectedNote: heard => {
+    const expected = holdOptions.expectedNote?.();
+    return expected !== undefined && heard !== undefined && rises() && heard - malletRise(heard, expected, rise) === expected ? heard : expected;
+  } });
+  let attackToken: PromptToken | undefined, attackPitch: SpelledPitch | undefined;
+  /** How far above the written note this student's mallet instrument sounds, once a right answer shows it. */
+  let rise: number | undefined, instrument: string | undefined;
+  /** A transposition that someone chose by hand is exact. */
+  const rises = () => soundsHigher(instrument) && select.value === '0';
+  function writtenNote(heard: number, asked: SpelledPitch | undefined) {
+    return asked && rises() ? heard - malletRise(heard, chromatic(asked), rise) : heard;
+  }
   let active = false, locked = true, token: PromptToken | undefined, identity = '', lastFrame = -1;
   let exercise: Preset | undefined;
+  let listeningToReference = false;
   let lastLive = false, lastRequesting = false, lastError = '', lastBlocked = false;
   const getSnapshot = (): MicSnapshot => ({
     live: lastLive,
@@ -105,7 +117,7 @@ export function microphoneInput(
   });
   const notify = () => onStateChange?.(getSnapshot());
   const updateStatusMessage = () => {
-    const message = lastError || (lastRequesting
+    const message = lastError || (listeningToReference ? 'Listen to Do…' : lastRequesting
       ? 'Allow microphone access to begin.'
       : lastLive
         ? showMicPitch && !showMicPitch()
@@ -117,6 +129,7 @@ export function microphoneInput(
             : `Hold a note for ${holdMs} ms within ±${MIC_TOLERANCE_CENTS} cents. A4 = 440 Hz.`
         : `Start mic, then hold a note for ${holdMs} ms within ±${MIC_TOLERANCE_CENTS} cents.`);
     if (status.textContent !== message) status.textContent = message;
+    status.toggleAttribute('data-urgent', !!lastError || lastRequesting || lastBlocked);
   };
   const disarm = () => { policy.reset(); hold.value = 0; };
   const clearSubmission = () => { lastBlocked = false; policy.clearSubmission(); hold.value = 0; updateStatusMessage(); notify(); };
@@ -146,22 +159,38 @@ export function microphoneInput(
     lastError = state.audioError;
     toggle.setAttribute('aria-label', live ? 'Stop mic' : 'Start mic'); toggle.title = live ? 'Stop mic' : 'Start mic'; toggle.setAttribute('aria-pressed', String(live));
     if (!live) { lastBlocked = false; policy.clear(); clearPitch(); hold.value = 0; }
-    if (!live || state.pitchUpdatedAt === lastFrame) { updateStatusMessage(); notify(); return; }
+    if (listeningToReference || !live || state.pitchUpdatedAt === lastFrame) { updateStatusMessage(); notify(); return; }
     lastFrame = state.pitchUpdatedAt;
     const result = policy.update(state.pitchUpdatedAt, state.micStatus === 'listening' ? state.liveHz : null, Number(select.value), active && !locked && !document.hidden, state.micStatus === 'no-signal', state.rms);
     lastBlocked = result.blocked;
     updateStatusMessage();
-    if (result.progress === 0) attackToken = token;
+    if (result.progress === 0) { attackToken = token; attackPitch = currentPitch?.(); }
     hold.value = result.progress;
     // Keep a demo tone that carries into the response from revealing the opener.
     const carriedTone = showMicPitch && !displayed && result.blocked && !result.progress;
     displayPitch(carriedTone ? null : result.reading, state.pitchUpdatedAt);
     notify();
-    if (result.answer !== undefined && attackToken) accept({ kind: 'keyboard', note: result.answer, matchOctave: true }, attackToken);
+    if (result.answer !== undefined && attackToken) {
+      // Answers, saved history and class messages all hold the written note.
+      const note = writtenNote(result.answer, attackPitch);
+      if (rises() && attackPitch && note === chromatic(attackPitch)) rise = result.answer - note;
+      accept({ kind: 'keyboard', note, matchOctave: true }, attackToken);
+    }
   });
   const visibility = () => { if (document.hidden) stop(); };
   document.addEventListener('visibilitychange', visibility);
   return { node, stop, disarm, clearSubmission, start: audio.start, get attackStart() { return policy.attackStart; }, toggle: toggleCapture, setTransposition, getSnapshot, focus: () => toggle.focus(),
+    referencePlaying(value: boolean) {
+      // Forget both partial evidence and the sounding pitch that beginWindow
+      // would latch. The singer may start on exactly the same Do.
+      listeningToReference = value;
+      policy.clear();
+      lastBlocked = false;
+      hold.value = 0;
+      clearPitch();
+      updateStatusMessage();
+      notify();
+    },
     setLocked(value: boolean) {
       locked = value;
       if (value) { lastBlocked = false; policy.reset(); hold.value = 0; }
@@ -172,7 +201,12 @@ export function microphoneInput(
       exercise = preset;
       syncRangeHint();
     },
-    setInstrument(instrument: string | undefined) {
+    /** Mallet Percussion whose octave is not known yet. */
+    get maybeBells() { return rises() && rise === undefined; },
+    /** Concert-to-written, for a student who may be playing the highest-sounding mallet instrument. */
+    get soundOffset() { return Number(select.value) - (rises() ? rise ?? highestRise : 0); },
+    setInstrument(next: string | undefined) {
+      instrument = next; rise = undefined;
       select.value = String(instruments.find(item => item.id === instrument)?.transpose ?? (instrument?.startsWith('vocal-') ? 0 : manualTransposition));
       lastBlocked = false; policy.clear(); hold.value = 0; clearPitch();
       syncRangeHint();
@@ -184,7 +218,7 @@ export function microphoneInput(
       if (showMicPitch && !showMicPitch()) clearPitch();
       const key = `${next.session}:${next.prompt}`;
       if (!disabled && (locked || timed && identity !== key && !overlap)) policy.beginWindow(performance.now());
-      if (identity !== key && !overlap || disabled) { policy.reset(); hold.value = 0; attackToken = next; }
+      if (identity !== key && !overlap || disabled) { policy.reset(); hold.value = 0; attackToken = next; attackPitch = currentPitch?.(); }
       identity = key; token = next; locked = disabled;
       updateStatusMessage();
       notify();

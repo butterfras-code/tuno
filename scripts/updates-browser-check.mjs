@@ -195,12 +195,12 @@ try {
   const practicing = await browser.newContext({ viewport: { width: 400, height: 550 } });
   const notes = await practicing.newPage(); await ready(notes, '/notes/');
   await startPractice(notes);
-  const staff = await notes.locator('.staff').getAttribute('aria-label');
+  const staff = await notes.locator('.practice-play .staff').getAttribute('aria-label');
   const bounds = await notes.locator('.play-stage').boundingBox();
   await deployUpdate(notes, () => deploy('update-practicing-0008'));
   await waitForAsync(notes, async () => (await caches.keys()).some(key => key.endsWith('update-practicing-0008')));
   assert.equal(await notice(notes).count(), 0, 'No update banner appears during or after practice');
-  assert.equal(await notes.locator('.staff').getAttribute('aria-label'), staff, 'Background cache update preserves the current note');
+  assert.equal(await notes.locator('.practice-play .staff').getAttribute('aria-label'), staff, 'Background cache update preserves the current note');
   assert.ok(Math.abs((await notes.locator('.play-stage').boundingBox()).height - bounds.height) < 1, 'Background cache update does not shrink notation or answers');
   await practicing.close();
 

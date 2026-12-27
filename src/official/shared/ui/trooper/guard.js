@@ -15,7 +15,7 @@ const NEWS = 380,
 // bark, bonk and glad: ms since it began, or -1. tired, dizzy and joy: 0..1.
 // stand: 0 sitting, 1 on his feet, looking where he is about to go.
 export function guard({ bark = -1, bonk = -1, glad = -1, tired = 0, dizzy = 0, joy = 0, clock = 0, still = false, stand = 0 } = {}) {
-  if (glad >= NEWS && !still) return wiggle(Math.min(LENGTH, glad - NEWS + START)).replace(/viewBox="[^"]*"/, `viewBox="${BOX}"`);
+  if (glad >= NEWS && !still) return wiggle(Math.min(LENGTH, glad - NEWS + START), { drawing: 'trooper/guard' }).replace(/viewBox="[^"]*"/, `viewBox="${BOX}"`);
   const k = bark < 0 || bark > 420 ? 0 : bark < 70 ? ease(bark / 70) : 1 - ease((bark - 120) / 300),
     hit = bonk < 0 ? 0 : Math.exp(-bonk / 150) * ease(bonk / 40) * 1.15,
     pant = still ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 0.021),
@@ -26,6 +26,7 @@ export function guard({ bark = -1, bonk = -1, glad = -1, tired = 0, dizzy = 0, j
     scan = still ? 0 : Math.sin(clock / 900) * up,
     smile = still ? joy : 0;
   return trooper({
+    drawing: 'trooper/guard',
     title: 'Trooper guarding the yard',
     box: BOX,
     rib: Math.min(1, k * 1.2),
@@ -91,7 +92,7 @@ export function leaves(t, clock = 0) {
   });
   // He walks on the spot; the frame slides the other way.
   const moving =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left + x} ${top} ${size} ${size}"><g transform="translate(${WALK_X} ${1004 - GROUND * SCALE}) scale(${SCALE})" stroke-linejoin="round" stroke-linecap="round">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" data-drawing="trooper/walk" viewBox="${left + x} ${top} ${size} ${size}"><g transform="translate(${WALK_X} ${1004 - GROUND * SCALE}) scale(${SCALE})" stroke-linejoin="round" stroke-linecap="round">` +
     `<ellipse cx="740" cy="${GROUND + 4}" rx="480" ry="30" fill="#5b3a33" opacity=".16"/>${walker.svg}</g></svg>`;
   return { seated, moving, over: 1 - clamp(swap * 2 - 1), under: clamp(swap * 2) * (1 - s(t - GONE + 420, 400)) };
 }

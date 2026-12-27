@@ -124,6 +124,7 @@ try {
   await check('classic','Ollie');
   await check('sunny','Ollie');
   await check('sunny','Trooper');
+  await check('sunny','Daisy');
 } catch (error) {
   await captureFailure(browser, error);
   throw error;

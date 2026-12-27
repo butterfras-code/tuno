@@ -91,5 +91,5 @@ export function guard({
       p[k] = Array.isArray(flat[k])
         ? p[k].map((v, i) => v + (flat[k][i] - v) * n)
         : p[k] + (flat[k] - p[k]) * n;
-  return uno(p, 'Uno guarding the yard', box);
+  return uno(p, 'Uno guarding the yard', box, 'uno/guard');
 }

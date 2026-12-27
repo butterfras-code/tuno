@@ -11,14 +11,16 @@ import { button, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
 import { tempoBadge } from '../../../shared/ui/tempo-badge.ts';
 import { acceptsFingering, type NoteAnswer } from '../domain/fingering.ts';
+import { chromatic } from '../domain/notation.ts';
 import { clefForPitch, instruments } from '../domain/presets.ts';
 import { HotDog, type PendingAttack } from '../engine/hot-dog.ts';
-import { MIC_HOLD_MS, MicrophoneHold } from '../engine/microphone.ts';
+import { MIC_HOLD_MS, malletRise, MicrophoneHold, soundsHigher } from '../engine/microphone.ts';
 import { memoryTiming } from '../engine/memory.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { hotDogSetup } from './hot-dog-setup.ts';
 import { noteEntry } from './note-entry.ts';
+import { gameStand } from './game-stand.ts';
 import { renderStaff } from './staff.ts';
 import './hot-dog.css';
 
@@ -38,7 +40,14 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
     const attack = entry.isFingering ? pending() : undefined;
     keys.finishLetter();
     submit(answer, token.prompt, attack);
-  }, {fingering:true, shared:true, submitOnPress:true, guidance:() => false, disableGuidance() {},
+  }, {fingering:true, shared:true, submitOnPress:true,
+    beforeFit() {
+      if (!game || held) return () => {};
+      const own = session;
+      pause();
+      return () => { if (own === session) resume(); };
+    },
+    guidance:() => false, disableGuidance() {},
     currentPitch:() => game?.pitch, showKeySignature:() => store.data.configuration.showKeySignature,
     fingeringTiming:{settleMs:memoryTiming.fingeringSettle, boundFromFirstPress:true,
       matches(code): boolean { return !!game && !!entry.inputFingering && acceptsFingering(entry.inputFingering, game.pitch, code); }},
@@ -111,6 +120,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   back.addEventListener('click', event => { event.preventDefault(); exit.ask(() => location.assign(back.href)); });
   const playActions = el('div', 'relay-actions'); playActions.append(back, exit.button);
   play.append(board,handoff,playActions,exit.dialog);
+  const stand = gameStand(play, entry);
 
   function continueTurn(skipFuture: boolean) {
     if (!game || held || game.phase !== 'handoff') return;
@@ -131,7 +141,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   node.append(setup.node,play,result,notice,cancel);
 
   function stop() {
-    held = false; exit.dismiss(); entry.closeFingeringTip(); setup.closeInput();
+    held = false; exit.dismiss(); entry.closeHandScreen(); setup.closeInput();
     session++; preparing = false; cancel.hidden = true;
     clearInterval(timer); click?.stop(); click = undefined; scheduledRole = undefined;
     if (audio) { audio.onstatechange = null; void audio.close().catch(() => {}); audio = undefined; }
@@ -197,7 +207,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
       entry.applyInput(p.input === 'mic' ? 'names' : p.input);
       entry.node.hidden = p.input === 'mic'; micHint.hidden = !entry.node.hidden;
       entry.update(p.preset,token,false); entry.node.inert = false;
-      entry.hint(entry.isSolfege ? entry.solfege.context + ' · Tap a syllable or press 1–7.' : undefined);
+      entry.hint(entry.isSolfege ? entry.solfege.context + ' · ' + entry.solfege.shortcut : undefined);
       title.textContent = p.name;
       staff.replaceChildren(renderStaff(g.pitch,clefForPitch(p.preset,g.pitch),p.preset.key,p.preset.keyless,store.data.configuration.showKeySignature));
       if (!handoff.hidden || g.prompt === 1) {
@@ -282,8 +292,9 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
           // Track concert pitch across every handoff, including changes of instrument.
           const reading = hold.update(state.pitchUpdatedAt,state.liveHz,0,listening,state.micStatus === 'no-signal',state.rms);
           if (g && listening && reading.answer !== undefined) {
-            const offset = instruments.find(i => i.id === g.player.preset.instrument)?.transpose ?? 0;
-            submit({kind:'keyboard',note:reading.answer + offset,matchOctave:true},g.prompt,pending());
+            const instrument = g.player.preset.instrument;
+            const note = reading.answer + (instruments.find(i => i.id === instrument)?.transpose ?? 0);
+            submit({kind:'keyboard',note:soundsHigher(instrument) ? note - malletRise(note,chromatic(g.pitch)) : note,matchOctave:true},g.prompt,pending());
           }
         });
       }
@@ -304,14 +315,21 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
         preparing = false;
         scheduleBeat(); timer = window.setInterval(() => tick(),10);
       };
-      const fingerSeat = players.find(p => p.input !== 'names' && p.input !== 'mic' && p.input !== 'piano' && !p.input.endsWith('-do'));
-      if (fingerSeat) {
-        entry.update(fingerSeat.preset,{session,prompt:0},true);
-        entry.selectInstrument(fingerSeat.input);
+      // Every instrument in this game gets its hand before the first beat.
+      const fingerSeats = players.filter((p,i) => p.input !== 'names' && p.input !== 'mic' && p.input !== 'piano' && !p.input.endsWith('-do')
+        && players.findIndex(other => other.input === p.input) === i);
+      const placeNext = () => {
+        if (session !== own) return;
+        const seat = fingerSeats.shift();
+        if (!seat) { begin(); return; }
+        entry.update(seat.preset,{session,prompt:0},true);
+        entry.selectInstrument(seat.input);
         entry.node.hidden = false; micHint.hidden = true;
-        if (entry.showFingeringTip(begin)) return;
-      }
-      begin();
+        title.textContent = seat.name;
+        stand.fit();
+        if (!entry.placeFirstHand(placeNext)) placeNext();
+      };
+      placeNext();
     } catch (error) { if (session === own) showSetup(error instanceof Error ? error.message : 'Audio unavailable. Try again.'); }
   }
   const leave = () => { if (game || preparing) showSetup(); };
@@ -329,5 +347,5 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   window.addEventListener('pagehide',leave,{signal:events.signal});
   document.addEventListener('visibilitychange',() => { if (document.hidden) leave(); },{signal:events.signal});
   showSetup();
-  return {node, capture:setup.capture, endDemo: () => showSetup(), beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); setup.dispose(); entry.dispose(); dog.dispose(); }};
+  return {node, capture:setup.capture, endDemo: () => showSetup(), beforeLeave(leave: () => void) { if (game && !play.hidden) exit.ask(leave); else leave(); }, dispose() { events.abort(); stop(); setup.dispose(); stand.dispose(); entry.dispose(); dog.dispose(); }};
 }

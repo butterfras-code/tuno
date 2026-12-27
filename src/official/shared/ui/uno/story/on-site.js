@@ -20,9 +20,11 @@ export function onSite(tool, helmet, { attitude, foreman, lively, lasts = () => 
     if (mood !== 'celebrate') return now;
     return between(now, attitude('happy'), smooth(Math.max(0, Math.min(1, (time - lasts(mood)) / TURN))));
   };
-  const art = actor(foreman({ tool, helmet }));
-  for (const name of ['head', 'eyes', 'eyeset-near', 'eyeset-far']) art.part(name)?.classList.add('rcb-' + name.replace(/set-.*/, 's'));
-  for (const name of ['hat', 'tool']) art.part(name).classList.add('rcb-' + name + '-mount');
+  // Rhythm Craft finds his parts by these labels. Standing up to celebrate is a new drawing, which needs them again.
+  const art = actor(foreman({ tool, helmet }), ({ part }) => {
+    for (const name of ['head', 'eyes', 'eyeset-near', 'eyeset-far']) part(name)?.classList.add('rcb-' + name.replace(/set-.*/, 's'));
+    for (const name of ['hat', 'tool']) part(name).classList.add('rcb-' + name + '-mount');
+  });
   function draw(now) {
     const time = reduced.matches ? Infinity : now - began;
     const bouncing = lively(mood) && time < lasts(mood);

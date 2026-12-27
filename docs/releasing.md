@@ -2,7 +2,7 @@
 
 Use Node 24.22.1 from `.nvmrc` and the pinned lockfile. Confirm `node --version` before validation. Install dependencies with `npm ci`, and install test browsers with `npx playwright install chromium firefox`. Browser system libraries, OpenSSL (for the local TLS fixture), and util-linux `flock` on PATH are required. The shared verification scheduler runs on Linux (including WSL); native Windows verification is not supported by this scheduler. Ordinary application builds do not use `flock`. No runtime package, account, or remote asset service is needed.
 
-Run `npm run verify` from the repository root. It type-checks, runs unit tests, builds once, verifies checksums/manifest/icon dimensions, and runs Chromium and Firefox integration, offline/update, audio-render, performance, HTTPS and installation-lifecycle checks. For local iteration, `npm test` and `npm run check` exercise 18 representative ingredient subsets in the meter-generation sweep. Every meter, measure count, notation option and pattern mode still runs. Release verification sets `TUNO_EXHAUSTIVE_GENERATION=1` to exercise all 256 subsets of the original eight ingredients. Use `TUNO_EXHAUSTIVE_GENERATION=1 npm test` to run the same sweep locally. A preflight failure stops before browser work. Once the browser matrix starts, all selected checks run and all failures are collected; any failed, timed-out, or cancelled check makes the command fail. Results are updated incrementally in `dist/validation/summary.json`. Physical acceptance is always recorded separately. See [release validation](release-validation.md) for thresholds, measurements and gaps.
+Run `npm run verify` from the repository root. It type-checks, runs unit tests, builds once [as tuno.cc does, with Chromatic Tug open](architecture/chromatic-tug.md#where-it-is-open), verifies checksums/manifest/icon dimensions, and runs Chromium and Firefox integration, offline/update, audio-render, performance, HTTPS and installation-lifecycle checks. For local iteration, `npm test` and `npm run check` exercise 18 representative ingredient subsets in the meter-generation sweep. Every meter, measure count, notation option and pattern mode still runs. Release verification sets `TUNO_EXHAUSTIVE_GENERATION=1` to exercise all 256 subsets of the original eight ingredients. Use `TUNO_EXHAUSTIVE_GENERATION=1 npm test` to run the same sweep locally. A preflight failure stops before browser work. Once the browser matrix starts, all selected checks run and all failures are collected; any failed, timed-out, or cancelled check makes the command fail. Results are updated incrementally in `dist/validation/summary.json`. Physical acceptance is always recorded separately. See [release validation](release-validation.md) for thresholds, measurements and gaps.
 
 ## Responsive acceptance
 
@@ -29,16 +29,32 @@ A class can have pages from the last release and this one in the same room. Befo
 
 ```sh
 npm ci --prefix classroom
-npm run test:class-releases
-TUNO_BROWSER=firefox node classroom/mixed-version-rehearsal.mjs
-node classroom/mixed-version-rehearsal.mjs --previous origin/main
+npm run build:official
+# Replace the second SHA with the verified live production commit for the release.
+for previous in 82e9a5ab3a625404ace68cc2cfcba1c9fe3af023 81ce5cad2840a948a6f3b630c97d7d0d03f322d0
+do
+  for browser in chromium firefox
+  do
+    TUNO_BROWSER="$browser" node classroom/mixed-version-rehearsal.mjs --previous "$previous" || exit 1
+  done
+done
 ```
 
-The [rehearsal](../classroom/mixed-version-rehearsal.mjs) builds the real previous release in the system's temporary folder and puts its pages and class server next to the candidate's. The first two commands use the oldest supported release, the [baseline](architecture/class-formats.md). The last one uses what is live now. Each run takes about a quarter of a minute after the first build. It is not part of `npm run verify`, because it needs Wrangler and the Git history. Results are in `dist/validation/mixed-version/`.
+Confirm the production SHA from the live deployment. A local `origin/main` can be stale. The first SHA checks the [baseline](architecture/class-formats.md). For one build and run, use `npm run test:class-releases -- --previous <SHA>`.
 
-It covers ordinary activities, Team Survival, C♭ major by note names, late arrivals, reconnects, projectors, an old teacher page, a page left open since before the release, a new site with the old class server, and the class server changing in the middle of a round.
+The [rehearsal](../classroom/mixed-version-rehearsal.mjs) builds the named release in the system temporary folder and mixes its pages and class server with the candidate's. It needs Wrangler and Git history and runs separately from `npm run verify`. Reports in `dist/validation/mixed-version/` include the browser and previous SHA.
 
-**Going back.** A site rollback is safe at any time. The class server is different. Once a release can send a new format, its rooms can hold that data for eight hours, and a class server from before the format check would send it to every page. So go back by turning the *sending* off in a new commit and keep `format-needs.ts` and `Room.view()` as they are. Do not redeploy an older class server. The deployment workflow deploys the class server with every push, so reverting the branch to an old commit counts as redeploying one.
+An unknown release stops the run. Inspect that commit's `src/shared/classroom/formats.ts` and the page and server behavior before adding its full SHA, formats and evidence to the rehearsal's `releases` table. A supported page must score a Team Survival point, repeat C♭ in Uno Says or submit a count in each UIL III round in 3/4. Unsupported pages must explain how to rejoin and protect the student's place. The cases also cover ordinary activities, late arrivals, reconnects, projectors, a teacher page left open and class server updates and rollbacks mid-round.
+
+**Going back: the site.** Never go back to a site from before `81ce5ca`, released on 2026-12-26, once people can save ranges from Chromatic Tug. That release is the first on tuno.cc that opens and keeps them. The one before it, `82e9a5a`, opens none of a student's saved work when one such range is on the device. The data stays there and opens again after an update, but rounds played meanwhile are lost.
+
+- **tuno.cc:** this applies from the first release with `production` set to `true` in [the Tug switch](architecture/chromatic-tug.md#where-it-is-open). That is the first release after December 26, 2026. Before it, a site rollback is safe.
+- **beta:** it applies now, because saving is on there.
+- **A problem with Tug itself:** close the switch in a new release instead of going back. Ranges that were already saved stay on the device and can still be played. While it is closed, rounds on version 2 ranges are not recorded.
+
+Before a rollback, run `node scripts/tug-releases-rehearsal.mjs <hosted folder of the target release>` on a build of this version. It opens saved work with old and new ranges in that release, returns to this one, and fails if anything stored was lost. A pass is not enough: `82e9a5a` passes. Also read what it prints about the older page, and do not go back if that page cannot open the saved work. [Earlier results](validation/tunotes-collections.md#earlier-releases) cover both releases above.
+
+**Going back: the class server.** This has its own rule. Once a release can send a new format, its rooms can hold that data for eight hours, and a class server from before the format check would send it to every page. So go back by turning the *sending* off in a new commit and keep `format-needs.ts` and `Room.view()` as they are. Do not redeploy an older class server. The deployment workflow deploys the class server with every push, so reverting the branch to an old commit counts as redeploying one.
 
 ## Deployment handoff
 
@@ -68,13 +84,27 @@ Four `count-writing-*` endpoint-editor runners are historical; the current edito
 
 ## Verification scheduling and focused checks
 
-Verification shares runner slots across processes and worktrees for the current OS user. Browser-only invocations use at most three of the first six slots. A release can use up to 14 slots. It allows one slot per physical core and per 2 GiB of installed memory, leaves two logical CPUs free, and uses at least one. The scheduler starts long checks early and distributes fingering layouts by instrument and tuNotes viewports by mode. The classroom display and introduction checks have their own job. Every instrument still runs in both engines across all viewport profiles. A runner is one check command, not each browser page or subprocess that command creates. Locks live in the OS temporary directory, outside the checkout, so every checkout uses the same numbered slots and exclusive lock. Different users or machines have separate pools. Directly executing an individual check script bypasses this scheduler; use the commands below when sharing the machine.
+Verification shares runner slots across processes and worktrees for the current OS user. Browser-only invocations use at most three of the first six slots. A release can use up to 14 slots. It allows one slot per physical core and per 2 GiB of installed memory, leaves two logical CPUs free, and uses at least one. The scheduler starts long checks early and distributes fingering layouts by instrument and tuNotes viewports by mode. The classroom display and introduction checks have their own job. Four instruments, one for each arrangement of pads, run in both engines at the primary sizes, the narrowest phone and a sideways phone. Pads follow the student's hand, so the tightest screens stand for the rest. A runner is one check command, not each browser page or subprocess that command creates. Five other long checks are split into parts that each take every second or third scene; `releaseShards` in [verification-browser.mjs](../scripts/verification-browser.mjs) lists them. Browser-only runs use the same parts. Locks live in `/tmp`, outside the checkout and regardless of `TMPDIR`, so every checkout uses the same numbered slots and exclusive lock. Different users or machines have separate pools. Directly executing an individual check script bypasses this scheduler; use the commands below when sharing the machine.
 
 `verify` and `test:browser` use the same runner. Performance, animation, and integrated real-time audio suites take an exclusive lock across the entire pool. Within a suite, independent cases use separate browser contexts, with up to one case per four logical CPUs per engine and a minimum of one. Hosted and offline cases have separate servers. On machines with at least 14 logical CPUs and 24 GiB of memory, Chromium and Firefox can share one exclusive lock for the same integrated, animation, audio-render or playback-following suite. Each engine has its own results and log. The performance benchmark still runs one engine at a time. Preflight builds, unit tests and pitch benchmarks also run exclusively. Exclusive work runs before parallel browser work; an exclusive waiter reserves admission so existing jobs can finish without being replaced by new shared jobs. It starts only when other managed jobs have released their locks. Unrelated applications and development servers are not controlled by this pool.
 
 A second verification in the same checkout is rejected before it builds or writes reports. Concurrent tasks must use separate worktrees. Stop that checkout's development server before building, as before; the checkout lock does not lock out manually launched builds or dev servers. The scheduler never stops other worktrees' servers.
 
-Every invocation creates a unique ignored `.verification-runs/<timestamp>-<kind>-<id>/` directory. It retains individual stdout/stderr logs, timings (execution and slot-wait time), and an atomic incremental/final summary even if a later build replaces `dist/`. The conventional `dist/validation/summary.json` or `browser-summary.json` contains the same summary and links to that retained run. Detailed fixture measurements live in `dist/validation/`. Archive them with the build before rebuilding. No successful test results are cached or silently reused. Failed checks are not automatically retried.
+Every invocation creates a unique ignored `.verification-runs/<timestamp>-<kind>-<id>/` directory. It retains individual stdout/stderr logs, timings (execution and slot-wait time), and an atomic incremental/final summary even if a later build replaces `dist/`. The conventional `dist/validation/summary.json` or `browser-summary.json` contains the same summary and links to that retained run. Detailed fixture measurements live in `dist/validation/`. Archive them with the build before rebuilding. Failed checks are not automatically retried.
+
+### Results that count again
+
+`npm run verify` does not rerun a browser check that already passed on exactly the same code. The type check, unit tests, build, pitch benchmark and release integrity check always run.
+
+While a check runs, [a recorder](../scripts/verification-trace.mjs) writes down every project file it opens: its own script and helpers, fixtures, imported sources and each built page it is served. [The saved result](../scripts/verification-evidence.mjs) holds a hash of each file with the commit, time and log. A pass counts again only when all of those files, the Node version and `package-lock.json` are unchanged, for up to 14 days. The commit and the version stamps made from it are left out of the comparison, because they change in every build. An installed app downloads its whole suite for offline use, so a check that loads it also depends on those pages.
+
+- A check that starts another program, such as esbuild, depends on every source file and built page. Documentation is left out.
+- Nothing is saved when a file changed during the check, when it timed out, when one of its processes ended without writing its record, or when a local override such as `TUNO_HOSTED` was set.
+- Browser-only runs save results that a release can use, but always run what they were asked to run.
+- `npm run verify -- --fresh` runs everything. So does `TUNO_SCREENSHOTS=1`, which needs real runs for its images.
+- The recorder sees files, not the network, the clock or the machine. Use `--fresh` after changing browsers' system libraries or the computer itself.
+
+The summary marks each such result with `reused`: when it passed, on which commit, and where its log is. `unsteady` lists checks that have also failed on exactly this code. A later pass does not explain that failure, so look into it before release. Records are in `~/.cache/tuno-verification-evidence`; `TUNO_EVIDENCE` names another folder.
 
 By default, `npm run verify` saves screenshots on failure. Browser checks try to capture each open page before cleanup. Look in `dist/validation/failures/` or the retained run’s `failures/` directory. A crashed browser, a closed page or a process killed by the scheduler may leave only logs. Tests that check image or PDF data still generate their inputs. Set `TUNO_SCREENSHOTS=1` for all review images. Browser-only and direct checks keep their usual screenshots. Use `reviewScreenshot` from [verification-screenshots.mjs](../scripts/verification-screenshots.mjs) for new review images and `captureFailure` before closing pages on error. Use Playwright directly for assertions that read screenshot data.
 
@@ -90,8 +120,11 @@ node scripts/browser-suite.mjs --engine firefox --check notes-mobile-layout-brow
 # Repeat --check or --engine to select more than one.
 node scripts/browser-suite.mjs --engine chromium --check notes-entry-browser-check.mjs --check notes-results-browser-check.mjs
 
-# Full release verification always uses both engines and rejects filters.
+# Full release verification always covers both engines and rejects filters.
 npm run verify
+
+# The same, without counting earlier passes.
+npm run verify -- --fresh
 ```
 
 After source changes, rebuild before using the direct `node scripts/browser-suite.mjs` command; it deliberately reuses existing artifacts and does not certify that they match current source.

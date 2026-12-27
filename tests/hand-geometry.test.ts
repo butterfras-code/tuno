@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { automatic, capture, place, readFit, saveFit, type Bounds, type Point } from '../src/shared/input/hand-geometry.ts';
+import { acceptHand, automatic, fitTo, handStepDone, markHandStep, place, readFit, rememberHand, saveFit, type Bounds, type Point } from '../src/shared/input/hand-geometry.ts';
 import { trumpetFingering as trumpet, hornFingering as horn, euphoniumFourValveFingering as four, fingeringFor } from '../src/apps/tunotes/domain/fingering.ts';
 
 const tablet: Bounds = { width:1400, height:780, top:136, reading:{width:196,height:118}, touch:true, safe:{left:0,right:0,bottom:0} };
 const phone = {...tablet,width:667,height:375,top:114};
 const violin = fingeringFor('violin')!;
+const near = (a: readonly Point[], b: readonly Point[], within = 1) => assert.ok(a.length === b.length && a.every(([x,y],i) => Math.hypot(x-b[i]![0],y-b[i]![1]) < within),JSON.stringify([a,b]));
 
 test('the playing edge follows touch context, chart hand and actual usable space', () => {
   assert.equal(automatic(trumpet,phone).edge,'right');
@@ -32,8 +33,9 @@ test('reversal retains horn handedness and contact order for all grips', () => {
         const [a,b,,t] = points as [Point,Point,Point,Point];
         assert.ok((b[0]-a[0])*(t[1]-a[1])-(b[1]-a[1])*(t[0]-a[0])<0);
       }
-      const captured = capture(chart,tablet,fit,[...points].reverse())!;
-      assert.deepEqual(place(chart,tablet,captured)!.points,points);
+      const rested = fitTo(chart,tablet,edge,points)!;
+      assert.equal(rested.flip,flip);
+      near(place(chart,tablet,rested)!.points,points,1e-6);
       for (const [i,p] of points.entries()) for (const q of points.slice(i+1)) {
         assert.ok(Math.max(Math.abs(p[0]-q[0]),Math.abs(p[1]-q[1]))>=size+4);
       }
@@ -44,36 +46,105 @@ test('reversal retains horn handedness and contact order for all grips', () => {
 test('fit preserves curvature, rejects collisions and keeps preferred geometry across constraints', () => {
   const fit = automatic(trumpet,tablet);
   const curve: Point[] = [[597,696],[697,680],[793,703]];
-  const next = capture(trumpet,tablet,fit,curve)!;
-  assert.deepEqual(place(trumpet,tablet,next)!.points,curve);
-  assert.equal(capture(trumpet,tablet,fit,curve.slice(1)),undefined);
+  const next = fitTo(trumpet,tablet,'bottom',curve)!;
+  near(place(trumpet,tablet,next)!.points,curve,1e-6);
+  assert.equal(fitTo(trumpet,tablet,'bottom',curve.slice(1)),undefined);
+  assert.equal(fitTo(trumpet,tablet,'bottom',[curve[0]!,curve[0]!,curve[2]!]),undefined);
   assert.equal(place(trumpet,tablet,{...fit,pitch:47}),undefined);
-  assert.equal(capture(horn,tablet,fit,[[500,700],[600,700],[700,700],[800,700]]),undefined);
   saveFit(trumpet,tablet,next);
   assert.equal(readFit(trumpet,{...tablet,touch:false}),undefined);
   assert.equal(readFit(trumpet,{...tablet,width:780,height:1400}),undefined);
   assert.equal(readFit(horn,tablet),undefined);
   const narrow = {...tablet,width:290,height:600};
   place(trumpet,narrow,next);
-  assert.deepEqual(place(trumpet,tablet,readFit(trumpet,tablet)!)!.points,curve);
+  near(place(trumpet,tablet,readFit(trumpet,tablet)!)!.points,curve,1e-6);
   saveFit(trumpet,tablet);
   assert.equal(readFit(trumpet,tablet),undefined);
 });
 
 test('a handprint spends padding and pad size before moving the hand', () => {
   const landscape = {...phone,sideNavigation:{top:0,width:370}};
-  const fit = automatic(trumpet,landscape);
-  for (const spacing of [48,49,50,51,52,76]) {
+  for (const spacing of [40,48,50,52,60,76]) {
     const points: Point[] = [[608,114+2*spacing],[608,114+spacing],[608,114]];
-    const print = capture(trumpet,landscape,fit,points)!;
-    const result = place(trumpet,landscape,print)!;
-    assert.ok(result.points.every(([x,y],i) => Math.hypot(x-points[i]![0],y-points[i]![1]) < 1e-8));
-    assert.ok(result.size >= 48 && result.size <= spacing);
+    const result = place(trumpet,landscape,fitTo(trumpet,landscape,'right',points)!)!;
+    // Fingers closer than two targets spread around the middle one. Others keep their exact spots.
+    near(result.points,points,spacing < 52 ? 52-spacing+1e-6 : 1e-6);
+    assert.ok(result.size >= 48 && result.size <= Math.max(48,spacing));
+    for (const [a,b] of [[0,1],[1,2]] as const) assert.ok(Math.abs(result.points[a]![1]-result.points[b]![1]) >= 48);
   }
-  const near: Point[] = [[622,230],[622,156],[622,82]];
-  const adjusted = place(trumpet,landscape,capture(trumpet,landscape,fit,near)!)!;
-  assert.deepEqual(adjusted.points,near);
+  const close: Point[] = [[622,230],[622,156],[622,82]];
+  const adjusted = place(trumpet,landscape,fitTo(trumpet,landscape,'right',close)!)!;
+  near(adjusted.points,close,1e-6);
   assert.equal(adjusted.size,62);
-  const overlap: Point[] = [[608,230],[608,183],[608,114]];
-  assert.equal(place(trumpet,landscape,capture(trumpet,landscape,fit,overlap)!),undefined);
+});
+
+test('a hand from the warm-up lands in the same place in Practice, in the same finger order', () => {
+  const portrait = {...tablet,width:390,height:844,top:110};
+  for (const [chart,edge,points] of [
+    [trumpet,'bottom',[[110,640],[195,610],[280,635]]], [trumpet,'bottom',[[280,635],[195,610],[110,640]]],
+    [trumpet,'right',[[300,560],[286,480],[300,400]]], [horn,'bottom',[[290,600],[205,570],[125,600],[330,700]]],
+    [four,'bottom',[[70,640],[150,610],[230,612],[310,650]]], [violin,'bottom',[[310,640],[230,610],[150,612],[70,650]]], [violin,'left',[[90,400],[100,480],[98,560],[80,640]]],
+  ] as [typeof trumpet, 'bottom' | 'left' | 'right', Point[]][]) {
+    const fit = fitTo(chart,portrait,edge,points)!;
+    near(place(chart,portrait,fit)!.points,points);
+    assert.equal(fit.edge,edge);
+  }
+  // A sideways phone holds the same spot from its nearer side, so Practice keeps its music.
+  const sideways = {...phone,width:844,height:390,sideNavigation:{top:0,width:370}};
+  for (const [chart,edge,points] of [[trumpet,'right',[[600,300],[680,280],[760,300]]], [horn,'left',[[250,230],[170,210],[90,235],[290,320]]]] as [typeof trumpet, string, Point[]][]) {
+    const fit = fitTo(chart,sideways,'bottom',points)!;
+    assert.equal(fit.edge,edge); near(place(chart,sideways,fit)!.points,points);
+  }
+  // Round valves may sit closer on a diagonal than square pads can.
+  const tight = place(trumpet,portrait,fitTo(trumpet,portrait,'bottom',[[150,640],[188,602],[226,564]])!)!;
+  assert.ok(Math.abs(tight.points[0]![0]-tight.points[1]![0]) >= 48);
+});
+
+test('a hand from the top of the screen plays the same shape below the music', () => {
+  const b = {...tablet,width:390,height:844,top:110}, fit = fitTo(horn,b,'top',[[125,160],[205,190],[290,160],[80,90]])!;
+  assert.equal(fit.edge,'bottom');
+  const {points,size} = place(horn,b,fit)!;
+  assert.ok(points.every(([x,y]) => x-size/2 >= 0 && x+size/2 <= 390 && y+size/2 <= 844 && y-size/2 >= 110+118));
+  assert.ok(points[3]![1] < points[0]![1],'the thumb stays above, where it was');
+});
+
+test('the newest hand wins, and a chosen target size outlives it', () => {
+  const b = {...tablet,width:391,height:845,top:110}, first: Point[] = [[110,640],[195,610],[280,635]], second: Point[] = [[100,700],[180,690],[260,700]];
+  const spot = () => place(trumpet,b,readFit(trumpet,b)!)!.points;
+  saveFit(trumpet,b,{...automatic(trumpet,b),pitch:80,size:56});
+  rememberHand(trumpet,b,{edge:'bottom',points:first}); assert.ok(readFit(trumpet,b)!.shape,'saved before Practice opens');
+  acceptHand(trumpet,b); near(spot(),first); assert.equal(readFit(trumpet,b)!.size,56);
+  rememberHand(trumpet,b,{edge:'bottom',points:second}); acceptHand(trumpet,b); near(spot(),second);
+  // Something set by hand since then is newer still.
+  rememberHand(trumpet,b,{edge:'bottom',points:first}); const own = {...automatic(trumpet,b),pitch:80}; saveFit(trumpet,b,own);
+  acceptHand(trumpet,b); assert.deepEqual(readFit(trumpet,b),own);
+  saveFit(trumpet,b); assert.equal(readFit(trumpet,b),undefined);
+});
+
+test('a rested hand comes back to the very same pixels, on any side of a phone', () => {
+  for (const chart of [trumpet,horn,four,violin]) for (const flip of [false,true]) for (const [width,height,top] of [[390,844,120],[412,760,120],[360,640,120],[844,390,114],[800,360,114],[1024,768,140]] as const) for (const edge of ['bottom','left','right'] as const) {
+    const b: Bounds = {...tablet,width,height,top}, name = JSON.stringify([chart.instrument,flip,width,edge]);
+    const first = place(chart,b,{...automatic(chart,b),edge,flip}); if (!first) continue;
+    const saved = JSON.parse(JSON.stringify(fitTo(chart,b,edge,first.points))), shown = place(chart,b,saved)!;
+    assert.ok(saved.at,name);
+    // Along the bottom of a sideways phone the hand slides to leave room for the music. The hand screen shows that place.
+    if (edge !== 'bottom' || height > width || height > 600) near(shown.points,first.points,1);
+    near(place(chart,b,JSON.parse(JSON.stringify(fitTo(chart,b,edge,shown.points))))!.points,shown.points,1);
+  }
+});
+
+test('the hand step is asked once for each instrument and way up', () => {
+  const values = new Map<string,string>();
+  Object.assign(globalThis,{localStorage:{getItem:(k:string) => values.get(k) ?? null,setItem:(k:string,v:string) => values.set(k,v),removeItem:(k:string) => values.delete(k)}});
+  const upright = {width:391,height:844,touch:true}, sideways = {width:844,height:391,touch:true};
+  assert.equal(handStepDone(trumpet,upright),false);
+  markHandStep(trumpet,['portrait']); assert.equal(handStepDone(trumpet,upright),true); assert.equal(handStepDone(trumpet,sideways),false,'a turned phone is another place to rest');
+  markHandStep(trumpet); assert.equal(handStepDone(trumpet,sideways),true); assert.equal(handStepDone(four,upright),false,'another instrument is another hand');
+  values.set('tunotes:fingering-tip-dismissed','true'); assert.equal(handStepDone(four,upright),true,'nobody who dismissed the old tip is asked');
+});
+
+test('fits saved by the earlier editor still load', () => {
+  const values = new Map([['tunotes:hand-fit:v1:violin:4:portrait:touch:regular',JSON.stringify({edge:'right',size:70,pitch:90,reach:60,along:40,flip:true,shape:[[-1.5,0],[-.5,.2],[.5,.2],[1.5,0]],fullEdge:false})]]);
+  Object.assign(globalThis,{localStorage:{getItem:(k:string) => values.get(k) ?? null,setItem:(k:string,v:string) => values.set(k,v),removeItem:(k:string) => values.delete(k)}});
+  try { assert.equal(readFit(violin,{width:768,height:1024,touch:true})!.edge,'right'); } finally { Reflect.deleteProperty(globalThis,'localStorage'); }
 });

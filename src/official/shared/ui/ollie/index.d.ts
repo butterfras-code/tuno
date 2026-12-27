@@ -1,3 +1,6 @@
+export function onStage(slot: SVGGElement): {
+  play(now: { on: boolean; pose: Record<string, number>; mouth: number }): void;
+};
 export function sleepingOllie(flat: boolean): string;
 export function ollie(flat: boolean): {
   root: SVGSVGElement;
@@ -26,6 +29,7 @@ export function ollie(flat: boolean): {
     tap(): void;
     look(value: number): void;
     accent(value: number): void;
+    lean(degrees: number): void;
     stop(): void;
   };
 };

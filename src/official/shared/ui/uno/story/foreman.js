@@ -59,5 +59,6 @@ export function foreman({
     },
     '',
     box,
+    'uno/foreman',
   );
 }

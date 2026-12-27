@@ -122,5 +122,6 @@ export function drummer({
     },
     'Uno drumming',
     box,
+    'uno/drum',
   );
 }

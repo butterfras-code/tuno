@@ -4,6 +4,7 @@ import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { verifySurface } from './board-geometry.mjs';
 import { community } from './built-brand.mjs';
+import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 
 const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium';
@@ -17,8 +18,8 @@ const click = (p, name) => button(p, name).click();
 const wait = (p, n) => p.waitForTimeout(video ? n : 70);
 const shot = async (p, id) => {
   await p.evaluate(() => document.fonts.ready);
-  await p.waitForTimeout(180);
-  await p.screenshot({ path: out + '/' + id + '.png' });
+  if (savesPictures()) await p.waitForTimeout(180);
+  await reviewScreenshot(p, { path: out + '/' + id + '.png' });
 };
 const geometry = (p) =>
   p

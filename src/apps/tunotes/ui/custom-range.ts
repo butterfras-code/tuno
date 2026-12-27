@@ -132,7 +132,7 @@ export function customRange(apply: (source: PresetSource, showSignature: boolean
   });
   clefPanel.append(el('h4','','Clefs'),clefOptions);
   node.append(header,pair,notice);
-  return {node,contentPanel,keyPanel:keyControl.node,clefPanel,footer,closePopovers: () => { keyControl.close(); nameDialog.close(); },load(p: PresetSource, showSignature = false) {
+  return {node,contentPanel,keyPanel:keyControl.node,clefPanel,footer,closePopovers: () => { keyControl.close(); nameDialog.close(); },load(p: PresetSource, showSignature = false, said = p.collection ? editorNotice : '') {
     base = p; explicitClefs = p.editorVersion === 2;
     lines = p.content !== 'spaces'; spaces = p.content !== 'lines';
     keyControl.load(p,showSignature);
@@ -144,6 +144,6 @@ export function customRange(apply: (source: PresetSource, showSignature: boolean
     endpoints.forEach(endpoint => endpoint.setKey(usedKey(),true));
     endpoints.forEach((endpoint,i) => endpoint.set(bounds[i]!,p.endpointClefs?.[i] ?? (p.clef === 'treble-8' ? 'bass' : p.clef)));
     available = explicitClefs ? [...p.availableClefs ?? [p.clef]] : clefs.filter(c => endpoints.some(e => e.clef === c));
-    notice.textContent = p.collection ? editorNotice : ''; refresh();
+    notice.textContent = said; refresh();
   }};
 }

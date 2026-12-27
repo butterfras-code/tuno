@@ -126,12 +126,13 @@ Preserve the teaching intent when changing the implementation. Use the IDs in re
 | --- | --- | --- |
 | B01 | Place sharps above naturals and flats below them in note-name input. | The layout shows that sharps raise pitch and flats lower it. A piano layout would lose that cue. |
 | B02 | Require explicit keyboard accidentals. Hold Down and press B for B♭. B alone means B natural. For B♭, B is wrong. For F♯, G♭ is wrong in Note Names. The only exception is B08. | The student must identify the accidental even when the key signature makes it predictable. |
-| B03 | Keep lifting fingers from a held fingering as the primary way to enter Open. Keep the Open button and Space shortcut available. | Students practice the physical transition to Open. Explicit Open lets a student answer when there are no fingers to lift. |
+| B03 | Lifting the fingers is the way to play Open. In solo tuNotes Practice, normal play never requires pressing Open. Keep the Open button and Space shortcut in scored play for anyone who needs them. The fingering warm-up has neither: each open note follows a held one, and having every finger up is enough. | Students practice the physical transition to Open. Pressing something for Open teaches the opposite of what the hand does on the instrument. |
 | B04 | Preserve instrument-specific orientation. Brass valves run 1–2–3 from nearest to farthest. For strings, finger 1 is farthest away under the index finger. | The layout follows the playing hand. A uniform number order could train the wrong movement. |
 | B05 | Preserve restrictions on which fingerings can follow one another. | The order shapes the physical transitions students practice. Confirm the exact instrument rules before changing generation. |
 | B06 | Keep the rope interaction in Chromatic Tug. | A playful pull can make setup itself a musical experience worth repeating. |
 | B07 | In Rhythm Craft, let students listen, consult help indicators and move accents themselves. | A hint can direct attention while the student still makes the musical decision. |
 | B08 | Make enharmonic relationships visible when they become relevant. While a question contains E♯, B♯, C♭, F♭ or a double accidental, the answer board shows the second names of that whole family, such as F / E♯. Accept the written name or its everyday partner, and reinforce the link: “Correct! F𝄪 sounds like G.” | An unfamiliar spelling is a chance to connect notation with a pitch the student already knows. The whole family appears, so the student must still identify the note. |
+| B09 | On an Entry Ticket, a wrong answer draws a dashed notehead where that answer sits, beside the printed note: “F sits here. Where is your note?” The question stays, and the student tries again. Every answer on the board can be tapped, inside the key or not. | Seeing both notes on one staff gives the student something to compare. The ticket shows where their answer is, never what the printed note is called. Answers outside the key let students practice reading the key signature. |
 
 ### B08 in detail
 
@@ -144,6 +145,26 @@ Preserve the teaching intent when changing the implementation. Use the IDs in re
 **Solfège is separate.** The same sound does not make the same syllable or scale function. Solfège answers did not change. In fixed Do, F𝄪 is Fa, not Sol.
 
 This decision draws on [P01](#p01--preserve-productive-struggle), [P03](#p03--foster-discovery), [P04](#p04--make-failure-recoverable), [P10](#p10--design-for-musical-transfer), [P11](#p11--build-bridges-between-skills) and [P12](#p12--diagnose-with-humility). The owner approved it in December 2026.
+
+### B09 in detail
+
+**Do** — Put the dashed notehead at the octave nearest the printed note, with the full name they chose, sharp or flat included, beside the staff. Show only the latest try. When the letter is right and only the accidental is wrong, both notes would share one place, so draw nothing and say “Right letter. Now check the key signature.” Let the student answer again at once, for as long as they like. Keep every answer on the board open and alike, including those outside the key: with a B♭ on the staff in B♭ major, both B and B♭ can be tapped. Remembering the key signature is the student’s job. Use the same C to C board for every key, because a board that starts on the tonic gives the key away. Follow [B08](#b08-in-detail) for uncommon spellings.
+
+**Avoid** — Dimming, disabling or marking answers by key. Naming the printed note, removing the wrong choice, counting tries, or changing the question after a miss. Keeping any record of who answered or how it went.
+
+This decision draws on [P01](#p01--preserve-productive-struggle), [P03](#p03--foster-discovery) and [P04](#p04--make-failure-recoverable). The owner approved it in December 2026, and on 2026-12-27 decided that answers outside the key can be tapped.
+
+### B03 in detail
+
+**Do** — Start a solo Practice round on a fingered note and put a fingered note after every open one, wherever the chosen notes allow it. Count a hand that let go early as Open once the student has had time to read the note. Use the instrument’s chart to decide what is open, including every open string.
+
+**Avoid** — An open note that marks itself right as it appears. Credit for a student who has not been playing, or who left the page, paused or changed input. A fingered note that answers itself because an open alternate exists.
+
+**The limit we accept** — A hand that is already up looks the same whether the student is answering or has just stopped. So one open note, right after a note the student did finger, can count without a new movement. It cannot happen twice in a row.
+
+**Where it applies** — Solo Practice, including Practice from a shared link. Challenge, the games and Class Mode keep their own rules. See [the exact timing](validation/tunotes-fingering.md#lifting-for-open-in-solo-practice).
+
+This decision draws on [P01](#p01--preserve-productive-struggle), [P10](#p10--design-for-musical-transfer) and [P12](#p12--diagnose-with-humility). The owner approved the behavior in December 2026.
 
 ## Maintaining the canon
 

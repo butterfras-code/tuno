@@ -106,7 +106,7 @@ test('feedback separates measured zero, silence and unavailable evidence', () =>
   assert.equal(musicalFeedback(record,silent).summary,'No taps recorded.');
   const uncertain = assessAttempt({ ...record, status:'interrupted' });
   assert.equal(rating(uncertain,'rhythm'),null);
-  assert.match(musicalFeedback(record,uncertain).summary,/couldn’t clearly assess/);
+  assert.match(musicalFeedback(record,uncertain).summary,/couldn’t line up your notes/);
 });
 
 test('feedback recognizes one reliable success and gives a single next step', () => {

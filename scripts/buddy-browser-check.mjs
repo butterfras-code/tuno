@@ -36,6 +36,8 @@ try {
   await peer.goto(url('/tempo/'));
   assert.equal(await peer.locator('.pulse-dog').getAttribute('data-buddy'),'Percy');
   await peer.getByRole('button',{name:'Start metronome',exact:true}).first().click();
+  // Tails rest until the first beat sounds, which can take a moment. The side changes when it ends.
+  await peer.locator('.pet-tempo[data-beat=right]').waitFor();
   // The tail must overlap real coat geometry, even on the narrowest dog.
   // Sample in screen space so the artwork's nested transforms are included.
   for (const theme of ['sunny','classic']) {
@@ -62,22 +64,25 @@ try {
     const shapes = new Set();
     for (const id of ids.slice(1)) {
       await pick(peer,id);
-      if (id==='Trooper' && theme!=='classic') {
-        // Storybook Trooper is one live drawing. His tail swings while his seat and near paw stay put.
+      if (['Trooper','Daisy'].includes(id) && theme!=='classic') {
+        // Storybook Trooper and Daisy are live drawings. The tail swings while the seat stays put.
         shapes.add(await peer.locator('.pulse-dog > svg').evaluate(async svg => {
-          const part = name => svg.querySelector('[id$="-'+name+'"]');
-          const tail = part('tail'), tips = [];
-          const planted = () => { const b = part('haunch-near').getBoundingClientRect(); return b.bottom; };
+          const part = (...names) => names.map(name => svg.querySelector('g[id$="-'+name+'"]')).find(Boolean);
+          const tail = part('beat-tail','tail'), tips = [];
+          const planted = () => { const b = part('haunch-near','hind-near').getBoundingClientRect(); return b.bottom; };
           const reference = planted();
+          // Her muzzle hangs over the front of her chest. A page rule once pushed her whole head back off her neck.
+          const jaw = part('jaw')?.getBoundingClientRect(), chest = part('torso','body').getBoundingClientRect();
+          if (svg.dataset.drawing === 'daisy/beat' && (jaw.x+jaw.width/2-chest.x)/chest.width > .3) throw Error('Head came off the neck');
           for (const start = performance.now(); performance.now()-start < 850;) {
             await new Promise(requestAnimationFrame);
-            if (Math.abs(planted()-reference)>1) throw Error('Trooper left his seat');
-            const t = tail.getBoundingClientRect(), b = part('torso').getBoundingClientRect();
-            if (t.left > b.right) throw Error('Tail came away from his body');
+            if (Math.abs(planted()-reference)>1) throw Error('Moved off the seat');
+            const t = tail.getBoundingClientRect(), b = part('torso','body').getBoundingClientRect();
+            if (t.left > b.right) throw Error('Tail came away from the body');
             tips.push(t.top);
           }
           if (Math.max(...tips)-Math.min(...tips) < svg.getBoundingClientRect().height*.1) throw Error('No visible beat excursion');
-          return 'trooper';
+          return svg.dataset.drawing;
         }));
         continue;
       }
@@ -168,7 +173,7 @@ try {
       for(const id of ids){
         await pick(page,id,shortcut);
         assert.equal(await dog.getAttribute('data-buddy'),id);
-        assert.equal(await dog.locator('.buddy-face').count(),id==='Uno'||(id==='Trooper'&&theme!=='classic')?0:1);
+        assert.equal(await dog.locator('.buddy-face').count(),id==='Uno'||(['Trooper','Percy','Daisy'].includes(id)&&theme!=='classic')?0:1);
         assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
         assert.deepEqual(await state(),before);
         assert(await original.evaluate(node=>node.isConnected));
@@ -181,8 +186,12 @@ try {
   }
   await dog.and(page.locator('[data-pose=catch]')).waitFor();
   await page.getByRole('button',{name:'Finish',exact:true}).click();
-  await page.locator('.result-uno:visible').first().evaluate(img=>img.decode());
-  assert.match(await page.locator('.result-uno:visible').first().getAttribute('alt'),/Trooper/);
+  // Percy always pulls the rope. The underlying reward still follows the chosen buddy.
+  const rope = page.locator('.tug-outro[open]');
+  if (await rope.isVisible()) await rope.locator('svg[aria-label="Percy pulling the rope"]').waitFor();
+  const reward = page.locator(await rope.isVisible() ? '.practice-results .result-uno' : '.result-uno:visible').first();
+  await reward.evaluate(img=>img.decode());
+  assert.match(await reward.getAttribute('alt'),/Trooper/);
   await page.goto(url('/tone/'));
   assert.equal(await page.locator('.tone-friend').getAttribute('data-buddy'),'Trooper');
   await page.goto(url('/rhythm/'));

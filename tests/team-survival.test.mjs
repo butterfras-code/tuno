@@ -8,17 +8,19 @@ import {
   resumeRelay,
   relayView,
 } from '../classroom/hot-dog.js';
-import { spelling } from '../src/apps/tunotes/domain/notation.ts';
+import { chromatic, spelling } from '../src/apps/tunotes/domain/notation.ts';
+import { fingeringFor } from '../src/apps/tunotes/domain/fingering.ts';
+import { syllableFor } from '../src/apps/tunotes/domain/solfege.ts';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
-import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
+import { defaultPreset, presets } from '../src/apps/tunotes/domain/presets.ts';
 import { teamCount, ranking } from '../src/shared/classroom/survival.ts';
 import { preset } from '../lab/config.ts';
 import { Parallel } from '../lab/parallel.ts';
 import { survival } from '../lab/survival.ts';
 
-function round(n, cap = 3) {
+function round(n, cap = 3, range = defaultPreset) {
   const r = newRelay(),
-    s = { relay: r, settings: { seats: [gameNotes(defaultPreset, 'names')] } };
+    s = { relay: r, settings: { seats: [gameNotes(range, 'names')] } };
   const names = Array.from({ length: n }, (_, i) => 'Player ' + i);
   const send = (name, action, params = {}, time = r.opens + 200) =>
     relayCommand(s, { role: 'student', name }, { action, ...params }, null, time);
@@ -158,4 +160,29 @@ test('removed teams cannot claim a later shared exit in the same window', () => 
   leaveRelay(s, 'Player 0');
   tick();
   assert.deepEqual(r.winners, [1, 2]);
+});
+
+// Pages from before December 26, 2026 send the student's own fingering, solfège or piano answers from the Doghouse.
+test('the class server still takes Doghouse answers from older pages', () => {
+  const range = presets.find((p) => p.id.includes('trumpet'));
+  const { r, submit, send } = round(6, 3, range);
+  const [name] = Object.keys(r.players).filter((n) => r.players[n].status === 'playing');
+  submit(name, false);
+  const chart = fingeringFor('trumpet-bb');
+  const wrong = { kind: 'keyboard', note: 0 };
+  const ways = [
+    (note) => ({ kind: 'fingering', code: chart.pitches[chromatic(note)][0], instrument: 'trumpet-bb' }),
+    (note) => ({ kind: 'keyboard', note: chromatic(note) }),
+    (note) => ({ kind: 'solfege', syllable: syllableFor(note.letter, 'C'), doLetter: 'C' }),
+    (note) => note,
+    (note) => ({ kind: 'fingering', code: chart.pitches[chromatic(note)][0], instrument: 'trumpet-bb' }),
+  ];
+  const answer = (value) => send(name, 'relayPractice', { prompt: r.players[name].prompt, answer: value }, r.opens + 500);
+  answer(wrong);
+  assert.equal(r.players[name].progress, 0);
+  for (const [i, way] of ways.entries()) {
+    answer(way(r.players[name].note));
+    assert.equal(r.players[name].progress, i + 1);
+  }
+  assert.equal(r.players[name].status, 'earned');
 });
