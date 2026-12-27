@@ -81,6 +81,10 @@ On 2026-12-12, Justin Butterfras directed two refinements to existing project ar
 
 Both render from editable sources at runtime. No raster exports are required. Run `npm run dev` and inspect `/arcade/?theme=wonderland` and `/tempo/`. The [animation check](../../scripts/animation-browser-check.mjs) verifies the head proportions after a build.
 
+### Eye corrections · 2026-12-27
+
+The maintainer requested eye-only corrections that preserve each buddy’s design. Codex adjusted catchlights, pupil placement, iris edges and lid clipping in the existing project vectors and Classic catch animation. This includes the earlier [choir SVG](../../src/official/resources/classic/sing-the-songs-of-your-people.svg). The approved replacement PDF and its derivatives are unchanged. No new artwork, outside references or permissions were introduced. The existing grant and provenance limitations still apply.
+
 ### Practice buddies · 2026-12-13
 
 The practice buddies depict Justin Butterfras’s real dogs. Justin supplied personal photographs, directed the iterative character studies in ChatGPT, selected the likenesses and poses, and approved the six Storybook drawings.

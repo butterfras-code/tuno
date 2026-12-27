@@ -51,7 +51,7 @@
 <path d="M-15 0C-15 -21 15 -21 15 0S-15 21 -15 0Z" fill="#40221c" stroke="#40221c" stroke-width="2"/>
 <path d="M-13 0C-13 -18 13 -18 13 0S-13 18 -13 0Z" fill="#c0ce89" stroke="none" stroke-width="0"/>
 <path d="M-11 -3C-11 -17 10 -17 10 -3S-11 11 -11 -3Z" fill="#181318" stroke="none" stroke-width="0"/>
-<ellipse cx="-5" cy="-7" rx="2.9" ry="2.9" fill="#fffaf0"/>
+<ellipse cx="4" cy="-7" rx="2.9" ry="2.9" fill="#fffaf0"/>
 </g>
 <g id="muzzle" transform="translate(4 13)" data-pivot="0 6">
 <g id="bark" class="pack-bark-jaw" display="none">

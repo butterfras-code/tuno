@@ -8,6 +8,7 @@
 <linearGradient id="expectant-grey" x2=".15" y2="1"><stop offset="0" stop-color="#917466"/><stop offset="0.5" stop-color="#d3b69a"/><stop offset="1" stop-color="#9b7f70"/></linearGradient>
 <linearGradient id="expectant-iris" x2=".15" y2="1"><stop offset="0" stop-color="#351814"/><stop offset="0.5" stop-color="#c06422"/><stop offset="1" stop-color="#ffb954"/></linearGradient>
 <radialGradient id="expectant-shade"><stop stop-color="#462718" stop-opacity=".34"/><stop offset="1" stop-color="#462718" stop-opacity="0"/></radialGradient>
+<clipPath id="expectant-eye-opening"><path d="M-15 2Q-2-19 15 4Q-4 12-15 2"/></clipPath>
 </defs>
 <g stroke-linecap="round" stroke-linejoin="round">
 <ellipse cx="775" cy="913" rx="158" ry="23" fill="url(#expectant-shade)"/>
@@ -63,24 +64,30 @@
 <path fill="#5b4540" d="M703 599Q748 590 760 561Q770 596 703 599"/>
 <g id="expectant-far-eye" transform="translate(683 529) rotate(-28) scale(0.55)">
 <path fill="#271f22" d="M-23 4Q-7-26 8-13Q14-10 21 9Q10 7 0 11Q-11 13-23 4"/>
-<path fill="#d1a884" stroke="#170f12" stroke-width="2" d="M-15 2Q-2-19 15 4Q-4 12-15 2"/>
+<path fill="#d1a884" d="M-15 2Q-2-19 15 4Q-4 12-15 2"/>
+<g clip-path="url(#expectant-eye-opening)">
 <ellipse cx="-2" cy="0" rx="9.6" ry="9.6" fill="#170f12"/>
 <ellipse cx="-2" cy="0" rx="8.3" ry="8.3" fill="url(#expectant-iris)"/>
 <ellipse cx="-2" cy="-2" rx="6.2" ry="6.6" fill="#211517"/>
-<path fill="#170f12" d="M-20 4Q-3-24 17 6Q9 2 8-2Q-2-12-14 4Z"/>
-<ellipse cx="-4" cy="-4" rx="2" ry="2" fill="#fff8e4"/>
+<ellipse cx="-3.5" cy="-2.6" rx="1.85" ry="1.85" fill="#fff8e4"/>
 <ellipse cx="2" cy="-1" rx="1" ry="1" fill="#fae5c7"/>
+</g>
+<path fill="none" stroke="#170f12" stroke-width="2" d="M-15 2Q-2-19 15 4Q-4 12-15 2"/>
+<path fill="#170f12" d="M-20 4Q-3-24 17 6Q9 2 8-2Q-2-12-14 4Z"/>
 <path fill="#806657" d="M-14 9Q-5 16 10 10Q-4 19-14 9"/>
 </g>
 <g id="expectant-near-eye" transform="translate(729 544) rotate(14) scale(0.88)">
 <path fill="#271f22" d="M-23 4Q-7-26 8-13Q14-10 21 9Q10 7 0 11Q-11 13-23 4"/>
-<path fill="#d1a884" stroke="#170f12" stroke-width="2" d="M-15 2Q-2-19 15 4Q-4 12-15 2"/>
+<path fill="#d1a884" d="M-15 2Q-2-19 15 4Q-4 12-15 2"/>
+<g clip-path="url(#expectant-eye-opening)">
 <ellipse cx="-1" cy="0" rx="9.6" ry="9.6" fill="#170f12"/>
 <ellipse cx="-1" cy="0" rx="8.3" ry="8.3" fill="url(#expectant-iris)"/>
 <ellipse cx="-1" cy="-2" rx="6.2" ry="6.6" fill="#211517"/>
-<path fill="#170f12" d="M-20 4Q-3-24 17 6Q9 2 8-2Q-2-12-14 4Z"/>
-<ellipse cx="-3" cy="-4" rx="2" ry="2" fill="#fff8e4"/>
+<ellipse cx="-2.5" cy="-2.6" rx="1.85" ry="1.85" fill="#fff8e4"/>
 <ellipse cx="3" cy="-1" rx="1" ry="1" fill="#fae5c7"/>
+</g>
+<path fill="none" stroke="#170f12" stroke-width="2" d="M-15 2Q-2-19 15 4Q-4 12-15 2"/>
+<path fill="#170f12" d="M-20 4Q-3-24 17 6Q9 2 8-2Q-2-12-14 4Z"/>
 <path fill="#806657" d="M-14 9Q-5 16 10 10Q-4 19-14 9"/>
 </g>
 <path fill="#806657" d="M714 526Q735 510 747 534Q732 519 714 526M682 518Q691 508 697 519Q690 515 682 518"/>

@@ -5,6 +5,6 @@
     <path fill="#c77c50" d="M20 23 Q31 14 44 23 L42 36 L38 45 Q32 51 26 45 L22 36Z"/>
   </g>
   <ellipse cx="32" cy="39" rx="6" ry="8" fill="#dfa079"/>
-  <g fill="#382f2c"><circle cx="24" cy="31" r="2.2"/><circle cx="40" cy="31" r="2.2"/><path d="M28 36Q32 34 36 36Q35 40 32 40Q29 40 28 36Z"/></g>
+  <g fill="#382f2c"><circle cx="25.15" cy="31" r="2.2"/><circle cx="38.85" cy="31" r="2.2"/><path d="M28 36Q32 34 36 36Q35 40 32 40Q29 40 28 36Z"/></g>
   <path d="M32 40v2m-5 0q2 3 5 0 3 3 5 0" stroke="#382f2c" fill="none" stroke-linecap="round"/>
 </svg>
