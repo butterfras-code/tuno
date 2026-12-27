@@ -166,7 +166,9 @@ async function expansion(page) {
   const notes=Object.fromEntries(p.pool.map(pitch=>[pitchLabel(pitch),Array.from({length:5},()=>({pitch,answer:{letter:pitch.letter,accidental:pitch.accidental},correct:true,responseMs:500000,activity:'practice',preset:p.id}))]));
   data.profiles=[{id:'learner',name:'Learner',adaptive:true,preview:false,defaultPresetId:p.id,results:[{version:1,context:fingerprint(p,true),attempts:20,correct:20,first20:20,interrupted:false,at:1,activeMs:1000}],contexts:[{fingerprint:fingerprint(p,true),version:1,updated:1,notes,learning:{algorithmVersion:1,expansionCount:0}}]}];
   await page.addInitScript(data=>localStorage.setItem('tunotes:data:v1',JSON.stringify(data)),data);await page.goto(new URL('/notes/', host.url).href);
-  await page.clock.install(); await button(page,await page.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice').click(); await page.locator('.note-preview').waitFor(); await page.locator('.note-preview').getByRole('button',{name:'Start Practice',exact:true}).click();
+  await page.clock.install();
+  await page.locator('.activity-setup-toolbar:visible').waitFor();
+  await button(page,await page.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice').click(); await page.locator('.note-preview').waitFor(); await page.locator('.note-preview').getByRole('button',{name:'Start Practice',exact:true}).click();
   // Let font loading and the animation-frame play-surface resize settle before measuring.
   await page.evaluate(() => document.fonts.ready);
   await page.clock.runFor(100);
