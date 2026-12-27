@@ -6,6 +6,7 @@ import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { verifySurface } from './board-geometry.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 
 const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium';
@@ -64,7 +65,7 @@ async function perform(browser, [id, run, theme, viewport, options]) {
       await timer.hover();
       await p.getByLabel('Alarm sound').selectOption(name);
     },
-    shot: (name) => p.screenshot({ path: out + '/' + name + '.png' }),
+    shot: (name, options = { path: out + '/' + name + '.png' }) => (/^fail/i.test(name) ? p.screenshot(options) : reviewScreenshot(p, options)),
     // Where the digits and Start are, to a tenth of a pixel.
     places: () =>
       timer.evaluate((node) =>
@@ -154,12 +155,14 @@ scenario('hold', async ({ p, click, reads, button, timer }) => {
   const held = await value();
   await p.clock.runFor(2000);
   assert.equal(await value(), held, 'Letting go stops, and the release is not another press');
-  // Held to the end, it stops at the longest time.
+  // Held to the end, it stops at the longest time. Start near it: every frame of a held button is played.
+  for (let hour = 0; hour < 23; hour++) await button('Add 1 hour').click();
+  assert(await value() > 23 * 3600);
   await button('Add 1 minute').focus();
   const again = await button('Add 1 minute').boundingBox();
   await p.mouse.move(again.x + again.width / 2, again.y + again.height / 2);
   await p.mouse.down();
-  await p.clock.runFor(110000);
+  await p.clock.runFor(15000);
   await reads('23:59:59');
   await p.mouse.up();
   await verifySurface(p, 'longest time');

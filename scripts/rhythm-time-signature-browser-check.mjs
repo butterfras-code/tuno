@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { captureFailure } from './verification-screenshots.mjs';
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 import { THEMES } from '../src/shared/theme/registry.ts';
 
@@ -67,7 +67,7 @@ try {
     for (const { id: theme } of THEMES) {
       await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
       for (const [part, ratio] of await contrasts(page)) assert.ok(ratio >= 4.5, `${id} ${theme} ${part}: ${ratio.toFixed(2)}:1`);
-      await row.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${out}/${id}-${theme}.png` });
+      await row.scrollIntoViewIfNeeded(); await reviewScreenshot(page, { path: `${out}/${id}-${theme}.png` });
     }
     await use();
     const trigger = page.locator('.rhythm-preset-trigger');
@@ -96,7 +96,7 @@ try {
     await dialog.getByRole('tab', { name: 'Custom', exact: true }).click(); await dialog.locator('[name="exercise-length"][value="1"]').check();
     await dialog.getByRole('tab', { name: 'Uno’s Choice', exact: true }).click(); assert.equal(await state(), '2/4- 3/4- 4/4*');
     assert.equal(await row.getByRole('status').textContent(), 'Every exercise is in 4/4. 2/4 and 3/4 need at least 2 measures.');
-    await row.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${out}/${id}-one-measure.png` });
+    await row.scrollIntoViewIfNeeded(); await reviewScreenshot(page, { path: `${out}/${id}-one-measure.png` });
     await page.keyboard.press('Escape'); assert.deepEqual(await saved(), kept, 'Cancel keeps the saved level');
     if (id === 'phone' || id === 'chromebook') {
       await page.goto(at('/resources/worksheets/'));

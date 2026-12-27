@@ -56,6 +56,7 @@ export const releaseShards = {
 // Firefox instances together can stall navigation on an otherwise idle host.
 const priority = [
   'notes-games-hand', 'board-day', 'notes-multiplayer', 'rhythm-uil', 'hot-dog', 'counting-plan', 'notes-memory', 'board-ticket', 'notes-hand-first', 'board-buddy',
+  'board-timer', 'notes-move-hand', 'notes-invitation', 'ollie-daydream',
   'responsive-workspace', 'notes-range-picker', 'activity-sharing', 'notes-challenge',
   'theme', 'notes-mobile-layout', 'updates', 'yard-guard', 'suite', 'rhythm-source',
   'layout', 'notes-viewport', 'viewport', 'notes-microphone', 'notes-solfege',
@@ -67,7 +68,8 @@ const shortChecks = new Set([
   'notes-semantics', 'notes-configurator', 'notes-ui', 'notes-entry',
 ].map(name => name + '-browser-check.mjs'));
 
-const pairedSuites = new Set(['browser-check.mjs', 'animation-browser-check.mjs', 'audio-render-check.mjs', 'performance-follow-browser-check.mjs']);
+const pairedSuites = new Set(['browser-check.mjs', 'animation-browser-check.mjs', 'audio-render-check.mjs', 'performance-follow-browser-check.mjs',
+  'mic-lab-browser-check.mjs', 'rhythm-delay-browser-check.mjs']);
 
 export function releaseBrowserJobs(plan = browserPlan(), { pairEngines = false } = {}) {
   const jobs = browserJobs(plan).flatMap(job => {

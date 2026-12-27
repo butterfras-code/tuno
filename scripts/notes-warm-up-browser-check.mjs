@@ -1,5 +1,5 @@
 import { practiceResult, answerName, choosePreset, notesMode, printedNote } from './notes-setup-helpers.mjs';
-import { captureFailure } from './verification-screenshots.mjs';
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -134,7 +134,7 @@ try {
       await page.keyboard.down('j'); await page.waitForTimeout(60); await page.keyboard.up('j');
       assert.equal(await says(page), 'Hold it a little longer.');
       await h.down('3'); await page.waitForFunction(() => document.querySelector('.hand-prompt').textContent.startsWith('Not yet. Lift 3. Hold 1.'));
-      await page.screenshot({ path: `${output}/miss-${value}-chromebook.png` });
+      await reviewScreenshot(page, { path: `${output}/miss-${value}-chromebook.png` });
       await h.up('3'); assert.equal(await played(page), 0);
       await page.keyboard.press('Space'); await page.waitForTimeout(500); assert.equal(await played(page), 0, 'Space is not an answer');
       // Losing the window on the open note still counts as fingers up.
@@ -224,13 +224,13 @@ try {
       const page = await open(), stored = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => key !== 'tunotes:fingering-warm-up' && !key.startsWith('tunotes:hand-step:')).sort()));
       const notes = () => page.locator('#preset-summary').textContent(), before = [await stored(), await notes()];
       const ask = async name => { await button(page, 'Try fingerings').click(); await page.getByRole('dialog', { name: 'What do you play?' }).getByRole('button', { name, exact: true }).click(); await warmUp(page).waitFor(); };
-      await button(page, 'Try fingerings').click(); await page.screenshot({ path: `${output}/ask-chromebook.png` }); await page.keyboard.press('Escape');
+      await button(page, 'Try fingerings').click(); await reviewScreenshot(page, { path: `${output}/ask-chromebook.png` }); await page.keyboard.press('Escape');
       await ask('Violin'); await button(page, 'Skip').click();
       assert.deepEqual([await stored(), await notes()], before, 'looking changes nothing'); assert.match(await page.getByRole('button', { name: /^Input method/ }).getAttribute('aria-label'), /Note Names/);
       // Treble lines and spaces do not fit violin fingerings: offer, never replace.
       await ask('Violin'); await playAll(page, warmUpLesson('violin'));
       assert.match(await page.locator('.warm-up-other').innerText(), /don’t all fit Violin fingerings/);
-      await page.screenshot({ path: `${output}/offer-chromebook.png` });
+      await reviewScreenshot(page, { path: `${output}/offer-chromebook.png` });
       await button(page, 'Keep my notes').click(); assert.deepEqual([await stored(), await notes()], before, 'kept');
       await ask('Violin'); await playAll(page, warmUpLesson('violin')); await button(page, 'Practice Big 5: D').click(); await toPractice(page);
       assert.match(await page.locator('.practice-play-header h2').textContent(), /Violin — Big 5: D/); assert.equal(await method(page), 'fingering');
@@ -242,7 +242,7 @@ try {
     ...['euphonium-4', 'violin', 'tuba-4'].map(value => scene(`every size on ${value}`, async () => {
       const lesson = warmUpLesson(value);
       const page = await open({ touch: engine === 'chromium' }); await choosePreset(page, lesson.starter.id);
-      await page.screenshot({ path: `${output}/setup-chromebook.png` });
+      await reviewScreenshot(page, { path: `${output}/setup-chromebook.png` });
       await button(page, 'Try fingerings').click();
       const four = page.getByRole('dialog', { name: 'What do you play?' }).locator(`[data-instrument="${value}"]`);
       await page.locator('.warm-up, .warm-up-ask').first().waitFor(); if (await four.isVisible()) await four.click();
@@ -263,7 +263,7 @@ try {
             outside: parts.filter(part => part.left < -1 || part.right > innerWidth + 1).map(part => part.name), paper: shown('.warm-up-paper')[0].height,
             overlap: parts.flatMap((a, i) => parts.slice(i + 1).filter(b => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(b => `${a.name} / ${b.name}`)) };
         });
-        await page.screenshot({ path: `${output}/${value}-${state}-${id}.png` });
+        await reviewScreenshot(page, { path: `${output}/${value}-${state}-${id}.png` });
         if (process.env.MEASURE) { console.log(value, state, id, JSON.stringify({ ...layout, pads: layout.pads.length, controls: layout.controls.length })); continue; }
         const context = `${value} ${state} ${id}`;
         assert.ok(layout.wide <= 0, `${context}: no sideways scrolling`);

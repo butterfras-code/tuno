@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
+import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium',
   browser = await { chromium, firefox }[engine].launch();
@@ -15,8 +16,9 @@ const field = (name) => p.getByLabel(name, { exact: true }).last();
 const shot = async (id) => {
   await p.mouse.move(2, 2);
   await p.evaluate(() => document.fonts.ready);
-  await p.waitForTimeout(250);
-  await p.screenshot({ path: out + '/' + id + '.png' });
+  if (savesPictures()) await p.waitForTimeout(250);
+  const options = { path: out + '/' + id + '.png' };
+  await (/^fail/i.test(id) ? p.screenshot(options) : reviewScreenshot(p, options));
 };
 const widgets = p.locator('[data-kind=qr]');
 const goto = (theme) => p.goto(new URL('/board/?theme=' + theme, host.url).href);

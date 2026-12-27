@@ -15,6 +15,7 @@ import {setTheme} from './src/shared/theme/state.ts';
 import {chooseBuddy} from './src/shared/theme/buddy.ts';
 import {renderConstructionBuddy} from './src/official/apps/rhythm-craft/construction-buddy.ts';
 import {ollie} from './src/official/shared/ui/ollie/index.js';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 Object.assign(window,{animatedUno,beatDog,setTheme,chooseBuddy,renderConstructionBuddy,ollie});
 `,
   },
@@ -54,7 +55,7 @@ try {
             (theme === 'classic' ? 'Classic' : 'Storybook') + '   /   ' + name),
         [theme, name],
       );
-      await p.screenshot({ path: dir + '/' + theme + '-' + name + '.png' });
+      await reviewScreenshot(p, { path: dir + '/' + theme + '-' + name + '.png' });
     };
     async function run(ms, name, bpm, offset = 0) {
       await p.evaluate(
@@ -204,7 +205,7 @@ try {
       }
       document.querySelector('footer').remove();
     }, theme);
-    await p.screenshot({ path: dir + '/' + theme + '-sizes.png' });
+    await reviewScreenshot(p, { path: dir + '/' + theme + '-sizes.png' });
     await p.close();
   }
   assert.deepEqual(errors, []);
