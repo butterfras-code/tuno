@@ -174,7 +174,7 @@ test('release schedules every browser check and each split section exactly once'
   const plan = selectedBrowserPlan([], {}).plan;
   const jobs = releaseBrowserJobs(plan);
   const splitSections = {
-    'notes-fingering-browser-check.mjs': ['shared', 'horn-f', 'trumpet-bb', 'tuba', 'euphonium', 'violin', 'viola', 'cello', 'double-bass'],
+    'notes-fingering-browser-check.mjs': ['shared', 'horn-f', 'trumpet-bb', 'euphonium', 'violin'],
     'notes-viewport-browser-check.mjs': ['Practice', 'Challenge', 'Pass and Play', 'Side by Side', 'Head to Head', 'display'],
   };
   assert.equal(new Set(jobs.map(job => job.check)).size, jobs.length);

@@ -36,7 +36,8 @@ export function browserJobs(plan = browserPlan()) {
   }));
 }
 
-export const layoutInstruments = ['horn-f', 'trumpet-bb', 'tuba', 'euphonium', 'violin', 'viola', 'cello', 'double-bass'];
+// One instrument for each arrangement of pads: three and a trigger, three valves, four valves, four fingers.
+export const layoutInstruments = ['horn-f', 'trumpet-bb', 'euphonium', 'violin'];
 
 // A focused invocation without a section still exercises the entire script.
 export const viewportModes = ['Practice', 'Challenge', 'Pass and Play', 'Side by Side', 'Head to Head'];
@@ -47,7 +48,7 @@ const releaseSections = {
 
 // Long checks whose scenes are independent. Each part takes every nth scene, so a new scene always lands in one of them.
 export const releaseShards = {
-  'notes-games-hand-browser-check.mjs': 3, 'board-day-browser-check.mjs': 3, 'notes-hand-first-browser-check.mjs': 2,
+  'notes-games-hand-browser-check.mjs': 2, 'board-day-browser-check.mjs': 3, 'notes-hand-first-browser-check.mjs': 2,
   'board-buddy-browser-check.mjs': 2, 'board-ticket-browser-check.mjs': 2,
 };
 
