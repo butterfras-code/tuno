@@ -1,4 +1,4 @@
-import { syllableFor, type DoSystem } from '../apps/tunotes/domain/solfege.ts';
+import { pitchSyllable, type DoSystem } from '../apps/tunotes/domain/solfege.ts';
 import { modelAnswer } from '../apps/rhythm-walk/shared/counting-example.ts';
 import { displayCount } from '../apps/count-writing/input.ts';
 import { appendNote, staffGeometry, accidentalGlyph, clefGlyph, renderStaff, printedSignature, signRoom, staffY, type StaffPitch, type StaffRange } from '../apps/tunotes/ui/staff.ts';
@@ -42,7 +42,7 @@ export function notes(preset: StaffRange, pitches: readonly StaffPitch[], option
   const entries = pitches.map(pitch=>{
     const clef = clefForPitch(preset,pitch);
     const geometry = staffGeometry(pitch,clef);
-    const answer = format==='letters' ? undefined : syllableFor(pitch.letter,format==='fixed'?'C':preset.key.tonic.letter);
+    const answer = format==='letters' ? undefined : pitchSyllable(pitch,format==='fixed'?undefined:preset.key);
     return { pitch, clef, geometry, answer };
   });
   const fifths = signature && !preset.keyless ? preset.key.fifths : 0;

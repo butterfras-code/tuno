@@ -124,10 +124,10 @@ test('R13: an instrument is offered only when its chart covers every note', () =
   assert.ok(available('trumpet-bb', selection('E#4 Cb5 B#4')), 'spelling does not matter, only sound');
   assert.ok(available('piano', selection('C0 B8')));
 });
-test('R14: Movable do needs every note inside the key', () => {
+test('R14: Movable do needs a supported syllable for every spelling', () => {
   assert.ok(movableReady(normalizePreset(range('F#'))));
-  assert.ok(!movableReady(normalizePreset(range('D', { accidentals: 'sharps' }))));
-  assert.ok(!movableReady(selection('C#4 Db4 E4', { keyless: false })), 'two names for one sound');
+  assert.ok(movableReady(normalizePreset(range('D', { accidentals: 'sharps' }))));
+  assert.ok(movableReady(selection('C#4 Db4 E4', { keyless: false })), 'two names for one sound');
   assert.ok(!movableReady(normalizePreset(range('C', { keyless: true }))));
 });
 const everyName = letters.flatMap(letter => ([-1, 0, 1] as const).map(accidental => ({ letter, accidental })));

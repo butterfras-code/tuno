@@ -226,7 +226,7 @@ test('links, class launches, demos, lessons and relay turns refuse version 2 wit
     assert.throws(() => relayCommand(state, { role: 'student', name: 'A' }, { action: 'relayReady', range: notes }, null, 0), refused, about);
     assert.deepEqual(state.relay.ranges, {});
   }
-  assert.deepEqual([...classFormats], ['range-collection-1', 'uncommon-names-1', 'team-survival-1', 'level-meter-1']);
+  assert.deepEqual([...classFormats], ['range-collection-1', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1']);
 });
 test('the class server does not contain the version 2 reader', async () => {
   const { metafile } = await build({ entryPoints: ['classroom/worker.js'], bundle: true, write: false, metafile: true, format: 'esm', platform: 'browser', external: ['cloudflare:*'], logLevel: 'silent' });

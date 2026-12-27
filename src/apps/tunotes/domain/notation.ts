@@ -85,7 +85,7 @@ export function conventionalKey(key: KeySignature): KeySignature { return theore
 /** By signature, so that a stored tonic can be checked against it. */
 export function keyName(key: KeySignature): string { return keyNames[key.fifths + 7] ?? code(key.tonic); }
 /** What the signature gives a letter. G♯ major gives F𝄪. */
-export function keyAccidental(letter: Letter, key: KeySignature): Alteration { return signatureAccidental(letter, key.fifths); }
+export function keyAccidental(letter: Letter, key: Pick<KeySignature,'fifths'>): Alteration { return signatureAccidental(letter, key.fifths); }
 // Standard engraving placements, in half-spaces from each clef's bottom line.
 export const keyPositions: Record<Clef, { sharp: readonly number[]; flat: readonly number[] }> = {
   'treble-8': { sharp: [8,5,9,6,3,7,4], flat: [4,7,3,6,2,5,1] },

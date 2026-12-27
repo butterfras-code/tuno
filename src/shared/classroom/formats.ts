@@ -14,6 +14,7 @@ export const classFormats = [
   'team-survival-1',
   /** A UIL rhythm level in one chosen time signature, with its figure and rest rules on. */
   'level-meter-1',
+  'chromatic-solfege-1',
 ] as const;
 export type ClassFormat = typeof classFormats[number];
 

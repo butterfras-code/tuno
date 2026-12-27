@@ -1,4 +1,4 @@
-import { syllableFor } from '../domain/solfege.ts';
+import { degreeIndex, degreeName, degreeOf } from '../domain/solfege.ts';
 import { answerLayout, boardTonic } from '../domain/answer-layout.ts';
 import { contextualNames } from '../domain/enharmonic.ts';
 import { el } from '../../../shared/ui/components.ts';
@@ -8,7 +8,7 @@ import type { Preset } from '../domain/presets.ts';
 import type { PromptToken } from '../engine/practice.ts';
 
 /** One spelling model for tap targets and keyboard answers. */
-export function answerControls(accept: (answer: Spelling, token: PromptToken) => void, options: { concurrentPointers?: boolean; submitOnPress?: boolean; doLetter?: () => Letter | undefined;
+export function answerControls(accept: (answer: Spelling, token: PromptToken) => void, options: { concurrentPointers?: boolean; submitOnPress?: boolean; doLetter?: () => Letter | undefined; movable?: () => boolean;
   /** The written notes the student is being asked now. An uncommon name shows its whole family on the board (B08). */
   question?: () => readonly Spelling[];
   /** Every name on the board is an answer, inside the key or not, and nothing on it shows which key it is:
@@ -50,6 +50,7 @@ export function answerControls(accept: (answer: Spelling, token: PromptToken) =>
     return target instanceof HTMLButtonElement && values.has(target) && enabled(target) ? target : undefined;
   };
   let doLetter: Letter | undefined;
+  let altered = false;
   let board = '';
   const boardKey = (next: Preset) => options.everyAnswer ? keySignature('C') : next.key;
   let also: ReturnType<typeof contextualNames> = new Map();
@@ -62,7 +63,7 @@ export function answerControls(accept: (answer: Spelling, token: PromptToken) =>
   const submit = (answer: Spelling, captured = token) => {
     if (!locked && captured && allowsSpelling(answer)) accept(answer, captured);
   };
-  const name = (value: Spelling): (Node | string)[] => doLetter ? [syllableFor(value.letter,doLetter)]
+  const name = (value: Spelling): (Node | string)[] => doLetter ? [degreeName(value,doLetter)!]
     : value.accidental ? [value.letter, el('span', 'answer-accidental', spelling(value).slice(1))] : [value.letter];
   /** One button, one answer: the second name is part of its label. Nothing moves or changes size. */
   const label = (b: HTMLButtonElement) => {
@@ -78,11 +79,19 @@ export function answerControls(accept: (answer: Spelling, token: PromptToken) =>
   };
   const build = (next: Preset) => {
     reset(); grid.replaceChildren(); buttons.length = 0; values.clear(); shown = '';
-    const layout = doLetter ? letters.map((_,i) => ({
-      answer:{letter:letters[(letters.indexOf(doLetter!) + i) % 7]!, accidental:0 as const},
-      column:i*2+1,row:2,repeat:false,
-    })) : answerLayout(boardKey(next));
-    hints.hidden = !!doLetter;
+    const layout = doLetter ? answerLayout(keySignature('C'))
+      .filter(t => !t.repeat && (altered || !t.answer.accidental))
+      .map(t => ({...t, answer:{...t.answer,letter:letters[(letters.indexOf(doLetter!) + letters.indexOf(t.answer.letter)) % 7]!}})) : answerLayout(boardKey(next));
+    hints.hidden = !!doLetter && !altered;
+    node.classList.toggle('degrees-only', !!doLetter && !altered);
+    node.classList.toggle('altered-degrees', altered);
+    for (const cap of keycaps) {
+      const direction = Number(cap.dataset.accidental);
+      const label = direction > 0 ? altered ? 'Hold Up to raise a degree' : 'Hold Up for sharps'
+        : direction < 0 ? altered ? 'Hold Down to lower a degree' : 'Hold Down for flats'
+        : altered ? 'In key' : 'Hold Right for naturals';
+      cap.title = label; cap.setAttribute('aria-label',label);
+    }
     grid.setAttribute('aria-label',doLetter ? 'Solfège answers' : 'Answer spelling');
     for (const target of layout) {
       const value = target.answer;
@@ -138,17 +147,23 @@ export function answerControls(accept: (answer: Spelling, token: PromptToken) =>
   scroll.append(grid); rows.append(hints, scroll); node.append(rows, preview);
   return {
     node, buttons, reset, allowsSpelling,
+    alteredDegrees() { return altered; },
     shortcuts(modifiers: readonly [string, string, string], notes?: readonly string[]) {
       keycaps.forEach(cap => {
         const index = Number(cap.dataset.accidental) + 1;
         cap.textContent = modifiers[index]!;
-        const label = `Hold ${modifiers[index]} for ${index === 0 ? 'flats' : index === 2 ? 'sharps' : 'naturals'}`;
+        const rows = altered ? ['lowered degrees','in-key degrees','raised degrees'] : ['flats','naturals','sharps'];
+        const label = `Hold ${modifiers[index]} for ${rows[index]}`;
         cap.title = label; cap.setAttribute('aria-label', label);
       });
-      if (notes) buttons.forEach((button,i) => {
-        if (button.dataset.accidental !== '0') return;
-        const index = doLetter ? i : 'ABCDEFG'.indexOf(button.dataset.letter!);
-        button.setAttribute('aria-keyshortcuts',notes[index]!);
+      if (notes) buttons.forEach(button => {
+        if (!doLetter && button.dataset.accidental !== '0') return;
+        const index = doLetter ? degreeIndex(button.dataset.letter as Letter,doLetter) : 'ABCDEFG'.indexOf(button.dataset.letter!);
+        const offset = Number(button.dataset.accidental);
+        if (offset) {
+          button.title = 'Hold ' + modifiers[offset+1] + ' and press ' + notes[index];
+          button.setAttribute('aria-description',button.title);
+        } else button.setAttribute('aria-keyshortcuts',notes[index]!);
       });
     },
     /** Whether Shift can ask for a double sharp or flat here. */
@@ -160,14 +175,17 @@ export function answerControls(accept: (answer: Spelling, token: PromptToken) =>
     },
     update(next: Preset, nextToken: PromptToken, nextLocked: boolean, overlap = false) {
       const nextDo = options.doLetter?.();
-      const nextBoard = JSON.stringify([nextDo, boardKey(next).fifths]);
+      const key = nextDo && options.movable?.() ? next.key : undefined;
+      const choices = nextDo ? next.pool.map(p => degreeOf(p,key)!) : next.pool;
+      altered = !!key && choices.some(p => p.accidental !== 0);
+      const nextBoard = JSON.stringify([nextDo, boardKey(next).fifths, altered]);
       if (board !== nextBoard) {
         board = nextBoard; doLetter = nextDo; build(next);
       }
       const changed = token?.session !== nextToken.session || token?.prompt !== nextToken.prompt;
       if (changed && !overlap || nextLocked) reset();
       if (changed || locked && !nextLocked) since = performance.now();
-      const nextAvailable = new Set(options.everyAnswer ? [...values.values()].map(spelling) : next.pool.map(p => doLetter ? p.letter : spelling(p)));
+      const nextAvailable = new Set(options.everyAnswer ? [...values.values()].map(spelling) : choices.map(spelling));
       const sameSession = token?.session === nextToken.session;
       const previous = available;
       preset = next; token = nextToken; locked = nextLocked; available = nextAvailable;
@@ -184,16 +202,22 @@ export function answerControls(accept: (answer: Spelling, token: PromptToken) =>
           b.classList.remove('answer-added'); void b.offsetWidth; b.classList.add('answer-added');
         } else if (!sameSession) b.classList.remove('answer-added');
         b.classList.toggle('answer-unavailable', !usable);
-        b.classList.toggle('answer-default', !options.everyAnswer && value.accidental === keyAccidental(value.letter, next.key));
+        b.classList.toggle('answer-default', !options.everyAnswer && value.accidental === (doLetter ? 0 : keyAccidental(value.letter, next.key)));
         b.disabled = !usable && b !== document.activeElement;
         b.setAttribute('aria-disabled', String(locked || !usable));
         b.tabIndex = locked || !usable ? -1 : 0;
-        if (value.accidental === 0) b.setAttribute('aria-keyshortcuts', doLetter ? String((letters.indexOf(value.letter)-letters.indexOf(doLetter)+7)%7+1) : value.letter);
+        if (doLetter) {
+          const number = String(degreeIndex(value.letter,doLetter)+1);
+          if (value.accidental) {
+            b.title = 'Hold ' + (value.accidental > 0 ? 'Up' : 'Down') + ' and press ' + number;
+            b.setAttribute('aria-description',b.title);
+          } else b.setAttribute('aria-keyshortcuts',number);
+        } else if (!value.accidental) b.setAttribute('aria-keyshortcuts',value.letter);
         else b.removeAttribute('aria-keyshortcuts');
       }
     },
     letter(letter: Letter, accidental: Spelling['accidental'] = 0) {
-      if (preset) submit({ letter, accidental });
+      if (preset) submit({ letter, accidental: doLetter && !altered ? 0 : accidental });
     },
     hint(text = 'Tap a note to answer.', keyboardTip?: string) {
       preview.replaceChildren(document.createTextNode(text));

@@ -269,7 +269,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
       button.setAttribute('aria-pressed',String(button.dataset.system === entry.solfege.system));
       button.disabled = button.dataset.system === 'movable' && !entry.solfege.movableAvailable;
     }
-    systemHint.textContent = entry.solfege.movableAvailable ? (entry.solfege.system === 'fixed' ? 'Fixed Do follows the note letter, including accidentals.' : 'Movable Do follows the written major key.') + ' Press 1–7 for Do through Ti.' : 'Fixed Do follows the written letter. Choose a diatonic major range to use Movable Do.';
+    systemHint.textContent = entry.solfege.movableAvailable ? (entry.solfege.system === 'fixed' ? 'Fixed Do follows the note letter, including accidentals.' : 'Movable Do follows the key. Hold ↑ to raise or ↓ to lower.') + ' Press 1–7 for Do through Ti.' : 'Fixed Do follows the written letter. Movable Do needs a key and a supported syllable for every note.';
     if (state.mode === 'solfege') {
       metaSpan.hidden = false; metaSpan.textContent = entry.solfege.system === 'fixed' ? 'Fixed Do' : 'Movable Do';
       toggle.setAttribute('aria-label','Input method: Solfège, ' + metaSpan.textContent);
