@@ -1,4 +1,4 @@
-import { button, el } from '../../../shared/ui/components.ts';
+import { actionButton, button, el } from '../../../shared/ui/components.ts';
 import { device } from '../../../shared/input/hand-stage.ts';
 import { primarySlide, slideRestriction, tromboneFingering } from '../domain/fingering.ts';
 import { chromatic } from '../domain/notation.ts';
@@ -27,7 +27,7 @@ export function slideWarmUp(preset: Preset, layouts: SlideLayouts, skip: () => v
     draw(!ok);
   },layouts);
   const replay = button('Play again',()=>{ index = 0; draw(); slide.focus(); });
-  const next = button('Start Practice',play,true);
+  const next = actionButton('cta','Start Practice',play);
   const controls = el('div');
   const leave = button('Skip',skip);
   controls.append(leave,next,replay);

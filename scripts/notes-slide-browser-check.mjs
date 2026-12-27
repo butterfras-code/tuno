@@ -78,6 +78,7 @@ try {
       }
       await lesson.getByText('You got all four!').waitFor();
       assert.deepEqual(await lesson.locator('button:visible').filter({hasText:/^(Skip|Start Practice|Play again)$/}).allInnerTexts(),['Start Practice','Play again']);
+      assert.equal(await lesson.locator('.control--cta:visible').innerText(),'Start Practice');
       await reviewScreenshot(page,{path:folder+'/warm-up-done.png'});
       await button(lesson,'Start Practice').click();
     } else {
