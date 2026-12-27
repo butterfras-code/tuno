@@ -342,7 +342,7 @@ export const vocalRanges = [
   {name:'Bass', clef:'bass', parts:['Bass 2','Bass','Bass'], ranges:[['C3','B3'],['C3','B3'],['Ab2','C4']]},
 ] as const;
 const uilKeys = [['F','G'],['F','G'],['Bb','F','C','G','D']] as const;
-export const vocalPresets = vocalRanges.flatMap(voice => uilKeys.flatMap((keys,index) => keys.map(name => {
+const uilPresets = vocalRanges.flatMap(voice => uilKeys.flatMap((keys,index) => keys.map(name => {
   const key = keySignature(name);
   const [low,high] = voice.ranges[index]!.map(parsePitch) as [WrittenPitch,WrittenPitch];
   // Resolve to in-key endpoints before normalizing an exact range (which preserves
@@ -364,6 +364,21 @@ export const vocalPresets = vocalRanges.flatMap(voice => uilKeys.flatMap((keys,i
     clef: voice.clef, instrument, range, exactRange:true, content:'lines-and-spaces', key,
   });
 })));
+// Append after the complete UIL catalog so existing range positions stay stable.
+const starters = {
+  Soprano: ['F', 'F4', 'C5'], Alto: ['C', 'C4', 'G4'],
+  Tenor: ['Bb', 'Bb3', 'F4'], Bass: ['C', 'C3', 'G3'],
+} as const;
+export const vocalStarters = vocalRanges.map(({ name, clef }) => {
+  const [tonic, low, high] = starters[name];
+  const instrument = 'vocal-' + name.toLowerCase();
+  const key = keySignature(tonic);
+  return normalizePreset({
+    id: instrument + '-do-sol', name: name + ' — Do to Sol in ' + spelling(key.tonic),
+    clef, instrument, range: [low, high], exactRange: true, content: 'lines-and-spaces', key,
+  });
+});
+export const vocalPresets = [...uilPresets, ...vocalStarters];
 export const presets: readonly Preset[] = Object.freeze([...staffPresets, ...ledgerPresets, ...instrumentPresets, ...instrumentRangePresets, ...vocalPresets]);
 if (new Set(presets.map(p => p.id)).size !== presets.length) throw new Error('Duplicate catalog preset IDs.');
 export const defaultPreset = presets[2]!;

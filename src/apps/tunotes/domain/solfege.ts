@@ -1,4 +1,4 @@
-import { keyAccidental, letters, type Letter, type SpelledPitch } from './notation.ts';
+import { chromatic, keyAccidental, letters, type Letter, type SpelledPitch } from './notation.ts';
 import type { Preset } from './presets.ts';
 
 export const syllables = ['Do','Re','Mi','Fa','Sol','La','Ti'] as const;
@@ -16,4 +16,12 @@ export function acceptsSolfege(pitch: SpelledPitch, answer: SolfegeAnswer) {
 export function movableReady(preset: Preset, expansion: readonly (readonly SpelledPitch[])[] = []) {
   const inKey = (p: SpelledPitch) => p.accidental === keyAccidental(p.letter,preset.key);
   return !preset.keyless && preset.pool.every(inKey) && expansion.every(group => group.every(inKey));
+}
+
+/** Nearest tonic to the middle of the selected notes, preferring the lower tie. */
+export function referenceDo(preset: Preset): SpelledPitch {
+  const notes = preset.pool.map(chromatic);
+  const middle = (Math.min(...notes) + Math.max(...notes)) / 2;
+  const tonic = { ...preset.key.tonic, octave: 0 };
+  return { ...tonic, octave: Math.ceil((middle - chromatic(tonic)) / 12 - .5) };
 }
