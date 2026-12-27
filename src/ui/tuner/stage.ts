@@ -169,6 +169,8 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
       const at = dial.seat;
       floor = at.floor;
       size = at.r * (asleep ? shape.asleep * (room.wide ? 1 : 1.07) : shape.awake);
+      // A tall, narrow panel has room for the head but not always for a tail beside it.
+      if (panel && !asleep && shape.reach) size = Math.min(size, (Math.min(at.x, room.w - at.x) - 3) / shape.reach);
       x = at.x - size * (asleep ? shape.ground : shape.head)[0]!;
       y = asleep ? floor - (room.wide ? 14 : Math.max(19, at.r * .17)) - size * shape.ground[1]! : at.y - size * (shape.head[1]! - (up ? shape.rise : 0));
     } else {

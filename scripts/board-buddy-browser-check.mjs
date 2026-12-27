@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { verifySurface } from './board-geometry.mjs';
+import { buddyInk } from './buddy-ink.mjs';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
@@ -16,12 +17,13 @@ const only = process.argv.slice(2);
 const drawn = { metronome: '.pulse-dog', tuner: '.tuner-friend .pitch-dog' };
 const names = { timer: 'Timer', metronome: 'Metronome', tuner: 'Tuner' };
 
-async function scenario(id, { time, ...options }, run) {
+async function scenario(id, { time, who, ...options }, run) {
   if (only.length && !only.includes(id)) return;
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', hasTouch: true, ...options });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(8000);
   if (time) await page.clock.install({ time });
+  if (who) await page.addInitScript(who => localStorage.setItem('tuno.buddy.v1', who), who);
   page.on('pageerror', error => errors.push(error.message));
   const ready = async () => { await page.locator('main:not([inert]) .dock').waitFor(); await page.evaluate(() => document.fonts.ready); };
   const h = {
@@ -47,6 +49,33 @@ async function scenario(id, { time, ...options }, run) {
     throw error;
   } finally { await context.close(); }
 }
+
+const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];
+const sizes = { timer: [[265, 218]], metronome: [[278, 216]], tuner: [[260, 212]] };
+for (const list of Object.values(sizes)) list.push([320, 260], [410, 300], [340, 600], [700, 260], [1100, 700]);
+
+// No buddy may be cut off by their panel or lie on a number of the dial. On the dial the floor cuts a bust on purpose.
+const framed = {
+  metronome: ['.pulse-dog', {}],
+  tuner: ['.tuner-friend .pitch-dog', { floor: false, labels: '.tuner-back text' }],
+};
+async function look(h, kind, step, problems) {
+  const [drawing, options] = framed[kind], { cut, covered, empty, words } = await buddyInk(h.page, h.widget(kind).locator(drawing), options);
+  if (empty) problems.push(`${kind} ${step}: nobody is there`);
+  if (kind === 'tuner' && words < 4) problems.push(`${kind} ${step}: only ${words} labels`);
+  for (const [side, by] of Object.entries(cut)) problems.push(`${kind} ${step}: ${by}px cut off at the ${side}`);
+  if (covered.length) problems.push(`${kind} ${step}: covers ${covered.join(' and ')}`);
+}
+// A pitch for the tuner, so that the buddy is awake and turns to it.
+const singer = page => page.evaluate(() => {
+  navigator.mediaDevices.getUserMedia = async () => {
+    const audio = new AudioContext(), tone = audio.createOscillator(), level = audio.createGain(), sink = audio.createMediaStreamDestination();
+    tone.connect(level).connect(sink); tone.start(); level.gain.value = .6;
+    await audio.resume();
+    window.sing = cents => { tone.frequency.value = 440 * 2 ** (cents / 1200); };
+    return sink.stream;
+  };
+});
 
 // Every choice stays inside its widget and is big enough to touch.
 const fits = (h, kind) => h.widget(kind).evaluate(widget => {
@@ -93,6 +122,13 @@ try {
       };
       await check();
       await h.shot('choices');
+      const problems = [];
+      for (const kind of Object.keys(framed)) for (const buddy of buddies) {
+        await h.pick(kind, buddy); await h.page.mouse.move(700, 600); await h.page.waitForTimeout(80);
+        await look(h, kind, 'beside the others, ' + buddy, problems);
+      }
+      assert.deepEqual(problems, []);
+      await h.pick('metronome', 'Percy'); await h.pick('tuner', 'Daisy');
       await h.saved(); await h.page.reload(); await h.ready();
       await check();
       // Time's up brings the timer's own buddy.
@@ -198,10 +234,10 @@ try {
       assert.equal(await h.page.locator(drawn.metronome).getAttribute('data-buddy'), 'Daisy');
     });
     await scenario('sizes', { viewport: { width: 1920, height: 1080 } }, async h => {
-      const smallest = { timer: [265, 218], metronome: [278, 216], tuner: [260, 212] }, problems = [];
+      const problems = [];
       for (const kind of Object.keys(names)) {
         await h.press(names[kind]);
-        for (const [w, ht] of [smallest[kind], [320, 260], [410, 300], [340, 600], [700, 260], [1100, 700]]) {
+        for (const [w, ht] of sizes[kind]) {
           await h.size(kind, w, ht);
           await h.open(kind);
           problems.push(...(await fits(h, kind)).map(issue => `${kind} ${w}x${ht}: ${issue}`));
@@ -212,6 +248,28 @@ try {
       }
       assert.deepEqual(problems, []);
     });
+    await Promise.all(buddies.map(who => scenario('frames-' + who, { who, viewport: { width: 1920, height: 1080 }, reducedMotion: 'no-preference' }, async h => {
+      const problems = [], { page } = h, away = () => page.mouse.move(1900, 1000);
+      const sized = async (kind, run) => { for (const [w, ht] of sizes[kind]) { await h.size(kind, w, ht); await away(); await page.waitForTimeout(700); await run(`${w}x${ht}`); } };
+      await h.press('Metronome');
+      await sized('metronome', at => look(h, 'metronome', at + ' still', problems));
+      await h.press('Start');
+      // Several moments of one beat, and a nod.
+      await sized('metronome', async at => {
+        for (let i = 0; i < 4; i++) { await page.waitForTimeout(40); await look(h, 'metronome', `${at} beat ${i}`, problems); }
+        await h.widget('metronome').locator('.tap-friend').click(); await page.waitForTimeout(60);
+        await look(h, 'metronome', at + ' nod', problems);
+      });
+      await h.press('Stop');
+      await h.press('Metronome'); await h.press('Tuner'); await singer(page);
+      await sized('tuner', async at => { await look(h, 'tuner', at + ' asleep', problems); await h.widget('tuner').screenshot({ path: `${out}/dial-${who}-${at}.png` }); });
+      await h.press('Start mic'); await page.waitForFunction(() => window.sing);
+      await sized('tuner', async at => {
+        for (const cents of [-45, 45, 0]) { await page.evaluate(cents => window.sing(cents), cents); await page.waitForTimeout(700); await look(h, 'tuner', `${at} at ${cents}`, problems); }
+        await h.widget('tuner').screenshot({ path: `${out}/dial-${who}-${at}-awake.png` });
+      });
+      assert.deepEqual(problems, []);
+    })));
     for (const { id, viewport, hasTouch } of primaryViewports)
       await scenario('screen-' + id, { viewport, hasTouch }, async h => {
         const problems = [];
@@ -224,6 +282,18 @@ try {
         }
         assert.deepEqual(problems, []);
         await verifySurface(h.page, id);
+        // One at a time, so that a small screen has the whole panel in view.
+        for (const kind of Object.keys(names)) await h.press(names[kind]);
+        for (const kind of Object.keys(framed)) {
+          await h.press(names[kind]);
+          for (const buddy of buddies) {
+            await h.pick(kind, buddy); await h.page.mouse.move(2, 2); await h.page.waitForTimeout(80);
+            await h.widget(kind).evaluate(node => node.scrollIntoView({ block: 'nearest' }));
+            await look(h, kind, `${id} ${buddy}`, problems);
+          }
+          await h.press(names[kind]);
+        }
+        assert.deepEqual(problems, []);
       });
   }
 } finally { await browser.close(); await host.close(); }
