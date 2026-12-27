@@ -144,21 +144,30 @@ const scenarios = {
       assert.doesNotMatch(text, /not graded/, action);
     }
   },
-  'steady displaced taps disclose the correction beside the score': async () => {
+  'steady displaced taps disclose the correction only in See details': async () => {
     const page = await open({ preferences: { mode: 'tap', bpm: 100 } });
     const offset = await play(page, .22, { bpm: 100 });
     await scored(page);
     assert(Math.abs(offset.seconds - .22) < .05);
-    const note = page.locator('.performance-guide .timing-adjustment');
-    assert.equal(await note.count(), 1);
-    assert.equal(await note.textContent(), 'Your taps were steady but a little late, so we lined them up with the beat before scoring.');
+    const details = page.locator('.treat-details');
+    const note = details.locator('.timing-adjustment');
+    assert.equal(await page.locator('.performance-guide .timing-adjustment').count(), 0);
+    assert.equal(await page.locator('.timing-adjustment').count(), 1);
+    assert.equal(await note.textContent(), 'Timing adjusted to match the beat.');
+    assert.equal(await note.isVisible(), false);
+    await details.locator('summary').tap();
     for (const { id, viewport } of primaryViewports) {
       await page.setViewportSize(viewport);
-      await note.scrollIntoViewIfNeeded();
+      await details.scrollIntoViewIfNeeded();
       assert(await note.isVisible());
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ' overflow');
       await reviewScreenshot(page, { path: `${output}/adjusted-${id}.png` });
     }
+    await details.locator('summary').tap();
+    assert.equal(await note.isVisible(), false);
+    await btn(page, 'Perform').tap();
+    await page.locator('.timing-evidence > summary').tap();
+    assert((await page.locator('.timing-evidence').innerText()).includes(`${Math.round(offset.seconds * 1000)} ms timing offset`));
   },
   'an unscored take points to the timing check': async () => {
     const page = await open({ preferences: { mode: 'tap' } });

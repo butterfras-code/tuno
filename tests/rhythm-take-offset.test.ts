@@ -153,12 +153,11 @@ test('P12: report the shift used for scoring, including reuse, only for the matc
   const { record, assessment } = judgeTake(raw, visit());
   assert.equal(assessment.rhythm, 100);
   assert.equal(successfulTake(record, assessment), true);
-  assert.equal(timingAdjustment(record, assessment), 'Your taps were steady but a little late, so we lined them up with the beat before scoring.');
-  assert.equal(timingAdjustment(record, { ...assessment, steadiness: null }), 'Your taps were a little late, so we lined them up with the beat before scoring.');
-  assert.equal(timingAdjustment(record, { ...assessment, steadiness: 15 }), 'Your taps were a little late, so we lined them up with the beat before scoring.');
+  const notice = 'Timing adjusted to match the beat.';
+  assert.equal(timingAdjustment(record, assessment), notice);
   for (const [offset, expected] of [
-    [saved(.2), 'Your notes were steady but a little late, so we lined them up with the beat before scoring.'],
-    [saved(-.08), 'Your notes were steady but a little early, so we lined them up with the beat before scoring.'],
+    [saved(.2), notice],
+    [saved(-.08), notice],
     [saved(0), null],
     [{ ...saved(.2), input: 'keyboard' }, null],
   ] as const) {

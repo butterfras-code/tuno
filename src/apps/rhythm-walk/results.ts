@@ -26,9 +26,7 @@ export function timingAdjustment(record: AttemptRecord, a: Assessment) {
   // Match the scorer's full-credit tolerance at the assessed tempo.
   const beat = a.performedBeat ?? record.plan.pulseSeconds;
   if (!shift || Math.abs(shift) <= attackWindows(beat, a.policy).full) return null;
-  const action = record.playStyle === 'tap' ? 'taps' : 'notes';
-  const steady = a.tempo && a.steadiness !== null && a.steadiness <= rewardPolicy.steadiness[0];
-  return `Your ${action} were ${steady ? 'steady but ' : ''}a little ${shift > 0 ? 'late' : 'early'}, so we lined them up with the beat before scoring.`;
+  return 'Timing adjusted to match the beat.';
 }
 /** One evidence-backed summary and at most one concrete musical suggestion. */
 export function musicalFeedback(record: AttemptRecord, a: Assessment) {
@@ -248,8 +246,6 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     message.append(summary);
     if (step) message.append(step);
   }
-  const adjustment = timingAdjustment(record, assessment);
-  if (adjustment) message.append(el('span', 'feedback-location timing-adjustment', adjustment));
   guide.append(message);
   if (assessment.tempo && Math.abs(assessment.tempo.differencePercent) > rewardPolicy.tempo[0]) {
     const comparison = el('div','tempo-comparison');
@@ -286,5 +282,7 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   metrics.append(el('li', '', (record.playStyle ?? 'hold') === 'tap' ? `Note lengths: Not assessed in ${mode}` : assessment.hold === null ? `Note lengths: ${lengthReason ?? 'Not enough evidence'}` : `Note lengths: ${Math.round(assessment.hold)}%`));
   metrics.append(el('li', '', assessment.tempo ? `Tempo: ${Math.round(assessment.tempo.bpm)} BPM · target ${assessment.targetBpm} · ${tempoDescription(assessment.tempo.differencePercent, assessment)}` : 'Tempo: Not enough evidence'));
   metrics.append(el('li', '', assessment.steadiness === null || !assessment.tempo ? 'Steady beat: Not enough evidence' : `Steady beat: ${steadinessDescription(assessment.steadiness, assessment)} · ${Math.round(assessment.steadiness)}% typical variation`));
+  const adjustment = timingAdjustment(record, assessment);
+  if (adjustment) metrics.append(el('li', 'timing-adjustment', adjustment));
   details.append(metrics);
 }
