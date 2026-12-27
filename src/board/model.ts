@@ -54,6 +54,7 @@ export type Content =
       up: boolean;
       bell: boolean;
       sound?: AlarmSound;
+      buddy?: Buddy;
       alarm?: string;
     }
   | {
@@ -78,6 +79,7 @@ export type Content =
     }
   | {
       kind: 'metronome';
+      buddy?: Buddy;
       tempo: number;
       meter: Meter;
       subdivision: number;
@@ -283,7 +285,7 @@ function valid(d: Content) {
         (d.kind === 'timer' && d.sound !== undefined ? ' sound' : '') +
         (d.kind === 'timer' && d.alarm !== undefined ? ' alarm' : '') +
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
-        (d.kind === 'tuner' && d.buddy !== undefined ? ' buddy' : '') +
+        ((d.kind === 'timer' || d.kind === 'metronome' || d.kind === 'tuner') && d.buddy !== undefined ? ' buddy' : '') +
         (d.kind === 'tuner' && d.view !== undefined ? ' view' : '') +
         (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : '') +
         (d.kind === 'whiteboard' && d.spacing !== undefined ? ' spacing' : ''),
@@ -307,6 +309,7 @@ function valid(d: Content) {
         integer(d.since, 0, Date.now() + 86400000) &&
         bool(d.up) &&
         bool(d.bell) &&
+        (d.buddy === undefined || buddies.includes(d.buddy)) &&
         (d.sound === undefined || alarmSounds.includes(d.sound)) &&
         (d.alarm === undefined ||
           (!d.up && d.elapsed === 0 && typeof d.alarm === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(d.alarm)))
@@ -352,6 +355,7 @@ function valid(d: Content) {
       );
     case 'metronome':
       return (
+        (d.buddy === undefined || buddies.includes(d.buddy)) &&
         integer(d.tempo, LIMITS.tempo.min, LIMITS.tempo.max) &&
         METERS.some((m) => m.value === d.meter) &&
         integer(d.subdivision, 1, 7) &&

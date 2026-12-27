@@ -1,3 +1,4 @@
+import type { Buddy } from '../shared/theme/buddy.ts';
 import type { AlarmSound } from './model.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { actionButton, el } from './ui.ts';
@@ -68,9 +69,9 @@ type Alert = {
 const briefly = 8000;
 let active: Alert | undefined;
 /** A silent timer is `brief`: its screen leaves by itself. The others wait for the teacher. */
-export function alarm(sound: AlarmSound | undefined, message: string, brief = false) {
+export function alarm(sound: AlarmSound | undefined, message: string, brief = false, buddy?: Buddy) {
   const owner = Symbol();
-  const group = (active ??= createAlert());
+  const group = (active ??= createAlert(buddy));
   group.add(message);
   group.owners.add(owner);
   if (sound) group.ring(sound);
@@ -88,15 +89,15 @@ export function alarm(sound: AlarmSound | undefined, message: string, brief = fa
   }
 }
 
-function createAlert(): Alert {
+function createAlert(friend?: Buddy): Alert {
   // An alarm takes the whole screen's attention. Ending a celebration first also returns focus
   // to the teacher's control, so stopping the alarm lands there again.
   document.querySelector<HTMLDialogElement>('.celebration')?.close();
   const words = keepTyping();
   const panel = el('dialog', 'ui-controls alarm-alert');
   const titles = el('div', 'alarm-titles');
-  // The buddy the teacher practices with looks up and greets. No treat: this is news, not praise.
-  const buddy = animatedUno('time-up-');
+  // The first timer's buddy looks up and greets. No treat: this is news, not praise.
+  const buddy = animatedUno('time-up-', false, friend);
   const button = actionButton('primary', 'Dismiss', stop);
   const messages = new Set<string>();
   let silence: (() => void) | undefined;

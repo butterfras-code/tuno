@@ -1,11 +1,12 @@
 import type { AudioController } from '../audio/controller.ts';
 import { TRANSPOSITIONS, TUNER_ACCURACIES, TUNER_VIEWS, type TunerAccuracy, type TunerView } from '../music/tool-options.ts';
 import type { PracticeStore } from '../practice/state.ts';
-import { community, companionNames } from '../shared/brand/names.ts';
-import { buddies, getBuddy, type Buddy } from '../shared/theme/buddy.ts';
+import { community } from '../shared/brand/names.ts';
+import { getBuddy, type Buddy } from '../shared/theme/buddy.ts';
 import { numberInput, select } from '../shared/ui/components.ts';
 import { stageScale } from '../ui/tuner/room.ts';
 import { tunerStage } from '../ui/tuner/stage.ts';
+import { faces } from './faces.ts';
 import type { Of } from './model.ts';
 import { el, quick, type View } from './ui.ts';
 
@@ -45,16 +46,6 @@ export function tunerPanel(store: PracticeStore, audio: AudioController, d: Of<'
     apply();
     changed();
   };
-  const choices = (community ? (['Uno'] as const) : buddies).map((value) => ({ value, label: companionNames[value] }));
-  const buddy = quick('Tuner buddy', select([...choices, { value: 'off', label: 'Hide buddy' }]));
-  buddy.value = d.buddy === 'off' ? 'off' : friend;
-  buddy.onchange = () => {
-    d.buddy = buddy.value as NonNullable<typeof d.buddy>;
-    if (d.buddy !== 'off') friend = d.buddy;
-    apply();
-    stage.recast();
-    changed();
-  };
   const a4 = quick('A4 · Hz', numberInput(400, 480, d.a4, 'any'), 'Reference pitch · A4 in Hz');
   const keyNames: Record<number, string> = { 0: 'C', 2: 'B♭', 9: 'E♭', 7: 'F' };
   const trans = quick(
@@ -80,7 +71,20 @@ export function tunerPanel(store: PracticeStore, audio: AudioController, d: Of<'
     apply();
     changed();
   };
-  controls.append(reference, trans, accuracy, looks, buddy);
+  controls.append(reference, trans, accuracy, looks);
+  faces(
+    view,
+    'tuner',
+    () => (d.buddy === 'off' ? 'off' : friend),
+    (id) => {
+      d.buddy = id;
+      if (id !== 'off') friend = id;
+      apply();
+      stage.recast();
+      changed();
+    },
+    true,
+  );
 
   // Putting the panel away is leaving the Tuner: the microphone stops and the target returns to the center.
   const leave = () => {

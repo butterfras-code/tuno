@@ -1247,6 +1247,11 @@ try {
     await switchBoard('Concert band');
     assert(!(await label('Announcement').inputValue()).startsWith('From home'));
   });
+  const pickBuddy = async (id) => {
+    await widget('tuner').hover();
+    await widget('tuner').locator('.face').click();
+    await widget('tuner').locator('.pick[data-id=' + id + ']').click();
+  };
   for (const standalone of [false, true])
     await scenario(standalone ? 'practice-buddy' : 'display-buddy', async () => {
       if (standalone) await p.goto(new URL('/tune/?theme=sunny', host.url).href);
@@ -1316,12 +1321,12 @@ try {
           await p.setViewportSize({ width, height });
           await snap(width === 768 ? '768-' + height : String(width));
         }
-        const buddy = label('Tuner buddy');
-        if ((await buddy.locator('option').count()) > 2) {
-          await buddy.selectOption('Percy');
+        const buddy = widget('tuner').locator('.face');
+        if (await buddy.isVisible()) {
+          await pickBuddy('Percy');
           await snap('percy');
         }
-        await buddy.selectOption('off');
+        await pickBuddy('off');
         assert(await face.isHidden());
         assert.equal(await p.evaluate(() => window.track.readyState), 'live');
         await button('Tuner').tap();
@@ -1331,7 +1336,7 @@ try {
         await button('Start mic').waitFor();
         await p.reload();
         await ready();
-        assert.equal(await buddy.inputValue(), 'off');
+        assert.equal(await buddy.getAttribute('data-id'), 'off');
       }
     });
   // The words, highlight, band and treat follow one in-tune state, buddy or not.
@@ -1366,7 +1371,7 @@ try {
     const limits = { beginner: [18, 25], intermediate: [12, 18], advanced: [8, 12] };
     for (const buddy of ['Uno', 'off']) {
       await widget('tuner').hover();
-      await label('Tuner buddy').selectOption(buddy);
+      await pickBuddy(buddy);
       for (const [name, [enter, leave]] of Object.entries(limits)) {
         await hear(null, 400);
         await widget('tuner').hover();

@@ -333,6 +333,20 @@ test('engraved stamps share the logical sheet and tuNotes ledger positions', () 
   assert.equal(placement('half', 1, 5000, 0, true, 0.48, 'up').down, false);
   assert.deepEqual(placement('bass', 32, 2456, 0, false, 0.48, 'auto').points, [32, 2456]);
 });
+test('timers and metronomes keep their own buddy, and write it only once it is chosen', () => {
+  for (const kind of ['timer', 'metronome', 'tuner'] as const) {
+    const plain = { ...fresh(), items: [{ box: { x: 0, y: 0, w: 0.5, h: 0.5 }, data: tools[kind].initial() }] };
+    assert(!('buddy' in validate(structuredClone(plain)).items[0]!.data));
+    const chosen = structuredClone(plain);
+    Object.assign(chosen.items[0]!.data, { buddy: 'Ollie' });
+    assert.deepEqual(validate(portable(chosen, false)), chosen);
+    assert.deepEqual(duplicate(chosen, 'clean'), chosen);
+    Object.assign(chosen.items[0]!.data, { buddy: 'Bob' });
+    assert.throws(() => validate(chosen));
+  }
+  const note = { ...fresh(), items: [{ box: { x: 0, y: 0, w: 0.5, h: 0.5 }, data: { ...tools.announcement.initial(), buddy: 'Uno' } }] };
+  assert.throws(() => validate(note), 'A widget without a buddy does not accept one');
+});
 test('board files accept only known stamp identities and buddy preferences', () => {
   const board = sample();
   for (const item of board.items) {

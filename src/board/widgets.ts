@@ -1,4 +1,7 @@
 import { alarm, arm } from './alarm.ts';
+import { faces } from './faces.ts';
+import { community } from '../shared/brand/names.ts';
+import { getBuddy } from '../shared/theme/buddy.ts';
 import { timeDigits } from './digits.ts';
 import { select } from '../shared/ui/components.ts';
 import { alarmSounds, elapsed, missedQuietly, nextAlarm, type Of } from './model.ts';
@@ -129,6 +132,12 @@ export function timer(t: Of<'timer'>, view: View) {
     update();
   };
   controls.append(mode, sound);
+  // The buddy who brings the news when time is up.
+  const friend = () => (community ? 'Uno' : (t.buddy ?? getBuddy()));
+  faces(view, 'timer', friend, (id) => {
+    if (id !== 'off') t.buddy = id;
+    changed();
+  });
   let target: Date | undefined;
   let refreshDay = 0;
   function tick() {
@@ -152,7 +161,7 @@ export function timer(t: Of<'timer'>, view: View) {
         });
         // Long after the time, such as the next morning, show the screen without startling anyone.
         const heard = audible && !missedQuietly(-remaining) ? (t.sound ?? 'Chime') : undefined;
-        alert = alarm(heard, time ? 'Alarm · ' + time : 'Time’s up!', !audible);
+        alert = alarm(heard, time ? 'Alarm · ' + time : 'Time’s up!', !audible, friend());
       }
       update();
       return;
