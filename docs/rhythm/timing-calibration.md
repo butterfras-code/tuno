@@ -29,7 +29,11 @@ Only downs are used to estimate timing. Releases do not influence attack associa
 1. **It fits the offset it started with.** Keep the offset and the score. The visit remembers what the take measured, but the saved offset does not move.
 2. **It would go unscored, or the correction pushed a note played after the first beat back into the count-in.** Measure the take itself. All notes must be played once with no extras (or pass the original six-attack rules above), and one constant shift must explain them. Use that offset for this take. With six or more notes, save it for later takes.
 3. **It cannot be measured.** Try the visit's last three measurements, newest first. One must line up at least 80% of the take and give a performed tempo. Missing and extra notes still count against it.
-4. **Nothing fits.** Leave the take unscored, say the app could not line it up, and offer the timing check.
+4. **Nothing fits.** Leave the take unscored. On the first unaligned pad take, invite the student to listen to the count-in and retry with that beat. From the second unaligned take in the same visit, mention possible sound delay on phones or headphones and point to **Check timing**. Both **Try again** and **Check timing** remain available (P04, P12). Only completed unaligned takes count. The in-memory count spans exercises and resets on reload.
+
+For scored pad takes, **See details** shows “Timing adjusted to match the beat.” only when the applied shift exceeds the scorer’s full-credit attack window. That window is 10% of the performed beat (target beat when performed tempo is unavailable), bounded to 30–60 ms under the current policy. A shift inside it could move an otherwise exact attack without costing any credit. This is a threshold for what to mention, not a second assessment or a claim that the point total changed.
+
+The main feedback keeps the headline, score and treats free of timing notices. The same line covers both directions, Tap and Tap + Hold. Use the correction actually applied to this input, including a reused offset. Exact milliseconds remain in **Timing evidence**.
 
 | Case | Rule |
 | --- | --- |
