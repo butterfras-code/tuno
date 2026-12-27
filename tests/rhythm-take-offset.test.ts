@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Capture } from '../src/apps/rhythm-walk/capture.ts';
 import type { AttemptRecord } from '../src/apps/rhythm-walk/capture.ts';
 import { exercises } from '../src/apps/rhythm-walk/fixtures.ts';
-import { assessAttempt } from '../src/apps/rhythm-walk/assessment.ts';
+import { assessAttempt, attackWindows } from '../src/apps/rhythm-walk/assessment.ts';
 import { estimateOffset, readOffset } from '../src/apps/rhythm-walk/offset.ts';
 import type { TimingOffset } from '../src/apps/rhythm-walk/offset.ts';
 import { judgeTake } from '../src/apps/rhythm-walk/take-offset.ts';
@@ -153,10 +153,12 @@ test('P12: report the shift used for scoring, including reuse, only for the matc
   const { record, assessment } = judgeTake(raw, visit());
   assert.equal(assessment.rhythm, 100);
   assert.equal(successfulTake(record, assessment), true);
-  assert.equal(timingAdjustment(record, assessment), `For this score, we shifted taps ${Math.round(record.timingOffset!.seconds * 1000)} ms earlier.`);
+  assert.equal(timingAdjustment(record, assessment), 'Your taps were steady but a little late, so we lined them up with the beat before scoring.');
+  assert.equal(timingAdjustment(record, { ...assessment, steadiness: null }), 'Your taps were a little late, so we lined them up with the beat before scoring.');
+  assert.equal(timingAdjustment(record, { ...assessment, steadiness: 15 }), 'Your taps were a little late, so we lined them up with the beat before scoring.');
   for (const [offset, expected] of [
-    [saved(.2), 'For this score, we shifted taps 200 ms earlier.'],
-    [saved(-.05), 'For this score, we shifted taps 50 ms later.'],
+    [saved(.2), 'Your notes were steady but a little late, so we lined them up with the beat before scoring.'],
+    [saved(-.08), 'Your notes were steady but a little early, so we lined them up with the beat before scoring.'],
     [saved(0), null],
     [{ ...saved(.2), input: 'keyboard' }, null],
   ] as const) {
@@ -164,6 +166,19 @@ test('P12: report the shift used for scoring, including reuse, only for the matc
     const result = assessAttempt(replay);
     assert.equal(result.rhythm, 100);
     assert.equal(timingAdjustment(replay, result), expected);
+  }
+});
+
+test('only shifts beyond the full-credit attack window warrant a timing message', () => {
+  for (const bpm of [80, 150]) {
+    const base = take(quarters, 0, { bpm, style: 'tap' });
+    const result = assessAttempt(base);
+    const { full } = attackWindows(result.performedBeat!, result.policy);
+    for (const sign of [-1, 1]) for (const delta of [-.001, 0, .001]) {
+      const seconds = sign * (full + delta);
+      const record = take(quarters, seconds, { bpm, style: 'tap', offset: saved(seconds) });
+      assert.equal(Boolean(timingAdjustment(record, result)), delta > 0, `${bpm} BPM, ${seconds}s`);
+    }
   }
 });
 

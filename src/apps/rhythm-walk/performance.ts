@@ -1,7 +1,7 @@
 import type { CountingFeedbackContext } from './counting-feedback.ts';
 import { assessAttempt } from './assessment.ts';
 import { TreatBagState } from './rewards.ts';
-import { successfulTake, createResults, renderTreatBag } from './results.ts';
+import { successfulTake, createResults, renderTreatBag, unalignedTake } from './results.ts';
 import { createTimingPanel } from './calibration.ts';
 import { el, button, field, numberInput } from '../../shared/ui/components.ts';
 import { playOptions } from './play-policy.ts';
@@ -20,7 +20,9 @@ import { Transport } from './transport.ts';
 export function createPerformance(options: { microphone?: boolean; strike?: () => void; completed?: () => void; follow: (clock: (() => number) | null, duration: number) => void; treatBag: HTMLElement; countingFeedback?: () => CountingFeedbackContext; exercise: () => Exercise; preferences: Preferences; changed: () => void; busy: (active: boolean) => void; decorate: (record: AttemptRecord | null) => void; next: () => void; nextIssue: () => string | null }) {
   const main = el('section', 'tap-response'); main.setAttribute('aria-label', 'Tap Rhythms');
   const treatBag = new TreatBagState();
-  const renderFeedback = (interrupted = false) => renderTreatBag(options.treatBag, treatBag, interrupted, options.countingFeedback?.());
+  // Count finished takes once per visit, independent of exercise changes and redraws.
+  let unalignedTakes = 0;
+  const renderFeedback = (interrupted = false) => renderTreatBag(options.treatBag, treatBag, interrupted, options.countingFeedback?.(), unalignedTakes >= 2);
   renderFeedback();
   let audio: AudioContext | undefined;
   let transport: Transport | null = null;
@@ -267,6 +269,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     download.hidden = false;
     download.textContent = record.microphone ? 'Download mic evidence' : 'Download timing evidence';
     const { assessment } = judged;
+    if (unalignedTake(record, assessment)) unalignedTakes++;
     treatBag.finish(record, assessment); renderFeedback(record.status === 'interrupted');
     results?.panel.remove();
     results = createResults(record, assessment, () => { void begin(); }, options.next, options.nextIssue());

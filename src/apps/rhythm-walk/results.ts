@@ -2,7 +2,7 @@ import { onUnmount } from '../../shared/ui/unmount.ts';
 import { buddyName, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { countingScore, correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
 import { recommendAction, actionButton, button, el } from '../../shared/ui/components.ts';
-import type { Assessment } from './assessment.ts';
+import { attackWindows, type Assessment } from './assessment.ts';
 import { capturedHolds } from './evidence.ts';
 import type { AttemptRecord } from './capture.ts';
 import { rewardPolicy, type TreatBagState } from './rewards.ts';
@@ -23,9 +23,12 @@ export function unalignedTake(record: AttemptRecord, a: Assessment) {
 export function timingAdjustment(record: AttemptRecord, a: Assessment) {
   if (record.status !== 'completed' || record.microphone || !record.timingOffset || a.rhythm === null || !a.capturedAttacks) return null;
   const shift = capturedHolds(record).find(h => !h.countIn && h.correction)?.correction;
-  if (!shift) return null;
-  const ms = Math.round(Math.abs(shift) * 1000);
-  return ms ? `For this score, we shifted taps ${ms} ms ${shift > 0 ? 'earlier' : 'later'}.` : null;
+  // Match the scorer's full-credit tolerance at the assessed tempo.
+  const beat = a.performedBeat ?? record.plan.pulseSeconds;
+  if (!shift || Math.abs(shift) <= attackWindows(beat, a.policy).full) return null;
+  const action = record.playStyle === 'tap' ? 'taps' : 'notes';
+  const steady = a.tempo && a.steadiness !== null && a.steadiness <= rewardPolicy.steadiness[0];
+  return `Your ${action} were ${steady ? 'steady but ' : ''}a little ${shift > 0 ? 'late' : 'early'}, so we lined them up with the beat before scoring.`;
 }
 /** One evidence-backed summary and at most one concrete musical suggestion. */
 export function musicalFeedback(record: AttemptRecord, a: Assessment) {
@@ -107,7 +110,7 @@ const rewardLabels = {
   rhythm: 'Rhythm accuracy', hold: 'Note lengths', tempo: 'Tempo', steadiness: 'Steady beat',
 } as const;
 
-export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrupted = false, counting?: CountingFeedbackContext) {
+export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrupted = false, counting?: CountingFeedbackContext, repeatedUnaligned = false) {
   host.dataset.scored = String(counting && counting.mode !== 'tap' ? Boolean(counting.result) : Boolean(state.completed));
   const wasOpen = host.querySelector<HTMLDetailsElement>('.treat-details')?.open ?? false;
   const heading = el('h2', 'sr-only', 'Feedback'); heading.id = 'feedback-snapshot-title';
@@ -232,7 +235,11 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     : 'Mic Beta · Timing includes device delay'));
   if (state.previous) message.append(el('span','feedback-location','Previous completed attempt'));
   const summary = el('strong','feedback-headline result-summary',feedback.summary);
-  const step = feedback.suggestion && el('span','result-suggestion',feedback.suggestion);
+  const offerTimingCheck = counting?.checkTiming && !state.previous && !interrupted && unalignedTake(record, assessment);
+  const suggestion = offerTimingCheck && repeatedUnaligned
+    ? 'Sound can arrive late on some phones and headphones. Choose “Check timing” to test it.'
+    : feedback.suggestion;
+  const step = suggestion && el('span','result-suggestion',suggestion);
   if (step && !assessment.capturedAttacks && assessment.expectedAttacks) {
     step.classList.add('feedback-headline');
     summary.className = 'feedback-location result-summary';
@@ -265,7 +272,7 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     const retry = actionButton(advance ? 'alternative' : 'cta', 'Try again', counting.retryPerformance);
     retry.classList.add('feedback-action');
     guide.append(retry);
-    if (counting.checkTiming && !state.previous && !interrupted && unalignedTake(record, assessment)) {
+    if (offerTimingCheck && counting.checkTiming) {
       const check = actionButton('alternative', 'Check timing', counting.checkTiming);
       check.classList.add('feedback-action', 'timing-check');
       guide.append(check);
