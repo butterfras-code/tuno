@@ -53,13 +53,14 @@ export function validateRange(input: unknown, legacySpellings = false, plan: Ran
   const complete = validateRangeSource(raw.source,legacySpellings);
   const pool = list(raw.pool,189).map(v => text(v,5));
   // Links made before E♯, B♯, C♭ and F♭ were readable keep the notes they were sent with.
+  // A built-in range that changed since then is found in its earlier definition: see catalog-history.ts.
   const preset = [complete,commonNotes(complete)].find(p => p && JSON.stringify(pool) === JSON.stringify(p.pool.map(pitchLabel)));
   if (!preset) throw new Error('This range definition is no longer supported with the same notes.');
   const expansionPools = list(raw.expansionPools,64).map(pool => list(pool,189).map(v => text(v,5)));
   if (JSON.stringify(expansionPools) !== JSON.stringify(plan(preset, adaptive).map(pool => pool.map(pitchLabel)))) throw new Error('This adaptive range is no longer supported with the same expansion.');
   const source = restoreInstrument(structuredClone(raw.source) as PresetSource);
   // A label in a link is only text. Show the notes the range really has.
-  if (preset.collection && source.id === 'custom-shared') Object.assign(source,{name:preset.name});
+  if (preset.collection && source.id === 'custom-shared' || matchingCatalogPreset(complete)) Object.assign(source,{name:complete.name});
   return {expansionPools,source,pool,adaptive,showKeySignature:bool(raw.showKeySignature)};
 }
 /** The exercise with exactly the notes of a validated range. Its source alone can name more: see `validateRange`. */

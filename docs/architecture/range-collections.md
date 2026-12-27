@@ -133,6 +133,25 @@ The class server is deployed separately from the site. Deploy it with this chang
 
 Before removing it, every page that can receive a range has to refuse what it cannot read. Student pages now validate an assigned range and ask for a refresh. **Pages from before this change do not.** In a live Challenge they ignore `collection` and practice different notes. Class Mode now [knows what each joined page can read](class-formats.md) and holds back what it cannot. The safeguards stay until the maintainer approves sending.
 
+## When a built-in range changes
+
+A link, a class assignment and a prepared lesson name a built-in range by its ID and carry its whole definition. Saved progress counts Adaptive steps toward its full range. All of them outlive a change to the catalog.
+
+| Change | What to do | What an earlier link does |
+|---|---|---|
+| Name only | Nothing | Opens with the new name |
+| Full range | Copy the old definition to `src/apps/tunotes/domain/catalog-history.ts` in the same change | Opens with the same notes, and Adaptive grows by the steps that were sent |
+| Notes, key or clef | The same | Opens with the same notes, steps, clef and its old name, because the new name could be wrong for them |
+| ID | Never change, reuse or remove one | |
+
+- **A range is recognized by its music**, not by the name in a link. A definition that tUno never had is refused, so a sender cannot invent a full range.
+- **Saved progress past a smaller limit stays.** Notes past the limit are kept in the history and not asked. The other direction does not run ahead to fill their steps: Adaptive continues with the notes the student has met (`fittingLearning()`).
+- **New notes are a new exercise.** Progress on the old notes stays in saved work and does not carry over to the new ones.
+- **Pages of the release before the change** do not know the new definition. They refuse it, and a class [holds them](class-formats.md#getting-a-page-up-to-date) with a way to update.
+- **Fingering charts are not covered.** A Yard Guard link with Adaptive records the steps that its chart can play. A chart with more or fewer notes needs its own rule before it changes.
+
+`tests/catalog-history.test.ts` opens every recorded definition, and runs a copy of the source with a changed catalog. No definition has changed yet, so the list is empty.
+
 ## Order of release
 
 1. Keep unreadable rows safe. Done in slice 3a.
