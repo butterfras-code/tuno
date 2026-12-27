@@ -9,7 +9,7 @@ export function notePlayer() {
   function enable() {
     try {
       audio ??= new AudioContext();
-      void audio.resume().catch(() => {});
+      if (audio.state !== 'running') void audio.resume().catch(() => {});
     } catch { /* Text feedback still works without Web Audio. */ }
   }
   function stop() {

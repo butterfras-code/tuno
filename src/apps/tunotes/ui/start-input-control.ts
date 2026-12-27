@@ -52,8 +52,9 @@ function modeIcon(mode: InputMode, large = false): HTMLElement | SVGSVGElement {
 
 /** Split Start action + anchored input-configuration popover. */
 export function startInputControl(startButton: HTMLButtonElement, entry: InputController, options?: {
-  micInstructions: string;
-  perPlayer: { active: () => boolean; open: () => void };
+  micInstructions?: string;
+  reference?: { button: HTMLButtonElement; available: () => boolean };
+  perPlayer?: { active: () => boolean; open: () => void };
 }) {
   const node = el('div', 'start-split ui-controls');
   const labelSpan = el('span', 'start-split-label', startButton.textContent ?? 'Start Practice');
@@ -203,6 +204,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   micPanel.append(gapNotice.node);
   if (options?.micInstructions) micPanel.append(el('p', 'input-popover-note', options.micInstructions));
   else micPanel.append(transField, micBox);
+  if (options?.reference) micPanel.append(options.reference.button);
 
   popover.append(head, tiles, systems, namesPanel, instPanel, micPanel);
   node.append(startButton, toggle, popover);
@@ -233,7 +235,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   });
 
   toggle.addEventListener('click', () => {
-    if (options?.perPlayer.active()) {
+    if (options?.perPlayer?.active()) {
       options.perPlayer.open();
       return;
     }
@@ -253,7 +255,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   let renderedIconMode: InputMode | undefined;
   function sync() {
     const state = entry.getInputState();
-    const perPlayer = options?.perPlayer.active() === true;
+    const perPlayer = options?.perPlayer?.active() === true;
     iconRow.hidden = perPlayer;
     perPlayerLabel.hidden = !perPlayer;
     const isLive = state.mode === 'mic' && state.mic.live;
@@ -306,6 +308,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
 
     namesPanel.hidden = state.mode !== 'names';
     instPanel.hidden = state.mode !== 'instrument';
+    if (options?.reference) options.reference.button.hidden = !options.reference.available() || !entry.solfege.movableAvailable;
     micPanel.hidden = !entry.allowMic || state.mode !== 'mic';
 
     for (const item of state.instruments) {

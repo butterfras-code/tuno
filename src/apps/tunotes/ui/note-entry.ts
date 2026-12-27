@@ -1,6 +1,6 @@
 import { trombone, type SlideLayouts } from './trombone.ts';
 import { inputInstruments, practiceInstruments, decodeInput, instrumentAvailability, type InputMode } from '../domain/input.ts';
-import { movableReady, syllableFor, type DoSystem } from '../domain/solfege.ts';
+import { movableReady, referenceDo, syllableFor, type DoSystem } from '../domain/solfege.ts';
 import { letters } from '../domain/notation.ts';
 import { microphoneInput, type MicSnapshot } from './microphone-input.ts';
 import { micGap, micGapNotice, type MicGap } from './mic-gap.ts';
@@ -82,8 +82,10 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const allowsMovable = options.movableDoAllowed ?? movableReady;
   const canMove = () => !!currentPreset && allowsMovable(currentPreset);
   const effectiveSystem = () => canMove() ? system : 'fixed';
+  let sungSyllables = false;
+  const singing = () => method === 'mic' && sungSyllables && canMove();
   function answerLabel(pitch: SpelledPitch) {
-    const tonic = doLetter();
+    const tonic = singing() ? currentPreset?.key.tonic.letter : doLetter();
     return tonic ? syllableFor(pitch.letter, tonic) : spelling(pitch);
   }
   /** The right sound under another name is close, so say what the staff showed. */
@@ -388,11 +390,15 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     /** The full-screen hand step before a first round. `begin` runs once it closes. False when there is nothing to ask. */
     placeFirstHand(begin: () => void) { return supported && method === 'fingering' && panel().placeFirst(begin); },
     closeHandScreen() { slide?.stopPlacing(); hand.stopPlacing(); },
+    referencePlaying: microphone.referencePlaying,
+    setSungSyllables(value: boolean) { sungSyllables = value; },
+    get isMic() { return method === 'mic'; },
     get isSolfege() { return method === 'solfege'; },
     getInputState,
     solfege: {
       get preferredSystem() { return system; },
       get system() { return effectiveSystem(); },
+      get reference() { return currentPreset && canMove() ? referenceDo(currentPreset) : undefined; },
       get movableAvailable() { return canMove(); },
       get context() {
         const key = currentPreset && !currentPreset.keyless ? spelling(currentPreset.key.tonic) + ' major' : 'No key signature';
@@ -484,7 +490,11 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       } else answers.letter(letter, accidental);
     },
     respond(session: Practice, reward: { treat: boolean; text: string }, previousAnnouncement?: string, classroomPractice = false) {
-      if (session.last!.correct) feedback.celebrate(reward, session.announcement !== previousAnnouncement ? session.announcement : '', reinforcement(session.last!.pitch, session.lastEquivalent));
+      if (session.last!.correct) {
+        const label = singing() ? answerLabel(session.last!.pitch) + '!' : '';
+        feedback.celebrate(reward, session.announcement !== previousAnnouncement ? session.announcement : '',
+          label ? { text: label, spoken: label } : reinforcement(session.last!.pitch, session.lastEquivalent));
+      }
       else if (classroomPractice && !session.auto) {
         const name = answerLabel(session.last!.pitch);
         feedback.guide(session.continueAfter === 'correct' ? `Try ${name} again.` : `That was ${name}.`);

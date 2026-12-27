@@ -85,8 +85,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   options.append(el('h2', '', 'Options'));
   const savedPace = () => store.data.configuration.continueAfter === 'auto' ? 'auto' : store.data.configuration.continueAfter === 'correct' ? 'correct' : 'instant';
   let auto = store.data.configuration.auto ?? defaultAuto;
+  let listeningSince: number | undefined, listeningMs = 0;
   const player = notePlayer();
-  const soloPractice = () => !namesOnly && !demo && session && !(session instanceof Challenge) && !activeRoom();
+  const soloPractice = () => !namesOnly && !demo && activity === 'practice' && !activeRoom();
   let noteSounds = false;
   try { noteSounds = storage?.getItem('tunotes:note-sounds') === 'true'; } catch { /* Session only. */ }
   const autoClock = new AutoEveryClock();
@@ -162,7 +163,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   /** A teacher showing Practice to the class. Nothing opens by itself. */
   let demo = false;
   /** Fingering help belongs to one person's own Practice. Classes, shared links, Challenge and games only ask for a hand. */
-  const ownPractice = () => personal && !namesOnly && !demo && activity === 'practice' && !activeRoom();
+  const ownPractice = () => personal && soloPractice();
   const slideLayouts: SlideLayouts = new Map();
   const answers = noteEntry((answer, token) => submit(answer, token), {
     movableDoAllowed: preset => {
@@ -180,6 +181,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     slidePractice: personal && !namesOnly ? {enabled:ownPractice,layouts:slideLayouts} : undefined,
     fingering: !namesOnly, allowMic: !namesOnly, shared,
     onMethodChange: () => {
+      player.stop();
       resetGestures();
       queueMicrotask(() => {
         if (session && !play.hidden) {
@@ -418,7 +420,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (resultRecorded) return;
     node.dataset.screen = 'results';
     answerNotice.clear();
-    syncAuto(); player.stop(); autoClock.stop(); resultRecorded = true; session.finish(); store.record(profileId, session); store.flush(); dataUI.refresh(); resetInput(); play.hidden = true; result.hidden = false;
+    syncAuto(); autoClock.stop(); resultRecorded = true; session.finish(); store.record(profileId, session); store.flush(); dataUI.refresh(); resetInput(); play.hidden = true; result.hidden = false;
     overview.update(session.attempts);
     resultScore.textContent = (session.correct * (session.accuracy ?? 0)).toFixed(2);
     resultSummary.replaceChildren(
@@ -496,7 +498,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         dog.look(false);
       }
     }
-    sounds.hidden = !soloPractice() || answers.getInputState().mode === 'mic';
+    sounds.hidden = !soloPractice() || answers.isMic;
     sounds.setAttribute('aria-pressed', String(noteSounds));
     soundButton.hidden = !session.auto;
     soundButton.setAttribute('aria-label',auto.sound ? 'Metronome on' : 'Metronome off');
@@ -529,6 +531,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     staff.hidden = !isChallenge && paused;
     const locked = !session.inputOpen || waiting;
     answers.update(session.activePreset, session.inputToken, locked, session.earlyNext);
+    const singer = soloPractice() && answers.isMic && answers.solfege.movableAvailable;
+    hear.hidden = syllables.hidden = !singer || paused;
+    if (singer) keyboardHelp.hidden = true;
+    answers.setSungSyllables(!!singer && sungFeedback);
     const slide = answers.inputFingering?.instrument === 'trombone';
     const help = slide ? slideHelp : otherHelp;
     if (helpCopy.textContent !== help) helpCopy.textContent = help;
@@ -550,7 +556,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     const skipped = 'kind' in answer && answer.kind === 'unanswered';
     if (soloPractice() && noteSounds && !mic && !skipped && (correct || session.continueAfter !== 'correct')) {
       const instrument = 'kind' in answer && answer.kind === 'fingering' ? answer.instrument : undefined;
-      const offset = instruments.find(item => item.id === (instrument ?? session!.preset.instrument))?.transpose ?? 0;
+      const played = instrument ?? session.preset.instrument;
+      const offset = instruments.find(item => item.id === played)?.transpose ?? 0;
       player.play(pitch, offset, .24);
     }
     outro?.record(session.last!,answers.getInputState().mode);
@@ -568,7 +575,12 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     persistOutcome();
     if (session) {
       progress.update(session.correct,session.streak,session.attempts);
+      const missed = session.last!.answer;
+      const answered = !('kind' in missed && missed.kind === 'unanswered');
       if (studentPractice) answerNotice.guide(`That was ${answers.answerLabel(session.pitch)}.`);
+      else if (soloPractice() && answered && (answers.isMic ? sungFeedback : noteSounds)) {
+        answerNotice.show(`That was ${answers.answerLabel(session.pitch)}.`, false);
+      }
     }
   }, previousAnnouncement => { render(); showAnswer(previousAnnouncement); });
   const showAnswer = (previousAnnouncement?: string) => {
@@ -635,7 +647,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   };
   async function launch(intro: boolean): Promise<void> {
     if (startButton.disabled) return;
-    if (noteSounds && activity === 'practice' && !activeRoom() && !namesOnly && !demo) player.enable();
+    if (noteSounds && soloPractice() && !answers.isMic) player.enable();
     startControl.close();
     if (activity === 'practice' && pace === 'auto') {
       if (!automatic.bpm.reportValidity()) { automatic.bpm.focus(); return; }
@@ -674,9 +686,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (disposed) return;
       outro?.close(); closePreview();
       resultRecorded = false;
-      const clock = pace === 'auto' ? autoClock.now : () => performance.now();
+      const clock = pace === 'auto' ? autoClock.now : () => (listeningSince ?? performance.now()) - listeningMs;
       const solo = !activeRoom();
       session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, canAnswer: answers.canAnswer, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', clock, Math.random, { inputFingering: () => solo ? answers.chosenFingering : answers.inputFingering, liftForOpen: solo, canAnswer: answers.canAnswer, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
+      if (session.auto && reference) autoClock.listen(session.pulseMs);
       store.beginRound(session, profileId);
       outro?.begin();
       session.preview = exposure;
@@ -732,7 +745,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     });
   }
   const startButton = actionButton('cta', practiceLabel(), start);
-  const startControl = startInputControl(startButton, answers);
+  const setupHear = button('Hear Do', playReference);
+  setupHear.setAttribute('aria-label', 'Hear Do');
+  const startControl = startInputControl(startButton, answers, {
+    reference: { button: setupHear, available: soloPractice },
+  });
   startControl.setDisabled(!selected());
   presetsUI.bindStart(startButton, shared);
   syncSetupInput();
@@ -780,15 +797,60 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   soundButton.classList.add('practice-sound-toggle');
   const soundDot = el('span','practice-sound-dot'); soundDot.setAttribute('aria-hidden','true');
   soundButton.append(soundDot,el('span','','Metronome'));
+  let reference: OscillatorNode | undefined;
+  let sungFeedback = false;
+  const syllables = button('Solfège feedback', () => {
+    sungFeedback = !sungFeedback;
+    syllables.setAttribute('aria-pressed', String(sungFeedback));
+    answers.setSungSyllables(sungFeedback);
+  });
+  syllables.setAttribute('aria-pressed', 'false');
+  syllables.classList.add('practice-sound-toggle', 'practice-ear');
+  syllables.prepend(soundDot.cloneNode());
+  function endReference() {
+    if (listeningSince === undefined) return;
+    listeningMs += performance.now() - listeningSince;
+    listeningSince = reference = undefined;
+    autoClock.resumeListeningClock();
+    answers.referencePlaying(false);
+    hear.textContent = setupHear.textContent = 'Hear Do';
+  }
+  function playReference() {
+    const pitch = answers.solfege.reference;
+    if (!soloPractice() || !answers.isMic || !pitch) return;
+    const tone = player.play(pitch, Number(answers.micState().transpositionOffset));
+    if (!tone) return;
+    reference = tone;
+    listeningSince ??= performance.now();
+    if (session?.auto) autoClock.listen(session.pulseMs);
+    answers.referencePlaying(true);
+    hear.textContent = setupHear.textContent = 'Listen…';
+    // Start the room and analyser tail at actual playback completion, even on a slow device.
+    const release = () => {
+      if (tone === reference) endReference();
+    };
+    // A blocked AudioContext may never advance to the scheduled stop.
+    const stalled = setTimeout(() => {
+      if (tone !== reference) return;
+      player.dispose();
+      setTimeout(release, 350);
+    }, 2500);
+    tone.addEventListener('ended', () => {
+      clearTimeout(stalled);
+      setTimeout(release, 350);
+    });
+  }
+  const hear = button('Hear Do', playReference);
+  hear.setAttribute('aria-label', 'Hear Do');
   const sounds = button('Note sounds', () => {
     noteSounds = !noteSounds;
     try { storage?.setItem('tunotes:note-sounds', String(noteSounds)); } catch { /* Session only. */ }
     if (noteSounds) player.enable(); else player.stop();
     sounds.setAttribute('aria-pressed', String(noteSounds));
   });
-  sounds.classList.add('practice-sound-toggle');
+  sounds.classList.add('practice-sound-toggle', 'practice-ear');
   sounds.prepend(soundDot.cloneNode());
-  const controls = el('div', 'control-row'); controls.append(pause, sounds, soundButton, continueButton, button('Finish', finish));
+  const controls = el('div', 'control-row'); controls.append(pause, hear, syllables, sounds, soundButton, continueButton, button('Finish', finish));
   const keyboardHelp = el('details', 'practice-help');
   const slideHelp = 'Hold a key from 1 to 7 or slide to a number and stay there. First is in. One position can play several notes. The spacing is only a guide to the order.';
   const otherHelp = 'Strings: F/D/S/A = fingers 1–4 (index to little finger). Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.';
@@ -841,7 +903,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const keyup = (event: KeyboardEvent) => { shift = event.shiftKey; answers.heldKeyup(event); gate.up(event.code || event.key); arrows.delete(event.key); showModifier(); };
   // Key releases outside the page may never reach document; repeats remain gated.
   const resetGestures = () => { gate.reset(); arrows.clear(); shift = false; answers.resetGestures(); answers.modifier(); };
-  const resetInput = () => { gate.reset(); arrows.clear(); shift = false; answers.reset(); answers.modifier(); };
+  const resetInput = () => { endReference(); player.stop(); gate.reset(); arrows.clear(); shift = false; answers.reset(); answers.modifier(); };
   const visibility = () => { if (document.hidden) { resetInput(); store.flush(); syncAuto(); autoClock.stop(); session?.pause(); if (session?.state === 'finished') finish(); else render(); } };
   window.addEventListener('blur', resetGestures);
   document.addEventListener('keydown', keydown); document.addEventListener('keyup', keyup); document.addEventListener('visibilitychange', visibility);
@@ -864,7 +926,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (session.advance(session.token) || session instanceof Challenge) { if ((session as Practice).state === 'finished') finish(); else render(); }
   }, 25);
   const dispose = () => {
-    if (disposed) return; disposed = true; player.dispose(); autoClock.dispose(); answerNotice.clear(); closePreview(); startControl.dispose(); answers.dispose(); store.flush(); dataUI.dispose(); clearInterval(timer); warmUp?.dispose(); stopWatching(); dog.dispose();
+    if (disposed) return; disposed = true; endReference(); player.dispose(); autoClock.dispose(); answerNotice.clear(); closePreview(); startControl.dispose(); answers.dispose(); store.flush(); dataUI.dispose(); clearInterval(timer); warmUp?.dispose(); stopWatching(); dog.dispose();
     document.removeEventListener('keydown', keydown); document.removeEventListener('keyup', keyup); document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('blur', resetGestures);
   };
