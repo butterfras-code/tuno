@@ -335,6 +335,11 @@ try {
   await picker.locator('[data-preset-id="treble-lines"]').click();
   await picker.getByRole('button', { name: 'Keep this range', exact: true }).click();
   const disjoint = await notes();
+  // A disjoint reading preset cannot keep Movable Do. Require an explicit answer change.
+  const retained = tug.getByLabel('Answer method', { exact: true });
+  assert.equal(await retained.inputValue(), 'movable-do');
+  assert.ok(await button('Apply').isDisabled());
+  await retained.selectOption('names');
   await button('Labels').click();
   await button('Apply').click();
   await openRange(page);

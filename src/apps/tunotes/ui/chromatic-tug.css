@@ -1099,3 +1099,4 @@
 
 /* A zoomed root can make viewport units larger than a modal's containing block. */
 .chromatic-tug:modal { max-width: 100%; max-height: min(100%, 98dvh); }
+@media (max-width: 600px) { .chromatic-tug:modal { max-height: min(100%, 100dvh); } }
