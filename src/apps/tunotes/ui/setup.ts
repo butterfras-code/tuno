@@ -306,7 +306,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   const savedRange = refresh();
   rangePickerUI.dialog.addEventListener('close', () => { draftPicker = undefined; });
   return { node,picker,savedRange,
-    rangeEntry: rangePickerUI.setEntry, showKeySignature, applyRange, renameRange, deleteRange,
+    showKeySignature, applyRange, renameRange, deleteRange,
     presetById: (id: string) => store.savedRange(id),
     saveRange: (source: PresetSource, name: string) => store.savePreset(source,name),
     unrecorded: (id: string) => !!store.profile() && noRoom(presets.some(p => p.id === id) || store.savedRange(id) || id === 'custom-current' ? id : workingRange),

@@ -46,12 +46,12 @@ try {
   }
  }
  const inline=await tugOnScreen(page);
- const choose=page.getByRole('button',{name:inline?'Expand notes':'Choose Notes',exact:true});
+ const choose=page.getByRole('button',{name:inline?'Presets and Custom':'Choose Notes',exact:true});
  assert.equal(await choose.getAttribute('aria-selected'),null);
  assert.equal(await choose.getAttribute('aria-haspopup'),'dialog');
  await choose.focus(); await page.keyboard.press('Enter');
- const dialog=page.locator(inline?'dialog.chromatic-tug:modal':'dialog.range-picker-dialog[open]'); await dialog.waitFor();
- assert.equal(await choose.getAttribute('aria-controls'),await dialog.getAttribute('id'));
+ const dialog=page.locator('dialog.range-picker-dialog[open]'); await dialog.waitFor();
+ if (!inline) assert.equal(await choose.getAttribute('aria-controls'),await dialog.getAttribute('id'));
  await page.keyboard.press('Escape');
  await page.addScriptTag({content:fixture.outputFiles[0].text}); await page.evaluate(()=>mountRound());
  const status=page.locator('.class-note-round > p').last();

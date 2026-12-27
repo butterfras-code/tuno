@@ -65,11 +65,13 @@ async function check(name, type) {
     const done = page.locator('.tug-outro[open]').getByRole('button', { name: 'Done', exact: true }); if (await done.count()) await done.click();
     const again = page.locator('.practice-results:visible').getByRole('button', { name: /Change|setup|settings|Done/i }).first(); if (await again.count()) await again.click(); return heading;
   };
-  const tug = page => page.locator('.chromatic-tug:modal:not(.tug-outro)'), press = (page, name) => tug(page).locator(':scope > :not(.tug-naming)').getByRole('button', { name, exact: true }).click();
-  const change = async page => { await page.locator('.chromatic-tug:not(.tug-outro)').waitFor({ state: 'attached' }); await mode(page, 'Practice'); await page.locator('.activity-setup-toolbar:visible').getByRole('button', { name: /^(Choose Notes|Change notes|Expand notes)/ }).click(); await tug(page).waitFor(); };
+  const tug = page => page.locator('.tug-inline:visible'), press = (page, name) => tug(page).locator(':scope > :not(.tug-naming)').getByRole('button', { name, exact: true }).click();
+  const change = async page => { await page.locator('.chromatic-tug:not(.tug-outro)').waitFor({ state: 'attached' }); await mode(page, 'Practice'); await tug(page).waitFor(); };
   const naming = async (page, value, action) => { const box = page.locator('.tug-naming[open]'); await box.getByLabel('Range name').fill(value); await box.getByRole('button', { name: action, exact: true }).click(); await box.waitFor({ state: 'hidden' }); await ready(page); };
+  /** Tug keeps its notes when a round starts. */
+  const keep = async page => { await page.locator('.start-split-main:visible').click(); await page.locator('.practice-view:not([data-screen="setup"])').waitFor(); await mode(page, 'Practice'); await page.locator('.practice-view[data-screen="setup"]').waitFor(); await ready(page); };
   /** Makes and saves a range in the current version, and leaves it in use. */
-  const save = async (page, start, title) => { await change(page); await press(page, '↻ Reset'); await tug(page).getByLabel('Starting pitch', { exact: true }).selectOption(start); await tug(page).getByLabel('Answer method').selectOption('names'); await press(page, 'Save…'); await naming(page, title, 'Save'); await press(page, 'Apply'); return (await stored(page)).presets.find(row => row.name === title); };
+  const save = async (page, start, title) => { await change(page); await press(page, '↻ Reset'); await tug(page).getByLabel('Starting pitch', { exact: true }).selectOption(start); await tug(page).getByLabel('Answer method').selectOption('names'); await press(page, 'Save…'); await naming(page, title, 'Save'); await keep(page); return (await stored(page)).presets.find(row => row.name === title); };
   try {
     // 1. An offline copy of the older release, with work done offline, updates to this version. Then a range is saved.
     let context = await fresh(work, {}), page = await visit(context, 'older');
@@ -99,7 +101,7 @@ async function check(name, type) {
     context = await fresh(work); const old = await visit(context, 'older'), start = await stored(old), now = await visit(context, 'current');
     const one = await save(now, 'G#4', 'Turn one'); await play(now); seen.turn = [await play(old), (await status(old)).status];
     let both = await stored(now); kept(start, both, [work.profiles[0].defaultPresetId]); assert.deepEqual(both.presets.find(row => row.id === one.id), one);
-    await change(now); await press(now, 'Rename…'); await naming(now, 'Turn two', 'Rename'); await press(now, 'Apply'); await play(old); seen.olderAfterRename = (await status(old)).status; await play(now);
+    await change(now); await press(now, 'Rename…'); await naming(now, 'Turn two', 'Rename'); await keep(now); await play(old); seen.olderAfterRename = (await status(old)).status; await play(now);
     both = await stored(now); assert.deepEqual(both.presets.filter(row => row.id === one.id), [{ ...one, name: 'Turn two' }]);
     await context.close();
 
@@ -113,7 +115,7 @@ async function check(name, type) {
     kept({ presets: work.customPresets.slice(1), profiles: work.profiles.map(profile => ({ ...profile, results: profile.results.filter(row => JSON.parse(row.context)[0] !== shared.id), contexts: profile.contexts.filter(row => JSON.parse(row.fingerprint)[0] !== shared.id) })) }, both2); await context.close();
 
     // 6. A guest’s last range.
-    context = await fresh(); page = await visit(context, 'current'); await change(page); await press(page, '↻ Reset'); await tug(page).getByLabel('Starting pitch', { exact: true }).selectOption('G#4'); await tug(page).getByLabel('Answer method').selectOption('names'); await press(page, 'Apply');
+    context = await fresh(); page = await visit(context, 'current'); await change(page); await press(page, '↻ Reset'); await tug(page).getByLabel('Starting pitch', { exact: true }).selectOption('G#4'); await tug(page).getByLabel('Answer method').selectOption('names'); await keep(page);
     const choice = () => page.evaluate(() => localStorage.getItem('tunotes:class-personal-range')), last = await choice(); await page.close();
     page = await visit(context, 'older'); seen.guestInOlder = await page.locator('#preset-summary').textContent(); assert.equal(await choice(), last); await page.close(); page = await visit(context, 'current'); assert.equal(await choice(), last); assert.match(await page.locator('#preset-summary').textContent(), /G♯ Major/); await context.close();
     console.log(name, releases.older.revision.slice(0, 7), text(seen).replaceAll('","', '",\n  "'));

@@ -55,11 +55,6 @@
   color: var(--color-teal);
   font-size: 1.2em;
 }
-.tug-top strong:after {
-  content: '  ·  Chromatic Tug';
-  font-size: 0.8em;
-  color: var(--color-muted);
-}
 #app .chromatic-tug .control {
   font: inherit;
   box-shadow: none;
@@ -512,9 +507,6 @@
     order: 3;
     width: 100%;
   }
-  .tug-top strong:after {
-    content: none;
-  }
   .tug-subject select:nth-child(2) {
     width: min(40vw, 10em);
   }
@@ -737,21 +729,9 @@
     height: 140px;
   }
 }
-.tug-actions .tug-message {
-  font-size: 0.84em;
-  max-width: 26em;
-  padding: 4px 8px;
-  border-radius: var(--radius-control);
-}
 @media (max-width: 600px) {
   .tug-actions {
     flex-wrap: wrap;
-  }
-  .tug-actions .tug-message {
-    order: -1;
-    flex-basis: 100%;
-    max-width: none;
-    width: 100%;
   }
 }
 /* Leave room for the paws and handle above the action bar on school laptops. */
@@ -946,13 +926,6 @@
   .chromatic-tug:has(.tug-grid:not([hidden])) .tug-score {
     height: clamp(96px, 26dvh, 105px);
   }
-  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-actions {
-    border-top: 0;
-  }
-  .chromatic-tug:has(.tug-grid:not([hidden])) .tug-actions .tug-message {
-    order: 1;
-    flex-basis: 100%;
-  }
 }
 @media (forced-colors: active) {
   .chromatic-tug {
@@ -993,11 +966,9 @@
   color: var(--color-on-accent);
 }
 
-/* The workspace owns navigation and launch. Keep the same score, controls
-   and pointer target when expanding the editor for a closer look. */
+/* The workspace owns navigation and launch. */
 .has-tug .preset-overview > :not(.preset-stand-in),
-.has-tug .preset-overview:not(:has(.preset-stand-in:not([hidden]))),
-.tug-inline .tug-actions {
+.has-tug .preset-overview:not(:has(.preset-stand-in:not([hidden]))) {
   display: none !important;
 }
 .chromatic-tug.tug-inline {
@@ -1013,8 +984,6 @@
   overscroll-behavior: auto;
   --pad: 4px;
 }
-.chromatic-tug:modal .tug-top :is(.change-buddy,.multiplayer-setup-utilities),
-.tug-inline .tug-top strong::after { display: none; }
 .tug-inline .tug-top strong {
   white-space: nowrap;
   overflow: hidden;
@@ -1078,13 +1047,10 @@
   #app .tug-inline .tug-presets svg { display: none; }
 }
 
-/* A zoomed root can make viewport units larger than a modal's containing block. */
-.chromatic-tug:modal { max-width: 100%; max-height: min(100%, 98dvh); }
-@media (max-width: 600px) { .chromatic-tug:modal { max-height: min(100%, 100dvh); } }
 
 /* One Start button, placed by the screen: beside the name of the notes on a computer,
    and over the bottom edge, near the thumb, on a phone. */
-#app .tug-layout .practice-setup-tabs > [aria-controls$='-tug'] { display: none; }
+#app .tug-layout .practice-setup-tabs > :is(#activity-notes-tab, #multiplayer-notes-tab) { display: none; }
 #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar {
   display: block;
   position: relative;
@@ -1102,7 +1068,7 @@
 @media (max-width: 759px), (max-height: 500px) and (pointer: coarse) {
   .tug-layout { display: flex; flex-direction: column; }
   .tug-layout > * { min-width: 0; }
-  .tug-layout:not(:has(.multiplayer-start)) :is(.tug-inline .tug-top, .preset-stand-in) { min-height: 0; padding-inline-end: var(--pad, 0); }
+  .tug-layout:not(:has(.multiplayer-start)) :is(.tug-inline .tug-top, .preset-stand-in) { min-height: 48px; padding-inline-end: var(--pad, 0); }
   #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar,
   #app .tug-layout .multiplayer-start {
     order: 9;
@@ -1118,7 +1084,7 @@
   #app .tug-layout > .activity-setup-toolbar .start-split { height: 100%; border-radius: var(--radius-control); box-shadow: 0 0 0 4px var(--color-surface); }
   .tug-layout:has(.multiplayer-start) > .activity-setup-toolbar { display: contents; }
   .tug-layout:has(.multiplayer-start) .multiplayer-roster-section { order: -2; }
-  .tug-layout:has(.multiplayer-start) .multiplayer-copy-all { order: -1; flex: none; margin-block: 6px; }
+  #app .tug-layout .multiplayer-copy-all { order: -1; flex: none; height: 44px; min-height: 44px; margin-block: 6px; }
   #app .tug-layout .multiplayer-copy-all:disabled { display: none; }
   /* Step aside for the rope, an open list or typing. */
   #app .tug-layout:has(.tug-inline[data-pulling], .tug-keys:not([hidden]), .tug-sizes:not([hidden]), .tug-phrase input:focus) :is(.activity-setup-toolbar:not(:has(.multiplayer-start)), .multiplayer-start) {
@@ -1144,11 +1110,17 @@
 @media (max-width: 600px) {
   .tug-inline .tug-long { display: none; }
   .tug-inline .tug-short { display: inline; }
-  .tug-inline .tug-top strong { flex: 1 1 8em; }
+  /* One height for every name, so a pull never moves the rope under the finger. */
+  .tug-layout .tug-inline .tug-top { min-height: 48px; }
+  .tug-layout .tug-inline .tug-top strong { flex: 1 1 0; min-width: 0; max-height: 2.4em; line-height: 1.2; white-space: normal; overflow: hidden; }
   .chromatic-tug.tug-inline .tug-hint { display: flex; min-height: 24px; }
   .tug-layout .tug-inline .tug-yard { height: 132px; }
   .tug-layout .tug-inline .tug-score { margin-inline: -14px; }
   .tug-layout:has(.multiplayer-start) .tug-inline .tug-score { margin-inline: -6px; }
+}
+@media (max-width: 389px) {
+  #app .tug-layout .tug-inline .tug-top { min-height: 76px; align-content: center; }
+  .tug-layout .tug-inline .tug-top strong { flex-basis: 100%; max-height: 1.2em; white-space: nowrap; text-overflow: ellipsis; }
 }
 /* The size field already gives the count, so a phone needs one row here instead of two. */
 @media (min-width: 375px) and (max-width: 600px) {
@@ -1166,3 +1138,20 @@
     .tug-hint { padding-block: 0; }
   }
 }
+/* The respell button comes and goes with the note. Keep its row to one line, so the rope stays put.
+   With Hear Do beside it, the row always has two. */
+@media (max-width: 600px) {
+  .tug-layout .tug-inline:not(:has(.tug-stats .reference-do:not([hidden]))) {
+    .tug-notation { flex-wrap: nowrap; gap: 3px; height: 44px; padding-block: 0; }
+    .tug-switch { flex: 0 1 auto; min-width: 0; }
+  }
+  #app .tug-layout .tug-inline:not(:has(.tug-stats .reference-do:not([hidden]))) .tug-notation .control { padding-inline: 5px; white-space: nowrap; font-size: 11.5px; }
+  #app .tug-layout .tug-inline .tug-stats > .control:not(.reference-do) { width: min-content; padding-inline: 8px; line-height: 1.1; }
+}
+@media (max-width: 374px) {
+  .tug-layout .tug-inline .tug-notation { flex-wrap: nowrap; height: 44px; }
+  #app .tug-layout .tug-inline .tug-notation .control { padding-inline: 5px; font-size: 11.5px; white-space: nowrap; }
+}
+/* The result screen is a modal. A zoomed root can make viewport units larger than its containing block. */
+.chromatic-tug:modal { max-width: 100%; max-height: min(100%, 98dvh); }
+@media (max-width: 600px) { .chromatic-tug:modal { max-height: min(100%, 100dvh); } }

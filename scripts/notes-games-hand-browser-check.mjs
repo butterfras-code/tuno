@@ -142,9 +142,9 @@ scene('one hand plays everywhere', 'mid', async h => {
     if (!shown) { await begin(h, game); await h.hand(spots(h.instrument, h.size, 'right')); shown = await h.pads('.hand-valve'); await h.tap('Play'); } else { if (id !== 'challenge') await h.choose(); await game.setup?.(h); await game.start(h); }
     await playing(h, game); await good(h, game, shown);
   }
-  await h.page.goto(new URL('/notes/', host.url).href); const intro = h.page.getByRole('button',{name:'Meet your notes',exact:true});
-  await (await tugOnScreen(h.page) ? intro : h.page.locator('#notes-practice .start-split-main')).click();
-  await h.page.locator('.preview-start').click(); await h.page.locator('.practice-play .fingering-input[data-docked]').waitFor(); await h.frames(); same(await h.valves(), shown);
+  await h.page.goto(new URL('/notes/', host.url).href);
+  await tugOnScreen(h.page); await h.page.locator('#notes-practice .start-split-main').click();
+  await h.page.locator('.practice-play .fingering-input[data-docked]').waitFor(); await h.frames(); same(await h.valves(), shown);
 }, { path: games.yard.path });
 scene('a browser that refuses to save still keeps the hand', 'tall', async h => {
   const game = games.yard, { page } = h; await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Refused', 'QuotaExceededError'); }; });

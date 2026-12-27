@@ -49,7 +49,7 @@ async function loop(page, mode) {
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   assert.match(await page.locator('#preset-summary').textContent(),/E4–F5/);
   const inline = await tugOnScreen(page);
-  assert.equal(await page.getByRole('button',{name:inline ? 'Expand notes' : 'Choose Notes',exact:true}).getAttribute('aria-haspopup'),'dialog');
+  assert.equal(await page.getByRole('button',{name:inline ? 'Presets and Custom' : 'Choose Notes',exact:true}).getAttribute('aria-haspopup'),'dialog');
   await setPacing(page,'Normal');
   await startPractice(page);
   assert.equal(await page.locator('.answers .answer-natural').allTextContents().then(a => a.join('')), 'CDEFGABC');
@@ -164,7 +164,7 @@ async function loop(page, mode) {
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click();
   await practiceResult(page, 'Edit setup').click();
   await page.evaluate(() => { document.documentElement.style.zoom = ''; });
-  const chooser=page.getByRole('button',{name:/^(?:Choose Notes|Change notes|Expand notes)(?: — .+)?$/});
+  const chooser=page.getByRole('button',{name:/^(?:Choose Notes|Change notes|Presets and Custom)(?: — .+)?$/});
   await page.keyboard.press('Tab');await chooser.focus();assert.notEqual(await chooser.evaluate(node=>getComputedStyle(node).outlineStyle),'none');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('button',{name:'Continue',exact:true}).click(); await readyForAnswer(page);

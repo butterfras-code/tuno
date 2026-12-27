@@ -4,7 +4,7 @@ import { THEMES } from '../src/shared/theme/registry.ts';
 import { chromium, firefox } from './test-browsers.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 import { hostBuild } from './test-host.mjs';
-import { tugOnScreen, notesMode, choosePreset, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
+import { tugOnScreen, notesMode, choosePreset, configureMultiplayerNotes, openIntro } from './notes-setup-helpers.mjs';
 import { checkPairs } from './controls/measure.mjs';
 import { checkControlDeployment } from './controls/deployment.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
@@ -44,7 +44,9 @@ async function exercise(page, theme, touch) {
         return [getComputedStyle(el).borderTopColor, getComputedStyle(split ?? el).boxShadow];
       });
       if (selector !== '.start-split-main') assert.equal(line, 'rgb(52, 16, 83)');
-      assert.equal(shadow, 'rgb(40, 6, 61) 0px 3px 0px 0px');
+      // On a phone, Tug's Start floats over the page and has a ring to set it apart.
+      if (selector === '.start-split-main' && await page.evaluate(() => innerWidth < 760 && !!document.querySelector('.tug-layout'))) assert.match(shadow, / 0px 0px 0px 4px$/);
+      else assert.equal(shadow, 'rgb(40, 6, 61) 0px 3px 0px 0px');
     }
     await style.evaluate(el => el.remove());
     if (role === 'transport') {
@@ -91,12 +93,12 @@ async function exercise(page, theme, touch) {
   }
   await open('notes');
   const inline = await tugOnScreen(page);
-  const choose = await inspect('#activity-notes-tab', inline ? 'alternative' : 'cta');
+  if (inline) assert.equal(await page.locator('#activity-notes-tab').isVisible(), false);
+  const choose = inline ? page.locator('.tug-presets:visible') : await inspect('#activity-notes-tab', 'cta');
   await activate(choose);
-  await page.locator(inline ? '.chromatic-tug:modal' : '.range-picker-dialog[open]').waitFor();
+  await page.locator('.range-picker-dialog[open]').waitFor();
   await page.keyboard.press('Escape');
-  await page.locator(inline ? '.chromatic-tug:modal' : '.range-picker-dialog[open]').waitFor({state:'hidden'});
-  await inspect('#activity-notes-tab', inline ? 'alternative' : 'cta');
+  await page.locator('.range-picker-dialog[open]').waitFor({state:'hidden'});
   const start = await inspect('.start-split-main', inline ? 'cta' : 'alternative');
   const toggle = page.locator('.start-split-toggle:visible');
   const a = await start.boundingBox(), b = await toggle.boundingBox();
@@ -111,18 +113,19 @@ async function exercise(page, theme, touch) {
   await page.locator('.start-split-toggle[aria-expanded=true]').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('.start-split-toggle[aria-expanded=false]:visible').waitFor();
-  await activate(inline ? page.getByRole('button',{name:'Meet your notes'}) : start);
+  if (inline) await openIntro(page, page.url()); else await activate(start);
   await inspect('.preview-start', 'cta');
   await page.locator('.preview-back').click();
+  if (inline) await open('notes');
   await choosePreset(page, 'treble-lines-and-spaces');
-  assert.equal(await (await inspect('#activity-notes-tab', 'alternative')).innerText(), inline ? 'Expand notes' : 'Change notes');
+  if (!inline) assert.equal(await (await inspect('#activity-notes-tab', 'alternative')).innerText(), 'Change notes');
   assert.equal(await (await inspect('.start-split-main', 'cta')).innerText(), 'Start Practice');
   await page.reload();
   assert.equal(await (await inspect('.start-split-main', 'cta')).innerText(), 'Continue');
   await notesMode(page, 'Challenge');
   await inspect('.start-split-main', 'cta');
   await notesMode(page, 'Multi Player');
-  await inspect('#multiplayer-notes-tab', inline ? 'alternative' : 'cta');
+  if (!inline) await inspect('#multiplayer-notes-tab', 'cta');
   await inspect('.multiplayer-start', inline ? 'cta' : 'alternative');
   await configureMultiplayerNotes(page);
   await inspect('.multiplayer-start', 'cta');

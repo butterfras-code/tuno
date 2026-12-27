@@ -1,8 +1,8 @@
 # Trombone positions in solo tuNotes Practice
 
-In the development app, open **Practice → Choose Notes**, choose **I play → Trombone** and check **Slide positions**. Choose size **5** or **8** and **Practice →**. To warm up first, choose **Apply** and then **Try slide positions**.
+In the development app, open **Practice** and choose **I play → Trombone** and **I’ll answer with → Slide positions**. Choose size **5** or **8** and **Start Practice**. To warm up first, choose **Input → Fingering → Try slide positions**.
 
-In the standard hosted build, open **Practice → Choose Notes → Band instruments → Trombone → Big 5**. Choose **Try slide positions** for an unscored four-note introduction or **Input → Fingering → Trombone** to play with the selected practice settings. The ordinary round uses the same staff, feedback, rewards, pacing, records and pause behavior as other instruments. Challenge, shared links, multiplayer, games and Class Mode keep their existing input lists and protocols.
+In the standard hosted build, open **Practice → Presets / Custom → Band instruments → Trombone → Big 5**. Choose **Input → Fingering → Try slide positions** for an unscored four-note introduction or **Input → Fingering → Trombone** to play with the selected practice settings. The ordinary round uses the same staff, feedback, rewards, pacing, records and pause behavior as other instruments. Challenge, shared links, multiplayer, games and Class Mode keep their existing input lists and protocols.
 
 ## What students are answering
 
