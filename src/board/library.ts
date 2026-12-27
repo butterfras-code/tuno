@@ -106,7 +106,11 @@ export function imported(raw: unknown, filename: string): Named[] {
   const input = raw as { format: string; version: number; boards: Named[] };
   const parse = (value: unknown) => {
     const board = restoreBoard(value);
-    for (const { data } of board.items) if (data.kind === 'timer') data.since = 0;
+    for (const { data } of board.items) {
+      if (data.kind !== 'timer') continue;
+      data.since = 0;
+      delete data.missedAt;
+    }
     return board;
   };
   if (input?.format === 'tuno.boards') {

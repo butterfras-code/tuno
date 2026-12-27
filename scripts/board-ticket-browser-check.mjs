@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { verifySurface } from './board-geometry.mjs';
+import { buddyInk } from './buddy-ink.mjs';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { primaryViewports, secondaryViewports } from './viewport-profiles.mjs';
@@ -17,11 +18,12 @@ const approved = {
   'trumpet-bb': 'C4–C5', 'horn-f': 'F3–F4', trombone: 'B♭2–B♭3', euphonium: 'B♭2–B♭3', tuba: 'B♭1–B♭2', keyboards: 'B♭3–B♭4',
 };
 
-async function perform(browser, [id, run, { theme = 'sunny', clock = false, ...options }]) {
+async function perform(browser, [id, run, { theme = 'sunny', clock = false, who, ...options }]) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', hasTouch: true, acceptDownloads: true, ...options });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(9000);
   page.on('pageerror', error => errors.push(error.message));
+  if (who) await page.addInitScript(who => localStorage.setItem('tuno.buddy.v1', who), who);
   if (clock) await page.clock.install({ time: new Date(2026, 8, 8, 10, 0, 0) });
   const make = (ticket = page.locator('[data-kind=ticket]')) => {
     const button = name => ticket.getByRole('button', { name, exact: true });
@@ -293,6 +295,51 @@ for (const { id, viewport, hasTouch } of [...primaryViewports, ...secondaryViewp
   assert.deepEqual(problems, []);
 }, { viewport, hasTouch });
 
+// Whenever there is room for the buddy, all of them shows, and no word, staff or button is under them.
+const everything = '.ticket-top > *, .ticket-card h3, .ticket-card p, .ticket-player, .ticket-staff, .answer, .widget-head button, .ticket-setup button';
+const buddies = community ? ['Uno'] : ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];
+for (const who of buddies) scenario('buddy-' + who, async h => {
+  const problems = [], seen = new Set(), node = h.ticket.locator('.ticket-friend .uno');
+  const look = async step => {
+    if (!(await node.isVisible())) return;
+    await h.page.waitForTimeout(350);
+    const { cut, covered, empty, words } = await buddyInk(h.page, node, { labels: everything });
+    seen.add(step.split(' ')[0]);
+    if (empty || !words) problems.push(step + ': nothing to measure');
+    for (const [side, by] of Object.entries(cut)) problems.push(`${step}: ${by}px cut off at the ${side}`);
+    if (covered.length) problems.push(`${step}: covers ${covered.join(', ')}`);
+  };
+  // Along with the usual sizes, the edges where the buddy joins, beside the ticket and under it.
+  const all = { ...shapes, 'just-wide': [824, 524], 'wide-tall': [824, 960], 'just-tall': [444, 824], 'tall-column': [810, 1000] };
+  await h.setUp();
+  for (const [name, [w, ht]] of Object.entries(all)) {
+    await h.size(w, ht);
+    await look(name + ' picker');
+    await h.play('flute'); await h.wrong(); await look(name + ' miss');
+    await h.right(); await h.pass.waitFor();
+    if (await node.isVisible()) {
+      assert.equal(await node.getAttribute('data-pose'), 'happy');
+      await h.page.waitForTimeout(150);
+      const { cut, covered } = await buddyInk(h.page, node, { labels: everything });
+      if (Object.keys(cut).length || covered.length) problems.push(`${name} welcome: ${JSON.stringify(cut)} ${covered}`);
+      await h.shot(`buddy-${who}-${name}`, h.ticket);
+    }
+    await h.pass.click({ force: true }).catch(() => {});
+    await h.pass.waitFor({ state: 'detached' });
+  }
+  // Filling the page gives these exact sizes. A test browser's own full screen has a size of its own.
+  await h.page.evaluate(() => { document.documentElement.requestFullscreen = async () => { throw new TypeError('denied'); }; });
+  for (const { id, viewport } of primaryViewports) {
+    await h.page.setViewportSize(viewport);
+    await h.control('Full screen ticket');
+    await look(id + ' full screen');
+    await h.shot(`buddy-${who}-full-${id}`);
+    await h.press('Exit full screen ticket');
+  }
+  assert.deepEqual([...seen].sort(), ['chromebook', 'classroom', 'just-tall', 'just-wide', 'large', 'projector', 'tall-column', 'tall-wide', 'wide-tall']);
+  assert.deepEqual(problems, []);
+}, { who, viewport: { width: 1920, height: 1080 }, reducedMotion: 'no-preference' });
+
 scenario('full-screen', async h => {
   await h.setUp();
   const full = () => h.page.evaluate(() => !!document.fullscreenElement);
@@ -366,6 +413,64 @@ scenario('alarm', async h => {
   await alert.click();
   await alert.waitFor({ state: 'detached' });
   assert.equal(await door(), 1);
+}, { clock: true });
+
+// A timer that ran out unseen long ago waits for its own answer, on top of a ticket that fills the screen.
+scenario('missed', async h => {
+  await h.page.evaluate(() => {
+    let away = false;
+    Object.defineProperty(document, 'hidden', { get: () => away });
+    Object.defineProperty(document, 'visibilityState', { get: () => (away ? 'hidden' : 'visible') });
+    window.away = value => { away = value; document.dispatchEvent(new Event('visibilitychange')); };
+  });
+  await h.setUp();
+  await h.dock('Timer');
+  const timer = h.page.locator('[data-kind=timer]'), alert = h.page.locator('.alarm-alert'), offer = h.page.getByRole('button', { name: 'Continue', exact: true });
+  const door = () => h.page.locator('.at-door').count(), title = alert.locator('h2');
+  await timer.hover({ position: { x: 90, y: 60 } });
+  await timer.getByLabel('Alarm sound').selectOption('Chime');
+  await timer.getByRole('button', { name: '1 min', exact: true }).click();
+  const miss = async (left = false) => {
+    await timer.getByRole('button', { name: /^(Start|Restart)$/ }).click();
+    await h.control('Full screen ticket');
+    await h.play('flute');
+    if (left) await h.page.evaluate(() => window.away(true));
+    await h.page.clock.fastForward(2 * 3600000);
+    if (left) await h.page.evaluate(() => window.away(false));
+    await alert.getByRole('button', { name: 'Dismiss', exact: true }).waitFor();
+    assert.match(await title.innerText(), /^Time’s up! · \d+:\d\d [AP]M · \w{3}, \w{3} \d+$/);
+    assert.deepEqual(await alert.evaluate(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, Math.round(r.width - innerWidth), Math.round(r.height - innerHeight), n.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2))]; }), [0, 0, 0, 0, true], 'the notice covers the ticket');
+    assert.equal(await door(), 1);
+  };
+  const fresh = async () => { assert.equal(await door(), 1); await h.ticket.getByText('What do you play?').waitFor(); await h.play('oboe'); assert.equal(await h.ticket.locator('.ticket-staff').count(), 1); await h.page.clock.fastForward(21000); await h.ticket.getByText('What do you play?').waitFor(); };
+  // The browser spends the first Escape on its full screen. The notice still waits, and so does the ticket under it.
+  await miss();
+  await h.shot('full-missed');
+  await h.page.waitForFunction(() => document.fullscreenElement);
+  const words = await title.innerText();
+  await h.page.evaluate(() => document.exitFullscreen());
+  await h.page.waitForFunction(() => !document.fullscreenElement);
+  assert.equal(await title.innerText(), words);
+  // The next one answers the notice, and only the one after that leaves the ticket.
+  await h.page.keyboard.press('Escape');
+  await alert.waitFor({ state: 'detached' });
+  await fresh();
+  await h.page.keyboard.press('Escape');
+  assert.equal(await door(), 0);
+  // Dismiss leaves the browser's full screen alone.
+  await miss();
+  await h.page.waitForFunction(() => document.fullscreenElement);
+  await alert.getByRole('button').click();
+  await alert.waitFor({ state: 'detached' });
+  assert(await h.page.evaluate(() => !!document.fullscreenElement));
+  await fresh();
+  await h.press('Exit full screen ticket');
+  // Coming back to the tab also offers the next class. The notice comes first and the ticket is still there after both.
+  await miss(true);
+  await alert.getByRole('button').click();
+  await alert.waitFor({ state: 'detached' });
+  await offer.click();
+  await fresh();
 }, { clock: true });
 
 scenario('board', async h => {

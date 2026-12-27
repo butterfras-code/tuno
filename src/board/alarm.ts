@@ -56,93 +56,111 @@ export function ring() {
   play('Chime', 0.11);
 }
 
-// Simultaneous finishes share one screen, sound and acknowledgment, even over an enlarged tool.
-// Without a sound the screen is quiet, and a later finish with sound can still ring it.
-type Alert = {
-  owners: Set<symbol>;
-  ringing: boolean;
-  ring: (sound: AlarmSound) => void;
-  stop: () => void;
-  add: (message: string) => void;
-  show: (brief: boolean) => void;
-};
+// Live finishes share one stop. A missed finish needs its own acknowledgment,
+// even when two timers show exactly the same time.
+type Live = { message: string; buddy: Buddy; sound?: AlarmSound };
+type Missed = { message: string; buddy: Buddy; due: number; acknowledge: () => void };
+type Notice = Live | Missed;
 const briefly = 8000;
-let active: Alert | undefined;
-/** A silent timer is `brief`: its screen leaves by itself. The others wait for the teacher. */
-export function alarm(sound: AlarmSound | undefined, message: string, brief = false, buddy?: Buddy) {
-  const owner = Symbol();
-  const group = (active ??= createAlert(buddy));
-  group.add(message);
-  group.owners.add(owner);
-  if (sound) group.ring(sound);
-  group.show(brief);
-  return {
-    // Leaving the page acknowledges a ringing alarm. A quiet one stays until it is dismissed.
-    leave: () => {
-      if (group.ringing) release();
-    },
-    stop: release,
-  };
-  function release() {
-    group.owners.delete(owner);
-    if (!group.owners.size) group.stop();
-  }
+let active: ReturnType<typeof createAlert> | undefined;
+export function alarm(notice: Notice) {
+  const group = (active ??= createAlert(notice.buddy));
+  return group.add(notice);
 }
 
-function createAlert(friend?: Buddy): Alert {
+function createAlert(who: Buddy) {
   // An alarm takes the whole screen's attention. Ending a celebration first also returns focus
   // to the teacher's control, so stopping the alarm lands there again.
   document.querySelector<HTMLDialogElement>('.celebration')?.close();
   const words = keepTyping();
   const panel = el('dialog', 'ui-controls alarm-alert');
   const titles = el('div', 'alarm-titles');
-  // The first timer's buddy looks up and greets. No treat: this is news, not praise.
-  const buddy = animatedUno('time-up-', false, friend);
-  const button = actionButton('primary', 'Dismiss', stop);
-  const messages = new Set<string>();
+  // The buddy of the timer named first looks up and greets. No treat: this is news, not praise.
+  let buddy = animatedUno('time-up-', false, who);
+  const button = actionButton('primary', 'Dismiss', answer);
+  const live = new Set<Live>();
+  const missed: Missed[] = [];
   let silence: (() => void) | undefined;
-  let waits = false,
-    leaving = 0;
-  const alert: Alert = {
-    owners: new Set(),
-    ringing: false,
-    ring(sound) {
-      if (alert.ringing) return;
-      alert.ringing = true;
-      button.textContent = 'Stop alarm';
-      silence = startRinging(sound, stop);
-    },
-    stop,
-    // Finishes that waited for the teacher can carry different times. Name each one once.
-    add(text) {
-      if (messages.has(text)) return;
-      messages.add(text);
-      titles.append(el('h2', '', text));
-      titles.style.setProperty('--lines', String(messages.size));
-      titles.style.setProperty('--length', String(Math.max(...[...messages].map((m) => m.length))));
-      panel.ariaLabel = [...messages].join(', ');
-    },
-    show(brief) {
-      waits ||= !brief;
+  let leaving = 0;
+
+  function render() {
+    if (!live.size) {
       clearTimeout(leaving);
-      if (!waits) leaving = window.setTimeout(stop, briefly);
-      if (panel.open) return;
+      silence?.();
+      silence = undefined;
+      if (!missed.length) return close();
+    }
+    const messages = new Set([...live].map((n) => n.message));
+    if (missed[0]) messages.add(missed[0].message);
+    titles.replaceChildren(...[...messages].map((text) => el('h2', '', text)));
+    titles.style.setProperty('--lines', String(messages.size));
+    titles.style.setProperty('--length', String(Math.max(...[...messages].map((m) => m.length))));
+    panel.ariaLabel = [...messages].join(', ');
+    button.textContent = silence ? 'Stop alarm' : 'Dismiss';
+    const next = ([...live][0] ?? missed[0]!).buddy;
+    if (panel.open && next === who) return;
+    if (next !== who) {
+      who = next;
+      buddy.dispose();
+      const last = buddy.node;
+      buddy = animatedUno('time-up-', false, who);
+      last.replaceWith(buddy.node);
+    }
+    if (!panel.open) {
       panel.showModal();
       button.focus();
-      buddy.pose('rest', true);
-      buddy.pose('wag');
-    },
-  };
+    }
+    buddy.pose('rest', true);
+    buddy.pose('wag');
+  }
+  function endLive() {
+    live.clear();
+    render();
+  }
+  function answer() {
+    if (live.size) return endLive();
+    missed.shift()?.acknowledge();
+    render();
+  }
+  function add(notice: Notice) {
+    if ('due' in notice) {
+      missed.push(notice);
+      missed.sort((a, b) => a.due - b.due);
+    } else {
+      live.add(notice);
+      clearTimeout(leaving);
+      if (notice.sound) silence ??= startRinging(notice.sound, endLive);
+      if (!silence) leaving = window.setTimeout(endLive, briefly);
+    }
+    render();
+    return {
+      leave() {
+        if (silence) endLive();
+      },
+      stop() {
+        if ('due' in notice) {
+          const index = missed.indexOf(notice);
+          if (index < 0) return;
+          missed.splice(index, 1);
+        } else if (!live.delete(notice)) return;
+        render();
+      },
+    };
+  }
   panel.append(titles, buddy.node, button);
   document.body.append(panel);
-  panel.oncancel = stop;
-  panel.onclose = stop;
-  panel.onclick = stop;
+  panel.oncancel = (event) => {
+    event.preventDefault();
+    answer();
+  };
+  panel.onclick = (event) => {
+    if (!button.contains(event.target as Node)) answer();
+  };
   // Browsers spend Escape on leaving full screen. End a ringing or passing screen with that same press.
   // Switching tabs also leaves full screen, and that event can arrive after the teacher returns.
   const full = !!document.fullscreenElement;
   const exited = () => {
-    if (full && !document.fullscreenElement && (alert.ringing || !waits)) stop();
+    if (full && !document.fullscreenElement && live.size) endLive();
   };
   document.addEventListener('fullscreenchange', exited);
   panel.onkeydown = (e) => {
@@ -151,7 +169,7 @@ function createAlert(friend?: Buddy): Alert {
     e.preventDefault();
     // A key already held down when the time ran out is not an answer to it.
     if (e.repeat) return;
-    stop();
+    answer();
     // Focus is back on the teacher's control. The rest of a long press must not work it.
     const held = (next: KeyboardEvent) => {
       if (next.repeat) next.preventDefault();
@@ -171,20 +189,15 @@ function createAlert(friend?: Buddy): Alert {
   panel.onkeyup = (e) => {
     if (e.key === ' ') e.preventDefault();
   };
-  let stopped = false;
-  function stop() {
-    if (stopped) return;
-    stopped = true;
+  function close() {
     active = undefined;
-    clearTimeout(leaving);
     document.removeEventListener('fullscreenchange', exited);
-    silence?.();
     buddy.dispose();
     panel.close();
     words.settle();
     panel.remove();
   }
-  return alert;
+  return { add };
 }
 
 // A teacher can be in the middle of a sentence when the time runs out. Until they pause, what they type

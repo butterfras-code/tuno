@@ -33,7 +33,8 @@ await withCheckoutLock(async signal => {
     validateBrowserChecks();
     results.push({ check: 'browser check registry', result: 'passed' });
     for (const job of [
-      { check: 'typecheck, unit tests, build', command: 'npm', args: ['run', 'check'], env: { TUNO_EXHAUSTIVE_GENERATION: '1' } },
+      // Named as Cloudflare names tuno.cc's build, so the checks see what production gets, Chromatic Tug included.
+      { check: 'typecheck, unit tests, build', command: 'npm', args: ['run', 'check'], env: { TUNO_EXHAUSTIVE_GENERATION: '1', CF_PAGES: '1', CF_PAGES_BRANCH: 'main' } },
       { check: 'extended synthetic pitch benchmark', command: process.execPath, args: ['scripts/pitch-benchmark.ts', '--check'] },
       { check: 'release integrity', command: process.execPath, args: ['scripts/release-check.mjs'] },
     ]) {

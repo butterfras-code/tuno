@@ -960,9 +960,12 @@ button:disabled {
   pointer-events: none;
 }
 .tap-friend .pulse-dog > svg {
-  inset: -9% 0;
-  width: 100%;
-  height: 118%;
+  /* The panel ends at the top of this box, so the tallest head has to stay under it. */
+  inset: -3.5% 2% auto;
+  width: 96%;
+  height: 110%;
+  /* A wagging tail may swing into the panel's margin. */
+  overflow: visible;
 }
 .met-face .tempo {
   flex: none;

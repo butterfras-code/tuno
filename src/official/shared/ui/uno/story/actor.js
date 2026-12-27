@@ -24,7 +24,7 @@ export const faults = {
 export function actor(markup, mounted = () => {}) {
   const id = nextId();
   // Several dogs share a page. Every id and paint reference belongs to one of them.
-  const own = (value) => value.replace(/\b(?:uno|trooper|percy|daisy)-/g, id + '-');
+  const own = (value) => value.replace(/\b(?:uno|trooper|percy|daisy|ollie)-/g, id + '-');
   const host = document.createElement('div');
   host.innerHTML = own(markup);
   const root = host.firstElementChild;

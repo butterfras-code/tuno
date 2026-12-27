@@ -74,11 +74,12 @@ export const standsWatch=(id:Buddy)=>id in guards;
 // How a page frames each drawing as a bust, in fractions of the drawing's own square. `head` is the middle of the
 // head and `ground` is under the feet, asleep. `rise` is how far sitting pretty lifts the head. `awake` and `asleep`
 // are sizes that bring every head and every nap close to Uno's.
-type Seat={head:[number,number];ground:[number,number];rise:number;awake:number;asleep:number};
+// `reach` is how far a tail goes to the side of the head's middle, where that is far enough to leave a narrow page.
+type Seat={head:[number,number];ground:[number,number];rise:number;awake:number;asleep:number;reach?:number};
 const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
  Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.47,.29],ground:[.5,.93],rise:.05,awake:2.1,asleep:1.15}},
- Percy:{storybook:{head:[.558,.237],ground:[.49,.925],rise:.01,awake:2.2,asleep:1.2},classic:{head:[.45,.33],ground:[.5,.93],rise:.01,awake:1.35,asleep:1.05}},
- Trooper:{storybook:{head:[.468,.33],ground:[.528,.8755],rise:.01,awake:2.5,asleep:1.48},classic:{head:[.5,.33],ground:[.55,.935],rise:.01,awake:1.65,asleep:.95}},
+ Percy:{storybook:{head:[.558,.237],ground:[.49,.925],rise:.01,awake:2.2,asleep:1.2,reach:.545},classic:{head:[.45,.33],ground:[.5,.93],rise:.01,awake:1.35,asleep:1.05}},
+ Trooper:{storybook:{head:[.468,.33],ground:[.528,.8755],rise:.01,awake:2.5,asleep:1.48,reach:.465},classic:{head:[.5,.33],ground:[.55,.935],rise:.01,awake:1.65,asleep:.95}},
  Daisy:{storybook:{head:[.604,.242],ground:[.506,.955],rise:.01,awake:2.2,asleep:1.3},classic:{head:[.51,.4],ground:[.5,.93],rise:.03,awake:1.35,asleep:.95}},
  Ollie:{storybook:{head:[.385,.26],ground:[.49,.74],rise:.02,awake:1.65,asleep:1.1},classic:{head:[.41,.33],ground:[.5,.745],rise:.02,awake:1.4,asleep:1.1}},
 };

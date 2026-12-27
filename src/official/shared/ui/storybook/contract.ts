@@ -32,7 +32,7 @@ export type StockAct = keyof typeof stock;
 export const stockActs = Object.keys(stock) as StockAct[];
 
 /** Acts beyond the stock set. Most belong to one buddy, and a few may share petting. A screen asks for them and is ready for a no. */
-export type Special = 'biscuit' | 'wiggle' | 'petting' | 'wrestle' | 'zoomies';
+export type Special = 'biscuit' | 'wiggle' | 'petting' | 'wrestle' | 'zoomies' | 'daydream';
 export const specials: Record<Buddy, readonly Special[]> = {
   // Catches a biscuit on his bed, shakes it, lies down with it and finishes it.
   Uno: ['biscuit'],
@@ -42,7 +42,8 @@ export const specials: Record<Buddy, readonly Special[]> = {
   Trooper: ['wiggle', 'petting'],
   // Runs flat out round the whole screen, skids, and sits down as if nothing happened. Holds out for a second under a hand, then leans in.
   Daisy: ['zoomies', 'petting'],
-  Ollie: [],
+  // Turns into a tiger, roars, and is himself again before he has finished.
+  Ollie: ['daydream'],
 };
 
 /** Stock acts a buddy cannot do in Storybook yet. Take an act off this list when you draw it. */

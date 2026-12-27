@@ -3,6 +3,8 @@ import { buddies, type Buddy } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
 import { animatedUno } from './expectant-uno.ts';
 import { HELD, LENGTH as ZOOMIES, zoomies } from './daisy/zoomies.js';
+import { BOX, cast, dream, HELD as ROAR, LENGTH as DREAM, REVEAL } from './ollie/dream.js';
+import { onStage } from './ollie/index.js';
 import { play } from './percy-wrestle.js';
 import { specials, type Special } from './storybook/contract.ts';
 import { LENGTH, wiggle } from './trooper/wiggle.js';
@@ -97,6 +99,39 @@ function dash(): Act {
   };
 }
 
+// Ollie puffs himself into a tiger and roars. It does not last, and he is the last to know. The message waits until he does.
+function daydream(): Act {
+  const art = actor(dream(reduced.matches ? ROAR : 0));
+  delete art.root.dataset.uno;
+  // Between the two he is his own live drawing, in the place the scene keeps for him.
+  const himself = onStage(art.part('slot') as SVGGElement);
+  const show = (t: number) => {
+    himself.play(cast(t));
+    art.draw(dream(t));
+  };
+  const node = document.createElement('div');
+  node.className = 'wide-act';
+  node.style.setProperty('--tall', String(BOX[3]! / BOX[2]!));
+  node.append(art.root);
+  let began = 0;
+  const film = ticker(node, (now) => {
+    const t = Math.min(DREAM, now - began);
+    show(reduced.matches ? ROAR : t);
+    return !reduced.matches && t < DREAM;
+  });
+  show(reduced.matches ? ROAR : 0);
+  return {
+    node,
+    duration: reduced.matches ? 5000 : DREAM + 300,
+    reveal: reduced.matches ? 0 : REVEAL,
+    start() {
+      began = performance.now();
+      film.request();
+    },
+    dispose: film.dispose,
+  };
+}
+
 // Uno catches a biscuit on his bed, shakes it, lies down with it, finishes it and smiles.
 function bigTreat(): Act {
   const dog = animatedUno('signature-', false, 'Uno', 'board');
@@ -141,7 +176,7 @@ function encore(id: Buddy): Act {
 }
 
 // The specials that make a celebration. A buddy without one still has the stock celebration.
-const performances: Partial<Record<Special, () => Act>> = { biscuit: bigTreat, wrestle, wiggle: wiggles, zoomies: dash };
+const performances: Partial<Record<Special, () => Act>> = { biscuit: bigTreat, wrestle, wiggle: wiggles, zoomies: dash, daydream };
 const own = (id: Buddy) => specials[id].map((act) => performances[act]).find(Boolean);
 /** The buddies with an approved signature performance. The others join when theirs is drawn. */
 export const signatures: readonly Buddy[] = buddies.filter(own);

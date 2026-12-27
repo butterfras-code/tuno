@@ -15,7 +15,7 @@ Physical devices were not tested. Nobody has judged these ranges as a musician o
 
 # Saving ranges from Chromatic Tug — 2026-12-26
 
-Chromatic Tug [saves both versions](../architecture/chromatic-tug.md#saving) on beta. It is closed on tuno.cc.
+Chromatic Tug [saves both versions](../architecture/chromatic-tug.md#saving) on beta, and on tuno.cc from the first release after December 26, 2026.
 
 ## Earlier releases
 
