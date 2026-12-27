@@ -144,11 +144,29 @@ const scenarios = {
       assert.doesNotMatch(text, /not graded/, action);
     }
   },
+  'steady displaced taps disclose the correction beside the score': async () => {
+    const page = await open({ preferences: { mode: 'tap', bpm: 100 } });
+    const offset = await play(page, .22, { bpm: 100 });
+    await scored(page);
+    assert(Math.abs(offset.seconds - .22) < .05);
+    const note = page.locator('.performance-guide .timing-adjustment');
+    assert.equal(await page.locator('.performance-guide').getByText(/For this score/).count(), 1);
+    assert.equal(await note.textContent(), `For this score, we shifted taps ${Math.round(offset.seconds * 1000)} ms earlier.`);
+    for (const { id, viewport } of primaryViewports) {
+      await page.setViewportSize(viewport);
+      await note.scrollIntoViewIfNeeded();
+      assert(await note.isVisible());
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ' overflow');
+      await reviewScreenshot(page, { path: `${output}/adjusted-${id}.png` });
+    }
+  },
   'an unscored take points to the timing check': async () => {
     const page = await open({ preferences: { mode: 'tap' } });
     await play(page, 0, { at: [0, .5, 1, 1.5, 2, 2.5, 3, 3.5] });
     assert.equal(await summary(page), 'We couldn’t line up your taps with the sound.');
     assert.doesNotMatch(await page.locator('.performance-guide').textContent(), /one tap for each/);
+    assert.equal(await page.locator('.result-suggestion').textContent(), 'Listen to the count-in. Try again with that beat.');
+    assert.equal(await page.locator('.timing-adjustment').count(), 0);
     const check = btn(page, 'Check timing');
     for (const { id, viewport } of [...primaryViewports, { id: 'narrow', viewport: { width: 320, height: 568 } }]) {
       await page.setViewportSize(viewport);

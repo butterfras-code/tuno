@@ -3,6 +3,7 @@ import { buddyName, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { countingScore, correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
 import { recommendAction, actionButton, button, el } from '../../shared/ui/components.ts';
 import type { Assessment } from './assessment.ts';
+import { capturedHolds } from './evidence.ts';
 import type { AttemptRecord } from './capture.ts';
 import { rewardPolicy, type TreatBagState } from './rewards.ts';
 
@@ -18,6 +19,14 @@ export function unalignedTake(record: AttemptRecord, a: Assessment) {
   return record.status === 'completed' && !record.microphone && a.expectedAttacks > 0 && a.capturedAttacks > 0 && a.rhythm === null
     && a.capturedAttacks <= a.policy.maximumCapturedAttacks;
 }
+/** Describe the correction actually used, without regrading or guessing why it was needed. */
+export function timingAdjustment(record: AttemptRecord, a: Assessment) {
+  if (record.status !== 'completed' || record.microphone || !record.timingOffset || a.rhythm === null || !a.capturedAttacks) return null;
+  const shift = capturedHolds(record).find(h => !h.countIn && h.correction)?.correction;
+  if (!shift) return null;
+  const ms = Math.round(Math.abs(shift) * 1000);
+  return ms ? `For this score, we shifted taps ${ms} ms ${shift > 0 ? 'earlier' : 'later'}.` : null;
+}
 /** One evidence-backed summary and at most one concrete musical suggestion. */
 export function musicalFeedback(record: AttemptRecord, a: Assessment) {
   if (record.status !== 'completed') return {summary:'This attempt was interrupted.', suggestion:'Try again when you’re ready.'};
@@ -29,7 +38,7 @@ export function musicalFeedback(record: AttemptRecord, a: Assessment) {
   if (!a.capturedAttacks) return {summary:`No ${action}s recorded.`, suggestion:hint};
   if (unalignedTake(record, a)) return {
     summary: `We couldn’t line up your ${holdStyle ? 'notes' : 'taps'} with the sound.`,
-    suggestion: 'Some phones and headphones play sound late. Try again, or do a quick timing check.',
+    suggestion: 'Listen to the count-in. Try again with that beat.',
   };
   if (a.rhythm === null) return {summary:'We couldn’t clearly assess this attempt.',suggestion:`Try again with one ${action} for each note.`};
   if (!a.matchedNotes) return {summary:`No ${action}s matched the written notes.`,suggestion:hint};
@@ -232,6 +241,8 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     message.append(summary);
     if (step) message.append(step);
   }
+  const adjustment = timingAdjustment(record, assessment);
+  if (adjustment) message.append(el('span', 'feedback-location timing-adjustment', adjustment));
   guide.append(message);
   if (assessment.tempo && Math.abs(assessment.tempo.differencePercent) > rewardPolicy.tempo[0]) {
     const comparison = el('div','tempo-comparison');

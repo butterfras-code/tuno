@@ -9,7 +9,7 @@ import { estimateOffset, readOffset } from '../src/apps/rhythm-walk/offset.ts';
 import type { TimingOffset } from '../src/apps/rhythm-walk/offset.ts';
 import { judgeTake } from '../src/apps/rhythm-walk/take-offset.ts';
 import type { VisitTiming } from '../src/apps/rhythm-walk/take-offset.ts';
-import { musicalFeedback, successfulTake, unalignedTake } from '../src/apps/rhythm-walk/results.ts';
+import { musicalFeedback, successfulTake, timingAdjustment, unalignedTake } from '../src/apps/rhythm-walk/results.ts';
 import { createClockFollower, inputAudioTime } from '../src/apps/rhythm-walk/timing.ts';
 import { Transport } from '../src/apps/rhythm-walk/transport.ts';
 import type { PlayStyle } from '../src/apps/rhythm-walk/play-policy.ts';
@@ -147,6 +147,39 @@ test('automatic estimation off, microphones, interruptions and silence are left 
     assert.equal(judged.visit.saved, offset);
   }
 });
+test('P12: report the shift used for scoring, including reuse, only for the matching input', () => {
+  const raw = take(quarters, .22, { style: 'tap' });
+  assert.equal(assessAttempt(raw).rhythm, null);
+  const { record, assessment } = judgeTake(raw, visit());
+  assert.equal(assessment.rhythm, 100);
+  assert.equal(successfulTake(record, assessment), true);
+  assert.equal(timingAdjustment(record, assessment), `For this score, we shifted taps ${Math.round(record.timingOffset!.seconds * 1000)} ms earlier.`);
+  for (const [offset, expected] of [
+    [saved(.2), 'For this score, we shifted taps 200 ms earlier.'],
+    [saved(-.05), 'For this score, we shifted taps 50 ms later.'],
+    [saved(0), null],
+    [{ ...saved(.2), input: 'keyboard' }, null],
+  ] as const) {
+    const replay = take(quarters, offset.input === 'pointer' ? offset.seconds : 0, { offset });
+    const result = assessAttempt(replay);
+    assert.equal(result.rhythm, 100);
+    assert.equal(timingAdjustment(replay, result), expected);
+  }
+});
+
+test('P04/P12: rushed and irregular takes get a musical retry without a diagnosis', () => {
+  const patterns = [
+    (start: number) => start * .5,
+    (_: number, i: number) => [0, .19, .66, .82, 1.18, 1.67, 1.86, 2.28][i]!,
+  ];
+  for (const at of patterns) {
+    const { record, assessment } = judgeTake(take(quarters, .1, { style: 'tap', at }), visit());
+    assert.ok(unalignedTake(record, assessment));
+    assert.equal(musicalFeedback(record, assessment).suggestion, 'Listen to the count-in. Try again with that beat.');
+    assert.equal(successfulTake(record, assessment), false);
+  }
+});
+
 test('the unscored message describes the sound, not the student, and suits each way to play', () => {
   const at = (start: number) => start * .5;
   const say = (style: PlayStyle) => { const r = take(quarters, .1, { style, at }), a = assessAttempt(r); assert.ok(unalignedTake(r, a)); return musicalFeedback(r, a); };
