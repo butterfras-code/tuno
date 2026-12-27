@@ -735,9 +735,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (disposed) return;
       tug = chromaticTug(presetsUI, {
         answers, practice: start, canPractice: ownPractice, adapt: () => useAdaptation, reference: setupHear,
-        lesson: () => {
-          if (ownPractice() && !startButton.disabled && tug?.commit()) void launch(true);
-        },
         preview: (_, valid) => {
           startButton.disabled = !valid;
           if (activity === 'practice') startControl.setLabel(practiceLabel());
@@ -746,9 +743,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         },
       });
       if (pickerShortcut) tug.top.append(pickerShortcut);
-      const toolbar = setup.querySelector('.activity-setup-toolbar')!;
-      toolbar.append(tryRow);
-      toolbar.after(practiceMode);
+      setup.classList.add('tug-layout');
       syncTry();
     });
     void import('./round-outro.ts').then(({roundOutro}) => {
@@ -779,6 +774,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     return preset ? inputInstruments.filter(item => item.instrument && (item.value !== 'trombone' || preset.instrument === 'trombone') && (!preset.instrument || item.instrument === preset.instrument)) : [];
   };
   const tryButton = button('Try fingerings', () => {
+    startControl.close();
     const items = tryChoices(), input = answers.getInputState();
     const current = input.instrumentChosen && items.some(item => item.value === input.selectedInstrument.value) ? input.selectedInstrument.value : undefined;
     if (items.length === 1 || current && editing()?.instrument) { tryFingerings(current ?? items[0]!.value); return; }
@@ -787,7 +783,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   });
   const tryHint = el('span','muted');
   tryRow.append(tryButton,tryHint);
-  setup.querySelector('.activity-setup-toolbar')!.after(tryRow);
+  startControl.fingeringHelp(tryRow);
   const syncTry = () => {
     const preset = editing(), slide = preset?.instrument === 'trombone';
     tryRow.hidden = !ownPractice() || !tryChoices().length;

@@ -56,7 +56,6 @@ import { storedForm } from '../domain/saved-range.ts';
 import { UnknownFormat } from '../domain/unknown-format.ts';
 import { customized, EmptyCollection } from '../domain/collection.ts';
 import { encodeInput, practiceInstruments, instrumentAvailability } from '../domain/input.ts';
-import { beginnerPreview } from '../engine/preview.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import './chromatic-tug.css';
 
@@ -113,7 +112,6 @@ export function chromaticTug(
     answers?: ReturnType<typeof noteEntry>;
     practice?: () => void;
     canPractice?: () => boolean;
-    lesson?: () => void;
     reference?: HTMLButtonElement;
     preview: (preset: Preset | undefined, valid: boolean) => void;
   },
@@ -160,7 +158,14 @@ export function chromaticTug(
       p.pool.length >= 3 && p.pool.every(n => n.accidental === 0);
     render();
   }
-  const undo = control('↶ Undo', () => {
+  /** Phones show the sign alone. The name stays for everyone who hears it. */
+  const signed = (sign: string, word: string, act: () => void) => {
+    const b = control('', act);
+    b.append(sign, el('span', 'tug-long', ' ' + word));
+    b.setAttribute('aria-label', `${sign} ${word}`);
+    return b;
+  };
+  const undo = signed('↶', 'Undo', () => {
     const prior = history.pop();
     if (prior) loadDraft(prior);
   });
@@ -176,7 +181,7 @@ export function chromaticTug(
     } else load(prior, false);
   }
   const last = control('Last range', () => load(opening)),
-    reset = control('↻ Reset', () => load(fresh()));
+    reset = signed('↻', 'Reset', () => load(fresh()));
   const mode = select('Activity'),
     part = select('Part'),
     method = select('Answer method');
@@ -405,8 +410,6 @@ export function chromaticTug(
   };
   const sign = control('Key signature', () => swap(true)),
     inline = control('On notes', () => swap(false));
-  const lesson = control('Meet notes', () => host.lesson?.());
-  lesson.setAttribute('aria-label', 'Meet your notes');
   const labelToggle = control('Labels', () => {
     labels = !labels;
     render();
@@ -427,8 +430,8 @@ export function chromaticTug(
     message = el('small', 'tug-message');
   prompt.append(
     el('strong', '', 'Pull'),
-    row('direction', icon('M2 12h20M8 6l-6 6 6 6M16 6l6 6-6 6'), 'Left/right to adjust the range size'),
-    row('direction', icon('M12 2v20M6 8l6-6 6 6M6 16l6 6 6-6'), 'Up/down to move the starting pitch'),
+    row('direction', icon('M2 12h20M8 6l-6 6 6 6M16 6l6 6-6 6'), el('span', 'tug-long', 'Left/right to adjust the range size'), el('span', 'tug-short', 'Size')),
+    row('direction', icon('M12 2v20M6 8l6-6 6 6M6 16l6 6 6-6'), el('span', 'tug-long', 'Up/down to move the starting pitch'), el('span', 'tug-short', 'Starting pitch')),
   );
   message.setAttribute('role', 'status');
   const scene = tugScene(resize),
@@ -523,7 +526,7 @@ export function chromaticTug(
     phrase,
     regular,
     keys,
-    row('paper', row('notation', row('switch', sign, inline), respell, lesson, labelToggle), score.node),
+    row('paper', row('notation', row('switch', sign, inline), respell, labelToggle), score.node),
     row('stats', summary, continuation, grid.reset, edit, ...(host.reference ? [host.reference] : [])),
     grid.node,
     prompt,
@@ -597,6 +600,16 @@ export function chromaticTug(
       else steps.size(d);
     }
   };
+  // On phones Start sits over the bottom of the page. It steps aside while a finger works here.
+  let returning: ReturnType<typeof setTimeout> | undefined;
+  const pulling = () => { clearTimeout(returning); dialog.dataset.pulling = ''; };
+  const letGo = () => {
+    if (!('pulling' in dialog.dataset)) return;
+    clearTimeout(returning);
+    returning = setTimeout(() => delete dialog.dataset.pulling, 700);
+  };
+  for (const area of [yard, grid.node]) area.addEventListener('pointerdown', pulling);
+  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, letGo);
   let wheelTarget: Target | undefined,
     wx = 0,
     wy = 0,
@@ -748,9 +761,6 @@ export function chromaticTug(
     const other = alias(span.first);
     const alternate = other && move(span, other);
     respell.disabled = !!alternate && (alternate.first !== other || alternate.size !== span.size);
-    lesson.hidden = focused() || !host.canPractice?.() || !p || !beginnerPreview(p);
-    lesson.disabled = !allowed;
-    respell.hidden = !lesson.hidden && !(other && simple);
     respell.style.visibility = other && simple ? 'visible' : 'hidden';
     respell.textContent = other ? '⇄ ' + spelling(other) : '';
     respell.title = span.rule.linked ? 'Respell the range' : 'Respell starting pitch';
@@ -922,6 +932,8 @@ export function chromaticTug(
   const unsubscribe = subscribeTheme(() => { if (dialog.open) render(); });
   onUnmount(dialog, () => {
     offInput?.();
+    clearTimeout(returning);
+    for (const type of ['pointerup', 'pointercancel'] as const) window.removeEventListener(type, letGo);
     scene.stop();
     score.clear();
     observer.disconnect();

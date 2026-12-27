@@ -347,8 +347,8 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
     const current = players.find(p => p.id === selectedId) ?? players[0]!; selectedId = current.id;
     const playerName = current.name.trim() || `Player ${players.indexOf(current)+1}`;
     presetUI.rangeContext(playerName);
-    presetUI.rangeTrigger.replaceChildren(el('span','',tug ? 'Expand notes' : 'Choose Notes'));
-    presetUI.rangeTrigger.setAttribute('aria-label',`${tug ? 'Expand notes' : 'Choose Notes'} — ${playerName}`);
+    presetUI.rangeTrigger.replaceChildren(el('span','','Choose Notes'));
+    presetUI.rangeTrigger.setAttribute('aria-label',`Choose Notes — ${playerName}`);
     updateSetupSummary();
     playerMenu.hidePopover(); roster.replaceChildren(); playerMenu.replaceChildren();
     players.forEach((player,index) => {
@@ -436,7 +436,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
     const unconfigured = players.find(player => !player.notesChosen);
     if (unconfigured) {
       selectedId = unconfigured.id; setupUI.select('notes'); renderSetup();
-      presetUI.rangeTrigger.click();
+      if (tug) tug.focus(); else presetUI.rangeTrigger.click();
       return;
     }
     const names = players.map(p => p.name.trim());
@@ -747,6 +747,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
         },
       });
       tug.top.append(setupUtilities);
+      setupUI.node.classList.add('tug-layout');
       start.removeAttribute('aria-haspopup');
       if (!pairFits()) selectedFormat = 'turns';
       refreshFormat();

@@ -341,6 +341,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
 
   return {
     node, micGap: setupGap.node,
+    fingeringHelp(help: HTMLElement) { instPanel.prepend(help); },
     setLabel(text: string) { labelSpan.textContent = text; },
     setDisabled(disabled: boolean) { startButton.disabled = disabled; toggle.disabled = disabled; },
     close() { if (popover.matches(':popover-open')) popover.hidePopover(); },
