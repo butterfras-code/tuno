@@ -68,8 +68,9 @@ There are two levels. Standard is the treat catch every caller gets by default. 
 | Uno | The board catch: he catches, shakes, lies down and finishes a biscuit, 9 seconds | Three treats, 7 seconds | Pip gathers three stars, 6.5 seconds |
 | Percy | [The approved pig wrestle](../../src/official/shared/ui/percy-wrestle.js), 7 seconds | Three treats, 7 seconds | Not in this edition |
 | Daisy | [Zoomies](../design/daisy.md), 9 seconds | Three treats, 7 seconds | Not in this edition |
+| Ollie | [His daydream](../design/ollie.md#his-daydream), 12 seconds. The message waits for the end | Three treats, 7 seconds | Not in this edition |
 
-Ollie joins the Super rotation when he has an approved signature drawing. Until then he appears in Standard. Messages praise effort and joining in as well as playing (P05, P08). Offer no rank, score or count, and keep names out of storage.
+[turns.ts](../../src/board/turns.ts) deals the buddies and the messages in a new random order each round, separately for each level. Everyone has a turn before anyone has a second, and nobody comes twice in a row. Checks must not count on who comes first. Messages praise effort and joining in as well as playing (P05, P08). Offer no rank, score or count, and keep names out of storage.
 
 ## Checks
 

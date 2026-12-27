@@ -49,6 +49,7 @@
   width: min(100vw, 76vh);
   height: min(100vw, 76vh);
   min-height: 0;
+  flex-shrink: 1;
 }
 .celebration .wide-act {
   width: 96vw;
