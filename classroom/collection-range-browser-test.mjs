@@ -1,9 +1,13 @@
 // Ranges with individual note choices in Class Mode. Official build and local Wrangler.
 // The server refuses to launch one, so pages that must read one get it from a rewritten server message,
 // as they would from a later server.
+// Works on an ordinary build and on one with Chromatic Tug open. With Tug open, a student's page refuses its own range
+// with note choices, so nothing plays it; tug-class-browser-test.mjs covers that choice and the relay.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from '../scripts/test-browsers.mjs';
 import { answerName, printedNote } from '../scripts/notes-setup-helpers.mjs';
 import { primaryViewports } from '../scripts/viewport-profiles.mjs';
@@ -23,6 +27,8 @@ const unsupported = { source: { ...row('f-sharp-major').source, id: 'custom-shar
 const settings = (mode, range = captureRange(defaultPreset, false, false)) => ({ mode, ranges: [range], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' });
 const refusal = 'Ranges with individual note choices can’t be sent yet. Choose another range.';
 
+const assets = fileURLToPath(new URL('../dist/hosted/', import.meta.url));
+const tugOpen = globSync('**/*.js', { cwd: assets }).some(file => readFileSync(path.join(assets, file), 'utf8').includes('chromatic-tug'));
 const browser = await chromium.launch(), errors = [];
 const btn = (page, name) => page.getByRole('button', { name, exact: true });
 /** `assigned` replaces the teacher's range in server messages. `local` fills this device's storage. */
@@ -136,23 +142,28 @@ try {
 
   // A student keeps their own range, whichever ordinary range the teacher has.
   await launch({ activity: 'practice', rangePolicy: 'personal', settings: settings('practice') });
-  await btn(own, 'Begin').click(); await own.locator('.practice-play').waitFor();
-  assert.match(await own.locator('.notes-workspace-header').textContent(), /Your range · D♭4–D5/);
-  await playsOnly(own, 'black-key-extra');
+  if (tugOpen) {
+    await own.getByText('can’t be used in a class yet.', { exact: false }).waitFor();
+    assert.equal(await own.locator('.practice-play:visible').count(), 0);
+  } else {
+    await btn(own, 'Begin').click(); await own.locator('.practice-play').waitFor();
+    assert.match(await own.locator('.notes-workspace-header').textContent(), /Your range · D♭4–D5/);
+    await playsOnly(own, 'black-key-extra');
 
-  // Hot Dog Relay is the one message that carries a student's own range. The server deals from it and shows it to nobody else.
-  const ordinary = captureRange(defaultPreset, false, false);
-  await launch({ activity: 'hot-dog', rangePolicy: 'personal', collective: true, settings: { players: 2, seats: [{ source: ordinary.source, notes: ordinary.pool, input: 'names', instrument: '' }], showKeySignature: false, speed: 'Classic' } });
-  for (const page of [own, reader]) await btn(page, 'I’m ready').click();
-  await teacher.waitForFunction(() => view.classMode?.relay?.ready?.length === 2);
-  await teacher.evaluate(() => socket.send(JSON.stringify({ action: 'relayStart', round: view.round, cap: 0 })));
-  for (const [page, id] of [[own, 'black-key-extra'], [reader, 'unlinked-chromatic']]) {
-    await page.waitForFunction(() => view.classMode?.relay?.note);
-    const { note, range } = await page.evaluate(() => view.classMode.relay);
-    assert.deepEqual(range.source.collection, row(id).source.collection);
-    assert.ok(row(id).notes.split(' ').includes(pitchLabel(note)), `${id}: ${JSON.stringify(note)}`);
+    // Hot Dog Relay is the one message that carries a student's own range. The server deals from it and shows it to nobody else.
+    const ordinary = captureRange(defaultPreset, false, false);
+    await launch({ activity: 'hot-dog', rangePolicy: 'personal', collective: true, settings: { players: 2, seats: [{ source: ordinary.source, notes: ordinary.pool, input: 'names', instrument: '' }], showKeySignature: false, speed: 'Classic' } });
+    for (const page of [own, reader]) await btn(page, 'I’m ready').click();
+    await teacher.waitForFunction(() => view.classMode?.relay?.ready?.length === 2);
+    await teacher.evaluate(() => socket.send(JSON.stringify({ action: 'relayStart', round: view.round, cap: 0 })));
+    for (const [page, id] of [[own, 'black-key-extra'], [reader, 'unlinked-chromatic']]) {
+      await page.waitForFunction(() => view.classMode?.relay?.note);
+      const { note, range } = await page.evaluate(() => view.classMode.relay);
+      assert.deepEqual(range.source.collection, row(id).source.collection);
+      assert.ok(row(id).notes.split(' ').includes(pitchLabel(note)), `${id}: ${JSON.stringify(note)}`);
+    }
+    for (const page of [teacher, projector]) assert.equal(await page.evaluate(() => JSON.stringify(view).includes('"collection"')), false);
   }
-  for (const page of [teacher, projector]) assert.equal(await page.evaluate(() => JSON.stringify(view).includes('"collection"')), false);
 
   // An ordinary range still goes out from the teacher's screen.
   await teacher.locator('.activity-setup-toolbar:visible').getByRole('button', { name: /^(?:Choose Notes|Change notes)/ }).click();
@@ -162,5 +173,5 @@ try {
   await teacher.waitForFunction(() => !document.querySelector('.teacher-launch-summary')?.textContent.includes('can’t be sent'));
   assert.equal(await btn(teacher, 'Send to class').isDisabled(), false);
   assert.deepEqual(errors, []);
-  console.log('Collection range rehearsal passed: refused by teacher screen and server, explained on an older page, and read exactly on a current one.');
+  console.log('Collection range rehearsal passed: refused by teacher screen and server, explained on an older page, and read exactly on a current one. Chromatic Tug was ' + (tugOpen ? 'open.' : 'closed.'));
 } finally { await browser.close(); }

@@ -2,7 +2,14 @@ import { animatedUno } from '../../official/shared/ui/expectant-uno.ts';
 import type { Buddy } from '../theme/buddy.ts';
 import { el } from './components.ts';
 /** A longer performance that takes the place of the usual treat catch. It respects reduced motion itself. */
-export type Act = { node: HTMLElement; duration: number; start: () => void; dispose: () => void };
+export type Act = {
+  node: HTMLElement;
+  duration: number;
+  /** Milliseconds to hold back the message, confetti and sound, for a performance with an ending to wait for. */
+  reveal?: number;
+  start: () => void;
+  dispose: () => void;
+};
 
 function treatCatch(id: Buddy): Act {
   const hero = animatedUno('celebration-', false, id);
@@ -49,14 +56,23 @@ export function showCelebration(
     fleck.style.animationDelay = (i % 7) * 0.06 + 's';
     stage.append(fleck);
   }
+  // The message keeps its place while it waits, so nothing moves when it arrives.
+  if (act.reveal) stage.classList.add('waiting');
   document.body.append(stage);
   stage.showModal();
   if (options.manual !== false) stage.onclick = () => stage.close();
   act.start();
-  sound?.();
+  const cheer = () => {
+    stage.classList.remove('waiting');
+    sound?.();
+  };
+  let reveal = 0;
+  if (act.reveal) reveal = window.setTimeout(cheer, act.reveal);
+  else cheer();
   const exit = setTimeout(() => stage.classList.add('leaving'), Math.max(0, duration - 300));
   const end = setTimeout(() => stage.close(), duration);
   stage.onclose = () => {
+    clearTimeout(reveal);
     clearTimeout(exit);
     clearTimeout(end);
     act.dispose();

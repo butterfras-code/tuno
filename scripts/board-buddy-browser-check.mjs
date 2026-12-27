@@ -16,11 +16,12 @@ const only = process.argv.slice(2);
 const drawn = { metronome: '.pulse-dog', tuner: '.tuner-friend .pitch-dog' };
 const names = { timer: 'Timer', metronome: 'Metronome', tuner: 'Tuner' };
 
-async function scenario(id, options, run) {
+async function scenario(id, { time, ...options }, run) {
   if (only.length && !only.includes(id)) return;
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', hasTouch: true, ...options });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(8000);
+  if (time) await page.clock.install({ time });
   page.on('pageerror', error => errors.push(error.message));
   const ready = async () => { await page.locator('main:not([inert]) .dock').waitFor(); await page.evaluate(() => document.fonts.ready); };
   const h = {
@@ -110,6 +111,61 @@ try {
       await check();
       await h.pick('tuner', 'off');
       assert(await h.page.locator('.tuner-friend').isHidden());
+    });
+    // Three timers came due while nobody was there, and an alarm rings on top of them.
+    await scenario('missed', { time: new Date(2026, 8, 8, 10, 0, 0) }, async h => {
+      const { page } = h, alert = page.locator('.alarm-alert'), hour = 3600000;
+      const timer = n => page.locator('[data-kind=timer]').nth(n);
+      const shows = async (buddy, title, action) => {
+        await alert.getByRole('button', { name: action, exact: true }).waitFor();
+        assert.equal(await alert.locator('.uno').count(), 1);
+        assert.equal(await alert.locator('.uno').getAttribute('data-buddy'), buddy);
+        assert.match(await alert.locator('h2').first().innerText(), title);
+        assert(await alert.getByRole('button').evaluate(node => node === document.activeElement), 'the button keeps focus');
+      };
+      const own = async (n, buddy) => {
+        await timer(n).hover({ position: { x: 90, y: 60 } });
+        await timer(n).locator('.choose-buddy').click();
+        await timer(n).locator(`[data-id=${buddy}]`).click();
+      };
+      const mode = async (n, value) => { await timer(n).hover({ position: { x: 90, y: 60 } }); await timer(n).getByLabel('Timer mode').selectOption(value); await timer(n).getByLabel('Alarm sound').selectOption('Chime'); };
+      await h.press('Timer');
+      for (let i = 0; i < 3; i++) { await h.press('More tools'); await h.press('Add Timer'); }
+      await h.ready();
+      await own(0, 'Percy'); await own(1, 'Ollie'); await own(3, 'Trooper');
+      // The third timer never chose, so it brings the practice buddy.
+      for (const [n, preset] of [[0, '1 min'], [1, '2 min'], [2, '5 min']]) {
+        await mode(n, 'down');
+        await timer(n).getByRole('button', { name: preset, exact: true }).click();
+        await timer(n).getByRole('button', { name: 'Start', exact: true }).click();
+      }
+      await mode(3, 'alarm');
+      await timer(3).getByLabel('Alarm time').fill('12:00');
+      await timer(3).getByRole('button', { name: 'Set alarm', exact: true }).click();
+      await page.clock.fastForward(1.5 * hour);
+      const missed = /^Time’s up! · 10:01/;
+      await shows('Percy', missed, 'Dismiss');
+      await h.shot('missed');
+      // The alarm rings with its own buddy. Stopping it goes back to the missed timer's.
+      await page.clock.fastForward(await page.evaluate(() => new Date(2026, 8, 8, 12, 0, 1) - Date.now()));
+      await shows('Trooper', /^Alarm · 12:00/, 'Stop alarm');
+      assert.equal(await alert.locator('h2').count(), 2);
+      await h.shot('missed-and-ringing');
+      await h.press('Stop alarm');
+      await shows('Percy', missed, 'Dismiss');
+      // Each notice brings its own buddy, also after a reload.
+      await h.press('Dismiss');
+      await shows('Ollie', /^Time’s up! · 10:02/, 'Dismiss');
+      await page.clock.fastForward(1000);
+      await page.reload();
+      await shows('Ollie', /^Time’s up! · 10:02/, 'Dismiss');
+      await page.keyboard.press('Escape');
+      await shows('Uno', /^Time’s up! · 10:05/, 'Dismiss');
+      await h.press('Dismiss');
+      await alert.waitFor({ state: 'detached' });
+      await page.clock.fastForward(1000);
+      await page.reload(); await h.ready();
+      assert.equal(await alert.count(), 0);
     });
     await scenario('row', {}, async h => {
       await h.press('Metronome');

@@ -7,6 +7,7 @@ import { buddies, type Buddy } from '../shared/theme/buddy.ts';
 import { dialog, el, sym, toggle } from './ui.ts';
 import { arm, ring } from './alarm.ts';
 import { restingPlace } from './yard.ts';
+import { shuffledTurns } from './turns.ts';
 import type { Board, Rect } from './model.ts';
 
 const available: readonly Buddy[] = community ? ['Uno'] : buddies;
@@ -237,14 +238,16 @@ const cheers = {
   ],
   super: ['What an effort!', 'You kept at it!', 'Look at you go!'],
 };
-const turns = { standard: 0, super: 0 };
+// Nobody should be able to guess who comes next, or what they will say.
+const turns = {
+  standard: { buddy: shuffledTurns(available), cheer: shuffledTurns(cheers.standard) },
+  super: { buddy: shuffledTurns(signatures), cheer: shuffledTurns(cheers.super) },
+};
 /** Standard is one treat. Super is a longer signature performance the teacher asks for. */
 export function celebrate(level: keyof typeof cheers = 'standard', name?: string) {
   if (document.querySelector('.celebration')) return;
-  const turn = turns[level]++;
-  const stars = level === 'super' ? signatures : available;
-  const id = stars[(level === 'super' ? turn : turn + 1) % stars.length]!;
-  const message = cheers[level][turn % cheers[level].length]!;
+  const id = turns[level].buddy();
+  const message = turns[level].cheer();
   showCelebration(
     id,
     name ? message.slice(0, -1) + ', ' + name + '!' : message,
