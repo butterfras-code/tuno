@@ -2,6 +2,7 @@ import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
+import { tugOnScreen } from './notes-setup-helpers.mjs';
 import { handFits, handPage, spots } from './hand-stage-helpers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { shard } from './shard.mjs';
@@ -135,7 +136,7 @@ scene('one hand plays everywhere', 'mid', async h => {
     await playing(h, game); await good(h, game, shown);
   }
   await h.page.goto(new URL('/notes/', host.url).href); const intro = h.page.getByRole('button',{name:'Meet your notes',exact:true});
-  await (await h.page.locator('.tug-inline:visible').count() ? intro : h.page.locator('#notes-practice .start-split-main')).click();
+  await (await tugOnScreen(h.page) ? intro : h.page.locator('#notes-practice .start-split-main')).click();
   await h.page.locator('.preview-start').click(); await h.page.locator('.practice-play .fingering-input[data-docked]').waitFor(); await h.frames(); same(await h.valves(), shown);
 }, { path: games.yard.path });
 scene('a browser that refuses to save still keeps the hand', 'tall', async h => {

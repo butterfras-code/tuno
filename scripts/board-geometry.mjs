@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 // Test actual layout boxes, including the scrollport under the fixed dock.
 // A stacked item can be below the fold but must be reachable by scrolling.
 export async function verifySurface(page, label) {
+  // A tool that was just added gets its size in the browser's next layout, before anyone sees it.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   const defects = await page.evaluate(() => {
     const area = document.querySelector('.board-area'),
       dock = document.querySelector('.dock');

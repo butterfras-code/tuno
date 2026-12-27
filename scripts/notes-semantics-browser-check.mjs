@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
+import { tugOnScreen } from './notes-setup-helpers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { viewportProfiles, primaryViewports } from './viewport-profiles.mjs';
 const engine = process.env.TUNO_BROWSER ?? 'chromium';
@@ -44,7 +45,7 @@ try {
    await page.setViewportSize({width:1280,height:720});
   }
  }
- const inline=await page.locator('.tug-inline:visible').count();
+ const inline=await tugOnScreen(page);
  const choose=page.getByRole('button',{name:inline?'Expand notes':'Choose Notes',exact:true});
  assert.equal(await choose.getAttribute('aria-selected'),null);
  assert.equal(await choose.getAttribute('aria-haspopup'),'dialog');
