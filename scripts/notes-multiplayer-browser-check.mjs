@@ -1,6 +1,6 @@
+import { startRound, openRange, rangeDialog, configureMultiplayerNotes, selectPlayer, playerAction, selectPracticeBuddy } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
-import { openRange, rangeDialog, configureMultiplayerNotes, selectPlayer, playerAction, selectPracticeBuddy } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -33,9 +33,7 @@ async function start(page,format='turns') {
   await configureMultiplayerNotes(page);
 
   await page.locator('.multiplayer-view').getByLabel('Duration (seconds)').fill('15');
-  await button(page,'Start round').click();
-  await page.getByRole('group',{name:'Play Style'}).getByRole('button',{name:format==='pairs'?'Side by Side':format==='turns'?'Pass and Play':'Head to Head'}).click();
-  await button(page,'Continue to round').click(); await page.locator('.multiplayer-round').waitFor(); await page.clock.runFor(50); assert.equal(await page.locator('.multiplayer-round').isVisible(),true);
+  await startRound(page,format==='pairs'?'Side by Side':format==='turns'?'Pass and Play':'Head to Head'); await page.locator('.multiplayer-round').waitFor(); await page.clock.runFor(50); assert.equal(await page.locator('.multiplayer-round').isVisible(),true);
 }
 async function startPlaying(page) {
   await page.getByRole('button',{name:/^(Ready|I’m ready!)$/}).click();
@@ -48,6 +46,24 @@ async function run(page,url,label) {
   await page.clock.install();await page.setViewportSize({width:1280,height:900});
   await open(page,url);await addPlayers(page,3);
   const chooseAll = button(page,'Start round');
+  const inline = await page.locator('.multiplayer-setup .tug-inline:visible').isVisible();
+  if (inline) {
+    assert.equal(await chooseAll.getAttribute('data-notes-remaining'),'0');
+    assert.equal(await button(page,'Copy to all').isEnabled(),true);
+    await selectPlayer(page,1);
+    await openRange(page);
+    await button(rangeDialog(page),'Close range selection').click();
+    assert.equal(await button(page,'Select Player 1').getAttribute('aria-pressed'),'true');
+    await openRange(page);
+    await button(rangeDialog(page),'Custom').click();
+    await button(rangeDialog(page),'Lowest note: move up').click();
+    await button(rangeDialog(page),'Accept').click();
+    await selectPlayer(page,2);
+    await openRange(page);
+    await button(rangeDialog(page),'Copy from player').click();await button(rangeDialog(page),'Player 1').click();
+    await selectPlayer(page,3);
+    assert.equal(await chooseAll.getAttribute('data-notes-remaining'),'0');
+  } else {
   assert.equal(await button(page,'Copy to all').isDisabled(),true);
   assert.equal(await button(page,'Start round').getAttribute('data-notes-remaining'),'3');
   await chooseAll.click();
@@ -64,6 +80,7 @@ async function run(page,url,label) {
   await chooseAll.click();
   assert.equal(await button(page,'Select Player 3').getAttribute('aria-pressed'),'true',await page.locator('.multiplayer-setup').innerText());
   await button(rangeDialog(page),'Close range selection').click();
+  }
   await playerAction(page,'Remove Player 3');
   assert.equal(await button(page,'Start round').isVisible(),true);
   await button(page,'Add player').click();await button(page.getByRole('dialog'),'Save').click();
@@ -72,7 +89,7 @@ async function run(page,url,label) {
   assert.equal(await button(page,'Start round').isVisible(),true);
   evidence.push(`${label}: notes gate skips configured players, survives cancellation and switching, accepts custom/copy choices, and updates on add/remove`);
   await button(page,'Add player').click();await button(page.getByRole('dialog'),'Save').click();
-  assert.equal(await button(page,'Copy to all').isDisabled(),true);
+  assert.equal(await button(page,'Copy to all').isDisabled(),!inline);
   await selectPlayer(page,1);
   const copiedSummary = await page.locator('.multiplayer-editor .preset-summary').textContent();
   await button(page,'Copy to all').click();
@@ -214,7 +231,7 @@ async function run(page,url,label) {
   await page.getByLabel('Player 3 name').fill('Ready');
   await page.getByLabel('Player 3 name').press('Enter');
   assert.equal(await button(page,'Select Player 3').textContent(),'Ready');
-  assert.equal(await page.getByRole('dialog').count(),0);
+  assert.equal(await page.locator('dialog:modal').count(),0);
   await playerAction(page,'Edit Player 3');
   await page.getByLabel('Player 3 name').fill('Player 3');
   await page.getByLabel('Player 3 name').press('Enter');
@@ -237,9 +254,9 @@ async function run(page,url,label) {
   assert.equal(await selected.getByRole('button').count(),4);
   assert.equal(await selected.getByRole('button').first().textContent(),'Player 3');
   await selectPlayer(page,2);
-  assert.match(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),/^Choose Notes — /);
+  assert.match(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),inline ? /^Expand notes — / : /^Choose Notes — /);
   await selectPlayer(page,3);
-  assert.match(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),/^Choose Notes — /);
+  assert.match(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),inline ? /^Expand notes — / : /^Choose Notes — /);
   const remove=button(page,'Remove Player 3');
   assert.equal(await page.locator('.multiplayer-editor .multiplayer-player-controls').count(),0);
   const destructiveColor = await page.evaluate(() => {
@@ -314,7 +331,7 @@ async function run(page,url,label) {
   await button(page,'End round').click();await button(page,'Edit setup').click();
 
   await button(page,'Goal').click();await page.locator('.multiplayer-view').getByLabel('Correct notes',{exact:true}).fill('1');assert.equal(await page.locator('.multiplayer-view').getByLabel('Timeout (seconds)').count(),0);
-  await button(page,'Start round').click();await button(page,'Continue to round').click();await startPlaying(page);
+  await startRound(page);await startPlaying(page);
   const first=page.locator('.multiplayer-panel').nth(0),second=page.locator('.multiplayer-panel').nth(1);
   const left='QWERTYU',right='ZXCVBNM',letters='ABCDEFG';
   await page.keyboard.press(`Key${left[letters.indexOf(await answerLetter(first))]}`);
@@ -334,7 +351,7 @@ async function run(page,url,label) {
   await multiModes.getByRole('button',{name:'Correct Only',exact:true}).click();
   assert.equal(await multiModes.getByRole('button',{name:'Correct Only',exact:true}).getAttribute('aria-pressed'),'true');
   assert.match(await page.locator('.multiplayer-setup .practice-setup-summary').textContent(),/Correct Only/);
-  await button(page,'Start round').click();await button(page,'Continue to round').click();
+  await startRound(page);
   await page.locator('.multiplayer-round').waitFor();
   assert.match(await page.locator('.multiplayer-round-summary').textContent(),/Correct Only/);
   await startPlaying(page);
@@ -352,7 +369,7 @@ async function run(page,url,label) {
   assert.notEqual(await writtenPitch(firstLane),targetPitch,'Correct Only advances immediately on correct answer in Multi Player');
   await button(page,'End round').click();await button(page,'Edit setup').click();
   await multiModes.getByRole('button',{name:'Correct Only',exact:true}).click();
-  await button(page,'Start round').click();await button(page,'Continue to round').click();await startPlaying(page);
+  await startRound(page);await startPlaying(page);
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
   assert.equal(await page.locator('.multiplayer-panel[data-phase="paused"]').count(),2);
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});});
@@ -422,7 +439,7 @@ async function run(page,url,label) {
   await open(page,url);await addPlayers(page,2);await page.setViewportSize({width:760,height:900});
 
   await configureMultiplayerNotes(page);
-  await button(page,'Start round').click();
+  if (!await page.locator('.tug-inline:visible').count()) await button(page,'Start round').click();
   await page.getByRole('group',{name:'Play Style'}).getByRole('button',{name:'Side by Side'}).click();
   assert.equal(await button(page,'Start round').isDisabled(),false);
   const styleButtons = page.getByRole('group',{name:'Play Style'}).getByRole('button');
@@ -434,7 +451,8 @@ async function run(page,url,label) {
     assert.ok(art.x + art.width <= card.x + card.width);
   }
   await page.getByRole('group',{name:'Play Style'}).getByRole('button',{name:'Pass and Play'}).click();
-  await button(page,'Cancel').click();
+  if (await page.locator('.tug-inline:visible').count()) assert.equal(await button(page,'Pass and Play').getAttribute('aria-pressed'),'true');
+  else await button(page,'Cancel').click();
   assert.equal(await button(page,'Start round').isDisabled(),false);
   await page.setViewportSize({width:1280,height:900});
   await button(page,'Options').click();

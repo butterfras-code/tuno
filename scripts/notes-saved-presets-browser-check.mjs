@@ -1,9 +1,9 @@
+import { applyDraft, practiceResult, choosePreset, openRange, openCustom, rangeDialog, saveCustom, useRange, notesMode, startPractice } from './notes-setup-helpers.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild, prepareOfflineContext } from './test-host.mjs';
-import { choosePreset, openRange, openCustom, rangeDialog, saveCustom, useRange, notesMode, startPractice } from './notes-setup-helpers.mjs';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
 import { instrumentPresets } from '../src/apps/tunotes/domain/presets.ts';
 const engine = process.env.TUNO_BROWSER || 'chromium';
@@ -37,17 +37,17 @@ try {
   assert.equal(await readNotesData(page, data => data.configuration.showKeySignature),true);
   await choosePreset(page,'bass-spaces');await page.reload();
   await openRange(page);await rangeDialog(page).getByRole('button',{name:'My Presets',exact:true}).click();
-  await rangeDialog(page).getByRole('button',{name:/My D major/}).click();await rangeDialog(page).getByRole('button',{name:'Keep this range',exact:true}).click();
+  await rangeDialog(page).getByRole('button',{name:/My D major/}).click();await rangeDialog(page).getByRole('button',{name:'Keep this range',exact:true}).click(); await applyDraft(page);
   assert.equal(await page.locator('#preset-summary').textContent(),summary);
-  await startPractice(page);assert.equal(await page.locator('.staff .key-accidental').count(),2);
-  await page.getByRole('button',{name:'Finish',exact:true}).click();await page.getByRole('button',{name:'Edit setup',exact:true}).click();
+  await startPractice(page);assert.equal(await page.locator('.practice-play .staff .key-accidental').count(),2);
+  await page.getByRole('button',{name:'Finish',exact:true}).click();await practiceResult(page, 'Edit setup').click();
   await openCustom(page);await notation.getByRole('button',{name:'On each note',exact:true}).click();await useRange(page);
-  await startPractice(page);assert.equal(await page.locator('.staff .key-accidental').count(),0);
-  await page.getByRole('button',{name:'Finish',exact:true}).click();await page.getByRole('button',{name:'Edit setup',exact:true}).click();
+  await startPractice(page);assert.equal(await page.locator('.practice-play .staff .key-accidental').count(),0);
+  await page.getByRole('button',{name:'Finish',exact:true}).click();await practiceResult(page, 'Edit setup').click();
   for(const mode of ['Challenge','Multi Player']) {
    await notesMode(page,mode);await openRange(page);await rangeDialog(page).getByRole('button',{name:'My Presets',exact:true}).click();
-   await rangeDialog(page).getByRole('button',{name:/My D major/}).click();await rangeDialog(page).getByRole('button',{name:'Keep this range',exact:true}).click();
-   assert.match(await page.locator('.preset-summary:visible').textContent(),/D Major/);
+   await rangeDialog(page).getByRole('button',{name:/My D major/}).click();await rangeDialog(page).getByRole('button',{name:'Keep this range',exact:true}).click(); await applyDraft(page);
+   assert.match(await page.locator('.activity-setup:visible .preset-summary').textContent(),/D Major/);
   }
   await context.close();
  }

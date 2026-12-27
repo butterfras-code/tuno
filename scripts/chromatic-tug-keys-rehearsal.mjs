@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
-import { openRange, notesMode } from './notes-setup-helpers.mjs';
+import { expandRange as openRange, notesMode } from './notes-setup-helpers.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium', folder = process.env.KEYS_SCREENSHOTS;
 if (folder) await mkdir(folder, { recursive: true });
@@ -16,13 +16,14 @@ async function rehearse(id, viewport, hasTouch) {
   page.on('pageerror', error => errors.push(error.message)); page.setDefaultTimeout(8000);
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')));
   await page.goto(host.origin + '/notes/'); await notesMode(page, 'Practice'); await openRange(page);
-  const tug = page.locator('.chromatic-tug[open]'), button = name => tug.getByRole('button', { name, exact: true });
+  const tug = page.locator('.chromatic-tug:modal'), button = name => tug.getByRole('button', { name, exact: true });
   const pitch = tug.getByLabel('Starting pitch', { exact: true }), size = tug.getByLabel('Range size'), key = button('Major key');
   const notes = async () => symbols(await tug.locator('.staff').getAttribute('aria-label')).replace(/ (?=\d)/g, '').replaceAll(', ', ' ');
   const signs = () => tug.locator('.staff').evaluate(svg => [svg.querySelectorAll('.key-accidental').length, svg.querySelectorAll('.note-accidental').length]);
   const shot = async name => { if (folder) { await page.waitForTimeout(1500); await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: `${folder}/${engine}-${id}-${name}.png` }); } };
 
   // An ordinary range is used first.
+  await button('↻ Reset').click();
   await pitch.selectOption('G4'); await size.fill('8'); await size.press('Enter');
   await tug.getByLabel('Answer method').selectOption('names'); await button('Apply').click(); await tug.waitFor({ state: 'hidden' });
   await page.waitForFunction(() => localStorage.getItem('tunotes:class-personal-range')?.includes('G4'));

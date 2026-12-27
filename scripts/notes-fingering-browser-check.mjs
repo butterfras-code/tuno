@@ -343,7 +343,9 @@ async function checkInstrumentLayouts(instruments) {
     assert.ok(menu.x>=0 && menu.y>=0 && menu.x+menu.width<=profile.viewport.width && menu.y+menu.height<=profile.viewport.height);
     await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-menu-${name}.png`,fullPage:!profile.hasTouch});
     await screen.keyboard.press('Escape');
+    await screen.getByRole('dialog',{name:'Choose instrument',exact:true}).waitFor({state:'hidden'});
     await screen.keyboard.press('Escape');
+    await screen.locator('.music-stand[data-tools]').waitFor({state:'detached'});
     await screen.getByRole('button',{name:'Finish',exact:true}).click();
     await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-results-${name}.png`,fullPage:!profile.hasTouch});
     if (instrument === 'horn-f') {

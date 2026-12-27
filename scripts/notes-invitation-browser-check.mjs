@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { names } from './built-brand.mjs';
+import { chromaticTug, names } from './built-brand.mjs';
 import { answerName, choosePreset, notesMode, printedNote } from './notes-setup-helpers.mjs';
 import { waitNotesSaved } from './notes-storage-helpers.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
@@ -64,8 +64,28 @@ const finish = async page => {
 };
 
 try {
-  // Each scene has its own browser context.
-  await Promise.all([
+  async function unchangedResults() { // A shared link keeps its results, and so does Challenge.
+    const range = captureRange(presets.find(p => p.id === 'trumpet-bb-starter'), false, false);
+    const base = { mode: 'practice', ranges: [range], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' };
+    const link = await activityUrl(new URL('/notes/', host.url).href, notesAdapter, base);
+    const page = await open({ url: link });
+    await button(page, 'Start Practice').click(); await playing(page); await answer(page, 20); await finish(page);
+    assert.deepEqual(await invitations(page), []);
+    assert.equal(await message(page), 'Ready for more? Try a broader preset next time.');
+    await page.context().close();
+    const challenge = await open();
+    await notesMode(challenge, 'Challenge');
+    await button(challenge, 'Start Challenge').click(); await button(challenge, 'Finish').click();
+    await challenge.locator('#challenge-result').waitFor();
+    assert.equal(await challenge.locator('.result-invitation').isVisible(), false);
+    await challenge.context().close();
+    console.log(`${engine}: shared link and Challenge unchanged.`);
+  }
+  await unchangedResults();
+  // Personal invitations have different thresholds, targets and permission
+  // handling on the rope. Exercise that screen's complete scenario set.
+  if (chromaticTug) await import('./round-outro-rehearsal.mjs');
+  else await Promise.all([
   async () => { // Below the bar on either side, nothing is offered.
     const page = await open();
     await choosePreset(page, 'trumpet-bb-starter');
@@ -186,23 +206,6 @@ try {
     assert.equal(await page.locator('.note-entry').getAttribute('data-input-method'), 'names');
     await page.context().close();
     console.log(`${engine}: a late permission leaves the current round alone.`);
-  },
-  async () => { // A shared link keeps its results, and so does Challenge.
-    const range = captureRange(presets.find(p => p.id === 'trumpet-bb-starter'), false, false);
-    const base = { mode: 'practice', ranges: [range], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' };
-    const link = await activityUrl(new URL('/notes/', host.url).href, notesAdapter, base);
-    const page = await open({ url: link });
-    await button(page, 'Start Practice').click(); await playing(page); await answer(page, 20); await finish(page);
-    assert.deepEqual(await invitations(page), []);
-    assert.equal(await message(page), 'Ready for more? Try a broader preset next time.');
-    await page.context().close();
-    const challenge = await open();
-    await notesMode(challenge, 'Challenge');
-    await button(challenge, 'Start Challenge').click(); await button(challenge, 'Finish').click();
-    await challenge.locator('#challenge-result').waitFor();
-    assert.equal(await challenge.locator('.result-invitation').isVisible(), false);
-    await challenge.context().close();
-    console.log(`${engine}: shared link and Challenge unchanged.`);
   },
   async () => { // Every profile, with three choices, two choices and one.
     const page = await open();

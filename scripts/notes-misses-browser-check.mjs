@@ -1,9 +1,8 @@
+import { practiceResult, startPractice, setToggle, setPacing, notesMode } from './notes-setup-helpers.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
-import { startPractice } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { setToggle, setPacing, notesMode } from './notes-setup-helpers.mjs';
 const browser = await ({chromium,firefox})[process.env.TUNO_BROWSER || 'chromium'].launch();
 const host = await hostBuild();
 try {
@@ -13,7 +12,7 @@ try {
 
   const action = name => page.getByRole('button',{name,exact:true});
   const stats = () => page.locator('#practice-counts').textContent();
-  const pitch = () => page.locator('.staff').getAttribute('aria-label');
+  const pitch = () => page.locator('.practice-play .staff').getAttribute('aria-label');
   const answer = async (miss = false) => {
     const label = await pitch();
     const positions = ['first line','first space','second line','second space','third line','third space','fourth line','fourth space','fifth line'];
@@ -35,7 +34,7 @@ try {
   assert.match(await stats(),/5 correct \/ 6 attempts/); await page.waitForTimeout(850);
   await page.locator('.answer[data-letter="F"][data-accidental="1"]').evaluate(b=>b.click());
   assert.match(await stats(),/5 correct \/ 6 attempts/); await page.waitForTimeout(850);
-  await action('Finish').click(); await action('Edit setup').click();
+  await action('Finish').click(); await practiceResult(page, 'Edit setup').click();
   await setPacing(page,'Correct Only'); await page.reload(); await notesMode(page,'Practice');
   assert.equal(await action('Correct Only').getAttribute('aria-pressed'),'true'); await notesMode(page,'Practice');
   await startPractice(page);

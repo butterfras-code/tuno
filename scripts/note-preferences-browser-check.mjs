@@ -1,9 +1,9 @@
+import { openRange, applyDraft, choosePreset } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { checkCustomIdentity, checkProfileChoices } from './note-preference-scenarios.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { choosePreset } from './notes-setup-helpers.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { mkdir } from 'node:fs/promises';
 
@@ -35,7 +35,7 @@ try {
     await button('Continue').waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id);
     await reviewScreenshot(page, {path:`dist/validation/preferences-${engine}/` + id + '.png'});
-    await button('Change notes').click();
+    await openRange(page);
     await page.getByRole('button',{name:/^Use .*Clarinet/}).waitFor();
     await reviewScreenshot(page, {path:`dist/validation/preferences-${engine}/` + id + '-picker.png'});
     await page.keyboard.press('Escape');
@@ -43,8 +43,8 @@ try {
   await button('Continue').click();
   await page.locator('.practice-play:visible').waitFor();
   await go();
-  await button('Change notes').click();
-  await page.getByRole('button',{name:/^Use .*Clarinet/}).click();
+  await openRange(page);
+  await page.getByRole('button',{name:/^Use .*Clarinet/}).click(); await applyDraft(page);
   assert.equal(await saved(), 'clarinet-bb-one-octave');
   for (const game of ['memory', 'yard-guard']) {
     await go('?game=' + game);
@@ -56,7 +56,7 @@ try {
   await button('Continue').click();
   await page.locator('.practice-play:visible').waitFor();
   await go();
-  await button('Change notes').click();
+  await openRange(page);
   await button('Forget my note choices').click();
   await Promise.all([page.waitForEvent('load'), button('Forget choices').click()]);
   await button('Start Practice').waitFor();
@@ -76,7 +76,7 @@ try {
   });
   await go();
   const malletTitle = 'Mallet Percussion — 1 octave';
-  await page.getByText(malletTitle, {exact:true}).first().waitFor();
+  await page.getByText(malletTitle, {exact:true}).filter({visible:true}).waitFor();
   await button('Continue').click();
   await page.locator('.practice-play:visible').waitFor();
   for (const game of ['memory', 'yard-guard']) {
@@ -87,8 +87,8 @@ try {
   await go();
   await choosePreset(page, 'flute-starter');
   await go();
-  await button('Change notes').click();
-  await button('Use ' + malletTitle).click();
+  await openRange(page);
+  await button('Use ' + malletTitle).click(); await applyDraft(page);
   const restored = await page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')).source);
   assert.equal(restored.id, 'keyboards-one-octave');
   assert.equal(restored.instrument, 'keyboards');

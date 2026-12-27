@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { choosePreset, notesMode, openCustom, openData, openRange, readyForAnswer, saveCustom, setToggle, startPractice } from './notes-setup-helpers.mjs';
+import { practiceResult, choosePreset, notesMode, openCustom, openData, openRange, readyForAnswer, saveCustom, setToggle, startPractice } from './notes-setup-helpers.mjs';
 import { readNotesData, waitNotesSaved } from './notes-storage-helpers.mjs';
 
-const title = page => page.locator('.preset-name:visible').first().innerText();
+const title = page => page.locator('.preset-name:visible,.tug-inline:visible .tug-top strong').first().innerText();
 const button = (page, name) => page.getByRole('button', {name, exact:true});
 
 export async function checkProfileChoices(page) {
@@ -62,11 +62,17 @@ export async function checkCustomIdentity(page) {
   assert.equal(await title(page),second.name);
   await openData(page);
   await button(page,'Add profile').click();
+  if (await page.locator('.tug-inline').count()) {
+    // Saving to My Presets in Tug does not change a new profile's default.
+    await page.locator('#profile-preset').click();
+    const picker = page.locator('.preset-dialog:visible');
+    await picker.locator(`[data-preset-id="${second.id}"]`).click();
+  }
   await startPractice(page);
   await readyForAnswer(page);
   await page.locator('.practice-play .answer:visible:enabled').first().click();
   await button(page,'Finish').click();
-  await button(page,'Edit setup').click();
+  await practiceResult(page,'Edit setup').click();
   const before = await readNotesData(page);
   assert.equal(JSON.parse(before.profiles[0].results[0].context)[0], second.id);
   assert.equal(JSON.parse(before.profiles[0].contexts[0].fingerprint)[0], second.id);

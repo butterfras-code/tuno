@@ -1,9 +1,9 @@
+import { practiceResult, choosePreset, startPractice, setPacing } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
-import { choosePreset, startPractice, setPacing } from './notes-setup-helpers.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 
 const name = process.env.TUNO_BROWSER || 'chromium';
@@ -48,7 +48,7 @@ try {
   };
   const editSetup = async () => {
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
-    await page.getByRole('button', { name: 'Edit setup', exact: true }).click();
+    await practiceResult(page, 'Edit setup').click();
   };
   for (const [instrument, offset] of [
     ['trumpet-bb', 2], ['clarinet-bb', 2], ['alto-sax', 9], ['horn-f', 7],
@@ -153,7 +153,7 @@ try {
   assert.equal(await page.evaluate(() => window.micTest.streams.every(s => s.getTracks().every(t => t.readyState === 'ended'))), true, 'finishing disposes capture');
 
   // Pre-configure input from the split-Start popover and carry a live mic into Challenge Ready -> Go! without scoring early.
-  await page.getByRole('button', { name: 'Edit setup', exact: true }).click();
+  await practiceResult(page, 'Edit setup').click();
   await page.getByRole('navigation', { name: 'tuNotes modes' }).getByRole('button', { name: 'Challenge', exact: true }).click();
   const splitToggle = page.locator('.activity-setup-toolbar:visible .start-split-toggle');
   await splitToggle.click();

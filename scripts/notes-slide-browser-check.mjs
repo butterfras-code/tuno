@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
+import { practiceResult, notesMode, choosePreset, printedNote, startPractice } from './notes-setup-helpers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { choosePreset, printedNote, startPractice } from './notes-setup-helpers.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 
@@ -38,9 +38,39 @@ try {
     page.setDefaultTimeout(6000);
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(new URL('/notes/',host.url).href);
-    await choosePreset(page,'trombone-starter');
+    const inline = await page.locator('.tug-inline:visible').isVisible();
+    await choosePreset(page,'trombone-starter',false,{commit:!inline});
+    const method=page.locator('.tug-inline:visible').getByLabel('Answer method',{exact:true});
     const lesson=page.locator('.slide-lesson'), sheet=page.locator('.slide-place');
     if(id==='chromebook'){
+      if (inline) {
+        const saved = () => page.evaluate(()=>localStorage.getItem('tunotes:class-personal-range'));
+        const staff = page.locator('.tug-inline .staff');
+        const before = await staff.getAttribute('aria-label');
+        assert.equal(await saved(),null);
+        await button(page,'Try slide positions').click();
+        await button(lesson,'Skip').click();
+        assert.equal(await saved(),null);
+        assert.equal(await staff.getAttribute('aria-label'),before);
+        assert.equal(await method.inputValue(),'names');
+        await method.selectOption({label:'Slide positions'});
+        await notesMode(page,'Challenge');
+        assert.equal(await method.inputValue(),'names');
+        await notesMode(page,'Practice');
+        assert.equal(await method.inputValue(),'trombone');
+        await notesMode(page,'Challenge');
+        assert.equal(await method.locator('option[value=trombone]').count(),0);
+        assert.equal(await button(page,'Try slide positions').count(),0);
+        await page.locator('.start-split-toggle:visible').click();
+        await page.locator('[data-input-tile=instrument]:visible').click();
+        assert.equal(await page.locator('.input-inst-option[data-instrument=trombone]:visible').count(),0);
+        await page.keyboard.press('Escape');
+        await notesMode(page,'Multi Player');
+        assert.deepEqual(await page.locator('.multiplayer-setup:visible select[aria-label="Answer with"] option').allTextContents(),['Note names','Solfège']);
+        await notesMode(page,'Practice');
+        await method.selectOption('trombone');
+        assert.equal(await saved(),null);
+      }
       await button(page,'Try slide positions').click();
       await reviewScreenshot(page,{path:folder+'/warm-up.png'});
       for(const n of ['1','6','4','3']){
@@ -53,6 +83,7 @@ try {
       await page.locator('[data-input-tile=instrument]:visible').click();
       await page.locator('.input-inst-option[data-instrument=trombone]:visible').click();
       await page.keyboard.press('Escape');
+      if (inline) assert.equal(await method.inputValue(),'trombone');
       await startPractice(page);
     }
     const attempts = async n=>assert.match(await page.locator('#practice-counts').innerText(),new RegExp('/ '+n+' attempts'));
@@ -115,8 +146,8 @@ try {
     }
     if (id==='classroom'){
       await button(page,'Finish').click();
-      await button(page,'Edit setup').click();
-      await choosePreset(page,'trombone-two-octaves');
+      await practiceResult(page, 'Edit setup').click();
+      await choosePreset(page,'trombone-two-octaves',false,{commit:false});
       assert.ok(await button(page,'Try slide positions').isDisabled());
       await page.getByText(/Use notes from the B♭ scale/).first().waitFor({state:'attached'});
     }
