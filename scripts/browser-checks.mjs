@@ -51,6 +51,7 @@ export const browserChecks = [
   { file: 'trumpet-release-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-open-lift-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-microphone-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'notes-ear-training-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-input-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-key-layout-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-guidance-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
