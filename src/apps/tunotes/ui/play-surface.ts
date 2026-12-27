@@ -44,7 +44,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
   const dismiss = (e: Event) => {
     if (!home.hasAttribute('data-tools')) return;
     if (e instanceof KeyboardEvent) {
-      if (e.key === 'Escape' && !home.querySelector(':popover-open,dialog[open]')) { closeTools(); tools.focus(); }
+      if (e.key === 'Escape' && !home.querySelector(':popover-open,dialog[open]:not(.tug-inline)')) { closeTools(); tools.focus(); }
     } else if (e.target instanceof Element && !e.target.closest('.stand-tools,.interaction-selector,.instrument-picker,footer,dialog,:popover-open')) closeTools();
   };
   const insets = el('div','stand-insets');
