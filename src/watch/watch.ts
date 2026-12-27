@@ -1,6 +1,8 @@
 import { names } from '../shared/brand/names.ts';
 
-const clips = [{ frame: '/watch/notes/', name: names.tunotes, url: '/notes/' }];
+import { clips } from './clips.ts';
+
+const caption = document.querySelector('strong b')!;
 const stage = document.querySelector('main')!;
 const start = document.querySelector<HTMLAnchorElement>('#start')!;
 const invitation = start.querySelector('span')!;
@@ -24,21 +26,20 @@ function clear() {
 function lost(reason: string) {
   console.error('Autoplay stopped at', reason);
   clear();
-  invitation.textContent = 'Try ' + clips[index]!.name;
+  invitation.textContent = 'Try ' + names.tunotes;
   if (++failures < 3) timer = window.setTimeout(play, 300);
 }
 
 function play() {
   if (document.hidden || failures >= 3) return;
   const clip = clips[index]!;
-  start.href = clip.url;
   frame = document.createElement('iframe');
   frame.sandbox.add('allow-scripts');
   frame.allow = "microphone 'none'; autoplay 'none'";
   frame.inert = true;
   frame.tabIndex = -1;
   frame.setAttribute('aria-hidden', 'true');
-  frame.src = clip.frame;
+  frame.src = '/watch/notes/#' + clip.id;
   stage.prepend(frame);
   timer = window.setTimeout(() => lost('loading'), 8000);
 }
@@ -51,6 +52,7 @@ window.addEventListener('message', event => {
     previous?.remove();
     previous = undefined;
     action.textContent = 'Your turn';
+    caption.textContent = clips[index]!.caption;
     frame.classList.add('ready');
     stage.classList.add('playing');
     clearTimeout(timer);
@@ -60,12 +62,13 @@ window.addEventListener('message', event => {
     clearTimeout(timer);
     failures = 0;
     action.textContent = 'Your turn!';
+    const next = (index + 1) % clips.length;
     timer = window.setTimeout(() => {
-      // Hold the rope on screen until the next frame has a playable question.
+      // The Challenge countdown runs behind the previous results.
       previous = frame;
-      index = (index + 1) % clips.length;
+      index = next;
       play();
-    }, 3100);
+    }, clips[next]!.exercise === 'Challenge' ? 0 : 3100);
   }
 });
 
