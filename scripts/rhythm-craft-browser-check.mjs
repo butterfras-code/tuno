@@ -327,6 +327,33 @@ try {
   });
   assert.equal(phoneBoxes.overflow, false);
   assert.ok(phoneBoxes.panelBottom <= phoneBoxes.stageTop + 2, 'Small viewport places walkthrough panel inline above puzzle');
+  // The workbench panel must stay behind the text while the tutorial is open.
+  for (const { id, viewport } of viewportProfiles) {
+    await page.setViewportSize(viewport);
+    const surface = await page.evaluate(() => {
+      const main = document.querySelector('.rc-workspace-main');
+      const howTo = document.querySelector('.rc-howto-btn');
+      const box = main.getBoundingClientRect();
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--color-teal)';
+      main.append(probe);
+      const teal = getComputedStyle(probe).color;
+      probe.remove();
+      return {
+        width: box.width,
+        height: box.height,
+        background: getComputedStyle(main).backgroundColor,
+        howToColor: getComputedStyle(howTo).color,
+        howToBackground: getComputedStyle(howTo).backgroundColor,
+        teal,
+      };
+    });
+    assert.ok(surface.width > 0 && surface.height > 0, `${id}: tutorial keeps the workbench panel`);
+    assert.notEqual(surface.background, 'rgba(0, 0, 0, 0)', `${id}: tutorial workbench has a background`);
+    assert.equal(surface.howToColor, surface.teal, `${id}: pressed How to play label is readable`);
+    assert.notEqual(surface.howToBackground, 'rgba(0, 0, 0, 0)', `${id}: pressed How to play has a fill`);
+  }
+  await page.setViewportSize(primaryViewports[2].viewport);
   await reviewScreenshot(page, { path: `${out}/walkthrough-phone.png` });
   await page.setViewportSize(primaryViewports[1].viewport);
 
