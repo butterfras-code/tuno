@@ -229,7 +229,8 @@ async function checkLayouts(page) {
     }
     if (id==='horn-f-starter') assert.equal(await presetPage.locator('.fingering-valve:visible').count(),4);
     if (id==='flute-starter') {
-      assert.equal(await presetPage.locator('.instrument-picker button').count(),11);
+      assert.equal(await presetPage.locator('.instrument-picker button').count(),12);
+      assert.ok(await presetPage.locator('.instrument-picker [data-instrument="trombone"]').isDisabled());
       assert.equal(await presetPage.locator('.piano-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
       assert.equal(await presetPage.locator('.piano-key--white:visible').count(),8);
       await presetPage.getByRole('button',{name:/^Answer C [0-9]$/,exact:false}).first().click();

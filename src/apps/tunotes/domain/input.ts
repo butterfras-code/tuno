@@ -1,4 +1,4 @@
-import { fingeringFor } from './fingering.ts';
+import { fingeringFor, slideRestriction } from './fingering.ts';
 import { chromatic } from './notation.ts';
 import type { Preset } from './presets.ts';
 import type { DoSystem } from './solfege.ts';
@@ -15,6 +15,10 @@ export const inputInstruments = [
   { value: 'tuba-4', label: 'B♭ Tuba – 4V', instrument: 'tuba', valves: 4 as const },
 ] as const;
 
+// Keep the game and classroom input lists unchanged.
+export const practiceInstruments = [...inputInstruments,
+  { value: 'trombone', label: 'Trombone', instrument: 'trombone', valves: undefined },
+] as const;
 export const nonMicInputs = ['names', 'fixed-do', 'movable-do', ...inputInstruments.map(item => item.value)] as const;
 export const arcadeInputs = [...nonMicInputs, 'mic'] as const;
 
@@ -31,8 +35,8 @@ export function decodeInput(input: string) {
   return { mode: 'instrument', instrument: input } as const;
 }
 
-export function instrumentAvailability(item: typeof inputInstruments[number], preset: Preset) {
+export function instrumentAvailability(item: typeof practiceInstruments[number], preset: Preset) {
   const chart = fingeringFor(item.instrument, item.valves);
-  const disabled = Boolean(item.instrument && (!chart || !preset.pool.every(p => chart.pitches[chromatic(p)])));
+  const disabled = item.instrument === 'trombone' ? !!slideRestriction(preset.pool) : Boolean(item.instrument && (!chart || !preset.pool.every(p => chart.pitches[chromatic(p)])));
   return { chart, disabled };
 }

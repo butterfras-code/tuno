@@ -163,7 +163,7 @@ try {
   await inputDialog.locator('[data-input-tile="names"]').click();
   assert.match(await inputDialog.locator('.input-popover-note:visible').textContent(), /↑.*♯.*↓.*♭.*→.*♮/, 'Names hint documents real arrow-key shortcuts');
   await inputDialog.locator('[data-input-tile="instrument"]').click();
-  assert.equal(await inputDialog.locator('.input-inst-option').count(), 11, 'Fingering grid matches the 11 real instruments');
+  assert.equal(await inputDialog.locator('.input-inst-option:visible').count(), 11, 'Challenge retains its 11 input choices');
   await inputDialog.locator('[data-input-tile="mic"]').click();
   const setupSelect = inputDialog.getByLabel('Transposition', { exact: true });
   await setupSelect.selectOption('2');

@@ -339,3 +339,7 @@ The maintainer settled a new Tuner look over four rounds of private prototypes a
 - **Approved.** On December 26, 2026 the maintainer reviewed pictures of Percy, Trooper, Daisy and Ollie from above, and of Trail's evening, winter and Classic colors, and approved them. The same day they approved pictures of the other buddies' framing in the dial and the dial's evening, winter and Classic colors.
 - **References.** None beyond the project's own artwork. No photograph, tracing, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant. Not proposed for separate licensing.
+
+## Trombone position indicator · December 26, 2026
+
+Justin requested a small moving slide for keyboard and touch. Codex wrote the schematic SVG paths in [trombone.ts](../../src/apps/tunotes/ui/trombone.ts) and [CSS movement](../../src/apps/tunotes/ui/trombone.css) for both editions. The bell stays fixed while the outer slide travels. The existing instrument picker icon was inspected for context. No path data was taken from it, a photograph or the educational charts. The graphic uses simple tubing, a bell flare and a brace. It is a functional input indicator under the existing project terms. No separate licensing or independent rights clearance is claimed.

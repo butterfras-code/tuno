@@ -1,3 +1,4 @@
+import { slideRestriction } from '../domain/fingering.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { el } from '../../../shared/ui/components.ts';
@@ -634,13 +635,14 @@ export function chromaticTug(
             ? 'Fixed do'
             : draft.method === 'names'
               ? 'Note names'
-              : 'Fingerings',
+              : draft.method === 'trombone' ? 'Slide positions' : 'Fingerings',
       );
     method.replaceChildren(...Array.from(methods, ([id, label]) => new Option(label, id)));
     method.value = draft.method;
     apply.disabled = practice.disabled = !allowed;
     message.textContent = !p ? ''
         : note?.draft === draft ? note.text
+        : !allowed && draft.method === 'trombone' ? (slideRestriction(p.pool) || 'Choose Trombone to use slide positions.') + ' Or choose another answer method.'
         : allowed ? setup.unrecorded(source.id) ? 'Your list of saved ranges is full. You can play this one, but its score won’t be kept.' : ''
         : draft.method === 'movable-do'
           ? 'Movable do needs notes in the key. Restore them or choose another answer method.'
