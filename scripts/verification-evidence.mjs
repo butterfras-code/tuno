@@ -31,8 +31,8 @@ export function fingerprints(root) {
   function content(path) {
     const bytes = readFileSync(absolute(path));
     if (path === 'dist/release.json') {
-      const { edition, version, hostedDirectory, chromaticTug } = JSON.parse(bytes);
-      return JSON.stringify({ edition, version, hostedDirectory, chromaticTug });
+      const { edition, version, hostedDirectory, chromaticTug, fonts } = JSON.parse(bytes);
+      return JSON.stringify({ edition, version, hostedDirectory, chromaticTug, fonts });
     }
     if (!/^dist\/hosted\/.*\.(html|js|webmanifest)$/.test(path)) return bytes;
     marks ??= stamps(root);

@@ -34,7 +34,7 @@ Imported 2026-09-19 from the user-supplied [tUno Figma design](https://www.figma
 | `src/assets/fonts/nunito.ttf` | [Google Fonts Nunito source](https://github.com/google/fonts/tree/main/ofl/nunito) | Unmodified `Nunito[wght].ttf`, SIL Open Font License 1.1; notice in `nunito-OFL.txt`. |
 | `src/assets/fonts/nunito-sans.ttf` | [Google Fonts Nunito Sans source](https://github.com/google/fonts/tree/main/ofl/nunitosans) | Unmodified `NunitoSans[YTLC,opsz,wdth,wght].ttf`, SIL Open Font License 1.1; notice in `nunito-sans-OFL.txt`. |
 
-Font filenames were simplified locally; font data and internal names were not modified. Both complete font notices are included in both built artifacts via Font licenses in the About dialog. Asset requests never depend on expiring Figma links or a font CDN at runtime. Original project artwork is covered by the project’s GPLv3 grant.
+Font filenames were simplified locally; font data and internal names were not modified. Both complete font notices are included in both built artifacts via Font licenses in the About dialog, and at the top of the shared font stylesheet in `dist/hosted/fonts/`. Asset requests never depend on expiring Figma links or a font CDN at runtime. Original project artwork is covered by the project’s GPLv3 grant.
 
 ## Pitch-tracker reuse — 2026-09-19
 

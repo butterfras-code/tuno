@@ -13,6 +13,7 @@ Follow [the responsive design standard](responsive-design.md). For visual review
 | Path | Purpose |
 | --- | --- |
 | `dist/hosted/` | Complete directory to serve over HTTPS, including service worker, manifest, icons |
+| `dist/hosted/fonts/` | The one text-font stylesheet that every page and worker uses |
 | `dist/hosted/rhythm/` | Uno234, independently scoped worker/manifest and offline cache |
 | `dist/hosted/notes/` | tuNotes technical preview, independently scoped worker/manifest |
 | `dist/release.json` | Release/build identifiers, source revision/dirty flag, and SHA-256 checksums |
