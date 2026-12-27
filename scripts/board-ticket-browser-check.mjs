@@ -8,6 +8,7 @@ import { hostBuild } from './test-host.mjs';
 import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { primaryViewports, secondaryViewports } from './viewport-profiles.mjs';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium', out = process.env.BOARD_CAPTURE || `dist/validation/board-ticket-${engine}`;
 await mkdir(out, { recursive: true });
@@ -73,7 +74,7 @@ async function perform(browser, [id, run, { theme = 'sunny', clock = false, who,
     ready: async () => { await page.locator('main:not([inert]) .dock').waitFor(); await page.evaluate(() => document.fonts.ready); },
     dock: name => page.locator('.tools').getByRole('button', { name, exact: true }).click(),
     size: (w, ht, node = h.ticket) => node.evaluate((node, [w, ht]) => { Object.assign(node.style, { left: 0, top: 0, width: w + 'px', height: ht + 'px' }); return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); }, [w, ht]),
-    shot: (name, node = page) => node.screenshot({ path: `${out}/${name}.png` }),
+    shot: (name, node = page, options = { path: `${out}/${name}.png` }) => /^fail/i.test(name) ? node.screenshot(options) : reviewScreenshot(node, options),
     saved: () => page.waitForTimeout(700),
   };
   try {

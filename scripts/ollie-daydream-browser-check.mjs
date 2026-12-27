@@ -6,6 +6,7 @@ import { community } from './built-brand.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { primaryViewports, secondaryViewports } from './viewport-profiles.mjs';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const out = process.env.TUNO_EVIDENCE_DIR || 'dist/validation/ollie-daydream-' + engine;
@@ -71,13 +72,13 @@ try {
         assert.ok(act.left >= -1 && act.right <= width + 1 && act.top >= -1 && act.bottom <= height + 1, `${profile.id}: he fits ${JSON.stringify(act)}`);
         title ??= now.title;
         assert.deepEqual(now.title.top, title.top, 'nothing moves while it waits');
-        await page.screenshot({ path: `${out}/${profile.id}-${name}.png` });
+        await reviewScreenshot(page, { path: `${out}/${profile.id}-${name}.png` });
       }
       await page.clock.runFor(10400 - last);
       const end = await read(page);
       assert.equal(end.message, 'visible', `${profile.id}: the message comes`);
       assert.ok(end.title.left >= -1 && end.title.right <= end.width + 1 && end.title.top >= -1, `${profile.id}: the message fits`);
-      await page.screenshot({ path: `${out}/${profile.id}-message.png` });
+      await reviewScreenshot(page, { path: `${out}/${profile.id}-message.png` });
       await page.clock.runFor(2000);
       await page.locator(stage).waitFor({ state: 'detached' });
       await page.context().close();
@@ -104,7 +105,7 @@ try {
     const before = await picture();
     await still.clock.runFor(1500);
     assert.equal(await picture(), before, 'and it is one picture');
-    await still.screenshot({ path: out + '/reduced.png' });
+    await reviewScreenshot(still, { path: out + '/reduced.png' });
     await still.context().close();
   }
   assert.deepEqual(errors, []);

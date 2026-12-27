@@ -6,6 +6,7 @@ import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { community, names } from './built-brand.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
+import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium';
 const out = process.env.BOARD_CAPTURE || 'dist/validation/board-' + engine;
@@ -22,8 +23,8 @@ const widget = (p, k) => p.locator('[data-kind="' + k + '"]');
 const url = base + '/board/?theme=sunny';
 const shot = async (p, name) => {
   await p.evaluate(() => document.fonts.ready);
-  await p.waitForTimeout(180);
-  await p.screenshot({ path: out + '/' + name + '.png' });
+  if (savesPictures()) await p.waitForTimeout(180);
+  await reviewScreenshot(p, { path: out + '/' + name + '.png' });
 };
 async function page(context) {
   const p = await context.newPage();

@@ -8,6 +8,7 @@ import { viewportProfiles } from './viewport-profiles.mjs';
 import { vocalStarters, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { activityUrl } from '../src/shared/sharing/activity-link.ts';
+import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[engine].launch(), host = await hostBuild();
@@ -49,8 +50,9 @@ async function listenThroughTail(hear) {
 async function screens(mode) {
   for (const {id, viewport} of viewportProfiles) {
     await page.setViewportSize(viewport);
-    await page.waitForTimeout(160);
-    await page.screenshot({ fullPage: mode === 'setup', path: 'dist/validation/ear-' + engine + '-' + id + '-' + mode + '.png' });
+    if (savesPictures()) await page.waitForTimeout(160);
+    else await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await reviewScreenshot(page, { fullPage: mode === 'setup', path: 'dist/validation/ear-' + engine + '-' + id + '-' + mode + '.png' });
     if (mode === 'setup') {
       await page.locator('.preset-preview-scene .reference-do:visible, .tug-stats .reference-do:visible').waitFor();
       continue;

@@ -5,6 +5,7 @@ import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { fit, near, steady } from './tuner-measure.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 
 // Show & Tail runs the Tuner's own stage. It must stay exact and uncovered from the smallest panel to a projector.
 const engine = process.env.TUNO_BROWSER || 'chromium', out = process.env.BOARD_CAPTURE || `dist/validation/board-tuner-${engine}`;
@@ -182,7 +183,7 @@ scenario('screens', {}, async (page, { start, hear, frame }) => {
     assert.deepEqual(await fit(page, id), []);
     await frame('Enlarge'); await page.waitForTimeout(150);
     assert.deepEqual(await fit(page, id + ' enlarged'), []);
-    await page.screenshot({ path: `${out}/${id}.png` });
+    await reviewScreenshot(page, { path: `${out}/${id}.png` });
     await frame('Restore size');
   }
 })]).finally(async () => {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { choosePreset } from './notes-setup-helpers.mjs';
 import { warmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 
 export const handSizes = { tall: [390, 844], wide: [844, 390], small: [360, 640], fold: [400, 650], keys: [1366, 650] };
 export const handFits = page => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith('tunotes:hand-fit:')));
@@ -18,7 +19,7 @@ export async function hand(page, lesson, touch, engine, output) {
   const h = {
     page, plan: lesson, now: [],
     wait: ms => page.waitForTimeout(ms),
-    shot: name => page.screenshot({ path: `${output}/${name}.png` }),
+    shot: (name, options = { path: `${output}/${name}.png` }) => /^fail/i.test(name) ? page.screenshot(options) : reviewScreenshot(page, options),
     tap: name => page.locator('.hand-first').getByRole('button', { name, exact: true }).click(),
     async down(id, x, y, radius = 12) { const point = { id, x, y, radiusX: radius, radiusY: radius }; points.set(id, point); await (cdp ? send('touchStart', [...points.values()]) : script('pointerdown', [point])); },
     async up(...ids) { const gone = ids.map(id => points.get(id)).filter(Boolean); for (const id of ids) points.delete(id); if (gone.length) await (cdp ? send('touchEnd', points.size ? gone : []) : script('pointerup', gone)); },
