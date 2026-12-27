@@ -1,4 +1,5 @@
 import './trombone.css';
+import { notePlayer } from './note-player.ts';
 import { autoControls } from './auto-controls.ts';
 import { createThemeControl } from '../../../shared/theme/control.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
@@ -84,6 +85,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   options.append(el('h2', '', 'Options'));
   const savedPace = () => store.data.configuration.continueAfter === 'auto' ? 'auto' : store.data.configuration.continueAfter === 'correct' ? 'correct' : 'instant';
   let auto = store.data.configuration.auto ?? defaultAuto;
+  const player = notePlayer();
+  const soloPractice = () => !namesOnly && !demo && session && !(session instanceof Challenge) && !activeRoom();
+  let noteSounds = false;
+  try { noteSounds = storage?.getItem('tunotes:note-sounds') === 'true'; } catch { /* Session only. */ }
   const autoClock = new AutoEveryClock();
   const saveAuto = () => {
     if (!shared) store.update(data => { data.configuration.auto = auto; data.configuration.continueAfter = pace; data.configuration.selfPaced = false; });
@@ -413,7 +418,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (resultRecorded) return;
     node.dataset.screen = 'results';
     answerNotice.clear();
-    syncAuto(); autoClock.stop(); resultRecorded = true; session.finish(); store.record(profileId, session); store.flush(); dataUI.refresh(); resetInput(); play.hidden = true; result.hidden = false;
+    syncAuto(); player.stop(); autoClock.stop(); resultRecorded = true; session.finish(); store.record(profileId, session); store.flush(); dataUI.refresh(); resetInput(); play.hidden = true; result.hidden = false;
     overview.update(session.attempts);
     resultScore.textContent = (session.correct * (session.accuracy ?? 0)).toFixed(2);
     resultSummary.replaceChildren(
@@ -491,6 +496,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         dog.look(false);
       }
     }
+    sounds.hidden = !soloPractice() || answers.getInputState().mode === 'mic';
+    sounds.setAttribute('aria-pressed', String(noteSounds));
     soundButton.hidden = !session.auto;
     soundButton.setAttribute('aria-label',auto.sound ? 'Metronome on' : 'Metronome off');
     soundButton.setAttribute('aria-pressed',String(auto.sound));
@@ -538,6 +545,14 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   };
   const persistOutcome = () => {
     if (!session) return;
+    const { answer, correct, pitch } = session.last!;
+    const mic = 'kind' in answer && answer.kind === 'keyboard' && answer.matchOctave;
+    const skipped = 'kind' in answer && answer.kind === 'unanswered';
+    if (soloPractice() && noteSounds && !mic && !skipped && (correct || session.continueAfter !== 'correct')) {
+      const instrument = 'kind' in answer && answer.kind === 'fingering' ? answer.instrument : undefined;
+      const offset = instruments.find(item => item.id === (instrument ?? session!.preset.instrument))?.transpose ?? 0;
+      player.play(pitch, offset, .24);
+    }
     outro?.record(session.last!,answers.getInputState().mode);
     // A short run has its own results, and its notes keep building the history of the range they came from.
     const learned = shortRun?.home ?? session.preset;
@@ -620,6 +635,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   };
   async function launch(intro: boolean): Promise<void> {
     if (startButton.disabled) return;
+    if (noteSounds && activity === 'practice' && !activeRoom() && !namesOnly && !demo) player.enable();
     startControl.close();
     if (activity === 'practice' && pace === 'auto') {
       if (!automatic.bpm.reportValidity()) { automatic.bpm.focus(); return; }
@@ -764,7 +780,15 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   soundButton.classList.add('practice-sound-toggle');
   const soundDot = el('span','practice-sound-dot'); soundDot.setAttribute('aria-hidden','true');
   soundButton.append(soundDot,el('span','','Metronome'));
-  const controls = el('div', 'control-row'); controls.append(pause, soundButton, continueButton, button('Finish', finish));
+  const sounds = button('Note sounds', () => {
+    noteSounds = !noteSounds;
+    try { storage?.setItem('tunotes:note-sounds', String(noteSounds)); } catch { /* Session only. */ }
+    if (noteSounds) player.enable(); else player.stop();
+    sounds.setAttribute('aria-pressed', String(noteSounds));
+  });
+  sounds.classList.add('practice-sound-toggle');
+  sounds.prepend(soundDot.cloneNode());
+  const controls = el('div', 'control-row'); controls.append(pause, sounds, soundButton, continueButton, button('Finish', finish));
   const keyboardHelp = el('details', 'practice-help');
   const slideHelp = 'Hold a key from 1 to 7 or slide to a number and stay there. First is in. One position can play several notes. The spacing is only a guide to the order.';
   const otherHelp = 'Strings: F/D/S/A = fingers 1–4 (index to little finger). Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.';
@@ -840,7 +864,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (session.advance(session.token) || session instanceof Challenge) { if ((session as Practice).state === 'finished') finish(); else render(); }
   }, 25);
   const dispose = () => {
-    if (disposed) return; disposed = true; autoClock.dispose(); answerNotice.clear(); closePreview(); startControl.dispose(); answers.dispose(); store.flush(); dataUI.dispose(); clearInterval(timer); warmUp?.dispose(); stopWatching(); dog.dispose();
+    if (disposed) return; disposed = true; player.dispose(); autoClock.dispose(); answerNotice.clear(); closePreview(); startControl.dispose(); answers.dispose(); store.flush(); dataUI.dispose(); clearInterval(timer); warmUp?.dispose(); stopWatching(); dog.dispose();
     document.removeEventListener('keydown', keydown); document.removeEventListener('keyup', keyup); document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('blur', resetGestures);
   };
