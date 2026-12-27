@@ -65,8 +65,8 @@ async function check(name, type) {
     const done = page.locator('.tug-outro[open]').getByRole('button', { name: 'Done', exact: true }); if (await done.count()) await done.click();
     const again = page.locator('.practice-results:visible').getByRole('button', { name: /Change|setup|settings|Done/i }).first(); if (await again.count()) await again.click(); return heading;
   };
-  const tug = page => page.locator('.chromatic-tug[open]:not(.tug-outro)'), press = (page, name) => tug(page).locator(':scope > :not(.tug-naming)').getByRole('button', { name, exact: true }).click();
-  const change = async page => { await page.locator('.chromatic-tug:not(.tug-outro)').waitFor({ state: 'attached' }); await mode(page, 'Practice'); await page.locator('.activity-setup-toolbar:visible').getByRole('button', { name: /^(Choose Notes|Change notes)/ }).click(); await tug(page).waitFor(); };
+  const tug = page => page.locator('.chromatic-tug:modal:not(.tug-outro)'), press = (page, name) => tug(page).locator(':scope > :not(.tug-naming)').getByRole('button', { name, exact: true }).click();
+  const change = async page => { await page.locator('.chromatic-tug:not(.tug-outro)').waitFor({ state: 'attached' }); await mode(page, 'Practice'); await page.locator('.activity-setup-toolbar:visible').getByRole('button', { name: /^(Choose Notes|Change notes|Expand notes)/ }).click(); await tug(page).waitFor(); };
   const naming = async (page, value, action) => { const box = page.locator('.tug-naming[open]'); await box.getByLabel('Range name').fill(value); await box.getByRole('button', { name: action, exact: true }).click(); await box.waitFor({ state: 'hidden' }); await ready(page); };
   /** Makes and saves a range in the current version, and leaves it in use. */
   const save = async (page, start, title) => { await change(page); await press(page, '↻ Reset'); await tug(page).getByLabel('Starting pitch', { exact: true }).selectOption(start); await tug(page).getByLabel('Answer method').selectOption('names'); await press(page, 'Save…'); await naming(page, title, 'Save'); await press(page, 'Apply'); return (await stored(page)).presets.find(row => row.name === title); };

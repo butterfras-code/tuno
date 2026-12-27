@@ -19,7 +19,7 @@ try {
         await page.goto(new URL('/notes/' + query, site).href); await notesMode(page, 'Practice');
         if (expected === 'open') await page.locator('.chromatic-tug:not(.tug-outro)').waitFor({ state: 'attached' });
         await openRange(page);
-        assert.equal(await page.locator('.chromatic-tug[open]').count(), expected === 'open' ? 1 : 0); assert.equal(await page.locator('.range-picker-dialog[open]').count(), expected === 'open' ? 0 : 1);
+        assert.equal(await page.locator('.chromatic-tug:modal').count(), expected === 'open' ? 1 : 0); assert.equal(await page.locator('.range-picker-dialog[open]').count(), expected === 'open' ? 0 : 1);
         await page.keyboard.press('Escape'); await startPractice(page); await page.keyboard.press('c');
         await page.getByRole('button', { name: 'Finish', exact: true }).click(); await page.locator(expected === 'open' ? '.tug-outro[open]' : '.practice-results:visible').first().waitFor();
         assert.equal(await page.locator('.tug-outro').count(), expected === 'open' ? 1 : 0); assert.deepEqual(errors, []); await page.close();

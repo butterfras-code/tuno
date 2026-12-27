@@ -263,7 +263,11 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
       else practice.leave();
       if (index < 2) { practice.setActivity(index === 1 ? 'challenge' : 'practice'); views[index]!.append(practice.node); }
       if (index === 2) {
-        if (!multiplayer) { multiplayer = multiplayerView(practice.store); multiplayerPanel.append(multiplayer.node); }
+        if (!multiplayer) {
+          const seed = CHROMATIC_TUG_OPEN && linked.kind === 'none' && !room ? practice.multiplayerSeed() : undefined;
+          multiplayer = multiplayerView(practice.store, seed);
+          multiplayerPanel.append(multiplayer.node);
+        }
       }
       if (index < 2 || index === 3) practice.enter();
       practice.node.hidden = index >= 2;

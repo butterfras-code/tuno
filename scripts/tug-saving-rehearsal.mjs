@@ -23,7 +23,7 @@ async function open(view, data) {
   page.setDefaultTimeout(10000); page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(data => { localStorage.setItem('tunotes:fingering-tip-dismissed', 'true'); if (data && !localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); localStorage.setItem('tunotes:data:v1', data); } }, data && JSON.stringify(data));
   await page.goto(host.origin + '/notes/'); await page.locator('.chromatic-tug:not(.tug-outro)').waitFor({ state: 'attached' });
-  const tug = page.locator('.chromatic-tug[open]:not(.tug-outro)'), naming = page.locator('.tug-naming[open]'), picker = page.locator('.range-picker-dialog[open]');
+  const tug = page.locator('.chromatic-tug:modal:not(.tug-outro)'), naming = page.locator('.tug-naming[open]'), picker = page.locator('.range-picker-dialog[open]');
   const button = name => tug.locator(':scope > :not(.tug-naming)').getByRole('button', { name, exact: true });
   let taken = 0;
   return { page, errors, tug, naming, picker, button, pitch: tug.getByLabel('Starting pitch', { exact: true }), size: tug.getByLabel('Range size'), said: tug.locator('.tug-message'),
@@ -59,10 +59,10 @@ const jobs = Object.fromEntries([
   ...primaryViewports.map(view => [`student-${view.id}`, async () => {
     const at = await open(view, work), { page, tug, naming, picker, button, said } = at, before = await at.presets(), others = async () => (await at.presets()).filter(row => before.some(old => old.id === row.id));
     // Save: a name is needed, and the stored row is the one form.
-    await at.change(); await at.choose('G#4'); assert.equal(await button('Save…').isVisible(), true); await fits(at, '.chromatic-tug[open]');
+    await at.change(); await at.choose('G#4'); assert.equal(await button('Save…').isVisible(), true); await fits(at, '.chromatic-tug:modal');
     await button('Save…').click(); assert.equal(await naming.getByLabel('Range name').inputValue(), 'G♯4–G♯5 · G♯ major'); await fits(at, '.tug-naming[open]'); await at.shot('save');
     await naming.getByLabel('Range name').fill('  '); await naming.getByRole('button', { name: 'Save', exact: true }).click(); assert.equal(await naming.getByRole('alert').textContent(), 'Enter a name.'); assert.deepEqual(await at.presets(), before);
-    await at.name('G♯ study'); await said.getByText('Saved “G♯ study” in My Presets.').waitFor(); await fits(at, '.chromatic-tug[open]'); await at.shot('saved');
+    await at.name('G♯ study'); await said.getByText('Saved “G♯ study” in My Presets.').waitFor(); await fits(at, '.chromatic-tug:modal'); await at.shot('saved');
     let row = (await at.presets()).find(item => item.name === 'G♯ study'); const { id, name, instrument, ...form } = row; assert.deepEqual(form, gSharp); assert.deepEqual(await others(), before);
     // Practice is recorded under that range, and the short run from the result screen stays temporary.
     await at.play(12, 8); await fits(at, '.tug-outro[open]'); await at.shot('result');
