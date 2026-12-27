@@ -186,8 +186,12 @@ try {
   }
   await dog.and(page.locator('[data-pose=catch]')).waitFor();
   await page.getByRole('button',{name:'Finish',exact:true}).click();
-  await page.locator('.result-uno:visible').first().evaluate(img=>img.decode());
-  assert.match(await page.locator('.result-uno:visible').first().getAttribute('alt'),/Trooper/);
+  // Percy always pulls the rope. The underlying reward still follows the chosen buddy.
+  const rope = page.locator('.tug-outro[open]');
+  if (await rope.isVisible()) await rope.locator('svg[aria-label="Percy pulling the rope"]').waitFor();
+  const reward = page.locator(await rope.isVisible() ? '.practice-results .result-uno' : '.result-uno:visible').first();
+  await reward.evaluate(img=>img.decode());
+  assert.match(await reward.getAttribute('alt'),/Trooper/);
   await page.goto(url('/tone/'));
   assert.equal(await page.locator('.tone-friend').getAttribute('data-buddy'),'Trooper');
   await page.goto(url('/rhythm/'));

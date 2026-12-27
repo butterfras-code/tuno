@@ -66,7 +66,7 @@ try {
         assert.equal(await page.locator('.input-inst-option[data-instrument=trombone]:visible').count(),0);
         await page.keyboard.press('Escape');
         await notesMode(page,'Multi Player');
-        assert.deepEqual(await page.getByLabel('Answer with',{exact:true}).locator('option').allTextContents(),['Note names','Solfège']);
+        assert.deepEqual(await page.locator('.multiplayer-setup:visible select[aria-label="Answer with"] option').allTextContents(),['Note names','Solfège']);
         await notesMode(page,'Practice');
         await method.selectOption('trombone');
         assert.equal(await saved(),null);

@@ -208,7 +208,14 @@ try {
     scene('Uno’s invitation', async () => {
       const page = await open(); await choosePreset(page, 'trumpet-bb-starter'); await start(page); await toPractice(page);
       for (let i = 0; i < 20; i++) { await button(page, answerName(await printedNote(page))).first().click(); await page.waitForFunction(n => document.querySelector('#practice-counts').textContent.includes(`/ ${n} attempts`), i + 1); }
-      await button(page, 'Finish').click(); await page.locator('[data-invitation="fingering"]').click();
+      await button(page, 'Finish').click();
+      const outro = page.locator('.tug-outro[open]');
+      if (await outro.isVisible()) {
+        await outro.locator('.outro-goal.is-low .outro-goal-main').click();
+        assert.match(await outro.locator('.outro-next').innerText(), /fingerings/i);
+        await practiceResult(page, 'Retry').click();
+      } else await page.locator('[data-invitation="fingering"]').click();
+      assert.equal(await outro.count(), 0);
       await warmUp(page).waitFor(); assert.equal(await page.locator('.practice-results').isVisible(), false);
       await button(page, 'Skip').click(); await toPractice(page); assert.equal(await method(page), 'fingering');
       await page.context().close();
@@ -229,7 +236,7 @@ try {
       assert.match(await page.locator('.practice-play-header h2').textContent(), /Violin — Big 5: D/); assert.equal(await method(page), 'fingering');
       // Leaving for another view closes it. Notes for an instrument without fingerings do not offer it.
       await button(page, 'Finish').click(); await practiceResult(page, 'Edit setup').click(); await button(page, 'Try fingerings').click(); await warmUp(page).waitFor(); await button(page, 'Skip').click();
-      await choosePreset(page, 'flute-starter'); assert.equal(await page.locator('.try-fingerings').isVisible(), false);
+      await choosePreset(page, 'flute-starter', false, {commit:false}); assert.equal(await page.locator('.try-fingerings').isVisible(), false);
       await page.context().close();
     }),
     ...['euphonium-4', 'violin', 'tuba-4'].map(value => scene(`every size on ${value}`, async () => {
