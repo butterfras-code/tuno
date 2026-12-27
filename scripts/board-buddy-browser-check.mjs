@@ -255,6 +255,8 @@ try {
       await h.press('Metronome');
       await sized('metronome', at => look(h, 'metronome', at + ' still', problems));
       await h.press('Start');
+      // The browser's sound can take a while on a busy computer, and nothing moves until it is on.
+      await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ timeout: 30000 });
       // Several moments of one beat, and a nod.
       await sized('metronome', async at => {
         for (let i = 0; i < 4; i++) { await page.waitForTimeout(40); await look(h, 'metronome', `${at} beat ${i}`, problems); }
