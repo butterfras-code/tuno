@@ -14,11 +14,11 @@ export const contentType = (name) => name.endsWith('.js') ? 'text/javascript'
   : name.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/html';
 /** The build that checks use. TUNO_HOSTED names another hosted folder, such as a beta build kept beside the ordinary one. */
 export const hostedFolder = () => process.env.TUNO_HOSTED ? pathToFileURL(resolvePath(process.env.TUNO_HOSTED) + sep) : new URL('../dist/hosted/', import.meta.url);
-/** A build with Chromatic Tug open: CF_PAGES=1 CF_PAGES_BRANCH=dev npm run build:official. TUNO_URL uses a running site instead. */
+/** A build with Chromatic Tug open, as every build has it unless tuno.cc's switch was closed. TUNO_URL uses a running site instead. */
 export async function tugHost() {
   if (process.env.TUNO_URL) return { origin: new URL(process.env.TUNO_URL).origin, close: async () => {} };
   const release = JSON.parse(readFileSync(new URL('../release.json', hostedFolder()), 'utf8'));
-  if (!release.chromaticTug) throw new Error('Chromatic Tug is closed in this build. Build it as beta does: CF_PAGES=1 CF_PAGES_BRANCH=dev npm run build:official');
+  if (!release.chromaticTug) throw new Error('Chromatic Tug is closed in this build. Run npm run build:official again.');
   const host = await hostBuild(); return { origin: new URL(host.url).origin, close: () => host.close() };
 }
 export async function hostBuild({ tls = false } = {}) {

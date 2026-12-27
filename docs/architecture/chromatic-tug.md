@@ -4,31 +4,25 @@
 
 [`scripts/chromatic-tug-switch.mjs`](../../scripts/chromatic-tug-switch.mjs) is the only place that decides. It covers the chooser, its [result screen](round-outro.md) and saving from it.
 
-| Place | Tug |
-| --- | --- |
-| tuno.cc (`main`) | Open from the first release after December 26, 2026, on the maintainer's decision. **To close it, change `production` to `false`** |
-| beta.tuno.cc (`dev`) | Open |
-| The preview of a branch listed in the switch | Open |
-| `npm run dev` | Open |
-| Any other branch, a local hosted build, or a deployment that cannot be named | Closed |
+Tug is open in every build: local builds, `npm run dev`, the previews of every branch, beta.tuno.cc and tuno.cc. It opens on tuno.cc with the first release after December 26, 2026, on the maintainer's decision. New work assumes it. Build nothing new around the older range chooser, which remains only where Tug does not reach yet: games, class activities, shared links and note-names-only setups.
 
-Cloudflare Pages builds each branch separately, so `CF_PAGES` and `CF_PAGES_BRANCH` tell the same commit apart. The class Worker serves no pages and has no part in this. A closed build leaves the screens out of its files. `release.json` says which it is, as `chromaticTug`, and the address `?tug` changes nothing.
+**To close Tug on tuno.cc, change `openOnProduction` to `false`.** Nothing else can be closed. Cloudflare Pages builds each branch separately, so `CF_PAGES` and `CF_PAGES_BRANCH` tell the same commit apart. The class Worker serves no pages and has no part in this. A closed build leaves the screens out of its files. `release.json` says which it is, as `chromaticTug`, and the address `?tug` changes nothing.
 
-`tests/chromatic-tug-switch.test.mjs` checks every place and that a closed build contains none of the code. `scripts/chromatic-tug-gate.mjs open|closed` checks one build, or a deployed site with `TUNO_URL`. `npm run verify` builds as tuno.cc does, so its browser checks run with Tug open. An ordinary local build does not.
+`tests/chromatic-tug-switch.test.mjs` checks every place and that a closed build contains none of the code. `scripts/chromatic-tug-gate.mjs open|closed` checks one build, or a deployed site with `TUNO_URL`.
 
 ## In the tuNotes workspace
 
-On an enabled build, open `/notes/`. Practice and Challenge share one live editor. Its initial range is the shell's actual selection, including the keyless treble default. **Reset** still offers the five notes in F. **Presets / Custom** retains the ordinary chooser, including its guidance about individual note choices. Shared links, class activities, games and note-names-only setups keep their existing entry paths.
+Open `/notes/`. Practice and Challenge share one live editor. Its initial range is the shell's actual selection, including the keyless treble default. **Reset** still offers the five notes in F. **Presets / Custom** retains the ordinary chooser, including its guidance about individual note choices. Shared links, class activities, games and note-names-only setups keep their existing entry paths.
 
 - The rope and sentence preview the written selection. The original Input control and sentence use the same answer controller. An unavailable combination blocks Start and explains why. **Expand notes** opens the same editor for detail. Cancel restores the draft at entry. Save, rename and delete are explicit storage operations.
 - Start commits through the preset setup and launches the existing engine. For personal Practice, **Meet notes** offers the beginner introduction separately. The first fingering warm-up still runs. Assigned introductions, timing, scoring, adaptive learning and the answer surface belong to the existing controllers. **Change notes** returns to the live selection after Practice, leaving a temporary tricky-note run behind.
 - Multi Player takes the solo notes once for Player 1. Each seat then owns its range. An incompatible spelling remains visible with Start disabled. Copy, the shared answer method, the play style and Challenge rules belong to the roster. Returning to solo leaves the roster alone. A new roster starts with Pass and Play when a pair will not fit.
-- The feature preview branch is `feature/tunotes-tug-integration`. This entry does not change the production switch. See P02, P06, P11 and B06 in the [canon](../pedagogy.md).
+- See P02, P06, P11 and B06 in the [canon](../pedagogy.md).
 
-Make a build as beta does for the rehearsals. Each starts its own server:
+Make a build for the rehearsals. Each starts its own server:
 
 ```sh
-CF_PAGES=1 CF_PAGES_BRANCH=dev npm run build:official
+npm run build:official
 node scripts/tug-workspace-rehearsal.mjs
 node scripts/tug-saving-rehearsal.mjs
 node scripts/chromatic-tug-keys-rehearsal.mjs
