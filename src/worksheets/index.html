@@ -36,7 +36,11 @@
 <p>US Letter · 8½ × 11 in · Print at actual size</p>
 </article></div></div><dialog id="add-parts" aria-labelledby="parts-title">
 <form><h2 id="parts-title">Add pages</h2>
-<p>Each part reads the same written notes in the same order. Only octaves change. Instruments may sound in different keys.</p>
+<div id="pitch-mode" role="radiogroup" aria-label="Match parts by">
+<label><input type="radio" name="pitch-mode" value="written" checked>Same written notes</label>
+<label><input type="radio" name="pitch-mode" value="concert">Same concert pitches</label>
+</div>
+<small id="concert-help" hidden>Choose an instrument under Choose notes to match concert pitches.</small>
 <div id="part-choices"></div>
 <footer><button type="button">Cancel</button><button type="submit">Apply</button></footer>
 </form></dialog></main><div id="app"><div class="notes-home"></div><div id="editor" class="rhythm-app"></div></div></body></html>

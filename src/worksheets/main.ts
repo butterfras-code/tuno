@@ -96,14 +96,16 @@ function makePage(answers:boolean,part?:Part) {
   if (type==='notes') {
     const format = value('format') as NoteOptions['format'];
     const continuous = value('presentation')==='continuous';
-    const tonic = format==='fixed' ? 'C' : spelling(preset.key.tonic);
+    const key = part?.key ?? preset.key;
+    const tonic = format==='fixed' ? 'C' : spelling(key.tonic);
     instructions = format==='letters' ? 'Write the letter name of each note.' :
       'Write the solfège syllable for each note. '+(format==='fixed'?'Fixed':'Movable')+' Do = '+tonic+'.';
-    const range = part ? {clef:part.instrument.clef,key:preset.key,keyless:preset.keyless,pool:part.pitches} : preset;
+    const range = part ? {clef:part.instrument.clef,key,keyless:preset.keyless,pool:part.pitches} : preset;
     if (parts.length) {
       const name = part?.instrument.name ?? preset.name.split(' — ')[0]!;
       if (headings.notes!==undefined) heading = heading ? name+' · '+heading : name;
       else if (part) heading = name;
+      if (part?.octaveNote) heading+=' · '+part.octaveNote;
     }
     music = notes(range,part?.pitches ?? pitches.slice(0,+value('questions')),{answers,signature,format,continuous});
   } else if (type==='rhythm') {

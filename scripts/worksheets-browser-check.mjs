@@ -164,7 +164,8 @@ try {
         await page.click('#notes button:first-child');
         await page.locator('.range-picker-home').getByText(group).click();
         await page.locator('dialog[open]').getByText(name,{exact:true}).click();
-        if (inline) await page.getByRole('button',{name:'On each note'}).click();
+        const notation=page.getByRole('button',{name:inline?'On each note':'Key Signature',exact:true});
+        if (await notation.isVisible()) await notation.click();
         await page.click('[data-preset-id="'+id+'"]');
       };
       const add = async (group,...ids) => {
@@ -205,6 +206,77 @@ try {
       };
       await page.selectOption('#questions','10');
       await page.uncheck('#date');
+      // Derive concert parts from the original B-flat trumpet, never from a previous part.
+      const mode = async (value,apply=true) => {
+        await page.click('#add-pages');
+        await page.check('#pitch-mode [value='+value+']');
+        await page.click('#add-parts button[type='+(apply?'submit':'button')+']');
+      };
+      await page.click('#add-pages');
+      assert.ok(await page.isChecked('#pitch-mode [value=written]'));
+      assert.ok(await page.isDisabled('#pitch-mode [value=concert]'));
+      await page.keyboard.press('Escape');
+      await choose('Band','B♭ Trumpet','trumpet-bb-starter');
+      const sourceNotes=await sequence();
+      await add('Band','oboe','alto-sax','horn-f','trombone','tenor-sax');
+      await page.selectOption('#register-horn-f','-1');
+      const packet = () => pages.evaluateAll(items=>items.map(item=>Array.from(item.querySelectorAll('.question'),q=>q.dataset.pitch)));
+      const writtenPacket=await packet();
+      await mode('concert',false);
+      assert.deepEqual(await packet(),writtenPacket);
+      await mode('concert');
+      await valid();
+      const checkConcert = async (withSignature=true) => {
+        const original=await sequence();
+        const expected=['C4 D4 E4 F4 G4','B♭3 C4 D4 E♭4 F4','G4 A4 B4 C5 D5',
+          'F4 G4 A4 B♭4 C5','B♭3 C4 D4 E♭4 F4','C5 D5 E5 F5 G5'];
+        const degrees=original.map(note=>expected[0].split(' ').indexOf(note));
+        const orders=expected.map(row=>degrees.map(i=>row.split(' ')[i]));
+        assert.deepEqual(await packet(),orders);
+        for (const [i,notes] of orders.entries()) {
+          assert.deepEqual(await pages.nth(i).locator('.solution').allTextContents(),notes.map(note=>note.slice(0,-1)));
+          assert.equal(await pages.nth(i).locator('.staff-start .key-accidental').count(),withSignature?[0,4,2,2,4,0][i]:0);
+        }
+      };
+      assert.deepEqual(await sequence(),sourceNotes);
+      await checkConcert();
+      await proof('concert');
+      await page.selectOption('#format','movable');
+      assert.match(await pages.nth(1).textContent(),/Movable Do = B♭/);
+      assert.deepEqual(await pages.nth(1).locator('.solution').allTextContents(),await pages.first().locator('.solution').allTextContents());
+      await page.selectOption('#format','letters');
+      await mode('written');
+      assert.deepEqual(await packet(),writtenPacket);
+      await mode('concert');
+      await checkConcert();
+      await page.click('#shuffle');
+      assert.notDeepEqual(await sequence(),sourceNotes);
+      await checkConcert();
+      // Trumpet has only C presets, so it inherits the previous notation preference.
+      await choose('Band','B♭ Clarinet','clarinet-bb-starter',true);
+      await choose('Band','B♭ Trumpet','trumpet-bb-starter');
+      await checkConcert(false);
+      assert.equal(await pages.nth(1).locator('.note-accidental').count(),4);
+      await page.click('#add-pages');
+      for (const id of ['flute','piccolo','double-bass']) await page.check('#part-choices input[value="'+id+'"]');
+      await page.click('#add-parts button[type=submit]');
+      assert.match(await page.innerText('#error'),/Unison falls outside/);
+      assert.ok(await page.isDisabled('#both'));
+      await page.selectOption('#register-flute','1');
+      await page.selectOption('#register-piccolo','2');
+      await page.selectOption('#register-double-bass','-2');
+      await valid();
+      assert.match(await pages.nth(6).textContent(),/Sounds 1 octave higher/);
+      assert.match(await pages.nth(7).textContent(),/Sounds 2 octaves higher/);
+      assert.match(await pages.nth(8).textContent(),/Sounds 2 octaves lower/);
+      await proof('octaves');
+      await page.getByRole('button',{name:'Remove Piccolo'}).click();
+      assert.equal(await pages.count(),8);
+      await page.click('#add-pages');
+      await page.check('#pitch-mode [value=written]');
+      await page.locator('#part-choices input:checked').evaluateAll(items=>items.forEach(item=>item.click()));
+      await page.click('#add-parts button[type=submit]');
+      assert.equal(await pages.count(),1);
       await choose('Orchestra','Cello','cello-starter');
       const originalSheet = await content();
       await add('Strings','violin','viola','double-bass');

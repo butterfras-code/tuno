@@ -1,10 +1,12 @@
-import { bandInstruments, instruments, stringInstruments, type Preset } from '../apps/tunotes/domain/presets.ts';
+import { stringInstruments, type Preset } from '../apps/tunotes/domain/presets.ts';
 import type { SpelledPitch } from '../apps/tunotes/domain/notation.ts';
-import { registers, shiftOctaves, type Instrument } from './ensemble.ts';
+import { concertPart, octaveLabel, registers, shiftOctaves, worksheetBand, worksheetInstruments, type Instrument, type PartKey } from './ensemble.ts';
 
 export interface Part {
   instrument: Instrument;
   pitches: SpelledPitch[];
+  key: PartKey;
+  octaveNote?: string;
 }
 
 export function partPicker(render: ()=>void) {
@@ -12,20 +14,32 @@ export function partPicker(render: ()=>void) {
   const choices = document.getElementById('part-choices')!;
   const list = document.getElementById('parts')!;
   const open = document.getElementById('add-pages')!;
-  const selected = new Map<Instrument,number | undefined>();
-  let source: string | undefined;
+  const written = dialog.querySelector<HTMLInputElement>('[value=written]')!;
+  const concert = dialog.querySelector<HTMLInputElement>('[value=concert]')!;
+  const help = document.getElementById('concert-help')!;
+  // Remember manual registers separately. A written octave is never consent
+  // to move a concert part away from unison.
+  const selected = new Map<Instrument,{written?:number;concert?:number}>();
+  let source: Instrument | undefined;
+  let mode: 'written' | 'concert' = 'written';
 
   open.onclick=()=>{
+    written.checked=mode==='written';
+    concert.checked=mode==='concert';
+    concert.disabled=!source;
+    help.hidden=!!source;
+    if (source) concert.removeAttribute('aria-describedby');
+    else concert.setAttribute('aria-describedby',help.id);
     choices.replaceChildren();
-    const groups = [['Strings',stringInstruments],['Band',bandInstruments]] as const;
-    const stringsFirst = stringInstruments.some(i=>i.id===source);
+    const groups = [['Strings',stringInstruments],['Band',worksheetBand]] as const;
+    const stringsFirst = stringInstruments.some(i=>i.id===source?.id);
     for (const [name,group] of stringsFirst ? groups : [...groups].reverse()) {
       const section = document.createElement('fieldset');
       const legend = document.createElement('legend');
       legend.textContent = name;
       section.append(legend);
       for (const instrument of group) {
-        if (instrument.id===source) continue;
+        if (instrument===source) continue;
         const label = document.createElement('label');
         const input = document.createElement('input');
         input.type='checkbox';
@@ -37,13 +51,15 @@ export function partPicker(render: ()=>void) {
       choices.append(section);
     }
     dialog.showModal();
+    (concert.checked && source ? concert : written).focus();
   };
   dialog.querySelector('form')!.onsubmit=e=>{
     e.preventDefault();
+    mode=concert.checked ? 'concert' : 'written';
     const ids = new Set([...choices.querySelectorAll<HTMLInputElement>('input:checked')].map(input=>input.value));
-    for (const instrument of instruments) {
+    for (const instrument of worksheetInstruments) {
       if (!ids.has(instrument.id)) selected.delete(instrument);
-      else if (!selected.has(instrument)) selected.set(instrument,undefined);
+      else if (!selected.has(instrument)) selected.set(instrument,{});
     }
     dialog.close();
     render();
@@ -51,16 +67,18 @@ export function partPicker(render: ()=>void) {
   dialog.querySelector<HTMLButtonElement>('button[type=button]')!.onclick=()=>dialog.close();
 
   return (preset:Preset,pitches:SpelledPitch[])=>{
-    source=preset.instrument;
+    const next=worksheetInstruments.find(i=>i.id===preset.instrument);
+    if (next!==source) for (const settings of selected.values()) delete settings.concert;
+    source=next;
+    if (source) selected.delete(source);
+    const matching=mode==='concert';
+    open.textContent=selected.size ? 'Add pages · '+(matching?'Same concert pitches':'Same written notes') : 'Add pages';
     const parts:Part[] = [];
     const errors:string[] = [];
     const focused = document.activeElement?.id;
     list.replaceChildren();
-    for (const [instrument,manual] of selected) {
-      if (instrument.id===source) {
-        selected.delete(instrument);
-        continue;
-      }
+    for (const [instrument,settings] of selected) {
+      const manual=settings[mode];
       const row=document.createElement('div');
       const label=document.createElement('label');
       label.textContent=instrument.name;
@@ -73,37 +91,66 @@ export function partPicker(render: ()=>void) {
         render();
         open.focus();
       };
-      const options=registers(pitches,instrument);
-      const current=manual===undefined ? options[0] : options.find(o=>o.shift===manual);
+      row.append(label,remove);
+      list.append(row);
+      if (matching && !source) {
+        errors.push(help.textContent!);
+        continue;
+      }
+      const music=matching && source ? concertPart(pitches,preset.key,source,instrument) : {pitches,key:preset.key};
+      const options=registers(music.pitches,instrument);
+      const preferred=manual ?? (matching ? 0 : options[0]?.shift);
+      const current=options.find(o=>o.shift===preferred);
       const select=document.createElement('select');
       select.id='register-'+instrument.id;
       select.setAttribute('aria-label',instrument.name+' written range');
-      select.add(new Option(options.length ? 'Auto · '+options[0]!.label : 'No octave fits',''));
-      for (const option of options) select.add(new Option(option.label,String(option.shift)));
-      if (!current && options.length) select.add(new Option('Outside range',String(manual)));
+      if (matching) {
+        row.className='concert-register';
+        label.htmlFor=select.id;
+        row.append(select);
+        const exact=options.find(o=>o.shift===0);
+        select.add(new Option(exact ? 'Unison · '+exact.label : options.length ? 'Choose an octave' : 'No octave fits',''));
+        select.options[0]!.disabled=!exact;
+        for (const option of options) if (option.shift) {
+          select.add(new Option(octaveLabel(option.shift)+' · '+option.label,String(option.shift)));
+        }
+      } else {
+        label.append(select);
+        select.add(new Option(options.length ? 'Auto · '+options[0]!.label : 'No octave fits',''));
+        for (const option of options) select.add(new Option(option.label,String(option.shift)));
+      }
+      if (!current && options.length && manual!==undefined) select.add(new Option('Outside range',String(manual)));
       select.value=manual===undefined || !options.length ? '' : String(manual);
       select.disabled=!options.length;
       select.onchange=()=>{
-        selected.set(instrument,select.value==='' ? undefined : Number(select.value));
+        settings[mode]=select.value==='' ? undefined : Number(select.value);
         render();
       };
-      label.append(select);
-      row.append(label,remove);
       const hint=document.createElement('small');
       if (!current) {
         const limits=instrument.ranges.full.join('–');
-        hint.textContent=options.length ? 'Choose Auto or another octave within '+limits+'.' :
-          'No single octave shift fits '+limits+'. Choose a narrower source range or remove this part.';
+        if (!options.length) {
+          hint.textContent='No single octave shift fits '+limits+'. Choose a narrower source range or remove this part.';
+        } else if (matching) {
+          hint.textContent=(manual===undefined ? 'Unison' : 'This octave')+' falls outside '+limits+'. Choose another octave or remove this part.';
+        } else {
+          hint.textContent='Choose Auto or another octave within '+limits+'.';
+        }
         errors.push(instrument.name+' — '+hint.textContent);
       } else {
-        parts.push({instrument,pitches:shiftOctaves(pitches,current.shift)});
-        if (current.warning) hint.textContent=current.warning+' Check this register with your players or choose a narrower range.';
+        const octaveNote=matching && current.shift ? octaveLabel(current.shift) : undefined;
+        parts.push({instrument,key:music.key,pitches:shiftOctaves(music.pitches,current.shift),octaveNote});
+        if (current.warning) hint.textContent=current.warning+(matching && options.length>1 ?
+          ' Check this register or choose another octave.' : ' Check this register with your players or choose a narrower range.');
       }
-      if (hint.textContent) row.append(hint);
-      list.append(row);
+      if (hint.textContent) {
+        hint.id=select.id+'-hint';
+        select.setAttribute('aria-describedby',hint.id);
+        row.append(hint);
+      }
     }
     if (focused?.startsWith('register-')) document.getElementById(focused)?.focus({preventScroll:true});
-    if (errors.length) throw Error(errors.join(' '));
+    if (errors.length) throw Error([...new Set(errors)].join(' '));
     return parts;
   };
 }

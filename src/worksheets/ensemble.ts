@@ -1,7 +1,39 @@
-import type { instruments } from '../apps/tunotes/domain/presets.ts';
+import { bandInstruments, stringInstruments } from '../apps/tunotes/domain/presets.ts';
 import { chromatic, parsePitch, pitchLabel, type SpelledPitch } from '../apps/tunotes/domain/notation.ts';
+import { concertToWritten, writtenToConcert } from '../music/pitch.ts';
+import { fifths, transpose, type Spelling } from '../music/spelling.ts';
 
-export type Instrument = typeof instruments[number];
+// Worksheet destinations only. Reuse the corresponding family's written levels.
+const alto = bandInstruments.find(i=>i.id==='alto-sax')!;
+const flute = bandInstruments.find(i=>i.id==='flute')!;
+export const worksheetBand = [...bandInstruments,
+  {...alto,id:'tenor-sax',name:'B♭ Tenor saxophone',transpose:14},
+  {...flute,id:'piccolo',name:'Piccolo',transpose:-12,ranges:{...flute.ranges,full:['D4','C7']}},
+] as const;
+export const worksheetInstruments = [...worksheetBand,...stringInstruments];
+export type Instrument = typeof worksheetInstruments[number];
+export type PartKey = { tonic: Spelling; fifths: number };
+
+// The catalog supplies semitones from sounding to written. Staff steps preserve
+// diatonic spelling, including the ninth for tenor sax and the octave for bass.
+const steps = {[-12]:-7, 0:0, 2:1, 7:4, 9:5, 12:7, 14:8} as const;
+export function concertPart(pitches:readonly SpelledPitch[], key:PartKey, source:Instrument, target:Instrument) {
+  // Compose the two intervals before spelling. No intermediate enharmonic
+  // respelling, even when the concert key has more than seven signs.
+  const interval = {
+    steps: steps[target.transpose]-steps[source.transpose],
+    semitones: concertToWritten(writtenToConcert(0,source.transpose),target.transpose),
+  };
+  const tonic = transpose({...key.tonic,octave:4},interval);
+  return {key:{tonic,fifths:fifths(tonic)},pitches:pitches.map(pitch=>transpose(pitch,interval))};
+}
+
+export function octaveLabel(shift:number) {
+  if (!shift) return 'Unison';
+  const count=Math.abs(shift);
+  return 'Sounds '+(count===1?'1 octave':count+' octaves')+(shift>0?' higher':' lower');
+}
+
 export function shiftOctaves(pitches: readonly SpelledPitch[], shift: number) {
   return pitches.map(pitch=>({...pitch, octave:pitch.octave+shift}));
 }
