@@ -175,6 +175,8 @@ test('use existing instrument starters and compatible input', () => {
   assert.deepEqual(tuba.range, ['Bb1', 'F2']);
   assert.match(defaultMethod(tuba), /^tuba/);
   assert.equal(defaultMethod(startingPreset('flute')), 'names');
+  assert.equal(defaultMethod(startingPreset('trombone')), 'trombone');
+  assert.equal(availableMethods(startingPreset('trombone')).get('trombone'), 'Slide positions');
   assert.equal(defaultMethod(soprano), 'movable-do');
   assert.equal(startingPreset('alto').clef, 'alto');
   assert.equal(startingPreset('vocal-tenor').clef, 'treble-8');

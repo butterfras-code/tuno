@@ -1,0 +1,37 @@
+# Trombone positions in solo tuNotes Practice
+
+In the development app, open **Practice → Choose Notes**, choose **I play → Trombone** and check **Slide positions**. Choose size **5** or **8** and **Practice →**. To warm up first, choose **Apply** and then **Try slide positions**.
+
+In the standard hosted build, open **Practice → Choose Notes → Band instruments → Trombone → Big 5**. Choose **Try slide positions** for an unscored four-note introduction or **Input → Fingering → Trombone** to play with the selected practice settings. The ordinary round uses the same staff, feedback, rewards, pacing, records and pause behavior as other instruments. Challenge, shared links, multiplayer, games and Class Mode keep their existing input lists and protocols.
+
+## What students are answering
+
+[Canon P10, P11, B03–B05](../pedagogy.md) inform this mapping. Identify a position for the written pitch. A correct answer says nothing about producing the right partial or playing in tune. First is a deliberate close-in position. Trombone has no Open action. Lifting a finger cannot play first. Valve release and common-finger transitions remain specific to their instruments.
+
+Straight B♭ tenor trombone, concert pitch in bass clef. Numbers in parentheses are partials, counting the fundamental as 1. [Matt Waters’ position chart](https://basstrombone.co.uk/resources/trombone-slide-position-chart/) lists the positions by octave. See also the [University of Mississippi chart](https://olemiss.edu/lowbrass/lowbrassmethods/charts/tromboneposition.pdf).
+
+| Note | Primary (partial) | Also accepted (partial) |
+| --- | --- | --- |
+| B♭2 | 1 (2) | |
+| C3 | 6 (3) | |
+| D3 | 4 (3) | |
+| E♭3 | 3 (3) | |
+| F3 | 1 (3) | 6 (4) |
+| G3 | 4 (4) | |
+| A3 | 2 (4) | 6 (5) |
+| B♭3 | 1 (4) | 5 (5) |
+
+The first five rows cover Big 5 and all eight cover 1 octave. [Online Trombone Journal](https://www.trombone.org/articles/view.php?id=346) explains F on two partials. The [fifth partial alternates](https://basstrombone.co.uk/resources/trombone-alternate-positions/) often need a slightly shorter position. [Weidner](https://human.libretexts.org/Bookshelves/Music/Music_Performance/Brass_Techniques_and_Pedagogy_%28Weidner%29/02%3A_Instrument_Specific_Techniques_and_Pedagogies/2.03%3A_The_Trombone) explains why physical intervals increase outward and why players adjust by ear. Equal screen steps show order only. No attachment, tuning, pitch detection, treble transposition or arm-length assessment.
+
+The [chart](../../src/apps/tunotes/domain/fingering.ts) indexes written chromatic pitch including octave, so enharmonic equivalents use the same answer (B08). The existing fingering format carries one mutually exclusive position ID in the right index control field. No other fingers or string are encoded. All seven numbers can be tried, although none of these notes calls for seventh. Unsupported notes or fewer than two distinct primary positions disable the choice with a reason. Keep the notes and use another method, or choose another set. Adaptive additions must be answerable. No octave folding or replacement pool.
+
+The bag and adaptive picker compare primary positions, including across partials. For example, D3 cannot lead directly into G3. Correct Only can retry the same unanswered prompt. An alternate may coincide with the following primary. An unchanged hold still cannot answer again. Choose a new position or rearticulate the same number in that case.
+
+## Rehearsal
+
+1. Hold 1–7 for the shared 350 ms settle. Change numbers before the delay, overlap two keys, hold through feedback, then lift. Expect a single response from the stable selection. The most recent key wins. Releasing it can reveal a held key without submitting it.
+2. On touch, swipe from first toward seventh on the placement screen, or use the default. Use **Move slide** to repeat. Try a short swipe, diagonal, reversed direction and either side. A short stroke leaves the last usable placement. The rail fits within a reserved strip so music stays visible. Portrait and landscape layouts live separately for the current view only.
+3. Slide continuously to three answers without lifting. Small jitter should not restart settling. Cross intermediate numbers, move off the rail, cancel contact, pause and rotate during an attempt. Check that stale input cannot score. The SVG follows selection immediately with interpolation disabled under reduced motion.
+4. Run `npm run check` then `node scripts/notes-slide-browser-check.mjs` and `TUNO_BROWSER=firefox node scripts/notes-slide-browser-check.mjs`. Screenshots go to `screenshots/notes-slide/`. Chromium uses emulated touch. Also rehearse the shared fingering, Open lift and warm-up checks. These are simulations.
+
+Before adoption ask a trombonist whether to credit the three alternates at this level and how to coach sixth-position reach. Ask beginners to explain why B♭2 and F3 share first, play both at the stand, and show where the spacing differs from the screen. Observe accidental settles during a slow drag, comfort with the default reach and whether rotation needs a persistent personal layout.

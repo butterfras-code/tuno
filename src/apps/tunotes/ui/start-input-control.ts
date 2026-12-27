@@ -311,6 +311,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
     for (const item of state.instruments) {
       const btn = instButtons.get(item.value);
       if (!btn) continue;
+      btn.hidden = !!item.hidden;
       btn.disabled = item.disabled;
       btn.setAttribute('aria-pressed', String(item.selected));
       const reasonEl = btn.querySelector<HTMLElement>('.input-inst-reason')!;

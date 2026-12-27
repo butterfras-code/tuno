@@ -1,3 +1,4 @@
+import { slideRestriction } from '../domain/fingering.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { el } from '../../../shared/ui/components.ts';
@@ -54,7 +55,7 @@ import {
 import { storedForm } from '../domain/saved-range.ts';
 import { UnknownFormat } from '../domain/unknown-format.ts';
 import { customized, EmptyCollection } from '../domain/collection.ts';
-import { encodeInput, inputInstruments, instrumentAvailability } from '../domain/input.ts';
+import { encodeInput, practiceInstruments, instrumentAvailability } from '../domain/input.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import './chromatic-tug.css';
@@ -127,6 +128,9 @@ export function chromaticTug(
   dialog.id = answers ? 'solo-tug' : 'multi-tug';
   setup.rangeTrigger.setAttribute('aria-controls', dialog.id);
   dialog.setAttribute('aria-label', 'Choose Notes · Chromatic Tug');
+  // Challenge uses note names in place of the Practice-only slide chart.
+  // Keep the draft intact so returning to Practice restores slide positions.
+  const activeMethod = () => draft.method === 'trombone' && !host.canPractice?.() ? 'names' : draft.method;
   const fresh = (): Draft => ({
     source: startingPreset('vocal-soprano'),
     method: 'movable-do',
@@ -530,6 +534,7 @@ export function chromaticTug(
   setup.node.classList.add('has-tug');
   let published: Draft | undefined;
   let publishedValid = false;
+  let practiceMode: boolean | undefined;
   let syncing = false;
   let selected = setup.selected();
   let lastInput = inputMethod();
@@ -676,14 +681,15 @@ export function chromaticTug(
     // The split control can choose a chart independently of the written part.
     // Keep that explicit choice without suggesting unrelated instruments here.
     if (p && answers && !methods.has(draft.method)) {
-      const chart = inputInstruments.find(item => item.value === draft.method);
+      const chart = practiceInstruments.find(item => item.value === draft.method);
       if (chart && !instrumentAvailability(chart, p).disabled) methods.set(chart.value, chart.label);
     }
+    if (!host.canPractice?.()) methods.delete('trombone');
     title.textContent = focused() ? 'Choose Notes' : p?.name ?? source.name;
     title.title = title.textContent;
     const unsupported = !answers && !!p && !fitsStorage(p);
-    const allowed = !!p && !unsupported && (!answers || methods.has(draft.method));
-    if (!allowed)
+    const allowed = !!p && !unsupported && (!answers || methods.has(activeMethod()));
+    if (!allowed && activeMethod() === draft.method)
       methods.set(
         draft.method,
         draft.method === 'movable-do'
@@ -694,13 +700,14 @@ export function chromaticTug(
             ? 'Fixed do'
             : draft.method === 'names'
               ? 'Note names'
-              : 'Fingerings',
+              : draft.method === 'trombone' ? 'Slide positions' : 'Fingerings',
       );
     method.replaceChildren(...Array.from(methods, ([id, label]) => new Option(label, id)));
-    method.value = draft.method;
+    method.value = activeMethod();
     apply.disabled = practice.disabled = !allowed;
     message.textContent = !p ? reason : unsupported ? 'This spelling is available in Practice and Challenge only. Undo or choose another key.'
         : note?.draft === draft ? note.text
+        : !allowed && draft.method === 'trombone' ? (slideRestriction(p.pool) || 'Choose Trombone to use slide positions.') + ' Or choose another answer method.'
         : allowed ? setup.unrecorded(source.id) ? 'Your list of saved ranges is full. You can play this one, but its score won’t be kept.' : ''
         : draft.method === 'movable-do'
           ? 'Movable do needs notes in the key. Restore them or choose another answer method.'
@@ -800,14 +807,15 @@ export function chromaticTug(
   // Preview through the existing input control without saving a range. Pointer moves and
   // ResizeObserver redraws must not repeatedly reconfigure the input or chart.
   function publish() {
-    if (focused() || drag || (published === draft && publishedValid === !apply.disabled)) return;
+    if (focused() || drag || (published === draft && publishedValid === !apply.disabled && practiceMode === host.canPractice?.())) return;
+    practiceMode = host.canPractice?.();
     published = draft;
     publishedValid = !apply.disabled;
     syncing = true;
     try {
       if (answers && current) {
         answers.syncPreset(current);
-        if (!apply.disabled && inputMethod() !== draft.method) answers.applyInput(draft.method);
+        if (!apply.disabled && inputMethod() !== activeMethod()) answers.applyInput(activeMethod());
         lastInput = inputMethod();
       }
       host.preview(current, !apply.disabled);
@@ -822,7 +830,7 @@ export function chromaticTug(
       selected = setup.selected();
       if (answers && selected) {
         answers.syncPreset(selected);
-        if (inputMethod() !== draft.method) answers.applyInput(draft.method);
+        if (inputMethod() !== activeMethod()) answers.applyInput(activeMethod());
         lastInput = inputMethod();
       }
       opening = draft;

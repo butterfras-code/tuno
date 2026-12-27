@@ -22,6 +22,7 @@ export interface KeyboardAnswer { readonly kind: 'keyboard'; readonly note: numb
 export type NoteAnswer = SolfegeAnswer | Spelling | FingeringAnswer | KeyboardAnswer;
 /** Instrument validation is separate from syntax and pitch acceptance. */
 export function validInstrumentFingering(config: FingeringConfiguration, code: FingeringCode): boolean {
+  if (config.instrument === 'trombone') return slideCodes.includes(code);
   try {
     const state = parseFingering(code);
     if (state.string !== undefined && !config.strings?.includes(state.string)) return false;
@@ -77,7 +78,28 @@ export const trumpetFingering: FingeringConfiguration = {
   ],
   pitches: Object.fromEntries(chart.map((valves, i) => [54 + i, valves.map(v => codes[v]!)])),
 };
+// One mutually exclusive right-hand control, never a valve combination or Open.
+// Bass-clef concert pitches. Primary first. See docs/validation/trombone.md.
+export const slideCodes = Array.from({ length: 7 }, (_, i) => `00000|0${i+1}000`);
+const slideChart: Record<number, number[]> = {
+  46: [1], 48: [6], 50: [4], 51: [3], 53: [1,6], 55: [4], 57: [2,6], 58: [1,5],
+};
+export const tromboneFingering: FingeringConfiguration = {
+  instrument: 'trombone', fingers: [],
+  pitches: Object.fromEntries(Object.entries(slideChart).map(([pitch, positions]) =>
+    [pitch, positions.map(position => slideCodes[position-1]!)])),
+};
+export function primarySlide(pitch: SpelledPitch) {
+  return slideChart[chromatic(pitch)]?.[0];
+}
+export function slideRestriction(pool: readonly SpelledPitch[]) {
+  const positions = new Set(pool.map(primarySlide));
+  if (positions.has(undefined)) return 'Use notes from the B♭ scale, B♭2–B♭3.';
+  return positions.size < 2 ? 'Choose notes with at least two different slide positions.' : '';
+}
+
 export function fingeringFor(instrument?: string, valves: 3 | 4 = 3) {
+  if (instrument === 'trombone') return tromboneFingering;
   if (valves === 4 && instrument === 'euphonium') return euphoniumFourValveFingering;
   if (valves === 4 && instrument === 'tuba') return tubaFourValveFingering;
   return [trumpetFingering, euphoniumFingering, tubaFingering, hornFingering, ...stringFingerings].find(config => config.instrument === instrument);

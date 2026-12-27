@@ -3,7 +3,7 @@ import { device, handStage } from '../../../shared/input/hand-stage.ts';
 import { markHandStep, rememberHand } from '../../../shared/input/hand-geometry.ts';
 import { settleHand } from '../../../shared/input/hand-space.ts';
 import { actionButton, button, el } from '../../../shared/ui/components.ts';
-import type { inputInstruments } from '../domain/input.ts';
+import type { practiceInstruments } from '../domain/input.ts';
 import { animatedUno } from './notes-uno.ts';
 import { instrumentIcon } from './catalog-icons.ts';
 import { instrumentIcons } from './range-picker.ts';
@@ -81,7 +81,7 @@ export function fingeringWarmUp(lesson: WarmUpLesson, options: {
 }
 
 /** Asked only when the notes do not already say which instrument the student plays. */
-export function askInstrument(items: readonly (typeof inputInstruments[number])[], current: string | undefined, choose: (value: string) => void) {
+export function askInstrument(items: readonly (typeof practiceInstruments[number])[], current: string | undefined, choose: (value: string) => void) {
   const dialog = el('dialog', 'warm-up-ask'); dialog.setAttribute('aria-labelledby', 'warm-up-ask-title');
   const title = el('h3', '', 'What do you play?'); title.id = 'warm-up-ask-title';
   const close = button('✕', () => dialog.close()); close.setAttribute('aria-label', 'Close');
