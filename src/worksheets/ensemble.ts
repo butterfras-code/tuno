@@ -16,8 +16,12 @@ export type PartKey = { tonic: Spelling; fifths: number };
 
 // The catalog supplies semitones from sounding to written. Staff steps preserve
 // diatonic spelling, including the ninth for tenor sax and the octave for bass.
+type Transposing = { readonly transpose: keyof typeof steps };
+type Ranged = { readonly range: readonly [string, string] };
+/** What placing music in a register needs to know about a part. */
+export type Registers = { readonly ranges: { readonly start: Ranged; readonly levels: readonly Ranged[]; readonly full: readonly [string, string] } };
 const steps = {[-12]:-7, 0:0, 2:1, 7:4, 9:5, 12:7, 14:8} as const;
-export function concertPart(pitches:readonly SpelledPitch[], key:PartKey, source:Instrument, target:Instrument) {
+export function concertPart(pitches:readonly SpelledPitch[], key:PartKey, source:Transposing, target:Transposing) {
   // Compose the two intervals before spelling. No intermediate enharmonic
   // respelling, even when the concert key has more than seven signs.
   const interval = {
@@ -45,7 +49,7 @@ function bounds([first,last]: readonly [string,string]) {
 
 // Use written pitch throughout. Prefer a matching teaching range, otherwise
 // center the phrase in the smallest level wide enough for the whole contour.
-export function registers(pitches: readonly SpelledPitch[], instrument: Instrument) {
+export function registers(pitches: readonly SpelledPitch[], instrument: Registers) {
   const ordered = [...pitches].sort((a,b)=>chromatic(a)-chromatic(b));
   const low = ordered[0]!, high = ordered.at(-1)!;
   const bottom = chromatic(low), top = chromatic(high);

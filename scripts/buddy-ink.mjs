@@ -7,7 +7,7 @@ const css = `html { background: #f0f !important; } body { visibility: hidden !im
 
 /**
  * `cut`: how many pixels of the buddy their frames cut off on each side. `covered`: the labels they paint over.
- * `node` is a locator for the drawing. `labels` is a selector for SVG text that has to stay readable.
+ * `node` is a locator for the drawing. `labels` is a selector for text that has to stay readable, in SVG or on the page.
  */
 export async function buddyInk(page, node, { labels = null, floor = true } = {}) {
   const seen = await node.evaluate((node, labels) => {
@@ -16,7 +16,13 @@ export async function buddyInk(page, node, { labels = null, floor = true } = {})
     const drawing = [...node.children].find(child => child.checkVisibility());
     for (let n = drawing; n && n !== widget.parentElement; n = n.parentElement)
       if (getComputedStyle(n).overflowX !== 'visible') { meet(n.getBoundingClientRect()); n.classList.add('ink-free'); }
-    const words = labels ? [...widget.querySelectorAll(labels)].map(text => {
+    const words = labels ? [...widget.querySelectorAll(labels)].filter(text => text.checkVisibility()).map(text => {
+      if (!text.getBBox) {
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        return { text: text.textContent, left, right, top, bottom };
+      }
       // From the baseline to the top of the figures, plus the tail of a letter.
       const r = text.getBoundingClientRect(), box = text.getBBox(), scale = r.height / box.height;
       const size = Number(text.getAttribute('font-size')), base = r.top + (Number(text.getAttribute('y')) - box.y) * scale;
