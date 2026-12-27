@@ -59,7 +59,9 @@ try {
       const notation = await page.locator('.staff-panel > .staff').boundingBox();
       const companion = await page.locator('.practice-companion').boundingBox();
       assert.ok(companion.y + companion.height <= notation.y + 1,`${width}: Uno sits above the notation`);
-      assert.ok(Math.abs(notation.width - staff.width) < 1,`${width}: notation uses the full play width`);
+      const audio = await page.locator('.staff-audio').boundingBox();
+      assert.ok(Math.abs(notation.x + notation.width - audio.x) < 1 && Math.abs(notation.width + audio.width - staff.width) < 1,
+        `${width}: notation fills the play width up to the reserved sound controls`);
       assert.ok(Math.abs(notation.y + notation.height - staff.y - staff.height) < 1,`${width}: notation sits at the bottom of the staff area`);
     }
     const finish = await page.getByRole('button',{name:'Finish',exact:true}).boundingBox();

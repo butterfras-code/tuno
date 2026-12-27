@@ -30,8 +30,22 @@ async function screens(mode) {
   for (const {id, viewport} of viewportProfiles) {
     await page.setViewportSize(viewport);
     await page.waitForTimeout(160);
-    await page.screenshot({ path: 'dist/validation/ear-' + engine + '-' + id + '-' + mode + '.png' });
-    const bad = await page.locator('.practice-play > .control-row button:visible').evaluateAll(items => items.filter(item => {
+    await page.screenshot({ fullPage: mode === 'setup', path: 'dist/validation/ear-' + engine + '-' + id + '-' + mode + '.png' });
+    if (mode === 'setup') {
+      await page.locator('.preset-preview-scene .reference-do:visible, .tug-stats .reference-do:visible').waitFor();
+      continue;
+    }
+    const audio = page.locator('.staff-audio button:visible');
+    assert.equal(await audio.count(), mode === 'solfege' ? 2 : 1);
+    const overlaps = await audio.evaluateAll(buttons => buttons.some(button => {
+      const b = button.getBoundingClientRect();
+      return b.width < 48 || b.height < 48 || [...document.querySelectorAll('.staff-panel > .staff, .staff-panel > .staff *')].some(mark => {
+        const r = mark.getBoundingClientRect();
+        return r.width && r.height && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom;
+      });
+    }));
+    assert.equal(overlaps, false, id + ' ' + mode + ' clear of music and feedback');
+    const bad = await page.locator('.practice-play > .control-row button:visible, .staff-audio button:visible').evaluateAll(items => items.filter(item => {
       const r = item.getBoundingClientRect();
       return r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 ||
         !item.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
@@ -54,7 +68,7 @@ try {
     };
   });
   await start(single('C4', 'trumpet-bb'));
-  const sounds = button('Note sounds');
+  const sounds = button('Sound after answers');
   assert.equal(await sounds.getAttribute('aria-pressed'), 'false');
   await page.keyboard.press('c');
   assert.deepEqual(await tones(), []);
@@ -91,14 +105,14 @@ try {
   await miss();
   assert.deepEqual(await tones(), []);
   await start(single('F4', 'vocal-soprano'), 'instant', async () => {
+    await button('Hear Do').click();
     await page.locator('.activity-setup-toolbar:visible .start-split-toggle').click();
     await page.locator('[data-input-tile="mic"]:visible').click();
-    await button('Hear Do').click();
+    assert.equal(await page.locator('.input-mic-panel').getByRole('button', { name: 'Hear Do' }).count(), 0);
     await page.keyboard.press('Escape');
   });
   await button('Start mic').click();
   await button('Stop mic').waitFor();
-  await button('Solfège feedback').click();
   const hear = button('Hear Do');
   await hear.click();
   await page.evaluate(() => { window.hz = 349.228; });
@@ -109,6 +123,8 @@ try {
   assert.equal(await page.locator('.notes-mic-hold').evaluate(node => node.value), 0);
   // Same pitch, no silent frame between the echo tail and the singer.
   await page.waitForFunction(() => document.querySelector('#practice-counts').textContent.includes('1 correct'));
+  assert.match(await page.locator('.answer-feedback').first().textContent(), /Do \(F\)!/);
+  assert.match(await page.locator('.practice-play .answer-feedback-announcement').first().textContent(), /Do, F!/);
   assert.deepEqual((await tones()).map(Math.round), [349,349,349]);
   await button('Finish').click();
   const result = await page.getByText(/Average response/).first().textContent();
@@ -116,10 +132,9 @@ try {
   await start(single('A4', 'vocal-soprano'));
   await button('Mic').click();
   await button('Start mic').click();
-  await button('Solfège feedback').click();
   assert.doesNotMatch(await page.locator('.answer-feedback').first().textContent(), /Mi/);
   await page.evaluate(() => { window.hz = 349.228; });
-  await page.waitForFunction(() => document.querySelector('.answer-feedback')?.textContent.includes('That was Mi.'));
+  await page.waitForFunction(() => document.querySelector('.answer-feedback')?.textContent.includes('That was Mi (A).'));
   assert.deepEqual(await tones(), []);
   await page.evaluate(() => { window.hz = 0; });
   await start(vocalStarters[0], 'auto');
@@ -135,6 +150,26 @@ try {
   await page.waitForTimeout(1050);
   assert.equal(await counts.textContent(), score, 'Auto Every waits during Do and the tail');
   await screens('mic');
+  await page.setViewportSize({width: 1366, height: 650});
+  await button('Solfège').click();
+  const references = async () => (await tones()).filter(hz => Math.round(hz) === 349).length;
+  const before = await references();
+  await hear.click();
+  assert.equal(await references(), before + 1, 'Solfège plays Do without switching to Mic');
+  await screens('solfege');
+  await start(vocalStarters[0], 'instant', async () => {
+    await screens('setup');
+    await page.setViewportSize({width: 1366, height: 650});
+  });
+  await start(single('C6', 'vocal-soprano'));
+  await page.keyboard.press('c');
+  await screens('ledger');
+  await page.setViewportSize({width: 1366, height: 650});
+  await start(single('A4', 'flute'));
+  await button('Mic').click();
+  await button('Start mic').click();
+  await page.evaluate(() => { window.hz = 349.228; });
+  await page.waitForFunction(() => document.querySelector('.answer-feedback')?.textContent.includes('That was A.'));
   assert.deepEqual(errors, []);
   console.log(engine, 'Practice ear training passed');
 } finally { await browser.close(); await host.close(); }
