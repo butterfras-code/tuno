@@ -1249,7 +1249,7 @@ try {
   });
   const pickBuddy = async (id) => {
     await widget('tuner').hover();
-    await widget('tuner').locator('.face').click();
+    await widget('tuner').locator('.buddy-face').click();
     await widget('tuner').locator('.pick[data-id=' + id + ']').click();
   };
   for (const standalone of [false, true])
@@ -1321,8 +1321,8 @@ try {
           await p.setViewportSize({ width, height });
           await snap(width === 768 ? '768-' + height : String(width));
         }
-        const buddy = widget('tuner').locator('.face');
-        if (await buddy.isVisible()) {
+        const buddy = widget('tuner').locator('.buddy-face');
+        if (await widget('tuner').locator('.pick[data-id=Percy]').count()) {
           await pickBuddy('Percy');
           await snap('percy');
         }

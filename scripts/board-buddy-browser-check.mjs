@@ -26,7 +26,7 @@ async function scenario(id, options, run) {
   const h = {
     page, ready,
     widget: kind => page.locator(`[data-kind=${kind}]`),
-    face: kind => page.locator(`[data-kind=${kind}] .face`),
+    face: kind => page.locator(`[data-kind=${kind}] .buddy-face`),
     row: kind => page.locator(`[data-kind=${kind}] .faces`),
     press: name => page.getByRole('button', { name, exact: true }).click(),
     async open(kind) { await h.widget(kind).hover({ position: { x: 90, y: 60 } }); await h.face(kind).click(); await h.row(kind).waitFor(); },
@@ -58,8 +58,8 @@ const fits = (h, kind) => h.widget(kind).evaluate(widget => {
   }
   const head = widget.querySelector('.widget-head');
   if (head.scrollWidth > head.clientWidth + 1) issues.push('controls ' + head.scrollWidth + '/' + head.clientWidth);
-  const face = widget.querySelector('.face').getBoundingClientRect();
-  for (const other of head.querySelectorAll('button:not(.face),select,input')) {
+  const face = widget.querySelector('.buddy-face').getBoundingClientRect();
+  for (const other of head.querySelectorAll('button:not(.buddy-face),select,input')) {
     const r = other.getBoundingClientRect();
     if (r.width && Math.min(r.right, face.right) - Math.max(r.left, face.left) > 1) issues.push('face over ' + other.ariaLabel);
   }
