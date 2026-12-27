@@ -46,6 +46,7 @@ export const browserChecks = [
   { file: 'notes-hand-first-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-move-hand-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-games-hand-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'trumpet-release-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-open-lift-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-microphone-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-input-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
