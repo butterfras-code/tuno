@@ -6,7 +6,7 @@
 
 | Place | Tug |
 | --- | --- |
-| tuno.cc (`main`) | Closed. **To open it, change `production` to `true`** |
+| tuno.cc (`main`) | Open from the first release after December 26, 2026, on the maintainer's decision. **To close it, change `production` to `false`** |
 | beta.tuno.cc (`dev`) | Open |
 | The preview of a branch listed in the switch | Open |
 | `npm run dev` | Open |
@@ -14,7 +14,7 @@
 
 Cloudflare Pages builds each branch separately, so `CF_PAGES` and `CF_PAGES_BRANCH` tell the same commit apart. The class Worker serves no pages and has no part in this. A closed build leaves the screens out of its files. `release.json` says which it is, as `chromaticTug`, and the address `?tug` changes nothing.
 
-`tests/chromatic-tug-switch.test.mjs` checks every place and that a closed build contains none of the code. `scripts/chromatic-tug-gate.mjs open|closed` checks one build, or a deployed site with `TUNO_URL`.
+`tests/chromatic-tug-switch.test.mjs` checks every place and that a closed build contains none of the code. `scripts/chromatic-tug-gate.mjs open|closed` checks one build, or a deployed site with `TUNO_URL`. `npm run verify` builds as tuno.cc does, so its browser checks run with Tug open. An ordinary local build does not.
 
 The screen belongs to personal Practice outside a room. Students in a class and setups with note names only keep the ordinary chooser. That chooser is also in the Tug, under **Presets / Custom**. Changes stay in the dialog until Apply, Practice or Save.
 
@@ -73,7 +73,7 @@ An incompatible method stays selected with an explanation. Existing fingering, m
 ## Compatibility and rollout
 
 - Saved sources use schema 7. Keep instrument IDs, ordering, fingerprints and unreadable records through the shared store. The classic editor starts a separate range when it cannot edit individual choices. Protected IDs remain reserved.
-- Readers for both stored versions reached tuno.cc on 2026-12-26 in `81ce5ca`. Writing is on for beta only. The [release check](../validation/tunotes-collections.md) covers pages from before that release. Opening it on tuno.cc is the maintainer's decision.
+- Readers for both stored versions reached tuno.cc on 2026-12-26 in `81ce5ca`. Writing is on for beta, and for tuno.cc from the next release. The [release check](../validation/tunotes-collections.md) covers pages from before that release. The maintainer decided on 2026-12-26 to open it on tuno.cc.
 - Keep the shared sending guard for links, launches, demonstrations and prepared lessons until sending is approved. With Tug open, a student's own range with note choices also stays out of class activities and Hot Dog Relay. The student is told and chooses another.
 
 The [asset inventory](../licensing/asset-inventory.md#chromatic-tug-local-study) records the official study. Clicking or tapping the character advances to the next visible ruler stop without changing the starting pitch. At the last stop the character reacts without changing the range or undo history. The scene owns input, timing, tension and rope geometry. The round toy rotates with the braid around an upright number. The grid shares the count row with Done and the restore action while editing. Short landscape screens place the pitch grid and yard side by side. The glowing rainbow travels toward the handle when the resolved written notes include a spelling outside the current key. Exclusions alone leave a diatonic rope plain. An addition that becomes diatonic or moves out of range stays saved and can bring back the rainbow when it becomes chromatic again. Reduced motion keeps the colors and glow still. The pose supplies the jaw anchor and layers. Official builds currently use Percy regardless of buddy preference. Uno, Trooper, Daisy and Ollie need dedicated tug poses with tested anchor paths, and the two art families need separate review. Community uses Pip.
